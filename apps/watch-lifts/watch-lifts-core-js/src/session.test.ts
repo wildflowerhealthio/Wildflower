@@ -317,6 +317,10 @@ describe('decode', () => {
       'an exercise planned for one lifter of two',
       { ...SESSION, exercises: [{ ...squat, planned: [null] }] },
     ],
+    [
+      'an exercise nobody has sets at',
+      { ...SESSION, exercises: [{ ...squat, planned: [null, null] }] },
+    ],
     ['a load not in halves', plannedAtSquat({ load: 61.25, sets: 5, reps: 5 })],
     ['a load over the heaviest', plannedAtSquat({ load: 1000, sets: 5, reps: 5 })],
     ['no sets', plannedAtSquat({ load: 60, sets: 0, reps: 5 })],
@@ -371,6 +375,43 @@ describe('isId', () => {
     ['missing', null],
   ])('should refuse an id that is %s', (_, value) => {
     expect(Session.isId(value)).toBe(false)
+  })
+})
+
+describe('isSameLifterNameOnWatch', () => {
+  it.each([
+    ['the same name', 'Ruth', 'Ruth', true],
+    ['two names', 'Ruth', 'Chloe', false],
+    [
+      'names alike for the eleven bytes the watch shows',
+      'Christopher Lee',
+      'Christopher Ito',
+      true,
+    ],
+    ['names that differ at the eleventh byte', 'Maximiliana', 'Maximiliano', false],
+    ['names alike up to a character the watch cuts whole', 'Maximilianéa', 'Maximilianöb', true],
+  ])('should compare %s as the watch shows them', (_, left, right, alike) => {
+    expect(Session.isSameLifterNameOnWatch(left, right)).toBe(alike)
+  })
+
+  it('should agree with the bytes the watch is sent', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: 'binary' }), fc.string({ unit: 'binary' }), (left, right) => {
+        const nameBytesOf = (name: string): ReadonlyArray<number> =>
+          Session.toWatchMessage({
+            id: ID,
+            unit: 'kg',
+            barWeight: 20,
+            lifters: [{ name }],
+            exercises: [{ exerciseId: 'x', name: 'x', planned: [{ load: 1, sets: 1, reps: 1 }] }],
+          }).Session.slice(14, 26)
+
+        expect(Session.isSameLifterNameOnWatch(left, right)).toBe(
+          nameBytesOf(left).join(' ') === nameBytesOf(right).join(' ')
+        )
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
   })
 })
 

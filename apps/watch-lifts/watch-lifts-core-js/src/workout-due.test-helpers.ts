@@ -20,11 +20,15 @@ import type * as WorkoutDue from './workout-due.ts'
  */
 
 /** Ruth and Chloe, the two lifters on one bar. */
-const RUTH: WorkoutDue.Patient = { patientId: 'ruth', displayName: 'Ruth Ito', watchName: 'Ruth' }
+const RUTH: WorkoutDue.Patient = {
+  patientId: 'ruth',
+  displayName: 'Ruth Ito',
+  watchNames: ['Ruth', 'R Ito', 'Ruth Ito'],
+}
 const CHLOE: WorkoutDue.Patient = {
   patientId: 'chloe',
   displayName: 'Chloe Ito',
-  watchName: 'Chloe',
+  watchNames: ['Chloe', 'C Ito', 'Chloe Ito'],
 }
 
 /** What a lifter's record holds of their current program. */
@@ -130,7 +134,12 @@ const plannedLifterArb = (
     .chain((exerciseIds) =>
       fc.tuple(...exerciseIds.map((exerciseId) => plannedExerciseArb(exerciseId, unit)))
     )
-    .map((plannedExercises) => ({ patient, dayLabel: 'A', plannedExercises }))
+    .map((plannedExercises) => ({
+      patient,
+      programTitle: 'StrongLifts 5×5',
+      dayLabel: 'A',
+      plannedExercises,
+    }))
 
 /** Ruth alone, or Ruth and Chloe, each with a day the watch can take, all in one unit. */
 const plannedLiftersArb: fc.Arbitrary<Arr.NonEmptyReadonlyArray<WorkoutDue.PlannedLifter>> = fc
@@ -143,5 +152,37 @@ const plannedLiftersArb: fc.Arbitrary<Arr.NonEmptyReadonlyArray<WorkoutDue.Plann
   )
   .map(([first, second]) => (second === undefined ? Arr.of(first) : Arr.make(first, second)))
 
-export { afterWorkoutDue, CHLOE, plannedLiftersArb, RUTH, startedStrongLifts, withoutRequestAt }
+/** A person under any names at all, the watch's choices included. */
+const patientArb: fc.Arbitrary<WorkoutDue.Patient> = fc.record({
+  patientId: idArb,
+  displayName: fc.string({ unit: 'grapheme' }),
+  watchNames: fc
+    .tuple(
+      fc.string({ unit: 'grapheme' }),
+      fc.array(fc.string({ unit: 'grapheme' }), { maxLength: 2 })
+    )
+    .map(([best, others]) => Arr.make(best, ...others)),
+})
+
+/** Two lifters under any names at all, often the very same ones. */
+const twoLiftersOfAnyNamesArb: fc.Arbitrary<Arr.NonEmptyReadonlyArray<WorkoutDue.PlannedLifter>> =
+  fc
+    .tuple(patientArb, patientArb, fc.boolean())
+    .chain(([first, second, sameNames]) =>
+      fc.tuple(
+        plannedLifterArb(first, 'kg'),
+        plannedLifterArb(sameNames ? { ...second, watchNames: first.watchNames } : second, 'kg')
+      )
+    )
+    .map(([first, second]) => Arr.make(first, second))
+
+export {
+  afterWorkoutDue,
+  CHLOE,
+  plannedLiftersArb,
+  RUTH,
+  startedStrongLifts,
+  twoLiftersOfAnyNamesArb,
+  withoutRequestAt,
+}
 export type { CurrentTraining }

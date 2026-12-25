@@ -11,22 +11,32 @@ import {
   plannedLiftersArb,
   RUTH,
   startedStrongLifts,
+  twoLiftersOfAnyNamesArb,
   withoutRequestAt,
 } from './workout-due.test-helpers.ts'
 import * as WorkoutDue from './workout-due.ts'
 
 const ID = '0123456789abcdef'
 
+/** A read that found `currentTraining` as the lifter's current program. */
+const read = (currentTraining: WorkoutDue.CurrentTraining): WorkoutDue.TrainingRead => ({
+  current: Option.some(currentTraining),
+  missingTrainingPlanDefinitionUrl: Option.none(),
+})
+
 /** `patient` just started on StrongLifts: day A is due. */
 const dueDayA = (patient: WorkoutDue.Patient): WorkoutDue.Type =>
-  WorkoutDue.make(patient, Option.some(startedStrongLifts(patient)))
+  WorkoutDue.make(patient, read(startedStrongLifts(patient)))
 
 /** `patient` one workout into StrongLifts: day B is due. */
 const dueDayB = (patient: WorkoutDue.Patient): WorkoutDue.Type =>
-  WorkoutDue.make(patient, Option.some(afterWorkoutDue(patient, startedStrongLifts(patient))))
+  WorkoutDue.make(patient, read(afterWorkoutDue(patient, startedStrongLifts(patient))))
 
 const noProgram = (patient: WorkoutDue.Patient): WorkoutDue.Type =>
-  WorkoutDue.make(patient, Option.none())
+  WorkoutDue.make(patient, {
+    current: Option.none(),
+    missingTrainingPlanDefinitionUrl: Option.none(),
+  })
 
 /** `workoutDue` as the planned lifter it is; throws for a lifter with no workout planned. */
 const planned = (workoutDue: WorkoutDue.Type): WorkoutDue.PlannedLifter => {
@@ -41,7 +51,7 @@ const lifterDaysOf = (
   workoutsDue: ReadonlyArray<WorkoutDue.Type>
 ): ReadonlyArray<ReadonlyArray<string>> =>
   WorkoutDue.liftersOfEachSession(workoutsDue).map((lifters) =>
-    lifters.map(({ patient, dayLabel }) => `${patient.watchName}:${dayLabel}`)
+    lifters.map(({ patient, dayLabel }) => `${patient.watchNames[0]}:${dayLabel}`)
   )
 
 /** The session `lifters` make; throws on a refusal. */
@@ -74,6 +84,7 @@ describe('make', () => {
     expect(dueDayA(RUTH)).toStrictEqual({
       _tag: 'Planned',
       patient: RUTH,
+      programTitle: 'StrongLifts 5×5',
       dayLabel: 'A',
       plannedExercises: [
         {
@@ -108,10 +119,19 @@ describe('make', () => {
     expect(noProgram(RUTH)).toStrictEqual({ _tag: 'NoProgram', patient: RUTH })
   })
 
+  it('should say the program could not be read when the requests follow one the read did not find', () => {
+    expect(
+      WorkoutDue.make(RUTH, {
+        current: Option.none(),
+        missingTrainingPlanDefinitionUrl: Option.some('https://example.test/PlanDefinition/gone'),
+      })
+    ).toStrictEqual({ _tag: 'ProgramNotReadable', patient: RUTH })
+  })
+
   it('should name each exercise of the day with no active request, by the name the program gives it', () => {
     const workoutDue = WorkoutDue.make(
       RUTH,
-      Option.some(withoutRequestAt(startedStrongLifts(RUTH), 'bench-press'))
+      read(withoutRequestAt(startedStrongLifts(RUTH), 'bench-press'))
     )
 
     expect(workoutDue).toStrictEqual({
@@ -126,7 +146,7 @@ describe('make', () => {
     const started = startedStrongLifts(RUTH)
     const workoutDue = WorkoutDue.make(
       RUTH,
-      Option.some({
+      read({
         ...started,
         exerciseRequests: [
           ...started.exerciseRequests,
@@ -158,6 +178,26 @@ describe('liftersOfEachSession', () => {
 
     expect(WorkoutDue.areDueDifferentWorkouts(workoutsDue)).toBe(true)
     expect(lifterDaysOf(workoutsDue)).toStrictEqual([['Ruth:B'], ['Chloe:A']])
+  })
+
+  it('should offer two lifters on the same day of different programs each their own', () => {
+    const workoutsDue: ReadonlyArray<WorkoutDue.Type> = [
+      dueDayA(RUTH),
+      { _tag: 'Planned', ...planned(dueDayA(CHLOE)), programTitle: 'Starting Strength' },
+    ]
+
+    expect(WorkoutDue.areDueDifferentWorkouts(workoutsDue)).toBe(true)
+    expect(lifterDaysOf(workoutsDue)).toStrictEqual([['Ruth:A'], ['Chloe:A']])
+  })
+
+  it('should offer two lifters on one day one session when one has an exercise the other lacks', () => {
+    const ruth = planned(dueDayA(RUTH))
+    const workoutsDue: ReadonlyArray<WorkoutDue.Type> = [
+      { _tag: 'Planned', ...ruth, plannedExercises: ruth.plannedExercises.slice(0, 2) },
+      dueDayA(CHLOE),
+    ]
+
+    expect(lifterDaysOf(workoutsDue)).toStrictEqual([['Ruth:A', 'Chloe:A']])
   })
 
   it('should offer the lifter with a workout alone when the other has none to send', () => {
@@ -235,7 +275,7 @@ describe('toSession', () => {
         // Assert: each lifter's planned exercise at its exercise, and nothing where they have none.
         lifters.forEach((lifter, lifterIndex) => {
           expect(session.lifters[lifterIndex]).toStrictEqual({
-            name: lifter.patient.watchName,
+            name: lifter.patient.watchNames[0],
             patientId: lifter.patient.patientId,
           })
           for (const sessionExercise of session.exercises) {
@@ -297,29 +337,69 @@ describe('toSession', () => {
   })
 
   it('should load kilograms onto the common bar for kilograms', () => {
+    const ruth = planned(dueDayA(RUTH))
     const inKilograms = withExercise(
-      {
-        ...planned(dueDayA(RUTH)),
-        plannedExercises: planned(dueDayA(RUTH)).plannedExercises.slice(0, 1),
-      },
+      { ...ruth, plannedExercises: ruth.plannedExercises.slice(0, 1) },
       'squat',
       (squat) => ({ ...squat, load: { value: 42.5, unit: 'kg' } })
     )
 
     expect(sessionOf([inKilograms])).toMatchObject({ unit: 'kg', barWeight: 20 })
-    expect(WorkoutDue.COMMON_BAR_WEIGHT).toStrictEqual({ '[lb_av]': 45, kg: 20 })
   })
 
-  it('should name two lifters whose given names are the same as the page lists them', () => {
-    const otherRuth: WorkoutDue.Patient = {
-      patientId: 'ruth-b',
-      displayName: 'Ruth Bell',
-      watchName: 'Ruth',
-    }
+  type WatchNames = Arr.NonEmptyReadonlyArray<string>
 
-    const session = sessionOf([planned(dueDayA(RUTH)), planned(dueDayA(otherRuth))])
+  /** The watch names of two lifters whose records offer `first` and `second`, best first. */
+  const watchNamesFor = (first: WatchNames, second: WatchNames): ReadonlyArray<string> =>
+    sessionOf([
+      { ...planned(dueDayA(RUTH)), patient: { ...RUTH, watchNames: first } },
+      { ...planned(dueDayA(CHLOE)), patient: { ...CHLOE, watchNames: second } },
+    ]).lifters.map(({ name }) => name)
 
-    expect(session.lifters.map(({ name }) => name)).toStrictEqual(['Ruth Ito', 'Ruth Bell'])
+  it.each<[string, WatchNames, WatchNames, ReadonlyArray<string>]>([
+    [
+      'two given names',
+      ['Ruth', 'R Ito', 'Ruth Ito'],
+      ['Chloe', 'C Ito', 'Chloe Ito'],
+      ['Ruth', 'Chloe'],
+    ],
+    [
+      'one given name, by initial and family name',
+      ['Ruth', 'R Ito', 'Ruth Ito'],
+      ['Ruth', 'R Bell', 'Ruth Bell'],
+      ['R Ito', 'R Bell'],
+    ],
+    [
+      'given names that differ within the eleven bytes the watch shows',
+      ['Christopher', 'C Lee', 'Christopher Lee'],
+      ['Christophe', 'C Ito', 'Christophe Ito'],
+      ['Christopher', 'Christophe'],
+    ],
+    [
+      'long given names the watch cuts alike',
+      ['Christopherson', 'C Lee', 'Christopherson Lee'],
+      ['Christopheros', 'C Ito', 'Christopheros Ito'],
+      ['C Lee', 'C Ito'],
+    ],
+    [
+      'one full name, by their place in the session',
+      ['Christopher', 'C Lee', 'Christopher Lee'],
+      ['Christopher', 'C Lee', 'Christopher Lee'],
+      ['Christoph 1', 'Christoph 2'],
+    ],
+  ])('should tell apart %s', (_, first, second, watchNames) => {
+    expect(watchNamesFor(first, second)).toStrictEqual(watchNames)
+  })
+
+  it('should never give two lifters one name on the watch, whatever they are called', () => {
+    fc.assert(
+      fc.property(twoLiftersOfAnyNamesArb, (lifters) => {
+        const [first, second] = sessionOf(lifters).lifters.map(({ name }) => name)
+
+        expect(Session.isSameLifterNameOnWatch(first ?? '', second ?? '')).toBe(false)
+      }),
+      { numRuns: numRunsFor({ base: 200 }) }
+    )
   })
 
   it('should refuse lifters whose loads are not in one unit, naming those off the bar', () => {
@@ -376,6 +456,7 @@ describe('toSession', () => {
       exerciseIds: ReadonlyArray<string>
     ): WorkoutDue.PlannedLifter => ({
       patient,
+      programTitle: 'StrongLifts 5×5',
       dayLabel: 'A',
       plannedExercises: exerciseIds.map(exercise),
     })

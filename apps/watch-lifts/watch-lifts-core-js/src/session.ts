@@ -386,11 +386,11 @@ const codePointsOf = (text: string): ReadonlyArray<number> => {
 }
 
 /**
- * A name as the watch holds it: the UTF-8 of the whole characters that fit
- * `maxBytes`, then NULs to `maxBytes + 1`. A NUL inside the name would end it
- * on the watch, so it is left out.
+ * The UTF-8 of a name as the watch shows it: the whole characters that fit
+ * `maxBytes`. A NUL inside the name would end it on the watch, so it is left
+ * out.
  */
-const nameField = (name: string, maxBytes: number): ReadonlyArray<number> => {
+const nameBytesWithin = (name: string, maxBytes: number): ReadonlyArray<number> => {
   let bytes: ReadonlyArray<number> = []
   let cut = false
   codePointsOf(name).forEach((codePoint) => {
@@ -400,7 +400,20 @@ const nameField = (name: string, maxBytes: number): ReadonlyArray<number> => {
       bytes = bytes.concat(characterBytes)
     }
   })
-  const padded = bytes.slice()
+  return bytes
+}
+
+/**
+ * Whether the watch shows two lifters' names alike: it shows the first
+ * {@link LIFTER_NAME_BYTES} bytes of each, cut at a character.
+ */
+const isSameLifterNameOnWatch = (left: string, right: string): boolean =>
+  nameBytesWithin(left, LIFTER_NAME_BYTES).join(' ') ===
+  nameBytesWithin(right, LIFTER_NAME_BYTES).join(' ')
+
+/** A name as the watch holds it: {@link nameBytesWithin}, then NULs to `maxBytes + 1`. */
+const nameField = (name: string, maxBytes: number): ReadonlyArray<number> => {
+  const padded = nameBytesWithin(name, maxBytes).slice()
   while (padded.length < maxBytes + 1) {
     padded.push(0)
   }
@@ -546,18 +559,25 @@ const decodeExercise = (value: unknown, lifterCount: number, what: string): Sess
   if (typeof name !== 'string') {
     throw new Error(`${what}.name must be text`)
   }
+  const planned = decodeList(
+    'planned' in fields ? fields.planned : undefined,
+    lifterCount,
+    lifterCount,
+    `${what}.planned`
+  ).map((plannedExercise, lifterIndex) =>
+    decodePlanned(plannedExercise, `${what}.planned[${lifterIndex}]`)
+  )
+  // The watch refuses a session with an exercise nobody has sets at.
+  if (planned.filter((plannedExercise) => plannedExercise !== null).length === 0) {
+    throw new Error(`${what}.planned must ask something of a lifter`)
+  }
   return {
     exerciseId: decodeId(
       'exerciseId' in fields ? fields.exerciseId : undefined,
       `${what}.exerciseId`
     ),
     name,
-    planned: decodeList(
-      'planned' in fields ? fields.planned : undefined,
-      lifterCount,
-      lifterCount,
-      `${what}.planned`
-    ).map((planned, lifterIndex) => decodePlanned(planned, `${what}.planned[${lifterIndex}]`)),
+    planned,
   }
 }
 
@@ -606,6 +626,7 @@ export {
   ID_BYTES,
   idOfBytes,
   isId,
+  isSameLifterNameOnWatch,
   LIFTER_NAME_BYTES,
   make,
   makeOfRecords,

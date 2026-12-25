@@ -180,8 +180,18 @@ describe("a session sent from the lifters' records", () => {
     // Act
     sendFromRecords(SESSION_OF_RECORDS)
 
-    // Assert
-    expect(sent).toEqual([Session.toWatchMessage(SESSION_OF_RECORDS)])
+    // Assert: the watch's bytes are those of the session without its ids.
+    const withoutIds: Session.Type = {
+      id: SESSION_OF_RECORDS.id,
+      unit: 'kg',
+      barWeight: 20,
+      lifters: [{ name: 'Ruth' }],
+      exercises: [
+        { exerciseId: 'squat', name: 'Squat', planned: [{ load: 42.5, sets: 5, reps: 5 }] },
+      ],
+    }
+    expect(sent).toEqual([Session.toWatchMessage(withoutIds)])
+    expect(JSON.stringify(sent)).not.toContain('patient-ruth')
     expect(PhoneSettings.decodeStored(storage.get(STORAGE_KEY) ?? '')?.session).toStrictEqual(
       SESSION_OF_RECORDS
     )
