@@ -402,7 +402,8 @@ and beside them (`FinishedWorkout.PhoneKept`):
   there stays as it was first sent, since the watch keeps the first it
   received under an id.
 - `waiting`: each finished workout the page has not written, with its own copy
-  of its session.
+  of its session: the reps of each set, and beside them when it was entered and
+  how long it took, as far as the watch sent it.
 - `written`: the ids of the workouts the page has written, of the sessions
   still in `sent`.
 
@@ -439,6 +440,8 @@ Nothing here writes to a record: the page does.
 
 Records an earlier build stored still decode (`PhoneSettings.decodeStored`):
 
+- A waiting workout with no set times: each set's time is `null`. A time that
+  can't be read is `null` too, and never costs the reps.
 - The settings with the one session last sent, whole, under `session`: that
   session is the one sent, with its ids, and no workout is waiting.
 - The settings with a `sessionId` and no session: the session is made again
@@ -527,7 +530,10 @@ lifter's index, when the workouts started and when the last set was entered
 count of sets and each one's reps. The session's id and the lifter's index
 are the finished workout's id: the phone kept the session, and finds the
 exercise ids there. `FinishedWorkout.decodeWatchMessage` refuses another
-length or version and a lifter, count or reps past its cap. The watch opens
+length or version and a lifter, count or reps past its cap. It reads version 2
+as well, which no watch sends yet: the same 72 bytes, then 3 for each set in the
+same places, the seconds from the start to its entry, low byte first, and the
+seconds it took, 0 when the watch doesn't know: 216 bytes. The watch opens
 its outbox at `FINISHED_WORKOUT_WIRE_OUTBOX_SIZE`, 80 bytes.
 
 `FinishedWorkoutReceived`, phone to watch: 9 bytes, the session's id then the

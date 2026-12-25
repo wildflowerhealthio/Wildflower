@@ -62,6 +62,7 @@ const finishedBy = (lifterIndex: number): FinishedWorkout.Waiting => ({
       [5, 5, 5, 5, 5],
       [5, 5, 5, 5, 3],
     ],
+    setTimesByExerciseIndex: [],
   },
 })
 
@@ -282,6 +283,7 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
         startedAt: STARTED_AT + 2 * 86_400,
         endedAt: STARTED_AT + 2 * 86_400 + 3600,
         setRepsByExerciseIndex: [[5, 5, 5, 5, 5], [5, 5, 5, 5, 5], [5]],
+        setTimesByExerciseIndex: [],
       },
     }
   }

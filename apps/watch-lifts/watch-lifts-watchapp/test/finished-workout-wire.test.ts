@@ -132,19 +132,17 @@ describe('the sizes', () => {
   it("should be the phone's, number for number", () => {
     expect({
       wireSize: sizes.wireSize,
-      wireVersion: sizes.wireVersion,
       receivedWireSize: sizes.receivedWireSize,
       exerciseSize: sizes.exerciseSize,
     }).toEqual({
-      wireSize: FinishedWorkout.WIRE_BYTES,
-      wireVersion: FinishedWorkout.WIRE_VERSION,
+      wireSize: FinishedWorkout.WIRE_BYTES_BY_VERSION[sizes.wireVersion],
       receivedWireSize: FinishedWorkout.RECEIVED_WIRE_BYTES,
       exerciseSize: 1 + Session.MAX_SETS,
     })
   })
 
   it('should open an outbox that fits the FinishedWorkout message', () => {
-    expect(sizes.outboxSize).toBeGreaterThanOrEqual(1 + 7 + FinishedWorkout.WIRE_BYTES)
+    expect(sizes.outboxSize).toBeGreaterThanOrEqual(1 + 7 + sizes.wireSize)
   })
 })
 
@@ -167,6 +165,7 @@ describe('finished_workout_wire_encode', () => {
         startedAt: STARTED_AT,
         endedAt: STARTED_AT + 300,
         setRepsByExerciseIndex: [[5, 4], [5], [], [], [], []],
+        setTimesByExerciseIndex: [[null, null], [null], [], [], [], []],
       },
       {
         sessionId: SESSION.id,
@@ -174,6 +173,7 @@ describe('finished_workout_wire_encode', () => {
         startedAt: STARTED_AT,
         endedAt: STARTED_AT + 300,
         setRepsByExerciseIndex: [[5, 0], [], [], [], [], []],
+        setTimesByExerciseIndex: [[null, null], [], [], [], [], []],
       },
     ])
   })
@@ -255,6 +255,10 @@ describe('finished_workout_wire_encode', () => {
             startedAt: STARTED_AT,
             endedAt: Number(endedAt),
             setRepsByExerciseIndex: [...enteredReps.map(setRepsOfEnteredRepsText), ...noSets],
+            setTimesByExerciseIndex: [
+              ...enteredReps.map((text) => setRepsOfEnteredRepsText(text).map(() => null)),
+              ...noSets,
+            ],
           })
         }
       }),
@@ -326,6 +330,11 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
               sets
                 .filter((set) => set.exercise === exercise && set.lifter === lifterIndex)
                 .map(({ reps }) => reps)
+            ),
+            setTimesByExerciseIndex: Array.from({ length: Session.MAX_EXERCISES }, (__, exercise) =>
+              sets
+                .filter((set) => set.exercise === exercise && set.lifter === lifterIndex)
+                .map(() => null)
             ),
           }))
         )

@@ -146,6 +146,12 @@ generic over the settings.
 - **The finished workout's wire layout is shared with the watch's C** as the
   session's is: `finished-workout-wire.h` and `FinishedWorkout`'s offsets, held
   together by the app's `test/finished-workout-wire.test.ts`.
+- **A finished workout crosses four builds that update apart:** the watch's C, the
+  PebbleKit JS, what an earlier one left in `localStorage`, and the page. The
+  phone reads every version of the message, and what is added to a finished
+  workout's JSON goes beside the fields already there
+  (`setTimesByExerciseIndex` beside `setRepsByExerciseIndex`), so a page or a
+  phone from before it still reads the reps.
 - **Persist keys are never renumbered,** and every entry is persisted as it is
   made (`state.c`): the workouts change only through its `state_*` functions.
 - **`localStorage` outlives a build.** `PhoneSettings.decodeStored` returns
