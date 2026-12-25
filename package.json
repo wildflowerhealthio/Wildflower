@@ -1,0 +1,2 @@
+{"name":"lifts-timeline-sketch","version":"0.1.0","author":"Wildflower Health Project","dependencies":{},"keywords":["pebble-app"],"private":true,
+"pebble":{"displayName":"Lifts sketch","uuid":"5c1f0a52-7a0e-4a53-9f0e-6d1b2f7a9c31","sdkVersion":"3","enableMultiJS":false,"targetPlatforms":["emery"],"watchapp":{"watchface":false},"messageKeys":[],"resources":{"media":[]}}}
