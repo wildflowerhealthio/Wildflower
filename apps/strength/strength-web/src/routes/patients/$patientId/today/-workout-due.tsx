@@ -62,7 +62,7 @@ interface WorkoutDueProps {
  *
  * The sets entered so far and the workout's start are kept on this device as
  * the lifter's draft (`-workout-draft.ts`) with every tap, resumed when Today
- * opens on the same planned workout, and removed once its write succeeds,
+ * opens on the same planned workout within 12 hours of its start, and removed once its write succeeds,
  * whether or not Today is still open.
  *
  * When the program has an exercise of the day due with no active
@@ -98,9 +98,13 @@ const WorkoutDue = ({
         onLeft: () => Option.none(),
         onRight: (shown) =>
           runOnLocalStorage(
-            readWorkoutDraft(
-              makePlannedWorkoutIdentity({ patientId: session.patientId, plannedWorkout: shown })
-            )
+            readWorkoutDraft({
+              plannedWorkoutIdentity: makePlannedWorkoutIdentity({
+                patientId: session.patientId,
+                plannedWorkout: shown,
+              }),
+              now: now(),
+            })
           ),
       }),
     [session.patientId, shownPlannedWorkout]

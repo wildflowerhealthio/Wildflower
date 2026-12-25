@@ -13,7 +13,8 @@ import {
   made,
   SUBJECT,
 } from '@wildflowerhealthio/strength-core/test-helpers'
-import { Arbitrary, DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
+import type { WorkoutEntry } from '@wildflowerhealthio/strength-react'
+import { Arbitrary, DateTime, Duration, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -21,6 +22,7 @@ import {
   PlannedWorkoutIdentity,
   readWorkoutDraft,
   removeWorkoutDraft,
+  WORKOUT_DRAFT_RESUMABLE_FOR,
   WorkoutDraft,
   workoutDraftKeyOf,
   writeWorkoutDraft,
@@ -29,7 +31,7 @@ import {
 const plannedWorkoutIdentityArb = Arbitrary.make(PlannedWorkoutIdentity)
 /**
  * A draft as Today keeps one: sets under exercise ids, and a start, which an
- * entry has once a set is entered.
+ * entry has once a set is entered, in this century or the next.
  */
 const workoutDraftArb = fc.record({
   plannedWorkoutIdentity: plannedWorkoutIdentityArb,
@@ -39,12 +41,26 @@ const workoutDraftArb = fc.record({
       fc.array(Arbitrary.make(Schema.OptionFromNullOr(Schema.NonNegativeInt)), { maxLength: 8 }),
       { maxKeys: 4 }
     ),
-    start: Arbitrary.make(Schema.DateTimeUtc).map(Option.some),
+    start: fc
+      .date({ min: new Date('2000-01-01'), max: new Date('2100-01-01'), noInvalidDate: true })
+      .map((date) => Option.some(DateTime.unsafeMake(date))),
   }),
 })
 const isSamePlannedWorkout = Schema.equivalence(PlannedWorkoutIdentity)
 /** Two entries alike as Effect data, by the schema's equivalence rather than `toEqual` over their own fields. */
 const isSameWorkoutEntry = Schema.equivalence(WorkoutDraft.fields.workoutEntry)
+
+/** Any time a read is made at, where the draft read has no start to match. */
+const SOME_TIME = DateTime.unsafeMake('2026-09-21T17:30:00Z')
+
+/** A read of `workoutDraft`'s planned workout at the draft's own start. */
+const atStartOf = (workoutDraft: {
+  readonly plannedWorkoutIdentity: PlannedWorkoutIdentity
+  readonly workoutEntry: WorkoutEntry
+}): { readonly plannedWorkoutIdentity: PlannedWorkoutIdentity; readonly now: DateTime.Utc } => ({
+  plannedWorkoutIdentity: workoutDraft.plannedWorkoutIdentity,
+  now: Option.getOrElse(workoutDraft.workoutEntry.start, () => SOME_TIME),
+})
 
 /** Run `effect` over one empty store in memory, as the page's `localStorage` starts. */
 const runOnMemory = <A>(effect: Effect.Effect<A, never, KeyValueStore.KeyValueStore>): A =>
@@ -77,7 +93,7 @@ describe('workout draft', () => {
         const resumedEntry = runOnMemory(
           Effect.zipRight(
             writeWorkoutDraft(workoutDraft),
-            readWorkoutDraft(workoutDraft.plannedWorkoutIdentity)
+            readWorkoutDraft(atStartOf(workoutDraft))
           )
         )
 
@@ -88,6 +104,41 @@ describe('workout draft', () => {
           )
         ).toBe(true)
       }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('should resume a draft up to 12 hours after its start, and remove one any older', () => {
+    const resumableForMillis = Duration.toMillis(WORKOUT_DRAFT_RESUMABLE_FOR)
+    fc.assert(
+      fc.property(
+        workoutDraftArb,
+        fc.oneof(
+          fc.constantFrom(0, resumableForMillis, resumableForMillis + 1),
+          fc.integer({ min: 0, max: 30 * resumableForMillis })
+        ),
+        (workoutDraft, millisSinceStart) => {
+          const { plannedWorkoutIdentity } = workoutDraft
+          const { now: start } = atStartOf(workoutDraft)
+          const [resumedEntry, keptAfter] = runOnMemory(
+            Effect.gen(function* () {
+              yield* writeWorkoutDraft(workoutDraft)
+              const resumed = yield* readWorkoutDraft({
+                plannedWorkoutIdentity,
+                now: DateTime.add(start, { millis: millisSinceStart }),
+              })
+              const after = yield* keptUnder(plannedWorkoutIdentity.patientId)
+              return [resumed, after] as const
+            }).pipe(Effect.orDie)
+          )
+
+          const resumable = millisSinceStart <= resumableForMillis
+          expect({
+            resumed: Option.isSome(resumedEntry),
+            kept: Option.isSome(keptAfter),
+          }).toEqual({ resumed: resumable, kept: resumable })
+        }
+      ),
       { numRuns: numRunsFor({ base: 100 }) }
     )
   })
@@ -104,7 +155,7 @@ describe('workout draft', () => {
               workoutEntry: { enteredSetRepsByExerciseId: {}, start: Option.none() },
             })
             return [
-              yield* readWorkoutDraft(plannedWorkoutIdentity),
+              yield* readWorkoutDraft(atStartOf(workoutDraft)),
               yield* keptUnder(plannedWorkoutIdentity.patientId),
             ] as const
           }).pipe(Effect.orDie)
@@ -133,7 +184,10 @@ describe('workout draft', () => {
             Effect.gen(function* () {
               yield* writeWorkoutDraft(workoutDraft)
               const before = yield* keptUnder(patientId)
-              const resumed = yield* readWorkoutDraft(plannedWorkoutIdentityDue)
+              const resumed = yield* readWorkoutDraft({
+                plannedWorkoutIdentity: plannedWorkoutIdentityDue,
+                now: atStartOf(workoutDraft).now,
+              })
               const after = yield* keptUnder(patientId)
               return [before, resumed, after] as const
             }).pipe(Effect.orDie)
@@ -156,7 +210,7 @@ describe('workout draft', () => {
           Effect.gen(function* () {
             const store = yield* KeyValueStore.KeyValueStore
             yield* store.set(workoutDraftKeyOf(patientId), unreadable)
-            const resumed = yield* readWorkoutDraft(plannedWorkoutIdentity)
+            const resumed = yield* readWorkoutDraft({ plannedWorkoutIdentity, now: SOME_TIME })
             const after = yield* keptUnder(patientId)
             return [resumed, after] as const
           }).pipe(Effect.orDie)
@@ -183,8 +237,8 @@ describe('workout draft', () => {
             yield* writeWorkoutDraft(otherLiftersDraft)
             yield* removeWorkoutDraft(otherLiftersDraft.plannedWorkoutIdentity.patientId)
             return [
-              yield* readWorkoutDraft(workoutDraft.plannedWorkoutIdentity),
-              yield* readWorkoutDraft(otherLiftersDraft.plannedWorkoutIdentity),
+              yield* readWorkoutDraft(atStartOf(workoutDraft)),
+              yield* readWorkoutDraft(atStartOf(otherLiftersDraft)),
             ] as const
           })
         )
@@ -208,7 +262,7 @@ describe('workout draft', () => {
           Effect.gen(function* () {
             yield* writeWorkoutDraft(workoutDraft)
             yield* removeWorkoutDraft(workoutDraft.plannedWorkoutIdentity.patientId)
-            return yield* readWorkoutDraft(workoutDraft.plannedWorkoutIdentity)
+            return yield* readWorkoutDraft(atStartOf(workoutDraft))
           }).pipe(Effect.provide(refusingStoreLayer))
         )
 
@@ -256,6 +310,8 @@ describe('makePlannedWorkoutIdentity', () => {
     })
   })
 
+  const enteredAt = DateTime.unsafeMake('2026-09-21T17:30:00Z')
+
   it('should not resume a draft once the requests worked at are others', () => {
     const plannedWorkoutIdentity = makePlannedWorkoutIdentity({
       patientId: 'pat-1',
@@ -267,14 +323,17 @@ describe('makePlannedWorkoutIdentity', () => {
     })
     const workoutEntry = {
       enteredSetRepsByExerciseId: { squat: [Option.some(5)] },
-      start: Option.some(DateTime.unsafeMake('2026-09-21T17:30:00Z')),
+      start: Option.some(enteredAt),
     }
 
     const [resumedForSame, resumedForRestarted] = runOnMemory(
       Effect.gen(function* () {
         yield* writeWorkoutDraft({ plannedWorkoutIdentity, workoutEntry })
-        const forSame = yield* readWorkoutDraft(plannedWorkoutIdentity)
-        const forRestarted = yield* readWorkoutDraft(restartedPlannedWorkoutIdentity)
+        const forSame = yield* readWorkoutDraft({ plannedWorkoutIdentity, now: enteredAt })
+        const forRestarted = yield* readWorkoutDraft({
+          plannedWorkoutIdentity: restartedPlannedWorkoutIdentity,
+          now: enteredAt,
+        })
         return [forSame, forRestarted] as const
       })
     )

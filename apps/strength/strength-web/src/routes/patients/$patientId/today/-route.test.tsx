@@ -271,4 +271,27 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(server.storedIds('Procedure')).toHaveLength(1)
     expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
   })
+
+  it('should drop the sets entered once the workout began more than 12 hours ago', async () => {
+    // Arrange — sets entered, then the page closed until the next day
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 2)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
+    cleanup()
+    vi.setSystemTime(
+      DateTime.toDate(DateTime.add(DateTime.unsafeMake(SUBMITTED_AT), { hours: 13 }))
+    )
+
+    // Act
+    mountStrengthApp(server)
+
+    // Assert — the same workout A, with nothing entered, and the draft gone
+    expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', true)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
+  })
 })

@@ -139,7 +139,8 @@ withdrawn, not unreadable.
   until "Next workout". The sets entered and the workout's start are kept on
   this device until the workout's write succeeds (see "Kept on this device"
   below), so leaving Today, changing patient and coming back, or reloading
-  the page opens the workout as it was left. With no program, `StartProgram`
+  the page opens the workout as it was left, within 12 hours of its start.
+  With no program, `StartProgram`
   (`src/start-program/start-program.tsx`) offers StrongLifts 5×5 at
   `StrongLifts5x5.STARTING_LOADS`, and writes the template's
   `PlanDefinition` with its requests in one batch. When the day due has an
@@ -207,7 +208,9 @@ holds the reps of each set entered, the workout's start, and which planned
 workout they were entered for: the lifter, the training plan definition url,
 the day, and per exercise its active `ExerciseRequest` and how many attempts
 at it are on the record. Today resumes it when it opens on a planned workout
-with that same identity. A moved load issues a new `ExerciseRequest` and a
+with that same identity within 12 hours of the workout's start, the time the
+watch keeps a workout under way; an older draft would be written as one
+workout spanning days, so it is removed instead. A moved load issues a new `ExerciseRequest` and a
 workout logged at a held load adds an attempt, so a draft for any other
 workout is removed rather than shown, as is one that does not decode. A tap
 that leaves no set entered removes the draft too, and the next set entered

@@ -113,7 +113,8 @@ they cover.
   `@effect/platform`'s `KeyValueStore`), decoded through its `Schema` on
   every read and resumed only for the planned workout it was entered for
   (its identity counts each request's attempts, so a workout at held loads
-  is another one); it is removed once the workout's write succeeds, by the
+  is another one) and within 12 hours of its start
+  (`WORKOUT_DRAFT_RESUMABLE_FOR`, read against the `now` it is passed); it is removed once the workout's write succeeds, by the
   write's own `onWritten` (`useStrengthWrite`), which runs even after Today
   unmounts. Storage refused never
   breaks the page. The lifter's record itself is never kept there.
@@ -155,7 +156,8 @@ they cover.
   `stubRouteTabsBrowserApis`.
 - `routes/patients/$patientId/today/-workout-draft.test.ts` — property
   tests: a draft reads back for the planned workout it was written for, is
-  removed for any other or when it does not decode, an entry with no set
+  removed for any other, past 12 hours from its start, or when it does not
+  decode, an entry with no set
   entered is not kept, one lifter's removal leaves another's, and a store
   refusing every call reads as no draft without failing; and examples that
   a restart or a workout logged at held loads is another planned workout.
