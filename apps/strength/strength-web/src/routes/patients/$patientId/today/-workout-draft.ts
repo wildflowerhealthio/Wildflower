@@ -3,7 +3,7 @@ import {
   ExerciseConcept,
   type PlannedWorkout,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import type { WorkoutEntry } from '@wildflowerhealthio/strength-react'
 import { Effect, Layer, Option, Schema } from 'effect'
 

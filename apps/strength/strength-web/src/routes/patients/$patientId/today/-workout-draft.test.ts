@@ -6,13 +6,13 @@ import {
   PlannedWorkout,
   StrongLifts5x5,
   type WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import {
   AUTHORED_ON,
   exerciseIdArb,
   made,
   SUBJECT,
-} from '@wildflowerhealthio/strength-core-js/test-helpers'
+} from '@wildflowerhealthio/strength-core/test-helpers'
 import { Arbitrary, DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
