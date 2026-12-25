@@ -214,7 +214,9 @@ requests it issued become.
 
   When a later workout has started, or the program or a lift's weight has
   changed since, a line under the workout says so in place of the two
-  actions. When the training record, which names the program, could
+  actions. When any part of the workout history could not be read, neither
+  action is offered and a line says why: a later workout, or one of the
+  latest one's sets, may be among what did not decode. When the training record, which names the program, could
   not be read, that is said above the history, where nothing can then be
   changed; a read that fails later leaves the workouts last read, and a
   correction open over them, in place under the same line. `/workouts` shows the history for every patient without
@@ -270,20 +272,37 @@ the workout may or may not have been changed (`TransactionNotAccepted`). The
 Wildflower server authorizes a transaction entry by entry, a `PUT` as an
 update of its resource type, so the scopes below cover it.
 
-Every attempt, a retry too, is worked out again over the record as it was
-read after the last write, so a workout submitted or a weight changed
-elsewhere in between is refused rather than written over: a removal writes
-what `SubmittedWorkout.remove` returns for the workout as it now stands, and
-a correction what `SubmittedWorkout.correct` returns for the reps entered,
-refused once its workout is no longer the latest or no longer on the record.
-After a refusal a correction's sets stay open to change. After no answer
-they are disabled until a retry is answered: the retry then meets either
-the workout as it was, and writes what the first attempt wrote, or the
-correction already there, and rewrites each resource as it is. A correction
-keeps the ids the workout was written under and mints only what the workout
-did not write (`workoutCorrectionIdMinter`, kept across its attempts): a set
-past those recorded, as below, and the next request of a lift the workout
-had held.
+What the Workouts tab shows is a cached read, which may be minutes old (the
+SMART query cache keeps a read for five minutes and does not read again on
+focus). So every attempt — "Remove workout" in the question and every
+"Save", a retry too — first reads the training record and the workout
+history from the server and waits for both, then judges the change on what
+that read found and writes what it then makes (`-workout-change.ts`):
+`SubmittedWorkout.remove` for the workout as it now stands, or
+`SubmittedWorkout.correct` for the reps entered. A workout submitted or a
+weight changed elsewhere before that read is refused, with nothing written
+("Nothing was changed: …"); so is a workout no longer the latest or no
+longer on the record, and a read that fails writes nothing either. Tapping
+"Correct" or "Remove" reads afresh too, with the controls disabled until it
+lands, so what is shown and confirmed is current.
+
+**The window that remains** is between an attempt's read and its write, one
+request apart: a workout submitted from another device inside it is written
+over, leaving that workout's sets against a withdrawn request and two
+active requests at the lift. Only a precondition on the write closes it —
+`If-Match` on each entry, which `fhir-r4`'s bundle writer does not send.
+
+After a refusal nothing was written, and a correction's sets stay open to
+change. After no answer they are disabled until a retry is answered: the
+retry reads again and meets either the workout as it was, and writes the
+correction, or the correction already there, and rewrites each resource as
+it is. A correction keeps the ids the workout was written under and mints
+only what the workout did not write (`workoutCorrectionIdMinter`, kept
+across its attempts): a set past those recorded, as below, and the next
+request of a lift the workout had held. When a later read shows the
+workout's sets changed elsewhere while a correction is open, the form says
+so above its actions and shows the recorded sets at every lift the lifter
+had not touched.
 
 Ids are random UUIDs, except each set's `Observation`:
 `<procedureId>-<exerciseId>-<setIndex>`, the set index zero-padded to two

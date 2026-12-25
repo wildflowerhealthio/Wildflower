@@ -35,7 +35,9 @@ screen or concern:
   weight"; Plan's `-plan-editor.tsx`),
   and its `-route.test.tsx`. `-workouts-list.tsx` is the workouts read both
   the Workouts tab and `/workouts` show; Workouts' `-lifter-workouts.tsx`
-  is a lifter's lists with the latest workout's correction and removal.
+  is a lifter's lists with the latest workout's correction and removal, and
+  `-workout-change.ts` what such a change writes, judged on one read of the
+  record.
 - `start-program/` — `StartProgram`, the start of a training plan definition
   the Today and Plan tabs share, with what it writes
   (`training-plan-definition-change-resources.ts`) and the current loads it
@@ -43,6 +45,7 @@ screen or concern:
 - `record/` — the lifter's record and its reads: `training-record.ts`
   (`readTrainingRecord`), `workout-history.ts` (`readWorkoutHistory`), the
   paging and decoding both share (`read-every-page.ts`), `UnreadableCounts`,
+  the two reads as queries under the lifter's key (`record-queries.ts`),
   and the notices that say what could not be read (`TrainingRecordNotices`,
   `UnreadableNotice`).
 - `session/` — `StrengthSession` (one launch, for one lifter: what every
@@ -115,10 +118,15 @@ they cover.
   `useStrengthTransactionWrite` writes what `SubmittedWorkout.correct` or
   `remove` returns through `persistTransactionBundle`, failing with
   `TransactionNotAccepted` (whose message the page shows) unless the server
-  accepted it whole, and refetches as every write does. Each attempt, a
-  retry too, is worked out over the record as last read, never resent from
-  an earlier attempt's result, so core's refusals judge what is there now;
-  a correction's sets are fixed only while a write of them went unanswered
+  accepted it whole, and refetches as every write does. The page's record is
+  a cached read, so each attempt, a retry too, first reads the training
+  record and the workout history afresh (`record/record-queries.ts`) and is
+  judged and made from that read (`-workout-change.ts`), never from what the
+  page or an earlier attempt worked out; a read that fails, or a refusal,
+  writes nothing. What stays open is the request between that read and the
+  write, which only `If-Match` would close. Neither action is offered while
+  any of the history is unreadable. A correction's sets are fixed only
+  while a write of them went unanswered
   (`TransactionNotAccepted.mayHaveBeenWritten`). Never write either
   as a batch: a part-landed one reads as a valid record that plans the wrong
   workout. The two actions sit on the latest workout of a lifter's Workouts

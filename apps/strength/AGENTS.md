@@ -225,19 +225,25 @@ template rather than a special case.
     per workout: its day and date, and per exercise the load, sets × reps,
     reps per set and met / failed (`ExerciseRequest.isMetBy`). Handed a
     `LatestWorkoutChange`, it offers "Correct" and "Remove" under that
-    workout and no other; "Remove" asks first, saying each load that goes
-    back and the day due again, and when the workout can no longer be
+    workout and no other; "Remove" tells the caller (`startRemoval`, the
+    moment to read the record afresh) and asks first, saying each load that
+    goes back and the day due again, and when the workout can no longer be
     changed a line says why in place of the two.
   - `WorkoutCorrectionView` — the latest workout's sets opened on the reps
     recorded, entered with `PlannedWorkoutView`'s set buttons and reps row,
     at the loads and "failure N of M" from before the workout
     (`SubmittedWorkout.plannedWorkoutBefore`); under them what each decision
     becomes ("was Increase" beside one that changes), from the `correct` it
-    is passed, run on every change; "Save" hands back that
-    `SubmittedWorkout.Corrected`. A refusal from `correct` that the workout
-    can no longer be changed is said in the history's words. `setsFixed`
-    disables the set buttons alone, for the retry of a write that got no
-    answer and may already be saved.
+    is passed, run on every change; "Save" hands back the reps entered, for
+    the caller to make the correction from the record as it then reads. A
+    refusal from `correct` that the workout can no longer be changed is said
+    in the history's words. Handed the same workout again as a later read
+    found it, with other sets than it opened on, it says above its actions
+    that they were changed elsewhere, shows the recorded sets at each lift
+    not touched and keeps what was entered at the rest. `setsFixed` disables
+    the set buttons alone, for the retry of a write that got no answer and
+    may already be saved; `pending` disables every control, and `saving`
+    words "Save" as under way.
   - `LiftProgressView` — each lift the completed workouts attempted
     (`LiftProgress.forEachLift`), as a row of its latest load, the change
     across its latest run of one unit (`"+90 lb since Sep 21"`, or
