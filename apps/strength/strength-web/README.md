@@ -145,8 +145,10 @@ requests it issued become.
   the page opens the workout as it was left, within 12 hours of its start.
   A workout left open on the page for longer takes no more sets: a set
   tapped is not entered, and a line above the workout says so, over a "Clear
-  sets" button that starts it again. Submitting it still writes it, ended
-  when its last set was entered.
+  sets" button that starts it again. While Today stays open it can still be
+  submitted, ended when a set was last entered or put right; once Today
+  closes, by leaving it, a reload or a read of the record that fails, those
+  sets are gone.
   "Change weight" on an exercise runs
   `ExerciseRequest.changeLoad` with the load saved (`-use-load-change.ts`)
   and writes the closed request and the one issued in its place in one
@@ -303,7 +305,10 @@ A transaction the server is still applying when its answer is lost can land
 after the record is read again. Today keeps the attempt and its ids while it stays
 open, but a reload, leaving the tab or a read that fails forgets them; if the
 record is then read before the transaction lands, the draft is resumed, and
-submitting it writes the workout a second time.
+submitting it writes the workout a second time. The workout is then in the
+history twice, and counts twice: a lift met in it has two active requests, so
+Today refuses to plan and offers a restart of the program, and a lift failed
+in it is two failures nearer a deload.
 
 **The window that remains** for a correction or a removal is between an attempt's read and its write, one
 request apart: a workout submitted from another device inside it is written
@@ -341,46 +346,40 @@ order.
 ### Kept on this device
 
 Today keeps a workout being entered on the device, in `localStorage`: one
-draft per lifter (`wildflower.strength.workout-draft.<patientId>`,
+draft per lifter and planned workout
+(`wildflower.strength.workout-draft.<patientId>.<plannedWorkoutKey>`,
 `-workout-draft.ts` in Today's folder), written on every set entered or put
 right (`-drafted-workout-view.tsx`). It holds the reps of each set entered,
-under the `ExerciseRequest` it was entered against, the workout's start, when
-a set was last entered, and which planned workout they were entered for
-(`PlannedWorkoutIdentity` from `strength-react`, the same identity that starts
-Today's form afresh): the training plan definition url, the day, and the
-latest completed workout it follows.
+under the `ExerciseRequest` it was entered against, the workout's start, and
+when a set was last entered or put right. `strength-react`'s
+`plannedWorkoutKeyOf` names the planned workout: the training plan definition
+url, the day, and the latest completed workout it follows.
 
-**Resuming.** Today resumes a draft when it opens on a planned workout with
-that same identity while the workout is under way: within 12 hours of its
-start, longer than anyone lifts for and short of the same hour the next day.
-Any workout logged moves the latest completed one on, so a draft for any
-other workout is not shown, nor is one that does not decode. A weight changed
-by hand leaves the workout the same one: the changed lift works at the
-request issued in its place, so its sets entered at the old one are not
+**Resuming.** Today resumes the draft of the workout it plans while that
+workout is under way: within 12 hours of its start, longer than anyone lifts
+for and short of the same hour the next day. Any workout logged moves the
+latest completed one on, so the next workout has a draft of its own. A weight
+changed by hand leaves the workout the same one: the changed lift works at
+the request issued in its place, so its sets entered at the old one are not
 resumed, and the other lifts' are. So does a plan edit that leaves the same
 day due: a lift it reissues loses its sets entered, and the lifts it keeps
 resume theirs.
 
-**Removing.** Reading a draft removes nothing, since the tab reading may show
-an older record than the one the draft was entered on. A draft goes:
+**Removing.** A draft goes once its workout's write succeeds, even if Today
+was left while it was written, or when the lifter taps "Clear sets". Every
+other one goes when any lifter's Today opens after its 12 hours: that clears
+every lifter's past drafts, with any that hold no set or do not decode, and
+touches no key but a draft's. While a failed write awaits its retry the draft
+stays, as it does when the lifter cancels the ask about sets not entered.
 
-- once its workout's write succeeds, even if Today was left while it was
-  written, or once a change leaves no set entered (the next set then starts
-  the workout afresh). Either removes only a draft of that same planned
-  workout, never one kept since for another;
-- when the lifter enters a set of another planned workout, which is written
-  over it;
-- when any lifter's Today opens more than 12 hours after its start. That
-  clears every lifter's, and touches no key but a draft's.
-
-While a failed write awaits its retry the draft stays, as it does when the
-lifter cancels the ask about sets not entered.
-
-**Two tabs.** A tab showing the workout another tab enters a set of shows that
-set too, from the browser's `storage` event, so neither writes over the
-other's sets; when the other tab submits the workout, this one has none
-entered. A tab whose own submission is unwritten keeps its sets, and a tab
-left open past 12 hours keeps them when another clears the past draft.
+**Two tabs.** A tab on the workout another tab enters a set of shows that set
+too, from the browser's `storage` event. The query cache reads nothing again
+on its own, so a tab also reads the record again when another tab removes this
+workout's draft, or enters sets at a request this tab does not plan: a workout
+submitted there moves this tab on to the next one, a weight changed there is
+taken up, and a draft only cleared there leaves the sets here. While a
+submission from this tab is unwritten it shows the sets submitted, and another
+tab's once it is refused.
 
 A browser that refuses storage keeps no draft, and the page works without
 one.

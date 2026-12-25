@@ -206,16 +206,16 @@ template rather than a special case.
     exercise, for `ExerciseRequest.changeLoad`. Sets are entered against the
     `ExerciseRequest` shown, so a changed exercise starts with none while the
     others keep theirs; a planned workout is the same one across the change
-    (`PlannedWorkoutIdentity`: plan url, day, latest completed workout). "Submit
+    (`plannedWorkoutKeyOf`: plan url, day, latest completed workout). "Submit
     workout" asks first when sets are not entered, saying how many, and
     hands back a `WorkoutSubmission` — the reps per set by exercise
     id and the workout's span, read from the `now` it is passed — which is
     what `PlannedWorkout.submit` takes beside the lifter and `mintId`.
     `setsFixed` disables the set buttons alone, and shows no reps row, for
-    the retry of a write that got no answer and may already be saved. It keeps nothing past its unmount: it
-    reports what is entered so far (a `WorkoutEntry`) through
-    `onEntryChange` after each set entered or chosen, its sets keyed by
-    `ExerciseRequest` id, and opens on a `resumedEntry` it is handed, showing
+    the retry of a write that got no answer and may already be saved. Its caller holds
+    what is entered (a `WorkoutEntry`): it hands each set entered or chosen to
+    `onEntryChange`, its sets keyed by `ExerciseRequest` id, and shows the
+    `entry` it is passed,
     only the sets of requests the workout works at. The workout's start is the
     first set entered; a change that leaves no set entered clears it.
   - `SubmittedWorkoutView` — what `PlannedWorkout.submit` returned: per
