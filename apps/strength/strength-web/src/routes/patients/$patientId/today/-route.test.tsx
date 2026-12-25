@@ -53,7 +53,7 @@ beforeEach(() => {
 afterEach(endStrengthTest)
 
 describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
-  it('should write a submitted workout as one batch — the workout, each set and each moved request — and show its outcome', async () => {
+  it('should write a submitted workout as one transaction — the workout, each set and each moved request — and show its outcome', async () => {
     // Arrange
     const user = userEvent.setup()
     seedStartedLifter(server)
@@ -67,7 +67,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     // Assert — the outcome, then the next day once the lifter moves on
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
-    expect(server.writes).toHaveLength(1)
+    expect(server.writeTypes).toEqual(['transaction'])
     const batch = server.writes[0]
     const [workoutProcedure] = decodedOfType(batch, 'Procedure', workoutProcedureWireSchema)
     expect(workoutProcedure?.status).toBe('completed')
@@ -113,8 +113,8 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.getByText('50 lb').closest('p')?.textContent).toBe('50 lb · 5×5')
   })
 
-  it('should retry a partly rejected workout under the same ids, leaving one workout on the record', async () => {
-    // Arrange — the first batch's first set is refused
+  it('should write nothing of a refused workout, and retry it under the same ids', async () => {
+    // Arrange — the server refuses the workout for its first set
     const user = userEvent.setup()
     seedStartedLifter(server)
     server.rejectOnce('Observation')
@@ -122,7 +122,11 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 5)
     await submitWorkoutWithSetsNotEntered(user)
-    expect(await screen.findAllByText(/1 of 8 batch entries were rejected/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
+
+    for (const resourceType of ['Procedure', 'Observation']) {
+      expect(server.storedIds(resourceType)).toHaveLength(0)
+    }
 
     // Act — the same planned workout is still shown; submit it again
     expect(screen.getByRole('heading', { name: 'Workout A' })).toBeDefined()
@@ -134,6 +138,52 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(server.writes.map(idsOf)).toEqual([idsOf(server.writes[0]), idsOf(server.writes[0])])
     expect(server.storedIds('Procedure')).toHaveLength(1)
     expect(server.storedIds('Observation')).toHaveLength(5)
+  })
+
+  it('should resume a refused workout after a reload, and leave one workout on the record', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    server.rejectOnce('Observation', 3)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+    await submitWorkoutWithSetsNotEntered(user)
+    expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
+
+    // Act — the page reloads, and the resumed workout is submitted under new ids
+    cleanup()
+    mountStrengthApp(server)
+    expect(await screen.findByRole('button', { name: 'Squat set 5: 5 of 5 reps' })).toBeDefined()
+    await submitWorkoutWithSetsNotEntered(user)
+
+    // Assert — nothing of the first attempt beside it
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(server.storedIds('Procedure')).toHaveLength(1)
+    expect(server.storedIds('Observation')).toHaveLength(5)
+  })
+
+  it('should go on to the next workout after a reload when the write landed and its answer was lost', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    server.loseNextResponse()
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+    await submitWorkoutWithSetsNotEntered(user)
+    expect(await screen.findAllByText(/may or may not have been saved/)).not.toHaveLength(0)
+
+    // Act
+    cleanup()
+    mountStrengthApp(server)
+
+    // Assert — the whole workout is on the record, and its draft is let go
+    expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
+    expect(server.storedIds('Procedure')).toHaveLength(1)
+    expect(server.storedIds('Observation')).toHaveLength(5)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
   })
 
   it('should not say the sets are fixed while a first write is under way', async () => {
@@ -156,7 +206,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
   })
 
   it('should fix the sets of a failed write, so its retry writes the same resources', async () => {
-    // Arrange — the first batch's first set is refused, then the record is read again
+    // Arrange — the server refuses the workout for its first set, then the record is read again
     const user = userEvent.setup()
     seedStartedLifter(server)
     server.rejectOnce('Observation')
@@ -164,7 +214,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 5)
     await submitWorkoutWithSetsNotEntered(user)
-    expect(await screen.findAllByText(/1 of 8 batch entries were rejected/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
     const submitButton = screen.getByRole('button', { name: 'Submit workout' })
     await waitFor(() => {
       expect(submitButton).toHaveProperty('disabled', false)
@@ -309,7 +359,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
   })
 
   it('should keep the sets entered while a workout confirmed with sets not entered fails to write', async () => {
-    // Arrange — the batch's first set is refused
+    // Arrange — the server refuses the workout for its first set
     const user = userEvent.setup()
     seedStartedLifter(server)
     server.rejectOnce('Observation')
@@ -321,7 +371,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await submitWorkoutWithSetsNotEntered(user)
 
     // Assert — the draft stays until a retry is written
-    expect(await screen.findAllByText(/1 of 8 batch entries were rejected/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
     expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
     await user.click(screen.getByRole('button', { name: 'Submit workout' }))
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
