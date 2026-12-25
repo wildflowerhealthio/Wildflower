@@ -4,11 +4,11 @@
 C for the watch and PebbleKit JS for the phone, is
 [`watch-lifts-watchapp`](./watch-lifts-watchapp/README.md); its settings page
 is [`watch-lifts-web`](./watch-lifts-web/AGENTS.md). The package beside them,
-`watch-lifts-core-js`, holds what the page edits, the lifters' names and each
-one's weight at every exercise, and the session the PebbleKit JS makes of them
-and sends the watch. The lifters enter their sets on the watch, alternating
-set by set; the rest between sets and handing the finished workouts to the
-phone are designed in
+`watch-lifts-core-js`, holds the session the watch is sent and the two ways
+the page makes one: from each chosen lifter's Strength record, once signed in,
+or from the lifters' names and weights typed into its table. The lifters enter
+their sets on the watch, alternating set by set; the rest between sets and
+handing the finished workouts to the phone are designed in
 [Watch Session Explanation](./docs/Watch%20Session%20Explanation.md) and not
 built.
 
@@ -23,13 +23,18 @@ built.
   Namespace modules, all re-exported from the package index. For the settings
   page: `LiftSettings` (the names and weights as Effect Schemas, whole pounds
   from 0 to 999, a name and a row per lifter and a weight per exercise;
-  `toJson`, `fromJson`, `toSavedJson` and `DEFAULT`). For the PebbleKit JS,
-  also exported alone as `watch-lifts-core-js/pkjs`: `Session` (the session the
-  watch shows, its caps, `make` and the watch's `Session` message) and
-  `PhoneSettings` (the exercises and the bar, the page's `webviewclosed`
-  response decoded, what is kept in `localStorage`, the page's URL pre-filled
-  with it, and the session the settings make). No DOM, no React, no platform
-  imports.
+  `toJson`, `fromJson`, `toSavedJson` and `DEFAULT`) and `WorkoutDue` (what
+  one lifter's Strength record says about the workout due, over
+  `strength-core`'s `PlannedWorkout.make`; which lifters make a session
+  together; and that session, `toSession`, on `strength-core`'s common bar
+  for its unit, each lifter under a name the watch shows unlike the other's).
+  For the PebbleKit JS, also exported alone as `watch-lifts-core-js/pkjs`:
+  `Session` (the session the watch shows, its caps, `make`, `makeOfRecords`,
+  `decode` and the watch's `Session` message) and `PhoneSettings` (the
+  exercises and the bar of the table, what the page's `webviewclosed`
+  response leaves the phone keeping, `afterResponse`, what is kept in
+  `localStorage`, the page's URL pre-filled with it, and the session the
+  settings make). No DOM, no React, no platform imports.
 
 Where the page may hand the settings back to (`ReturnTarget`) and the
 `webviewclosed` response's decoding (`decodeWebviewResponse`, which
@@ -39,6 +44,22 @@ generic over the settings.
 
 ## Rules
 
+- **There is one session.** `Session.Type` is what the watch is sent,
+  whichever way the page made it. A session made from the lifters' records is
+  the same session knowing more (`Session.OfRecords`): each lifter's Patient
+  id (`LifterOfRecord`) and each planned exercise's `ExerciseRequest` id
+  (`PlannedExerciseOfRecord`), which writing the finished workouts back needs
+  (#1905). `Session.make` and `Session.makeOfRecords` share every check and
+  the one list of exercises. Those ids stay on the phone:
+  `Session.toWatchMessage` writes none of them.
+- **The page hands back one of two responses, and the phone keeps the
+  session whole.** From the table: the settings and a session id
+  (`LiftSettings.toSavedJson`), and PebbleKit JS makes the session
+  (`PhoneSettings.toSession`). From a signed-in page: the session itself
+  (`PhoneSettings.toSessionResponse`), since PebbleKit JS cannot read a
+  record. `PhoneSettings.afterResponse` takes either and returns what to
+  keep: the settings, for the table's next opening, and the session, sent to
+  the watch then and at every start.
 - **`LiftSettings`' JSON is external contract, both ways.** The PebbleKit JS
   opens the page with `toJson`'s in the `weights` query parameter
   (`PhoneSettings.configurationUrl`), and the page hands `toSavedJson`'s back,
@@ -46,10 +67,10 @@ generic over the settings.
   `SavedSchema` are pinned to `PhoneSettings.Settings` and `Saved`, so a field
   changed on one and not the other fails to compile, and
   `phone-settings.test.ts` round-trips generated settings through both.
-- **The page mints the session's id, a new one at every save.** The watch
-  knows a session only by its id: the same id arriving again changes nothing
-  on the watch, so the PebbleKit JS keeps the id and sends the same session at
-  every start.
+- **The page mints the session's id, a new one at every save or send.** The
+  watch knows a session only by its id: the same id arriving again changes
+  nothing on the watch, so the PebbleKit JS keeps the session and sends the
+  same one at every start.
 - **The wire layout and the caps are shared with the watch's C.**
   `Session.toWatchMessage` writes the 206 bytes `session_wire_decode`
   (`watch-lifts-watchapp/src/c/session-wire.c`) reads, and `Session`'s caps
@@ -66,13 +87,16 @@ generic over the settings.
 - **`localStorage` outlives a build.** `PhoneSettings.decodeStored` returns
   `null` for a record it can't decode and never throws; the PebbleKit JS then
   starts from the defaults and overwrites it. A field added to what is kept
-  needs a decode for records without it.
+  needs a decode for records without it: a record with a `sessionId` and no
+  `session`, as the build before sessions were kept whole wrote, has its
+  session made again from its settings.
 - **The `pkjs` entry runs on ES5.** The phone's PebbleKit JS runtime is ES5,
   so nothing reachable from `src/pkjs.ts` may import Effect or any other
   module needing ES2015, or call an ES2015 method; its modules import nothing
   from the rest of the package, not even types, and decode with hand-written
   checks in place of Schemas. The watchapp's build type-checks them against
-  ES5's library and fails on a violation.
+  ES5's library and fails on a violation. `WorkoutDue` needs `strength-core`,
+  and so Effect: it is the page's, and nothing `pkjs.ts` reaches imports it.
 
 ## References
 

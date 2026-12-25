@@ -5,6 +5,7 @@ import { LiftSettings, PhoneSettings, Session } from '@wildflowerhealthio/watch-
 import { Array, Either, ParseResult, Schema } from 'effect'
 import { useState, type SubmitEvent, type JSX } from 'react'
 
+import { mintSessionId } from './session-id.ts'
 import styles from './weights-page.module.css'
 
 /** Why the page will not hand the weights off to a foreign `return_to`, in the user's terms. */
@@ -82,10 +83,6 @@ const invalidMessage = (lifterNames: ReadonlyArray<string>, invalid: Invalid): s
         ]
       : []),
   ].join(' ')
-
-/** A new session's id, from the browser's random numbers. */
-const mintSessionId = (): string =>
-  Session.idOfBytes(crypto.getRandomValues(new Uint8Array(Session.ID_BYTES)))
 
 /** Props for {@link WeightsForm}. */
 interface WeightsFormProps {

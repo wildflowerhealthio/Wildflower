@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": {
-      "source": "./src/weights-page.tsx"
+      "source": "./src/app-root.tsx"
     },
     "./package.json": "./package.json"
   },
@@ -19,10 +19,15 @@
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-mono": "catalog:",
     "@fontsource-variable/atkinson-hyperlegible-next": "catalog:",
+    "@tanstack/react-query": "catalog:",
     "@wildflowerhealthio/branding-core": "workspace:*",
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-react": "workspace:*",
     "@wildflowerhealthio/pebble-configuration": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
+    "@wildflowerhealthio/smart-app-react": "workspace:*",
+    "@wildflowerhealthio/strength-record": "workspace:*",
     "@wildflowerhealthio/watch-lifts-core-js": "workspace:*",
     "effect": "catalog:",
     "react": "catalog:",
@@ -36,6 +41,9 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "@wildflowerhealthio/strength-core": "workspace:*",
+    "@wildflowerhealthio/telemetry-core": "workspace:*",
+    "@wildflowerhealthio/telemetry-web": "workspace:*",
     "jsdom": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

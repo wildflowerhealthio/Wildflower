@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 // PhoneSettings' and Session's, tested in the core. These run the glue itself,
 // loaded fresh per test over stand-ins for the PebbleKit JS globals
 // (pebble-pkjs/pebble-kit-js): the page opened pre-filled, a save stored and
-// its session sent, the session sent again, and a stored record from another
-// build.
+// its session sent, a session made from the lifters' records kept whole and
+// sent, the session sent again, and a stored record from another build.
 
 /** src/index.ts, imported by URL so the Node-side type-check never loads its ES5 globals. */
 const INDEX_URL = new URL('src/index.ts', import.meta.url).href
@@ -66,6 +66,28 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
+
+/** A session a signed-in page sends: Ruth alone, from her record. */
+const SESSION_OF_RECORDS: Session.OfRecords = {
+  id: 'fedcba9876543210',
+  unit: 'kg',
+  barWeight: 20,
+  lifters: [{ name: 'Ruth', patientId: 'patient-ruth' }],
+  exercises: [
+    {
+      exerciseId: 'squat',
+      name: 'Squat',
+      planned: [{ load: 42.5, sets: 5, reps: 5, exerciseRequestId: 'request-squat' }],
+    },
+  ],
+}
+
+/** A signed-in page sends `session`, as the phone app hands its response over. */
+const sendFromRecords = (session: Session.OfRecords): void => {
+  listeners['webviewclosed']?.({
+    response: encodeURIComponent(PhoneSettings.toSessionResponse(session)),
+  })
+}
 
 /** The page saves `saved`, as the phone app hands its response over. */
 const save = (saved: PhoneSettings.Saved): void => {
@@ -153,6 +175,67 @@ describe('a save', () => {
   })
 })
 
+describe("a session sent from the lifters' records", () => {
+  it('should reach the watch as the session it is, and stay on the phone with its ids', () => {
+    // Act
+    sendFromRecords(SESSION_OF_RECORDS)
+
+    // Assert: the watch's bytes are those of the session without its ids.
+    const withoutIds: Session.Type = {
+      id: SESSION_OF_RECORDS.id,
+      unit: 'kg',
+      barWeight: 20,
+      lifters: [{ name: 'Ruth' }],
+      exercises: [
+        { exerciseId: 'squat', name: 'Squat', planned: [{ load: 42.5, sets: 5, reps: 5 }] },
+      ],
+    }
+    expect(sent).toEqual([Session.toWatchMessage(withoutIds)])
+    expect(JSON.stringify(sent)).not.toContain('patient-ruth')
+    expect(PhoneSettings.decodeStored(storage.get(STORAGE_KEY) ?? '')?.session).toStrictEqual(
+      SESSION_OF_RECORDS
+    )
+  })
+
+  it('should be the one sent when the watchapp starts, in place of the one the settings made', () => {
+    // Arrange
+    save(SAVED)
+    sendFromRecords(SESSION_OF_RECORDS)
+    sent = []
+
+    // Act
+    listeners['ready']?.()
+
+    // Assert
+    expect(sent).toEqual([Session.toWatchMessage(SESSION_OF_RECORDS)])
+  })
+
+  it('should leave the names and weights the page opens with as they were', () => {
+    // Arrange
+    save(SAVED)
+
+    // Act
+    sendFromRecords(SESSION_OF_RECORDS)
+    listeners['showConfiguration']?.()
+
+    // Assert
+    expect(opened).toEqual([pageUrl(SAVED)])
+  })
+
+  it('should give way to the session of a later save of the table', () => {
+    // Arrange
+    sendFromRecords(SESSION_OF_RECORDS)
+    sent = []
+
+    // Act
+    save(SAVED)
+    listeners['ready']?.()
+
+    // Assert
+    expect(sent).toEqual([sessionMessage(SAVED), sessionMessage(SAVED)])
+  })
+})
+
 describe('the watchapp starting', () => {
   it('should send the session last saved again, byte for byte', () => {
     // Arrange
@@ -180,6 +263,18 @@ describe('the watchapp starting', () => {
 
     // Assert
     expect(sent).toEqual([])
+  })
+
+  // What the build before sessions were kept whole stored.
+  it('should send the session of settings stored with its id alone', () => {
+    // Arrange
+    storage.set(STORAGE_KEY, JSON.stringify(SAVED))
+
+    // Act
+    listeners['ready']?.()
+
+    // Assert
+    expect(sent).toEqual([sessionMessage(SAVED)])
   })
 
   it("should send nothing, and not throw, over a stored record that doesn't decode", () => {

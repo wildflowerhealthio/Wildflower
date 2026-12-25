@@ -26,6 +26,7 @@
     "@types/node": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/pebble-configuration": "workspace:*",
+    "@wildflowerhealthio/strength-core": "workspace:*",
     "effect": "catalog:",
     "typescript": "catalog:",
     "typescript-7": "catalog:",
@@ -34,6 +35,7 @@
   },
   "peerDependencies": {
     "@wildflowerhealthio/pebble-configuration": "workspace:*",
+    "@wildflowerhealthio/strength-core": "workspace:*",
     "effect": "catalog:"
   }
 }

@@ -205,42 +205,59 @@ bold, then Gothic 24 bold.
 ## Settings
 
 The session is made on the phone, on the page at
-`https://watch-lifts.wildflowerhealth.io/`: the two lifters' names and a table
-of each one's weight at every exercise, in whole pounds from 0 to 999, built
-from [`apps/watch-lifts/watch-lifts-web`](../watch-lifts-web/AGENTS.md). It
-follows developer.repebble.com's "App Configuration (Static)", as
-`apps/fhir-sync-pebble/fhir-sync-pebble-watchapp` does:
+`https://watch-lifts.wildflowerhealth.io/`, built from
+[`apps/watch-lifts/watch-lifts-web`](../watch-lifts-web/AGENTS.md), in one of
+two ways. Signed in to the FHIR server the lifters' Strength records are on,
+the user chooses who is lifting, one person or two, and the page makes the
+session of the workout each is due. Not signed in, the user types the two
+lifters' names and a table of each one's weight at every exercise, in whole
+pounds from 0 to 999. It follows developer.repebble.com's "App Configuration
+(Static)", as `apps/fhir-sync-pebble/fhir-sync-pebble-watchapp` does:
 
 - `showConfiguration`: the PebbleKit JS (`pkjs/src/index.ts`) opens the page
   with the names and weights it keeps in its `weights` query parameter
   (`PhoneSettings.configurationUrl`): the ones last saved, or the defaults
   before any are. The phone app adds `return_to`.
-- The page mints an id for the session and hands it back to `return_to` with
-  the names and weights, as JSON, URI-encoded (`pebble-configuration`'s
-  `ReturnTarget.handoffUrl`).
-- `webviewclosed`: the PebbleKit JS decodes the response
-  (`PhoneSettings.decodeResponse`), keeps it in `localStorage` and sends the
-  watch the session it makes (`PhoneSettings.toSession`): both lifters at
-  Squat, Bench Press, Bent Over Row and Overhead Press for 5x5 and Deadlift for
-  1x5, at their weights in pounds on a 45 lb bar. An empty response means the
-  page closed without saving, and changes nothing.
+- The page hands its response back to `return_to` as JSON, URI-encoded
+  (`pebble-configuration`'s `ReturnTarget.handoffUrl`), with an id it minted
+  for the session:
+  - from the table, the names and weights with `"sessionId"`, 16 hex digits,
+    beside them (`LiftSettings.toSavedJson`);
+  - signed in, `{"session": …}`, the session whole
+    (`PhoneSettings.toSessionResponse`): its id, unit and bar, each lifter's
+    name and Patient id, and each exercise with what each lifter is asked for
+    and the id of the `ExerciseRequest` it was read from.
+- `webviewclosed`: the PebbleKit JS works out what to keep
+  (`PhoneSettings.afterResponse`), keeps it in `localStorage` and sends the
+  watch the session. For the table that is the session the settings make
+  (`PhoneSettings.toSession`): both lifters at Squat, Bench Press, Bent Over
+  Row and Overhead Press for 5x5 and Deadlift for 1x5, at their weights in
+  pounds on a 45 lb bar. For a signed-in page it is the session handed back,
+  in the lifters' own unit on the common bar for it, 45 lb or 20 kg; the
+  names and weights kept for the table stay as they were. An empty response
+  means the page closed without saving, and changes nothing.
 - `ready`: when the watchapp starts, the PebbleKit JS sends the session last
-  saved again, under the same id, so a save made while the watchapp wasn't
-  running still arrives. Before the page has saved it sends nothing.
+  kept again, under the same id, so one made while the watchapp wasn't
+  running still arrives. Before the page has saved or sent one it sends
+  nothing.
 
 The JSON in the query parameter is
 `{"lifterNames":["Lifter 1","Lifter 2"],"weights":[[60,50,50,50,85],[65,55,55,45,85]]}`:
 a name and a row per lifter, one weight per exercise in the order above. The
-page writes it with `watch-lifts-core-js`'s `LiftSettings.toJson`; what it
-hands back has `"sessionId"`, 16 hex digits, beside them
-(`LiftSettings.toSavedJson`), and `PhoneSettings.decodeResponse` accepts
-exactly that (see [apps/watch-lifts](../AGENTS.md)).
+page writes it with `watch-lifts-core-js`'s `LiftSettings.toJson` (see
+[apps/watch-lifts](../AGENTS.md)).
 
-`localStorage` holds the same three fields. A record of weights alone, which
-an earlier build kept, decodes with the default names and no session: the page
-opens with those weights, and the watch is sent nothing until the page saves.
-A record that doesn't decode at all is logged and overwritten with the
-defaults, in `showConfiguration` and `ready` alike, so the page still opens.
+`localStorage` holds the names, the weights and the session last kept, whole.
+A session made from records holds the lifters' Patient ids and the
+`ExerciseRequest` ids, which the page needs to write the finished workouts
+back; they stay on the phone, and the watch's message carries none of them. A
+record with a `sessionId` and no session, which an earlier build kept, has
+its session made again from its names and weights. A record of weights alone,
+from the build before that, decodes with the default names and no session:
+the page opens with those weights, and the watch is sent nothing until the
+page saves. A record that doesn't decode at all is logged and overwritten
+with the defaults, in `showConfiguration` and `ready` alike, so the page still
+opens.
 
 ## What the watch persists
 
@@ -301,6 +318,8 @@ nothing, the workouts entered included.
 of exercises, the first lifter's in order, then any only the second has. It
 refuses, by name and without rounding or converting, a bar and loads not all
 in one unit, a load that is not a multiple of 0.5, and anything past a cap.
+`Session.makeOfRecords` is the same for planned workouts read from the
+lifters' records, and the settings page says each refusal in plain words.
 
 ## Traps
 

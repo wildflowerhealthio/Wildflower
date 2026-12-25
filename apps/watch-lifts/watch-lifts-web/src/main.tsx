@@ -8,28 +8,39 @@ import '@wildflowerhealthio/react-tundraish/styles'
 
 import { restoreRedirectedUrl } from '@wildflowerhealthio/branding-core'
 import { addOsColorSchemeListener } from '@wildflowerhealthio/react-tundraish'
-import { readPageUrl } from './page-url.ts'
-import { WeightsPage } from './weights-page.tsx'
+import { AppRoot } from './app-root.tsx'
+import { chosenLiftersStoreOver } from './chosen-lifters-store.ts'
+import { CHOSEN_LIFTERS_STORAGE_KEY, OPENED_AT_STORAGE_KEY } from './config.ts'
+import { openedPageStoreOver } from './opened-page-store.ts'
+import type { PageServices } from './session-page.tsx'
 
 // Complete a GitHub Pages 404 redirect before anything reads the URL — see
 // "The 404 redirect" in `slices/branding/AGENTS.md`.
 restoreRedirectedUrl(window)
 
+// Keep the address the Pebble phone app opened, with the settings and
+// `return_to` in its query, before the sign-in navigates away: the OAuth
+// callback lands back here without them.
+const openedPage = openedPageStoreOver(window.sessionStorage, OPENED_AT_STORAGE_KEY)
+openedPage.rememberFrom(new URL(window.location.href))
+
 // Mirror the OS colour preference onto `data-color-scheme` so tundra's dark
 // palette (keyed off that attribute, not `prefers-color-scheme`) tracks the OS.
 addOsColorSchemeListener()
 
-/** Leaves the page for the Pebble hand-off URL. */
-const assignLocation = (url: string): void => {
-  window.location.assign(url)
+const page: PageServices = {
+  openedPage,
+  chosenLifters: chosenLiftersStoreOver(window.localStorage, CHOSEN_LIFTERS_STORAGE_KEY),
+  navigate: (url) => {
+    window.location.assign(url)
+  },
 }
 
 const container = document.getElementById('root')
 if (container !== null) {
-  const { settings, returnTarget } = readPageUrl(new URL(window.location.href))
   createRoot(container).render(
     <StrictMode>
-      <WeightsPage settings={settings} returnTarget={returnTarget} navigate={assignLocation} />
+      <AppRoot page={page} />
     </StrictMode>
   )
 }

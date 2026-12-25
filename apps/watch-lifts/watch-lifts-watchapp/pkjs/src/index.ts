@@ -1,7 +1,7 @@
 // PebbleKit JS: opens the settings page pre-filled with the settings kept
-// here, and sends the watch the session they make. Implements
-// developer.repebble.com's "App Configuration (Static)". What the page's
-// response means, the session and the message the watch receives are
+// here, keeps the session the page saves or sends, and sends it to the watch.
+// Implements developer.repebble.com's "App Configuration (Static)". What the
+// page's response means, the session and the message the watch receives are
 // watch-lifts-core-js's; this is the glue to Pebble's events, AppMessage and
 // localStorage.
 
@@ -9,7 +9,7 @@ import { PhoneSettings, Session } from '@wildflowerhealthio/watch-lifts-core-js/
 
 const CONFIGURATION_URL = 'https://watch-lifts.wildflowerhealth.io/'
 
-/** Where what the page last saved is kept on the phone (`PhoneSettings.toStored`). */
+/** Where the settings and the session last sent are kept on the phone (`PhoneSettings.toStored`). */
 const STORAGE_KEY = 'settings'
 
 /** Logs `message` where `pebble logs` shows it; PebbleKit JS logs only through console. */
@@ -38,16 +38,11 @@ const readKept = (): PhoneSettings.Kept => {
 }
 
 /**
- * Sends the watch the session `settings` make under `sessionId`. A send that
- * fails (the watchapp wasn't running) is only logged: `ready`, when the
- * watchapp next starts, sends the same session again.
+ * Sends the watch `session`. A send that fails (the watchapp wasn't running)
+ * is only logged: `ready`, when the watchapp next starts, sends the same
+ * session again.
  */
-const sendSession = (settings: PhoneSettings.Settings, sessionId: string): void => {
-  const session = PhoneSettings.toSession(settings, sessionId)
-  if ('kind' in session) {
-    logError(`The settings don't make a session: ${JSON.stringify(session)}`)
-    return
-  }
+const sendSession = (session: Session.Type): void => {
   Pebble.sendAppMessage(
     Session.toWatchMessage(session),
     () => {},
@@ -58,12 +53,12 @@ const sendSession = (settings: PhoneSettings.Settings, sessionId: string): void 
 }
 
 // The watch keeps the session it last received and changes nothing when the
-// same one arrives, so this only matters when a save's send failed. Before
-// the page has saved, there is no session to send.
+// same one arrives, so this only matters when a send failed. Before the page
+// has saved or sent one, there is no session to send.
 Pebble.addEventListener('ready', () => {
   const kept = readKept()
-  if (kept.sessionId !== null) {
-    sendSession(kept, kept.sessionId)
+  if (kept.session !== null) {
+    sendSession(kept.session)
   }
 })
 
@@ -76,7 +71,9 @@ Pebble.addEventListener('webviewclosed', (event) => {
   if (!event.response) {
     return
   }
-  const saved = PhoneSettings.decodeResponse(event.response)
-  localStorage.setItem(STORAGE_KEY, PhoneSettings.toStored(saved))
-  sendSession(saved, saved.sessionId)
+  const kept = PhoneSettings.afterResponse(readKept(), event.response)
+  localStorage.setItem(STORAGE_KEY, PhoneSettings.toStored(kept))
+  if (kept.session !== null) {
+    sendSession(kept.session)
+  }
 })

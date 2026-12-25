@@ -1,4 +1,7 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
+import { writeConsent } from '@wildflowerhealthio/telemetry-core'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 /**
@@ -9,10 +12,9 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 const IMPORT_TIMEOUT_MILLIS = 30_000
 
 /**
- * The entry module's URL work, which must happen before anything reads the URL,
- * and the page it mounts from that URL. `main.tsx` mounts React only when
- * `#root` exists, so a test that asserts only on the address bar leaves the
- * document empty.
+ * The entry module's URL work, which must happen before anything reads the
+ * URL or navigates away. `main.tsx` mounts React only when `#root` exists, so
+ * these tests leave the document empty.
  */
 const importEntry = async (url: string): Promise<void> => {
   window.history.replaceState(null, '', url)
@@ -36,6 +38,8 @@ describe('main.tsx', () => {
   beforeEach(() => {
     vi.resetModules()
     document.body.innerHTML = ''
+    window.sessionStorage.clear()
+    window.localStorage.clear()
     stubMatchMedia()
   })
 
@@ -56,14 +60,54 @@ describe('main.tsx', () => {
   )
 
   it(
-    'should mount the page with the weights the URL carries',
+    'should keep the address the page was opened at, with its weights and return_to, for after the sign-in',
     async () => {
+      const opened = '/watch-lifts/?weights=%7B%7D&return_to=pebblejs%3A%2F%2Fclose%23'
+
+      await importEntry(opened)
+
+      expect(window.sessionStorage.getItem('watch-lifts:opened-at')).toBe(
+        new URL(opened, window.location.origin).href
+      )
+    },
+    IMPORT_TIMEOUT_MILLIS
+  )
+
+  it(
+    'should leave what it kept alone when the sign-in lands back without them',
+    async () => {
+      const opened = '/watch-lifts/?weights=%7B%7D&return_to=pebblejs%3A%2F%2Fclose%23'
+      await importEntry(opened)
+      vi.resetModules()
+
+      await importEntry('/watch-lifts/?code=abc&state=xyz')
+
+      expect(window.sessionStorage.getItem('watch-lifts:opened-at')).toBe(
+        new URL(opened, window.location.origin).href
+      )
+    },
+    IMPORT_TIMEOUT_MILLIS
+  )
+
+  it(
+    'should mount the page with the weights table one press away, filled from the URL',
+    async () => {
+      // Arrange: a returning visitor's answer, so the page is past the consent dialog.
+      writeConsent(window.localStorage, {
+        version: TELEMETRY_CONSENT_COPY.version,
+        crashReports: false,
+        performance: false,
+        decidedAt: '2026-09-29T12:00:00.000Z',
+      })
       document.body.innerHTML = '<div id="root"></div>'
 
+      // Act
       await importEntry(
         `/watch-lifts/?weights=${encodeURIComponent('{"lifterNames":["Ruth","Chloe"],"weights":[[1,2,3,4,5],[6,7,8,9,10]]}')}`
       )
+      await userEvent.click(await screen.findByRole('button', { name: 'Type the weights instead' }))
 
+      // Assert
       const deadlift = await screen.findByRole<HTMLInputElement>('textbox', {
         name: "Chloe's Deadlift weight, lbs",
       })

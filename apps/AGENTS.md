@@ -45,8 +45,7 @@ check every `package.json` that depends on it, and every Rust crate that
 depends on its Rust half.
 
 - **A whole slice** folds in when nothing else uses any of it, in either
-  language (`slices/lifting` → `apps/strength/`, `slices/relay` → `apps/relay/`,
-  Rust binary included).
+  language (`slices/relay` → `apps/relay/`, Rust binary included).
 - **A slice splits by language** when one product is the only consumer of its
   TypeScript packages and the host the only consumer of its Rust crates. The
   TypeScript packages fold into that product, in a folder named for the slice,
@@ -70,7 +69,8 @@ depends on its Rust half.
   reading `apps/host/wildflower-server/request-log-rust/openapi/request-log.openapi.json`.
 - **Shared packages never fold in.** Anything two products use stays in
   `slices/` or `global/` (`branding`, `telemetry`, `smart-app-react`,
-  `authorization-core`, `global/pebble`); a file every app reads sits at the repo
+  `authorization-core`, `global/pebble`, and `slices/strength`, which Strength
+  and WatchLifts' settings page both build on); a file every app reads sits at the repo
   root (`dev-app-ports.json`).
 
 ### Names
