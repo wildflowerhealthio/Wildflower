@@ -4,9 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// SKETCH (docs/Watch Session Explanation.md): declarations only; nothing defines
-// them yet.
-//
 // The session: the planned workouts of the one or two lifters sharing a bar,
 // as the phone's settings page sends them before they lift. The lifters are
 // on the same workout, so the session has one list of exercises, in the order
@@ -14,7 +11,7 @@
 // pebble.h so the host tests build it.
 
 // The caps. watch-lifts-core-js's Session carries the same numbers, and
-// test/session-wire.test.ts will hold the two together.
+// test/session-wire.test.ts holds the two together.
 #define SESSION_MAX_LIFTERS 2
 #define SESSION_MAX_EXERCISES 6
 #define SESSION_MAX_SETS 8
