@@ -9,6 +9,7 @@ import { Array as Arr, Data, DateTime, Either, Option, type ParseResult, pipe } 
 import * as ExerciseRequest from '../exercise-request/exercise-request.ts'
 import * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'
 import * as ExerciseConcept from '../exercise/exercise-concept.ts'
+import * as Load from '../load/load.ts'
 import * as PlannedWorkout from '../planned-workout/planned-workout.ts'
 import * as TrainingPlanDefinition from '../training-plan-definition/training-plan-definition.ts'
 import * as WorkoutProcedure from '../workout-procedure/workout-procedure.ts'
@@ -70,6 +71,26 @@ interface SubmittedWorkout {
 const exerciseIdOf = (submittedWorkoutExercise: SubmittedWorkoutExercise): string =>
   TrainingPlanDefinition.Exercise.exerciseIdOf(
     submittedWorkoutExercise.trainingPlanDefinitionExercise
+  )
+
+/**
+ * The decision the workout made at the exercise, read off the record: a hold
+ * when it issued no next `ExerciseRequest`, else an increment when the next
+ * load is the heavier and a deload when it is not.
+ */
+const decisionOf = ({
+  exerciseRequest,
+  nextExerciseRequests,
+}: SubmittedWorkoutExercise): ExerciseRequest.Decision =>
+  pipe(
+    Arr.head(nextExerciseRequests),
+    Option.map((nextExerciseRequest) =>
+      Load.valueOf(ExerciseRequest.loadOf(nextExerciseRequest)) >
+      Load.valueOf(ExerciseRequest.loadOf(exerciseRequest))
+        ? ('increment' as const)
+        : ('deload' as const)
+    ),
+    Option.getOrElse(() => 'hold' as const)
   )
 
 /**
@@ -681,6 +702,7 @@ const correctedResourcesOf = (corrected: Corrected): readonly FhirResourceWithId
 export {
   correct,
   correctedResourcesOf,
+  decisionOf,
   ExerciseChangedSinceSubmitted,
   exerciseIdOf,
   latest,
