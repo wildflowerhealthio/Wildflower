@@ -12,13 +12,11 @@
  * (`apps/watch-lifts/watch-lifts-watchapp/pkjs`) lowers the syntax to ES5 and fails on an ES2015
  * method or global.
  *
- * - {@link Lifts} — the exercises, people and default weights the watch still compiles in.
  * - {@link PhoneSettings} — the settings the phone keeps, the page's URL
  *   pre-filled with them, and the session they make.
  * - {@link Session} — the session, its caps and the watch's message.
  *
  * @packageDocumentation
  */
-export * as Lifts from './lifts.ts'
 export * as PhoneSettings from './phone-settings.ts'
 export * as Session from './session.ts'

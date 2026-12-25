@@ -10,10 +10,10 @@
  *
  * - {@link LiftSettings} — the settings as the page edits and saves them,
  *   Effect Schemas, and their JSON.
- * - {@link Lifts}, {@link PhoneSettings} and {@link Session} — the PebbleKit JS half, also
+ * - {@link PhoneSettings} and {@link Session} — the PebbleKit JS half, also
  *   exported alone, free of Effect, as `watch-lifts-core-js/pkjs`.
  *
  * @packageDocumentation
  */
 export * as LiftSettings from './lift-settings.ts'
-export { Lifts, PhoneSettings, Session } from './pkjs.ts'
+export { PhoneSettings, Session } from './pkjs.ts'
