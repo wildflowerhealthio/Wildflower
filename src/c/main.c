@@ -30,6 +30,10 @@ static int s_n, s_now, s_cursor;
 static int s_slide;
 // Asking how many reps at the cursor. OTHER, one Up from the full reps, is to
 // sit out (now) or take the set back (past).
+#define REST_LENGTH 180
+#ifndef HEAD_START
+#define HEAD_START 0
+#endif
 #define OTHER (REPS + 1)
 static bool s_asking;
 static int s_answer;
@@ -113,6 +117,33 @@ static void reps_line(char *out, size_t n, int ex, int l) {
   for (; done < SETS; done++) snprintf(out + strlen(out), n - strlen(out), "- ");
 }
 
+// Seconds the lifter whose turn it is has rested, -1 before their first set.
+static int rested_by(int lifter) {
+  for (int i = s_log_n - 1; i >= 0; i--)
+    if (s_log[i].lifter == lifter) return (int)(time(NULL) - s_log[i].at) + (i < s_log_n - 1 ? HEAD_START : 0);
+  return -1;
+}
+static int rested(void) {
+  if (s_now >= s_n || s_stops[s_now].kind != NOW) return -1;
+  return rested_by(s_stops[s_now].lifter);
+}
+// Now, while resting: the rest is the largest thing, the load to put on under it.
+static void draw_resting(GContext *ctx, const Stop *s, int y, int secs) {
+  char b[32];
+  text(ctx, EX[s->ex], G18B, X, y - 3, W, L, GColorBlack);
+  snprintf(b, sizeof b, "%d:%02d", secs / 60, secs % 60);
+  text(ctx, b, FONT_KEY_LECO_42_NUMBERS, X, y + 14, 110, L, GColorBlack);
+  text(ctx, "rest", G18B, X, y + 18, FW, R, GColorBlack);
+  snprintf(b, sizeof b, "of %d:%02d", REST_LENGTH / 60, REST_LENGTH % 60);
+  text(ctx, b, G18, X, y + 36, FW, R, GColorBlack);
+  text(ctx, NAMES[s->lifter], G24B, X, y + 65, 62, L, GColorIslamicGreen);
+  snprintf(b, sizeof b, "%d lb x %d", LOAD[s->ex][s->lifter], REPS);
+  text(ctx, b, G24B, X, y + 65, FW, R, GColorBlack);
+  text(ctx, PLATES[s->ex][s->lifter], G18, X, y + 96, FW, L, GColorBlack);
+  snprintf(b, sizeof b, "%d of %d", s->set + 1, SETS);
+  text(ctx, b, G18, X, y + 96, FW, R, GColorBlack);
+}
+
 static void draw_row(GContext *ctx, const Stop *s, int y) {
   char b[24], c[8];
   if (s->kind == PAST_EX || s->kind == FUTURE_EX) {
@@ -151,12 +182,12 @@ static void draw_stop(GContext *ctx, const Stop *s, int y, bool fat) {
         text(ctx, b, FONT_KEY_BITHAM_30_BLACK, X, y + 53, 170 - X, L, GColorBlack);
         text(ctx, PLATES[s->ex][s->lifter], G18, X, y + 96, FW, L, GColorBlack);
         if (s->kind == NOW) {
-          time_t last = 0;
-          for (int i = 0; i < s_log_n; i++) if (s_log[i].lifter == s->lifter) last = s_log[i].at;
-          if (last) {
-            int secs = (int)(time(NULL) - last);
-            snprintf(c, sizeof c, "rest %d:%02d", secs / 60, secs % 60);
-            text(ctx, c, G18B, X, y + 96, FW - 4, R, GColorBlack);
+          int secs = rested();
+          if (secs >= 0) {
+            snprintf(c, sizeof c, "rested %d:%02d", secs / 60, secs % 60);
+            graphics_context_set_fill_color(ctx, GColorIslamicGreen);
+            graphics_fill_rect(ctx, GRect(X + FW - 84, y + 97, 86, 23), 3, GCornersAll);
+            text(ctx, c, G18B, X, y + 96, FW - 3, R, GColorWhite);
           }
         } else text(ctx, s->ex == s_cur ? "to come" : "do this now", G18B, X, y + 96, FW, R, GColorCobaltBlue);
       } else {
@@ -283,12 +314,28 @@ static void update(Layer *layer, GContext *ctx) {
     if (i < 0 || i == s_cursor) continue;
     ry = i < s_cursor ? y - (s_cursor - i) * ROW_H : y + FAT_H + (i - s_cursor - 1) * ROW_H;
     if (ry > 228) break;
+    // The other lifter, up next, rests too: their clock takes a second line.
+    if (s_cursor == s_now && i == s_now + 1 && s_stops[i].kind == NEXT_SET && s_stops[s_now].kind == NOW &&
+        s_stops[i].lifter != s_stops[s_now].lifter && rested_by(s_stops[i].lifter) >= 0) {
+      int r = rested_by(s_stops[i].lifter);
+      char t[24];
+      draw_row(ctx, &s_stops[i], ry);
+      text(ctx, r < REST_LENGTH ? "resting" : "rested", G18, X, ry + 24, FW, L, GColorBlack);
+      snprintf(t, sizeof t, "%d:%02d", r / 60, r % 60);
+      text(ctx, t, G24B, X, ry + 18, FW, R, GColorBlack);
+      graphics_context_set_fill_color(ctx, GColorLightGray);
+      graphics_fill_rect(ctx, GRect(X + 52, ry + 34, 62, 6), 0, GCornerNone);
+      graphics_context_set_fill_color(ctx, GColorCobaltBlue);
+      graphics_fill_rect(ctx, GRect(X + 52, ry + 34, 62 * (r < REST_LENGTH ? r : REST_LENGTH) / REST_LENGTH, 6), 0, GCornerNone);
+      break;
+    }
     if (ry > -ROW_H) draw_row(ctx, &s_stops[i], ry);
   }
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, GRect(0, y - 1, 200 - BAR_W, 2), 0, GCornerNone);
   graphics_fill_rect(ctx, GRect(0, y + FAT_H - 2, 200 - BAR_W, 2), 0, GCornerNone);
   if (s_asking) draw_asking(ctx, &s_stops[s_cursor], y + 2);
+  else if (s_cursor == s_now && rested() >= 0 && rested() < REST_LENGTH) draw_resting(ctx, &s_stops[s_cursor], y + 2, rested());
   else draw_stop(ctx, &s_stops[s_cursor], y + 2, true);
   // status
   graphics_context_set_fill_color(ctx, GColorWhite);
@@ -296,7 +343,11 @@ static void update(Layer *layer, GContext *ctx) {
   char c[8];
   clock_copy_time_string(c, sizeof c);
   text(ctx, c, G18B, X, -3, 80, L, GColorBlack);
-  text(ctx, "128", G18, X, -3, FW, R, GColorBlack);
+  bool away = s_cursor != s_now && rested() >= 0;
+  char rest_text[16];
+  snprintf(rest_text, sizeof rest_text, "rest %d:%02d", rested() / 60, rested() % 60);
+  text(ctx, away ? rest_text : "128", away ? G18B : G18, X, -3, FW, R, GColorBlack);
+  if (!away) {
   graphics_context_set_fill_color(ctx, GColorSunsetOrange);
   GPoint h = GPoint(200 - BAR_W - 6 - 34, 10);
   graphics_fill_circle(ctx, GPoint(h.x - 3, h.y), 3);
@@ -305,11 +356,19 @@ static void update(Layer *layer, GContext *ctx) {
   GPath *hg = gpath_create(&hp);
   gpath_draw_filled(ctx, hg);
   gpath_destroy(hg);
+  }
   // sidebar
   Kind k = s_stops[s_cursor].kind;
   GColor bar = k == PAST_EX || k == PAST_SET ? GColorChromeYellow : k == NOW ? GColorIslamicGreen : GColorVividCerulean;
   graphics_context_set_fill_color(ctx, bar);
   graphics_fill_rect(ctx, GRect(200 - BAR_W, 0, BAR_W, 228), 0, GCornerNone);
+  if (k == NOW && rested() >= 0 && rested() < REST_LENGTH && !s_asking) {
+    int full = 228 * rested() / REST_LENGTH;
+    graphics_context_set_fill_color(ctx, GColorDarkGray);
+    graphics_fill_rect(ctx, GRect(200 - BAR_W, 0, BAR_W, 228 - full), 0, GCornerNone);
+    if (228 - full > 62) bar = GColorDarkGray;
+    graphics_context_set_fill_color(ctx, bar);
+  }
   GPathInfo a = {3, (GPoint[]){{200 - BAR_W, 51}, {200 - BAR_W - 10, 62}, {200 - BAR_W, 73}}};
   GPath *ag = gpath_create(&a);
   gpath_draw_filled(ctx, ag);
