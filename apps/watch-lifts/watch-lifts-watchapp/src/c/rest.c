@@ -73,7 +73,8 @@ bool rest_before_entered_set(
       set_before_after_seconds = earlier.entered_after_seconds;
     }
   }
-  // A clock set back can put the start before the set before it.
+  // In workouts an earlier build kept, a clock set back can have put the start
+  // before the set before it.
   uint16_t rested_to_end = entry->entered_after_seconds - set_before_after_seconds;
   if (!has_set_before || rested_to_end < entry->took_seconds) {
     return false;

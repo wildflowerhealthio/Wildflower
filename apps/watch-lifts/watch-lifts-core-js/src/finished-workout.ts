@@ -127,8 +127,8 @@ const WIRE_VERSION_WITHOUT_SET_TIMES = 1
 
 /**
  * How long the message is in each `FINISHED_WORKOUT_WIRE_VERSION` this build
- * reads. The second is the first with each set's time after it. A watch not
- * updated yet sends the first.
+ * reads. Version 2 is version 1 with each set's time after it. A watch not
+ * updated yet sends version 1.
  */
 const WIRE_BYTES_BY_VERSION: Readonly<Record<number, number>> = {
   [WIRE_VERSION_WITHOUT_SET_TIMES]: WIRE_OFFSET_SET_TIMES,

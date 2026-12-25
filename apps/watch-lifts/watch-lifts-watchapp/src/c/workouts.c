@@ -292,12 +292,22 @@ static uint16_t prv_entered_after_seconds(
   return after_start;
 }
 
-// How long a set started at started_at and ended at now took, or 0 for one
-// whose time is not known: SET_MIN_TOOK_SECONDS and SET_MAX_TOOK_SECONDS say
-// which, and one ended before its start had the watch's clock set back.
-static uint8_t prv_took_seconds(uint32_t started_at, uint32_t now) {
+// How long a set started at started_at and ended at now took, entered at
+// entered_after_seconds, or 0 for one whose time is not known:
+// SET_MIN_TOOK_SECONDS and SET_MAX_TOOK_SECONDS say which, and so does a clock
+// set back. It leaves the set ended before its start, started before the set
+// before it ended, or entered later than now, and to keep how long it took
+// would then say it was done when it wasn't.
+static uint8_t prv_took_seconds(
+  const Workouts *workouts,
+  uint32_t started_at,
+  uint16_t entered_after_seconds,
+  uint32_t now
+) {
   uint32_t seconds = now > started_at ? now - started_at : 0;
-  bool is_known = seconds >= SET_MIN_TOOK_SECONDS && seconds <= SET_MAX_TOOK_SECONDS;
+  bool is_entered_now = workouts->started_at + entered_after_seconds == now;
+  bool is_known = is_entered_now && started_at >= workouts_ended_at(workouts) &&
+    seconds >= SET_MIN_TOOK_SECONDS && seconds <= SET_MAX_TOOK_SECONDS;
   return is_known ? (uint8_t)seconds : 0;
 }
 
@@ -323,7 +333,8 @@ bool workouts_enter_set(const Session *session, Workouts *workouts, uint8_t reps
   };
   StartedSet started_set;
   if (workouts_started_set(session, workouts, &started_set)) {
-    entered_set.took_seconds = prv_took_seconds(started_set.started_at, now);
+    entered_set.took_seconds =
+      prv_took_seconds(workouts, started_set.started_at, entered_set.entered_after_seconds, now);
     entered_set.wearer = prv_set_wearer(session, workouts, turn.lifter);
   }
   WorkoutExercise *at_exercise = &workouts->workouts[turn.lifter].exercises[turn.exercise];

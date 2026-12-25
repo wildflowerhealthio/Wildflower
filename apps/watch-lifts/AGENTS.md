@@ -115,8 +115,9 @@ generic over the settings.
   the watch, on the phone (`FinishedWorkout.isOfSession`) and on the record;
   Strength counts it as met. More sets than asked for is refused at every step.
 - **A set's time is never made up.** One started and ended within 5 seconds, or
-  over 255 apart, is kept as not known, as is the rest before it, and goes on
-  the record over the whole workout.
+  over 255 apart, is kept as not known. So is one a clock set back would put
+  over another set, and so is the rest before any of these. Such a set goes on
+  the record over the whole workout; no rest does.
 - **The watch's plates are `strength-core`'s `BarLoading` in C**
   (`watch-lifts-watchapp/src/c/bar-loading.c`): the same plates per unit and
   the same greedy rule. The app's `test/bar-loading.test.ts` holds the two
@@ -147,8 +148,8 @@ generic over the settings.
 - **The finished workout's wire layout is shared with the watch's C** as the
   session's is: `finished-workout-wire.h` and `FinishedWorkout`'s offsets, held
   together by the app's `test/finished-workout-wire.test.ts`.
-- **A finished workout crosses four builds that update apart:** the watch's C, the
-  PebbleKit JS, what an earlier one left in `localStorage`, and the page. The
+- **A finished workout passes through four places that can be of different
+  versions:** the watch's C, the PebbleKit JS, `localStorage` and the page. The
   phone reads every version of the message, and what is added to a finished
   workout's JSON goes beside the fields already there
   (`setTimesByExerciseIndex` beside `setRepsByExerciseIndex`), so a page or a

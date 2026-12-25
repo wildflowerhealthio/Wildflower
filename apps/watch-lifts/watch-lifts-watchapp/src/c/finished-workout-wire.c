@@ -29,7 +29,7 @@ void finished_workout_wire_encode(
   for (uint8_t exercise = 0; exercise < session->exercise_count; exercise++) {
     const WorkoutExercise *at_exercise = &workouts->workouts[lifter].exercises[exercise];
     uint8_t *bytes =
-      &out[FinishedWorkoutWireOffsetExercises + exercise * FINISHED_WORKOUT_WIRE_EXERCISE_SIZE];
+      out + FinishedWorkoutWireOffsetExercises + exercise * FINISHED_WORKOUT_WIRE_EXERCISE_SIZE;
     bytes[0] = at_exercise->entered_set_count;
     uint8_t *set_times = out + FinishedWorkoutWireOffsetSetTimes +
       exercise * FINISHED_WORKOUT_WIRE_EXERCISE_SET_TIMES_SIZE;
