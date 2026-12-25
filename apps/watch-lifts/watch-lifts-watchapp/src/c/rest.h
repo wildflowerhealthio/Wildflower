@@ -6,12 +6,10 @@
 #include "session.h"
 #include "workouts.h"
 
-// SKETCH (docs/Watch Session Explanation.md): declarations only; nothing defines
-// them yet.
-//
-// The rest rule: how long the lifter whose turn it is should have rested, and
-// since when. Read from the sets entered; the only thing stored for it is the
-// wakeup's id (state.h). No pebble.h.
+// The rest rule: how long the lifter whose turn it is has rested, and how
+// long is enough. Read from the sets entered every time, as the turn is, so
+// nothing stores a rest or starts one. No pebble.h and no clock of its own:
+// the caller passes now, and the host tests drive it (test/rest.test.ts).
 
 // StrongLifts' rests after a hard set and after a failed one. The watch can't
 // tell an easy set, StrongLifts' 90 seconds, from a hard one.
@@ -21,22 +19,27 @@
 // The rest of the lifter whose turn it is.
 typedef struct {
   uint8_t lifter;
-  // When the lifter's own latest set was entered, at whichever exercise. The
-  // screen counts up from it.
+  // When the lifter's own latest set was entered, at whichever exercise, in
+  // seconds since the epoch. The screen counts up from it.
   uint32_t since;
-  // REST_SECONDS_AFTER_MET_SET when that set reached the reps asked for,
-  // REST_SECONDS_AFTER_SHORT_SET when it fell short.
+  // How long is enough: REST_SECONDS_AFTER_MET_SET when that set reached the
+  // reps asked for, REST_SECONDS_AFTER_SHORT_SET when it fell short.
   uint16_t length_seconds;
 } Rest;
 
-// Returns false unless workouts are under way, when no turn is left, or when
+// Returns false unless workouts are under way, when no turn is left, and when
 // the lifter whose turn it is has entered no set yet.
 bool rest_before_turn(const Session *session, const Workouts *workouts, Rest *rest);
 
-// When the watch vibrates: once, at since + length_seconds, while the turn is
-// still that lifter's. Read afresh after every change to the workouts, which
-// is when the wakeup is cancelled and scheduled again (state.h). Returns false
-// when there is no rest, or the rest was
-// already over when the turn came (the latest entry was after it): the press
-// that passed the turn is signal enough.
+// How long rest has run at now. 0 while the watch's clock, set back, is
+// before since.
+uint32_t rest_seconds_rested(const Rest *rest, uint32_t now);
+
+// Whether rest has run its length at now.
+bool rest_rested_enough(const Rest *rest, uint32_t now);
+
+// When the watch vibrates: once, at since + length_seconds. Returns false
+// when there is no rest, and when the rest was already over as the turn came
+// (workouts_last_entered_at is at or after it): the press that passed the
+// turn is signal enough. Read afresh after every change to the workouts.
 bool rest_vibration_at(const Session *session, const Workouts *workouts, uint32_t *at);

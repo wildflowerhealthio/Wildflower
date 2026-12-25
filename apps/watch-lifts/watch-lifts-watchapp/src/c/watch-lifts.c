@@ -1,7 +1,9 @@
 #include <pebble.h>
 
+#include "rest-vibration.h"
 #include "session-wire.h"
 #include "state.h"
+#include "ticks.h"
 #include "views/stats-bar-layer.h"
 #include "windows/new-session-window.h"
 #include "windows/phase-window.h"
@@ -61,10 +63,6 @@ static void prv_on_health_data(HealthEventType type, void *context) {
   stats_bar_layer_refresh_all();
 }
 
-static void prv_on_minute_tick(struct tm *tick_time, TimeUnits units_changed) {
-  stats_bar_layer_refresh_all();
-}
-
 static void prv_subscribe_heart_rate(void) {
   bool health_service_subscribe_success = health_service_events_subscribe(prv_on_health_data, NULL);
   bool sample_rate_success =
@@ -78,17 +76,11 @@ static void prv_unsubscribe_heart_rate(void) {
   health_service_set_heart_rate_sample_period(0);
 }
 
-static void prv_subscribe_minute_ticks(void) {
-  tick_timer_service_subscribe(MINUTE_UNIT, prv_on_minute_tick);
-}
-
-static void prv_unsubscribe_minute_ticks(void) {
-  tick_timer_service_unsubscribe();
-}
-
 int main(void) {
   state_load();
-  state_finish_timed_out_workouts((uint32_t)time(NULL));
+  uint32_t now = (uint32_t)time(NULL);
+  state_finish_timed_out_workouts(now);
+  rest_vibration_at_launch(&s_session, &s_workouts, now);
   phase_window_show();
 
   app_message_register_inbox_received(prv_inbox_received);
@@ -98,10 +90,10 @@ int main(void) {
   app_message_open(SESSION_WIRE_INBOX_SIZE, 0);
 
   prv_subscribe_heart_rate();
-  prv_subscribe_minute_ticks();
+  ticks_subscribe();
 
   app_event_loop();
 
-  prv_unsubscribe_minute_ticks();
+  ticks_unsubscribe();
   prv_unsubscribe_heart_rate();
 }

@@ -1,8 +1,9 @@
 // A host stand-in for the part of the Pebble SDK's pebble.h that the C under
 // test uses, so the host tests can build it: the standard headers pebble.h
 // brings in, and declarations of the calls it makes, which each driver
-// defines: persist storage for state.c (state-driver.c keeps it in memory)
-// and timers for the windows' discard-confirmation.c
+// defines: persist storage, wakeups, timers and the vibration motor for
+// state.c and rest-vibration.c (state-driver.c keeps them in memory), and
+// timers for the windows' discard-confirmation.c
 // (discard-confirmation-driver.c fires them when told a second has passed).
 // The tests put this directory on the include path.
 
@@ -14,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 typedef int32_t status_t;
 
@@ -26,9 +28,26 @@ int persist_read_data(const uint32_t key, void *buffer, const size_t buffer_size
 int persist_write_data(const uint32_t key, const void *data, const size_t size);
 status_t persist_delete(const uint32_t key);
 
+// Wakeups. wakeup_schedule returns the id, or a negative status when Pebble
+// refuses.
+#define E_RANGE (-8)
+typedef int32_t WakeupId;
+WakeupId wakeup_schedule(time_t timestamp, int32_t cookie, bool notify_if_missed);
+void wakeup_cancel(WakeupId wakeup_id);
+
+// What started the app.
+typedef enum {
+  APP_LAUNCH_USER = 1,
+  APP_LAUNCH_WAKEUP = 3,
+} AppLaunchReason;
+AppLaunchReason launch_reason(void);
+
+void vibes_double_pulse(void);
+
 // Logging: state.c logs a persist write that fails, which the driver's never
-// do.
+// do, and rest-vibration.c a wakeup Pebble refuses.
 #define APP_LOG_LEVEL_ERROR 1
+#define APP_LOG_LEVEL_WARNING 50
 #define APP_LOG(level, ...) ((void)(level))
 
 // Timers.

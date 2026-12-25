@@ -63,6 +63,21 @@ void workouts_text_format_last_set_short(
   snprintf(text, WORKOUTS_TEXT_LAST_SET_SHORT_SIZE, "last set %u short", reps_short % 100u);
 }
 
+void workouts_text_format_rest(char text[WORKOUTS_TEXT_REST_SIZE], const Rest *rest, uint32_t now) {
+  // The text holds three digits of minutes, and stops there.
+  static const uint32_t most_seconds = 999u * 60u + 59u;
+  uint32_t seconds_rested = rest_seconds_rested(rest, now);
+  uint32_t seconds_shown = seconds_rested < most_seconds ? seconds_rested : most_seconds;
+  snprintf(
+    text,
+    WORKOUTS_TEXT_REST_SIZE,
+    "%s %u:%02u",
+    rest_rested_enough(rest, now) ? "rested" : "rest",
+    (unsigned)(seconds_shown / 60u % 1000u),
+    (unsigned)(seconds_shown % 60u)
+  );
+}
+
 void workouts_text_format_sets_entered(
   char text[WORKOUTS_TEXT_SETS_ENTERED_SIZE],
   uint8_t entered_set_count,

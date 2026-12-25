@@ -1,5 +1,6 @@
 #pragma once
 
+#include "rest.h"
 #include "session-text.h"
 #include "session.h"
 #include "workouts.h"
@@ -50,6 +51,11 @@ void workouts_text_format_last_set_short(
   char text[WORKOUTS_TEXT_LAST_SET_SHORT_SIZE],
   uint8_t reps_short
 );
+
+// How long the lifter whose turn it is has rested at now, in minutes and
+// seconds, counting on once rested enough: "rest 1:42", "rested 3:00".
+#define WORKOUTS_TEXT_REST_SIZE sizeof("rested 999:59")
+void workouts_text_format_rest(char text[WORKOUTS_TEXT_REST_SIZE], const Rest *rest, uint32_t now);
 
 // What a lifter sitting out entered before: "2 of 5 sets entered".
 #define WORKOUTS_TEXT_SETS_ENTERED_SIZE sizeof("8 of 8 sets entered")

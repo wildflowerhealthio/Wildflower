@@ -27,6 +27,8 @@ beforeAll(() => {
     sources: [
       join(packageDir, 'test/state-driver.c'),
       join(packageDir, 'src/c/state.c'),
+      join(packageDir, 'src/c/rest-vibration.c'),
+      join(packageDir, 'src/c/rest.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/session-wire.c'),
@@ -52,6 +54,8 @@ const PERSIST_KEY_SESSION = 2
 const PERSIST_KEY_WORKOUTS_PROGRESS = 3
 const PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER = 4
 const PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER = 5
+/** state.h's key for the id of the rest vibration's wakeup. */
+const PERSIST_KEY_REST_WAKEUP = 6
 /** state.c's key for the id of the session the lifter refused for the workouts under way. */
 const PERSIST_KEY_REFUSED_SESSION_ID = 7
 /** The key an earlier build kept its table of weights under, as 40 bytes. */
@@ -260,25 +264,30 @@ describe('the workouts', () => {
       'changed',
       `sit-out 0 ${STARTED_AT + 180}`,
       'changed',
-      'take-back',
+      `take-back ${STARTED_AT + 200}`,
       'changed',
-      'take-back',
+      `take-back ${STARTED_AT + 210}`,
       'changed',
       `enter 6 ${STARTED_AT + 240}`,
       'changed',
     ])
 
+    // An entry that leaves a rest vibration ahead also writes its wakeup's
+    // id, after deleting the one before.
+    const firstLifter = PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER
+    const secondLifter = PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER
+    const wakeup = PERSIST_KEY_REST_WAKEUP
     expect(results.slice(3)).toEqual([
       'entered',
-      String(PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER),
+      String(firstLifter),
       'entered',
-      String(PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER),
+      `${secondLifter} ${wakeup}`,
       'sat-out',
-      String(PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER),
+      `${firstLifter} -${wakeup} ${wakeup}`,
       'taken-back',
-      String(PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER),
+      `${firstLifter} -${wakeup} ${wakeup}`,
       'taken-back',
-      String(PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER),
+      `${secondLifter} -${wakeup}`,
       'refused',
       '',
     ])
@@ -366,7 +375,7 @@ describe('the workouts', () => {
 
     expect(results.slice(7)).toEqual([
       'taken',
-      `-${PERSIST_KEY_WORKOUTS_PROGRESS} -${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} -${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${PERSIST_KEY_SESSION}`,
+      `-${PERSIST_KEY_REST_WAKEUP} -${PERSIST_KEY_WORKOUTS_PROGRESS} -${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} -${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${PERSIST_KEY_SESSION}`,
       expect.stringMatching(/^not-started 0 /),
       'none',
       'none',
@@ -536,7 +545,9 @@ describe('the workouts', () => {
     const finished = (results[5] ?? '').replace('underway', 'finished')
     expect(results.slice(6)).toEqual([
       'finished',
-      expect.stringMatching(new RegExp(`${PERSIST_KEY_WORKOUTS_PROGRESS}$`)),
+      expect.stringMatching(
+        new RegExp(`${PERSIST_KEY_WORKOUTS_PROGRESS} -${PERSIST_KEY_REST_WAKEUP}$`)
+      ),
       finished,
       held(SESSION),
       finished,

@@ -139,6 +139,15 @@ bool workouts_sit_out(const Session *session, Workouts *workouts, uint8_t lifter
 // false when nothing is entered.
 bool workouts_last_entry(const Session *session, const Workouts *workouts, Entry *entry);
 
+// When workouts_last_entry was entered, in seconds since the epoch: the
+// moment the turn became the one it is. Returns false when nothing is
+// entered.
+bool workouts_last_entered_at(
+  const Session *session,
+  const Workouts *workouts,
+  uint32_t *entered_at
+);
+
 // Takes workouts_last_entry back, as if it had not been entered: the turn
 // returns to where it was. Returns false, changing nothing, unless workouts
 // are under way with something entered.

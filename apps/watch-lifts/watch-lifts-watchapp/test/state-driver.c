@@ -1,12 +1,24 @@
-// Host-side driver for state.c, built and run by state.test.ts against the
-// pebble.h stand-in in pebble-stand-in/. Persist storage lives in memory for
-// the process, so one command line is one scenario: steps separated by ';',
+// Host-side driver for state.c and rest-vibration.c, built and run by
+// state.test.ts against the pebble.h stand-in in pebble-stand-in/. Persist
+// storage, the wakeup and the timer live in memory for the process, so one
+// command line is one scenario: steps separated by ';',
 // run in order, each printing one result, joined by "; ":
 //   load               ->  state_load, then what the watch holds: "none", or
 //                          "held" and s_session as its wire bytes
 //   restart            ->  s_has_session, s_session, s_workouts and the
-//                          waiting session scribbled over, then load, as the
-//                          app's next run
+//                          waiting session scribbled over and the timer gone,
+//                          then load, as the app's next run
+//   launch <user|wakeup> <now>  ->  rest_vibration_at_launch in an app that
+//                          was started that way: "vibrated" or "quiet"
+//   vibration-at       ->  rest_vibration_at of the session and workouts
+//                          held, or "none"
+//   rest-vibration     ->  the vibration scheduled: "timer <ms>" when a timer
+//                          is, "wakeup <at>" when a wakeup is, both
+//                          space-separated, or "none"
+//   fire-timer         ->  the timer's callback, as Pebble calls it when the
+//                          time is up: "vibrated" or "quiet"
+//   refuse-wakeups     ->  wakeup_schedule answers E_RANGE from here on:
+//                          "refusing"
 //   arrive <bytes>     ->  state_session_arrived with the session the wire
 //                          bytes decode to: "taken", "already-held", "asks"
 //                          or "waits"
@@ -24,7 +36,7 @@
 //   start <now>        ->  state_start_workouts: "started"
 //   enter <reps> <now>      ->  state_enter_set: "entered" or "refused"
 //   sit-out <lifter> <now>  ->  state_sit_out: "sat-out" or "refused"
-//   take-back          ->  state_take_back_last_entry: "taken-back" or
+//   take-back <now>    ->  state_take_back_last_entry: "taken-back" or
 //                          "refused"
 //   finish             ->  state_finish_workouts: "finished"
 //   finish-timed-out <now>  ->  state_finish_timed_out_workouts: "timed-out"
@@ -38,6 +50,8 @@
 #include <pebble.h>
 
 #include "driver-bytes.h"
+#include "../src/c/rest-vibration.h"
+#include "../src/c/rest.h"
 #include "../src/c/session-wire.h"
 #include "../src/c/state.h"
 #include "../src/c/workouts-persisted.h"
@@ -57,7 +71,7 @@ static PersistedValue s_persisted[MAX_PERSISTED];
 static int s_persisted_count;
 
 // What the changed step prints: each key written or deleted since the last.
-#define MAX_CHANGES 64
+#define MAX_CHANGES 512
 typedef struct {
   uint32_t key;
   bool deleted;
@@ -130,6 +144,112 @@ status_t persist_delete(const uint32_t key) {
   }
   prv_note_change(key, true);
   return 0;
+}
+
+// The wakeup stand-in: an app here schedules one at a time.
+static bool s_has_wakeup;
+static WakeupId s_wakeup_id;
+static time_t s_wakeup_at;
+static bool s_refuses_wakeups;
+
+WakeupId wakeup_schedule(time_t timestamp, int32_t cookie, bool notify_if_missed) {
+  (void)cookie;
+  (void)notify_if_missed;
+  if (s_refuses_wakeups) {
+    return E_RANGE;
+  }
+  if (s_has_wakeup) {
+    fprintf(stderr, "a second wakeup scheduled before the first was cancelled\n");
+    exit(1);
+  }
+  s_has_wakeup = true;
+  s_wakeup_at = timestamp;
+  return ++s_wakeup_id;
+}
+
+void wakeup_cancel(WakeupId wakeup_id) {
+  if (s_has_wakeup && wakeup_id == s_wakeup_id) {
+    s_has_wakeup = false;
+  }
+}
+
+static AppLaunchReason s_launch_reason = APP_LAUNCH_USER;
+
+AppLaunchReason launch_reason(void) {
+  return s_launch_reason;
+}
+
+// The timer stand-in: one at a time, never run by a clock; the fire-timer
+// step calls it.
+struct AppTimer {
+  uint32_t timeout_ms;
+  AppTimerCallback callback;
+  void *callback_data;
+};
+
+static AppTimer s_timer;
+static bool s_has_timer;
+
+AppTimer *app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void *callback_data) {
+  if (s_has_timer) {
+    fprintf(stderr, "a second timer registered before the first was cancelled\n");
+    exit(1);
+  }
+  s_timer = (AppTimer){
+    .timeout_ms = timeout_ms,
+    .callback = callback,
+    .callback_data = callback_data,
+  };
+  s_has_timer = true;
+  return &s_timer;
+}
+
+void app_timer_cancel(AppTimer *timer_handle) {
+  (void)timer_handle;
+  s_has_timer = false;
+}
+
+static int s_vibration_count;
+
+void vibes_double_pulse(void) {
+  s_vibration_count++;
+}
+
+// Whether the watch has vibrated since it had vibrated vibration_count_before times.
+static void prv_print_whether_vibrated(int vibration_count_before) {
+  printf(s_vibration_count > vibration_count_before ? "vibrated" : "quiet");
+}
+
+static void prv_launch(char *args) {
+  s_launch_reason = strncmp(args, "wakeup ", 7) == 0 ? APP_LAUNCH_WAKEUP : APP_LAUNCH_USER;
+  uint32_t now = (uint32_t)strtoul(strchr(args, ' ') + 1, NULL, 10);
+  int vibration_count_before = s_vibration_count;
+  rest_vibration_at_launch(&s_session, &s_workouts, now);
+  prv_print_whether_vibrated(vibration_count_before);
+}
+
+static void prv_fire_timer(void) {
+  if (!s_has_timer) {
+    fprintf(stderr, "no timer to fire\n");
+    exit(1);
+  }
+  // Pebble forgets a timer as it calls it.
+  s_has_timer = false;
+  int vibration_count_before = s_vibration_count;
+  s_timer.callback(s_timer.callback_data);
+  prv_print_whether_vibrated(vibration_count_before);
+}
+
+static void prv_print_rest_vibration(void) {
+  if (s_has_timer) {
+    printf("timer %lu", (unsigned long)s_timer.timeout_ms);
+  }
+  if (s_has_wakeup) {
+    printf("%swakeup %lu", s_has_timer ? " " : "", (unsigned long)s_wakeup_at);
+  }
+  if (!s_has_timer && !s_has_wakeup) {
+    printf("none");
+  }
 }
 
 static void prv_print_session(void) {
@@ -239,6 +359,7 @@ static void prv_step(char *step) {
     memset(&s_waiting_session, 0x55, sizeof(s_waiting_session));
     s_has_waiting_session = true;
     s_has_session = true;
+    s_has_timer = false;
     state_load();
     prv_print_session();
   } else if (strncmp(step, "arrive ", 7) == 0) {
@@ -277,8 +398,25 @@ static void prv_step(char *step) {
     prv_enter(step + 6);
   } else if (strncmp(step, "sit-out ", 8) == 0) {
     prv_sit_out(step + 8);
-  } else if (strcmp(step, "take-back") == 0) {
-    printf(state_take_back_last_entry() ? "taken-back" : "refused");
+  } else if (strncmp(step, "take-back ", 10) == 0) {
+    uint32_t now = (uint32_t)strtoul(step + 10, NULL, 10);
+    printf(state_take_back_last_entry(now) ? "taken-back" : "refused");
+  } else if (strncmp(step, "launch ", 7) == 0) {
+    prv_launch(step + 7);
+  } else if (strcmp(step, "vibration-at") == 0) {
+    uint32_t at;
+    if (rest_vibration_at(&s_session, &s_workouts, &at)) {
+      printf("%lu", (unsigned long)at);
+    } else {
+      printf("none");
+    }
+  } else if (strcmp(step, "rest-vibration") == 0) {
+    prv_print_rest_vibration();
+  } else if (strcmp(step, "fire-timer") == 0) {
+    prv_fire_timer();
+  } else if (strcmp(step, "refuse-wakeups") == 0) {
+    s_refuses_wakeups = true;
+    printf("refusing");
   } else if (strcmp(step, "finish") == 0) {
     state_finish_workouts();
     printf("finished");

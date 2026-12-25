@@ -5,8 +5,10 @@
 #include "finish-window.h"
 #include "menu-window.h"
 #include "phase-window.h"
+#include "../rest.h"
 #include "../session-text.h"
 #include "../state.h"
+#include "../ticks.h"
 #include "../ui-constants.h"
 #include "../views/stats-bar-layer.h"
 #include "../views/text-line.h"
@@ -17,6 +19,10 @@
 #define MARGIN_ABOVE_STATS_BAR 3
 // The rule between two lifters' halves.
 #define RULE_BETWEEN_HALVES 2
+// Between the words of a rest long enough and the edges of their box: at the
+// sides, and above and below their capitals.
+#define REST_BOX_SIDE_PADDING 4
+#define REST_BOX_CAP_PADDING 3
 
 // Kept as the window's user data, since window handlers receive only the
 // Window.
@@ -152,11 +158,56 @@ static uint8_t prv_last_set_reps_short(uint8_t exercise, uint8_t lifter) {
   return (uint8_t)(prv_planned(exercise, lifter)->reps - last_reps);
 }
 
+// The rest of the lifter whose turn it is, at the right of line: how long,
+// counting up, and once rested enough boxed in the half's colours reversed,
+// so the change reads from across the rack. Returns the width it took, 0
+// when there is no rest.
+static int prv_draw_rest(GContext *ctx, GRect line, const HalfLayout *layout) {
+  Rest rest;
+  if (!rest_before_turn(&s_session, &s_workouts, &rest)) {
+    return 0;
+  }
+  uint32_t now = (uint32_t)time(NULL);
+  char rest_text[WORKOUTS_TEXT_REST_SIZE];
+  workouts_text_format_rest(rest_text, &rest, now);
+  if (!rest_rested_enough(&rest, now)) {
+    text_line_draw(
+      ctx,
+      rest_text,
+      layout->words_font_key,
+      line,
+      GTextAlignmentRight,
+      TURN_TEXT_COLOR
+    );
+    return text_line_width(rest_text, layout->words_font_key);
+  }
+  int width = text_line_width(rest_text, layout->words_bold_font_key);
+  GRect text_line = line;
+  text_line.size.w -= REST_BOX_SIDE_PADDING;
+  GRect box = GRect(
+    line.origin.x + line.size.w - width - 2 * REST_BOX_SIDE_PADDING,
+    line.origin.y - REST_BOX_CAP_PADDING,
+    width + 2 * REST_BOX_SIDE_PADDING,
+    text_line_cap_height(layout->words_bold_font_key) + 2 * REST_BOX_CAP_PADDING
+  );
+  graphics_context_set_fill_color(ctx, TURN_TEXT_COLOR);
+  graphics_fill_rect(ctx, box, 3, GCornersAll);
+  text_line_draw(
+    ctx,
+    rest_text,
+    layout->words_bold_font_key,
+    text_line,
+    GTextAlignmentRight,
+    TURN_FILL_COLOR
+  );
+  return box.size.w;
+}
+
 // The bottom line of a lifter with sets left. Left: what goes on each end of
 // the bar, or while the reps to enter are fewer than asked for, how many of
-// how many. Right, for the lifter whose turn it is not: how far their last
-// set fell short, or that theirs is the bar to load next. The right of the
-// turn's own line is the rest's (#1902).
+// how many. Right, for the lifter whose turn it is: their rest. For the
+// other: how far their last set fell short, or that theirs is the bar to
+// load next.
 static void prv_draw_bottom_line(
   GContext *ctx,
   GRect line,
@@ -183,8 +234,9 @@ static void prv_draw_bottom_line(
   text_line_draw(ctx, note, layout->words_font_key, line, GTextAlignmentRight, color);
 
   GRect left = line;
-  int note_width = text_line_width(note, layout->words_font_key);
-  left.size.w -= note_width > 0 ? note_width + side_margin : 0;
+  int right_width =
+    is_turn ? prv_draw_rest(ctx, line, layout) : text_line_width(note, layout->words_font_key);
+  left.size.w -= right_width > 0 ? right_width + side_margin : 0;
   if (is_turn && exercise_window->reps_to_enter < planned->reps) {
     char reps_of_asked_for[WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE];
     workouts_text_format_reps_of_asked_for(
@@ -371,6 +423,21 @@ static void prv_update_halves_layer(Layer *layer, GContext *ctx) {
   );
 }
 
+static void prv_on_second(void *context) {
+  ExerciseWindow *exercise_window = window_get_user_data(context);
+  layer_mark_dirty(exercise_window->halves_layer);
+}
+
+// The screen changes every second only while it shows a rest counting.
+static void prv_watch_seconds_of_rest(Window *window) {
+  Rest rest;
+  if (rest_before_turn(&s_session, &s_workouts, &rest)) {
+    ticks_watch_seconds(prv_on_second, window);
+  } else {
+    ticks_stop_watching_seconds();
+  }
+}
+
 static bool prv_is_same_turn(const Turn *one, const Turn *other) {
   return one->exercise == other->exercise && one->lifter == other->lifter && one->set == other->set;
 }
@@ -391,6 +458,7 @@ static void prv_reload(Window *window) {
     has_turn ? s_session.exercises[turn.exercise].name : "Workout"
   );
   layer_mark_dirty(exercise_window->halves_layer);
+  prv_watch_seconds_of_rest(window);
 }
 
 static void prv_on_select_click(ClickRecognizerRef recognizer, void *context) {
@@ -477,6 +545,11 @@ static void prv_window_appear(Window *window) {
   prv_reload(window);
 }
 
+// Under another window, or with the app left, nothing counts on the screen.
+static void prv_window_disappear(Window *window) {
+  ticks_stop_watching_seconds();
+}
+
 static void prv_window_unload(Window *window) {
   ExerciseWindow *exercise_window = window_get_user_data(window);
   appear_guard_stop(&exercise_window->appear_guard);
@@ -500,6 +573,7 @@ Window *exercise_window_push(void) {
     (WindowHandlers){
       .load = prv_window_load,
       .appear = prv_window_appear,
+      .disappear = prv_window_disappear,
       .unload = prv_window_unload,
     }
   );

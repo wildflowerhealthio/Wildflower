@@ -6,6 +6,14 @@
 #include "session.h"
 #include "workouts.h"
 
+// A persist key beside state.c's, which lists them all.
+enum {
+  // The WakeupId of the rest vibration scheduled (rest-vibration.c), so any
+  // change to the workouts, in this run or a later one, can cancel it. Absent
+  // when none is.
+  PersistKeyRestWakeup = 6,
+};
+
 // Whether the watch holds a session: the phone has sent one this build
 // decodes, now or in an earlier run.
 extern bool s_has_session;
@@ -65,10 +73,12 @@ void state_refuse_waiting_session(void);
 // Each of these does to s_workouts what the workouts_* function it is named
 // for does, and persists what that changed: an entry writes the one lifter's
 // workout it is in. The ones returning bool return what that function does.
+// Each also leaves the rest vibration scheduled that the workouts now give
+// (rest-vibration.h), as every other change to s_workouts here does.
 void state_start_workouts(uint32_t now);
 bool state_enter_set(uint8_t reps, uint32_t now);
 bool state_sit_out(uint8_t lifter, uint32_t now);
-bool state_take_back_last_entry(void);
+bool state_take_back_last_entry(uint32_t now);
 // With no set entered there are no workouts to keep, and a waiting session is
 // taken.
 void state_finish_workouts(void);
@@ -78,19 +88,8 @@ void state_finish_workouts(void);
 bool state_finish_timed_out_workouts(uint32_t now);
 
 // SKETCH (docs/Watch Session Explanation.md): what this header gains with the
-// rest vibration (#1902) and the finished workouts sent to the phone (#1903).
-// Declarations only; nothing defines them yet.
-
-// A persist key beside state.c's.
-enum {
-  // The WakeupId of the rest vibration scheduled, so any change to the
-  // workouts, in this run or the next, can cancel it.
-  PersistKeyRestWakeup = 6,
-};
-
-// Every change to s_workouts (a set entered, a sit-out, an entry taken back,
-// start, finish, a time-out, a session replaced) also cancels the rest wakeup
-// and schedules the one rest_vibration_at now gives, if any.
+// finished workouts sent to the phone (#1903). Declarations only; nothing
+// defines them yet.
 
 // Finished workouts that are all with the phone no longer hold a session
 // back: SessionTaken then also covers them, and only finished workouts the

@@ -1,5 +1,6 @@
 #include <pebble.h>
 
+#include "rest-vibration.h"
 #include "session-wire.h"
 #include "state.h"
 #include "workouts-persisted.h"
@@ -19,7 +20,7 @@ enum {
   // entry changes.
   PersistKeyWorkoutOfFirstLifter = 4,
   PersistKeyWorkoutOfSecondLifter = 5,
-  // 6 is the rest wakeup's (state.h).
+  // 6 is PersistKeyRestWakeup (state.h).
   // The SESSION_ID_SIZE id of the session the lifter refused for the workouts
   // under way. Absent when none is refused.
   PersistKeyRefusedSessionId = 7,
@@ -114,10 +115,11 @@ static void prv_persist_workout(uint8_t lifter) {
   prv_persist(PersistKeyWorkoutOfFirstLifter + lifter, bytes, sizeof(bytes));
 }
 
-// Workouts not started are not persisted, and no session is refused for
-// them.
+// Workouts not started are not persisted, no session is refused for them,
+// and nobody is resting.
 static void prv_reset_workouts(void) {
   workouts_reset(&s_workouts);
+  rest_vibration_cancel();
   s_has_refused_session_id = false;
   persist_delete(PersistKeyWorkoutsProgress);
   persist_delete(PersistKeyWorkoutOfFirstLifter);
@@ -181,6 +183,7 @@ void state_start_workouts(uint32_t now) {
     prv_persist_workout(lifter);
   }
   prv_persist_progress();
+  rest_vibration_schedule(&s_session, &s_workouts, now);
 }
 
 bool state_enter_set(uint8_t reps, uint32_t now) {
@@ -192,6 +195,7 @@ bool state_enter_set(uint8_t reps, uint32_t now) {
     return false;
   }
   prv_persist_workout(turn.lifter);
+  rest_vibration_schedule(&s_session, &s_workouts, now);
   return true;
 }
 
@@ -200,10 +204,11 @@ bool state_sit_out(uint8_t lifter, uint32_t now) {
     return false;
   }
   prv_persist_workout(lifter);
+  rest_vibration_schedule(&s_session, &s_workouts, now);
   return true;
 }
 
-bool state_take_back_last_entry(void) {
+bool state_take_back_last_entry(uint32_t now) {
   Entry entry;
   if (
     !workouts_last_entry(&s_session, &s_workouts, &entry) ||
@@ -212,6 +217,7 @@ bool state_take_back_last_entry(void) {
     return false;
   }
   prv_persist_workout(entry.lifter);
+  rest_vibration_schedule(&s_session, &s_workouts, now);
   return true;
 }
 
@@ -222,6 +228,7 @@ void state_finish_workouts(void) {
   workouts_finish(&s_workouts);
   if (s_workouts.phase == WorkoutsFinished) {
     prv_persist_progress();
+    rest_vibration_cancel();
   } else if (s_has_waiting_session) {
     prv_replace_session(&s_waiting_session);
   } else {
