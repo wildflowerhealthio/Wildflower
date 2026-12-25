@@ -347,10 +347,12 @@ const endOf = (workoutProcedure: Type): Option.Option<DateTime.Utc> =>
 const trainingPlanDefinitionUrlOf = (workoutProcedure: Type): string =>
   workoutProcedure.instantiatesCanonical[0]
 
-/** The ids of the `ServiceRequest`s the workout carries out, in its `basedOn` order. */
+/** The ids of the `ServiceRequest`s the workout carries out, each once, in its `basedOn` order. */
 const serviceRequestIdsOf = (workoutProcedure: Type): Arr.NonEmptyReadonlyArray<string> =>
-  Arr.map(workoutProcedure.basedOn, (reference) =>
-    guaranteed(IdentifierAndReference.referencedIdOf(reference, 'ServiceRequest'))
+  Arr.dedupe(
+    Arr.map(workoutProcedure.basedOn, (reference) =>
+      guaranteed(IdentifierAndReference.referencedIdOf(reference, 'ServiceRequest'))
+    )
   )
 
 /** Whether the workout is done — the only kind progression judges. */

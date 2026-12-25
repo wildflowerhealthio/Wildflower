@@ -5,13 +5,12 @@ import {
   type TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
 import {
-  plannedWorkoutIdentityOf,
-  PlannedWorkoutView,
+  plannedWorkoutKeyOf,
   SubmittedWorkoutView,
   type WorkoutSubmission,
 } from '@wildflowerhealthio/strength-react'
 import { Array as Arr, Either, Option, pipe } from 'effect'
-import { type JSX, useMemo, useState } from 'react'
+import { type JSX, useEffect, useMemo, useState } from 'react'
 
 import type { TrainingRecord } from '@wildflowerhealthio/strength-record'
 import { now } from '../../../../clock.ts'
@@ -23,12 +22,14 @@ import {
   useStrengthWriting,
 } from '../../../../session/use-strength-write.ts'
 import { StartProgram } from '../../../../start-program/start-program.tsx'
+import { DraftedWorkoutView } from './-drafted-workout-view.tsx'
 import { useLoadChange } from './-use-load-change.ts'
 import {
-  readWorkoutDraft,
+  localStorageKeys,
+  removePastWorkoutDrafts,
   removeWorkoutDraft,
   runOnLocalStorage,
-  writeWorkoutDraft,
+  workoutDraftKeyOf,
 } from './-workout-draft.ts'
 import styles from './-workout-due.module.css'
 
@@ -43,6 +44,12 @@ interface WorkoutAttempt {
   readonly mintId: (idToMint: PlannedWorkout.IdToMint) => string
   /** A write of it got no answer, so it may be on the record: only a write under its ids is safe now. */
   readonly mayAlreadyBeSaved: boolean
+}
+
+/** A submitted workout to write, and where its draft is kept, which goes once it is written. */
+interface WorkoutToWrite {
+  readonly submittedWorkout: PlannedWorkout.Submitted
+  readonly workoutDraftKey: string
 }
 
 /** Props for {@link WorkoutDue}. */
@@ -62,7 +69,7 @@ type PlannedWorkoutDue = Either.Either<
 
 /**
  * The workout due: `PlannedWorkout.make` over the current program, shown by
- * `PlannedWorkoutView`; a submission goes through `PlannedWorkout.submit` and
+ * `DraftedWorkoutView`; a submission goes through `PlannedWorkout.submit` and
  * everything it returns is written as one transaction, then shown by
  * `SubmittedWorkoutView` until the lifter moves on.
  *
@@ -79,10 +86,10 @@ type PlannedWorkoutDue = Either.Either<
  * attempt is fixed once its write starts, so a submission
  * `PlannedWorkout.submit` refuses leaves the sets open to change.
  *
- * The sets entered so far and the workout's start are kept on this device as
- * the lifter's draft (`-workout-draft.ts`) with every set entered or put right, resumed when Today
- * opens on the same planned workout (`PlannedWorkoutIdentity`, so across a change of weight) within 12 hours of its start, and removed once its write succeeds,
- * whether or not Today is still open.
+ * The sets entered so far are kept on this device as the lifter's draft
+ * ({@link DraftedWorkoutView}), and removed once the workout's write
+ * succeeds, whether or not Today is still open. Opening Today also removes
+ * every lifter's draft whose workout is no longer under way.
  *
  * "Change weight" on an exercise goes through {@link useLoadChange}. A change
  * pins the planned workout shown the same way until a record read after its
@@ -102,12 +109,15 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
   const workoutWrite = useStrengthTransactionWrite(
     session,
     'workout',
-    (submittedWorkout: PlannedWorkout.Submitted) =>
+    ({ submittedWorkout }: WorkoutToWrite) =>
       Promise.resolve(PlannedWorkout.resourcesToWriteOf(submittedWorkout)),
-    () => {
-      runOnLocalStorage(removeWorkoutDraft(session.patientId))
+    ({ workoutDraftKey }) => {
+      runOnLocalStorage(removeWorkoutDraft(workoutDraftKey))
     }
   )
+  useEffect(() => {
+    runOnLocalStorage(removePastWorkoutDrafts({ storedKeys: localStorageKeys(), now: now() }))
+  }, [])
   const writing = useStrengthWriting(session)
   const [workoutAttempt, setWorkoutAttempt] = useState<Option.Option<WorkoutAttempt>>(Option.none())
   const [submitRefusal, setSubmitRefusal] = useState<unknown>(null)
@@ -124,39 +134,15 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
     [current]
   )
   const loadChange = useLoadChange({ session, trainingRecord })
-  // The planned workout itself, not a fresh `Option` each render, so the draft below is read only when it changes.
-  const pinnedPlannedWorkout = Option.getOrNull(loadChange.pinnedPlannedWorkout)
   // A submission under way keeps showing the planned workout it submitted,
   // and a change of load the one it was made on.
-  const shownPlannedWorkout = useMemo(
-    () =>
-      pipe(
-        Option.map(workoutAttempt, (attempt) => attempt.plannedWorkout),
-        Option.orElse(() => Option.fromNullable(pinnedPlannedWorkout)),
-        Option.match({
-          onNone: () => plannedWorkout,
-          onSome: (pinned) => Option.some<PlannedWorkoutDue>(Either.right(pinned)),
-        })
-      ),
-    [plannedWorkout, workoutAttempt, pinnedPlannedWorkout]
-  )
-  // Read once per planned workout shown: the form takes it only as it opens.
-  const resumedEntry = useMemo(
-    () =>
-      pipe(
-        shownPlannedWorkout,
-        Option.flatMap(Either.getRight),
-        Option.flatMap((shown) =>
-          runOnLocalStorage(
-            readWorkoutDraft({
-              patientId: session.patientId,
-              plannedWorkoutIdentity: plannedWorkoutIdentityOf(shown),
-              now: now(),
-            })
-          )
-        )
-      ),
-    [session.patientId, shownPlannedWorkout]
+  const shownPlannedWorkout = pipe(
+    Option.map(workoutAttempt, (attempt) => attempt.plannedWorkout),
+    Option.orElse(() => loadChange.pinnedPlannedWorkout),
+    Option.match({
+      onNone: () => plannedWorkout,
+      onSome: (pinned) => Option.some<PlannedWorkoutDue>(Either.right(pinned)),
+    })
   )
 
   if (Option.isSome(submitted)) {
@@ -176,6 +162,12 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
     )
   }
 
+  const draftKeyOf = (draftedWorkout: PlannedWorkout.Type): string =>
+    workoutDraftKeyOf({
+      patientId: session.patientId,
+      plannedWorkoutKey: plannedWorkoutKeyOf(draftedWorkout),
+    })
+
   const submit = (attempt: WorkoutAttempt): void => {
     const {
       workoutSubmission: { setRepsByExerciseId, start, end },
@@ -194,19 +186,25 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
         onRight: (submittedWorkout) => {
           setSubmitRefusal(null)
           setWorkoutAttempt(Option.some(attempt))
-          workoutWrite.mutate(submittedWorkout, {
-            onSuccess: () => {
-              setWorkoutAttempt(Option.none())
-              setSubmitted(Option.some(submittedWorkout))
+          workoutWrite.mutate(
+            {
+              submittedWorkout,
+              workoutDraftKey: draftKeyOf(attempt.plannedWorkout),
             },
-            onError: (writeError) => {
-              setWorkoutAttempt(
-                attempt.mayAlreadyBeSaved || mayHaveBeenWritten(writeError)
-                  ? Option.some({ ...attempt, mayAlreadyBeSaved: true })
-                  : Option.none()
-              )
-            },
-          })
+            {
+              onSuccess: () => {
+                setWorkoutAttempt(Option.none())
+                setSubmitted(Option.some(submittedWorkout))
+              },
+              onError: (writeError) => {
+                setWorkoutAttempt(
+                  attempt.mayAlreadyBeSaved || mayHaveBeenWritten(writeError)
+                    ? Option.some({ ...attempt, mayAlreadyBeSaved: true })
+                    : Option.none()
+                )
+              },
+            }
+          )
         },
       }
     )
@@ -228,19 +226,15 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
       </>
     )
   }
+  const workoutDraftKey = draftKeyOf(shownPlannedWorkoutDue.right)
+  // The read after a failed submission may plan the next workout, which it says nothing about.
+  const submitWriteError =
+    workoutWrite.variables?.workoutDraftKey === workoutDraftKey ? workoutWrite.error : null
   return (
-    <PlannedWorkoutView
+    <DraftedWorkoutView
+      key={workoutDraftKey}
+      workoutDraftKey={workoutDraftKey}
       plannedWorkout={shownPlannedWorkoutDue.right}
-      resumedEntry={resumedEntry}
-      onEntryChange={(workoutEntry) => {
-        runOnLocalStorage(
-          writeWorkoutDraft({
-            patientId: session.patientId,
-            plannedWorkoutIdentity: plannedWorkoutIdentityOf(shownPlannedWorkoutDue.right),
-            workoutEntry,
-          })
-        )
-      }}
       now={now}
       onSubmit={(workoutSubmission) => {
         submit(
@@ -266,7 +260,7 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
       submitting={workoutWrite.isPending}
       setsFixed={Option.isSome(workoutAttempt) && !writing}
       unwrittenLoadChange={Option.filter(loadChange.unwritten, () => !writing)}
-      error={submitRefusal ?? workoutWrite.error ?? loadChange.error}
+      error={submitRefusal ?? submitWriteError ?? loadChange.error}
     />
   )
 }

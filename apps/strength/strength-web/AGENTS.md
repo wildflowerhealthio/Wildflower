@@ -29,8 +29,8 @@ screen or concern:
   (`NoPatientCard`) saying when the server has none; `-lifter-tab.tsx`'s `LifterTab` is the
   lifter's training record read, under Today and Plan. Each tab is a folder
   under it, `today/`, `plan/`, `workouts/`: its `route.tsx`, the
-  `-`-prefixed files only it uses (Today's `-workout-due.tsx`, the draft it keeps,
-  `-workout-draft.ts`, and `-use-load-change.ts`, the write behind "Change
+  `-`-prefixed files only it uses (Today's `-workout-due.tsx`, the entry view that
+  keeps a draft, `-drafted-workout-view.tsx`, the draft, `-workout-draft.ts`, and `-use-load-change.ts`, the write behind "Change
   weight"; Plan's `-plan-editor.tsx`),
   and its `-route.test.tsx`. `-workouts-list.tsx` is the workouts read both
   the Workouts tab and `/workouts` show; Workouts' `-lifter-workouts.tsx`
@@ -141,18 +141,23 @@ they cover.
   write any of the three as a batch: a part-landed one reads as a valid record
   that plans the wrong workout. The two actions sit on the latest workout of a lifter's Workouts
   tab only; whether it can still be changed is core's to say.
-- **A workout being entered is kept on the device.** Today keeps one
-  draft per lifter in `localStorage` (`-workout-draft.ts`, through
-  `@effect/platform`'s `KeyValueStore`), decoded through its `Schema` on
-  every read and resumed only for the planned workout it was entered for
-  (`strength-react`'s `PlannedWorkoutIdentity`, the form's own: the plan url,
-  the day and the latest completed workout, so a workout at held loads is
-  another one and a weight changed by hand is not; its sets are kept by
-  `ExerciseRequest`, so the changed lift's are let go) and within 12 hours of its start
-  (`WORKOUT_DRAFT_RESUMABLE_FOR`, read against the `now` it is passed); it is removed once the workout's write succeeds, by the
-  write's own `onWritten` (`useStrengthTransactionWrite`), which runs even after Today
-  unmounts. Storage refused never
-  breaks the page. The lifter's record itself is never kept there.
+- **A workout being entered is kept on the device.** Today keeps a draft per
+  lifter and planned workout in `localStorage` (`-workout-draft.ts`, through
+  `@effect/platform`'s `KeyValueStore`), decoded through its `Schema` on every
+  read, under a key naming the lifter and `strength-react`'s
+  `plannedWorkoutKeyOf` (the plan url, the day and the latest completed
+  workout, so a workout at held loads is another one and a weight changed by
+  hand is not; its sets are kept by `ExerciseRequest`, so the changed lift's
+  are let go). It is resumed within 12 hours of its start
+  (`WORKOUT_UNDER_WAY_FOR`, read against the `now` it is passed), and removed
+  once the workout's write succeeds, by the write's own `onWritten`
+  (`useStrengthTransactionWrite`), which runs even after Today unmounts. Past
+  drafts, every lifter's, go as Today opens (`removePastWorkoutDrafts`).
+  `DraftedWorkoutView` holds the entry `PlannedWorkoutView` shows: past the 12
+  hours it takes no more sets, and a workout then submitted ends when a set
+  was last entered, so none is ever written spanning days.
+  Storage refused never breaks the page. The lifter's
+  record itself is never kept there.
 - **Set ids sort in set order.** `exerciseSetObservationIdOf` zero-pads the
   set index and keeps the id within FHIR's grammar; change it only with its
   property tests.
@@ -191,14 +196,12 @@ they cover.
   and Back through the picker. `RouteTabs`'s browser APIs are stubbed with `react-tundraish`'s
   `stubRouteTabsBrowserApis`.
 - `routes/patients/$patientId/today/-workout-draft.test.ts` — property
-  tests: a draft reads back for the planned workout it was written for, is
-  removed for any other, past 12 hours from its start, or when it does not
-  decode, an entry with no set
-  entered is not kept, one lifter's removal leaves another's, and a store
-  refusing every call reads as no draft without failing; and examples that
-  a draft in the shape kept before sets were kept by request is dropped, a
-  weight changed by hand is the same planned workout and a workout logged at
-  held loads another.
+  tests: a draft reads back up to 12 hours from its start, and a read removes
+  nothing; a draft is written over or removed for no other lifter or planned
+  workout; one that does not decode reads as none; past drafts are removed,
+  whoever's, and no key but a draft's; and a store refusing every call reads
+  as no draft without failing. A page left open
+  overnight is driven in Today's `-route.test.tsx`.
 - `ids/*.test.ts` — property tests: set ids are FHIR ids and sort in set
   order, long exercise ids stay apart, and a minter names one resource with
   one id on every call.

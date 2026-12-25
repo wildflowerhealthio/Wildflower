@@ -19,8 +19,10 @@ import {
   startedLifterRecord,
 } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, DateTime, FastCheck as fc, Option } from 'effect'
+import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import { plannedWorkoutKeyOf } from './planned-workout-key.ts'
 import {
   PlannedWorkoutView,
   type PlannedWorkoutViewProps,
@@ -55,7 +57,7 @@ afterEach(() => {
 
 describe('PlannedWorkoutView', () => {
   it('should show workout A with its lifts, loads and sets × reps when nothing is done yet', () => {
-    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps()} />)
 
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Workout A')
     expect(exerciseHeadings()).toEqual(['Squat', 'Bench Press', 'Barbell Row'])
@@ -66,7 +68,7 @@ describe('PlannedWorkoutView', () => {
     const lifterRecord = afterWorkout({ lifterRecord: strongLifts, setRepsByExerciseId: {} })
 
     render(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...plannedWorkoutProps({ plannedWorkout: plannedWorkoutOf(lifterRecord) })}
       />
     )
@@ -77,7 +79,7 @@ describe('PlannedWorkoutView', () => {
   })
 
   it('should start every set not done, and submit nothing until a set is entered', () => {
-    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps()} />)
 
     expect(
       within(setGroup('Squat'))
@@ -95,7 +97,7 @@ describe('PlannedWorkoutView', () => {
 
   it("should enter the reps asked for in one tap, and open a done set's choices on the next", async () => {
     const user = userEvent.setup()
-    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps()} />)
     const setButton = screen.getByRole('button', { name: 'Squat set 2: not done' })
 
     await user.click(setButton)
@@ -130,7 +132,7 @@ describe('PlannedWorkoutView', () => {
 
   it('should put a done set right in two taps: its button, then the reps or "Not done"', async () => {
     const user = userEvent.setup()
-    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps()} />)
     const setButton = screen.getByRole('button', { name: 'Squat set 2: not done' })
     await user.click(setButton)
 
@@ -159,7 +161,7 @@ describe('PlannedWorkoutView', () => {
 
   it('should add the next five counts on "More", from the keyboard too, and enter one of them', async () => {
     const user = userEvent.setup()
-    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps()} />)
     await tapSets('Squat', 1)
     await user.click(screen.getByRole('button', { name: 'Squat set 1: 5 of 5 reps' }))
 
@@ -184,7 +186,7 @@ describe('PlannedWorkoutView', () => {
 
   it("should open each set's row to its own reps, whatever another's was opened to", async () => {
     const user = userEvent.setup()
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ resumedEntry: squatEntryOf([8, 5]) })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ entry: squatEntryOf([8, 5]) })} />)
 
     await user.click(screen.getByRole('button', { name: 'Squat set 1: 8 reps, 5 asked for' }))
     expect(countsShown()).toEqual(countsUpTo(8))
@@ -198,7 +200,7 @@ describe('PlannedWorkoutView', () => {
 
   it('should add counts up to 99 and then offer no more, with focus still in the row', async () => {
     const user = userEvent.setup()
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ resumedEntry: squatEntryOf([97]) })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ entry: squatEntryOf([97]) })} />)
     await user.click(screen.getByRole('button', { name: 'Squat set 1: 97 reps, 5 asked for' }))
 
     await user.click(screen.getByRole('button', { name: 'More: up to 99 reps' }))
@@ -210,7 +212,7 @@ describe('PlannedWorkoutView', () => {
 
   it('should mark the next set to do: the first set not done of the first exercise with one', async () => {
     const user = userEvent.setup()
-    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps()} />)
     expect(nextSetLabels()).toEqual(['Squat set 1: not done'])
 
     await tapSets('Squat', 5)
@@ -233,7 +235,7 @@ describe('PlannedWorkoutView', () => {
       .fn<() => DateTime.Utc>()
       .mockReturnValueOnce(firstSetAt)
       .mockReturnValueOnce(submittedAt)
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ onSubmit, now })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ onSubmit, now })} />)
     await tapSets('Squat', 5)
     await chooseSetReps('Squat', 4, '3')
     await tapSets('Bench Press', 5)
@@ -265,7 +267,7 @@ describe('PlannedWorkoutView', () => {
       .fn<() => DateTime.Utc>()
       .mockReturnValueOnce(firstSetAt)
       .mockReturnValueOnce(submittedAt)
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ onSubmit, now })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ onSubmit, now })} />)
     await tapSets('Squat', 5)
     await chooseSetReps('Squat', 4, '3')
     await tapSets('Bench Press', 2)
@@ -298,7 +300,7 @@ describe('PlannedWorkoutView', () => {
     // Arrange
     const user = userEvent.setup()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ onSubmit })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ onSubmit })} />)
     await tapSets('Squat', 5)
     await tapSets('Bench Press', 5)
     await tapSets('Barbell Row', 4)
@@ -327,7 +329,7 @@ describe('PlannedWorkoutView', () => {
 
   it('should count a set made "Not done" from its reps row as not entered, and one chosen at 0 as entered', async () => {
     const user = userEvent.setup()
-    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps()} />)
     await tapSets('Squat', 5)
     await tapSets('Bench Press', 5)
     await tapSets('Barbell Row', 5)
@@ -347,7 +349,7 @@ describe('PlannedWorkoutView', () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
     render(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...plannedWorkoutProps({ plannedWorkout: plannedWorkoutOf(squatAt(135)), onSubmit })}
       />
     )
@@ -388,7 +390,7 @@ describe('PlannedWorkoutView', () => {
     const lifterRecord = afterWorkout({ lifterRecord: squatAt(135), setRepsByExerciseId: {} })
 
     render(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...plannedWorkoutProps({ plannedWorkout: plannedWorkoutOf(lifterRecord) })}
       />
     )
@@ -403,10 +405,10 @@ describe('PlannedWorkoutView', () => {
   it('should follow a changed weight with the plates and an open warm-up', async () => {
     const user = userEvent.setup()
     const props = plannedWorkoutProps({ plannedWorkout: plannedWorkoutOf(squatAt(135)) })
-    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    const { rerender } = render(<EnteredWorkoutView {...props} />)
     await user.click(screen.getByLabelText('Squat warm-up'))
 
-    rerender(<PlannedWorkoutView {...props} plannedWorkout={plannedWorkoutOf(squatAt(65))} />)
+    rerender(<EnteredWorkoutView {...props} plannedWorkout={plannedWorkoutOf(squatAt(65))} />)
 
     expect(exerciseCard('Squat').textContent).toContain('65 lb · 5×510 a side')
     expect(warmUp('Squat')).toHaveProperty('open', true)
@@ -429,7 +431,7 @@ describe('PlannedWorkoutView', () => {
     })
 
     render(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...plannedWorkoutProps({ plannedWorkout: plannedWorkoutOf(lifterRecord) })}
       />
     )
@@ -442,10 +444,10 @@ describe('PlannedWorkoutView', () => {
   it('should disable every set button and the submit action while the workout is written', async () => {
     const user = userEvent.setup()
     const props = plannedWorkoutProps()
-    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    const { rerender } = render(<EnteredWorkoutView {...props} />)
     await user.click(screen.getByRole('button', { name: 'Squat set 1: not done' }))
 
-    rerender(<PlannedWorkoutView {...props} pending />)
+    rerender(<EnteredWorkoutView {...props} pending />)
 
     const buttons = screen.getAllByRole('button')
     // Each exercise's set buttons and its "Change weight", and the submit action.
@@ -456,10 +458,10 @@ describe('PlannedWorkoutView', () => {
   it('should disable every set button but keep the submit action while the sets are fixed', async () => {
     const user = userEvent.setup()
     const props = plannedWorkoutProps()
-    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    const { rerender } = render(<EnteredWorkoutView {...props} />)
     await user.click(screen.getByRole('button', { name: 'Squat set 1: not done' }))
 
-    rerender(<PlannedWorkoutView {...props} setsFixed />)
+    rerender(<EnteredWorkoutView {...props} setsFixed />)
 
     const setButtons = ['Squat', 'Bench Press', 'Barbell Row'].flatMap((exerciseName) =>
       within(setGroup(exerciseName)).getAllByRole('button')
@@ -484,11 +486,11 @@ describe('PlannedWorkoutView', () => {
     const [squat] = plannedWorkout.plannedWorkoutExercises
     if (squat === undefined) throw new Error('no squat planned')
     const props = plannedWorkoutProps({ plannedWorkout })
-    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    const { rerender } = render(<EnteredWorkoutView {...props} />)
     await tapSets('Bench Press', 1)
 
     rerender(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...props}
         setsFixed
         unwrittenLoadChange={Option.some({
@@ -507,9 +509,9 @@ describe('PlannedWorkoutView', () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
     const props = plannedWorkoutProps({ onSubmit })
-    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    const { rerender } = render(<EnteredWorkoutView {...props} />)
     await user.click(screen.getByRole('button', { name: 'Squat set 1: not done' }))
-    rerender(<PlannedWorkoutView {...props} setsFixed />)
+    rerender(<EnteredWorkoutView {...props} setsFixed />)
 
     await user.click(screen.getByRole('button', { name: 'Submit workout' }))
 
@@ -520,13 +522,13 @@ describe('PlannedWorkoutView', () => {
   it("should close a set's reps choices once the sets are fixed", async () => {
     const user = userEvent.setup()
     const props = plannedWorkoutProps()
-    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    const { rerender } = render(<EnteredWorkoutView {...props} />)
     const setButton = screen.getByRole('button', { name: 'Squat set 1: not done' })
     await user.click(setButton)
     await user.click(setButton)
     expect(screen.getByRole('group', { name: 'Squat set 1 reps' })).toBeDefined()
 
-    rerender(<PlannedWorkoutView {...props} setsFixed />)
+    rerender(<EnteredWorkoutView {...props} setsFixed />)
 
     expect(screen.queryByRole('group', { name: 'Squat set 1 reps' })).toBeNull()
     expect(setButton.getAttribute('aria-expanded')).toBe('false')
@@ -534,7 +536,7 @@ describe('PlannedWorkoutView', () => {
 
   it("should keep one set's reps choices open at a time across the workout", async () => {
     const user = userEvent.setup()
-    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps()} />)
     await tapSets('Squat', 2)
     await tapSets('Bench Press', 1)
 
@@ -550,7 +552,7 @@ describe('PlannedWorkoutView', () => {
   })
 
   it('should show a failed write in an alert', () => {
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ error: 'The server is unreachable' })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ error: 'The server is unreachable' })} />)
 
     expect(screen.getByRole('alert').textContent).toContain('The server is unreachable')
   })
@@ -558,11 +560,11 @@ describe('PlannedWorkoutView', () => {
   it('should start over with nothing entered once another workout is planned', async () => {
     const user = userEvent.setup()
     const props = plannedWorkoutProps()
-    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    const { rerender } = render(<EnteredWorkoutView {...props} />)
     await user.click(screen.getByRole('button', { name: 'Squat set 1: not done' }))
 
     rerender(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...props}
         plannedWorkout={plannedWorkoutOf(
           afterWorkout({ lifterRecord: strongLifts, setRepsByExerciseId: { squat: [5] } })
@@ -573,21 +575,21 @@ describe('PlannedWorkoutView', () => {
     expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
   })
 
-  it('should carry on from a resumed entry, hand back each change, and submit from its start', async () => {
+  it('should carry on from the entry it is passed, hand back each change, and submit from its start', async () => {
     const user = userEvent.setup()
     const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
     const notDone = Option.none<number>()
-    const resumedEntry: WorkoutEntry = {
+    const enteredBefore: WorkoutEntry = {
       enteredSetRepsByExerciseRequestId: {
         'sr-squat': [Option.some(5), Option.some(4), notDone, notDone, notDone],
       },
       start: Option.some(resumedStart),
     }
     render(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...plannedWorkoutProps({
-          resumedEntry: Option.some(resumedEntry),
+          entry: Option.some(enteredBefore),
           onEntryChange,
           onSubmit,
           now: () => submittedAt,
@@ -615,9 +617,26 @@ describe('PlannedWorkoutView', () => {
     ])
   })
 
+  it('should enter nothing the caller does not pass back, and leave open what is open on the form', async () => {
+    const user = userEvent.setup()
+    const props = plannedWorkoutProps({ entry: squatEntryOf([5]) })
+    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    await user.click(screen.getByRole('button', { name: 'Squat set 2: not done' }))
+    expect(setLabels('Squat')[1]).toBe('Squat set 2: not done')
+    await user.click(screen.getByRole('button', { name: 'Change Bench Press weight' }))
+    await user.click(screen.getByRole('button', { name: 'Squat set 1: 5 of 5 reps' }))
+
+    // Another entry passed
+    rerender(<PlannedWorkoutView {...props} entry={squatEntryOf([5, 4])} />)
+
+    expect(setLabels('Squat')[1]).toBe('Squat set 2: 4 of 5 reps')
+    expect(openChoicesLabels()).toEqual(['Squat set 1 reps'])
+    expect(loadEditor('Bench Press')).toBeDefined()
+  })
+
   it('should hand back a count chosen from the reps row as an entry change, like a tap', async () => {
     const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ onEntryChange })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ onEntryChange })} />)
     await tapSets('Squat', 2)
 
     await chooseSetReps('Squat', 2, '3')
@@ -639,7 +658,7 @@ describe('PlannedWorkoutView', () => {
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
     let clock = resumedStart
     render(
-      <PlannedWorkoutView {...plannedWorkoutProps({ onEntryChange, onSubmit, now: () => clock })} />
+      <EnteredWorkoutView {...plannedWorkoutProps({ onEntryChange, onSubmit, now: () => clock })} />
     )
 
     // A set entered, then made not done again from its row
@@ -666,7 +685,7 @@ describe('PlannedWorkoutView', () => {
   it('should open "Change weight" on the load the lift has and hand back the load saved', async () => {
     const user = userEvent.setup()
     const onChangeLoad = vi.fn<PlannedWorkoutViewProps['onChangeLoad']>()
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ onChangeLoad })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ onChangeLoad })} />)
 
     await user.click(screen.getByRole('button', { name: 'Change Barbell Row weight' }))
     const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Barbell Row weight (lb)' })
@@ -687,7 +706,7 @@ describe('PlannedWorkoutView', () => {
   it('should say a refused weight in plain words above the buttons, and save nothing', async () => {
     const user = userEvent.setup()
     const onChangeLoad = vi.fn<PlannedWorkoutViewProps['onChangeLoad']>()
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ onChangeLoad })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ onChangeLoad })} />)
     await user.click(screen.getByRole('button', { name: 'Change Squat weight' }))
     const field = screen.getByRole('textbox', { name: 'Squat weight (lb)' })
     const saveButton = within(loadEditor('Squat')).getByRole('button', { name: 'Save' })
@@ -711,7 +730,7 @@ describe('PlannedWorkoutView', () => {
   it('should close the editor with nothing saved on "Cancel", and on "Save" of the load the lift has', async () => {
     const user = userEvent.setup()
     const onChangeLoad = vi.fn<PlannedWorkoutViewProps['onChangeLoad']>()
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ onChangeLoad })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ onChangeLoad })} />)
 
     await user.click(screen.getByRole('button', { name: 'Change Squat weight' }))
     await user.click(within(loadEditor('Squat')).getByRole('button', { name: 'Cancel' }))
@@ -727,7 +746,7 @@ describe('PlannedWorkoutView', () => {
     const user = userEvent.setup()
     const onChangeLoad = vi.fn<PlannedWorkoutViewProps['onChangeLoad']>()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
-    render(<PlannedWorkoutView {...plannedWorkoutProps({ onChangeLoad, onSubmit })} />)
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ onChangeLoad, onSubmit })} />)
     await user.click(screen.getByRole('button', { name: 'Bench Press set 1: not done' }))
     expect(submitButton()).toHaveProperty('disabled', false)
     await user.click(screen.getByRole('button', { name: 'Change Squat weight' }))
@@ -743,7 +762,7 @@ describe('PlannedWorkoutView', () => {
     // Arrange: sets entered for two lifts, and the squat's weight saved as 60 lb.
     const user = userEvent.setup()
     const props = plannedWorkoutProps()
-    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    const { rerender } = render(<EnteredWorkoutView {...props} />)
     await tapSets('Squat', 2)
     await tapSets('Bench Press', 3)
     await chooseSetReps('Bench Press', 2, '4')
@@ -756,8 +775,8 @@ describe('PlannedWorkoutView', () => {
     await user.click(within(loadEditor('Squat')).getByRole('button', { name: 'Save' }))
 
     // Assert: while the change is unwritten the same workout is shown, nothing cleared.
-    rerender(<PlannedWorkoutView {...props} pending />)
-    rerender(<PlannedWorkoutView {...props} />)
+    rerender(<EnteredWorkoutView {...props} pending />)
+    rerender(<EnteredWorkoutView {...props} />)
     expect(setLabels('Squat').slice(0, 2)).toEqual([
       'Squat set 1: 5 of 5 reps',
       'Squat set 2: 5 of 5 reps',
@@ -765,7 +784,7 @@ describe('PlannedWorkoutView', () => {
 
     // Act: the change is written, and the workout is planned again from the record.
     rerender(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...props}
         plannedWorkout={plannedWorkoutOf(
           afterLoadChange({ lifterRecord: strongLifts, exerciseId: 'squat', value: 60 })
@@ -786,12 +805,12 @@ describe('PlannedWorkoutView', () => {
     ])
   })
 
-  it('should resume only the sets of the requests the workout works at, and hand back no others', async () => {
+  it('should show only the sets of the requests the workout works at, and hand back no others', async () => {
     // Arrange: an entry from before the squat's weight was changed, resumed on the workout after it.
     const user = userEvent.setup()
     const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
     const notDone = Option.none<number>()
-    const resumedEntry: WorkoutEntry = {
+    const enteredBefore: WorkoutEntry = {
       enteredSetRepsByExerciseRequestId: {
         'sr-squat': [Option.some(5), Option.some(5), notDone, notDone, notDone],
         'sr-bench-press': [Option.some(5), notDone, notDone, notDone, notDone],
@@ -799,12 +818,12 @@ describe('PlannedWorkoutView', () => {
       start: Option.some(resumedStart),
     }
     render(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...plannedWorkoutProps({
           plannedWorkout: plannedWorkoutOf(
             afterLoadChange({ lifterRecord: strongLifts, exerciseId: 'squat', value: 60 })
           ),
-          resumedEntry: Option.some(resumedEntry),
+          entry: Option.some(enteredBefore),
           onEntryChange,
         })}
       />
@@ -836,12 +855,12 @@ describe('PlannedWorkoutView', () => {
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
     let clock = resumedStart
     const props = plannedWorkoutProps({ onSubmit, now: () => clock })
-    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    const { rerender } = render(<EnteredWorkoutView {...props} />)
     await tapSets('Squat', 1)
 
     // The squat's weight is changed and written: its set goes, and with it the start.
     rerender(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...props}
         plannedWorkout={plannedWorkoutOf(
           afterLoadChange({ lifterRecord: strongLifts, exerciseId: 'squat', value: 60 })
@@ -873,12 +892,12 @@ describe('PlannedWorkoutView', () => {
     const [squat] = plannedWorkout.plannedWorkoutExercises
     if (squat === undefined) throw new Error('no squat planned')
     const { rerender } = render(
-      <PlannedWorkoutView {...plannedWorkoutProps({ plannedWorkout, onChangeLoad })} />
+      <EnteredWorkoutView {...plannedWorkoutProps({ plannedWorkout, onChangeLoad })} />
     )
     await user.click(screen.getByRole('button', { name: 'Bench Press set 1: not done' }))
 
     rerender(
-      <PlannedWorkoutView
+      <EnteredWorkoutView
         {...plannedWorkoutProps({ plannedWorkout, onChangeLoad })}
         unwrittenLoadChange={Option.some({
           plannedWorkoutExercise: squat,
@@ -919,7 +938,7 @@ describe('PlannedWorkoutView', () => {
           })
         )
         const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
-        render(<PlannedWorkoutView {...plannedWorkoutProps({ plannedWorkout, onSubmit })} />)
+        render(<EnteredWorkoutView {...plannedWorkoutProps({ plannedWorkout, onSubmit })} />)
         try {
           // Act: one tap per set enters the reps asked for.
           await user.pointer(
@@ -968,11 +987,35 @@ const resumedStart = DateTime.unsafeMake('2026-09-21T17:10:00Z')
 const firstSetAt = DateTime.unsafeMake('2026-09-21T17:30:00Z')
 const submittedAt = DateTime.unsafeMake('2026-09-21T18:20:00Z')
 
+/**
+ * `PlannedWorkoutView` under a caller that holds what is entered, starting
+ * from the `entry` it is passed, and holds nothing once another workout is planned.
+ */
+const EnteredWorkoutView = (props: PlannedWorkoutViewProps): JSX.Element => (
+  <EntryHolder key={plannedWorkoutKeyOf(props.plannedWorkout)} {...props} />
+)
+
+const EntryHolder = (props: PlannedWorkoutViewProps): JSX.Element => {
+  const [entry, setEntry] = useState(props.entry)
+  return (
+    <PlannedWorkoutView
+      {...props}
+      entry={entry}
+      onEntryChange={(workoutEntry) => {
+        setEntry(Option.some(workoutEntry))
+        props.onEntryChange(workoutEntry)
+      }}
+    />
+  )
+}
+
 /** PlannedWorkoutView props for StrongLifts' first workout, the clock at `firstSetAt`, with overrides. */
 const plannedWorkoutProps = (
   overrides: Partial<PlannedWorkoutViewProps> = {}
 ): PlannedWorkoutViewProps => ({
   plannedWorkout: plannedWorkoutOf(strongLifts),
+  entry: Option.none(),
+  onEntryChange: () => undefined,
   now: () => firstSetAt,
   onSubmit: () => undefined,
   onChangeLoad: () => undefined,

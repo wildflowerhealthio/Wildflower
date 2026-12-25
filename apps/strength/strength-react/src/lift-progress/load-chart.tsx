@@ -63,8 +63,8 @@ const summaryOf = ({
 /**
  * A lift's load over a run of one unit, large: one point per attempt, x by
  * the date its workout started and y by the load it was judged at, from 0;
- * met attempts are dots and failed ones rings; the first and latest loads are
- * labelled, and the peak when its label has room (`pointLabelsOf`). The table
+ * met attempts are dots and failed ones rings; the latest load is labelled,
+ * and the first and the peak when their labels have room (`pointLabelsOf`). The table
  * beside it is its full reading.
  */
 const LoadChart = ({
@@ -84,15 +84,17 @@ const LoadChart = ({
     placedAttempts,
     labelText: loadLabelOf,
   })
+  const firstPlaced = Arr.headNonEmpty(placedAttempts)
+  const latestPlaced = Arr.lastNonEmpty(placedAttempts)
   const datedAttempts: readonly {
     readonly placed: PlacedAttempt
     readonly anchor: 'start' | 'middle' | 'end'
   }[] =
-    placedAttempts.length === 1
-      ? [{ placed: Arr.headNonEmpty(placedAttempts), anchor: 'middle' }]
+    firstPlaced.x === latestPlaced.x
+      ? [{ placed: latestPlaced, anchor: 'middle' }]
       : [
-          { placed: Arr.headNonEmpty(placedAttempts), anchor: 'start' },
-          { placed: Arr.lastNonEmpty(placedAttempts), anchor: 'end' },
+          { placed: firstPlaced, anchor: 'start' },
+          { placed: latestPlaced, anchor: 'end' },
         ]
   return (
     <svg
@@ -129,7 +131,7 @@ const LoadChart = ({
       <polyline className={styles['load-chart__line']} points={polylinePointsOf(placedAttempts)} />
       {placedAttempts.map(({ judgedAttempt, x, y }) => (
         <AttemptMark
-          key={LiftProgress.workoutProcedureOf(judgedAttempt).id}
+          key={LiftProgress.attemptIdOf(judgedAttempt)}
           x={x}
           y={y}
           radius={markRadius}
@@ -138,7 +140,7 @@ const LoadChart = ({
       ))}
       {pointLabels.map(({ placed, text, x, y, anchor, below }) => (
         <text
-          key={LiftProgress.workoutProcedureOf(placed.judgedAttempt).id}
+          key={LiftProgress.attemptIdOf(placed.judgedAttempt)}
           className={styles['load-chart__point-label']}
           x={x}
           y={y}
@@ -150,7 +152,7 @@ const LoadChart = ({
       ))}
       {datedAttempts.map(({ placed, anchor }) => (
         <text
-          key={LiftProgress.workoutProcedureOf(placed.judgedAttempt).id}
+          key={LiftProgress.attemptIdOf(placed.judgedAttempt)}
           className={styles['load-chart__axis-label']}
           x={placed.x}
           y={HEIGHT - 6}

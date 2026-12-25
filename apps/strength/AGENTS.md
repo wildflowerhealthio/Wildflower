@@ -145,8 +145,11 @@ template rather than a special case.
     `forEachLift` takes the lifter's workouts, sets and `ExerciseRequest`s
     and returns, per lift in the order first attempted, every attempt at it
     (`ExerciseRequest.attemptsAt`, one per completed workout with sets of the
-    lift, in start order) beside the `ExerciseRequest` it was judged against
-    (a `JudgedAttempt`: `loadOf`, `isMet`, `setRepsOf`). `unitRunsOf` splits
+    lift, in start order; two when the workout carried out two requests of
+    the lift, as another app may write one) beside the `ExerciseRequest` it was judged against
+    (a `JudgedAttempt`: `loadOf`, `isMet`, `setRepsOf`, and `attemptIdOf`,
+    unique among a lift's). `workoutProceduresLeftOut` is the workouts with a
+    set whose `ExerciseRequest` is not passed, so has no load. `unitRunsOf` splits
     a lift's attempts into runs of one unit, a new run at every change of
     unit (kg, lb, kg is three runs), and `peakOf` is a run's earliest
     attempt at its heaviest load.
@@ -208,16 +211,16 @@ template rather than a special case.
     exercise, for `ExerciseRequest.changeLoad`. Sets are entered against the
     `ExerciseRequest` shown, so a changed exercise starts with none while the
     others keep theirs; a planned workout is the same one across the change
-    (`PlannedWorkoutIdentity`: plan url, day, latest completed workout). "Submit
+    (`plannedWorkoutKeyOf`: plan url, day, latest completed workout). "Submit
     workout" asks first when sets are not entered, saying how many, and
     hands back a `WorkoutSubmission` — the reps per set by exercise
     id and the workout's span, read from the `now` it is passed — which is
     what `PlannedWorkout.submit` takes beside the lifter and `mintId`.
     `setsFixed` disables the set buttons alone, and shows no reps row, for
-    the retry of a write that got no answer and may already be saved. It keeps nothing past its unmount: it
-    reports what is entered so far (a `WorkoutEntry`) through
-    `onEntryChange` after each set entered or chosen, its sets keyed by
-    `ExerciseRequest` id, and opens on a `resumedEntry` it is handed, showing
+    the retry of a write that got no answer and may already be saved. Its caller holds
+    what is entered (a `WorkoutEntry`): it hands each set entered or chosen to
+    `onEntryChange`, its sets keyed by `ExerciseRequest` id, and shows the
+    `entry` it is passed,
     only the sets of requests the workout works at. The workout's start is the
     first set entered; a change that leaves no set entered clears it.
   - `SubmittedWorkoutView` — what `PlannedWorkout.submit` returned: per
@@ -273,10 +276,11 @@ template rather than a special case.
     and a plain line of load. Dates carry their year unless they fall in the
     current one, read from the `now` it is passed. A row opens to a chart per
     run of one unit, in time order (x the workout date, y the load from 0,
-    met attempts dots and failed ones rings, the first and latest loads
-    labelled, and the peak when its label clears theirs), and a table of
+    met attempts dots and failed ones rings, the latest load
+    labelled, and the first and the peak when their labels have room), and a table of
     every attempt, newest first: date, load, reps per set, met / failed. No
-    load is converted. Charts are inline SVG.
+    load is converted. How many workouts are left out of a lift's progress
+    for want of its `ExerciseRequest` is said above the rows. Charts are inline SVG.
 
   Writing screens take `pending` (controls disabled) and `error` (an
   `ErrorBanner`). Nothing here fetches, mints an id or reads a clock it was
