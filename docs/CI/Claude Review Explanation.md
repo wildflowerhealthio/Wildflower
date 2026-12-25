@@ -1,7 +1,8 @@
 # Claude Review Explanation
 
 Why `.github/workflows/claude-review.yml` reports a `Claude Review` status on
-every pull request, and what each result means.
+every pull request and on the commit the merge queue lands, and what each
+result means.
 
 ## What it gates
 
@@ -78,6 +79,30 @@ took and which model read it. Notes never block.
 - **A fork's pull request can't pass.** GitHub gives its runs a read-only token,
   so nothing can set the status, not even after an approval. An admin merges it
   with a bypass.
+
+## In the merge queue
+
+`main` merges through [a merge queue](./Required%20Check%20Explanation.md#the-merge-queue),
+which asks for `Claude Review` again on the commit it would land. A review
+reads one pull request and costs money, so nothing is read again there. The
+`Queue` job gives the commit its pull request's verdict.
+
+- **It passes only on a pass that stands now.** The pull request the group's
+  branch names (`gh-readonly-queue/<base>/pr-<number>-…`) has to be open and
+  target the queue's branch, and the latest `Claude Review` status on its head
+  commit has to be a success that a workflow wrote. So nothing passes in the
+  queue that hasn't passed on its pull request.
+- **Everything else fails,** a branch name or an API answer the job can't read
+  included. A failure drops the pull request from the queue; a missing status
+  would hold the queue until its wait runs out. The status says which it was.
+- **The pull requests queued ahead answer for themselves.** The commit holds
+  them too, and each has a group of its own that must pass. That is the
+  queue's ALLGREEN setting, and the job fails every group under any other.
+- **A verdict that changes after its group was checked doesn't stop that
+  group.** If `ruthmarks151` withdraws an approval or asks for changes while a
+  pull request is queued, she also removes it from the queue.
+- **The job can read pull requests and write statuses.** It holds no sign-in
+  for Claude, checks nothing out and runs nothing from the change.
 
 ## How it signs in
 
