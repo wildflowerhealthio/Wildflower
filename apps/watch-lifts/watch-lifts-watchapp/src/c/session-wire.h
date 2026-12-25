@@ -6,9 +6,6 @@
 
 #include "session.h"
 
-// SKETCH (docs/Watch Session Explanation.md): declarations only; nothing defines
-// them yet. Takes the place of weights-wire.h.
-//
 // The session as the phone sends it, in the Session message key's byte array,
 // SESSION_WIRE_SIZE bytes whatever the session holds:
 //   [0]        SESSION_WIRE_VERSION
@@ -30,13 +27,18 @@
   (14 + SESSION_MAX_LIFTERS * SESSION_LIFTER_NAME_SIZE + \
    SESSION_MAX_EXERCISES * SESSION_WIRE_EXERCISE_SIZE)
 
-// The AppMessage inbox main opens: the session is the largest message the
-// phone sends. Over AppMessage's guaranteed 124 bytes, as FHIR Sync for
-// Pebble's 256 is.
+// The AppMessage inbox main opens: dict_calc_buffer_size's 1-byte dictionary
+// header, then the one tuple's 7-byte header and its bytes. Over AppMessage's
+// guaranteed 124 bytes, as FHIR Sync for Pebble's 256 is.
 #define SESSION_WIRE_INBOX_SIZE (1 + 7 + SESSION_WIRE_SIZE)
 
-// Decodes length bytes into out. Returns false, leaving out as it was, for
-// another length or version, a count, load, sets or reps past its cap, no
-// lifter or no exercise, a name with no NUL, or an exercise no lifter has
-// sets at.
+// Decodes length bytes into out, with every slot past the counts zeroed
+// whatever the bytes hold there. Returns false, leaving out as it was, for
+// another length or version, a LoadUnit that is neither, a count, load, sets
+// or reps past its cap, no lifter or no exercise, a name with no NUL, or an
+// exercise no lifter has sets at.
 bool session_wire_decode(const uint8_t *bytes, size_t length, Session *out);
+
+// Writes session as the bytes session_wire_decode reads it back from: what
+// the watch persists.
+void session_wire_encode(const Session *session, uint8_t out[SESSION_WIRE_SIZE]);

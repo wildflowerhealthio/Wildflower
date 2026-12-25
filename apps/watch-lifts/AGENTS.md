@@ -4,8 +4,10 @@
 C for the watch and PebbleKit JS for the phone, is
 [`watch-lifts-watchapp`](./watch-lifts-watchapp/README.md); its settings page
 is [`watch-lifts-web`](./watch-lifts-web/AGENTS.md). The package beside them,
-`watch-lifts-core-js`, holds what the page edits, every person's weight at
-every exercise, and what the PebbleKit JS does with what the page saves.
+`watch-lifts-core-js`, holds what the page edits, the lifters' names and each
+one's weight at every exercise, and the session the PebbleKit JS makes of them
+and sends the watch. Entering a workout on the wrist is designed in
+[Watch Session Explanation](./docs/Watch%20Session%20Explanation.md).
 
 ## Packages
 
@@ -16,14 +18,15 @@ every exercise, and what the PebbleKit JS does with what the page saves.
   <https://watch-lifts.wildflowerhealth.io/>.
 - `watch-lifts-core-js` — the pure layer.
   Namespace modules, all re-exported from the package index. For the settings
-  page: `LiftSettings` (the weights as an Effect Schema, whole pounds from 0
-  to 999, a row per person and a weight per exercise; `toJson`, `fromJson` and
-  `DEFAULT`). For the PebbleKit JS, also exported alone as
-  `watch-lifts-core-js/pkjs`: `Lifts` (the exercises, the people and the default
-  weights, mirroring the watch's `src/c/state.c`) and `PhoneSettings` (the
-  page's `webviewclosed` response decoded, the weights kept in `localStorage`,
-  the page's URL pre-filled with them, and the watch's `Weights` message). No
-  DOM, no React, no platform imports.
+  page: `LiftSettings` (the names and weights as Effect Schemas, whole pounds
+  from 0 to 999, a name and a row per lifter and a weight per exercise;
+  `toJson`, `fromJson`, `toSavedJson` and `DEFAULT`). For the PebbleKit JS,
+  also exported alone as `watch-lifts-core-js/pkjs`: `Session` (the session the
+  watch shows, its caps, `make` and the watch's `Session` message) and
+  `PhoneSettings` (the exercises and the bar, the page's `webviewclosed`
+  response decoded, what is kept in `localStorage`, the page's URL pre-filled
+  with it, and the session the settings make). No DOM, no React, no platform
+  imports.
 
 Where the page may hand the weights back to (`ReturnTarget`) and the
 `webviewclosed` response's decoding (`decodeWebviewResponse`, which
@@ -33,20 +36,26 @@ generic over the settings.
 
 ## Rules
 
-- **`LiftSettings.toJson` is external contract, both ways.** The PebbleKit JS
-  opens the page with it in the `weights` query parameter
-  (`PhoneSettings.configurationUrl`), and the page hands the same shape back,
-  which `PhoneSettings.decodeResponse` parses. `LiftSettings.Schema` is pinned
-  to `PhoneSettings.Settings`, so a field changed on one and not the other
-  fails to compile, and `phone-settings.test.ts` round-trips generated weights
-  through both.
-- **`Lifts` mirrors the watch.** The exercises, people and default weights are
-  `state.c`'s, in its order; the app's `test/state.test.ts` checks them against
-  it. Changing one side alone labels or places every weight wrongly.
-- **The wire layout is shared with the watch's C.** `PhoneSettings.toWatchMessage`
-  writes 20 bytes, uint16 little-endian, person-major, which
-  `weights_wire_decode` (`watch-lifts-watchapp/src/c/weights-wire.c`) reads; the
-  app's `test/weights-wire.test.ts` round-trips one through the other.
+- **`LiftSettings`' JSON is external contract, both ways.** The PebbleKit JS
+  opens the page with `toJson`'s in the `weights` query parameter
+  (`PhoneSettings.configurationUrl`), and the page hands `toSavedJson`'s back,
+  which `PhoneSettings.decodeResponse` parses. `LiftSettings.Schema` and
+  `SavedSchema` are pinned to `PhoneSettings.Settings` and `Saved`, so a field
+  changed on one and not the other fails to compile, and
+  `phone-settings.test.ts` round-trips generated settings through both.
+- **The page mints the session's id, a new one at every save.** The watch
+  knows a session only by its id: the same id arriving again changes nothing
+  on the watch, so the PebbleKit JS keeps the id and sends the same session at
+  every start.
+- **The wire layout and the caps are shared with the watch's C.**
+  `Session.toWatchMessage` writes the 206 bytes `session_wire_decode`
+  (`watch-lifts-watchapp/src/c/session-wire.c`) reads, and `Session`'s caps
+  are `session.h`'s; the app's `test/session-wire.test.ts` round-trips one
+  through the other and compares the caps.
+- **`localStorage` outlives a build.** `PhoneSettings.decodeStored` returns
+  `null` for a record it can't decode and never throws; the PebbleKit JS then
+  starts from the defaults and overwrites it. A field added to what is kept
+  needs a decode for records without it.
 - **The `pkjs` entry runs on ES5.** The phone's PebbleKit JS runtime is ES5,
   so nothing reachable from `src/pkjs.ts` may import Effect or any other
   module needing ES2015, or call an ES2015 method; its modules import nothing

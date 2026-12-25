@@ -1,3 +1,4 @@
+import type * as SessionSketch from './session-sketch.ts'
 import type * as Session from './session.ts'
 
 /**
@@ -45,7 +46,7 @@ interface Waiting {
 /** Everything PebbleKit JS keeps in `localStorage`, read and written as one value. */
 interface PhoneKept {
   /** The sessions a workout may still come back from (`Session.Sent`). */
-  readonly sent: Session.Sent
+  readonly sent: SessionSketch.Sent
   /** The finished workouts the page has not written yet. */
   readonly waiting: ReadonlyArray<Waiting>
   /**

@@ -3,41 +3,50 @@ import { Arbitrary, FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as LiftSettings from './lift-settings.ts'
-import * as Lifts from './lifts.ts'
 import * as PhoneSettings from './phone-settings.ts'
 
 const settingsArbitrary = Arbitrary.make(LiftSettings.Schema)
+const savedArbitrary = Arbitrary.make(LiftSettings.SavedSchema)
 
 /** The `webviewclosed` response for `json`, as the configuration page hands it back. */
 const responseFor = (json: string): string => encodeURIComponent(json)
 
+const SAVED: PhoneSettings.Saved = {
+  lifterNames: ['Ruth', 'Chloe'],
+  weights: [
+    [135, 95, 85, 65, 185],
+    [115, 75, 70, 55, 155],
+  ],
+  sessionId: '0123456789abcdef',
+}
+
 /** A value that is not a weight the settings accept. */
 const notAWeightArbitrary = fc.oneof(
-  fc.integer({ min: Lifts.MAX_WEIGHT + 1 }),
+  fc.integer({ min: PhoneSettings.MAX_WEIGHT + 1 }),
   fc.integer({ max: -1 }),
   fc.double({ noNaN: true, noInteger: true }),
   fc.constantFrom<unknown>('60', null, true, {}, [])
 )
 
 describe('decodeResponse', () => {
-  // The wire contract: what the configuration page's toJson writes is what
-  // the watchapp decodes, weight for weight.
+  // The wire contract: what the configuration page's toSavedJson writes is
+  // what the watchapp decodes, field for field.
   it('should decode whatever the configuration page saves', () => {
     fc.assert(
-      fc.property(settingsArbitrary, (settings) => {
-        expect(PhoneSettings.decodeResponse(responseFor(LiftSettings.toJson(settings)))).toEqual(
-          settings
+      fc.property(savedArbitrary, (saved) => {
+        expect(PhoneSettings.decodeResponse(responseFor(LiftSettings.toSavedJson(saved)))).toEqual(
+          saved
         )
       }),
       { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
-  it('should drop fields the settings do not carry', () => {
+  it('should drop fields the saved settings do not carry', () => {
     fc.assert(
-      fc.property(settingsArbitrary, fc.string(), (settings, extra) => {
-        const json = JSON.stringify({ ...settings, extra })
-        expect(PhoneSettings.decodeResponse(responseFor(json))).toEqual(settings)
+      fc.property(savedArbitrary, fc.string(), (saved, extra) => {
+        const json = JSON.stringify({ ...saved, extra })
+        expect(PhoneSettings.decodeResponse(responseFor(json))).toEqual(saved)
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )
@@ -46,17 +55,16 @@ describe('decodeResponse', () => {
   it('should reject any weight that is not a whole number from 0 to 999', () => {
     fc.assert(
       fc.property(
-        settingsArbitrary,
-        fc.nat({ max: Lifts.PEOPLE.length - 1 }),
-        fc.nat({ max: Lifts.EXERCISES.length - 1 }),
+        fc.nat({ max: PhoneSettings.LIFTER_COUNT - 1 }),
+        fc.nat({ max: PhoneSettings.EXERCISES.length - 1 }),
         notAWeightArbitrary,
-        (settings, person, exercise, value) => {
-          const weights = settings.weights.map((row, p) =>
-            row.map((weight, e) => (p === person && e === exercise ? value : weight))
+        (lifter, exercise, value) => {
+          const weights = SAVED.weights.map((row, l) =>
+            row.map((weight, e) => (l === lifter && e === exercise ? value : weight))
           )
           expect(() =>
-            PhoneSettings.decodeResponse(responseFor(JSON.stringify({ weights })))
-          ).toThrow(`weights[${person}][${exercise}]`)
+            PhoneSettings.decodeResponse(responseFor(JSON.stringify({ ...SAVED, weights })))
+          ).toThrow(`weights[${lifter}][${exercise}]`)
         }
       ),
       { numRuns: numRunsFor({ base: 50 }) }
@@ -66,15 +74,14 @@ describe('decodeResponse', () => {
   it('should reject a row too short or too long', () => {
     fc.assert(
       fc.property(
-        settingsArbitrary,
-        fc.nat({ max: Lifts.PEOPLE.length - 1 }),
-        fc.array(fc.nat({ max: Lifts.MAX_WEIGHT }), { maxLength: 8 }),
-        (settings, person, row) => {
-          fc.pre(row.length !== Lifts.EXERCISES.length)
-          const weights = settings.weights.map((original, p) => (p === person ? row : original))
+        fc.nat({ max: PhoneSettings.LIFTER_COUNT - 1 }),
+        fc.array(fc.nat({ max: PhoneSettings.MAX_WEIGHT }), { maxLength: 8 }),
+        (lifter, row) => {
+          fc.pre(row.length !== PhoneSettings.EXERCISES.length)
+          const weights = SAVED.weights.map((original, l) => (l === lifter ? row : original))
           expect(() =>
-            PhoneSettings.decodeResponse(responseFor(JSON.stringify({ weights })))
-          ).toThrow(`weights[${person}]`)
+            PhoneSettings.decodeResponse(responseFor(JSON.stringify({ ...SAVED, weights })))
+          ).toThrow(`weights[${lifter}]`)
         }
       ),
       { numRuns: numRunsFor({ base: 50 }) }
@@ -82,14 +89,21 @@ describe('decodeResponse', () => {
   })
 
   it.each([
-    ['no weights', {}],
-    ['a row too few', { weights: [[60, 50, 50, 50, 85]] }],
-    ['a row too many', { weights: [...Lifts.DEFAULT_WEIGHTS, [1, 2, 3, 4, 5]] }],
-    ['weights that are not rows', { weights: 'heavy' }],
-  ])('should reject settings with %s', (_, settings) => {
-    expect(() => PhoneSettings.decodeResponse(responseFor(JSON.stringify(settings)))).toThrow(
-      'weights'
-    )
+    ['no weights', { weights: undefined }, 'weights'],
+    ['a row too few', { weights: [SAVED.weights[0]] }, 'weights'],
+    ['a row too many', { weights: [...SAVED.weights, [1, 2, 3, 4, 5]] }, 'weights'],
+    ['weights that are not rows', { weights: 'heavy' }, 'weights'],
+    ['no names', { lifterNames: undefined }, 'lifterNames'],
+    ['one name', { lifterNames: ['Ruth'] }, 'lifterNames'],
+    ['an empty name', { lifterNames: ['Ruth', ''] }, 'lifterNames[1]'],
+    ['a name with a space before it', { lifterNames: [' Ruth', 'Chloe'] }, 'lifterNames[0]'],
+    ['a name that is not text', { lifterNames: ['Ruth', 7] }, 'lifterNames[1]'],
+    ['no session id', { sessionId: undefined }, 'sessionId'],
+    ['a session id that is not sixteen hex digits', { sessionId: 'today' }, 'sessionId'],
+  ])('should reject saved settings with %s', (_, change, named) => {
+    expect(() =>
+      PhoneSettings.decodeResponse(responseFor(JSON.stringify({ ...SAVED, ...change })))
+    ).toThrow(named)
   })
 
   it('should reject JSON that is not an object', () => {
@@ -115,24 +129,53 @@ describe('decodeResponse', () => {
 })
 
 describe('decodeStored', () => {
-  it('should decode the settings webviewclosed stored', () => {
+  it('should decode what a save stored', () => {
     fc.assert(
-      fc.property(settingsArbitrary, (settings) => {
+      fc.property(savedArbitrary, (saved) => {
         const stored = PhoneSettings.toStored(
-          PhoneSettings.decodeResponse(responseFor(LiftSettings.toJson(settings)))
+          PhoneSettings.decodeResponse(responseFor(LiftSettings.toSavedJson(saved)))
         )
-        expect(PhoneSettings.decodeStored(stored)).toEqual(settings)
+        expect(PhoneSettings.decodeStored(stored)).toEqual(saved)
       }),
       { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
-  it('should read nothing stored as no settings, since the settings page never saved', () => {
-    expect(PhoneSettings.decodeStored(null)).toBeNull()
+  it('should decode nothing saved as it was stored', () => {
+    expect(PhoneSettings.decodeStored(PhoneSettings.toStored(PhoneSettings.NOTHING_SAVED))).toEqual(
+      PhoneSettings.NOTHING_SAVED
+    )
   })
 
-  it('should reject stored settings of another shape', () => {
-    expect(() => PhoneSettings.decodeStored(JSON.stringify(Lifts.DEFAULT_WEIGHTS))).toThrow()
+  // What the build before lifters had names kept: the weights alone.
+  it('should decode weights stored alone, with the default names and no session', () => {
+    expect(PhoneSettings.decodeStored(JSON.stringify({ weights: SAVED.weights }))).toEqual({
+      lifterNames: PhoneSettings.DEFAULT.lifterNames,
+      weights: SAVED.weights,
+      sessionId: null,
+    })
+  })
+
+  it.each([
+    ['text that is not JSON', '{"weights":'],
+    ['JSON that is not an object', JSON.stringify(SAVED.weights)],
+    ['no weights', JSON.stringify({ lifterNames: SAVED.lifterNames })],
+    ['a row of four weights', JSON.stringify({ weights: [[1, 2, 3, 4], SAVED.weights[1]] })],
+    ['three rows of weights', JSON.stringify({ weights: [...SAVED.weights, SAVED.weights[0]] })],
+    ['a weight over 999', JSON.stringify({ weights: [[1000, 2, 3, 4, 5], SAVED.weights[1]] })],
+    ['an empty name', JSON.stringify({ ...SAVED, lifterNames: ['', 'Chloe'] })],
+    ['a session id of another shape', JSON.stringify({ ...SAVED, sessionId: 7 })],
+  ])('should read %s as not decodable, and not throw', (_, stored) => {
+    expect(PhoneSettings.decodeStored(stored)).toBeNull()
+  })
+
+  it('should never throw, whatever is stored', () => {
+    fc.assert(
+      fc.property(fc.oneof(fc.string(), fc.json()), (stored) => {
+        expect(() => PhoneSettings.decodeStored(stored)).not.toThrow()
+      }),
+      { numRuns: numRunsFor({ base: 200 }) }
+    )
   })
 })
 
@@ -152,48 +195,82 @@ describe('configurationUrl', () => {
     )
   })
 
+  it('should leave the session id out when given what the phone keeps', () => {
+    expect(PhoneSettings.configurationUrl('https://example.test/', SAVED)).toBe(
+      PhoneSettings.configurationUrl('https://example.test/', {
+        lifterNames: SAVED.lifterNames,
+        weights: SAVED.weights,
+      })
+    )
+  })
+
   it('should open the page with the defaults', () => {
     expect(PhoneSettings.configurationUrl('https://example.test/', PhoneSettings.DEFAULT)).toBe(
       'https://example.test/?weights=' +
-        encodeURIComponent('{"weights":[[60,50,50,50,85],[65,55,55,45,85]]}')
+        encodeURIComponent(
+          '{"lifterNames":["Lifter 1","Lifter 2"],"weights":[[60,50,50,50,85],[65,55,55,45,85]]}'
+        )
     )
   })
 })
 
-describe('toWatchMessage', () => {
-  it('should lay the weights out person-major, two bytes each, low byte first', () => {
-    // Arrange: 300 is 0x012c, so its bytes are 44 then 1.
-    const settings: PhoneSettings.Settings = {
-      weights: [
-        [300, 1, 2, 3, 4],
-        [5, 6, 7, 8, 999],
+describe('toSession', () => {
+  it('should make both lifters a session of the five exercises, in pounds on a 45 lb bar', () => {
+    const fiveByFive = { sets: 5, reps: 5 }
+    expect(PhoneSettings.toSession(SAVED, SAVED.sessionId)).toEqual({
+      id: '0123456789abcdef',
+      unit: '[lb_av]',
+      barWeight: 45,
+      lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+      exercises: [
+        {
+          exerciseId: 'squat',
+          name: 'Squat',
+          planned: [
+            { load: 135, ...fiveByFive },
+            { load: 115, ...fiveByFive },
+          ],
+        },
+        {
+          exerciseId: 'bench-press',
+          name: 'Bench Press',
+          planned: [
+            { load: 95, ...fiveByFive },
+            { load: 75, ...fiveByFive },
+          ],
+        },
+        {
+          exerciseId: 'bent-over-row',
+          name: 'Bent Over Row',
+          planned: [
+            { load: 85, ...fiveByFive },
+            { load: 70, ...fiveByFive },
+          ],
+        },
+        {
+          exerciseId: 'overhead-press',
+          name: 'Overhead Press',
+          planned: [
+            { load: 65, ...fiveByFive },
+            { load: 55, ...fiveByFive },
+          ],
+        },
+        {
+          exerciseId: 'deadlift',
+          name: 'Deadlift',
+          planned: [
+            { load: 185, sets: 1, reps: 5 },
+            { load: 155, sets: 1, reps: 5 },
+          ],
+        },
       ],
-    }
-
-    // Act
-    const message = PhoneSettings.toWatchMessage(settings)
-
-    // Assert
-    expect(message).toEqual({
-      Weights: [44, 1, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 231, 3],
     })
   })
 
-  it('should send WEIGHTS_BYTES bytes that read back as the weights', () => {
+  it('should make a session of any settings the page saves', () => {
     fc.assert(
-      fc.property(settingsArbitrary, (settings) => {
-        // Act
-        const bytes = PhoneSettings.toWatchMessage(settings).Weights
-
-        // Assert
-        expect(bytes).toHaveLength(PhoneSettings.WEIGHTS_BYTES)
-        const view = new DataView(Uint8Array.from(bytes).buffer)
-        const weights = Lifts.PEOPLE.map((_name, person) =>
-          Lifts.EXERCISES.map((_title, exercise) =>
-            view.getUint16(2 * (person * Lifts.EXERCISES.length + exercise), true)
-          )
-        )
-        expect(weights).toEqual(settings.weights)
+      fc.property(savedArbitrary, (saved) => {
+        expect(PhoneSettings.toSession(saved, saved.sessionId)).not.toHaveProperty('kind')
       }),
       { numRuns: numRunsFor({ base: 100 }) }
     )

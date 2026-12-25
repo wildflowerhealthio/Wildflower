@@ -61,7 +61,7 @@ describe('main.tsx', () => {
       document.body.innerHTML = '<div id="root"></div>'
 
       await importEntry(
-        `/watch-lifts/?weights=${encodeURIComponent('{"weights":[[1,2,3,4,5],[6,7,8,9,10]]}')}`
+        `/watch-lifts/?weights=${encodeURIComponent('{"lifterNames":["Ruth","Chloe"],"weights":[[1,2,3,4,5],[6,7,8,9,10]]}')}`
       )
 
       const deadlift = await screen.findByRole<HTMLInputElement>('textbox', {

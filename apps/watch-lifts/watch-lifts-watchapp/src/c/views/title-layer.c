@@ -17,10 +17,7 @@ TitleLayer *title_layer_create(GRect frame, const char *title_text) {
   text_layer_set_background_color(title_layer->title_text_layer, GColorChromeYellow);
   text_layer_set_text_color(title_layer->title_text_layer, GColorBlack);
   text_layer_set_text_alignment(title_layer->title_text_layer, GTextAlignmentCenter);
-  text_layer_set_font(
-    title_layer->title_text_layer,
-    fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD)
-  );
+  text_layer_set_overflow_mode(title_layer->title_text_layer, GTextOverflowModeTrailingEllipsis);
   layer_add_child(title_layer->root_layer, text_layer_get_layer(title_layer->title_text_layer));
 
   title_layer_update_title(title_layer, title_text);
@@ -37,6 +34,23 @@ Layer *title_layer_get_layer(TitleLayer *title_layer) {
   return title_layer->root_layer;
 }
 
+// The side margin a title keeps before it is too wide for the bar.
+#define TITLE_MARGIN 4
+
 void title_layer_update_title(TitleLayer *title_layer, const char *title_text) {
+  GRect bounds = layer_get_bounds(title_layer->root_layer);
+  GFont large = fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD);
+  GSize size = graphics_text_layout_get_content_size(
+    title_text,
+    large,
+    GRect(0, 0, 1000, bounds.size.h),
+    GTextOverflowModeWordWrap,
+    GTextAlignmentLeft
+  );
+  bool fits = size.w <= bounds.size.w - 2 * TITLE_MARGIN;
+  text_layer_set_font(
+    title_layer->title_text_layer,
+    fits ? large : fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD)
+  );
   text_layer_set_text(title_layer->title_text_layer, title_text);
 }

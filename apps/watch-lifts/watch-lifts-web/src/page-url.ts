@@ -2,10 +2,10 @@ import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
 import { LiftSettings, PhoneSettings } from '@wildflowerhealthio/watch-lifts-core-js'
 import { Either } from 'effect'
 
-/** What the page is opened with: the weights to start from and where to hand them back. */
+/** What the page is opened with: the names and weights to start from and where to hand them back. */
 interface PageInputs {
   /**
-   * The weights in the `PhoneSettings.PARAM` query parameter, or
+   * The settings in the `PhoneSettings.PARAM` query parameter, or
    * `LiftSettings.DEFAULT` when it is missing or not the settings.
    */
   readonly settings: LiftSettings.Type
@@ -20,12 +20,12 @@ interface PageInputs {
  * default, `ReturnTarget.DEFAULT`.
  */
 const readPageUrl = (url: URL): PageInputs => {
-  const weights = url.searchParams.get(PhoneSettings.PARAM)
+  const settingsJson = url.searchParams.get(PhoneSettings.PARAM)
   return {
     settings:
-      weights === null
+      settingsJson === null
         ? LiftSettings.DEFAULT
-        : Either.getOrElse(LiftSettings.fromJson(weights), () => LiftSettings.DEFAULT),
+        : Either.getOrElse(LiftSettings.fromJson(settingsJson), () => LiftSettings.DEFAULT),
     returnTarget: ReturnTarget.decode(
       url.searchParams.get(ReturnTarget.PARAM) ?? ReturnTarget.DEFAULT
     ),

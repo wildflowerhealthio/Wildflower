@@ -2,27 +2,24 @@
 // pebble.h stand-in in pebble-stand-in/. Persist storage lives in memory for
 // the process, so one command line is one scenario: steps separated by ';',
 // run in order, each printing one result, joined by "; ":
-//   exercises          ->  s_exercises, joined by '|'
-//   people             ->  s_people_names, joined by '|'
-//   load               ->  state_load: "loaded"
-//   restart            ->  s_weights scribbled over, then state_load, as the
-//                          app's next run: "loaded"
-//   set <weights>      ->  state_set_weights with PEOPLE_COUNT x
-//                          EXERCISE_COUNT weights, person-major: "set"
-//   weights            ->  s_weights, person-major, space-separated
+//   load               ->  state_load, then what the watch holds: "none", or
+//                          "held" and s_session as its wire bytes
+//   restart            ->  s_has_session and s_session scribbled over, then
+//                          load, as the app's next run
+//   arrive <bytes>     ->  state_session_arrived with the session the wire
+//                          bytes decode to: "taken" or "already-held"
+//   session            ->  what the watch holds, as load prints it
 //   keys               ->  the persist keys written, space-separated
+//   persisted <key>    ->  the bytes persisted under key, or "nothing"
 //   persist <key> <n>  ->  n bytes of 0x7f written under key, as another
 //                          layout might have left: "persisted"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
 #include <pebble.h>
 
+#include "driver-bytes.h"
+#include "../src/c/session-wire.h"
 #include "../src/c/state.h"
 
-#define MAX_LINE 1024
 #define MAX_PERSISTED 16
 // pebble.h's PERSIST_DATA_MAX_LENGTH.
 #define MAX_PERSISTED_SIZE 256
@@ -80,30 +77,36 @@ int persist_write_data(const uint32_t key, const void *data, const size_t size) 
   return (int)size;
 }
 
-static void prv_print_names(char *const *names, int count) {
-  for (int i = 0; i < count; i++) {
-    printf(i == 0 ? "%s" : "|%s", names[i]);
+static void prv_print_session(void) {
+  if (!s_has_session) {
+    printf("none");
+    return;
   }
+  uint8_t bytes[SESSION_WIRE_SIZE];
+  session_wire_encode(&s_session, bytes);
+  printf("held ");
+  driver_bytes_print(bytes, sizeof(bytes));
 }
 
-static void prv_print_weights(void) {
-  for (int person = 0; person < PEOPLE_COUNT; person++) {
-    for (int exercise = 0; exercise < EXERCISE_COUNT; exercise++) {
-      printf(person == 0 && exercise == 0 ? "%d" : " %d", s_weights[person][exercise]);
-    }
+static void prv_arrive(char *args) {
+  size_t length;
+  uint8_t *bytes = driver_bytes_parse(args, &length);
+  Session session;
+  if (!session_wire_decode(bytes, length, &session)) {
+    fprintf(stderr, "the arriving session's bytes don't decode\n");
+    exit(1);
   }
+  free(bytes);
+  printf(state_session_arrived(&session) == SessionTaken ? "taken" : "already-held");
 }
 
-static void prv_set(char *args) {
-  int weights[PEOPLE_COUNT][EXERCISE_COUNT] = { { 0 } };
-  char *cursor = args;
-  for (int person = 0; person < PEOPLE_COUNT; person++) {
-    for (int exercise = 0; exercise < EXERCISE_COUNT; exercise++) {
-      weights[person][exercise] = (int)strtol(cursor, &cursor, 10);
-    }
+static void prv_persisted(const char *args) {
+  PersistedValue *found = prv_find((uint32_t)strtoul(args, NULL, 10));
+  if (found == NULL) {
+    printf("nothing");
+  } else {
+    driver_bytes_print(found->data, found->size);
   }
-  state_set_weights(weights);
-  printf("set");
 }
 
 static void prv_persist(const char *args) {
@@ -119,25 +122,24 @@ static void prv_step(char *step) {
   while (*step == ' ') {
     step++;
   }
-  if (strcmp(step, "exercises") == 0) {
-    prv_print_names(s_exercises, EXERCISE_COUNT);
-  } else if (strcmp(step, "people") == 0) {
-    prv_print_names(s_people_names, PEOPLE_COUNT);
-  } else if (strcmp(step, "load") == 0) {
+  if (strcmp(step, "load") == 0) {
     state_load();
-    printf("loaded");
+    prv_print_session();
   } else if (strcmp(step, "restart") == 0) {
-    memset(s_weights, 0x55, sizeof(s_weights));
+    memset(&s_session, 0x55, sizeof(s_session));
+    s_has_session = true;
     state_load();
-    printf("loaded");
-  } else if (strncmp(step, "set ", 4) == 0) {
-    prv_set(step + 4);
-  } else if (strcmp(step, "weights") == 0) {
-    prv_print_weights();
+    prv_print_session();
+  } else if (strncmp(step, "arrive ", 7) == 0) {
+    prv_arrive(step + 7);
+  } else if (strcmp(step, "session") == 0) {
+    prv_print_session();
   } else if (strcmp(step, "keys") == 0) {
     for (int i = 0; i < s_persisted_count; i++) {
       printf(i == 0 ? "%u" : " %u", (unsigned)s_persisted[i].key);
     }
+  } else if (strncmp(step, "persisted ", 10) == 0) {
+    prv_persisted(step + 10);
   } else if (strncmp(step, "persist ", 8) == 0) {
     prv_persist(step + 8);
   } else {
@@ -150,13 +152,18 @@ int main(void) {
   char line[MAX_LINE];
   while (fgets(line, sizeof(line), stdin) != NULL) {
     line[strcspn(line, "\n")] = '\0';
-    int first = 1;
-    for (char *step = strtok(line, ";"); step != NULL; step = strtok(NULL, ";")) {
-      if (!first) {
+    // Split by hand: a step's own parsing uses strtok.
+    char *step = line;
+    while (step != NULL) {
+      char *next = strchr(step, ';');
+      if (next != NULL) {
+        *next++ = '\0';
+      }
+      if (step != line) {
         printf("; ");
       }
-      first = 0;
       prv_step(step);
+      step = next;
     }
     printf("\n");
   }
