@@ -9,7 +9,6 @@ import {
   removeWorkoutDraft,
   WORKOUT_UNDER_WAY_FOR,
   WorkoutDraft,
-  workoutDraftFrom,
   workoutDraftKeyOf,
   writeWorkoutDraft,
 } from './-workout-draft.ts'
@@ -172,8 +171,16 @@ describe('workout draft', () => {
       lastEnteredAt: '2026-09-21T17:35:00.000Z',
     })
 
+    const resumed = runOnMemory(
+      Effect.gen(function* () {
+        const store = yield* KeyValueStore.KeyValueStore
+        yield* store.set(WORKOUT_DRAFT_KEY, keptUnderAnotherKey)
+        return yield* readWorkoutDraft({ workoutDraftKey: WORKOUT_DRAFT_KEY, now: NOW })
+      })
+    )
+
     expect(
-      Option.map(workoutDraftFrom(keptUnderAnotherKey), ({ workoutEntry }) =>
+      Option.map(resumed, ({ workoutEntry }) =>
         Object.keys(workoutEntry.enteredSetRepsByExerciseRequestId)
       )
     ).toEqual(Option.some(['sr-squat']))

@@ -626,7 +626,7 @@ describe('PlannedWorkoutView', () => {
     await user.click(screen.getByRole('button', { name: 'Change Bench Press weight' }))
     await user.click(screen.getByRole('button', { name: 'Squat set 1: 5 of 5 reps' }))
 
-    // Another entry passed, as when another tab enters a set
+    // Another entry passed
     rerender(<PlannedWorkoutView {...props} entry={squatEntryOf([5, 4])} />)
 
     expect(setLabels('Squat')[1]).toBe('Squat set 2: 4 of 5 reps')
