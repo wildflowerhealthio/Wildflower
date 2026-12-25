@@ -1,75 +1,79 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "session.h"
+#include "workouts.h"
 
 // Whether the watch holds a session: the phone has sent one this build
 // decodes, now or in an earlier run.
 extern bool s_has_session;
 // Only meaningful when s_has_session. Filled by state_load; change it only
-// through state_session_arrived, which persists it.
+// through state_session_arrived and state_replace_session, which persist it.
 extern Session s_session;
+// The workouts entered in s_session; only meaningful when s_has_session.
+// Filled by state_load; change it only through the state_* functions below,
+// which persist what they change.
+extern Workouts s_workouts;
 
-// Fills s_has_session and s_session from what is persisted: no session when
-// none is, or what is there doesn't decode.
+// Fills s_has_session, s_session and s_workouts from what is persisted: no
+// session when none is, or what is there doesn't decode; workouts not started
+// unless what is persisted is this session's workouts, whole.
 void state_load(void);
 
 // What the watch does with a session the phone sends.
 typedef enum {
-  // It replaced the one held, or there was none: it is now s_session, and
-  // persisted.
+  // It replaced the one held, or there was none: it is now s_session, with
+  // workouts not started, and persisted. The one held had workouts not
+  // started or finished.
   SessionTaken = 0,
   // It is the session already held, sent again; nothing changes.
   SessionAlreadyHeld = 1,
+  // Workouts are under way in the session held. Nothing changes until the
+  // lifter answers on the wrist (state_replace_session).
+  SessionWaitsOnWorkoutsUnderway = 2,
 } SessionArrival;
 
 SessionArrival state_session_arrived(const Session *session);
 
-// SKETCH (docs/Watch Session Explanation.md): what this header gains once
-// sets are entered on the wrist (#1901 to #1903). Declarations only; nothing
-// defines them yet.
+// Takes session whatever is held, discarding its workouts.
+void state_replace_session(const Session *session);
 
-#include "workouts.h"
+// Each of these does to s_workouts what the workouts_* function it is named
+// for does, and persists what that changed: an entry writes the one lifter's
+// workout it is in. The ones returning bool return what that function does.
+void state_start_workouts(uint32_t now);
+bool state_enter_set(uint8_t reps, uint32_t now);
+bool state_sit_out(uint8_t lifter, uint32_t now);
+bool state_take_back_last_entry(void);
+void state_finish_workouts(void);
 
-// The persist keys after the session's, state.c's once built.
+// Finishes workouts that workouts_timed_out at now, and returns whether it
+// did.
+bool state_finish_timed_out_workouts(uint32_t now);
+
+// SKETCH (docs/Watch Session Explanation.md): what this header gains with the
+// rest vibration (#1902) and the finished workouts sent to the phone (#1903).
+// Declarations only; nothing defines them yet.
+
+// The persist key after state.c's.
 enum {
-  // Whose workouts the next keys hold and how far they are: the session's id,
-  // the WorkoutsPhase, started_at and received_by_phone. Workouts under
-  // another session's id are no workouts.
-  PersistKeyWorkoutsProgress = 3,
-  // Each lifter's Workout, 216 bytes: this key for the first lifter, the next
-  // for the second. Written for the one lifter an entry changes.
-  PersistKeyWorkoutOfFirstLifter = 4,
-  PersistKeyWorkoutOfSecondLifter = 5,
   // The WakeupId of the rest vibration scheduled, so any change to the
   // workouts, in this run or the next, can cancel it.
   PersistKeyRestWakeup = 6,
 };
 
-// Only meaningful when s_has_session. Change it only through the state_*
-// functions below, which persist it.
-extern Workouts s_workouts;
+// Every change to s_workouts (a set entered, a sit-out, an entry taken back,
+// start, finish, a time-out, a session replaced) also cancels the rest wakeup
+// and schedules the one rest_vibration_at now gives, if any.
 
-// SessionArrival gains two cases, and SessionTaken then also means the
-// workouts were not started: nobody had pressed start, or every finished
-// workout was with the phone.
-//   SessionWaitsOnWorkoutsUnderway: workouts are under way in another
-//     session. Nothing changes until the lifter answers on the wrist
-//     (state_replace_session).
+// SessionArrival gains a case, and SessionTaken then means of finished
+// workouts that every one was with the phone.
 //   SessionWaitsOnPhone: finished workouts are still waiting for the phone.
 //     Nothing changes; the phone sends the session again after it confirms
 //     them.
 
-// Takes session whatever is held, discarding workouts under way or waiting,
-// and with them the rest wakeup.
-void state_replace_session(const Session *session);
-
-// After any change to s_workouts (a set entered, a sit-out, an entry taken
-// back, start, finish, a time-out, a discard): persists what changed, lifter's
-// Workout and the progress, then cancels the rest wakeup and schedules the
-// one rest_vibration_at now gives, if any.
-void state_workouts_changed(uint8_t lifter);
-
-// Marks lifter's finished workout as kept by the phone, and persists it.
+// Marks lifter's finished workout as kept by the phone, and persists it in
+// the progress, which gains received_by_phone.
 void state_finished_workout_received(uint8_t lifter);

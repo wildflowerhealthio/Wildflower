@@ -2,6 +2,7 @@
 
 #include "session-wire.h"
 #include "state.h"
+#include "workouts-persisted.h"
 
 // Persist keys. Never renumber one, and never reuse 1: an installed watch
 // still holds the weights table an earlier build kept under it.
@@ -9,26 +10,169 @@ enum {
   // s_session, as its SESSION_WIRE_SIZE wire bytes (session-wire.h): one
   // layout on arrival and at start. A value that doesn't decode is no session.
   PersistKeySession = 2,
+  // Whose workouts the next keys hold and how far they are, as
+  // workouts-persisted.h lays the progress out. Absent while workouts are not
+  // started.
+  PersistKeyWorkoutsProgress = 3,
+  // Each lifter's Workout, as workouts-persisted.h lays it out: this key for
+  // the first lifter, the next for the second. Written for the one lifter an
+  // entry changes.
+  PersistKeyWorkoutOfFirstLifter = 4,
+  PersistKeyWorkoutOfSecondLifter = 5,
 };
 
 bool s_has_session;
 Session s_session;
+Workouts s_workouts;
+
+static bool prv_load_progress(void) {
+  uint8_t bytes[WORKOUTS_PROGRESS_PERSISTED_SIZE];
+  return persist_get_size(PersistKeyWorkoutsProgress) == WORKOUTS_PROGRESS_PERSISTED_SIZE &&
+    persist_read_data(PersistKeyWorkoutsProgress, bytes, sizeof(bytes)) ==
+    WORKOUTS_PROGRESS_PERSISTED_SIZE &&
+    workouts_progress_persisted_decode(&s_session, bytes, sizeof(bytes), &s_workouts);
+}
+
+static bool prv_load_workout(uint8_t lifter) {
+  uint32_t key = PersistKeyWorkoutOfFirstLifter + lifter;
+  uint8_t bytes[WORKOUT_PERSISTED_SIZE];
+  return persist_get_size(key) == WORKOUT_PERSISTED_SIZE &&
+    persist_read_data(key, bytes, sizeof(bytes)) == WORKOUT_PERSISTED_SIZE &&
+    workout_persisted_decode(
+           &s_session,
+           lifter,
+           bytes,
+           sizeof(bytes),
+           &s_workouts.workouts[lifter]
+    );
+}
+
+static bool prv_load_workouts(void) {
+  if (!prv_load_progress()) {
+    return false;
+  }
+  for (uint8_t lifter = 0; lifter < s_session.lifter_count; lifter++) {
+    if (!prv_load_workout(lifter)) {
+      return false;
+    }
+  }
+  return true;
+}
 
 void state_load(void) {
   uint8_t bytes[SESSION_WIRE_SIZE];
   s_has_session = persist_get_size(PersistKeySession) == SESSION_WIRE_SIZE &&
     persist_read_data(PersistKeySession, bytes, sizeof(bytes)) == SESSION_WIRE_SIZE &&
     session_wire_decode(bytes, sizeof(bytes), &s_session);
+  workouts_reset(&s_workouts);
+  if (s_has_session && !prv_load_workouts()) {
+    workouts_reset(&s_workouts);
+  }
+}
+
+static void prv_persist_progress(void) {
+  uint8_t bytes[WORKOUTS_PROGRESS_PERSISTED_SIZE];
+  workouts_progress_persisted_encode(&s_session, &s_workouts, bytes);
+  persist_write_data(PersistKeyWorkoutsProgress, bytes, sizeof(bytes));
+}
+
+static void prv_persist_workout(uint8_t lifter) {
+  uint8_t bytes[WORKOUT_PERSISTED_SIZE];
+  workout_persisted_encode(&s_workouts.workouts[lifter], bytes);
+  persist_write_data(PersistKeyWorkoutOfFirstLifter + lifter, bytes, sizeof(bytes));
+}
+
+// Workouts not started are not persisted.
+static void prv_reset_workouts(void) {
+  workouts_reset(&s_workouts);
+  persist_delete(PersistKeyWorkoutsProgress);
+  persist_delete(PersistKeyWorkoutOfFirstLifter);
+  persist_delete(PersistKeyWorkoutOfSecondLifter);
+}
+
+void state_replace_session(const Session *session) {
+  // The workouts go first: a restart between the two finds the session held
+  // with workouts not started, never another session's workouts.
+  prv_reset_workouts();
+  s_session = *session;
+  s_has_session = true;
+  uint8_t bytes[SESSION_WIRE_SIZE];
+  session_wire_encode(&s_session, bytes);
+  persist_write_data(PersistKeySession, bytes, sizeof(bytes));
 }
 
 SessionArrival state_session_arrived(const Session *session) {
   if (s_has_session && session_has_id(&s_session, session->id)) {
     return SessionAlreadyHeld;
   }
-  s_session = *session;
-  s_has_session = true;
-  uint8_t bytes[SESSION_WIRE_SIZE];
-  session_wire_encode(&s_session, bytes);
-  persist_write_data(PersistKeySession, bytes, sizeof(bytes));
+  if (s_has_session && s_workouts.phase == WorkoutsUnderway) {
+    return SessionWaitsOnWorkoutsUnderway;
+  }
+  state_replace_session(session);
   return SessionTaken;
+}
+
+void state_start_workouts(uint32_t now) {
+  if (!s_has_session || s_workouts.phase != WorkoutsNotStarted) {
+    return;
+  }
+  workouts_start(&s_workouts, now);
+  // The progress goes last: until it is there, a restart finds workouts not
+  // started.
+  for (uint8_t lifter = 0; lifter < s_session.lifter_count; lifter++) {
+    prv_persist_workout(lifter);
+  }
+  prv_persist_progress();
+}
+
+bool state_enter_set(uint8_t reps, uint32_t now) {
+  Turn turn;
+  if (
+    !workouts_turn(&s_session, &s_workouts, &turn) ||
+    !workouts_enter_set(&s_session, &s_workouts, reps, now)
+  ) {
+    return false;
+  }
+  prv_persist_workout(turn.lifter);
+  return true;
+}
+
+bool state_sit_out(uint8_t lifter, uint32_t now) {
+  if (!workouts_sit_out(&s_session, &s_workouts, lifter, now)) {
+    return false;
+  }
+  prv_persist_workout(lifter);
+  return true;
+}
+
+bool state_take_back_last_entry(void) {
+  Entry entry;
+  if (
+    !workouts_last_entry(&s_session, &s_workouts, &entry) ||
+    !workouts_take_back_last_entry(&s_session, &s_workouts)
+  ) {
+    return false;
+  }
+  prv_persist_workout(entry.lifter);
+  return true;
+}
+
+void state_finish_workouts(void) {
+  if (s_workouts.phase != WorkoutsUnderway) {
+    return;
+  }
+  workouts_finish(&s_workouts);
+  if (s_workouts.phase == WorkoutsFinished) {
+    prv_persist_progress();
+  } else {
+    prv_reset_workouts();
+  }
+}
+
+bool state_finish_timed_out_workouts(uint32_t now) {
+  if (!workouts_timed_out(&s_workouts, now)) {
+    return false;
+  }
+  state_finish_workouts();
+  return true;
 }

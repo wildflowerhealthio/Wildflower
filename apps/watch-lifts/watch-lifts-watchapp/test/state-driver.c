@@ -4,21 +4,39 @@
 // run in order, each printing one result, joined by "; ":
 //   load               ->  state_load, then what the watch holds: "none", or
 //                          "held" and s_session as its wire bytes
-//   restart            ->  s_has_session and s_session scribbled over, then
-//                          load, as the app's next run
+//   restart            ->  s_has_session, s_session and s_workouts scribbled
+//                          over, then load, as the app's next run
 //   arrive <bytes>     ->  state_session_arrived with the session the wire
-//                          bytes decode to: "taken" or "already-held"
+//                          bytes decode to: "taken", "already-held" or
+//                          "waits-on-workouts-underway"
+//   replace <bytes>    ->  state_replace_session with it: "replaced"
 //   session            ->  what the watch holds, as load prints it
 //   keys               ->  the persist keys written, space-separated
 //   persisted <key>    ->  the bytes persisted under key, or "nothing"
 //   persist <key> <n>  ->  n bytes of 0x7f written under key, as another
 //                          layout might have left: "persisted"
+//   changed            ->  the persist keys written or deleted since the last
+//                          changed step, in order, a deleted one after '-'
+//   start <now>        ->  state_start_workouts: "started"
+//   enter <reps> <now>      ->  state_enter_set: "entered" or "refused"
+//   sit-out <lifter> <now>  ->  state_sit_out: "sat-out" or "refused"
+//   take-back          ->  state_take_back_last_entry: "taken-back" or
+//                          "refused"
+//   finish             ->  state_finish_workouts: "finished"
+//   finish-timed-out <now>  ->  state_finish_timed_out_workouts: "timed-out"
+//                          or "in-time"
+//   workouts           ->  s_workouts: the phase, started_at, then for each
+//                          lifter of the session " | " and the workout's
+//                          persisted bytes
+//   turn               ->  workouts_turn: "<exercise> <lifter> <set>", or
+//                          "none"
 
 #include <pebble.h>
 
 #include "driver-bytes.h"
 #include "../src/c/session-wire.h"
 #include "../src/c/state.h"
+#include "../src/c/workouts-persisted.h"
 
 #define MAX_PERSISTED 16
 // pebble.h's PERSIST_DATA_MAX_LENGTH.
@@ -33,6 +51,24 @@ typedef struct {
 
 static PersistedValue s_persisted[MAX_PERSISTED];
 static int s_persisted_count;
+
+// What the changed step prints: each key written or deleted since the last.
+#define MAX_CHANGES 64
+typedef struct {
+  uint32_t key;
+  bool deleted;
+} PersistChange;
+
+static PersistChange s_changes[MAX_CHANGES];
+static int s_change_count;
+
+static void prv_note_change(uint32_t key, bool deleted) {
+  if (s_change_count == MAX_CHANGES) {
+    fprintf(stderr, "too many persist changes between changed steps\n");
+    exit(1);
+  }
+  s_changes[s_change_count++] = (PersistChange){ .key = key, .deleted = deleted };
+}
 
 static PersistedValue *prv_find(uint32_t key) {
   for (int i = 0; i < s_persisted_count; i++) {
@@ -74,7 +110,22 @@ int persist_write_data(const uint32_t key, const void *data, const size_t size) 
   }
   found->size = size;
   memcpy(found->data, data, size);
+  prv_note_change(key, false);
   return (int)size;
+}
+
+status_t persist_delete(const uint32_t key) {
+  PersistedValue *found = prv_find(key);
+  if (found == NULL) {
+    return E_DOES_NOT_EXIST;
+  }
+  // The values after it move up, so keys stays in the order first written.
+  s_persisted_count--;
+  for (PersistedValue *value = found; value < &s_persisted[s_persisted_count]; value++) {
+    *value = *(value + 1);
+  }
+  prv_note_change(key, true);
+  return 0;
 }
 
 static void prv_print_session(void) {
@@ -88,7 +139,7 @@ static void prv_print_session(void) {
   driver_bytes_print(bytes, sizeof(bytes));
 }
 
-static void prv_arrive(char *args) {
+static Session prv_take_session(char *args) {
   size_t length;
   uint8_t *bytes = driver_bytes_parse(args, &length);
   Session session;
@@ -97,7 +148,60 @@ static void prv_arrive(char *args) {
     exit(1);
   }
   free(bytes);
-  printf(state_session_arrived(&session) == SessionTaken ? "taken" : "already-held");
+  return session;
+}
+
+static void prv_arrive(char *args) {
+  static const char *const arrivals[] = { "taken", "already-held", "waits-on-workouts-underway" };
+  Session session = prv_take_session(args);
+  printf("%s", arrivals[state_session_arrived(&session)]);
+}
+
+static void prv_print_workouts(void) {
+  static const char *const phases[] = { "not-started", "underway", "finished" };
+  printf("%s %lu", phases[s_workouts.phase], (unsigned long)s_workouts.started_at);
+  for (uint8_t lifter = 0; lifter < s_session.lifter_count; lifter++) {
+    uint8_t bytes[WORKOUT_PERSISTED_SIZE];
+    workout_persisted_encode(&s_workouts.workouts[lifter], bytes);
+    printf(" | ");
+    driver_bytes_print(bytes, sizeof(bytes));
+  }
+}
+
+static void prv_print_changes(void) {
+  for (int i = 0; i < s_change_count; i++) {
+    printf(
+      "%s%s%u",
+      i == 0 ? "" : " ",
+      s_changes[i].deleted ? "-" : "",
+      (unsigned)s_changes[i].key
+    );
+  }
+  s_change_count = 0;
+}
+
+// Takes the number that starts *args, leaving *args after it.
+static uint32_t prv_take_number(char **args) {
+  return (uint32_t)strtoul(*args, args, 10);
+}
+
+static void prv_enter(char *args) {
+  uint8_t reps = (uint8_t)prv_take_number(&args);
+  printf(state_enter_set(reps, prv_take_number(&args)) ? "entered" : "refused");
+}
+
+static void prv_sit_out(char *args) {
+  uint8_t lifter = (uint8_t)prv_take_number(&args);
+  printf(state_sit_out(lifter, prv_take_number(&args)) ? "sat-out" : "refused");
+}
+
+static void prv_print_turn(void) {
+  Turn turn;
+  if (workouts_turn(&s_session, &s_workouts, &turn)) {
+    printf("%u %u %u", turn.exercise, turn.lifter, turn.set);
+  } else {
+    printf("none");
+  }
 }
 
 static void prv_persisted(const char *args) {
@@ -127,6 +231,7 @@ static void prv_step(char *step) {
     prv_print_session();
   } else if (strcmp(step, "restart") == 0) {
     memset(&s_session, 0x55, sizeof(s_session));
+    memset(&s_workouts, 0x55, sizeof(s_workouts));
     s_has_session = true;
     state_load();
     prv_print_session();
@@ -142,6 +247,31 @@ static void prv_step(char *step) {
     prv_persisted(step + 10);
   } else if (strncmp(step, "persist ", 8) == 0) {
     prv_persist(step + 8);
+  } else if (strncmp(step, "replace ", 8) == 0) {
+    Session session = prv_take_session(step + 8);
+    state_replace_session(&session);
+    printf("replaced");
+  } else if (strcmp(step, "changed") == 0) {
+    prv_print_changes();
+  } else if (strncmp(step, "start ", 6) == 0) {
+    state_start_workouts((uint32_t)strtoul(step + 6, NULL, 10));
+    printf("started");
+  } else if (strncmp(step, "enter ", 6) == 0) {
+    prv_enter(step + 6);
+  } else if (strncmp(step, "sit-out ", 8) == 0) {
+    prv_sit_out(step + 8);
+  } else if (strcmp(step, "take-back") == 0) {
+    printf(state_take_back_last_entry() ? "taken-back" : "refused");
+  } else if (strcmp(step, "finish") == 0) {
+    state_finish_workouts();
+    printf("finished");
+  } else if (strncmp(step, "finish-timed-out ", 17) == 0) {
+    bool timed_out = state_finish_timed_out_workouts((uint32_t)strtoul(step + 17, NULL, 10));
+    printf(timed_out ? "timed-out" : "in-time");
+  } else if (strcmp(step, "workouts") == 0) {
+    prv_print_workouts();
+  } else if (strcmp(step, "turn") == 0) {
+    prv_print_turn();
   } else {
     fprintf(stderr, "unknown step: %s\n", step);
     exit(1);
@@ -149,7 +279,7 @@ static void prv_step(char *step) {
 }
 
 int main(void) {
-  char line[MAX_LINE];
+  static char line[8 * MAX_LINE];
   while (fgets(line, sizeof(line), stdin) != NULL) {
     line[strcspn(line, "\n")] = '\0';
     // Split by hand: a step's own parsing uses strtok.

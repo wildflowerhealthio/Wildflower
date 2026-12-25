@@ -22,3 +22,4 @@ typedef int32_t status_t;
 int persist_get_size(const uint32_t key);
 int persist_read_data(const uint32_t key, void *buffer, const size_t buffer_size);
 int persist_write_data(const uint32_t key, const void *data, const size_t size);
+status_t persist_delete(const uint32_t key);
