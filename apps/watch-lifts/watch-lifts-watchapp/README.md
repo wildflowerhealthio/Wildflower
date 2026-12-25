@@ -32,7 +32,7 @@ on the `PATH`. To build the bundle alone, `vp run -F @wildflowerhealthio/watch-l
 One window, the timeline (`windows/timeline-window.c`), is up from the
 session's arrival until the workouts are finished: the workouts as one line of
 stops. Up goes back through them and Down on, and each set of both lifters is a
-stop, in the order they lift. Every window has the same thin line at the top,
+stop, in the order they lift. Every window has the same line at the top,
 the time and the heart rate. The screens are for emery's 200 x 228.
 
 | Word               | What it is                                                                                                   | What it is not                                                                 |
