@@ -27,6 +27,8 @@ beforeAll(() => {
     sources: [
       join(packageDir, 'test/state-driver.c'),
       join(packageDir, 'src/c/state.c'),
+      join(packageDir, 'src/c/rest-vibration.c'),
+      join(packageDir, 'src/c/rest.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/session-wire.c'),
@@ -52,6 +54,8 @@ const PERSIST_KEY_SESSION = 2
 const PERSIST_KEY_WORKOUTS_PROGRESS = 3
 const PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER = 4
 const PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER = 5
+/** state.h's key for the id of the rest vibration's wakeup. */
+const PERSIST_KEY_REST_WAKEUP = 6
 /** state.c's key for the id of the session the lifter refused for the workouts under way. */
 const PERSIST_KEY_REFUSED_SESSION_ID = 7
 /** The key an earlier build kept its table of weights under, as 40 bytes. */
@@ -260,25 +264,30 @@ describe('the workouts', () => {
       'changed',
       `sit-out 0 ${STARTED_AT + 180}`,
       'changed',
-      'take-back',
+      `take-back ${STARTED_AT + 200}`,
       'changed',
-      'take-back',
+      `take-back ${STARTED_AT + 210}`,
       'changed',
       `enter 6 ${STARTED_AT + 240}`,
       'changed',
     ])
 
+    // An entry that leaves a rest vibration ahead also writes its wakeup's
+    // id, after deleting the one before.
+    const firstLifter = PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER
+    const secondLifter = PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER
+    const wakeup = PERSIST_KEY_REST_WAKEUP
     expect(results.slice(3)).toEqual([
       'entered',
-      String(PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER),
+      String(firstLifter),
       'entered',
-      String(PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER),
+      `${secondLifter} ${wakeup}`,
       'sat-out',
-      String(PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER),
+      `${firstLifter} -${wakeup} ${wakeup}`,
       'taken-back',
-      String(PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER),
+      `${firstLifter} -${wakeup} ${wakeup}`,
       'taken-back',
-      String(PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER),
+      `${secondLifter} -${wakeup}`,
       'refused',
       '',
     ])
@@ -366,7 +375,7 @@ describe('the workouts', () => {
 
     expect(results.slice(7)).toEqual([
       'taken',
-      `-${PERSIST_KEY_WORKOUTS_PROGRESS} -${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} -${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${PERSIST_KEY_SESSION}`,
+      `-${PERSIST_KEY_REST_WAKEUP} -${PERSIST_KEY_WORKOUTS_PROGRESS} -${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} -${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${PERSIST_KEY_SESSION}`,
       expect.stringMatching(/^not-started 0 /),
       'none',
       'none',
@@ -536,7 +545,9 @@ describe('the workouts', () => {
     const finished = (results[5] ?? '').replace('underway', 'finished')
     expect(results.slice(6)).toEqual([
       'finished',
-      expect.stringMatching(new RegExp(`${PERSIST_KEY_WORKOUTS_PROGRESS}$`)),
+      expect.stringMatching(
+        new RegExp(`${PERSIST_KEY_WORKOUTS_PROGRESS} -${PERSIST_KEY_REST_WAKEUP}$`)
+      ),
       finished,
       held(SESSION),
       finished,
@@ -643,5 +654,260 @@ describe('the workouts', () => {
       expect.stringMatching(/^not-started 0 /),
       'none',
     ])
+  })
+})
+
+// rest-vibration.c, which state.c calls after every change to the workouts.
+// SESSION's sets reach their reps at 5, so a rest is 3 minutes after one.
+describe('the rest vibration', () => {
+  const THREE_MINUTES_IN_SECONDS = 180
+  const FIRST_SET_AT = STARTED_AT + 60
+  const SECOND_SET_AT = STARTED_AT + 150
+  /** When the first lifter has rested enough after a set at `FIRST_SET_AT`. */
+  const FIRST_LIFTER_RESTED_AT = FIRST_SET_AT + THREE_MINUTES_IN_SECONDS
+
+  /** Both lifters' first sets entered, the turn the first lifter's again with their rest still running. */
+  const untilSecondTurnOfFirstLifter: ReadonlyArray<string> = [
+    `arrive ${wireText(SESSION)}`,
+    `start ${STARTED_AT}`,
+    `enter 5 ${FIRST_SET_AT}`,
+    `enter 5 ${SECOND_SET_AT}`,
+  ]
+
+  const timerAndWakeup = (now: number, at: number): string =>
+    `timer ${(at - now) * 1000} wakeup ${at}`
+
+  it('should schedule a timer and a wakeup for the moment the lifter whose turn it is has rested enough', () => {
+    const results = runScenario([
+      ...untilSecondTurnOfFirstLifter,
+      'rest-vibration',
+      `persisted ${PERSIST_KEY_REST_WAKEUP}`,
+    ])
+
+    expect(results.slice(4)).toEqual([
+      timerAndWakeup(SECOND_SET_AT, FIRST_LIFTER_RESTED_AT),
+      expect.stringMatching(/^\d+ \d+ \d+ \d+$/),
+    ])
+  })
+
+  it.each([
+    ['30 seconds ahead', 30, true],
+    ['29 seconds ahead', 29, false],
+    ['a second ahead', 1, false],
+  ])(
+    'should schedule a wakeup only 30 seconds ahead or more: a vibration %s',
+    (_, secondsAhead, hasWakeup) => {
+      const now = FIRST_LIFTER_RESTED_AT - secondsAhead
+
+      const results = runScenario([
+        `arrive ${wireText(SESSION)}`,
+        `start ${STARTED_AT}`,
+        `enter 5 ${FIRST_SET_AT}`,
+        `enter 5 ${now}`,
+        'rest-vibration',
+        `persisted ${PERSIST_KEY_REST_WAKEUP}`,
+      ])
+
+      expect(results.slice(4)).toEqual(
+        hasWakeup
+          ? [timerAndWakeup(now, FIRST_LIFTER_RESTED_AT), expect.stringMatching(/^\d/)]
+          : [`timer ${secondsAhead * 1000}`, 'nothing']
+      )
+    }
+  )
+
+  it("should schedule nothing before a lifter's first set, or for a turn that arrives with the rest over", () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      'rest-vibration',
+      `start ${STARTED_AT}`,
+      'rest-vibration',
+      `enter 5 ${FIRST_SET_AT}`,
+      'rest-vibration',
+      `enter 5 ${FIRST_LIFTER_RESTED_AT}`,
+      'rest-vibration',
+      'keys',
+    ])
+
+    expect(results).toEqual([
+      'taken',
+      'none',
+      'started',
+      'none',
+      'entered',
+      'none',
+      'entered',
+      'none',
+      expect.not.stringContaining(String(PERSIST_KEY_REST_WAKEUP)),
+    ])
+  })
+
+  it('should cancel the vibration scheduled and schedule the one now due after a sit-out and after each entry taken back', () => {
+    const results = runScenario([
+      ...untilSecondTurnOfFirstLifter,
+      `sit-out 0 ${SECOND_SET_AT + 10}`,
+      'turn',
+      'rest-vibration',
+      `take-back ${SECOND_SET_AT + 20}`,
+      'turn',
+      'rest-vibration',
+      `take-back ${SECOND_SET_AT + 25}`,
+      'turn',
+      'rest-vibration',
+    ])
+
+    expect(results.slice(4)).toEqual([
+      'sat-out',
+      '0 1 1',
+      timerAndWakeup(SECOND_SET_AT + 10, SECOND_SET_AT + THREE_MINUTES_IN_SECONDS),
+      'taken-back',
+      '0 0 1',
+      timerAndWakeup(SECOND_SET_AT + 20, FIRST_LIFTER_RESTED_AT),
+      'taken-back',
+      '0 1 0',
+      'none',
+    ])
+  })
+
+  it.each([
+    ['Finish is pressed', ['finish']],
+    ['the workouts time out', [`finish-timed-out ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`]],
+    [
+      'the workouts are discarded for another session',
+      [`arrive ${wireText(OTHER_SESSION)}`, 'take-waiting'],
+    ],
+  ])('should leave no vibration scheduled once %s', (_, steps) => {
+    const results = runScenario([
+      ...untilSecondTurnOfFirstLifter,
+      'rest-vibration',
+      ...steps,
+      'rest-vibration',
+      `persisted ${PERSIST_KEY_REST_WAKEUP}`,
+    ])
+
+    expect([results[4], ...results.slice(-2)]).toEqual([
+      timerAndWakeup(SECOND_SET_AT, FIRST_LIFTER_RESTED_AT),
+      'none',
+      'nothing',
+    ])
+  })
+
+  it('should vibrate once when the timer fires while the app is open', () => {
+    const results = runScenario([...untilSecondTurnOfFirstLifter, 'fire-timer', 'rest-vibration'])
+
+    // The wakeup, due the same second, finds the app open and starts nothing.
+    expect(results.slice(4)).toEqual(['vibrated', `wakeup ${FIRST_LIFTER_RESTED_AT}`])
+  })
+
+  it('should keep the wakeup when the app is left, and set the timer again when the lifter opens it before the rest is over', () => {
+    const openedAt = SECOND_SET_AT + 40
+
+    const results = runScenario([
+      ...untilSecondTurnOfFirstLifter,
+      'restart',
+      'rest-vibration',
+      `launch user ${openedAt}`,
+      'rest-vibration',
+    ])
+
+    expect(results.slice(5)).toEqual([
+      `wakeup ${FIRST_LIFTER_RESTED_AT}`,
+      'quiet',
+      timerAndWakeup(openedAt, FIRST_LIFTER_RESTED_AT),
+    ])
+  })
+
+  it('should vibrate when the wakeup starts the app, on the same turn, with nothing more scheduled', () => {
+    const results = runScenario([
+      ...untilSecondTurnOfFirstLifter,
+      'turn',
+      'restart',
+      `launch wakeup ${FIRST_LIFTER_RESTED_AT}`,
+      'turn',
+      'rest-vibration',
+      `persisted ${PERSIST_KEY_REST_WAKEUP}`,
+    ])
+
+    expect(results.slice(4)).toEqual([
+      '0 0 1',
+      held(SESSION),
+      'vibrated',
+      '0 0 1',
+      'none',
+      'nothing',
+    ])
+  })
+
+  it('should stay quiet when the lifter opens the app after the rest is over', () => {
+    const results = runScenario([
+      ...untilSecondTurnOfFirstLifter,
+      'restart',
+      `launch user ${FIRST_LIFTER_RESTED_AT + 30}`,
+      'rest-vibration',
+    ])
+
+    expect(results.slice(5)).toEqual(['quiet', 'none'])
+  })
+
+  it('should stay quiet when the wakeup starts the app on workouts that have timed out', () => {
+    const results = runScenario([
+      ...untilSecondTurnOfFirstLifter,
+      'restart',
+      `finish-timed-out ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`,
+      `launch wakeup ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`,
+      'rest-vibration',
+    ])
+
+    expect(results.slice(5)).toEqual(['timed-out', 'quiet', 'none'])
+  })
+
+  it('should schedule the timer alone, and persist no wakeup, when Pebble refuses the wakeup', () => {
+    const results = runScenario([
+      'refuse-wakeups',
+      ...untilSecondTurnOfFirstLifter,
+      'rest-vibration',
+      `persisted ${PERSIST_KEY_REST_WAKEUP}`,
+    ])
+
+    expect(results.slice(5)).toEqual([
+      `timer ${(FIRST_LIFTER_RESTED_AT - SECOND_SET_AT) * 1000}`,
+      'nothing',
+    ])
+  })
+
+  it('should have scheduled, after any entries, the vibration the workouts give: a timer when it is ahead, and a wakeup too from 30 seconds ahead', () => {
+    const entriesArbitrary = fc.array(
+      fc.record({
+        // A set of no reps falls short; one rep reaches the reps of a set asked for one.
+        reps: fc.constantFrom(0, 1),
+        secondsLater: fc.integer({ min: 1, max: 400 }),
+      }),
+      { minLength: 1, maxLength: 30 }
+    )
+    fc.assert(
+      fc.property(sessionArbitrary, entriesArbitrary, (session, entries) => {
+        let now = STARTED_AT
+        const enterSteps = entries.map(({ reps, secondsLater }) => {
+          now += secondsLater
+          return `enter ${reps} ${now}`
+        })
+
+        const results = runScenario([
+          `arrive ${wireText(session)}`,
+          `start ${STARTED_AT}`,
+          ...enterSteps,
+          'vibration-at',
+          'rest-vibration',
+        ])
+
+        const [vibrationAt, scheduled] = results.slice(-2)
+        const secondsAhead = vibrationAt === 'none' ? 0 : Number(vibrationAt) - now
+        const timer = `timer ${secondsAhead * 1000}`
+        const timerAndMaybeWakeup = secondsAhead >= 30 ? `${timer} wakeup ${vibrationAt}` : timer
+        const expected = secondsAhead <= 0 ? 'none' : timerAndMaybeWakeup
+        expect(scheduled).toBe(expected)
+      }),
+      { numRuns: numRunsFor({ base: 40 }) }
+    )
   })
 })

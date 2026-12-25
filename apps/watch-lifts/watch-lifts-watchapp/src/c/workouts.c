@@ -143,6 +143,20 @@ bool workouts_last_entry(const Session *session, const Workouts *workouts, Entry
   return prv_last_entry(session, workouts, entry, &entered_after_seconds);
 }
 
+bool workouts_last_entered_at(
+  const Session *session,
+  const Workouts *workouts,
+  uint32_t *entered_at
+) {
+  Entry entry;
+  uint16_t entered_after_seconds;
+  if (!prv_last_entry(session, workouts, &entry, &entered_after_seconds)) {
+    return false;
+  }
+  *entered_at = workouts->started_at + entered_after_seconds;
+  return true;
+}
+
 bool workouts_timed_out(const Workouts *workouts, uint32_t now) {
   return workouts->phase == WorkoutsUnderway && now > workouts->started_at &&
     now - workouts->started_at > WORKOUTS_MAX_SECONDS;

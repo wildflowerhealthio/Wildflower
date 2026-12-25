@@ -28,6 +28,7 @@ beforeAll(() => {
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/workouts-text.c'),
+      join(packageDir, 'src/c/rest.c'),
       join(packageDir, 'src/c/session-text.c'),
       join(packageDir, 'src/c/session-wire.c'),
       join(packageDir, 'src/c/session.c'),

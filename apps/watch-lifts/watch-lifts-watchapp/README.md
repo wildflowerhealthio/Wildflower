@@ -5,8 +5,8 @@ session, the one or two lifters sharing a bar and, at each exercise, the load
 and the sets and reps each is asked for, and the lifters enter their sets on
 the wrist, alternating set by set. It is C for the watch and PebbleKit JS for
 the phone, which opens the settings page and sends the watch the session it
-saves. The rest between sets and handing the finished workouts to the phone
-are designed in
+saves. The watch counts each lifter's rest and vibrates when it has been long
+enough. Handing the finished workouts to the phone is designed in
 [Watch Session Explanation](../docs/Watch%20Session%20Explanation.md) and not
 built: the workouts stay on the watch.
 
@@ -42,6 +42,7 @@ of Up or Down. The screens are for emery's 200 x 228.
 | turn               | The set to enter next: exercise, lifter, set number                                                          | Stored                                                                         |
 | take back          | Remove the latest entry, as if it had not been entered                                                       | An edit of an earlier set                                                      |
 | sit out            | A lifter takes no more turns at the exercise under way                                                       | Skipping the exercise for both                                                 |
+| rest               | How long since the lifter whose turn it is entered their own last set, against how long is enough            | A countdown, or a state the watch is in                                        |
 
 ### Before the workouts start (`windows/session-window.c`)
 
@@ -63,7 +64,10 @@ The exercise under way is the title. Each lifter has a half of the screen and
 keeps it for the whole workout, the first lifter on top. The half of the
 lifter whose turn it is is filled blue, with the set ("set 3/5"), the load and
 reps ("60 lb x 5") as the largest type on the screen, and what goes on each
-end of the bar ("7.5/side"). The other half is what that lifter does next: the
+end of the bar ("7.5/side"). At the right of that line is the lifter's rest,
+counting up each second from their own last set ("rest 2:10"); once it has
+been long enough it reads "rested 3:00" in a white box and keeps counting. The
+other half is what that lifter does next: the
 same lines in smaller type with "load next", or "last set 1 short" when their
 last set at the exercise fell short of its reps. A lifter with no set left at
 the exercise has "done" or "not in your workout" with what they load at their
@@ -166,6 +170,35 @@ Everything else follows:
 
 A pair's workout of 30 sets is 32 presses: start, a Select for each set, and
 Select on the finish screen.
+
+**The rest** (`rest.c`). A lifter's rest runs from their own last set, at
+whichever exercise; the other lifter's set is part of it. Rested enough is 3
+minutes after a set that reached its reps and 5 minutes after one that fell
+short, compiled in: the watch can't tell StrongLifts' easy set, 90 seconds,
+from a hard one, so it has no shorter signal than the count. Resting is a line
+on the exercise screen, not a state: every button does what it does without
+it. The line changes once a second, and only while the exercise screen is the
+top window.
+
+**The vibration** (`rest-vibration.c`). The watch vibrates once, two short
+pulses, at the moment the lifter whose turn it is has rested enough. A turn
+that arrives with the rest already over gets none: someone has just pressed
+Select. Nothing vibrates before a lifter's first set, and there is no setting
+to turn it off.
+
+- While the app is open the vibration comes from a timer, whichever screen is
+  on top.
+- When the app was left, a vibration at least 30 seconds ahead (Pebble's floor
+  for a wakeup) is also a wakeup: it starts the app again on the exercise and
+  vibrates. Nearer than that, it comes only if the app is open.
+- Every change to the workouts cancels both and schedules the vibration now
+  due, if any: start, a set entered, a sit-out, an entry taken back. Finishing,
+  a time-out or discarding the workouts leaves none.
+- Pebble refuses a wakeup within a minute of another app's. The refusal is
+  logged and nothing else is tried: the vibration then comes only if the app
+  is open.
+- A vibration further ahead than the longest rest means the watch's clock was
+  set back since the set; none is scheduled.
 
 **The order of entries.** Each entry is stamped with the seconds since the
 start, and always later than the entry before it: one made in the same second
@@ -272,12 +305,13 @@ same turn:
 | 3   | The progress, 14 bytes: a version, the session's id, under way or finished, and when the workouts started | At start and at finish                         |
 | 4   | The first lifter's workout, 168 bytes: for each exercise the sets entered, their reps and when, a sit-out | At start, and at every entry that lifter makes |
 | 5   | The second lifter's workout, the same                                                                     | At start, and at every entry that lifter makes |
+| 6   | The id of the wakeup for the rest vibration, 4 bytes; absent when no wakeup is scheduled                  | At every change to the workouts                |
 | 7   | The id of the session the lifter refused for these workouts, 8 bytes; absent when none is                 | When the lifter answers "keep"                 |
 
 Every entry is persisted as it is made: a set entered, a sit-out or an entry
 taken back writes the one lifter's workout it changes. The layouts of keys 3
 to 5 are `src/c/workouts-persisted.h`'s, each within the 256 bytes one persist
-value holds. Key 6 is kept for the rest's wakeup, which is not built. Workouts
+value holds. Key 6 is `rest-vibration.c`'s, numbered in `state.h`. Workouts
 not started are not persisted: keys 3 to 5 and 7 are deleted when a session is
 taken and when Finish finds no set entered. At start the workouts are read only under the progress of the session held,
 and whole: a value that is missing, is another session's or holds what the
@@ -350,6 +384,12 @@ lifters' records, and the settings page says each refusal in plain words.
   `time_ms` readings a moment apart can differ by a second either way, so the
   second for which a window that has just appeared ignores Select
   (`windows/appear-guard.c`) runs on an `AppTimer`, not on the clock.
+- **The tick service holds one handler for an app.** `ticks.c` is the only
+  subscriber: a tick a minute for the clock, and a tick a second only while
+  the exercise screen is on top with a rest counting. A window that subscribed
+  on its own would stop the clock.
+- **A wakeup that comes due while the app is open starts nothing.** The app
+  subscribes to no wakeup handler, so the timer is the one vibration then.
 - **One window is at the bottom of the stack at a time** (`phase_window_show`):
   the session, the exercise or the finished window, each replacing the others,
   so Back from any of them leaves the app.
@@ -377,8 +417,13 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   entry back restores exactly the workouts and the turn before it, whatever
   the clock said; and the persisted workouts come back from their bytes as
   they were, each within one persist value.
-- `workouts-text.test.ts` drives the words of the exercise screen, the menu
-  and the finish screen (`workouts-text.c`) through the same driver.
+- `rest.test.ts` drives the rest (`rest.c`) through the same driver: an
+  example for each sentence of the rule, and over generated sessions and
+  presses, the rest and the moment of the vibration against the entries the
+  watch took, and both back as they were once an entry is taken back.
+- `workouts-text.test.ts` drives the words of the exercise screen, the rest's
+  among them, the menu and the finish screen (`workouts-text.c`) through the
+  same driver.
 - `discard-confirmation.test.ts` drives `windows/discard-confirmation.c`, which
   the new-session question and the finished screen share, through
   `discard-confirmation-driver.c` and a timer stand-in: a hold in the second
@@ -390,11 +435,15 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   changes; the same turn after a restart; and what another session does:
   taken before the start, asked about while workouts are under way, not asked
   about again once refused, and never replacing finished or timed-out
-  workouts until the lifter takes it.
-  `state.c` includes `pebble.h`, so its build puts `test/pebble-stand-in/` on
-  the include path: its `pebble.h` declares the persist calls, and the driver
-  keeps them in memory. The same stand-in declares the timers
-  `discard-confirmation.c` runs on.
+  workouts until the lifter takes it. It builds `rest-vibration.c` too: the
+  timer and the wakeup scheduled after each change, the wakeup only from 30
+  seconds ahead, none left after finish, a time-out or a discard, the wakeup
+  kept across a restart, a start by the wakeup vibrating, and a wakeup Pebble
+  refuses.
+  `state.c` and `rest-vibration.c` include `pebble.h`, so the build puts
+  `test/pebble-stand-in/` on the include path: its `pebble.h` declares the
+  persist, wakeup, timer and vibration calls, and the driver keeps them in
+  memory; `discard-confirmation.c` runs on the same timers.
 
 The drivers take a session as its wire bytes; `session-arbitrary.ts` generates
 them.

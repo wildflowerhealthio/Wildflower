@@ -146,7 +146,7 @@ static void prv_on_select(MenuLayer *menu_layer, MenuIndex *cell_index, void *co
   }
   MenuRow row = menu_window->rows[cell_index->row];
   if (row.kind == MenuRowTakeBack) {
-    state_take_back_last_entry();
+    state_take_back_last_entry((uint32_t)time(NULL));
   } else if (row.kind == MenuRowSitOut) {
     state_sit_out(row.lifter, (uint32_t)time(NULL));
   }

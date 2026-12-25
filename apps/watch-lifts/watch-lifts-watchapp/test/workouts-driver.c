@@ -1,5 +1,6 @@
-// Host-side driver for workouts.c, workouts-persisted.c and workouts-text.c,
-// built and run by workouts.test.ts and workouts-text.test.ts. One command line is one scenario: a session's wire bytes,
+// Host-side driver for workouts.c, workouts-persisted.c, rest.c and
+// workouts-text.c, built and run by workouts.test.ts, rest.test.ts and
+// workouts-text.test.ts. One command line is one scenario: a session's wire bytes,
 // which must decode, then '|', then steps separated by ';', run in order on
 // workouts that begin reset, each printing one result, joined by "; ":
 //   start <now>             ->  workouts_start: "started"
@@ -7,6 +8,9 @@
 //                               "none"
 //   turn-after              ->  workouts_turn_after, as turn prints
 //   enter <reps> <now>      ->  workouts_enter_set: "entered" or "refused"
+//   enter-short <reps-short> <now>  ->  workouts_enter_set at that many
+//                               reps fewer than the turn is asked for, no
+//                               fewer than 0: "entered" or "refused"
 //   sit-out <lifter> <now>  ->  workouts_sit_out: "sat-out" or "refused"
 //   last-entry              ->  workouts_last_entry: "set <exercise> <lifter>
 //                               <set> <reps>", "sit-out <exercise> <lifter>",
@@ -15,7 +19,14 @@
 //                               "refused"
 //   finish                  ->  workouts_finish, then the phase as phase
 //                               prints it
+//   last-entered-at         ->  workouts_last_entered_at, or "none"
 //   timed-out <now>         ->  workouts_timed_out: "yes" or "no"
+//   rest                    ->  rest_before_turn: "<lifter> <since>
+//                               <length_seconds>", or "none"
+//   rested <now>            ->  of rest_before_turn's rest, which there must
+//                               be: rest_seconds_rested, then "enough" or
+//                               "not-enough" as rest_rested_enough says
+//   vibration-at            ->  rest_vibration_at, or "none"
 //   phase                   ->  "not-started", "underway" or "finished"
 //   ended-at                ->  workouts_ended_at
 //   entered-set-count <lifter>      ->  workouts_entered_set_count
@@ -43,6 +54,8 @@
 //     load-and-reps <halves> <reps>      workouts_text_format_load_and_reps
 //     reps-of-asked-for <reps> <asked>   workouts_text_format_reps_of_asked_for
 //     last-set-short <reps>              workouts_text_format_last_set_short
+//     rest <now>                         workouts_text_format_rest, of
+//                                        rest_before_turn's rest
 //     sets-entered <entered> <sets>      workouts_text_format_sets_entered
 //     next-exercise <exercise> <lifter>  workouts_text_format_next_exercise
 //     last-entry                         workouts_text_format_entry, of
@@ -57,6 +70,7 @@
 #include <stdbool.h>
 
 #include "driver-bytes.h"
+#include "../src/c/rest.h"
 #include "../src/c/session-wire.h"
 #include "../src/c/workouts-persisted.h"
 #include "../src/c/workouts-text.h"
@@ -137,6 +151,57 @@ static void prv_decode_progress(char *args) {
   free(bytes);
 }
 
+// rest_before_turn's rest, for a step that is only asked while there is one.
+static Rest prv_take_rest(void) {
+  Rest rest;
+  if (!rest_before_turn(&s_session, &s_workouts, &rest)) {
+    fprintf(stderr, "no rest\n");
+    exit(1);
+  }
+  return rest;
+}
+
+static void prv_print_rest(void) {
+  Rest rest;
+  if (rest_before_turn(&s_session, &s_workouts, &rest)) {
+    printf("%u %lu %u", rest.lifter, (unsigned long)rest.since, rest.length_seconds);
+  } else {
+    printf("none");
+  }
+}
+
+static void prv_print_rested(char *args) {
+  Rest rest = prv_take_rest();
+  uint32_t now = prv_take_number(&args);
+  printf(
+    "%lu %s",
+    (unsigned long)rest_seconds_rested(&rest, now),
+    rest_rested_enough(&rest, now) ? "enough" : "not-enough"
+  );
+}
+
+// What a rule gives as a moment, when it gives one.
+static void prv_print_moment(bool has_moment, uint32_t moment) {
+  if (has_moment) {
+    printf("%lu", (unsigned long)moment);
+  } else {
+    printf("none");
+  }
+}
+
+static void prv_enter_short(char *args) {
+  uint8_t reps_short = (uint8_t)prv_take_number(&args);
+  uint32_t now = prv_take_number(&args);
+  Turn turn;
+  if (!workouts_turn(&s_session, &s_workouts, &turn)) {
+    printf("refused");
+    return;
+  }
+  uint8_t reps_asked_for = s_session.exercises[turn.exercise].planned[turn.lifter].reps;
+  uint8_t reps = reps_short < reps_asked_for ? (uint8_t)(reps_asked_for - reps_short) : 0;
+  printf(workouts_enter_set(&s_session, &s_workouts, reps, now) ? "entered" : "refused");
+}
+
 static void prv_print_and_free(char *text) {
   printf("%s", text);
   free(text);
@@ -176,6 +241,11 @@ static void prv_text(char *words) {
   } else if (prv_is_command(words, "last-set-short", &args)) {
     char *text = malloc(WORKOUTS_TEXT_LAST_SET_SHORT_SIZE);
     workouts_text_format_last_set_short(text, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "rest", &args)) {
+    Rest rest = prv_take_rest();
+    char *text = malloc(WORKOUTS_TEXT_REST_SIZE);
+    workouts_text_format_rest(text, &rest, prv_take_number(&args));
     prv_print_and_free(text);
   } else if (prv_is_command(words, "sets-entered", &args)) {
     uint8_t entered_set_count = (uint8_t)prv_take_number(&args);
@@ -255,6 +325,8 @@ static void prv_step(char *step) {
     uint8_t reps = (uint8_t)prv_take_number(&args);
     uint32_t now = prv_take_number(&args);
     printf(workouts_enter_set(&s_session, &s_workouts, reps, now) ? "entered" : "refused");
+  } else if (prv_is_command(step, "enter-short", &args)) {
+    prv_enter_short(args);
   } else if (prv_is_command(step, "sit-out", &args)) {
     uint8_t lifter = (uint8_t)prv_take_number(&args);
     uint32_t now = prv_take_number(&args);
@@ -266,6 +338,18 @@ static void prv_step(char *step) {
   } else if (prv_is_command(step, "finish", &args)) {
     workouts_finish(&s_workouts);
     prv_print_phase();
+  } else if (prv_is_command(step, "last-entered-at", &args)) {
+    uint32_t entered_at = 0;
+    bool has_entry = workouts_last_entered_at(&s_session, &s_workouts, &entered_at);
+    prv_print_moment(has_entry, entered_at);
+  } else if (prv_is_command(step, "rest", &args)) {
+    prv_print_rest();
+  } else if (prv_is_command(step, "rested", &args)) {
+    prv_print_rested(args);
+  } else if (prv_is_command(step, "vibration-at", &args)) {
+    uint32_t at = 0;
+    bool vibrates = rest_vibration_at(&s_session, &s_workouts, &at);
+    prv_print_moment(vibrates, at);
   } else if (prv_is_command(step, "timed-out", &args)) {
     printf(workouts_timed_out(&s_workouts, prv_take_number(&args)) ? "yes" : "no");
   } else if (prv_is_command(step, "phase", &args)) {
