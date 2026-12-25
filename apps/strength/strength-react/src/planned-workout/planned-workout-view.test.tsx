@@ -317,7 +317,8 @@ describe('PlannedWorkoutView', () => {
     rerender(<PlannedWorkoutView {...props} pending />)
 
     const buttons = screen.getAllByRole('button')
-    expect(buttons.length).toBe(5 + 5 + 5 + 1)
+    // Each exercise's set buttons and its "Change weight", and the submit action.
+    expect(buttons.length).toBe(5 + 5 + 5 + 3 + 1)
     for (const button of buttons) expect(button).toHaveProperty('disabled', true)
   })
 
@@ -564,6 +565,7 @@ const plannedWorkoutProps = (
   plannedWorkout: plannedWorkoutOf(strongLifts),
   now: () => firstSetAt,
   onSubmit: () => undefined,
+  onChangeLoad: () => undefined,
   ...overrides,
 })
 

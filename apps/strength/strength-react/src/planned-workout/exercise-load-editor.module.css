@@ -1,0 +1,21 @@
+/*
+ * ExerciseLoadEditor skin — the load field, then what the lifter should know
+ * before saving, then "Save" and "Cancel" at the foot. Tokens only, so dark
+ * mode needs no rule here.
+ */
+
+.exercise-load-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.exercise-load-editor__message {
+  margin: 0;
+}
+
+.exercise-load-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

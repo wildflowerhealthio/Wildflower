@@ -2,6 +2,7 @@ import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   ExerciseConcept,
   ExerciseRequest,
+  type Load,
   PlannedWorkout,
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
@@ -11,6 +12,7 @@ import { useId } from 'react'
 
 import { formatLoad } from '../load-format.ts'
 import type { EnteredSetReps } from './entered-set-reps.ts'
+import { ExerciseLoadChange } from './exercise-load-change.tsx'
 import { type SetMark, SetRepsButton } from './set-reps-button.tsx'
 import { SetRepsChoices } from './set-reps-choices.tsx'
 import styles from './planned-workout-exercise.module.css'
@@ -33,6 +35,7 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
  * opens its {@link SetRepsChoices} under the sets (the form keeps one set's
  * open at a time), and a tap on it again closes them; choosing a count, or
  * "Not done", enters it, closes them and puts focus back on the set.
+ * "Change weight" ({@link ExerciseLoadChange}) sits under them.
  */
 const PlannedWorkoutExercise = ({
   plannedWorkoutExercise,
@@ -42,6 +45,9 @@ const PlannedWorkoutExercise = ({
   choosingSetIndex,
   onChoosingSetIndexChange,
   onEnterSetReps,
+  unwrittenLoad,
+  loadChangeDisabled,
+  onChangeLoad,
 }: {
   readonly plannedWorkoutExercise: PlannedWorkout.Exercise
   /** The reps entered for each of its sets so far. */
@@ -62,6 +68,12 @@ const PlannedWorkoutExercise = ({
     readonly setIndex: number
     readonly setReps: Option.Option<number>
   }) => void
+  /** The load a change of the exercise's that failed to write was to; `None` with none. */
+  readonly unwrittenLoad: Option.Option<Load.Type>
+  /** "Change weight" and its editor are disabled: a write is under way, or another change comes first. */
+  readonly loadChangeDisabled: boolean
+  /** Called with the load the lifter saved for the exercise, another than the one it has. */
+  readonly onChangeLoad: (load: Load.Type) => void
 }): JSX.Element => {
   const domId = useId()
   const { exerciseRequest } = plannedWorkoutExercise
@@ -166,6 +178,15 @@ const PlannedWorkoutExercise = ({
         ),
         Option.getOrNull
       )}
+      <ExerciseLoadChange
+        key={exerciseRequest.id}
+        exerciseName={exerciseName}
+        plannedWorkoutExercise={plannedWorkoutExercise}
+        hasEnteredSets={enteredSetReps.some(Option.isSome)}
+        unwrittenLoad={unwrittenLoad}
+        disabled={loadChangeDisabled}
+        onChangeLoad={onChangeLoad}
+      />
     </li>
   )
 }

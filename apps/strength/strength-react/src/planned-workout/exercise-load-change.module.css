@@ -1,0 +1,9 @@
+/*
+ * ExerciseLoadChange skin — the "Change weight" button at the foot of an
+ * exercise card, no wider than its label. Tokens only, so dark mode needs no
+ * rule here.
+ */
+
+.exercise-load-change {
+  align-self: flex-start;
+}

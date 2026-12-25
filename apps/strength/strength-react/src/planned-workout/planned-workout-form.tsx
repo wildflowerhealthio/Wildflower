@@ -2,10 +2,11 @@ import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import {
   ExerciseRequest,
+  type Load,
   PlannedWorkout,
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
-import { Array as Arr, type DateTime, Option, Record as EffectRecord } from 'effect'
+import { Array as Arr, type DateTime, Option, pipe, Record as EffectRecord } from 'effect'
 import type { JSX, SubmitEvent } from 'react'
 import { useId, useState } from 'react'
 
@@ -38,6 +39,11 @@ interface PlannedWorkoutFormProps {
    * confirms finishing with sets not entered.
    */
   readonly onSubmit: (workoutSubmission: WorkoutSubmission) => void
+  /**
+   * Called once per "Save" of an exercise's "Change weight" with the exercise
+   * and the load to work at from now on, another than the one it has.
+   */
+  readonly onChangeLoad: (plannedWorkoutExercise: PlannedWorkout.Exercise, load: Load.Type) => void
   /** The submitted workout is being written: every control is disabled until it settles. */
   readonly pending?: boolean
   /**
@@ -47,6 +53,17 @@ interface PlannedWorkoutFormProps {
    */
   readonly setsFixed?: boolean
   /**
+   * A change of one exercise's load whose write failed, so part of it may
+   * already be saved: that exercise's editor stays open on the load, offering
+   * only to save it again, and until it is written no other exercise offers
+   * "Change weight" and "Submit workout" is disabled. `None` or absent with
+   * none.
+   */
+  readonly unwrittenLoadChange?: Option.Option<{
+    readonly plannedWorkoutExercise: PlannedWorkout.Exercise
+    readonly load: Load.Type
+  }>
+  /**
    * Why the last write failed — e.g. a mutation's `error`, passed straight
    * through — shown in an `ErrorBanner`; `null` or absent when it didn't.
    */
@@ -55,7 +72,7 @@ interface PlannedWorkoutFormProps {
 
 /** Nothing entered yet. */
 const EMPTY_WORKOUT_ENTRY: WorkoutEntry = {
-  enteredSetRepsByExerciseId: {},
+  enteredSetRepsByExerciseRequestId: {},
   start: Option.none(),
 }
 
@@ -70,8 +87,10 @@ const PlannedWorkoutForm = ({
   onEntryChange,
   now,
   onSubmit,
+  onChangeLoad,
   pending = false,
   setsFixed = false,
+  unwrittenLoadChange = Option.none(),
   error,
 }: PlannedWorkoutFormProps): JSX.Element => {
   const headingId = useId()
@@ -85,8 +104,8 @@ const PlannedWorkoutForm = ({
   const enteredSetRepsOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): EnteredSetReps =>
     Option.getOrElse(
       EffectRecord.get(
-        form.value.enteredSetRepsByExerciseId,
-        PlannedWorkout.exerciseIdOf(plannedWorkoutExercise)
+        form.value.enteredSetRepsByExerciseRequestId,
+        plannedWorkoutExercise.exerciseRequest.id
       ),
       () =>
         Arr.replicate(
@@ -126,16 +145,16 @@ const PlannedWorkoutForm = ({
     plannedWorkoutExercise: PlannedWorkout.Exercise,
     { setIndex, setReps }: { readonly setIndex: number; readonly setReps: Option.Option<number> }
   ): void => {
-    const enteredSetRepsByExerciseId = EffectRecord.set(
-      form.value.enteredSetRepsByExerciseId,
-      PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
+    const enteredSetRepsByExerciseRequestId = EffectRecord.set(
+      form.value.enteredSetRepsByExerciseRequestId,
+      plannedWorkoutExercise.exerciseRequest.id,
       Arr.replace(enteredSetRepsOf(plannedWorkoutExercise), setIndex, setReps)
     )
-    const anySetStillEntered = Object.values(enteredSetRepsByExerciseId).some((enteredSetReps) =>
-      enteredSetReps.some(Option.isSome)
+    const anySetStillEntered = Object.values(enteredSetRepsByExerciseRequestId).some(
+      (enteredSetReps) => enteredSetReps.some(Option.isSome)
     )
     const workoutEntry: WorkoutEntry = {
-      enteredSetRepsByExerciseId,
+      enteredSetRepsByExerciseRequestId,
       // With every set back to not done the workout has not started: the next set reads the clock.
       start: anySetStillEntered
         ? Option.orElse(form.value.start, () => Option.some(now()))
@@ -149,6 +168,17 @@ const PlannedWorkoutForm = ({
     const end = now()
     onSubmit({ setRepsByExerciseId, start: Option.getOrElse(form.value.start, () => end), end })
   }
+
+  const unwrittenLoadOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): Option.Option<Load.Type> =>
+    pipe(
+      unwrittenLoadChange,
+      Option.filter(
+        (unwritten) =>
+          PlannedWorkout.exerciseIdOf(unwritten.plannedWorkoutExercise) ===
+          PlannedWorkout.exerciseIdOf(plannedWorkoutExercise)
+      ),
+      Option.map((unwritten) => unwritten.load)
+    )
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
@@ -196,6 +226,16 @@ const PlannedWorkoutForm = ({
             onEnterSetReps={(enteredSet) => {
               enterSetReps(plannedWorkoutExercise, enteredSet)
             }}
+            unwrittenLoad={unwrittenLoadOf(plannedWorkoutExercise)}
+            loadChangeDisabled={
+              pending ||
+              setsFixed ||
+              (Option.isSome(unwrittenLoadChange) &&
+                Option.isNone(unwrittenLoadOf(plannedWorkoutExercise)))
+            }
+            onChangeLoad={(load) => {
+              onChangeLoad(plannedWorkoutExercise, load)
+            }}
           />
         ))}
       </ol>
@@ -203,7 +243,7 @@ const PlannedWorkoutForm = ({
         <button
           type="submit"
           className={cn('button-4 filled', styles['planned-workout-form__submit'])}
-          disabled={pending || !anySetEntered}
+          disabled={pending || !anySetEntered || Option.isSome(unwrittenLoadChange)}
         >
           {pending ? 'Submitting…' : 'Submit workout'}
         </button>

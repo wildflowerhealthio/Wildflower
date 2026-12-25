@@ -1,5 +1,6 @@
 import type { PlannedWorkout } from '@wildflowerhealthio/strength-core'
 import { TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
+import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import { PlannedWorkoutForm, type PlannedWorkoutFormProps } from './planned-workout-form.tsx'
@@ -8,17 +9,16 @@ import { PlannedWorkoutForm, type PlannedWorkoutFormProps } from './planned-work
 type PlannedWorkoutViewProps = PlannedWorkoutFormProps
 
 /**
- * Identifies one planned workout: its day, and per exercise the
- * `ExerciseRequest` worked at and how many attempts it has — so a workout
- * submitted and planned again (even the same day at the same loads) starts
- * with nothing entered.
+ * Identifies one planned workout: its training plan definition, its day and
+ * the completed workout it follows — so a workout submitted and planned again
+ * (even the same day at the same loads) starts with nothing entered, while
+ * one whose load was changed by hand is still the same workout.
  */
 const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
   [
+    plannedWorkout.trainingPlanDefinition.url,
     TrainingPlanDefinition.Day.labelOf(plannedWorkout.trainingPlanDefinitionDay),
-    ...plannedWorkout.plannedWorkoutExercises.map(
-      ({ exerciseRequest, attempts }) => `${exerciseRequest.id}#${attempts.length}`
-    ),
+    ...Option.toArray(plannedWorkout.latestCompletedWorkoutProcedure).map(({ id }) => id),
   ].join('|')
 
 /**
@@ -41,6 +41,12 @@ const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
  * it is enabled once a set is entered. With sets not done it asks first,
  * saying how many ("10 sets not entered. Finish the workout anyway?"), and
  * hands the workout over only on "Finish workout".
+ *
+ * "Change weight" on an exercise opens an editor of its load in place
+ * (`ExerciseLoadChange`), and its "Save" hands `onChangeLoad` the exercise
+ * and the load to work at from now on. The sets entered for that exercise
+ * were at the load it had, so they are cleared, and the editor says so
+ * first; the sets entered for the other exercises stay.
  *
  * What is entered resets when another workout is planned (see
  * {@link plannedWorkoutKeyOf}). The view keeps nothing past its unmount: a

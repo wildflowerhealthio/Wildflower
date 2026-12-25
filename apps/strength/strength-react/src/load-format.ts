@@ -14,7 +14,7 @@ const formatLoadAmount = (amount: number): string => amountFormat.format(amount)
 
 /** A load as a person reads it, e.g. `"47.5 lb"`. */
 const formatLoad = (load: Load.Type): string =>
-  `${amountFormat.format(Load.valueOf(load))} ${formatUnit(Load.unitOf(load))}`
+  `${formatLoadAmount(Load.valueOf(load))} ${formatUnit(Load.unitOf(load))}`
 
 /** Up to two decimals with a sign on any change, e.g. `"+5"`, `"-10"`, `"0"`. */
 const changeFormat = new Intl.NumberFormat('en-US', {

@@ -5,7 +5,7 @@ import {
   SubmittedWorkoutView,
   type WorkoutSubmission,
 } from '@wildflowerhealthio/strength-react'
-import { Array as Arr, Either, Option } from 'effect'
+import { Array as Arr, Either, Option, pipe } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 
 import type { CurrentTraining } from '@wildflowerhealthio/strength-record'
@@ -16,6 +16,7 @@ import { useStrengthWrite, useStrengthWriting } from '../../../../session/use-st
 import { currentLoadsOf } from '../../../../start-program/current-loads.ts'
 import { StartProgram } from '../../../../start-program/start-program.tsx'
 import { submittedWorkoutResources } from './-submitted-workout-resources.ts'
+import { useLoadChange } from './-use-load-change.ts'
 import {
   makePlannedWorkoutIdentity,
   readWorkoutDraft,
@@ -65,6 +66,11 @@ interface WorkoutDueProps {
  * opens on the same planned workout within 12 hours of its start, and removed once its write succeeds,
  * whether or not Today is still open.
  *
+ * "Change weight" on an exercise goes through {@link useLoadChange}. A change
+ * whose write failed pins the planned workout shown the same way, and the view
+ * holds its editor open on the load attempted, with no workout submitted,
+ * until a retry has written it.
+ *
  * When the program has an exercise of the day due with no active
  * `ExerciseRequest`, or several, the refusal is shown above a restart of the
  * program at the lifter's current loads.
@@ -77,19 +83,24 @@ const WorkoutDue = ({
   const workoutWrite = useStrengthWrite(session, 'workout', () => {
     runOnLocalStorage(removeWorkoutDraft(session.patientId))
   })
+  const loadChange = useLoadChange(session)
   const writing = useStrengthWriting(session)
   const [workoutAttempt, setWorkoutAttempt] = useState<Option.Option<WorkoutAttempt>>(Option.none())
   const [submitRefusal, setSubmitRefusal] = useState<unknown>(null)
   const [submitted, setSubmitted] = useState<Option.Option<PlannedWorkout.Submitted>>(Option.none())
   const plannedWorkout = useMemo(() => PlannedWorkout.make(currentTraining), [currentTraining])
-  // A submission under way keeps showing the planned workout it submitted.
+  // A submission under way keeps showing the planned workout it submitted,
+  // and an unwritten change of load the one it was made on.
   const shownPlannedWorkout = useMemo(
     () =>
-      Option.match(workoutAttempt, {
-        onNone: () => plannedWorkout,
-        onSome: (attempt) => Either.right(attempt.plannedWorkout),
-      }),
-    [plannedWorkout, workoutAttempt]
+      pipe(
+        Option.map(workoutAttempt, (attempt) => attempt.plannedWorkout),
+        Option.orElse(() =>
+          Option.map(loadChange.unwritten, (unwritten) => unwritten.plannedWorkout)
+        ),
+        Option.match({ onNone: () => plannedWorkout, onSome: Either.right })
+      ),
+    [plannedWorkout, workoutAttempt, loadChange.unwritten]
   )
   // Read once per planned workout shown: the form takes it only as it opens.
   const resumedEntry = useMemo(
@@ -195,9 +206,17 @@ const WorkoutDue = ({
           }))
         )
       }}
+      onChangeLoad={(plannedWorkoutExercise, load) => {
+        loadChange.changeLoad({
+          plannedWorkout: shownPlannedWorkout.right,
+          plannedWorkoutExercise,
+          load,
+        })
+      }}
       pending={writing}
       setsFixed={Option.isSome(workoutAttempt) && !writing}
-      error={submitRefusal ?? workoutWrite.error}
+      unwrittenLoadChange={Option.filter(loadChange.unwritten, () => !writing)}
+      error={submitRefusal ?? workoutWrite.error ?? loadChange.error}
     />
   )
 }
