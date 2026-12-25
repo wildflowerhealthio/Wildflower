@@ -228,7 +228,7 @@ template rather than a special case.
     workout and no other; "Remove" tells the caller (`startRemoval`, the
     moment to read the record afresh) and asks first, saying each load that
     goes back and the day due again, and when the workout can no longer be
-    changed a line says why in place of the two.
+    changed the sentence it is handed says why in place of the two.
   - `WorkoutCorrectionView` — the latest workout's sets opened on the reps
     recorded, entered with `PlannedWorkoutView`'s set buttons and reps row,
     at the loads and "failure N of M" from before the workout
@@ -236,8 +236,8 @@ template rather than a special case.
     becomes ("was Increase" beside one that changes), from the `correct` it
     is passed, run on every change; "Save" hands back the reps entered, for
     the caller to make the correction from the record as it then reads. A
-    refusal from `correct` that the workout can no longer be changed is said
-    in the history's words. Handed the same workout again as a later read
+    refusal from `correct` is shown by its message where the decisions would
+    be. Handed the same workout again as a later read
     found it, with other sets than it opened on, it says above its actions
     that they were changed elsewhere, shows the recorded sets at each lift
     not touched and keeps what was entered at the rest. `setsFixed` disables

@@ -125,9 +125,11 @@ they cover.
   page or an earlier attempt worked out; a read that fails, or a refusal,
   writes nothing. What stays open is the request between that read and the
   write, which only `If-Match` would close. Neither action is offered while
-  any of the history is unreadable. A correction's sets are fixed only
-  while a write of them went unanswered
-  (`TransactionNotAccepted.mayHaveBeenWritten`). Never write either
+  any of the history is unreadable. Every refusal is worded by
+  `sentenceOf` there, exhaustive over the `Refusal` union, and nowhere
+  else: add a refusal and it does not compile until it has its sentence. A
+  correction's sets are fixed from a write that went unanswered
+  (`TransactionNotAccepted.mayHaveBeenWritten`) until a write is answered. Never write either
   as a batch: a part-landed one reads as a valid record that plans the wrong
   workout. The two actions sit on the latest workout of a lifter's Workouts
   tab only; whether it can still be changed is core's to say.

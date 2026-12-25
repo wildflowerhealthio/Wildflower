@@ -281,8 +281,9 @@ that read found and writes what it then makes (`-workout-change.ts`):
 `SubmittedWorkout.remove` for the workout as it now stands, or
 `SubmittedWorkout.correct` for the reps entered. A workout submitted or a
 weight changed elsewhere before that read is refused, with nothing written
-("Nothing was changed: …"); so is a workout no longer the latest or no
-longer on the record, and a read that fails writes nothing either. Tapping
+("Nothing was changed. …"); so is a workout no longer the latest or no
+longer on the record, and one whose program was changed on another device
+since it was shown. A read that fails writes nothing either, and says so. Tapping
 "Correct" or "Remove" reads afresh too, with the controls disabled until it
 lands, so what is shown and confirmed is current.
 
@@ -292,9 +293,16 @@ over, leaving that workout's sets against a withdrawn request and two
 active requests at the lift. Only a precondition on the write closes it —
 `If-Match` on each entry, which `fhir-r4`'s bundle writer does not send.
 
+Every refusal has one sentence, from one function over all of them
+(`sentenceOf`), and every failed attempt a place to say its own: a
+correction's above its actions, or where its decisions would be when the
+record as shown refuses it too; a removal's above the latest workout's
+actions, or above the lists when no workout is offered any more.
+
 After a refusal nothing was written, and a correction's sets stay open to
-change. After no answer they are disabled until a retry is answered: the
-retry reads again and meets either the workout as it was, and writes the
+change. After no answer they are disabled until a write is answered — an
+attempt that fails before it writes, because its read failed, answers
+nothing and leaves them disabled: the retry reads again and meets either the workout as it was, and writes the
 correction, or the correction already there, and rewrites each resource as
 it is. A correction keeps the ids the workout was written under and mints
 only what the workout did not write (`workoutCorrectionIdMinter`, kept
