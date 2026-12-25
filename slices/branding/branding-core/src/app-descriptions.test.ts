@@ -13,20 +13,21 @@ import { APP_SLUGS, sectionUrl } from './site.ts'
 
 /**
  * Every described app: the homepage's SMART apps, and the launcher, Wildflower
- * Authorization and the Assistant, which have a landing page but no homepage
- * row.
+ * Authorization, the Assistant and WatchLifts, which have a landing page but
+ * no homepage row.
  */
 const DESCRIBED_APP_IDS: readonly AppSectionId[] = [
   ...APP_SECTION_IDS,
   'launcher',
   'authorization',
   'assistant',
+  'watchLifts',
 ]
 
 const appSectionIdArb = fc.constantFrom<AppSectionId>(...DESCRIBED_APP_IDS)
 
 describe('APP_SECTION_IDS', () => {
-  it('should list every described app but the launcher, authorization and the Assistant exactly once, and nothing else', () => {
+  it('should list every described app but the launcher, authorization, the Assistant and WatchLifts exactly once, and nothing else', () => {
     expect(DESCRIBED_APP_IDS.toSorted()).toStrictEqual(Object.keys(APP_DESCRIPTIONS).toSorted())
   })
 
@@ -107,11 +108,12 @@ describe('SMART_APP_LAUNCH_PAGES', () => {
     )
   })
 
-  it('should leave out the launcher, Wildflower Authorization and FHIR Sync for Pebble, which no URL launches', () => {
+  it('should leave out the launcher, Wildflower Authorization, FHIR Sync for Pebble and WatchLifts, which no URL launches', () => {
     const listedApps = SMART_APP_LAUNCH_PAGES.map(({ app }) => app)
     expect(listedApps).not.toContain('launcher')
     expect(listedApps).not.toContain('authorization')
     expect(listedApps).not.toContain('fhirSyncPebble')
+    expect(listedApps).not.toContain('watchLifts')
   })
 
   it("should resolve every launch page to the app's own origin", () => {
