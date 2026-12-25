@@ -5,8 +5,9 @@ import { Either } from 'effect'
 /** What the page is opened with: the names and weights to start from and where to hand them back. */
 interface PageInputs {
   /**
-   * The settings in the `PhoneSettings.PARAM` query parameter, or
-   * `LiftSettings.DEFAULT` when it is missing or not the settings.
+   * The settings in the `PhoneSettings.PARAM` query parameter, with the
+   * default names when it holds the weights alone, or `LiftSettings.DEFAULT`
+   * when it is missing or not the settings.
    */
   readonly settings: LiftSettings.Type
   /** The Pebble phone app's `return_to`, or why the page will not hand off to it. */

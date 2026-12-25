@@ -58,11 +58,25 @@ type Type = typeof LiftSettingsSchema.Type
 const toJson: (settings: Type) => string = Schema.encodeSync(Schema.parseJson(LiftSettingsSchema))
 
 /**
- * Decodes the JSON {@link toJson} writes, such as the `PhoneSettings.PARAM`
- * query parameter's value, or fails when it is not the settings.
+ * The settings as the page is opened with them: {@link LiftSettingsSchema}'s
+ * JSON, or the weights alone, which an installed watchapp from before the
+ * lifters had names still sends. Those decode with the default names, as
+ * `PhoneSettings.decodeStored` reads a record of weights alone.
+ */
+const OpenedWithSchema = Schema.Struct({
+  ...fields,
+  lifterNames: Schema.optionalWith(fields.lifterNames, {
+    default: () => PhoneSettings.DEFAULT.lifterNames,
+  }),
+})
+
+/**
+ * Decodes the `PhoneSettings.PARAM` query parameter's value: the JSON
+ * {@link toJson} writes, or the weights alone, which get the default names.
+ * Fails when it is neither.
  */
 const fromJson: (json: string) => Either.Either<Type, ParseResult.ParseError> =
-  Schema.decodeUnknownEither(Schema.parseJson(LiftSettingsSchema))
+  Schema.decodeUnknownEither(Schema.parseJson(OpenedWithSchema))
 
 /** The saved settings as the JSON the watchapp parses (`PhoneSettings.decodeResponse`). */
 const toSavedJson: (saved: PhoneSettings.Saved) => string = Schema.encodeSync(

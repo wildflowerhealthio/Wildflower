@@ -37,6 +37,19 @@ describe('WeightsPage', () => {
     expect(weightInput("Chloe's Deadlift weight, lbs").value).toBe('205')
   })
 
+  // An installed watchapp from before the lifters had names opens the page
+  // so, and keeps whatever weights the page hands back.
+  it('should show the weights it was opened with under the default names when it was given no names', () => {
+    renderPage(
+      `${PAGE_URL}?${PhoneSettings.PARAM}=${encodeURIComponent(JSON.stringify({ weights: SAVED.weights }))}`
+    )
+
+    expect(shownSettings()).toEqual({
+      lifterNames: LiftSettings.DEFAULT.lifterNames,
+      weights: SAVED.weights,
+    })
+  })
+
   it('should hand the edited names and weights back to return_to, with a new session id', async () => {
     // Arrange
     const user = userEvent.setup()

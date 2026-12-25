@@ -63,6 +63,18 @@ describe('fromJson', () => {
     )
   })
 
+  // An installed watchapp from before the lifters had names opens the page so.
+  it('should read weights alone with the default names', () => {
+    fc.assert(
+      fc.property(settingsArbitrary, ({ weights }) => {
+        expect(LiftSettings.fromJson(JSON.stringify({ weights }))).toStrictEqual(
+          Either.right({ lifterNames: LiftSettings.DEFAULT.lifterNames, weights })
+        )
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+
   const withWeights = (weights: string): string =>
     `{"lifterNames":["Ruth","Chloe"],"weights":${weights}}`
 
@@ -74,7 +86,6 @@ describe('fromJson', () => {
     ['a short row', withWeights('[[60,50,50,50],[65,55,55,45,85]]')],
     ['one lifter', '{"lifterNames":["Ruth"],"weights":[[60,50,50,50,85]]}'],
     ['no weights', '{"lifterNames":["Ruth","Chloe"]}'],
-    ['no names', '{"weights":[[60,50,50,50,85],[65,55,55,45,85]]}'],
     ['an empty name', '{"lifterNames":["Ruth",""],"weights":[[60,50,50,50,85],[65,55,55,45,85]]}'],
     [
       'a name with a space after it',

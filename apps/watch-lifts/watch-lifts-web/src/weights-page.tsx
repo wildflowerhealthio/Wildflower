@@ -235,7 +235,8 @@ const WeightsPage = ({ settings, returnTarget, navigate }: WeightsPageProps): JS
       <p className={cn(styles['subtitle'], 'text-body-3')}>
         Each lifter&apos;s name and their weight at each exercise, in pounds on a{' '}
         {PhoneSettings.BAR_WEIGHT.value} lb bar. Save sends them to the watch as today&apos;s
-        session. The watch shows about the first {Session.LIFTER_NAME_BYTES} letters of a name.
+        session. The watch has room for about {Session.LIFTER_NAME_BYTES} plain letters of a name;
+        accented letters and emoji take more room, so fewer of them fit.
       </p>
     </header>
 
