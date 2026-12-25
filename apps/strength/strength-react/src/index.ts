@@ -25,6 +25,7 @@ export {
 export {
   PlannedWorkoutIdentity,
   plannedWorkoutIdentityOf,
+  plannedWorkoutKeyOf,
 } from './planned-workout/planned-workout-identity.ts'
 export {
   PlannedWorkoutView,
