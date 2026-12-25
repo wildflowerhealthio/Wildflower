@@ -358,8 +358,8 @@ interface TrainingPlanDefinitionChange {
  *
  * @remarks
  * A kept `ExerciseRequest` keeps the attempts at it, so its
- * {@link consecutiveFailures} carries on: only a lift whose load, sets or
- * reps the change moves starts again with none. Only an `ExerciseRequest` of
+ * {@link consecutiveFailures} carries on: only a lift whose name, load, sets
+ * or reps the change moves starts again with none. Only an `ExerciseRequest` of
  * `trainingPlanDefinition` itself (its url) can be kept, so restarting the
  * training plan definition the lifter follows at the loads they are at writes
  * nothing, an edit of it made under its url keeps every lift it still asks the
@@ -424,14 +424,22 @@ const trainingPlanDefinitionUrlOf = (exerciseRequest: Type): string =>
   exerciseRequest.instantiatesCanonical[0]
 
 /**
- * Whether two `ExerciseRequest`s ask for the same work: one exercise, under
- * one training plan definition, at one load for the same sets × reps.
+ * Whether two `ExerciseRequest`s ask for the same work: one exercise under
+ * one name, under one training plan definition, at one load for the same
+ * sets × reps.
+ *
+ * @remarks
+ * The name counts because a request's `code` is what every set logged
+ * against it, and every request progressed from it, copies: a request kept
+ * across a rename would carry the old name on.
  */
 const asksForTheSameWork = (firstExerciseRequest: Type, laterExerciseRequest: Type): boolean =>
   trainingPlanDefinitionUrlOf(firstExerciseRequest) ===
     trainingPlanDefinitionUrlOf(laterExerciseRequest) &&
   ExerciseConcept.idOf(exerciseOf(firstExerciseRequest)) ===
     ExerciseConcept.idOf(exerciseOf(laterExerciseRequest)) &&
+  ExerciseConcept.nameOf(exerciseOf(firstExerciseRequest)) ===
+    ExerciseConcept.nameOf(exerciseOf(laterExerciseRequest)) &&
   Load.valueOf(loadOf(firstExerciseRequest)) === Load.valueOf(loadOf(laterExerciseRequest)) &&
   Load.unitOf(loadOf(firstExerciseRequest)) === Load.unitOf(loadOf(laterExerciseRequest)) &&
   setsOf(firstExerciseRequest) === setsOf(laterExerciseRequest) &&
