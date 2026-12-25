@@ -9,7 +9,7 @@ import styles from './elapsed-curves-chart.module.css'
 const PANEL_HEIGHT = 150
 
 /** About how many value ticks a panel has room for. */
-const VALUE_TICK_COUNT = 3
+const VALUE_TICK_COUNT = 4
 
 /** The least px between two time ticks, whose labels are up to `"1:02:00"`. */
 const TIME_TICK_SPACING = 44
@@ -68,7 +68,7 @@ const panelOptions = (
   const valueTicks = [...ValueAxis.ticksFor(valueDomain, VALUE_TICK_COUNT)]
   const longest = ElapsedCurves.longestOf(panel)
   const maxTimeTicks = Math.max(
-    2,
+    3,
     Math.floor((width - MARGIN_LEFT - MARGIN_RIGHT) / TIME_TICK_SPACING)
   )
   const points = drawnPointsOf(elapsedCurves, panel)
@@ -117,6 +117,8 @@ const panelOptions = (
         readings,
         Plot.pointer({
           ...place,
+          // Centred over the reading: beside it, it runs off a phone's edge.
+          anchor: 'bottom',
           title: ({ member, elapsedSeconds, value }: DrawnPoint) =>
             `${member.label}, ${ElapsedCurves.formatElapsed(Duration.seconds(elapsedSeconds))}\n${withUnit(value, unit)}`,
           fill: 'var(--color-raised)',

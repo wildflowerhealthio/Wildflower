@@ -1,6 +1,5 @@
 import { Duration, type DateTime } from 'effect'
 
-import type * as PointSeries from './point-series.ts'
 import * as ValueAxis from './value-axis.ts'
 
 /**
@@ -51,10 +50,10 @@ interface ElapsedCurves {
   readonly panels: readonly Panel[]
 }
 
-/** `points` as a curve's, `zero` its beginning. */
+/** Readings at instants as a curve's points, `zero` its beginning; `null` for one that is missing. */
 const pointsFrom = (
   zero: DateTime.Utc,
-  points: readonly Pick<PointSeries.Point, 'time' | 'value'>[]
+  points: readonly { readonly time: DateTime.Utc; readonly value: number | null }[]
 ): readonly ElapsedPoint[] =>
   points.map(({ time, value }) => ({
     elapsed: Duration.millis(time.epochMillis - zero.epochMillis),
@@ -87,18 +86,18 @@ const longestOf = ({ curves }: Panel): Duration.Duration =>
     .flatMap(({ points }) => points.map(({ elapsed }) => elapsed))
     .reduce(Duration.max, Duration.zero)
 
-/** The seconds between ticks a clock is read at. */
+/** The seconds between ticks a clock is read at, none over 3 times the one before ({@link ticksUpTo}). */
 const CLOCK_STEPS_SECONDS: readonly number[] = [
-  1, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600,
+  1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600,
 ]
 
 /**
  * Where an elapsed-time axis up to `longest` is ticked: from zero, at the
  * finest step a clock is read at that gives at most `maxTicks`.
  *
- * @param maxTicks - At least 2
- * @returns Past the coarsest step, whole numbers of hours apart; only zero when
- *   `longest` is zero
+ * @param maxTicks - At least 3, which always leaves a second tick to read the
+ *   scale by once `longest` is a second or more
+ * @returns Past the coarsest step, whole numbers of hours apart
  */
 const ticksUpTo = (longest: Duration.Duration, maxTicks: number): readonly Duration.Duration[] => {
   const seconds = Duration.toSeconds(longest)

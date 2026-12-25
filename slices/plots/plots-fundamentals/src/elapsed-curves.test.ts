@@ -51,17 +51,18 @@ describe('ElapsedCurves.valueDomainOf', () => {
 })
 
 describe('ElapsedCurves.ticksUpTo', () => {
-  test('starts at zero, evenly, within the time and never past the count', () => {
+  test('starts at zero, evenly, within the time and never past the count, with a second tick to read it by', () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 0, max: 1_000_000 }),
-        fc.integer({ min: 2, max: 12 }),
+        fc.integer({ min: 1, max: 1_000_000 }),
+        fc.integer({ min: 3, max: 12 }),
         (longestSeconds, maxTicks) => {
           const ticks = ElapsedCurves.ticksUpTo(Duration.seconds(longestSeconds), maxTicks).map(
             Duration.toSeconds
           )
           expect(ticks[0]).toBe(0)
           expect(ticks.length).toBeLessThanOrEqual(maxTicks)
+          expect(ticks.length).toBeGreaterThanOrEqual(2)
           expect(ticks.at(-1)).toBeLessThanOrEqual(longestSeconds)
           const [, step = 0] = ticks
           expect(ticks).toEqual(ticks.map((_, index) => index * step))
