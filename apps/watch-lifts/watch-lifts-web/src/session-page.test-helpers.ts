@@ -3,7 +3,11 @@ import { render } from '@testing-library/react'
 import { SmartRuntimeContext, smartRuntimeFor } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { stubConnection } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
-import { PhoneSettings, type Session } from '@wildflowerhealthio/watch-lifts-core-js'
+import {
+  type FinishedWorkout,
+  PhoneSettings,
+  type Session,
+} from '@wildflowerhealthio/watch-lifts-core-js'
 import { Option } from 'effect'
 import { createElement } from 'react'
 import { vi } from 'vite-plus/test'
@@ -33,7 +37,12 @@ const mountSessionPage = (
   {
     returnTo = ReturnTarget.DEFAULT,
     chosenLifters = chosenLiftersStarting([]),
-  }: { readonly returnTo?: string; readonly chosenLifters?: ChosenLiftersStore } = {}
+    waiting = [],
+  }: {
+    readonly returnTo?: string
+    readonly chosenLifters?: ChosenLiftersStore
+    readonly waiting?: ReadonlyArray<FinishedWorkout.Waiting>
+  } = {}
 ): ReturnType<typeof vi.fn<(url: string) => void>> => {
   const navigate = vi.fn<(url: string) => void>()
   const runtime = smartRuntimeFor(
@@ -48,7 +57,7 @@ const mountSessionPage = (
         SmartRuntimeContext,
         { value: runtime },
         createElement(SessionPage, {
-          openedPage: openedPageWith(returnTo),
+          openedPage: openedPageWith(returnTo, waiting),
           chosenLifters,
           navigate,
         })

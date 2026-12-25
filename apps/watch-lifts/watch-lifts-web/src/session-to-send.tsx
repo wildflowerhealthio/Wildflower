@@ -1,11 +1,10 @@
 import { useQueries } from '@tanstack/react-query'
 import { sectionUrl } from '@wildflowerhealthio/branding-core'
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
 import { ErrorBanner, PartialBanner } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
-import { readTrainingRecord, type TrainingRecord } from '@wildflowerhealthio/strength-record'
-import { PhoneSettings, type Session, WorkoutDue } from '@wildflowerhealthio/watch-lifts-core-js'
+import { readTrainingRecord } from '@wildflowerhealthio/strength-record'
+import { type Session, WorkoutDue } from '@wildflowerhealthio/watch-lifts-core-js'
 import { Match } from 'effect'
 import { useState, type JSX } from 'react'
 
@@ -13,14 +12,8 @@ import { LifterWithoutWorkout } from './lifter-without-workout.tsx'
 import { notOneSessionMessage } from './not-one-session-message.ts'
 import { mintSessionId } from './session-id.ts'
 import { SessionTable } from './session-table.tsx'
+import { TRAINING_RECORD_KEY, unreadableCountOf } from './training-record.ts'
 import styles from './session-to-send.module.css'
-
-/** How many resources of a lifter's record a read found but could not use. */
-const unreadableCountOf = ({ unreadable }: TrainingRecord): number =>
-  unreadable.trainingPlanDefinitions +
-  unreadable.exerciseRequests +
-  unreadable.workoutProcedures +
-  unreadable.exerciseSetObservations
 
 /** Lifters by the names the page lists them by: `Ruth Ito`, `Ruth Ito and Chloe Ito`. */
 const displayNamesOf = (lifters: ReadonlyArray<WorkoutDue.PlannedLifter>): string =>
@@ -30,10 +23,8 @@ const displayNamesOf = (lifters: ReadonlyArray<WorkoutDue.PlannedLifter>): strin
 interface SessionToSendProps {
   /** The lifters chosen, in the order chosen. */
   readonly patients: ReadonlyArray<WorkoutDue.Patient>
-  /** Where a send hands the session back to. */
-  readonly returnTarget: ReturnTarget.Type
-  /** Leaves the page for the hand-off URL. */
-  readonly navigate: (url: string) => void
+  /** Hands the session back to the phone, which sends it to the watch. */
+  readonly sendSession: (session: Session.OfRecords) => void
 }
 
 /**
@@ -49,20 +40,15 @@ interface SessionToSendProps {
  * and sending another would have the watch take a workout that record does
  * not expect next.
  *
- * A send hands back `PhoneSettings.toSessionResponse`: the session whole,
- * with each lifter's Patient and each planned exercise's `ExerciseRequest`,
+ * A send hands back the session whole, with each lifter's Patient and each planned exercise's `ExerciseRequest`,
  * which the watchapp's PebbleKit JS keeps on the phone and sends the watch
  * without. Every send is a new session to the watch, under a new id.
  */
-const SessionToSend = ({
-  patients,
-  returnTarget,
-  navigate,
-}: SessionToSendProps): JSX.Element | null => {
+const SessionToSend = ({ patients, sendSession }: SessionToSendProps): JSX.Element | null => {
   const runSmart = useRunSmart()
   const trainingRecordReads = useQueries({
     queries: patients.map(({ patientId }) => ({
-      queryKey: ['watch-lifts', 'training-record', patientId],
+      queryKey: [...TRAINING_RECORD_KEY, patientId],
       queryFn: () => runSmart(readTrainingRecord(patientId)),
     })),
   })
@@ -95,7 +81,7 @@ const SessionToSend = ({
   )
 
   const send = (session: Session.OfRecords): void => {
-    navigate(ReturnTarget.handoffUrl(returnTarget, PhoneSettings.toSessionResponse(session)))
+    sendSession(session)
     setSessionId(mintSessionId())
   }
 

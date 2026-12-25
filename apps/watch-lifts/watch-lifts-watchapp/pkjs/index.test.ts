@@ -101,7 +101,7 @@ const SESSION_OF_RECORDS: Session.OfRecords = {
 /** A signed-in page sends `session`, as the phone app hands its response over. */
 const sendFromRecords = (session: Session.OfRecords): void => {
   listeners['webviewclosed']?.({
-    response: encodeURIComponent(PhoneSettings.toSessionResponse(session)),
+    response: encodeURIComponent(PhoneSettings.toSessionResponse(session, [])),
   })
 }
 
@@ -110,8 +110,11 @@ const save = (saved: PhoneSettings.Saved): void => {
   listeners['webviewclosed']?.({ response: encodeURIComponent(JSON.stringify(saved)) })
 }
 
-const pageUrl = (settings: PhoneSettings.Settings): string =>
-  PhoneSettings.configurationUrl('https://watch-lifts.wildflowerhealth.io/', settings)
+const pageUrl = (
+  settings: PhoneSettings.Settings,
+  waiting: ReadonlyArray<FinishedWorkout.Waiting> = []
+): string =>
+  PhoneSettings.configurationUrl('https://watch-lifts.wildflowerhealth.io/', settings, waiting)
 
 /** The message carrying the session `saved` makes. */
 const sessionMessage = (saved: PhoneSettings.Saved): Session.WatchMessage => {
@@ -188,6 +191,48 @@ describe('a save', () => {
     // Assert
     expect(sent).toEqual([])
     expect(opened).toEqual([pageUrl(SAVED)])
+  })
+})
+
+describe('workouts waiting on the phone', () => {
+  const waiting: ReadonlyArray<FinishedWorkout.Waiting> = [
+    {
+      session: SESSION_OF_RECORDS,
+      finishedWorkout: {
+        sessionId: SESSION_OF_RECORDS.id,
+        lifterIndex: 0,
+        startedAt: 1_800_000_000,
+        endedAt: 1_800_002_940,
+        setRepsByExerciseIndex: [[5, 5, 5, 5, 5]],
+      },
+    },
+  ]
+
+  it('should be handed to the page, and forgotten only once it says they are written', () => {
+    // Arrange
+    const kept: PhoneSettings.Kept = {
+      ...PhoneSettings.DEFAULT,
+      sent: [SESSION_OF_RECORDS],
+      waiting,
+      written: [],
+    }
+    storage.set(STORAGE_KEY, PhoneSettings.toStored(kept))
+    const urlWithWaiting = pageUrl(PhoneSettings.DEFAULT, waiting)
+
+    // Act: closed without a hand-back, then opened again and handed back.
+    listeners['showConfiguration']?.()
+    listeners['webviewclosed']?.({ response: '' })
+    listeners['showConfiguration']?.()
+    listeners['webviewclosed']?.({
+      response: encodeURIComponent(
+        PhoneSettings.toWrittenResponse(waiting.map(({ finishedWorkout }) => finishedWorkout))
+      ),
+    })
+    listeners['showConfiguration']?.()
+
+    // Assert
+    expect(opened).toEqual([urlWithWaiting, urlWithWaiting, pageUrl(PhoneSettings.DEFAULT)])
+    expect(sent).toEqual([])
   })
 })
 
@@ -649,7 +694,7 @@ describe('a finished workout from the watch', () => {
     expect(workoutsKept().waiting.map(({ session }) => session)).toStrictEqual([SESSION_OF_RECORDS])
   })
 
-  it('should leave the settings as they were', () => {
+  it('should leave the settings as they were, and be handed to the page beside them', () => {
     // Arrange
     save(SAVED)
 
@@ -658,7 +703,7 @@ describe('a finished workout from the watch', () => {
     listeners['showConfiguration']?.()
 
     // Assert
-    expect(opened).toEqual([pageUrl(SAVED)])
+    expect(opened).toEqual([pageUrl(SAVED, [waitingOf(SAVED, 0, [5, 5, 5, 5, 4])])])
   })
 
   it('should not answer when localStorage refuses the write: the workout stays waiting on the watch', () => {
@@ -708,7 +753,7 @@ describe('a stored record part of which does not decode', () => {
     listeners['showConfiguration']?.()
 
     // Assert
-    expect(opened).toEqual([pageUrl(PhoneSettings.DEFAULT)])
+    expect(opened).toEqual([pageUrl(PhoneSettings.DEFAULT, [waiting])])
     expect(storage.get(UNDECODABLE_STORAGE_KEY)).toBe(stored)
     expect(workoutsKept()).toEqual({ sent: [sessionOf(SAVED)], waiting: [waiting], written: [] })
   })

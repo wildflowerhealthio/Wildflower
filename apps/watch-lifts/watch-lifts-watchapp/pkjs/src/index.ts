@@ -1,6 +1,7 @@
 // PebbleKit JS: opens the settings page pre-filled with the settings kept
-// here, keeps every session the page saves or sends and sends the last to the
-// watch, and keeps the finished workouts the watch sends back. Implements
+// here and handed the finished workouts waiting here, keeps every session the
+// page saves or sends and sends the last to the watch, and keeps the finished
+// workouts the watch sends back until the page has written them. Implements
 // developer.repebble.com's "App Configuration (Static)". What the page's
 // response means, the session, the messages and what is kept are
 // watch-lifts-core-js's; this is the glue to Pebble's events, AppMessage and
@@ -90,7 +91,8 @@ Pebble.addEventListener('ready', () => {
 })
 
 Pebble.addEventListener('showConfiguration', () => {
-  Pebble.openURL(PhoneSettings.configurationUrl(CONFIGURATION_URL, readKept()))
+  const kept = readKept()
+  Pebble.openURL(PhoneSettings.configurationUrl(CONFIGURATION_URL, kept, kept.waiting))
 })
 
 Pebble.addEventListener('webviewclosed', (event) => {

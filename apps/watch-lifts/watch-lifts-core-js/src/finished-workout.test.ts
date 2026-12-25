@@ -207,6 +207,24 @@ describe('receive', () => {
   )
 })
 
+describe('decodeWaitingJson', () => {
+  it('should name what is no list, and never throw', () => {
+    for (const json of ['', '{', '{}', 'null', '3']) {
+      expect(FinishedWorkout.decodeWaitingJson(json)).toEqual({
+        waiting: [],
+        undecodable: ['waiting'],
+      })
+    }
+  })
+
+  it('should leave out only the workouts it cannot read', () => {
+    expect(FinishedWorkout.decodeWaitingJson('[{"session":null}, 3]')).toEqual({
+      waiting: [],
+      undecodable: ['waiting[0]', 'waiting[1]'],
+    })
+  })
+})
+
 describe('markWritten', () => {
   it('should move a waiting workout to written while its session is sent', () => {
     const ruths = decodedWorkout(MONDAY, 0)

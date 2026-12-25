@@ -8,7 +8,7 @@ import * as Session from './session.ts'
  * names and each one's weight at each exercise, the sessions it has sent the
  * watch and the finished workouts that came back, decoded from the settings
  * page's `webviewclosed` response or from `localStorage`; the page's URL that
- * opens pre-filled with the settings; and the session the settings make for
+ * opens pre-filled with the settings and handed the waiting workouts; and the session the settings make for
  * the watch.
  *
  * @remarks
@@ -21,7 +21,9 @@ import * as Session from './session.ts'
  * session ({@link toSession}). Sent by a signed-in page: the session itself,
  * made from the lifters' records ({@link toSessionResponse}), which PebbleKit
  * JS could not make. Either way the session is kept whole, the last of
- * {@link Kept.sent}, and sent the watch.
+ * {@link Kept.sent}, and sent the watch. A signed-in page also names the
+ * waiting workouts it wrote, with a session or alone
+ * ({@link toWrittenResponse}).
  *
  * {@link Settings} and {@link Saved} are the shapes the settings page's
  * `LiftSettings.toJson` and `LiftSettings.toSavedJson` write:
@@ -113,6 +115,14 @@ const NOTHING_SAVED: Kept = {
  * the JSON `LiftSettings.toJson` writes.
  */
 const PARAM = 'weights'
+
+/**
+ * The parameter the settings page reads the waiting workouts from, as the
+ * JSON `FinishedWorkout.toWaitingJson` writes, in the URL's fragment: a
+ * browser keeps a fragment to itself, so the lifters' ids and reps are never
+ * sent to the site the page is served from.
+ */
+const WAITING_PARAM = 'waiting'
 
 /** Whether `value` is a whole number of pounds the settings accept. */
 const isWeight = (value: unknown): value is number =>
@@ -223,10 +233,21 @@ const toSession = (settings: Settings, sessionId: string): Session.Type | Sessio
 
 /**
  * The response a signed-in page hands back to send `session`, made from the
- * lifters' records: JSON with the session whole in its `session` field,
- * which {@link afterResponse} reads.
+ * lifters' records: JSON with the session whole in its `session` field and
+ * the ids of `written` in its `written` field, which {@link afterResponse}
+ * reads.
+ *
+ * @param written - The waiting workouts the phone can forget: on the
+ *   lifters' records, or removed by the user
  */
-const toSessionResponse = (session: Session.OfRecords): string => JSON.stringify({ session })
+const toSessionResponse = (
+  session: Session.OfRecords,
+  written: ReadonlyArray<FinishedWorkout.Id>
+): string => JSON.stringify({ session, written: written.map(FinishedWorkout.idOf) })
+
+/** {@link toSessionResponse} for a page that sends no session. */
+const toWrittenResponse = (written: ReadonlyArray<FinishedWorkout.Id>): string =>
+  JSON.stringify({ written: written.map(FinishedWorkout.idOf) })
 
 /** `kept` with `settings` in place of its own, and `session` the last sent (`Session.rememberSent`). */
 const withSessionSent = (kept: Kept, settings: Settings, session: Session.Type): Kept => ({
@@ -236,33 +257,6 @@ const withSessionSent = (kept: Kept, settings: Settings, session: Session.Type):
   waiting: kept.waiting,
   written: kept.written,
 })
-
-/**
- * What the phone keeps once the page has handed `response` back, the
- * `webviewclosed` response, URI-encoded (`pebble-configuration`'s
- * `decodeWebviewResponse`):
- *
- * - {@link toSessionResponse}'s, from a signed-in page: the settings as they
- *   were, and that session the last sent.
- * - `LiftSettings.toSavedJson`'s, from the table of weights
- *   ({@link decodeResponse}): those settings, and the session they make the
- *   last sent.
- *
- * The sessions sent before, and the finished workouts, stay. Throws when the
- * response is neither.
- */
-const afterResponse = (kept: Kept, response: string): Kept => {
-  const fields = decodeObject(decodeWebviewResponse(response))
-  if ('session' in fields) {
-    return withSessionSent(kept, kept, Session.decode(fields.session))
-  }
-  const saved = decodeResponse(response)
-  const session = toSession(saved, saved.sessionId)
-  if ('kind' in session) {
-    throw new Error(`The settings don't make a session: ${JSON.stringify(session)}`)
-  }
-  return withSessionSent(kept, saved, session)
-}
 
 /**
  * `kept` with `workouts` in place of its sessions sent and finished
@@ -276,6 +270,43 @@ const withWorkouts = (kept: Kept, workouts: FinishedWorkout.PhoneKept): Kept => 
   waiting: workouts.waiting,
   written: workouts.written,
 })
+
+/**
+ * What the phone keeps once the page has handed `response` back, the
+ * `webviewclosed` response, URI-encoded (`pebble-configuration`'s
+ * `decodeWebviewResponse`):
+ *
+ * - {@link toSessionResponse}'s, from a signed-in page: the settings as they
+ *   were, that session the last sent, and the workouts it names as written no
+ *   longer waiting (`FinishedWorkout.markWritten`).
+ * - {@link toWrittenResponse}'s: the same with no session.
+ * - `LiftSettings.toSavedJson`'s, from the table of weights
+ *   ({@link decodeResponse}): those settings, and the session they make the
+ *   last sent.
+ *
+ * The sessions sent before, and the other finished workouts, stay. Throws
+ * when the response is none of these.
+ */
+const afterResponse = (kept: Kept, response: string): Kept => {
+  const fields = decodeObject(decodeWebviewResponse(response))
+  if ('session' in fields || 'written' in fields) {
+    const written =
+      'written' in fields ? FinishedWorkout.decodeIds(fields.written, 'Response field written') : []
+    const afterWriting = withWorkouts(
+      kept,
+      written.reduce<FinishedWorkout.PhoneKept>(FinishedWorkout.markWritten, kept)
+    )
+    return 'session' in fields
+      ? withSessionSent(afterWriting, afterWriting, Session.decode(fields.session))
+      : afterWriting
+  }
+  const saved = decodeResponse(response)
+  const session = toSession(saved, saved.sessionId)
+  if ('kind' in session) {
+    throw new Error(`The settings don't make a session: ${JSON.stringify(session)}`)
+  }
+  return withSessionSent(kept, saved, session)
+}
 
 /** The `localStorage` text keeping `kept`. */
 const toStored = (kept: Kept): string =>
@@ -403,15 +434,27 @@ const decodeStored = (stored: string): Decoded => {
 }
 
 /**
- * The settings page's URL, opened pre-filled with `settings`: `pageUrl` with
- * {@link PARAM} set to their JSON, URI-encoded.
+ * The settings page's URL, opened pre-filled with `settings` and handed the
+ * `waiting` workouts to write: `pageUrl` with {@link PARAM} in its query and,
+ * when any wait, {@link WAITING_PARAM} in its fragment, each URI-encoded
+ * JSON.
  *
  * @param pageUrl - The page's address, without a query or fragment
  */
-const configurationUrl = (pageUrl: string, settings: Settings): string =>
-  `${pageUrl}?${PARAM}=${encodeURIComponent(
-    JSON.stringify({ lifterNames: settings.lifterNames, weights: settings.weights })
-  )}`
+const configurationUrl = (
+  pageUrl: string,
+  settings: Settings,
+  waiting: ReadonlyArray<FinishedWorkout.Waiting>
+): string => {
+  const settingsJson = JSON.stringify({
+    lifterNames: settings.lifterNames,
+    weights: settings.weights,
+  })
+  const url = `${pageUrl}?${PARAM}=${encodeURIComponent(settingsJson)}`
+  return waiting.length === 0
+    ? url
+    : `${url}#${WAITING_PARAM}=${encodeURIComponent(FinishedWorkout.toWaitingJson(waiting))}`
+}
 
 export {
   afterResponse,
@@ -428,6 +471,8 @@ export {
   toSession,
   toSessionResponse,
   toStored,
+  toWrittenResponse,
+  WAITING_PARAM,
   withWorkouts,
 }
 export type { Decoded, Kept, ProgramExercise, Saved, Settings }

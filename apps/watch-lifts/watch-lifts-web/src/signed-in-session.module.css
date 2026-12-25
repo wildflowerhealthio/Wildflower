@@ -1,0 +1,12 @@
+.signed-in-session__waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-bottom: var(--space-9);
+}
+
+.signed-in-session__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}

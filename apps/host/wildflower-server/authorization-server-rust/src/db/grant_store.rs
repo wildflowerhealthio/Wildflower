@@ -2921,6 +2921,53 @@ mod tests {
         assert!(families.is_empty(), "the WatchLifts family goes with it");
     }
 
+    /// An install already at `0052` lets WatchLifts' settings page write
+    /// workouts when `0053` runs, and only that: patients and programs stay
+    /// read-only. Reverting `0053` restores what `0052` left, and scopes
+    /// changed since `0052` are left alone.
+    #[test]
+    fn an_install_already_at_0052_lets_watch_lifts_write_workouts() {
+        use diesel::connection::SimpleConnection as _;
+
+        const WATCH_LIFTS: &str = "41525769337d543d1206bfcca47f2e99";
+        const READ_ONLY: &str = r#"["openid","fhirUser","system/Patient.rs","system/PlanDefinition.rs","system/ServiceRequest.rs","system/Procedure.rs","system/Observation.rs"]"#;
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0052"),
+        )
+        .expect("migrate to 0052");
+        assert_eq!(allowed_scopes_of(&mut conn, WATCH_LIFTS), READ_ONLY);
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0053"),
+        )
+        .expect("upgrade through 0053");
+        assert_eq!(
+            allowed_scopes_of(&mut conn, WATCH_LIFTS),
+            r#"["openid","fhirUser","system/Patient.rs","system/PlanDefinition.rs","system/ServiceRequest.crus","system/Procedure.crus","system/Observation.crus"]"#,
+        );
+
+        let migration_0053 = MIGRATIONS
+            .migrations()
+            .expect("embedded migrations")
+            .into_iter()
+            .find(|migration| migration.name().version() == MigrationVersion::from("0053"))
+            .expect("0053 is embedded");
+        migration_0053.revert(&mut conn).expect("revert 0053");
+        assert_eq!(allowed_scopes_of(&mut conn, WATCH_LIFTS), READ_ONLY);
+
+        conn.batch_execute(&format!(
+            "UPDATE clients SET allowed_scopes = '[\"openid\"]' WHERE client_id = '{WATCH_LIFTS}'"
+        ))
+        .expect("change the scopes by hand");
+        migration_0053.run(&mut conn).expect("run 0053 again");
+        assert_eq!(allowed_scopes_of(&mut conn, WATCH_LIFTS), r#"["openid"]"#);
+    }
+
     /// Running the migrations twice is a no-op the second time (the namespaced
     /// runner skips already-applied versions) and every expected table — plus
     /// the `grants` view — exists afterwards, so opening an existing database

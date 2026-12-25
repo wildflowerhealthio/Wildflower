@@ -179,6 +179,7 @@ const decodeWatchMessage = (payload: unknown): FinishedWorkout | null => {
   }
 }
 
+/** Whether `finishedWorkoutId` is `id`, whatever else either holds. */
 const hasId = (finishedWorkoutId: FinishedWorkoutId, id: FinishedWorkoutId): boolean =>
   finishedWorkoutId.sessionId === id.sessionId && finishedWorkoutId.lifterIndex === id.lifterIndex
 
@@ -290,14 +291,12 @@ const toReceivedMessage = (finishedWorkoutId: FinishedWorkoutId): ReceivedMessag
   ]),
 })
 
-/** `kept` once the page has written a waiting workout: out of `waiting`, into `written` while its session is in `sent`. */
+/** `kept` once the page has written a waiting workout, or the user had it removed there: out of `waiting`, into `written` while its session is in `sent`. */
 const markWritten = (kept: PhoneKept, written: FinishedWorkoutId): PhoneKept => ({
   sent: kept.sent,
   waiting: kept.waiting.filter(({ finishedWorkout }) => !hasId(finishedWorkout, written)),
   written: writtenOfSent(
-    kept.written
-      .filter((earlier) => !hasId(earlier, written))
-      .concat([{ sessionId: written.sessionId, lifterIndex: written.lifterIndex }]),
+    kept.written.filter((earlier) => !hasId(earlier, written)).concat([idOf(written)]),
     kept.sent
   ),
 })
@@ -447,6 +446,38 @@ const decodeKept = (fields: object): DecodedKept => {
   return { kept, undecodable }
 }
 
+/** The waiting workouts a list of them gave: every one that decodes, and which did not. */
+interface DecodedWaiting {
+  readonly waiting: ReadonlyArray<Waiting>
+  /** Each one left out, as `waiting[1]`, or `waiting` for a value that is no list; empty when all decoded. */
+  readonly undecodable: ReadonlyArray<string>
+}
+
+/** The JSON of `waiting`, which {@link decodeWaitingJson} reads: how PebbleKit JS hands the page the workouts to write. */
+const toWaitingJson = (waiting: ReadonlyArray<Waiting>): string => JSON.stringify(waiting)
+
+/** {@link toWaitingJson}'s text read one workout at a time, as {@link decodeKept} reads a stored record. Never throws. */
+const decodeWaitingJson = (json: string): DecodedWaiting => {
+  const undecodable: Array<string> = []
+  let waiting: unknown
+  try {
+    waiting = JSON.parse(json)
+  } catch {
+    return { waiting: [], undecodable: ['waiting'] }
+  }
+  return { waiting: decodeItems({ waiting }, 'waiting', decodeWaiting, undecodable), undecodable }
+}
+
+/** `value` checked as the ids of finished workouts; throws otherwise. */
+const decodeIds = (value: unknown, what: string): ReadonlyArray<FinishedWorkoutId> =>
+  decodeList(value, what).map((id, index) => decodeId(id, `${what}[${index}]`))
+
+/** The id of `finishedWorkout` alone. */
+const idOf = (finishedWorkout: FinishedWorkoutId): FinishedWorkoutId => ({
+  sessionId: finishedWorkout.sessionId,
+  lifterIndex: finishedWorkout.lifterIndex,
+})
+
 /**
  * The session to send when the watchapp starts: the last the page saved or
  * sent, unless a finished workout of it has come back, when the watch has
@@ -458,9 +489,13 @@ const sessionToSend = (kept: PhoneKept): Session.Type | null => {
 }
 
 export {
+  decodeIds,
   decodeKept,
+  decodeWaitingJson,
   decodeWatchMessage,
+  hasId,
   holdsWorkoutOfSession,
+  idOf,
   isOfSession,
   markWritten,
   NOTHING_KEPT,
@@ -468,11 +503,13 @@ export {
   RECEIVED_WIRE_BYTES,
   sessionToSend,
   toReceivedMessage,
+  toWaitingJson,
   WIRE_BYTES,
   WIRE_VERSION,
 }
 export type {
   DecodedKept,
+  DecodedWaiting,
   FinishedWorkout as Type,
   FinishedWorkoutId as Id,
   PhoneKept,

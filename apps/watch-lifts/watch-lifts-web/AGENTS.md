@@ -3,7 +3,8 @@
 The settings page of the [WatchLifts](../watch-lifts-watchapp/README.md) Pebble
 watchapp. It is a SMART-on-FHIR app served from its own origin on GitHub Pages
 (<https://watch-lifts.wildflowerhealth.io/>). The Pebble phone app opens it; the
-user signs in to the FHIR server the lifters' Strength records are on, chooses
+user signs in to the FHIR server the lifters' Strength records are on, the page
+writes the workouts finished on the watch to those records, and the user chooses
 who is lifting, one person or two, and sends the watch the session their
 workouts due make. The table of the two lifters' names and weights, typed by
 hand, is one press away for a lifter who is not signing in. Both end in the
@@ -21,7 +22,8 @@ differs is below.
   (`opened-page-store.ts`, over `sessionStorage`), and mounts `AppRoot` with
   it (`PageServices`).
 - `page-url.ts` — `readPageUrl`: the names and weights in the `weights` query
-  parameter and `return_to` as a `ReturnTarget`. The store reads the kept
+  parameter, the finished workouts in the fragment's `waiting`, and
+  `return_to` as a `ReturnTarget`. The store reads the kept
   address through it, so the page's inputs are read in one place.
 - `app-root.tsx` — `SmartAppRoot` as `watchLifts` around `App`, under a line
   that swaps it for the weights table (`WeightsPage`). The shell stays
@@ -30,8 +32,12 @@ differs is below.
 - `app.tsx` — completes the handshake under `SmartHandshakeGate`, which
   provides the runtime every read runs on (`useRunSmart`). There is no router:
   nothing here reads a route context.
-- `session-page.tsx` — the page past the sign-in: the lifter choice, or a
+- `session-page.tsx` — the page past the sign-in: `signed-in-session.tsx`, or a
   refusal banner for a foreign `return_to`.
+- `signed-in-session.tsx` — the finished workouts, then the lifter choice, and
+  every hand-back to the phone. `use-waiting-workout-writes.ts` runs the writes
+  as the page opens, `write-waiting-workouts.ts` is one lifter's writes in
+  order, and `waiting-workout-article.tsx` shows what came of each.
 - `lifter-choice.tsx` — the server's patients (`fetchPatientPage`, a page at a
   time) as checkboxes, at most `Session.MAX_LIFTERS` chosen, starting from the
   choice last made on this device (`chosen-lifters-store.ts`, patient ids in
@@ -119,15 +125,37 @@ A remembered lifter this server does not have is said to be left out, above
 the session, and is forgotten at the next change of the choice. No session
 is shown while a remembered lifter is still being read.
 
+## The finished workouts
+
+Written as the page opens, before any session is offered, since the workout
+due follows from them. Each lifter's are written in the order performed, one
+FHIR `transaction` each, so a workout is on the record whole or not at all:
+
+- **Saved**: with the load each exercise moves to, as Strength decides it.
+- **Saved earlier**: the server has the workout's `Procedure`
+  (`strength-record`'s `isProcedureStored`), whatever its status. An earlier
+  visit wrote it and closed without a hand-back, or its answer was lost; one
+  since removed in Strength is not put back.
+- **Not saved, with why** (`WorkoutSubmission.Refusal`): the record plans
+  another workout now, has a later one, did not all decode, or has no program
+  on the server signed in to; or the session
+  was typed into the table and names no record. The reps are shown to enter by
+  hand, and "Remove from this phone" takes it off at the next hand-back.
+- **Not saved yet**: a read or the write failed. "Try saving again" looks for
+  it on the record first, and the lifter's later workouts wait for it.
+
+"Send to watch" and "Done" both tell the phone which it can forget.
+
 ## The Pebble configuration handoff
 
 1. The watchapp's PebbleKit JS opens the page with the current names and
-   weights as `?weights=<JSON>` (`PhoneSettings.configurationUrl`), and the
-   phone app adds `return_to`. `main.tsx` keeps that address in
-   `sessionStorage`, because the sign-in leaves for the server's authorize
+   weights as `?weights=<JSON>` and the finished workouts as
+   `#waiting=<JSON>` (`PhoneSettings.configurationUrl`), and the phone app adds
+   `return_to`. `main.tsx` keeps that address in `sessionStorage` and takes the
+   fragment out of the address bar, because the sign-in leaves for the server's authorize
    page and the callback comes back without the query.
 2. A send mints the session's id and navigates to the return target with
-   `PhoneSettings.toSessionResponse(session)` appended
+   `PhoneSettings.toSessionResponse(session, written)` appended
    (`ReturnTarget.handoffUrl`): the session whole, a `Session.OfRecords`, with
    each lifter's Patient id and each planned exercise's `ExerciseRequest` id.
    PebbleKit JS keeps it on the phone and sends the watch the session without
@@ -182,18 +210,22 @@ Every send and every save is a new session to the watch.
   PebbleKit JS only ever writes valid settings. Weights without names, as an
   installed earlier watchapp writes them, are such a value.
 
+- **The workouts travel in the fragment, never the query.** They hold patient
+  ids and reps, and a query is sent to the host that serves the page.
+
 ## Scopes
 
 `src/config.ts` requests
 
 ```text
-openid fhirUser system/Patient.rs system/PlanDefinition.rs system/ServiceRequest.rs system/Procedure.rs system/Observation.rs
+openid fhirUser system/Patient.rs system/PlanDefinition.rs system/ServiceRequest.crus system/Procedure.crus system/Observation.crus
 ```
 
-the read half of Strength's scopes, without its `launch`: the page reads each
-lifter's training record as Strength does and writes nothing, and no EHR
-launches it. That string is what the page's OAuth client (the authorization
-server migration `0052_seed_watch_lifts_client`) and the debug-only dev client
+Strength's scopes without its `launch`, since no EHR launches the page, and
+without writing a `PlanDefinition`: the page reads each lifter's training record
+and writes finished workouts to it as Strength does, and changes no program. That string is what the page's OAuth client (the authorization
+server migrations `0052_seed_watch_lifts_client` and
+`0053_watch_lifts_writes_workouts`) and the debug-only dev client
 (`seed_dev_app_clients` in `authorization-server-rust/src/seeding.rs`) allow,
 exactly; a test there reads `src/config.ts` and pins both clients to it.
 
@@ -221,6 +253,10 @@ jsdom.
   what a send hands back as PebbleKit JS decodes it
   (`PhoneSettings.afterResponse`), the remembered choice, and each case that
   cannot be sent.
+- `waiting-workouts.test.tsx` — the finished workouts over the same server,
+  which stores what is submitted: written for both lifters and the next day
+  offered, found already written, refused, failed and retried, removed, and
+  what the phone keeps after each hand-back.
 - `not-one-session-message.test.ts` — the words for each of `Session.make`'s
   refusals.
 - `app.test.tsx` — `App` over a stubbed handshake: the connecting state, and
