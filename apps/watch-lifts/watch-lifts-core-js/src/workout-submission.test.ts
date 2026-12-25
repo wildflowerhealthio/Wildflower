@@ -8,9 +8,9 @@ import { made, SUBJECT } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Arbitrary, Array as Arr, DateTime, Either, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as FinishedWorkout from './finished-workout.ts'
+import * as FinishedWorkout from './finished-workout.ts'
 import * as PhoneSettings from './phone-settings.ts'
-import type * as Session from './session.ts'
+import * as Session from './session.ts'
 import {
   afterWorkoutDue,
   CHLOE,
@@ -76,7 +76,7 @@ describe('submit', () => {
   it('should write what Strength writes for the same sets', () => {
     fc.assert(
       fc.property(
-        fc.array(fc.array(fc.integer({ min: 0, max: 5 }), { maxLength: 5 }), {
+        fc.array(fc.array(fc.integer({ min: 0, max: Session.MAX_REPS }), { maxLength: 5 }), {
           minLength: RUTHS_SESSION.exercises.length,
           maxLength: RUTHS_SESSION.exercises.length,
         }),
@@ -161,6 +161,54 @@ describe('submit', () => {
     ])
     expect(ofThisWorkout).toContain(`wl-${SESSION_ID}-0-0-next`)
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9\-.]{1,64}$/)
+  })
+
+  // finished-workout-wire.h's bytes, as the watch sends them, to what is
+  // written.
+  it("should write a set of more reps than asked for as performed, from the watch's bytes, and count it as met", () => {
+    // Arrange
+    const secondsBytes = (seconds: number): ReadonlyArray<number> =>
+      [0, 8, 16, 24].map((shift) => (seconds >>> shift) % 256)
+    const squat = [5, 6, 8, 5, Session.MAX_REPS]
+    const others = [5, 5, 5, 5, 5]
+    const bytes = [
+      1,
+      ...Session.bytesOfId(SESSION_ID),
+      0,
+      ...secondsBytes(STARTED_AT),
+      ...secondsBytes(STARTED_AT + 3600),
+      ...[squat, others, others, [], [], []].flatMap((setReps) => [
+        setReps.length,
+        ...setReps,
+        ...Array.from({ length: Session.MAX_SETS - setReps.length }, () => 0),
+      ]),
+    ]
+
+    // Act: to the phone, to the page, to the record.
+    const finishedWorkout = FinishedWorkout.decodeWatchMessage(bytes)
+    if (finishedWorkout === null) throw new Error('The bytes do not decode')
+    const received = FinishedWorkout.receive(
+      { ...FinishedWorkout.NOTHING_KEPT, sent: [RUTHS_SESSION] },
+      finishedWorkout
+    )
+    if (received.kind !== 'Kept') throw new Error(`Not kept: ${received.kind}`)
+    const {
+      waiting: [waiting],
+    } = FinishedWorkout.decodeWaitingJson(FinishedWorkout.toWaitingJson(received.kept.waiting))
+    if (waiting === undefined) throw new Error('The page is handed no workout')
+    const submitted = made(submitOn(waiting, Option.some(RUTHS_TRAINING)))
+
+    // Assert
+    expect(
+      submitted.exerciseSetObservations
+        .filter(({ id }) => id.startsWith(`wl-${SESSION_ID}-0-0-`))
+        .map(({ valueInteger }) => valueInteger)
+    ).toStrictEqual(squat)
+    expect(submitted.exerciseRequestProgresses.map(({ decision }) => decision)).toStrictEqual([
+      'increment',
+      'increment',
+      'increment',
+    ])
   })
 
   it('should refuse a record that has no program any more', () => {
