@@ -33,7 +33,9 @@ screen or concern:
   keeps a draft, `-drafted-workout-view.tsx`, the draft, `-workout-draft.ts`, and `-use-load-change.ts`, the write behind "Change
   weight"; Plan's `-plan-editor.tsx`),
   and its `-route.test.tsx`. `-workouts-list.tsx` is the workouts read both
-  the Workouts tab and `/workouts` show; Workouts' `-lifter-workouts.tsx`
+  the Workouts tab and `/workouts` show, each handing it to
+  `WorkoutHistoryView`, whose set times and rests are core's
+  (`PerformedWorkout`); Workouts' `-lifter-workouts.tsx`
   is a lifter's lists with the latest workout's correction and removal, and
   `-workout-change.ts` what such a change writes, judged on one read of the
   record.

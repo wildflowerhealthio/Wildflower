@@ -119,9 +119,11 @@ template rather than a special case.
     M), or `heldAtFloor` there with the load at its rule's floor), refusing
     exercises with no
     active `ExerciseRequest` or several, naming every one
-    (`ExerciseNotRequestedOnce`). `submit` turns it and the reps entered per
-    set into everything to write: the completed `WorkoutProcedure`, an
-    `ExerciseSetObservation` per set, and each `ExerciseRequest.Progress`.
+    (`ExerciseNotRequestedOnce`). `submit` turns it and the sets performed
+    (`SetsByExerciseId`: each set's reps, and its span when known;
+    `untimedSetsOf` makes them from reps alone) into everything to write: the
+    completed `WorkoutProcedure`, an `ExerciseSetObservation` per set, and
+    each `ExerciseRequest.Progress`.
   - `SubmittedWorkout` — the latest completed workout read back from the
     record with everything submitting it wrote, derived and never stored:
     `latest` takes a training plan definition, the lifter's
@@ -134,13 +136,29 @@ template rather than a special case.
     `LatestWorkoutNotReadWhole`, saying how (its day or one of its exercises
     is no longer in the program, or a request it carried out was not read). `remove` takes
     it off the record: the `Procedure` and every set withdrawn, each request
-    it closed reopened, each one it issued withdrawn. `correct` puts its reps
-    right: `remove` then `PlannedWorkout.submit` under the workout's own ids,
-    folded into one final state per resource id. Both refuse once another
+    it closed reopened, each one it issued withdrawn. `correct` puts its sets
+    right, each one's reps and period, from a `PlannedWorkout.SetsByExerciseId`
+    (`performedSetsByExerciseIdOf` is the recorded sets as one): `remove` then
+    `PlannedWorkout.submit` under the workout's own ids, folded into one final
+    state per resource id. Both refuse once another
     workout has started after it (`WorkoutStartedSinceSubmitted`) or a
     request it closed or issued has changed since, naming every exercise
     (`ExerciseChangedSinceSubmitted`). `removedResourcesOf` and
     `correctedResourcesOf` list what each writes.
+  - `PerformedWorkout` — one completed workout as it was performed, derived
+    and never stored: `forEachCompleted` takes the lifter's workouts, sets and
+    `ExerciseRequest`s and returns, per workout earliest first, its lifts in
+    the order it lists them. Each has its `ExerciseRequest` and outcome (`met`,
+    `failed` or `skipped`; both `None` when the request is not passed) and its
+    sets in the order done: whether each fell short
+    (`ExerciseRequest.isShortSet`; a set past those asked for never does)
+    and, when it is timed, how long it took (`tookOf`) and its `TimeBefore`:
+    `RestInLift`, `RestAfterLift` at a lift's first set, naming the lift
+    before, or `SinceTimedSet` when the sets since the lift's last timed one
+    are not timed. There is no `TimeBefore` where the record doesn't say, or
+    where two sets overlap or another set lies between (two lifts done in
+    turns). `lengthIfTimed` is how long the workout took, when any set in it is
+    timed.
   - `LiftProgress` — a lift's progress, derived and never stored:
     `forEachLift` takes the lifter's workouts, sets and `ExerciseRequest`s
     and returns, per lift in the order first attempted, every attempt at it
@@ -214,8 +232,9 @@ template rather than a special case.
     (`plannedWorkoutKeyOf`: plan url, day, latest completed workout). "Submit
     workout" asks first when sets are not entered, saying how many, and
     hands back a `WorkoutSubmission` — the reps per set by exercise
-    id and the workout's span, read from the `now` it is passed — which is
-    what `PlannedWorkout.submit` takes beside the lifter and `mintId`.
+    id and the workout's span, read from the `now` it is passed — for
+    `PlannedWorkout.submit`, which takes the reps as `setsByExerciseId`,
+    through `PlannedWorkout.untimedSetsOf`, beside the lifter and `mintId`.
     `setsFixed` disables the set buttons alone, and shows no reps row, for
     the retry of a write that got no answer and may already be saved. Its caller holds
     what is entered (a `WorkoutEntry`): it hands each set entered or chosen to
@@ -244,8 +263,20 @@ template rather than a special case.
     unedited form seeds itself again, and an edited one refuses to save and
     offers to load the changed program.
   - `WorkoutHistoryView` — the completed workouts, newest first, one group
-    per workout: its day and date, and per exercise the load, sets × reps,
-    reps per set and met / failed (`ExerciseRequest.isMetBy`). Handed a
+    per workout (`PerformedWorkout`): its day and date, and per exercise the
+    load, reps per set, those that fell short in red, and met / failed /
+    skipped. A workout with no timed set shows only that, and nothing to open.
+    One with a timed set says how long it took, and its heading is a button
+    that opens it. A lift with two timed sets or more is drawn (`TimeStrip`,
+    placed by `timeStripLayoutOf`): a block per set on a line of time, 12px a
+    minute in every workout, a rest over 6:00 drawn as 6:00 with its length in
+    the gap, a set not timed a pale dot, and a lift too long for its row drawn
+    together to fit. Beside it, closed, is the rest before the first set that
+    fell short ("1:35 before the 4"). Opened, the drawing stays and a table
+    under it says how long each set took and the rest before it; a lift that is
+    not drawn says what is known in a line ("Took 34 s, 5:10 after Overhead
+    Press."). Rests are to five seconds (`duration-format.ts`), and a screen
+    reader is told them in words. Handed a
     `LatestWorkoutChange` — the latest workout as `changeable`, or as
     `unchangeable` with the sentence that says why — it offers "Correct" and
     "Remove" under that workout and no other; "Remove" tells the caller (`startRemoval`, the
@@ -259,8 +290,8 @@ template rather than a special case.
     becomes ("was Increase" beside one that changes), from the `correct` it
     is passed, run on every change, with "was → 50 lb" beside a lift whose
     next load alone changes (its rule was edited); "Save" hands back the
-    reps entered and the recorded reps they were entered over, for the
-    caller to make the correction from the record as it then reads. A
+    sets entered, each its reps and span, and the recorded sets they were
+    entered over, for the caller to make the correction from the record as it then reads. A
     refusal from `correct` is shown by its message where the decisions would
     be. Handed the same workout again as a later read
     found it, with other sets than it opened on, it says above its actions
