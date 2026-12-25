@@ -9,14 +9,15 @@ import {
 } from '@wildflowerhealthio/strength-core'
 import {
   afterLoadChange,
+  afterPacedWorkout,
   afterWorkout,
   latestSubmittedWorkoutOf,
   type LifterRecord,
   made,
+  type PacedSet,
   progressionCaseArb,
   someOrFail,
   startedLifterRecord,
-  withSetsTimed,
 } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -76,7 +77,7 @@ describe('WorkoutHistoryView', () => {
     ])
   })
 
-  it('should show each exercise with its load, sets × reps and reps per set, badged met, failed or skipped', () => {
+  it('should show each exercise with its load and reps per set, badged met, failed or skipped', () => {
     const lifterRecord = afterWorkout({
       lifterRecord: strongLifts,
       setRepsByExerciseId: { squat: [5, 5, 5, 4, 3], 'bench-press': [5, 5, 5, 5, 5] },
@@ -84,26 +85,12 @@ describe('WorkoutHistoryView', () => {
 
     render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
 
-    expect(rowOf('Squat').textContent).toContain('45 lb · 5×5 · 5/5/5/4/3')
+    expect(rowOf('Squat').textContent).toContain('45 lb 5/5/5/4/3')
     expect(badgeOf('Squat')).toBe('Error: Failed')
-    expect(rowOf('Bench Press').textContent).toContain('45 lb · 5×5 · 5/5/5/5/5')
+    expect(rowOf('Bench Press').textContent).toContain('45 lb 5/5/5/5/5')
     expect(badgeOf('Bench Press')).toBe('Success: Met')
-    expect(rowOf('Barbell Row').textContent).toContain('No sets logged')
+    expect(rowOf('Barbell Row').textContent).toContain('No sets')
     expect(badgeOf('Barbell Row')).toBe('Skipped')
-  })
-
-  it('should show the reps per set in the order done when only some sets were timed', () => {
-    const lifterRecord = withSetsTimed(
-      afterWorkout({
-        lifterRecord: strongLifts,
-        setRepsByExerciseId: { squat: [5, 6, 7, 4, 3] },
-      }),
-      [true, false, true, true, false]
-    )
-
-    render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
-
-    expect(rowOf('Squat').textContent).toContain('45 lb · 5×5 · 5/6/7/4/3')
   })
 
   it('should keep showing an earlier workout at the load it was done at once that load is changed by hand', () => {
@@ -128,9 +115,9 @@ describe('WorkoutHistoryView', () => {
       'Workout A · Mon, Sep 21, 2026',
     ])
     const [squatInB, squatInA] = screen.getAllByText('Squat').map((name) => name.closest('li'))
-    expect(squatInB?.textContent).toContain('60 lb · 5×5 · 5/5/5/5/5')
+    expect(squatInB?.textContent).toContain('60 lb 5/5/5/5/5')
     expect(squatInB?.textContent).toContain('Met')
-    expect(squatInA?.textContent).toContain('45 lb · 5×5 · 5/5/5/4/3')
+    expect(squatInA?.textContent).toContain('45 lb 5/5/5/4/3')
     expect(squatInA?.textContent).toContain('Failed')
   })
 
@@ -178,6 +165,91 @@ describe('WorkoutHistoryView', () => {
       }),
       { numRuns: numRunsFor({ base: 30 }) }
     )
+  })
+})
+
+describe('WorkoutHistoryView of a workout with timed sets', () => {
+  it('should say how long it took, draw its sets on time, and note the rest before the first short one', () => {
+    render(<WorkoutHistoryView {...historyProps(timedWorkout)} />)
+
+    expect(workoutHeadings()).toEqual(['Workout A · Mon, Sep 21, 2026 60 min'])
+    expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(drawingOf('Squat')).toBe(
+      '5, 5, 5, and 5 reps. Rest between sets: 2 minutes 50 seconds, not known, and 6 minutes 30 seconds since set 2. Set 3 not timed.'
+    )
+    expect(drawingOf('Bench Press')).toBe(
+      '5, 5, and 4 (short) reps. Rest between sets: 2 minutes 30 seconds and 1 minute 35 seconds.'
+    )
+    expect(rowOf('Bench Press').textContent).toContain('1:35 before the 4')
+    expect(rowOf('Squat').textContent).not.toContain('before the')
+    // One set has no other to be drawn beside.
+    expect(within(rowOf('Barbell Row')).queryByRole('img')).toBeNull()
+    expect(rowOf('Barbell Row').textContent).toContain('65 lb 5')
+  })
+
+  it('should open to a table of the times under each drawing, the noted rest now in its cell, and close again', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHistoryView {...historyProps(timedWorkout)} />)
+    const toggle = screen.getByRole('button', { name: /^Workout A/ })
+
+    await user.click(toggle)
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(tableOf('Squat')).toEqual([
+      ['1', '5', '28 s', ''],
+      ['2', '5', '30 s', '2:50'],
+      ['3', '5', 'not timed', ''],
+      ['4', '5', '34 s', '6:30 since set 2'],
+    ])
+    expect(tableOf('Bench Press')).toEqual([
+      ['1', '5', '24 s', '4:45 after Squat'],
+      ['2', '5', '26 s', '2:30'],
+      ['3', '4', '41 s', '1:35'],
+    ])
+    expect(shownTextOf(rowOf('Barbell Row'))).toContain('Took 22 s, 5:00 after Bench Press.')
+    expect(rowOf('Bench Press').textContent).not.toContain('before the')
+    expect(screen.getAllByRole('img')).toHaveLength(2)
+    expect(within(rowOf('Bench Press')).getByText('4 minutes 45 seconds')).toBeDefined()
+
+    await user.click(toggle)
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('should say in a line what is timed of a lift with one timed set or none, and nothing of a skipped one', async () => {
+    const user = userEvent.setup()
+    const lifterRecord = afterPacedWorkout({
+      lifterRecord: strongLifts,
+      pacedSetsByExerciseId: {
+        squat: [paced(28, 60), { ...paced(30, 170), isTimed: false }],
+        'bench-press': [{ ...paced(24, 285), isTimed: false }],
+      },
+    })
+    render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
+
+    await user.click(screen.getByRole('button'))
+
+    expect(shownTextOf(rowOf('Squat'))).toContain('Set 1 took 28 s. The others were not timed.')
+    expect(shownTextOf(rowOf('Bench Press'))).toContain('Set not timed.')
+    expect(within(rowOf('Barbell Row')).queryByRole('paragraph')).toBeNull()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('should offer nothing to open, and no length, on a workout with no timed set beside one that has', () => {
+    const lifterRecord = afterWorkout({
+      lifterRecord: timedWorkout,
+      setRepsByExerciseId: { squat: [5, 5, 5, 5, 5] },
+    })
+
+    render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
+
+    expect(workoutHeadings()).toEqual([
+      'Workout B · Tue, Sep 22, 2026',
+      'Workout A · Mon, Sep 21, 2026 60 min',
+    ])
+    expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 })
 
@@ -369,6 +441,43 @@ const strongLifts = startedLifterRecord({
   trainingPlanDefinition: StrongLifts5x5.trainingPlanDefinition('plan-1'),
   startingLoads: StrongLifts5x5.STARTING_LOADS,
 })
+
+/** A timed set of five. */
+const paced = (tookSeconds: number, restSeconds: number): PacedSet => ({
+  reps: 5,
+  tookSeconds,
+  restSeconds,
+  isTimed: true,
+})
+
+/** One workout: a squat with a set not timed, a bench press short after a short rest, and one row set. */
+const timedWorkout = afterPacedWorkout({
+  lifterRecord: strongLifts,
+  pacedSetsByExerciseId: {
+    squat: [paced(28, 60), paced(30, 170), { ...paced(30, 180), isTimed: false }, paced(34, 180)],
+    'bench-press': [paced(24, 285), paced(26, 150), { ...paced(41, 95), reps: 4 }],
+    'barbell-row': [paced(22, 300)],
+  },
+})
+
+/** What an element shows on the page, without what only a screen reader is told. */
+const shownTextOf = (element: Element): string => {
+  const copy = document.createElement('div')
+  copy.innerHTML = element.innerHTML
+  for (const hidden of copy.querySelectorAll('.sr-only')) hidden.remove()
+  return copy.textContent ?? ''
+}
+
+/** What the drawing of the named exercise says. */
+const drawingOf = (exerciseName: string): string | null =>
+  within(rowOf(exerciseName)).getByRole('img').getAttribute('aria-label')
+
+/** What the table of the named exercise shows, row by row. */
+const tableOf = (exerciseName: string): readonly (readonly string[])[] =>
+  within(screen.getByRole('table', { name: `${exerciseName} sets` }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell').map(shownTextOf))
 
 /** WorkoutHistoryView props for a lifter's record. */
 const historyProps = (lifterRecord: LifterRecord): Parameters<typeof WorkoutHistoryView>[0] => ({
