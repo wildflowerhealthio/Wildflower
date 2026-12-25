@@ -12,12 +12,17 @@ import { useId } from 'react'
 import { useFormState } from '../form/use-form-state.ts'
 import { type EnteredSetReps, setRepsAfterTap } from './entered-set-reps.ts'
 import { PlannedWorkoutExercise } from './planned-workout-exercise.tsx'
+import type { WorkoutEntry } from './workout-entry.ts'
 import type { WorkoutSubmission } from './workout-submission.ts'
 import styles from './planned-workout-form.module.css'
 
 interface PlannedWorkoutFormProps {
   /** The workout due, as `PlannedWorkout.make` planned it. */
   readonly plannedWorkout: PlannedWorkout.Type
+  /** What was entered of this planned workout before, to carry on from; nothing when absent. */
+  readonly resumedEntry?: Option.Option<WorkoutEntry>
+  /** Called with everything entered so far after each tap of a set, for the caller to keep. */
+  readonly onEntryChange?: (workoutEntry: WorkoutEntry) => void
   /**
    * The clock, read when the first set is entered (the workout's start) and
    * when it is submitted (its end) — never while rendering.
@@ -40,14 +45,6 @@ interface PlannedWorkoutFormProps {
   readonly error?: unknown
 }
 
-/** What the lifter has entered of a planned workout so far. */
-interface WorkoutEntry {
-  /** The sets of each exercise a set has been entered for, by exercise id. */
-  readonly enteredSetRepsByExerciseId: EffectRecord.ReadonlyRecord<string, EnteredSetReps>
-  /** When the first set was entered; `None` until then. */
-  readonly start: Option.Option<DateTime.Utc>
-}
-
 /** Nothing entered yet. */
 const EMPTY_WORKOUT_ENTRY: WorkoutEntry = {
   enteredSetRepsByExerciseId: {},
@@ -61,6 +58,8 @@ const EMPTY_WORKOUT_ENTRY: WorkoutEntry = {
  */
 const PlannedWorkoutForm = ({
   plannedWorkout,
+  resumedEntry = Option.none(),
+  onEntryChange,
   now,
   onSubmit,
   pending = false,
@@ -68,7 +67,7 @@ const PlannedWorkoutForm = ({
   error,
 }: PlannedWorkoutFormProps): JSX.Element => {
   const headingId = useId()
-  const form = useFormState(EMPTY_WORKOUT_ENTRY)
+  const form = useFormState(() => Option.getOrElse(resumedEntry, () => EMPTY_WORKOUT_ENTRY))
 
   const enteredSetRepsOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): EnteredSetReps =>
     Option.getOrElse(
@@ -93,16 +92,21 @@ const PlannedWorkoutForm = ({
   const anySetEntered = Object.keys(setRepsByExerciseId).length > 0
 
   const tapSet = (plannedWorkoutExercise: PlannedWorkout.Exercise, setIndex: number): void => {
-    if (Option.isNone(form.value.start)) form.set('start', Option.some(now()))
-    form.field('enteredSetRepsByExerciseId').set(
-      PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
-      Arr.modify(enteredSetRepsOf(plannedWorkoutExercise), setIndex, (setReps) =>
-        setRepsAfterTap({
-          setReps,
-          repsAskedFor: ExerciseRequest.repsOf(plannedWorkoutExercise.exerciseRequest),
-        })
-      )
-    )
+    const workoutEntry: WorkoutEntry = {
+      enteredSetRepsByExerciseId: EffectRecord.set(
+        form.value.enteredSetRepsByExerciseId,
+        PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
+        Arr.modify(enteredSetRepsOf(plannedWorkoutExercise), setIndex, (setReps) =>
+          setRepsAfterTap({
+            setReps,
+            repsAskedFor: ExerciseRequest.repsOf(plannedWorkoutExercise.exerciseRequest),
+          })
+        )
+      ),
+      start: Option.orElse(form.value.start, () => Option.some(now())),
+    }
+    form.replace(workoutEntry)
+    onEntryChange?.(workoutEntry)
   }
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {

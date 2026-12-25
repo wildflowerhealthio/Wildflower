@@ -29,8 +29,9 @@ screen or concern:
   (`NoPatientCard`) saying when the server has none; `-lifter-tab.tsx`'s `LifterTab` is the
   lifter's training record read, under Today and Plan. Each tab is a folder
   under it, `today/`, `plan/`, `workouts/`: its `route.tsx`, the
-  `-`-prefixed files only it uses (Today's `-workout-due.tsx` and the write
-  it builds, `-submitted-workout-resources.ts`; Plan's `-plan-editor.tsx`),
+  `-`-prefixed files only it uses (Today's `-workout-due.tsx`, the write
+  it builds, `-submitted-workout-resources.ts`, and the draft it keeps,
+  `-workout-draft.ts`; Plan's `-plan-editor.tsx`),
   and its `-route.test.tsx`. `-workouts-list.tsx` is the workouts list both
   the Workouts tab and `/workouts` show.
 - `start-program/` — `StartProgram`, the start of a training plan definition
@@ -107,6 +108,12 @@ they cover.
   reuses what the first attempt fixed (`WorkoutAttempt`, `StartAttempt`), so
   its ids match; a workout's attempt fixes its sets too, and a start's its
   starting loads, which stay disabled until it is written.
+- **A workout being entered is kept on the device.** Today keeps one
+  draft per lifter in `localStorage` (`-workout-draft.ts`, through
+  `@effect/platform`'s `KeyValueStore`), decoded through its `Schema` on
+  every read and resumed only for the planned workout it was entered for;
+  it is removed once the workout's write succeeds. Storage refused never
+  breaks the page. The lifter's record itself is never kept there.
 - **Set ids sort in set order.** `exerciseSetObservationIdOf` zero-pads the
   set index and keeps the id within FHIR's grammar; change it only with its
   property tests.
@@ -143,6 +150,11 @@ they cover.
   patient" and Back, and All patients opening `/workouts` in the same router
   and Back through the picker. `RouteTabs`'s browser APIs are stubbed with `react-tundraish`'s
   `stubRouteTabsBrowserApis`.
+- `routes/patients/$patientId/today/-workout-draft.test.ts` — property
+  tests: a draft reads back for the planned workout it was written for, is
+  removed for any other or when it does not decode, one lifter's removal
+  leaves another's, and a store refusing every call reads as no draft
+  without failing.
 - `ids/*.test.ts` — property tests: set ids are FHIR ids and sort in set
   order, long exercise ids stay apart, and a minter names one resource with
   one id on every call.

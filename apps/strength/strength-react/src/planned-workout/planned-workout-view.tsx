@@ -40,12 +40,15 @@ const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
  * it is enabled once a set is entered.
  *
  * What is entered resets when another workout is planned (see
- * {@link plannedWorkoutKeyOf}).
+ * {@link plannedWorkoutKeyOf}). The view keeps nothing past its unmount: a
+ * caller that keeps the entry has each change through `onEntryChange` and
+ * hands it back as `resumedEntry` when the same planned workout opens again.
  */
 const PlannedWorkoutView = (props: PlannedWorkoutViewProps): JSX.Element => (
   <PlannedWorkoutForm key={plannedWorkoutKeyOf(props.plannedWorkout)} {...props} />
 )
 
 export { PlannedWorkoutView }
+export type { WorkoutEntry } from './workout-entry.ts'
 export type { WorkoutSubmission } from './workout-submission.ts'
 export type { PlannedWorkoutViewProps }
