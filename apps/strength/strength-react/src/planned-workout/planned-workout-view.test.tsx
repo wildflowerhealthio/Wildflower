@@ -339,6 +339,39 @@ describe('PlannedWorkoutView', () => {
     for (const setButton of setButtons) expect(setButton).toHaveProperty('disabled', true)
     expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', false)
     expect(screen.getByText(/its sets can’t be changed/)).toBeDefined()
+    // The sets a retry writes are at the loads shown, so no load changes either.
+    for (const exerciseName of ['Squat', 'Bench Press', 'Barbell Row'])
+      expect(screen.getByRole('button', { name: `Change ${exerciseName} weight` })).toHaveProperty(
+        'disabled',
+        true
+      )
+  })
+
+  it('should open no reps row and submit nothing while sets are fixed and a change of weight is unwritten', async () => {
+    // Today never passes both at once (fixed sets disable "Change weight", an
+    // unwritten change "Submit workout"), but each prop's rule holds beside the other.
+    const user = userEvent.setup()
+    const plannedWorkout = plannedWorkoutOf(strongLifts)
+    const [squat] = plannedWorkout.plannedWorkoutExercises
+    if (squat === undefined) throw new Error('no squat planned')
+    const props = plannedWorkoutProps({ plannedWorkout })
+    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    await tapSets('Bench Press', 1)
+
+    rerender(
+      <PlannedWorkoutView
+        {...props}
+        setsFixed
+        unwrittenLoadChange={Option.some({
+          plannedWorkoutExercise: squat,
+          load: made(Load.make({ value: 60, unit: '[lb_av]' })),
+        })}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: 'Bench Press set 1: 5 of 5 reps' }))
+
+    expect(openChoicesLabels()).toEqual([])
+    expect(submitButton()).toHaveProperty('disabled', true)
   })
 
   it('should submit fixed sets again without asking about the sets not entered', async () => {
@@ -417,8 +450,8 @@ describe('PlannedWorkoutView', () => {
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
     const notDone = Option.none<number>()
     const resumedEntry: WorkoutEntry = {
-      enteredSetRepsByExerciseId: {
-        squat: [Option.some(5), Option.some(4), notDone, notDone, notDone],
+      enteredSetRepsByExerciseRequestId: {
+        'sr-squat': [Option.some(5), Option.some(4), notDone, notDone, notDone],
       },
       start: Option.some(resumedStart),
     }
@@ -441,8 +474,8 @@ describe('PlannedWorkoutView', () => {
     expect(onEntryChange.mock.calls).toEqual([
       [
         {
-          enteredSetRepsByExerciseId: {
-            squat: [Option.some(5), Option.some(4), Option.some(5), notDone, notDone],
+          enteredSetRepsByExerciseRequestId: {
+            'sr-squat': [Option.some(5), Option.some(4), Option.some(5), notDone, notDone],
           },
           start: Option.some(resumedStart),
         },
@@ -464,8 +497,8 @@ describe('PlannedWorkoutView', () => {
     expect(onEntryChange.mock.calls).toHaveLength(3)
     expect(onEntryChange.mock.lastCall).toEqual([
       {
-        enteredSetRepsByExerciseId: {
-          squat: [Option.some(5), Option.some(3), notDone, notDone, notDone],
+        enteredSetRepsByExerciseRequestId: {
+          'sr-squat': [Option.some(5), Option.some(3), notDone, notDone, notDone],
         },
         start: Option.some(firstSetAt),
       },
@@ -485,7 +518,7 @@ describe('PlannedWorkoutView', () => {
     await chooseSetReps('Squat', 1, 'Not done')
     expect(onEntryChange.mock.lastCall).toEqual([
       {
-        enteredSetRepsByExerciseId: { squat: Arr.replicate(Option.none(), 5) },
+        enteredSetRepsByExerciseRequestId: { 'sr-squat': Arr.replicate(Option.none(), 5) },
         start: Option.none(),
       },
     ])
@@ -620,6 +653,86 @@ describe('PlannedWorkoutView', () => {
       'Bench Press set 3: 5 of 5 reps',
       'Bench Press set 4: not done',
       'Bench Press set 5: not done',
+    ])
+  })
+
+  it('should resume only the sets of the requests the workout works at, and hand back no others', async () => {
+    // Arrange: an entry from before the squat's weight was changed, resumed on the workout after it.
+    const user = userEvent.setup()
+    const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
+    const notDone = Option.none<number>()
+    const resumedEntry: WorkoutEntry = {
+      enteredSetRepsByExerciseRequestId: {
+        'sr-squat': [Option.some(5), Option.some(5), notDone, notDone, notDone],
+        'sr-bench-press': [Option.some(5), notDone, notDone, notDone, notDone],
+      },
+      start: Option.some(resumedStart),
+    }
+    render(
+      <PlannedWorkoutView
+        {...plannedWorkoutProps({
+          plannedWorkout: plannedWorkoutOf(
+            afterLoadChange({ lifterRecord: strongLifts, exerciseId: 'squat', value: 60 })
+          ),
+          resumedEntry: Option.some(resumedEntry),
+          onEntryChange,
+        })}
+      />
+    )
+
+    // Assert: the squat, now at another request, has none; the bench press keeps its set.
+    expect(setLabels('Squat')).toEqual([1, 2, 3, 4, 5].map((set) => `Squat set ${set}: not done`))
+    expect(setLabels('Bench Press')[0]).toBe('Bench Press set 1: 5 of 5 reps')
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Squat set 1: not done' }))
+
+    // Assert: the squat's sets at its old request are not handed back.
+    expect(onEntryChange.mock.calls).toEqual([
+      [
+        {
+          enteredSetRepsByExerciseRequestId: {
+            'sr-changed-squat': [Option.some(5), notDone, notDone, notDone, notDone],
+            'sr-bench-press': [Option.some(5), notDone, notDone, notDone, notDone],
+          },
+          start: Option.some(resumedStart),
+        },
+      ],
+    ])
+  })
+
+  it('should start the workout again once a changed lift held the only sets entered', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    let clock = resumedStart
+    const props = plannedWorkoutProps({ onSubmit, now: () => clock })
+    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    await tapSets('Squat', 1)
+
+    // The squat's weight is changed and written: its set goes, and with it the start.
+    rerender(
+      <PlannedWorkoutView
+        {...props}
+        plannedWorkout={plannedWorkoutOf(
+          afterLoadChange({ lifterRecord: strongLifts, exerciseId: 'squat', value: 60 })
+        )}
+      />
+    )
+    expect(submitButton()).toHaveProperty('disabled', true)
+    clock = firstSetAt
+    await tapSets('Bench Press', 5)
+    clock = submittedAt
+    await user.click(submitButton())
+    await user.click(finishWorkoutButton())
+
+    expect(onSubmit.mock.calls).toEqual([
+      [
+        {
+          setRepsByExerciseId: { 'bench-press': [5, 5, 5, 5, 5] },
+          start: firstSetAt,
+          end: submittedAt,
+        },
+      ],
     ])
   })
 

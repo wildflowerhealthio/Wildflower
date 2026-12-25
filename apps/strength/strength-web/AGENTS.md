@@ -113,8 +113,10 @@ they cover.
   draft per lifter in `localStorage` (`-workout-draft.ts`, through
   `@effect/platform`'s `KeyValueStore`), decoded through its `Schema` on
   every read and resumed only for the planned workout it was entered for
-  (its identity counts each request's attempts, so a workout at held loads
-  is another one) and within 12 hours of its start
+  (`strength-react`'s `PlannedWorkoutIdentity`, the form's own: the plan url,
+  the day and the latest completed workout, so a workout at held loads is
+  another one and a weight changed by hand is not; its sets are kept by
+  `ExerciseRequest`, so the changed lift's are let go) and within 12 hours of its start
   (`WORKOUT_DRAFT_RESUMABLE_FOR`, read against the `now` it is passed); it is removed once the workout's write succeeds, by the
   write's own `onWritten` (`useStrengthWrite`), which runs even after Today
   unmounts. Storage refused never
@@ -161,7 +163,9 @@ they cover.
   decode, an entry with no set
   entered is not kept, one lifter's removal leaves another's, and a store
   refusing every call reads as no draft without failing; and examples that
-  a restart or a workout logged at held loads is another planned workout.
+  a draft in the shape kept before sets were kept by request is dropped, a
+  weight changed by hand is the same planned workout and a workout logged at
+  held loads another.
 - `ids/*.test.ts` — property tests: set ids are FHIR ids and sort in set
   order, long exercise ids stay apart, and a minter names one resource with
   one id on every call.

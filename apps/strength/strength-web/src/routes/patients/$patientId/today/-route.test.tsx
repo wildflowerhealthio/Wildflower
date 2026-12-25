@@ -1,7 +1,8 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
-  type ExerciseRequest,
+  ExerciseConcept,
+  ExerciseRequest,
   ExerciseSetObservation,
   WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
@@ -422,6 +423,46 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(loadsByExerciseId(activeExerciseRequests())).toMatchObject({ squat: 65 })
   })
 
+  it('should keep the other lifts’ sets as the draft across a changed weight and a reload, and not the changed lift’s', async () => {
+    // Arrange — sets entered for two lifts, then the squat's weight changed
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Bench Press', 2)
+    await tapEverySet(user, 'Squat', 1)
+    await changeWeight(user, 'Squat', '60')
+    await screen.findByText('60 lb')
+
+    // Act — the page reloads: a new app over the same server and device
+    cleanup()
+    mountStrengthApp(server)
+
+    // Assert — the same workout A, the bench press's sets resumed, the squat's gone
+    expect(
+      await screen.findByRole('button', { name: 'Bench Press set 2: 5 of 5 reps' })
+    ).toBeDefined()
+    expect(screen.getByText('60 lb')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
+    await tapEverySet(user, 'Squat', 1)
+    const kept: unknown = JSON.parse(
+      window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID)) ?? 'null'
+    )
+    expect(kept).toMatchObject({
+      workoutEntry: {
+        enteredSetRepsByExerciseRequestId: {
+          'sr-bench-press': [5, 5, null, null, null],
+          [Option.getOrThrow(activeRequestIdOf('squat'))]: [5, null, null, null, null],
+        },
+      },
+    })
+    expect(kept).not.toHaveProperty([
+      'workoutEntry',
+      'enteredSetRepsByExerciseRequestId',
+      'sr-squat',
+    ])
+  })
+
   it('should fix a changed weight whose write failed, so its retry writes the same two requests', async () => {
     // Arrange — the batch's first request, the one closed, is refused: the one issued lands
     const user = userEvent.setup()
@@ -469,6 +510,15 @@ const activeExerciseRequests = (): readonly ExerciseRequest.Type[] =>
   server
     .stored('ServiceRequest', exerciseRequestWireSchema)
     .filter(({ status }) => status === 'active')
+
+/** The id of the active `ExerciseRequest` for the exercise `exerciseId`, as the server holds it. */
+const activeRequestIdOf = (exerciseId: string): Option.Option<string> =>
+  Option.fromNullable(
+    activeExerciseRequests().find(
+      (exerciseRequest) =>
+        ExerciseConcept.idOf(ExerciseRequest.exerciseOf(exerciseRequest)) === exerciseId
+    )?.id
+  )
 
 /** Open the named exercise's "Change weight", enter `weight` and save it. */
 const changeWeight = async (

@@ -122,6 +122,11 @@ const PlannedWorkoutForm = ({
     })
   )
   const anySetEntered = Object.keys(setRepsByExerciseId).length > 0
+  /**
+   * When the first set still entered was: `None` once none is, as when a
+   * changed exercise's sets were the only ones, so the next set reads the clock.
+   */
+  const start = anySetEntered ? form.value.start : Option.none()
   const setsNotEnteredCount = plannedWorkout.plannedWorkoutExercises
     .flatMap(enteredSetRepsOf)
     .filter(Option.isNone).length
@@ -145,20 +150,36 @@ const PlannedWorkoutForm = ({
     plannedWorkoutExercise: PlannedWorkout.Exercise,
     { setIndex, setReps }: { readonly setIndex: number; readonly setReps: Option.Option<number> }
   ): void => {
-    const enteredSetRepsByExerciseRequestId = EffectRecord.set(
-      form.value.enteredSetRepsByExerciseRequestId,
-      plannedWorkoutExercise.exerciseRequest.id,
-      Arr.replace(enteredSetRepsOf(plannedWorkoutExercise), setIndex, setReps)
-    )
+    const enteredRequestId = plannedWorkoutExercise.exerciseRequest.id
+    // Only the requests the workout works at: a changed exercise's sets at its old one are let go.
+    const enteredSetRepsByExerciseRequestId: WorkoutEntry['enteredSetRepsByExerciseRequestId'] =
+      Object.fromEntries(
+        plannedWorkout.plannedWorkoutExercises.flatMap(({ exerciseRequest }) =>
+          exerciseRequest.id === enteredRequestId
+            ? [
+                [
+                  enteredRequestId,
+                  Arr.replace(enteredSetRepsOf(plannedWorkoutExercise), setIndex, setReps),
+                ] as const,
+              ]
+            : Option.toArray(
+                Option.map(
+                  EffectRecord.get(
+                    form.value.enteredSetRepsByExerciseRequestId,
+                    exerciseRequest.id
+                  ),
+                  (enteredSetReps) => [exerciseRequest.id, enteredSetReps] as const
+                )
+              )
+        )
+      )
     const anySetStillEntered = Object.values(enteredSetRepsByExerciseRequestId).some(
       (enteredSetReps) => enteredSetReps.some(Option.isSome)
     )
     const workoutEntry: WorkoutEntry = {
       enteredSetRepsByExerciseRequestId,
       // With every set back to not done the workout has not started: the next set reads the clock.
-      start: anySetStillEntered
-        ? Option.orElse(form.value.start, () => Option.some(now()))
-        : Option.none(),
+      start: anySetStillEntered ? Option.orElse(start, () => Option.some(now())) : Option.none(),
     }
     form.replace(workoutEntry)
     onEntryChange?.(workoutEntry)
@@ -166,7 +187,7 @@ const PlannedWorkoutForm = ({
 
   const submitWorkout = (): void => {
     const end = now()
-    onSubmit({ setRepsByExerciseId, start: Option.getOrElse(form.value.start, () => end), end })
+    onSubmit({ setRepsByExerciseId, start: Option.getOrElse(start, () => end), end })
   }
 
   const unwrittenLoadOf = (

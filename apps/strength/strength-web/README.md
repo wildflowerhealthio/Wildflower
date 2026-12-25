@@ -213,16 +213,20 @@ order.
 Today keeps a workout being entered on the device, in `localStorage`: one
 draft per lifter (`wildflower.strength.workout-draft.<patientId>`,
 `-workout-draft.ts` in Today's folder), written on every set entered or put right. It
-holds the reps of each set entered, the workout's start, and which planned
-workout they were entered for: the lifter, the training plan definition url,
-the day, and per exercise its active `ExerciseRequest` and how many attempts
-at it are on the record. Today resumes it when it opens on a planned workout
-with that same identity within 12 hours of the workout's start, the time the
-watch keeps a workout under way; an older draft would be written as one
-workout spanning days, so it is removed instead. A moved load issues a new `ExerciseRequest` and a
-workout logged at a held load adds an attempt, so a draft for any other
-workout is removed rather than shown, as is one that does not decode. A change
-that leaves no set entered removes the draft too, and the next set entered
+holds the reps of each set entered, under the `ExerciseRequest` it was
+entered against, the workout's start, and which planned workout they were
+entered for (`PlannedWorkoutIdentity` from `strength-react`, the same identity
+that starts Today's form afresh): the training plan definition url, the day,
+and the latest completed workout it follows. Today resumes it when it opens
+on a planned workout with that same identity within 12 hours of the workout's
+start, the time the watch keeps a workout under way; an older draft would be
+written as one workout spanning days, so it is removed instead. Any workout
+logged moves the latest completed one on, so a draft for any other workout
+is removed rather than shown, as is one that does not decode — a draft kept
+in an earlier shape among them. A weight changed by hand leaves the workout
+the same one: the changed lift works at the request issued in its place, so
+its sets entered at the old one are not resumed, and the other lifts' are. A
+change that leaves no set entered removes the draft too, and the next set entered
 starts the workout afresh. The draft is removed once the workout's write
 succeeds, even if Today was left while it was written; while a failed write
 awaits its retry it stays, as it does when the lifter cancels the ask about

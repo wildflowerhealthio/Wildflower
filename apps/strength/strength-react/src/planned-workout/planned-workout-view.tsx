@@ -1,25 +1,10 @@
-import type { PlannedWorkout } from '@wildflowerhealthio/strength-core'
-import { TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
-import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import { PlannedWorkoutForm, type PlannedWorkoutFormProps } from './planned-workout-form.tsx'
+import { plannedWorkoutKeyOf } from './planned-workout-identity.ts'
 
 /** {@link PlannedWorkoutView}'s props: those of the form it shows for the workout due. */
 type PlannedWorkoutViewProps = PlannedWorkoutFormProps
-
-/**
- * Identifies one planned workout: its training plan definition, its day and
- * the completed workout it follows — so a workout submitted and planned again
- * (even the same day at the same loads) starts with nothing entered, while
- * one whose load was changed by hand is still the same workout.
- */
-const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
-  [
-    plannedWorkout.trainingPlanDefinition.url,
-    TrainingPlanDefinition.Day.labelOf(plannedWorkout.trainingPlanDefinitionDay),
-    ...Option.toArray(plannedWorkout.latestCompletedWorkoutProcedure).map(({ id }) => id),
-  ].join('|')
 
 /**
  * The **planned workout**: the day due, and each of its exercises with its
@@ -51,10 +36,12 @@ const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
  * other exercises stay. A change whose write failed is passed back as
  * `unwrittenLoadChange` until it is written.
  *
- * What is entered resets when another workout is planned (see
- * {@link plannedWorkoutKeyOf}). The view keeps nothing past its unmount: a
- * caller that keeps the entry has each change through `onEntryChange` and
- * hands it back as `resumedEntry` when the same planned workout opens again.
+ * What is entered resets when another workout is planned: one with another
+ * `PlannedWorkoutIdentity` (`planned-workout-identity.ts`). The view keeps
+ * nothing past its unmount: a caller that keeps the entry has each change
+ * through `onEntryChange` and hands it back as `resumedEntry` when a planned
+ * workout of the same identity opens again; sets it holds for a request the
+ * workout no longer works at are not shown, and not handed back again.
  */
 const PlannedWorkoutView = (props: PlannedWorkoutViewProps): JSX.Element => (
   <PlannedWorkoutForm key={plannedWorkoutKeyOf(props.plannedWorkout)} {...props} />

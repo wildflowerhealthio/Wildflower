@@ -1,6 +1,8 @@
+// oxlint-disable import/max-dependencies -- Today composes the workout's write, the draft kept of it and the change of one weight
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { type ExerciseRequest, PlannedWorkout } from '@wildflowerhealthio/strength-core'
 import {
+  plannedWorkoutIdentityOf,
   PlannedWorkoutView,
   SubmittedWorkoutView,
   type WorkoutSubmission,
@@ -18,7 +20,6 @@ import { StartProgram } from '../../../../start-program/start-program.tsx'
 import { submittedWorkoutResources } from './-submitted-workout-resources.ts'
 import { useLoadChange } from './-use-load-change.ts'
 import {
-  makePlannedWorkoutIdentity,
   readWorkoutDraft,
   removeWorkoutDraft,
   runOnLocalStorage,
@@ -63,7 +64,7 @@ interface WorkoutDueProps {
  *
  * The sets entered so far and the workout's start are kept on this device as
  * the lifter's draft (`-workout-draft.ts`) with every set entered or put right, resumed when Today
- * opens on the same planned workout within 12 hours of its start, and removed once its write succeeds,
+ * opens on the same planned workout (`PlannedWorkoutIdentity`, so across a change of weight) within 12 hours of its start, and removed once its write succeeds,
  * whether or not Today is still open.
  *
  * "Change weight" on an exercise goes through {@link useLoadChange}. A change
@@ -90,16 +91,18 @@ const WorkoutDue = ({
   const [submitted, setSubmitted] = useState<Option.Option<PlannedWorkout.Submitted>>(Option.none())
   const plannedWorkout = useMemo(() => PlannedWorkout.make(currentTraining), [currentTraining])
   const loadChange = useLoadChange({ session, plannedWorkout })
+  // The planned workout itself, not a fresh `Option` each render, so the draft below is read only when it changes.
+  const pinnedPlannedWorkout = Option.getOrNull(loadChange.pinnedPlannedWorkout)
   // A submission under way keeps showing the planned workout it submitted,
-  // and an unwritten change of load the one it was made on.
+  // and a change of load the one it was made on.
   const shownPlannedWorkout = useMemo(
     () =>
       pipe(
         Option.map(workoutAttempt, (attempt) => attempt.plannedWorkout),
-        Option.orElse(() => loadChange.pinnedPlannedWorkout),
+        Option.orElse(() => Option.fromNullable(pinnedPlannedWorkout)),
         Option.match({ onNone: () => plannedWorkout, onSome: Either.right })
       ),
-    [plannedWorkout, workoutAttempt, loadChange.pinnedPlannedWorkout]
+    [plannedWorkout, workoutAttempt, pinnedPlannedWorkout]
   )
   // Read once per planned workout shown: the form takes it only as it opens.
   const resumedEntry = useMemo(
@@ -109,10 +112,8 @@ const WorkoutDue = ({
         onRight: (shown) =>
           runOnLocalStorage(
             readWorkoutDraft({
-              plannedWorkoutIdentity: makePlannedWorkoutIdentity({
-                patientId: session.patientId,
-                plannedWorkout: shown,
-              }),
+              patientId: session.patientId,
+              plannedWorkoutIdentity: plannedWorkoutIdentityOf(shown),
               now: now(),
             })
           ),
@@ -187,10 +188,8 @@ const WorkoutDue = ({
       onEntryChange={(workoutEntry) => {
         runOnLocalStorage(
           writeWorkoutDraft({
-            plannedWorkoutIdentity: makePlannedWorkoutIdentity({
-              patientId: session.patientId,
-              plannedWorkout: shownPlannedWorkout.right,
-            }),
+            patientId: session.patientId,
+            plannedWorkoutIdentity: plannedWorkoutIdentityOf(shownPlannedWorkout.right),
             workoutEntry,
           })
         )
