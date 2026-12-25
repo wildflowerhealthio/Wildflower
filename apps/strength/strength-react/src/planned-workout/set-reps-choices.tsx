@@ -11,6 +11,24 @@ const HIGHEST_COUNT_ADDED = 99
 /** How many counts one press of "More" adds. */
 const COUNTS_ADDED_AT_ONCE = 5
 
+/**
+ * The counts the row shows, from 0 to `lastCount`. A count past both the reps
+ * asked for and the highest "More" adds, as a mistyped record can hold, is one
+ * button after the rest, not a button for every count up to it.
+ */
+const countsShown = ({
+  lastCount,
+  repsAskedFor,
+}: {
+  readonly lastCount: number
+  readonly repsAskedFor: number
+}): readonly number[] => {
+  const highestInOrder = Math.max(repsAskedFor, HIGHEST_COUNT_ADDED)
+  return lastCount > highestInOrder
+    ? [...Arr.range(0, highestInOrder), lastCount]
+    : Arr.range(0, lastCount)
+}
+
 /** The last of the counts "More" adds after `count`. */
 const lastCountAddedAfter = (count: number): number =>
   Math.min(count + COUNTS_ADDED_AT_ONCE, HIGHEST_COUNT_ADDED)
@@ -73,8 +91,14 @@ const SetRepsChoices = ({
           Not done
         </button>
       </div>
-      <div className={styles['set-reps-choices__counts']}>
-        {Arr.makeBy(lastCount + 1, (reps) => (
+      <div
+        className={styles['set-reps-choices__counts']}
+        // Enter held on "More" would go on to press the count its press moves focus to.
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && event.repeat) event.preventDefault()
+        }}
+      >
+        {countsShown({ lastCount, repsAskedFor }).map((reps) => (
           <button
             key={reps}
             type="button"
