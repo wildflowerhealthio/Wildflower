@@ -42,6 +42,50 @@ void workouts_text_format_load_and_reps(
   snprintf(text, WORKOUTS_TEXT_LOAD_AND_REPS_SIZE, "%s %s", load_text, reps_text);
 }
 
+void workouts_text_format_bar_loading(
+  char text[WORKOUTS_TEXT_BAR_LOADING_SIZE],
+  const BarLoading *loading,
+  BarLoadingLength length
+) {
+  bool in_full = length == BarLoadingInFull;
+  if (loading->kind == LoadBelowBar) {
+    snprintf(text, WORKOUTS_TEXT_BAR_LOADING_SIZE, in_full ? "less than the bar" : "below the bar");
+    return;
+  }
+  size_t written = 0;
+  for (size_t i = 0; i < loading->plate_weight_count; i++) {
+    const PlatesOfWeight *plates = &loading->plates[i];
+    char count[sizeof("10x")] = "";
+    if (plates->count > 1) {
+      snprintf(count, sizeof(count), "%ux", plates->count % 100u);
+    }
+    char weight[SESSION_TEXT_QUARTERS_SIZE];
+    session_text_format_quarters(weight, plates->weight_quarters);
+    written += (size_t)snprintf(
+      &text[written],
+      WORKOUTS_TEXT_BAR_LOADING_SIZE - written,
+      "%s%s%s",
+      i == 0 ? "" : "+",
+      count,
+      weight
+    );
+  }
+  bool is_short = loading->remainder_quarters > 0;
+  const char *after_plates = in_full ? " a side" : "";
+  const char *without_plates = in_full || !is_short ? "empty bar" : "bar";
+  written += (size_t)snprintf(
+    &text[written],
+    WORKOUTS_TEXT_BAR_LOADING_SIZE - written,
+    "%s",
+    loading->plate_weight_count > 0 ? after_plates : without_plates
+  );
+  if (is_short) {
+    char remainder[SESSION_TEXT_QUARTERS_SIZE];
+    session_text_format_quarters(remainder, loading->remainder_quarters);
+    snprintf(&text[written], WORKOUTS_TEXT_BAR_LOADING_SIZE - written, ", %s short", remainder);
+  }
+}
+
 void workouts_text_format_reps_of_asked_for(
   char text[WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE],
   uint8_t reps,

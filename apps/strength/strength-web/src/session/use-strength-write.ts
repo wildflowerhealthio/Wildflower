@@ -62,25 +62,19 @@ const useStrengthWriteThrough = <Variables>({
  *
  * @param session - The launch it writes through
  * @param writeName - What it writes, the last segment of its mutation key
- * @param onWritten - Run once a write succeeds, even after the screen that
- *   started it has unmounted (a `mutate` call's own `onSuccess` is not)
  *
  * @remarks
  * A batch's entries land independently, so a partly rejected write still
  * changed the record: it is read again whether the write failed or not
  * ({@link useStrengthWriteThrough}).
  */
-const useStrengthWrite = (
-  session: StrengthSession,
-  writeName: string,
-  onWritten: () => void = () => undefined
-): StrengthWrite =>
+const useStrengthWrite = (session: StrengthSession, writeName: string): StrengthWrite =>
   useStrengthWriteThrough({
     session,
     writeName,
     write: (resources: readonly FhirResourceWithId[]) =>
       session.runAuthed(persistBatchBundleOrFail(resources)),
-    onWritten,
+    onWritten: () => undefined,
   })
 
 /** The gateway statuses that can answer for a server that has already applied the transaction. */
@@ -111,11 +105,15 @@ class TransactionNotAccepted extends Data.TaggedError('TransactionNotAccepted')<
   // Data.TaggedError leaves `.message` empty by default; this one is shown to the lifter.
   override get message(): string {
     if (this.mayHaveBeenWritten)
-      return `${this.status === NO_RESPONSE_STATUS ? 'The server gave no answer' : `A gateway answered in the server’s place (${this.status})`}, so this workout may or may not have been changed. Your record has been read again.`
+      return `${this.status === NO_RESPONSE_STATUS ? 'The server gave no answer' : `A gateway answered in the server’s place (${this.status})`}, so this workout may or may not have been saved. Your record has been read again.`
     const said = this.issues.map(({ text }) => text).filter((text) => text !== '')
-    return `The server refused the change (${[this.status, ...said].join(': ')}), so nothing was changed. Correcting or removing a workout is written as one FHIR transaction, which this server may not accept.`
+    return `The server refused this (${[this.status, ...said].join(': ')}), so this attempt saved nothing. A workout is written as one FHIR transaction, which this server may not accept.`
   }
 }
+
+/** Whether a transaction failed with nothing to say what the server did, so it may have landed. */
+const mayHaveBeenWritten = (writeError: unknown): boolean =>
+  writeError instanceof TransactionNotAccepted && writeError.mayHaveBeenWritten
 
 /**
  * `resources` written as one `transaction` `Bundle` through
@@ -157,6 +155,8 @@ const persistTransactionOrFail = (
  * @param resourcesToWrite - What a change writes, worked out when the write
  *   starts — after reading the record afresh, say; when it rejects, nothing
  *   is written and the write fails with what it rejected with
+ * @param onWritten - Run once a write succeeds, even after the screen that
+ *   started it has unmounted (a `mutate` call's own `onSuccess` is not)
  *
  * @remarks
  * The write is pending from the moment `resourcesToWrite` is asked, and the
@@ -165,14 +165,15 @@ const persistTransactionOrFail = (
 const useStrengthTransactionWrite = <Change>(
   session: StrengthSession,
   writeName: string,
-  resourcesToWrite: (change: Change) => Promise<readonly FhirResourceWithId[]>
+  resourcesToWrite: (change: Change) => Promise<readonly FhirResourceWithId[]>,
+  onWritten: () => void = () => undefined
 ): StrengthWrite<Change> =>
   useStrengthWriteThrough({
     session,
     writeName,
     write: (change: Change) =>
       resourcesToWrite(change).then((resources) => persistTransactionOrFail(session, resources)),
-    onWritten: () => undefined,
+    onWritten,
   })
 
 /** Whether any lifting write for the lifter is in flight: every screen's controls wait on it. */
@@ -180,6 +181,7 @@ const useStrengthWriting = (session: StrengthSession): boolean =>
   useIsMutating({ mutationKey: strengthKeyOf(session.patientId) }) > 0
 
 export {
+  mayHaveBeenWritten,
   type StrengthWrite,
   TransactionNotAccepted,
   useStrengthTransactionWrite,

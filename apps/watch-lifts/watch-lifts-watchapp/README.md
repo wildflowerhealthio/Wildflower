@@ -64,8 +64,8 @@ of Up or Down. The screens are for emery's 200 x 228.
 The exercise under way is the title. Each lifter has a half of the screen and
 keeps it for the whole workout, the first lifter on top. The half of the
 lifter whose turn it is is filled blue, with the set ("set 3/5"), the load and
-reps ("60 lb x 5") as the largest type on the screen, and what goes on each
-end of the bar ("7.5/side"). At the right of that line is the lifter's rest,
+reps ("60 lb x 5") as the largest type on the screen, and the plates that go on
+each side of the bar ("45+5 a side"). At the right of that line is the lifter's rest,
 counting up each second from their own last set ("rest 2:10"); once it has
 been long enough it reads "rested 3:00" in a white box and keeps counting. The
 other half is what that lifter does next: the
@@ -73,15 +73,29 @@ same lines in smaller type with "load next", or "last set 1 short" when their
 last set at the exercise fell short of its reps. A lifter with no set left at
 the exercise has "done" or "not in your workout" with what they load at their
 next exercise ("next: 55 lb Bench Press"), or "sitting out" with the sets
-entered before ("2 of 5 sets entered"). A lifter alone has the whole screen,
-the load on its own line and the reps under it.
+entered before ("2 of 5 sets entered"). A lifter alone has the whole screen: the
+load, the reps and the plates on a line each, and the rest under them.
+
+The plates are heaviest first, with how many of a weight there are when more
+than one: "2x45+25+5 a side".
+
+- The bare bar reads "empty bar", and a load lighter than the bar "less than
+  the bar".
+- What the plates can't make follows them, as what each side still lacks:
+  "25 a side, 1.25 short", or "empty bar, 1.25 short" for a load over the bar
+  by less than the lightest pair.
+- Beside a rest or a note the plates give way, not the rest. A wording too
+  wide for the line drops "a side" ("2x45+25+5"; "bar, 1.25 short"; "below the
+  bar"), then is set in lighter and then in smaller type. When not even that fits,
+  the line has the whole weight a side instead, "123.75/side": the plates are
+  never cut short.
 
 - **Select** enters the set at the reps shown. The turn passes. For a second
   after Start it enters nothing, so a double press of "Select: start" is not a
   set.
 - **Down** takes one off the reps to enter, down to 0, a set attempted with no
   rep made; **Up** puts one back, up to the reps asked for. The bottom line
-  then reads "4 of 5 reps" in place of the side, so the load stays the largest
+  then reads "4 of 5 reps", in place of the plates in a half, so the load stays the largest
   type. The number is forgotten if the app is left before Select.
 - **Select, held** opens the menu.
 
@@ -162,6 +176,14 @@ reps of each set, and when it or a sit-out was entered (`workouts.h`). Whose
 turn it is, which exercise and which set are read from that every time and
 never stored, so taking an entry back puts the turn back where it was, and a
 restart can't land in a state the sets disagree with.
+
+**The plates** (`bar-loading.c`). The watch works them out from the session's
+unit and bar and the lifter's load; the phone sends none. The rule is
+`strength-core`'s `BarLoading` written again in C, since the watch can't run
+it: greedy, heaviest first, from ten pairs each of 45, 35, 25, 10, 5 and 2.5 lb,
+or of 25, 20, 15, 10, 5, 2.5 and 1.25 kg (`AvailablePlates.COMMON`).
+`test/bar-loading.test.ts` holds the two together, so a plate or a rule changed
+in one and not the other fails it. Which plates a gym has is not a setting.
 
 **The turn** (`workouts_turn`). The exercise under way is the first, in the
 session's order, at which some lifter has a set left. At it, the turn is the
@@ -535,6 +557,10 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   `finished_workout_received_wire_decode` the bytes
   `FinishedWorkout.toReceivedMessage` writes, with the layout read from the
   driver.
+- `bar-loading.test.ts` compares `bar_loading_make` with `strength-core`'s
+  `BarLoading`, through `bar-loading-driver.c`, at every load the wire carries
+  in both units: on the common bar, on a bar of no weight, and on generated
+  bars.
 - `session-text.test.ts` drives the session's words (`session-text.c`) and the
   per-side arithmetic (`session.c`) through `session-text-driver.c`.
 - `workouts.test.ts` drives `workouts.c` and `workouts-persisted.c` through
@@ -550,8 +576,8 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   example for each sentence of the rule, and over generated sessions and
   presses, the rest and the moment of the vibration against the entries the
   watch took, and both back as they were once an entry is taken back.
-- `workouts-text.test.ts` drives the words of the exercise screen, the rest's
-  among them, the menu and the finish screen (`workouts-text.c`) through the
+- `workouts-text.test.ts` drives the words of the exercise screen, the plates'
+  and the rest's among them, the menu and the finish screen (`workouts-text.c`) through the
   same driver.
 - `discard-confirmation.test.ts` drives `windows/discard-confirmation.c`, which
   the new-session question and the finished screen share, through

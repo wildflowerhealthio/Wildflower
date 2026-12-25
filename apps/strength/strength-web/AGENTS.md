@@ -106,19 +106,24 @@ they cover.
   from a choice returns through the picker to the patient before. A patient
   change is a navigation in the same router, and the lifter's page remounts
   per lifter (`remountDeps`).
-- **A workout or a start is written as one batch, to minted ids, and every write refetches when it settles.**
-  `useStrengthWrite` writes through `persistBatchBundleOrFail` and invalidates
-  the lifter's queries on success and failure alike; `useStrengthWriting`
+- **Every write is to minted ids, and refetches when it settles.** A start or
+  a change of weight is one batch, `useStrengthWrite` through
+  `persistBatchBundleOrFail`; a workout is one transaction (below). Both
+  invalidate the lifter's queries on success and failure alike; `useStrengthWriting`
   disables every screen while any write is pending (`src/session/`). A retry
   reuses what the first attempt fixed (`WorkoutAttempt`, `StartAttempt`), so
-  its ids match; a workout's attempt fixes its sets too, and a start's its
-  starting loads, which stay disabled until it is written.
-- **Correcting or removing the latest workout is one transaction.**
-  `useStrengthTransactionWrite` writes what `SubmittedWorkout.correct` or
-  `remove` returns through `persistTransactionBundle`, failing with
-  `TransactionNotAccepted` (whose message the page shows) unless the server
-  accepted it whole, and refetches as every write does. The page's record is
-  a cached read, so each attempt, a retry too, first reads the training
+  its ids match: a start's until it is written, its starting loads disabled;
+  a workout's once a write of it went unanswered, its sets disabled. A refused
+  workout wrote nothing, so its sets open and it is submitted as new.
+- **Submitting, correcting or removing a workout is one transaction.**
+  `useStrengthTransactionWrite` writes what `PlannedWorkout.submit`,
+  `SubmittedWorkout.correct` or `remove` returns through
+  `persistTransactionBundle`, failing with `TransactionNotAccepted` (whose
+  message the page shows) unless the server accepted it whole. So a submission
+  forgotten by a reload leaves no part of a workout: all of it is on the
+  record, or none and the draft is resumed. (A transaction still being applied
+  as the page reloads is the exception; see README, Writes.) The record a correction or a
+  removal starts from is a cached read, so each attempt, a retry too, first reads the training
   record and the workout history afresh (`record/record-queries.ts`) and is
   judged and made from that read (`-workout-change.ts`), never from what the
   page or an earlier attempt worked out; a read that fails, or a refusal,
@@ -132,9 +137,9 @@ they cover.
   The route test's opening comment tables every case of another device
   changing the record, and of an attempt's end, against its test: keep it
   true. A correction's sets are fixed from a write that went unanswered
-  (`TransactionNotAccepted.mayHaveBeenWritten`) until a write is answered. Never write either
-  as a batch: a part-landed one reads as a valid record that plans the wrong
-  workout. The two actions sit on the latest workout of a lifter's Workouts
+  (`TransactionNotAccepted.mayHaveBeenWritten`) until a write is answered. Never
+  write any of the three as a batch: a part-landed one reads as a valid record
+  that plans the wrong workout. The two actions sit on the latest workout of a lifter's Workouts
   tab only; whether it can still be changed is core's to say.
 - **A workout being entered is kept on the device.** Today keeps one
   draft per lifter in `localStorage` (`-workout-draft.ts`, through
@@ -145,7 +150,7 @@ they cover.
   another one and a weight changed by hand is not; its sets are kept by
   `ExerciseRequest`, so the changed lift's are let go) and within 12 hours of its start
   (`WORKOUT_DRAFT_RESUMABLE_FOR`, read against the `now` it is passed); it is removed once the workout's write succeeds, by the
-  write's own `onWritten` (`useStrengthWrite`), which runs even after Today
+  write's own `onWritten` (`useStrengthTransactionWrite`), which runs even after Today
   unmounts. Storage refused never
   breaks the page. The lifter's record itself is never kept there.
 - **Set ids sort in set order.** `exerciseSetObservationIdOf` zero-pads the
