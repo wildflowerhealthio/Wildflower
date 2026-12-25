@@ -201,23 +201,23 @@ const make = (exerciseSetObservation: {
   })
 
 /**
- * The set put right: `corrected`, with the reps now entered and the
- * `effectivePeriod` `span`, otherwise as it was.
+ * The set put right: `corrected`, with the reps now entered and `period` as
+ * its `effectivePeriod`, otherwise as it was.
  *
  * @returns The corrected set; or a `ParseError` when `reps` is not a
- *   non-negative integer or `span` ends before it starts
+ *   non-negative integer or `period` ends before it starts
  */
 const correct = (
   exerciseSetObservation: Type,
-  { reps, span }: { readonly reps: number; readonly span: Span }
+  { reps, period }: { readonly reps: number; readonly period: Span }
 ): Either.Either<Type, ParseResult.ParseError> =>
   Schema.decodeEither(ExerciseSetObservationSchema, { errors: 'all' })({
     ...exerciseSetObservation,
     status: 'corrected',
     effectivePeriod: {
       ...exerciseSetObservation.effectivePeriod,
-      start: span.start,
-      end: span.end,
+      start: period.start,
+      end: period.end,
     },
     valueInteger: reps,
   })

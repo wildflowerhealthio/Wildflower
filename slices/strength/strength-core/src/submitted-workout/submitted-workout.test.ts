@@ -408,7 +408,7 @@ describe('a record with some of its sets timed on their own', () => {
         recordPartlyTimedArb,
         fc.array(setEditArb, { minLength: 6, maxLength: 6 }),
         fc.array(fc.nat({ max: 9 }), { maxLength: 2 }),
-        ({ before, partlyTimed }, setEdits, repsAdded) => {
+        ({ before, untimed, partlyTimed }, setEdits, repsAdded) => {
           // Arrange
           const setsByExerciseId = EffectRecord.map(
             SubmittedWorkout.performedSetsByExerciseIdOf(latestOf(partlyTimed)),
@@ -421,12 +421,15 @@ describe('a record with some of its sets timed on their own', () => {
               ...repsAdded.map((reps) => ({ reps, span: Option.none() })),
             ]
           )
-          const correct = (after: LifterRecord): SubmittedWorkout.Corrected =>
+          const correct = (
+            after: LifterRecord,
+            setsCorrected: PlannedWorkout.SetsByExerciseId = setsByExerciseId
+          ): SubmittedWorkout.Corrected =>
             made(
               SubmittedWorkout.correct({
                 submittedWorkout: latestOf(after),
                 workoutProcedures: after.workoutProcedures,
-                setsByExerciseId,
+                setsByExerciseId: setsCorrected,
                 mintId: mintIdAfter(before),
               })
             )
@@ -438,6 +441,16 @@ describe('a record with some of its sets timed on their own', () => {
           // Assert
           expect(SubmittedWorkout.performedSetsByExerciseIdOf(latestOf(lifterRecord))).toEqual(
             setsByExerciseId
+          )
+          // The next loads are decided by the reps, whatever is timed.
+          const correctedUntimed = correct(
+            untimed,
+            PlannedWorkout.untimedSetsOf(
+              EffectRecord.map(setsByExerciseId, (sets) => sets.map(({ reps }) => reps))
+            )
+          )
+          expect(corrected.submitted.exerciseRequestProgresses).toEqual(
+            correctedUntimed.submitted.exerciseRequestProgresses
           )
           // Saved again after its answer was lost, it finds every set as it left it.
           const savedAgain = correct(lifterRecord)

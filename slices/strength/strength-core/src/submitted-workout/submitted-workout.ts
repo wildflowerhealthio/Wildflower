@@ -554,8 +554,8 @@ interface Corrected {
    * `Procedure`, a set whose reps and period did not change and a next
    * `ExerciseRequest` still issued at the same load are the resources the
    * record holds; a set whose reps or period changed is `corrected`. Sets are
-   * positional, so when one is left out those after it move up one, each
-   * taking its own span with it to the id before.
+   * positional, so when some are left out those after them move up, each
+   * taking its own span with it to an earlier id.
    */
   readonly submitted: PlannedWorkout.Submitted
   /** Each set the workout recorded that the correction leaves not done, `entered-in-error`. */
@@ -585,16 +585,16 @@ const correctedExerciseSetObservationOf = (
       onNone: () => Either.right(madeExerciseSetObservation),
       onSome: (recordedExerciseSetObservation) => {
         const reps = ExerciseSetObservation.repsOf(madeExerciseSetObservation)
-        const span = ExerciseSetObservation.periodOf(madeExerciseSetObservation)
+        const period = ExerciseSetObservation.periodOf(madeExerciseSetObservation)
         const isAsRecorded =
           ExerciseSetObservation.repsOf(recordedExerciseSetObservation) === reps &&
           ExerciseSetObservation.spanEquivalence(
             ExerciseSetObservation.periodOf(recordedExerciseSetObservation),
-            span
+            period
           )
         return isAsRecorded
           ? Either.right(recordedExerciseSetObservation)
-          : ExerciseSetObservation.correct(recordedExerciseSetObservation, { reps, span })
+          : ExerciseSetObservation.correct(recordedExerciseSetObservation, { reps, period })
       },
     })
   )

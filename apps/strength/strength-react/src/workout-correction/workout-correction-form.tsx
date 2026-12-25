@@ -71,7 +71,7 @@ interface WorkoutCorrectionFormProps {
 }
 
 /** The sets entered at each exercise as `SubmittedWorkout.correct` takes them: a set not done is left out, and an exercise with none is absent. */
-const performedSetsByExerciseIdOf = (
+const setsToSaveByExerciseIdOf = (
   correctionSetsByExerciseId: CorrectionSetsByExerciseId
 ): PlannedWorkout.SetsByExerciseId =>
   pipe(
@@ -113,7 +113,7 @@ const WorkoutCorrectionForm = ({
 
   const enteredSetsAt = (exerciseId: string): readonly CorrectionSet[] =>
     setsAt(enteredSetsByExerciseId, exerciseId)
-  const setsByExerciseId = performedSetsByExerciseIdOf(enteredSetsByExerciseId)
+  const setsByExerciseId = setsToSaveByExerciseIdOf(enteredSetsByExerciseId)
   const anySetEntered = !EffectRecord.isEmptyReadonlyRecord(setsByExerciseId)
   const setsAreAsRecorded = Object.keys(recordedSetsByExerciseId).every((exerciseId) =>
     sameSets(enteredSetsAt(exerciseId), setsAt(recordedSetsByExerciseId, exerciseId))
@@ -139,7 +139,7 @@ const WorkoutCorrectionForm = ({
     if (Either.isRight(corrected)) {
       saveCorrection({
         setsByExerciseId,
-        recordedSetsByExerciseId: performedSetsByExerciseIdOf(recordedSetsByExerciseId),
+        recordedSetsByExerciseId: setsToSaveByExerciseIdOf(recordedSetsByExerciseId),
       })
     }
   }
