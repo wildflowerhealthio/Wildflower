@@ -669,6 +669,19 @@ const makeNext = ({
     authoredOn: DateTime.formatIso(authoredOn),
   })
 
+/**
+ * Whether a deload by `progressionRule` would lower the load `exerciseRequest`
+ * asks for; not when it is already at the rule's floor, where a deload holds
+ * instead (see {@link progress}).
+ */
+const canDeload = (
+  exerciseRequest: Type,
+  progressionRule: TrainingPlanDefinition.ProgressionRule.Type
+): boolean => {
+  const value = Load.valueOf(loadOf(exerciseRequest))
+  return deloadedLoad(progressionRule, value) < value
+}
+
 /** The status each moving decision closes the current `ExerciseRequest` with. */
 const CLOSING_STATUS_OF: { readonly [Moved in Exclude<Decision, 'hold'>]: ClosingStatus } = {
   increment: 'completed',
@@ -831,6 +844,7 @@ const changeLoad = (change: {
 
 export {
   attemptsAt,
+  canDeload,
   changeLoad,
   changeTrainingPlanDefinition,
   close,

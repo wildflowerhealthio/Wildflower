@@ -205,6 +205,21 @@ const failuresBeforeDeloadOf = (plannedWorkoutExercise: PlannedWorkoutExercise):
     )
   )
 
+/**
+ * Whether the next failed attempt deloads although the failures in a row
+ * already reach the number the rule waits for — as after an edit lowered it —
+ * where "failure N of M" would read N at or past M. Not at the rule's floor,
+ * where a failure holds (`ExerciseRequest.canDeload`).
+ */
+const isDeloadDue = (plannedWorkoutExercise: PlannedWorkoutExercise): boolean =>
+  consecutiveFailuresOf(plannedWorkoutExercise) >= failuresBeforeDeloadOf(plannedWorkoutExercise) &&
+  ExerciseRequest.canDeload(
+    plannedWorkoutExercise.exerciseRequest,
+    TrainingPlanDefinition.Exercise.progressionRuleOf(
+      plannedWorkoutExercise.trainingPlanDefinitionExercise
+    )
+  )
+
 /** The id of the exercise, from its exercise (definition). */
 const exerciseIdOf = (plannedWorkoutExercise: PlannedWorkoutExercise): string =>
   TrainingPlanDefinition.Exercise.exerciseIdOf(
@@ -450,6 +465,7 @@ export {
   ExerciseNotRequestedOnce,
   exerciseIdOf,
   failuresBeforeDeloadOf,
+  isDeloadDue,
   make,
   submit,
 }
