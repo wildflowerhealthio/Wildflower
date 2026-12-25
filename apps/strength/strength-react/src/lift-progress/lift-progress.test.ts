@@ -5,8 +5,8 @@ import {
   Load,
   StrongLifts5x5,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
-import { made } from '@wildflowerhealthio/strength-core-js/test-helpers'
+} from '@wildflowerhealthio/strength-core'
+import { made } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 

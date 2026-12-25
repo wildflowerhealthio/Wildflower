@@ -1,5 +1,5 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { ExerciseConcept, Load } from '@wildflowerhealthio/strength-core-js'
+import { ExerciseConcept, Load } from '@wildflowerhealthio/strength-core'
 import { Array as Arr } from 'effect'
 import type { JSX } from 'react'
 import { useId, useState } from 'react'

@@ -1,4 +1,4 @@
-import { WorkoutProcedure } from '@wildflowerhealthio/strength-core-js'
+import { WorkoutProcedure } from '@wildflowerhealthio/strength-core'
 import { DateTime } from 'effect'
 
 import type { LiftAttempt } from './lift-progress.ts'

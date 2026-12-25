@@ -4,7 +4,7 @@ import {
   type ExerciseRequest,
   type ExerciseSetObservation,
   type WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import type { JSX } from 'react'
 import { useId } from 'react'
 

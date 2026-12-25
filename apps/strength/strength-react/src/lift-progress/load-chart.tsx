@@ -1,4 +1,4 @@
-import { Load } from '@wildflowerhealthio/strength-core-js'
+import { Load } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Option } from 'effect'
 import type { JSX } from 'react'
 

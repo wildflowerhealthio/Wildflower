@@ -4,7 +4,7 @@ import {
   ExerciseSetObservation,
   Load,
   WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Option } from 'effect'
 
 /** One completed workout's attempt at a lift, beside the `ExerciseRequest` it was judged against. */

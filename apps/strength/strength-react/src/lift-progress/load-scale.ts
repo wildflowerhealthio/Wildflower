@@ -1,4 +1,4 @@
-import { WorkoutProcedure } from '@wildflowerhealthio/strength-core-js'
+import { WorkoutProcedure } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, DateTime } from 'effect'
 
 import { type LiftAttempt, loadValueOf } from './lift-progress.ts'

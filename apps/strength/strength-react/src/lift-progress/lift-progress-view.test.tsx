@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Load, StrongLifts5x5 } from '@wildflowerhealthio/strength-core-js'
-import { made } from '@wildflowerhealthio/strength-core-js/test-helpers'
+import { Load, StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
+import { made } from '@wildflowerhealthio/strength-core/test-helpers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
