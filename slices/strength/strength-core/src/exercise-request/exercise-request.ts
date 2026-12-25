@@ -424,17 +424,28 @@ const trainingPlanDefinitionUrlOf = (exerciseRequest: Type): string =>
   exerciseRequest.instantiatesCanonical[0]
 
 /**
+ * Oldest-authored first, one with no readable `authoredOn` before any other. A
+ * stable sort: those authored at the same instant keep their order.
+ */
+const sortByAuthoredOn = (exerciseRequests: readonly Type[]): readonly Type[] =>
+  Arr.sortWith(
+    exerciseRequests,
+    ({ authoredOn }) => Option.flatMap(Option.fromNullable(authoredOn), DateTime.make),
+    Option.getOrder(DateTime.Order)
+  )
+
+/**
  * The url of the training plan definition the lifter follows: the one the
  * latest-authored of their active `ExerciseRequest`s instantiates, or `None`
  * when none is active.
  *
  * @param activeExerciseRequests - Every active one, of every training plan
- *   definition, oldest-authored first
+ *   definition, in any order; of several authored at once, the last counts
  */
 const currentTrainingPlanDefinitionUrlOf = (
   activeExerciseRequests: readonly Type[]
 ): Option.Option<string> =>
-  Option.map(Arr.last(activeExerciseRequests), trainingPlanDefinitionUrlOf)
+  Option.map(Arr.last(sortByAuthoredOn(activeExerciseRequests)), trainingPlanDefinitionUrlOf)
 
 /**
  * The lifter's current load at each exercise, by exercise id: what a restart
@@ -455,10 +466,12 @@ const currentLoadsOf = (activeExerciseRequests: readonly Type[]): StartingLoads 
   )
   // The later entry of an exercise wins, so the followed ones come last.
   return Object.fromEntries(
-    [...otherExerciseRequests, ...followedExerciseRequests].map((exerciseRequest) => [
-      ExerciseConcept.idOf(exerciseOf(exerciseRequest)),
-      loadOf(exerciseRequest),
-    ])
+    [...sortByAuthoredOn(otherExerciseRequests), ...sortByAuthoredOn(followedExerciseRequests)].map(
+      (exerciseRequest) => [
+        ExerciseConcept.idOf(exerciseOf(exerciseRequest)),
+        loadOf(exerciseRequest),
+      ]
+    )
   )
 }
 

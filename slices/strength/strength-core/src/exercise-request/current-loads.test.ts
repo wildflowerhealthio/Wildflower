@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, FastCheck as fc, Option } from 'effect'
+import { Array as Arr, DateTime, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ExerciseConcept from '../exercise/exercise-concept.ts'
@@ -23,7 +23,8 @@ const loadArb: fc.Arbitrary<Load.Type> = fc
   .map((value) => made(Load.make({ value, unit: '[lb_av]' })))
 
 const exerciseRequestArbOf = (
-  trainingPlanDefinition: typeof followed
+  trainingPlanDefinition: typeof followed,
+  authoredOn: DateTime.Utc = AUTHORED_ON
 ): fc.Arbitrary<ExerciseRequest.Type> =>
   fc
     .record({
@@ -37,7 +38,7 @@ const exerciseRequestArbOf = (
           ...request,
           subject: SUBJECT,
           trainingPlanDefinition,
-          authoredOn: AUTHORED_ON,
+          authoredOn,
         })
       )
     )
@@ -78,6 +79,27 @@ describe('ExerciseRequest.currentTrainingPlanDefinitionUrlOf', () => {
           expect(ExerciseRequest.currentTrainingPlanDefinitionUrlOf([...earlier, latest])).toEqual(
             Option.some(followed.url)
           )
+        }
+      ),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should tell the latest by when it was authored, wherever it stands among them', () => {
+    fc.assert(
+      fc.property(
+        fc.array(exerciseRequestArbOf(other), { maxLength: 4 }),
+        exerciseRequestArbOf(followed, DateTime.add(AUTHORED_ON, { days: 1 })),
+        fc.nat({ max: 4 }),
+        (earlier, latest, place) => {
+          const inAnyOrder = [...earlier.slice(0, place), latest, ...earlier.slice(place)]
+          expect(ExerciseRequest.currentTrainingPlanDefinitionUrlOf(inAnyOrder)).toEqual(
+            Option.some(followed.url)
+          )
+          expect(ExerciseRequest.currentLoadsOf(inAnyOrder)).toMatchObject({
+            [ExerciseConcept.idOf(ExerciseRequest.exerciseOf(latest))]:
+              ExerciseRequest.loadOf(latest),
+          })
         }
       ),
       { numRuns: RUNS }
