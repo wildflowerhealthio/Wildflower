@@ -1,9 +1,13 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { Load, StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
-import { made } from '@wildflowerhealthio/strength-core/test-helpers'
+import {
+  afterWorkout,
+  made,
+  startedLifterRecord,
+  submittedOf,
+} from '@wildflowerhealthio/strength-core/test-helpers'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
-import { afterWorkout, startedLifterRecord, submittedOf } from '../strength.test-helpers.ts'
 import { SubmittedWorkoutView } from './submitted-workout-view.tsx'
 
 afterEach(() => {

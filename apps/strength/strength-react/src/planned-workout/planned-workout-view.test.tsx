@@ -12,11 +12,13 @@ import {
   startingLoadsAtFloorOf,
   SUBJECT,
   trainingPlanDefinitionArb,
+  afterWorkout,
+  plannedWorkoutOf,
+  startedLifterRecord,
 } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, DateTime, FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { afterWorkout, plannedWorkoutOf, startedLifterRecord } from '../strength.test-helpers.ts'
 import {
   PlannedWorkoutView,
   type PlannedWorkoutViewProps,

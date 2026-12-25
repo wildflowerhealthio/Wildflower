@@ -1,41 +1,30 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import {
-  ExerciseConcept,
-  ExerciseRequest,
-  Load,
-  StrongLifts5x5,
-  TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core'
-import { made } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as ExerciseRequest from '../exercise-request/exercise-request.ts'
+import * as ExerciseConcept from '../exercise/exercise-concept.ts'
+import * as Load from '../load/load.ts'
+import * as StrongLifts5x5 from '../plans/strong-lifts.ts'
 import {
   afterTrainingPlanDefinitionChange,
   afterWorkout,
   type LifterRecord,
+  made,
   plannedWorkoutOf,
   squatInKilograms,
   startedLifterRecord,
-} from '../strength.test-helpers.ts'
-import {
-  isMet,
-  type LiftAttempt,
-  liftProgressesOf,
-  loadOf,
-  peakBetweenOf,
-  setRepsOf,
-  unitRunsOf,
-} from './lift-progress.ts'
-import { gridLoadValuesOf } from './load-scale.ts'
+} from '../test-helpers.ts'
+import * as TrainingPlanDefinition from '../training-plan-definition/training-plan-definition.ts'
+import * as LiftProgress from './lift-progress.ts'
 
-describe('liftProgressesOf', () => {
+describe('LiftProgress.forEachLift', () => {
   it('should place one point per completed workout that attempted a lift, in start order, at the load it was judged against', () => {
     fc.assert(
       fc.property(workoutOutcomesArb, (workoutOutcomes) => {
         const { lifterRecord, expectedAttempts } = performed(workoutOutcomes)
 
-        const liftProgresses = liftProgressesOf({
+        const liftProgresses = LiftProgress.forEachLift({
           workoutProcedures: Arr.reverse(lifterRecord.workoutProcedures),
           exerciseSetObservations: Arr.reverse(lifterRecord.exerciseSetObservations),
           exerciseRequests: Arr.reverse(lifterRecord.exerciseRequests),
@@ -43,9 +32,9 @@ describe('liftProgressesOf', () => {
 
         const expectedExerciseIds = Arr.dedupe(expectedAttempts.map(({ exerciseId }) => exerciseId))
         expect(
-          liftProgresses.map(({ exercise, liftAttempts }) => [
+          liftProgresses.map(({ exercise, judgedAttempts }) => [
             ExerciseConcept.idOf(exercise),
-            liftAttempts.map(attemptSummaryOf),
+            judgedAttempts.map(attemptSummaryOf),
           ])
         ).toEqual(
           expectedExerciseIds.map((exerciseId) => [
@@ -66,12 +55,13 @@ describe('liftProgressesOf', () => {
       setRepsByExerciseId: { squat: [5, 5, 5, 5, 5] },
     })
 
-    expect(liftProgressesOf({ ...lifterRecord, exerciseRequests: [] })).toEqual([])
+    expect(LiftProgress.forEachLift({ ...lifterRecord, exerciseRequests: [] })).toEqual([])
   })
 })
 
-describe('unitRunsOf', () => {
-  it('should split a lift where its unit changes, never converting a load', () => {
+describe('LiftProgress.unitRunsOf', () => {
+  it('should start a run at every change of unit, in time order, never converting a load', () => {
+    // Squat in kg, then StrongLifts in lb, then back to kg.
     const inKilograms = afterWorkouts(
       startedLifterRecord({
         trainingPlanDefinition: squatInKilograms,
@@ -79,7 +69,7 @@ describe('unitRunsOf', () => {
       }),
       2
     )
-    const lifterRecord = afterWorkouts(
+    const inPounds = afterWorkouts(
       afterTrainingPlanDefinitionChange({
         lifterRecord: inKilograms,
         trainingPlanDefinition: StrongLifts5x5.trainingPlanDefinition('plan-1'),
@@ -87,15 +77,18 @@ describe('unitRunsOf', () => {
       }),
       2
     )
-
-    const squat = Arr.findFirst(
-      liftProgressesOf(lifterRecord),
-      ({ exercise }) => ExerciseConcept.idOf(exercise) === 'squat'
-    ).pipe(Option.getOrThrow)
+    const backInKilograms = afterWorkouts(
+      afterTrainingPlanDefinitionChange({
+        lifterRecord: inPounds,
+        trainingPlanDefinition: squatInKilograms,
+        startingLoads: { squat: made(Load.make({ value: 45, unit: 'kg' })) },
+      }),
+      1
+    )
 
     expect(
-      unitRunsOf(squat.liftAttempts).map((unitRun) =>
-        unitRun.map((liftAttempt) => attemptSummaryOf(liftAttempt).load)
+      LiftProgress.unitRunsOf(squatProgressOf(backInKilograms)).map((unitRun) =>
+        unitRun.map((judgedAttempt) => attemptSummaryOf(judgedAttempt).load)
       )
     ).toEqual([
       [
@@ -106,52 +99,31 @@ describe('unitRunsOf', () => {
         [45, '[lb_av]'],
         [50, '[lb_av]'],
       ],
+      [[45, 'kg']],
     ])
   })
 })
 
-describe('peakBetweenOf', () => {
-  it('should name the heaviest attempt only when it is heavier than the first and the latest', () => {
-    // Squat met five times (45 → 65 lb), then failed three times at 70 and deloaded to 60.
-    const lifterRecord = afterWorkouts(strongLifts, 5, [5, 5, 5, 5, 5])
-    const deloaded = afterWorkouts(afterWorkouts(lifterRecord, 3, [5, 5, 5, 4, 3]), 1)
-    const squatAttemptsOf = (record: LifterRecord): Arr.NonEmptyReadonlyArray<LiftAttempt> =>
-      Arr.findFirst(
-        liftProgressesOf(record),
-        ({ exercise }) => ExerciseConcept.idOf(exercise) === 'squat'
-      ).pipe(Option.getOrThrow).liftAttempts
+describe('LiftProgress.peakOf', () => {
+  it('should be the earliest attempt at the heaviest load of a run', () => {
+    // Squat met five times (45 → 65 lb), failed three times at 70, deloaded to 60 and met.
+    const lifterRecord = afterWorkouts(
+      afterWorkouts(afterWorkouts(strongLifts, 5), 3, [5, 5, 5, 4, 3]),
+      1
+    )
 
     expect(
-      Option.map(peakBetweenOf(squatAttemptsOf(deloaded)), (peak) => attemptSummaryOf(peak))
-    ).toEqual(
-      Option.some({
-        workoutId: 'workout-5',
-        load: [70, '[lb_av]'],
-        setReps: [5, 5, 5, 4, 3],
-        met: false,
-      })
-    )
-    expect(peakBetweenOf(squatAttemptsOf(lifterRecord))).toEqual(Option.none())
-  })
-})
-
-describe('gridLoadValuesOf', () => {
-  it('should step evenly from 0 to the first value at or above the heaviest load, in at most five steps', () => {
-    fc.assert(
-      fc.property(fc.double({ min: 0, max: 1000, noNaN: true }), (heaviest) => {
-        const gridLoadValues = gridLoadValuesOf(heaviest)
-        const step = gridLoadValues[1] ?? 0
-
-        expect(gridLoadValues[0]).toBe(0)
-        expect(gridLoadValues.length).toBeGreaterThanOrEqual(2)
-        expect(gridLoadValues.length).toBeLessThanOrEqual(6)
-        expect(Arr.lastNonEmpty(gridLoadValues)).toBeGreaterThanOrEqual(heaviest)
-        expect(Arr.lastNonEmpty(gridLoadValues) - step).toBeLessThan(Math.max(heaviest, step / 2))
-        gridLoadValues.forEach((loadValue, index) => {
-          expect(loadValue).toBeCloseTo(index * step)
-        })
-      })
-    )
+      attemptSummaryOf(
+        LiftProgress.peakOf(
+          Arr.headNonEmpty(LiftProgress.unitRunsOf(squatProgressOf(lifterRecord)))
+        )
+      )
+    ).toEqual({
+      workoutId: 'workout-5',
+      load: [70, '[lb_av]'],
+      setReps: [5, 5, 5, 4, 3],
+      met: false,
+    })
   })
 })
 
@@ -180,12 +152,22 @@ interface AttemptSummary {
 }
 
 /** An attempt read as the tests compare it. */
-const attemptSummaryOf = (liftAttempt: LiftAttempt): AttemptSummary => ({
-  workoutId: liftAttempt.attempt.workoutProcedure.id,
-  load: [Load.valueOf(loadOf(liftAttempt)), Load.unitOf(loadOf(liftAttempt))],
-  setReps: setRepsOf(liftAttempt),
-  met: isMet(liftAttempt),
+const attemptSummaryOf = (judgedAttempt: LiftProgress.JudgedAttempt): AttemptSummary => ({
+  workoutId: LiftProgress.workoutProcedureOf(judgedAttempt).id,
+  load: [
+    Load.valueOf(LiftProgress.loadOf(judgedAttempt)),
+    Load.unitOf(LiftProgress.loadOf(judgedAttempt)),
+  ],
+  setReps: LiftProgress.setRepsOf(judgedAttempt),
+  met: LiftProgress.isMet(judgedAttempt),
 })
+
+/** The squat's progress in a lifter's record; the squat must have been attempted. */
+const squatProgressOf = (lifterRecord: LifterRecord): LiftProgress.Type =>
+  Arr.findFirst(
+    LiftProgress.forEachLift(lifterRecord),
+    ({ exercise }) => ExerciseConcept.idOf(exercise) === 'squat'
+  ).pipe(Option.getOrThrow)
 
 /** The reps of an outcome for an exercise asked `sets`×`reps`; `None` when skipped. */
 const setRepsFor = (

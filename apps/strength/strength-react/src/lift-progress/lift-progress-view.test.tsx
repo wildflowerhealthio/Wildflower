@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Load, StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
-import { made } from '@wildflowerhealthio/strength-core/test-helpers'
+import { Array as Arr, DateTime } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
@@ -10,7 +10,8 @@ import {
   type LifterRecord,
   squatInKilograms,
   startedLifterRecord,
-} from '../strength.test-helpers.ts'
+  made,
+} from '@wildflowerhealthio/strength-core/test-helpers'
 import { LiftProgressView } from './lift-progress-view.tsx'
 
 beforeEach(() => {
@@ -86,7 +87,24 @@ describe('LiftProgressView', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('should chart a lift logged in two units once per unit, never converting', async () => {
+  it('should give a date its year only when it is not in the current year', () => {
+    const lifterRecord = afterWorkout({
+      lifterRecord: afterWorkout({
+        lifterRecord: strongLifts,
+        setRepsByExerciseId: { squat: [5, 5, 5, 5, 5] },
+      }),
+      setRepsByExerciseId: { squat: [5, 5, 5, 5, 5] },
+    })
+
+    render(<LiftProgressView {...progressProps(lifterRecord)} now={() => A_YEAR_LATER} />)
+
+    expect(screen.getByRole('button', { name: /^Squat/ }).textContent).toBe(
+      'Squat+5 lb since Sep 21, 202650 lb'
+    )
+  })
+
+  it('should chart each run of one unit apart, in time order, never converting', async () => {
+    // Squat in kg, then StrongLifts in lb, then back to kg.
     const user = userEvent.setup()
     const inKilograms = afterWorkout({
       lifterRecord: startedLifterRecord({
@@ -95,26 +113,38 @@ describe('LiftProgressView', () => {
       }),
       setRepsByExerciseId: { squat: [5, 5, 5, 5, 5] },
     })
-    const lifterRecord = afterWorkout({
-      lifterRecord: afterTrainingPlanDefinitionChange({
+    const inPounds = afterWorkouts(
+      afterTrainingPlanDefinitionChange({
         lifterRecord: inKilograms,
         trainingPlanDefinition: StrongLifts5x5.trainingPlanDefinition('plan-1'),
         startingLoads: StrongLifts5x5.STARTING_LOADS,
       }),
-      setRepsByExerciseId: { squat: [5, 5, 5, 5, 5] },
-    })
-    render(<LiftProgressView {...progressProps(lifterRecord)} />)
+      2
+    )
+    const backInKilograms = afterWorkouts(
+      afterTrainingPlanDefinitionChange({
+        lifterRecord: inPounds,
+        trainingPlanDefinition: squatInKilograms,
+        startingLoads: { squat: made(Load.make({ value: 45, unit: 'kg' })) },
+      }),
+      2
+    )
+    render(<LiftProgressView {...progressProps(backInKilograms)} />)
     const squat = screen.getByRole('button', { name: /^Squat/ })
-    expect(squat.textContent).toBe('SquatOne workout, Sep 22 · earlier in kg45 lb')
+    expect(squat.textContent).toBe('Squat+2.5 kg since moving to kg on Sep 2447.5 kg')
 
     await user.click(squat)
 
-    expect(screen.getByText(/^Logged in kg, then lb/)).toBeDefined()
+    expect(screen.getByText(/^Logged in kg, then lb, then kg:/)).toBeDefined()
     expect(screen.getAllByRole('img').map((chart) => chart.getAttribute('aria-label'))).toEqual([
       'Squat load 40 kg on Sep 21, 2026; 0 of 1 attempts failed.',
-      'Squat load 45 lb on Sep 22, 2026; 0 of 1 attempts failed.',
+      'Squat load from 45 lb on Sep 22, 2026 to 50 lb on Sep 23, 2026; 0 of 2 attempts failed.',
+      'Squat load from 45 kg on Sep 24, 2026 to 47.5 kg on Sep 25, 2026; 0 of 2 attempts failed.',
     ])
     expect(attemptRows()).toEqual([
+      ['Sep 25, 2026', '47.5 kg', '5/5/5/5/5', 'Met'],
+      ['Sep 24, 2026', '45 kg', '5/5/5/5/5', 'Met'],
+      ['Sep 23, 2026', '50 lb', '5/5/5/5/5', 'Met'],
       ['Sep 22, 2026', '45 lb', '5/5/5/5/5', 'Met'],
       ['Sep 21, 2026', '40 kg', '5/5/5/5/5', 'Met'],
     ])
@@ -128,12 +158,24 @@ const strongLifts = startedLifterRecord({
   startingLoads: StrongLifts5x5.STARTING_LOADS,
 })
 
-/** LiftProgressView props for a lifter's record. */
+/** A moment in the year the test workouts are in (2026), and one a year later. */
+const LATER_THAT_YEAR = DateTime.unsafeMake('2026-12-01T12:00:00Z')
+const A_YEAR_LATER = DateTime.unsafeMake('2027-12-01T12:00:00Z')
+
+/** LiftProgressView props for a lifter's record, read later in the year its workouts are in. */
 const progressProps = (lifterRecord: LifterRecord): Parameters<typeof LiftProgressView>[0] => ({
   workoutProcedures: lifterRecord.workoutProcedures,
   exerciseSetObservations: lifterRecord.exerciseSetObservations,
   exerciseRequests: lifterRecord.exerciseRequests,
+  now: () => LATER_THAT_YEAR,
 })
+
+/** The lifter after `count` workouts with the squat met and nothing else logged. */
+const afterWorkouts = (lifterRecord: LifterRecord, count: number): LifterRecord =>
+  Arr.makeBy(count, () => [5, 5, 5, 5, 5]).reduce(
+    (record, squat) => afterWorkout({ lifterRecord: record, setRepsByExerciseId: { squat } }),
+    lifterRecord
+  )
 
 /** Each lift's row button, in order. */
 const rowButtons = (): readonly HTMLElement[] =>
