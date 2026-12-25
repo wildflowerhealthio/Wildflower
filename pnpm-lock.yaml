@@ -2168,37 +2168,13 @@ importers:
         version: link:../../../slices/medication/medication-core
       '@wildflowerhealthio/plots-fundamentals':
         specifier: workspace:*
-        version: link:../plots-fundamentals
+        version: link:../../../slices/plots/plots-fundamentals
       '@wildflowerhealthio/plots-medications':
         specifier: workspace:*
         version: link:../plots-medications
       '@wildflowerhealthio/plots-observations':
         specifier: workspace:*
         version: link:../plots-observations
-      effect:
-        specifier: 'catalog:'
-        version: 3.22.6
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      typescript-7:
-        specifier: 'catalog:'
-        version: typescript@7.1.1-rc
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.11.1(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
-
-  apps/plots/plots-fundamentals:
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
       effect:
         specifier: 'catalog:'
         version: 3.22.6
@@ -2231,7 +2207,7 @@ importers:
         version: link:../../../slices/medication/medication-core
       '@wildflowerhealthio/plots-fundamentals':
         specifier: workspace:*
-        version: link:../plots-fundamentals
+        version: link:../../../slices/plots/plots-fundamentals
       effect:
         specifier: 'catalog:'
         version: 3.22.6
@@ -2264,7 +2240,7 @@ importers:
         version: link:../../../global/kitchen-sink
       '@wildflowerhealthio/plots-fundamentals':
         specifier: workspace:*
-        version: link:../plots-fundamentals
+        version: link:../../../slices/plots/plots-fundamentals
       effect:
         specifier: 'catalog:'
         version: 3.22.6
@@ -2308,9 +2284,12 @@ importers:
       '@wildflowerhealthio/plots-core-js':
         specifier: workspace:*
         version: link:../plots-core-js
+      '@wildflowerhealthio/plots-figures-react':
+        specifier: workspace:*
+        version: link:../../../slices/plots/plots-figures-react
       '@wildflowerhealthio/plots-fundamentals':
         specifier: workspace:*
-        version: link:../plots-fundamentals
+        version: link:../../../slices/plots/plots-fundamentals
       '@wildflowerhealthio/react-kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/react-kitchen-sink
@@ -2379,7 +2358,7 @@ importers:
         version: link:../plots-core-js
       '@wildflowerhealthio/plots-fundamentals':
         specifier: workspace:*
-        version: link:../plots-fundamentals
+        version: link:../../../slices/plots/plots-fundamentals
       '@wildflowerhealthio/plots-react':
         specifier: workspace:*
         version: link:../plots-react
@@ -5489,6 +5468,73 @@ importers:
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../global/kitchen-sink
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.1-rc
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.11.1(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/plots/plots-figures-react:
+    dependencies:
+      '@observablehq/plot':
+        specifier: 'catalog:'
+        version: 0.6.19
+    devDependencies:
+      '@testing-library/dom':
+        specifier: 'catalog:'
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      '@wildflowerhealthio/plots-fundamentals':
+        specifier: workspace:*
+        version: link:../plots-fundamentals
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.3.0(@napi-rs/canvas@1.1.0)
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.11.1(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/plots/plots-fundamentals:
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
       effect:
         specifier: 'catalog:'
         version: 3.22.6

@@ -5,6 +5,7 @@ import { DateTime, FastCheck as fc } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
+import { FALLBACK_WIDTH } from '@wildflowerhealthio/plots-figures-react'
 import {
   Buckets,
   ColourSlots,
@@ -29,7 +30,6 @@ import {
 } from './series-arbitraries.test-helpers.ts'
 import { NEUTRAL_COLOUR, seriesColors, spanColour } from './series-colors.ts'
 import { useColourSlots } from './use-colour-slots.ts'
-import { FALLBACK_WIDTH } from './use-plot.ts'
 import { formatAxisValue, formatReading, tickDecimals } from './value-format.ts'
 
 // Each run mounts a full Plot figure in jsdom, so the rendering properties run

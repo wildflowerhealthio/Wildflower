@@ -1,4 +1,4 @@
-# AGENTS.md — apps/plots/plots-fundamentals
+# AGENTS.md — slices/plots/plots-fundamentals
 
 Plots' plot vocabulary, free of any medical domain: what a chart
 draws (readings and held values), how its value axes are fitted, where its
@@ -150,8 +150,9 @@ the parser a URL goes through come from the same value.
 
 ## References
 
-- [apps/plots/AGENTS.md](../AGENTS.md) — the slice and its packages.
-- [http-extraction-fundamentals AGENTS.md](../../../slices/http-extraction/http-extraction-fundamentals/AGENTS.md)
+- [slices/plots/AGENTS.md](../AGENTS.md) — what else is shared.
+- [apps/plots/AGENTS.md](../../../apps/plots/AGENTS.md) — the Plots app and its packages.
+- [http-extraction-fundamentals AGENTS.md](../../http-extraction/http-extraction-fundamentals/AGENTS.md)
   — the structure this package mirrors.
 - [Property Testing Reference](../../../docs/Testing/Property%20Testing%20Reference.md)
   — property tests are the default here.
