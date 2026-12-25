@@ -158,21 +158,41 @@ withdrawn, not unreadable.
   lift that has one at that load, revokes any other and starts the missing.
 - **Plan** (`src/routes/patients/$patientId/plan/`). `TrainingPlanDefinitionEditor` over the
   current program (or an empty form, which offers StrongLifts 5×5). "Save"
-  writes the made training plan definition as a new `PlanDefinition` — under an
-  id minted when the tab opens, so workouts and closed requests of the old one
-  keep reading against its url — then `StartProgram` starts it at the current
-  loads: `ExerciseRequest.changeTrainingPlanDefinition`'s revoked and started
-  requests in one batch, and Today opens on it. A program started under a new
-  `PlanDefinition` begins at its first day with no failure counted, since the
-  workouts read are those under its url.
+  hands the made training plan definition to `StartProgram`, which starts it
+  at the current loads and writes it in one batch with
+  `ExerciseRequest.changeTrainingPlanDefinition`'s revoked and started
+  requests; Today opens on it. Nothing is written until "Start program", and
+  after an edit the start says so above it.
 
-  A save that made the same program as the current one
-  (`TrainingPlanDefinition.isSameProgram`: title, days and how each exercise
-  is run) writes no `PlanDefinition`, and `StartProgram` restarts the current
-  one. The day due stays as it was. Each lift left at its load keeps its
-  request, and so its failure count; a lift whose load is changed has its
-  request revoked and a new one started. With no load changed, nothing is
-  written.
+  The editor over the current program edits it in place: the save is under
+  that `PlanDefinition`'s id, so under its url, and the workouts and requests
+  under the url still count. The day due follows the latest completed
+  workout's day if a day of the edited program still has its label, else it
+  is the first day. Each lift whose request still asks for the same work
+  (its name, load and sets × reps) keeps it, and so its failure count,
+  counted against the edited rule; a lift renamed, or whose sets × reps or
+  load changed, has its request revoked and a new one started, under its new
+  name and with no failure counted; an exercise removed has its request
+  revoked, and one added gets a new one. With no program followed, the form
+  is a different program, under an id minted when the tab opens: its start
+  revokes every active request and begins at its first day. A save that made
+  the same program as the current one (`TrainingPlanDefinition.isSameProgram`:
+  title, days and how each exercise is run) writes no `PlanDefinition`; with
+  no load changed, nothing at all.
+
+  The form is seeded from the program as the record held it when the tab
+  opened, and a save replaces that `PlanDefinition`, so the editor checks the
+  record each time it is read again
+  (`TrainingPlanDefinition.isSameStoredProgram`): when the program changed
+  elsewhere, an unedited form seeds itself again from it, and an edited one
+  refuses to save, saying so above the buttons, and offers to load the changed
+  program in place of the edit. Once saved, the start stays on screen while
+  the record holds the program saved over or the one started, or — once its
+  write was sent — no program at all, as a start whose revokes landed and
+  whose new requests did not leaves it; any other gives the tab back to the
+  editor over the program as it is now, saying the edit was not saved, or,
+  once a write was sent, that part of it may be. A write carries no
+  `If-Match`, so the check is only as fresh as the last read.
 
 - **Workouts** (`src/routes/patients/$patientId/workouts/`).
   `LiftProgressView`, each lift's load over the lifter's workouts, above
@@ -202,7 +222,20 @@ attempt is unwritten its starting loads are disabled, so the retry keeps,
 revokes and starts the same requests. While a change of load is unwritten its
 editor stays open on that load, which can be saved again but not edited or
 cancelled, and no workout is submitted: the workout shown is the one the
-change was made on, whatever the half-written record would plan.
+change was made on, whatever the half-written record would plan. The Plan tab
+stays on a failed start when the record is read again, so a retry of an edit
+writes the edited `PlanDefinition` and its requests again, whichever of them
+landed; only that retry converges. A lifter who leaves the tab first leaves
+the record as the entries that landed made it, and Today shows it as it is:
+the day due by whichever program is stored, and each lift at its own
+request's load and sets × reps. So with the edited `PlanDefinition` stored and
+a request it changes not, the lift shows its old sets × reps; with the
+requests stored and the `PlanDefinition` not, a lift shows the edit's sets ×
+reps under a program that says otherwise; an exercise with no active request
+or several shows as the refusal above a restart at the current loads, which
+restarts the program as stored; and the request of a removed exercise whose
+revoke failed stays active, unshown, since no day runs it. Editing the
+program again and starting it puts each of these right.
 
 Ids are random UUIDs, except each set's `Observation`:
 `<procedureId>-<exerciseId>-<setIndex>`, the set index zero-padded to two
@@ -229,8 +262,9 @@ logged moves the latest completed one on, so a draft for any other workout
 is removed rather than shown, as is one that does not decode — a draft kept
 in an earlier shape among them. A weight changed by hand leaves the workout
 the same one: the changed lift works at the request issued in its place, so
-its sets entered at the old one are not resumed, and the other lifts' are. A
-change that leaves no set entered removes the draft too, and the next set entered
+its sets entered at the old one are not resumed, and the other lifts' are. So
+does a plan edit that leaves the same day due: a lift it reissues loses its
+sets entered, and the lifts it keeps resume theirs. A change that leaves no set entered removes the draft too, and the next set entered
 starts the workout afresh. The draft is removed once the workout's write
 succeeds, even if Today was left while it was written; while a failed write
 awaits its retry it stays, as it does when the lifter cancels the ask about

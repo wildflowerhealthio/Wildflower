@@ -33,7 +33,9 @@ template rather than a special case.
     days in cycle order; `exerciseOf`, `exercisesOf`, `daysOf`, `nextDay`
     (what the "today" screen shows, from the latest completed workout) and
     `isSameProgram` (two of them alike in title, days and how each exercise
-    is run, whatever their `id` and `url`). Its
+    is run, whatever their `id` and `url`) and `isSameStoredProgram` (the
+    same program under the same `id`: what an editor checks its seed
+    against). Its
     parts are sub-namespaces, so a consumer writes
     `TrainingPlanDefinition.Day.Type`:
     - `TrainingPlanDefinition.Day` — a `PlanDefinition.action` narrowed to a
@@ -76,8 +78,9 @@ template rather than a special case.
     (`ExerciseWithoutStartingLoad`) — and `changeTrainingPlanDefinition`
     keeps each active one that already asks for the work the start would,
     revokes the others and starts one per exercise left without. `attemptsAt`, `isMetBy`,
-    `consecutiveFailures` ("failure 2 of 3"), `close` and `forExercise`
-    complete it.
+    `consecutiveFailures` ("failure 2 of 3"), `canDeload` (whether a
+    deload would lower the load, not at the rule's floor), `close` and
+    `forExercise` complete it.
   - `WorkoutProcedure` — a `Procedure` performing one day of a training plan
     definition, narrowed to an `id`, a status of `in-progress` or
     `completed`, the day's label as its `code` (in
@@ -104,7 +107,10 @@ template rather than a special case.
     workout it follows (`None` before the first) and, per exercise of
     it (once each, in order), its exercise (definition), its one active
     `ExerciseRequest` and the attempts at it (`consecutiveFailuresOf`,
-    `failuresBeforeDeloadOf` — "failure N of M"), refusing exercises with no
+    `failuresBeforeDeloadOf` — "failure N of M" — and `deloadStandingOf`:
+    `counting` below M, `due` once N is at or past M (as after an edit lowered
+    M), or `heldAtFloor` there with the load at its rule's floor), refusing
+    exercises with no
     active `ExerciseRequest` or several, naming every one
     (`ExerciseNotRequestedOnce`). `submit` turns it and the reps entered per
     set into everything to write: the completed `WorkoutProcedure`, an
@@ -147,11 +153,13 @@ template rather than a special case.
 - `strength-react` — the screens, over `strength-core`'s types as plain props
   and callbacks:
   - `PlannedWorkoutView` — the `PlannedWorkout` due: its day, and per
-    exercise the load (its largest text), sets × reps and "failure N of M",
-    with a button per set: one tap on a set not done enters the reps asked
-    for, and a tap on a done set opens a row of its rep counts (0 to the reps
-    asked for) and "Not done", so a set is put right in two taps; one set's
-    row is open at a time. The next
+    exercise the load (its largest text), sets × reps and "failure N of M"
+    (or, by `PlannedWorkout.deloadStandingOf`, that the next failed workout
+    deloads, or that a lift at its lowest load holds), with a button per set:
+    one tap on a set not done enters the reps asked for, and a tap on a done
+    set opens a row of its rep counts (0 to the reps asked for) and "Not
+    done", so a set is put right in two taps; one set's row is open at a
+    time. The next
     set to do — the first not done of the first exercise with one — has a
     heavier ring and is `aria-current="step"`. "Change
     weight" on an exercise opens an editor of its load in place, checked by
@@ -180,11 +188,18 @@ template rather than a special case.
     its `ExerciseRequest.StartingLoads` for `makeForEachExercise` or
     `changeTrainingPlanDefinition`. It starts the editor's training plan
     definitions too, with the lifter's current loads suggested. `startFixed`
-    disables the choice and the loads alone, for the retry of a failed write.
+    disables the choice and the loads alone, for the retry of a failed write;
+    `programUnsaved` says above the start action that an edit is saved only
+    when the program starts.
   - `TrainingPlanDefinitionEditor` — a draft of title, days and exercise
     rows (name, sets, reps, unit and rule), made level by level through each
     `make`, every refusal shown under the field its issue path names, with a
-    `role="alert"` count; hands back the made `TrainingPlanDefinition.Type`.
+    `role="alert"` count; hands back the made `TrainingPlanDefinition.Type`,
+    under `current`'s id for an edit and `newPlanDefinitionId` for one
+    created. It is seeded from `current` and keeps checking it: when
+    `current` is no longer the stored program it was seeded from, an
+    unedited form seeds itself again, and an edited one refuses to save and
+    offers to load the changed program.
   - `WorkoutHistoryView` — the completed workouts, newest first, one group
     per workout: its day and date, and per exercise the load, sets × reps,
     reps per set and met / failed (`ExerciseRequest.isMetBy`).
@@ -278,8 +293,9 @@ template rather than a special case.
   hand closes it (`revoked`) and issues the next one at that load
   (`changeLoad`), and a change of program
   (`changeTrainingPlanDefinition`) revokes every one but those that already
-  ask for the work it starts — the same exercise under the same training plan
-  definition url, at the same load for the same sets × reps — and issues one
+  ask for the work it starts — the same exercise under the same name and the
+  same training plan definition url, at the same load for the same sets ×
+  reps — and issues one
   for each exercise left without. So restarting the training plan definition
   followed at the loads the lifter is at writes nothing, moving one lift's
   load reissues that lift alone, and a change to another training plan
@@ -291,6 +307,26 @@ template rather than a special case.
   next one starts with none. A workout keeps reading against the
   `ExerciseRequest` it carried out, closed or not, so the history shows it at
   the load it was done at.
+- **One program the lifter follows is one training plan definition, edited in
+  place.** An edit to it — title, days, an exercise's name, sets × reps or
+  rule, an exercise added or removed — is the same `PlanDefinition` rewritten
+  under its `id` and `url`, and its start goes through
+  `changeTrainingPlanDefinition` like any other: the workouts under the url
+  still say which day is due (`nextDay` follows the latest one's label when a
+  day still has it, else starts at the first day), each lift still asked the
+  same work keeps its `ExerciseRequest` and its attempts — a load changed by
+  hand included, since the start suggests the loads the lifter is at — and
+  only a lift whose name, sets × reps or load moved, or that is added or
+  removed, is reissued or revoked. A rename is a change to the work asked
+  for: a request's `code` is what every set logged against it and every
+  request progressed from it copy, so a renamed lift's request is reissued
+  under the new name and its failure count starts again. A new training plan
+  definition, under a new `id`, is a different program. What is given up: a
+  workout's `instantiatesCanonical` names the program as it is now, not as it
+  was when the workout was performed, so the rule in force then (why a deload
+  came after three failures and not two) is not kept. What a workout asked
+  for and whether it was met are still read off the `ExerciseRequest`s it
+  carried out, which an edit never rewrites.
 - **An exercise on several days is defined on each, identically.** A day
   carries its exercises (definitions) in full, so a day never names an
   exercise the training plan definition does not define;
@@ -339,7 +375,8 @@ template rather than a special case.
   `based-on` (its `ServiceRequest`) or `part-of` (its workout's
   `Procedure`).
 - **The wire shapes.** A `PlanDefinition` is `active`, its `url`
-  `WILDFLOWER_CANONICAL_BASE/PlanDefinition/<id>`, the `strength-training`
+  `WILDFLOWER_CANONICAL_BASE/PlanDefinition/<id>` (an edit rewrites it under
+  both), the `strength-training`
   feature as `topic`, one `action` per day (the label as its `title`), each
   with one nested `action` per exercise (definition): the `ExerciseConcept`,
   `sets` and `reps` exercise parameter concepts as its `code`, and the rule as a
@@ -352,8 +389,9 @@ template rather than a special case.
   `Procedure` is `in-progress` until `completed`, the `strength-training`
   feature as `category`, its day's label as `code` in
   `WildflowerCodeSystem.TrainingPlanDefinitionDay` (what a generic viewer
-  labels it by; the training plan definition url beside it says which one
-  the label belongs to), `instantiatesCanonical` the training plan definition url, `basedOn`
+  labels it by; the training plan definition url beside it says which program
+  the label belongs to, whose days an edit may since have relabelled),
+  `instantiatesCanonical` the training plan definition url, `basedOn`
   the `ServiceRequest`s it carries out, and `performedPeriod` its span. A set
   `Observation` is `final`, in the `activity` category
   (`Observation.ACTIVITY_CATEGORY`, as the Physical Activity IG files
