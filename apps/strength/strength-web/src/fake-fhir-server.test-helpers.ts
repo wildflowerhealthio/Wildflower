@@ -81,9 +81,10 @@ const resourceTypeOfQuery = (query: string): string => {
 const searchParamsOf = (query: string): URLSearchParams =>
   new URLSearchParams(query.slice(query.indexOf('?') + 1))
 
-/** The request entries of a batch `Bundle` the transport receives. */
+/** The type and request entries of a `batch` or `transaction` `Bundle` the transport receives. */
 const BatchBundle = Schema.parseJson(
   Schema.Struct({
+    type: Schema.Literal('batch', 'transaction'),
     entry: Schema.Array(
       Schema.Struct({
         request: Schema.Struct({ method: Schema.String, url: Schema.String }),
@@ -106,8 +107,10 @@ interface FakeFhirServer {
   readonly reads: string[]
   /** Every batch write that reached the transport, in order. */
   readonly requests: RecordedRequest[]
-  /** Every batch `Bundle`'s resources, one array per batch, in order. */
+  /** Every written `Bundle`'s resources, one array per `Bundle`, in order. */
   readonly writes: (readonly unknown[])[]
+  /** Every written `Bundle`'s type, `batch` or `transaction`, in the order of {@link FakeFhirServer.writes}. */
+  readonly writeTypes: ('batch' | 'transaction')[]
   readonly transport: Layer.Layer<HttpClient.HttpClient>
   /** The connection a launch naming `patientId` (`null` for none) makes to this server. */
   readonly connectionFor: (patientId: string | null) => SmartConnection
@@ -127,11 +130,17 @@ interface FakeFhirServer {
   /** Every stored resource of `resourceType`, decoded through `schema`. */
   readonly stored: <A, I>(resourceType: string, schema: Schema.Schema<A, I>) => readonly A[]
   /**
-   * Refuse one entry of `resourceType` the next batch carries, once: the
-   * first, or the `nth` (from 0) of that type.
+   * Refuse one entry of `resourceType` the next `Bundle` carries, once: the
+   * first, or the `nth` (from 0) of that type. In a batch that entry alone
+   * is refused; a transaction that carries it is refused whole and writes
+   * nothing.
    */
   readonly rejectOnce: (resourceType: string, nth?: number) => void
-  /** Refuse every entry of the next batch whose resource `rejects`, for that batch only. */
+  /**
+   * Refuse every entry of the next `Bundle` whose resource `rejects`, for
+   * that `Bundle` only: those entries alone in a batch, and a transaction
+   * that carries any of them whole, which then writes nothing.
+   */
   readonly rejectInNextBatch: (rejects: (wire: unknown) => boolean) => void
   /** Hold every batch's response until the returned function is called. */
   readonly holdWrites: () => () => void
@@ -197,7 +206,7 @@ const answer = (
 /**
  * An in-memory FHIR server: searches answered from its store, paged at
  * {@link PAGE_SIZE} with a `next` link; batch `Bundle`s applied to it entry by
- * entry.
+ * entry, and transaction `Bundle`s whole or not at all.
  */
 const fakeFhirServer = (): FakeFhirServer => {
   const store = new Map<string, unknown>()
@@ -205,6 +214,7 @@ const fakeFhirServer = (): FakeFhirServer => {
   const reads: string[] = []
   const requests: RecordedRequest[] = []
   const writes: (readonly unknown[])[] = []
+  const writeTypes: ('batch' | 'transaction')[] = []
   let rejectOnceType: string | null = null
   /** How many more entries of `rejectOnceType` pass before the one refused. */
   let rejectOnceAfter = 0
@@ -253,17 +263,58 @@ const fakeFhirServer = (): FakeFhirServer => {
     })
   }
 
-  /** A batch `Bundle` applied entry by entry, answered once any held writes are released. */
+  /**
+   * A batch `Bundle` applied entry by entry, or a transaction `Bundle` applied
+   * whole or not at all, answered once any held writes are released.
+   */
   const batch = (
     request: HttpClientRequest.HttpClientRequest
   ): Effect.Effect<HttpClientResponse.HttpClientResponse> => {
     requests.push({ url: request.url, authorization: request.headers['authorization'] })
     const bundle = Schema.decodeUnknownSync(BatchBundle)(decodeBody(request.body))
     writes.push(bundle.entry.map((entry) => entry.resource))
+    writeTypes.push(bundle.type)
     const rejects = rejectsInNextBatch
     rejectsInNextBatch = rejectsNone
+    const entryTypeOf = (entry: (typeof bundle.entry)[number]): string =>
+      entry.request.url.split('/')[0] ?? ''
+    const gate = held
+    const answeredOnceReleased = (
+      response: HttpClientResponse.HttpClientResponse
+    ): Effect.Effect<HttpClientResponse.HttpClientResponse> =>
+      Effect.promise(() => gate).pipe(Effect.as(response))
+    if (bundle.type === 'transaction') {
+      const carriesRefusedEntry =
+        bundle.entry.some((entry) => rejects(entry.resource)) ||
+        bundle.entry.filter((entry) => entryTypeOf(entry) === rejectOnceType).length >
+          rejectOnceAfter
+      if (carriesRefusedEntry) {
+        rejectOnceType = null
+        rejectOnceAfter = 0
+        return answeredOnceReleased(
+          answer(
+            request,
+            {
+              resourceType: 'OperationOutcome',
+              issue: [
+                { severity: 'error', code: 'processing', diagnostics: 'transaction refused' },
+              ],
+            },
+            400
+          )
+        )
+      }
+      for (const entry of bundle.entry) seedWire(entry.resource)
+      return answeredOnceReleased(
+        answer(request, {
+          resourceType: 'Bundle',
+          type: 'transaction-response',
+          entry: bundle.entry.map(() => ({ response: { status: '200 OK' } })),
+        })
+      )
+    }
     const responses = bundle.entry.map((entry) => {
-      const entryType = entry.request.url.split('/')[0] ?? ''
+      const entryType = entryTypeOf(entry)
       if (rejects(entry.resource)) return { response: { status: '422 Unprocessable Entity' } }
       if (rejectOnceType === entryType && rejectOnceAfter > 0) rejectOnceAfter -= 1
       else if (rejectOnceType === entryType) {
@@ -273,11 +324,8 @@ const fakeFhirServer = (): FakeFhirServer => {
       seedWire(entry.resource)
       return { response: { status: '201 Created' } }
     })
-    const gate = held
-    return Effect.promise(() => gate).pipe(
-      Effect.as(
-        answer(request, { resourceType: 'Bundle', type: 'batch-response', entry: responses })
-      )
+    return answeredOnceReleased(
+      answer(request, { resourceType: 'Bundle', type: 'batch-response', entry: responses })
     )
   }
 
@@ -296,6 +344,7 @@ const fakeFhirServer = (): FakeFhirServer => {
     reads,
     requests,
     writes,
+    writeTypes,
     transport,
     connectionFor,
     runtimeFor,

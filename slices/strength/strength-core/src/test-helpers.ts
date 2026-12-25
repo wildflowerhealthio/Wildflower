@@ -22,6 +22,7 @@ import * as ExerciseConcept from './exercise/exercise-concept.ts'
 import * as Load from './load/load.ts'
 import * as PlannedWorkout from './planned-workout/planned-workout.ts'
 import * as StrongLifts5x5 from './plans/strong-lifts.ts'
+import type * as SubmittedWorkout from './submitted-workout/submitted-workout.ts'
 import * as TrainingPlanDefinition from './training-plan-definition/training-plan-definition.ts'
 import * as WorkoutProcedure from './workout-procedure/workout-procedure.ts'
 
@@ -771,6 +772,71 @@ const afterWorkout = ({
     submitted: submittedOf({ lifterRecord, setRepsByExerciseId }),
   })
 
+/** `resources` with each of `written` in place of the one stored under its id, or added after them. */
+const withWritten = <Resource extends { readonly id: string }>(
+  resources: readonly Resource[],
+  written: readonly Resource[]
+): readonly Resource[] => {
+  const writtenIds = new Set(written.map(({ id }) => id))
+  return [...resources.filter(({ id }) => !writtenIds.has(id)), ...written]
+}
+
+/** `resources` without those stored under the ids of `withdrawn`: a read leaves withdrawn resources out. */
+const withoutWithdrawn = <Resource extends { readonly id: string }>(
+  resources: readonly Resource[],
+  withdrawn: readonly { readonly id: string }[]
+): readonly Resource[] => {
+  const withdrawnIds = new Set(withdrawn.map(({ id }) => id))
+  return resources.filter(({ id }) => !withdrawnIds.has(id))
+}
+
+/** The lifter's record as it reads once what `removed` writes is written: nothing withdrawn is in it. */
+const withRemoved = ({
+  lifterRecord,
+  removed,
+}: {
+  readonly lifterRecord: LifterRecord
+  readonly removed: SubmittedWorkout.Removed
+}): LifterRecord => ({
+  ...lifterRecord,
+  exerciseRequests: withWritten(
+    withoutWithdrawn(lifterRecord.exerciseRequests, removed.withdrawnExerciseRequests),
+    removed.reopenedExerciseRequests
+  ),
+  workoutProcedures: withoutWithdrawn(lifterRecord.workoutProcedures, [removed.withdrawnProcedure]),
+  exerciseSetObservations: withoutWithdrawn(
+    lifterRecord.exerciseSetObservations,
+    removed.withdrawnObservations
+  ),
+})
+
+/** The lifter's record as it reads once what `corrected` writes is written: nothing withdrawn is in it. */
+const withCorrected = ({
+  lifterRecord,
+  corrected,
+}: {
+  readonly lifterRecord: LifterRecord
+  readonly corrected: SubmittedWorkout.Corrected
+}): LifterRecord => ({
+  ...lifterRecord,
+  exerciseRequests: withWritten(
+    withoutWithdrawn(lifterRecord.exerciseRequests, corrected.withdrawnExerciseRequests),
+    [
+      ...corrected.reopenedExerciseRequests,
+      ...corrected.submitted.exerciseRequestProgresses.flatMap(({ decision, current, next }) =>
+        decision === 'hold' ? [] : [current, ...Arr.fromOption(next)]
+      ),
+    ]
+  ),
+  workoutProcedures: withWritten(lifterRecord.workoutProcedures, [
+    corrected.submitted.workoutProcedure,
+  ]),
+  exerciseSetObservations: withWritten(
+    withoutWithdrawn(lifterRecord.exerciseSetObservations, corrected.withdrawnObservations),
+    corrected.submitted.exerciseSetObservations
+  ),
+})
+
 /**
  * The lifter's record once they leave its training plan definition for
  * `trainingPlanDefinition` at `startingLoads`
@@ -928,6 +994,8 @@ export {
   submittedOf,
   SUBJECT,
   plannedWorkoutOf,
+  withCorrected,
+  withRemoved,
   withSubmitted,
   successfulRepsArb,
   throughWire,
