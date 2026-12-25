@@ -15,16 +15,17 @@ type WorkoutCorrectionViewProps = WorkoutCorrectionFormProps
  * each exercise's decision becomes with the reps as entered ("was Increase"
  * beside one that changes, "was → 50 lb" beside one whose next load alone
  * does, as after an edit of its rule); and "Save", which hands
- * `saveCorrection` the reps entered and the recorded reps they were entered
+ * `saveCorrection` the sets entered and the recorded sets they were entered
  * over.
  *
  * @remarks
  * Every value comes from `strength-core`: the exercises, loads and "failure N
  * of M" are `SubmittedWorkout.plannedWorkoutBefore`'s, as they stood before
  * the workout, and the decisions are the caller's `SubmittedWorkout.correct`,
- * run again on every change. A set put back to "Not done" is left out, so the
- * sets after it move up one. "Save" is enabled once the reps
- * differ from those recorded and at least one set is entered.
+ * run again on every change. A set put back to "Not done" is left out: the
+ * sets after it move up one, each with its own span. A set entered past those
+ * recorded has no span. "Save" is enabled once the sets differ from those
+ * recorded and at least one is entered.
  *
  * What is entered resets when another workout is corrected (the form is keyed
  * by the workout's `Procedure` id), and stays when the same workout is handed

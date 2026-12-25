@@ -180,6 +180,42 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     ])
   })
 
+  it('should put each set on the record over its own time, and over the workout when that is not known', async () => {
+    // Arrange: the time of the first squat set known, and of no other.
+    const liftersOn = serverWithBoth()
+    const { session, finishedWorkout } = finishedBy(0)
+    const waiting: ReadonlyArray<FinishedWorkout.Waiting> = [
+      {
+        session,
+        finishedWorkout: {
+          ...finishedWorkout,
+          setTimesByExerciseIndex: [
+            [
+              { enteredAt: STARTED_AT + 100, tookSeconds: 40 },
+              { enteredAt: STARTED_AT + 300, tookSeconds: null },
+            ],
+          ],
+        },
+      },
+    ]
+
+    // Act
+    mountSessionPage(liftersOn, { waiting, chosenLifters: chosenLiftersStarting(['ada']) })
+    await workoutOf('Ada')
+
+    // Assert
+    const [first, ...others] = liftersOn.storedOf('Observation')
+    expect(first).toMatchObject({
+      effectivePeriod: { start: '2026-09-20T17:31:00.000Z', end: '2026-09-20T17:31:40.000Z' },
+    })
+    expect(others).toHaveLength(14)
+    for (const other of others) {
+      expect(other).toMatchObject({
+        effectivePeriod: { start: '2026-09-20T17:30:00.000Z', end: '2026-09-20T18:30:00.000Z' },
+      })
+    }
+  })
+
   it('should be left alone when an earlier visit wrote them, and the phone told', async () => {
     // Arrange
     const user = userEvent.setup()

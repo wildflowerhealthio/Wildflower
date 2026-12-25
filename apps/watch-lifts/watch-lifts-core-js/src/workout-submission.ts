@@ -35,8 +35,8 @@ interface WorkoutSubmission {
   readonly exerciseRequestIdByExerciseId: EffectRecord.ReadonlyRecord<string, string>
   readonly start: DateTime.Utc
   readonly end: DateTime.Utc
-  /** The reps of each set entered, by exercise id; an exercise with none is absent. */
-  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  /** Each set entered, by exercise id; an exercise with none is absent. */
+  readonly setsByExerciseId: PlannedWorkout.SetsByExerciseId
   /**
    * The same id for the same resource on every write: {@link procedureId} for
    * the `Procedure`, with `-<exercise index>-<set index, two digits>` after it
@@ -95,6 +95,49 @@ const patientIdOf = (lifter: Session.Lifter | Session.LifterOfRecord): Option.Op
 const dateTimeOfEpochSeconds = (seconds: number): DateTime.Utc =>
   DateTime.unsafeMake(seconds * 1000)
 
+/**
+ * When a set of `finishedWorkout` started and ended, from its `setTime`: up to
+ * its entry, for as long as it took.
+ *
+ * @returns `None` when either isn't known, or the two put it outside its
+ *   workout. The watch keeps no such time, but one updated in the middle of a
+ *   workout can hold sets an earlier build kept with its clock set back, and
+ *   when those were isn't known either
+ */
+const spanOfSet = (
+  { startedAt, endedAt }: FinishedWorkout.Type,
+  setTime: Option.Option<FinishedWorkout.SetTime>
+): PlannedWorkout.PerformedSet['span'] =>
+  pipe(
+    setTime,
+    Option.flatMap(({ enteredAt, tookSeconds }) =>
+      Option.map(Option.fromNullable(tookSeconds), (seconds) => ({
+        setStartedAt: enteredAt - seconds,
+        setEndedAt: enteredAt,
+      }))
+    ),
+    Option.filter(
+      ({ setStartedAt, setEndedAt }) => setStartedAt >= startedAt && setEndedAt <= endedAt
+    ),
+    Option.map(({ setStartedAt, setEndedAt }) => ({
+      start: dateTimeOfEpochSeconds(setStartedAt),
+      end: dateTimeOfEpochSeconds(setEndedAt),
+    }))
+  )
+
+/** The sets entered at the exercise at `exerciseIndex` in the session. */
+const performedSetsAt = (
+  finishedWorkout: FinishedWorkout.Type,
+  exerciseIndex: number
+): readonly PlannedWorkout.PerformedSet[] => {
+  const setReps = finishedWorkout.setRepsByExerciseIndex[exerciseIndex] ?? []
+  const setTimes = finishedWorkout.setTimesByExerciseIndex[exerciseIndex] ?? []
+  return setReps.map((reps, setIndex) => ({
+    reps,
+    span: spanOfSet(finishedWorkout, Option.fromNullable(setTimes[setIndex])),
+  }))
+}
+
 /** {@link WorkoutSubmission.mintId} for a workout of `session`. */
 const idMinterFor =
   (session: Session.Type, procedureId: string): WorkoutSubmission['mintId'] =>
@@ -129,7 +172,7 @@ const fromWaiting = ({
       Option.map((plannedExercise) => ({
         exerciseId,
         exerciseRequestId: exerciseRequestIdOf(plannedExercise),
-        setReps: finishedWorkout.setRepsByExerciseIndex[exerciseIndex] ?? [],
+        performedSets: performedSetsAt(finishedWorkout, exerciseIndex),
       })),
       Option.toArray
     )
@@ -150,10 +193,10 @@ const fromWaiting = ({
       exerciseRequestIdByExerciseId: EffectRecord.fromEntries(exerciseRequestIds),
       start: dateTimeOfEpochSeconds(finishedWorkout.startedAt),
       end: dateTimeOfEpochSeconds(finishedWorkout.endedAt),
-      setRepsByExerciseId: EffectRecord.fromEntries(
+      setsByExerciseId: EffectRecord.fromEntries(
         plannedExercises
-          .filter(({ setReps }) => setReps.length > 0)
-          .map(({ exerciseId, setReps }) => [exerciseId, setReps] as const)
+          .filter(({ performedSets }) => performedSets.length > 0)
+          .map(({ exerciseId, performedSets }) => [exerciseId, performedSets] as const)
       ),
       mintId: idMinterFor(session, procedureId),
     }))
@@ -228,7 +271,7 @@ const submit = ({
           subject,
           start: submission.start,
           end: submission.end,
-          setRepsByExerciseId: submission.setRepsByExerciseId,
+          setsByExerciseId: submission.setsByExerciseId,
           mintId: submission.mintId,
         }),
         ({ message }) => Refusal.NotSubmittable({ reason: message })

@@ -178,7 +178,7 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
         subject: subjectOf(session),
         start,
         end,
-        setRepsByExerciseId,
+        setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
         mintId: attempt.mintId,
       }),
       {

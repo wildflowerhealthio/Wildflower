@@ -956,8 +956,10 @@ describe('PlannedWorkoutView', () => {
           if (workoutSubmission === undefined) throw new Error('nothing submitted')
           const submitted = made(
             PlannedWorkout.submit({
-              ...workoutSubmission,
               plannedWorkout,
+              start: workoutSubmission.start,
+              end: workoutSubmission.end,
+              setsByExerciseId: PlannedWorkout.untimedSetsOf(workoutSubmission.setRepsByExerciseId),
               subject: SUBJECT,
               mintId: (idToMint) => JSON.stringify(idToMint),
             })

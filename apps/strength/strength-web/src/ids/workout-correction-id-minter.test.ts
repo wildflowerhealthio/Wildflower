@@ -1,10 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import {
-  ExerciseSetObservation,
-  PlannedWorkout,
-  StrongLifts5x5,
-  SubmittedWorkout,
-} from '@wildflowerhealthio/strength-core'
+import { PlannedWorkout, StrongLifts5x5, SubmittedWorkout } from '@wildflowerhealthio/strength-core'
 import {
   made,
   latestSubmittedWorkoutOf,
@@ -32,7 +27,7 @@ describe('workoutCorrectionIdMinter', () => {
       subject: SUBJECT,
       start,
       end: DateTime.addDuration(start, '1 hour'),
-      setRepsByExerciseId: { squat: [5, 5] },
+      setsByExerciseId: PlannedWorkout.untimedSetsOf({ squat: [5, 5] }),
       mintId: workoutIdMinter(plannedWorkout),
     })
   )
@@ -67,9 +62,7 @@ describe('workoutCorrectionIdMinter', () => {
       [0, 1].map((setIndex) =>
         mintId({ resourceType: 'Observation', exerciseId: 'squat', setIndex })
       )
-    ).toEqual(
-      ExerciseSetObservation.sortByStart(submitted.exerciseSetObservations).map(({ id }) => id)
-    )
+    ).toEqual(submitted.exerciseSetObservations.map(({ id }) => id))
   })
 
   it('should name each exercise’s next request once, the same on a retry, and apart from the others', () => {

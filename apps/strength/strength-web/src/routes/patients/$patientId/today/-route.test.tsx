@@ -88,7 +88,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       exerciseSetObservationWireSchema
     )
     expect(exerciseSetObservations).toHaveLength(10)
-    // Each exercise's sets tie on start, so their ids alone order them.
+    // The form times no set, so their ids alone order each exercise's.
     for (const exerciseId of ['squat', 'bench-press']) {
       const setIds = exerciseSetObservations
         .filter((set) => ExerciseSetObservation.serviceRequestIdOf(set) === `sr-${exerciseId}`)

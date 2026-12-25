@@ -11,9 +11,11 @@ import {
   type Brand,
   DateTime,
   type Either,
+  Equivalence,
   Option,
   Order,
   type ParseResult,
+  Predicate,
   Schema,
 } from 'effect'
 
@@ -118,6 +120,31 @@ const ExerciseSetObservationSchema: Schema.Schema<Type, Observation.Type> =
     }).pipe(Schema.brand('ExerciseSetObservation'))
   )
 
+/** When a set started and ended. */
+interface Span {
+  readonly start: DateTime.Utc
+  readonly end: DateTime.Utc
+}
+
+/** Whether two spans start and end at the same instants. */
+const spanEquivalence: Equivalence.Equivalence<Span> = Equivalence.struct({
+  start: DateTime.Equivalence,
+  end: DateTime.Equivalence,
+})
+
+/**
+ * The `effectivePeriod` of a set in `workoutProcedure` whose own span isn't
+ * known: the workout's, which the set was somewhere within. The one place
+ * that says what such a set is stored with, and what {@link spanIn} tells one
+ * by.
+ */
+const periodOfUntimedSetIn = ({
+  performedPeriod: { start, end },
+}: WorkoutProcedure.Type): Pick<WorkoutProcedure.Type['performedPeriod'], 'start' | 'end'> => ({
+  start,
+  end,
+})
+
 /** A decoded `Observation` with every optional slot empty, for a set to be spread onto. */
 const emptyObservation: Observation.Type = Schema.decodeUnknownSync(Observation.Schema)({
   resourceType: 'Observation',
@@ -129,19 +156,19 @@ const emptyObservation: Observation.Type = Schema.decodeUnknownSync(Observation.
  * One set performed against `exerciseRequest` in `workoutProcedure`:
  * `final`, in the `activity` category (as the Physical Activity IG files
  * exercise), the exercise and `subject` of `exerciseRequest`, `basedOn` its
- * `ServiceRequest`, `partOf` the workout's `Procedure`, the span `start` to `end` as `effectivePeriod`, and the
+ * `ServiceRequest`, `partOf` the workout's `Procedure`, the set's `span` as
+ * `effectivePeriod`, or the whole workout's when it isn't known, and the
  * `reps` completed as `valueInteger`.
  *
  * @returns The observation, stored under `observationId` (the app mints it);
- *   or a `ParseError` when `end` is before `start` or `reps` is not a
- *   non-negative integer
+ *   or a `ParseError` when `span` ends before it starts, the workout of a set
+ *   with none has not ended, or `reps` is not a non-negative integer
  */
 const make = (exerciseSetObservation: {
   readonly observationId: string
   readonly exerciseRequest: ExerciseRequest.Type
   readonly workoutProcedure: WorkoutProcedure.Type
-  readonly start: DateTime.Utc
-  readonly end: DateTime.Utc
+  readonly span: Option.Option<Span>
   readonly reps: number
 }): Either.Either<Type, ParseResult.ParseError> =>
   Schema.decodeEither(ExerciseSetObservationSchema, { errors: 'all' })({
@@ -166,26 +193,32 @@ const make = (exerciseSetObservation: {
     effectivePeriod: {
       id: null,
       extension: [],
-      start: exerciseSetObservation.start,
-      end: exerciseSetObservation.end,
+      ...Option.getOrElse(exerciseSetObservation.span, () =>
+        periodOfUntimedSetIn(exerciseSetObservation.workoutProcedure)
+      ),
     },
     valueInteger: exerciseSetObservation.reps,
   })
 
 /**
- * The set with its reps put right: `corrected`, its `valueInteger` the reps
- * now entered, otherwise as it was.
+ * The set put right: `corrected`, with the reps now entered and `period` as
+ * its `effectivePeriod`, otherwise as it was.
  *
  * @returns The corrected set; or a `ParseError` when `reps` is not a
- *   non-negative integer
+ *   non-negative integer or `period` ends before it starts
  */
-const correctReps = (
+const correct = (
   exerciseSetObservation: Type,
-  reps: number
+  { reps, period }: { readonly reps: number; readonly period: Span }
 ): Either.Either<Type, ParseResult.ParseError> =>
   Schema.decodeEither(ExerciseSetObservationSchema, { errors: 'all' })({
     ...exerciseSetObservation,
     status: 'corrected',
+    effectivePeriod: {
+      ...exerciseSetObservation.effectivePeriod,
+      start: period.start,
+      end: period.end,
+    },
     valueInteger: reps,
   })
 
@@ -203,13 +236,19 @@ const withdraw = (exerciseSetObservation: Type): WithMandatoryId<Observation.Typ
 const exerciseOf = (exerciseSetObservation: Type): ExerciseConcept.Type =>
   exerciseSetObservation.code
 
-/** When the set started. */
+/** When the set started; the workout's start when its own isn't known ({@link make}). */
 const startOf = (exerciseSetObservation: Type): DateTime.Utc =>
   exerciseSetObservation.effectivePeriod.start
 
-/** When the set ended; not before {@link startOf}. */
+/** When the set ended, not before {@link startOf}; the workout's end when its own isn't known. */
 const endOf = (exerciseSetObservation: Type): DateTime.Utc =>
   exerciseSetObservation.effectivePeriod.end
+
+/** The set's {@link startOf} to its {@link endOf}, whether its own span or the whole workout's. */
+const periodOf = (exerciseSetObservation: Type): Span => ({
+  start: startOf(exerciseSetObservation),
+  end: endOf(exerciseSetObservation),
+})
 
 /** Reps completed; a non-negative integer. */
 const repsOf = (exerciseSetObservation: Type): number => exerciseSetObservation.valueInteger
@@ -233,35 +272,98 @@ const serviceRequestIdOf = (exerciseSetObservation: Type): string =>
 const procedureIdOf = (exerciseSetObservation: Type): string =>
   referencedIdAmong(exerciseSetObservation.partOf, 'Procedure')
 
-/** Earliest first by {@link startOf}, then by `id`. */
-const byStart: Order.Order<Type> = Order.combine(
-  Order.mapInput(DateTime.Order, startOf),
-  Order.mapInput(Order.string, (exerciseSetObservation: Type) => exerciseSetObservation.id)
+/**
+ * The set's own span in `workoutProcedure`, the workout it was performed in;
+ * `None` when it isn't known ({@link periodOfUntimedSetIn}).
+ */
+const spanIn = (
+  workoutProcedure: WorkoutProcedure.Type,
+  exerciseSetObservation: Type
+): Option.Option<Span> => {
+  const { start, end } = periodOfUntimedSetIn(workoutProcedure)
+  const isOverWholeWorkout = (period: Span): boolean =>
+    end !== null && spanEquivalence(period, { start, end })
+  return Option.liftPredicate(Predicate.not(isOverWholeWorkout))(periodOf(exerciseSetObservation))
+}
+
+/** Whether the set has a span of its own in `workoutProcedure`. */
+const isTimedIn = (
+  workoutProcedure: WorkoutProcedure.Type,
+  exerciseSetObservation: Type
+): boolean => Option.isSome(spanIn(workoutProcedure, exerciseSetObservation))
+
+const byId: Order.Order<Type> = Order.mapInput(
+  Order.string,
+  (exerciseSetObservation: Type) => exerciseSetObservation.id
 )
 
 /**
- * The set observations earliest first, by {@link startOf}, and by `id` among
- * sets started at the same instant.
+ * Earliest first by {@link endOf}, then {@link startOf}, then `id`. By the
+ * end first, since that is what a watch takes from the press that enters the
+ * set; the start is worked back from it.
+ */
+const byTime: Order.Order<Type> = Order.combineAll([
+  Order.mapInput(DateTime.Order, endOf),
+  Order.mapInput(DateTime.Order, startOf),
+  byId,
+])
+
+/**
+ * The sets performed against one `ServiceRequest` in one workout, in the
+ * order they were done.
+ *
+ * @param performed - The workout, and the id of the `ServiceRequest`
+ * @param exerciseSetObservations - The lifter's sets, in any order; those of
+ *   other workouts and requests are passed over
  *
  * @remarks
- * The `id` tie-break makes the order independent of the input's, which after
- * a server search is the server's: the sets of a workout logged in one
- * submission share its span, so their ids say which set came first.
+ * A set with a span of its own is placed by it. One without says nothing of
+ * when it was done but its `id`, which is minted to sort in set order
+ * (`PlannedWorkout.IdToMint`). So, when the ids of the sets with spans sort as
+ * their spans do, every set is in `id` order. When they don't, on a record
+ * written by something that mints ids another way, the sets with spans come
+ * first in the order of those, then the others by `id`: where among them they
+ * were done is not on the record.
  */
-const sortByStart = (exerciseSetObservations: readonly Type[]): readonly Type[] =>
-  Arr.sort(exerciseSetObservations, byStart)
+const performedIn = (
+  {
+    workoutProcedure,
+    serviceRequestId,
+  }: { readonly workoutProcedure: WorkoutProcedure.Type; readonly serviceRequestId: string },
+  exerciseSetObservations: readonly Type[]
+): readonly Type[] => {
+  const ownSetsById = Arr.sort(
+    exerciseSetObservations.filter(
+      (exerciseSetObservation) =>
+        serviceRequestIdOf(exerciseSetObservation) === serviceRequestId &&
+        procedureIdOf(exerciseSetObservation) === workoutProcedure.id
+    ),
+    byId
+  )
+  const [untimedSetsById, timedSetsById] = Arr.partition(ownSetsById, (exerciseSetObservation) =>
+    isTimedIn(workoutProcedure, exerciseSetObservation)
+  )
+  const timedSetsByTime = Arr.sort(timedSetsById, byTime)
+  const idsSortAsTimes = timedSetsByTime.every(
+    (exerciseSetObservation, index) => exerciseSetObservation === timedSetsById[index]
+  )
+  return idsSortAsTimes ? ownSetsById : [...timedSetsByTime, ...untimedSetsById]
+}
 
 export {
-  correctReps,
+  correct,
   endOf,
   ExerciseSetObservationSchema as Schema,
   exerciseOf,
   make,
+  performedIn,
+  periodOf,
   procedureIdOf,
   repsOf,
   serviceRequestIdOf,
-  sortByStart,
+  spanEquivalence,
+  spanIn,
   startOf,
   withdraw,
 }
-export type { Type }
+export type { Span, Type }

@@ -103,9 +103,11 @@ template rather than a special case.
     `effectivePeriod` with a start and an end at or after it, a non-negative
     `valueInteger` (the reps), exactly one `basedOn` `ServiceRequest` and
     exactly one `partOf` `Procedure`. `make` takes the `ExerciseRequest` the
-    set was performed against and the `WorkoutProcedure` it was part of;
-    `correctReps` puts a set's reps right (`corrected`) and `withdraw` takes
-    it off the record (`entered-in-error`).
+    set was performed against, the `WorkoutProcedure` it was part of and its
+    span, when known; `spanIn` reads that span back, `None` when it isn't
+    known; `performedIn` picks out the sets of one exercise in one workout, in
+    the order done; `correct` puts a set's reps and span right (`corrected`)
+    and `withdraw` takes it off the record (`entered-in-error`).
   - `PlannedWorkout` — the workout due next, derived and never stored: `make`
     takes a training plan definition, the lifter's `ExerciseRequest`s and
     their workouts and sets, and returns the `nextDay`, the latest completed
@@ -416,12 +418,15 @@ template rather than a special case.
   `PlannedWorkout.submit` returns — nothing before. The ids are minted by the
   app (`PlannedWorkout.IdToMint` names each resource, and
   `ExerciseRequest.makeForEachExercise` asks per exercise) and passed in, so a
-  retry that mints the same ids overwrites rather than duplicates. Sets are
-  not timed one by one: each set's `effectivePeriod` is the workout's span, so
-  the sets of a workout tie on start and `ExerciseSetObservation.sortByStart`
-  orders them by `id`: the app mints an exercise's set ids to sort in set order.
-  An exercise with no set entered is no attempt: its `ExerciseRequest` is left
-  untouched (a hold), while the workout still completes the day.
+  retry that mints the same ids overwrites rather than duplicates.
+- **A set has its own `effectivePeriod` when its span is known, and otherwise
+  the whole workout's.** Strength's form times no set; WatchLifts' watch times
+  most. `ExerciseSetObservation` alone says what a set with no span is stored
+  with and puts the sets of an exercise in the order done (`performedIn`). A
+  set over the whole workout says when it was done only by its `id`, so every
+  app mints an exercise's set ids to sort in set order.
+- **An exercise with no set entered is no attempt:** its `ExerciseRequest` is
+  left untouched (a hold), while the workout still completes the day.
 - **Only the latest workout is corrected or removed, and it is rewritten
   whole.** The requests the latest workout issued have had nothing lifted
   against them, so reversing it touches only what it wrote.
@@ -430,10 +435,11 @@ template rather than a special case.
   back to `active` under its id, so its earlier attempts and "failure N of
   M" count as before, and withdraws each request the workout issued.
   `SubmittedWorkout.correct` is that removal followed by
-  `PlannedWorkout.submit` with the corrected reps, as one write: the
-  `Procedure` keeps its id, start and end; a set whose reps changed becomes
-  `corrected` and one left alone stays as it is; a set no longer entered is
-  withdrawn (sets are positional, so those after it move up one); a request
+  `PlannedWorkout.submit` with the corrected sets, as one write: the
+  `Procedure` keeps its id, start and end; a set whose reps or period changed
+  becomes `corrected`, and one left alone stays as it is; when a set is no
+  longer entered those after it move up one, each with its own span, and the
+  last id is withdrawn (ids are positional); a set added has no span; a request
   still issued keeps its id, rewritten at the corrected load with the same
   `authoredOn`; and one no longer issued is withdrawn. Nothing on a resource
   says it was corrected beyond those statuses and the server's version
@@ -501,8 +507,8 @@ template rather than a special case.
   (`Observation.ACTIVITY_CATEGORY`, as the Physical Activity IG files
   exercise) with the exercise name as `code.text` so a generic viewer can
   label it, `basedOn` its `ServiceRequest`, `partOf` its workout's
-  `Procedure`, `effectivePeriod` the set's span (the workout's, as
-  `PlannedWorkout.submit` writes it) and `valueInteger` the reps.
+  `Procedure`, `effectivePeriod` the set's span (the workout's when
+  the set's isn't known) and `valueInteger` the reps.
   An exercise parameter concept carries its value in an
   `ExerciseParameterValue` extension — `valueQuantity` for a load, `valueInteger` for a count.
 - **Instants are UTC.** Every `performedPeriod` and `effectivePeriod` bound

@@ -5,6 +5,7 @@ import {
   Data,
   type DateTime,
   Either,
+  Equivalence,
   Option,
   type ParseResult,
   pipe,
@@ -249,15 +250,42 @@ type IdToMint =
   | { readonly resourceType: 'Observation'; readonly exerciseId: string; readonly setIndex: number }
   | { readonly resourceType: 'ServiceRequest'; readonly exerciseId: string }
 
+/** One set as the lifter performed it. */
+interface PerformedSet {
+  /** The reps completed; a non-negative integer. */
+  readonly reps: number
+  /** When it started and ended, within the workout; `None` when that isn't known. */
+  readonly span: Option.Option<ExerciseSetObservation.Span>
+}
+
+/** Whether two sets have the same reps and the same span. */
+const performedSetEquivalence: Equivalence.Equivalence<PerformedSet> = Equivalence.struct({
+  reps: Equivalence.number,
+  span: Option.getEquivalence(ExerciseSetObservation.spanEquivalence),
+})
+
+/** Whether two exercises' sets are the same, in the same order. */
+const performedSetsEquivalence: Equivalence.Equivalence<readonly PerformedSet[]> =
+  Arr.getEquivalence(performedSetEquivalence)
+
+/** The sets entered for each exercise, by exercise id, in the order performed. */
+type SetsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly PerformedSet[]>
+
 /** Reps per set entered for each exercise, by exercise id, in the order performed. */
 type SetRepsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly number[]>
 
+/** The sets of `setRepsByExerciseId`, entered with no word of when each was done. */
+const untimedSetsOf = (setRepsByExerciseId: SetRepsByExerciseId): SetsByExerciseId =>
+  EffectRecord.map(setRepsByExerciseId, (setReps) =>
+    setReps.map((reps) => ({ reps, span: Option.none() }))
+  )
+
 /**
- * {@link submit} was given reps for exercises the planned workout does not
- * run, listing every one of them — reps that would otherwise be dropped.
+ * {@link submit} was given sets of exercises the planned workout does not
+ * run, listing every one of them — sets that would otherwise be dropped.
  */
 class ExerciseNotInPlannedWorkout extends Data.TaggedError('ExerciseNotInPlannedWorkout')<{
-  /** The ids of every exercise reps were entered for that the day does not run. */
+  /** The ids of every exercise sets were entered for that the day does not run. */
   readonly exerciseIds: Arr.NonEmptyReadonlyArray<string>
   /** The label of the day planned. */
   readonly dayLabel: string
@@ -296,16 +324,14 @@ interface Submitted {
 const submitExercise = ({
   plannedWorkoutExercise,
   workoutProcedure,
-  start,
   end,
-  setRepsByExerciseId,
+  setsByExerciseId,
   mintId,
 }: {
   readonly plannedWorkoutExercise: PlannedWorkoutExercise
   readonly workoutProcedure: WorkoutProcedure.Type
-  readonly start: DateTime.Utc
   readonly end: DateTime.Utc
-  readonly setRepsByExerciseId: SetRepsByExerciseId
+  readonly setsByExerciseId: SetsByExerciseId
   readonly mintId: (idToMint: IdToMint) => string
 }): Either.Either<
   {
@@ -316,19 +342,18 @@ const submitExercise = ({
 > => {
   const { exerciseRequest, trainingPlanDefinitionExercise, attempts } = plannedWorkoutExercise
   const exerciseId = exerciseIdOf(plannedWorkoutExercise)
-  const setReps = Option.getOrElse(
-    EffectRecord.get(setRepsByExerciseId, exerciseId),
-    (): readonly number[] => []
+  const performedSets = Option.getOrElse(
+    EffectRecord.get(setsByExerciseId, exerciseId),
+    (): readonly PerformedSet[] => []
   )
   return pipe(
     Either.all(
-      setReps.map((reps, setIndex) =>
+      performedSets.map(({ reps, span }, setIndex) =>
         ExerciseSetObservation.make({
           observationId: mintId({ resourceType: 'Observation', exerciseId, setIndex }),
           exerciseRequest,
           workoutProcedure,
-          start,
-          end,
+          span,
           reps,
         })
       )
@@ -372,23 +397,24 @@ const submitExercise = ({
  * exercise's `ExerciseRequest` progressed over its attempts and this one.
  *
  * @param submission - The planned workout; the lifter as `subject`; when the
- *   workout started and ended; the reps of each set entered, by exercise id;
- *   and `mintId`, which names the id of each resource written (see
- *   {@link IdToMint}) — return the same id for the same resource on a retry,
- *   so writing again overwrites rather than duplicates
+ *   workout started and ended; each set entered, by exercise id; and `mintId`,
+ *   which names the id of each resource written (see {@link IdToMint}) — return
+ *   the same id for the same resource on a retry, so writing again overwrites
+ *   rather than duplicates
  * @returns What to write; {@link ExerciseNotInPlannedWorkout} listing every
- *   exercise reps were entered for that the day does not run; or a
- *   `ParseError` when `end` is before `start`, a set's reps are not a
- *   non-negative integer, or a load is in a unit its rule does not move. A
- *   planned workout {@link make} did not make may also be refused as
+ *   exercise sets were entered for that the day does not run; or a `ParseError`
+ *   when `end` is before `start`, a set's span ends before it starts, its reps
+ *   are not a non-negative integer, or a load is in a unit its rule does not
+ *   move. A planned workout {@link make} did not make may also be refused as
  *   `WorkoutProcedure.make` refuses one.
  *
  * @remarks
- * Sets are not timed one by one: each set's `effectivePeriod` is the
- * workout's span, `start` to `end`, so sets of one workout tie on start and
- * `ExerciseSetObservation.sortByStart` orders them by `id`. Mint the
- * `Observation` ids of an exercise so they sort in `setIndex` order (a
- * zero-padded index), or a later read judges its sets in another order.
+ * A set with a span has it as its `effectivePeriod`, and one without has the
+ * workout's, `start` to `end`. Mint the `Observation` ids of an exercise so
+ * they sort in `setIndex` order (a zero-padded index): they are all that says
+ * where a set without a span was done
+ * (`ExerciseSetObservation.performedIn`), so a later read would else judge the
+ * sets in another order.
  *
  * An exercise with no set entered is no attempt at it: its `ExerciseRequest`
  * is left untouched, a hold with nothing written, whatever its earlier
@@ -400,14 +426,14 @@ const submit = ({
   subject,
   start,
   end,
-  setRepsByExerciseId,
+  setsByExerciseId,
   mintId,
 }: {
   readonly plannedWorkout: PlannedWorkout
   readonly subject: IdentifierAndReference.ReferenceType
   readonly start: DateTime.Utc
   readonly end: DateTime.Utc
-  readonly setRepsByExerciseId: SetRepsByExerciseId
+  readonly setsByExerciseId: SetsByExerciseId
   readonly mintId: (idToMint: IdToMint) => string
 }): Either.Either<
   Submitted,
@@ -419,7 +445,7 @@ const submit = ({
   const { trainingPlanDefinition, trainingPlanDefinitionDay, plannedWorkoutExercises } =
     plannedWorkout
   const plannedExerciseIds = plannedWorkoutExercises.map(exerciseIdOf)
-  const strayExerciseIds = Object.keys(setRepsByExerciseId).filter(
+  const strayExerciseIds = Object.keys(setsByExerciseId).filter(
     (exerciseId) => !plannedExerciseIds.includes(exerciseId)
   )
   if (Arr.isNonEmptyReadonlyArray(strayExerciseIds))
@@ -448,9 +474,8 @@ const submit = ({
             submitExercise({
               plannedWorkoutExercise,
               workoutProcedure,
-              start,
               end,
-              setRepsByExerciseId,
+              setsByExerciseId,
               mintId,
             })
           )
@@ -492,8 +517,11 @@ export {
   failuresBeforeDeloadOf,
   deloadStandingOf,
   make,
+  performedSetEquivalence,
+  performedSetsEquivalence,
   resourcesToWriteOf,
   submit,
+  untimedSetsOf,
 }
 export type {
   DeloadStanding,
@@ -501,6 +529,8 @@ export type {
   IdToMint,
   PlannedWorkout as Type,
   PlannedWorkoutExercise as Exercise,
+  PerformedSet,
   SetRepsByExerciseId,
+  SetsByExerciseId,
   Submitted,
 }

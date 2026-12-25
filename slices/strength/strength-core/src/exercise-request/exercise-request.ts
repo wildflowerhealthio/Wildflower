@@ -553,13 +553,13 @@ const forExercise = (
 
 /**
  * One attempt at an `ExerciseRequest`'s load: a completed `WorkoutProcedure`
- * and the sets in it logged against that `ExerciseRequest`, earliest first —
+ * and the sets in it logged against that `ExerciseRequest`, in the order done —
  * what {@link isMetBy} judges.
  */
 interface Attempt {
   /** The completed workout. */
   readonly workoutProcedure: WorkoutProcedure.Type
-  /** The sets of the exercise performed in it, earliest first. */
+  /** The sets of the exercise performed in it, as `ExerciseSetObservation.performedIn` orders them. */
   readonly exerciseSetObservations: Arr.NonEmptyReadonlyArray<ExerciseSetObservation.Type>
 }
 
@@ -583,22 +583,16 @@ const attemptsAt = (
     readonly workoutProcedures: readonly WorkoutProcedure.Type[]
     readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
   }
-): readonly Attempt[] => {
-  const ownExerciseSetObservations = performed.exerciseSetObservations.filter(
-    (exerciseSetObservation) =>
-      ExerciseSetObservation.serviceRequestIdOf(exerciseSetObservation) === exerciseRequest.id
-  )
-  return WorkoutProcedure.completedByStart(performed.workoutProcedures)
+): readonly Attempt[] =>
+  WorkoutProcedure.completedByStart(performed.workoutProcedures)
     .filter((workoutProcedure) =>
       WorkoutProcedure.serviceRequestIdsOf(workoutProcedure).includes(exerciseRequest.id)
     )
     .flatMap((workoutProcedure) =>
       Arr.match(
-        ExerciseSetObservation.sortByStart(
-          ownExerciseSetObservations.filter(
-            (exerciseSetObservation) =>
-              ExerciseSetObservation.procedureIdOf(exerciseSetObservation) === workoutProcedure.id
-          )
+        ExerciseSetObservation.performedIn(
+          { workoutProcedure, serviceRequestId: exerciseRequest.id },
+          performed.exerciseSetObservations
         ),
         {
           onEmpty: () => [],
@@ -608,7 +602,6 @@ const attemptsAt = (
         }
       )
     )
-}
 
 /**
  * Whether an attempt met the `ExerciseRequest`: at least its sets performed,

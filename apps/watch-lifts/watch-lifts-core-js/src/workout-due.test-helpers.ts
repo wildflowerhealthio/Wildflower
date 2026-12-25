@@ -74,7 +74,7 @@ const afterWorkoutDue = (
       subject: SUBJECT,
       start,
       end: DateTime.addDuration(start, '1 hour'),
-      setRepsByExerciseId: {},
+      setsByExerciseId: {},
       mintId: (idToMint) => `${idToMint.resourceType}-${patient.patientId}-${index}`,
     })
   )

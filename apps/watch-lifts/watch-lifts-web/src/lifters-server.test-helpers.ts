@@ -347,7 +347,7 @@ const seedLifterDueDayB = (liftersOn: LiftersServer, lifter: SeededLifter): void
       subject: subjectOf(lifter),
       start,
       end: DateTime.addDuration(start, '1 hour'),
-      setRepsByExerciseId: {},
+      setsByExerciseId: {},
       mintId: (idToMint) => `${idToMint.resourceType}-${lifter.patientId}-0`,
     })
   )

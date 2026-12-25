@@ -74,6 +74,26 @@ const exerciseIdOf = (submittedWorkoutExercise: SubmittedWorkoutExercise): strin
   )
 
 /**
+ * The sets the record holds of each exercise of the workout, by exercise id:
+ * what {@link correct} takes to change nothing.
+ */
+const performedSetsByExerciseIdOf = ({
+  workoutProcedure,
+  submittedWorkoutExercises,
+}: SubmittedWorkout): PlannedWorkout.SetsByExerciseId =>
+  Object.fromEntries(
+    submittedWorkoutExercises.map((submittedWorkoutExercise) => [
+      exerciseIdOf(submittedWorkoutExercise),
+      submittedWorkoutExercise.exerciseSetObservations.map(
+        (exerciseSetObservation): PlannedWorkout.PerformedSet => ({
+          reps: ExerciseSetObservation.repsOf(exerciseSetObservation),
+          span: ExerciseSetObservation.spanIn(workoutProcedure, exerciseSetObservation),
+        })
+      ),
+    ])
+  )
+
+/**
  * The decision the workout made at the exercise, read off the record: a hold
  * when it issued no next `ExerciseRequest`, else an increment when the next
  * load is the heavier and a deload when it is not.
@@ -156,10 +176,6 @@ const latest = (record: {
     workoutProcedure: WorkoutProcedure.Type
   ): Either.Either<SubmittedWorkout, Mismatch> => {
     const otherWorkoutProcedures = workoutProcedures.filter(({ id }) => id !== workoutProcedure.id)
-    const exerciseSetObservationsOfWorkout = record.exerciseSetObservations.filter(
-      (exerciseSetObservation) =>
-        ExerciseSetObservation.procedureIdOf(exerciseSetObservation) === workoutProcedure.id
-    )
     const submittedWorkoutExerciseOf = (
       serviceRequestId: string
     ): Either.Either<SubmittedWorkoutExercise, Mismatch> =>
@@ -182,12 +198,9 @@ const latest = (record: {
             workoutProcedures: otherWorkoutProcedures,
             exerciseSetObservations: record.exerciseSetObservations,
           }),
-          exerciseSetObservations: ExerciseSetObservation.sortByStart(
-            exerciseSetObservationsOfWorkout.filter(
-              (exerciseSetObservation) =>
-                ExerciseSetObservation.serviceRequestIdOf(exerciseSetObservation) ===
-                serviceRequestId
-            )
+          exerciseSetObservations: ExerciseSetObservation.performedIn(
+            { workoutProcedure, serviceRequestId },
+            record.exerciseSetObservations
           ),
           nextExerciseRequests: exerciseRequests.filter((candidate) =>
             ExerciseRequest.replacedServiceRequestIdsOf(candidate).includes(serviceRequestId)
@@ -530,17 +543,19 @@ const removedResourcesOf = (removed: Removed): readonly FhirResourceWithId[] => 
 type IdToMint = Exclude<PlannedWorkout.IdToMint, { readonly resourceType: 'Procedure' }>
 
 /**
- * Everything correcting a submitted workout's reps writes. Written as one
+ * Everything correcting a submitted workout's sets writes. Written as one
  * FHIR `transaction`, so it lands whole or not at all.
  */
 interface Corrected {
   /**
    * The workout as corrected: what `PlannedWorkout.submit` returns for the
-   * corrected reps over {@link plannedWorkoutBefore}, under the ids the
+   * corrected sets over {@link plannedWorkoutBefore}, under the ids the
    * workout was written with and its own start and end. The workout's
-   * `Procedure`, a set whose reps did not change and a next
+   * `Procedure`, a set whose reps and period did not change and a next
    * `ExerciseRequest` still issued at the same load are the resources the
-   * record holds; a set whose reps changed is `corrected`.
+   * record holds; a set whose reps or period changed is `corrected`. Sets are
+   * positional, so when some are left out those after them move up, each
+   * taking its own span with it to an earlier id.
    */
   readonly submitted: PlannedWorkout.Submitted
   /** Each set the workout recorded that the correction leaves not done, `entered-in-error`. */
@@ -553,8 +568,9 @@ interface Corrected {
 
 /**
  * The set as the correction leaves it: the recorded set at its place in the
- * exercise when the reps are the ones recorded, that set `corrected` when
- * they are not, and the newly made set when the workout recorded none there.
+ * exercise when its reps and period are the ones recorded, that set
+ * `corrected` when they are not, and the newly made set when the workout
+ * recorded none there.
  */
 const correctedExerciseSetObservationOf = (
   recordedExerciseSetObservations: readonly ExerciseSetObservation.Type[],
@@ -567,14 +583,19 @@ const correctedExerciseSetObservationOf = (
     ),
     Option.match({
       onNone: () => Either.right(madeExerciseSetObservation),
-      onSome: (recordedExerciseSetObservation) =>
-        ExerciseSetObservation.repsOf(recordedExerciseSetObservation) ===
-        ExerciseSetObservation.repsOf(madeExerciseSetObservation)
+      onSome: (recordedExerciseSetObservation) => {
+        const reps = ExerciseSetObservation.repsOf(madeExerciseSetObservation)
+        const period = ExerciseSetObservation.periodOf(madeExerciseSetObservation)
+        const isAsRecorded =
+          ExerciseSetObservation.repsOf(recordedExerciseSetObservation) === reps &&
+          ExerciseSetObservation.spanEquivalence(
+            ExerciseSetObservation.periodOf(recordedExerciseSetObservation),
+            period
+          )
+        return isAsRecorded
           ? Either.right(recordedExerciseSetObservation)
-          : ExerciseSetObservation.correctReps(
-              recordedExerciseSetObservation,
-              ExerciseSetObservation.repsOf(madeExerciseSetObservation)
-            ),
+          : ExerciseSetObservation.correct(recordedExerciseSetObservation, { reps, period })
+      },
     })
   )
 
@@ -603,16 +624,17 @@ const progressKeepingRecorded = (
       }
 
 /**
- * The submitted workout with its reps corrected, and each decision that
+ * The submitted workout with its sets corrected, and each decision that
  * followed made again from the corrected sets.
  *
- * @param correction - The submitted workout; the lifter's workouts; the
- *   corrected reps of each set, by exercise id, as `PlannedWorkout.submit`
- *   takes them; and `mintId` for what the workout did not write (see
- *   {@link IdToMint}), which names a set past those recorded so that it sorts
- *   after them
+ * @param correction - The submitted workout; the lifter's workouts; the sets
+ *   as corrected, by exercise id, as `PlannedWorkout.submit` takes them, each
+ *   recorded one with the span the record holds of it
+ *   ({@link performedSetsByExerciseIdOf}); and `mintId` for what the workout did
+ *   not write (see {@link IdToMint}), which names a set past those recorded so
+ *   that it sorts after them
  * @returns What to write; the refusals of {@link remove}; or what
- *   `PlannedWorkout.submit` refuses the corrected reps with
+ *   `PlannedWorkout.submit` refuses the corrected sets with
  *
  * @remarks
  * Defined as {@link remove} then `PlannedWorkout.submit` over
@@ -622,7 +644,7 @@ const progressKeepingRecorded = (
  * decision still issues keeps its id, at the corrected load, `authoredOn` the
  * workout's end as before.
  *
- * Correcting to the reps already recorded returns every resource as the
+ * Correcting to the sets already recorded returns every resource as the
  * record holds it, while `submittedWorkout.trainingPlanDefinition` still
  * runs each exercise by the rule the workout was decided under. Every
  * decision is made again by the rule as the training plan definition has it
@@ -634,7 +656,7 @@ const progressKeepingRecorded = (
 const correct = (correction: {
   readonly submittedWorkout: SubmittedWorkout
   readonly workoutProcedures: readonly WorkoutProcedure.Type[]
-  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  readonly setsByExerciseId: PlannedWorkout.SetsByExerciseId
   readonly mintId: (idToMint: IdToMint) => string
 }): Either.Either<
   Corrected,
@@ -679,7 +701,7 @@ const correct = (correction: {
       end: Option.getOrElse(WorkoutProcedure.endOf(workoutProcedure), () =>
         WorkoutProcedure.startOf(workoutProcedure)
       ),
-      setRepsByExerciseId: correction.setRepsByExerciseId,
+      setsByExerciseId: correction.setsByExerciseId,
       mintId: (idToMint) =>
         idToMint.resourceType === 'Procedure'
           ? workoutProcedure.id
@@ -752,6 +774,7 @@ export {
   exerciseIdOf,
   latest,
   LatestWorkoutNotReadWhole,
+  performedSetsByExerciseIdOf,
   plannedWorkoutBefore,
   remove,
   removedResourcesOf,

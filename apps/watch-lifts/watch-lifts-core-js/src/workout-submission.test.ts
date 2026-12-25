@@ -1,6 +1,7 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   type ExerciseRequest,
+  ExerciseSetObservation,
   PlannedWorkout,
   SubmittedWorkout,
 } from '@wildflowerhealthio/strength-core'
@@ -96,11 +97,13 @@ describe('submit', () => {
               subject: SUBJECT,
               start: DateTime.unsafeMake(STARTED_AT * 1000),
               end: DateTime.unsafeMake((STARTED_AT + 3600) * 1000),
-              setRepsByExerciseId: Object.fromEntries(
-                RUTHS_SESSION.exercises.map(({ exerciseId }, exerciseIndex) => [
-                  exerciseId,
-                  setRepsByExerciseIndex[exerciseIndex] ?? [],
-                ])
+              setsByExerciseId: PlannedWorkout.untimedSetsOf(
+                Object.fromEntries(
+                  RUTHS_SESSION.exercises.map(({ exerciseId }, exerciseIndex) => [
+                    exerciseId,
+                    setRepsByExerciseIndex[exerciseIndex] ?? [],
+                  ])
+                )
               ),
               mintId,
             })
@@ -212,6 +215,109 @@ describe('submit', () => {
     ])
   })
 
+  /** The start and end of each set written of `waiting`, in the order done, in seconds after the workout started. */
+  const spansWritten = (waiting: FinishedWorkout.Waiting): readonly (readonly number[])[] =>
+    made(submitOn(waiting, Option.some(RUTHS_TRAINING))).exerciseSetObservations.map(
+      (exerciseSetObservation) =>
+        [
+          ExerciseSetObservation.startOf(exerciseSetObservation),
+          ExerciseSetObservation.endOf(exerciseSetObservation),
+        ].map((instant) => DateTime.toEpochMillis(instant) / 1000 - STARTED_AT)
+    )
+
+  const WHOLE_WORKOUT = [0, 3600]
+
+  it('should write a set over the seconds it took up to its entry, and one whose time is not known over the whole workout', () => {
+    expect(
+      spansWritten(
+        waitingOf(RUTHS_SESSION, {
+          setRepsByExerciseIndex: [[5, 5, 5], [5]],
+          setTimesByExerciseIndex: [
+            [
+              { enteredAt: STARTED_AT + 60, tookSeconds: 40 },
+              { enteredAt: STARTED_AT + 300, tookSeconds: null },
+              null,
+            ],
+            [{ enteredAt: STARTED_AT + 3600, tookSeconds: 255 }],
+          ],
+        })
+      )
+    ).toEqual([[20, 60], WHOLE_WORKOUT, WHOLE_WORKOUT, [3345, 3600]])
+  })
+
+  // Sets a build kept before a clock set back made their time not known: each
+  // is entered after the one before, so what it took can reach back past the
+  // start.
+  it('should make up no time for a set the times put outside the workout, and write it all the same', () => {
+    expect(
+      spansWritten(
+        waitingOf(RUTHS_SESSION, {
+          setRepsByExerciseIndex: [[5, 5, 5, 5]],
+          setTimesByExerciseIndex: [
+            [
+              { enteredAt: STARTED_AT + 30, tookSeconds: 31 },
+              { enteredAt: STARTED_AT + 40, tookSeconds: 40 },
+              { enteredAt: STARTED_AT + 3600, tookSeconds: 40 },
+              { enteredAt: STARTED_AT + 3601, tookSeconds: 40 },
+            ],
+          ],
+        })
+      )
+    ).toEqual([WHOLE_WORKOUT, [0, 40], [3560, 3600], WHOLE_WORKOUT])
+  })
+
+  it('should write every set within the workout whatever its time, each exercise read back in the order done', () => {
+    const setsArb = fc.array(
+      fc.record({
+        reps: fc.integer({ min: 0, max: Session.MAX_REPS }),
+        // From a second after the entry before, as the watch enters them.
+        secondsLater: fc.integer({ min: 1, max: 600 }),
+        tookSeconds: fc.option(fc.integer({ min: 1, max: 255 })),
+      }),
+      { maxLength: 5 }
+    )
+    fc.assert(
+      fc.property(fc.tuple(setsArb, setsArb, setsArb), (setsByExerciseIndex) => {
+        // Arrange
+        let enteredAt = STARTED_AT
+        const timesByExerciseIndex = setsByExerciseIndex.map((sets) =>
+          sets.map(({ secondsLater, tookSeconds }) => {
+            enteredAt += secondsLater
+            return { enteredAt, tookSeconds }
+          })
+        )
+        const waiting = waitingOf(RUTHS_SESSION, {
+          endedAt: enteredAt,
+          setRepsByExerciseIndex: setsByExerciseIndex.map((sets) => sets.map(({ reps }) => reps)),
+          setTimesByExerciseIndex: timesByExerciseIndex,
+        })
+
+        // Act
+        const { workoutProcedure, exerciseSetObservations } = made(
+          submitOn(waiting, Option.some(RUTHS_TRAINING))
+        )
+
+        // Assert
+        for (const [start = NaN, end = NaN] of spansWritten(waiting)) {
+          expect(start).toBeGreaterThanOrEqual(0)
+          expect(end).toBeLessThanOrEqual(enteredAt - STARTED_AT)
+        }
+        expect(
+          RUTHS_SESSION.exercises.map(({ planned }) =>
+            ExerciseSetObservation.performedIn(
+              {
+                workoutProcedure,
+                serviceRequestId: planned[0]?.exerciseRequestId ?? '',
+              },
+              exerciseSetObservations.toReversed()
+            ).map(ExerciseSetObservation.repsOf)
+          )
+        ).toEqual(waiting.finishedWorkout.setRepsByExerciseIndex)
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+
   it('should refuse a record that has no program any more', () => {
     expect(submitOn(waitingOf(RUTHS_SESSION), Option.none())).toStrictEqual(
       Either.left(WorkoutSubmission.Refusal.NoProgramOnServer())
@@ -318,11 +424,11 @@ describe('a workout written from the watch, in Strength', () => {
       SubmittedWorkout.correct({
         submittedWorkout,
         workoutProcedures: record.workoutProcedures,
-        setRepsByExerciseId: {
+        setsByExerciseId: PlannedWorkout.untimedSetsOf({
           squat: [5, 5, 5, 5, 4],
           'bench-press': [5, 5, 5, 5, 5],
           'barbell-row': [5, 5, 5, 5, 5],
-        },
+        }),
         mintId: (idToMint) => {
           throw new Error(`nothing new to name: ${JSON.stringify(idToMint)}`)
         },

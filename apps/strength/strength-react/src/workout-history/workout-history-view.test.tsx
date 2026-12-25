@@ -16,6 +16,7 @@ import {
   progressionCaseArb,
   someOrFail,
   startedLifterRecord,
+  withSetsTimed,
 } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -89,6 +90,20 @@ describe('WorkoutHistoryView', () => {
     expect(badgeOf('Bench Press')).toBe('Success: Met')
     expect(rowOf('Barbell Row').textContent).toContain('No sets logged')
     expect(badgeOf('Barbell Row')).toBe('Skipped')
+  })
+
+  it('should show the reps per set in the order done when only some sets were timed', () => {
+    const lifterRecord = withSetsTimed(
+      afterWorkout({
+        lifterRecord: strongLifts,
+        setRepsByExerciseId: { squat: [5, 6, 7, 4, 3] },
+      }),
+      [true, false, true, true, false]
+    )
+
+    render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
+
+    expect(rowOf('Squat').textContent).toContain('45 lb · 5×5 · 5/6/7/4/3')
   })
 
   it('should keep showing an earlier workout at the load it was done at once that load is changed by hand', () => {

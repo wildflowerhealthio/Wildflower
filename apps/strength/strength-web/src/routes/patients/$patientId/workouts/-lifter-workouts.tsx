@@ -191,34 +191,34 @@ const ChangeableWorkouts = ({
     )
     if (submittedWorkout !== openCorrection.value.submittedWorkout)
       setOpenCorrection(Option.some({ ...openCorrection.value, submittedWorkout }))
-    const correctionOfReps = (
-      setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId,
+    const correctionOfSets = (
+      setsByExerciseId: PlannedWorkout.SetsByExerciseId,
       shown: Option.Option<CorrectionShown>
     ): Extract<WorkoutChange, { readonly kind: 'correction' }> => ({
       kind: 'correction',
       procedureId,
       trainingPlanDefinitionUrl,
-      setRepsByExerciseId,
+      setsByExerciseId,
       mintId,
       shown,
     })
     return (
       <WorkoutCorrectionView
         submittedWorkout={submittedWorkout}
-        correct={(setRepsByExerciseId) =>
+        correct={(setsByExerciseId) =>
           Either.mapLeft(
-            correctionOf(correctionOfReps(setRepsByExerciseId, Option.none()), recordRead),
+            correctionOf(correctionOfSets(setsByExerciseId, Option.none()), recordRead),
             (refusal) => new Error(sentenceOf(refusal, recordRead))
           )
         }
-        saveCorrection={({ setRepsByExerciseId, recordedSetRepsByExerciseId }) => {
+        saveCorrection={({ setsByExerciseId, recordedSetsByExerciseId }) => {
           changeWrite.mutate(
-            correctionOfReps(
-              setRepsByExerciseId,
+            correctionOfSets(
+              setsByExerciseId,
               // What the lifter saw: these recorded sets, and decisions by this program's rules.
               Option.some({
                 trainingPlanDefinition: submittedWorkout.trainingPlanDefinition,
-                recordedSetRepsByExerciseId,
+                recordedSetsByExerciseId,
               })
             ),
             {
