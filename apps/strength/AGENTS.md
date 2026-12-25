@@ -103,6 +103,14 @@ template rather than a special case.
     `ExerciseSetObservation` per set, and each `ExerciseRequest.Progress`.
   - `StrongLifts5x5` — the template: `trainingPlanDefinition(planDefinitionId)`,
     `EXERCISES` and `STARTING_LOADS`.
+  - `BarLoading` — the plates for each side of a bar to reach a `Load`,
+    derived and never stored: `make` takes the `AvailablePlates`, the bar
+    and the load (the total, bar included) and returns `LoadBelowBar`,
+    `BarOnly`, or `PlatesPerSide` — one side's plates, heaviest first, and
+    the remainder per side they cannot make — refusing a bar or load in
+    another unit than the plates. Greedy, heaviest first, in exact decimals.
+    `AvailablePlates` is the plates on hand (`make`, `COMMON` per unit) and
+    `COMMON_BAR` the 45 lb and 20 kg bars.
   - `ExerciseParameter` (`Code`, the exercise parameter codes) and
     `StrengthFeature` (the `strength-training` feature `CODE`, its `concept`,
     and the `TOKEN` that searches for lifting resources).

@@ -17,7 +17,8 @@
  * `PlannedWorkout.submit` turns the reps entered into the completed workout,
  * its sets and each `ExerciseRequest`'s progression. {@link StrongLifts5x5}
  * is a template; {@link ExerciseParameter} and {@link StrengthFeature} hold
- * the lifting codes.
+ * the lifting codes. {@link BarLoading} says which plates load a bar to a
+ * load.
  *
  * Each concept is a namespace: a `Schema` narrowing the decoded `fhir-r4`
  * type, the `Type` it decodes to, a `make` that builds one, and getters for
@@ -26,6 +27,7 @@
  *
  * @packageDocumentation
  */
+export { BarLoading } from './bar-loading/index.ts'
 export { ExerciseConcept } from './exercise/index.ts'
 export { ExerciseRequest } from './exercise-request/index.ts'
 export { ExerciseSetObservation } from './exercise-set-observation/index.ts'
