@@ -39,7 +39,8 @@ typedef struct {
 #define SESSION_MAX_LOAD_HALVES 1999
 
 // What one lifter is asked for at one exercise: sets x reps at a load.
-// sets is 0 when the lifter's planned workout lacks the exercise.
+// sets is 0 when the lifter's planned workout lacks the exercise; otherwise
+// reps is at least 1.
 typedef struct {
   Load load;
   uint8_t sets;

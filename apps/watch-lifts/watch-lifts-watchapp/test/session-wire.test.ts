@@ -36,6 +36,17 @@ let sizes: {
   readonly unitKilogram: number
 }
 
+/** Where session-wire.h lays each part of the message, read from the driver in beforeAll. */
+let layout: {
+  readonly exerciseSize: number
+  readonly offsetOfUnit: number
+  readonly offsetOfBar: number
+  readonly offsetOfLifterCount: number
+  readonly offsetOfExerciseCount: number
+  readonly offsetOfLifterNames: number
+  readonly offsetOfExercises: number
+}
+
 beforeAll(() => {
   driver = buildHostCDriver({
     name: 'watch-lifts-session-wire',
@@ -58,6 +69,13 @@ beforeAll(() => {
     inboxSize = 0,
     unitPound = -1,
     unitKilogram = -1,
+    exerciseSize = 0,
+    offsetOfUnit = 0,
+    offsetOfBar = 0,
+    offsetOfLifterCount = 0,
+    offsetOfExerciseCount = 0,
+    offsetOfLifterNames = 0,
+    offsetOfExercises = 0,
   ] = driver.run('sizes').split(' ').map(Number)
   sizes = {
     wireSize,
@@ -73,6 +91,15 @@ beforeAll(() => {
     inboxSize,
     unitPound,
     unitKilogram,
+  }
+  layout = {
+    exerciseSize,
+    offsetOfUnit,
+    offsetOfBar,
+    offsetOfLifterCount,
+    offsetOfExerciseCount,
+    offsetOfLifterNames,
+    offsetOfExercises,
   }
 })
 
@@ -117,17 +144,9 @@ const withBytesAt = (
   changed: ReadonlyArray<number>
 ): ReadonlyArray<number> => bytes.map((byte, index) => changed[index - offset] ?? byte)
 
-// The layout's offsets, from session-wire.h.
-const OFFSET_UNIT = 9
-const OFFSET_BAR = 10
-const OFFSET_LIFTER_COUNT = 12
-const OFFSET_EXERCISE_COUNT = 13
-const OFFSET_LIFTER_NAMES = 14
-const OFFSET_EXERCISES = 38
-const EXERCISE_BYTES = 28
-/** Where lifter's load, sets and reps at exercise start. */
+/** Where lifter's load, sets and reps at exercise start: after the exercise's name. */
 const offsetOfPlanned = (exercise: number, lifter: number): number =>
-  OFFSET_EXERCISES + exercise * EXERCISE_BYTES + 20 + 4 * lifter
+  layout.offsetOfExercises + exercise * layout.exerciseSize + sizes.exerciseNameSize + 4 * lifter
 
 const RUTH_AND_CHLOE: Session.Type = {
   id: '0123456789abcdef',
@@ -258,19 +277,19 @@ describe('session_wire_decode', () => {
   it('should reject a unit that is neither pounds nor kilograms', () => {
     fc.assert(
       fc.property(sessionArbitrary, fc.integer({ min: 2, max: 255 }), (session, unit) => {
-        expect(decode(withBytesAt(bytesOf(session), OFFSET_UNIT, [unit]))).toBe(REJECTED)
+        expect(decode(withBytesAt(bytesOf(session), layout.offsetOfUnit, [unit]))).toBe(REJECTED)
       }),
       { numRuns: numRunsFor({ base: 30 }) }
     )
   })
 
   it.each([
-    ['no lifter', OFFSET_LIFTER_COUNT, 0],
-    ['a lifter too many', OFFSET_LIFTER_COUNT, Session.MAX_LIFTERS + 1],
-    ['no exercise', OFFSET_EXERCISE_COUNT, 0],
-    ['an exercise too many', OFFSET_EXERCISE_COUNT, Session.MAX_EXERCISES + 1],
-  ])('should reject %s', (_, offset, count) => {
-    expect(decode(withBytesAt(bytesOf(RUTH_AND_CHLOE), offset, [count]))).toBe(REJECTED)
+    ['no lifter', 'offsetOfLifterCount', 0],
+    ['a lifter too many', 'offsetOfLifterCount', Session.MAX_LIFTERS + 1],
+    ['no exercise', 'offsetOfExerciseCount', 0],
+    ['an exercise too many', 'offsetOfExerciseCount', Session.MAX_EXERCISES + 1],
+  ] as const)('should reject %s', (_, countAt, count) => {
+    expect(decode(withBytesAt(bytesOf(RUTH_AND_CHLOE), layout[countAt], [count]))).toBe(REJECTED)
   })
 
   it('should reject any count past its cap', () => {
@@ -278,13 +297,13 @@ describe('session_wire_decode', () => {
       fc.property(
         sessionArbitrary,
         fc.constantFrom(
-          [OFFSET_LIFTER_COUNT, Session.MAX_LIFTERS] as const,
-          [OFFSET_EXERCISE_COUNT, Session.MAX_EXERCISES] as const
+          ['offsetOfLifterCount', Session.MAX_LIFTERS] as const,
+          ['offsetOfExerciseCount', Session.MAX_EXERCISES] as const
         ),
         fc.nat({ max: 255 }),
-        (session, [offset, cap], count) => {
+        (session, [countAt, cap], count) => {
           fc.pre(count > cap)
-          expect(decode(withBytesAt(bytesOf(session), offset, [count]))).toBe(REJECTED)
+          expect(decode(withBytesAt(bytesOf(session), layout[countAt], [count]))).toBe(REJECTED)
         }
       ),
       { numRuns: numRunsFor({ base: 30 }) }
@@ -297,7 +316,7 @@ describe('session_wire_decode', () => {
     fc.assert(
       fc.property(sessionArbitrary, overMaxLoadArbitrary, (session, halves) => {
         expect(
-          decode(withBytesAt(bytesOf(session), OFFSET_BAR, [halves & 0xff, halves >> 8]))
+          decode(withBytesAt(bytesOf(session), layout.offsetOfBar, [halves & 0xff, halves >> 8]))
         ).toBe(REJECTED)
       }),
       { numRuns: numRunsFor({ base: 30 }) }
@@ -334,14 +353,36 @@ describe('session_wire_decode', () => {
   it("should reject a lifter's name with no NUL", () => {
     const name = Array.from({ length: sizes.lifterNameSize }, () => 0x41)
     expect(
-      decode(withBytesAt(bytesOf(RUTH_AND_CHLOE), OFFSET_LIFTER_NAMES + sizes.lifterNameSize, name))
+      decode(
+        withBytesAt(
+          bytesOf(RUTH_AND_CHLOE),
+          layout.offsetOfLifterNames + sizes.lifterNameSize,
+          name
+        )
+      )
     ).toBe(REJECTED)
+  })
+
+  // Session.make sends sets of 1 to 99 reps.
+  it('should reject sets of no reps', () => {
+    fc.assert(
+      fc.property(sessionArbitrary, fc.nat(), fc.nat(), (session, exerciseSeed, lifterSeed) => {
+        const exercise = exerciseSeed % session.exercises.length
+        const lifter = lifterSeed % session.lifters.length
+        fc.pre(session.exercises[exercise]?.planned[lifter] != null)
+        const noReps = withBytesAt(bytesOf(session), offsetOfPlanned(exercise, lifter) + 3, [0])
+        expect(decode(noReps)).toBe(REJECTED)
+      }),
+      { numRuns: numRunsFor({ base: 30 }) }
+    )
   })
 
   it("should reject an exercise's name with no NUL", () => {
     const name = Array.from({ length: sizes.exerciseNameSize }, () => 0x41)
     expect(
-      decode(withBytesAt(bytesOf(RUTH_AND_CHLOE), OFFSET_EXERCISES + EXERCISE_BYTES, name))
+      decode(
+        withBytesAt(bytesOf(RUTH_AND_CHLOE), layout.offsetOfExercises + layout.exerciseSize, name)
+      )
     ).toBe(REJECTED)
   })
 
@@ -397,11 +438,11 @@ describe('session_wire_encode', () => {
       exercises: [{ exerciseId: 'x', name: 'Squat', planned: [{ load: 60, sets: 5, reps: 5 }] }],
     }
     const clean = bytesOf(session)
-    const afterNul = [OFFSET_LIFTER_NAMES + 5, OFFSET_EXERCISES + 6]
+    const afterNul = [layout.offsetOfLifterNames + 5, layout.offsetOfExercises + 6]
     const pastCounts = [
-      OFFSET_LIFTER_NAMES + sizes.lifterNameSize,
+      layout.offsetOfLifterNames + sizes.lifterNameSize,
       offsetOfPlanned(0, 1),
-      OFFSET_EXERCISES + EXERCISE_BYTES,
+      layout.offsetOfExercises + layout.exerciseSize,
     ]
     const dirty = [...afterNul, ...pastCounts].reduce<ReadonlyArray<number>>(
       (bytes, offset) => withBytesAt(bytes, offset, [0x41, 0x42, 0x43]),

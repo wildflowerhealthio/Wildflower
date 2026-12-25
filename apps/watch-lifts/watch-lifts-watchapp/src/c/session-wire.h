@@ -23,6 +23,19 @@
 // Session.toWatchMessage. Kept free of pebble.h so the host tests build it.
 #define SESSION_WIRE_VERSION 1
 #define SESSION_WIRE_EXERCISE_SIZE (SESSION_EXERCISE_NAME_SIZE + 4 * SESSION_MAX_LIFTERS)
+
+// Where each part of the layout above starts.
+enum {
+  SessionWireOffsetVersion = 0,
+  SessionWireOffsetId = 1,
+  SessionWireOffsetUnit = SessionWireOffsetId + SESSION_ID_SIZE,
+  SessionWireOffsetBar = SessionWireOffsetUnit + 1,
+  SessionWireOffsetLifterCount = SessionWireOffsetBar + 2,
+  SessionWireOffsetExerciseCount = SessionWireOffsetLifterCount + 1,
+  SessionWireOffsetLifterNames = SessionWireOffsetExerciseCount + 1,
+  SessionWireOffsetExercises = SessionWireOffsetLifterNames +
+    SESSION_MAX_LIFTERS * SESSION_LIFTER_NAME_SIZE,
+};
 #define SESSION_WIRE_SIZE \
   (14 + SESSION_MAX_LIFTERS * SESSION_LIFTER_NAME_SIZE + \
    SESSION_MAX_EXERCISES * SESSION_WIRE_EXERCISE_SIZE)
@@ -35,8 +48,8 @@
 // Decodes length bytes into out, with every slot past the counts zeroed
 // whatever the bytes hold there. Returns false, leaving out as it was, for
 // another length or version, a LoadUnit that is neither, a count, load, sets
-// or reps past its cap, no lifter or no exercise, a name with no NUL, or an
-// exercise no lifter has sets at.
+// or reps past its cap, sets of no reps, no lifter or no exercise, a name
+// with no NUL, or an exercise no lifter has sets at.
 bool session_wire_decode(const uint8_t *bytes, size_t length, Session *out);
 
 // Writes session as the bytes session_wire_decode reads it back from: what

@@ -19,7 +19,7 @@
 
 static void prv_sizes(void) {
   printf(
-    "%d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+    "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
     (int)SESSION_WIRE_SIZE,
     SESSION_WIRE_VERSION,
     SESSION_MAX_LIFTERS,
@@ -32,7 +32,14 @@ static void prv_sizes(void) {
     SESSION_MAX_LOAD_HALVES,
     (int)SESSION_WIRE_INBOX_SIZE,
     LoadUnitPound,
-    LoadUnitKilogram
+    LoadUnitKilogram,
+    (int)SESSION_WIRE_EXERCISE_SIZE,
+    SessionWireOffsetUnit,
+    SessionWireOffsetBar,
+    SessionWireOffsetLifterCount,
+    SessionWireOffsetExerciseCount,
+    SessionWireOffsetLifterNames,
+    SessionWireOffsetExercises
   );
 }
 
