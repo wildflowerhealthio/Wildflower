@@ -3,9 +3,9 @@ import type { DateTime } from 'effect'
 import type * as FinishedWorkout from './finished-workout.ts'
 
 /**
- * SKETCH (`apps/watch-lifts/docs/Watch Session Sketch.md`): declarations only,
- * exported from no entry yet. Final names. For the settings page (#1905),
- * not the ES5 `pkjs` entry.
+ * SKETCH (`apps/watch-lifts/docs/Watch Session Explanation.md`): declarations
+ * only, exported from no entry yet. Final names. For the settings page
+ * (#1905), not the ES5 `pkjs` entry.
  *
  * A waiting finished workout as the inputs of Strength's
  * `PlannedWorkout.submit`.
@@ -36,8 +36,10 @@ interface WorkoutSubmission {
    * The same id for the same resource on every write: the session's id, the
    * lifter's index, then the resource's place, as
    * `wl-<sessionId>-<lifterIndex>` for the `Procedure`, with
-   * `-<exerciseId>-<setIndex, two digits>` for an `Observation` and
-   * `-<exerciseId>-next` for a `ServiceRequest`.
+   * `-<exerciseIndex>-<setIndex, two digits>` for an `Observation` and
+   * `-<exerciseIndex>-next` for a `ServiceRequest`. The exercise is named by
+   * its index in the session, as on the wire, never by its id, a slug of any
+   * length: the longest id is 28 characters, within FHIR's 64.
    */
   readonly mintId: (idToMint: IdToMint) => string
 }

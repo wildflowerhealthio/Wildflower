@@ -6,7 +6,7 @@
 #include "session.h"
 #include "workouts.h"
 
-// SKETCH (docs/Watch Session Sketch.md): declarations only; nothing defines
+// SKETCH (docs/Watch Session Explanation.md): declarations only; nothing defines
 // them yet.
 //
 // The rest rule: how long the lifter whose turn it is should have rested, and
@@ -29,12 +29,14 @@ typedef struct {
   uint16_t length_seconds;
 } Rest;
 
-// Returns false when no turn is left, or the lifter whose turn it is has
-// entered no set yet.
+// Returns false unless workouts are under way, when no turn is left, or when
+// the lifter whose turn it is has entered no set yet.
 bool rest_before_turn(const Session *session, const Workouts *workouts, Rest *rest);
 
 // When the watch vibrates: once, at since + length_seconds, while the turn is
-// still that lifter's. Returns false when there is no rest, or the rest was
+// still that lifter's. Read afresh after every change to the workouts, which
+// is when the wakeup is cancelled and scheduled again (state.h). Returns false
+// when there is no rest, or the rest was
 // already over when the turn came (the latest entry was after it): the press
 // that passed the turn is signal enough.
 bool rest_vibration_at(const Session *session, const Workouts *workouts, uint32_t *at);

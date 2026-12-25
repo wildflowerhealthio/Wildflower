@@ -6,7 +6,7 @@
 
 #include "session.h"
 
-// SKETCH (docs/Watch Session Sketch.md): declarations only; nothing defines
+// SKETCH (docs/Watch Session Explanation.md): declarations only; nothing defines
 // them yet. Takes the place of weights-wire.h.
 //
 // The session as the phone sends it, in the Session message key's byte array,

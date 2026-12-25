@@ -1,6 +1,8 @@
-# Watch Session Sketch
+# Watch Session Explanation
 
-A model sketch for the watch track of #1899: #1900 (the session), #1901 (sets on the wrist), #1902 (rest) and #1903 (the finished workout). Nothing here is built, and the first PR that builds a part deletes that part from this file. The declarations are at their real paths, marked `SKETCH`; they compile and nothing defines them.
+How a workout is planned on the phone, entered on the wrist and handed back: the model behind the watch track of #1899, in #1900 (the session), #1901 (sets on the wrist), #1902 (rest) and #1903 (the finished workout).
+
+**This is a proposal.** Nothing here is built. It is written as the thing itself so it can be corrected before it is, and the questions at the end are open. The declarations are at their real paths, marked `SKETCH`; they compile and nothing defines them. Each PR that builds a part makes that part true or rewrites it.
 
 | Read                                                                                                                           | For                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -30,7 +32,9 @@ The watch stores only what was entered: for each lifter, at each exercise, the r
 | rest               | How long since the lifter whose turn it is entered their own last set, against how long it should be                                                    | A countdown, or a state the watch is in                                        |
 | finished workout   | One lifter's workout once Finish is pressed, on its way to the phone                                                                                    | Written to the record: the page does that                                      |
 
-**Ids stay on the phone.** The page mints an id for each session. The watch names lifters and exercises by their index in the session and sends back the session's id, the lifter's index and the reps by exercise index. The phone kept the session, and reads the exercise ids from it. The page needs more than exercise ids to write a workout (the Patient, and the `ExerciseRequest` each exercise was performed against), far more than fits a 256-byte message, so the phone has to remember the session anyway; the indexes then cost nothing. Each finished workout is kept beside its own session, so a later session never takes its ids away.
+**Ids stay on the phone.** The page mints an id for each session. The watch names lifters and exercises by their index in the session and sends back the session's id, the lifter's index and the reps by exercise index. The phone reads the exercise ids from the session it kept. The page needs more than exercise ids to write a workout (the Patient, and the `ExerciseRequest` each exercise was performed against), far more than fits a 256-byte message, so the phone has to remember the session anyway; the indexes then cost nothing. The ids the page mints for what it writes use the same indexes, so they stay short whatever an exercise is called.
+
+**The phone keeps every session it has sent** (`Session.Sent`), by id, not only the latest. The page saving a second session while the first is still on the watch loses nothing: the first's workouts find their session when they arrive. A session is forgotten when a workout of a later one arrives, since the watch holds one session at a time and has moved on. Each workout then waits with its own copy of its session until the page has written it.
 
 **Messages.** The manifest's `messageKeys` become these three, and `Weights` goes.
 
@@ -38,7 +42,7 @@ The watch stores only what was entered: for each lifter, at each exercise, the r
 | ------------------------- | ------------- | ----- | --------------------------------------------------------------------------------- |
 | `Session`                 | phone → watch | 206   | The page saves, and whenever the watchapp starts                                  |
 | `FinishedWorkout`         | watch → phone | 72    | Once per lifter on Finish, one at a time, and again at every start until answered |
-| `FinishedWorkoutReceived` | phone → watch | 9     | Once the workout is in the phone's `localStorage`                                 |
+| `FinishedWorkoutReceived` | phone → watch | 9     | Once the workout is in the phone's `localStorage`, or was already written         |
 
 Caps: 2 lifters, 6 exercises, 8 sets, 99 reps, loads to 999.5 in halves, names of 11 and 19 bytes. The inbox opens at 214 bytes, over AppMessage's guaranteed 124, as FHIR Sync for Pebble's 256 is.
 
@@ -257,7 +261,7 @@ No button but Back does anything, except **Select, held** while waiting: "Discar
 
 **Rest.** A lifter's rest runs from their own last set, at whichever exercise; the other lifter's set is part of it. Rested enough is 3 minutes after a set that reached its reps and 5 minutes after one that fell short. The watch vibrates once, at that moment, if the turn is that lifter's. A turn that arrives with the rest already over gets no vibration: someone has just pressed Select. Nothing vibrates before the first set.
 
-**Leaving the app.** Every entry is persisted as it is made, the changed lifter's workout only. Reopening, or the watch restarting, shows the same turn with the rest still counting. A rest vibration at least 30 seconds ahead (Pebble's floor for a wakeup) is also a wakeup: it reopens the app on the exercise and vibrates. Nearer than that, it comes only if the app is open. The next entry cancels it.
+**Leaving the app.** Every entry is persisted as it is made, the changed lifter's workout only. Reopening, or the watch restarting, shows the same turn with the rest still counting. A rest vibration at least 30 seconds ahead (Pebble's floor for a wakeup) is also a wakeup: it reopens the app on the exercise and vibrates. Nearer than that, it comes only if the app is open. Every change to the workouts cancels it and schedules the one now due, if any: a set entered, a sit-out, an entry taken back. Finishing, a time-out or a discard leaves none.
 
 **A session arriving.** The phone sends its session whenever the watchapp starts, so most arrivals are the session already held, and change nothing. Another session:
 
@@ -265,20 +269,30 @@ No button but Back does anything, except **Select, held** while waiting: "Discar
 - while workouts are under way, changes nothing, and the watch asks: "New session from the phone. Keep entering this one?", Select to keep, Select held to discard the workouts and take the new session;
 - while finished workouts wait for the phone, changes nothing; the phone sends it again once it has confirmed them.
 
-**Finishing.** Each workout runs from the Start press to the last set entered, whenever Finish is pressed. A lifter with no set entered has no workout: nothing is sent or written for them. Finish with no set entered by anyone goes back to "Session received".
+**Finishing.** Each workout runs from the Start press to the last set entered, whenever Finish is pressed. A lifter with no set entered has no workout: nothing is sent or written for them. Finish with no set entered by anyone goes back to "Session received". Twelve hours after Start, workouts still under way finish themselves the same way, ending at the last set entered: a set is never entered the next day against yesterday's start, and every set's time fits the two bytes it is stored in.
 
-**Until the phone confirms.** The watch keeps the session and both workouts. It sends each unconfirmed workout at Finish and at every start, and marks one confirmed only on the phone's `FinishedWorkoutReceived`, which the phone sends after the workout is in `localStorage`. A workout sent twice replaces the phone's copy. The watch goes on holding the session, as "sent", until another replaces it, so the same session sent again is never mistaken for a new one. The phone stops sending a session once it holds a finished workout from it. The phone forgets a workout only when the page has written it (#1905).
+**Until the phone confirms.** The watch keeps the session and both workouts. It sends each unconfirmed workout at Finish and at every start, and marks one confirmed only on the phone's `FinishedWorkoutReceived`. The watch goes on holding the session, as "sent", until another replaces it, so the same session sent again is never mistaken for a new one.
 
-**One unit, one bar.** A session has one load unit and one bar weight. The page refuses to make a session of a pound lifter and a kilogram lifter. Below the bar's weight a load's line reads "less than the bar" in place of a per-side number.
+**What the phone does with a workout** (`FinishedWorkout.receive`):
+
+- Its session is one the phone sent: the workout is kept, in place of any earlier copy, and the phone answers once it is in `localStorage`.
+- The page has already written it (the answer was lost, and the watch sent it again): the phone answers and keeps nothing. It remembers what was written for as long as it remembers the session.
+- The phone has no such session (its storage was cleared): it does not answer. The watch keeps the workout and says "waiting"; "Discard these workouts" is the way out.
+
+The phone forgets a waiting workout only when the page has written it (#1905).
+
+**One unit, one bar.** A session has one load unit and one bar weight. `Session.make` takes every load with its own unit and refuses, by name, a bar and loads not all in one unit, and a load that is not a multiple of 0.5 (61.25 kg): the page says which, and nothing is rounded or converted. Below the bar's weight a load's line reads "less than the bar" in place of a per-side number.
 
 ## Questions
 
-Each is open; the sketch takes the recommended side so there is something to read.
+Each is open; the text above takes the recommended side so there is something to read.
 
 1. **One list of exercises for the session, or one per lifter?** #1900 says per lifter. Recommended: one list, with what each lifter is asked for at each exercise, because the watch has to know which sets share the bar. The page builds it (`Session.make`: the first lifter's order, then anything only the second has). It costs the case of two lifters doing the same exercises in different orders, which one bar rules out anyway.
 2. **Who fixes the finished workout's id?** #1903 says the watch, when the workout starts. Recommended: the page, as the session's id; a workout's id is that and the lifter's index. The watch then needs no random numbers, and one session can only ever be written once, however often it is sent or restarted. It costs redoing a session after it is finished: the page has to send it again as a new one.
 3. **Is taking back the latest entry enough correction?** #1901 says a set entered by mistake can be corrected. Recommended: take back only, repeatable. It covers the double press and the wrong count noticed at once. It costs the wrong count noticed three sets later: take those sets back and enter them again, or fix it afterwards in Strength (#1909). The alternative is a grid of every set with a cursor, a second way to enter a set.
-4. **Exercises strictly in the session's order?** Recommended for the first version: yes. It costs the day the squat rack is taken: the watch has no way to do the bench first and come back. The alternative is a "switch to" row in the menu and one stored value, the exercise chosen, which gives up "nothing but the sets is stored".
+4. **Exercises strictly in the session's order?** Two views.
+   - The sketch as drawn: yes, for the first version. Nothing but the sets is stored, and the turn is read from them. It costs the day the squat rack is taken: the watch has no way to do the bench first and come back.
+   - The lead's view: a "Switch to" row in the menu from the first version. A taken squat rack is ordinary, and without the row the watch is unusable that day. It costs one stored value, the exercise chosen: the turn rule then starts from it and falls back to the session's order when it is done.
 5. **Rest: these lengths, this one signal, no switch?** Recommended: 3 and 5 minutes, compiled in; one vibration; no setting to turn it off. The watch can't tell StrongLifts' easy set (90 seconds) from a hard one, so it has no 90-second signal, only the count. It costs a buzz nobody wanted when two lifters trade sets faster than 3 minutes each, which the count already shows. A setting would be a first row in the menu.
 6. **A new session while workouts are under way: ask, or just take it?** Recommended: ask on the wrist, as above. Taking it is simpler, and a mis-tap on the phone page then discards half a workout.
 

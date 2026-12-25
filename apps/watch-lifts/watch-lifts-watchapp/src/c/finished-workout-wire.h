@@ -7,7 +7,7 @@
 #include "session.h"
 #include "workouts.h"
 
-// SKETCH (docs/Watch Session Sketch.md): declarations only; nothing defines
+// SKETCH (docs/Watch Session Explanation.md): declarations only; nothing defines
 // them yet.
 //
 // One lifter's finished workout as the watch sends it to the phone, in the

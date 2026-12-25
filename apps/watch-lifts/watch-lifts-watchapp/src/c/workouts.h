@@ -5,7 +5,7 @@
 
 #include "session.h"
 
-// SKETCH (docs/Watch Session Sketch.md): declarations only; nothing defines
+// SKETCH (docs/Watch Session Explanation.md): declarations only; nothing defines
 // them yet.
 //
 // The workouts of a session's lifters as they are entered on the wrist: for
@@ -13,11 +13,17 @@
 // exercise and which set are read from the sets entered and never stored, so
 // taking an entry back needs no bookkeeping. No pebble.h and no clock of its
 // own: the caller passes now, in seconds since the epoch, and the host tests
-// drive it (test/workouts.test.ts).
+// will drive it (test/workouts.test.ts).
+
+// How long workouts stay under way: 12 hours from the start. Past it nothing
+// is entered (workouts_timed_out), so no entry is ever stamped with a time it
+// was not made at, and the workout's end and the rest stay true.
+#define WORKOUTS_MAX_SECONDS (12 * 60 * 60)
 
 // One set as entered: its reps, and when.
 typedef struct {
-  // Seconds after the workouts started, held at 65535 past that.
+  // Seconds after the workouts started: at most WORKOUTS_MAX_SECONDS, so it
+  // always fits.
   uint16_t entered_after_seconds;
   uint8_t reps;
 } EnteredSet;
@@ -106,7 +112,8 @@ bool workouts_turn(const Session *session, const Workouts *workouts, Turn *turn)
 bool workouts_turn_after(const Session *session, const Workouts *workouts, Turn *turn);
 
 // Enters the current turn's set at reps, which may be 0 and is at most the
-// reps asked for. Only while WorkoutsUnderway with a turn left.
+// reps asked for. Only while WorkoutsUnderway with a turn left and not
+// workouts_timed_out.
 void workouts_enter_set(const Session *session, Workouts *workouts, uint8_t reps, uint32_t now);
 
 // lifter sits out the current turn's exercise from here on.
@@ -120,6 +127,11 @@ bool workouts_last_entry(const Session *session, const Workouts *workouts, Entry
 // Takes workouts_last_entry back, as if it had not been entered: the turn
 // returns to where it was. Only while WorkoutsUnderway.
 void workouts_take_back_last_entry(const Session *session, Workouts *workouts);
+
+// Whether workouts are under way and now is more than WORKOUTS_MAX_SECONDS
+// after started_at. The watch then finishes them (workouts_finish) before
+// anything else, at start and at any press.
+bool workouts_timed_out(const Workouts *workouts, uint32_t now);
 
 // WorkoutsUnderway to WorkoutsFinished, whatever sets are left. With no set
 // entered by anyone there is nothing to keep, and it goes back to

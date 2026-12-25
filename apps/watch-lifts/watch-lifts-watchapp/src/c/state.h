@@ -24,7 +24,7 @@ void state_load(void);
 // Replaces s_weights with weights and persists them.
 void state_set_weights(const int weights[PEOPLE_COUNT][EXERCISE_COUNT]);
 
-// SKETCH (docs/Watch Session Sketch.md): what this header holds once the
+// SKETCH (docs/Watch Session Explanation.md): what this header holds once the
 // session takes the weights' place. Declarations only; nothing defines them
 // yet, and everything above goes.
 
@@ -45,8 +45,8 @@ enum {
   // for the second. Written for the one lifter an entry changes.
   PersistKeyWorkoutOfFirstLifter = 4,
   PersistKeyWorkoutOfSecondLifter = 5,
-  // The WakeupId of the rest vibration scheduled, so the next entry, or the
-  // next run, can cancel it.
+  // The WakeupId of the rest vibration scheduled, so any change to the
+  // workouts, in this run or the next, can cancel it.
   PersistKeyRestWakeup = 6,
 };
 
@@ -74,10 +74,14 @@ typedef enum {
 
 SessionArrival state_session_arrived(const Session *session);
 
-// Takes session whatever is held, discarding workouts under way or waiting.
+// Takes session whatever is held, discarding workouts under way or waiting,
+// and with them the rest wakeup.
 void state_replace_session(const Session *session);
 
-// Persists s_workouts after an entry by lifter, or a change of phase.
+// After any change to s_workouts (a set entered, a sit-out, an entry taken
+// back, start, finish, a time-out, a discard): persists what changed, lifter's
+// Workout and the progress, then cancels the rest wakeup and schedules the
+// one rest_vibration_at now gives, if any.
 void state_workouts_changed(uint8_t lifter);
 
 // Marks lifter's finished workout as kept by the phone, and persists it.
