@@ -59,6 +59,9 @@ describe('WorkoutCorrectionView', () => {
     expect(screen.queryByRole('button', { current: 'step' })).toBeNull()
     // The loads are those the workout was lifted at: none is the lifter's to change here.
     expect(screen.queryByRole('button', { name: /weight/i })).toBeNull()
+    // Nor is there a bar to load: the deadlift's 95 lb would be 25 a side on Today.
+    expect(screen.getByText('95 lb')).toBeDefined()
+    expect(screen.queryByText(/a side|empty bar|warm-up/i)).toBeNull()
     expect(decisionRowOf('Squat').textContent).toContain('45 lb · 5/5/5/4/3')
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
     expect(screen.getByText(/Tap a set to change its reps/)).toBeDefined()

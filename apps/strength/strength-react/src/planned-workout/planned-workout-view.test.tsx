@@ -342,6 +342,77 @@ describe('PlannedWorkoutView', () => {
     )
   })
 
+  it('should show the plates for each side, and the warm-up closed until opened, neither counted as a set', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    render(
+      <PlannedWorkoutView
+        {...plannedWorkoutProps({ plannedWorkout: plannedWorkoutOf(squatAt(135)), onSubmit })}
+      />
+    )
+    expect(exerciseCard('Squat').textContent).toContain('135 lb · 5×545 a side')
+    expect(warmUp('Squat')).toHaveProperty('open', false)
+
+    // Act
+    await user.click(screen.getByLabelText('Squat warm-up'))
+
+    // Assert: read, with nothing to tap and nothing entered.
+    expect(warmUp('Squat')).toHaveProperty('open', true)
+    expect(warmUpLines('Squat')).toEqual([
+      '45 lb × 5 empty bar',
+      '45 lb × 5 empty bar',
+      '80 lb × 5 10+5+2.5 a side',
+      '95 lb × 3 25 a side',
+      '115 lb × 2 35 a side',
+    ])
+    expect(within(warmUp('Squat')).queryAllByRole('button')).toEqual([])
+    expect(submitButton()).toHaveProperty('disabled', true)
+
+    // Act: only the work sets are asked about.
+    await tapSets('Squat', 5)
+    await user.click(submitButton())
+    expect(
+      within(screen.getByRole('dialog', { name: 'Finish Workout?' })).getByRole('paragraph')
+        .textContent
+    ).toBe('10 sets not entered. Finish the workout anyway?')
+  })
+
+  it('should offer no warm-up near the bar or for the deadlift', () => {
+    const lifterRecord = afterWorkout({ lifterRecord: squatAt(135), setRepsByExerciseId: {} })
+
+    render(
+      <PlannedWorkoutView
+        {...plannedWorkoutProps({ plannedWorkout: plannedWorkoutOf(lifterRecord) })}
+      />
+    )
+
+    expect(screen.queryAllByLabelText(/ warm-up$/).map((summary) => summary.ariaLabel)).toEqual([
+      'Squat warm-up',
+    ])
+    expect(exerciseCard('Overhead Press').textContent).toContain('45 lb · 5×5empty bar')
+    expect(exerciseCard('Deadlift').textContent).toContain('95 lb · 1×525 a side')
+  })
+
+  it('should follow a changed weight with the plates and an open warm-up', async () => {
+    const user = userEvent.setup()
+    const props = plannedWorkoutProps({ plannedWorkout: plannedWorkoutOf(squatAt(135)) })
+    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    await user.click(screen.getByLabelText('Squat warm-up'))
+
+    rerender(<PlannedWorkoutView {...props} plannedWorkout={plannedWorkoutOf(squatAt(65))} />)
+
+    expect(exerciseCard('Squat').textContent).toContain('65 lb · 5×510 a side')
+    expect(warmUp('Squat')).toHaveProperty('open', true)
+    expect(warmUpLines('Squat')).toEqual([
+      '45 lb × 5 empty bar',
+      '45 lb × 5 empty bar',
+      '50 lb × 5 2.5 a side',
+      '55 lb × 3 5 a side',
+      '60 lb × 2 5+2.5 a side',
+    ])
+  })
+
   it('should say how far a lift is from a deload once it has failed at its load', () => {
     const lifterRecord = afterWorkout({
       lifterRecord: afterWorkout({
@@ -969,6 +1040,21 @@ const exerciseCard = (exerciseName: string): HTMLElement => {
   if (card === null) throw new Error(`no card for ${exerciseName}`)
   return card
 }
+
+/** StrongLifts' first workout with the squat's weight changed to `value` lb. */
+const squatAt = (value: number): typeof strongLifts =>
+  afterLoadChange({ lifterRecord: strongLifts, exerciseId: 'squat', value })
+
+/** The named exercise's warm-up disclosure. */
+const warmUp = (exerciseName: string): HTMLElement => {
+  const disclosure = screen.getByLabelText(`${exerciseName} warm-up`).closest('details')
+  if (disclosure === null) throw new Error(`no warm-up for ${exerciseName}`)
+  return disclosure
+}
+
+/** The named exercise's warm-up sets as read, lightest first. */
+const warmUpLines = (exerciseName: string): readonly (string | null)[] =>
+  Array.from(warmUp(exerciseName).querySelectorAll('li'), (set) => set.textContent)
 
 /** The set buttons' group of the named exercise. */
 const setGroup = (exerciseName: string): HTMLElement =>
