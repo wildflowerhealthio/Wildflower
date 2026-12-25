@@ -1,0 +1,18 @@
+.waiting-workout-article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.waiting-workout-article__exercises {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.waiting-workout-article__exercises th,
+.waiting-workout-article__exercises td {
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  text-align: left;
+  vertical-align: top;
+}

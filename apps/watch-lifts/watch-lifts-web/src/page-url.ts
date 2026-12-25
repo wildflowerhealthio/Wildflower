@@ -1,8 +1,12 @@
 import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
-import { LiftSettings, PhoneSettings } from '@wildflowerhealthio/watch-lifts-core-js'
+import {
+  FinishedWorkout,
+  LiftSettings,
+  PhoneSettings,
+} from '@wildflowerhealthio/watch-lifts-core-js'
 import { Either } from 'effect'
 
-/** What the page is opened with: the names and weights to start from and where to hand them back. */
+/** What the page is opened with: the names and weights to start from, the finished workouts to write, and where to hand back to. */
 interface PageInputs {
   /**
    * The settings in the `PhoneSettings.PARAM` query parameter, with the
@@ -10,6 +14,12 @@ interface PageInputs {
    * when it is missing or not the settings.
    */
   readonly settings: LiftSettings.Type
+  /**
+   * The finished workouts waiting on the phone, from the
+   * `PhoneSettings.WAITING_PARAM` parameter of the fragment; none when it is
+   * missing.
+   */
+  readonly waitingWorkouts: FinishedWorkout.DecodedWaiting
   /** The Pebble phone app's `return_to`, or why the page will not hand off to it. */
   readonly returnTarget: Either.Either<ReturnTarget.Type, ReturnTarget.ForeignReturnTargetError>
 }
@@ -22,11 +32,16 @@ interface PageInputs {
  */
 const readPageUrl = (url: URL): PageInputs => {
   const settingsJson = url.searchParams.get(PhoneSettings.PARAM)
+  const waitingJson = new URLSearchParams(url.hash.slice(1)).get(PhoneSettings.WAITING_PARAM)
   return {
     settings:
       settingsJson === null
         ? LiftSettings.DEFAULT
         : Either.getOrElse(LiftSettings.fromJson(settingsJson), () => LiftSettings.DEFAULT),
+    waitingWorkouts:
+      waitingJson === null
+        ? { waiting: [], undecodable: [] }
+        : FinishedWorkout.decodeWaitingJson(waitingJson),
     returnTarget: ReturnTarget.decode(
       url.searchParams.get(ReturnTarget.PARAM) ?? ReturnTarget.DEFAULT
     ),

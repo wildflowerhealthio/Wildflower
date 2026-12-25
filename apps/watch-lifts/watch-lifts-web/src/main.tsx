@@ -23,6 +23,11 @@ restoreRedirectedUrl(window)
 // callback lands back here without them.
 const openedPage = openedPageStoreOver(window.sessionStorage, OPENED_AT_STORAGE_KEY)
 openedPage.rememberFrom(new URL(window.location.href))
+// The fragment held the finished workouts to write, kept above; out of the
+// address, nothing that reads or reports the page's URL sees them.
+if (window.location.hash !== '') {
+  window.history.replaceState(null, '', window.location.pathname + window.location.search)
+}
 
 // Mirror the OS colour preference onto `data-color-scheme` so tundra's dark
 // palette (keyed off that attribute, not `prefers-color-scheme`) tracks the OS.

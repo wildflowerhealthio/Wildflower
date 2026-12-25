@@ -7,7 +7,6 @@ import {
   useRunSmart,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { HumanName } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
 import { cn, pagedQueryStatusOf } from '@wildflowerhealthio/react-kitchen-sink'
 import { LoadingLine, LoadingMoreLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
 import { Session, type WorkoutDue } from '@wildflowerhealthio/watch-lifts-core-js'
@@ -92,12 +91,10 @@ const listedPatientOf = (patient: PatientResource): Option.Option<ListedPatient>
 
 /** Props for {@link LifterChoice}. */
 interface LifterChoiceProps {
-  /** Where a send hands the session back to. */
-  readonly returnTarget: ReturnTarget.Type
   /** The lifters last chosen on this device. */
   readonly chosenLifters: ChosenLiftersStore
-  /** Leaves the page for the hand-off URL. */
-  readonly navigate: (url: string) => void
+  /** Hands the session back to the phone, which sends it to the watch. */
+  readonly sendSession: (session: Session.OfRecords) => void
 }
 
 /**
@@ -117,11 +114,7 @@ interface LifterChoiceProps {
  * remembered lifters are all read or found missing, no session is shown, so
  * none is headed by one lifter of two without a word.
  */
-const LifterChoice = ({
-  returnTarget,
-  chosenLifters,
-  navigate,
-}: LifterChoiceProps): JSX.Element => {
+const LifterChoice = ({ chosenLifters, sendSession }: LifterChoiceProps): JSX.Element => {
   const runSmart = useRunSmart()
   const patientPages = useInfiniteQuery({
     queryKey: ['watch-lifts', 'patients'],
@@ -246,8 +239,7 @@ const LifterChoice = ({
       ) : (
         <SessionToSend
           patients={chosenPatients.map(({ patient }) => patient)}
-          returnTarget={returnTarget}
-          navigate={navigate}
+          sendSession={sendSession}
         />
       )}
     </>
