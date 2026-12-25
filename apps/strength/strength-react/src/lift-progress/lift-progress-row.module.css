@@ -54,20 +54,6 @@
   color: var(--color-foreground);
 }
 
-.lift-progress-row__chevron {
-  flex: 0 0 auto;
-  fill: none;
-  stroke: var(--color-neutral-5);
-  stroke-width: 1.5px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 150ms ease;
-}
-
-.lift-progress-row__chevron--expanded {
-  transform: rotate(90deg);
-}
-
 .lift-progress-row__detail {
   display: flex;
   flex-direction: column;

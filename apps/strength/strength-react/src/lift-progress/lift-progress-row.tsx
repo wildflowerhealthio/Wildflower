@@ -4,6 +4,7 @@ import { Array as Arr, type DateTime } from 'effect'
 import type { JSX } from 'react'
 import { useId, useState } from 'react'
 
+import { ExpandChevron } from '../expand-chevron.tsx'
 import { formatLoad, formatLoadChange, formatSetReps, formatUnit } from '../load-format.ts'
 import { AttemptMark } from './attempt-mark.tsx'
 import { LoadChart } from './load-chart.tsx'
@@ -103,19 +104,7 @@ const LiftProgressRow = ({
         <span className={cn('text-body-2', styles['lift-progress-row__load'])}>
           {formatLoad(LiftProgress.loadOf(Arr.lastNonEmpty(latestRun)))}
         </span>
-        <svg
-          className={cn(
-            styles['lift-progress-row__chevron'],
-            expanded ? styles['lift-progress-row__chevron--expanded'] : null
-          )}
-          width={12}
-          height={12}
-          viewBox="0 0 12 12"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <path d="M4 2 L8 6 L4 10" />
-        </svg>
+        <ExpandChevron expanded={expanded} />
       </button>
       <div id={detailId} hidden={!expanded} className={styles['lift-progress-row__detail']}>
         {unitRuns.length > 1 ? (

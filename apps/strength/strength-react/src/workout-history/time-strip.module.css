@@ -1,0 +1,69 @@
+/*
+ * TimeStrip skin — blocks on a hairline, figures above. Tokens only, so dark
+ * mode needs no rule here.
+ */
+
+.time-strip {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.time-strip__order-line {
+  stroke: var(--color-neutral-6);
+  stroke-width: 1px;
+  stroke-dasharray: 1 3;
+}
+
+.time-strip__time-line {
+  stroke: var(--color-neutral-7);
+  stroke-width: 1px;
+}
+
+.time-strip__block {
+  fill: var(--color-neutral-3);
+}
+
+.time-strip__untimed-dot {
+  fill: var(--card-color-background);
+  stroke: var(--color-neutral-5);
+  stroke-width: 1px;
+}
+
+.time-strip__reps {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: var(--font-weight-3);
+  text-anchor: middle;
+  fill: var(--color-foreground);
+}
+
+/* The number sits on the line, its halo cutting it: the gap is not to scale. */
+.time-strip__cut-rest {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-anchor: middle;
+  fill: var(--color-neutral-4);
+  paint-order: stroke;
+  stroke: var(--card-color-background);
+  stroke-width: 6px;
+}
+
+.time-strip__set--untimed .time-strip__reps {
+  font-weight: var(--font-weight-1);
+  fill: var(--color-neutral-5);
+}
+
+.time-strip__set--short .time-strip__block {
+  fill: var(--color-red-5);
+}
+
+.time-strip__set--short .time-strip__reps {
+  fill: var(--color-red-4);
+}
+
+.time-strip__set--short:not(.time-strip__set--untimed) .time-strip__reps {
+  font-weight: var(--font-weight-4);
+}
