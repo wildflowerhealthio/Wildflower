@@ -2842,6 +2842,85 @@ mod tests {
         assert!(families.is_empty(), "the Assistant's family goes with it");
     }
 
+    /// An install already at `0051` gains the client of WatchLifts' settings
+    /// page when `0052` runs: a public client returning to the page's own
+    /// origin, allowed exactly what the page asks for, with the data apps'
+    /// refresh policy. Reverting `0052` removes it, with a refresh-token
+    /// family issued to it.
+    #[test]
+    fn an_install_already_at_0051_gains_the_watch_lifts_client() {
+        use chrono::Duration;
+        use diesel::connection::SimpleConnection as _;
+
+        use crate::db::clients::clients;
+        use crate::domain::client::{Client, ClientKind, RefreshPolicy};
+
+        const WATCH_LIFTS: &str = "41525769337d543d1206bfcca47f2e99";
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0051"),
+        )
+        .expect("migrate to 0051");
+        assert!(
+            column_for_client(&mut conn, "client_id", WATCH_LIFTS).is_empty(),
+            "no migration through 0051 seeds WatchLifts"
+        );
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0052"),
+        )
+        .expect("upgrade through 0052");
+        let watch_lifts = clients::table
+            .find(WATCH_LIFTS)
+            .select(Client::as_select())
+            .first(&mut conn)
+            .expect("0052 seeds the WatchLifts client");
+        assert_eq!(watch_lifts.name, "WatchLifts");
+        assert_eq!(watch_lifts.kind, ClientKind::Public);
+        assert!(watch_lifts.secret_hash.is_none());
+        assert_eq!(
+            allowed_scopes_of(&mut conn, WATCH_LIFTS),
+            r#"["openid","fhirUser","system/Patient.rs","system/PlanDefinition.rs","system/ServiceRequest.rs","system/Procedure.rs","system/Observation.rs"]"#,
+        );
+        assert_eq!(
+            column_for_client(&mut conn, "redirect_uris", WATCH_LIFTS)[0].name,
+            r#"["https://watch-lifts.wildflowerhealth.io/"]"#,
+        );
+        assert_eq!(
+            watch_lifts.refresh_policy,
+            RefreshPolicy {
+                idle_ttl: Some(Duration::days(7)),
+                max_ttl: Some(Duration::days(30)),
+                ends_with_browser_session: false,
+            }
+        );
+
+        conn.batch_execute(&format!(
+            "INSERT INTO refresh_token_families (family_id, client_id, scopes, issued_at, expires_at) \
+             VALUES ('watch-lifts-family', '{WATCH_LIFTS}', '[]', '2026-12-01', '2026-12-31'); \
+             INSERT INTO refresh_tokens (token_hash, family_id, issued_at) \
+             VALUES ('watch-lifts-token', 'watch-lifts-family', '2026-12-01')"
+        ))
+        .expect("a family issued to WatchLifts");
+        let migration_0052 = MIGRATIONS
+            .migrations()
+            .expect("embedded migrations")
+            .into_iter()
+            .find(|migration| migration.name().version() == MigrationVersion::from("0052"))
+            .expect("0052 is embedded");
+        migration_0052.revert(&mut conn).expect("revert 0052");
+        assert!(column_for_client(&mut conn, "client_id", WATCH_LIFTS).is_empty());
+        let families: Vec<Name> =
+            diesel::sql_query("SELECT family_id AS name FROM refresh_token_families")
+                .load(&mut conn)
+                .expect("query refresh_token_families");
+        assert!(families.is_empty(), "the WatchLifts family goes with it");
+    }
+
     /// Running the migrations twice is a no-op the second time (the namespaced
     /// runner skips already-applied versions) and every expected table — plus
     /// the `grants` view — exists afterwards, so opening an existing database
