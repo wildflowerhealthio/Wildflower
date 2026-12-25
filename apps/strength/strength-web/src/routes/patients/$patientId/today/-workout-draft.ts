@@ -4,8 +4,13 @@ import { DateTime, Duration, Effect, Layer, Option, Schema } from 'effect'
 
 const isSamePlannedWorkout = Schema.equivalence(PlannedWorkoutIdentity)
 
-/** An `ExerciseRequest`'s id, which the sets entered against it are kept under. */
-const ExerciseRequestId = Schema.NonEmptyString
+/**
+ * An `ExerciseRequest`'s id, which the sets entered against it are kept
+ * under: a FHIR `id`, 1 to 64 of letters, digits, `-` and `.`. Sets under any
+ * other key are left out when a draft is read, so a key such as `__proto__`,
+ * which does not come back from storage as an ordinary key, is never relied on.
+ */
+const ExerciseRequestId = Schema.String.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,64}$/))
 
 /**
  * The sets entered of one planned workout, by the `ExerciseRequest` each was

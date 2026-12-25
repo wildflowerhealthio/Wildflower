@@ -43,7 +43,7 @@ const workoutDraftArb = fc.record({
   plannedWorkoutIdentity: plannedWorkoutIdentityArb,
   workoutEntry: fc.record({
     enteredSetRepsByExerciseRequestId: fc.dictionary(
-      fc.string({ minLength: 1 }),
+      fc.stringMatching(/^[A-Za-z0-9\-.]{1,64}$/),
       fc.array(Arbitrary.make(Schema.OptionFromNullOr(Schema.NonNegativeInt)), { maxLength: 8 }),
       { maxKeys: 4 }
     ),
@@ -293,6 +293,39 @@ describe('workout draft', () => {
     expect(resumedInTodaysShape).toEqual(Option.some(workoutEntry))
     expect(resumedEntry).toEqual(Option.none())
     expect(keptAfter).toEqual(Option.none())
+  })
+
+  it('should leave out sets kept under a key no `ExerciseRequest` id could be', () => {
+    const plannedWorkoutIdentity = plannedWorkoutIdentityOf(
+      plannedWorkoutOf(
+        startedLifterRecord({
+          trainingPlanDefinition: StrongLifts5x5.trainingPlanDefinition('plan-1'),
+          startingLoads: StrongLifts5x5.STARTING_LOADS,
+        })
+      )
+    )
+    const now = DateTime.unsafeMake('2026-09-21T17:40:00Z')
+    const keptUnderAnotherKey = JSON.stringify({
+      plannedWorkoutIdentity: Schema.encodeSync(PlannedWorkoutIdentity)(plannedWorkoutIdentity),
+      workoutEntry: {
+        enteredSetRepsByExerciseRequestId: { 'not an id': [5], 'sr-squat': [5] },
+        start: '2026-09-21T17:30:00.000Z',
+      },
+    })
+
+    const resumedEntry = runOnMemory(
+      Effect.gen(function* () {
+        const store = yield* KeyValueStore.KeyValueStore
+        yield* store.set(workoutDraftKeyOf('pat-1'), keptUnderAnotherKey)
+        return yield* readWorkoutDraft({ patientId: 'pat-1', plannedWorkoutIdentity, now })
+      }).pipe(Effect.orDie)
+    )
+
+    expect(
+      Option.map(resumedEntry, (workoutEntry) =>
+        Object.keys(workoutEntry.enteredSetRepsByExerciseRequestId)
+      )
+    ).toEqual(Option.some(['sr-squat']))
   })
 
   it('should keep one draft per lifter, and remove only that lifter’s', () => {
