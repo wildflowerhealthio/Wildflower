@@ -373,13 +373,21 @@ touches no key but a draft's. While a failed write awaits its retry the draft
 stays, as it does when the lifter cancels the ask about sets not entered.
 
 **Two tabs.** A tab on the workout another tab enters a set of shows that set
-too, from the browser's `storage` event. The query cache reads nothing again
-on its own, so a tab also reads the record again when another tab removes this
-workout's draft, or enters sets at a request this tab does not plan: a workout
-submitted there moves this tab on to the next one, a weight changed there is
-taken up, and a draft only cleared there leaves the sets here. While a
-submission from this tab is unwritten it shows the sets submitted, and another
-tab's once it is refused.
+too, from the browser's `storage` event. While a page stays open and online,
+the query cache does not read the record again by itself, so a tab reads it
+again when another tab removes this workout's draft, or enters sets at a
+request this tab does not plan: a workout submitted there moves this tab on to
+the next one, a weight changed there is taken up, and a draft only cleared
+there leaves the sets here.
+
+- Sets left overnight in an open tab are replaced when the same workout is
+  started again in another tab.
+- While a submission from this tab is unwritten, it shows and retries the
+  sets submitted, and another tab's change sets off no read. The other tab's
+  sets show once the submission is refused, or never if a write of it went
+  unanswered.
+- After a write that got no answer, submitting the workout in the other tab
+  and then again in this one writes it twice (#1967).
 
 A browser that refuses storage keeps no draft, and the page works without
 one.
