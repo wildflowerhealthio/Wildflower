@@ -27,6 +27,8 @@ interface ProgramToStart {
   readonly storesTrainingPlanDefinition: boolean
   /** The program the lifter followed when the form was saved; `None` with none followed. */
   readonly savedOver: Option.Option<TrainingPlanDefinition.Type>
+  /** Whether a start's write has been sent, so part of it may have landed. */
+  readonly writeSent: boolean
 }
 
 /** Whether two `Option`s of training plan definitions are both none, or one stored program as it stands. */
@@ -43,18 +45,23 @@ const isSameStoredProgramIfAny = Option.getEquivalence(
 
 /**
  * Whether the record's program is one the start itself leaves: the one saved
- * over, or the one started, as a partly landed start leaves it. Anything else
- * was written elsewhere since the save.
+ * over, the one started, or — once its write was sent — none, as a partly
+ * landed start leaves it when its revokes land and the requests it starts do
+ * not. Anything else was written elsewhere since the save.
  */
 const isProgramOfStart = (
   programToStart: ProgramToStart,
   currentTrainingPlanDefinition: Option.Option<TrainingPlanDefinition.Type>
 ): boolean =>
+  (programToStart.writeSent && Option.isNone(currentTrainingPlanDefinition)) ||
   isSameStoredProgramIfAny(programToStart.savedOver, currentTrainingPlanDefinition) ||
   isSameStoredProgramIfAny(
     Option.some(programToStart.trainingPlanDefinition),
     currentTrainingPlanDefinition
   )
+
+/** How a start gave way to a program changed elsewhere: before its write was sent, or after. */
+type StartOvertaken = 'beforeWrite' | 'afterWrite'
 
 /**
  * Edit the program: `TrainingPlanDefinitionEditor` over the current training
@@ -76,8 +83,10 @@ const isProgramOfStart = (
  * elsewhere since (see `TrainingPlanDefinitionEditor`). Once saved, the start
  * stays on screen while the record's program is the one saved over or the one
  * started — so a failed start's retry, its attempt fixed, writes the same
- * batch whatever of it landed — and gives way to the editor over the program
- * as it is now, saying the edit was not saved, when it is any other.
+ * batch whatever of it landed, no program at all included once its write was
+ * sent — and gives way to the editor over the program as it is now when it is
+ * any other, saying the edit was not saved, or may be partly saved once a
+ * write was sent.
  */
 const PlanEditor = ({
   session,
@@ -88,14 +97,14 @@ const PlanEditor = ({
   const writing = useStrengthWriting(session)
   const [newPlanDefinitionId] = useState(mintResourceId)
   const [programToStart, setProgramToStart] = useState<Option.Option<ProgramToStart>>(Option.none())
-  const [startOvertaken, setStartOvertaken] = useState(false)
+  const [startOvertaken, setStartOvertaken] = useState<Option.Option<StartOvertaken>>(Option.none())
 
   if (
     Option.isSome(programToStart) &&
     !isProgramOfStart(programToStart.value, currentTrainingPlanDefinition)
   ) {
     setProgramToStart(Option.none())
-    setStartOvertaken(true)
+    setStartOvertaken(Option.some(programToStart.value.writeSent ? 'afterWrite' : 'beforeWrite'))
   }
   if (Option.isSome(programToStart)) {
     return (
@@ -107,17 +116,26 @@ const PlanEditor = ({
         suggestedStartingLoads={currentLoadsOf(activeExerciseRequests)}
         activeExerciseRequests={activeExerciseRequests}
         onStarted={onStarted}
+        onWriteSent={() => {
+          setProgramToStart((started) =>
+            Option.map(started, (sent): ProgramToStart => ({ ...sent, writeSent: true }))
+          )
+        }}
       />
     )
   }
   return (
     <>
-      {startOvertaken ? (
-        <p role="alert" className="text-body-3">
-          The program was changed on another device before your edit was started, so your edit was
-          not saved. This is the program as it is now.
-        </p>
-      ) : null}
+      {startOvertaken.pipe(
+        Option.map((overtaken) => (
+          <p key="start-overtaken" role="alert" className="text-body-3">
+            {overtaken === 'afterWrite'
+              ? 'The program was changed on another device while your edit was being started, so part of your edit may be saved and part not. This is the program as it is now.'
+              : 'The program was changed on another device before your edit was started, so your edit was not saved. This is the program as it is now.'}
+          </p>
+        )),
+        Option.getOrNull
+      )}
       <TrainingPlanDefinitionEditor
         current={Option.getOrNull(currentTrainingPlanDefinition)}
         newPlanDefinitionId={newPlanDefinitionId}
@@ -138,6 +156,7 @@ const PlanEditor = ({
               ),
               storesTrainingPlanDefinition: Option.isNone(followedTrainingPlanDefinitionUnchanged),
               savedOver: currentTrainingPlanDefinition,
+              writeSent: false,
             })
           )
         }}

@@ -47,6 +47,8 @@ interface StartProgramProps {
   readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
   /** Called once the start has landed and the record has been read again. */
   readonly onStarted?: () => void
+  /** Called as a start's write is sent, its attempt fixed: from then on part of it may land. */
+  readonly onWriteSent?: () => void
 }
 
 /**
@@ -78,6 +80,7 @@ const StartProgram = ({
   suggestedStartingLoads,
   activeExerciseRequests,
   onStarted,
+  onWriteSent,
 }: StartProgramProps): JSX.Element => {
   const startWrite = useStrengthWrite(session, 'start')
   const writing = useStrengthWriting(session)
@@ -102,6 +105,7 @@ const StartProgram = ({
         onRight: (trainingPlanDefinitionChange) => {
           setStartRefusal(null)
           setStartAttempt(Option.some(attempt))
+          onWriteSent?.()
           startWrite.mutate(
             trainingPlanDefinitionChangeResources({
               unstoredTrainingPlanDefinition: storesTrainingPlanDefinition
