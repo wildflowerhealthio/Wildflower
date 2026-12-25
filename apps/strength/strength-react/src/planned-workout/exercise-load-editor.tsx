@@ -60,6 +60,11 @@ const loadFromText = ({
  * nothing and closes the editor as "Cancel" does. While the exercise has sets
  * entered, a line above the buttons says saving clears them.
  *
+ * A change whose write failed may have partly landed, so it can no longer be
+ * edited or cancelled: with an `unwrittenLoad` the field holds that load,
+ * disabled, "Cancel" is disabled, a line above the buttons says why, and
+ * "Save" hands `onSave` the same load again.
+ *
  * The editor sits inside the planned workout's form, so it is no form of its
  * own: its buttons are plain buttons, and Enter in its field saves the load
  * rather than submitting the workout.
@@ -68,6 +73,7 @@ const ExerciseLoadEditor = ({
   exerciseName,
   plannedWorkoutExercise,
   hasEnteredSets,
+  unwrittenLoad,
   disabled,
   onSave,
   onClose,
@@ -76,6 +82,8 @@ const ExerciseLoadEditor = ({
   readonly plannedWorkoutExercise: PlannedWorkout.Exercise
   /** Whether a set is entered for the exercise: saving another load clears them. */
   readonly hasEnteredSets: boolean
+  /** The load a change of the exercise's that failed to write was to; `None` with none. */
+  readonly unwrittenLoad: Option.Option<Load.Type>
   /** A write is under way: the field and both buttons are disabled. */
   readonly disabled: boolean
   /** Called with the load saved, another than the one the exercise has. */
@@ -88,9 +96,14 @@ const ExerciseLoadEditor = ({
     plannedWorkoutExercise.trainingPlanDefinitionExercise
   )
   const currentLoad = ExerciseRequest.loadOf(plannedWorkoutExercise.exerciseRequest)
-  const [text, setText] = useState(() => numberText(Load.valueOf(currentLoad)))
+  const [enteredText, setEnteredText] = useState(() => numberText(Load.valueOf(currentLoad)))
   const [saveAttempted, setSaveAttempted] = useState(false)
+  const text = pipe(
+    Option.map(unwrittenLoad, (load) => numberText(Load.valueOf(load))),
+    Option.getOrElse(() => enteredText)
+  )
   const enteredLoad = loadFromText({ progressionRule, text })
+  const fixed = Option.isSome(unwrittenLoad)
 
   const save = (): void => {
     setSaveAttempted(true)
@@ -122,13 +135,13 @@ const ExerciseLoadEditor = ({
           autoComplete="off"
           className="input-3"
           value={text}
-          disabled={disabled}
+          disabled={disabled || fixed}
           autoFocus
           onFocus={(event) => {
             event.target.select()
           }}
           onChange={(event) => {
-            setText(event.target.value)
+            setEnteredText(event.target.value)
           }}
           onKeyDown={(event) => {
             if (event.key !== 'Enter') return
@@ -147,6 +160,12 @@ const ExerciseLoadEditor = ({
         )),
         Option.getOrNull
       )}
+      {fixed ? (
+        <p className={cn('text-body-3', styles['exercise-load-editor__message'])}>
+          Part of this change may already be saved, so it can’t be edited or cancelled. Save it
+          again to finish.
+        </p>
+      ) : null}
       {hasEnteredSets ? (
         <p className={cn('text-body-3', styles['exercise-load-editor__message'])}>
           The sets entered for {exerciseName} were at {formatLoad(currentLoad)}, so saving another
@@ -157,7 +176,12 @@ const ExerciseLoadEditor = ({
         <button type="button" className="button-2 filled" disabled={disabled} onClick={save}>
           Save
         </button>
-        <button type="button" className="button-2 outline" disabled={disabled} onClick={onClose}>
+        <button
+          type="button"
+          className="button-2 outline"
+          disabled={disabled || fixed}
+          onClick={onClose}
+        >
           Cancel
         </button>
       </div>

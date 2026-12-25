@@ -169,7 +169,9 @@ const PlannedWorkoutForm = ({
     onSubmit({ setRepsByExerciseId, start: Option.getOrElse(form.value.start, () => end), end })
   }
 
-  const unwrittenLoadOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): Option.Option<Load.Type> =>
+  const unwrittenLoadOf = (
+    plannedWorkoutExercise: PlannedWorkout.Exercise
+  ): Option.Option<Load.Type> =>
     pipe(
       unwrittenLoadChange,
       Option.filter(

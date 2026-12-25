@@ -44,9 +44,12 @@ const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
  *
  * "Change weight" on an exercise opens an editor of its load in place
  * (`ExerciseLoadChange`), and its "Save" hands `onChangeLoad` the exercise
- * and the load to work at from now on. The sets entered for that exercise
- * were at the load it had, so they are cleared, and the editor says so
- * first; the sets entered for the other exercises stay.
+ * and the load to work at from now on. Sets are entered against the
+ * `ExerciseRequest` shown, so once the change is written and the exercise
+ * shows the one issued in its place, the sets entered for it at the load it
+ * had are gone — the editor says so first — and the sets entered for the
+ * other exercises stay. A change whose write failed is passed back as
+ * `unwrittenLoadChange` until it is written.
  *
  * What is entered resets when another workout is planned (see
  * {@link plannedWorkoutKeyOf}). The view keeps nothing past its unmount: a
