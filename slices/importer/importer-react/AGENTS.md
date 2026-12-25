@@ -1891,6 +1891,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   single-realm workaround; the production encode stays `new
   TextEncoder().encode(text)`). A transaction holding a write
   `failWrite` picks is refused whole, as HFS refuses it.
+- `import-again.test.ts` pins, with no page, that the same files imported
+  again write nothing: each import golden's picks (`GOLDEN_CASES` from
+  `synthetic-data-core-js/test-helpers`) imported by `importWithSuggestions`
+  onto the in-process FHIR server, then again onto what that wrote. The
+  document golden writes its `Binary` again (#1888), so its case is marked
+  as failing.
 - `rexall-external-ids.test.ts` pins, with no page, that prescriptions
   sharing one of carebook's external ids stay apart: captures
   (`rexall-captures.test-helpers.ts`) imported by `importWithSuggestions`
