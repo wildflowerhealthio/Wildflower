@@ -30,8 +30,10 @@ template rather than a special case.
     `display` the name (`idOf`, `nameOf`, and `idFromName`, the one slug rule).
   - `TrainingPlanDefinition` — a `PlanDefinition` narrowed to an `id`, a
     canonical `url`, a non-empty, trimmed `title` and a non-empty `action` of
-    days in cycle order; `exerciseOf`, `exercisesOf`, `daysOf` and `nextDay`
-    (what the "today" screen shows, from the latest completed workout). Its
+    days in cycle order; `exerciseOf`, `exercisesOf`, `daysOf`, `nextDay`
+    (what the "today" screen shows, from the latest completed workout) and
+    `isSameProgram` (two of them alike in title, days and how each exercise
+    is run, whatever their `id` and `url`). Its
     parts are sub-namespaces, so a consumer writes
     `TrainingPlanDefinition.Day.Type`:
     - `TrainingPlanDefinition.Day` — a `PlanDefinition.action` narrowed to a
@@ -68,7 +70,8 @@ template rather than a special case.
     `Load` per exercise id (`StrongLifts5x5.STARTING_LOADS` is the
     template's), refusing exercises with none, naming every one
     (`ExerciseWithoutStartingLoad`) — and `changeTrainingPlanDefinition`
-    revokes every active one and starts another. `attemptsAt`, `isMetBy`,
+    keeps each active one that already asks for the work the start would,
+    revokes the others and starts one per exercise left without. `attemptsAt`, `isMetBy`,
     `consecutiveFailures` ("failure 2 of 3"), `close` and `forExercise`
     complete it.
   - `WorkoutProcedure` — a `Procedure` performing one day of a training plan
@@ -144,7 +147,8 @@ template rather than a special case.
     rule's `startingLoadSchema`; hands back the training plan definition and
     its `ExerciseRequest.StartingLoads` for `makeForEachExercise` or
     `changeTrainingPlanDefinition`. It starts the editor's training plan
-    definitions too, with the lifter's current loads suggested.
+    definitions too, with the lifter's current loads suggested. `startFixed`
+    disables the choice and the loads alone, for the retry of a failed write.
   - `TrainingPlanDefinitionEditor` — a draft of title, days and exercise
     rows (name, sets, reps, unit and rule), made level by level through each
     `make`, every refusal shown under the field its issue path names, with a
@@ -227,7 +231,13 @@ template rather than a special case.
   lifter is working at — and each is one load: a met attempt closes it
   (`completed`) and issues the next one heavier, a deload closes it
   (`revoked`) and issues the next one lighter, and a change of program
-  revokes them all and starts the new one (`changeTrainingPlanDefinition`). Because every set logged against one is at its
+  (`changeTrainingPlanDefinition`) revokes every one but those that already
+  ask for the work it starts — the same exercise under the same training plan
+  definition url, at the same load for the same sets × reps — and issues one
+  for each exercise left without. So restarting the training plan definition
+  followed at the loads the lifter is at writes nothing, moving one lift's
+  load reissues that lift alone, and a change to another training plan
+  definition revokes them all. Because every set logged against one is at its
   load, `consecutiveFailures` is just its trailing failed attempts, and the
   next one starts with none.
 - **An exercise on several days is defined on each, identically.** A day

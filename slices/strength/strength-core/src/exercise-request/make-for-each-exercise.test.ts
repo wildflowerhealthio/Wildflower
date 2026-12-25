@@ -212,6 +212,99 @@ describe('ExerciseRequest.changeTrainingPlanDefinition', () => {
     )
   })
 
+  it('should write nothing when the training plan definition followed is restarted at the loads its ExerciseRequests are at', () => {
+    fc.assert(
+      fc.property(trainingPlanDefinitionArb, (generated) => {
+        // Arrange
+        const startingLoads = startingLoadsAtFloorOf(generated)
+        const followed = made(
+          ExerciseRequest.makeForEachExercise({
+            subject: SUBJECT,
+            trainingPlanDefinition: generated,
+            startingLoads,
+            mintServiceRequestId: serviceRequestIdAt,
+            authoredOn: AUTHORED_ON,
+          })
+        )
+
+        // Act
+        const change = made(
+          ExerciseRequest.changeTrainingPlanDefinition({
+            exerciseRequests: followed,
+            subject: SUBJECT,
+            trainingPlanDefinition: generated,
+            startingLoads,
+            mintServiceRequestId: (exerciseId) => `restart-${exerciseId}`,
+            authoredOn: AUTHORED_ON,
+          })
+        )
+
+        // Assert
+        expect(change).toEqual({ revokedExerciseRequests: [], startedExerciseRequests: [] })
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should revoke and start again only the lift whose load the restart moves', () => {
+    // Arrange
+    const started = strongLiftsStarted()
+
+    // Act — the same training plan definition, the deadlift 10 lb heavier
+    const change = made(
+      ExerciseRequest.changeTrainingPlanDefinition({
+        exerciseRequests: started,
+        subject: SUBJECT,
+        trainingPlanDefinition,
+        startingLoads: {
+          ...StrongLifts5x5.STARTING_LOADS,
+          deadlift: made(Load.make({ value: 105, unit: '[lb_av]' })),
+        },
+        mintServiceRequestId: (exerciseId) => `restart-${exerciseId}`,
+        authoredOn: AUTHORED_ON,
+      })
+    )
+
+    // Assert
+    expect(change.revokedExerciseRequests).toEqual(
+      started
+        .filter((exerciseRequest) => exerciseIdOf(exerciseRequest) === 'deadlift')
+        .map((exerciseRequest) => ({ ...exerciseRequest, status: 'revoked' }))
+    )
+    expect(
+      change.startedExerciseRequests.map((exerciseRequest) => [
+        exerciseRequest.id,
+        Load.valueOf(ExerciseRequest.loadOf(exerciseRequest)),
+      ])
+    ).toEqual([['restart-deadlift', 105]])
+  })
+
+  it('should keep one ExerciseRequest of a lift that has two alike, and revoke the other', () => {
+    // Arrange — the squat requested twice at one load
+    const started = strongLiftsStarted()
+    const squat = someOrFail(Arr.head(started))
+    const secondSquat = { ...squat, id: 'sr-squat-again' }
+
+    // Act
+    const change = made(
+      ExerciseRequest.changeTrainingPlanDefinition({
+        exerciseRequests: [...started, secondSquat],
+        subject: SUBJECT,
+        trainingPlanDefinition,
+        startingLoads: StrongLifts5x5.STARTING_LOADS,
+        mintServiceRequestId: (exerciseId) => `restart-${exerciseId}`,
+        authoredOn: AUTHORED_ON,
+      })
+    )
+
+    // Assert
+    expect(exerciseIdOf(squat)).toBe('squat')
+    expect(change).toEqual({
+      revokedExerciseRequests: [{ ...secondSquat, status: 'revoked' }],
+      startedExerciseRequests: [],
+    })
+  })
+
   it('should revoke nothing when the new training plan definition is refused', () => {
     expect(
       Either.isLeft(

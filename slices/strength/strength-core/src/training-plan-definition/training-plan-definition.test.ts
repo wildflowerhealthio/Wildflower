@@ -13,6 +13,7 @@ import {
   instantArb,
   issuePathsOf,
   made,
+  someOrFail,
   trainingPlanDefinitionArb,
   SUBJECT,
   smallTrainingPlanDefinitionArb,
@@ -219,6 +220,116 @@ describe('TrainingPlanDefinition', () => {
       ),
       { numRuns: RUNS }
     )
+  })
+})
+
+/** `trainingPlanDefinition` made again under another id, with `changes` to its title or days. */
+const madeAgain = (
+  trainingPlanDefinition: TrainingPlanDefinition.Type,
+  changes: {
+    readonly title?: string
+    readonly trainingPlanDefinitionDays?: readonly TrainingPlanDefinition.Day.Type[]
+  } = {}
+): TrainingPlanDefinition.Type =>
+  made(
+    TrainingPlanDefinition.make({
+      planDefinitionId: 'plan-made-again',
+      title: trainingPlanDefinition.title,
+      trainingPlanDefinitionDays: TrainingPlanDefinition.daysOf(trainingPlanDefinition),
+      ...changes,
+    })
+  )
+
+describe('isSameProgram', () => {
+  it('should hold for a training plan definition made again under another id and url', () => {
+    fc.assert(
+      fc.property(trainingPlanDefinitionArb, (trainingPlanDefinition) => {
+        const laterTrainingPlanDefinition = madeAgain(trainingPlanDefinition)
+        expect(laterTrainingPlanDefinition.url).not.toBe(trainingPlanDefinition.url)
+        expect(
+          TrainingPlanDefinition.isSameProgram({
+            firstTrainingPlanDefinition: trainingPlanDefinition,
+            laterTrainingPlanDefinition,
+          })
+        ).toBe(true)
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should not hold once the title, the order of the days, a day label or how a lift is run differs', () => {
+    // Arrange
+    const strongLifts = StrongLifts5x5.trainingPlanDefinition('plan-1')
+    const strongLiftsDays = TrainingPlanDefinition.daysOf(strongLifts)
+    const dayA = Arr.headNonEmpty(strongLiftsDays)
+    const dayB = someOrFail(Arr.get(strongLiftsDays, 1))
+    const squatAtThreeSets = made(
+      TrainingPlanDefinition.Exercise.make({
+        exerciseConcept: StrongLifts5x5.EXERCISES.squat,
+        sets: 3,
+        reps: 5,
+        progressionRule: TrainingPlanDefinition.Exercise.progressionRuleOf(
+          someOrFail(
+            TrainingPlanDefinition.exerciseOf({
+              trainingPlanDefinition: strongLifts,
+              exerciseId: 'squat',
+            })
+          )
+        ),
+      })
+    )
+    const withSquatAtThreeSets = (
+      trainingPlanDefinitionDay: TrainingPlanDefinition.Day.Type
+    ): TrainingPlanDefinition.Day.Type =>
+      made(
+        TrainingPlanDefinition.Day.make({
+          label: TrainingPlanDefinition.Day.labelOf(trainingPlanDefinitionDay),
+          trainingPlanDefinitionExercises: TrainingPlanDefinition.Day.exercisesOf(
+            trainingPlanDefinitionDay
+          ).map((trainingPlanDefinitionExercise) =>
+            TrainingPlanDefinition.Exercise.exerciseIdOf(trainingPlanDefinitionExercise) === 'squat'
+              ? squatAtThreeSets
+              : trainingPlanDefinitionExercise
+          ),
+        })
+      )
+    const changed = {
+      retitled: madeAgain(strongLifts, { title: 'My 5×5' }),
+      daysSwapped: madeAgain(strongLifts, { trainingPlanDefinitionDays: [dayB, dayA] }),
+      dayRelabelled: madeAgain(strongLifts, {
+        trainingPlanDefinitionDays: [
+          dayA,
+          made(
+            TrainingPlanDefinition.Day.make({
+              label: 'C',
+              trainingPlanDefinitionExercises: TrainingPlanDefinition.Day.exercisesOf(dayB),
+            })
+          ),
+        ],
+      }),
+      squatAtThreeSets: madeAgain(strongLifts, {
+        trainingPlanDefinitionDays: [dayA, dayB].map(withSquatAtThreeSets),
+      }),
+    }
+
+    // Act
+    const isSameProgramAsStrongLifts = Object.fromEntries(
+      Object.entries(changed).map(([change, laterTrainingPlanDefinition]) => [
+        change,
+        TrainingPlanDefinition.isSameProgram({
+          firstTrainingPlanDefinition: strongLifts,
+          laterTrainingPlanDefinition,
+        }),
+      ])
+    )
+
+    // Assert
+    expect(isSameProgramAsStrongLifts).toEqual({
+      retitled: false,
+      daysSwapped: false,
+      dayRelabelled: false,
+      squatAtThreeSets: false,
+    })
   })
 })
 

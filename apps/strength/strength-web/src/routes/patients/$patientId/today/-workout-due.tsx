@@ -34,7 +34,7 @@ interface WorkoutDueProps {
   readonly session: StrengthSession
   /** The lifter's current program, as the record read found it. */
   readonly currentTraining: CurrentTraining
-  /** Every active `ExerciseRequest` of the lifter's, which a restart revokes. */
+  /** Every active `ExerciseRequest` of the lifter's, each kept or revoked by a restart. */
   readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
 }
 

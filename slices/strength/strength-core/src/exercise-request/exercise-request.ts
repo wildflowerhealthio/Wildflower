@@ -49,7 +49,8 @@ import * as WorkoutProcedure from '../workout-procedure/workout-procedure.ts'
  * @remarks
  * Each one is one load: a met workout closes it (`completed`) and issues the
  * next one heavier, a deload closes it (`revoked`) and issues the next one
- * lighter, and a change of program revokes them all. It carries no rule:
+ * lighter, and a change of program revokes every one it does not keep
+ * ({@link changeTrainingPlanDefinition}). It carries no rule:
  * how its load moves is the training plan definition's, on its exercise
  * (definition) for the same exercise. Its `status` is not narrowed — the app
  * searches `status=active`. Other order details ride along untouched.
@@ -328,22 +329,23 @@ const makeForEachExercise = ({
 }
 
 /**
- * What changing a lifter's training plan definition writes: every
- * `ExerciseRequest` of the one being left closed, and one per exercise of the
- * one being started.
+ * What changing a lifter's training plan definition writes: the
+ * `ExerciseRequest`s it closes and the ones it issues. An `ExerciseRequest`
+ * the change keeps is in neither, and is not written.
  */
 interface TrainingPlanDefinitionChange {
-  /** The `ExerciseRequest`s that were active, each now `revoked`. */
+  /** The `ExerciseRequest`s that were active and are not kept, each now `revoked`. */
   readonly revokedExerciseRequests: readonly Type[]
-  /** The new `ExerciseRequest`s, one per exercise of the training plan definition started. */
+  /** The new `ExerciseRequest`s, one per exercise of the training plan definition started that has none kept. */
   readonly startedExerciseRequests: readonly Type[]
 }
 
 /**
- * A lifter leaving their training plan definition for `trainingPlanDefinition`:
- * each of `exerciseRequests` still `active` is closed as `revoked`
- * ({@link close}), and the new training plan definition is started as
- * {@link makeForEachExercise} starts one.
+ * A lifter changing to `trainingPlanDefinition` at `startingLoads`: for each
+ * exercise it runs, the first active one of `exerciseRequests` that already
+ * asks for the work the start would ask for is kept as it is; every other
+ * active one is closed as `revoked` ({@link close}); and each exercise with
+ * none kept gets a new one, as {@link makeForEachExercise} makes it.
  *
  * @param change - The lifter's current `ExerciseRequest`s (those already
  *   closed are passed over), and the arguments of
@@ -354,8 +356,12 @@ interface TrainingPlanDefinitionChange {
  *   {@link makeForEachExercise}
  *
  * @remarks
- * Restarting the same training plan definition (at new starting loads) is a
- * change to itself.
+ * A kept `ExerciseRequest` keeps the attempts at it, so its
+ * {@link consecutiveFailures} carries on: only a lift whose load, sets or
+ * reps the change moves starts again with none. Only an `ExerciseRequest` of
+ * `trainingPlanDefinition` itself (its url) can be kept, so restarting the
+ * training plan definition the lifter follows at the loads they are at writes
+ * nothing, and changing to another one revokes them all.
  */
 const changeTrainingPlanDefinition = ({
   exerciseRequests,
@@ -373,12 +379,27 @@ const changeTrainingPlanDefinition = ({
 > =>
   Either.map(
     makeForEachExercise(start),
-    (startedExerciseRequests): TrainingPlanDefinitionChange => ({
-      revokedExerciseRequests: exerciseRequests
-        .filter((exerciseRequest) => exerciseRequest.status === 'active')
-        .map((exerciseRequest) => close(exerciseRequest, 'revoked')),
-      startedExerciseRequests,
-    })
+    (exerciseRequestsOfStart): TrainingPlanDefinitionChange => {
+      const activeExerciseRequests = exerciseRequests.filter(
+        (exerciseRequest) => exerciseRequest.status === 'active'
+      )
+      const [startedExerciseRequests, keptExerciseRequests] = Arr.partitionMap(
+        exerciseRequestsOfStart,
+        (exerciseRequestOfStart) =>
+          Either.fromOption(
+            Arr.findFirst(activeExerciseRequests, (activeExerciseRequest) =>
+              asksForTheSameWork(activeExerciseRequest, exerciseRequestOfStart)
+            ),
+            () => exerciseRequestOfStart
+          )
+      )
+      return {
+        revokedExerciseRequests: activeExerciseRequests
+          .filter((activeExerciseRequest) => !keptExerciseRequests.includes(activeExerciseRequest))
+          .map((activeExerciseRequest) => close(activeExerciseRequest, 'revoked')),
+        startedExerciseRequests,
+      }
+    }
   )
 
 /** The exercise the `ServiceRequest` asks for. */
@@ -400,13 +421,27 @@ const repsOf = (exerciseRequest: Type): number =>
 const trainingPlanDefinitionUrlOf = (exerciseRequest: Type): string =>
   exerciseRequest.instantiatesCanonical[0]
 
+/**
+ * Whether two `ExerciseRequest`s ask for the same work: one exercise, under
+ * one training plan definition, at one load for the same sets × reps.
+ */
+const asksForTheSameWork = (firstExerciseRequest: Type, laterExerciseRequest: Type): boolean =>
+  trainingPlanDefinitionUrlOf(firstExerciseRequest) ===
+    trainingPlanDefinitionUrlOf(laterExerciseRequest) &&
+  ExerciseConcept.idOf(exerciseOf(firstExerciseRequest)) ===
+    ExerciseConcept.idOf(exerciseOf(laterExerciseRequest)) &&
+  Load.valueOf(loadOf(firstExerciseRequest)) === Load.valueOf(loadOf(laterExerciseRequest)) &&
+  Load.unitOf(loadOf(firstExerciseRequest)) === Load.unitOf(loadOf(laterExerciseRequest)) &&
+  setsOf(firstExerciseRequest) === setsOf(laterExerciseRequest) &&
+  repsOf(firstExerciseRequest) === repsOf(laterExerciseRequest)
+
 /** The `ServiceRequest.status`es that close an `ExerciseRequest`. */
 type ClosingStatus = Extract<ServiceRequest.Type['status'], 'completed' | 'revoked'>
 
 /**
  * An `ExerciseRequest` closed: `completed` when met, or `revoked` when
- * abandoned — on a deload, and for every active one of a training plan
- * definition being left.
+ * abandoned — on a deload, and for every active one a change of training
+ * plan definition does not keep.
  */
 const close = (exerciseRequest: Type, status: ClosingStatus): Type => ({
   ...exerciseRequest,
