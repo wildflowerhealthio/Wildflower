@@ -183,6 +183,7 @@ const PlannedWorkoutExercise = ({
         Option.flatMap((setIndex) =>
           Option.map(Option.flatten(Arr.get(enteredSetReps, setIndex)), (setReps) => (
             <SetRepsChoices
+              key={setIndex}
               exerciseName={exerciseName}
               setIndex={setIndex}
               setReps={setReps}

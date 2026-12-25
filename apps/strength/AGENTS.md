@@ -181,8 +181,10 @@ template rather than a special case.
     (or, by `PlannedWorkout.deloadStandingOf`, that the next failed workout
     deloads, or that a lift at its lowest load holds), with a button per set:
     one tap on a set not done enters the reps asked for, and a tap on a done
-    set opens a row of its rep counts (0 to the reps asked for) and "Not
-    done", so a set is put right in two taps; one set's row is open at a
+    set opens a row of its rep counts (0 to the reps asked for, or to the
+    reps entered when they are more), "More" to add the next five counts, up
+    to 99, and "Not done", so a set is put right in two taps and one done for
+    more reps than asked is entered as it was; one set's row is open at a
     time. The next
     set to do — the first not done of the first exercise with one — has a
     heavier ring and is `aria-current="step"`. "Change
@@ -389,7 +391,8 @@ template rather than a special case.
   in progress is never judged, and a completed one with no set of the
   exercise is no attempt at it. An attempt is met when it has at least the
   sets asked for and each of the first that many reaches the reps asked for;
-  extra sets count neither way. Success is derived, never stored.
+  more reps than asked for are recorded and count as met like the reps asked
+  for, and extra sets count neither way. Success is derived, never stored.
   `TrainingPlanDefinition.nextDay` follows the latest completed workout's
   day (`WorkoutProcedure.latestCompleted`) around the cycle.
 - **A workout is written once, when it is submitted.** The app shows a

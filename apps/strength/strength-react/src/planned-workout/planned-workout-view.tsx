@@ -18,8 +18,9 @@ type PlannedWorkoutViewProps = PlannedWorkoutFormProps
  * `failuresBeforeDeloadOf` (shown once N is above 0).
  *
  * Each set button starts not done. A tap enters the reps asked for; a tap on
- * a done set opens its reps choices (0 to the reps asked for, and "Not
- * done"), so a set is put right in two taps. The next set to do, the first
+ * a done set opens its reps choices: 0 to the reps asked for, "More" for the
+ * counts past them, and "Not done". So a set is put right in two taps, or
+ * entered above plan with "More". The next set to do, the first
  * not done of the first exercise with one, is marked. "Submit workout" hands `onSubmit` the
  * entered sets of each exercise in set order (a set not done is left out, so
  * an exercise with none is no attempt and holds), with the workout's span;

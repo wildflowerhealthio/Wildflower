@@ -474,6 +474,35 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
   })
 
+  it('should resume a set entered above plan, write its reps, and count the lift as met', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+
+    // Act — the last set made 8 reps, the page reloaded, then the workout submitted
+    await user.click(screen.getByRole('button', { name: 'Squat set 5: 5 of 5 reps' }))
+    await user.click(screen.getByRole('button', { name: 'More: up to 10 reps' }))
+    await user.click(screen.getByRole('button', { name: '8' }))
+    cleanup()
+    mountStrengthApp(server)
+    expect(
+      await screen.findByRole('button', { name: 'Squat set 5: 8 reps, 5 asked for' })
+    ).toBeDefined()
+    await submitWorkoutWithSetsNotEntered(user)
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(screen.getByText('45 lb → 50 lb · 5/5/5/5/8')).toBeDefined()
+    expect(
+      decodedOfType(server.writes[0], 'Observation', exerciseSetObservationWireSchema).map(
+        ExerciseSetObservation.repsOf
+      )
+    ).toEqual([5, 5, 5, 5, 8])
+  })
+
   it('should drop the sets entered once the workout began more than 12 hours ago', async () => {
     // Arrange — sets entered, then the page closed until the next day
     const user = userEvent.setup()

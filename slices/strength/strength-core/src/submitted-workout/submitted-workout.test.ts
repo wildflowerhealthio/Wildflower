@@ -1,4 +1,4 @@
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   Array as Arr,
@@ -74,7 +74,8 @@ const setsEnteredArb: fc.Arbitrary<SetsEntered> = fc.oneof(
   { weight: 2, arbitrary: fc.constant<SetsEntered>('met') },
   { weight: 4, arbitrary: fc.constant<SetsEntered>([4]) },
   { weight: 1, arbitrary: fc.constant<SetsEntered>([]) },
-  { weight: 2, arbitrary: fc.array(fc.integer({ min: 0, max: 5 }), { maxLength: 6 }) }
+  { weight: 2, arbitrary: fc.array(fc.integer({ min: 0, max: 5 }), { maxLength: 6 }) },
+  { weight: 1, arbitrary: fc.array(fc.integer({ min: 0, max: 99 }), { maxLength: 6 }) }
 )
 
 const workoutEnteredArb: fc.Arbitrary<WorkoutEntered> = fc.record(
@@ -306,6 +307,30 @@ const recordWithLiftsChangedArb = fc
         : Option.none(),
     }
   })
+
+/** A set as the wire carries it: an `Observation`, decoded and then narrowed. */
+const WireExerciseSetObservation = Schema.compose(Observation.Schema, ExerciseSetObservation.Schema)
+
+/** The record as it reads once each of its sets has been to a server and back. */
+const withSetsReadBack = (lifterRecord: LifterRecord): LifterRecord => ({
+  ...lifterRecord,
+  exerciseSetObservations: lifterRecord.exerciseSetObservations.map((exerciseSetObservation) =>
+    Schema.decodeUnknownSync(WireExerciseSetObservation)(
+      JSON.parse(
+        JSON.stringify(Schema.encodeSync(WireExerciseSetObservation)(exerciseSetObservation))
+      )
+    )
+  ),
+})
+
+/** The reps the record's latest workout reads back with at the squat, which every day runs first. */
+const latestSquatRepsOf = (lifterRecord: LifterRecord): readonly number[] =>
+  someOrFail(
+    Arr.head(latestOf(lifterRecord).submittedWorkoutExercises)
+  ).exerciseSetObservations.map(ExerciseSetObservation.repsOf)
+
+/** The reps of five squat sets, each from none to 99: short of the five asked for, met, or past them. */
+const squatRepsArb = fc.array(fc.integer({ min: 0, max: 99 }), { minLength: 5, maxLength: 5 })
 
 /** A record before a workout, what was entered in it, and what it is corrected to. */
 const correctionArb = fc.record({
@@ -1024,6 +1049,44 @@ describe('SubmittedWorkout.correct', () => {
           }
         }
       ),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should keep any reps from 0 to 99 through a submission, the record and a correction', () => {
+    fc.assert(
+      fc.property(squatRepsArb, squatRepsArb, (submittedReps, correctedReps) => {
+        const after = withSetsReadBack(afterEntered(startedRecord, { squat: submittedReps }))
+        expect(latestSquatRepsOf(after)).toEqual(submittedReps)
+
+        const corrected = withSetsReadBack(
+          withCorrected({
+            lifterRecord: after,
+            corrected: correctedTo({
+              before: startedRecord,
+              after,
+              workoutEntered: { squat: correctedReps },
+            }),
+          })
+        )
+
+        expect(latestSquatRepsOf(corrected)).toEqual(correctedReps)
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should decide the same next loads for sets past the reps asked for as for sets that reach them', () => {
+    fc.assert(
+      fc.property(squatRepsArb, (squatReps) => {
+        const atMostAskedFor = squatReps.map((reps) => Math.min(reps, 5))
+
+        const after = afterEntered(startedRecord, { squat: squatReps })
+
+        expect(after.exerciseRequests).toEqual(
+          afterEntered(startedRecord, { squat: atMostAskedFor }).exerciseRequests
+        )
+      }),
       { numRuns: RUNS }
     )
   })

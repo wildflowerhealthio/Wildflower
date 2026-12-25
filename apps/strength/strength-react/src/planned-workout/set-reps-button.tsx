@@ -10,6 +10,18 @@ import styles from './set-reps-button.module.css'
  */
 type SetMark = 'next' | 'choosing' | 'none'
 
+/** A done set's reps against those asked for, as its label reads them: `"4 of 5 reps"`, or `"8 reps, 5 asked for"` when they are more. */
+const repsLabelOf = ({
+  reps,
+  repsAskedFor,
+}: {
+  readonly reps: number
+  readonly repsAskedFor: number
+}): string =>
+  reps > repsAskedFor
+    ? `${reps} reps, ${repsAskedFor} asked for`
+    : `${reps} of ${repsAskedFor} reps`
+
 /**
  * One set of a planned exercise as a round button: blank while not done, the
  * reps entered once it is, and tinted when they fall short of the reps asked
@@ -64,7 +76,8 @@ const SetRepsButton = ({
     )}
     aria-label={Option.match(setReps, {
       onNone: () => `${exerciseName} set ${setIndex + 1}: not done`,
-      onSome: (reps) => `${exerciseName} set ${setIndex + 1}: ${reps} of ${repsAskedFor} reps`,
+      onSome: (reps) =>
+        `${exerciseName} set ${setIndex + 1}: ${repsLabelOf({ reps, repsAskedFor })}`,
     })}
     aria-current={mark === 'next' ? 'step' : undefined}
     aria-expanded={Option.isSome(setReps) ? mark === 'choosing' : undefined}
