@@ -3,7 +3,7 @@ import {
   type Load,
   type PlannedWorkout,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { type DateTime, Either, Option } from 'effect'
 import { useState } from 'react'
 

@@ -5,7 +5,7 @@ import {
   Load,
   type PlannedWorkout,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Either, Option, pipe, Schema } from 'effect'
 import { type JSX, useId, useState } from 'react'
 
@@ -17,7 +17,7 @@ import styles from './exercise-load-editor.module.css'
 /**
  * The editor's text as the `Load` the exercise may work at, in its rule's
  * unit — or the problem to show above the buttons, in the lifter's words: the
- * text spells no number, or `strength-core-js` refuses the load
+ * text spells no number, or `strength-core` refuses the load
  * (`TrainingPlanDefinition.ProgressionRule.startingLoadSchema`), which for a
  * number in the rule's unit is a load under its minimum.
  */
@@ -53,7 +53,7 @@ const loadFromText = ({
  * and "Cancel".
  *
  * @remarks
- * "Save" (or Enter in the field) checks the text as `strength-core-js` checks
+ * "Save" (or Enter in the field) checks the text as `strength-core` checks
  * a starting load; a refusal is said above the buttons, and from then on
  * tracks the text. A load `ExerciseRequest.changeLoad` accepts goes to
  * `onSave` — unless it is the load the exercise already has, which changes

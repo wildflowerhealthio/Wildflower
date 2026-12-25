@@ -1,5 +1,5 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import type { Load, PlannedWorkout } from '@wildflowerhealthio/strength-core-js'
+import type { Load, PlannedWorkout } from '@wildflowerhealthio/strength-core'
 import { Option } from 'effect'
 import { type JSX, useState } from 'react'
 
