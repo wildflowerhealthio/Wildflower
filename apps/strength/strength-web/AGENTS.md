@@ -33,8 +33,9 @@ screen or concern:
   it builds, `-submitted-workout-resources.ts`, the draft it keeps,
   `-workout-draft.ts`, and `-use-load-change.ts`, the write behind "Change
   weight"; Plan's `-plan-editor.tsx`),
-  and its `-route.test.tsx`. `-workouts-list.tsx` is the workouts list both
-  the Workouts tab and `/workouts` show.
+  and its `-route.test.tsx`. `-workouts-list.tsx` is the workouts read both
+  the Workouts tab and `/workouts` show; Workouts' `-lifter-workouts.tsx`
+  is a lifter's lists with the latest workout's correction and removal.
 - `start-program/` — `StartProgram`, the start of a training plan definition
   the Today and Plan tabs share, with what it writes
   (`training-plan-definition-change-resources.ts`) and the current loads it
@@ -49,8 +50,8 @@ screen or concern:
   (`use-strength-write.ts`).
 - `ids/` — the ids the app mints: `mintResourceId`,
   `exerciseSetObservationIdOf`, `workoutIdMinter`,
-  `serviceRequestIdMinter` and `strongLiftsPlanDefinitionIdMinter`, one per
-  file.
+  `workoutCorrectionIdMinter`, `serviceRequestIdMinter` and
+  `strongLiftsPlanDefinitionIdMinter`, one per file.
 
 One component per file, named after it in kebab-case (a route's component
 lives in its `route.tsx`). A styled component has
@@ -76,7 +77,8 @@ they cover.
   what the screens take and the writes send — never a copy of their fields.
 - **Count what does not read.** A page entry that does not decode, and a
   resource core's `Schema` refuses, are counted per type
-  (`UnreadableCounts`) and said in a banner. Retracted `Observation`s are
+  (`UnreadableCounts`) and said in a banner. Withdrawn resources (retracted
+  `Observation`s, `entered-in-error` `Procedure`s and `ServiceRequest`s) are
   filtered before decoding and not counted.
 - **A write needs a lifter.** Only a lifter's page (`/patients/$patientId`)
   gets a `StrengthSession`, and every screen that writes takes one, so "All
@@ -102,13 +104,21 @@ they cover.
   from a choice returns through the picker to the patient before. A patient
   change is a navigation in the same router, and the lifter's page remounts
   per lifter (`remountDeps`).
-- **Every write is one batch, to minted ids, and refetches when it settles.**
+- **A workout or a start is written as one batch, to minted ids, and every write refetches when it settles.**
   `useStrengthWrite` writes through `persistBatchBundleOrFail` and invalidates
   the lifter's queries on success and failure alike; `useStrengthWriting`
   disables every screen while any write is pending (`src/session/`). A retry
   reuses what the first attempt fixed (`WorkoutAttempt`, `StartAttempt`), so
   its ids match; a workout's attempt fixes its sets too, and a start's its
   starting loads, which stay disabled until it is written.
+- **Correcting or removing the latest workout is one transaction.**
+  `useStrengthTransactionWrite` writes what `SubmittedWorkout.correct` or
+  `remove` returns through `persistTransactionBundle`, failing with
+  `TransactionNotAccepted` (whose message the page shows) unless the server
+  accepted it whole, and refetches as every write does. Never write either
+  as a batch: a part-landed one reads as a valid record that plans the wrong
+  workout. The two actions sit on the latest workout of a lifter's Workouts
+  tab only; whether it can still be changed is core's to say.
 - **A workout being entered is kept on the device.** Today keeps one
   draft per lifter in `localStorage` (`-workout-draft.ts`, through
   `@effect/platform`'s `KeyValueStore`), decoded through its `Schema` on
@@ -141,7 +151,8 @@ they cover.
   from its store and applies batches to it, under the real `smartRuntimeFor`
   the `fhir-r4-react/smart` readers read through and the real
   `persistBatchBundleOrFail` writes through
-  (`fake-fhir-server.test-helpers.ts`). Seeded records are built through
+  (`fake-fhir-server.test-helpers.ts`), and applies a transaction whole or
+  not at all. Seeded records are built through
   `strength-core`'s `make`s and `PlannedWorkout.submit`, and what lands is
   decoded back through core's schemas (`strength-app.test-helpers.ts`, whose
   `mountStrengthApp` opens the page at a route). Each tab's test sits in its
