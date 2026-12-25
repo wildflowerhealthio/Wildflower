@@ -32,7 +32,7 @@ beforeEach(() => {
 afterEach(endStrengthTest)
 
 describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
-  it('should list a completed workout, read with closed requests', async () => {
+  it('should list a completed workout under each lift’s progress, read with closed requests', async () => {
     // Arrange — one workout done, every lift met
     const user = userEvent.setup()
     seedStartedLifter(server)
@@ -45,6 +45,8 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     // Assert
     expect(await screen.findByText(/^Workout A · /)).toBeDefined()
+    expect(screen.getByRole('heading', { name: 'Progress' })).toBeDefined()
+    expect(screen.getByRole('button', { name: /^Squat.*45 lb$/ })).toBeDefined()
     const serviceRequestSearches = server.searches
       .filter((query) => resourceTypeOfQuery(query) === 'ServiceRequest')
       .map(searchParamsOf)

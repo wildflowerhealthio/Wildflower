@@ -2,7 +2,8 @@ import {
   ExerciseRequest,
   type ExerciseSetObservation,
   PlannedWorkout,
-  type TrainingPlanDefinition,
+  StrongLifts5x5,
+  TrainingPlanDefinition,
   type WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
 import { AUTHORED_ON, made, SUBJECT } from '@wildflowerhealthio/strength-core/test-helpers'
@@ -124,9 +125,87 @@ const afterWorkout = ({
     submitted: submittedOf({ lifterRecord, setRepsByExerciseId }),
   })
 
+/**
+ * The lifter's record once they leave its training plan definition for
+ * `trainingPlanDefinition` at `startingLoads`
+ * (`ExerciseRequest.changeTrainingPlanDefinition`), each new `ServiceRequest`
+ * stored as `sr-<workouts so far>-change-<exercise id>`.
+ */
+const afterTrainingPlanDefinitionChange = ({
+  lifterRecord,
+  trainingPlanDefinition,
+  startingLoads,
+}: {
+  readonly lifterRecord: LifterRecord
+  readonly trainingPlanDefinition: TrainingPlanDefinition.Type
+  readonly startingLoads: ExerciseRequest.StartingLoads
+}): LifterRecord => {
+  const { revokedExerciseRequests, startedExerciseRequests } = made(
+    ExerciseRequest.changeTrainingPlanDefinition({
+      exerciseRequests: lifterRecord.exerciseRequests,
+      subject: SUBJECT,
+      trainingPlanDefinition,
+      startingLoads,
+      mintServiceRequestId: (exerciseId) =>
+        `sr-${lifterRecord.workoutProcedures.length}-change-${exerciseId}`,
+      authoredOn: AUTHORED_ON,
+    })
+  )
+  const revokedIds = new Set(revokedExerciseRequests.map(({ id }) => id))
+  return {
+    ...lifterRecord,
+    trainingPlanDefinition,
+    exerciseRequests: [
+      ...lifterRecord.exerciseRequests.filter(({ id }) => !revokedIds.has(id)),
+      ...revokedExerciseRequests,
+      ...startedExerciseRequests,
+    ],
+  }
+}
+
+/**
+ * A one-day training plan definition, stored as `plan-kg`, running the squat
+ * 5×5 in kilograms: +2.5 kg a success, a 10% deload after three failures in
+ * 2.5 kg steps, never under the 20 kg bar.
+ */
+const squatInKilograms: TrainingPlanDefinition.Type = made(
+  TrainingPlanDefinition.make({
+    planDefinitionId: 'plan-kg',
+    title: 'Squat in kilograms',
+    trainingPlanDefinitionDays: [
+      made(
+        TrainingPlanDefinition.Day.make({
+          label: 'A',
+          trainingPlanDefinitionExercises: [
+            made(
+              TrainingPlanDefinition.Exercise.make({
+                exerciseConcept: StrongLifts5x5.EXERCISES.squat,
+                sets: 5,
+                reps: 5,
+                progressionRule: made(
+                  TrainingPlanDefinition.ProgressionRule.make({
+                    unit: 'kg',
+                    increment: 2.5,
+                    failuresBeforeDeload: 3,
+                    deloadFraction: 0.1,
+                    minimumLoad: 20,
+                    loadStep: 2.5,
+                  })
+                ),
+              })
+            ),
+          ],
+        })
+      ),
+    ],
+  })
+)
+
 export {
+  afterTrainingPlanDefinitionChange,
   afterWorkout,
   plannedWorkoutOf,
+  squatInKilograms,
   startedLifterRecord,
   submittedOf,
   withSubmitted,
