@@ -1,3 +1,4 @@
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import type { JSX, ReactNode } from 'react'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -40,10 +41,6 @@ interface InteractionsViewProps {
    */
   readonly prescriberOf?: PrescriberLookup | undefined
 }
-
-/** `n` with its noun, pluralised with a plain `s` (or the given plural). */
-const count = (n: number, noun: string, plural: string = `${noun}s`): string =>
-  `${n} ${n === 1 ? noun : plural}`
 
 const severityOrder: readonly Severity[] = ['major', 'moderate', 'minor', 'unknown']
 
@@ -410,7 +407,7 @@ const Section = ({ title, summary, empty, children }: SectionProps): JSX.Element
   </section>
 )
 
-const interactions = (n: number): string => count(n, 'potential interaction')
+const interactions = (n: number): string => formatCount(n, 'potential interaction')
 
 /**
  * A section's collapsed summary — the entity and its interaction count — or
@@ -519,7 +516,7 @@ const OtcCategoryCard = ({
         toggle(key)
       }}
       name={group.category.name}
-      aside={`${count(group.drugs.length, 'drug')} with potential interactions`}
+      aside={`${formatCount(group.drugs.length, 'drug')} with potential interactions`}
       pips={categoryPips(group, key, expand)}
     >
       <ul className={styles['groups-nested']}>
@@ -637,7 +634,7 @@ export const InteractionsView = ({
         title="With food, alcohol and other non-drugs"
         summary={sectionSummary(
           report.nonDrugs.length,
-          count(report.nonDrugs.length, 'non-drug'),
+          formatCount(report.nonDrugs.length, 'non-drug'),
           nonDrugRows
         )}
         empty={
@@ -667,7 +664,7 @@ export const InteractionsView = ({
         title="With common over-the-counter drugs"
         summary={sectionSummary(
           report.otc.length,
-          count(report.otc.length, 'category', 'categories'),
+          formatCount(report.otc.length, 'category', 'categories'),
           otcRows
         )}
         empty="No interactions listed with common over-the-counter drugs."

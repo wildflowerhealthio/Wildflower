@@ -1,11 +1,11 @@
 import { skipToken, useQuery } from '@tanstack/react-query'
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { Checkbox, ErrorBanner, FieldGroup, TextField } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
 import { Snapshot } from '@wildflowerhealthio/synthetic-data-core-js'
 import { DateTime, Effect, Either, Match } from 'effect'
 import { type SubmitEvent, type JSX, useState } from 'react'
 
-import { countOf } from './count-of.ts'
 import { LoadResults } from './load-results.tsx'
 import { fetcherAt, snapshotRootOf } from './snapshot-files.ts'
 import { isLoadRunning, type LoadState, useSnapshotLoad } from './use-snapshot-load.ts'
@@ -25,9 +25,9 @@ const SHORT_COMMIT_LENGTH = 12
 const SnapshotLine = ({ header }: { readonly header: Snapshot.Header.Header }): JSX.Element => (
   <p className={styles['synthetic-data-screen__snapshot-line']}>
     As of {DateTime.formatIsoDateUtc(header.asOf)} ·{' '}
-    {countOf(header.totals.people, 'person', 'people')} ·{' '}
-    {countOf(header.totals.resources, 'resource')} ·{' '}
-    {countOf(header.totals.staticFiles, 'source file')} · generated at Wildflower{' '}
+    {formatCount(header.totals.people, 'person', 'people')} ·{' '}
+    {formatCount(header.totals.resources, 'resource')} ·{' '}
+    {formatCount(header.totals.staticFiles, 'source file')} · generated at Wildflower{' '}
     <code>{header.generator.wildflowerCommit.slice(0, SHORT_COMMIT_LENGTH)}</code>
   </p>
 )
@@ -44,7 +44,7 @@ const MemberLabel = ({
       <span className={styles['synthetic-data-screen__member-summary']}>{member.summary}</span>
     )}
     <span className={styles['synthetic-data-screen__member-count']}>
-      {countOf(member.resources.length, 'resource')}
+      {formatCount(member.resources.length, 'resource')}
     </span>
   </span>
 )
@@ -89,7 +89,7 @@ const LoadStatus = ({ state }: { readonly state: LoadState }): JSX.Element | nul
     ),
     unreadable: ({ failures }) => (
       <div role="alert" className={styles['synthetic-data-screen__unreadable']}>
-        <p>Nothing was written: {countOf(failures.length, 'file')} could not be read.</p>
+        <p>Nothing was written: {formatCount(failures.length, 'file')} could not be read.</p>
         <ul className={styles['synthetic-data-screen__failures']}>
           {failures.map((failure) => (
             <li key={failure.path}>
@@ -235,7 +235,7 @@ const SyntheticDataScreen = ({ initialSnapshotAddress }: SyntheticDataScreenProp
                 disabled={running || chosenKeys.size === 0}
                 onClick={startLoad}
               >
-                Load {countOf(chosenKeys.size, 'person', 'people')}
+                Load {formatCount(chosenKeys.size, 'person', 'people')}
               </button>
             </div>
           )}

@@ -1,3 +1,4 @@
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { PlannedWorkout } from '@wildflowerhealthio/strength-core'
 import { Match } from 'effect'
 
@@ -10,7 +11,7 @@ import { Match } from 'effect'
  */
 const failuresLineOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string => {
   const consecutiveFailures = PlannedWorkout.consecutiveFailuresOf(plannedWorkoutExercise)
-  const failuresCounted = `${consecutiveFailures} ${consecutiveFailures === 1 ? 'failure' : 'failures'} in a row`
+  const failuresCounted = `${formatCount(consecutiveFailures, 'failure')} in a row`
   return Match.value(PlannedWorkout.deloadStandingOf(plannedWorkoutExercise)).pipe(
     Match.when(
       'counting',

@@ -1,7 +1,6 @@
 import type { FieldDiff, ResourceWrite } from '@wildflowerhealthio/fhir-r4/clients'
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { Match, type Option } from 'effect'
-
-import { countOf } from './internal/count-of.ts'
 
 /**
  * A write the agent proposed, as the person sees it before deciding: the
@@ -62,7 +61,7 @@ const summaryOf = (proposal: Type): string =>
     Match.when(
       { kind: 'update' },
       ({ resource, fields }) =>
-        `Update ${resource.resourceType}/${resource.id}, ${countOf(fields.length, 'field')}`
+        `Update ${resource.resourceType}/${resource.id}, ${formatCount(fields.length, 'field')}`
     ),
     Match.exhaustive
   )

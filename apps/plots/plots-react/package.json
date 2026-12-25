@@ -41,6 +41,7 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/plots-core-js": "workspace:*",
     "@wildflowerhealthio/plots-fundamentals": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",

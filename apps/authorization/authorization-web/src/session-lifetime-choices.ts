@@ -4,6 +4,7 @@
  * stands for, so a picked `<select>` value maps back to it without parsing.
  */
 
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { Array, Duration, Equal, Option } from 'effect'
 
 /** One option of a limit's `<select>`. */
@@ -34,16 +35,13 @@ const MAX_TTL_PRESETS: readonly Duration.Duration[] = [
   Duration.days(90),
 ]
 
-/** `count` of `unit`, pluralised. */
-const countOf = (count: number, unit: string): string => `${count} ${unit}${count === 1 ? '' : 's'}`
-
 /** A limit as the Owner reads it, in the largest whole unit: `30 minutes`, `2 hours`, `7 days`. */
 const limitLabel = (limit: Duration.Duration): string => {
   const seconds = Duration.toSeconds(limit)
-  if (seconds % 86_400 === 0) return countOf(seconds / 86_400, 'day')
-  if (seconds % 3_600 === 0) return countOf(seconds / 3_600, 'hour')
-  if (seconds % 60 === 0) return countOf(seconds / 60, 'minute')
-  return countOf(seconds, 'second')
+  if (seconds % 86_400 === 0) return formatCount(seconds / 86_400, 'day')
+  if (seconds % 3_600 === 0) return formatCount(seconds / 3_600, 'hour')
+  if (seconds % 60 === 0) return formatCount(seconds / 60, 'minute')
+  return formatCount(seconds, 'second')
 }
 
 /** The `<select>` value standing for `limit`. */

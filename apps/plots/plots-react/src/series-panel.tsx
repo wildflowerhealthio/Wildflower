@@ -1,3 +1,4 @@
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { Checkbox, TextField } from '@wildflowerhealthio/react-tundraish'
 import { DateTime } from 'effect'
 import type { JSX } from 'react'
@@ -47,10 +48,6 @@ const COUNTED_NOUN: Readonly<Record<Series.Series['kind'], string>> = {
   levels: 'period',
   spans: 'span',
 }
-
-/** `amount` with its noun, pluralised with a plain `s`. */
-const formatCount = (amount: number, noun: string): string =>
-  `${amount} ${amount === 1 ? noun : `${noun}s`}`
 
 /**
  * A month and year in the reader's locale and zone, e.g. `Mar 2021`. One

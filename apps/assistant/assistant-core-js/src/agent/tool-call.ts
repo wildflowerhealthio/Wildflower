@@ -2,9 +2,9 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUseBlockParam,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages'
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { Match, Option, Predicate, Schema } from 'effect'
 
-import { countOf } from '../internal/count-of.ts'
 import * as Tools from './tools/index.ts'
 
 /**
@@ -170,8 +170,8 @@ const resultSummaryOf = (name: string, result: Option.Option<BetaToolResultBlock
           decodePage(content).pipe(
             Option.map(({ resources, more }) =>
               more
-                ? `${countOf(resources.length, 'record')}, more available`
-                : countOf(resources.length, 'record')
+                ? `${formatCount(resources.length, 'record')}, more available`
+                : formatCount(resources.length, 'record')
             ),
             Option.getOrElse(() => 'Done')
           )
@@ -181,7 +181,7 @@ const resultSummaryOf = (name: string, result: Option.Option<BetaToolResultBlock
         Match.when(Tools.UPDATE_RECORD, () => savedWriteSummaryOf('Updated', content)),
         Match.when(Tools.CAPABILITIES, () =>
           decodeCapabilities(content).pipe(
-            Option.map(({ resourceTypes }) => countOf(resourceTypes.length, 'record type')),
+            Option.map(({ resourceTypes }) => formatCount(resourceTypes.length, 'record type')),
             Option.getOrElse(() => 'Done')
           )
         ),
