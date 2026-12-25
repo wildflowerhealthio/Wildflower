@@ -77,7 +77,7 @@ Resting is a line, not a screen: every button does what it does without it. The 
 +-------------------------+    +-------------------------+
 ```
 
-These replace the built "Workout finished" screen, which shows the times and each lifter's sets entered and says the workouts are kept on the watch. No button but Back does anything, except **Select, held** while waiting: "Discard these workouts", asked twice, for a phone that is never coming back.
+These replace the built "Workout finished" screen, which shows the times and each lifter's sets entered, says the workouts are kept on the watch, and lets Select held replace them with a session that is waiting. No button but Back does anything, except **Select, held** while waiting: "Discard these workouts", asked twice, for a phone that is never coming back.
 
 ## Rules
 
@@ -85,10 +85,10 @@ These replace the built "Workout finished" screen, which shows the times and eac
 
 **Leaving the app.** Reopening, or the watch restarting, shows the same turn, as built, with the rest still counting. A rest vibration at least 30 seconds ahead (Pebble's floor for a wakeup) is also a wakeup: it reopens the app on the exercise and vibrates. Nearer than that, it comes only if the app is open. Every change to the workouts cancels it and schedules the one now due, if any: a set entered, a sit-out, an entry taken back. Finishing, a time-out or a discard leaves none.
 
-**A session arriving.** As built, another session replaces the one held unless workouts are under way, when the watch asks first. Finished workouts change that:
+**A session arriving.** As built, once workouts are started another session never replaces them without a press: under way the watch asks, and finished they stay until Select held on the finished screen takes the waiting session. The phone having the finished workouts changes that:
 
 - another session replaces the one held when nobody has pressed start, or every finished workout is on the phone;
-- while finished workouts wait for the phone, it changes nothing; the phone sends it again once it has confirmed them.
+- while finished workouts wait for the phone, it changes nothing and no press replaces them but "Discard these workouts"; the phone sends it again once it has confirmed them.
 
 **Finishing.** A lifter with no set entered has no workout: nothing is sent or written for them.
 
