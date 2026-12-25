@@ -10,9 +10,8 @@ or from the lifters' names and weights typed into its table. The lifters enter
 their sets on the watch, alternating set by set, the watch counts each one's
 rest and vibrates when it has been long enough, and the finished workouts go
 to the phone, which keeps them until the page has written them to the lifters'
-records. Writing them is designed in
-[Watch Session Explanation](./docs/Watch%20Session%20Explanation.md) and not
-built.
+records. [Watch Session Explanation](./docs/Watch%20Session%20Explanation.md)
+is the model the parts share.
 
 ## Packages
 
@@ -29,7 +28,10 @@ built.
   one lifter's Strength record says about the workout due, over
   `strength-core`'s `PlannedWorkout.make`; which lifters make a session
   together; and that session, `toSession`, on `strength-core`'s common bar
-  for its unit, each lifter under a name the watch shows unlike the other's).
+  for its unit, each lifter under a name the watch shows unlike the other's),
+  and `WorkoutSubmission` (a waiting finished workout as
+  `PlannedWorkout.submit` takes one, its ids the same on every write; and
+  `submit`, what writing it puts on the record, or why it can't be written).
   For the PebbleKit JS, also exported alone as `watch-lifts-core-js/pkjs`:
   `Session` (the session the watch shows, its caps, `make`, `makeOfRecords`,
   `decode`, the watch's `Session` message and the sessions sent),
@@ -53,12 +55,16 @@ generic over the settings.
   whichever way the page made it. A session made from the lifters' records is
   the same session knowing more (`Session.OfRecords`): each lifter's Patient
   id (`LifterOfRecord`) and each planned exercise's `ExerciseRequest` id
-  (`PlannedExerciseOfRecord`), which writing the finished workouts back needs
-  (#1905). `Session.make` and `Session.makeOfRecords` share every check and
+  (`PlannedExerciseOfRecord`), which writing the finished workouts back needs. `Session.make` and `Session.makeOfRecords` share every check and
   the one list of exercises. Those ids stay on the phone:
   `Session.toWatchMessage` writes none of them.
-- **The page hands back one of two responses, and the phone keeps the
-  session whole.** From the table: the settings and a session id
+- **The phone forgets a finished workout only on the page's word.** The page
+  opens with `waiting` in the URL's fragment and names the workouts written,
+  or removed by the user, in `written` of its response, with a session or
+  alone (`PhoneSettings.toSessionResponse`, `toWrittenResponse`). A page
+  closed without a hand-back changes nothing on the phone.
+- **A session is handed back in one of two responses, and the phone keeps it
+  whole.** From the table: the settings and a session id
   (`LiftSettings.toSavedJson`), and PebbleKit JS makes the session
   (`PhoneSettings.toSession`). From a signed-in page: the session itself
   (`PhoneSettings.toSessionResponse`), since PebbleKit JS cannot read a
@@ -127,8 +133,9 @@ generic over the settings.
   module needing ES2015, or call an ES2015 method; its modules import nothing
   from the rest of the package, not even types, and decode with hand-written
   checks in place of Schemas. The watchapp's build type-checks them against
-  ES5's library and fails on a violation. `WorkoutDue` needs `strength-core`,
-  and so Effect: it is the page's, and nothing `pkjs.ts` reaches imports it.
+  ES5's library and fails on a violation. `WorkoutDue` and `WorkoutSubmission`
+  need `strength-core`, and so Effect: they are the page's, and nothing
+  `pkjs.ts` reaches imports them.
 
 ## References
 

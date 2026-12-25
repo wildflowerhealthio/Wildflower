@@ -7,10 +7,9 @@ the wrist, alternating set by set. It is C for the watch and PebbleKit JS for
 the phone, which opens the settings page and sends the watch the session it
 saves. The watch counts each lifter's rest and vibrates when it has been long
 enough, and sends each finished workout to the phone, which keeps it until the
-settings page has written it to the lifter's record. Writing it there is
-designed in
-[Watch Session Explanation](../docs/Watch%20Session%20Explanation.md) and not
-built.
+settings page has written it to the lifter's record.
+[Watch Session Explanation](../docs/Watch%20Session%20Explanation.md) is the
+model the watch, the phone and the page share.
 
 ## Building & running
 
@@ -284,7 +283,9 @@ pounds from 0 to 999. It follows developer.repebble.com's "App Configuration
 - `showConfiguration`: the PebbleKit JS (`pkjs/src/index.ts`) opens the page
   with the names and weights it keeps in its `weights` query parameter
   (`PhoneSettings.configurationUrl`): the ones last saved, or the defaults
-  before any are. The phone app adds `return_to`.
+  before any are. The finished workouts waiting on the phone go with them, in
+  the fragment (`#waiting=`), which a browser never sends to the page's host.
+  The phone app adds `return_to`.
 - The page hands its response back to `return_to` as JSON, URI-encoded
   (`pebble-configuration`'s `ReturnTarget.handoffUrl`), with an id it minted
   for the session:
@@ -293,7 +294,9 @@ pounds from 0 to 999. It follows developer.repebble.com's "App Configuration
   - signed in, `{"session": …}`, the session whole
     (`PhoneSettings.toSessionResponse`): its id, unit and bar, each lifter's
     name and Patient id, and each exercise with what each lifter is asked for
-    and the id of the `ExerciseRequest` it was read from.
+    and the id of the `ExerciseRequest` it was read from; and beside it
+    `"written"`, the ids of the waiting workouts the phone can forget, which
+    the page also hands back alone (`PhoneSettings.toWrittenResponse`).
 - `webviewclosed`: the PebbleKit JS works out what to keep
   (`PhoneSettings.afterResponse`), keeps it in `localStorage` and sends the
   watch the session. For the table that is the session the settings make
@@ -341,8 +344,8 @@ What trims it: a session leaves `sent` when a workout of a later one arrives
 latest 8 (`Session.MAX_SENT`), which bounds it for a phone no workout ever
 comes back to. An older session with no workout yet is kept within those 8: it
 may still be under way on the watch after the page has saved another.
-`waiting` shrinks only when the page writes a workout (#1905), and `written`
-with `sent`. A write `localStorage` refuses, as a full one does, throws: the
+`waiting` shrinks only when the page says a workout is written, or that the user
+removed it there, and `written` with `sent`. A write `localStorage` refuses, as a full one does, throws: the
 watch is not answered and keeps the workout.
 
 What it does with a `FinishedWorkout` message (`FinishedWorkout.receive`):
@@ -365,7 +368,7 @@ What it does with a `FinishedWorkout` message (`FinishedWorkout.receive`):
 At the watchapp's start the phone sends the last session sent
 (`FinishedWorkout.sessionToSend`), from the table or from the records alike,
 unless it holds a finished workout of it: the watch has then finished it.
-Nothing here writes to a record.
+Nothing here writes to a record: the page does.
 
 Records an earlier build stored still decode (`PhoneSettings.decodeStored`):
 
