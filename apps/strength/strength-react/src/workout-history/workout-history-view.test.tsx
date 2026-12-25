@@ -12,7 +12,6 @@ import {
   afterTrainingPlanDefinitionChange,
   afterWorkout,
   type LifterRecord,
-  made,
   progressionCaseArb,
   someOrFail,
   startedLifterRecord,
@@ -211,14 +210,13 @@ describe('WorkoutHistoryView with a latest workout to change', () => {
     await user.click(screen.getByRole('button', { name: 'Remove' }))
 
     const dialog = screen.getByRole('dialog', { name: 'Remove Workout?' })
+    expect(latestWorkoutChange.startRemoval).toHaveBeenCalledOnce()
     expect(within(dialog).getByRole('paragraph').textContent).toBe(
       'Workout A · Mon, Sep 21, 2026 and its 10 sets come off your record. Squat goes back to 45 lb and Bench Press goes back to 45 lb, and Workout A is due again.'
     )
     expect(latestWorkoutChange.removeWorkout).not.toHaveBeenCalled()
     await user.click(within(dialog).getByRole('button', { name: 'Remove workout' }))
-    expect(latestWorkoutChange.removeWorkout).toHaveBeenCalledExactlyOnceWith(
-      made(latestWorkoutChange.removal)
-    )
+    expect(latestWorkoutChange.removeWorkout).toHaveBeenCalledOnce()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -309,6 +307,7 @@ const latestWorkoutChangeOf = (lifterRecord: LifterRecord): LatestWorkoutChange 
       submittedWorkout,
       workoutProcedures: lifterRecord.workoutProcedures,
     }),
+    startRemoval: vi.fn(),
     startCorrection: vi.fn(),
     removeWorkout: vi.fn(),
     pending: false,

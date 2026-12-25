@@ -7,6 +7,7 @@ import {
   made,
   someOrFail,
   startedLifterRecord,
+  withCorrected,
 } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, Either } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -102,9 +103,10 @@ describe('WorkoutCorrectionView', () => {
     expect(decisionRowOf('Bench Press').textContent).toContain('45 lb · 5/5/5/5 · was Increase')
     expect(decisionRowOf('Barbell Row').textContent).toContain('65 lb · No sets entered')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith(
-      made(props.correct({ squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 5] }))
-    )
+    expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
+      squat: [5, 5, 5, 5, 5],
+      'bench-press': [5, 5, 5, 5],
+    })
   })
 
   it('should not save a workout with no set entered, and say to remove it instead', async () => {
@@ -170,6 +172,58 @@ describe('WorkoutCorrectionView', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
   })
 
+  it('should say the sets were changed elsewhere when a later read holds others, showing them at the lifts not touched and keeping what was entered at the rest', async () => {
+    // Arrange: a correction open on squat 5/5/5/5/4 and bench 5/5/5/5/5, the squat's last set put right
+    const user = userEvent.setup()
+    const lifterRecord = afterWorkout({
+      lifterRecord: strongLifts,
+      setRepsByExerciseId: { squat: [5, 5, 5, 5, 4], 'bench-press': [5, 5, 5, 5, 5] },
+    })
+    const props = correctionProps(lifterRecord)
+    const { rerender } = render(<WorkoutCorrectionView {...props} />)
+    await chooseSetReps(user, 'Squat', 5, '5')
+    expect(screen.queryByText(/changed somewhere else/)).toBeNull()
+
+    // Act: a later read finds the workout corrected elsewhere, both lifts with other sets
+    const correctedElsewhere = withCorrected({
+      lifterRecord,
+      corrected: made(props.correct({ squat: [5, 5, 3], 'bench-press': [5, 5, 5, 4, 4] })),
+    })
+    rerender(<WorkoutCorrectionView {...correctionProps(correctedElsewhere)} />)
+
+    // Assert: the bench press, not touched, shows what is recorded; the squat keeps what was entered
+    expect(screen.getByText(/This workout’s sets were changed somewhere else/)).toBeDefined()
+    expect(setLabelsOf('Bench Press').slice(3)).toEqual([
+      'Bench Press set 4: 4 of 5 reps',
+      'Bench Press set 5: 4 of 5 reps',
+    ])
+    expect(setLabelsOf('Squat').slice(2)).toEqual([
+      'Squat set 3: 5 of 5 reps',
+      'Squat set 4: 5 of 5 reps',
+      'Squat set 5: 5 of 5 reps',
+    ])
+  })
+
+  it('should say nothing when a later read holds the very sets entered: this correction, saved with its answer lost', async () => {
+    const user = userEvent.setup()
+    const lifterRecord = afterWorkout({
+      lifterRecord: strongLifts,
+      setRepsByExerciseId: { squat: [5, 5, 5, 5, 4] },
+    })
+    const props = correctionProps(lifterRecord)
+    const { rerender } = render(<WorkoutCorrectionView {...props} />)
+    await chooseSetReps(user, 'Squat', 5, '5')
+
+    const saved = withCorrected({
+      lifterRecord,
+      corrected: made(props.correct({ squat: [5, 5, 5, 5, 5] })),
+    })
+    rerender(<WorkoutCorrectionView {...correctionProps(saved)} setsFixed />)
+
+    expect(screen.queryByText(/changed somewhere else/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
+  })
+
   it('should fix the sets, keep Save enabled and show the failure above the actions for a retry', () => {
     const lifterRecord = afterWorkout({
       lifterRecord: strongLifts,
@@ -202,7 +256,7 @@ describe('WorkoutCorrectionView', () => {
       setRepsByExerciseId: { squat: [5] },
     })
     const props = correctionProps(lifterRecord)
-    const { rerender } = render(<WorkoutCorrectionView {...props} pending />)
+    const { rerender } = render(<WorkoutCorrectionView {...props} pending saving />)
     expect(screen.getAllByRole('button').map((button) => button.hasAttribute('disabled'))).toEqual(
       screen.getAllByRole('button').map(() => true)
     )

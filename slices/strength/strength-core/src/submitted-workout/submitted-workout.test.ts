@@ -566,7 +566,7 @@ describe('SubmittedWorkout.remove', () => {
   })
 
   it('should still remove a workout whose other lift’s weight was changed by hand since', () => {
-    // Arrange: workout A done; the deadlift, which it did not run, set to 150 lb
+    // Arrange: workouts A and B done; then the bench press, which B did not run, set to 150 lb
     const after = afterEntered(startedRecord, { squat: 'met' })
     const changed = afterLoadChange({
       lifterRecord: afterEntered(after, {}),
