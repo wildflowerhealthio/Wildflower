@@ -37,17 +37,15 @@ differs is below.
 - `signed-in-session.tsx` — the finished workouts, then the lifter choice, and
   every hand-back to the phone. `use-waiting-workout-writes.ts` runs the writes
   as the page opens, `write-waiting-workouts.ts` is one lifter's writes in
-  order, `is-on-record.ts` which of them leave a workout saved, and
-  `waiting-workout-article.tsx` shows what came of each.
+  order, and `waiting-workout-article.tsx` shows what came of each.
 - `lifter-choice.tsx` — the server's patients (`fetchPatientPage`, a page at a
   time) as checkboxes, at most `Session.MAX_LIFTERS` chosen, starting from the
   choice last made on this device (`chosen-lifters-store.ts`, patient ids in
   `localStorage`). A remembered lifter the pages read so far do not list is
-  read by id (`fetchPatient`) and has a row above the list. The
-  list is folded under a line naming the lifters. `listedPatientOf`
-  gives each the name and birth line the page lists them by, as
-  `smart-app-react`'s patient picker does, and the names the watch may show
-  them under.
+  read by id (`fetchPatient`) and has a row above the list. The list is folded
+  under a line naming the lifters. `listedPatientOf` gives each the name and
+  birth line the page lists them by, as `smart-app-react`'s patient picker
+  does, and the names the watch may show them under.
 - `session-to-send.tsx` — reads each chosen lifter's training record
   (`strength-record`'s `readTrainingRecord`), makes the workout due
   (`WorkoutDue.make`) and, for each group `WorkoutDue.liftersOfEachSession`
@@ -99,12 +97,17 @@ filled, the page's main one:
   outlined.
 - **The send** when neither is there, and it is the only one. With two lifters
   due different workouts neither send is filled: which goes on the watch is
-  theirs to say.
+  theirs to say. Nor is it while a remembered lifter is left out, since it is
+  then one lifter's workout where two are expected.
+
+When a write broke without an outcome, neither "Done" nor a send is filled:
+whether that workout is saved is not known.
 
 The lifters are one line, "Lifting: (names) Change", over the list of people it
-opens. The list starts open when nobody is remembered, and opens when a
-remembered lifter is not on the server or could not be read. A change of the
-choice leaves it open.
+opens, with a lifter's birth date when someone else the page has read has the
+same name. The list starts open when nobody is remembered, and opens when a
+remembered lifter is left out: not on the server, or one whose Patient could
+not be read. A change of the choice leaves it open.
 
 Nothing is offered until every chosen lifter's record is read. A failed read
 shows the failure; a record with resources that did not decode shows a banner
@@ -137,9 +140,9 @@ day, and by its lifter when it is not everyone's:
 
 Under each session that can be sent is its button:
 
-- Every chosen lifter planned, on the same day of the same program: one
-  **Send to watch**. One list of exercises: the first lifter's in order, then
-  any only the second has.
+- Every chosen lifter planned, on the same day of the same program, and no
+  remembered lifter left out: one **Send to watch**. One list of exercises: the
+  first lifter's in order, then any only the second has.
 - Otherwise one **Send (name)'s workout only** per planned lifter. Two lifters
   due different workouts are never sent one lifter's day for both.
 
