@@ -10,7 +10,7 @@ import type { JSX, SubmitEvent } from 'react'
 import { useId, useState } from 'react'
 
 import { useFormState } from '../form/use-form-state.ts'
-import { type EnteredSetReps, setRepsAfterTap } from './entered-set-reps.ts'
+import type { EnteredSetReps } from './entered-set-reps.ts'
 import { PlannedWorkoutExercise } from './planned-workout-exercise.tsx'
 import { SetsNotEnteredConfirmDialog } from './sets-not-entered-confirm-dialog.tsx'
 import type { WorkoutEntry } from './workout-entry.ts'
@@ -22,7 +22,10 @@ interface PlannedWorkoutFormProps {
   readonly plannedWorkout: PlannedWorkout.Type
   /** What was entered of this planned workout before, to carry on from; nothing when absent. */
   readonly resumedEntry?: Option.Option<WorkoutEntry>
-  /** Called with everything entered so far after each tap of a set, for the caller to keep. */
+  /**
+   * Called with everything entered so far after each set entered — a tap on a
+   * set not done, or a choice from a done set's reps row — for the caller to keep.
+   */
   readonly onEntryChange?: (workoutEntry: WorkoutEntry) => void
   /**
    * The clock, read when the first set is entered (the workout's start) and
@@ -74,6 +77,10 @@ const PlannedWorkoutForm = ({
   const headingId = useId()
   const form = useFormState(() => Option.getOrElse(resumedEntry, () => EMPTY_WORKOUT_ENTRY))
   const [confirmingSetsNotEntered, setConfirmingSetsNotEntered] = useState(false)
+  /** The one set whose reps choices are open, if any: opening another's closes them. */
+  const [openSetChoices, setOpenSetChoices] = useState<
+    Option.Option<{ readonly exerciseId: string; readonly setIndex: number }>
+  >(Option.none())
 
   const enteredSetRepsOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): EnteredSetReps =>
     Option.getOrElse(
@@ -99,17 +106,30 @@ const PlannedWorkoutForm = ({
   const setsNotEnteredCount = plannedWorkout.plannedWorkoutExercises
     .flatMap(enteredSetRepsOf)
     .filter(Option.isNone).length
+  /** The first exercise with a set not done, which holds the next set to do. */
+  const exerciseHoldingNextSet = Arr.findFirst(
+    plannedWorkout.plannedWorkoutExercises,
+    (plannedWorkoutExercise) => Arr.some(enteredSetRepsOf(plannedWorkoutExercise), Option.isNone)
+  )
 
-  const tapSet = (plannedWorkoutExercise: PlannedWorkout.Exercise, setIndex: number): void => {
+  const choosingSetIndexOf = (
+    plannedWorkoutExercise: PlannedWorkout.Exercise
+  ): Option.Option<number> =>
+    openSetChoices.pipe(
+      Option.filter(
+        ({ exerciseId }) => exerciseId === PlannedWorkout.exerciseIdOf(plannedWorkoutExercise)
+      ),
+      Option.map(({ setIndex }) => setIndex)
+    )
+
+  const enterSetReps = (
+    plannedWorkoutExercise: PlannedWorkout.Exercise,
+    { setIndex, setReps }: { readonly setIndex: number; readonly setReps: Option.Option<number> }
+  ): void => {
     const enteredSetRepsByExerciseId = EffectRecord.set(
       form.value.enteredSetRepsByExerciseId,
       PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
-      Arr.modify(enteredSetRepsOf(plannedWorkoutExercise), setIndex, (setReps) =>
-        setRepsAfterTap({
-          setReps,
-          repsAskedFor: ExerciseRequest.repsOf(plannedWorkoutExercise.exerciseRequest),
-        })
-      )
+      Arr.replace(enteredSetRepsOf(plannedWorkoutExercise), setIndex, setReps)
     )
     const anySetStillEntered = Object.values(enteredSetRepsByExerciseId).some((enteredSetReps) =>
       enteredSetReps.some(Option.isSome)
@@ -146,7 +166,7 @@ const PlannedWorkoutForm = ({
       noValidate
       onSubmit={submit}
     >
-      <h2 id={headingId} className={cn('text-heading-6', styles['planned-workout-form__heading'])}>
+      <h2 id={headingId} className={cn('text-heading-3', styles['planned-workout-form__heading'])}>
         Workout {dayLabel}
       </h2>
       <ErrorBanner error={error} />
@@ -162,15 +182,29 @@ const PlannedWorkoutForm = ({
             key={PlannedWorkout.exerciseIdOf(plannedWorkoutExercise)}
             plannedWorkoutExercise={plannedWorkoutExercise}
             enteredSetReps={enteredSetRepsOf(plannedWorkoutExercise)}
+            holdsNextSet={Option.contains(exerciseHoldingNextSet, plannedWorkoutExercise)}
             setsDisabled={pending || setsFixed}
-            onTapSet={(setIndex) => {
-              tapSet(plannedWorkoutExercise, setIndex)
+            choosingSetIndex={choosingSetIndexOf(plannedWorkoutExercise)}
+            onChoosingSetIndexChange={(choosingSetIndex) => {
+              setOpenSetChoices(
+                Option.map(choosingSetIndex, (setIndex) => ({
+                  exerciseId: PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
+                  setIndex,
+                }))
+              )
+            }}
+            onEnterSetReps={(enteredSet) => {
+              enterSetReps(plannedWorkoutExercise, enteredSet)
             }}
           />
         ))}
       </ol>
       <div className={styles['planned-workout-form__actions']}>
-        <button type="submit" className="button-2 filled" disabled={pending || !anySetEntered}>
+        <button
+          type="submit"
+          className={cn('button-4 filled', styles['planned-workout-form__submit'])}
+          disabled={pending || !anySetEntered}
+        >
           {pending ? 'Submitting…' : 'Submit workout'}
         </button>
       </div>

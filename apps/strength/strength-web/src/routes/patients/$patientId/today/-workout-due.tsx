@@ -61,7 +61,7 @@ interface WorkoutDueProps {
  * `PlannedWorkout.submit` refuses leaves the sets open to change.
  *
  * The sets entered so far and the workout's start are kept on this device as
- * the lifter's draft (`-workout-draft.ts`) with every tap, resumed when Today
+ * the lifter's draft (`-workout-draft.ts`) with every set entered or put right, resumed when Today
  * opens on the same planned workout within 12 hours of its start, and removed once its write succeeds,
  * whether or not Today is still open.
  *

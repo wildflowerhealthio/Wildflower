@@ -1,13 +1,14 @@
 /*
- * PlannedWorkoutForm skin — the day's heading over a stack of exercise cards,
- * with the submit action at the foot. Tokens only, so dark mode needs no rule
- * here.
+ * PlannedWorkoutForm skin — the day's heading over the stack of exercises,
+ * each under a hairline, with the submit action full width at the foot, a
+ * hairline and a wider gap clear of the last sets. Tokens only, so dark mode
+ * needs no rule here.
  */
 
 .planned-workout-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-4);
 }
 
 .planned-workout-form__heading {
@@ -21,7 +22,6 @@
 .planned-workout-form__exercises {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -29,5 +29,12 @@
 
 .planned-workout-form__actions {
   display: flex;
-  justify-content: flex-end;
+  padding-top: var(--space-9);
+  border-top: 1px solid var(--color-divider);
+}
+
+.planned-workout-form__submit {
+  flex: 1;
+  justify-content: center;
+  min-height: var(--space-13);
 }

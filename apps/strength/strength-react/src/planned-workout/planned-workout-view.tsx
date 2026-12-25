@@ -32,9 +32,10 @@ const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
  * "failure N of M" from `PlannedWorkout.consecutiveFailuresOf` and
  * `failuresBeforeDeloadOf` (shown once N is above 0).
  *
- * Each set button starts not done. A tap enters the reps asked for, each
- * further tap takes one off, and a tap at 0 makes the set not done again —
- * one thumb per set, no keyboard. "Submit workout" hands `onSubmit` the
+ * Each set button starts not done. A tap enters the reps asked for; a tap on
+ * a done set opens its reps choices (0 to the reps asked for, and "Not
+ * done"), so a set is put right in two taps. The next set to do, the first
+ * not done of the first exercise with one, is marked. "Submit workout" hands `onSubmit` the
  * entered sets of each exercise in set order (a set not done is left out, so
  * an exercise with none is no attempt and holds), with the workout's span;
  * it is enabled once a set is entered. With sets not done it asks first,
