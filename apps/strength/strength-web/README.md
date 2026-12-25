@@ -126,7 +126,7 @@ requests it issued become.
 - **The workouts** (`readWorkoutHistory`, `workout-history.ts`), read only when a
   Workouts tab or `/workouts` opens: every lifting `ServiceRequest` in any status (`fetchServiceRequestPage`
   — closed requests too, since each workout was judged against the one it
-  carried out) and every lifting workout, then the sets `part-of` each
+  carried out) and every lifting workout, then the sets and heart rates `part-of` each
   completed workout — one search per workout the history shows.
 
 ### The tabs

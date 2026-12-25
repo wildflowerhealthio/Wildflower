@@ -17,6 +17,7 @@ import {
 import {
   ExerciseRequest,
   ExerciseSetObservation,
+  HeartRateObservation,
   WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, type Effect, Schema } from 'effect'
@@ -54,9 +55,14 @@ const decodeEvery = <A, I>(
   return { resources, unreadableCount: refused.length + read.droppedEntryCount }
 }
 
+/** Whether `observation` still stands: a retracted one is withdrawn, not unreadable. */
+const isLive = ({ status }: ObservationResource): boolean =>
+  !Observation.RETRACTED_STATUSES.has(status)
+
 /**
- * The sets of a whole `Observation` read: retracted observations left out
- * before decoding — withdrawn, not unreadable — and the rest decoded as
+ * The sets of a whole `Observation` read: retracted observations and heart
+ * rates ({@link decodeHeartRateObservations}) left out before decoding, since
+ * neither is a set that can't be read, and the rest decoded as
  * {@link decodeEvery} decodes.
  */
 const decodeExerciseSetObservations = (
@@ -65,9 +71,21 @@ const decodeExerciseSetObservations = (
   decodeEvery(ExerciseSetObservation.Schema, {
     ...read,
     items: read.items.filter(
-      (observation) => !Observation.RETRACTED_STATUSES.has(observation.status)
+      (observation) => isLive(observation) && !HeartRateObservation.isOfHeartRate(observation)
     ),
   })
+
+/**
+ * The heart rates over the sets and rests of a workout, from a whole
+ * `Observation` read of what is `part-of` it. A heart rate another app wrote
+ * another way is passed over and not counted: nothing is decided from one.
+ */
+const decodeHeartRateObservations = ({
+  items,
+}: Pick<ResourcePage<ObservationResource>, 'items'>): readonly HeartRateObservation.Type[] =>
+  Arr.filterMap(items.filter(isLive), (observation) =>
+    Schema.decodeOption(HeartRateObservation.Schema)(observation)
+  )
 
 /**
  * The `ExerciseRequest`s of a whole `ServiceRequest` read: those withdrawn
@@ -115,6 +133,7 @@ export {
   type DecodedResources,
   decodeExerciseRequests,
   decodeExerciseSetObservations,
+  decodeHeartRateObservations,
   decodeWorkoutProcedures,
   fetchEveryObservation,
   type ReadFailure,

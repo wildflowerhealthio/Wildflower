@@ -1,0 +1,284 @@
+import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import {
+  Array as Arr,
+  DateTime,
+  Duration,
+  Either,
+  FastCheck as fc,
+  Option,
+  pipe,
+  Schema,
+} from 'effect'
+import { describe, expect, it } from 'vite-plus/test'
+
+import * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'
+import * as HeartRateObservation from '../heart-rate-observation/heart-rate-observation.ts'
+import * as HeartRateTrace from '../heart-rate-trace/heart-rate-trace.ts'
+import * as PerformedWorkout from '../performed-workout/performed-workout.ts'
+import * as PlannedWorkout from '../planned-workout/planned-workout.ts'
+import * as StrongLifts5x5 from '../plans/strong-lifts.ts'
+import * as SubmittedWorkout from '../submitted-workout/submitted-workout.ts'
+import {
+  afterPacedWorkout,
+  latestSubmittedWorkoutOf,
+  type LifterRecord,
+  lifterWorkoutStartAt,
+  made,
+  someOrFail,
+  startedLifterRecord,
+} from '../test-helpers.ts'
+import * as WorkoutHeartRate from './workout-heart-rate.ts'
+
+const RUNS = numRunsFor({ base: 30 })
+
+describe('WorkoutHeartRate.observationsOf', () => {
+  it('should put every reading taken in a set or a rest on exactly one observation, at the time it was taken', () => {
+    fc.assert(
+      fc.property(pacedSquatsArb, samplesArb, (pacedSets, samples) => {
+        const performedWorkout = performedOnce(afterSquats(pacedSets))
+        const trace = traceFromStart(samples)
+        const spans = performedWorkout.performedLifts.flatMap(({ performedSets }) =>
+          performedSets.flatMap(({ timing }) =>
+            Option.match(timing, {
+              onNone: () => [],
+              onSome: (setTiming) => [
+                setTiming.span,
+                ...Option.toArray(PerformedWorkout.restSpanBefore(setTiming)),
+              ],
+            })
+          )
+        )
+
+        const observations = observationsOf(performedWorkout, trace)
+
+        expect(
+          observations.flatMap((observation) =>
+            HeartRateTrace.readingsOf(HeartRateObservation.traceOf(observation))
+          )
+        ).toEqual(
+          HeartRateTrace.readingsOf(trace).filter(({ at }) =>
+            spans.some(
+              ({ start, end }) =>
+                at.epochMillis >= start.epochMillis && at.epochMillis < end.epochMillis
+            )
+          )
+        )
+        expect(new Set(observations.map(({ id }) => id)).size).toBe(observations.length)
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should decode to the same observation after a trip through the wire', () => {
+    fc.assert(
+      fc.property(pacedSquatsArb, samplesArb, (pacedSets, samples) => {
+        const observations = observationsOf(
+          performedOnce(afterSquats(pacedSets)),
+          traceFromStart(samples)
+        )
+
+        for (const observation of observations) {
+          expect(
+            pipe(
+              observation,
+              Schema.encodeSync(Observation.Schema),
+              Schema.decodeSync(Observation.Schema),
+              Schema.decodeSync(HeartRateObservation.Schema)
+            )
+          ).toEqual(observation)
+        }
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should store a set and the rest before the next as two sequences of the lifter’s heart rate', () => {
+    // A set of 10 seconds from 0:10, a rest of 15, and a set of 10; no reading at 0:25.
+    const observations = observationsOf(
+      performedOnce(afterSquats([timedSet(10, 10), timedSet(15, 10)])),
+      traceFromStart([90, 92, 110, 118, 121, null, 115, 120, 131, 140])
+    )
+
+    expect(
+      observations.map((observation) => Schema.encodeSync(Observation.Schema)(observation))
+    ).toMatchObject([
+      {
+        id: 'hr-0',
+        status: 'final',
+        category: [{ coding: [{ code: 'vital-signs' }] }],
+        code: {
+          coding: [{ code: '8867-4', display: 'Heart rate' }],
+          text: 'Heart rate during a set of Squat',
+        },
+        partOf: [{ reference: 'Procedure/workout-0' }],
+        effectivePeriod: { start: '2026-09-21T17:30:10.000Z', end: '2026-09-21T17:30:20.000Z' },
+        valueSampledData: {
+          origin: { value: 0, unit: 'beats/minute', code: '/min' },
+          period: 5000,
+          dimensions: 1,
+          data: '110 118',
+        },
+      },
+      {
+        id: 'hr-1',
+        code: { text: 'Heart rate between sets, before a set of Squat' },
+        effectivePeriod: { start: '2026-09-21T17:30:20.000Z', end: '2026-09-21T17:30:35.000Z' },
+        valueSampledData: { data: '121 E 115' },
+      },
+      { id: 'hr-2', valueSampledData: { data: '120 131' } },
+    ])
+  })
+
+  it('should store nothing for a set that is not timed, nor where there is no reading', () => {
+    const untimed = performedOnce(afterSquats([{ ...timedSet(10, 10), isTimed: false }]))
+    const unread = performedOnce(afterSquats([timedSet(10, 10)]))
+
+    expect(observationsOf(untimed, traceFromStart([90, 91, 92, 93]))).toEqual([])
+    expect(observationsOf(unread, traceFromStart([90, 91, null, null]))).toEqual([])
+  })
+})
+
+describe('a workout whose heart rate was measured', () => {
+  const recorded = ((): LifterRecord => {
+    const lifterRecord = afterSquats([timedSet(10, 10), timedSet(15, 10), timedSet(15, 10)])
+    return {
+      ...lifterRecord,
+      heartRateObservations: observationsOf(
+        performedOnce(lifterRecord),
+        traceFromStart(Array.from({ length: 20 }, (_, index) => 100 + index))
+      ),
+    }
+  })()
+
+  it('should have its heart rates withdrawn with it when it is removed', () => {
+    const removed = made(
+      SubmittedWorkout.remove({
+        submittedWorkout: latestSubmittedWorkoutOf(recorded),
+        workoutProcedures: recorded.workoutProcedures,
+      })
+    )
+
+    const withdrawnIds = removed.withdrawnObservations.map(({ id }) => id)
+    expect(recorded.heartRateObservations).toHaveLength(5)
+    expect(withdrawnIds).toEqual(
+      expect.arrayContaining(recorded.heartRateObservations.map(({ id }) => id))
+    )
+    expect(new Set(removed.withdrawnObservations.map(({ status }) => status))).toEqual(
+      new Set(['entered-in-error'])
+    )
+  })
+
+  it('should keep its heart rates untouched when a set is corrected away', () => {
+    const submittedWorkout = latestSubmittedWorkoutOf(recorded)
+    const { squat = [] } = SubmittedWorkout.performedSetsByExerciseIdOf(submittedWorkout)
+
+    const written = SubmittedWorkout.correctedResourcesOf(
+      made(
+        SubmittedWorkout.correct({
+          submittedWorkout,
+          workoutProcedures: recorded.workoutProcedures,
+          setsByExerciseId: { squat: squat.filter((_, index) => index !== 1) },
+          mintId: () => 'unused',
+        })
+      )
+    ).map(({ id }) => id)
+
+    expect(recorded.heartRateObservations.filter(({ id }) => written.includes(id))).toEqual([])
+  })
+
+  it('should have them written with the workout by submitting it', () => {
+    const lifterRecord = startedStrongLifts()
+    const start = lifterWorkoutStartAt(0)
+    const at = (seconds: number): DateTime.Utc => DateTime.add(start, { seconds })
+    const submitted = made(
+      PlannedWorkout.submit({
+        plannedWorkout: made(PlannedWorkout.make(lifterRecord)),
+        subject: someOrFail(Arr.head(recorded.workoutProcedures)).subject,
+        start,
+        end: at(60),
+        setsByExerciseId: {
+          squat: [{ reps: 5, span: Option.some({ start: at(10), end: at(20) }) }],
+        },
+        heartRate: Option.some({ trace: traceFromStart([90, 92, 110, 118]), mintId: () => 'hr' }),
+        mintId: (idToMint) => JSON.stringify(idToMint),
+      })
+    )
+
+    expect(PlannedWorkout.resourcesToWriteOf(submitted).map(({ id }) => id)).toContain('hr')
+  })
+})
+
+describe('HeartRateObservation.Schema', () => {
+  it('should refuse a set, and tell one from a heart rate', () => {
+    const lifterRecord = afterSquats([timedSet(10, 10)])
+    const set: Observation.Type = someOrFail(Arr.head(lifterRecord.exerciseSetObservations))
+    const [heartRate] = observationsOf(performedOnce(lifterRecord), traceFromStart([1, 2, 110]))
+
+    expect(Either.isLeft(Schema.decodeEither(HeartRateObservation.Schema)(set))).toBe(true)
+    expect(HeartRateObservation.isOfHeartRate(set)).toBe(false)
+    expect(heartRate).toSatisfy(HeartRateObservation.isOfHeartRate)
+    expect(
+      Either.isLeft(
+        Schema.decodeUnknownEither(Schema.typeSchema(ExerciseSetObservation.Schema))(heartRate)
+      )
+    ).toBe(true)
+  })
+})
+
+type PacedSet = Parameters<typeof afterPacedWorkout>[0]['pacedSetsByExerciseId'][string][number]
+
+function timedSet(restSeconds: number, tookSeconds: number): PacedSet {
+  return { reps: 5, restSeconds, tookSeconds, isTimed: true }
+}
+
+const pacedSquatsArb: fc.Arbitrary<readonly PacedSet[]> = fc.array(
+  fc.record({
+    reps: fc.nat({ max: 5 }),
+    restSeconds: fc.integer({ min: 1, max: 60 }),
+    tookSeconds: fc.integer({ min: 5, max: 40 }),
+    isTimed: fc.boolean(),
+  }),
+  { minLength: 1, maxLength: 5 }
+)
+
+const samplesArb: fc.Arbitrary<readonly (number | null)[]> = fc.array(
+  fc.option(fc.integer({ min: 40, max: 220 })),
+  { maxLength: 120 }
+)
+
+/** `samples` from the start of the first workout, one every 5 seconds. */
+function traceFromStart(samples: readonly (number | null)[]): HeartRateTrace.Type {
+  return {
+    start: lifterWorkoutStartAt(0),
+    period: Duration.seconds(5),
+    samples: samples.map(Option.fromNullable),
+  }
+}
+
+function observationsOf(
+  performedWorkout: PerformedWorkout.Type,
+  trace: HeartRateTrace.Type
+): readonly HeartRateObservation.Type[] {
+  return made(
+    WorkoutHeartRate.observationsOf({ trace, mintId: (index) => `hr-${index}` }, performedWorkout)
+  )
+}
+
+function startedStrongLifts(): LifterRecord {
+  return startedLifterRecord({
+    trainingPlanDefinition: StrongLifts5x5.trainingPlanDefinition('plan-1'),
+    startingLoads: StrongLifts5x5.STARTING_LOADS,
+  })
+}
+
+function afterSquats(squat: readonly PacedSet[]): LifterRecord {
+  return afterPacedWorkout({
+    lifterRecord: startedStrongLifts(),
+    pacedSetsByExerciseId: { squat },
+  })
+}
+
+function performedOnce(lifterRecord: LifterRecord): PerformedWorkout.Type {
+  return someOrFail(Arr.head(PerformedWorkout.forEachCompleted(lifterRecord)))
+}

@@ -57,6 +57,19 @@ const refersTo =
   (reference: IdentifierAndReference.ReferenceType): boolean =>
     Option.isSome(IdentifierAndReference.referencedIdOf(reference, resourceType))
 
+/** `partOf` with exactly one reference to a `Procedure`: the workout something was done or measured in. */
+const PartOfOneProcedureSchema = Schema.Array(
+  Schema.typeSchema(IdentifierAndReference.ReferenceSchema)
+).pipe(
+  Schema.filter(
+    checkArrayHasOneMatchingElement({
+      matches: refersTo('Procedure'),
+      schema: LiteralReferenceSchema,
+      expected: 'reference to a Procedure',
+    })
+  )
+)
+
 /**
  * One set performed against an `ExerciseRequest` in a workout, as FHIR
  * records it: an `Observation` narrowed to an `id`, a status other than a
@@ -108,15 +121,7 @@ const ExerciseSetObservationSchema: Schema.Schema<Type, Observation.Type> =
           })
         )
       ),
-      partOf: Schema.Array(Schema.typeSchema(IdentifierAndReference.ReferenceSchema)).pipe(
-        Schema.filter(
-          checkArrayHasOneMatchingElement({
-            matches: refersTo('Procedure'),
-            schema: LiteralReferenceSchema,
-            expected: 'reference to a Procedure',
-          })
-        )
-      ),
+      partOf: PartOfOneProcedureSchema,
     }).pipe(Schema.brand('ExerciseSetObservation'))
   )
 
@@ -268,9 +273,16 @@ const referencedIdAmong = (
 const serviceRequestIdOf = (exerciseSetObservation: Type): string =>
   referencedIdAmong(exerciseSetObservation.basedOn, 'ServiceRequest')
 
+/** The id of the `Procedure` a {@link PartOfOneProcedureSchema} names. */
+const partOfProcedureIdOf = ({
+  partOf,
+}: {
+  readonly partOf: typeof PartOfOneProcedureSchema.Type
+}): string => referencedIdAmong(partOf, 'Procedure')
+
 /** The id of the workout `Procedure` the set was performed in: its one `partOf`. */
 const procedureIdOf = (exerciseSetObservation: Type): string =>
-  referencedIdAmong(exerciseSetObservation.partOf, 'Procedure')
+  partOfProcedureIdOf(exerciseSetObservation)
 
 /**
  * The set's own span in `workoutProcedure`, the workout it was performed in;
@@ -356,6 +368,9 @@ export {
   ExerciseSetObservationSchema as Schema,
   exerciseOf,
   make,
+  PartOfOneProcedureSchema,
+  partOfProcedureIdOf,
+  PerformedStatusSchema,
   performedIn,
   periodOf,
   procedureIdOf,
@@ -363,6 +378,7 @@ export {
   serviceRequestIdOf,
   spanEquivalence,
   spanIn,
+  SpanSchema,
   startOf,
   withdraw,
 }

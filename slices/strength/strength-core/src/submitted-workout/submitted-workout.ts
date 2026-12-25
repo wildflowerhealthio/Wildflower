@@ -9,6 +9,7 @@ import { Array as Arr, Data, DateTime, Either, Option, type ParseResult, pipe } 
 import * as ExerciseRequest from '../exercise-request/exercise-request.ts'
 import * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'
 import * as ExerciseConcept from '../exercise/exercise-concept.ts'
+import * as HeartRateObservation from '../heart-rate-observation/heart-rate-observation.ts'
 import * as Load from '../load/load.ts'
 import * as PlannedWorkout from '../planned-workout/planned-workout.ts'
 import * as TrainingPlanDefinition from '../training-plan-definition/training-plan-definition.ts'
@@ -65,6 +66,8 @@ interface SubmittedWorkout {
   readonly previousCompletedWorkoutProcedure: Option.Option<WorkoutProcedure.Type>
   /** Each `ExerciseRequest` the workout carried out, in its `basedOn` order: the day's. */
   readonly submittedWorkoutExercises: readonly SubmittedWorkoutExercise[]
+  /** The lifter's heart rate over its sets and rests, where it was measured. */
+  readonly heartRateObservations: readonly HeartRateObservation.Type[]
 }
 
 /** The id of the exercise, from its exercise (definition). */
@@ -150,7 +153,7 @@ class LatestWorkoutNotReadWhole extends Data.TaggedError('LatestWorkoutNotReadWh
  * @param record - The training plan definition; the lifter's
  *   `ExerciseRequest`s **in every live status** (the workout history read,
  *   not the training record, which holds only active ones); and the lifter's
- *   workouts and sets, in any order
+ *   workouts, sets and heart rates measured in them, in any order
  * @returns The submitted workout, `None` when no workout is completed under
  *   the training plan definition; or {@link LatestWorkoutNotReadWhole} when
  *   there is one and it cannot be read whole, saying how it no longer
@@ -166,6 +169,7 @@ const latest = (record: {
   readonly exerciseRequests: readonly ExerciseRequest.Type[]
   readonly workoutProcedures: readonly WorkoutProcedure.Type[]
   readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
+  readonly heartRateObservations: readonly HeartRateObservation.Type[]
 }): Either.Either<Option.Option<SubmittedWorkout>, LatestWorkoutNotReadWhole> => {
   const { trainingPlanDefinition, exerciseRequests } = record
   const workoutProcedures = record.workoutProcedures.filter(
@@ -226,6 +230,10 @@ const latest = (record: {
         workoutProcedure,
         previousCompletedWorkoutProcedure: WorkoutProcedure.latestCompleted(otherWorkoutProcedures),
         submittedWorkoutExercises,
+        heartRateObservations: record.heartRateObservations.filter(
+          (heartRateObservation) =>
+            HeartRateObservation.procedureIdOf(heartRateObservation) === workoutProcedure.id
+        ),
       }
     })
   }
@@ -330,7 +338,7 @@ class WorkoutStartedSinceSubmitted extends Data.TaggedError('WorkoutStartedSince
 interface Removed {
   /** The workout's `Procedure`, `entered-in-error`. No longer a `WorkoutProcedure`: only live ones decode. */
   readonly withdrawnProcedure: WithMandatoryId<Procedure.Type>
-  /** Every set of the workout, `entered-in-error` (`Observation.RETRACTED_STATUSES`). */
+  /** Every set of the workout and every heart rate measured in it, `entered-in-error` (`Observation.RETRACTED_STATUSES`). */
   readonly withdrawnObservations: readonly WithMandatoryId<Observation.Type>[]
   /** Each `ExerciseRequest` the workout closed, `active` again, otherwise as it was. */
   readonly reopenedExerciseRequests: readonly ExerciseRequest.Type[]
@@ -513,9 +521,12 @@ const remove = (record: {
     )
     return {
       withdrawnProcedure: WorkoutProcedure.withdraw(record.submittedWorkout.workoutProcedure),
-      withdrawnObservations: record.submittedWorkout.submittedWorkoutExercises
-        .flatMap(({ exerciseSetObservations }) => exerciseSetObservations)
-        .map(ExerciseSetObservation.withdraw),
+      withdrawnObservations: [
+        ...record.submittedWorkout.submittedWorkoutExercises
+          .flatMap(({ exerciseSetObservations }) => exerciseSetObservations)
+          .map(ExerciseSetObservation.withdraw),
+        ...record.submittedWorkout.heartRateObservations.map(HeartRateObservation.withdraw),
+      ],
       reopenedExerciseRequests: movedExercises.map(({ submittedWorkoutExercise }) =>
         ExerciseRequest.reopen(submittedWorkoutExercise.exerciseRequest)
       ),
@@ -644,6 +655,10 @@ const progressKeepingRecorded = (
  * decision still issues keeps its id, at the corrected load, `authoredOn` the
  * workout's end as before.
  *
+ * The heart rates measured in the workout stay as they are, and none is
+ * written: what is corrected is the sets, and the lifter's heart rate was what
+ * it was.
+ *
  * Correcting to the sets already recorded returns every resource as the
  * record holds it, while `submittedWorkout.trainingPlanDefinition` still
  * runs each exercise by the rule the workout was decided under. Every
@@ -737,6 +752,7 @@ const correct = (correction: {
       submitted: {
         workoutProcedure,
         exerciseSetObservations,
+        heartRateObservations: [],
         exerciseRequestProgresses: progressions.map(
           ([{ progressionAsLeft }, exerciseRequestProgress]) =>
             progressKeepingRecorded(progressionAsLeft, exerciseRequestProgress)

@@ -1029,6 +1029,7 @@ describe('SubmittedWorkout.correct', () => {
             exerciseSetObservations: submittedWorkout.submittedWorkoutExercises.flatMap(
               ({ exerciseSetObservations }) => exerciseSetObservations
             ),
+            heartRateObservations: [],
             exerciseRequestProgresses: submittedWorkout.submittedWorkoutExercises.map(
               ({ exerciseRequest, nextExerciseRequests }, exerciseIndex) => ({
                 decision: corrected.submitted.exerciseRequestProgresses[exerciseIndex]?.decision,

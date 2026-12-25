@@ -260,6 +260,26 @@ const forEachCompleted = (history: LiftProgress.History): readonly Type[] => {
 const repsOf = ({ exerciseSetObservation }: PerformedSet): number =>
   ExerciseSetObservation.repsOf(exerciseSetObservation)
 
+/** When the lifter rested just before a timed set, from the end of the set before it; `None` when that isn't known. */
+const restSpanBefore = ({
+  span,
+  timeBefore,
+}: SetTiming): Option.Option<ExerciseSetObservation.Span> =>
+  pipe(
+    timeBefore,
+    Option.flatMap(
+      TimeBefore.$match({
+        RestInLift: ({ rest }) => Option.some(rest),
+        RestAfterLift: ({ rest }) => Option.some(rest),
+        SinceTimedSet: () => Option.none(),
+      })
+    ),
+    Option.map((rest) => ({
+      start: DateTime.subtractDuration(span.start, rest),
+      end: span.start,
+    }))
+  )
+
 /** How long a timed set took. */
 const tookOf = ({ span: { start, end } }: SetTiming): Duration.Duration =>
   DateTime.distanceDuration(start, end)
@@ -303,7 +323,9 @@ export {
   isTimed,
   lengthIfTimed,
   repsOf,
+  performedWorkoutOf,
   restInLiftBefore,
+  restSpanBefore,
   TimeBefore,
   tookOf,
 }
