@@ -7,7 +7,7 @@ import {
 } from '@wildflowerhealthio/strength-core'
 import {
   made,
-  someOrFail,
+  latestSubmittedWorkoutOf,
   startedLifterRecord,
   SUBJECT,
 } from '@wildflowerhealthio/strength-core/test-helpers'
@@ -36,13 +36,11 @@ describe('workoutCorrectionIdMinter', () => {
       mintId: workoutIdMinter(plannedWorkout),
     })
   )
-  const submittedWorkout = someOrFail(
-    SubmittedWorkout.latest({
-      ...lifterRecord,
-      workoutProcedures: [submitted.workoutProcedure],
-      exerciseSetObservations: submitted.exerciseSetObservations,
-    })
-  )
+  const submittedWorkout = latestSubmittedWorkoutOf({
+    ...lifterRecord,
+    workoutProcedures: [submitted.workoutProcedure],
+    exerciseSetObservations: submitted.exerciseSetObservations,
+  })
   const exerciseIdArb = fc.constantFrom(
     ...submittedWorkout.submittedWorkoutExercises.map(SubmittedWorkout.exerciseIdOf)
   )

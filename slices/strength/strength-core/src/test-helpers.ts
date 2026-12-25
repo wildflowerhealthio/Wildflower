@@ -22,7 +22,7 @@ import * as ExerciseConcept from './exercise/exercise-concept.ts'
 import * as Load from './load/load.ts'
 import * as PlannedWorkout from './planned-workout/planned-workout.ts'
 import * as StrongLifts5x5 from './plans/strong-lifts.ts'
-import type * as SubmittedWorkout from './submitted-workout/submitted-workout.ts'
+import * as SubmittedWorkout from './submitted-workout/submitted-workout.ts'
 import * as TrainingPlanDefinition from './training-plan-definition/training-plan-definition.ts'
 import * as WorkoutProcedure from './workout-procedure/workout-procedure.ts'
 
@@ -918,6 +918,88 @@ const afterLoadChange = ({
   }
 }
 
+/** The latest submitted workout of a record that has one, read back whole. */
+const latestSubmittedWorkoutOf = (lifterRecord: LifterRecord): SubmittedWorkout.Type =>
+  someOrFail(made(SubmittedWorkout.latest(lifterRecord)))
+
+/** An edit of a training plan definition in place: what each day and exercise becomes; a part left out stays as it is. */
+interface InPlaceEdit {
+  readonly dayLabelOf?: (label: string) => string
+  /** Whether a day still runs an exercise; a day must keep one. */
+  readonly keepsExercise?: (exerciseId: string, dayLabel: string) => boolean
+  readonly nameOf?: (exerciseId: string, name: string) => string
+  readonly setsOf?: (exerciseId: string, sets: number) => number
+  readonly incrementOf?: (exerciseId: string, increment: number) => number
+}
+
+/**
+ * `trainingPlanDefinition` rewritten under its own id, and so its url, as an
+ * edit in place leaves it: each day and each exercise as `edit` says, made
+ * again through the `make`s.
+ */
+const editedInPlace = (
+  trainingPlanDefinition: TrainingPlanDefinition.Type,
+  edit: InPlaceEdit
+): TrainingPlanDefinition.Type =>
+  made(
+    TrainingPlanDefinition.make({
+      planDefinitionId: trainingPlanDefinition.id,
+      title: trainingPlanDefinition.title,
+      trainingPlanDefinitionDays: TrainingPlanDefinition.daysOf(trainingPlanDefinition).map(
+        (day) => {
+          const dayLabel = TrainingPlanDefinition.Day.labelOf(day)
+          return made(
+            TrainingPlanDefinition.Day.make({
+              label: (edit.dayLabelOf ?? ((label) => label))(dayLabel),
+              trainingPlanDefinitionExercises: TrainingPlanDefinition.Day.exercisesOf(day)
+                .filter((exercise) =>
+                  (edit.keepsExercise ?? (() => true))(
+                    TrainingPlanDefinition.Exercise.exerciseIdOf(exercise),
+                    dayLabel
+                  )
+                )
+                .map((exercise) => {
+                  const exerciseId = TrainingPlanDefinition.Exercise.exerciseIdOf(exercise)
+                  const rule = TrainingPlanDefinition.Exercise.progressionRuleOf(exercise)
+                  const increment = TrainingPlanDefinition.ProgressionRule.incrementOf(rule)
+                  const sets = TrainingPlanDefinition.Exercise.setsOf(exercise)
+                  return made(
+                    TrainingPlanDefinition.Exercise.make({
+                      exerciseConcept: made(
+                        ExerciseConcept.make({
+                          id: exerciseId,
+                          name: (edit.nameOf ?? ((_, name) => name))(
+                            exerciseId,
+                            ExerciseConcept.nameOf(
+                              TrainingPlanDefinition.Exercise.exerciseConceptOf(exercise)
+                            )
+                          ),
+                        })
+                      ),
+                      sets: (edit.setsOf ?? (() => sets))(exerciseId, sets),
+                      reps: TrainingPlanDefinition.Exercise.repsOf(exercise),
+                      progressionRule: made(
+                        TrainingPlanDefinition.ProgressionRule.make({
+                          unit: TrainingPlanDefinition.ProgressionRule.unitOf(rule),
+                          increment: (edit.incrementOf ?? (() => increment))(exerciseId, increment),
+                          failuresBeforeDeload:
+                            TrainingPlanDefinition.ProgressionRule.failuresBeforeDeloadOf(rule),
+                          deloadFraction:
+                            TrainingPlanDefinition.ProgressionRule.deloadFractionOf(rule),
+                          minimumLoad: TrainingPlanDefinition.ProgressionRule.minimumLoadOf(rule),
+                          loadStep: TrainingPlanDefinition.ProgressionRule.loadStepOf(rule),
+                        })
+                      ),
+                    })
+                  )
+                }),
+            })
+          )
+        }
+      ),
+    })
+  )
+
 /**
  * A one-day training plan definition, stored as `plan-kg`, running the squat
  * 5×5 in kilograms: +2.5 kg a success, a 10% deload after three failures in
@@ -961,6 +1043,8 @@ export {
   afterTrainingPlanDefinitionChange,
   afterWorkout,
   amountArb,
+  editedInPlace,
+  latestSubmittedWorkoutOf,
   AUTHORED_ON,
   deloadCaseArb,
   exerciseConceptArb,
@@ -1002,6 +1086,7 @@ export {
   dayLabelArb,
 }
 export type {
+  InPlaceEdit,
   LifterRecord,
   PerformedWorkout,
   ProgressionCase,

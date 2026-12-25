@@ -22,6 +22,9 @@ import {
   afterLoadChange,
   afterTrainingPlanDefinitionChange,
   afterWorkout,
+  editedInPlace,
+  type InPlaceEdit,
+  latestSubmittedWorkoutOf,
   type LifterRecord,
   made,
   plannedWorkoutOf,
@@ -121,7 +124,7 @@ const afterEntered = (before: LifterRecord, workoutEntered: WorkoutEntered): Lif
 
 /** The latest submitted workout of a record that has one. */
 const latestOf = (lifterRecord: LifterRecord): SubmittedWorkout.Type =>
-  someOrFail(SubmittedWorkout.latest(lifterRecord))
+  latestSubmittedWorkoutOf(lifterRecord)
 
 /**
  * The ids a correction of the workout submitted over `before` mints: those
@@ -312,7 +315,7 @@ const correctionArb = fc.record({
 
 describe('SubmittedWorkout.latest', () => {
   it('should be None for a record with no completed workout', () => {
-    expect(SubmittedWorkout.latest(startedRecord)).toEqual(Option.none())
+    expect(SubmittedWorkout.latest(startedRecord)).toEqual(Either.right(Option.none()))
   })
 
   it('should read back, for any workout just submitted, the Procedure, the sets and each progression PlannedWorkout.submit returned', () => {
@@ -586,67 +589,8 @@ describe('SubmittedWorkout.remove', () => {
 
   describe('after the program was edited in place, under its id and url', () => {
     /** StrongLifts 5×5 rewritten under its id: each day and each exercise as `edit` leaves it. */
-    const editedStrongLifts = (edit: {
-      readonly dayLabelOf?: (label: string) => string
-      readonly setsOf?: (exerciseId: string, sets: number) => number
-      readonly incrementOf?: (exerciseId: string, increment: number) => number
-      readonly nameOf?: (exerciseId: string, name: string) => string
-    }): TrainingPlanDefinition.Type =>
-      made(
-        TrainingPlanDefinition.make({
-          planDefinitionId: strongLifts.id,
-          title: strongLifts.title,
-          trainingPlanDefinitionDays: TrainingPlanDefinition.daysOf(strongLifts).map((day) =>
-            made(
-              TrainingPlanDefinition.Day.make({
-                label: (edit.dayLabelOf ?? ((label) => label))(
-                  TrainingPlanDefinition.Day.labelOf(day)
-                ),
-                trainingPlanDefinitionExercises: TrainingPlanDefinition.Day.exercisesOf(day).map(
-                  (exercise) => {
-                    const exerciseId = TrainingPlanDefinition.Exercise.exerciseIdOf(exercise)
-                    const rule = TrainingPlanDefinition.Exercise.progressionRuleOf(exercise)
-                    const increment = TrainingPlanDefinition.ProgressionRule.incrementOf(rule)
-                    const sets = TrainingPlanDefinition.Exercise.setsOf(exercise)
-                    return made(
-                      TrainingPlanDefinition.Exercise.make({
-                        exerciseConcept: made(
-                          ExerciseConcept.make({
-                            id: exerciseId,
-                            name: (edit.nameOf ?? ((_, name) => name))(
-                              exerciseId,
-                              ExerciseConcept.nameOf(
-                                TrainingPlanDefinition.Exercise.exerciseConceptOf(exercise)
-                              )
-                            ),
-                          })
-                        ),
-                        sets: (edit.setsOf ?? (() => sets))(exerciseId, sets),
-                        reps: TrainingPlanDefinition.Exercise.repsOf(exercise),
-                        progressionRule: made(
-                          TrainingPlanDefinition.ProgressionRule.make({
-                            unit: TrainingPlanDefinition.ProgressionRule.unitOf(rule),
-                            increment: (edit.incrementOf ?? (() => increment))(
-                              exerciseId,
-                              increment
-                            ),
-                            failuresBeforeDeload:
-                              TrainingPlanDefinition.ProgressionRule.failuresBeforeDeloadOf(rule),
-                            deloadFraction:
-                              TrainingPlanDefinition.ProgressionRule.deloadFractionOf(rule),
-                            minimumLoad: TrainingPlanDefinition.ProgressionRule.minimumLoadOf(rule),
-                            loadStep: TrainingPlanDefinition.ProgressionRule.loadStepOf(rule),
-                          })
-                        ),
-                      })
-                    )
-                  }
-                ),
-              })
-            )
-          ),
-        })
-      )
+    const editedStrongLifts = (edit: InPlaceEdit): TrainingPlanDefinition.Type =>
+      editedInPlace(strongLifts, edit)
 
     /** The record once the lifter starts `edited` at the loads they are at, as a saved edit does. */
     const afterEdit = (
@@ -749,7 +693,7 @@ describe('SubmittedWorkout.remove', () => {
       )
     })
 
-    it('should read no latest workout to change when the edit relabelled the day it performed', () => {
+    it('should say the latest workout’s day is no longer in the program when the edit relabelled it', () => {
       // Arrange: workout A done, then day A renamed
       const after = afterEntered(startedRecord, { squat: 'met' })
       const edited = afterEdit(
@@ -761,7 +705,49 @@ describe('SubmittedWorkout.remove', () => {
       const latest = SubmittedWorkout.latest(edited)
 
       // Assert
-      expect(latest).toEqual(Option.none())
+      expect(latest).toEqual(
+        Either.left(
+          new SubmittedWorkout.LatestWorkoutNotReadWhole({
+            workoutProcedure: someOrFail(Arr.head(after.workoutProcedures)),
+            mismatch: 'day-not-in-program',
+          })
+        )
+      )
+    })
+
+    it('should say an exercise of the latest workout is no longer in the program when the edit dropped it', () => {
+      // Arrange: workout A (squat, bench press, barbell row) done, then the row dropped from the program
+      const after = afterEntered(startedRecord, { squat: 'met' })
+      const edited = afterEdit(
+        after,
+        editedStrongLifts({ keepsExercise: (exerciseId) => exerciseId !== 'barbell-row' })
+      )
+
+      // Act
+      const latest = SubmittedWorkout.latest(edited)
+
+      // Assert
+      expect(latest).toEqual(
+        Either.left(
+          new SubmittedWorkout.LatestWorkoutNotReadWhole({
+            workoutProcedure: someOrFail(Arr.head(after.workoutProcedures)),
+            mismatch: 'exercise-not-in-program',
+          })
+        )
+      )
+    })
+
+    it('should say a request of the latest workout is not in the record when it was not read', () => {
+      const after = afterEntered(startedRecord, { squat: 'met' })
+
+      const latest = SubmittedWorkout.latest({
+        ...after,
+        exerciseRequests: after.exerciseRequests.filter(({ id }) => id !== 'sr-bench-press'),
+      })
+
+      expect(Either.getLeft(latest).pipe(Option.map(({ mismatch }) => mismatch))).toEqual(
+        Option.some('exercise-request-not-in-record')
+      )
     })
   })
 

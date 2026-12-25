@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Observation, Procedure, ServiceRequest } from '@wildflowerhealthio/fhir-r4/resources'
 import { ExerciseRequest, StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
-import { made } from '@wildflowerhealthio/strength-core/test-helpers'
+import {
+  editedInPlace,
+  type InPlaceEdit,
+  made,
+} from '@wildflowerhealthio/strength-core/test-helpers'
 import { DateTime, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
@@ -18,6 +22,7 @@ import {
   endStrengthTest,
   mountStrengthApp,
   PATIENT_ID,
+  SEEDED_PLAN_DEFINITION_ID,
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
@@ -30,6 +35,68 @@ import {
  * The Workouts tab: completed workouts read and listed, and the latest one
  * corrected or removed, driven through the app's router over the in-memory
  * FHIR server (see `strength-app.test-helpers.ts`).
+ *
+ * The tab shows a cached read, so most of what can go wrong is another
+ * device changing the record under it. Two tables say what the tab must
+ * show in each case and which test (by the start of its title, "should …")
+ * holds it. A cell with no test says so.
+ *
+ * ## What another device did since this tab last read
+ *
+ * Columns: a correction is open and Save is tapped; "Remove workout" is
+ * confirmed in the question; the tab sits idle and "Correct" or "Remove" is
+ * tapped (which reads the record afresh).
+ *
+ * | Other device           | Save                                   | Remove workout                          | Idle, then a tap                        |
+ * | ---------------------- | -------------------------------------- | --------------------------------------- | --------------------------------------- |
+ * | nothing                | saved: "correct a set of the latest…"  | removed: "remove the latest workout…"   | listed: "offer Correct and Remove…"     |
+ * | submitted a workout    | refused, later workout: "refuse the    | refused, said above the newer one:      | newer workout on top, question gone:    |
+ * |                        | first Save… another workout…"          | "refuse the first Remove… another…"     | "show the record as it is now…"         |
+ * | changed a weight       | refused, names the lift: "refuse the   | refused, line names the lift: "refuse   | line names the lift, no question: "say  |
+ * |                        | first Save… weight was changed…"       | the first Remove… weight…"              | a lift changed, with no question…"      |
+ * | corrected this workout | refused once, recorded sets shown at   | removed as the record holds it: "remove | recorded sets shown: "show the sets as  |
+ * |                        | lifts not touched, then saved: "refuse | the workout as the record holds it      | corrected elsewhere when Correct…"      |
+ * |                        | a Save over sets corrected elsewhere…" | when confirmed…"                        |                                         |
+ * | removed this workout   | refused, not on record: "say a workout | said above the lists: "say a confirmed  | workout gone, no question: "show the    |
+ * |                        | removed elsewhere is no longer…"       | removal changed nothing when the        | workout gone, with no question…"        |
+ * |                        |                                        | workout was removed elsewhere…"         |                                         |
+ * | switched program       | refused, program changed: "say the     | said above the lists, or above the      | listed with neither action: "list the   |
+ * |                        | program was changed, where the         | other program's latest: "say the        | workout with neither action…"           |
+ * |                        | decisions…"                            | program was changed when a removal…"    |                                         |
+ * |                        |                                        | and "…not that a later workout…"        |                                         |
+ * | edited the program in  | refused once, decisions shown by the   | removed: "remove the workout when the   | next loads by the rule as it is,        |
+ * | place, work kept       | rule as it is, then saved: "refuse a   | program was edited elsewhere in a way   | marked: "show the next loads by the     |
+ * |                        | Save whose decisions were shown by…"   | that leaves every lift its work"        | rule as edited elsewhere…"              |
+ * | edited so the workout  | refused, program edited, sets kept:    | line under the workout, still listed:   | line under the workout, no question:    |
+ * | no longer matches      | "say the program was edited, where the | "say the program was edited, not that   | "say the program was edited, with no    |
+ * | (day relabelled; lift  | decisions would be… (×2)"              | the workout is gone… (×2)"              | question left open… (×2)"; and a tab    |
+ * | dropped)               |                                        |                                         | opened after it: "…before the tab       |
+ * |                        |                                        |                                         | opened (×2)"                            |
+ *
+ * Also: the history not wholly read ("not offer Correct or Remove, and say
+ * why…", "say the history could not be wholly read, where the decisions…",
+ * "say a confirmed removal changed nothing when the history then could
+ * not…"), and a correction never shown older sets than the record holds
+ * ("keep showing the sets the record holds… (×2)").
+ *
+ * ## How the attempt itself ended
+ *
+ * | Outcome                 | Correction open                          | Removal confirmed                          |
+ * | ----------------------- | ---------------------------------------- | ------------------------------------------ |
+ * | answered, written       | form closes: "correct a set…"            | workout gone: "remove the latest workout…" |
+ * | server refused          | above the actions, sets open: "leave a   | above the actions: "leave the record as    |
+ * |                         | refused correction’s sets open…"         | it was when the server refuses…"           |
+ * | no answer, landed       | banner and fixed sets, same record when  | workout gone, no error: "show the workout  |
+ * |                         | saved again: "say a correction may or    | gone, with no error…"                      |
+ * |                         | may not have been saved…"                |                                            |
+ * | no answer, not landed   | no test: the same banner and fixed sets  | above the actions: "say a removal may or   |
+ * |                         | as when it landed                        | may not have landed…"                      |
+ * | no answer, then the     | form and entries kept: "keep an open     | no test: the same banner over the workouts |
+ * | read after it fails     | correction, with what was entered…"      | last read                                  |
+ * | read before it fails    | above the actions, nothing written:      | above the actions, nothing written: "write |
+ * |                         | "write nothing… before a Save fails"     | nothing… before a confirmed removal fails" |
+ * | no answer, then a retry | sets stay fixed: "keep a correction’s    | not applicable: a removal fixes nothing    |
+ * | whose read fails        | sets fixed, and its may-already-…"       |                                            |
  */
 
 let server: FakeFhirServer
@@ -158,6 +225,49 @@ const switchProgramElsewhere = (): void => {
   )
   for (const exerciseRequest of started) server.seedResource(exerciseRequest)
 }
+
+/** The program edited in place from another device: the seeded program rewritten under its id as `edit` leaves it. */
+const editProgramElsewhere = (edit: InPlaceEdit): void => {
+  server.seedResource(
+    editedInPlace(StrongLifts5x5.trainingPlanDefinition(SEEDED_PLAN_DEFINITION_ID), edit)
+  )
+}
+
+/** Day A of the program relabelled: workout A's day is no longer in it. */
+const relabelDayA: InPlaceEdit = { dayLabelOf: (label) => (label === 'A' ? 'Push' : label) }
+
+/** The barbell row, which workout A carried out, dropped from the program. */
+const dropBarbellRow: InPlaceEdit = { keepsExercise: (exerciseId) => exerciseId !== 'barbell-row' }
+
+/** The squat's increment made 10 lb: every lift still asks the work it asked. */
+const squatIncrementTen: InPlaceEdit = {
+  incrementOf: (exerciseId, increment) => (exerciseId === 'squat' ? 10 : increment),
+}
+
+const PROGRAM_EDITED_PAST_WORKOUT =
+  'Your program was edited after this workout and no longer has its day or one of its lifts, so the workout can no longer be corrected or removed here.'
+
+/**
+ * Workout A's fifth squat set corrected to two reps from another device, as
+ * a correction writes it: the set `corrected`, the squat held after all.
+ */
+const correctSquatSet5Elsewhere = (): void => {
+  const fifthSet = server
+    .stored('Observation', Observation.Schema)
+    .find(({ id }) => id === 'set-0-squat-04')
+  server.seedResource({ ...fifthSet, status: 'corrected', valueInteger: 2 })
+  const serviceRequests = server.stored('ServiceRequest', ServiceRequest.Schema)
+  server.seedResource({ ...serviceRequests.find(({ id }) => id === 'sr-squat'), status: 'active' })
+  server.seedResource({
+    ...serviceRequests.find(({ id }) => id === 'sr-0-squat'),
+    status: 'entered-in-error',
+  })
+}
+
+/** The reps the server holds for a set. */
+const storedRepsOf = (observationId: string): number | null | undefined =>
+  server.stored('Observation', Observation.Schema).find(({ id }) => id === observationId)
+    ?.valueInteger
 
 /** A workout the lifter did under {@link otherProgram} before workout A, as `workout-old`. */
 const seedOlderWorkoutUnderOtherProgram = (): void => {
@@ -922,6 +1032,356 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       true
     )
     expect(server.writeTypes).toEqual(['transaction'])
+  })
+
+  // What another device did since this tab last read (the table at the top)
+
+  it('should refuse a Save over sets corrected elsewhere, show them at the lifts not touched, and save once the lifter has seen them', async () => {
+    // Arrange — a correction open with the bench press put right; the squat is then corrected elsewhere
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await openCorrection(user)
+    await user.click(screen.getByRole('button', { name: 'Bench Press set 5: 5 of 5 reps' }))
+    await user.click(
+      within(screen.getByRole('group', { name: 'Bench Press set 5 reps' })).getByRole('button', {
+        name: '4',
+      })
+    )
+    correctSquatSet5Elsewhere()
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert — nothing written; the squat shows what is recorded, the bench press what was entered
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Nothing was changed. This workout’s sets were changed on another device after you opened it. Check every lift, then save again.'
+    )
+    expect(server.writeTypes).toEqual([])
+    expect(screen.getByRole('button', { name: 'Squat set 5: 2 of 5 reps' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Bench Press set 5: 4 of 5 reps' })).toBeDefined()
+    expect(screen.getByText(/This workout’s sets were changed somewhere else/)).toBeDefined()
+
+    // Act — having seen them, save again
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
+    })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert — the bench press is corrected, and the squat is as the other device left it
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeDefined()
+    expect(server.writeTypes).toEqual(['transaction'])
+    expect(storedRepsOf('set-0-squat-04')).toBe(2)
+    expect(storedRepsOf('set-0-bench-press-04')).toBe(4)
+  })
+
+  it('should show the sets as corrected elsewhere when Correct is tapped on a tab left open', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await screen.findByRole('button', { name: 'Correct' })
+    correctSquatSet5Elsewhere()
+
+    // Act
+    await openCorrection(user)
+
+    // Assert
+    expect(await screen.findByRole('button', { name: 'Squat set 5: 2 of 5 reps' })).toBeDefined()
+    expect(server.writeTypes).toEqual([])
+  })
+
+  it('should say a lift changed, with no question left open, when Remove is tapped on a tab left open after its weight was changed elsewhere', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await screen.findByRole('button', { name: 'Remove' })
+    const nextSquatRequest = server
+      .stored('ServiceRequest', ServiceRequest.Schema)
+      .find(({ id }) => id === 'sr-0-squat')
+    server.seedResource({ ...nextSquatRequest, status: 'revoked' })
+    server.seedResource({ ...nextSquatRequest, id: 'sr-squat-changed', replaces: [] })
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+
+    // Assert
+    expect(
+      await screen.findByText(
+        'Squat changed after this workout (the program or a weight), so it can no longer be corrected or removed.'
+      )
+    ).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(server.writeTypes).toEqual([])
+  })
+
+  it('should show the workout gone, with no question left open, when Remove is tapped on a tab left open after it was removed elsewhere', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await screen.findByRole('button', { name: 'Remove' })
+    removeWorkoutElsewhere()
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+
+    // Assert
+    expect(await screen.findByText(/No workouts yet/)).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(server.writeTypes).toEqual([])
+  })
+
+  it('should list the workout with neither action, and no question left open, when Remove is tapped on a tab left open after a switch of program elsewhere', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await screen.findByRole('button', { name: 'Remove' })
+    switchProgramElsewhere()
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+
+    // Assert — the workout is of a program no longer followed: listed, not changeable
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+    })
+    expect(screen.getByRole('heading', { name: /^Workout A · / })).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(server.writeTypes).toEqual([])
+  })
+
+  it('should refuse a Save whose decisions were shown by rules edited elsewhere since, show them by the rules as they are, and save once seen', async () => {
+    // Arrange — a correction open with the bench press put right; the squat's increment is then made 10 lb elsewhere
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await openCorrection(user)
+    await user.click(screen.getByRole('button', { name: 'Bench Press set 5: 5 of 5 reps' }))
+    await user.click(
+      within(screen.getByRole('group', { name: 'Bench Press set 5 reps' })).getByRole('button', {
+        name: '4',
+      })
+    )
+    const decisions = screen.getByRole('region', { name: 'After Saving' })
+    expect(decisions.textContent).toContain('45 lb → 50 lb · 5/5/5/5/5')
+    editProgramElsewhere(squatIncrementTen)
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert — nothing written; the squat's next load is shown by the rule as it is, and marked
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Nothing was changed. Your program was edited on another device. Check what each lift becomes, then save again.'
+    )
+    expect(server.writeTypes).toEqual([])
+    await waitFor(() => {
+      expect(decisions.textContent).toContain('45 lb → 55 lb · 5/5/5/5/5 · was → 50 lb')
+    })
+
+    // Act — having seen it, save again
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
+    })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeDefined()
+    expect(server.writeTypes).toEqual(['transaction'])
+    expect(storedRepsOf('set-0-bench-press-04')).toBe(4)
+  })
+
+  it('should remove the workout when the program was edited elsewhere in a way that leaves every lift its work', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    const dialog = await openRemoveDialog(user)
+    editProgramElsewhere(squatIncrementTen)
+
+    // Act
+    await user.click(within(dialog).getByRole('button', { name: 'Remove workout' }))
+
+    // Assert
+    expect(await screen.findByText(/No workouts yet/)).toBeDefined()
+    expect(statusesOf('Procedure')).toEqual({ 'workout-0': 'entered-in-error' })
+    expect(statusesOf('ServiceRequest')).toMatchObject({
+      'sr-squat': 'active',
+      'sr-0-squat': 'entered-in-error',
+    })
+  })
+
+  it('should show the next loads by the rule as edited elsewhere, marked, when Correct is tapped on a tab left open', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await screen.findByRole('button', { name: 'Correct' })
+    editProgramElsewhere(squatIncrementTen)
+
+    // Act
+    await openCorrection(user)
+
+    // Assert
+    await waitFor(() => {
+      expect(screen.getByRole('region', { name: 'After Saving' }).textContent).toContain(
+        '45 lb → 55 lb · 5/5/5/5/5 · was → 50 lb'
+      )
+    })
+  })
+
+  for (const { edited, edit } of [
+    { edited: 'relabelled its day', edit: relabelDayA },
+    { edited: 'dropped one of its lifts', edit: dropBarbellRow },
+  ]) {
+    it(`should say the program was edited, under the workout in place of its actions, when an edit ${edited} before the tab opened`, async () => {
+      // Arrange — the workout is on the record, and no longer matches the program
+      seedStartedLifter(server)
+      seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+      editProgramElsewhere(edit)
+      mountStrengthApp(server, { route: `patients/${PATIENT_ID}/workouts` })
+
+      // Assert
+      const whyNot = await screen.findByText(PROGRAM_EDITED_PAST_WORKOUT)
+      expect(whyNot.closest('div')?.parentElement?.textContent).toMatch(/^Workout A · /)
+      expect(screen.queryByRole('button', { name: 'Correct' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+    })
+
+    it(`should say the program was edited, with no question left open, when Remove is tapped on a tab left open after an edit elsewhere ${edited}`, async () => {
+      // Arrange
+      const user = userEvent.setup()
+      seedStartedLifter(server)
+      seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+      await openWorkoutsTab(user, 'B')
+      await screen.findByRole('button', { name: 'Remove' })
+      editProgramElsewhere(edit)
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Remove' }))
+
+      // Assert
+      expect(await screen.findByText(PROGRAM_EDITED_PAST_WORKOUT)).toBeDefined()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByRole('heading', { name: /^Workout A · / })).toBeDefined()
+      expect(server.writeTypes).toEqual([])
+    })
+
+    it(`should say the program was edited, not that the workout is gone, when a removal is confirmed after an edit elsewhere ${edited}`, async () => {
+      // Arrange
+      const user = userEvent.setup()
+      seedStartedLifter(server)
+      seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+      await openWorkoutsTab(user, 'B')
+      const dialog = await openRemoveDialog(user)
+      editProgramElsewhere(edit)
+
+      // Act
+      await user.click(within(dialog).getByRole('button', { name: 'Remove workout' }))
+
+      // Assert — the line under the workout says why; it is still listed, and nothing was sent
+      expect(await screen.findByText(PROGRAM_EDITED_PAST_WORKOUT)).toBeDefined()
+      expect(screen.queryByText(/no longer on your record/)).toBeNull()
+      expect(screen.getByRole('heading', { name: /^Workout A · / })).toBeDefined()
+      expect(server.writeTypes).toEqual([])
+      expect(statusesOf('Procedure')).toEqual({ 'workout-0': 'completed' })
+    })
+
+    it(`should say the program was edited, where the decisions would be, when a correction is saved after an edit elsewhere ${edited}`, async () => {
+      // Arrange
+      const user = userEvent.setup()
+      seedStartedLifter(server)
+      seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+      await openWorkoutsTab(user, 'B')
+      await openCorrection(user)
+      await chooseSquatSet5Reps(user, '3')
+      editProgramElsewhere(edit)
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Assert — the form keeps the sets entered
+      expect((await screen.findByRole('alert')).textContent).toContain(PROGRAM_EDITED_PAST_WORKOUT)
+      expect(screen.queryByText(/no longer on your record/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Squat set 5: 3 of 5 reps' })).toBeDefined()
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+      expect(server.writeTypes).toEqual([])
+    })
+  }
+
+  it('should keep showing the sets the record holds when a correction that landed unanswered is saved again after a workout was submitted elsewhere', async () => {
+    // Arrange — set 5 corrected to 3 and saved; the write lands, its answer is lost, the record is read again
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await openCorrection(user)
+    await chooseSquatSet5Reps(user, '3')
+    server.loseNextResponse()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText(/this correction may already be saved/)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
+    })
+    expect(storedRepsOf('set-0-squat-04')).toBe(3)
+    // Workout B is then submitted from another device
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+
+    // Act — save again
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert — refused for the later workout; the form shows the 3 the record holds, and claims no change elsewhere
+    expect(
+      await screen.findByText(
+        'A later workout has started, so this one can no longer be corrected or removed.'
+      )
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 5: 3 of 5 reps' })).toBeDefined()
+    expect(screen.queryByText(/changed somewhere else/)).toBeNull()
+    expect(server.writeTypes).toEqual(['transaction'])
+  })
+
+  it('should keep showing the sets the record holds when Correct was tapped on a tab left open and a workout is then submitted elsewhere', async () => {
+    // Arrange — the tab holds 5/5/5/5/5; set 5 is corrected to 2 elsewhere; "Correct" reads that
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await screen.findByRole('button', { name: 'Correct' })
+    correctSquatSet5Elsewhere()
+    await openCorrection(user)
+    await screen.findByRole('button', { name: 'Squat set 5: 2 of 5 reps' })
+    await user.click(screen.getByRole('button', { name: 'Squat set 4: 5 of 5 reps' }))
+    await user.click(
+      within(screen.getByRole('group', { name: 'Squat set 4 reps' })).getByRole('button', {
+        name: '4',
+      })
+    )
+    // Workout B is then submitted from another device
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert — refused for the later workout; set 5 still shows the 2 the record holds
+    expect(
+      await screen.findByText(
+        'A later workout has started, so this one can no longer be corrected or removed.'
+      )
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 5: 2 of 5 reps' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 4: 4 of 5 reps' })).toBeDefined()
+    expect(server.writeTypes).toEqual([])
   })
 })
 

@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { StrongLifts5x5, SubmittedWorkout } from '@wildflowerhealthio/strength-core'
 import {
   afterWorkout,
+  editedInPlace,
+  latestSubmittedWorkoutOf,
   type LifterRecord,
   made,
   someOrFail,
@@ -104,8 +106,8 @@ describe('WorkoutCorrectionView', () => {
     expect(decisionRowOf('Barbell Row').textContent).toContain('65 lb · No sets entered')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
-      squat: [5, 5, 5, 5, 5],
-      'bench-press': [5, 5, 5, 5],
+      setRepsByExerciseId: { squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 5] },
+      recordedSetRepsByExerciseId: { squat: [5, 5, 5, 5, 4], 'bench-press': [5, 5, 5, 5, 5] },
     })
   })
 
@@ -196,6 +198,26 @@ describe('WorkoutCorrectionView', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
   })
 
+  it('should mark a lift whose next load changes though its decision does not, as after an edit of its rule', () => {
+    // Both lifts met and went up 5 lb; the program's squat increment is then made 10 lb.
+    const lifterRecord = afterWorkout({
+      lifterRecord: strongLifts,
+      setRepsByExerciseId: { squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 5, 5] },
+    })
+    const ruleEdited: LifterRecord = {
+      ...lifterRecord,
+      trainingPlanDefinition: editedInPlace(lifterRecord.trainingPlanDefinition, {
+        incrementOf: (exerciseId, increment) => (exerciseId === 'squat' ? 10 : increment),
+      }),
+    }
+
+    render(<WorkoutCorrectionView {...correctionProps(ruleEdited)} />)
+
+    expect(decisionRowOf('Squat').textContent).toContain('45 lb → 55 lb · 5/5/5/5/5 · was → 50 lb')
+    expect(decisionRowOf('Bench Press').textContent).toContain('45 lb → 50 lb · 5/5/5/5/5')
+    expect(decisionRowOf('Bench Press').textContent).not.toContain('was')
+  })
+
   it('should fix the sets, keep Save enabled and show the failure above the actions for a retry', () => {
     const lifterRecord = afterWorkout({
       lifterRecord: strongLifts,
@@ -252,7 +274,7 @@ const strongLifts = startedLifterRecord({
 const correctionProps = (
   lifterRecord: LifterRecord
 ): Parameters<typeof WorkoutCorrectionView>[0] => {
-  const submittedWorkout = someOrFail(SubmittedWorkout.latest(lifterRecord))
+  const submittedWorkout = latestSubmittedWorkoutOf(lifterRecord)
   return {
     submittedWorkout,
     correct: (setRepsByExerciseId) =>

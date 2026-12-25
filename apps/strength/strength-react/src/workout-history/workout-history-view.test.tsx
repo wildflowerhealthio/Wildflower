@@ -10,15 +10,18 @@ import {
 import {
   afterLoadChange,
   afterWorkout,
+  latestSubmittedWorkoutOf,
   type LifterRecord,
+  made,
   progressionCaseArb,
   someOrFail,
   startedLifterRecord,
 } from '@wildflowerhealthio/strength-core/test-helpers'
-import { Array as Arr, Either, FastCheck as fc, Option } from 'effect'
+import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { type LatestWorkoutChange, WorkoutHistoryView } from './workout-history-view.tsx'
+import type { ChangeableLatestWorkout } from './latest-workout-change.ts'
+import { WorkoutHistoryView } from './workout-history-view.tsx'
 
 // jsdom has no native `<dialog>`: `showModal` and `close` are modelled as the
 // `open` attribute, and the original descriptors are put back after each test.
@@ -248,10 +251,9 @@ describe('WorkoutHistoryView with a latest workout to change', () => {
       <WorkoutHistoryView
         {...historyProps(lifterRecord)}
         latestWorkoutChange={Option.some({
-          ...latestWorkoutChangeOf(lifterRecord),
-          removal: Either.left(
-            'A later workout has started, so this one can no longer be changed.'
-          ),
+          kind: 'unchangeable',
+          procedureId: 'workout-0',
+          whyNot: 'A later workout has started, so this one can no longer be changed.',
         })}
       />
     )
@@ -260,6 +262,41 @@ describe('WorkoutHistoryView with a latest workout to change', () => {
       screen.getByText('A later workout has started, so this one can no longer be changed.')
     ).toBeDefined()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('should close the question for good once the workout can no longer be changed, so only a tap opens it again', async () => {
+    const user = userEvent.setup()
+    const lifterRecord = afterWorkout({ lifterRecord: strongLifts, setRepsByExerciseId: {} })
+    const latestWorkoutChange = latestWorkoutChangeOf(lifterRecord)
+    const { rerender } = render(
+      <WorkoutHistoryView
+        {...historyProps(lifterRecord)}
+        latestWorkoutChange={Option.some(latestWorkoutChange)}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.getByRole('dialog')).toBeDefined()
+
+    // A later read refuses the removal, then another allows it again.
+    rerender(
+      <WorkoutHistoryView
+        {...historyProps(lifterRecord)}
+        latestWorkoutChange={Option.some({
+          kind: 'unchangeable',
+          procedureId: latestWorkoutChange.procedureId,
+          whyNot: 'A later workout has started.',
+        })}
+      />
+    )
+    rerender(
+      <WorkoutHistoryView
+        {...historyProps(lifterRecord)}
+        latestWorkoutChange={Option.some(latestWorkoutChange)}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeDefined()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('should show a failed removal above the actions, both disabled while a write is under way', () => {
@@ -294,16 +331,17 @@ describe('WorkoutHistoryView with a latest workout to change', () => {
 // Helpers
 
 /** The latest workout of a lifter's record as one to correct or remove, its callbacks spies. */
-const latestWorkoutChangeOf = (lifterRecord: LifterRecord): LatestWorkoutChange => {
-  const submittedWorkout = someOrFail(SubmittedWorkout.latest(lifterRecord))
+const latestWorkoutChangeOf = (lifterRecord: LifterRecord): ChangeableLatestWorkout => {
+  const submittedWorkout = latestSubmittedWorkoutOf(lifterRecord)
   return {
+    kind: 'changeable',
+    procedureId: submittedWorkout.workoutProcedure.id,
     submittedWorkout,
-    removal: Either.mapLeft(
+    removed: made(
       SubmittedWorkout.remove({
         submittedWorkout,
         workoutProcedures: lifterRecord.workoutProcedures,
-      }),
-      ({ message }) => message
+      })
     ),
     startRemoval: vi.fn(),
     startCorrection: vi.fn(),
