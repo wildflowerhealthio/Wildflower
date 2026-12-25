@@ -131,7 +131,8 @@ template rather than a special case.
     rule's `startingLoadSchema`; hands back the training plan definition and
     its `ExerciseRequest.StartingLoads` for `makeForEachExercise` or
     `changeTrainingPlanDefinition`. It starts the editor's training plan
-    definitions too, with the lifter's current loads suggested.
+    definitions too, with the lifter's current loads suggested. `startFixed`
+    disables the choice and the loads alone, for the retry of a failed write.
   - `TrainingPlanDefinitionEditor` — a draft of title, days and exercise
     rows (name, sets, reps, unit and rule), made level by level through each
     `make`, every refusal shown under the field its issue path names, with a

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ExerciseRequest, StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
@@ -174,5 +174,44 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       ['revoked', { deadlift: 95 }],
       ['active', { deadlift: 105 }],
     ])
+  })
+
+  it('should fix the loads of a failed start, so its retry writes the same requests', async () => {
+    // Arrange — a start with the deadlift 10 lb heavier, its revoke refused
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
+    await screen.findByLabelText('Title')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const deadliftLoad = await screen.findByLabelText('Deadlift (lb)')
+    await user.clear(deadliftLoad)
+    await user.type(deadliftLoad, '105')
+    server.rejectOnce('ServiceRequest')
+    await user.click(screen.getByRole('button', { name: 'Start program' }))
+    expect(await screen.findAllByText(/1 of 2 batch entries were rejected/)).not.toHaveLength(0)
+    const startButton = screen.getByRole('button', { name: 'Start program' })
+    await waitFor(() => {
+      expect(startButton).toHaveProperty('disabled', false)
+    })
+
+    // Act — the load cannot be put back to 95 between the attempts; the retry
+    expect(screen.getByText(/its loads can’t be changed/)).toBeDefined()
+    const fixedDeadliftLoad = screen.getByLabelText('Deadlift (lb)')
+    expect(fixedDeadliftLoad).toHaveProperty('value', '105')
+    expect(fixedDeadliftLoad.matches(':disabled')).toBe(true)
+    await user.click(startButton)
+
+    // Assert — the retry wrote the first batch again, and one deadlift is active, at 105
+    expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
+    expect(server.writes).toHaveLength(2)
+    expect(server.writes[1]).toEqual(server.writes[0])
+    expect(
+      loadsByExerciseId(
+        server
+          .stored('ServiceRequest', exerciseRequestWireSchema)
+          .filter(({ status }) => status === 'active')
+      )
+    ).toStrictEqual({ ...loadsOf(StrongLifts5x5.STARTING_LOADS), deadlift: 105 })
+    expect(server.storedIds('ServiceRequest')).toHaveLength(6)
   })
 })

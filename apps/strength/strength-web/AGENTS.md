@@ -105,8 +105,8 @@ they cover.
   the lifter's queries on success and failure alike; `useStrengthWriting`
   disables every screen while any write is pending (`src/session/`). A retry
   reuses what the first attempt fixed (`WorkoutAttempt`, `StartAttempt`), so
-  its ids match; a workout's attempt fixes its sets too, which stay disabled
-  until it is written.
+  its ids match; a workout's attempt fixes its sets too, and a start's its
+  starting loads, which stay disabled until it is written.
 - **Set ids sort in set order.** `exerciseSetObservationIdOf` zero-pads the
   set index and keeps the id within FHIR's grammar; change it only with its
   property tests.

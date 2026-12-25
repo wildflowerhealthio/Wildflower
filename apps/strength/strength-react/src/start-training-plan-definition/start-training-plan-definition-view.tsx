@@ -46,6 +46,12 @@ interface StartTrainingPlanDefinitionViewProps {
   /** The start is being written: the whole form is disabled until it settles. */
   readonly pending?: boolean
   /**
+   * The choice and the starting loads are fixed — a failed write's retry
+   * writes them again — so they are disabled, a line above the start action
+   * says why, and "Start program" stays enabled.
+   */
+  readonly startFixed?: boolean
+  /**
    * Why the last write failed — e.g. a mutation's `error`, passed straight
    * through — shown in an `ErrorBanner`; `null` or absent when it didn't.
    */
@@ -81,6 +87,7 @@ const StartTrainingPlanDefinitionView = ({
   suggestedStartingLoads,
   onStart,
   pending = false,
+  startFixed = false,
   error,
 }: StartTrainingPlanDefinitionViewProps): JSX.Element => {
   const headingId = useId()
@@ -149,35 +156,43 @@ const StartTrainingPlanDefinitionView = ({
         >
           Start a program
         </h2>
-        {trainingPlanDefinitions.length > 1 ? (
-          <RadioGroup
-            name={choiceName}
-            legend="Program"
-            value={trainingPlanDefinition.id}
-            onChange={(planDefinitionId) => {
-              form.set('chosenPlanDefinitionId', planDefinitionId)
-            }}
-            options={trainingPlanDefinitions.map(({ id, title }) => ({ value: id, label: title }))}
-          />
-        ) : (
-          <p className={cn('text-body-2', styles['start-training-plan-definition-view__title'])}>
-            {trainingPlanDefinition.title}
-          </p>
-        )}
-        <fieldset className={styles['start-training-plan-definition-view__loads']}>
-          <legend className="text-label-2">Starting loads</legend>
-          {rows.map(({ exerciseId, trainingPlanDefinitionExercise, text, startingLoad }) => (
-            <StartingLoadField
-              key={exerciseId}
-              trainingPlanDefinitionExercise={trainingPlanDefinitionExercise}
-              text={text}
-              startingLoad={startingLoad}
-              showProblem={startAttempted}
-              onChange={(loadText) => {
-                form.field('loadTextByExerciseId').set(exerciseId, loadText)
+        <fieldset
+          className={styles['start-training-plan-definition-view__choices']}
+          disabled={startFixed}
+        >
+          {trainingPlanDefinitions.length > 1 ? (
+            <RadioGroup
+              name={choiceName}
+              legend="Program"
+              value={trainingPlanDefinition.id}
+              onChange={(planDefinitionId) => {
+                form.set('chosenPlanDefinitionId', planDefinitionId)
               }}
+              options={trainingPlanDefinitions.map(({ id, title }) => ({
+                value: id,
+                label: title,
+              }))}
             />
-          ))}
+          ) : (
+            <p className={cn('text-body-2', styles['start-training-plan-definition-view__title'])}>
+              {trainingPlanDefinition.title}
+            </p>
+          )}
+          <fieldset className={styles['start-training-plan-definition-view__loads']}>
+            <legend className="text-label-2">Starting loads</legend>
+            {rows.map(({ exerciseId, trainingPlanDefinitionExercise, text, startingLoad }) => (
+              <StartingLoadField
+                key={exerciseId}
+                trainingPlanDefinitionExercise={trainingPlanDefinitionExercise}
+                text={text}
+                startingLoad={startingLoad}
+                showProblem={startAttempted}
+                onChange={(loadText) => {
+                  form.field('loadTextByExerciseId').set(exerciseId, loadText)
+                }}
+              />
+            ))}
+          </fieldset>
         </fieldset>
         {startAttempted && problemCount > 0 ? (
           <p
@@ -190,6 +205,17 @@ const StartTrainingPlanDefinitionView = ({
           </p>
         ) : null}
         <ErrorBanner error={error} />
+        {startFixed && (
+          <p
+            className={cn(
+              'text-body-2',
+              styles['start-training-plan-definition-view__start-fixed']
+            )}
+          >
+            Part of this start may already be saved, so its loads can’t be changed. Start the
+            program again to finish saving it.
+          </p>
+        )}
         <div className={styles['start-training-plan-definition-view__actions']}>
           <button type="submit" className="button-2 filled">
             {pending ? 'Starting…' : 'Start program'}

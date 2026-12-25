@@ -9,7 +9,8 @@
   display: block;
 }
 
-.start-training-plan-definition-view__body {
+.start-training-plan-definition-view__body,
+.start-training-plan-definition-view__choices {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -40,6 +41,10 @@
 .start-training-plan-definition-view__summary {
   margin: 0;
   color: var(--color-red-3);
+}
+
+.start-training-plan-definition-view__start-fixed {
+  margin: 0;
 }
 
 .start-training-plan-definition-view__actions {

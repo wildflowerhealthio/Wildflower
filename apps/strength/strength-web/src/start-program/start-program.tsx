@@ -14,10 +14,12 @@ import { trainingPlanDefinitionChangeResources } from './training-plan-definitio
 
 /**
  * What one start writes from, fixed at its first attempt so a retry writes the
- * same resources: the `ExerciseRequest`s it keeps or revokes, the ids of
- * those it starts, and when they are issued.
+ * same resources: the training plan definition and starting loads chosen, the
+ * `ExerciseRequest`s it keeps or revokes, the ids of those it starts, and
+ * when they are issued.
  */
 interface StartAttempt {
+  readonly trainingPlanDefinitionStart: TrainingPlanDefinitionStart
   readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
   readonly mintServiceRequestId: (exerciseId: string) => string
   readonly authoredOn: DateTime.Utc
@@ -51,10 +53,15 @@ interface StartProgramProps {
  *
  * @remarks
  * The first attempt fixes what the start writes from ({@link StartAttempt}),
- * and a retry after a failed write reuses it: the same requests kept and
- * revoked and the same ids started, so what already landed is overwritten rather than
- * duplicated — and a request the failed write started is not revoked by the
- * retry.
+ * and a retry after a failed write reuses it: the same loads, so the same
+ * requests kept and revoked, and the same ids started. What already landed
+ * is overwritten rather than duplicated, and a request the failed write
+ * started is not revoked by the retry. While an attempt is unwritten the view
+ * shows its loads, fixed: a load changed between attempts would be judged
+ * against requests the first attempt may already have revoked. An attempt is
+ * fixed once its write starts, so a start
+ * `ExerciseRequest.changeTrainingPlanDefinition` refuses leaves the loads
+ * open to change.
  */
 const StartProgram = ({
   session,
@@ -69,13 +76,10 @@ const StartProgram = ({
   const [startAttempt, setStartAttempt] = useState<Option.Option<StartAttempt>>(Option.none())
   const [startRefusal, setStartRefusal] = useState<unknown>(null)
 
-  const start = ({ trainingPlanDefinition, startingLoads }: TrainingPlanDefinitionStart): void => {
-    const attempt = Option.getOrElse(startAttempt, (): StartAttempt => ({
-      activeExerciseRequests,
-      mintServiceRequestId: serviceRequestIdMinter(),
-      authoredOn: now(),
-    }))
-    setStartAttempt(Option.some(attempt))
+  const start = (attempt: StartAttempt): void => {
+    const {
+      trainingPlanDefinitionStart: { trainingPlanDefinition, startingLoads },
+    } = attempt
     Either.match(
       ExerciseRequest.changeTrainingPlanDefinition({
         exerciseRequests: attempt.activeExerciseRequests,
@@ -89,6 +93,7 @@ const StartProgram = ({
         onLeft: setStartRefusal,
         onRight: (trainingPlanDefinitionChange) => {
           setStartRefusal(null)
+          setStartAttempt(Option.some(attempt))
           startWrite.mutate(
             trainingPlanDefinitionChangeResources({
               unstoredTrainingPlanDefinition: storesTrainingPlanDefinition
@@ -111,9 +116,22 @@ const StartProgram = ({
   return (
     <StartTrainingPlanDefinitionView
       trainingPlanDefinitions={trainingPlanDefinitions}
-      suggestedStartingLoads={suggestedStartingLoads}
-      onStart={start}
+      suggestedStartingLoads={Option.match(startAttempt, {
+        onNone: () => suggestedStartingLoads,
+        onSome: ({ trainingPlanDefinitionStart }) => trainingPlanDefinitionStart.startingLoads,
+      })}
+      onStart={(trainingPlanDefinitionStart) => {
+        start(
+          Option.getOrElse(startAttempt, (): StartAttempt => ({
+            trainingPlanDefinitionStart,
+            activeExerciseRequests,
+            mintServiceRequestId: serviceRequestIdMinter(),
+            authoredOn: now(),
+          }))
+        )
+      }}
       pending={writing}
+      startFixed={Option.isSome(startAttempt) && !writing}
       error={startRefusal ?? startWrite.error}
     />
   )
