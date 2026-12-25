@@ -315,6 +315,39 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
   })
 
+  it('should keep a set put right from its reps row, and drop the draft once its last set is made "Not done"', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 1)
+
+    // Act — the set put right to 3 reps, then the page reloads
+    await user.click(screen.getByRole('button', { name: 'Squat set 1: 5 of 5 reps' }))
+    await user.click(
+      within(screen.getByRole('group', { name: 'Squat set 1 reps' })).getByRole('button', {
+        name: '3',
+      })
+    )
+    cleanup()
+    mountStrengthApp(server)
+
+    // Assert
+    const setButton = await screen.findByRole('button', { name: 'Squat set 1: 3 of 5 reps' })
+
+    // Act — the only set entered made not done
+    await user.click(setButton)
+    await user.click(
+      within(screen.getByRole('group', { name: 'Squat set 1 reps' })).getByRole('button', {
+        name: 'Not done',
+      })
+    )
+
+    // Assert
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
+  })
+
   it('should drop the sets entered once the workout began more than 12 hours ago', async () => {
     // Arrange — sets entered, then the page closed until the next day
     const user = userEvent.setup()

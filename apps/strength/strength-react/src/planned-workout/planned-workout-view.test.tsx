@@ -271,6 +271,23 @@ describe('PlannedWorkoutView', () => {
     expect(onSubmit).toHaveBeenCalledOnce()
   })
 
+  it('should count a set made "Not done" from its reps row as not entered, and one chosen at 0 as entered', async () => {
+    const user = userEvent.setup()
+    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    await tapSets('Squat', 5)
+    await tapSets('Bench Press', 5)
+    await tapSets('Barbell Row', 5)
+    await chooseSetReps('Squat', 2, 'Not done')
+    await chooseSetReps('Bench Press', 3, '0')
+
+    await user.click(submitButton())
+
+    const dialog = screen.getByRole('dialog', { name: 'Finish Workout?' })
+    expect(within(dialog).getByRole('paragraph').textContent).toBe(
+      '1 set not entered. Finish the workout anyway?'
+    )
+  })
+
   it('should say how far a lift is from a deload once it has failed at its load', () => {
     const lifterRecord = afterWorkout({
       lifterRecord: afterWorkout({
@@ -433,6 +450,25 @@ describe('PlannedWorkoutView', () => {
     ])
   })
 
+  it('should hand back a count chosen from the reps row as an entry change, like a tap', async () => {
+    const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
+    render(<PlannedWorkoutView {...plannedWorkoutProps({ onEntryChange })} />)
+    await tapSets('Squat', 2)
+
+    await chooseSetReps('Squat', 2, '3')
+
+    const notDone = Option.none<number>()
+    expect(onEntryChange.mock.calls).toHaveLength(3)
+    expect(onEntryChange.mock.lastCall).toEqual([
+      {
+        enteredSetRepsByExerciseId: {
+          squat: [Option.some(5), Option.some(3), notDone, notDone, notDone],
+        },
+        start: Option.some(firstSetAt),
+      },
+    ])
+  })
+
   it('should start the workout again once its last set entered is made "Not done" from its reps row', async () => {
     const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
@@ -563,9 +599,10 @@ const chooseSetReps = async (
     screen.getByRole('button', { name: new RegExp(`^${exerciseName} set ${setNumber}: \\d+ of`) })
   )
   await user.click(
-    within(
-      screen.getByRole('group', { name: `${exerciseName} set ${setNumber} reps` })
-    ).getByRole('button', { name: choice })
+    within(screen.getByRole('group', { name: `${exerciseName} set ${setNumber} reps` })).getByRole(
+      'button',
+      { name: choice }
+    )
   )
 }
 
