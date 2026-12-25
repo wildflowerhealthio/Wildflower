@@ -14,11 +14,12 @@ interface LoadedWarmUpSet extends WarmUpSet.Type {
 
 /**
  * The exercise ids known to be barbell lifts, and whether each warms up from
- * the empty bar as {@link WarmUpSet.before} has it. The deadlift does not: it
- * starts from the floor, at the height plates hold the bar.
+ * the empty bar as {@link WarmUpSet.before} has it. The deadlift and the
+ * barbell row do not: every rep starts from the floor, at the height plates
+ * hold the bar.
  */
 const WARMS_UP_FROM_EMPTY_BAR: EffectRecord.ReadonlyRecord<string, boolean> = {
-  'barbell-row': true,
+  'barbell-row': false,
   'bench-press': true,
   deadlift: false,
   'overhead-press': true,
@@ -89,8 +90,9 @@ const barLoadingOf = ({
  * in steps of their lightest pair, so the plates make every one exactly.
  *
  * @returns The sets; none when the load is near the bar, and none for an
- *   exercise not known to warm up from the empty bar, which is the deadlift
- *   and every one a lifter named: nothing on those says where they start from
+ *   exercise not known to warm up from the empty bar, which is the
+ *   deadlift, the barbell row and every one a lifter named: nothing on those
+ *   says where they start from
  */
 const warmUpSetsOf = ({
   exerciseRequest,

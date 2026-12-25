@@ -92,7 +92,7 @@ const rampOf = ({
  * `ExerciseSetObservation`s, because an attempt is judged on the first sets
  * logged against its `ExerciseRequest`, and a warm-up among them would be
  * judged as a work set. A lift that starts from plates on the floor, such as
- * the deadlift, warms up from the floor rather than the empty bar, which this
+ * the deadlift or the barbell row, warms up from the floor rather than the empty bar, which this
  * scheme does not cover.
  */
 const before = (warmUp: {

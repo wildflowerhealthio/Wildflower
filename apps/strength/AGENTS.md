@@ -172,7 +172,7 @@ template rather than a special case.
     exercise id nor under a rule whose `minimumLoad` is at least the bar.
     `warmUpSetsOf` gives each set its `BarLoading` too, in steps the plates
     make exactly, and only for the lifts it knows to warm up from the empty
-    bar: not the deadlift, which starts from the floor, nor an exercise a
+    bar: not the deadlift or the barbell row, which start from the floor, nor an exercise a
     lifter named, whose start nothing on the record says.
   - `ExerciseParameter` (`Code`, the exercise parameter codes) and
     `StrengthFeature` (the `strength-training` feature `CODE`, its `concept`,

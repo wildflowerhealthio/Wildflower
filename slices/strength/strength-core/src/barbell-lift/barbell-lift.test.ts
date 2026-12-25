@@ -174,20 +174,21 @@ describe('BarbellLift', () => {
       )
     })
 
-    it('should offer none near the bar, for the deadlift, or for an exercise a lifter named', () => {
+    it('should offer none near the bar, for a lift from the floor, or for an exercise a lifter named', () => {
       const warmUpAt = (
         exerciseConcept: ExerciseConcept.Type,
         load: number
       ): ReturnType<typeof warmUpOf> =>
         warmUpOf(plannedAt({ exerciseConcept, unit: '[lb_av]', minimumLoad: 45, load }))
-      const { deadlift, squat } = StrongLifts5x5.EXERCISES
+      const { 'barbell-row': barbellRow, deadlift, squat } = StrongLifts5x5.EXERCISES
       expect(warmUpAt(squat, 225)).toHaveLength(5)
       expect([
         warmUpAt(squat, 45),
         warmUpAt(squat, 50),
         warmUpAt(deadlift, 225),
+        warmUpAt(barbellRow, 225),
         warmUpAt(NAMED_BY_LIFTER, 225),
-      ]).toEqual([[], [], [], []])
+      ]).toEqual([[], [], [], [], []])
     })
 
     it('should tell the deadlift by its code, not its name', () => {
