@@ -18,6 +18,10 @@
 // workouts, so the vibration scheduled is always the one they give.
 void rest_vibration_schedule(const Session *session, const Workouts *workouts, uint32_t now);
 
+// The same with the timer alone, for a change to the workouts that a run after
+// this one may not find: a wakeup would start it on workouts without it.
+void rest_vibration_schedule_in_app(const Session *session, const Workouts *workouts, uint32_t now);
+
 // Cancels the vibration scheduled: workouts that are not under way have no
 // rest.
 void rest_vibration_cancel(void);

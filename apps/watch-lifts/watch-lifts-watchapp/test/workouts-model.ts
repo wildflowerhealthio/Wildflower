@@ -1,4 +1,4 @@
-import type { Session } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
+import { Session } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
 import * as fc from 'fast-check'
 
 // The model the properties hold workouts.c and timeline.c to: the entries in
@@ -135,11 +135,16 @@ const secondsLaterArbitrary = fc.oneof(
   { weight: 6, arbitrary: fc.integer({ min: 1, max: 400 }) }
 )
 
-/** Most sets reach their reps. */
+/** Most sets are of the reps asked for; some fall short, and some, negative here, go past them. */
 const repsShortArbitrary = fc.oneof(
   { weight: 3, arbitrary: fc.constant(0) },
-  { weight: 1, arbitrary: fc.nat({ max: 99 }) }
+  { weight: 1, arbitrary: fc.integer({ min: 1, max: Session.MAX_REPS }) },
+  { weight: 1, arbitrary: fc.integer({ min: -Session.MAX_REPS, max: -1 }) }
 )
+
+/** The reps of a set `repsShort` of `repsAskedFor`, within what a set can be. */
+const repsEntered = (repsAskedFor: number, repsShort: number): number =>
+  Math.min(Session.MAX_REPS, Math.max(0, repsAskedFor - repsShort))
 
 const enterArbitrary: fc.Arbitrary<Press> = fc.record({
   kind: fc.constant('enter' as const),
@@ -308,7 +313,7 @@ const playPressWithNoSetUnderWay = (
     case 'enter': {
       const repsAskedFor =
         turn === null ? 0 : (plannedAt(session, turn.exercise, turn.lifter)?.reps ?? 0)
-      const reps = Math.max(0, repsAskedFor - press.repsShort)
+      const reps = repsEntered(repsAskedFor, press.repsShort)
       const step = `enter ${reps} ${now}`
       if (turn === null) {
         return { step, answer: 'refused', workouts }
@@ -376,7 +381,7 @@ const playPressWithNoSetUnderWay = (
       }
       const { exercise, lifter } = entry
       const repsAskedFor = plannedAt(session, exercise, lifter)?.reps ?? 0
-      const reps = Math.max(0, repsAskedFor - press.repsShort)
+      const reps = repsEntered(repsAskedFor, press.repsShort)
       return {
         step: `change-reps ${exercise} ${lifter} ${setNumberOf(entries, index)} ${entry.enteredAfterSeconds} ${reps} ${now}`,
         answer: 'changed',

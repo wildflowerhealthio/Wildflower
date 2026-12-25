@@ -42,7 +42,8 @@ afterAll(() => {
   driver.dispose()
 })
 
-type Button = 'select' | 'up' | 'down' | 'back' | 'hold-up' | 'hold-down'
+/** A press, or `wait`: a second without one, which ends what ignores Select. */
+type Button = 'select' | 'up' | 'down' | 'back' | 'hold-up' | 'hold-down' | 'wait'
 
 /** When the first press is made, in seconds since the epoch; each after it is 10 seconds later. */
 const FIRST_PRESS_AT = 1_800_000_000
@@ -51,7 +52,9 @@ const pressSteps = (
   buttons: ReadonlyArray<Button>,
   firstAt = FIRST_PRESS_AT
 ): ReadonlyArray<string> =>
-  buttons.map((button, index) => `press ${button} ${firstAt + 10 * index}`)
+  buttons.map((button, index) =>
+    button === 'wait' ? 'second-passes' : `press ${button} ${firstAt + 10 * index}`
+  )
 
 /** Sends `session`, opens the timeline and presses `buttons`, then runs `steps`: their outputs. */
 const afterPresses = (
@@ -95,21 +98,42 @@ const ALONE: Session.Type = {
 const times = (count: number, ...buttons: ReadonlyArray<Button>): ReadonlyArray<Button> =>
   Array.from({ length: count }, () => buttons).flat()
 
-/** Select asks who has the watch on, and gives the first lifter. */
-const started: ReadonlyArray<Button> = ['select', 'select']
+/** Select asks who has the watch on, Up chooses the first lifter and Select starts. */
+const started: ReadonlyArray<Button> = ['select', 'up', 'select']
 /** Select starts the set, and ends it with the reps asked for. */
 const aSet: ReadonlyArray<Button> = ['select', 'select']
 
 describe('starting the workouts', () => {
   it('should ask two lifters who has the watch on, and start with the answer', () => {
     expect(viewAfter(PAIR, [])).toBe('start | nothing | starts-workouts')
-    expect(viewAfter(PAIR, ['select'])).toBe('start | wearer 0 | starts-workouts')
+    expect(viewAfter(PAIR, ['select'])).toBe('start | wearer nobody | starts-workouts')
     expect(viewAfter(PAIR, ['select', 'down', 'down'])).toBe('start | wearer 1 | starts-workouts')
     expect(viewAfter(PAIR, ['select', 'down', 'up'])).toBe('start | wearer 0 | starts-workouts')
     expect(afterPresses(PAIR, ['select', 'down', 'select'], ['view', 'wearer-to-offer'])).toEqual([
       'turn 0 0 0 | nothing | starts-set',
       '1',
     ])
+  })
+
+  it('should start nothing on Select while nobody is chosen, however often', () => {
+    expect(viewAfter(PAIR, times(6, 'select'))).toBe('start | wearer nobody | starts-workouts')
+    expect(viewAfter(PAIR, ['select', 'wait', 'select'])).toBe(
+      'start | wearer nobody | starts-workouts'
+    )
+  })
+
+  it('should offer the last wearer by name, and take Select for them only once a second has passed, or once they are chosen', () => {
+    /** Workouts started with the watch on Chloe and finished with no set entered, then the presses. */
+    const viewNextTime = (buttons: ReadonlyArray<Button>): string | undefined =>
+      afterPresses(
+        PAIR,
+        ['select', 'down', 'select', ...times(3, 'hold-down'), 'select', 'wait', 'select'],
+        [...pressSteps(buttons, FIRST_PRESS_AT + 600), 'view']
+      ).at(-1)
+
+    expect(viewNextTime(['select', 'select', 'select'])).toBe('start | wearer 1 | starts-workouts')
+    expect(viewNextTime(['select', 'wait', 'select'])).toBe('turn 0 0 0 | nothing | starts-set')
+    expect(viewNextTime(['select', 'down', 'select'])).toBe('turn 0 0 0 | nothing | starts-set')
   })
 
   it('should ask no more on Back, starting nothing', () => {
@@ -123,10 +147,10 @@ describe('starting the workouts', () => {
     const toBenchPress: ReadonlyArray<Button> = ['hold-down', 'hold-down']
 
     expect(viewAfter(PAIR, toBenchPress)).toBe('exercise 1 | nothing | starts-workouts')
-    expect(viewAfter(PAIR, [...toBenchPress, 'select', 'select'])).toBe(
+    expect(viewAfter(PAIR, [...toBenchPress, 'select', 'up', 'select'])).toBe(
       'turn 1 0 0 | nothing | starts-set'
     )
-    expect(viewAfter(PAIR, [...toBenchPress, 'down', 'down', 'select', 'select'])).toBe(
+    expect(viewAfter(PAIR, [...toBenchPress, 'down', 'down', 'select', 'up', 'select'])).toBe(
       'turn 1 0 0 | nothing | starts-set'
     )
   })
@@ -155,29 +179,43 @@ describe('a set', () => {
     )
   })
 
-  it('should be entered at fewer reps with Down, to 0, and Up back', () => {
+  it('should be entered at fewer reps with Down, to 0, and at more than asked for with Up', () => {
     const repsAfter = (...buttons: ReadonlyArray<Button>): string | undefined =>
       viewAfter(PAIR, [...started, 'select', ...buttons, 'select', 'up'])
 
     expect(repsAfter('down')).toBe('set 0 0 0 4 | nothing | changes-entry')
-    expect(repsAfter(...times(8, 'down'))).toBe('set 0 0 0 0 | nothing | changes-entry')
+    expect(repsAfter(...times(5, 'down'))).toBe('set 0 0 0 0 | nothing | changes-entry')
+    expect(repsAfter('up')).toBe('set 0 0 0 6 | nothing | changes-entry')
+    expect(repsAfter(...times(3, 'up'))).toBe('set 0 0 0 8 | nothing | changes-entry')
+    expect(repsAfter(...times(120, 'up'))).toBe('set 0 0 0 99 | nothing | changes-entry')
     expect(repsAfter('down', 'down', 'up')).toBe('set 0 0 0 4 | nothing | changes-entry')
     // A press held a little too long is a press.
-    expect(repsAfter('hold-down')).toBe('set 0 0 0 4 | nothing | changes-entry')
+    expect(repsAfter('hold-up')).toBe('set 0 0 0 6 | nothing | changes-entry')
   })
 
-  it('should be sat out one Up past the full reps, and no further', () => {
-    expect(viewAfter(PAIR, [...started, 'select', 'up'])).toBe(
+  it('should be sat out one Down below 0, and no further', () => {
+    const belowZero = times(6, 'down')
+
+    expect(viewAfter(PAIR, [...started, 'select', ...belowZero])).toBe(
       'turn 0 0 0 | reps-of-started-set other | starts-set'
     )
-    expect(viewAfter(PAIR, [...started, 'select', 'up', 'up', 'down'])).toBe(
-      'turn 0 0 0 | reps-of-started-set 5 | starts-set'
+    expect(viewAfter(PAIR, [...started, 'select', ...belowZero, 'down', 'up'])).toBe(
+      'turn 0 0 0 | reps-of-started-set 0 | starts-set'
     )
-    expect(viewAfter(PAIR, [...started, 'select', 'up', 'select'])).toBe(
+    expect(viewAfter(PAIR, [...started, 'select', ...belowZero, 'select'])).toBe(
       'turn 0 1 0 | nothing | starts-set'
     )
-    expect(viewAfter(PAIR, [...started, 'select', 'up', 'select', 'up'])).toBe(
+    expect(viewAfter(PAIR, [...started, 'select', ...belowZero, 'select', 'up'])).toBe(
       'sit-out 0 0 | nothing | changes-entry'
+    )
+  })
+
+  it('should go straight to sitting out with Down held, and back to the reps asked for with Up held', () => {
+    expect(viewAfter(PAIR, [...started, 'select', 'hold-down'])).toBe(
+      'turn 0 0 0 | reps-of-started-set other | starts-set'
+    )
+    expect(viewAfter(PAIR, [...started, 'select', 'up', 'hold-down', 'hold-down', 'hold-up'])).toBe(
+      'turn 0 0 0 | reps-of-started-set 5 | starts-set'
     )
   })
 
@@ -196,8 +234,8 @@ describe('a set', () => {
     )
 
     expect(results[2]).toBe('turn 0 0 0 | reps-of-started-set 5 | starts-set')
-    // Started at 20 seconds and ended at 90, 80 after the start at 10.
-    expect(results.at(-1)).toMatch(/^underway 1800000010 \| 2 1 0 0 0 1 0 80 0 5 70 0 /)
+    // Started at 30 seconds and ended at 90, 70 after the start at 20.
+    expect(results.at(-1)).toMatch(/^underway 1800000020 \| 2 1 0 0 0 1 0 70 0 5 60 0 /)
   })
 })
 
@@ -218,12 +256,31 @@ describe('a set already entered', () => {
     )
   })
 
-  it('should be taken back one Up past the full reps', () => {
-    expect(viewAfter(PAIR, [...twoEntered, 'up', 'up', 'select', 'up'])).toBe(
+  it('should be taken back one Down below 0, which holding Down reaches at once', () => {
+    const asked = [...twoEntered, 'up', 'up', 'select'] as const
+
+    expect(viewAfter(PAIR, [...asked, ...times(6, 'down')])).toBe(
       'set 0 0 0 5 | reps-of-entered-set other | changes-entry'
     )
-    expect(viewAfter(PAIR, [...twoEntered, 'up', 'up', 'select', 'up', 'select'])).toBe(
+    expect(viewAfter(PAIR, [...asked, 'hold-down'])).toBe(
+      'set 0 0 0 5 | reps-of-entered-set other | changes-entry'
+    )
+    expect(viewAfter(PAIR, [...asked, 'hold-down', 'select'])).toBe(
       'turn 0 0 0 | nothing | starts-set'
+    )
+  })
+
+  it('should be changed to more reps than asked for, and Up held return to the ones entered', () => {
+    const toSetOfSeven = [...started, 'select', 'up', 'up', 'select', 'up', 'select'] as const
+
+    expect(viewAfter(PAIR, toSetOfSeven)).toBe(
+      'set 0 0 0 7 | reps-of-entered-set 7 | changes-entry'
+    )
+    expect(viewAfter(PAIR, [...toSetOfSeven, 'up', 'select', 'up'])).toBe(
+      'set 0 0 0 8 | nothing | changes-entry'
+    )
+    expect(viewAfter(PAIR, [...toSetOfSeven, 'hold-down', 'hold-up'])).toBe(
+      'set 0 0 0 7 | reps-of-entered-set 7 | changes-entry'
     )
   })
 
@@ -234,7 +291,14 @@ describe('a set already entered', () => {
   })
 
   it('should only be taken back when it is a sit-out', () => {
-    const toSitOut: ReadonlyArray<Button> = [...started, 'select', 'up', 'select', 'up', 'select']
+    const toSitOut: ReadonlyArray<Button> = [
+      ...started,
+      'select',
+      'hold-down',
+      'select',
+      'up',
+      'select',
+    ]
 
     expect(viewAfter(PAIR, [...toSitOut, 'up', 'down'])).toBe(
       'sit-out 0 0 | take-back-sit-out | changes-entry'
@@ -272,12 +336,45 @@ describe('the start, once under way', () => {
 
     expect(viewAfter(PAIR, [...toStart, 'select'])).toBe('start | wearer 0 | changes-wearer')
     expect(
+      afterPresses(PAIR, [...toStart, 'select', 'select'], ['view', 'wearer-to-offer'])
+    ).toEqual(['start | wearer 0 | changes-wearer', '0'])
+    expect(
       afterPresses(PAIR, [...toStart, 'select', 'down', 'select'], ['view', 'wearer-to-offer'])
     ).toEqual(['turn 0 1 0 | nothing | starts-set', '1'])
   })
 })
 
 describe('finishing', () => {
+  it('should take more than fast presses after the last set, however many there are', () => {
+    const everySet = [...started, ...times(10, ...aSet)]
+    const underwayAfter = (...more: ReadonlyArray<Button>): ReadonlyArray<string> =>
+      afterPresses(PAIR, [...everySet, ...more], ['view', 'workouts'])
+
+    expect(underwayAfter(...times(2, 'select'))).toEqual([
+      'finish | nothing | finishes',
+      expect.stringMatching(/^underway/),
+    ])
+    expect(underwayAfter(...times(6, 'select'))).toEqual([
+      'finish | nothing | finishes',
+      expect.stringMatching(/^underway/),
+    ])
+    // Slower, and the question takes as long again.
+    expect(underwayAfter('wait', ...times(6, 'select'))).toEqual([
+      'finish | finish | finishes',
+      expect.stringMatching(/^underway/),
+    ])
+    expect(underwayAfter('wait', 'select', 'wait', 'select')[1]).toMatch(/^finished/)
+  })
+
+  it('should ignore a second press on the question with sets left too', () => {
+    const toFinish: ReadonlyArray<Button> = [...started, ...aSet, ...times(3, 'hold-down')]
+
+    expect(afterPresses(PAIR, [...toFinish, 'select', 'select'], ['view', 'workouts'])).toEqual([
+      'finish | finish | finishes',
+      expect.stringMatching(/^underway/),
+    ])
+  })
+
   it('should ask once, and Back keep lifting', () => {
     const toFinish: ReadonlyArray<Button> = [...started, ...aSet, ...times(3, 'hold-down')]
 
@@ -285,7 +382,7 @@ describe('finishing', () => {
     expect(
       afterPresses(PAIR, [...toFinish, 'select', 'back', 'back'], ['view', 'workouts'])
     ).toEqual(['turn 0 1 0 | nothing | starts-set', expect.stringMatching(/^underway/)])
-    expect(afterPresses(PAIR, [...toFinish, 'select', 'select'], ['workouts'])).toEqual([
+    expect(afterPresses(PAIR, [...toFinish, 'select', 'wait', 'select'], ['workouts'])).toEqual([
       expect.stringMatching(/^finished/),
     ])
   })
@@ -334,7 +431,7 @@ describe('moving along the timeline', () => {
       .run([`arrive ${wireText(PAIR)}`, 'open', ...steps, 'view'].join('; '))
       .split('; ')
 
-    expect(results.slice(4)).toEqual([
+    expect(results.slice(5)).toEqual([
       'stay',
       'stay',
       'stay',
@@ -385,8 +482,7 @@ describe('any presses', () => {
         const sets = session.exercises
           .flatMap(({ planned }) => planned)
           .reduce((count, planned) => count + (planned?.sets ?? 0), 0)
-        const start: ReadonlyArray<Button> =
-          session.lifters.length === 1 ? ['select'] : ['select', 'select']
+        const start: ReadonlyArray<Button> = session.lifters.length === 1 ? ['select'] : started
 
         expect(viewAfter(session, [...start, ...times(sets - 1, ...aSet)])).toMatch(
           / \| nothing \| starts-set$/

@@ -15,6 +15,7 @@
 #define SESSION_MAX_LIFTERS 2
 #define SESSION_MAX_EXERCISES 6
 #define SESSION_MAX_SETS 8
+// Of a set, asked for or entered: a lifter can do more than asked for.
 #define SESSION_MAX_REPS 99
 // Names are UTF-8, NUL included; the phone cuts a longer one at a character.
 #define SESSION_LIFTER_NAME_SIZE 12

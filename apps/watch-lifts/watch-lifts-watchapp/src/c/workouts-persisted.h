@@ -44,7 +44,7 @@ void workout_persisted_encode(const Workout *workout, uint8_t out[WORKOUT_PERSIS
 // workout in session. Returns false, leaving out as it was, for another
 // version or length, or for anything the session does not ask the lifter for
 // or workout_persisted_encode never writes: more sets than asked for at an
-// exercise, more reps than asked for in a set, a sit-out with no set left to
+// exercise, more than SESSION_MAX_REPS in a set, a sit-out with no set left to
 // sit out, a sat-out byte that is neither, a set of two wearers, a
 // took_seconds too short to be known, or a byte or bit not zero where the
 // layout says zero.

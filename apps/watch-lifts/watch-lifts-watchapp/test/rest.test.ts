@@ -162,6 +162,16 @@ describe('rest_before_turn', () => {
     ])
   })
 
+  it('should ask 3 minutes after a set of more reps than asked for', () => {
+    const results = runScenario(RUTH_ALONE, [
+      `start ${STARTED_AT}`,
+      `enter 8 ${STARTED_AT + 60}`,
+      'rest',
+    ])
+
+    expect(results[2]).toBe(restText(0, STARTED_AT + 60, THREE_MINUTES_IN_SECONDS))
+  })
+
   it('should ask 5 minutes after a set attempted with no rep made', () => {
     const results = runScenario(RUTH_ALONE, [
       `start ${STARTED_AT}`,
@@ -564,7 +574,7 @@ describe('the rest rule, over any presses', () => {
           return
         }
         const { exercise, lifter, reps, enteredAfterSeconds } = ownLastSet
-        const reachedItsReps = reps === plannedAt(session, exercise, lifter)?.reps
+        const reachedItsReps = reps >= (plannedAt(session, exercise, lifter)?.reps ?? 0)
         expect(rest).toBe(
           restText(
             lifter,

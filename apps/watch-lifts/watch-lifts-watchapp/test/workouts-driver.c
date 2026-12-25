@@ -97,7 +97,6 @@
 //     set-of-sets <set> <sets>           workouts_text_format_set_of_sets
 //     set <set>                          workouts_text_format_set
 //     load <halves>                      workouts_text_format_load
-//     reps <reps>                        workouts_text_format_reps
 //     load-and-reps <halves> <reps>      workouts_text_format_load_and_reps
 //     plates-in-full <halves>            workouts_text_format_bar_loading, of
 //                                        bar_loading_make's loading for the
@@ -443,10 +442,6 @@ static void prv_text(char *words) {
     char *text = malloc(WORKOUTS_TEXT_LOAD_SIZE);
     Load load = { .halves = (uint16_t)prv_take_number(&args) };
     workouts_text_format_load(text, &s_session, load);
-    prv_print_and_free(text);
-  } else if (prv_is_command(words, "reps", &args)) {
-    char *text = malloc(WORKOUTS_TEXT_REPS_SIZE);
-    workouts_text_format_reps(text, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
   } else if (prv_is_command(words, "load-and-reps", &args)) {
     Load load = { .halves = (uint16_t)prv_take_number(&args) };

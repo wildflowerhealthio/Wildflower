@@ -92,9 +92,11 @@ bool state_start_set(uint32_t now);
 // the workouts: holding Back to leave the app is first a press of Back, which
 // cancels the start, and the app is then closed before it is confirmed. The
 // next run finds the set still under way.
-bool state_cancel_set_start(void);
-// Persists a start cancelled and schedules the rest vibration due again. Does
-// nothing when none waits for it.
+// The rest vibration due again is scheduled at once, but for its wakeup, which
+// waits too.
+bool state_cancel_set_start(uint32_t now);
+// Persists a start cancelled, and schedules the wakeup of the rest vibration.
+// Does nothing when none waits for it.
 void state_confirm_set_start_cancelled(uint32_t now);
 bool state_enter_set(uint8_t reps, uint32_t now);
 bool state_sit_out(uint8_t lifter, uint32_t now);
@@ -109,10 +111,10 @@ void state_finish_workouts(void);
 // ActLeaveApp is not one of the state's, and does nothing.
 void state_do(const TimelineAct *act, uint32_t now);
 
-// Who to offer first when asking who has the watch on: the one who has it, or
-// when nobody has said, the lifter named as the last wearer in any session,
-// and the first lifter when neither is.
-uint8_t state_wearer_to_offer(void);
+// Who to offer when asking who has the watch on: the one who has it, or when
+// nobody has said, the lifter named as the last wearer in any session. Nobody
+// when neither is: a set is kept as worn by its lifter only on somebody's word.
+WearerAnswer state_wearer_to_offer(void);
 
 // Finishes workouts that workouts_timed_out at now, and returns whether it
 // did.

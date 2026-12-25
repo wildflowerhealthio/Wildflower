@@ -33,10 +33,6 @@ void workouts_text_format_load(
   );
 }
 
-void workouts_text_format_reps(char text[WORKOUTS_TEXT_REPS_SIZE], uint8_t reps) {
-  snprintf(text, WORKOUTS_TEXT_REPS_SIZE, "x %u", reps % 100u);
-}
-
 void workouts_text_format_load_and_reps(
   char text[WORKOUTS_TEXT_LOAD_AND_REPS_SIZE],
   const Session *session,
@@ -45,9 +41,7 @@ void workouts_text_format_load_and_reps(
 ) {
   char load_text[WORKOUTS_TEXT_LOAD_SIZE];
   workouts_text_format_load(load_text, session, load);
-  char reps_text[WORKOUTS_TEXT_REPS_SIZE];
-  workouts_text_format_reps(reps_text, reps);
-  snprintf(text, WORKOUTS_TEXT_LOAD_AND_REPS_SIZE, "%s %s", load_text, reps_text);
+  snprintf(text, WORKOUTS_TEXT_LOAD_AND_REPS_SIZE, "%s x %u", load_text, reps % 100u);
 }
 
 void workouts_text_format_bar_loading(

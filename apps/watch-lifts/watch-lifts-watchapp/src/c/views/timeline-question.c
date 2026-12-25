@@ -183,7 +183,7 @@ static void prv_draw_wearer(
   GContext *ctx,
   GRect card,
   const Stop *stop,
-  uint8_t chosen,
+  WearerAnswer chosen,
   GColor color,
   GColor fill
 ) {
@@ -200,7 +200,8 @@ static void prv_draw_wearer(
     GRect line = timeline_line(card, 43 + lifter * NAME_ROW_HEIGHT);
     line.origin.x += NAME_BOX_PADDING;
     line.size.w -= 2 * NAME_BOX_PADDING;
-    if (lifter == chosen) {
+    bool is_chosen = chosen.has_lifter && lifter == chosen.lifter;
+    if (is_chosen) {
       GRect box = GRect(
         line.origin.x - NAME_BOX_PADDING,
         line.origin.y - NAME_BOX_PADDING,
@@ -216,11 +217,13 @@ static void prv_draw_wearer(
       FONT_KEY_GOTHIC_24_BOLD,
       line,
       GTextAlignmentLeft,
-      lifter == chosen ? fill : color
+      is_chosen ? fill : color
     );
   }
   uint8_t exercise;
-  if (timeline_stop_exercise(stop, &exercise)) {
+  if (!chosen.has_lifter) {
+    prv_draw_bottom(ctx, card, "Up or Down to choose", color);
+  } else if (timeline_stop_exercise(stop, &exercise)) {
     char first[sizeof("first: ") + SESSION_EXERCISE_NAME_SIZE];
     snprintf(first, sizeof(first), "first: %s", s_session.exercises[exercise].name);
     prv_draw_bottom(ctx, card, first, color);

@@ -168,7 +168,7 @@ static bool prv_read_exercise(
     const uint8_t *set_bytes = &sets_bytes[set * EnteredSetSize];
     uint8_t took_seconds = set_bytes[SetOffsetTookSeconds];
     if (
-      set_bytes[SetOffsetReps] > planned->reps ||
+      set_bytes[SetOffsetReps] > SESSION_MAX_REPS ||
       (took_seconds != 0 && took_seconds < SET_MIN_TOOK_SECONDS)
     ) {
       return false;

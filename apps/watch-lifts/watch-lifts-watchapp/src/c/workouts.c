@@ -313,7 +313,7 @@ bool workouts_enter_set(const Session *session, Workouts *workouts, uint8_t reps
   Turn turn;
   if (
     workouts_timed_out(workouts, now) || !workouts_turn(session, workouts, &turn) ||
-    reps > session->exercises[turn.exercise].planned[turn.lifter].reps
+    reps > SESSION_MAX_REPS
   ) {
     return false;
   }
@@ -422,8 +422,7 @@ bool workouts_change_reps(
 ) {
   if (
     !prv_takes_changes(session, workouts, now) || entry->kind != EntrySet ||
-    !prv_is_entered(session, workouts, entry) ||
-    reps > session->exercises[entry->exercise].planned[entry->lifter].reps
+    !prv_is_entered(session, workouts, entry) || reps > SESSION_MAX_REPS
   ) {
     return false;
   }

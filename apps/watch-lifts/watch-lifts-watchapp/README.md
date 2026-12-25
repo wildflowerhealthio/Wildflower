@@ -68,15 +68,22 @@ tick gives the answer to what is asked. Without an icon, Select does nothing.
 Whatever the watch asks, it asks on the card itself, which fills with the bar's
 colour: Up and Down change the answer, Select gives it and Back asks no more.
 No window opens, and a press while the stops slide counts, so two quick presses
-are always two.
+on a set are always two.
+
+Three times Select does nothing for a second, since one press too many would do
+what can't be undone or is easily missed: when the finish becomes now, when
+"Finish?" is asked, and when who has the watch on is asked with a lifter already
+chosen.
 
 **The start.** Before the workouts start it is now, with the lifters, the unit
-and the bar ("lb, 45 bar"). Select asks "Who has the watch on?" by name,
-starting at the last wearer's, and Select again starts the workouts; that
-moment is each workout's start. A lifter alone is not asked, and is the wearer.
+and the bar ("lb, 45 bar"). Select asks "Who has the watch on?" by name. The last
+wearer is already chosen when one of the lifters is them; otherwise nobody is,
+the card says "Up or Down to choose", and Select does nothing until then. Select
+with a lifter chosen starts the workouts; that moment is each workout's start. A lifter alone is not asked, and is the wearer.
 Select on an exercise or any of its sets asks the same and starts with that
 exercise. Once under way the start is the first stop, and Select there changes
-who has the watch on, for the sets started from then on.
+who has the watch on, for the sets started from then on, asking the same with
+the wearer chosen.
 
 **The next set.** The exercise and the rest running at the top, then the lifter
 and which set of how many, the load and reps as the largest type, and the plates
@@ -87,8 +94,10 @@ and counts on.
 
 - **Select** starts the set. The card fills green, with a timer and the reps at
   those asked for.
-- **Down, Up** take one off the reps, down to 0, a set attempted with no rep
-  made, and put it back. One Up past the full reps is "sit out".
+- **Up, Down** count the reps one at a time: up past those asked for, to 99, and
+  down to 0, a set attempted with no rep made. One Down below 0 is "sit out".
+  **Down held** goes straight there, and **Up held** from there back to the
+  reps the question started at. Any other press held counts as one.
 - **Select** ends the set and enters the reps, and the next turn slides in. So
   two quick presses enter a set done as asked, after the fact.
 - **Back** cancels the start. Leaving the app keeps it: the set is still under
@@ -96,8 +105,8 @@ and counts on.
 
 **A set entered.** The rest before it, the reps against those asked for, in red
 when they fell short, and how long it took, or "not timed". Select asks the reps
-the same way, from the ones entered, and one Up past the full reps is "take
-back". A lifter's sit-out is a stop too, and can only be taken back.
+the same way, from the ones entered, and one Down below 0 is "take back". A
+lifter's sit-out is a stop too, and can only be taken back.
 
 **A stop to come.** An exercise's heading has what each lifter has left there
 ("60 lb 5x5"; "60 lb, 3 left"). Select there or on any of its sets makes it the
@@ -106,8 +115,8 @@ only to look at. The heading of an exercise already begun has the reps entered
 there, set by set, with a dash for each set left ("5 5 4 - -").
 
 **The finish.** Select asks "Finish?" over how many of the session's sets are
-entered; Select again finishes, and nothing is entered or taken back after it. Back keeps lifting. When no
-set is left the finish is now.
+entered; Select again finishes, and nothing is entered or taken back after it.
+Back keeps lifting. When no set is left the finish is now.
 
 The plates are heaviest first, with how many of a weight there are when more
 than one: "2x45+25+5 a side".
@@ -192,7 +201,7 @@ follows:
   again when the chosen one is done and no earlier one has sets left.
 
 A pair's workout of 30 sets is 64 presses: two to start, two for each set and
-two to finish.
+two to finish. Where the wearer has to be chosen, an Up or a Down comes too.
 
 **A set's start and end** (`workouts_start_set`). The set under way is the one
 started, while it is still the turn's; until it is ended or cancelled nothing
@@ -203,15 +212,17 @@ later leaves it as it is. It is kept too whether its lifter had the watch on as
 it was started, which is not known in workouts started by an earlier build
 until somebody says who has it on.
 
-**The wearer** (`workouts_wearer`). Whoever the lifters last said. The question
-starts there, or before the workouts start, at the last wearer's name in any
-session (`state_wearer_to_offer`), and at the first lifter when no lifter has
-that name.
+**The wearer** (`workouts_wearer`). Whoever the lifters last said, and never
+anybody unasked but a lifter alone, since what the watch measures is the
+wearer's. The question starts there, or before the workouts start, at the last
+wearer's name in any session (`state_wearer_to_offer`), and at nobody when no
+lifter has that name. A set can be kept as worn by its lifter with its time not
+known: what was measured during it is theirs only where both are known.
 
 **The rest** (`rest.c`). A lifter's rest runs from the end of their own last
 set, at whichever exercise, to the start of their next; the other lifter's set
-is part of it. Rested enough is 3 minutes after a set that reached its reps and
-5 minutes after one that fell short, compiled in: the watch can't tell
+is part of it. Rested enough is 3 minutes after a set that reached its reps or
+went past them and 5 minutes after one that fell short, compiled in: the watch can't tell
 StrongLifts' easy set, 90 seconds, from a hard one, so it has no shorter signal
 than the count. Resting is not a state: every button does what it does without
 it. The rest before a set already entered is shown only when the set was timed,
@@ -261,9 +272,10 @@ each press does to it is `timeline-view.c`'s, and what a press changes in the
 workouts `state_do`'s.
 
 **Leaving during a set.** Holding Back leaves the app, but its press comes
-first, and cancels the start. So a start cancelled is persisted only 3 seconds
-later, or at the next press (`state_confirm_set_start_cancelled`): an app closed
-before then finds the set still under way.
+first, and cancels the start. So a start cancelled is persisted, and the wakeup
+of the rest vibration scheduled, only 3 seconds later or at the next press
+(`state_confirm_set_start_cancelled`): an app closed before then finds the set
+still under way. The vibration while the app stays open is scheduled at once.
 
 **Finishing.** Each workout runs from the Start press to the last set entered,
 whenever Finish is pressed. Finish with no set entered by anyone keeps
@@ -413,8 +425,8 @@ What it does with a `FinishedWorkout` message (`FinishedWorkout.receive`):
   finished screen is the way out.
 - It is not a workout of the session the phone has under its id
   (`FinishedWorkout.isOfSession`): a lifter the session lacks, more sets at an
-  exercise than the lifter was asked for, a set of more reps than asked for,
-  or a set where the lifter or the session has no such exercise. The watch
+  exercise than the lifter was asked for, a set of more than 99 reps, or a set
+  where the lifter or the session has no such exercise. The watch
   enters none of these, so the two ends hold different sessions under one id;
   it is not answered or kept, as above.
 
@@ -623,6 +635,8 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   its exercises taken in turns, fits.
 - `timeline-view.test.ts` presses the buttons: `timeline-view.c` with `state.c`
   behind it, through `state-driver.c`, an example for each thing a press does,
+  that no number of fast presses after the last set finishes the workouts, that
+  nobody is the wearer until chosen,
   and over generated sessions and presses, that opening the app again shows the
   same stop and set under way, and that two presses a set enter them all.
 - `rest.test.ts` drives the rest (`rest.c`) through the same driver: an

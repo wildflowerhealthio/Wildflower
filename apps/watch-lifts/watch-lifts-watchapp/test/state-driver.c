@@ -40,11 +40,12 @@
 //   start <now>        ->  state_start_workouts, the watch on the first
 //                          lifter: "started"
 //   start-set <now>    ->  state_start_set: "set-started" or "refused"
-//   cancel-set-start   ->  state_cancel_set_start: "cancelled" or "refused"
+//   cancel-set-start <now>  ->  state_cancel_set_start: "cancelled" or
+//                          "refused"
 //   confirm-cancel <now>  ->  state_confirm_set_start_cancelled: "confirmed"
 //   change-wearer <lifter> <now>  ->  state_change_wearer: "changed" or
 //                          "refused"
-//   wearer-to-offer    ->  state_wearer_to_offer: a lifter
+//   wearer-to-offer    ->  state_wearer_to_offer: a lifter, or "nobody"
 //   started-set        ->  workouts_started_set: "<exercise> <lifter> <set>
 //                          <started_at>", or "none"
 //   open               ->  the timeline and the view made, as the window that
@@ -53,6 +54,9 @@
 //                          hold-up or hold-down, what it does done by state_do,
 //                          and the timeline and the view made again after that:
 //                          "stay", "leave" or "done"
+//   second-passes      ->  a second without a press, after which the window
+//                          takes Select again where the view ignored it:
+//                          "passed"
 //   view               ->  the stop on the card, as the timeline step of
 //                          workouts-driver.c prints one, " | " what is asked
 //                          with the answer so far, " | " what Select does
@@ -466,6 +470,14 @@ static void prv_print_stop(const Stop *stop) {
   }
 }
 
+static void prv_print_wearer(WearerAnswer wearer) {
+  if (wearer.has_lifter) {
+    printf("%u", wearer.lifter);
+  } else {
+    printf("nobody");
+  }
+}
+
 static void prv_print_view(void) {
   static const char *const questions[] = {
     "nothing", "reps-of-started-set", "reps-of-entered-set", "take-back-sit-out", "wearer",
@@ -478,7 +490,8 @@ static void prv_print_view(void) {
   prv_print_stop(&s_timeline.stops[s_view.cursor]);
   printf(" | %s", questions[s_view.question]);
   if (s_view.question == QuestionWearer) {
-    printf(" %u", s_view.wearer);
+    printf(" ");
+    prv_print_wearer(s_view.wearer);
   } else if (
     s_view.question == QuestionRepsOfStartedSet || s_view.question == QuestionRepsOfEnteredSet
   ) {
@@ -571,8 +584,9 @@ static void prv_step(char *step) {
   } else if (strncmp(step, "start-set ", 10) == 0) {
     uint32_t now = (uint32_t)strtoul(step + 10, NULL, 10);
     printf(state_start_set(now) ? "set-started" : "refused");
-  } else if (strcmp(step, "cancel-set-start") == 0) {
-    printf(state_cancel_set_start() ? "cancelled" : "refused");
+  } else if (strncmp(step, "cancel-set-start ", 17) == 0) {
+    uint32_t now = (uint32_t)strtoul(step + 17, NULL, 10);
+    printf(state_cancel_set_start(now) ? "cancelled" : "refused");
   } else if (strncmp(step, "confirm-cancel ", 15) == 0) {
     state_confirm_set_start_cancelled((uint32_t)strtoul(step + 15, NULL, 10));
     printf("confirmed");
@@ -581,7 +595,10 @@ static void prv_step(char *step) {
     uint8_t wearer = (uint8_t)prv_take_number(&args);
     printf(state_change_wearer(wearer, prv_take_number(&args)) ? "changed" : "refused");
   } else if (strcmp(step, "wearer-to-offer") == 0) {
-    printf("%u", state_wearer_to_offer());
+    prv_print_wearer(state_wearer_to_offer());
+  } else if (strcmp(step, "second-passes") == 0) {
+    s_view.ignores_select = false;
+    printf("passed");
   } else if (strcmp(step, "started-set") == 0) {
     prv_print_started_set();
   } else if (strcmp(step, "open") == 0) {

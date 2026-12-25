@@ -295,7 +295,7 @@ describe('the workouts', () => {
       'changed',
       `take-back ${STARTED_AT + 210}`,
       'changed',
-      `enter 6 ${STARTED_AT + 240}`,
+      `enter 100 ${STARTED_AT + 240}`,
       'changed',
     ])
 
@@ -440,7 +440,7 @@ describe('the workouts', () => {
       'changed',
       `start-set ${STARTED_AT + 25}`,
       'changed',
-      'cancel-set-start',
+      `cancel-set-start ${STARTED_AT + 30}`,
       'changed',
       `confirm-cancel ${STARTED_AT + 33}`,
       'changed',
@@ -495,13 +495,36 @@ describe('the workouts', () => {
     expect(results[6]).toMatch(/ \| 2 1 0 0 0 1 0 80 0 5 60 0 /)
   })
 
+  it.each([
+    ['finished', 'finish'],
+    ['timed out', `finish-timed-out ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`],
+  ])(
+    'should still have the sets entered after a restart, %s with another set under way',
+    (_, step) => {
+      const results = runScenario([
+        `arrive ${wireText(SESSION)}`,
+        ...startAndEnter(1),
+        `start-set ${STARTED_AT + 90}`,
+        step,
+        'workouts',
+        'restart',
+        'workouts',
+        'started-set',
+      ])
+
+      const workouts = results[5]
+      expect(workouts).toMatch(new RegExp(`^finished ${STARTED_AT} \\| 2 1 0 `))
+      expect(results.slice(6)).toEqual([held(SESSION), workouts, 'none'])
+    }
+  )
+
   // Holding Back leaves the app, and its press is taken as a cancel first.
   it('should have a set under way again after a restart when its cancel was not confirmed, and not once it was', () => {
     const cancelled = [
       `arrive ${wireText(SESSION)}`,
       ...startAndEnter(0),
       `start-set ${STARTED_AT + 20}`,
-      'cancel-set-start',
+      `cancel-set-start ${STARTED_AT + 30}`,
       'started-set',
     ]
 
@@ -926,7 +949,7 @@ describe('state_wearer_to_offer', () => {
     lifters: names.map((name) => ({ name })),
   })
 
-  it('should be the first lifter until somebody has said, then the one last said, by name, whatever the session', () => {
+  it('should be nobody until somebody has said, then the one last said, by name, whatever the session', () => {
     const swapped = asSession('00000000000000aa', ['Chloe', 'Ruth'])
     const strangers = asSession('00000000000000bb', ['Zoë', 'Ada'])
 
@@ -948,13 +971,13 @@ describe('state_wearer_to_offer', () => {
       'wearer-to-offer',
     ])
 
-    expect(results.filter((result) => /^\d$/.test(result))).toEqual([
-      '0',
+    expect(results.filter((result) => /^(\d|nobody)$/.test(result))).toEqual([
+      'nobody',
       '0',
       '1',
       '1',
       '0',
-      '0',
+      'nobody',
       '1',
     ])
   })
@@ -1149,8 +1172,9 @@ describe('the rest vibration', () => {
       'restart',
       `launch wakeup ${FIRST_LIFTER_RESTED_AT}`,
       'rest-vibration',
-      'cancel-set-start',
-      `confirm-cancel ${SECOND_SET_AT + 20}`,
+      `cancel-set-start ${SECOND_SET_AT + 20}`,
+      'rest-vibration',
+      `confirm-cancel ${SECOND_SET_AT + 23}`,
       'rest-vibration',
     ])
 
@@ -1162,9 +1186,24 @@ describe('the rest vibration', () => {
       'quiet',
       'none',
       'cancelled',
+      `timer ${(FIRST_LIFTER_RESTED_AT - SECOND_SET_AT - 20) * 1000}`,
       'confirmed',
-      timerAndWakeup(SECOND_SET_AT + 20, FIRST_LIFTER_RESTED_AT),
+      timerAndWakeup(SECOND_SET_AT + 23, FIRST_LIFTER_RESTED_AT),
     ])
+  })
+
+  it('should vibrate for a rest that is over before the cancel of a start is confirmed', () => {
+    const results = runScenario([
+      ...untilSecondTurnOfFirstLifter,
+      `start-set ${FIRST_LIFTER_RESTED_AT - 10}`,
+      `cancel-set-start ${FIRST_LIFTER_RESTED_AT - 2}`,
+      'rest-vibration',
+      'fire-timer',
+      `confirm-cancel ${FIRST_LIFTER_RESTED_AT + 1}`,
+      'rest-vibration',
+    ])
+
+    expect(results.slice(6)).toEqual(['timer 2000', 'vibrated', 'confirmed', 'none'])
   })
 
   it('should vibrate once when the timer fires while the app is open', () => {

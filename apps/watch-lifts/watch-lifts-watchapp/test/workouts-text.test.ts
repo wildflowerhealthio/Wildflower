@@ -89,8 +89,6 @@ describe('the words of a turn', () => {
     ['a load in pounds', SESSION, 'load 120', '60 lb'],
     ['a half kilogram', LONGEST_SESSION, 'load 85', '42.5 kg'],
     ['the heaviest load', LONGEST_SESSION, 'load 1999', '999.5 kg'],
-    ['reps after a load', SESSION, 'reps 5', 'x 5'],
-    ['no rep made', SESSION, 'reps 0', 'x 0'],
     ['a set to load and lift', SESSION, 'load-and-reps 205 5', '102.5 lb x 5'],
     [
       'the heaviest set of the most reps',
@@ -99,6 +97,8 @@ describe('the words of a turn', () => {
       '999.5 kg x 99',
     ],
     ['a short set against the reps asked for', SESSION, 'reps-of-asked-for 4 5', '4 of 5 reps'],
+    ['more reps than asked for', SESSION, 'reps-of-asked-for 15 5', '15 of 5 reps'],
+    ['the most reps', SESSION, 'reps-of-asked-for 99 99', '99 of 99 reps'],
     ['the most reps, one short', SESSION, 'reps-of-asked-for 98 99', '98 of 99 reps'],
   ])('should word %s', (_, session, words, text) => {
     expect(lastOf(session, [`text ${words}`])).toBe(text)

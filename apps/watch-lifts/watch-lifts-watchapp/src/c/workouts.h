@@ -23,7 +23,10 @@
 #define SET_MIN_TOOK_SECONDS 5
 #define SET_MAX_TOOK_SECONDS 255
 
-// Who had the watch on when a set was started, as its lifter sees it.
+// Who had the watch on when a set was started, as its lifter sees it. It says
+// nothing of when that was: SetWearerWasItsLifter stands on a set whose
+// took_seconds is not known too, so what was measured during a set is its
+// lifter's only where both are known.
 typedef enum {
   // The set was not started on the watch, or nobody had said who has it on.
   SetWearerNotKnown = 0,
@@ -237,16 +240,16 @@ bool workouts_started_set(
 // nothing, when none is.
 bool workouts_cancel_set_start(const Session *session, Workouts *workouts);
 
-// Enters the current turn's set at reps, which may be 0 and is at most the
-// reps asked for. When it was started (workouts_start_set) that is its end, and
-// it is kept with how long it took and who had the watch on. Returns false, entering nothing, for more reps than that,
-// when there is no turn, and once workouts_timed_out.
+// Enters the current turn's set at reps, from 0 to SESSION_MAX_REPS: a lifter
+// can do more than the reps asked for. When it was started
+// (workouts_start_set) that is its end, and it is kept with how long it took
+// and who had the watch on. Returns false, entering nothing, for more reps than
+// that, when there is no turn, and once workouts_timed_out.
 bool workouts_enter_set(const Session *session, Workouts *workouts, uint8_t reps, uint32_t now);
 
 // lifter sits out the current turn's exercise from here on, and with it a set
-// of theirs under way. Returns false,
-// changing nothing, unless the lifter has sets left there, and where
-// workouts_enter_set would.
+// of theirs under way. Returns false, changing nothing, unless the lifter has
+// sets left there, and where workouts_enter_set would.
 bool workouts_sit_out(const Session *session, Workouts *workouts, uint8_t lifter, uint32_t now);
 
 // The latest set or sit-out entered, whichever exercise it is at. Returns
@@ -281,7 +284,7 @@ bool workouts_next_entry(
 // entered, how long it took and who had the watch on stay. entry is the set as
 // a walk or workouts_last_entry gives it; its place and its time must match, so
 // an Entry read before another was taken back never changes the set now in its
-// place. Returns false, changing nothing, for more reps than asked for, a
+// place. Returns false, changing nothing, for more than SESSION_MAX_REPS, a
 // sit-out or a set not entered, while a set is under way, unless workouts are
 // under way, and once workouts_timed_out.
 bool workouts_change_reps(

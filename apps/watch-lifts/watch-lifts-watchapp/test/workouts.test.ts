@@ -312,17 +312,32 @@ describe('workouts_turn', () => {
 })
 
 describe('workouts_enter_set', () => {
-  it('should enter a short set, down to no rep made, and refuse more reps than asked for', () => {
+  it('should enter a short set, down to no rep made, and one of more reps than asked for, up to the most a set can be', () => {
     const results = runScenario(PAIR_AT_SQUAT, [
       `start ${STARTED_AT}`,
-      `enter 6 ${STARTED_AT + 60}`,
+      `enter 100 ${STARTED_AT + 60}`,
       `enter 4 ${STARTED_AT + 60}`,
       `enter 0 ${STARTED_AT + 120}`,
+      'last-entry',
+      `enter 6 ${STARTED_AT + 180}`,
+      'last-entry',
+      `enter 99 ${STARTED_AT + 240}`,
       'last-entry',
       'turn',
     ])
 
-    expect(results).toEqual(['started', 'refused', 'entered', 'entered', 'set 0 1 0 0', '0 0 1'])
+    expect(results).toEqual([
+      'started',
+      'refused',
+      'entered',
+      'entered',
+      'set 0 1 0 0',
+      'entered',
+      'set 0 0 1 6',
+      'entered',
+      'set 0 1 1 99',
+      '0 0 2',
+    ])
   })
 
   it('should enter nothing before start or after finish', () => {
@@ -851,24 +866,26 @@ const expectedWorkoutBytes = (entries: ReadonlyArray<ModelEntry>, lifter: number
 }
 
 describe('workouts_change_reps', () => {
-  it('should change the reps of a set at any exercise, from 0 to the reps asked for, and refuse more', () => {
+  it('should change the reps of a set at any exercise, from 0 to past the reps asked for, and refuse more than a set can be', () => {
     const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
 
     const results = runScenario(session, [
       ...turnsWhileEntering(5),
       `change-reps 0 1 1 180 0 ${STARTED_AT + 400}`,
       `change-reps 1 0 0 300 4 ${STARTED_AT + 400}`,
-      `change-reps 0 1 1 180 6 ${STARTED_AT + 400}`,
+      `change-reps 0 1 1 180 100 ${STARTED_AT + 400}`,
+      `change-reps 0 1 0 120 12 ${STARTED_AT + 400}`,
       'text entered-reps 0 1',
       'last-entry',
       'turn',
     ])
 
-    expect(results.slice(-6)).toEqual([
+    expect(results.slice(-7)).toEqual([
       'changed',
       'changed',
       'refused',
-      '5 0 5',
+      'changed',
+      '12 0 5',
       'set 1 0 0 4',
       '1 1 0',
     ])
@@ -1282,8 +1299,8 @@ describe('the persisted workouts', () => {
       `decode-workout 0 ${[...bytes, 0].join(' ')}`,
       // More sets than asked for.
       `decode-workout 0 ${withBytes(1, 6)}`,
-      // More reps than asked for.
-      `decode-workout 0 ${withBytes(9, 6)}`,
+      // More reps than a set can be.
+      `decode-workout 0 ${withBytes(9, 100)}`,
       // A sat-out byte that is neither, and a time with no sit-out.
       `decode-workout 0 ${withBytes(2, 2)}`,
       `decode-workout 0 ${withBytes(3, 1)}`,

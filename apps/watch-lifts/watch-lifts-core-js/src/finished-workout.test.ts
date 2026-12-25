@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as FinishedWorkout from './finished-workout.ts'
 import { phoneKeptArbitrary } from './phone-kept.test-helpers.ts'
-import type * as Session from './session.ts'
+import * as Session from './session.ts'
 
 const sessionWithId = (id: string): Session.Type => ({
   id,
@@ -184,7 +184,10 @@ describe('receive', () => {
       'with more sets at an exercise than the lifter was asked for',
       decodedWorkout(MONDAY, 0, [5, 5, 5, 5, 5, 5]),
     ],
-    ['with a set of more reps than asked for', decodedWorkout(MONDAY, 0, [5, 6])],
+    [
+      'with a set of more reps than any set can be',
+      decodedWorkout(MONDAY, 0, [5, Session.MAX_REPS + 1]),
+    ],
     [
       "with a set at an exercise the lifter's planned workout lacks",
       { ...decodedWorkout(MONDAY, 1), setRepsByExerciseIndex: [[5], [5], [], [], [], []] },
@@ -205,6 +208,23 @@ describe('receive', () => {
       ).toBe('Kept')
     }
   )
+})
+
+describe('a workout with sets of more reps than asked for', () => {
+  it.each([[6], [Session.MAX_REPS]])('should be kept, and read back as it was: %i reps', (reps) => {
+    const received = FinishedWorkout.receive(
+      keptAfterSending(MONDAY),
+      decodedWorkout(MONDAY, 0, [5, reps])
+    )
+
+    if (received.kind !== 'Kept') throw new Error(`Not kept: ${received.kind}`)
+    const { waiting } = received.kept
+    expect(waiting[0]?.finishedWorkout.setRepsByExerciseIndex[0]).toEqual([5, reps])
+    expect(FinishedWorkout.decodeWaitingJson(FinishedWorkout.toWaitingJson(waiting))).toEqual({
+      waiting,
+      undecodable: [],
+    })
+  })
 })
 
 describe('decodeWaitingJson', () => {
@@ -399,7 +419,7 @@ describe('decodeKept', () => {
           { session: WEDNESDAY, finishedWorkout: mondaysWaiting.finishedWorkout },
           {
             session: MONDAY,
-            finishedWorkout: { ...mondaysWaiting.finishedWorkout, setRepsByExerciseIndex: [[9]] },
+            finishedWorkout: { ...mondaysWaiting.finishedWorkout, setRepsByExerciseIndex: [[100]] },
           },
           mondaysWaiting,
         ],

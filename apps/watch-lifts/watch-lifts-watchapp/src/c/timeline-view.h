@@ -24,6 +24,13 @@ typedef enum {
   QuestionFinish,
 } TimelineQuestion;
 
+// A lifter as the wearer of the watch, or nobody yet.
+typedef struct {
+  bool has_lifter;
+  // By index. Only meaningful when has_lifter.
+  uint8_t lifter;
+} WearerAnswer;
+
 typedef struct {
   // The index in the timeline's stops of the one on the card.
   uint16_t cursor;
@@ -31,12 +38,20 @@ typedef struct {
   TimelineQuestion question;
   // The answer so far to a question of reps.
   uint8_t reps;
-  // One Up past the reps asked for, the answer is something else: to sit the
-  // exercise out for the set under way, and to take back a set entered.
-  // reps is then the reps asked for.
+  // One Down below 0, the answer is something else: to sit the exercise out for
+  // the set under way, and to take back a set entered. reps is then 0.
   bool answers_other_than_reps;
-  // The answer so far to QuestionWearer: a lifter, by index.
-  uint8_t wearer;
+  // The answer so far to QuestionWearer. Until there is one Select does
+  // nothing: nobody has the watch on because a press meant for something else
+  // said so.
+  WearerAnswer wearer;
+  // Whether Select does nothing for now. It is set where the second half of a
+  // double press, or one press too many, would do what can't be undone or is
+  // hard to notice: as the finish becomes the stop that is now, as "Finish?"
+  // is asked, and as who has the watch on is asked with a lifter already
+  // chosen. The window clears it a second later, and a press that moves on or
+  // chooses clears it too.
+  bool ignores_select;
 } TimelineView;
 
 typedef enum {
@@ -99,6 +114,10 @@ typedef struct {
   Entry entry;
 } TimelineAct;
 
+// Whether Select gives an answer to what is asked: there is one, whichever it
+// is, but for who has the watch on, until a lifter is chosen.
+bool timeline_view_has_answer(const TimelineView *view);
+
 // The view as the app opens and after every act: the stop that is now, with
 // the reps of the set under way asked, from the reps asked for, when one is.
 TimelineView timeline_view_make(
@@ -123,15 +142,18 @@ TimelineSelect timeline_view_select(
 // With nothing asked, Up and Down go a stop back and on, and held to the next
 // exercise's heading, now, the start or the finish; Back returns to now, and
 // at now leaves the app; Select does timeline_view_select. With something
-// asked, Up and Down change the answer, a held one like a press; Select gives
-// it; Back asks no more, and cancels the start of the set under way.
+// asked, Up and Down change the answer, Select gives it, and Back asks no more
+// and cancels the start of the set under way. Held in a question of reps, Down
+// goes straight below 0, and Up from there back to the reps the question
+// started at; any other press held counts as one, so a slow press is not lost.
 //
-// wearer_offered is where QuestionWearer starts (state_wearer_to_offer).
+// wearer_offered is where QuestionWearer starts (state_wearer_to_offer). From
+// nobody, Up chooses the first lifter and Down the second.
 TimelineAct timeline_view_press(
   const Session *session,
   const Workouts *workouts,
   const Timeline *timeline,
-  uint8_t wearer_offered,
+  WearerAnswer wearer_offered,
   TimelinePress press,
   TimelineView *view
 );

@@ -217,14 +217,17 @@ bool state_change_wearer(uint8_t wearer, uint32_t now) {
   return true;
 }
 
-uint8_t state_wearer_to_offer(void) {
-  uint8_t wearer;
-  if (workouts_wearer(&s_session, &s_workouts, &wearer)) {
-    return wearer;
+WearerAnswer state_wearer_to_offer(void) {
+  WearerAnswer offered = { .has_lifter = false };
+  if (workouts_wearer(&s_session, &s_workouts, &offered.lifter)) {
+    offered.has_lifter = true;
+    return offered;
   }
-  char name[SESSION_LIFTER_NAME_SIZE] = "";
-  persist_read_data(PersistKeyLastWearerName, name, sizeof(name));
-  return session_lifter_named(&s_session, name, &wearer) ? wearer : 0;
+  char name[SESSION_LIFTER_NAME_SIZE];
+  offered.has_lifter =
+    persist_read_data(PersistKeyLastWearerName, name, sizeof(name)) == sizeof(name) &&
+    session_lifter_named(&s_session, name, &offered.lifter);
+  return offered;
 }
 
 bool state_start_set(uint32_t now) {
@@ -236,11 +239,12 @@ bool state_start_set(uint32_t now) {
   return true;
 }
 
-bool state_cancel_set_start(void) {
+bool state_cancel_set_start(uint32_t now) {
   if (!workouts_cancel_set_start(&s_session, &s_workouts)) {
     return false;
   }
   s_has_cancel_to_confirm = true;
+  rest_vibration_schedule_in_app(&s_session, &s_workouts, now);
   return true;
 }
 
@@ -359,7 +363,7 @@ void state_do(const TimelineAct *act, uint32_t now) {
       state_start_set(now);
       break;
     case ActCancelSetStart:
-      state_cancel_set_start();
+      state_cancel_set_start(now);
       break;
     case ActEnterSet:
       state_enter_set(act->reps, now);

@@ -103,6 +103,16 @@ generic over the settings.
   `workouts.c`, `rest.c`, `timeline.c` and the words (`workouts-text.c`) are
   what the host tests drive. The timeline and its view are made again after
   every act: an `Entry` from before a change is refused.
+- **Nobody is the wearer unasked** but a lifter alone: heart rate read during a
+  set is written to the wearer's record. The question chooses nobody it has no
+  remembered name for, and passes over a Select in the second after it appears
+  with somebody chosen.
+- **No run of fast presses finishes the workouts.** Select is passed over for a
+  second when the finish becomes now and again when "Finish?" appears
+  (`TimelineView`'s `ignores_select`).
+- **A set can be of more reps than asked for,** up to `SESSION_MAX_REPS`, 99, on
+  the watch, on the phone (`FinishedWorkout.isOfSession`) and on the record;
+  Strength counts it as met. More sets than asked for is refused at every step.
 - **A set's time is never made up.** One started and ended within 5 seconds, or
   over 255 apart, is kept as not known, as is the rest before it.
 - **The watch's plates are `strength-core`'s `BarLoading` in C**

@@ -31,12 +31,8 @@ void workouts_text_format_load(
   Load load
 );
 
-// The reps of a set, after its load: "x 5".
-#define WORKOUTS_TEXT_REPS_SIZE sizeof("x 99")
-void workouts_text_format_reps(char text[WORKOUTS_TEXT_REPS_SIZE], uint8_t reps);
-
 // A set to load and lift: "60 lb x 5".
-#define WORKOUTS_TEXT_LOAD_AND_REPS_SIZE (WORKOUTS_TEXT_LOAD_SIZE + WORKOUTS_TEXT_REPS_SIZE)
+#define WORKOUTS_TEXT_LOAD_AND_REPS_SIZE (WORKOUTS_TEXT_LOAD_SIZE + sizeof(" x 99") - 1)
 void workouts_text_format_load_and_reps(
   char text[WORKOUTS_TEXT_LOAD_AND_REPS_SIZE],
   const Session *session,
@@ -65,7 +61,7 @@ void workouts_text_format_bar_loading(
 );
 
 // The reps of a set entered, against the reps asked for: "4 of 5 reps".
-#define WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE sizeof("98 of 99 reps")
+#define WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE sizeof("99 of 99 reps")
 void workouts_text_format_reps_of_asked_for(
   char text[WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE],
   uint8_t reps,

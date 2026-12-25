@@ -96,7 +96,9 @@ void side_bar_draw(GContext *ctx, const Timeline *timeline, const TimelineView *
     );
     return;
   }
-  prv_draw_tick(ctx, middle);
+  if (timeline_view_has_answer(view)) {
+    prv_draw_tick(ctx, middle);
+  }
   if (prv_has_several_answers(view->question)) {
     prv_draw_arrow(ctx, GPoint(middle.x, middle.y - UP_AND_DOWN_FROM_SELECT), -1);
     prv_draw_arrow(ctx, GPoint(middle.x, middle.y + UP_AND_DOWN_FROM_SELECT), 1);

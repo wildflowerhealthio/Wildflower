@@ -6,10 +6,20 @@ uint8_t timeline_view_reps_asked_for(const Session *session, const Stop *stop) {
     : session->exercises[stop->turn.exercise].planned[stop->turn.lifter].reps;
 }
 
+// Where a question of reps starts: at those entered, and for a set under way
+// at those asked for, so two quick presses enter a set done as asked.
+static uint8_t prv_starting_reps(const Session *session, const Stop *stop) {
+  return stop->kind == StopEntry ? stop->entry.reps : timeline_view_reps_asked_for(session, stop);
+}
+
 static void prv_ask_reps(TimelineView *view, TimelineQuestion question, uint8_t reps) {
   view->question = question;
   view->reps = reps;
   view->answers_other_than_reps = false;
+}
+
+bool timeline_view_has_answer(const TimelineView *view) {
+  return view->question != QuestionWearer || view->wearer.has_lifter;
 }
 
 TimelineView timeline_view_make(
@@ -20,9 +30,10 @@ TimelineView timeline_view_make(
   TimelineView view = { .cursor = timeline->now, .question = QuestionNone };
   StartedSet started_set;
   if (workouts_started_set(session, workouts, &started_set)) {
-    uint8_t reps_asked_for = timeline_view_reps_asked_for(session, &timeline->stops[timeline->now]);
-    prv_ask_reps(&view, QuestionRepsOfStartedSet, reps_asked_for);
+    const Stop *stop = &timeline->stops[timeline->now];
+    prv_ask_reps(&view, QuestionRepsOfStartedSet, prv_starting_reps(session, stop));
   }
+  view.ignores_select = timeline->stops[timeline->now].kind == StopFinish;
   return view;
 }
 
@@ -76,16 +87,17 @@ static TimelineAct prv_start_workouts(const Stop *stop, uint8_t wearer) {
   return act;
 }
 
-static void prv_ask_wearer(TimelineView *view, uint8_t wearer_offered) {
+static void prv_ask_wearer(TimelineView *view, WearerAnswer wearer_offered) {
   view->question = QuestionWearer;
   view->wearer = wearer_offered;
+  view->ignores_select = wearer_offered.has_lifter;
 }
 
 static TimelineAct prv_press_select(
   const Session *session,
   const Workouts *workouts,
   const Timeline *timeline,
-  uint8_t wearer_offered,
+  WearerAnswer wearer_offered,
   TimelineView *view
 ) {
   const Stop *stop = &timeline->stops[view->cursor];
@@ -112,11 +124,12 @@ static TimelineAct prv_press_select(
       if (stop->entry.kind == EntrySitOut) {
         view->question = QuestionTakeBackSitOut;
       } else {
-        prv_ask_reps(view, QuestionRepsOfEnteredSet, stop->entry.reps);
+        prv_ask_reps(view, QuestionRepsOfEnteredSet, prv_starting_reps(session, stop));
       }
       break;
     case SelectFinishes:
       view->question = QuestionFinish;
+      view->ignores_select = true;
       break;
   }
   return (TimelineAct){ .kind = ActNone };
@@ -144,23 +157,37 @@ static TimelineAct prv_answer(
       return (TimelineAct){ .kind = ActTakeBackEntry, .entry = stop->entry };
     case QuestionWearer:
       return workouts->phase == WorkoutsNotStarted
-        ? prv_start_workouts(stop, view->wearer)
-        : (TimelineAct){ .kind = ActChangeWearer, .wearer = view->wearer };
+        ? prv_start_workouts(stop, view->wearer.lifter)
+        : (TimelineAct){ .kind = ActChangeWearer, .wearer = view->wearer.lifter };
     case QuestionFinish:
       return (TimelineAct){ .kind = ActFinishWorkouts };
   }
   return (TimelineAct){ .kind = ActNone };
 }
 
-static void prv_change_reps(TimelineView *view, uint8_t reps_asked_for, bool is_up) {
-  if (is_up && view->reps == reps_asked_for) {
-    view->answers_other_than_reps = true;
-  } else if (is_up) {
-    view->reps++;
-  } else if (view->answers_other_than_reps) {
+static void prv_change_reps(TimelineView *view, bool is_up) {
+  if (is_up && view->answers_other_than_reps) {
     view->answers_other_than_reps = false;
-  } else if (view->reps > 0) {
+  } else if (is_up && view->reps < SESSION_MAX_REPS) {
+    view->reps++;
+  } else if (!is_up && view->reps == 0) {
+    view->answers_other_than_reps = true;
+  } else if (!is_up) {
     view->reps--;
+  }
+}
+
+// A held Down or Up in a question of reps, whose first answer was
+// starting_reps.
+static void prv_jump_reps(TimelineView *view, uint8_t starting_reps, bool is_up) {
+  if (!is_up) {
+    view->reps = 0;
+    view->answers_other_than_reps = true;
+  } else if (view->answers_other_than_reps) {
+    view->reps = starting_reps;
+    view->answers_other_than_reps = false;
+  } else {
+    prv_change_reps(view, is_up);
   }
 }
 
@@ -168,16 +195,22 @@ static void prv_change_answer(
   const Session *session,
   const Stop *stop,
   bool is_up,
+  bool is_held,
   TimelineView *view
 ) {
   switch (view->question) {
     case QuestionRepsOfStartedSet:
     case QuestionRepsOfEnteredSet:
-      prv_change_reps(view, timeline_view_reps_asked_for(session, stop), is_up);
+      if (is_held) {
+        prv_jump_reps(view, prv_starting_reps(session, stop), is_up);
+      } else {
+        prv_change_reps(view, is_up);
+      }
       break;
     case QuestionWearer:
       // The first lifter's name is above the second's.
-      view->wearer = is_up ? 0 : 1;
+      view->wearer = (WearerAnswer){ .has_lifter = true, .lifter = is_up ? 0 : 1 };
+      view->ignores_select = false;
       break;
     case QuestionNone:
     case QuestionTakeBackSitOut:
@@ -196,20 +229,24 @@ static TimelineAct prv_press_while_asked(
   const Stop *stop = &timeline->stops[view->cursor];
   switch (press) {
     case PressSelect:
-      return prv_answer(workouts, timeline, view);
+      if (timeline_view_has_answer(view)) {
+        return prv_answer(workouts, timeline, view);
+      }
+      break;
     case PressUp:
     case HoldUp:
-      prv_change_answer(session, stop, true, view);
+      prv_change_answer(session, stop, true, press == HoldUp, view);
       break;
     case PressDown:
     case HoldDown:
-      prv_change_answer(session, stop, false, view);
+      prv_change_answer(session, stop, false, press == HoldDown, view);
       break;
     case PressBack:
       if (view->question == QuestionRepsOfStartedSet) {
         return (TimelineAct){ .kind = ActCancelSetStart };
       }
       view->question = QuestionNone;
+      view->ignores_select = false;
       break;
   }
   return (TimelineAct){ .kind = ActNone };
@@ -221,6 +258,13 @@ static uint16_t prv_stop_beside(const Timeline *timeline, uint16_t cursor, bool 
     return cursor > 0 ? cursor - 1 : cursor;
   }
   return cursor + 1 < timeline->stop_count ? cursor + 1 : cursor;
+}
+
+static void prv_move_to(TimelineView *view, uint16_t cursor) {
+  if (cursor != view->cursor) {
+    view->cursor = cursor;
+    view->ignores_select = false;
+  }
 }
 
 // Where a held Up or Down goes from cursor.
@@ -238,10 +282,13 @@ TimelineAct timeline_view_press(
   const Session *session,
   const Workouts *workouts,
   const Timeline *timeline,
-  uint8_t wearer_offered,
+  WearerAnswer wearer_offered,
   TimelinePress press,
   TimelineView *view
 ) {
+  if (press == PressSelect && view->ignores_select) {
+    return (TimelineAct){ .kind = ActNone };
+  }
   if (view->question != QuestionNone) {
     return prv_press_while_asked(session, workouts, timeline, press, view);
   }
@@ -250,17 +297,17 @@ TimelineAct timeline_view_press(
       return prv_press_select(session, workouts, timeline, wearer_offered, view);
     case PressUp:
     case PressDown:
-      view->cursor = prv_stop_beside(timeline, view->cursor, press == PressUp);
+      prv_move_to(view, prv_stop_beside(timeline, view->cursor, press == PressUp));
       break;
     case HoldUp:
     case HoldDown:
-      view->cursor = prv_landmark_beside(timeline, view->cursor, press == HoldUp);
+      prv_move_to(view, prv_landmark_beside(timeline, view->cursor, press == HoldUp));
       break;
     case PressBack:
       if (view->cursor == timeline->now) {
         return (TimelineAct){ .kind = ActLeaveApp };
       }
-      view->cursor = timeline->now;
+      prv_move_to(view, timeline->now);
       break;
   }
   return (TimelineAct){ .kind = ActNone };
