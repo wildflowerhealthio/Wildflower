@@ -48,10 +48,15 @@ typedef struct {
   // Whether Select does nothing for now. It is set where the second half of a
   // double press, or one press too many, would do what can't be undone or is
   // hard to notice: as the finish becomes the stop that is now, as "Finish?"
-  // is asked, and as who has the watch on is asked with a lifter already
-  // chosen. The window clears it a second later, and a press that moves on or
-  // chooses clears it too.
+  // is asked, as who has the watch on is asked with a lifter already chosen,
+  // and as the answer becomes one other than reps. The window clears it once a
+  // second has passed without a Select, and a press that moves on or chooses
+  // clears it too.
   bool ignores_select;
+  // Whether that second starts now, again if it was running: ignores_select was
+  // set by the press just made, or that was a Select it ignored. So a run of
+  // presses with no pause does nothing however long it is.
+  bool starts_ignoring_select;
 } TimelineView;
 
 typedef enum {

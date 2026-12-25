@@ -41,7 +41,7 @@ typedef struct TimelineWindow {
   // Running from the cancel of a set's start until it is confirmed, NULL
   // otherwise.
   AppTimer *confirm_cancel_timer;
-  // Running for a second after view began to ignore Select.
+  // Running for a second after view last said to start ignoring Select.
   AppearGuard select_guard;
 } TimelineWindow;
 
@@ -147,12 +147,11 @@ static void prv_reload(TimelineWindow *timeline_window) {
   timeline_window->view = timeline_view_make(&s_session, &s_workouts, &timeline_window->timeline);
 }
 
-// Whether view ignores Select, up to date with the guard that ends it.
-static bool prv_ignores_select(TimelineWindow *timeline_window) {
-  if (!appear_guard_ignores_press(&timeline_window->select_guard)) {
-    timeline_window->view.ignores_select = false;
+// Starts the second for which view ignores Select, where it says to.
+static void prv_guard_select(TimelineWindow *timeline_window) {
+  if (timeline_window->view.starts_ignoring_select) {
+    appear_guard_start(&timeline_window->select_guard);
   }
-  return timeline_window->view.ignores_select;
 }
 
 static void prv_on_confirm_cancel_timer(void *context) {
@@ -178,7 +177,9 @@ static void prv_press(TimelineWindow *timeline_window, TimelinePress press) {
   uint32_t now = (uint32_t)time(NULL);
   prv_confirm_cancel(timeline_window, now);
   uint16_t cursor_before = timeline_window->view.cursor;
-  bool ignored_select_before = prv_ignores_select(timeline_window);
+  if (!appear_guard_ignores_press(&timeline_window->select_guard)) {
+    timeline_window->view.ignores_select = false;
+  }
   TimelineAct act = timeline_view_press(
     &s_session,
     &s_workouts,
@@ -204,9 +205,7 @@ static void prv_press(TimelineWindow *timeline_window, TimelinePress press) {
     state_do(&act, now);
     prv_reload(timeline_window);
   }
-  if (timeline_window->view.ignores_select && !ignored_select_before) {
-    appear_guard_start(&timeline_window->select_guard);
-  }
+  prv_guard_select(timeline_window);
   if (act.kind == ActCancelSetStart) {
     timeline_window->confirm_cancel_timer =
       app_timer_register(CONFIRM_CANCEL_MS, prv_on_confirm_cancel_timer, timeline_window);
@@ -293,9 +292,7 @@ Window *timeline_window_push(void) {
   timeline_window->slide_offset = 0;
   timeline_window->select_guard = (AppearGuard){ 0 };
   prv_reload(timeline_window);
-  if (timeline_window->view.ignores_select) {
-    appear_guard_start(&timeline_window->select_guard);
-  }
+  prv_guard_select(timeline_window);
   Window *window = window_create();
   window_set_user_data(window, timeline_window);
   window_set_click_config_provider_with_context(window, prv_click_config_provider, timeline_window);

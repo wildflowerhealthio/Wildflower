@@ -107,9 +107,10 @@ generic over the settings.
   set is written to the wearer's record. The question chooses nobody it has no
   remembered name for, and passes over a Select in the second after it appears
   with somebody chosen.
-- **No run of fast presses finishes the workouts.** Select is passed over for a
-  second when the finish becomes now and again when "Finish?" appears
-  (`TimelineView`'s `ignores_select`).
+- **No run of fast presses finishes the workouts.** Select is passed over when
+  the finish becomes now and again when "Finish?" appears, until a second has
+  passed without one (`TimelineView`'s `ignores_select`). "Sit out" and "take
+  back" are guarded the same way, since a Down held too long lands on them.
 - **A set can be of more reps than asked for,** up to `SESSION_MAX_REPS`, 99, on
   the watch, on the phone (`FinishedWorkout.isOfSession`) and on the record;
   Strength counts it as met. More sets than asked for is refused at every step.

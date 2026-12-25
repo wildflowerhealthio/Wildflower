@@ -54,9 +54,10 @@ the time and the heart rate. The screens are for emery's 200 x 228.
 The stop the lifters are at is on a card, with one row of the stop before it
 above and the next ones below. Beside them is a bar in the colour of where the
 stop is, yellow for past, green for now and blue for to come, with a notch
-pointing at the card. Level with the Select button is an icon of what Select does there:
-an arrow starts something, three dots change something, a square finishes, a
-tick gives the answer to what is asked. Without an icon, Select does nothing.
+pointing at the card. Level with the Select button is an icon of what Select
+does there: an arrow starts something, three dots change something, a square
+finishes, a tick gives the answer to what is asked. Without an icon, Select does
+nothing.
 
 - **Up, Down** go a stop back and on. **Held**, they jump to the next
   exercise's heading, now, the start or the finish.
@@ -70,20 +71,21 @@ colour: Up and Down change the answer, Select gives it and Back asks no more.
 No window opens, and a press while the stops slide counts, so two quick presses
 on a set are always two.
 
-Three times Select does nothing for a second, since one press too many would do
-what can't be undone or is easily missed: when the finish becomes now, when
-"Finish?" is asked, and when who has the watch on is asked with a lifter already
-chosen.
+Four times Select does nothing until a second has passed without it, since one
+press too many would do what can't be undone or is easily missed: when the
+finish becomes now, when "Finish?" is asked, when who has the watch on is asked
+with a lifter already chosen, and when the answer becomes "sit out" or "take
+back". A run of presses with no pause goes no further there, however long it is.
 
 **The start.** Before the workouts start it is now, with the lifters, the unit
-and the bar ("lb, 45 bar"). Select asks "Who has the watch on?" by name. The last
-wearer is already chosen when one of the lifters is them; otherwise nobody is,
-the card says "Up or Down to choose", and Select does nothing until then. Select
-with a lifter chosen starts the workouts; that moment is each workout's start. A lifter alone is not asked, and is the wearer.
-Select on an exercise or any of its sets asks the same and starts with that
-exercise. Once under way the start is the first stop, and Select there changes
-who has the watch on, for the sets started from then on, asking the same with
-the wearer chosen.
+and the bar ("lb, 45 bar"). Select asks "Who has the watch on?" by name. The
+last wearer is already chosen when one of the lifters is them; otherwise nobody
+is, the card says "Up or Down to choose", and Select does nothing until then.
+Select with a lifter chosen starts the workouts; that moment is each workout's
+start. A lifter alone is not asked, and is the wearer. Select on an exercise or
+any of its sets asks the same and starts with that exercise. Once under way the
+start is the first stop, and Select there changes who has the watch on, for the
+sets started from then on, asking the same with the wearer chosen.
 
 **The next set.** The exercise and the rest running at the top, then the lifter
 and which set of how many, the load and reps as the largest type, and the plates
@@ -222,11 +224,11 @@ known: what was measured during it is theirs only where both are known.
 **The rest** (`rest.c`). A lifter's rest runs from the end of their own last
 set, at whichever exercise, to the start of their next; the other lifter's set
 is part of it. Rested enough is 3 minutes after a set that reached its reps or
-went past them and 5 minutes after one that fell short, compiled in: the watch can't tell
-StrongLifts' easy set, 90 seconds, from a hard one, so it has no shorter signal
-than the count. Resting is not a state: every button does what it does without
-it. The rest before a set already entered is shown only when the set was timed,
-since otherwise its start is not known.
+went past them and 5 minutes after one that fell short, compiled in: the watch
+can't tell StrongLifts' easy set, 90 seconds, from a hard one, so it has no
+shorter signal than the count. Resting is not a state: every button does what it
+does without it. The rest before a set already entered is shown only when the
+set was timed, since otherwise its start is not known.
 
 **The vibration** (`rest-vibration.c`). The watch vibrates once, two short
 pulses, at the moment the lifter whose turn it is has rested enough. A turn
@@ -328,10 +330,10 @@ another replaces it, so the same session sent again is never mistaken for a
 new one.
 
 The words are `src/c/session-text.c`'s and `src/c/workouts-text.c`'s. Text too
-wide for its line is set smaller or worded shorter, never below Gothic 18 but for the
-plates and an exercise's 8 sets of reps: a load keeps its number large and takes its unit and
-reps smaller, and a row drops the unit, which the card has. Only a name is ever
-cut, in a row beside the heaviest loads.
+wide for its line is set smaller or worded shorter, never below Gothic 18 but
+for the plates and an exercise's 8 sets of reps: a load keeps its number large
+and takes its unit and reps smaller, and a row drops the unit, which the card
+has. Only a name is ever cut, in a row beside the heaviest loads.
 
 ## Settings
 
@@ -405,13 +407,13 @@ and beside them (`FinishedWorkout.PhoneKept`):
   still in `sent`.
 
 What trims it: a session leaves `sent` when a workout of a later one arrives
-(the watch holds one session at a time and has moved on), and beyond the
-latest 8 (`Session.MAX_SENT`), which bounds it for a phone no workout ever
-comes back to. An older session with no workout yet is kept within those 8: it
-may still be under way on the watch after the page has saved another.
-`waiting` shrinks only when the page says a workout is written, or that the user
-removed it there, and `written` with `sent`. A write `localStorage` refuses, as a full one does, throws: the
-watch is not answered and keeps the workout.
+(the watch holds one session at a time and has moved on), and beyond the latest
+8 (`Session.MAX_SENT`), which bounds it for a phone no workout ever comes back
+to. An older session with no workout yet is kept within those 8: it may still be
+under way on the watch after the page has saved another. `waiting` shrinks only
+when the page says a workout is written, or that the user removed it there, and
+`written` with `sent`. A write `localStorage` refuses, as a full one does,
+throws: the watch is not answered and keeps the workout.
 
 What it does with a `FinishedWorkout` message (`FinishedWorkout.receive`):
 
@@ -476,13 +478,13 @@ as nothing where it ends, so an update mid-workout keeps every set entered: 17
 bytes under version 3, no wearer known and no set under way, 16 under version 2,
 no exercise chosen either, and 14 under version 1, no workout on the phone
 either. An earlier build's workout, 168 bytes with no version, is read with how
-long its sets took and who had the watch on not known. Key 6 is `rest-vibration.c`'s, numbered in `state.h`.
-Workouts not started are not persisted: keys 3 to 5 and 7 are deleted when a
-session is taken and when Finish finds no set entered. At start the workouts
-are read only under the progress of the session held, and whole: a value that
-is missing, is another session's or holds what the session does not ask for
-leaves workouts not started, and when it is a lifter's workout under good
-progress that is logged.
+long its sets took and who had the watch on not known. Key 6 is
+`rest-vibration.c`'s, numbered in `state.h`. Workouts not started are not
+persisted: keys 3 to 5 and 7 are deleted when a session is taken and when Finish
+finds no set entered. At start the workouts are read only under the progress of
+the session held, and whole: a value that is missing, is another session's or
+holds what the session does not ask for leaves workouts not started, and when it
+is a lifter's workout under good progress that is logged.
 
 The end of a set is two writes, the lifter's workout and then the progress,
 which had its start. A restart between them, or a second write refused, finds
@@ -636,9 +638,9 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
 - `timeline-view.test.ts` presses the buttons: `timeline-view.c` with `state.c`
   behind it, through `state-driver.c`, an example for each thing a press does,
   that no number of fast presses after the last set finishes the workouts, that
-  nobody is the wearer until chosen,
-  and over generated sessions and presses, that opening the app again shows the
-  same stop and set under way, and that two presses a set enter them all.
+  nobody is the wearer until chosen, and over generated sessions and presses,
+  that opening the app again shows the same stop and set under way, and that two
+  presses a set enter them all.
 - `rest.test.ts` drives the rest (`rest.c`) through the same driver: an
   example for each sentence of the rule, and over generated sessions and
   presses, the rest and the moment of the vibration against the entries the

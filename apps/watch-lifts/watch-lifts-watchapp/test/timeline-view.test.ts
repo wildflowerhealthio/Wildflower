@@ -42,8 +42,11 @@ afterAll(() => {
   driver.dispose()
 })
 
-/** A press, or `wait`: a second without one, which ends what ignores Select. */
+/** A press, or `wait`: a second without one, after which nothing ignores Select. */
 type Button = 'select' | 'up' | 'down' | 'back' | 'hold-up' | 'hold-down' | 'wait'
+
+/** How long passes after each press of a fast run, as on the emulator. */
+const FAST_PRESS_MS = 150
 
 /** When the first press is made, in seconds since the epoch; each after it is 10 seconds later. */
 const FIRST_PRESS_AT = 1_800_000_000
@@ -53,7 +56,7 @@ const pressSteps = (
   firstAt = FIRST_PRESS_AT
 ): ReadonlyArray<string> =>
   buttons.map((button, index) =>
-    button === 'wait' ? 'second-passes' : `press ${button} ${firstAt + 10 * index}`
+    button === 'wait' ? 'pass 1000' : `press ${button} ${firstAt + 10 * index}`
   )
 
 /** Sends `session`, opens the timeline and presses `buttons`, then runs `steps`: their outputs. */
@@ -95,6 +98,13 @@ const ALONE: Session.Type = {
   ],
 }
 
+/** `presses` of Select, `apartMs` apart. */
+const selectSteps = (presses: number, apartMs: number): ReadonlyArray<string> =>
+  Array.from({ length: presses }, (_, index) => [
+    `press select ${FIRST_PRESS_AT + 1000 + index}`,
+    `pass ${apartMs}`,
+  ]).flat()
+
 const times = (count: number, ...buttons: ReadonlyArray<Button>): ReadonlyArray<Button> =>
   Array.from({ length: count }, () => buttons).flat()
 
@@ -131,7 +141,7 @@ describe('starting the workouts', () => {
         [...pressSteps(buttons, FIRST_PRESS_AT + 600), 'view']
       ).at(-1)
 
-    expect(viewNextTime(['select', 'select', 'select'])).toBe('start | wearer 1 | starts-workouts')
+    expect(viewNextTime(times(20, 'select'))).toBe('start | wearer 1 | starts-workouts')
     expect(viewNextTime(['select', 'wait', 'select'])).toBe('turn 0 0 0 | nothing | starts-set')
     expect(viewNextTime(['select', 'down', 'select'])).toBe('turn 0 0 0 | nothing | starts-set')
   })
@@ -169,6 +179,46 @@ describe('starting the workouts', () => {
 })
 
 describe('a set', () => {
+  it('should never lose a press of an unbroken run, however fast', () => {
+    for (const apartMs of [1, FAST_PRESS_MS, 999]) {
+      const views = Array.from({ length: 10 }, (_, sets) =>
+        afterPresses(PAIR, started, [...selectSteps(2 * sets, apartMs), 'view']).at(-1)
+      )
+
+      expect(views.map((view) => view?.split(' | ')[0])).toEqual([
+        'turn 0 0 0',
+        'turn 0 1 0',
+        'turn 0 0 1',
+        'turn 0 1 1',
+        'turn 1 0 0',
+        'turn 1 1 0',
+        'turn 1 0 1',
+        'turn 1 1 1',
+        'turn 2 1 0',
+        'turn 2 1 1',
+      ])
+    }
+  })
+
+  it.each([
+    ['Down held a little too long for one fewer', ['hold-down'] as const],
+    ['six quick Downs', times(6, 'down')],
+  ])('should not be sat out by a Select close behind %s', (_, downs) => {
+    const asked = [...started, 'select', ...downs] as const
+    const sittingOut = 'turn 0 0 0 | reps-of-started-set other | starts-set'
+
+    expect(viewAfter(PAIR, [...asked, 'select', 'select'])).toBe(sittingOut)
+    expect(viewAfter(PAIR, [...asked, 'wait', 'select'])).toBe('turn 0 1 0 | nothing | starts-set')
+    // Back among the reps nothing is in the way.
+    expect(viewAfter(PAIR, [...asked, 'up', 'select'])).toBe('turn 0 1 0 | nothing | starts-set')
+  })
+
+  it('should take a Select straight after Down to 0', () => {
+    expect(viewAfter(PAIR, [...started, 'select', ...times(5, 'down'), 'select', 'up'])).toBe(
+      'set 0 0 0 0 | nothing | changes-entry'
+    )
+  })
+
   it('should be entered at the reps asked for with two presses, the next turn then on the card', () => {
     expect(viewAfter(PAIR, [...started, 'select'])).toBe(
       'turn 0 0 0 | reps-of-started-set 5 | starts-set'
@@ -202,10 +252,10 @@ describe('a set', () => {
     expect(viewAfter(PAIR, [...started, 'select', ...belowZero, 'down', 'up'])).toBe(
       'turn 0 0 0 | reps-of-started-set 0 | starts-set'
     )
-    expect(viewAfter(PAIR, [...started, 'select', ...belowZero, 'select'])).toBe(
+    expect(viewAfter(PAIR, [...started, 'select', ...belowZero, 'wait', 'select'])).toBe(
       'turn 0 1 0 | nothing | starts-set'
     )
-    expect(viewAfter(PAIR, [...started, 'select', ...belowZero, 'select', 'up'])).toBe(
+    expect(viewAfter(PAIR, [...started, 'select', ...belowZero, 'wait', 'select', 'up'])).toBe(
       'sit-out 0 0 | nothing | changes-entry'
     )
   })
@@ -265,9 +315,19 @@ describe('a set already entered', () => {
     expect(viewAfter(PAIR, [...asked, 'hold-down'])).toBe(
       'set 0 0 0 5 | reps-of-entered-set other | changes-entry'
     )
-    expect(viewAfter(PAIR, [...asked, 'hold-down', 'select'])).toBe(
+    expect(viewAfter(PAIR, [...asked, 'hold-down', 'wait', 'select'])).toBe(
       'turn 0 0 0 | nothing | starts-set'
     )
+  })
+
+  it('should not be taken back by a Select close behind a held Down or six quick ones', () => {
+    const asked = [...twoEntered, 'up', 'up', 'select'] as const
+
+    for (const downs of [['hold-down'] as const, times(6, 'down')]) {
+      expect(viewAfter(PAIR, [...asked, ...downs, 'select', 'select'])).toBe(
+        'set 0 0 0 5 | reps-of-entered-set other | changes-entry'
+      )
+    }
   })
 
   it('should be changed to more reps than asked for, and Up held return to the ones entered', () => {
@@ -295,6 +355,7 @@ describe('a set already entered', () => {
       ...started,
       'select',
       'hold-down',
+      'wait',
       'select',
       'up',
       'select',
@@ -358,12 +419,30 @@ describe('finishing', () => {
       'finish | nothing | finishes',
       expect.stringMatching(/^underway/),
     ])
-    // Slower, and the question takes as long again.
-    expect(underwayAfter('wait', ...times(6, 'select'))).toEqual([
-      'finish | finish | finishes',
-      expect.stringMatching(/^underway/),
-    ])
     expect(underwayAfter('wait', 'select', 'wait', 'select')[1]).toMatch(/^finished/)
+  })
+
+  it.each([FAST_PRESS_MS, 400, 999])(
+    'should be reached and not asked about by an unbroken run of any length, %i ms apart',
+    (apartMs) => {
+      // Two presses for each of the 10 sets, then 40 more.
+      const run = selectSteps(20 + 40, apartMs)
+
+      expect(afterPresses(PAIR, started, [...run, 'view', 'workouts']).slice(-2)).toEqual([
+        'finish | nothing | finishes',
+        expect.stringMatching(/^underway/),
+      ])
+    }
+  )
+
+  it('should be asked about, and no more, by a run that goes on over the question', () => {
+    const toQuestion: ReadonlyArray<Button> = [...started, ...times(10, ...aSet), 'wait', 'select']
+
+    expect(
+      afterPresses(PAIR, toQuestion, [...selectSteps(40, FAST_PRESS_MS), 'view', 'workouts']).slice(
+        -2
+      )
+    ).toEqual(['finish | finish | finishes', expect.stringMatching(/^underway/)])
   })
 
   it('should ignore a second press on the question with sets left too', () => {

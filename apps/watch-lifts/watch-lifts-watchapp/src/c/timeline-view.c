@@ -12,6 +12,11 @@ static uint8_t prv_starting_reps(const Session *session, const Stop *stop) {
   return stop->kind == StopEntry ? stop->entry.reps : timeline_view_reps_asked_for(session, stop);
 }
 
+static void prv_ignore_select(TimelineView *view) {
+  view->ignores_select = true;
+  view->starts_ignoring_select = true;
+}
+
 static void prv_ask_reps(TimelineView *view, TimelineQuestion question, uint8_t reps) {
   view->question = question;
   view->reps = reps;
@@ -33,7 +38,9 @@ TimelineView timeline_view_make(
     const Stop *stop = &timeline->stops[timeline->now];
     prv_ask_reps(&view, QuestionRepsOfStartedSet, prv_starting_reps(session, stop));
   }
-  view.ignores_select = timeline->stops[timeline->now].kind == StopFinish;
+  if (timeline->stops[timeline->now].kind == StopFinish) {
+    prv_ignore_select(&view);
+  }
   return view;
 }
 
@@ -90,7 +97,9 @@ static TimelineAct prv_start_workouts(const Stop *stop, uint8_t wearer) {
 static void prv_ask_wearer(TimelineView *view, WearerAnswer wearer_offered) {
   view->question = QuestionWearer;
   view->wearer = wearer_offered;
-  view->ignores_select = wearer_offered.has_lifter;
+  if (wearer_offered.has_lifter) {
+    prv_ignore_select(view);
+  }
 }
 
 static TimelineAct prv_press_select(
@@ -129,7 +138,7 @@ static TimelineAct prv_press_select(
       break;
     case SelectFinishes:
       view->question = QuestionFinish;
-      view->ignores_select = true;
+      prv_ignore_select(view);
       break;
   }
   return (TimelineAct){ .kind = ActNone };
@@ -165,13 +174,30 @@ static TimelineAct prv_answer(
   return (TimelineAct){ .kind = ActNone };
 }
 
+// The answer goes below 0, to something other than reps. A Select close behind
+// was meant for the reps before it: for one fewer, say, when Down was held a
+// little too long.
+static void prv_answer_other_than_reps(TimelineView *view) {
+  if (!view->answers_other_than_reps) {
+    view->reps = 0;
+    view->answers_other_than_reps = true;
+    prv_ignore_select(view);
+  }
+}
+
+static void prv_answer_reps(TimelineView *view, uint8_t reps) {
+  view->reps = reps;
+  view->answers_other_than_reps = false;
+  view->ignores_select = false;
+}
+
 static void prv_change_reps(TimelineView *view, bool is_up) {
   if (is_up && view->answers_other_than_reps) {
-    view->answers_other_than_reps = false;
+    prv_answer_reps(view, 0);
   } else if (is_up && view->reps < SESSION_MAX_REPS) {
     view->reps++;
   } else if (!is_up && view->reps == 0) {
-    view->answers_other_than_reps = true;
+    prv_answer_other_than_reps(view);
   } else if (!is_up) {
     view->reps--;
   }
@@ -181,11 +207,9 @@ static void prv_change_reps(TimelineView *view, bool is_up) {
 // starting_reps.
 static void prv_jump_reps(TimelineView *view, uint8_t starting_reps, bool is_up) {
   if (!is_up) {
-    view->reps = 0;
-    view->answers_other_than_reps = true;
+    prv_answer_other_than_reps(view);
   } else if (view->answers_other_than_reps) {
-    view->reps = starting_reps;
-    view->answers_other_than_reps = false;
+    prv_answer_reps(view, starting_reps);
   } else {
     prv_change_reps(view, is_up);
   }
@@ -286,7 +310,9 @@ TimelineAct timeline_view_press(
   TimelinePress press,
   TimelineView *view
 ) {
+  view->starts_ignoring_select = false;
   if (press == PressSelect && view->ignores_select) {
+    prv_ignore_select(view);
     return (TimelineAct){ .kind = ActNone };
   }
   if (view->question != QuestionNone) {

@@ -54,9 +54,9 @@
 //                          hold-up or hold-down, what it does done by state_do,
 //                          and the timeline and the view made again after that:
 //                          "stay", "leave" or "done"
-//   second-passes      ->  a second without a press, after which the window
-//                          takes Select again where the view ignored it:
-//                          "passed"
+//   pass <ms>          ->  that long without a press; the second for which the
+//                          view ignores Select runs down, as the window's
+//                          timer does: "passed"
 //   view               ->  the stop on the card, as the timeline step of
 //                          workouts-driver.c prints one, " | " what is asked
 //                          with the answer so far, " | " what Select does
@@ -413,10 +413,19 @@ static void prv_take_back_last_entry(uint32_t now) {
 
 static Timeline s_timeline;
 static TimelineView s_view;
+// How long the view goes on ignoring Select, meaningful only while it does.
+static int s_ignore_select_ms_left;
+
+static void prv_guard_select(void) {
+  if (s_view.starts_ignoring_select) {
+    s_ignore_select_ms_left = 1000;
+  }
+}
 
 static void prv_open(void) {
   timeline_make(&s_session, &s_workouts, &s_timeline);
   s_view = timeline_view_make(&s_session, &s_workouts, &s_timeline);
+  prv_guard_select();
 }
 
 static void prv_press(char *args) {
@@ -436,6 +445,7 @@ static void prv_press(char *args) {
     (TimelinePress)press,
     &s_view
   );
+  prv_guard_select();
   if (act.kind == ActNone || act.kind == ActLeaveApp) {
     printf(act.kind == ActNone ? "stay" : "leave");
     return;
@@ -596,8 +606,11 @@ static void prv_step(char *step) {
     printf(state_change_wearer(wearer, prv_take_number(&args)) ? "changed" : "refused");
   } else if (strcmp(step, "wearer-to-offer") == 0) {
     prv_print_wearer(state_wearer_to_offer());
-  } else if (strcmp(step, "second-passes") == 0) {
-    s_view.ignores_select = false;
+  } else if (strncmp(step, "pass ", 5) == 0) {
+    s_ignore_select_ms_left -= atoi(step + 5);
+    if (s_ignore_select_ms_left <= 0) {
+      s_view.ignores_select = false;
+    }
     printf("passed");
   } else if (strcmp(step, "started-set") == 0) {
     prv_print_started_set();
