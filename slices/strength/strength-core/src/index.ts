@@ -15,7 +15,11 @@
  * `ExerciseRequest.makeForEachExercise` starts a training plan definition. A
  * {@link PlannedWorkout} is the workout due next, derived and never stored;
  * `PlannedWorkout.submit` turns the reps entered into the completed workout,
- * its sets and each `ExerciseRequest`'s progression. {@link LiftProgress} is
+ * its sets and each `ExerciseRequest`'s progression. A
+ * {@link SubmittedWorkout} is the latest completed workout read back with
+ * everything submitting it wrote; `SubmittedWorkout.remove` takes it off the
+ * record and `SubmittedWorkout.correct` puts its reps right, each making the
+ * progression that followed again. {@link LiftProgress} is
  * a lift's attempts over the completed workouts, each at the load it was
  * judged against, also derived. {@link StrongLifts5x5}
  * is a template; {@link ExerciseParameter} and {@link StrengthFeature} hold
@@ -39,6 +43,7 @@ export { LiftProgress } from './lift-progress/index.ts'
 export { Load } from './load/index.ts'
 export { PlannedWorkout } from './planned-workout/index.ts'
 export { StrongLifts5x5 } from './plans/index.ts'
+export { SubmittedWorkout } from './submitted-workout/index.ts'
 export { TrainingPlanDefinition } from './training-plan-definition/index.ts'
 export { WarmUpSet } from './warm-up-set/index.ts'
 export { WorkoutProcedure } from './workout-procedure/index.ts'

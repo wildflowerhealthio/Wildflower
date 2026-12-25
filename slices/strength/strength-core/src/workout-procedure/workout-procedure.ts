@@ -5,6 +5,7 @@ import {
   narrowFields,
   Period,
   WildflowerCodeSystem,
+  type WithMandatoryId,
   withMandatoryId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Procedure } from '@wildflowerhealthio/fhir-r4/resources'
@@ -278,7 +279,10 @@ const make = ({
     subject,
     instantiatesCanonical: [trainingPlanDefinition.url],
     basedOn: exerciseRequests.map((exerciseRequest) =>
-      IdentifierAndReference.referenceTo({ resourceType: 'ServiceRequest', id: exerciseRequest.id })
+      IdentifierAndReference.referenceTo({
+        resourceType: 'ServiceRequest',
+        id: exerciseRequest.id,
+      })
     ),
     performedPeriod: { id: null, extension: [], start, end: null },
   })
@@ -298,6 +302,23 @@ const complete = (
     status: 'completed',
     performedPeriod: { ...workoutProcedure.performedPeriod, end },
   })
+
+/**
+ * The `Procedure.status` of a workout taken off the record ({@link withdraw}).
+ * A read leaves a `Procedure` in it out before decoding: withdrawn, not
+ * unreadable.
+ */
+const WITHDRAWN_STATUS = 'entered-in-error' satisfies Procedure.Type['status']
+
+/**
+ * The workout's `Procedure` taken off the record: `entered-in-error`
+ * ({@link WITHDRAWN_STATUS}), otherwise as it was. No longer a workout: only
+ * an `in-progress` or `completed` `Procedure` decodes as one.
+ */
+const withdraw = (workoutProcedure: Type): WithMandatoryId<Procedure.Type> => ({
+  ...workoutProcedure,
+  status: WITHDRAWN_STATUS,
+})
 
 /** The workout's coding, as {@link WorkoutCodingSchema} reads it. */
 const readWorkoutCoding = Schema.validateOption(WorkoutCodingSchema)
@@ -365,5 +386,7 @@ export {
   WorkoutProcedureSchema as Schema,
   serviceRequestIdsOf,
   startOf,
+  withdraw,
+  WITHDRAWN_STATUS,
 }
 export type { Type }

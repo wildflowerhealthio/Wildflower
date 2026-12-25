@@ -2,6 +2,7 @@ import {
   IdentifierAndReference,
   narrowFields,
   Period,
+  type WithMandatoryId,
   withMandatoryId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
@@ -171,6 +172,33 @@ const make = (exerciseSetObservation: {
     valueInteger: exerciseSetObservation.reps,
   })
 
+/**
+ * The set with its reps put right: `corrected`, its `valueInteger` the reps
+ * now entered, otherwise as it was.
+ *
+ * @returns The corrected set; or a `ParseError` when `reps` is not a
+ *   non-negative integer
+ */
+const correctReps = (
+  exerciseSetObservation: Type,
+  reps: number
+): Either.Either<Type, ParseResult.ParseError> =>
+  Schema.decodeEither(ExerciseSetObservationSchema, { errors: 'all' })({
+    ...exerciseSetObservation,
+    status: 'corrected',
+    valueInteger: reps,
+  })
+
+/**
+ * The set's `Observation` taken off the record: `entered-in-error` (one of
+ * fhir-r4's `Observation.RETRACTED_STATUSES`), otherwise as it was. No longer
+ * a set: a retracted `Observation` does not decode as one.
+ */
+const withdraw = (exerciseSetObservation: Type): WithMandatoryId<Observation.Type> => ({
+  ...exerciseSetObservation,
+  status: 'entered-in-error',
+})
+
 /** The exercise performed. */
 const exerciseOf = (exerciseSetObservation: Type): ExerciseConcept.Type =>
   exerciseSetObservation.code
@@ -224,6 +252,7 @@ const sortByStart = (exerciseSetObservations: readonly Type[]): readonly Type[] 
   Arr.sort(exerciseSetObservations, byStart)
 
 export {
+  correctReps,
   endOf,
   ExerciseSetObservationSchema as Schema,
   exerciseOf,
@@ -233,5 +262,6 @@ export {
   serviceRequestIdOf,
   sortByStart,
   startOf,
+  withdraw,
 }
 export type { Type }
