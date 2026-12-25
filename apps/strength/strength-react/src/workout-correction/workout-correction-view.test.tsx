@@ -142,6 +142,34 @@ describe('WorkoutCorrectionView', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
   })
 
+  it('should say in the history’s words that the workout can no longer be changed, with nothing to save', async () => {
+    const user = userEvent.setup()
+    const lifterRecord = afterWorkout({
+      lifterRecord: strongLifts,
+      setRepsByExerciseId: { squat: [5] },
+    })
+    render(
+      <WorkoutCorrectionView
+        {...correctionProps(lifterRecord)}
+        correct={() =>
+          Either.left(
+            new SubmittedWorkout.WorkoutStartedSinceSubmitted({
+              procedureId: 'workout-0',
+              laterProcedureIds: ['workout-1'],
+            })
+          )
+        }
+      />
+    )
+
+    await chooseSetReps(user, 'Squat', 1, '4')
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'A later workout has started, so this one can no longer be corrected or removed.'
+    )
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+  })
+
   it('should fix the sets, keep Save enabled and show the failure above the actions for a retry', () => {
     const lifterRecord = afterWorkout({
       lifterRecord: strongLifts,

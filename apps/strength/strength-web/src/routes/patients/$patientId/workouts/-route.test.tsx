@@ -1,11 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ServiceRequest } from '@wildflowerhealthio/fhir-r4/resources'
+import { Observation, ServiceRequest } from '@wildflowerhealthio/fhir-r4/resources'
 import { Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
 import {
   type FakeFhirServer,
+  idsOf,
   resourceTypeOfQuery,
   searchParamsOf,
 } from '../../../../fake-fhir-server.test-helpers.ts'
@@ -13,6 +14,7 @@ import {
   END_TO_END_TIMEOUT_MILLIS,
   endStrengthTest,
   mountStrengthApp,
+  PATIENT_ID,
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
@@ -51,6 +53,19 @@ const openWorkoutsTab = async (
   await screen.findByRole('heading', { name: `Workout ${dayDue}` })
   await user.click(tabLink('Workouts'))
   await screen.findByRole('heading', { name: 'History' })
+}
+
+/** Open the fifth squat set's reps choices in an open correction and choose `reps`. */
+const chooseSquatSet5Reps = async (
+  user: ReturnType<typeof userEvent.setup>,
+  reps: string
+): Promise<void> => {
+  await user.click(screen.getByRole('button', { name: /^Squat set 5: / }))
+  await user.click(
+    within(screen.getByRole('group', { name: 'Squat set 5 reps' })).getByRole('button', {
+      name: reps,
+    })
+  )
 }
 
 /** "Remove", then "Remove workout" in the dialog that asks first. */
@@ -232,39 +247,239 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(statusesOf('Procedure')).toEqual({ 'workout-0': 'entered-in-error' })
   })
 
-  it('should fix the sets of a correction the server refused, and save it again as attempted', async () => {
-    // Arrange — a correction whose transaction is refused
+  it('should leave a refused correction’s sets open to change, and save what is then entered', async () => {
+    // Arrange — a correction whose transaction is refused whole
     const user = userEvent.setup()
     seedStartedLifter(server)
     seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
     server.rejectOnce('Observation')
     await openWorkoutsTab(user, 'B')
     await user.click(await screen.findByRole('button', { name: 'Correct' }))
-    await user.click(screen.getByRole('button', { name: 'Squat set 5: 5 of 5 reps' }))
-    await user.click(
-      within(screen.getByRole('group', { name: 'Squat set 5 reps' })).getByRole('button', {
-        name: '3',
-      })
-    )
+    await chooseSquatSet5Reps(user, '3')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect((await screen.findByRole('alert')).textContent).toContain('so nothing was changed')
     expect(statusesOf('ServiceRequest')).toMatchObject({ 'sr-squat': 'completed' })
 
-    // Act — the sets are fixed; save again
-    expect(screen.getByText(/its sets can’t be changed/)).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Squat set 5: 3 of 5 reps' })).toHaveProperty(
-      'disabled',
-      true
-    )
+    // Act — nothing was written, so the set can still be put right; save again
+    expect(screen.queryByText(/its sets can’t be changed/)).toBeNull()
+    await chooseSquatSet5Reps(user, '4')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     // Assert
-    expect(await screen.findByText(/45 lb · 5×5 · 5\/5\/5\/5\/3/)).toBeDefined()
-    expect(server.writes[1]).toEqual(server.writes[0])
+    expect(await screen.findByText(/45 lb · 5×5 · 5\/5\/5\/5\/4/)).toBeDefined()
+    expect(server.writeTypes).toEqual(['transaction', 'transaction'])
     expect(statusesOf('ServiceRequest')).toMatchObject({
       'sr-squat': 'active',
       'sr-0-squat': 'entered-in-error',
     })
+  })
+
+  it('should refuse to save a correction again once another workout was submitted since, leaving that workout’s requests alone', async () => {
+    // Arrange — a correction open on workout A; workout B is then submitted
+    // elsewhere against the request A issued, and the correction's write fails
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await user.click(await screen.findByRole('button', { name: 'Correct' }))
+    await chooseSquatSet5Reps(user, '3')
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    server.rejectOnce('Observation')
+
+    // Act — the failed write reads the record again, workout B with it
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert — the correction is refused for the workout started since, with nothing to save
+    expect(
+      await screen.findByText(
+        'A later workout has started, so this one can no longer be corrected or removed.'
+      )
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+    expect(server.writeTypes).toEqual(['transaction'])
+    expect(statusesOf('ServiceRequest')).toMatchObject({
+      'sr-squat': 'completed',
+      'sr-0-squat': 'completed',
+      'sr-1-squat': 'active',
+    })
+  })
+
+  it('should refuse to save a correction again once the lift’s weight was changed since', async () => {
+    // Arrange — a correction open on workout A; the request A issued is then
+    // revoked for another weight elsewhere, and the correction's write fails
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await user.click(await screen.findByRole('button', { name: 'Correct' }))
+    await chooseSquatSet5Reps(user, '3')
+    const nextSquatRequest = server
+      .stored('ServiceRequest', ServiceRequest.Schema)
+      .find(({ id }) => id === 'sr-0-squat')
+    server.seedResource({ ...nextSquatRequest, status: 'revoked' })
+    server.seedResource({ ...nextSquatRequest, id: 'sr-squat-changed', replaces: [] })
+    server.rejectOnce('Observation')
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    expect(
+      await screen.findByText(
+        'Squat changed after this workout (the program or a weight), so it can no longer be corrected or removed.'
+      )
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+    expect(statusesOf('ServiceRequest')).toMatchObject({
+      'sr-squat': 'completed',
+      'sr-0-squat': 'revoked',
+      'sr-squat-changed': 'active',
+    })
+  })
+
+  it('should remove the workout as the record holds it at the retry, a set added elsewhere since the first attempt included', async () => {
+    // Arrange — the page has read workout A's five sets; a sixth is then
+    // written elsewhere, and the first removal is refused
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await screen.findByRole('button', { name: 'Remove' })
+    const fifthSet = server
+      .stored('Observation', Observation.Schema)
+      .find(({ id }) => id === 'set-0-squat-04')
+    server.seedResource({ ...fifthSet, id: 'set-0-squat-05' })
+    server.rejectOnce('Procedure')
+    await removeLatestWorkout(user)
+    await screen.findByRole('alert')
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Remove' })).toHaveProperty('disabled', false)
+    })
+
+    // Act — the dialog now counts the sixth set; remove it again
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    const dialog = screen.getByRole('dialog', { name: 'Remove Workout?' })
+    expect(within(dialog).getByRole('paragraph').textContent).toContain('and its 6 sets come off')
+    await user.click(within(dialog).getByRole('button', { name: 'Remove workout' }))
+
+    // Assert — every set is withdrawn, the one the first attempt never knew too
+    expect(await screen.findByText(/No workouts yet/)).toBeDefined()
+    expect(idsOf(server.writes[0])).not.toContain('set-0-squat-05')
+    expect(statusesOf('Observation')).toMatchObject({
+      'set-0-squat-04': 'entered-in-error',
+      'set-0-squat-05': 'entered-in-error',
+    })
+  })
+
+  it('should say a correction may or may not have been saved when no answer came, fix its sets, and end in the same record when saved again', async () => {
+    // Arrange — the server applies the correction, and its answer is lost
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await user.click(await screen.findByRole('button', { name: 'Correct' }))
+    await chooseSquatSet5Reps(user, '3')
+    server.loseNextResponse()
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert — said above the actions, the form saying the same, the sets fixed
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'The server gave no answer, so this workout may or may not have been changed. Your record has been read again.'
+    )
+    expect(
+      await screen.findByText(
+        'The server gave no answer, so this correction may already be saved and its sets can’t be changed. Save it again to make sure.'
+      )
+    ).toBeDefined()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
+    })
+    expect(screen.getByRole('button', { name: 'Squat set 5: 3 of 5 reps' })).toHaveProperty(
+      'disabled',
+      true
+    )
+    const recordAfterLostAnswer = {
+      ServiceRequest: statusesOf('ServiceRequest'),
+      Observation: statusesOf('Observation'),
+    }
+    expect(recordAfterLostAnswer.ServiceRequest).toMatchObject({
+      'sr-squat': 'active',
+      'sr-0-squat': 'entered-in-error',
+    })
+
+    // Act — save it again
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert — the record is as the lost write left it
+    expect(await screen.findByText(/45 lb · 5×5 · 5\/5\/5\/5\/3/)).toBeDefined()
+    expect(server.writeTypes).toEqual(['transaction', 'transaction'])
+    expect({
+      ServiceRequest: statusesOf('ServiceRequest'),
+      Observation: statusesOf('Observation'),
+    }).toEqual(recordAfterLostAnswer)
+    expect(statusesOf('Procedure')).toEqual({ 'workout-0': 'completed' })
+  })
+
+  it('should show the workout gone, with no error, when a removal landed and its answer was lost', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await screen.findByRole('button', { name: 'Remove' })
+    server.loseNextResponse()
+
+    // Act
+    await removeLatestWorkout(user)
+
+    // Assert — the record read again no longer holds it
+    expect(await screen.findByText(/No workouts yet/)).toBeDefined()
+    expect(statusesOf('Procedure')).toEqual({ 'workout-0': 'entered-in-error' })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('should say the training record could not be read, above the history, when that is why nothing can be changed', async () => {
+    // Arrange — the active requests, which name the program, cannot be read
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    server.failSearches(
+      (query) =>
+        resourceTypeOfQuery(query) === 'ServiceRequest' && searchParamsOf(query).has('status')
+    )
+
+    // Act
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/workouts` })
+
+    // Assert
+    const failure = await screen.findByText(/^Could not load your training: /)
+    const workout = screen.getByRole('heading', { name: /^Workout A · / })
+    expect(failure.compareDocumentPosition(workout) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+    expect(screen.queryByRole('button', { name: 'Correct' })).toBeNull()
+  })
+
+  it('should keep an open correction, with what was entered, when the record cannot be read again after a write with no answer', async () => {
+    // Arrange — the answer is lost, and every read after it fails
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await user.click(await screen.findByRole('button', { name: 'Correct' }))
+    await chooseSquatSet5Reps(user, '3')
+    server.loseNextResponse()
+    server.failSearches()
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    expect(await screen.findByText(/^Could not load your training: /)).toBeDefined()
+    expect(screen.getByText(/^Could not load your workout history: /)).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 5: 3 of 5 reps' })).toBeDefined()
+    expect(screen.getByRole('alert').textContent).toContain(
+      'The server gave no answer, so this workout may or may not have been changed'
+    )
   })
 
   it('should say why the latest workout can no longer be changed once a lift’s weight has changed since', async () => {

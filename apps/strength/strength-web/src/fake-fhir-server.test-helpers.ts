@@ -1,4 +1,9 @@
-import { HttpClient, HttpClientResponse, type HttpClientRequest } from '@effect/platform'
+import {
+  HttpClient,
+  HttpClientError,
+  HttpClientResponse,
+  type HttpClientRequest,
+} from '@effect/platform'
 import { Array as Arr, Effect, Layer, Option, Order, Schema } from 'effect'
 
 import {
@@ -144,8 +149,13 @@ interface FakeFhirServer {
   readonly rejectInNextBatch: (rejects: (wire: unknown) => boolean) => void
   /** Hold every batch's response until the returned function is called. */
   readonly holdWrites: () => () => void
-  /** Fail every search from now on. */
-  readonly failSearches: () => void
+  /** Fail every search from now on, or only those whose query (`Type?…`) `matching` picks. */
+  readonly failSearches: (matching?: (query: string) => boolean) => void
+  /**
+   * Apply the next `Bundle` and then lose its answer: the request fails in
+   * transit, as when the connection drops after the server has written.
+   */
+  readonly loseNextResponse: () => void
   /** The ids of the stored resources of `resourceType`, sorted. */
   readonly storedIds: (resourceType: string) => readonly string[]
 }
@@ -203,6 +213,12 @@ const answer = (
     })
   )
 
+/** No search fails. */
+const failsNoSearch = (): boolean => false
+
+/** Every search fails. */
+const failsEverySearch = (): boolean => true
+
 /**
  * An in-memory FHIR server: searches answered from its store, paged at
  * {@link PAGE_SIZE} with a `next` link; batch `Bundle`s applied to it entry by
@@ -220,7 +236,8 @@ const fakeFhirServer = (): FakeFhirServer => {
   let rejectOnceAfter = 0
   let rejectsInNextBatch: (wire: unknown) => boolean = rejectsNone
   let held: Promise<void> = Promise.resolve()
-  let searchesFail = false
+  let failsSearch: (query: string) => boolean = failsNoSearch
+  let nextResponseIsLost = false
 
   const seedWire = (wire: unknown): void => {
     const fields = fieldsOf(wire)
@@ -254,7 +271,7 @@ const fakeFhirServer = (): FakeFhirServer => {
   ): HttpClientResponse.HttpClientResponse => {
     const path = request.url.slice(SERVER_URL.length + 1)
     if (path.includes('?')) {
-      return searchesFail ? answer(request, null, 403) : answer(request, searchset(path))
+      return failsSearch(path) ? answer(request, null, 403) : answer(request, searchset(path))
     }
     reads.push(path)
     return Option.match(Option.fromNullable(store.get(path)), {
@@ -269,7 +286,7 @@ const fakeFhirServer = (): FakeFhirServer => {
    */
   const batch = (
     request: HttpClientRequest.HttpClientRequest
-  ): Effect.Effect<HttpClientResponse.HttpClientResponse> => {
+  ): Effect.Effect<HttpClientResponse.HttpClientResponse, HttpClientError.RequestError> => {
     requests.push({ url: request.url, authorization: request.headers['authorization'] })
     const bundle = Schema.decodeUnknownSync(BatchBundle)(decodeBody(request.body))
     writes.push(bundle.entry.map((entry) => entry.resource))
@@ -279,10 +296,18 @@ const fakeFhirServer = (): FakeFhirServer => {
     const entryTypeOf = (entry: (typeof bundle.entry)[number]): string =>
       entry.request.url.split('/')[0] ?? ''
     const gate = held
+    const responseIsLost = nextResponseIsLost
+    nextResponseIsLost = false
     const answeredOnceReleased = (
       response: HttpClientResponse.HttpClientResponse
-    ): Effect.Effect<HttpClientResponse.HttpClientResponse> =>
-      Effect.promise(() => gate).pipe(Effect.as(response))
+    ): Effect.Effect<HttpClientResponse.HttpClientResponse, HttpClientError.RequestError> =>
+      Effect.promise(() => gate).pipe(
+        Effect.flatMap(() =>
+          responseIsLost
+            ? Effect.fail(new HttpClientError.RequestError({ request, reason: 'Transport' }))
+            : Effect.succeed(response)
+        )
+      )
     if (bundle.type === 'transaction') {
       const carriesRefusedEntry =
         bundle.entry.some((entry) => rejects(entry.resource)) ||
@@ -379,8 +404,11 @@ const fakeFhirServer = (): FakeFhirServer => {
         held = Promise.resolve()
       }
     },
-    failSearches: () => {
-      searchesFail = true
+    loseNextResponse: () => {
+      nextResponseIsLost = true
+    },
+    failSearches: (matching = failsEverySearch) => {
+      failsSearch = matching
     },
     storedIds: (resourceType) =>
       [...store.values()]
