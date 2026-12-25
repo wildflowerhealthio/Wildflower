@@ -523,18 +523,19 @@ exercise no lifter has sets at, leaving the session held as it was. The watch
 opens its inbox at `SESSION_WIRE_INBOX_SIZE`, the message's 214 bytes, over
 AppMessage's guaranteed 124 as FHIR Sync for Pebble's is.
 
-`FinishedWorkout`, watch to phone: 72 bytes, laid out in
+`FinishedWorkout`, watch to phone: 216 bytes, laid out in
 `src/c/finished-workout-wire.h`. A version byte, the session's id, the
 lifter's index, when the workouts started and when the last set was entered
 (seconds since the epoch, low byte first), then for each of the 6 exercises a
-count of sets and each one's reps. The session's id and the lifter's index
+count of sets and each one's reps, then in the same places each set's time: the
+seconds from the start to its entry, two bytes, low byte first, and the seconds
+it took, 0 when the watch doesn't know. The session's id and the lifter's index
 are the finished workout's id: the phone kept the session, and finds the
 exercise ids there. `FinishedWorkout.decodeWatchMessage` refuses another
-length or version and a lifter, count or reps past its cap. It reads version 2
-as well, which no watch sends yet: the same 72 bytes, then 3 for each set in the
-same places, the seconds from the start to its entry, low byte first, and the
-seconds it took, 0 when the watch doesn't know: 216 bytes. The watch opens
-its outbox at `FINISHED_WORKOUT_WIRE_OUTBOX_SIZE`, 80 bytes.
+length or version and a lifter, count or reps past its cap. It reads version 1
+as well, which a watch not updated yet sends: the same without the times, 72
+bytes. The watch opens its outbox at `FINISHED_WORKOUT_WIRE_OUTBOX_SIZE`, 224
+bytes.
 
 `FinishedWorkoutReceived`, phone to watch: 9 bytes, the session's id then the
 lifter's index, sent once the workout is in the phone's `localStorage` or was

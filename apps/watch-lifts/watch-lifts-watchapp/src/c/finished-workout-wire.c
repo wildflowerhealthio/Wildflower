@@ -8,6 +8,12 @@ static void prv_write_moment(uint32_t moment, uint8_t *bytes) {
   }
 }
 
+static void prv_write_set_time(const EnteredSet *entered_set, uint8_t *bytes) {
+  bytes[0] = entered_set->entered_after_seconds & 0xff;
+  bytes[1] = entered_set->entered_after_seconds >> 8;
+  bytes[2] = entered_set->took_seconds;
+}
+
 void finished_workout_wire_encode(
   const Session *session,
   const Workouts *workouts,
@@ -25,8 +31,12 @@ void finished_workout_wire_encode(
     uint8_t *bytes =
       &out[FinishedWorkoutWireOffsetExercises + exercise * FINISHED_WORKOUT_WIRE_EXERCISE_SIZE];
     bytes[0] = at_exercise->entered_set_count;
+    uint8_t *set_times = out + FinishedWorkoutWireOffsetSetTimes +
+      exercise * FINISHED_WORKOUT_WIRE_EXERCISE_SET_TIMES_SIZE;
     for (uint8_t set = 0; set < at_exercise->entered_set_count && set < SESSION_MAX_SETS; set++) {
-      bytes[1 + set] = at_exercise->entered_sets[set].reps;
+      const EnteredSet *entered_set = &at_exercise->entered_sets[set];
+      bytes[1 + set] = entered_set->reps;
+      prv_write_set_time(entered_set, &set_times[set * FINISHED_WORKOUT_WIRE_SET_TIME_SIZE]);
     }
   }
 }

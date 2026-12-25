@@ -394,7 +394,7 @@ static void prv_decode_received(char *args) {
 
 static void prv_print_wire_sizes(void) {
   printf(
-    "%d %d %d %d %d %d %d %d %d %d",
+    "%d %d %d %d %d %d %d %d %d %d %d %d",
     (int)FINISHED_WORKOUT_WIRE_SIZE,
     FINISHED_WORKOUT_WIRE_VERSION,
     (int)FINISHED_WORKOUT_RECEIVED_WIRE_SIZE,
@@ -404,7 +404,9 @@ static void prv_print_wire_sizes(void) {
     FinishedWorkoutWireOffsetLifter,
     FinishedWorkoutWireOffsetStartedAt,
     FinishedWorkoutWireOffsetEndedAt,
-    FinishedWorkoutWireOffsetExercises
+    FinishedWorkoutWireOffsetExercises,
+    FinishedWorkoutWireOffsetSetTimes,
+    (int)FINISHED_WORKOUT_WIRE_EXERCISE_SET_TIMES_SIZE
   );
 }
 
