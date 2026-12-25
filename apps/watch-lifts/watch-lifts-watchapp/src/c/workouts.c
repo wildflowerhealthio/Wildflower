@@ -294,10 +294,11 @@ static uint16_t prv_entered_after_seconds(
 
 // How long a set started at started_at and ended at now took, entered at
 // entered_after_seconds, or 0 for one whose time is not known:
-// SET_MIN_TOOK_SECONDS and SET_MAX_TOOK_SECONDS say which, and so does a clock
-// set back. It leaves the set ended before its start, started before the set
-// before it ended, or entered later than now, and to keep how long it took
-// would then say it was done when it wasn't.
+// SET_MIN_TOOK_SECONDS and SET_MAX_TOOK_SECONDS say which. So does an
+// entry moved to later than now, because another was made in the same second or
+// the clock was set back, and a clock set back that leaves the set ended before
+// its start or started before the set before it was entered: to keep how long
+// it took would then say it was done when it wasn't.
 static uint8_t prv_took_seconds(
   const Workouts *workouts,
   uint32_t started_at,

@@ -209,15 +209,16 @@ two to finish. Where the wearer has to be chosen, an Up or a Down comes too.
 started, while it is still the turn's; until it is ended or cancelled nothing
 else can change. A set is kept with how many seconds it took, or that it isn't
 known: under 5 seconds is a set entered after the fact, and over 255 one whose
-end was forgotten. Nor is it known for a set the watch's clock was set back
-around, when its entry had to be moved (below) or its start is before the last
-set's entry or the workouts' start: its seconds would overlap time it was not
-done in. No time is ever made up for any of them, and changing the reps
-later leaves it as it is. A clock set forward, or a little back, during a set
-can't be told from a longer or shorter one: the watch has no other clock, so it
-keeps what that one says, up to 255 seconds. It is kept too whether its lifter had the watch on as
-it was started, which is not known in workouts started by an earlier build
-until somebody says who has it on.
+end was forgotten. Nor is it known for a set whose entry had to be moved
+(below), because another entry was made in the same second or the watch's clock
+was set back, or for one a clock set back leaves starting before the last set's
+entry or the workouts' start: its seconds would lie over time it was not done
+in. No time is ever made up for any of them, and changing the reps later leaves
+it as it is. A clock set forward, or a little back, during a set can't be told
+from a longer or shorter one: the watch has no other clock, so it keeps what
+that one says, up to 255 seconds. It is kept too whether its lifter had the
+watch on as it was started, which is not known in workouts started by an
+earlier build until somebody says who has it on.
 
 **The wearer** (`workouts_wearer`). Whoever the lifters last said, and never
 anybody unasked but a lifter alone, since what the watch measures is the
