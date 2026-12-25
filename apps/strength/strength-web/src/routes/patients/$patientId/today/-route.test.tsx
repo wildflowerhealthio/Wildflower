@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ExerciseSetObservation, WorkoutProcedure } from '@wildflowerhealthio/strength-core-js'
+import { ExerciseSetObservation, WorkoutProcedure } from '@wildflowerhealthio/strength-core'
 import { DateTime, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 

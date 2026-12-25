@@ -1,4 +1,4 @@
-import { StrongLifts5x5 } from '@wildflowerhealthio/strength-core-js'
+import { StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {

@@ -1,5 +1,5 @@
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import type { ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core-js'
+import type { ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { Option } from 'effect'
 
 /**

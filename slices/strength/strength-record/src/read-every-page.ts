@@ -10,12 +10,12 @@ import {
   type SmartClient,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
-import { ExerciseSetObservation } from '@wildflowerhealthio/strength-core-js'
+import { ExerciseSetObservation } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, type Effect, Schema } from 'effect'
 
 /**
  * Reading a lifter's record off the FHIR server: every page of each search,
- * each resource decoded into `strength-core-js`'s narrowed type, and every
+ * each resource decoded into `strength-core`'s narrowed type, and every
  * resource that did not decode counted rather than dropped in silence.
  *
  * @packageDocumentation

@@ -1,5 +1,5 @@
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
-import { type ExerciseRequest, PlannedWorkout } from '@wildflowerhealthio/strength-core-js'
+import { type ExerciseRequest, PlannedWorkout } from '@wildflowerhealthio/strength-core'
 import {
   PlannedWorkoutView,
   SubmittedWorkoutView,
@@ -8,9 +8,9 @@ import {
 import { Array as Arr, Either, Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 
+import type { CurrentTraining } from '@wildflowerhealthio/strength-record'
 import { now } from '../../../../clock.ts'
 import { workoutIdMinter } from '../../../../ids/workout-id-minter.ts'
-import type { CurrentTraining } from '../../../../record/training-record.ts'
 import { type StrengthSession, subjectOf } from '../../../../session/strength-session.ts'
 import { useStrengthWrite, useStrengthWriting } from '../../../../session/use-strength-write.ts'
 import { currentLoadsOf } from '../../../../start-program/current-loads.ts'

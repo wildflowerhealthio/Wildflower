@@ -2,8 +2,8 @@ import { sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
 import { PartialBanner } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
+import type { UnreadableCounts } from '@wildflowerhealthio/strength-record'
 import { countOf } from './count-of.ts'
-import type { UnreadableCounts } from './unreadable-counts.ts'
 
 /** How each lifting type is named in the notice, singular and plural, in the order it is listed. */
 const NOUNS: readonly {

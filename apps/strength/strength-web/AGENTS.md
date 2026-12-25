@@ -58,7 +58,7 @@ they cover.
 
 ## Rules
 
-- **Compose; decide nothing.** The app wires `strength-core-js` and
+- **Compose; decide nothing.** The app wires `strength-core` and
   `strength-react` together and owns only the SMART shell, the reads, the ids,
   the clock and the writes; the patient pieces are `smart-app-react`'s
   (`PatientPicker`, `PatientChoiceLine`, `requirePatient`,
@@ -128,7 +128,7 @@ they cover.
   the `fhir-r4-react/smart` readers read through and the real
   `persistBatchBundleOrFail` writes through
   (`fake-fhir-server.test-helpers.ts`). Seeded records are built through
-  `strength-core-js`'s `make`s and `PlannedWorkout.submit`, and what lands is
+  `strength-core`'s `make`s and `PlannedWorkout.submit`, and what lands is
   decoded back through core's schemas (`strength-app.test-helpers.ts`, whose
   `mountStrengthApp` opens the page at a route). Each tab's test sits in its
   route folder (`routes/patients/$patientId/today/-route.test.tsx`, …) and

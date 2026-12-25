@@ -4,8 +4,8 @@ import {
   ExerciseRequest,
   StrongLifts5x5,
   WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
-import { progressionCaseArb } from '@wildflowerhealthio/strength-core-js/test-helpers'
+} from '@wildflowerhealthio/strength-core'
+import { progressionCaseArb } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, FastCheck as fc } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 

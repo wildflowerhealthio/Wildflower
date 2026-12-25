@@ -1,6 +1,6 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ErrorBanner, TextField } from '@wildflowerhealthio/react-tundraish'
-import { StrongLifts5x5, type TrainingPlanDefinition } from '@wildflowerhealthio/strength-core-js'
+import { StrongLifts5x5, type TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { Either } from 'effect'
 import type { JSX, SubmitEvent } from 'react'
 import { useState } from 'react'
@@ -57,7 +57,7 @@ const dayNameOf = (dayDraft: DayDraft, index: number): string =>
  *
  * @remarks
  * Every field is text until "Save" makes the form level by level, as
- * `strength-core-js` makes a training plan definition (see
+ * `strength-core` makes a training plan definition (see
  * `trainingPlanDefinitionFromDraft`): each exercise row, each day, then the
  * whole. The first save that finds a problem shows each one under the field
  * its make's issue path names, with a `role="alert"` line counting them, and

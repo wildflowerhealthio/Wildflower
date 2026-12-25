@@ -8,10 +8,10 @@
  * StrongLifts 5×5); and {@link WorkoutHistoryView} lists the completed
  * workouts.
  *
- * Components take `strength-core-js`'s narrowed FHIR resources as plain props and
+ * Components take `strength-core`'s narrowed FHIR resources as plain props and
  * hand back callbacks; they never fetch, mint an id or read the clock unless
  * passed one. Every decision — the workout due, whether an attempt met its
- * `ExerciseRequest`, where a load goes next — comes from `strength-core-js`, and
+ * `ExerciseRequest`, where a load goes next — comes from `strength-core`, and
  * every value is read with its getters.
  *
  * @packageDocumentation

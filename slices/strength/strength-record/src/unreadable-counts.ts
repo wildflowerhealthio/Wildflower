@@ -1,7 +1,7 @@
 /**
  * How many resources of each lifting type a read found but could not use:
  * entries that did not decode as the FHIR resource, and resources that did
- * but are not the lifting type (`strength-core-js`'s `Schema` refused them).
+ * but are not the lifting type (`strength-core`'s `Schema` refused them).
  */
 interface UnreadableCounts {
   readonly trainingPlanDefinitions: number

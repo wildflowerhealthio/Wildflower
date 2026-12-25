@@ -2,7 +2,7 @@ import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 /**
  * fast-check arbitraries and helpers that build lifting resources through
  * the `make`s, for this package's tests and, through the
- * `strength-core-js/test-helpers` subpath, for its consumers' tests.
+ * `strength-core/test-helpers` subpath, for its consumers' tests.
  *
  * @packageDocumentation
  */

@@ -1,4 +1,4 @@
-import { Load } from '@wildflowerhealthio/strength-core-js'
+import { Load } from '@wildflowerhealthio/strength-core'
 
 /** Up to two decimals — enough for 1.25 lb micro-plates — and no trailing zeros. */
 const amountFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })

@@ -1,6 +1,6 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Field, TextField } from '@wildflowerhealthio/react-tundraish'
-import { Load } from '@wildflowerhealthio/strength-core-js'
+import { Load } from '@wildflowerhealthio/strength-core'
 import type { JSX } from 'react'
 import { useId } from 'react'
 

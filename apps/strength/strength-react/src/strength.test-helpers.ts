@@ -4,8 +4,8 @@ import {
   PlannedWorkout,
   type TrainingPlanDefinition,
   type WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
-import { AUTHORED_ON, made, SUBJECT } from '@wildflowerhealthio/strength-core-js/test-helpers'
+} from '@wildflowerhealthio/strength-core'
+import { AUTHORED_ON, made, SUBJECT } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, DateTime } from 'effect'
 
 /**

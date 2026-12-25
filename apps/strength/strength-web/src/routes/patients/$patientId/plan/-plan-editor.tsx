@@ -1,4 +1,4 @@
-import type { ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core-js'
+import type { ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { TrainingPlanDefinitionEditor } from '@wildflowerhealthio/strength-react'
 import { Array as Arr, Option } from 'effect'
 import { type JSX, useState } from 'react'

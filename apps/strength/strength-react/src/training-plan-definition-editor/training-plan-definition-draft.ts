@@ -2,7 +2,7 @@ import {
   ExerciseConcept,
   type Load,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Option } from 'effect'
 
 import { numberText } from '../form/entered-number.ts'

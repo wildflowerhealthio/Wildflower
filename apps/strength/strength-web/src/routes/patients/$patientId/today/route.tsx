@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { StrongLifts5x5 } from '@wildflowerhealthio/strength-core-js'
+import { StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Match } from 'effect'
 import type { JSX } from 'react'
 

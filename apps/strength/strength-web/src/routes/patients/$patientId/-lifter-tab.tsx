@@ -4,8 +4,8 @@ import { LoadingLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-reac
 import { Match } from 'effect'
 import { type JSX, useMemo } from 'react'
 
+import { readTrainingRecord, type TrainingRecord } from '@wildflowerhealthio/strength-record'
 import { TrainingRecordNotices } from '../../../record/training-record-notices.tsx'
-import { readTrainingRecord, type TrainingRecord } from '../../../record/training-record.ts'
 import { useStrengthContext } from '../../../router-context.ts'
 import { strengthKeyOf, type StrengthSession } from '../../../session/strength-session.ts'
 
