@@ -394,8 +394,12 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     // Assert — the workout keeps its day, and the squat its load, 5×5 and failure
     expect(await screen.findByText(/^Workout A · /)).toBeDefined()
-    const squatRow = screen.getByText('Squat').closest('li')
-    if (squatRow === null) throw new Error('no row for the squat')
+    // The progress card above the history names the squat too: take the history's row.
+    const squatRow = screen
+      .getAllByText('Squat')
+      .map((squatName) => squatName.closest('li'))
+      .find((row) => row?.textContent.includes('5/5/5/5/4'))
+    if (squatRow === undefined || squatRow === null) throw new Error('no row for the squat')
     expect(squatRow.textContent).toContain('45 lb · 5×5 · 5/5/5/5/4')
     expect(within(squatRow).getByRole('status').textContent?.trim()).toBe('Error: Failed')
   })
