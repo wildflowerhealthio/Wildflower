@@ -13,11 +13,12 @@
  *   Effect Schemas, and their JSON.
  * - {@link WorkoutDue} — what one lifter's record says about the workout due,
  *   and the session the chosen lifters make.
- * - {@link PhoneSettings} and {@link Session} — the PebbleKit JS half, also
- *   exported alone, free of Effect, as `watch-lifts-core-js/pkjs`.
+ * - {@link PhoneSettings}, {@link Session} and {@link FinishedWorkout} — the
+ *   PebbleKit JS half, also exported alone, free of Effect, as
+ *   `watch-lifts-core-js/pkjs`.
  *
  * @packageDocumentation
  */
 export * as LiftSettings from './lift-settings.ts'
-export { PhoneSettings, Session } from './pkjs.ts'
+export { FinishedWorkout, PhoneSettings, Session } from './pkjs.ts'
 export * as WorkoutDue from './workout-due.ts'

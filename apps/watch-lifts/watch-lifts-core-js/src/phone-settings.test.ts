@@ -34,7 +34,9 @@ const sessionOf = (saved: PhoneSettings.Saved): Session.Type => {
 const keptAfterSaving = (saved: PhoneSettings.Saved): PhoneSettings.Kept => ({
   lifterNames: saved.lifterNames,
   weights: saved.weights,
-  session: sessionOf(saved),
+  sent: [sessionOf(saved)],
+  waiting: [],
+  written: [],
 })
 
 /** A session a signed-in page sends: Ruth alone, from her record. */
@@ -184,7 +186,9 @@ describe('afterResponse', () => {
     ).toStrictEqual({
       lifterNames: SAVED.lifterNames,
       weights: SAVED.weights,
-      session: SESSION_OF_RECORDS,
+      sent: [sessionOf(SAVED), SESSION_OF_RECORDS],
+      waiting: [],
+      written: [],
     })
   })
 
@@ -219,7 +223,12 @@ describe('decodeStored', () => {
   })
 
   it('should decode a session made from records with the ids it was stored with', () => {
-    const kept: PhoneSettings.Kept = { ...PhoneSettings.DEFAULT, session: SESSION_OF_RECORDS }
+    const kept: PhoneSettings.Kept = {
+      ...PhoneSettings.DEFAULT,
+      sent: [SESSION_OF_RECORDS],
+      waiting: [],
+      written: [],
+    }
 
     expect(PhoneSettings.decodeStored(PhoneSettings.toStored(kept))).toStrictEqual(kept)
   })
@@ -252,7 +261,9 @@ describe('decodeStored', () => {
     expect(PhoneSettings.decodeStored(JSON.stringify({ weights: SAVED.weights }))).toEqual({
       lifterNames: PhoneSettings.DEFAULT.lifterNames,
       weights: SAVED.weights,
-      session: null,
+      sent: [],
+      waiting: [],
+      written: [],
     })
   })
 

@@ -192,7 +192,7 @@ describe("a session sent from the lifters' records", () => {
     }
     expect(sent).toEqual([Session.toWatchMessage(withoutIds)])
     expect(JSON.stringify(sent)).not.toContain('patient-ruth')
-    expect(PhoneSettings.decodeStored(storage.get(STORAGE_KEY) ?? '')?.session).toStrictEqual(
+    expect(PhoneSettings.decodeStored(storage.get(STORAGE_KEY) ?? '')?.sent.at(-1)).toStrictEqual(
       SESSION_OF_RECORDS
     )
   })

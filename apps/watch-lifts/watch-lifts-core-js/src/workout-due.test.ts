@@ -312,7 +312,7 @@ describe('toSession', () => {
           encodeURIComponent(PhoneSettings.toSessionResponse(session))
         )
 
-        expect(kept.session).toStrictEqual(session)
+        expect(kept.sent).toStrictEqual([session])
         expect(PhoneSettings.decodeStored(PhoneSettings.toStored(kept))).toStrictEqual(kept)
         expect(Session.toWatchMessage(session)).toStrictEqual(
           Session.toWatchMessage({
