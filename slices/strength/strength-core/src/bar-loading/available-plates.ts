@@ -99,6 +99,9 @@ const plentyOf = (unit: Load.Unit, weights: readonly number[]): AvailablePlates 
 /**
  * The plates a gym commonly has, plenty of pairs of each: in pounds 45, 35,
  * 25, 10, 5 and 2.5; in kilograms 25, 20, 15, 10, 5, 2.5 and 1.25.
+ *
+ * WatchLifts' watch has these, and the rule that loads them, in C
+ * (`bar-loading.c`); its `bar-loading.test.ts` fails when the two differ.
  */
 const COMMON: { readonly [U in Load.Unit]: AvailablePlates } = {
   '[lb_av]': plentyOf('[lb_av]', [45, 35, 25, 10, 5, 2.5]),

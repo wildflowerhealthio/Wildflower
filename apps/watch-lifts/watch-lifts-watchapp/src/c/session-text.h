@@ -11,6 +11,10 @@
 #define SESSION_TEXT_LOAD_SIZE sizeof("32767.5")
 void session_text_format_load(char text[SESSION_TEXT_LOAD_SIZE], Load load);
 
+// A weight in quarters of the session's unit, without the unit: "45", "1.25".
+#define SESSION_TEXT_QUARTERS_SIZE sizeof("16383.75")
+void session_text_format_quarters(char text[SESSION_TEXT_QUARTERS_SIZE], uint16_t quarters);
+
 // The session's lifters, as the title: "Ruth", "Ruth and Chloe".
 #define SESSION_TEXT_LIFTERS_SIZE (2 * (SESSION_LIFTER_NAME_SIZE - 1) + sizeof(" and "))
 void session_text_format_lifters(char text[SESSION_TEXT_LIFTERS_SIZE], const Session *session);

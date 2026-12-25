@@ -16,10 +16,12 @@ The [watchapp's README](../watch-lifts-watchapp/README.md) and the [page's AGENT
 
 **A lifter with no set entered has no workout:** nothing is sent or written for them, so two lifters' records can come apart by a day.
 
+**The watch works out the plates.** The session already carries the unit, the bar and each load, so which plates go on each side needs no more of the message. The rule is Strength's (`strength-core`'s `BarLoading`), written a second time in C, and a test compares the two at every load a session can carry.
+
 ## Not in the first version
 
 - Warm-up sets.
-- Which plates make up a side.
+- Choosing which plates there are: both lifters load from the common plates of their unit.
 - "Failure 2 of 3" on the wrist; Strength can supply the count and the session has no field for it.
 - Platforms other than emery; touch.
 - Sending or writing without opening the page on the phone.

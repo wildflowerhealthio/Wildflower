@@ -13,8 +13,9 @@
 //       AmbientLightLevel
 //   [5] heart rate in bpm, 0 for no reading
 // An hour's message carries MINUTE_WIRE_HOUR_MINUTES of them, oldest first.
-// Decoded by src/pkjs/minute-history.js. Kept free of pebble.h so the host
-// tests build it (pebble.h's MINUTES_PER_HOUR is the same 60).
+// Decoded by slices/fhir-sync-pebble-core/src/minute-history.ts. Kept free of
+// pebble.h so the host tests build it (pebble.h's MINUTES_PER_HOUR is the same
+// 60).
 #define MINUTE_WIRE_SIZE 6
 #define MINUTE_WIRE_HOUR_MINUTES 60
 #define MINUTE_WIRE_HOUR_SIZE (MINUTE_WIRE_SIZE * MINUTE_WIRE_HOUR_MINUTES)

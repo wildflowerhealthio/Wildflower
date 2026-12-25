@@ -138,7 +138,7 @@ requests it issued become.
   `PlannedWorkout.submit` with the launch patient as `subject` and a `mintId`
   from `workoutIdMinter`, and writes the completed `Procedure`, every set's
   `Observation`, and each moved request's closed `current` and its `next` (a
-  hold writes nothing) in one batch; `SubmittedWorkoutView` shows the outcome
+  hold writes nothing) as one transaction; `SubmittedWorkoutView` shows the outcome
   until "Next workout". The sets entered and the workout's start are kept on
   this device until the workout's write succeeds (see "Kept on this device"
   below), so leaving Today, changing patient and coming back, or reloading
@@ -227,20 +227,22 @@ requests it issued become.
 ### Writes
 
 Every write is one `Bundle`, each resource `PUT` to an id the app minted
-(`src/ids/`). A submitted workout and a program start are a batch through
+(`src/ids/`). A program start and a change of weight are a batch through
 `persistBatchBundleOrFail`, which fails unless every entry was accepted. Once it settles, failed or not, the record is read
 again, and every screen's controls stay disabled until that lands
 (`src/session/use-strength-write.ts`).
 
-A batch's entries land independently, so a failed write may have partly
-landed. Its first attempt fixes what it writes from — the planned workout, the
+A batch's entries land independently, so a failed one may have partly landed;
+a transaction may have landed whole and lost its answer. Either way the first
+attempt fixes what it writes from — the planned workout, the
 reps of each set entered, the workout's start and end and its `mintId`; the
 starting loads of a start, the requests it keeps or revokes, its
 `mintServiceRequestId` and its `authoredOn`; or the exercise whose load
 changes, the load, the next request's id and its `authoredOn` — and a retry
 writes from the same, overwriting what landed under the same ids rather than
 writing beside it. While a workout's attempt is unwritten its set buttons are
-disabled, so the sets shown are the sets a retry writes; while a start's
+disabled, so the sets shown are the sets a retry writes; a refusal writes
+nothing, so it opens them again; while a start's
 attempt is unwritten its starting loads are disabled, so the retry keeps,
 revokes and starts the same requests. While a change of load is unwritten its
 editor stays open on that load, which can be saved again but not edited or
@@ -260,16 +262,16 @@ restarts the program as stored; and the request of a removed exercise whose
 revoke failed stays active, unshown, since no day runs it. Editing the
 program again and starting it puts each of these right.
 
-Correcting or removing the latest workout is the one write that is a
+Submitting a workout, and correcting or removing the latest one, is a
 `transaction` `Bundle` (`useStrengthTransactionWrite`, through
 `persistTransactionBundle`): the server applies every entry or none, so the
-record never holds a workout withdrawn with its loads still moved, or two
-active requests at one lift. It needs a server that accepts a FHIR
+record never holds a workout with some of its sets, one withdrawn with its
+loads still moved, or two active requests at one lift. It needs a server that accepts a FHIR
 transaction of `PUT` entries; one that refuses it writes nothing, and the
-page says so above the actions ("The server refused the change (…), so
-nothing was changed…"). When no readable answer came back, or only a
+page says so above the actions ("The server refused this (…), so
+this attempt saved nothing…"). When no readable answer came back, or only a
 gateway's `502` or `504`, the server may have applied it, and the page says
-the workout may or may not have been changed (`TransactionNotAccepted`). The
+the workout may or may not have been saved (`TransactionNotAccepted`). The
 Wildflower server authorizes a transaction entry by entry, a `PUT` as an
 update of its resource type, so the scopes below cover it.
 
@@ -293,7 +295,13 @@ anew. A read that fails writes nothing either, and says so. Tapping
 "Correct" or "Remove" reads afresh too, with the controls disabled until it
 lands, so what is shown and confirmed is current.
 
-**The window that remains** is between an attempt's read and its write, one
+A transaction the server is still applying when its answer is lost can land
+after the record is read again. Today keeps the attempt and its ids while it stays
+open, but a reload, leaving the tab or a read that fails forgets them; if the
+record is then read before the transaction lands, the draft is resumed, and
+submitting it writes the workout a second time.
+
+**The window that remains** for a correction or a removal is between an attempt's read and its write, one
 request apart: a workout submitted from another device inside it is written
 over, leaving that workout's sets against a withdrawn request and two
 active requests at the lift. Only a precondition on the write closes it —

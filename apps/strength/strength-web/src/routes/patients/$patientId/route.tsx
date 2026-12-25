@@ -14,7 +14,7 @@ import { PatientStatus } from '../../-patient-status.tsx'
  * The app holds no lifting logic: reads go through `fhir-r4-react/smart`'s
  * page readers into `strength-core`'s schemas (`readTrainingRecord`), each
  * screen is a `strength-react` view over plain props, and each write is what
- * `strength-core` returns, in one batch. While any write is pending every
+ * `strength-core` returns, in one `Bundle`. While any write is pending every
  * screen's controls are disabled, so two writes never race.
  */
 function LifterPage(): JSX.Element {

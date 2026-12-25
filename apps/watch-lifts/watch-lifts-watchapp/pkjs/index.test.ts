@@ -1,9 +1,12 @@
+import { makeMessageKeyRecorder, type MessageKeyRecorder } from '@wildflowerhealthio/pebble-pkjs'
 import {
   FinishedWorkout,
   PhoneSettings,
   Session,
 } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+
+import manifest from '../package.json' with { type: 'json' }
 
 // src/index.ts is the glue between PebbleKit JS and the core: what the page's
 // response means, the session it makes and the bytes the watch receives are
@@ -12,7 +15,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 // (pebble-pkjs/pebble-kit-js): the page opened pre-filled, a save stored and
 // its session sent, a session made from the lifters' records kept whole and
 // sent, the session sent again, a stored record from another build, and a
-// finished workout from the watch kept and answered.
+// finished workout from the watch kept and answered. Every message passes
+// through a MessageKeyRecorder, so a test also fails when a key the phone reads
+// or writes isn't in the Pebble manifest.
 
 /** src/index.ts, imported by URL so the Node-side type-check never loads its ES5 globals. */
 const INDEX_URL = new URL('src/index.ts', import.meta.url).href
@@ -31,6 +36,8 @@ const SAVED: PhoneSettings.Saved = {
 
 let listeners: Record<string, (event?: unknown) => void>
 let sent: Array<unknown>
+/** The message keys the glue and the core used. */
+let messageKeys: MessageKeyRecorder
 let opened: Array<string>
 let storage: Map<string, string>
 let sendSucceeds: boolean
@@ -42,6 +49,7 @@ let storedWhenSent: Array<string | undefined>
 beforeEach(async () => {
   listeners = {}
   sent = []
+  messageKeys = makeMessageKeyRecorder(manifest.pebble.messageKeys)
   opened = []
   storage = new Map()
   sendSucceeds = true
@@ -54,7 +62,8 @@ beforeEach(async () => {
     openURL: (url: string) => {
       opened.push(url)
     },
-    sendAppMessage: (message: unknown, onSuccess: () => void, onFailure: (e: unknown) => void) => {
+    sendAppMessage: (message: object, onSuccess: () => void, onFailure: (e: unknown) => void) => {
+      messageKeys.recordWrites(message)
       if (sendSucceeds) {
         sent.push(message)
         storedWhenSent.push(storage.get(STORAGE_KEY))
@@ -81,6 +90,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  expect(messageKeys.unlistedKeys()).toEqual([])
 })
 
 /** A session a signed-in page sends: Ruth alone, from her record. */
@@ -410,9 +420,14 @@ const finishedWorkoutBytes = (
   return [...untilSecondExercise, ...zerosAfter]
 }
 
+/** The phone app hands over `payload`, a message from the watch. */
+const receive = (payload: unknown): void => {
+  listeners['appmessage']?.({ payload: messageKeys.recordReads(payload) })
+}
+
 /** The watch sends `bytes` under the FinishedWorkout key. */
 const receiveFromWatch = (bytes: ReadonlyArray<number>): void => {
-  listeners['appmessage']?.({ payload: { FinishedWorkout: bytes } })
+  receive({ FinishedWorkout: bytes })
 }
 
 /** The sessions sent and the finished workouts the phone keeps, beside its settings. */
@@ -535,11 +550,9 @@ describe('a finished workout from the watch', () => {
     sent = []
 
     // Act
-    listeners['appmessage']?.({
-      payload: {
-        '10001': finishedWorkoutBytes(SAVED.sessionId, 1, [5, 5, 5, 5, 5]),
-        FinishedWorkout: undefined,
-      },
+    receive({
+      '10001': finishedWorkoutBytes(SAVED.sessionId, 1, [5, 5, 5, 5, 5]),
+      FinishedWorkout: undefined,
     })
 
     // Assert
@@ -553,11 +566,9 @@ describe('a finished workout from the watch', () => {
     sent = []
 
     // Act: two workouts in one dictionary, which the watch never sends.
-    listeners['appmessage']?.({
-      payload: {
-        '10001': finishedWorkoutBytes(SAVED.sessionId, 1, [5, 5, 5, 5, 5]),
-        FinishedWorkout: finishedWorkoutBytes(SAVED.sessionId, 0, [5, 5, 5, 5, 4]),
-      },
+    receive({
+      '10001': finishedWorkoutBytes(SAVED.sessionId, 1, [5, 5, 5, 5, 5]),
+      FinishedWorkout: finishedWorkoutBytes(SAVED.sessionId, 0, [5, 5, 5, 5, 4]),
     })
 
     // Assert
@@ -646,7 +657,7 @@ describe('a finished workout from the watch', () => {
     sent = []
 
     // Act
-    listeners['appmessage']?.({ payload })
+    receive(payload)
 
     // Assert
     expect(sent).toEqual([])

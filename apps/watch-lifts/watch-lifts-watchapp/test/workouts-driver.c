@@ -64,6 +64,10 @@
 //     load <halves>                      workouts_text_format_load
 //     reps <reps>                        workouts_text_format_reps
 //     load-and-reps <halves> <reps>      workouts_text_format_load_and_reps
+//     plates-in-full <halves>            workouts_text_format_bar_loading, of
+//                                        bar_loading_make's loading for the
+//                                        load
+//     plates-in-short <halves>           the same, in short
 //     reps-of-asked-for <reps> <asked>   workouts_text_format_reps_of_asked_for
 //     last-set-short <reps>              workouts_text_format_last_set_short
 //     rest <now>                         workouts_text_format_rest, of
@@ -257,6 +261,15 @@ static void prv_print_and_free(char *text) {
   free(text);
 }
 
+// The words for loading the session's bar for the load args hold.
+static void prv_print_bar_loading(char *args, BarLoadingLength length) {
+  Load load = { .halves = (uint16_t)prv_take_number(&args) };
+  BarLoading loading = bar_loading_make(&s_session, load);
+  char *text = malloc(WORKOUTS_TEXT_BAR_LOADING_SIZE);
+  workouts_text_format_bar_loading(text, &loading, length);
+  prv_print_and_free(text);
+}
+
 static bool prv_is_command(char *step, const char *command, char **args);
 
 static void prv_text(char *words) {
@@ -283,6 +296,10 @@ static void prv_text(char *words) {
     char *text = malloc(WORKOUTS_TEXT_LOAD_AND_REPS_SIZE);
     workouts_text_format_load_and_reps(text, &s_session, load, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
+  } else if (prv_is_command(words, "plates-in-full", &args)) {
+    prv_print_bar_loading(args, BarLoadingInFull);
+  } else if (prv_is_command(words, "plates-in-short", &args)) {
+    prv_print_bar_loading(args, BarLoadingInShort);
   } else if (prv_is_command(words, "reps-of-asked-for", &args)) {
     uint8_t reps = (uint8_t)prv_take_number(&args);
     char *text = malloc(WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE);
