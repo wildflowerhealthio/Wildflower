@@ -398,19 +398,20 @@ const ASSISTANT_DEV_SCOPES: &[&str] = &["launch", "openid", "fhirUser", "system/
 /// The WatchLifts dev client's scopes: exactly `WATCH_LIFTS_SCOPE` in
 /// `apps/watch-lifts/watch-lifts-web/src/config.ts`, and the same set the
 /// production WatchLifts client allows (the authorization server migration
-/// `0052_seed_watch_lifts_client`). A test below reads that file and pins all
-/// three together. The read half of [`STRENGTH_DEV_SCOPES`], without its
-/// `launch`: the page reads a lifter's training record as Strength does and
-/// writes nothing, and no EHR launches it.
+/// `0052_seed_watch_lifts_client`, as `0053_watch_lifts_writes_workouts`
+/// leaves it). A test below reads that file and pins all three together.
+/// [`STRENGTH_DEV_SCOPES`] without its `launch`, since no EHR launches the
+/// page, and without writing a `PlanDefinition`: the page reads a lifter's
+/// training record and writes finished workouts to it as Strength does.
 #[cfg(debug_assertions)]
 const WATCH_LIFTS_DEV_SCOPES: &[&str] = &[
     "openid",
     "fhirUser",
     "system/Patient.rs",
     "system/PlanDefinition.rs",
-    "system/ServiceRequest.rs",
-    "system/Procedure.rs",
-    "system/Observation.rs",
+    "system/ServiceRequest.crus",
+    "system/Procedure.crus",
+    "system/Observation.crus",
 ];
 
 /// The loopback redirect route for a dev app served at its origin root — every
@@ -904,7 +905,7 @@ mod tests {
     /// The WatchLifts dev client is seeded on its dev server's loopback root
     /// with exactly the scopes the page requests and the data apps' refresh
     /// policy, and the production WatchLifts client (the authorization server
-    /// migration `0052`) allows the same set under the same policy. The page's
+    /// migrations `0052` and `0053`) allows the same set under the same policy. The page's
     /// `WATCH_LIFTS_SCOPE` and both client ids are read out of `config.ts`
     /// itself, the one place the page writes them, so neither client can drift
     /// from it unnoticed.
