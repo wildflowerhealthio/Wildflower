@@ -40,7 +40,8 @@ const decodedWorkout = (
   lifterIndex,
   startedAt: STARTED_AT,
   endedAt: STARTED_AT + 2940,
-  setRepsByExerciseIndex: [squatReps, [5], [], [], [], []],
+  // Only the first lifter's planned workout has the deadlift.
+  setRepsByExerciseIndex: [squatReps, lifterIndex === 0 ? [5] : [], [], [], [], []],
 })
 
 /** `decoded` as the phone keeps it: a list of reps for each exercise of its session. */
@@ -177,13 +178,33 @@ describe('receive', () => {
     ).toEqual({ kind: 'SessionNotSent' })
   })
 
-  it('should not answer a workout of a lifter its session lacks', () => {
-    const alone: Session.Type = { ...MONDAY, lifters: [{ name: 'Ruth' }] }
-
-    expect(FinishedWorkout.receive(keptAfterSending(alone), decodedWorkout(alone, 1))).toEqual({
-      kind: 'SessionNotSent',
-    })
-  })
+  it.each([
+    ['of a lifter its session lacks', { ...decodedWorkout(MONDAY, 0), lifterIndex: 2 }],
+    [
+      'with more sets at an exercise than the lifter was asked for',
+      decodedWorkout(MONDAY, 0, [5, 5, 5, 5, 5, 5]),
+    ],
+    ['with a set of more reps than asked for', decodedWorkout(MONDAY, 0, [5, 6])],
+    [
+      "with a set at an exercise the lifter's planned workout lacks",
+      { ...decodedWorkout(MONDAY, 1), setRepsByExerciseIndex: [[5], [5], [], [], [], []] },
+    ],
+    [
+      'with a set at an exercise the session lacks',
+      { ...decodedWorkout(MONDAY, 0), setRepsByExerciseIndex: [[5], [5], [5], [], [], []] },
+    ],
+  ])(
+    'should not answer or keep a workout %s: it is not of the session under its id',
+    (_, finishedWorkout) => {
+      expect(FinishedWorkout.receive(keptAfterSending(MONDAY), finishedWorkout)).toEqual({
+        kind: 'NotOfItsSession',
+      })
+      // The workout as the session asks for it is kept.
+      expect(
+        FinishedWorkout.receive(keptAfterSending(MONDAY), decodedWorkout(MONDAY, 0)).kind
+      ).toBe('Kept')
+    }
+  )
 })
 
 describe('markWritten', () => {
@@ -302,38 +323,87 @@ describe('decodeKept', () => {
   it('should read back whatever was kept, sessions of records with their Patient and ExerciseRequest ids', () => {
     fc.assert(
       fc.property(phoneKeptArbitrary, (kept) => {
-        expect(FinishedWorkout.decodeKept(throughJson(kept))).toStrictEqual(kept)
+        expect(FinishedWorkout.decodeKept(throughJson(kept))).toStrictEqual({
+          kept,
+          undecodable: [],
+        })
       }),
       { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
+  const mondaysWaiting = waitingOf(MONDAY, decodedWorkout(MONDAY, 0))
+
   it.each([
-    ['a list missing', { sent: [], waiting: [] }],
-    ['a sent session that is no session', { sent: [{ id: 'monday' }], waiting: [], written: [] }],
+    [
+      'a list missing',
+      { sent: [MONDAY], waiting: [mondaysWaiting] },
+      { sent: [MONDAY], waiting: [mondaysWaiting], written: [] },
+      ['written'],
+    ],
+    [
+      'a sent session that is no session',
+      { sent: [{ id: 'monday' }, MONDAY], waiting: [mondaysWaiting], written: [] },
+      { sent: [MONDAY], waiting: [mondaysWaiting], written: [] },
+      ['sent[0]'],
+    ],
     [
       'a waiting workout with no session',
       {
-        sent: [],
-        waiting: [{ finishedWorkout: keptWorkout(decodedWorkout(MONDAY, 0)) }],
+        sent: [MONDAY],
+        waiting: [{ finishedWorkout: mondaysWaiting.finishedWorkout }, mondaysWaiting],
         written: [],
       },
+      { sent: [MONDAY], waiting: [mondaysWaiting], written: [] },
+      ['waiting[0]'],
     ],
     [
       'a waiting workout with reps that are no numbers',
       {
-        sent: [],
+        sent: [MONDAY],
         waiting: [
+          mondaysWaiting,
           {
             session: MONDAY,
-            finishedWorkout: { ...decodedWorkout(MONDAY, 0), setRepsByExerciseIndex: [['5']] },
+            finishedWorkout: { ...mondaysWaiting.finishedWorkout, setRepsByExerciseIndex: [['5']] },
           },
         ],
         written: [],
       },
+      { sent: [MONDAY], waiting: [mondaysWaiting], written: [] },
+      ['waiting[1]'],
     ],
-    ['a written id with no lifter', { sent: [], waiting: [], written: [{ sessionId: MONDAY.id }] }],
-  ])('should throw on %s', (_, fields) => {
-    expect(() => FinishedWorkout.decodeKept(throughJson(fields))).toThrow()
-  })
+    [
+      'a waiting workout that is not of its own session',
+      {
+        sent: [MONDAY],
+        waiting: [
+          { session: WEDNESDAY, finishedWorkout: mondaysWaiting.finishedWorkout },
+          {
+            session: MONDAY,
+            finishedWorkout: { ...mondaysWaiting.finishedWorkout, setRepsByExerciseIndex: [[9]] },
+          },
+          mondaysWaiting,
+        ],
+        written: [],
+      },
+      { sent: [MONDAY], waiting: [mondaysWaiting], written: [] },
+      ['waiting[0]', 'waiting[1]'],
+    ],
+    [
+      'a written id with no lifter',
+      {
+        sent: [MONDAY],
+        waiting: [],
+        written: [{ sessionId: MONDAY.id }, { sessionId: MONDAY.id, lifterIndex: 1 }],
+      },
+      { sent: [MONDAY], waiting: [], written: [{ sessionId: MONDAY.id, lifterIndex: 1 }] },
+      ['written[0]'],
+    ],
+  ])(
+    'should leave out %s, name it, and keep everything beside it',
+    (_, fields, kept, undecodable) => {
+      expect(FinishedWorkout.decodeKept(throughJson(fields))).toStrictEqual({ kept, undecodable })
+    }
+  )
 })

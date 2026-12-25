@@ -73,21 +73,36 @@ const finishedWorkoutIdArbitrary: fc.Arbitrary<FinishedWorkout.Id> = fc.record({
   lifterIndex: fc.nat({ max: Session.MAX_LIFTERS - 1 }),
 })
 
-const waitingArbitrary: fc.Arbitrary<FinishedWorkout.Waiting> = sessionArbitrary.chain((session) =>
-  fc.record({
-    session: fc.constant(session),
-    finishedWorkout: fc.record({
-      sessionId: fc.constant(session.id),
-      lifterIndex: fc.nat({ max: session.lifters.length - 1 }),
-      startedAt: fc.nat({ max: 0xffffffff }),
-      endedAt: fc.nat({ max: 0xffffffff }),
-      setRepsByExerciseIndex: fc.array(
-        fc.array(fc.nat({ max: Session.MAX_REPS }), { maxLength: Session.MAX_SETS }),
-        { minLength: session.exercises.length, maxLength: session.exercises.length }
-      ),
-    }),
-  })
-)
+const waitingArbitrary: fc.Arbitrary<FinishedWorkout.Waiting> = sessionArbitrary
+  .chain((session) =>
+    fc.record({
+      session: fc.constant(session),
+      finishedWorkout: fc.record({
+        sessionId: fc.constant(session.id),
+        lifterIndex: fc.nat({ max: session.lifters.length - 1 }),
+        startedAt: fc.nat({ max: 0xffffffff }),
+        endedAt: fc.nat({ max: 0xffffffff }),
+        setRepsByExerciseIndex: fc.constant([]),
+      }),
+    })
+  )
+  .chain((waiting) =>
+    // The sets a lifter could have entered: at each exercise no more than asked
+    // for, none of more reps, and none where their planned workout lacks it.
+    fc
+      .tuple(
+        ...waiting.session.exercises.map(({ planned }) => {
+          const asked = planned[waiting.finishedWorkout.lifterIndex] ?? null
+          return asked === null
+            ? fc.constant<ReadonlyArray<number>>([])
+            : fc.array(fc.nat({ max: asked.reps }), { maxLength: asked.sets })
+        })
+      )
+      .map((setRepsByExerciseIndex) => ({
+        session: waiting.session,
+        finishedWorkout: { ...waiting.finishedWorkout, setRepsByExerciseIndex },
+      }))
+  )
 
 const phoneKeptArbitrary: fc.Arbitrary<FinishedWorkout.PhoneKept> = fc.record({
   sent: fc.array(sessionArbitrary, { maxLength: 4 }),

@@ -308,20 +308,58 @@ const decodeSessionOfEarlierBuild = (fields: object, settings: Settings): Sessio
   return 'kind' in session ? null : session
 }
 
+/** What a stored record gave of {@link Kept}: everything of it that decodes, and which parts did not. */
+interface Decoded {
+  readonly kept: Kept
+  /**
+   * Each part left out, as `waiting[1]` or `the settings`; empty when all of
+   * it decoded. The caller keeps the stored text aside before it overwrites
+   * a record with parts left out.
+   */
+  readonly undecodable: ReadonlyArray<string>
+}
+
+/** The settings `fields`, a stored record, hold; `null` when they are not settings. */
+const decodeStoredSettings = (fields: object): Settings | null => {
+  try {
+    return {
+      // The build before lifters had names kept the weights alone.
+      lifterNames:
+        'lifterNames' in fields ? decodeLifterNames(fields.lifterNames) : DEFAULT.lifterNames,
+      weights: decodeWeights('weights' in fields ? fields.weights : undefined),
+    }
+  } catch {
+    return null
+  }
+}
+
 /**
  * What `fields`, a stored record, hold of sessions and finished workouts:
- * {@link toStored}'s three lists, or, from a build that kept only the session
- * last sent, that session as the one sent, with no finished workout.
+ * {@link toStored}'s three lists, read item by item; or, from a build that
+ * kept only the session last sent, that session as the one sent, with no
+ * finished workout. The session an earlier build kept by its id alone is
+ * made from `settings`, so it is lost with them.
  */
-const decodeWorkouts = (fields: object, settings: Settings): FinishedWorkout.PhoneKept => {
+const decodeStoredWorkouts = (
+  fields: object,
+  settings: Settings | null
+): FinishedWorkout.DecodedKept => {
   if ('sent' in fields) {
     return FinishedWorkout.decodeKept(fields)
   }
-  const session = decodeSessionOfEarlierBuild(fields, settings)
-  return {
-    sent: session === null ? [] : [session],
-    waiting: FinishedWorkout.NOTHING_KEPT.waiting,
-    written: FinishedWorkout.NOTHING_KEPT.written,
+  try {
+    const session = decodeSessionOfEarlierBuild(fields, settings ?? DEFAULT)
+    const isMadeOfLostSettings = settings === null && !('session' in fields) && session !== null
+    return {
+      kept: {
+        sent: session === null || isMadeOfLostSettings ? [] : [session],
+        waiting: FinishedWorkout.NOTHING_KEPT.waiting,
+        written: FinishedWorkout.NOTHING_KEPT.written,
+      },
+      undecodable: isMadeOfLostSettings ? ['sessionId'] : [],
+    }
+  } catch {
+    return { kept: FinishedWorkout.NOTHING_KEPT, undecodable: ['session'] }
   }
 }
 
@@ -330,29 +368,37 @@ const decodeWorkouts = (fields: object, settings: Settings): FinishedWorkout.Pho
  * settings with the one session last sent, whole; the settings with the id
  * of the session they make, which is made again here; or, from before
  * lifters had names, weights alone, which keep the default names and have no
- * session. `null` for text that is none of these: the
- * caller falls back to {@link NOTHING_SAVED} and overwrites it.
+ * session.
+ *
+ * Never throws, and gives back every part that decodes: settings that don't
+ * are {@link DEFAULT}, and a session or finished workout that doesn't is
+ * left out, each named in `undecodable`. The stored value holds the phone's
+ * only copy of the finished workouts, so one part this build can't read
+ * never costs the rest.
  *
  * @param stored - What `localStorage.getItem` returned for it, when not `null`
  */
-const decodeStored = (stored: string): Kept | null => {
+const decodeStored = (stored: string): Decoded => {
+  let fields: object
   try {
-    const fields = decodeObject(JSON.parse(stored))
-    const settings: Settings = {
-      lifterNames:
-        'lifterNames' in fields ? decodeLifterNames(fields.lifterNames) : DEFAULT.lifterNames,
-      weights: decodeWeights('weights' in fields ? fields.weights : undefined),
-    }
-    const workouts = decodeWorkouts(fields, settings)
-    return {
-      lifterNames: settings.lifterNames,
-      weights: settings.weights,
-      sent: workouts.sent,
-      waiting: workouts.waiting,
-      written: workouts.written,
-    }
+    fields = decodeObject(JSON.parse(stored))
   } catch {
-    return null
+    return { kept: NOTHING_SAVED, undecodable: ['the record'] }
+  }
+  const settings = decodeStoredSettings(fields)
+  const workouts = decodeStoredWorkouts(fields, settings)
+  return {
+    kept: withWorkouts(
+      {
+        lifterNames: (settings ?? DEFAULT).lifterNames,
+        weights: (settings ?? DEFAULT).weights,
+        sent: [],
+        waiting: [],
+        written: [],
+      },
+      workouts.kept
+    ),
+    undecodable: (settings === null ? ['the settings'] : []).concat(workouts.undecodable),
   }
 }
 
@@ -384,4 +430,4 @@ export {
   toStored,
   withWorkouts,
 }
-export type { Kept, ProgramExercise, Saved, Settings }
+export type { Decoded, Kept, ProgramExercise, Saved, Settings }

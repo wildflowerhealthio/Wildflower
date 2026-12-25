@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 const INDEX_URL = new URL('src/index.ts', import.meta.url).href
 
 const STORAGE_KEY = 'settings'
+const UNDECODABLE_STORAGE_KEY = 'settings-undecodable'
 
 const SAVED: PhoneSettings.Saved = {
   lifterNames: ['Ruth', 'Chloe'],
@@ -33,6 +34,8 @@ let sent: Array<unknown>
 let opened: Array<string>
 let storage: Map<string, string>
 let sendSucceeds: boolean
+/** Whether localStorage refuses every write, as a full one does. */
+let storageIsFull: boolean
 /** What localStorage held as each message was sent. */
 let storedWhenSent: Array<string | undefined>
 
@@ -42,6 +45,7 @@ beforeEach(async () => {
   opened = []
   storage = new Map()
   sendSucceeds = true
+  storageIsFull = false
   storedWhenSent = []
   vi.stubGlobal('Pebble', {
     addEventListener: (type: string, listener: (event?: unknown) => void) => {
@@ -63,6 +67,9 @@ beforeEach(async () => {
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => {
+      if (storageIsFull) {
+        throw new Error('QuotaExceededError')
+      }
       storage.set(key, value)
     },
   })
@@ -201,9 +208,9 @@ describe("a session sent from the lifters' records", () => {
     }
     expect(sent).toEqual([Session.toWatchMessage(withoutIds)])
     expect(JSON.stringify(sent)).not.toContain('patient-ruth')
-    expect(PhoneSettings.decodeStored(storage.get(STORAGE_KEY) ?? '')?.sent.at(-1)).toStrictEqual(
-      SESSION_OF_RECORDS
-    )
+    expect(
+      PhoneSettings.decodeStored(storage.get(STORAGE_KEY) ?? '').kept.sent.at(-1)
+    ).toStrictEqual(SESSION_OF_RECORDS)
   })
 
   it('should be the one sent when the watchapp starts, in place of the one the settings made', () => {
@@ -364,9 +371,9 @@ const receiveFromWatch = (bytes: ReadonlyArray<number>): void => {
 }
 
 /** The sessions sent and the finished workouts the phone keeps, beside its settings. */
-const workoutsKept = (): FinishedWorkout.PhoneKept | null => {
-  const kept = PhoneSettings.decodeStored(storage.get(STORAGE_KEY) ?? '')
-  return kept === null ? null : { sent: kept.sent, waiting: kept.waiting, written: kept.written }
+const workoutsKept = (): FinishedWorkout.PhoneKept => {
+  const { kept } = PhoneSettings.decodeStored(storage.get(STORAGE_KEY) ?? '')
+  return { sent: kept.sent, waiting: kept.waiting, written: kept.written }
 }
 
 /** A lifter's workout of the session `saved` makes, as the phone keeps it. */
@@ -469,7 +476,7 @@ describe('a finished workout from the watch', () => {
 
     // Assert
     expect(sent).toEqual([received(SAVED.sessionId, 0), received(SAVED.sessionId, 1)])
-    expect(workoutsKept()?.waiting).toEqual([
+    expect(workoutsKept().waiting).toEqual([
       waitingOf(SAVED, 0, [5, 5, 5, 5, 4]),
       waitingOf(SAVED, 1, [5, 5, 5, 5, 5]),
     ])
@@ -492,7 +499,7 @@ describe('a finished workout from the watch', () => {
 
     // Assert
     expect(sent).toEqual([received(SAVED.sessionId, 1)])
-    expect(workoutsKept()?.waiting).toEqual([waitingOf(SAVED, 1, [5, 5, 5, 5, 5])])
+    expect(workoutsKept().waiting).toEqual([waitingOf(SAVED, 1, [5, 5, 5, 5, 5])])
   })
 
   it("should read the workout under the key's name before any other value", () => {
@@ -510,7 +517,7 @@ describe('a finished workout from the watch', () => {
 
     // Assert
     expect(sent).toEqual([received(SAVED.sessionId, 0)])
-    expect(workoutsKept()?.waiting).toEqual([waitingOf(SAVED, 0, [5, 5, 5, 5, 4])])
+    expect(workoutsKept().waiting).toEqual([waitingOf(SAVED, 0, [5, 5, 5, 5, 4])])
   })
 
   it('should answer a resend again and keep one copy', () => {
@@ -524,7 +531,7 @@ describe('a finished workout from the watch', () => {
 
     // Assert
     expect(sent).toEqual([received(SAVED.sessionId, 0)])
-    expect(workoutsKept()?.waiting).toEqual([waitingOf(SAVED, 0, [5, 5, 5, 5, 4])])
+    expect(workoutsKept().waiting).toEqual([waitingOf(SAVED, 0, [5, 5, 5, 5, 4])])
   })
 
   it('should find its session after the page has saved another', () => {
@@ -598,7 +605,7 @@ describe('a finished workout from the watch', () => {
 
     // Assert
     expect(sent).toEqual([])
-    expect(workoutsKept()?.waiting).toEqual([])
+    expect(workoutsKept().waiting).toEqual([])
   })
 
   it('should stop the session being sent at the next start: the watch has finished it', () => {
@@ -639,9 +646,7 @@ describe('a finished workout from the watch', () => {
 
     // Assert
     expect(sent).toEqual([received(SESSION_OF_RECORDS.id, 0)])
-    expect(workoutsKept()?.waiting.map(({ session }) => session)).toStrictEqual([
-      SESSION_OF_RECORDS,
-    ])
+    expect(workoutsKept().waiting.map(({ session }) => session)).toStrictEqual([SESSION_OF_RECORDS])
   })
 
   it('should leave the settings as they were', () => {
@@ -654,5 +659,63 @@ describe('a finished workout from the watch', () => {
 
     // Assert
     expect(opened).toEqual([pageUrl(SAVED)])
+  })
+
+  it('should not answer when localStorage refuses the write: the workout stays waiting on the watch', () => {
+    // Arrange
+    save(SAVED)
+    sent = []
+    storageIsFull = true
+
+    // Act
+    expect(() => {
+      receiveFromWatch(finishedWorkoutBytes(SAVED.sessionId, 0, [5, 5, 5, 5, 4]))
+    }).toThrow()
+
+    // Assert
+    expect(sent).toEqual([])
+    expect(workoutsKept().waiting).toEqual([])
+  })
+
+  it('should not answer or keep a workout that is not of the session under its id', () => {
+    // Arrange
+    save(SAVED)
+    sent = []
+
+    // Act: six sets where the session asks for five.
+    receiveFromWatch(finishedWorkoutBytes(SAVED.sessionId, 0, [5, 5, 5, 5, 5, 5]))
+
+    // Assert
+    expect(sent).toEqual([])
+    expect(workoutsKept().waiting).toEqual([])
+  })
+})
+
+describe('a stored record part of which does not decode', () => {
+  it('should keep the finished workouts that decode, and put the record as it was aside before rewriting it', () => {
+    // Arrange: a waiting workout beside settings and a sent session this build can't read.
+    const waiting = waitingOf(SAVED, 0, [5, 5, 5, 5, 4])
+    const stored = JSON.stringify({
+      lifterNames: ['', 'Chloe'],
+      weights: SAVED.weights,
+      sent: [{ id: 'not a session' }, sessionOf(SAVED)],
+      waiting: [waiting],
+      written: [],
+    })
+    storage.set(STORAGE_KEY, stored)
+
+    // Act
+    listeners['showConfiguration']?.()
+
+    // Assert
+    expect(opened).toEqual([pageUrl(PhoneSettings.DEFAULT)])
+    expect(storage.get(UNDECODABLE_STORAGE_KEY)).toBe(stored)
+    expect(workoutsKept()).toEqual({ sent: [sessionOf(SAVED)], waiting: [waiting], written: [] })
+  })
+
+  it('should put nothing aside for a record that decodes whole', () => {
+    save(SAVED)
+    listeners['ready']?.()
+    expect(storage.has(UNDECODABLE_STORAGE_KEY)).toBe(false)
   })
 })

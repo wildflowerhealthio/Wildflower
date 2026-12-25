@@ -629,17 +629,24 @@ const decode = (value: unknown): Session => {
  */
 type Sent = ReadonlyArray<Session>
 
-/** `sent` with `session` as its last: the page saved or sent it. One with its id already there is replaced where it is. */
+/**
+ * How many sessions the phone keeps as sent, the latest ones: what bounds
+ * {@link Sent} for a phone no finished workout ever comes back to. A session
+ * older than these is not one a watch still has under way.
+ */
+const MAX_SENT = 8
+
+/**
+ * `sent` with `session` as its last: the page saved or sent it. A session
+ * whose id is already there stays as it was first sent, and becomes the
+ * last: the watch keeps the first session it received under an id, so that
+ * is the one its workouts were entered against. Only the latest
+ * {@link MAX_SENT} are kept.
+ */
 const rememberSent = (sent: Sent, session: Session): Sent => {
-  let isReplaced = false
-  const remembered = sent.map((earlier) => {
-    if (earlier.id !== session.id) {
-      return earlier
-    }
-    isReplaced = true
-    return session
-  })
-  return isReplaced ? remembered : remembered.concat([session])
+  const firstSentUnderId = sent.filter((earlier) => earlier.id === session.id)[0] ?? session
+  const remembered = sent.filter((earlier) => earlier.id !== session.id).concat([firstSentUnderId])
+  return remembered.slice(Math.max(0, remembered.length - MAX_SENT))
 }
 
 /** The session the page last saved or sent; `null` before there is one. */
@@ -667,6 +674,7 @@ export {
   MAX_LIFTERS,
   MAX_LOAD,
   MAX_REPS,
+  MAX_SENT,
   MAX_SETS,
   rememberSent,
   sentWithId,

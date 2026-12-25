@@ -77,11 +77,18 @@ type Received =
   /** The page has written it already. Nothing changes. Answer the watch, so it stops sending. */
   | { readonly kind: 'AlreadyWritten' }
   /**
-   * The phone has no session with its id, or that session has no such
-   * lifter: it can't say whose workout it is. Nothing changes and the watch
-   * is not answered, so the watch keeps the workout and says it is waiting.
+   * The phone has no session with its id: it can't say whose workout it is.
+   * Nothing changes and the watch is not answered, so the watch keeps the
+   * workout and says it is waiting.
    */
   | { readonly kind: 'SessionNotSent' }
+  /**
+   * It is not a workout of the session the phone has under its id
+   * ({@link isOfSession}): the two ends hold different sessions under one
+   * id. Nothing changes and the watch is not answered, as for
+   * `SessionNotSent`: nothing the page could write truthfully is kept.
+   */
+  | { readonly kind: 'NotOfItsSession' }
 
 /** The watch's `FINISHED_WORKOUT_WIRE_VERSION`. */
 const WIRE_VERSION = 1
@@ -189,6 +196,27 @@ const sessionOfWorkout = (
     : firstWaiting.session
 }
 
+/**
+ * Whether `finishedWorkout` is one `session` could have been finished as:
+ * its lifter is one of the session's, and at each exercise the lifter
+ * entered no more sets than they were asked for, none of more reps than
+ * asked for, and none where their planned workout lacks the exercise or the
+ * session has no such exercise. The watch enters nothing past these, so
+ * anything past them was entered against another session.
+ */
+const isOfSession = (session: Session.Type, finishedWorkout: FinishedWorkout): boolean => {
+  if (finishedWorkout.lifterIndex >= session.lifters.length) {
+    return false
+  }
+  return finishedWorkout.setRepsByExerciseIndex.every((setReps, exerciseIndex) => {
+    const planned = session.exercises[exerciseIndex]?.planned[finishedWorkout.lifterIndex] ?? null
+    if (planned === null) {
+      return setReps.length === 0
+    }
+    return setReps.length <= planned.sets && setReps.every((reps) => reps <= planned.reps)
+  })
+}
+
 /** `sent` from the session with `sessionId` on; all of it when none has that id. */
 const sentFrom = (sent: Session.Sent, sessionId: string): Session.Sent => {
   for (let index = 0; index < sent.length; index++) {
@@ -217,8 +245,11 @@ const receive = (kept: PhoneKept, finishedWorkout: FinishedWorkout): Received =>
     return { kind: 'AlreadyWritten' }
   }
   const session = sessionOfWorkout(kept, finishedWorkout)
-  if (session === null || finishedWorkout.lifterIndex >= session.lifters.length) {
+  if (session === null) {
     return { kind: 'SessionNotSent' }
+  }
+  if (!isOfSession(session, finishedWorkout)) {
+    return { kind: 'NotOfItsSession' }
   }
   const sent = sentFrom(kept.sent, session.id)
   const waiting: Waiting = {
@@ -347,32 +378,74 @@ const decodeFinishedWorkout = (value: unknown, what: string): FinishedWorkout =>
   }
 }
 
-/** `value` checked as a waiting workout; throws otherwise. */
+/** `value` checked as a waiting workout, one of its own session ({@link isOfSession}); throws otherwise. */
 const decodeWaiting = (value: unknown, what: string): Waiting => {
   if (!isObject(value) || !('session' in value) || !('finishedWorkout' in value)) {
     throw new Error(`${what} must hold a session and a finishedWorkout`)
   }
-  return {
+  const waiting: Waiting = {
     session: Session.decode(value.session),
     finishedWorkout: decodeFinishedWorkout(value.finishedWorkout, `${what}.finishedWorkout`),
   }
+  if (
+    waiting.finishedWorkout.sessionId !== waiting.session.id ||
+    !isOfSession(waiting.session, waiting.finishedWorkout)
+  ) {
+    throw new Error(`${what}.finishedWorkout must be a workout of its session`)
+  }
+  return waiting
+}
+
+/** What a stored record gave of {@link PhoneKept}: every item that decodes, and which did not. */
+interface DecodedKept {
+  readonly kept: PhoneKept
+  /** Each part left out, as `waiting[1]` or `sent`; empty when all of it decoded. */
+  readonly undecodable: ReadonlyArray<string>
 }
 
 /**
- * `fields`, a stored record as JSON gives it back, checked as holding
- * {@link PhoneKept}'s three lists. Throws when it does not.
+ * The items of the list `fields` hold under `name`, each decoded with
+ * `decodeItem`, which throws on one it can't read. An item that throws is
+ * left out and named in `undecodable`, as the whole list is when it is no
+ * list.
  */
-const decodeKept = (fields: object): PhoneKept => ({
-  sent: decodeList('sent' in fields ? fields.sent : undefined, 'sent').map((session) =>
-    Session.decode(session)
-  ),
-  waiting: decodeList('waiting' in fields ? fields.waiting : undefined, 'waiting').map(
-    (waiting, index) => decodeWaiting(waiting, `waiting[${index}]`)
-  ),
-  written: decodeList('written' in fields ? fields.written : undefined, 'written').map(
-    (written, index) => decodeId(written, `written[${index}]`)
-  ),
-})
+const decodeItems = <Item>(
+  fields: object,
+  name: string,
+  decodeItem: (value: unknown, what: string) => Item,
+  undecodable: Array<string>
+): ReadonlyArray<Item> => {
+  const list: unknown = Object.getOwnPropertyDescriptor(fields, name)?.value
+  if (!Array.isArray(list)) {
+    undecodable.push(name)
+    return []
+  }
+  const items: Array<Item> = []
+  for (let index = 0; index < list.length; index++) {
+    const what = `${name}[${index}]`
+    try {
+      items.push(decodeItem(list[index], what))
+    } catch {
+      undecodable.push(what)
+    }
+  }
+  return items
+}
+
+/**
+ * `fields`, a stored record as JSON gives it back, read as {@link PhoneKept}
+ * item by item: a session or a workout this build can't read costs only
+ * itself, never the workouts beside it.
+ */
+const decodeKept = (fields: object): DecodedKept => {
+  const undecodable: Array<string> = []
+  const kept: PhoneKept = {
+    sent: decodeItems(fields, 'sent', (session) => Session.decode(session), undecodable),
+    waiting: decodeItems(fields, 'waiting', decodeWaiting, undecodable),
+    written: decodeItems(fields, 'written', decodeId, undecodable),
+  }
+  return { kept, undecodable }
+}
 
 /**
  * The session to send when the watchapp starts: the last the page saved or
@@ -388,6 +461,7 @@ export {
   decodeKept,
   decodeWatchMessage,
   holdsWorkoutOfSession,
+  isOfSession,
   markWritten,
   NOTHING_KEPT,
   receive,
@@ -398,6 +472,7 @@ export {
   WIRE_VERSION,
 }
 export type {
+  DecodedKept,
   FinishedWorkout as Type,
   FinishedWorkoutId as Id,
   PhoneKept,

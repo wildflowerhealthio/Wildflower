@@ -17,6 +17,9 @@ const CONFIGURATION_URL = 'https://watch-lifts.wildflowerhealth.io/'
 /** Where everything the phone keeps is kept: the settings, the sessions sent and the finished workouts (`PhoneSettings.toStored`). */
 const STORAGE_KEY = 'settings'
 
+/** Where a stored record is put aside, whole, before it is rewritten without the parts of it that don't decode. */
+const UNDECODABLE_STORAGE_KEY = 'settings-undecodable'
+
 /** Logs `message` where `pebble logs` shows it; PebbleKit JS logs only through console. */
 const logError = (message: string): void => {
   // oxlint-disable-next-line no-console
@@ -24,22 +27,24 @@ const logError = (message: string): void => {
 }
 
 /**
- * What the phone keeps. A record this build can't decode is logged and
- * overwritten with `PhoneSettings.NOTHING_SAVED`, so it is in the way once and
- * not at every start.
+ * What the phone keeps. When part of the stored record doesn't decode, the
+ * rest is kept and the record rewritten without that part, so it is in the
+ * way once and not at every start; the text as it was stored is first put
+ * aside under {@link UNDECODABLE_STORAGE_KEY} and logged, since it may hold
+ * the only copy of a finished workout.
  */
 const readKept = (): PhoneSettings.Kept => {
   const stored = localStorage.getItem(STORAGE_KEY)
   if (stored === null) {
     return PhoneSettings.NOTHING_SAVED
   }
-  const kept = PhoneSettings.decodeStored(stored)
-  if (kept !== null) {
-    return kept
+  const { kept, undecodable } = PhoneSettings.decodeStored(stored)
+  if (undecodable.length > 0) {
+    logError(`Stored ${undecodable.join(', ')} not decodable; kept aside: ${stored}`)
+    localStorage.setItem(UNDECODABLE_STORAGE_KEY, stored)
+    localStorage.setItem(STORAGE_KEY, PhoneSettings.toStored(kept))
   }
-  logError(`The stored settings don't decode; starting from the defaults: ${stored}`)
-  localStorage.setItem(STORAGE_KEY, PhoneSettings.toStored(PhoneSettings.NOTHING_SAVED))
-  return PhoneSettings.NOTHING_SAVED
+  return kept
 }
 
 /**
@@ -132,9 +137,10 @@ const finishedWorkoutOfPayload = (payload: unknown): FinishedWorkout.Type | null
 }
 
 // The watch sends each finished workout until it is answered. The answer
-// goes only once the workout is in localStorage, or was written before; a
-// workout of a session the phone never sent is not answered, and the watch
-// goes on saying it waits.
+// goes only once the workout is in localStorage, or was written before: a
+// write localStorage refuses throws, and nothing is answered. A workout of a
+// session the phone never sent, or not of the session it has under that id,
+// is not answered either, and the watch goes on saying it waits.
 Pebble.addEventListener('appmessage', (event) => {
   const finishedWorkout = finishedWorkoutOfPayload(event.payload)
   if (finishedWorkout === null) {
@@ -143,8 +149,8 @@ Pebble.addEventListener('appmessage', (event) => {
   }
   const kept = readKept()
   const received = FinishedWorkout.receive(kept, finishedWorkout)
-  if (received.kind === 'SessionNotSent') {
-    logError(`Finished workout of a session the phone has not sent: ${finishedWorkout.sessionId}`)
+  if (received.kind === 'SessionNotSent' || received.kind === 'NotOfItsSession') {
+    logError(`Finished workout not kept, ${received.kind}: ${JSON.stringify(finishedWorkout)}`)
     return
   }
   if (received.kind === 'Kept') {

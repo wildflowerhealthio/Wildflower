@@ -541,10 +541,22 @@ describe('the sessions sent', () => {
     expect(Session.rememberSent([earlier], later)).toEqual([earlier, later])
   })
 
-  it('should replace the session with its id where it is', () => {
-    const earlierAgain: Session.Type = { ...earlier, barWeight: 35 }
+  // The watch keeps the first session it received under an id.
+  it('should keep a session as it was first sent when its id is sent again, and make it the last', () => {
+    const earlierChanged: Session.Type = { ...earlier, barWeight: 35 }
 
-    expect(Session.rememberSent([earlier, later], earlierAgain)).toEqual([earlierAgain, later])
+    expect(Session.rememberSent([earlier, later], earlierChanged)).toEqual([later, earlier])
+  })
+
+  it('should keep only the latest sessions, MAX_SENT of them', () => {
+    const sessions = Array.from({ length: Session.MAX_SENT + 3 }, (_, index) => ({
+      ...earlier,
+      id: Session.idOfBytes([index, 0, 0, 0, 0, 0, 0, 0]),
+    }))
+
+    const sent = sessions.reduce<Session.Sent>(Session.rememberSent, [])
+
+    expect(sent).toEqual(sessions.slice(3))
   })
 
   it('should find a sent session by its id, wherever it is, and none for an id never sent', () => {

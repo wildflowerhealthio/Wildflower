@@ -313,7 +313,10 @@ describe('toSession', () => {
         )
 
         expect(kept.sent).toStrictEqual([session])
-        expect(PhoneSettings.decodeStored(PhoneSettings.toStored(kept))).toStrictEqual(kept)
+        expect(PhoneSettings.decodeStored(PhoneSettings.toStored(kept))).toStrictEqual({
+          kept,
+          undecodable: [],
+        })
         expect(Session.toWatchMessage(session)).toStrictEqual(
           Session.toWatchMessage({
             ...session,
