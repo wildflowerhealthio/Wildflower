@@ -26,22 +26,59 @@ static bool prv_last_set_of_lifter(
   return found;
 }
 
-bool rest_before_turn(const Session *session, const Workouts *workouts, Rest *rest) {
-  Turn turn;
+bool rest_of_lifter(const Session *session, const Workouts *workouts, uint8_t lifter, Rest *rest) {
+  StartedSet started_set;
   EnteredSet last_set;
   uint8_t reps_asked_for;
+  bool is_lifting =
+    workouts_started_set(session, workouts, &started_set) && started_set.turn.lifter == lifter;
   if (
-    !workouts_turn(session, workouts, &turn) ||
-    !prv_last_set_of_lifter(session, workouts, turn.lifter, &last_set, &reps_asked_for)
+    workouts->phase != WorkoutsUnderway || is_lifting ||
+    !prv_last_set_of_lifter(session, workouts, lifter, &last_set, &reps_asked_for)
   ) {
     return false;
   }
   *rest = (Rest){
-    .lifter = turn.lifter,
+    .lifter = lifter,
     .since = workouts->started_at + last_set.entered_after_seconds,
     .length_seconds =
       last_set.reps >= reps_asked_for ? REST_SECONDS_AFTER_MET_SET : REST_SECONDS_AFTER_SHORT_SET,
   };
+  return true;
+}
+
+bool rest_before_turn(const Session *session, const Workouts *workouts, Rest *rest) {
+  Turn turn;
+  return workouts_turn(session, workouts, &turn) &&
+    rest_of_lifter(session, workouts, turn.lifter, rest);
+}
+
+bool rest_before_entered_set(
+  const Session *session,
+  const Workouts *workouts,
+  const Entry *entry,
+  uint32_t *seconds
+) {
+  if (entry->kind != EntrySet || entry->took_seconds == 0) {
+    return false;
+  }
+  bool has_set_before = false;
+  uint16_t set_before_after_seconds = 0;
+  EntriesPassed passed = { 0 };
+  Entry earlier;
+  while (workouts_next_entry(session, workouts, &passed, &earlier) &&
+         earlier.entered_after_seconds < entry->entered_after_seconds) {
+    if (earlier.kind == EntrySet && earlier.lifter == entry->lifter) {
+      has_set_before = true;
+      set_before_after_seconds = earlier.entered_after_seconds;
+    }
+  }
+  // A clock set back can put the start before the set before it.
+  uint16_t rested_to_end = entry->entered_after_seconds - set_before_after_seconds;
+  if (!has_set_before || rested_to_end < entry->took_seconds) {
+    return false;
+  }
+  *seconds = rested_to_end - entry->took_seconds;
   return true;
 }
 

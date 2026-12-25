@@ -79,6 +79,17 @@ typedef struct {
 
 LoadPerSide session_load_per_side(const Session *session, Load load);
 
+// How many sets the session asks its lifters for, all together.
+uint8_t session_set_count(const Session *session);
+
+// The first lifter whose name is name. Returns false for a name no lifter
+// has.
+bool session_lifter_named(
+  const Session *session,
+  const char name[SESSION_LIFTER_NAME_SIZE],
+  uint8_t *lifter
+);
+
 // Whether session is the one the page minted id for: the same session, sent
 // again.
 bool session_has_id(const Session *session, const uint8_t id[SESSION_ID_SIZE]);

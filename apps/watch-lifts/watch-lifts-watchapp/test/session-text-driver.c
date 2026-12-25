@@ -1,15 +1,11 @@
 // Host-side driver for session-text.c, built and run by session-text.test.ts.
 // Reads one command per stdin line and prints the text one function writes.
-// Every command but load, quarters and exercises-shown ends with a session's wire bytes,
+// Every command but load and quarters ends with a session's wire bytes,
 // which must decode:
 //   load <halves>                     ->  session_text_format_load
 //   quarters <quarters>               ->  session_text_format_quarters
-//   lifters <bytes>                   ->  session_text_format_lifters
 //   unit-and-bar <bytes>              ->  session_text_format_unit_and_bar
-//   shared <exercise> <bytes>         ->  session_text_format_shared_sets_and_reps
-//   planned <exercise> <lifter> <bytes>  ->  session_text_format_planned
 //   per-side <halves> <bytes>         ->  session_text_format_per_side
-//   exercises-shown <first> <shown> <count>  ->  session_text_format_exercises_shown
 // Each text buffer is malloc'd at exactly its documented size, so the tests'
 // AddressSanitizer build fails on any write past it.
 
@@ -57,45 +53,16 @@ int main(void) {
       char *text = malloc(SESSION_TEXT_QUARTERS_SIZE);
       session_text_format_quarters(text, (uint16_t)prv_take_number(&args));
       prv_print_and_free(text);
-    } else if (strcmp(line, "lifters") == 0) {
-      Session session = prv_take_session(args);
-      char *text = malloc(SESSION_TEXT_LIFTERS_SIZE);
-      session_text_format_lifters(text, &session);
-      prv_print_and_free(text);
     } else if (strcmp(line, "unit-and-bar") == 0) {
       Session session = prv_take_session(args);
       char *text = malloc(SESSION_TEXT_UNIT_AND_BAR_SIZE);
       session_text_format_unit_and_bar(text, &session);
-      prv_print_and_free(text);
-    } else if (strcmp(line, "shared") == 0) {
-      uint8_t exercise = (uint8_t)prv_take_number(&args);
-      Session session = prv_take_session(args);
-      char *text = malloc(SESSION_TEXT_SETS_AND_REPS_SIZE);
-      session_text_format_shared_sets_and_reps(text, &session, exercise);
-      prv_print_and_free(text);
-    } else if (strcmp(line, "planned") == 0) {
-      uint8_t exercise = (uint8_t)prv_take_number(&args);
-      uint8_t lifter = (uint8_t)prv_take_number(&args);
-      Session session = prv_take_session(args);
-      char *text = malloc(SESSION_TEXT_PLANNED_SIZE);
-      session_text_format_planned(text, &session, exercise, lifter);
       prv_print_and_free(text);
     } else if (strcmp(line, "per-side") == 0) {
       Load load = { .halves = (uint16_t)prv_take_number(&args) };
       Session session = prv_take_session(args);
       char *text = malloc(SESSION_TEXT_PER_SIDE_SIZE);
       session_text_format_per_side(text, &session, load);
-      prv_print_and_free(text);
-    } else if (strcmp(line, "exercises-shown") == 0) {
-      uint8_t first = (uint8_t)prv_take_number(&args);
-      uint8_t shown_count = (uint8_t)prv_take_number(&args);
-      char *text = malloc(SESSION_TEXT_EXERCISES_SHOWN_SIZE);
-      session_text_format_exercises_shown(
-        text,
-        first,
-        shown_count,
-        (uint8_t)prv_take_number(&args)
-      );
       prv_print_and_free(text);
     } else {
       fprintf(stderr, "unknown command: %s\n", line);

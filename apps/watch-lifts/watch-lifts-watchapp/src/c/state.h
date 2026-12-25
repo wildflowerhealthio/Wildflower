@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "session.h"
+#include "timeline-view.h"
 #include "workouts.h"
 
 // A persist key beside state.c's, which lists them all.
@@ -80,21 +81,38 @@ void state_refuse_waiting_session(void);
 
 // Each of these does to s_workouts what the workouts_* function it is named
 // for does, and persists what that changed: an entry writes the one lifter's
-// workout it is in, and an exercise chosen the progress. The ones returning
-// bool return what that function does.
+// workout it is in, and an exercise chosen, the watch's wearer or a set's start
+// the progress. The ones returning bool return what that function does.
 // Each also leaves the rest vibration scheduled that the workouts now give
 // (rest-vibration.h), as every other change to s_workouts here does.
-void state_start_workouts(uint32_t now);
+void state_start_workouts(uint8_t wearer, uint32_t now);
+bool state_change_wearer(uint8_t wearer, uint32_t now);
+bool state_start_set(uint32_t now);
+// Not persisted until state_confirm_set_start_cancelled, or the next change to
+// the workouts: holding Back to leave the app is first a press of Back, which
+// cancels the start, and the app is then closed before it is confirmed. The
+// next run finds the set still under way.
+bool state_cancel_set_start(void);
+// Persists a start cancelled and schedules the rest vibration due again. Does
+// nothing when none waits for it.
+void state_confirm_set_start_cancelled(uint32_t now);
 bool state_enter_set(uint8_t reps, uint32_t now);
 bool state_sit_out(uint8_t lifter, uint32_t now);
 bool state_choose_exercise(uint8_t exercise, uint32_t now);
 bool state_change_reps(const Entry *entry, uint8_t reps, uint32_t now);
 bool state_take_back_entry(const Entry *entry, uint32_t now);
-// Takes workouts_last_entry back, as state_take_back_entry does.
-bool state_take_back_last_entry(uint32_t now);
 // With no set entered there are no workouts to keep, and a waiting session is
 // taken.
 void state_finish_workouts(void);
+
+// Does act through the functions above, in the workouts it was made for.
+// ActLeaveApp is not one of the state's, and does nothing.
+void state_do(const TimelineAct *act, uint32_t now);
+
+// Who to offer first when asking who has the watch on: the one who has it, or
+// when nobody has said, the lifter named as the last wearer in any session,
+// and the first lifter when neither is.
+uint8_t state_wearer_to_offer(void);
 
 // Finishes workouts that workouts_timed_out at now, and returns whether it
 // did.

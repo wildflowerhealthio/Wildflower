@@ -37,11 +37,29 @@
 //                          its size, the first version first
 //   changed            ->  the persist keys written or deleted since the last
 //                          changed step, in order, a deleted one after '-'
-//   start <now>        ->  state_start_workouts: "started"
+//   start <now>        ->  state_start_workouts, the watch on the first
+//                          lifter: "started"
+//   start-set <now>    ->  state_start_set: "set-started" or "refused"
+//   cancel-set-start   ->  state_cancel_set_start: "cancelled" or "refused"
+//   confirm-cancel <now>  ->  state_confirm_set_start_cancelled: "confirmed"
+//   change-wearer <lifter> <now>  ->  state_change_wearer: "changed" or
+//                          "refused"
+//   wearer-to-offer    ->  state_wearer_to_offer: a lifter
+//   started-set        ->  workouts_started_set: "<exercise> <lifter> <set>
+//                          <started_at>", or "none"
+//   open               ->  the timeline and the view made, as the window that
+//                          shows them does when it is pushed: "opened"
+//   press <button> <now>  ->  timeline_view_press of select, up, down, back,
+//                          hold-up or hold-down, what it does done by state_do,
+//                          and the timeline and the view made again after that:
+//                          "stay", "leave" or "done"
+//   view               ->  the stop on the card, as the timeline step of
+//                          workouts-driver.c prints one, " | " what is asked
+//                          with the answer so far, " | " what Select does
 //   enter <reps> <now>      ->  state_enter_set: "entered" or "refused"
 //   sit-out <lifter> <now>  ->  state_sit_out: "sat-out" or "refused"
-//   take-back <now>    ->  state_take_back_last_entry: "taken-back" or
-//                          "refused"
+//   take-back <now>    ->  state_take_back_entry of workouts_last_entry:
+//                          "taken-back" or "refused"
 //   take-back-set <exercise> <lifter> <set> <entered_after_seconds> <now>  ->
 //                          state_take_back_entry of that set: "taken-back"
 //                          or "refused"
@@ -69,6 +87,8 @@
 #include "../src/c/rest.h"
 #include "../src/c/session-wire.h"
 #include "../src/c/state.h"
+#include "../src/c/timeline-view.h"
+#include "../src/c/timeline.h"
 #include "../src/c/workouts-persisted.h"
 
 #define MAX_PERSISTED 16
@@ -369,6 +389,109 @@ static void prv_print_turn(void) {
   }
 }
 
+static void prv_print_started_set(void) {
+  StartedSet started_set;
+  if (workouts_started_set(&s_session, &s_workouts, &started_set)) {
+    const Turn *turn = &started_set.turn;
+    printf("%u %u %u ", turn->exercise, turn->lifter, turn->set);
+    printf("%lu", (unsigned long)started_set.started_at);
+  } else {
+    printf("none");
+  }
+}
+
+static void prv_take_back_last_entry(uint32_t now) {
+  Entry last_entry;
+  bool taken_back = workouts_last_entry(&s_session, &s_workouts, &last_entry) &&
+    state_take_back_entry(&last_entry, now);
+  printf(taken_back ? "taken-back" : "refused");
+}
+
+static Timeline s_timeline;
+static TimelineView s_view;
+
+static void prv_open(void) {
+  timeline_make(&s_session, &s_workouts, &s_timeline);
+  s_view = timeline_view_make(&s_session, &s_workouts, &s_timeline);
+}
+
+static void prv_press(char *args) {
+  static const char *const presses[] = { "select", "up", "down", "back", "hold-up", "hold-down" };
+  char *now_text = strchr(args, ' ');
+  *now_text++ = '\0';
+  state_confirm_set_start_cancelled((uint32_t)strtoul(now_text, NULL, 10));
+  int press = 0;
+  while (strcmp(presses[press], args) != 0) {
+    press++;
+  }
+  TimelineAct act = timeline_view_press(
+    &s_session,
+    &s_workouts,
+    &s_timeline,
+    state_wearer_to_offer(),
+    (TimelinePress)press,
+    &s_view
+  );
+  if (act.kind == ActNone || act.kind == ActLeaveApp) {
+    printf(act.kind == ActNone ? "stay" : "leave");
+    return;
+  }
+  state_do(&act, (uint32_t)strtoul(now_text, NULL, 10));
+  prv_open();
+  printf("done");
+}
+
+static void prv_print_stop(const Stop *stop) {
+  const Entry *entry = &stop->entry;
+  switch (stop->kind) {
+    case StopStart:
+      printf("start");
+      break;
+    case StopExercise:
+      printf("exercise %u", stop->exercise);
+      break;
+    case StopEntry:
+      if (entry->kind == EntrySitOut) {
+        printf("sit-out %u %u", entry->exercise, entry->lifter);
+      } else {
+        printf("set %u %u %u %u", entry->exercise, entry->lifter, entry->set, entry->reps);
+      }
+      break;
+    case StopTurn:
+      printf("turn %u %u %u", stop->turn.exercise, stop->turn.lifter, stop->turn.set);
+      break;
+    case StopFinish:
+      printf("finish");
+      break;
+  }
+}
+
+static void prv_print_view(void) {
+  static const char *const questions[] = {
+    "nothing", "reps-of-started-set", "reps-of-entered-set", "take-back-sit-out", "wearer",
+    "finish",
+  };
+  static const char *const selects[] = {
+    "nothing",          "starts-workouts", "changes-wearer", "starts-set",
+    "chooses-exercise", "changes-entry",   "finishes",
+  };
+  prv_print_stop(&s_timeline.stops[s_view.cursor]);
+  printf(" | %s", questions[s_view.question]);
+  if (s_view.question == QuestionWearer) {
+    printf(" %u", s_view.wearer);
+  } else if (
+    s_view.question == QuestionRepsOfStartedSet || s_view.question == QuestionRepsOfEnteredSet
+  ) {
+    if (s_view.answers_other_than_reps) {
+      printf(" other");
+    } else {
+      printf(" %u", s_view.reps);
+    }
+  }
+  TimelineSelect select = timeline_view_select(&s_session, &s_workouts, &s_timeline, &s_view);
+  printf(" | %s", selects[select]);
+}
+
 static void prv_persisted(const char *args) {
   PersistedValue *found = prv_find((uint32_t)strtoul(args, NULL, 10));
   if (found == NULL) {
@@ -443,15 +566,37 @@ static void prv_step(char *step) {
   } else if (strcmp(step, "changed") == 0) {
     prv_print_changes();
   } else if (strncmp(step, "start ", 6) == 0) {
-    state_start_workouts((uint32_t)strtoul(step + 6, NULL, 10));
+    state_start_workouts(0, (uint32_t)strtoul(step + 6, NULL, 10));
     printf("started");
+  } else if (strncmp(step, "start-set ", 10) == 0) {
+    uint32_t now = (uint32_t)strtoul(step + 10, NULL, 10);
+    printf(state_start_set(now) ? "set-started" : "refused");
+  } else if (strcmp(step, "cancel-set-start") == 0) {
+    printf(state_cancel_set_start() ? "cancelled" : "refused");
+  } else if (strncmp(step, "confirm-cancel ", 15) == 0) {
+    state_confirm_set_start_cancelled((uint32_t)strtoul(step + 15, NULL, 10));
+    printf("confirmed");
+  } else if (strncmp(step, "change-wearer ", 14) == 0) {
+    char *args = step + 14;
+    uint8_t wearer = (uint8_t)prv_take_number(&args);
+    printf(state_change_wearer(wearer, prv_take_number(&args)) ? "changed" : "refused");
+  } else if (strcmp(step, "wearer-to-offer") == 0) {
+    printf("%u", state_wearer_to_offer());
+  } else if (strcmp(step, "started-set") == 0) {
+    prv_print_started_set();
+  } else if (strcmp(step, "open") == 0) {
+    prv_open();
+    printf("opened");
+  } else if (strncmp(step, "press ", 6) == 0) {
+    prv_press(step + 6);
+  } else if (strcmp(step, "view") == 0) {
+    prv_print_view();
   } else if (strncmp(step, "enter ", 6) == 0) {
     prv_enter(step + 6);
   } else if (strncmp(step, "sit-out ", 8) == 0) {
     prv_sit_out(step + 8);
   } else if (strncmp(step, "take-back ", 10) == 0) {
-    uint32_t now = (uint32_t)strtoul(step + 10, NULL, 10);
-    printf(state_take_back_last_entry(now) ? "taken-back" : "refused");
+    prv_take_back_last_entry((uint32_t)strtoul(step + 10, NULL, 10));
   } else if (strncmp(step, "take-back-set ", 14) == 0) {
     prv_take_back_set(step + 14);
   } else if (strncmp(step, "change-reps ", 12) == 0) {

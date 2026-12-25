@@ -76,7 +76,7 @@ const kindOf = (stopText: string): string => stopText.split(' ')[0] ?? ''
 const exerciseOf = (stopText: string): string => stopText.split(' ')[1] ?? ''
 const isHeading = (stopText: string): boolean => kindOf(stopText) === 'exercise'
 
-const PAST_KINDS: ReadonlyArray<string> = ['exercise', 'set', 'sit-out']
+const PAST_KINDS: ReadonlyArray<string> = ['start', 'exercise', 'set', 'sit-out']
 const TO_COME_KINDS: ReadonlyArray<string> = ['exercise', 'turn', 'finish']
 
 const entryStopTexts = (entries: ReadonlyArray<ModelEntry>): ReadonlyArray<string> =>
@@ -139,7 +139,7 @@ describe('timeline_make', () => {
     ])
 
     expect(timeline).toEqual({
-      past: ['exercise 0', 'set 0 0 0 5 60', 'exercise 2', 'set 2 1 0 4 120'],
+      past: ['start', 'exercise 0', 'set 0 0 0 5 60', 'exercise 2', 'set 2 1 0 4 120'],
       now: 'turn 2 1 1',
       toCome: [
         'exercise 0',
@@ -165,7 +165,7 @@ describe('timeline_make', () => {
     ])
 
     expect({ past, now, next: toCome[0] }).toEqual({
-      past: ['exercise 0', 'set 0 0 0 5 60', 'sit-out 0 1 90', 'exercise 1'],
+      past: ['start', 'exercise 0', 'set 0 0 0 5 60', 'sit-out 0 1 90', 'exercise 1'],
       now: 'turn 1 0 0',
       next: 'turn 1 1 0',
     })
@@ -178,7 +178,7 @@ describe('timeline_make', () => {
     const { past, now, toCome } = timelineAfter(SESSION, [`start ${STARTED_AT}`, ...steps])
 
     const entered = steps.filter((step) => step !== 'finish')
-    expect({ sets: past.filter((stop) => !isHeading(stop)).length, now, toCome }).toEqual({
+    expect({ sets: past.filter((stop) => kindOf(stop) === 'set').length, now, toCome }).toEqual({
       sets: entered.length,
       now: 'finish',
       toCome: [],
@@ -207,9 +207,10 @@ describe('timeline_make', () => {
     ])
 
     // Assert
-    expect(past.map(kindOf)).toEqual(
-      Array.from({ length: everySet }, () => ['exercise', 'set']).flat()
-    )
+    expect(past.map(kindOf)).toEqual([
+      'start',
+      ...Array.from({ length: everySet }, () => ['exercise', 'set']).flat(),
+    ])
     expect(now).toBe('finish')
   })
 
@@ -240,7 +241,10 @@ describe('timeline_make', () => {
           .filter((_, index) => index % 2 === 0)
           .filter((turn) => turn !== 'none')
           .map((turn) => `turn ${turn}`)
-        expect(past.filter((stop) => !isHeading(stop))).toEqual(entryStopTexts(entries))
+        expect(past.filter((stop) => !isHeading(stop))).toEqual([
+          'start',
+          ...entryStopTexts(entries),
+        ])
         expect([now, ...toCome].filter((stop) => stop !== undefined && !isHeading(stop))).toEqual([
           ...turnsTaken,
           'finish',
@@ -279,7 +283,7 @@ describe('timeline_make', () => {
               : [`exercise ${exerciseOf(stop)}`, stop]
           })
           expect(atAnExercise).toEqual(runs)
-          expect(stops.at(-1)).toBe('finish')
+          expect([stops[0], stops.at(-1)]).toEqual(['start', 'finish'])
         }
       ),
       { numRuns: numRunsFor({ base: 60 }) }

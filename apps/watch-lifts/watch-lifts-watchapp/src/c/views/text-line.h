@@ -18,6 +18,24 @@ void text_line_draw(
   GColor color
 );
 
+// Text, and the font to set it in.
+typedef struct {
+  const char *text;
+  const char *font_key;
+} SetText;
+
+// Draws the first of settings that fits line's width, or the last when none
+// does, as text_line_draw. Whichever it is stands on the baseline the first
+// one would.
+void text_line_draw_first_fitting(
+  GContext *ctx,
+  const SetText settings[],
+  size_t setting_count,
+  GRect line,
+  GTextAlignment alignment,
+  GColor color
+);
+
 // How wide text is on one line, however long.
 int text_line_width(const char *text, const char *font_key);
 

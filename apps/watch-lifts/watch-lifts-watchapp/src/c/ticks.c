@@ -1,14 +1,14 @@
 #include <pebble.h>
 
 #include "ticks.h"
-#include "views/stats-bar-layer.h"
+#include "views/top-line.h"
 
 static TicksSecondHandler s_second_handler;
 static void *s_second_handler_context;
 
 static void prv_on_tick(struct tm *tick_time, TimeUnits units_changed) {
   if (units_changed & MINUTE_UNIT) {
-    stats_bar_layer_refresh_all();
+    top_line_refresh();
   }
   if (s_second_handler != NULL) {
     s_second_handler(s_second_handler_context);

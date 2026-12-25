@@ -5,9 +5,10 @@
 #include "phase-window.h"
 #include "../state.h"
 #include "../ui-constants.h"
-#include "../views/stats-bar-layer.h"
 #include "../views/text-line.h"
-#include "../views/title-layer.h"
+#include "../views/top-line.h"
+
+#define GAP_UNDER_TOP_LINE 8
 
 // The window while the question is up, so it is not put up twice.
 static Window *s_window;
@@ -15,15 +16,13 @@ static Window *s_window;
 // Kept as the window's user data, since window handlers receive only the
 // Window.
 typedef struct NewSessionWindow {
-  TitleLayer *title_layer;
-  Layer *question_layer;
-  StatsBarLayer *stats_bar_layer;
+  Layer *layer;
   // What a hold of Select does, and whether "Discard these workouts?" is up.
   DiscardConfirmation discard_confirmation;
 } NewSessionWindow;
 
-// What the window asks, the question in bold and under it what Select and
-// Select held do.
+// What the window asks, the question in bold within bounds and under it what
+// Select and Select held do.
 static void prv_draw_question(
   GContext *ctx,
   GRect bounds,
@@ -32,22 +31,23 @@ static void prv_draw_question(
   const char *on_select,
   const char *on_select_held
 ) {
-  int width = bounds.size.w - 2 * side_margin;
+  int width = bounds.size.w - 2 * SIDE_MARGIN;
   graphics_context_set_text_color(ctx, GColorBlack);
   graphics_draw_text(
     ctx,
     question,
     fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
-    GRect(side_margin, -3, width, question_height),
+    GRect(SIDE_MARGIN, bounds.origin.y - 3, width, question_height),
     GTextOverflowModeWordWrap,
     GTextAlignmentLeft,
     NULL
   );
+  int question_bottom = bounds.origin.y + question_height;
   text_line_draw(
     ctx,
     on_select,
     FONT_KEY_GOTHIC_18_BOLD,
-    GRect(side_margin, question_height + 6, width, 0),
+    GRect(SIDE_MARGIN, question_bottom + 8, width, 0),
     GTextAlignmentLeft,
     GColorBlack
   );
@@ -56,16 +56,19 @@ static void prv_draw_question(
     ctx,
     on_select_held,
     fonts_get_system_font(FONT_KEY_GOTHIC_18),
-    GRect(side_margin, question_height + 19, width, bounds.size.h - question_height - 19),
+    GRect(SIDE_MARGIN, question_bottom + 19, width, bounds.size.h - question_height - 19),
     GTextOverflowModeWordWrap,
     GTextAlignmentLeft,
     NULL
   );
 }
 
-static void prv_update_question_layer(Layer *layer, GContext *ctx) {
+static void prv_update_layer(Layer *layer, GContext *ctx) {
   const NewSessionWindow *new_session_window = window_get_user_data(layer_get_window(layer));
   GRect bounds = layer_get_bounds(layer);
+  top_line_draw(ctx, bounds.size.w, NULL);
+  bounds.origin.y += TOP_LINE_HEIGHT + GAP_UNDER_TOP_LINE;
+  bounds.size.h -= TOP_LINE_HEIGHT + GAP_UNDER_TOP_LINE;
   if (new_session_window->discard_confirmation.asks_to_confirm) {
     prv_draw_question(
       ctx,
@@ -113,7 +116,7 @@ static void prv_on_select_long_click(ClickRecognizerRef recognizer, void *contex
     case DiscardHoldIgnored:
       return;
     case DiscardHoldAsksToConfirm:
-      layer_mark_dirty(new_session_window->question_layer);
+      layer_mark_dirty(new_session_window->layer);
       return;
     case DiscardHoldDiscards:
       break;
@@ -137,30 +140,15 @@ static void prv_click_config_provider(void *context) {
 static void prv_window_load(Window *window) {
   NewSessionWindow *new_session_window = window_get_user_data(window);
   Layer *root_layer = window_get_root_layer(window);
-  GRect bounds = layer_get_bounds(root_layer);
-
-  new_session_window->title_layer =
-    title_layer_create(GRect(0, 0, bounds.size.w, title_bar_height), "New session");
-  layer_add_child(root_layer, title_layer_get_layer(new_session_window->title_layer));
-
-  new_session_window->question_layer = layer_create(
-    GRect(0, title_bar_height, bounds.size.w, bounds.size.h - (title_bar_height + stats_bar_height))
-  );
-  layer_set_update_proc(new_session_window->question_layer, prv_update_question_layer);
-  layer_add_child(root_layer, new_session_window->question_layer);
-
-  new_session_window->stats_bar_layer = stats_bar_layer_create(
-    GRect(0, bounds.size.h - stats_bar_height, bounds.size.w, stats_bar_height)
-  );
-  layer_add_child(root_layer, stats_bar_layer_get_layer(new_session_window->stats_bar_layer));
+  new_session_window->layer = layer_create(layer_get_bounds(root_layer));
+  layer_set_update_proc(new_session_window->layer, prv_update_layer);
+  layer_add_child(root_layer, new_session_window->layer);
 }
 
 static void prv_window_unload(Window *window) {
   NewSessionWindow *new_session_window = window_get_user_data(window);
   discard_confirmation_stop(&new_session_window->discard_confirmation);
-  stats_bar_layer_destroy(new_session_window->stats_bar_layer);
-  layer_destroy(new_session_window->question_layer);
-  title_layer_destroy(new_session_window->title_layer);
+  layer_destroy(new_session_window->layer);
   free(new_session_window);
   window_destroy(window);
   s_window = NULL;
@@ -171,7 +159,7 @@ void new_session_window_show(void) {
     return;
   }
   NewSessionWindow *new_session_window = malloc(sizeof(NewSessionWindow));
-  // The layers are created when the window loads.
+  // The layer is created when the window loads.
   *new_session_window = (NewSessionWindow){ 0 };
   discard_confirmation_start(&new_session_window->discard_confirmation);
   s_window = window_create();

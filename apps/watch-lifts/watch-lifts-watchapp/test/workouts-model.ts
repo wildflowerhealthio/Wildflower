@@ -2,8 +2,9 @@ import type { Session } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
 import * as fc from 'fast-check'
 
 // The model the properties hold workouts.c and timeline.c to: the entries in
-// the order made and the exercise chosen, the turn rule over them, written
-// from the README's wording, and what each press changes.
+// the order made, the exercise chosen, who has the watch on and the set under
+// way, the turn rule over them, written from the README's wording, and what
+// each press changes.
 
 /** When the scenarios press start, in seconds since the epoch. */
 const STARTED_AT = 1_800_000_000
@@ -15,6 +16,9 @@ type ModelEntry =
       readonly lifter: number
       readonly reps: number
       readonly enteredAfterSeconds: number
+      /** 0 when it is not known. */
+      readonly tookSeconds: number
+      readonly wearer: 'not-known' | 'its-lifter' | 'the-other'
     }
   | {
       readonly kind: 'sit-out'
@@ -27,6 +31,9 @@ interface ModelWorkouts {
   /** In the order made. */
   readonly entries: ReadonlyArray<ModelEntry>
   readonly chosenExercise: number | null
+  readonly wearer: number
+  /** When the set under way was started; null when none is. */
+  readonly setStartedAt: number | null
 }
 
 interface ModelTurn {
@@ -35,7 +42,13 @@ interface ModelTurn {
   readonly set: number
 }
 
-const NOTHING_ENTERED: ModelWorkouts = { entries: [], chosenExercise: null }
+/** The driver starts the workouts with the watch on the first lifter. */
+const NOTHING_ENTERED: ModelWorkouts = {
+  entries: [],
+  chosenExercise: null,
+  wearer: 0,
+  setStartedAt: null,
+}
 
 const plannedAt = (
   session: Session.Type,
@@ -111,6 +124,9 @@ type Press =
   | { readonly kind: 'take-back-entry'; readonly entrySeed: number }
   | { readonly kind: 'change-reps'; readonly entrySeed: number; readonly repsShort: number }
   | { readonly kind: 'choose'; readonly exerciseSeed: number }
+  | { readonly kind: 'start-set'; readonly secondsLater: number }
+  | { readonly kind: 'cancel-set-start' }
+  | { readonly kind: 'change-wearer'; readonly lifterSeed: number }
 
 /** The same second as the press before, a clock set back, or up to a long rest later. */
 const secondsLaterArbitrary = fc.oneof(
@@ -153,27 +169,49 @@ const pressesWithNoChoiceArbitrary = fc.array(
   { maxLength: 60 }
 )
 
-/** Everything the lifters can do to workouts under way. */
-const pressesArbitrary: fc.Arbitrary<ReadonlyArray<Press>> = fc.array(
+/** An entry, or a change to the entries or the exercise under way. */
+const pressArbitrary: fc.Arbitrary<Press> = fc.oneof(
+  { weight: 12, arbitrary: enterArbitrary },
+  { weight: 1, arbitrary: sitOutArbitrary },
+  { weight: 1, arbitrary: fc.constant<Press>({ kind: 'take-back' }) },
+  {
+    weight: 2,
+    arbitrary: fc.record({ kind: fc.constant('take-back-entry' as const), entrySeed: fc.nat() }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.record({
+      kind: fc.constant('change-reps' as const),
+      entrySeed: fc.nat(),
+      repsShort: repsShortArbitrary,
+    }),
+  },
+  {
+    weight: 2,
+    arbitrary: fc.record({ kind: fc.constant('choose' as const), exerciseSeed: fc.nat() }),
+  }
+)
+
+/** Everything the lifters can do to workouts under way but start a set, so none is under way after them. */
+const pressesArbitrary: fc.Arbitrary<ReadonlyArray<Press>> = fc.array(pressArbitrary, {
+  maxLength: 60,
+})
+
+/** The same with sets started, some cancelled and one maybe under way at the end, and the watch changing hands. */
+const pressesWithSetsStartedArbitrary: fc.Arbitrary<ReadonlyArray<Press>> = fc.array(
   fc.oneof(
-    { weight: 12, arbitrary: enterArbitrary },
-    { weight: 1, arbitrary: sitOutArbitrary },
-    { weight: 1, arbitrary: fc.constant<Press>({ kind: 'take-back' }) },
+    { weight: 18, arbitrary: pressArbitrary },
     {
-      weight: 2,
-      arbitrary: fc.record({ kind: fc.constant('take-back-entry' as const), entrySeed: fc.nat() }),
-    },
-    {
-      weight: 1,
+      weight: 10,
       arbitrary: fc.record({
-        kind: fc.constant('change-reps' as const),
-        entrySeed: fc.nat(),
-        repsShort: repsShortArbitrary,
+        kind: fc.constant('start-set' as const),
+        secondsLater: secondsLaterArbitrary,
       }),
     },
+    { weight: 2, arbitrary: fc.constant<Press>({ kind: 'cancel-set-start' }) },
     {
       weight: 2,
-      arbitrary: fc.record({ kind: fc.constant('choose' as const), exerciseSeed: fc.nat() }),
+      arbitrary: fc.record({ kind: fc.constant('change-wearer' as const), lifterSeed: fc.nat() }),
     }
   ),
   { maxLength: 60 }
@@ -199,6 +237,7 @@ const withoutEntry = (
   const isLatest = index === workouts.entries.length - 1
   const exerciseUnderWay = modelTurn(session, workouts)?.exercise ?? null
   return {
+    ...workouts,
     entries: workouts.entries.toSpliced(index, 1),
     chosenExercise: isLatest ? (workouts.entries[index]?.exercise ?? null) : exerciseUnderWay,
   }
@@ -213,8 +252,46 @@ interface PlayedPress {
   readonly workouts: ModelWorkouts
 }
 
+/** How long a set started at `startedAt` and ended at `now` is kept as having taken: 0, not known, under 5 seconds or over 255. */
+const tookSecondsOf = (startedAt: number | null, now: number): number => {
+  const seconds = startedAt === null ? 0 : now - startedAt
+  return seconds >= 5 && seconds <= 255 ? seconds : 0
+}
+
+const wearerOf = (
+  { wearer, setStartedAt }: ModelWorkouts,
+  lifter: number
+): 'not-known' | 'its-lifter' | 'the-other' => {
+  if (setStartedAt === null) {
+    return 'not-known'
+  }
+  return wearer === lifter ? 'its-lifter' : 'the-other'
+}
+
+/** The presses that change something other than the set under way: refused while one is. */
+const KINDS_REFUSED_DURING_A_SET: ReadonlyArray<Press['kind']> = [
+  'take-back',
+  'take-back-entry',
+  'change-reps',
+  'choose',
+  'change-wearer',
+]
+
 /** `press`, made at `now` on `workouts` under way. */
 const playPress = (
+  session: Session.Type,
+  workouts: ModelWorkouts,
+  press: Press,
+  now: number
+): PlayedPress => {
+  const played = playPressWithNoSetUnderWay(session, workouts, press, now)
+  return workouts.setStartedAt !== null && KINDS_REFUSED_DURING_A_SET.includes(press.kind)
+    ? { step: played.step, answer: 'refused', workouts }
+    : played
+}
+
+/** The same but for what a set under way refuses. */
+const playPressWithNoSetUnderWay = (
   session: Session.Type,
   workouts: ModelWorkouts,
   press: Press,
@@ -237,8 +314,20 @@ const playPress = (
         return { step, answer: 'refused', workouts }
       }
       const { exercise, lifter } = turn
-      const entered: ModelEntry = { kind: 'set', exercise, lifter, reps, enteredAfterSeconds }
-      return { step, answer: 'entered', workouts: { ...workouts, entries: [...entries, entered] } }
+      const entered: ModelEntry = {
+        kind: 'set',
+        exercise,
+        lifter,
+        reps,
+        enteredAfterSeconds,
+        tookSeconds: tookSecondsOf(workouts.setStartedAt, now),
+        wearer: wearerOf(workouts, lifter),
+      }
+      return {
+        step,
+        answer: 'entered',
+        workouts: { ...workouts, entries: [...entries, entered], setStartedAt: null },
+      }
     }
     case 'sit-out': {
       const lifter = press.lifterSeed % session.lifters.length
@@ -248,7 +337,12 @@ const playPress = (
       }
       const { exercise } = turn
       const satOut: ModelEntry = { kind: 'sit-out', exercise, lifter, enteredAfterSeconds }
-      return { step, answer: 'sat-out', workouts: { ...workouts, entries: [...entries, satOut] } }
+      const setStartedAt = lifter === turn.lifter ? null : workouts.setStartedAt
+      return {
+        step,
+        answer: 'sat-out',
+        workouts: { ...workouts, entries: [...entries, satOut], setStartedAt },
+      }
     }
     case 'take-back':
       return entries.length === 0
@@ -289,6 +383,26 @@ const playPress = (
         workouts: { ...workouts, entries: entries.with(index, { ...entry, reps }) },
       }
     }
+    case 'start-set': {
+      const step = `start-set ${now}`
+      return turn === null || workouts.setStartedAt !== null
+        ? { step, answer: 'refused', workouts }
+        : { step, answer: 'set-started', workouts: { ...workouts, setStartedAt: now } }
+    }
+    case 'cancel-set-start':
+      return {
+        step: 'cancel-set-start',
+        answer: workouts.setStartedAt === null ? 'refused' : 'cancelled',
+        workouts: { ...workouts, setStartedAt: null },
+      }
+    case 'change-wearer': {
+      const wearer = press.lifterSeed % session.lifters.length
+      return {
+        step: `change-wearer ${wearer} ${now}`,
+        answer: 'changed',
+        workouts: { ...workouts, wearer },
+      }
+    }
     case 'choose':
       break
   }
@@ -307,7 +421,7 @@ const play = (session: Session.Type, presses: ReadonlyArray<Press>): ReadonlyArr
   let workouts = NOTHING_ENTERED
   let now = STARTED_AT
   for (const press of presses) {
-    if (press.kind === 'enter' || press.kind === 'sit-out') {
+    if (press.kind === 'enter' || press.kind === 'sit-out' || press.kind === 'start-set') {
       // A clock set back may land a little before the start.
       now = Math.max(STARTED_AT - 10, now + press.secondsLater)
     }
@@ -335,6 +449,7 @@ export {
   play,
   pressesArbitrary,
   pressesWithNoChoiceArbitrary,
+  pressesWithSetsStartedArbitrary,
   setNumberOf,
   STARTED_AT,
   takeBackStep,

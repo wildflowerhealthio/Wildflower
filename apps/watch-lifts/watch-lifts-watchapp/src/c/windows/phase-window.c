@@ -1,25 +1,20 @@
 #include <pebble.h>
 
 #include "phase-window.h"
-#include "exercise-window.h"
-#include "finish-window.h"
 #include "finished-window.h"
-#include "session-window.h"
+#include "no-session-window.h"
+#include "timeline-window.h"
 #include "../finished-workout-sender.h"
 #include "../state.h"
 
 void phase_window_show(void) {
   window_stack_pop_all(false);
-  if (!s_has_session || s_workouts.phase == WorkoutsNotStarted) {
-    session_window_push();
+  if (!s_has_session) {
+    no_session_window_push();
   } else if (s_workouts.phase == WorkoutsFinished) {
     finished_window_push();
   } else {
-    exercise_window_push();
-    Turn turn;
-    if (!workouts_turn(&s_session, &s_workouts, &turn)) {
-      finish_window_push();
-    }
+    timeline_window_push();
   }
 }
 

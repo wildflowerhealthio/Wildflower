@@ -29,6 +29,8 @@ beforeAll(() => {
       join(packageDir, 'src/c/state.c'),
       join(packageDir, 'src/c/rest-vibration.c'),
       join(packageDir, 'src/c/rest.c'),
+      join(packageDir, 'src/c/timeline.c'),
+      join(packageDir, 'src/c/timeline-view.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/session-wire.c'),
@@ -58,6 +60,8 @@ const PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER = 5
 const PERSIST_KEY_REST_WAKEUP = 6
 /** state.c's key for the id of the session the lifter refused for the workouts under way. */
 const PERSIST_KEY_REFUSED_SESSION_ID = 7
+/** state.c's key for the name of the lifter last said to have the watch on, which outlives its session. */
+const PERSIST_KEY_LAST_WEARER_NAME = 8
 /** The key an earlier build kept its table of weights under, as 40 bytes. */
 const PERSIST_KEY_OF_EARLIER_WEIGHTS = 1
 const EARLIER_WEIGHTS_BYTES = 40
@@ -271,7 +275,7 @@ describe('the workouts', () => {
       String(PERSIST_KEY_SESSION),
       expect.stringMatching(/^not-started 0 /),
       'started',
-      `${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} ${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${PERSIST_KEY_WORKOUTS_PROGRESS}`,
+      `${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} ${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${PERSIST_KEY_WORKOUTS_PROGRESS} ${PERSIST_KEY_LAST_WEARER_NAME}`,
       '0 0 0',
     ])
   })
@@ -427,6 +431,124 @@ describe('the workouts', () => {
     ])
   })
 
+  it("should persist a set's start and its end in the progress, the entry before the end, and nothing for a start refused", () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(0),
+      'changed',
+      `start-set ${STARTED_AT + 20}`,
+      'changed',
+      `start-set ${STARTED_AT + 25}`,
+      'changed',
+      'cancel-set-start',
+      'changed',
+      `confirm-cancel ${STARTED_AT + 33}`,
+      'changed',
+      `confirm-cancel ${STARTED_AT + 36}`,
+      'changed',
+      `start-set ${STARTED_AT + 40}`,
+      'changed',
+      `enter 5 ${STARTED_AT + 60}`,
+      'changed',
+      `start-set ${STARTED_AT + 70}`,
+      'changed',
+      `sit-out 1 ${STARTED_AT + 80}`,
+      'changed',
+    ])
+
+    const progress = String(PERSIST_KEY_WORKOUTS_PROGRESS)
+    expect(results.slice(3)).toEqual([
+      'set-started',
+      progress,
+      'refused',
+      '',
+      'cancelled',
+      '',
+      'confirmed',
+      progress,
+      'confirmed',
+      '',
+      'set-started',
+      progress,
+      'entered',
+      `${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} ${progress}`,
+      'set-started',
+      progress,
+      'sat-out',
+      `${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${progress} ${PERSIST_KEY_REST_WAKEUP}`,
+    ])
+  })
+
+  it('should keep a set under way across a restart, its time running on', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(0),
+      `start-set ${STARTED_AT + 20}`,
+      'restart',
+      'started-set',
+      `enter 5 ${STARTED_AT + 80}`,
+      'workouts',
+    ])
+
+    expect(results[4]).toBe(`0 0 0 ${STARTED_AT + 20}`)
+    // One set, the watch on its lifter: entered at 80, 5 reps, took 60.
+    expect(results[6]).toMatch(/ \| 2 1 0 0 0 1 0 80 0 5 60 0 /)
+  })
+
+  // Holding Back leaves the app, and its press is taken as a cancel first.
+  it('should have a set under way again after a restart when its cancel was not confirmed, and not once it was', () => {
+    const cancelled = [
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(0),
+      `start-set ${STARTED_AT + 20}`,
+      'cancel-set-start',
+      'started-set',
+    ]
+
+    const unconfirmed = runScenario([...cancelled, 'restart', 'started-set'])
+    const confirmed = runScenario([
+      ...cancelled,
+      `confirm-cancel ${STARTED_AT + 33}`,
+      'restart',
+      'started-set',
+    ])
+
+    expect([unconfirmed[4], unconfirmed.at(-1), confirmed.at(-1)]).toEqual([
+      'none',
+      `0 0 0 ${STARTED_AT + 20}`,
+      'none',
+    ])
+  })
+
+  // The entry is written before the end of the start: a restart between the
+  // two finds the start still there.
+  it('should have no set under way when the entry that ended it was persisted and the end was not', () => {
+    const underWay = [
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(0),
+      `start-set ${STARTED_AT + 20}`,
+    ]
+    const [progressUnderWay = ''] = runScenario([
+      ...underWay,
+      `persisted ${PERSIST_KEY_WORKOUTS_PROGRESS}`,
+    ]).slice(-1)
+
+    const results = runScenario([
+      ...underWay,
+      `enter 5 ${STARTED_AT + 60}`,
+      `persist-bytes ${PERSIST_KEY_WORKOUTS_PROGRESS} ${progressUnderWay}`,
+      'workouts',
+      'restart',
+      'started-set',
+      'turn',
+      'workouts',
+      `start-set ${STARTED_AT + 90}`,
+    ])
+
+    const workouts = results[5]
+    expect(results.slice(7)).toEqual(['none', '0 1 0', workouts, 'set-started'])
+  })
+
   it('should show the same turn and workouts after a restart, and when the session arrives again', () => {
     fc.assert(
       fc.property(sessionPartEnteredArbitrary, ({ session, enteredSets }) => {
@@ -513,7 +635,7 @@ describe('the workouts', () => {
       expect.stringMatching(/^not-started 0 /),
       'none',
       'none',
-      String(PERSIST_KEY_SESSION),
+      `${PERSIST_KEY_SESSION} ${PERSIST_KEY_LAST_WEARER_NAME}`,
       held(OTHER_SESSION),
       expect.stringMatching(/^not-started 0 /),
     ])
@@ -570,7 +692,7 @@ describe('the workouts', () => {
       'refused',
       'asks',
       'taken',
-      String(PERSIST_KEY_SESSION),
+      `${PERSIST_KEY_SESSION} ${PERSIST_KEY_LAST_WEARER_NAME}`,
       'started',
       'entered',
       'asks',
@@ -699,7 +821,7 @@ describe('the workouts', () => {
       'discarded',
       'none',
       expect.stringMatching(/^not-started 0/),
-      '',
+      String(PERSIST_KEY_LAST_WEARER_NAME),
     ])
   })
 
@@ -721,7 +843,7 @@ describe('the workouts', () => {
       'finished',
       held(OTHER_SESSION),
       expect.stringMatching(/^not-started 0 /),
-      String(PERSIST_KEY_SESSION),
+      `${PERSIST_KEY_SESSION} ${PERSIST_KEY_LAST_WEARER_NAME}`,
     ])
   })
 
@@ -742,7 +864,7 @@ describe('the workouts', () => {
     expect(results.slice(3)).toEqual([
       'finished',
       expect.stringMatching(/^not-started 0 /),
-      String(PERSIST_KEY_SESSION),
+      `${PERSIST_KEY_SESSION} ${PERSIST_KEY_LAST_WEARER_NAME}`,
       held(SESSION),
       expect.stringMatching(/^not-started 0 /),
       'started',
@@ -775,9 +897,9 @@ describe('the workouts', () => {
   })
 
   it.each([
-    ['the progress', PERSIST_KEY_WORKOUTS_PROGRESS, 17],
-    ["the first lifter's workout", PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER, 168],
-    ["the second lifter's workout", PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER, 168],
+    ['the progress', PERSIST_KEY_WORKOUTS_PROGRESS, 26],
+    ["the first lifter's workout", PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER, 229],
+    ["the second lifter's workout", PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER, 229],
   ])('should hold workouts not started when %s persisted is not one', (_, key, size) => {
     const results = runScenario([
       `arrive ${wireText(SESSION)}`,
@@ -793,6 +915,47 @@ describe('the workouts', () => {
       held(SESSION),
       expect.stringMatching(/^not-started 0 /),
       'none',
+    ])
+  })
+})
+
+describe('state_wearer_to_offer', () => {
+  const asSession = (id: string, names: ReadonlyArray<string>): Session.Type => ({
+    ...SESSION,
+    id,
+    lifters: names.map((name) => ({ name })),
+  })
+
+  it('should be the first lifter until somebody has said, then the one last said, by name, whatever the session', () => {
+    const swapped = asSession('00000000000000aa', ['Chloe', 'Ruth'])
+    const strangers = asSession('00000000000000bb', ['Zoë', 'Ada'])
+
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      'wearer-to-offer',
+      `start ${STARTED_AT}`,
+      'wearer-to-offer',
+      `change-wearer 1 ${STARTED_AT + 60}`,
+      'wearer-to-offer',
+      'finish',
+      'restart',
+      'wearer-to-offer',
+      `arrive ${wireText(swapped)}`,
+      'wearer-to-offer',
+      `arrive ${wireText(strangers)}`,
+      'wearer-to-offer',
+      `arrive ${wireText(SESSION)}`,
+      'wearer-to-offer',
+    ])
+
+    expect(results.filter((result) => /^\d$/.test(result))).toEqual([
+      '0',
+      '0',
+      '1',
+      '1',
+      '0',
+      '0',
+      '1',
     ])
   })
 })
@@ -977,6 +1140,33 @@ describe('the rest vibration', () => {
     ])
   })
 
+  it('should leave no vibration scheduled while a set is under way, stay quiet if started by a wakeup then, and schedule it again once cancelled', () => {
+    const results = runScenario([
+      ...untilSecondTurnOfFirstLifter,
+      `start-set ${SECOND_SET_AT + 10}`,
+      'rest-vibration',
+      `persisted ${PERSIST_KEY_REST_WAKEUP}`,
+      'restart',
+      `launch wakeup ${FIRST_LIFTER_RESTED_AT}`,
+      'rest-vibration',
+      'cancel-set-start',
+      `confirm-cancel ${SECOND_SET_AT + 20}`,
+      'rest-vibration',
+    ])
+
+    expect(results.slice(4)).toEqual([
+      'set-started',
+      'none',
+      'nothing',
+      held(SESSION),
+      'quiet',
+      'none',
+      'cancelled',
+      'confirmed',
+      timerAndWakeup(SECOND_SET_AT + 20, FIRST_LIFTER_RESTED_AT),
+    ])
+  })
+
   it('should vibrate once when the timer fires while the app is open', () => {
     const results = runScenario([...untilSecondTurnOfFirstLifter, 'fire-timer', 'rest-vibration'])
 
@@ -1144,18 +1334,17 @@ describe('finished workouts and the phone', () => {
   ])(
     'should show the same workouts after an update from a build that persisted an earlier version of the progress, %s',
     (_, stepsBeforeUpdate, phase, enteringAfter) => {
-      const [versionOne = 0, sizeOfOne = 0, versionTwo = 0, sizeOfTwo = 0] =
+      const versionsAndSizes =
         runScenario(['earlier-progress-versions'])[0]?.split(' ').map(Number) ?? []
+      expect(versionsAndSizes).toHaveLength(6)
       const steps = [`arrive ${wireText(SESSION)}`, ...startAndEnter(3), ...stepsBeforeUpdate]
       const [progress = ''] = runScenario([
         ...steps,
         `persisted ${PERSIST_KEY_WORKOUTS_PROGRESS}`,
       ]).slice(-1)
 
-      for (const [version, size] of [
-        [versionOne, sizeOfOne],
-        [versionTwo, sizeOfTwo],
-      ]) {
+      for (const index of [0, 2, 4]) {
+        const [version, size] = versionsAndSizes.slice(index)
         const earlierProgress = [version, ...progress.split(' ').slice(1, size)].join(' ')
         const results = runScenario([
           ...steps,
@@ -1284,7 +1473,7 @@ describe('finished workouts and the phone', () => {
     expect(results.slice(7)).toEqual([
       'discarded',
       'none',
-      '',
+      String(PERSIST_KEY_LAST_WEARER_NAME),
       'started',
       expect.stringMatching(/^not-started 0/),
       'none',
