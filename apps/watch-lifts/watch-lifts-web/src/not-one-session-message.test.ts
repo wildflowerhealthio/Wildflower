@@ -42,7 +42,7 @@ describe('notOneSessionMessage', () => {
     [
       'more exercises than the watch holds',
       { kind: 'NoExerciseOrTooMany', exerciseIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] },
-      "Together these workouts have 7 exercises, and the watch holds 6. Untick one lifter to send the other's workout alone.",
+      "Together these workouts have 7 exercises, and the watch holds 6. To send one lifter's workout alone, choose only that lifter.",
     ],
     [
       'loads in two units',
@@ -51,7 +51,7 @@ describe('notOneSessionMessage', () => {
         barUnit: 'kg',
         loads: [{ lifterName: 'Ruth', exerciseId: 'squat', load: pounds(60) }],
       },
-      "The watch takes one unit for the bar, and these loads are not all in kilograms: Ruth's Squat (60 lb). Untick one lifter to send the other's workout alone. Or change the unit of the weights in Strength.",
+      "The watch takes one unit for the bar, and these loads are not all in kilograms: Ruth's Squat (60 lb). To send one lifter's workout alone, choose only that lifter. Or change the unit of the weights in Strength.",
     ],
     [
       'a load not in halves',

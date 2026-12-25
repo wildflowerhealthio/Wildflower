@@ -112,7 +112,7 @@ describe('App', { timeout: 30_000 }, () => {
     // Assert
     expect(await screen.findByRole('heading', { level: 1, name: 'WatchLifts' })).toBeDefined()
     expect(
-      await screen.findByRole('heading', { name: 'Ada Lovelace: day A' }, { timeout: 10_000 })
+      await screen.findByRole('heading', { name: 'Next workout: day A' }, { timeout: 10_000 })
     ).toBeDefined()
     expect(
       liftersOn.server.requests.every(

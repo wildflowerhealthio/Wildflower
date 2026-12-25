@@ -2,12 +2,15 @@ import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine } from '@wildflowerhealthio/smart-app-react'
 import { FinishedWorkout, PhoneSettings } from '@wildflowerhealthio/watch-lifts-core-js'
+import { Array as Arr } from 'effect'
 import { useState, type JSX } from 'react'
 
 import type { ChosenLiftersStore } from './chosen-lifters-store.ts'
 import { LifterChoice } from './lifter-choice.tsx'
+import { PageAction } from './page-action.tsx'
 import { useWaitingWorkoutWrites } from './use-waiting-workout-writes.ts'
 import { WaitingWorkoutArticle } from './waiting-workout-article.tsx'
+import { isOnRecord } from './write-waiting-workouts.ts'
 import styles from './signed-in-session.module.css'
 
 /** Props for {@link SignedInSession}. */
@@ -32,6 +35,13 @@ interface SignedInSessionProps {
  * from the hand-back alone, with a session or, by "Done", without one. A page
  * closed without either leaves the workouts waiting there, and the next visit
  * finds them on the record and says so.
+ *
+ * A workout that is not saved comes before any that is, so the screen the page
+ * opens on shows it. The page's main button is the one that finishes with
+ * these workouts, while there is one: "Try saving again" while any failed,
+ * else "Done", since a workout just saved is followed by going home and not by
+ * the next one. Otherwise it is the send. When a write broke without an
+ * outcome neither is: whether its workout is saved is not known.
  */
 const SignedInSession = ({
   waitingWorkouts: { waiting, undecodable },
@@ -43,20 +53,19 @@ const SignedInSession = ({
   const [removed, setRemoved] = useState<ReadonlyArray<FinishedWorkout.Id>>([])
   const isRemoved = (id: FinishedWorkout.Id): boolean =>
     removed.some((removedId) => FinishedWorkout.hasId(removedId, id))
-  const onRecord = writes
-    .filter(
-      ({ workoutWrite }) =>
-        workoutWrite._tag === 'Written' || workoutWrite._tag === 'AlreadyWritten'
-    )
-    .map(({ waiting: { finishedWorkout } }) => finishedWorkout)
+  const [unsavedWrites, savedWrites] = Arr.partition(writes, ({ workoutWrite }) =>
+    isOnRecord(workoutWrite)
+  )
+  const onRecord = savedWrites.map(({ waiting: { finishedWorkout } }) => finishedWorkout)
   // Only a refused workout can be removed: a retry may since have found it
   // failed instead, and it is then still to be written.
-  const refusedAndRemoved = writes
+  const refusedAndRemoved = unsavedWrites
     .filter(({ workoutWrite }) => workoutWrite._tag === 'Refused')
     .map(({ waiting: { finishedWorkout } }) => finishedWorkout)
     .filter(isRemoved)
   const doneWith = [...onRecord, ...refusedAndRemoved]
-  const hasFailed = writes.some(({ workoutWrite }) => workoutWrite._tag === 'Failed')
+  const canHandBackNow = doneWith.length > 0
+  const hasFailed = unsavedWrites.some(({ workoutWrite }) => workoutWrite._tag === 'Failed')
 
   return (
     <>
@@ -69,7 +78,7 @@ const SignedInSession = ({
           {error !== null && <ErrorBanner error={error} />}
           {isWriting && <LoadingLine subject="finished workouts" />}
           {!isWriting &&
-            writes.map((waitingWorkoutWrite) => {
+            [...unsavedWrites, ...savedWrites].map((waitingWorkoutWrite) => {
               const id = FinishedWorkout.idOf(waitingWorkoutWrite.waiting.finishedWorkout)
               return (
                 <WaitingWorkoutArticle
@@ -91,36 +100,29 @@ const SignedInSession = ({
               Until it is saved, the session offered below may be the workout already done.
             </p>
           )}
-          {!isWriting && (
-            <div className={styles['signed-in-session__actions']}>
-              {hasFailed && (
-                <button type="button" className="button-2" onClick={retry}>
-                  Try saving again
-                </button>
-              )}
-              {doneWith.length > 0 && (
-                <button
-                  type="button"
-                  className="button-2"
-                  onClick={() => {
-                    navigate(
-                      ReturnTarget.handoffUrl(
-                        returnTarget,
-                        PhoneSettings.toWrittenResponse(doneWith)
-                      )
-                    )
-                  }}
-                >
-                  Done
-                </button>
-              )}
-            </div>
+          {!isWriting && hasFailed && (
+            <PageAction isMain onClick={retry}>
+              Try saving again
+            </PageAction>
+          )}
+          {!isWriting && canHandBackNow && (
+            <PageAction
+              isMain={!hasFailed && error === null}
+              onClick={() => {
+                navigate(
+                  ReturnTarget.handoffUrl(returnTarget, PhoneSettings.toWrittenResponse(doneWith))
+                )
+              }}
+            >
+              Done
+            </PageAction>
           )}
         </section>
       )}
       {!isWriting && (
         <LifterChoice
           chosenLifters={chosenLifters}
+          isSendMain={!hasFailed && !canHandBackNow && error === null}
           sendSession={(session) => {
             navigate(
               ReturnTarget.handoffUrl(

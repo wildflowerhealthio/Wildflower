@@ -77,6 +77,8 @@ interface LiftersServer {
   readonly answerWritesBy: (writeAnswer: WriteAnswer) => void
   /** Fail every search of `patientId`'s lifting requests from now on. */
   readonly failTrainingOf: (patientId: string) => void
+  /** Answer the read of `reference`, `Patient/<id>` or `Procedure/<id>`, with `answer` from now on. */
+  readonly answerReadOf: (reference: string, answer: StubAnswer) => void
 }
 
 /** The query parameter the stub server pages its patient list by. */
@@ -94,6 +96,7 @@ const liftersServer = ({
 }: { readonly patientPageSize?: number } = {}): LiftersServer => {
   const stored: unknown[] = []
   const failingPatientIds = new Set<string>()
+  const answersByReference = new Map<string, StubAnswer>()
   const submittedBundleTypes: string[] = []
   let writeAnswer: WriteAnswer = 'storing'
   const store = (resource: unknown): void => {
@@ -126,6 +129,8 @@ const liftersServer = ({
       const { pathname, searchParams } = new URL(request.url)
       const [lastSegment = '', segmentBefore] = pathname.split('/').toReversed()
       if (segmentBefore === 'Patient' || segmentBefore === 'Procedure') {
+        const answer = answersByReference.get(`${segmentBefore}/${lastSegment}`)
+        if (answer !== undefined) return answer(request)
         const found = stored.find((resource) => {
           const fields = fieldsOf(resource)
           return fields.resourceType === segmentBefore && fields.id === lastSegment
@@ -179,6 +184,9 @@ const liftersServer = ({
     },
     failTrainingOf: (patientId) => {
       failingPatientIds.add(patientId)
+    },
+    answerReadOf: (reference, answer) => {
+      answersByReference.set(reference, answer)
     },
   }
 }
