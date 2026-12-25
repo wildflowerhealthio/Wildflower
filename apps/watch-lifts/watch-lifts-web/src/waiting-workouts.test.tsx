@@ -292,6 +292,34 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     expect(keptAfter(navigate, waiting).waiting).toStrictEqual([])
   })
 
+  it.each([
+    { whose: 'the only one', lifterIndexes: [1], buttonNames: ['Send to watch'] },
+    { whose: 'one of two', lifterIndexes: [0, 1], buttonNames: ['Done', 'Send to watch'] },
+  ])(
+    'should leave no button the main one when the write of $whose broke',
+    async ({ lifterIndexes, buttonNames }) => {
+      // Arrange
+      const liftersOn = serverWithBoth()
+      liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-1`, () => {
+        throw new Error('The write broke.')
+      })
+
+      // Act
+      mountSessionPage(liftersOn, {
+        waiting: lifterIndexes.map(finishedBy),
+        chosenLifters: chosenLiftersStarting(['ada']),
+      })
+
+      // Assert
+      expect(await screen.findByText('The write broke.', undefined, SETTLED)).toBeDefined()
+      await screen.findByRole('button', { name: 'Send to watch' }, SETTLED)
+      expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toStrictEqual(
+        buttonNames
+      )
+      expect(mainButtons()).toStrictEqual([])
+    }
+  )
+
   it('should show one not saved in full, above one that is', async () => {
     // Arrange — Grace's record has moved past the workout, Ada's has not
     const liftersOn = liftersServer()

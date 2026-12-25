@@ -1,5 +1,6 @@
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { answerStatus } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import { Load } from '@wildflowerhealthio/strength-core'
 import { made } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Session } from '@wildflowerhealthio/watch-lifts-core-js'
@@ -309,7 +310,7 @@ describe('SessionPage', { timeout: PAGE_TIMEOUT_MILLIS }, () => {
     expect(chosenLifters.remembered).toStrictEqual([['mary']])
   })
 
-  it('should say a remembered lifter this server does not have was left out, and not head the session as if one were chosen', async () => {
+  it('should say a remembered lifter this server does not have was left out, and name whose session the other one is', async () => {
     // Arrange
     const user = userEvent.setup()
     const liftersOn = liftersServer()
@@ -328,7 +329,10 @@ describe('SessionPage', { timeout: PAGE_TIMEOUT_MILLIS }, () => {
         READ
       )
     ).toBeDefined()
-    expect((await sessionRows('Next workout: day A'))[0]).toBe('Exercise | Ada')
+    expect(await sessionRows('Ada Lovelace: day A')).toHaveLength(4)
+    expect(
+      screen.getByRole('button', { name: "Send Ada Lovelace's workout only" }).classList
+    ).not.toContain('filled')
 
     // Assert — the list is open to choose someone in their place
     expect(isPeopleListOpen()).toBe(true)
@@ -339,6 +343,46 @@ describe('SessionPage', { timeout: PAGE_TIMEOUT_MILLIS }, () => {
     // Assert
     expect(chosenLifters.remembered).toStrictEqual([['ada', 'grace']])
     expect(isPeopleListOpen()).toBe(true)
+    expect(
+      (await screen.findByRole('button', { name: 'Send to watch' }, READ)).classList
+    ).toContain('filled')
+  })
+
+  it('should open the list when a remembered lifter could not be read, and name whose session the other one is', async () => {
+    // Arrange — Grace on the second page of patients, so read by id
+    const liftersOn = liftersServer({ patientPageSize: 1 })
+    seedStartedLifter(liftersOn, ADA)
+    seedStartedLifter(liftersOn, GRACE)
+    liftersOn.answerReadOf('Patient/grace', answerStatus(500))
+
+    // Act
+    mountSessionPage(liftersOn, { chosenLifters: chosenLiftersStarting(['ada', 'grace']) })
+
+    // Assert
+    expect(
+      await screen.findByText(/^Could not load a lifter chosen last time: /, {}, READ)
+    ).toBeDefined()
+    expect(isPeopleListOpen()).toBe(true)
+    expect(await sessionRows('Ada Lovelace: day A')).toHaveLength(4)
+    expect(
+      screen.getByRole('button', { name: "Send Ada Lovelace's workout only" }).classList
+    ).not.toContain('filled')
+  })
+
+  it('should tell a lifter from another of the same name by birth date', async () => {
+    // Arrange
+    const liftersOn = liftersServer()
+    seedStartedLifter(liftersOn, { ...ADA, birthDate: '1815-12-10' })
+    seedStartedLifter(liftersOn, { ...ADA, patientId: 'other-ada', birthDate: '1990-01-02' })
+    seedStartedLifter(liftersOn, { ...GRACE, birthDate: '1906-12-09' })
+
+    // Act
+    mountSessionPage(liftersOn, { chosenLifters: chosenLiftersStarting(['ada', 'grace']) })
+
+    // Assert
+    expect(
+      await whoIsLifting('Lifting: Ada Lovelace (born 1815-12-10) and Grace Hopper')
+    ).toBeDefined()
   })
 
   it('should say which exercise has no current weight, and offer no send for that lifter', async () => {
@@ -488,6 +532,6 @@ describe('SessionPage', { timeout: PAGE_TIMEOUT_MILLIS }, () => {
 
     // Assert
     expect(screen.getByText(/not the Pebble app/)).toBeDefined()
-    expect(isPeopleListOpen()).toBe(false)
+    expect(screen.queryByRole('group')).toBeNull()
   })
 })
