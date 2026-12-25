@@ -1,0 +1,137 @@
+#include <pebble.h>
+
+#include "finished-window.h"
+#include "../state.h"
+#include "../ui-constants.h"
+#include "../views/stats-bar-layer.h"
+#include "../views/text-line.h"
+#include "../views/title-layer.h"
+#include "../workouts-text.h"
+
+#define LIFTER_LINE_HEIGHT 19
+
+// Kept as the window's user data, since window handlers receive only the
+// Window.
+typedef struct FinishedWindow {
+  TitleLayer *title_layer;
+  Layer *workouts_layer;
+  StatsBarLayer *stats_bar_layer;
+} FinishedWindow;
+
+// A time of day as the watch's clock is set to show it: "17:02", "5:02".
+#define TIME_OF_DAY_SIZE sizeof("12:34")
+static void prv_format_time_of_day(char text[TIME_OF_DAY_SIZE], uint32_t at) {
+  time_t time_at = (time_t)at;
+  char padded[TIME_OF_DAY_SIZE];
+  strftime(padded, sizeof(padded), clock_is_24h_style() ? "%H:%M" : "%I:%M", localtime(&time_at));
+  // A 12-hour clock's hour has no leading zero.
+  bool has_leading_zero = !clock_is_24h_style() && padded[0] == '0';
+  snprintf(text, TIME_OF_DAY_SIZE, "%s", has_leading_zero ? &padded[1] : padded);
+}
+
+static void prv_update_workouts_layer(Layer *layer, GContext *ctx) {
+  GRect bounds = layer_get_bounds(layer);
+  GRect line = GRect(side_margin, 6, bounds.size.w - 2 * side_margin, 0);
+
+  char started_at[TIME_OF_DAY_SIZE];
+  prv_format_time_of_day(started_at, s_workouts.started_at);
+  char ended_at[TIME_OF_DAY_SIZE];
+  prv_format_time_of_day(ended_at, workouts_ended_at(&s_workouts));
+  char started_to_ended[2 * TIME_OF_DAY_SIZE + sizeof(" to ")];
+  snprintf(started_to_ended, sizeof(started_to_ended), "%s to %s", started_at, ended_at);
+  text_line_draw(
+    ctx,
+    started_to_ended,
+    FONT_KEY_GOTHIC_24_BOLD,
+    line,
+    GTextAlignmentLeft,
+    GColorBlack
+  );
+
+  line.origin.y += 30;
+  for (uint8_t lifter = 0; lifter < s_session.lifter_count; lifter++) {
+    char entered_set_count[WORKOUTS_TEXT_ENTERED_SET_COUNT_SIZE];
+    workouts_text_format_entered_set_count(
+      entered_set_count,
+      workouts_entered_set_count(&s_workouts, lifter)
+    );
+    GRect name_line = line;
+    name_line.size.w -= text_line_width(entered_set_count, FONT_KEY_GOTHIC_18_BOLD) + side_margin;
+    text_line_draw(
+      ctx,
+      s_session.lifter_names[lifter],
+      FONT_KEY_GOTHIC_18,
+      name_line,
+      GTextAlignmentLeft,
+      QUIET_TEXT_COLOR
+    );
+    text_line_draw(
+      ctx,
+      entered_set_count,
+      FONT_KEY_GOTHIC_18_BOLD,
+      line,
+      GTextAlignmentRight,
+      GColorBlack
+    );
+    line.origin.y += LIFTER_LINE_HEIGHT;
+  }
+
+  int words_top = line.origin.y + 1;
+  graphics_context_set_text_color(ctx, GColorBlack);
+  graphics_draw_text(
+    ctx,
+    "Kept on this watch until the phone sends a new session.",
+    fonts_get_system_font(FONT_KEY_GOTHIC_18),
+    GRect(side_margin, words_top, bounds.size.w - 2 * side_margin, bounds.size.h - words_top),
+    GTextOverflowModeWordWrap,
+    GTextAlignmentLeft,
+    NULL
+  );
+}
+
+static void prv_window_load(Window *window) {
+  FinishedWindow *finished_window = window_get_user_data(window);
+  Layer *root_layer = window_get_root_layer(window);
+  GRect bounds = layer_get_bounds(root_layer);
+
+  finished_window->title_layer =
+    title_layer_create(GRect(0, 0, bounds.size.w, title_bar_height), "Workout finished");
+  layer_add_child(root_layer, title_layer_get_layer(finished_window->title_layer));
+
+  finished_window->workouts_layer = layer_create(
+    GRect(0, title_bar_height, bounds.size.w, bounds.size.h - (title_bar_height + stats_bar_height))
+  );
+  layer_set_update_proc(finished_window->workouts_layer, prv_update_workouts_layer);
+  layer_add_child(root_layer, finished_window->workouts_layer);
+
+  finished_window->stats_bar_layer = stats_bar_layer_create(
+    GRect(0, bounds.size.h - stats_bar_height, bounds.size.w, stats_bar_height)
+  );
+  layer_add_child(root_layer, stats_bar_layer_get_layer(finished_window->stats_bar_layer));
+}
+
+static void prv_window_unload(Window *window) {
+  FinishedWindow *finished_window = window_get_user_data(window);
+  stats_bar_layer_destroy(finished_window->stats_bar_layer);
+  layer_destroy(finished_window->workouts_layer);
+  title_layer_destroy(finished_window->title_layer);
+  free(finished_window);
+  window_destroy(window);
+}
+
+Window *finished_window_push(void) {
+  FinishedWindow *finished_window = malloc(sizeof(FinishedWindow));
+  // The layers are created when the window loads.
+  *finished_window = (FinishedWindow){ 0 };
+  Window *window = window_create();
+  window_set_user_data(window, finished_window);
+  window_set_window_handlers(
+    window,
+    (WindowHandlers){
+      .load = prv_window_load,
+      .unload = prv_window_unload,
+    }
+  );
+  window_stack_push(window, true);
+  return window;
+}

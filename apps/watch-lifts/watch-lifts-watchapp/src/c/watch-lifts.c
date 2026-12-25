@@ -3,11 +3,12 @@
 #include "session-wire.h"
 #include "state.h"
 #include "views/stats-bar-layer.h"
-#include "windows/session-window.h"
+#include "windows/new-session-window.h"
+#include "windows/phase-window.h"
 
 // PebbleKit JS sends the session when the settings page saves and whenever
 // the app starts: the Session key, laid out in session-wire.h. A message that
-// doesn't decode changes nothing. context is the session window.
+// doesn't decode changes nothing.
 static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
   Tuple *session_tuple = dict_find(iterator, MESSAGE_KEY_Session);
   if (session_tuple == NULL || session_tuple->type != TUPLE_BYTE_ARRAY) {
@@ -19,8 +20,18 @@ static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Session message doesn't decode; ignoring it");
     return;
   }
-  if (state_session_arrived(&session) == SessionTaken) {
-    session_window_reload(context);
+  // Workouts that have timed out are finished, not under way, when it comes
+  // to what the session does.
+  phase_window_show_if_timed_out();
+  switch (state_session_arrived(&session)) {
+    case SessionTaken:
+      phase_window_show();
+      break;
+    case SessionAlreadyHeld:
+      break;
+    case SessionWaitsOnWorkoutsUnderway:
+      new_session_window_show(&session);
+      break;
   }
 }
 
@@ -62,9 +73,9 @@ static void prv_unsubscribe_minute_ticks(void) {
 
 int main(void) {
   state_load();
-  Window *session_window = session_window_push();
+  state_finish_timed_out_workouts((uint32_t)time(NULL));
+  phase_window_show();
 
-  app_message_set_context(session_window);
   app_message_register_inbox_received(prv_inbox_received);
   app_message_register_inbox_dropped(prv_inbox_dropped);
   // The inbox fits the session (SESSION_WIRE_INBOX_SIZE); the watch sends the
