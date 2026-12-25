@@ -1,73 +1,114 @@
 import {
   ExerciseRequest,
-  ExerciseSetObservation,
+  PlannedWorkout,
   SubmittedWorkout,
 } from '@wildflowerhealthio/strength-core'
-import { Array as Arr, Option, Record as EffectRecord } from 'effect'
+import { Array as Arr, Equivalence, Option, pipe, Record as EffectRecord } from 'effect'
 
-import type { EnteredSetReps } from '../planned-workout/entered-set-reps.ts'
+/**
+ * One set of an exercise as the correction has it: the reps now entered, and
+ * beside them its span as the record held it when the exercise was seeded.
+ */
+interface CorrectionSet {
+  /** `None` for a set not done. */
+  readonly reps: Option.Option<number>
+  /**
+   * The recorded set's own; `None` when the record holds none of it, or the
+   * set is one the correction adds. It stays while the set is marked not done,
+   * so entering its reps again puts the same set back.
+   */
+  readonly span: PlannedWorkout.PerformedSet['span']
+}
 
-/** The sets of each exercise of a workout, by exercise id. */
-type SetRepsByExerciseId = EffectRecord.ReadonlyRecord<string, EnteredSetReps>
+/** The sets of each exercise of a workout, by exercise id, in set order. */
+type CorrectionSetsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly CorrectionSet[]>
 
 /**
  * What the lifter has entered of a correction so far, beside the recorded
  * sets it was entered over.
  */
 interface CorrectionEntry {
-  /** The reps now entered for each set of each exercise. */
-  readonly enteredSetRepsByExerciseId: SetRepsByExerciseId
+  /** The sets as now entered at each exercise. */
+  readonly enteredSetsByExerciseId: CorrectionSetsByExerciseId
   /** The sets the record held when each exercise was last seeded from it. */
-  readonly recordedSetRepsByExerciseId: SetRepsByExerciseId
+  readonly recordedSetsByExerciseId: CorrectionSetsByExerciseId
   /** A later read found sets recorded that are neither those seeded from nor those entered: changed elsewhere. */
   readonly recordedChangedElsewhere: boolean
 }
 
-const sameSetReps = Arr.getEquivalence(
-  Option.getEquivalence<number>((left, right) => left === right)
+/** The set as `SubmittedWorkout.correct` takes it; `None` for one not done. */
+const performedSetOf = ({
+  reps,
+  span,
+}: CorrectionSet): Option.Option<PlannedWorkout.PerformedSet> =>
+  Option.map(reps, (setReps) => ({ reps: setReps, span }))
+
+/** The sets done, in order, as `SubmittedWorkout.correct` takes them. */
+const performedSetsOf = (
+  correctionSets: readonly CorrectionSet[]
+): readonly PlannedWorkout.PerformedSet[] => Arr.filterMap(correctionSets, performedSetOf)
+
+/** Whether two exercises' sets are the same place by place, whichever set each one not done was. */
+const sameSets: Equivalence.Equivalence<readonly CorrectionSet[]> = Arr.getEquivalence(
+  Equivalence.mapInput(
+    Option.getEquivalence(PlannedWorkout.performedSetEquivalence),
+    performedSetOf
+  )
 )
 
-/** Whether two exercises' sets would be written alike: the same reps in order, a set not done left out. */
-const sameRepsEntered = (first: EnteredSetReps, later: EnteredSetReps): boolean =>
-  sameSetReps(Arr.getSomes(first).map(Option.some), Arr.getSomes(later).map(Option.some))
+/** Whether two exercises' sets would be written alike: the same sets done, in order. */
+const samePerformedSets: Equivalence.Equivalence<readonly CorrectionSet[]> = Equivalence.mapInput(
+  PlannedWorkout.performedSetsEquivalence,
+  performedSetsOf
+)
 
-/** The reps recorded for each set of an exercise, then a set not done for each one asked for past them. */
-const recordedSetRepsOf = (submittedWorkoutExercise: SubmittedWorkout.Exercise): EnteredSetReps => {
-  const recorded = submittedWorkoutExercise.exerciseSetObservations.map((exerciseSetObservation) =>
-    Option.some(ExerciseSetObservation.repsOf(exerciseSetObservation))
-  )
-  // `Arr.replicate` never makes fewer than one, and there may be none past those recorded.
-  const setsNotRecorded = Math.max(
-    ExerciseRequest.setsOf(submittedWorkoutExercise.exerciseRequest) - recorded.length,
-    0
-  )
-  return [...recorded, ...Array.from({ length: setsNotRecorded }, () => Option.none<number>())]
-}
-
-/** The sets the record holds of each exercise of the workout. */
-const recordedSetRepsByExerciseIdOf = (
+/** The sets the record holds of each exercise of the workout, then a set not done for each one asked for past them. */
+const recordedSetsByExerciseIdOf = (
   submittedWorkout: SubmittedWorkout.Type
-): SetRepsByExerciseId =>
-  Object.fromEntries(
-    submittedWorkout.submittedWorkoutExercises.map((submittedWorkoutExercise) => [
-      SubmittedWorkout.exerciseIdOf(submittedWorkoutExercise),
-      recordedSetRepsOf(submittedWorkoutExercise),
-    ])
+): CorrectionSetsByExerciseId => {
+  const performedSetsByExerciseId = SubmittedWorkout.performedSetsByExerciseIdOf(submittedWorkout)
+  return Object.fromEntries(
+    submittedWorkout.submittedWorkoutExercises.map((submittedWorkoutExercise) => {
+      const exerciseId = SubmittedWorkout.exerciseIdOf(submittedWorkoutExercise)
+      const recorded = pipe(
+        Option.getOrElse(EffectRecord.get(performedSetsByExerciseId, exerciseId), () => []),
+        Arr.map(({ reps, span }): CorrectionSet => ({ reps: Option.some(reps), span }))
+      )
+      // `Arr.replicate` never makes fewer than one, and there may be none past those recorded.
+      const setsNotRecorded = Math.max(
+        ExerciseRequest.setsOf(submittedWorkoutExercise.exerciseRequest) - recorded.length,
+        0
+      )
+      return [
+        exerciseId,
+        [
+          ...recorded,
+          ...Array.from({ length: setsNotRecorded }, (): CorrectionSet => ({
+            reps: Option.none(),
+            span: Option.none(),
+          })),
+        ],
+      ]
+    })
   )
+}
 
 /** A correction as it opens: every exercise on the sets recorded. */
 const correctionEntryOpenedOn = (submittedWorkout: SubmittedWorkout.Type): CorrectionEntry => {
-  const recordedSetRepsByExerciseId = recordedSetRepsByExerciseIdOf(submittedWorkout)
+  const recordedSetsByExerciseId = recordedSetsByExerciseIdOf(submittedWorkout)
   return {
-    enteredSetRepsByExerciseId: recordedSetRepsByExerciseId,
-    recordedSetRepsByExerciseId,
+    enteredSetsByExerciseId: recordedSetsByExerciseId,
+    recordedSetsByExerciseId,
     recordedChangedElsewhere: false,
   }
 }
 
-/** The sets of an exercise among `setRepsByExerciseId`; none when it has none. */
-const setRepsAt = (setRepsByExerciseId: SetRepsByExerciseId, exerciseId: string): EnteredSetReps =>
-  Option.getOrElse(EffectRecord.get(setRepsByExerciseId, exerciseId), () => [])
+/** The sets of an exercise among `setsByExerciseId`; none when it has none. */
+const setsAt = (
+  setsByExerciseId: CorrectionSetsByExerciseId,
+  exerciseId: string
+): readonly CorrectionSet[] =>
+  Option.getOrElse(EffectRecord.get(setsByExerciseId, exerciseId), () => [])
 
 /**
  * The entry once a later read of the same workout is in: `correctionEntry`
@@ -75,7 +116,7 @@ const setRepsAt = (setRepsByExerciseId: SetRepsByExerciseId, exerciseId: string)
  *
  * @remarks
  * Per exercise whose recorded sets differ from those seeded from: when they
- * are the reps entered, this correction is what changed them (a write whose
+ * are the sets entered, this correction is what changed them (a write whose
  * answer was lost), and nothing is said. Otherwise they were changed
  * elsewhere, which {@link CorrectionEntry.recordedChangedElsewhere} says: an
  * exercise the lifter has not touched is seeded again from the record, and
@@ -85,40 +126,40 @@ const correctionEntryAfterRead = (
   correctionEntry: CorrectionEntry,
   submittedWorkout: SubmittedWorkout.Type
 ): CorrectionEntry => {
-  const recordedNow = recordedSetRepsByExerciseIdOf(submittedWorkout)
+  const recordedNow = recordedSetsByExerciseIdOf(submittedWorkout)
   const changedExerciseIds = Object.keys(recordedNow).filter(
     (exerciseId) =>
-      !sameSetReps(
-        setRepsAt(recordedNow, exerciseId),
-        setRepsAt(correctionEntry.recordedSetRepsByExerciseId, exerciseId)
+      !sameSets(
+        setsAt(recordedNow, exerciseId),
+        setsAt(correctionEntry.recordedSetsByExerciseId, exerciseId)
       )
   )
   if (Arr.isEmptyArray(changedExerciseIds)) return correctionEntry
   const changedElsewhereExerciseIds = changedExerciseIds.filter(
     (exerciseId) =>
-      !sameRepsEntered(
-        setRepsAt(recordedNow, exerciseId),
-        setRepsAt(correctionEntry.enteredSetRepsByExerciseId, exerciseId)
+      !samePerformedSets(
+        setsAt(recordedNow, exerciseId),
+        setsAt(correctionEntry.enteredSetsByExerciseId, exerciseId)
       )
   )
   const untouchedExerciseIds = changedElsewhereExerciseIds.filter((exerciseId) =>
-    sameSetReps(
-      setRepsAt(correctionEntry.enteredSetRepsByExerciseId, exerciseId),
-      setRepsAt(correctionEntry.recordedSetRepsByExerciseId, exerciseId)
+    sameSets(
+      setsAt(correctionEntry.enteredSetsByExerciseId, exerciseId),
+      setsAt(correctionEntry.recordedSetsByExerciseId, exerciseId)
     )
   )
   return {
-    enteredSetRepsByExerciseId: {
-      ...correctionEntry.enteredSetRepsByExerciseId,
+    enteredSetsByExerciseId: {
+      ...correctionEntry.enteredSetsByExerciseId,
       ...Object.fromEntries(
-        untouchedExerciseIds.map((exerciseId) => [exerciseId, setRepsAt(recordedNow, exerciseId)])
+        untouchedExerciseIds.map((exerciseId) => [exerciseId, setsAt(recordedNow, exerciseId)])
       ),
     },
-    recordedSetRepsByExerciseId: recordedNow,
+    recordedSetsByExerciseId: recordedNow,
     recordedChangedElsewhere:
       correctionEntry.recordedChangedElsewhere || Arr.isNonEmptyArray(changedElsewhereExerciseIds),
   }
 }
 
-export { correctionEntryAfterRead, correctionEntryOpenedOn, sameSetReps, setRepsAt }
-export type { CorrectionEntry }
+export { correctionEntryAfterRead, correctionEntryOpenedOn, performedSetsOf, sameSets, setsAt }
+export type { CorrectionEntry, CorrectionSet, CorrectionSetsByExerciseId }

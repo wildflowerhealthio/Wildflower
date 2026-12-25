@@ -245,8 +245,9 @@ describe('submit', () => {
     ).toEqual([[20, 60], WHOLE_WORKOUT, WHOLE_WORKOUT, [3345, 3600]])
   })
 
-  // The watch's clock set back during a workout: a set is still entered after
-  // the one before, so what it took can reach back past the start.
+  // Sets a build kept before a clock set back made their time not known: each
+  // is entered after the one before, so what it took can reach back past the
+  // start.
   it('should make up no time for a set the times put outside the workout, and write it all the same', () => {
     expect(
       spansWritten(
@@ -423,11 +424,11 @@ describe('a workout written from the watch, in Strength', () => {
       SubmittedWorkout.correct({
         submittedWorkout,
         workoutProcedures: record.workoutProcedures,
-        setRepsByExerciseId: {
+        setsByExerciseId: PlannedWorkout.untimedSetsOf({
           squat: [5, 5, 5, 5, 4],
           'bench-press': [5, 5, 5, 5, 5],
           'barbell-row': [5, 5, 5, 5, 5],
-        },
+        }),
         mintId: (idToMint) => {
           throw new Error(`nothing new to name: ${JSON.stringify(idToMint)}`)
         },

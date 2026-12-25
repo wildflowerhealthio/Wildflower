@@ -5,6 +5,7 @@ import {
   Data,
   type DateTime,
   Either,
+  Equivalence,
   Option,
   type ParseResult,
   pipe,
@@ -257,6 +258,16 @@ interface PerformedSet {
   readonly span: Option.Option<ExerciseSetObservation.Span>
 }
 
+/** Whether two sets have the same reps and the same span. */
+const performedSetEquivalence: Equivalence.Equivalence<PerformedSet> = Equivalence.struct({
+  reps: Equivalence.number,
+  span: Option.getEquivalence(ExerciseSetObservation.spanEquivalence),
+})
+
+/** Whether two exercises' sets are the same, in the same order. */
+const performedSetsEquivalence: Equivalence.Equivalence<readonly PerformedSet[]> =
+  Arr.getEquivalence(performedSetEquivalence)
+
 /** The sets entered for each exercise, by exercise id, in the order performed. */
 type SetsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly PerformedSet[]>
 
@@ -386,16 +397,15 @@ const submitExercise = ({
  * exercise's `ExerciseRequest` progressed over its attempts and this one.
  *
  * @param submission - The planned workout; the lifter as `subject`; when the
- *   workout started and ended; each set entered, by exercise id;
- *   and `mintId`, which names the id of each resource written (see
- *   {@link IdToMint}) — return the same id for the same resource on a retry,
- *   so writing again overwrites rather than duplicates
+ *   workout started and ended; each set entered, by exercise id; and `mintId`,
+ *   which names the id of each resource written (see {@link IdToMint}) — return
+ *   the same id for the same resource on a retry, so writing again overwrites
+ *   rather than duplicates
  * @returns What to write; {@link ExerciseNotInPlannedWorkout} listing every
- *   exercise sets were entered for that the day does not run; or a
- *   `ParseError` when `end` is before `start`, a set's span ends
- *   before it starts, its reps are not a non-negative integer, or a load is in
- *   a unit its rule does not move. A
- *   planned workout {@link make} did not make may also be refused as
+ *   exercise sets were entered for that the day does not run; or a `ParseError`
+ *   when `end` is before `start`, a set's span ends before it starts, its reps
+ *   are not a non-negative integer, or a load is in a unit its rule does not
+ *   move. A planned workout {@link make} did not make may also be refused as
  *   `WorkoutProcedure.make` refuses one.
  *
  * @remarks
@@ -507,6 +517,8 @@ export {
   failuresBeforeDeloadOf,
   deloadStandingOf,
   make,
+  performedSetEquivalence,
+  performedSetsEquivalence,
   resourcesToWriteOf,
   submit,
   untimedSetsOf,

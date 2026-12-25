@@ -100,8 +100,9 @@ const dateTimeOfEpochSeconds = (seconds: number): DateTime.Utc =>
  * its entry, for as long as it took.
  *
  * @returns `None` when either isn't known, or the two put it outside its
- *   workout: the watch's clock was set back during it, so when it was isn't
- *   known either
+ *   workout. The watch keeps no such time, but one updated in the middle of a
+ *   workout can hold sets an earlier build kept with its clock set back, and
+ *   when those were isn't known either
  */
 const spanOfSet = (
   { startedAt, endedAt }: FinishedWorkout.Type,

@@ -11,9 +11,11 @@ import {
   type Brand,
   DateTime,
   type Either,
+  Equivalence,
   Option,
   Order,
   type ParseResult,
+  Predicate,
   Schema,
 } from 'effect'
 
@@ -124,11 +126,17 @@ interface Span {
   readonly end: DateTime.Utc
 }
 
+/** Whether two spans start and end at the same instants. */
+const spanEquivalence: Equivalence.Equivalence<Span> = Equivalence.struct({
+  start: DateTime.Equivalence,
+  end: DateTime.Equivalence,
+})
+
 /**
  * The `effectivePeriod` of a set in `workoutProcedure` whose own span isn't
  * known: the workout's, which the set was somewhere within. The one place
- * that says what such a set is stored with, and what {@link isTimedIn} tells
- * one by.
+ * that says what such a set is stored with, and what {@link spanIn} tells one
+ * by.
  */
 const periodOfUntimedSetIn = ({
   performedPeriod: { start, end },
@@ -193,19 +201,24 @@ const make = (exerciseSetObservation: {
   })
 
 /**
- * The set with its reps put right: `corrected`, its `valueInteger` the reps
- * now entered, otherwise as it was.
+ * The set put right: `corrected`, with the reps now entered and the
+ * `effectivePeriod` `span`, otherwise as it was.
  *
  * @returns The corrected set; or a `ParseError` when `reps` is not a
- *   non-negative integer
+ *   non-negative integer or `span` ends before it starts
  */
-const correctReps = (
+const correct = (
   exerciseSetObservation: Type,
-  reps: number
+  { reps, span }: { readonly reps: number; readonly span: Span }
 ): Either.Either<Type, ParseResult.ParseError> =>
   Schema.decodeEither(ExerciseSetObservationSchema, { errors: 'all' })({
     ...exerciseSetObservation,
     status: 'corrected',
+    effectivePeriod: {
+      ...exerciseSetObservation.effectivePeriod,
+      start: span.start,
+      end: span.end,
+    },
     valueInteger: reps,
   })
 
@@ -231,6 +244,12 @@ const startOf = (exerciseSetObservation: Type): DateTime.Utc =>
 const endOf = (exerciseSetObservation: Type): DateTime.Utc =>
   exerciseSetObservation.effectivePeriod.end
 
+/** The set's {@link startOf} to its {@link endOf}, whether its own span or the whole workout's. */
+const periodOf = (exerciseSetObservation: Type): Span => ({
+  start: startOf(exerciseSetObservation),
+  end: endOf(exerciseSetObservation),
+})
+
 /** Reps completed; a non-negative integer. */
 const repsOf = (exerciseSetObservation: Type): number => exerciseSetObservation.valueInteger
 
@@ -253,19 +272,25 @@ const serviceRequestIdOf = (exerciseSetObservation: Type): string =>
 const procedureIdOf = (exerciseSetObservation: Type): string =>
   referencedIdAmong(exerciseSetObservation.partOf, 'Procedure')
 
-/** Whether the set has a span of its own in `workoutProcedure`, the workout it was performed in. */
+/**
+ * The set's own span in `workoutProcedure`, the workout it was performed in;
+ * `None` when it isn't known ({@link periodOfUntimedSetIn}).
+ */
+const spanIn = (
+  workoutProcedure: WorkoutProcedure.Type,
+  exerciseSetObservation: Type
+): Option.Option<Span> => {
+  const { start, end } = periodOfUntimedSetIn(workoutProcedure)
+  const isOverWholeWorkout = (period: Span): boolean =>
+    end !== null && spanEquivalence(period, { start, end })
+  return Option.liftPredicate(Predicate.not(isOverWholeWorkout))(periodOf(exerciseSetObservation))
+}
+
+/** Whether the set has a span of its own in `workoutProcedure`. */
 const isTimedIn = (
   workoutProcedure: WorkoutProcedure.Type,
   exerciseSetObservation: Type
-): boolean => {
-  const untimed = periodOfUntimedSetIn(workoutProcedure)
-  const isOverWholeWorkout =
-    DateTime.Equivalence(startOf(exerciseSetObservation), untimed.start) &&
-    Option.exists(Option.fromNullable(untimed.end), (end) =>
-      DateTime.Equivalence(endOf(exerciseSetObservation), end)
-    )
-  return !isOverWholeWorkout
-}
+): boolean => Option.isSome(spanIn(workoutProcedure, exerciseSetObservation))
 
 const byId: Order.Order<Type> = Order.mapInput(
   Order.string,
@@ -326,15 +351,18 @@ const performedIn = (
 }
 
 export {
-  correctReps,
+  correct,
   endOf,
   ExerciseSetObservationSchema as Schema,
   exerciseOf,
   make,
   performedIn,
+  periodOf,
   procedureIdOf,
   repsOf,
   serviceRequestIdOf,
+  spanEquivalence,
+  spanIn,
   startOf,
   withdraw,
 }

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { StrongLifts5x5, SubmittedWorkout } from '@wildflowerhealthio/strength-core'
+import { PlannedWorkout, StrongLifts5x5, SubmittedWorkout } from '@wildflowerhealthio/strength-core'
 import {
   afterWorkout,
   editedInPlace,
@@ -11,8 +11,9 @@ import {
   someOrFail,
   startedLifterRecord,
   withCorrected,
+  withSetsTimed,
 } from '@wildflowerhealthio/strength-core/test-helpers'
-import { Array as Arr, Either, FastCheck as fc } from 'effect'
+import { Array as Arr, Either, FastCheck as fc, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { failuresLineOf } from '../planned-workout/failures-line.ts'
@@ -89,8 +90,10 @@ describe('WorkoutCorrectionView', () => {
             await user.click(screen.getByRole('button', { name: 'Save' }))
 
             expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
-              setRepsByExerciseId: { squat: [...recordedReps, 4] },
-              recordedSetRepsByExerciseId: { squat: [...recordedReps, 5] },
+              setsByExerciseId: PlannedWorkout.untimedSetsOf({ squat: [...recordedReps, 4] }),
+              recordedSetsByExerciseId: PlannedWorkout.untimedSetsOf({
+                squat: [...recordedReps, 5],
+              }),
             })
           } finally {
             cleanup()
@@ -144,8 +147,14 @@ describe('WorkoutCorrectionView', () => {
     expect(decisionRowOf('Barbell Row').textContent).toContain('65 lb · No sets entered')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
-      setRepsByExerciseId: { squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 5] },
-      recordedSetRepsByExerciseId: { squat: [5, 5, 5, 5, 4], 'bench-press': [5, 5, 5, 5, 5] },
+      setsByExerciseId: PlannedWorkout.untimedSetsOf({
+        squat: [5, 5, 5, 5, 5],
+        'bench-press': [5, 5, 5, 5],
+      }),
+      recordedSetsByExerciseId: PlannedWorkout.untimedSetsOf({
+        squat: [5, 5, 5, 5, 4],
+        'bench-press': [5, 5, 5, 5, 5],
+      }),
     })
   })
 
@@ -199,7 +208,11 @@ describe('WorkoutCorrectionView', () => {
     // Act: a later read finds the workout corrected elsewhere, both lifts with other sets
     const correctedElsewhere = withCorrected({
       lifterRecord,
-      corrected: made(props.correct({ squat: [5, 5, 3], 'bench-press': [5, 5, 5, 4, 4] })),
+      corrected: made(
+        props.correct(
+          PlannedWorkout.untimedSetsOf({ squat: [5, 5, 3], 'bench-press': [5, 5, 5, 4, 4] })
+        )
+      ),
     })
     rerender(<WorkoutCorrectionView {...correctionProps(correctedElsewhere)} />)
 
@@ -228,12 +241,112 @@ describe('WorkoutCorrectionView', () => {
 
     const saved = withCorrected({
       lifterRecord,
-      corrected: made(props.correct({ squat: [5, 5, 5, 5, 5] })),
+      corrected: made(props.correct(PlannedWorkout.untimedSetsOf({ squat: [5, 5, 5, 5, 5] }))),
     })
     rerender(<WorkoutCorrectionView {...correctionProps(saved)} setsFixed />)
 
     expect(screen.queryByText(/changed somewhere else/)).toBeNull()
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
+  })
+
+  describe('with every squat set timed', () => {
+    /** Squat 5/5/5/4/3, each set with its own span. */
+    const recorded = withSetsTimed(
+      afterWorkout({
+        lifterRecord: strongLifts,
+        setRepsByExerciseId: { squat: [5, 5, 5, 4, 3] },
+      }),
+      [true]
+    )
+    const squatSetsOf = (lifterRecord: LifterRecord): readonly PlannedWorkout.PerformedSet[] =>
+      SubmittedWorkout.performedSetsByExerciseIdOf(latestSubmittedWorkoutOf(lifterRecord))[
+        'squat'
+      ] ?? []
+    const [first, second, third, fourth, fifth] = squatSetsOf(recorded)
+
+    it('should save each set after one marked not done with its own span', async () => {
+      const user = userEvent.setup()
+      const props = correctionProps(recorded)
+      render(<WorkoutCorrectionView {...props} />)
+
+      await chooseSetReps(user, 'Squat', 3, 'Not done')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
+        setsByExerciseId: { squat: [first, second, fourth, fifth] },
+        recordedSetsByExerciseId: { squat: [first, second, third, fourth, fifth] },
+      })
+    })
+
+    it('should save a set added with no span, beside one marked not done', async () => {
+      const user = userEvent.setup()
+      const fourSets = withSetsTimed(
+        afterWorkout({ lifterRecord: strongLifts, setRepsByExerciseId: { squat: [5, 5, 4, 3] } }),
+        [true]
+      )
+      const [one, , three, four] = squatSetsOf(fourSets)
+      const props = correctionProps(fourSets)
+      render(<WorkoutCorrectionView {...props} />)
+
+      await chooseSetReps(user, 'Squat', 2, 'Not done')
+      // A press on a set not done enters the reps asked for.
+      await user.click(screen.getByRole('button', { name: 'Squat set 5: not done' }))
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
+        setsByExerciseId: { squat: [one, three, four, { reps: 5, span: Option.none() }] },
+        recordedSetsByExerciseId: { squat: squatSetsOf(fourSets) },
+      })
+    })
+
+    it('should have nothing to save once a set marked not done has its reps back', async () => {
+      const user = userEvent.setup()
+      render(<WorkoutCorrectionView {...correctionProps(recorded)} />)
+
+      await chooseSetReps(user, 'Squat', 4, 'Not done')
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
+      await user.click(screen.getByRole('button', { name: 'Squat set 4: not done' }))
+      await chooseSetReps(user, 'Squat', 4, '4')
+
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+    })
+
+    it('should save the same sets again after a save whose answer was lost', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(<WorkoutCorrectionView {...correctionProps(recorded)} />)
+      await chooseSetReps(user, 'Squat', 3, 'Not done')
+      const saved = withCorrected({
+        lifterRecord: recorded,
+        corrected: made(
+          correctionProps(recorded).correct({
+            squat: squatSetsOf(recorded).filter((_, setIndex) => setIndex !== 2),
+          })
+        ),
+      })
+      const propsOfSaved = correctionProps(saved)
+      rerender(<WorkoutCorrectionView {...propsOfSaved} setsFixed />)
+
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      expect(screen.queryByText(/changed somewhere else/)).toBeNull()
+      expect(propsOfSaved.saveCorrection).toHaveBeenCalledExactlyOnceWith({
+        setsByExerciseId: { squat: [first, second, fourth, fifth] },
+        recordedSetsByExerciseId: { squat: [first, second, fourth, fifth] },
+      })
+    })
+
+    it('should say the sets were changed elsewhere when only their spans were', () => {
+      const { rerender } = render(<WorkoutCorrectionView {...correctionProps(recorded)} />)
+
+      // Every set as many reps as before, none with its own span any more.
+      const untimed = afterWorkout({
+        lifterRecord: strongLifts,
+        setRepsByExerciseId: { squat: [5, 5, 5, 4, 3] },
+      })
+      rerender(<WorkoutCorrectionView {...correctionProps(untimed)} />)
+
+      expect(screen.getByText(/changed somewhere else/)).toBeDefined()
+    })
   })
 
   it('should mark a lift whose next load changes though its decision does not, as after an edit of its rule', () => {
@@ -315,11 +428,11 @@ const correctionProps = (
   const submittedWorkout = latestSubmittedWorkoutOf(lifterRecord)
   return {
     submittedWorkout,
-    correct: (setRepsByExerciseId) =>
+    correct: (setsByExerciseId) =>
       SubmittedWorkout.correct({
         submittedWorkout,
         workoutProcedures: lifterRecord.workoutProcedures,
-        setRepsByExerciseId,
+        setsByExerciseId,
         mintId: (idToMint) =>
           idToMint.resourceType === 'Observation'
             ? `set-added-${idToMint.exerciseId}-${idToMint.setIndex}`

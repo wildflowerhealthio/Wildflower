@@ -1108,6 +1108,56 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(storedRepsOf('set-0-bench-press-04')).toBe(4)
   })
 
+  it('should refuse a Save over a set whose time alone was changed elsewhere, and leave that time as it is', async () => {
+    // Arrange — a correction open with the bench press put right; the squat's last set, as many reps, then has a time
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    await openCorrection(user)
+    await user.click(screen.getByRole('button', { name: 'Bench Press set 5: 5 of 5 reps' }))
+    await user.click(
+      within(screen.getByRole('group', { name: 'Bench Press set 5 reps' })).getByRole('button', {
+        name: '4',
+      })
+    )
+    const squatSet5 = (): Observation.Type | undefined =>
+      server.stored('Observation', Observation.Schema).find(({ id }) => id === 'set-0-squat-04')
+    const effectivePeriod = {
+      start: '2026-09-02T17:40:00.000Z',
+      end: '2026-09-02T17:41:00.000Z',
+    }
+    const recorded = squatSet5()
+    if (recorded === undefined) throw new Error('no fifth squat set')
+    server.seedResource({
+      ...Schema.encodeSync(Observation.Schema)(recorded),
+      status: 'corrected',
+      effectivePeriod,
+    })
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'This workout’s sets were changed on another device after you opened it.'
+    )
+    expect(server.writeTypes).toEqual([])
+
+    // Act — having seen them, save again
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false)
+    })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeDefined()
+    expect(storedRepsOf('set-0-bench-press-04')).toBe(4)
+    const squatSet5Saved = squatSet5()
+    if (squatSet5Saved === undefined) throw new Error('no fifth squat set')
+    expect(Schema.encodeSync(Observation.Schema)(squatSet5Saved)).toMatchObject({ effectivePeriod })
+  })
+
   it('should show the sets as corrected elsewhere when Correct is tapped on a tab left open', async () => {
     // Arrange
     const user = userEvent.setup()

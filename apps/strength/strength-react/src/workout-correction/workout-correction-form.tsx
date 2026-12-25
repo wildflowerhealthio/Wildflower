@@ -9,7 +9,6 @@ import { Array as Arr, Either, Option, pipe, Record as EffectRecord } from 'effe
 import type { JSX, SubmitEvent } from 'react'
 import { useId, useState } from 'react'
 
-import type { EnteredSetReps } from '../planned-workout/entered-set-reps.ts'
 import { PlannedWorkoutExercise } from '../planned-workout/planned-workout-exercise.tsx'
 import {
   ExerciseRequestProgressList,
@@ -19,31 +18,34 @@ import { workoutTitleOf } from '../workout-title.ts'
 import {
   correctionEntryAfterRead,
   correctionEntryOpenedOn,
-  sameSetReps,
-  setRepsAt,
+  type CorrectionSet,
+  type CorrectionSetsByExerciseId,
+  performedSetsOf,
+  sameSets,
+  setsAt,
 } from './correction-entry.ts'
 import styles from './workout-correction-form.module.css'
 
-/** What "Save" hands back: the reps entered, and the recorded reps they were entered over, each by exercise id. */
+/** What "Save" hands back: the sets entered, and the recorded sets they were entered over, each by exercise id. */
 interface CorrectionToSave {
-  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
-  readonly recordedSetRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  readonly setsByExerciseId: PlannedWorkout.SetsByExerciseId
+  readonly recordedSetsByExerciseId: PlannedWorkout.SetsByExerciseId
 }
 
 interface WorkoutCorrectionFormProps {
   /** The latest workout, with everything submitting it wrote. */
   readonly submittedWorkout: SubmittedWorkout.Type
   /**
-   * The correction the reps entered make: `SubmittedWorkout.correct` over
+   * The correction the sets entered make: `SubmittedWorkout.correct` over
    * `submittedWorkout`, with the ids the caller mints, or why there is none,
    * as an error whose message the lifter reads. Called while rendering, to
    * show what each decision becomes, or that message in their place.
    */
   readonly correct: (
-    setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+    setsByExerciseId: PlannedWorkout.SetsByExerciseId
   ) => Either.Either<SubmittedWorkout.Corrected, unknown>
   /**
-   * Called on "Save" with the reps entered and the recorded reps they were
+   * Called on "Save" with the sets entered and the recorded sets they were
    * entered over: the caller makes the correction again from the record as
    * it then reads, rather than writing the one shown, and can tell whether
    * that record still holds what the lifter saw.
@@ -68,13 +70,13 @@ interface WorkoutCorrectionFormProps {
   readonly error?: unknown
 }
 
-/** The reps entered at each exercise as `SubmittedWorkout.correct` takes them: a set not done is left out, and an exercise with none is absent. */
-const setRepsByExerciseIdOf = (
-  enteredSetRepsByExerciseId: EffectRecord.ReadonlyRecord<string, EnteredSetReps>
-): PlannedWorkout.SetRepsByExerciseId =>
+/** The sets entered at each exercise as `SubmittedWorkout.correct` takes them: a set not done is left out, and an exercise with none is absent. */
+const performedSetsByExerciseIdOf = (
+  correctionSetsByExerciseId: CorrectionSetsByExerciseId
+): PlannedWorkout.SetsByExerciseId =>
   pipe(
-    enteredSetRepsByExerciseId,
-    EffectRecord.map((enteredSetReps) => Arr.getSomes(enteredSetReps)),
+    correctionSetsByExerciseId,
+    EffectRecord.map((correctionSets) => performedSetsOf(correctionSets)),
     EffectRecord.filter(Arr.isNonEmptyReadonlyArray)
   )
 
@@ -103,24 +105,20 @@ const WorkoutCorrectionForm = ({
   // effect, so no frame shows sets the record no longer holds.
   const correctionEntry = correctionEntryAfterRead(correctionEntryAsHeld, submittedWorkout)
   if (correctionEntry !== correctionEntryAsHeld) setCorrectionEntry(correctionEntry)
-  const { enteredSetRepsByExerciseId } = correctionEntry
+  const { enteredSetsByExerciseId, recordedSetsByExerciseId } = correctionEntry
   /** The one set whose reps choices are open, if any: opening another's closes them. */
   const [openSetChoices, setOpenSetChoices] = useState<
     Option.Option<{ readonly exerciseId: string; readonly setIndex: number }>
   >(Option.none())
 
-  const enteredSetRepsAt = (exerciseId: string): EnteredSetReps =>
-    setRepsAt(enteredSetRepsByExerciseId, exerciseId)
-  const setRepsByExerciseId = setRepsByExerciseIdOf(enteredSetRepsByExerciseId)
-  const anySetEntered = !EffectRecord.isEmptyReadonlyRecord(setRepsByExerciseId)
-  const repsAreAsRecorded = Object.keys(correctionEntry.recordedSetRepsByExerciseId).every(
-    (exerciseId) =>
-      sameSetReps(
-        enteredSetRepsAt(exerciseId),
-        setRepsAt(correctionEntry.recordedSetRepsByExerciseId, exerciseId)
-      )
+  const enteredSetsAt = (exerciseId: string): readonly CorrectionSet[] =>
+    setsAt(enteredSetsByExerciseId, exerciseId)
+  const setsByExerciseId = performedSetsByExerciseIdOf(enteredSetsByExerciseId)
+  const anySetEntered = !EffectRecord.isEmptyReadonlyRecord(setsByExerciseId)
+  const setsAreAsRecorded = Object.keys(recordedSetsByExerciseId).every((exerciseId) =>
+    sameSets(enteredSetsAt(exerciseId), setsAt(recordedSetsByExerciseId, exerciseId))
   )
-  const corrected = correct(setRepsByExerciseId)
+  const corrected = correct(setsByExerciseId)
   const progressBefore = (serviceRequestId: string): Option.Option<ProgressBefore> =>
     pipe(
       Arr.findFirst(
@@ -140,10 +138,8 @@ const WorkoutCorrectionForm = ({
     event.preventDefault()
     if (Either.isRight(corrected)) {
       saveCorrection({
-        setRepsByExerciseId,
-        recordedSetRepsByExerciseId: setRepsByExerciseIdOf(
-          correctionEntry.recordedSetRepsByExerciseId
-        ),
+        setsByExerciseId,
+        recordedSetsByExerciseId: performedSetsByExerciseIdOf(recordedSetsByExerciseId),
       })
     }
   }
@@ -175,7 +171,7 @@ const WorkoutCorrectionForm = ({
               <PlannedWorkoutExercise
                 key={exerciseId}
                 plannedWorkoutExercise={plannedWorkoutExercise}
-                enteredSetReps={enteredSetRepsAt(exerciseId)}
+                enteredSetReps={enteredSetsAt(exerciseId).map(({ reps }) => reps)}
                 holdsNextSet={false}
                 setsDisabled={pending || setsFixed}
                 choosingSetIndex={pipe(
@@ -191,10 +187,13 @@ const WorkoutCorrectionForm = ({
                 onEnterSetReps={({ setIndex, setReps }) => {
                   setCorrectionEntry({
                     ...correctionEntry,
-                    enteredSetRepsByExerciseId: EffectRecord.set(
-                      enteredSetRepsByExerciseId,
+                    enteredSetsByExerciseId: EffectRecord.set(
+                      enteredSetsByExerciseId,
                       exerciseId,
-                      Arr.replace(enteredSetRepsAt(exerciseId), setIndex, setReps)
+                      Arr.modify(enteredSetsAt(exerciseId), setIndex, ({ span }) => ({
+                        reps: setReps,
+                        span,
+                      }))
                     ),
                   })
                 }}
@@ -238,7 +237,7 @@ const WorkoutCorrectionForm = ({
           it.
         </p>
       )}
-      {repsAreAsRecorded && !setsFixed ? (
+      {setsAreAsRecorded && !setsFixed ? (
         <p className={cn('text-body-4', styles['workout-correction-form__guidance'])}>
           Tap a set to change its reps. Nothing is saved until you save.
         </p>
@@ -251,7 +250,7 @@ const WorkoutCorrectionForm = ({
             pending ||
             !anySetEntered ||
             Either.isLeft(corrected) ||
-            (repsAreAsRecorded && !setsFixed)
+            (setsAreAsRecorded && !setsFixed)
           }
         >
           {saving ? 'Saving…' : 'Save'}

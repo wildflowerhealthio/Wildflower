@@ -104,10 +104,10 @@ template rather than a special case.
     `valueInteger` (the reps), exactly one `basedOn` `ServiceRequest` and
     exactly one `partOf` `Procedure`. `make` takes the `ExerciseRequest` the
     set was performed against, the `WorkoutProcedure` it was part of and its
-    span, when known; `performedIn` picks out the sets of one exercise in one
-    workout, in the order done;
-    `correctReps` puts a set's reps right (`corrected`) and `withdraw` takes
-    it off the record (`entered-in-error`).
+    span, when known; `spanIn` reads that span back, `None` when it isn't
+    known; `performedIn` picks out the sets of one exercise in one workout, in
+    the order done; `correct` puts a set's reps and span right (`corrected`)
+    and `withdraw` takes it off the record (`entered-in-error`).
   - `PlannedWorkout` — the workout due next, derived and never stored: `make`
     takes a training plan definition, the lifter's `ExerciseRequest`s and
     their workouts and sets, and returns the `nextDay`, the latest completed
@@ -419,11 +419,11 @@ template rather than a special case.
   back to `active` under its id, so its earlier attempts and "failure N of
   M" count as before, and withdraws each request the workout issued.
   `SubmittedWorkout.correct` is that removal followed by
-  `PlannedWorkout.submit` with the corrected reps, as one write: the
-  `Procedure` keeps its id, start and end; a set whose reps changed becomes
-  `corrected`, keeping its span, and one left alone stays as it is; a set no
-  longer entered is withdrawn (sets are positional, so the reps of those after
-  it move up one, and the spans don't); a set added has no span; a request
+  `PlannedWorkout.submit` with the corrected sets, as one write: the
+  `Procedure` keeps its id, start and end; a set whose reps or period changed
+  becomes `corrected`, and one left alone stays as it is; when a set is no
+  longer entered those after it move up one, each with its own span, and the
+  last id is withdrawn (ids are positional); a set added has no span; a request
   still issued keeps its id, rewritten at the corrected load with the same
   `authoredOn`; and one no longer issued is withdrawn. Nothing on a resource
   says it was corrected beyond those statuses and the server's version

@@ -2,8 +2,7 @@ import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   ExerciseConcept,
   ExerciseRequest,
-  ExerciseSetObservation,
-  type PlannedWorkout,
+  PlannedWorkout,
   SubmittedWorkout,
   TrainingPlanDefinition,
   type WorkoutProcedure,
@@ -34,8 +33,8 @@ type WorkoutChange =
   | ({ readonly kind: 'removal' } & WorkoutShown)
   | ({
       readonly kind: 'correction'
-      /** The reps entered for each set, by exercise id. */
-      readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+      /** The sets entered, by exercise id. */
+      readonly setsByExerciseId: PlannedWorkout.SetsByExerciseId
       /** Names what the correction adds, the same on every attempt. */
       readonly mintId: (idToMint: SubmittedWorkout.IdToMint) => string
       /**
@@ -50,8 +49,8 @@ type WorkoutChange =
 interface CorrectionShown {
   /** The program whose rules the decisions shown were made by. */
   readonly trainingPlanDefinition: TrainingPlanDefinition.Type
-  /** The reps the record held for each set when the lifter entered theirs, by exercise id. */
-  readonly recordedSetRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  /** The sets the record held when the lifter entered theirs, by exercise id. */
+  readonly recordedSetsByExerciseId: PlannedWorkout.SetsByExerciseId
 }
 
 /**
@@ -110,9 +109,9 @@ type RemovalRefusal =
 type SinceShownRefusal = WorkoutCorrectedSinceShown | ProgramEditedSinceShown
 
 /**
- * Why a workout cannot be corrected to the reps entered: a
+ * Why a workout cannot be corrected to the sets entered: a
  * {@link RemovalRefusal}, a {@link SinceShownRefusal}, or what
- * `SubmittedWorkout.correct` refuses the reps with.
+ * `SubmittedWorkout.correct` refuses the sets with.
  */
 type Refusal =
   | RemovalRefusal
@@ -266,24 +265,11 @@ const submittedWorkoutToChange = (
   )
 }
 
-/** The reps the record holds for each set of each exercise of the workout, by exercise id. */
-const recordedSetRepsByExerciseIdOf = (
-  submittedWorkout: SubmittedWorkout.Type
-): PlannedWorkout.SetRepsByExerciseId =>
-  Object.fromEntries(
-    submittedWorkout.submittedWorkoutExercises.map((submittedWorkoutExercise) => [
-      SubmittedWorkout.exerciseIdOf(submittedWorkoutExercise),
-      submittedWorkoutExercise.exerciseSetObservations.map(ExerciseSetObservation.repsOf),
-    ])
-  )
-
-const sameReps = Arr.getEquivalence<number>((left, right) => left === right)
-
-/** The reps of an exercise among `setRepsByExerciseId`; none when it has none. */
-const repsAt = (
-  setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId,
+/** The sets of an exercise among `setsByExerciseId`; none when it has none. */
+const setsAt = (
+  setsByExerciseId: PlannedWorkout.SetsByExerciseId,
   exerciseId: string
-): readonly number[] => setRepsByExerciseId[exerciseId] ?? []
+): readonly PlannedWorkout.PerformedSet[] => setsByExerciseId[exerciseId] ?? []
 
 /**
  * Whether the record still shows what a correction was entered over and
@@ -296,14 +282,19 @@ const stillAsShown = (
   Option.match(change.shown, {
     onNone: () => Either.right(submittedWorkout),
     onSome: (shown) => {
-      const recordedNow = recordedSetRepsByExerciseIdOf(submittedWorkout)
+      const recordedNow = SubmittedWorkout.performedSetsByExerciseIdOf(submittedWorkout)
+      const isRecordedAs = (
+        setsByExerciseId: PlannedWorkout.SetsByExerciseId,
+        exerciseId: string
+      ): boolean =>
+        PlannedWorkout.performedSetsEquivalence(
+          setsAt(recordedNow, exerciseId),
+          setsAt(setsByExerciseId, exerciseId)
+        )
       const correctedElsewhere = Object.keys(recordedNow).some(
         (exerciseId) =>
-          !sameReps(
-            repsAt(recordedNow, exerciseId),
-            repsAt(shown.recordedSetRepsByExerciseId, exerciseId)
-          ) &&
-          !sameReps(repsAt(recordedNow, exerciseId), repsAt(change.setRepsByExerciseId, exerciseId))
+          !isRecordedAs(shown.recordedSetsByExerciseId, exerciseId) &&
+          !isRecordedAs(change.setsByExerciseId, exerciseId)
       )
       if (correctedElsewhere)
         return Either.left(new WorkoutCorrectedSinceShown({ procedureId: change.procedureId }))
@@ -321,7 +312,7 @@ const stillAsShown = (
   })
 
 /**
- * What a correction of the workout makes of the reps entered
+ * What a correction of the workout makes of the sets entered
  * (`SubmittedWorkout.correct`), judged on `recordRead`.
  */
 const correctionOf = (
@@ -337,7 +328,7 @@ const correctionOf = (
       SubmittedWorkout.correct({
         submittedWorkout,
         workoutProcedures: recordRead.workoutHistory.workoutProcedures,
-        setRepsByExerciseId: change.setRepsByExerciseId,
+        setsByExerciseId: change.setsByExerciseId,
         mintId: change.mintId,
       })
     )

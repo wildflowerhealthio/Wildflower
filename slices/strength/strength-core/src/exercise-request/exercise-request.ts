@@ -583,8 +583,8 @@ const attemptsAt = (
     readonly workoutProcedures: readonly WorkoutProcedure.Type[]
     readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
   }
-): readonly Attempt[] => {
-  return WorkoutProcedure.completedByStart(performed.workoutProcedures)
+): readonly Attempt[] =>
+  WorkoutProcedure.completedByStart(performed.workoutProcedures)
     .filter((workoutProcedure) =>
       WorkoutProcedure.serviceRequestIdsOf(workoutProcedure).includes(exerciseRequest.id)
     )
@@ -602,7 +602,6 @@ const attemptsAt = (
         }
       )
     )
-}
 
 /**
  * Whether an attempt met the `ExerciseRequest`: at least its sets performed,
