@@ -25,7 +25,7 @@ import { NO_UNREADABLE, type UnreadableCounts } from './unreadable-counts.ts'
 /**
  * Every completed workout the lifter performed, under any training plan
  * definition, with its sets and the `ExerciseRequest`s it carried out —
- * everything `WorkoutHistoryView` takes.
+ * everything `WorkoutHistoryView` and `LiftProgressView` take.
  */
 interface WorkoutHistory {
   /** Every lifting `ExerciseRequest`, closed ones too; none withdrawn. */

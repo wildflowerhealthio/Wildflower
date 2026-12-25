@@ -19,7 +19,7 @@ const unitNameOfRun = (unitRun: LiftProgress.UnitRun): string =>
  * How a lift's latest run of one unit moved, from its first attempt to its
  * latest, as read on `now`: `"+90 lb since Sep 21"`, or, when the lift was
  * logged in another unit before, `"+10 kg since moving to kg on Mar 3"`; a
- * run of one attempt says when it was.
+ * run within one workout says when it was.
  */
 const changeAcrossLatestRunOf = ({
   now,
@@ -33,7 +33,7 @@ const changeAcrossLatestRunOf = ({
   const latest = Arr.lastNonEmpty(latestRun)
   const date = workoutDateAsOf({ now, judgedAttempt: first })
   const unitName = unitNameOfRun(latestRun)
-  if (latestRun.length === 1) {
+  if (LiftProgress.workoutProcedureOf(first).id === LiftProgress.workoutProcedureOf(latest).id) {
     return unitRuns.length === 1 ? `One workout, ${date}` : `One workout in ${unitName}, ${date}`
   }
   const since = unitRuns.length === 1 ? `since ${date}` : `since moving to ${unitName} on ${date}`
@@ -123,7 +123,7 @@ const LiftProgressRow = ({
         ) : null}
         {unitRuns.map((unitRun) => (
           <figure
-            key={LiftProgress.workoutProcedureOf(Arr.headNonEmpty(unitRun)).id}
+            key={LiftProgress.attemptIdOf(Arr.headNonEmpty(unitRun))}
             className={styles['lift-progress-row__figure']}
           >
             {unitRuns.length > 1 ? (
@@ -151,7 +151,7 @@ const LiftProgressRow = ({
           </thead>
           <tbody>
             {Arr.reverse(liftProgress.judgedAttempts).map((judgedAttempt) => (
-              <tr key={LiftProgress.workoutProcedureOf(judgedAttempt).id}>
+              <tr key={LiftProgress.attemptIdOf(judgedAttempt)}>
                 <td>{workoutDateOf(judgedAttempt, { withYear: true })}</td>
                 <td>{formatLoad(LiftProgress.loadOf(judgedAttempt))}</td>
                 <td>{formatSetReps(LiftProgress.setRepsOf(judgedAttempt))}</td>
