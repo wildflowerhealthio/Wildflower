@@ -151,12 +151,12 @@ const PlannedWorkoutExercise = ({
             </span>
           </p>
           {barLoading.pipe(
-            Option.map((loading) => (
+            Option.map((shownBarLoading) => (
               <p
                 key="plates"
                 className={cn('text-heading-1', styles['planned-workout-exercise__plates'])}
               >
-                {barLoadingLineOf(loading)}
+                {barLoadingLineOf(shownBarLoading)}
               </p>
             )),
             Option.getOrNull

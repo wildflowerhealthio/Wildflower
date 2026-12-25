@@ -1,9 +1,9 @@
 /*
  * PlannedWorkoutExercise skin — one exercise of the stack, a hairline above
  * it: its name and its load (the largest text, with sets × reps beside it and
- * the plates under it) on one wrapping line, the load always at its end, then "failure N of M" in the
- * danger ramp, then a row with "Warm-up" at its start and "Change weight" at
- * its end, and a grid of set buttons at least 56px wide, five to a phone-width
+ * the plates under it) on one wrapping line, the load always at its end, then
+ * "failure N of M" in the danger ramp, then a row with "Warm-up" at its start
+ * and "Change weight" at its end, and a grid of set buttons at least 56px wide, five to a phone-width
  * row, with the reps choices of a set under them. No card padding, so the sets
  * have the width. Tokens only, so dark mode needs no rule here.
  */

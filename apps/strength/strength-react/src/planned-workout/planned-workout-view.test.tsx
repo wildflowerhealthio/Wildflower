@@ -376,6 +376,12 @@ describe('PlannedWorkoutView', () => {
       within(screen.getByRole('dialog', { name: 'Finish Workout?' })).getByRole('paragraph')
         .textContent
     ).toBe('10 sets not entered. Finish the workout anyway?')
+    await user.click(screen.getByRole('button', { name: 'Finish workout' }))
+
+    // Assert: only the work sets are handed back.
+    expect(onSubmit.mock.calls.map(([{ setRepsByExerciseId }]) => setRepsByExerciseId)).toEqual([
+      { squat: [5, 5, 5, 5, 5] },
+    ])
   })
 
   it('should offer no warm-up near the bar or for the deadlift', () => {

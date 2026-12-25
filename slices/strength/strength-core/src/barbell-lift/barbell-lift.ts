@@ -13,17 +13,20 @@ interface LoadedWarmUpSet extends WarmUpSet.Type {
 }
 
 /**
- * The exercise ids known to be barbell lifts, and whether each warms up from
- * the empty bar as {@link WarmUpSet.before} has it. The deadlift and the
- * barbell row do not: every rep starts from the floor, at the height plates
- * hold the bar.
+ * The lifts known to be on a barbell, by exercise id, and whether each warms
+ * up from the empty bar as {@link WarmUpSet.before} has it. The deadlift and
+ * the barbell row do not: every rep starts from the floor, at the height
+ * plates hold the bar.
  */
-const WARMS_UP_FROM_EMPTY_BAR: EffectRecord.ReadonlyRecord<string, boolean> = {
-  'barbell-row': false,
-  'bench-press': true,
-  deadlift: false,
-  'overhead-press': true,
-  squat: true,
+const KNOWN_BARBELL_LIFTS: EffectRecord.ReadonlyRecord<
+  string,
+  { readonly warmsUpFromEmptyBar: boolean }
+> = {
+  'barbell-row': { warmsUpFromEmptyBar: false },
+  'bench-press': { warmsUpFromEmptyBar: true },
+  deadlift: { warmsUpFromEmptyBar: false },
+  'overhead-press': { warmsUpFromEmptyBar: true },
+  squat: { warmsUpFromEmptyBar: true },
 }
 
 /**
@@ -34,8 +37,9 @@ const WARMS_UP_FROM_EMPTY_BAR: EffectRecord.ReadonlyRecord<string, boolean> = {
  * Nothing on an exercise a lifter named says what it is lifted with. Its
  * rule's minimum load is the nearest thing to it: for a barbell lift that is
  * the empty bar, so one below it (`0` for a bodyweight exercise, `5` for a
- * dumbbell one) is no lift on that bar. An exercise off the bar whose rule was
- * left at the bar's weight is taken for a barbell lift.
+ * dumbbell one) is no lift on that bar. Strength's plan editor starts every
+ * new exercise at a minimum of 45, so one off the bar left at that is taken
+ * for a barbell lift.
  */
 const isBarbellLift = (
   trainingPlanDefinitionExercise: TrainingPlanDefinition.Exercise.Type
@@ -47,7 +51,7 @@ const isBarbellLift = (
     BarLoading.COMMON_BAR[TrainingPlanDefinition.ProgressionRule.unitOf(progressionRule)]
   return (
     EffectRecord.has(
-      WARMS_UP_FROM_EMPTY_BAR,
+      KNOWN_BARBELL_LIFTS,
       TrainingPlanDefinition.Exercise.exerciseIdOf(trainingPlanDefinitionExercise)
     ) ||
     TrainingPlanDefinition.ProgressionRule.minimumLoadOf(progressionRule) >= Load.valueOf(commonBar)
@@ -91,19 +95,19 @@ const barLoadingOf = ({
  *
  * @returns The sets; none when the load is near the bar, and none for an
  *   exercise not known to warm up from the empty bar, which is the
- *   deadlift, the barbell row and every one a lifter named: nothing on those
- *   says where they start from
+ *   deadlift and the barbell row, which start from the floor, and every one a
+ *   lifter named, whose start nothing on the record says
  */
 const warmUpSetsOf = ({
   exerciseRequest,
   trainingPlanDefinitionExercise,
 }: PlannedWorkout.Exercise): readonly LoadedWarmUpSet[] => {
-  const warmsUpFromEmptyBar = Option.contains(
+  const warmsUpFromEmptyBar = Option.exists(
     EffectRecord.get(
-      WARMS_UP_FROM_EMPTY_BAR,
+      KNOWN_BARBELL_LIFTS,
       TrainingPlanDefinition.Exercise.exerciseIdOf(trainingPlanDefinitionExercise)
     ),
-    true
+    (lift) => lift.warmsUpFromEmptyBar
   )
   if (!warmsUpFromEmptyBar) return []
   const workLoad = ExerciseRequest.loadOf(exerciseRequest)
