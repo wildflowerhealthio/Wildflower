@@ -118,6 +118,25 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(server.storedIds('Observation')).toHaveLength(5)
   })
 
+  it('should not say the sets are fixed while a first write is under way', async () => {
+    // Arrange — the write is held, so the screen stays on the submission
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    const release = server.holdWrites()
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+
+    // Assert
+    expect(await screen.findByRole('button', { name: 'Submitting…' })).toBeDefined()
+    expect(screen.queryByText(/its sets can’t be changed/)).toBeNull()
+    release()
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+  })
+
   it('should fix the sets of a failed write, so its retry writes the same resources', async () => {
     // Arrange — the first batch's first set is refused, then the record is read again
     const user = userEvent.setup()
@@ -132,6 +151,8 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await waitFor(() => {
       expect(submitButton).toHaveProperty('disabled', false)
     })
+
+    expect(screen.getByText(/its sets can’t be changed/)).toBeDefined()
 
     // Act — a minute later, a tap that would take a rep off the last set, then the retry
     vi.setSystemTime(

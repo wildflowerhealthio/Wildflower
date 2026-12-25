@@ -148,7 +148,7 @@ const WorkoutDue = ({
         )
       }}
       pending={writing}
-      setsFixed={Option.isSome(workoutAttempt)}
+      setsFixed={Option.isSome(workoutAttempt) && !writing}
       error={submitRefusal ?? workoutWrite.error}
     />
   )
