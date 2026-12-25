@@ -271,7 +271,8 @@ lifters, 6 exercises, 8 sets, 99 reps, loads to 999.5, lifter names of 11
 bytes and exercise names of 19. The phone encodes with
 `Session.toWatchMessage`, cutting a longer name at a character, and the watch
 decodes with `session_wire_decode`, which refuses another length or version, a
-count or number past its cap, no lifter or exercise, a name with no NUL, and an
+count or number past its cap, sets of no reps, no lifter or exercise, a name
+with no NUL, and an
 exercise no lifter has sets at, leaving the session held as it was. The watch
 opens its inbox at `SESSION_WIRE_INBOX_SIZE`, the message's 214 bytes, over
 AppMessage's guaranteed 124 as FHIR Sync for Pebble's is; it sends the phone

@@ -31,7 +31,7 @@ built.
   with it, and the session the settings make). No DOM, no React, no platform
   imports.
 
-Where the page may hand the weights back to (`ReturnTarget`) and the
+Where the page may hand the settings back to (`ReturnTarget`) and the
 `webviewclosed` response's decoding (`decodeWebviewResponse`, which
 `PhoneSettings.decodeResponse` builds on) are
 [`pebble-configuration`](../../global/pebble/pebble-configuration/README.md)'s,
