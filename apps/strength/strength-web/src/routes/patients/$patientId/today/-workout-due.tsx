@@ -1,5 +1,9 @@
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
-import { PlannedWorkout, type TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
+import {
+  ExerciseRequest,
+  PlannedWorkout,
+  type TrainingPlanDefinition,
+} from '@wildflowerhealthio/strength-core'
 import {
   plannedWorkoutIdentityOf,
   PlannedWorkoutView,
@@ -14,7 +18,6 @@ import { now } from '../../../../clock.ts'
 import { workoutIdMinter } from '../../../../ids/workout-id-minter.ts'
 import { type StrengthSession, subjectOf } from '../../../../session/strength-session.ts'
 import { useStrengthWrite, useStrengthWriting } from '../../../../session/use-strength-write.ts'
-import { currentLoadsOf } from '../../../../start-program/current-loads.ts'
 import { StartProgram } from '../../../../start-program/start-program.tsx'
 import { useLoadChange } from './-use-load-change.ts'
 import {
@@ -196,7 +199,7 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
           session={session}
           trainingPlanDefinitions={Arr.of(shownPlannedWorkoutDue.left.trainingPlanDefinition)}
           storesTrainingPlanDefinition={false}
-          suggestedStartingLoads={currentLoadsOf(activeExerciseRequests)}
+          suggestedStartingLoads={ExerciseRequest.currentLoadsOf(activeExerciseRequests)}
           activeExerciseRequests={activeExerciseRequests}
         />
       </>
