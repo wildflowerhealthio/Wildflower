@@ -333,6 +333,50 @@ describe('isSameProgram', () => {
   })
 })
 
+describe('isSameStoredProgram', () => {
+  it('should tell two alike programs apart by their ids, and a changed one under the same id', () => {
+    // Arrange
+    const strongLifts = StrongLifts5x5.trainingPlanDefinition('plan-1')
+    const alikeElsewhere = StrongLifts5x5.trainingPlanDefinition('plan-2')
+    const retitledInPlace = made(
+      TrainingPlanDefinition.make({
+        planDefinitionId: 'plan-1',
+        title: 'My 5×5',
+        trainingPlanDefinitionDays: TrainingPlanDefinition.daysOf(strongLifts),
+      })
+    )
+    const compared = {
+      itself: StrongLifts5x5.trainingPlanDefinition('plan-1'),
+      alikeElsewhere,
+      retitledInPlace,
+    }
+
+    // Act
+    const sameness = Object.fromEntries(
+      Object.entries(compared).map(([comparison, laterTrainingPlanDefinition]) => [
+        comparison,
+        {
+          program: TrainingPlanDefinition.isSameProgram({
+            firstTrainingPlanDefinition: strongLifts,
+            laterTrainingPlanDefinition,
+          }),
+          storedProgram: TrainingPlanDefinition.isSameStoredProgram({
+            firstTrainingPlanDefinition: strongLifts,
+            laterTrainingPlanDefinition,
+          }),
+        },
+      ])
+    )
+
+    // Assert
+    expect(sameness).toEqual({
+      itself: { program: true, storedProgram: true },
+      alikeElsewhere: { program: true, storedProgram: false },
+      retitledInPlace: { program: false, storedProgram: false },
+    })
+  })
+})
+
 describe('nextDay', () => {
   it('should start StrongLifts at A, then alternate B, A, B', () => {
     const trainingPlanDefinition = StrongLifts5x5.trainingPlanDefinition('plan-1')

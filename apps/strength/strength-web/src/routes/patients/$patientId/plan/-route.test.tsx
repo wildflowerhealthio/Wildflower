@@ -5,11 +5,12 @@ import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   ExerciseConcept,
   ExerciseRequest,
+  ExerciseSetObservation,
   StrongLifts5x5,
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
 import { made, someOrFail } from '@wildflowerhealthio/strength-core/test-helpers'
-import { Array as Arr, DateTime } from 'effect'
+import { Array as Arr, DateTime, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -22,6 +23,7 @@ import {
   END_TO_END_TIMEOUT_MILLIS,
   endStrengthTest,
   exerciseRequestWireSchema,
+  exerciseSetObservationWireSchema,
   loadsByExerciseId,
   loadsOf,
   mountStrengthApp,
@@ -31,7 +33,9 @@ import {
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
+  submitWorkoutWithSetsNotEntered,
   tabLink,
+  tapEverySet,
   trainingPlanDefinitionWireSchema,
 } from '../../../../strength-app.test-helpers.ts'
 
@@ -608,6 +612,151 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(deadliftSetsField()).toHaveProperty('value', '3')
     expect(server.writes).toEqual([])
   })
+
+  it('should keep a failed start on screen when its revokes land and none of the requests it starts do', async () => {
+    // Arrange — retitled, then started with every lift 5 lb heavier, so every
+    // request is revoked and started again; the server refuses every one started
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
+    const title = await screen.findByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'My 5×5')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    for (const [exerciseName, load] of HEAVIER_LOADS) {
+      // oxlint-disable-next-line no-await-in-loop -- one field after the other
+      const loadField = await screen.findByLabelText(`${exerciseName} (lb)`)
+      // oxlint-disable-next-line no-await-in-loop -- one field after the other
+      await user.clear(loadField)
+      // oxlint-disable-next-line no-await-in-loop -- one field after the other
+      await user.type(loadField, String(load))
+    }
+    server.rejectInNextBatch(isActiveServiceRequest)
+    await user.click(screen.getByRole('button', { name: 'Start program' }))
+    expect(await screen.findAllByText(/5 of 11 batch entries were rejected/)).not.toHaveLength(0)
+    const startButton = screen.getByRole('button', { name: 'Start program' })
+    await waitFor(() => {
+      expect(startButton).toHaveProperty('disabled', false)
+    })
+
+    // Act — no request is active now; the start is still on screen, its loads fixed
+    const activeAfterFailure = server
+      .stored('ServiceRequest', exerciseRequestWireSchema)
+      .filter(({ status }) => status === 'active')
+    const overtakenShown = screen.queryByText(/changed on another device/) !== null
+    await user.click(startButton)
+
+    // Assert — the retry wrote the same batch, and every lift is active at its new load
+    expect(activeAfterFailure).toEqual([])
+    expect(overtakenShown).toBe(false)
+    expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
+    expect(server.writes).toHaveLength(2)
+    expect(server.writes[1]).toEqual(server.writes[0])
+    expect(server.storedIds('PlanDefinition')).toEqual([SEEDED_PLAN_DEFINITION_ID])
+    expect(
+      loadsByExerciseId(
+        server
+          .stored('ServiceRequest', exerciseRequestWireSchema)
+          .filter(({ status }) => status === 'active')
+      )
+    ).toStrictEqual(
+      Object.fromEntries(HEAVIER_LOADS.map(([, load, exerciseId]) => [exerciseId, load]))
+    )
+  })
+
+  it('should say part of an edit may be saved when another device changes the program after its start failed', async () => {
+    // Arrange — retitled, started with the deadlift heavier, one request refused
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
+    const title = await screen.findByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'My 5×5')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const deadliftLoad = await screen.findByLabelText('Deadlift (lb)')
+    await user.clear(deadliftLoad)
+    await user.type(deadliftLoad, '105')
+    server.rejectOnce('ServiceRequest')
+    await user.click(screen.getByRole('button', { name: 'Start program' }))
+    expect(await screen.findAllByText(/1 of 3 batch entries were rejected/)).not.toHaveLength(0)
+
+    // Act
+    editDeadliftElsewhere(server)
+    readRecordAgain()
+
+    // Assert
+    expect(await screen.findByText(/part of your edit may be saved and part not/)).toBeDefined()
+    expect(screen.queryByText(/so your edit was not saved/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Start program' })).toBeNull()
+  })
+
+  it('should start a renamed lift again under its new name, so its sets are stored under it', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
+    await screen.findByLabelText('Title')
+
+    // Act — the bench press renamed, then a workout with its sets done
+    const benchName = within(exerciseGroup('Day 1', 2)).getByLabelText('Name')
+    await user.clear(benchName)
+    await user.type(benchName, 'Incline Bench Press')
+    await saveAndStart(user)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Incline Bench Press', 5)
+    await submitWorkoutWithSetsNotEntered(user)
+    await screen.findByRole('heading', { name: 'Workout A done' })
+
+    // Assert — the old request revoked, the new one and its sets named anew
+    expect(
+      decodedOfType(server.writes[0], 'ServiceRequest', exerciseRequestWireSchema).map(
+        (exerciseRequest) => [
+          exerciseRequest.status,
+          ExerciseConcept.idOf(ExerciseRequest.exerciseOf(exerciseRequest)),
+          ExerciseConcept.nameOf(ExerciseRequest.exerciseOf(exerciseRequest)),
+        ]
+      )
+    ).toEqual([
+      ['revoked', 'bench-press', 'Bench Press'],
+      ['active', 'bench-press', 'Incline Bench Press'],
+    ])
+    expect(
+      new Set(
+        server
+          .stored('Observation', exerciseSetObservationWireSchema)
+          .map((exerciseSetObservation) =>
+            ExerciseConcept.nameOf(ExerciseSetObservation.exerciseOf(exerciseSetObservation))
+          )
+      )
+    ).toEqual(new Set(['Incline Bench Press']))
+  })
+
+  it('should say a lift at its lowest load holds, once an edit lowers its limit to the failures counted', async () => {
+    // Arrange — the squat failed once at 45 lb, its rule's floor
+    const user = userEvent.setup()
+    seedLifterWithSquatFailed(server)
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
+    await screen.findByLabelText('Title')
+
+    // Act — the squat deloads after one failure, on both days
+    for (const dayLegend of ['Day 1', 'Day 2']) {
+      const failuresBeforeDeload = within(exerciseGroup(dayLegend, 1)).getByLabelText(
+        'Failures before deload'
+      )
+      // oxlint-disable-next-line no-await-in-loop -- one field after the other
+      await user.clear(failuresBeforeDeload)
+      // oxlint-disable-next-line no-await-in-loop -- one field after the other
+      await user.type(failuresBeforeDeload, '1')
+    }
+    await saveAndStart(user)
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
+    expect(
+      screen.getByText('1 failure in a row: already at its lowest load, so a failure holds it here')
+    ).toBeDefined()
+    expect(screen.queryByText(/Failure 1 of 1/)).toBeNull()
+  })
 })
 
 // Helpers
@@ -642,6 +791,26 @@ const exerciseGroup = (dayLegend: string, position: number): HTMLElement =>
   within(screen.getByRole('group', { name: dayLegend })).getByRole('group', {
     name: `Exercise ${position}`,
   })
+
+/** Each StrongLifts lift's start-form name, a load 5 lb over its template's, and its exercise id. */
+const HEAVIER_LOADS: readonly (readonly [string, number, string])[] = [
+  ['Squat', 50, 'squat'],
+  ['Bench Press', 50, 'bench-press'],
+  ['Barbell Row', 70, 'barbell-row'],
+  ['Overhead Press', 50, 'overhead-press'],
+  ['Deadlift', 100, 'deadlift'],
+]
+
+/** Whether a batch entry is an active `ServiceRequest`: one a start starts. */
+const isActiveServiceRequest = (wire: unknown): boolean =>
+  Option.isSome(
+    Schema.decodeUnknownOption(
+      Schema.Struct({
+        resourceType: Schema.Literal('ServiceRequest'),
+        status: Schema.Literal('active'),
+      })
+    )(wire)
+  )
 
 /** The line the start shows above "Start program" after an edit. */
 const UNSAVED_LINE = /aren’t saved yet: they are saved when you start it/

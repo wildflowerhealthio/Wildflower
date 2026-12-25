@@ -389,6 +389,66 @@ describe('ExerciseRequest.changeTrainingPlanDefinition', () => {
     ])
   })
 
+  it('should reissue the request of a lift renamed in place, under its new name', () => {
+    // Arrange — the bench press renamed, its id and work as they were
+    const started = strongLiftsStarted()
+    const strongLiftsDays = TrainingPlanDefinition.daysOf(trainingPlanDefinition)
+    const bench = someOrFail(
+      TrainingPlanDefinition.exerciseOf({ trainingPlanDefinition, exerciseId: 'bench-press' })
+    )
+    const inclineBench = made(
+      TrainingPlanDefinition.Exercise.make({
+        exerciseConcept: made(
+          ExerciseConcept.make({ id: 'bench-press', name: 'Incline Bench Press' })
+        ),
+        sets: TrainingPlanDefinition.Exercise.setsOf(bench),
+        reps: TrainingPlanDefinition.Exercise.repsOf(bench),
+        progressionRule: TrainingPlanDefinition.Exercise.progressionRuleOf(bench),
+      })
+    )
+    const renamed = made(
+      TrainingPlanDefinition.make({
+        planDefinitionId: trainingPlanDefinition.id,
+        title: trainingPlanDefinition.title,
+        trainingPlanDefinitionDays: strongLiftsDays.map((day) =>
+          made(
+            TrainingPlanDefinition.Day.make({
+              label: TrainingPlanDefinition.Day.labelOf(day),
+              trainingPlanDefinitionExercises: TrainingPlanDefinition.Day.exercisesOf(day).map(
+                (trainingPlanDefinitionExercise) =>
+                  TrainingPlanDefinition.Exercise.exerciseIdOf(trainingPlanDefinitionExercise) ===
+                  'bench-press'
+                    ? inclineBench
+                    : trainingPlanDefinitionExercise
+              ),
+            })
+          )
+        ),
+      })
+    )
+
+    // Act
+    const change = made(
+      ExerciseRequest.changeTrainingPlanDefinition({
+        exerciseRequests: started,
+        subject: SUBJECT,
+        trainingPlanDefinition: renamed,
+        startingLoads: StrongLifts5x5.STARTING_LOADS,
+        mintServiceRequestId: (exerciseId) => `rename-${exerciseId}`,
+        authoredOn: AUTHORED_ON,
+      })
+    )
+
+    // Assert
+    expect(change.revokedExerciseRequests.map(exerciseIdOf)).toEqual(['bench-press'])
+    expect(
+      change.startedExerciseRequests.map((exerciseRequest) => [
+        exerciseRequest.id,
+        ExerciseConcept.nameOf(ExerciseRequest.exerciseOf(exerciseRequest)),
+      ])
+    ).toEqual([['rename-bench-press', 'Incline Bench Press']])
+  })
+
   it('should keep one ExerciseRequest of a lift that has two alike, and revoke the other', () => {
     // Arrange — the squat requested twice at one load
     const started = strongLiftsStarted()

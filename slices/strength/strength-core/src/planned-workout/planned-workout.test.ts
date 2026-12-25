@@ -294,8 +294,8 @@ describe('PlannedWorkout.make', () => {
   })
 })
 
-describe('PlannedWorkout.isDeloadDue', () => {
-  it('should say a deload is due once the failures counted reach a lowered limit, but not at the floor', () => {
+describe('PlannedWorkout.deloadStandingOf', () => {
+  it('should say a deload is due once the failures counted reach a lowered limit, and held at the floor', () => {
     // Arrange — day A with the squat (at its 45 lb floor) and the row failed,
     // then day B; then every lift deloads after one failure
     const record = afterWorkout({
@@ -368,12 +368,12 @@ describe('PlannedWorkout.isDeloadDue', () => {
       plannedWorkout.plannedWorkoutExercises.map((plannedWorkoutExercise) => [
         PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
         PlannedWorkout.consecutiveFailuresOf(plannedWorkoutExercise),
-        PlannedWorkout.isDeloadDue(plannedWorkoutExercise),
+        PlannedWorkout.deloadStandingOf(plannedWorkoutExercise),
       ])
     ).toEqual([
-      ['squat', 1, false],
-      ['bench-press', 0, false],
-      ['barbell-row', 1, true],
+      ['squat', 1, 'heldAtFloor'],
+      ['bench-press', 0, 'counting'],
+      ['barbell-row', 1, 'due'],
     ])
   })
 })
