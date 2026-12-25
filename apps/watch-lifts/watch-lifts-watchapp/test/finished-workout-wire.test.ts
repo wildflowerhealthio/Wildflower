@@ -418,18 +418,11 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
 })
 
 describe('the time of a set', () => {
-  it("should lie within the workout, its end after the lifter's set before it, on a clock never set back", () => {
+  it('should lie within the workout and overlap no other set of either lifter, whatever the clock was set to', () => {
     fc.assert(
       fc.property(sessionArbitrary, pressesWithSetsStartedArbitrary, (session, presses) => {
         // Arrange
-        const played = play(
-          session,
-          presses.map((press) =>
-            'secondsLater' in press
-              ? { ...press, secondsLater: Math.abs(press.secondsLater) }
-              : press
-          )
-        )
+        const played = play(session, presses)
         fc.pre(lastWorkoutsOf(played).entries.some(({ kind }) => kind === 'set'))
 
         // Act
@@ -442,21 +435,19 @@ describe('the time of a set', () => {
           .slice(-session.lifters.length)
           .map((bytes) => FinishedWorkout.decodeWatchMessage(bytesOfText(bytes)))
 
-        // Assert
-        for (const workout of workouts) {
-          const startedAt = workout?.startedAt ?? NaN
-          const endedAt = workout?.endedAt ?? NaN
-          for (const setTimes of workout?.setTimesByExerciseIndex ?? []) {
-            const ends = setTimes.map((setTime) => setTime?.enteredAt ?? NaN)
-            expect(ends).toEqual([...new Set(ends)].toSorted((one, other) => one - other))
-            for (const setTime of setTimes) {
-              expect(setTime?.enteredAt).toBeLessThanOrEqual(endedAt)
-              expect(
-                (setTime?.enteredAt ?? NaN) - (setTime?.tookSeconds ?? 0)
-              ).toBeGreaterThanOrEqual(startedAt)
-            }
-          }
-        }
+        // Assert: end to end, each set's own seconds between the entries around it.
+        const setTimes = workouts
+          .flatMap((workout) => workout?.setTimesByExerciseIndex.flat() ?? [])
+          .flatMap((setTime) => (setTime === null ? [] : [setTime]))
+          .toSorted((one, other) => one.enteredAt - other.enteredAt)
+        const moments = setTimes.flatMap(({ enteredAt, tookSeconds }) => [
+          enteredAt - (tookSeconds ?? 0),
+          enteredAt,
+        ])
+        expect(moments).toEqual(moments.toSorted((one, other) => one - other))
+        expect(new Set(setTimes.map(({ enteredAt }) => enteredAt)).size).toBe(setTimes.length)
+        expect(moments[0]).toBeGreaterThanOrEqual(STARTED_AT)
+        expect(moments.at(-1)).toBe(workouts[0]?.endedAt)
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )

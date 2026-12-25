@@ -19,7 +19,10 @@
 
 // How many seconds a set can be kept as having taken. One started and ended
 // sooner was entered after the fact, with two quick presses, and one ended
-// later is one whose lifter forgot to: how long either took is not known.
+// later is one whose lifter forgot to: how long either took is not known. Nor
+// is it for one the watch's clock was set back around, so a set of a known time
+// lies within the workouts, started no sooner than the set before it was
+// entered.
 #define SET_MIN_TOOK_SECONDS 5
 #define SET_MAX_TOOK_SECONDS 255
 

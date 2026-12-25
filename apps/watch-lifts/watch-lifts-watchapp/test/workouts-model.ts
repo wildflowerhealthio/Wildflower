@@ -257,10 +257,26 @@ interface PlayedPress {
   readonly workouts: ModelWorkouts
 }
 
-/** How long a set started at `startedAt` and ended at `now` is kept as having taken: 0, not known, under 5 seconds or over 255. */
-const tookSecondsOf = (startedAt: number | null, now: number): number => {
-  const seconds = startedAt === null ? 0 : now - startedAt
-  return seconds >= 5 && seconds <= 255 ? seconds : 0
+/**
+ * How long the set under way, ended at `now` and entered at
+ * `enteredAfterSeconds`, is kept as having taken: 0, not known, under 5 seconds
+ * or over 255, and when a clock set back moved its entry or put its start
+ * before the last set's entry or the workouts' start.
+ */
+const tookSecondsOf = (
+  { entries, setStartedAt }: ModelWorkouts,
+  enteredAfterSeconds: number,
+  now: number
+): number => {
+  if (setStartedAt === null || enteredAfterSeconds !== now - STARTED_AT) {
+    return 0
+  }
+  const lastSetAfterSeconds =
+    entries.findLast(({ kind }) => kind === 'set')?.enteredAfterSeconds ?? 0
+  const seconds = now - setStartedAt
+  return setStartedAt - STARTED_AT >= lastSetAfterSeconds && seconds >= 5 && seconds <= 255
+    ? seconds
+    : 0
 }
 
 const wearerOf = (
@@ -325,7 +341,7 @@ const playPressWithNoSetUnderWay = (
         lifter,
         reps,
         enteredAfterSeconds,
-        tookSeconds: tookSecondsOf(workouts.setStartedAt, now),
+        tookSeconds: tookSecondsOf(workouts, enteredAfterSeconds, now),
         wearer: wearerOf(workouts, lifter),
       }
       return {

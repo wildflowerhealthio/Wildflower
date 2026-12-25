@@ -416,6 +416,69 @@ describe('workouts_start_set', () => {
     expect(results.slice(3)).toEqual([`${tookSeconds} its-lifter`, 'set 0 0 0 5'])
   })
 
+  it('should not keep how long a set took once a clock set back has moved its entry', () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `start-set ${STARTED_AT + 1160}`,
+      `enter 5 ${STARTED_AT + 1200}`,
+      // The clock ten minutes back.
+      `start-set ${STARTED_AT + 720}`,
+      `enter 5 ${STARTED_AT + 760}`,
+      `start-set ${STARTED_AT + 900}`,
+      `enter 5 ${STARTED_AT + 940}`,
+      // Past the entries again.
+      `start-set ${STARTED_AT + 1300}`,
+      `enter 5 ${STARTED_AT + 1330}`,
+      'facts 0 0 0',
+      'facts 0 1 0',
+      'facts 0 0 1',
+      'facts 0 1 1',
+    ])
+
+    expect(results.slice(-4)).toEqual([
+      '40 its-lifter',
+      '0 the-other',
+      '0 its-lifter',
+      '30 the-other',
+    ])
+  })
+
+  it.each([
+    ['before the last set was entered', 1200, 1190],
+    ['before the workouts started', 0, -10],
+  ])(
+    'should not keep how long a set took that a clock set back starts %s, though it ends after',
+    (_, setBeforeAt, startedAt) => {
+      const results = runScenario(PAIR_AT_SQUAT, [
+        `start ${STARTED_AT}`,
+        `enter 5 ${STARTED_AT + setBeforeAt}`,
+        `start-set ${STARTED_AT + startedAt}`,
+        `enter 5 ${STARTED_AT + startedAt + 40}`,
+        `start-set ${STARTED_AT + startedAt + 40}`,
+        `enter 5 ${STARTED_AT + startedAt + 80}`,
+        'facts 0 1 0',
+        'facts 0 0 1',
+      ])
+
+      expect(results.slice(-2)).toEqual(['0 the-other', '40 its-lifter'])
+    }
+  )
+
+  it("should keep a set over the clock's own seconds when it was set forward during it, and as not known past the longest", () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      // 40 seconds, and the clock 60 on; then 40 seconds, and an hour on.
+      `start-set ${STARTED_AT + 100}`,
+      `enter 5 ${STARTED_AT + 200}`,
+      `start-set ${STARTED_AT + 300}`,
+      `enter 5 ${STARTED_AT + 3940}`,
+      'facts 0 0 0',
+      'facts 0 1 0',
+    ])
+
+    expect(results.slice(-2)).toEqual(['100 its-lifter', '0 the-other'])
+  })
+
   it('should keep neither for a set entered without a start', () => {
     const results = runScenario(PAIR_AT_SQUAT, [
       `start ${STARTED_AT}`,
