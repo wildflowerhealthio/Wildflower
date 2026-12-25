@@ -1,4 +1,4 @@
-import { type ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
+import { ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { TrainingPlanDefinitionEditor } from '@wildflowerhealthio/strength-react'
 import { Array as Arr, Option } from 'effect'
 import { type JSX, useState } from 'react'
@@ -6,7 +6,6 @@ import { type JSX, useState } from 'react'
 import { mintResourceId } from '../../../../ids/mint-resource-id.ts'
 import type { StrengthSession } from '../../../../session/strength-session.ts'
 import { useStrengthWriting } from '../../../../session/use-strength-write.ts'
-import { currentLoadsOf } from '../../../../start-program/current-loads.ts'
 import { StartProgram } from '../../../../start-program/start-program.tsx'
 
 /** Props for {@link PlanEditor}. */
@@ -113,7 +112,7 @@ const PlanEditor = ({
         trainingPlanDefinitions={Arr.of(programToStart.value.trainingPlanDefinition)}
         storesTrainingPlanDefinition={programToStart.value.storesTrainingPlanDefinition}
         programUnsaved={programToStart.value.storesTrainingPlanDefinition}
-        suggestedStartingLoads={currentLoadsOf(activeExerciseRequests)}
+        suggestedStartingLoads={ExerciseRequest.currentLoadsOf(activeExerciseRequests)}
         activeExerciseRequests={activeExerciseRequests}
         onStarted={onStarted}
         onWriteSent={() => {

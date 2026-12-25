@@ -46,7 +46,10 @@ interface CurrentTraining {
  * program they follow, or none.
  */
 interface TrainingRecord {
-  /** Every active `ExerciseRequest` that decoded, of every training plan definition. */
+  /**
+   * Every active `ExerciseRequest` that decoded, of every training plan
+   * definition, oldest-authored first.
+   */
   readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
   /**
    * The current program; `None` when no `ExerciseRequest` is active, or when
@@ -60,16 +63,6 @@ interface TrainingRecord {
   readonly otherActiveExerciseRequestCount: number
   readonly unreadable: UnreadableCounts
 }
-
-/**
- * The url of the training plan definition the lifter follows: the one the
- * latest-authored active `ExerciseRequest` instantiates (the read returns them
- * oldest-authored first), or `None` when none is active.
- */
-const currentTrainingPlanDefinitionUrlOf = (
-  activeExerciseRequests: readonly ExerciseRequest.Type[]
-): Option.Option<string> =>
-  Option.map(Arr.last(activeExerciseRequests), ExerciseRequest.trainingPlanDefinitionUrlOf)
 
 /**
  * Read what the app opens on for `patientId`: their active lifting
@@ -109,7 +102,9 @@ const readTrainingRecord = (
       otherActiveExerciseRequestCount: 0,
       unreadable: unreadableRequests,
     }
-    const currentUrl = currentTrainingPlanDefinitionUrlOf(activeExerciseRequests.resources)
+    const currentUrl = ExerciseRequest.currentTrainingPlanDefinitionUrlOf(
+      activeExerciseRequests.resources
+    )
     if (Option.isNone(currentUrl)) return notStarted
     const trainingPlanDefinitionUrl = currentUrl.value
 
