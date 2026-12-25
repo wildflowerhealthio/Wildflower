@@ -84,10 +84,30 @@ const workoutOf = async (name: string): Promise<HTMLElement> => {
   return article
 }
 
+/**
+ * Whether a workout's reps are in view without a tap. Read off the `details`
+ * they fold into: jsdom does not hide what a closed one holds.
+ */
+const areRepsInView = (article: HTMLElement): boolean =>
+  within(article).getByRole('table').closest('details')?.open ?? true
+
 const rowsOf = (article: HTMLElement): readonly string[] =>
   within(article)
     .getAllByRole('row')
     .map((row) => [...row.children].map((cell) => cell.textContent).join(' | '))
+
+/** The page's buttons that are filled, by name: its main one, or none. */
+const mainButtons = (): readonly (string | null)[] =>
+  screen
+    .getAllByRole('button')
+    .filter(({ classList }) => classList.contains('filled'))
+    .map(({ textContent }) => textContent)
+
+/** The names of the lifters whose workouts are shown, top to bottom. */
+const lifterNamesInOrder = (): readonly string[] =>
+  screen
+    .getAllByRole('heading', { level: 3 })
+    .map(({ textContent }) => textContent.replace(/,.*/, ''))
 
 const serverWithBoth = (): LiftersServer => {
   const liftersOn = liftersServer()
@@ -116,11 +136,21 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     // Assert — saved, with each decision
     const adas = await workoutOf('Ada')
     expect(within(adas).getByText("Saved to Ada's record.")).toBeDefined()
+    expect(
+      within(adas).getByText(
+        'Next time: Squat up to 50 lb, Bench Press up to 50 lb, Barbell Row stays at 65 lb.'
+      )
+    ).toBeDefined()
+
+    // Assert — the reps folded away, and one tap from being read
+    expect(areRepsInView(adas)).toBe(false)
+    await user.click(within(adas).getByText("Ada's reps"))
+    expect(areRepsInView(adas)).toBe(true)
     expect(rowsOf(adas)).toStrictEqual([
-      'Exercise | Reps | Next time',
-      'Squat | 45 lb 5/5/5/5/5 | Up to 50 lb',
-      'Bench Press | 45 lb 5/5/5/5/5 | Up to 50 lb',
-      'Barbell Row | 65 lb 5/5/5/5/3 | Stays at 65 lb',
+      'Exercise | Reps',
+      'Squat | 45 lb 5/5/5/5/5',
+      'Bench Press | 45 lb 5/5/5/5/5',
+      'Barbell Row | 65 lb 5/5/5/5/3',
     ])
     expect(within(await workoutOf('Grace')).getByText("Saved to Grace's record.")).toBeDefined()
     expect(liftersOn.submittedBundleTypes).toStrictEqual(['transaction', 'transaction'])
@@ -129,9 +159,13 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
 
     // Assert — day B, with the squat moved up
     expect(
-      await screen.findByRole('heading', { name: 'Ada Lovelace and Grace Hopper: day B' }, SETTLED)
+      await screen.findByRole('heading', { name: 'Next workout: day B' }, SETTLED)
     ).toBeDefined()
     expect(screen.getByRole('row', { name: /^Squat 50 lb 5 × 5 50 lb 5 × 5$/ })).toBeDefined()
+
+    // Assert — finishing is the main button, the next workout's send is not
+    expect(screen.getByRole('button', { name: 'Send to watch' })).toBeDefined()
+    expect(mainButtons()).toStrictEqual(['Done'])
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Send to watch' }))
@@ -203,6 +237,7 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     expect(liftersOn.storedOf('Procedure')).toStrictEqual([])
     expect(screen.getByText(/may be the workout already done/)).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+    expect(mainButtons()).toStrictEqual(['Try saving again'])
 
     // Act
     liftersOn.answerWritesBy('storing')
@@ -258,6 +293,52 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     expect(keptAfter(navigate, waiting).waiting).toStrictEqual([])
   })
 
+  it.each([
+    { whose: 'the only one', lifterIndexes: [1], buttonNames: ['Send to watch'] },
+    { whose: 'one of two', lifterIndexes: [0, 1], buttonNames: ['Done', 'Send to watch'] },
+  ])(
+    'should leave no button the main one when the write of $whose broke',
+    async ({ lifterIndexes, buttonNames }) => {
+      // Arrange
+      const liftersOn = serverWithBoth()
+      liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-1`, () => {
+        throw new Error('The write broke.')
+      })
+
+      // Act
+      mountSessionPage(liftersOn, {
+        waiting: lifterIndexes.map(finishedBy),
+        chosenLifters: chosenLiftersStarting(['ada']),
+      })
+
+      // Assert
+      expect(await screen.findByText('The write broke.', undefined, SETTLED)).toBeDefined()
+      await screen.findByRole('button', { name: 'Send to watch' }, SETTLED)
+      expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toStrictEqual(
+        buttonNames
+      )
+      expect(mainButtons()).toStrictEqual([])
+    }
+  )
+
+  it('should show one not saved in full, above one that is', async () => {
+    // Arrange — Grace's record has moved past the workout, Ada's has not
+    const liftersOn = liftersServer()
+    seedStartedLifter(liftersOn, ADA)
+    seedLifterDueDayB(liftersOn, GRACE)
+
+    // Act
+    mountSessionPage(liftersOn, { waiting: [finishedBy(0), finishedBy(1)] })
+
+    // Assert
+    const graces = await workoutOf('Grace')
+    expect(lifterNamesInOrder()).toStrictEqual(['Grace', 'Ada'])
+    expect(within(graces).getByText(/the workout Grace is due has changed/)).toBeDefined()
+    expect(areRepsInView(graces)).toBe(true)
+    expect(within(graces).getByRole('button', { name: 'Remove from this phone' })).toBeDefined()
+    expect(areRepsInView(await workoutOf('Ada'))).toBe(false)
+  })
+
   /** Ada's next workout, day B, at the loads her day A decides. */
   const adasDayB = (): FinishedWorkout.Waiting => {
     const sessionId = 'fedcba9876543210'
@@ -297,7 +378,7 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
 
     // Assert
     expect(await screen.findAllByText("Saved to Ada's record.", undefined, SETTLED)).toHaveLength(2)
-    expect(screen.getByRole('row', { name: 'Squat 50 lb 5/5/5/5/5 Up to 55 lb' })).toBeDefined()
+    expect(screen.getByText(/^Next time: Squat up to 55 lb, /)).toBeDefined()
     expect(liftersOn.storedOf('Procedure')).toHaveLength(2)
   })
 

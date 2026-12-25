@@ -28,7 +28,7 @@ const loadsTextOf = (
 
 /** What to do when two lifters' workouts do not go together; nothing for a lifter alone. */
 const sendOneAloneAdvice = (lifters: ReadonlyArray<WorkoutDue.PlannedLifter>): string =>
-  lifters.length > 1 ? " Untick one lifter to send the other's workout alone." : ''
+  lifters.length > 1 ? " To send one lifter's workout alone, choose only that lifter." : ''
 
 /**
  * Why `lifters`' workouts are not one session the watch takes
