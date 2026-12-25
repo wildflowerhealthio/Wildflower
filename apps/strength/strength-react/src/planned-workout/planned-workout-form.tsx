@@ -133,7 +133,8 @@ const PlannedWorkoutForm = ({
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
     if (!anySetEntered) return
-    if (setsNotEnteredCount > 0) setConfirmingSetsNotEntered(true)
+    // Fixed sets were confirmed, if they needed it, when they were first submitted.
+    if (setsNotEnteredCount > 0 && !setsFixed) setConfirmingSetsNotEntered(true)
     else submitWorkout()
   }
 

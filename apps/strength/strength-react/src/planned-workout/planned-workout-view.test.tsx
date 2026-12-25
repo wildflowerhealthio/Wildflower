@@ -253,6 +253,20 @@ describe('PlannedWorkoutView', () => {
     expect(screen.getByText(/its sets can’t be changed/)).toBeDefined()
   })
 
+  it('should submit fixed sets again without asking about the sets not entered', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    const props = plannedWorkoutProps({ onSubmit })
+    const { rerender } = render(<PlannedWorkoutView {...props} />)
+    await user.click(screen.getByRole('button', { name: 'Squat set 1: not done' }))
+    rerender(<PlannedWorkoutView {...props} setsFixed />)
+
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(screen.queryByText(/not entered/)).toBeNull()
+  })
+
   it('should show a failed write in an alert', () => {
     render(<PlannedWorkoutView {...plannedWorkoutProps({ error: 'The server is unreachable' })} />)
 
