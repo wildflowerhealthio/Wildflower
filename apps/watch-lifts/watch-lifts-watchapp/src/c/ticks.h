@@ -1,7 +1,7 @@
 #pragma once
 
 // The app's one subscription to the tick service, which holds one handler
-// for an app: every minute for the clock in the stats bars, and every second
+// for an app: every minute for the clock in the top line, and every second
 // only while a window watches the seconds, so the watch is not woken each
 // second for a screen that shows none.
 

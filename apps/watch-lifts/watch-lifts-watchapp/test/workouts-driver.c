@@ -4,10 +4,21 @@
 // finished-workout-wire.test.ts and workouts-text.test.ts. One command line is one scenario: a session's wire bytes,
 // which must decode, then '|', then steps separated by ';', run in order on
 // workouts that begin reset, each printing one result, joined by "; ":
-//   start <now>             ->  workouts_start: "started"
+//   start <now>             ->  workouts_start, the watch on the first lifter:
+//                               "started"
+//   change-wearer <lifter> <now>  ->  workouts_change_wearer: "changed" or
+//                               "refused"
+//   wearer                  ->  workouts_wearer: the lifter, or "none"
+//   start-set <now>         ->  workouts_start_set: "set-started" or "refused"
+//   cancel-set-start        ->  workouts_cancel_set_start: "cancelled" or
+//                               "refused"
+//   started-set             ->  workouts_started_set: "<exercise> <lifter>
+//                               <set> <started_at>", or "none"
+//   facts <exercise> <lifter> <set>  ->  of a set entered: its took_seconds,
+//                               then its wearer, "not-known", "its-lifter" or
+//                               "the-other"
 //   turn                    ->  workouts_turn: "<exercise> <lifter> <set>", or
 //                               "none"
-//   turn-after              ->  workouts_turn_after, as turn prints
 //   enter <reps> <now>      ->  workouts_enter_set: "entered" or "refused"
 //   enter-short <reps-short> <now>  ->  workouts_enter_set at that many
 //                               reps fewer than the turn is asked for, no
@@ -42,12 +53,16 @@
 //   timed-out <now>         ->  workouts_timed_out: "yes" or "no"
 //   rest                    ->  rest_before_turn: "<lifter> <since>
 //                               <length_seconds>", or "none"
+//   rest-of <lifter>        ->  rest_of_lifter, as rest prints
+//   rest-before <exercise> <lifter> <set>  ->  rest_before_entered_set of that
+//                               set as workouts_next_entry gives it, or "none"
 //   rested <now>            ->  of rest_before_turn's rest, which there must
 //                               be: rest_seconds_rested, then "enough" or
 //                               "not-enough" as rest_rested_enough says
 //   vibration-at            ->  rest_vibration_at, or "none"
 //   phase                   ->  "not-started", "underway" or "finished"
 //   ended-at                ->  workouts_ended_at
+//   set-count               ->  session_set_count
 //   entered-set-count <lifter>      ->  workouts_entered_set_count
 //   standing <exercise> <lifter>    ->  workouts_lifter_standing:
 //                               "has-sets-left", "entered-every-set",
@@ -75,29 +90,26 @@
 //   earlier-progress-versions  ->  each earlier version of the progress and
 //                               its size, the first version first
 //   sizes                   ->  WORKOUT_PERSISTED_SIZE,
+//                               WORKOUT_PERSISTED_VERSION_1_SIZE,
 //                               WORKOUTS_PROGRESS_PERSISTED_SIZE and
 //                               WORKOUTS_MAX_SECONDS
 //   text <words> ...        ->  what one workouts-text.c function writes:
-//     set <set> <sets>                   workouts_text_format_set
+//     set-of-sets <set> <sets>           workouts_text_format_set_of_sets
+//     set <set>                          workouts_text_format_set
 //     load <halves>                      workouts_text_format_load
-//     reps <reps>                        workouts_text_format_reps
 //     load-and-reps <halves> <reps>      workouts_text_format_load_and_reps
 //     plates-in-full <halves>            workouts_text_format_bar_loading, of
 //                                        bar_loading_make's loading for the
 //                                        load
 //     plates-in-short <halves>           the same, in short
 //     reps-of-asked-for <reps> <asked>   workouts_text_format_reps_of_asked_for
-//     last-set-short <reps>              workouts_text_format_last_set_short
+//     duration <seconds>                 workouts_text_format_duration
+//     took <seconds>                     workouts_text_format_took
+//     left <exercise> <lifter>           workouts_text_format_left_at_exercise
+//     sets-of-session                    workouts_text_format_sets_of_session
 //     rest <now>                         workouts_text_format_rest, of
 //                                        rest_before_turn's rest
-//     sets-entered <entered> <sets>      workouts_text_format_sets_entered
-//     next-exercise <exercise> <lifter>  workouts_text_format_next_exercise
-//     last-entry                         workouts_text_format_entry, of
-//                                        workouts_last_entry
-//     at-exercise <exercise>             workouts_text_format_at_exercise
-//     sits-out <lifter>                  workouts_text_format_sits_out
 //     entered-reps <exercise> <lifter>   workouts_text_format_entered_reps
-//     entered-set-count <count>          workouts_text_format_entered_set_count
 //     finished-workout-place <lifter>    workouts_text_finished_workout_place
 // Every buffer of persisted bytes or of text is malloc'd at exactly its size,
 // so the tests' AddressSanitizer build fails on any read or write past it.
@@ -284,9 +296,8 @@ static Rest prv_take_rest(void) {
   return rest;
 }
 
-static void prv_print_rest(void) {
-  Rest rest;
-  if (rest_before_turn(&s_session, &s_workouts, &rest)) {
+static void prv_print_rest(bool has_rest, Rest rest) {
+  if (has_rest) {
     printf("%u %lu %u", rest.lifter, (unsigned long)rest.since, rest.length_seconds);
   } else {
     printf("none");
@@ -310,6 +321,42 @@ static void prv_print_moment(bool has_moment, uint32_t moment) {
   } else {
     printf("none");
   }
+}
+
+// Prints how long the lifter had rested before a set, found among the entries.
+static void prv_print_rest_before(char *args) {
+  Entry wanted = prv_take_entry(EntrySet, &args);
+  EntriesPassed passed = { 0 };
+  Entry entry;
+  while (workouts_next_entry(&s_session, &s_workouts, &passed, &entry)) {
+    if (
+      entry.kind == EntrySet && entry.exercise == wanted.exercise &&
+      entry.lifter == wanted.lifter && entry.set == wanted.set
+    ) {
+      uint32_t seconds = 0;
+      bool is_known = rest_before_entered_set(&s_session, &s_workouts, &entry, &seconds);
+      prv_print_moment(is_known, seconds);
+      return;
+    }
+  }
+  printf("none");
+}
+
+static void prv_print_started_set(void) {
+  StartedSet started_set;
+  bool is_started = workouts_started_set(&s_session, &s_workouts, &started_set);
+  prv_print_turn(is_started, started_set.turn);
+  if (is_started) {
+    printf(" %lu", (unsigned long)started_set.started_at);
+  }
+}
+
+static void prv_print_facts(char *args) {
+  static const char *const wearers[] = { "not-known", "its-lifter", "the-other" };
+  Entry entry = prv_take_entry(EntrySet, &args);
+  const EnteredSet *entered_set =
+    &s_workouts.workouts[entry.lifter].exercises[entry.exercise].entered_sets[entry.set];
+  printf("%u %s", entered_set->took_seconds, wearers[entered_set->wearer]);
 }
 
 static void prv_enter_short(char *args) {
@@ -382,19 +429,19 @@ static void prv_text(char *words) {
     words++;
   }
   char *args;
-  if (prv_is_command(words, "set", &args)) {
+  if (prv_is_command(words, "set-of-sets", &args)) {
     uint8_t set = (uint8_t)prv_take_number(&args);
+    char *text = malloc(WORKOUTS_TEXT_SET_OF_SETS_SIZE);
+    workouts_text_format_set_of_sets(text, set, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "set", &args)) {
     char *text = malloc(WORKOUTS_TEXT_SET_SIZE);
-    workouts_text_format_set(text, set, (uint8_t)prv_take_number(&args));
+    workouts_text_format_set(text, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
   } else if (prv_is_command(words, "load", &args)) {
     char *text = malloc(WORKOUTS_TEXT_LOAD_SIZE);
     Load load = { .halves = (uint16_t)prv_take_number(&args) };
     workouts_text_format_load(text, &s_session, load);
-    prv_print_and_free(text);
-  } else if (prv_is_command(words, "reps", &args)) {
-    char *text = malloc(WORKOUTS_TEXT_REPS_SIZE);
-    workouts_text_format_reps(text, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
   } else if (prv_is_command(words, "load-and-reps", &args)) {
     Load load = { .halves = (uint16_t)prv_take_number(&args) };
@@ -410,41 +457,33 @@ static void prv_text(char *words) {
     char *text = malloc(WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE);
     workouts_text_format_reps_of_asked_for(text, reps, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
-  } else if (prv_is_command(words, "last-set-short", &args)) {
-    char *text = malloc(WORKOUTS_TEXT_LAST_SET_SHORT_SIZE);
-    workouts_text_format_last_set_short(text, (uint8_t)prv_take_number(&args));
+  } else if (prv_is_command(words, "duration", &args)) {
+    char *text = malloc(WORKOUTS_TEXT_DURATION_SIZE);
+    workouts_text_format_duration(text, prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "took", &args)) {
+    char *text = malloc(WORKOUTS_TEXT_TOOK_SIZE);
+    workouts_text_format_took(text, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "left", &args)) {
+    uint8_t exercise = (uint8_t)prv_take_number(&args);
+    char *text = malloc(WORKOUTS_TEXT_LEFT_AT_EXERCISE_SIZE);
+    workouts_text_format_left_at_exercise(
+      text,
+      &s_session,
+      &s_workouts,
+      exercise,
+      (uint8_t)prv_take_number(&args)
+    );
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "sets-of-session", &args)) {
+    char *text = malloc(WORKOUTS_TEXT_SETS_OF_SESSION_SIZE);
+    workouts_text_format_sets_of_session(text, &s_session, &s_workouts);
     prv_print_and_free(text);
   } else if (prv_is_command(words, "rest", &args)) {
     Rest rest = prv_take_rest();
     char *text = malloc(WORKOUTS_TEXT_REST_SIZE);
     workouts_text_format_rest(text, &rest, prv_take_number(&args));
-    prv_print_and_free(text);
-  } else if (prv_is_command(words, "sets-entered", &args)) {
-    uint8_t entered_set_count = (uint8_t)prv_take_number(&args);
-    char *text = malloc(WORKOUTS_TEXT_SETS_ENTERED_SIZE);
-    workouts_text_format_sets_entered(text, entered_set_count, (uint8_t)prv_take_number(&args));
-    prv_print_and_free(text);
-  } else if (prv_is_command(words, "next-exercise", &args)) {
-    uint8_t exercise = (uint8_t)prv_take_number(&args);
-    char *text = malloc(WORKOUTS_TEXT_NEXT_EXERCISE_SIZE);
-    workouts_text_format_next_exercise(text, &s_session, exercise, (uint8_t)prv_take_number(&args));
-    prv_print_and_free(text);
-  } else if (prv_is_command(words, "last-entry", &args)) {
-    Entry entry;
-    if (!workouts_last_entry(&s_session, &s_workouts, &entry)) {
-      fprintf(stderr, "no entry to word\n");
-      exit(1);
-    }
-    char *text = malloc(WORKOUTS_TEXT_ENTRY_SIZE);
-    workouts_text_format_entry(text, &s_session, &entry);
-    prv_print_and_free(text);
-  } else if (prv_is_command(words, "at-exercise", &args)) {
-    char *text = malloc(WORKOUTS_TEXT_AT_EXERCISE_SIZE);
-    workouts_text_format_at_exercise(text, &s_session, (uint8_t)prv_take_number(&args));
-    prv_print_and_free(text);
-  } else if (prv_is_command(words, "sits-out", &args)) {
-    char *text = malloc(WORKOUTS_TEXT_SITS_OUT_SIZE);
-    workouts_text_format_sits_out(text, &s_session, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
   } else if (prv_is_command(words, "entered-reps", &args)) {
     uint8_t exercise = (uint8_t)prv_take_number(&args);
@@ -456,10 +495,6 @@ static void prv_text(char *words) {
       exercise,
       (uint8_t)prv_take_number(&args)
     );
-    prv_print_and_free(text);
-  } else if (prv_is_command(words, "entered-set-count", &args)) {
-    char *text = malloc(WORKOUTS_TEXT_ENTERED_SET_COUNT_SIZE);
-    workouts_text_format_entered_set_count(text, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
   } else if (prv_is_command(words, "finished-workout-place", &args)) {
     uint8_t lifter = (uint8_t)prv_take_number(&args);
@@ -488,13 +523,28 @@ static void prv_step(char *step) {
   char *args;
   Turn turn = { 0 };
   if (prv_is_command(step, "start", &args)) {
-    workouts_start(&s_workouts, prv_take_number(&args));
+    workouts_start(&s_workouts, 0, prv_take_number(&args));
     printf("started");
+  } else if (prv_is_command(step, "change-wearer", &args)) {
+    uint8_t wearer = (uint8_t)prv_take_number(&args);
+    uint32_t now = prv_take_number(&args);
+    bool changed = workouts_change_wearer(&s_session, &s_workouts, wearer, now);
+    printf(changed ? "changed" : "refused");
+  } else if (prv_is_command(step, "wearer", &args)) {
+    uint8_t wearer = 0;
+    bool has_wearer = workouts_wearer(&s_session, &s_workouts, &wearer);
+    prv_print_moment(has_wearer, wearer);
+  } else if (prv_is_command(step, "start-set", &args)) {
+    bool set_started = workouts_start_set(&s_session, &s_workouts, prv_take_number(&args));
+    printf(set_started ? "set-started" : "refused");
+  } else if (prv_is_command(step, "cancel-set-start", &args)) {
+    printf(workouts_cancel_set_start(&s_session, &s_workouts) ? "cancelled" : "refused");
+  } else if (prv_is_command(step, "started-set", &args)) {
+    prv_print_started_set();
+  } else if (prv_is_command(step, "facts", &args)) {
+    prv_print_facts(args);
   } else if (prv_is_command(step, "turn", &args)) {
     bool has_turn = workouts_turn(&s_session, &s_workouts, &turn);
-    prv_print_turn(has_turn, turn);
-  } else if (prv_is_command(step, "turn-after", &args)) {
-    bool has_turn = workouts_turn_after(&s_session, &s_workouts, &turn);
     prv_print_turn(has_turn, turn);
   } else if (prv_is_command(step, "enter", &args)) {
     uint8_t reps = (uint8_t)prv_take_number(&args);
@@ -533,7 +583,16 @@ static void prv_step(char *step) {
     bool has_entry = workouts_last_entered_at(&s_session, &s_workouts, &entered_at);
     prv_print_moment(has_entry, entered_at);
   } else if (prv_is_command(step, "rest", &args)) {
-    prv_print_rest();
+    Rest rest;
+    bool has_rest = rest_before_turn(&s_session, &s_workouts, &rest);
+    prv_print_rest(has_rest, rest);
+  } else if (prv_is_command(step, "rest-of", &args)) {
+    Rest rest;
+    uint8_t lifter = (uint8_t)prv_take_number(&args);
+    bool has_rest = rest_of_lifter(&s_session, &s_workouts, lifter, &rest);
+    prv_print_rest(has_rest, rest);
+  } else if (prv_is_command(step, "rest-before", &args)) {
+    prv_print_rest_before(args);
   } else if (prv_is_command(step, "rested", &args)) {
     prv_print_rested(args);
   } else if (prv_is_command(step, "vibration-at", &args)) {
@@ -546,6 +605,8 @@ static void prv_step(char *step) {
     prv_print_phase();
   } else if (prv_is_command(step, "ended-at", &args)) {
     printf("%lu", (unsigned long)workouts_ended_at(&s_workouts));
+  } else if (prv_is_command(step, "set-count", &args)) {
+    printf("%u", session_set_count(&s_session));
   } else if (prv_is_command(step, "entered-set-count", &args)) {
     printf("%u", workouts_entered_set_count(&s_workouts, (uint8_t)prv_take_number(&args)));
   } else if (prv_is_command(step, "standing", &args)) {
@@ -583,8 +644,9 @@ static void prv_step(char *step) {
     driver_print_earlier_progress_versions();
   } else if (prv_is_command(step, "sizes", &args)) {
     printf(
-      "%d %d %d",
+      "%d %d %d %d",
       (int)WORKOUT_PERSISTED_SIZE,
+      (int)WORKOUT_PERSISTED_VERSION_1_SIZE,
       (int)WORKOUTS_PROGRESS_PERSISTED_SIZE,
       WORKOUTS_MAX_SECONDS
     );

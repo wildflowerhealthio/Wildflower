@@ -7,12 +7,23 @@ void workouts_reset(Workouts *workouts) {
   workouts->phase = WorkoutsNotStarted;
 }
 
-void workouts_start(Workouts *workouts, uint32_t now) {
+void workouts_start(Workouts *workouts, uint8_t wearer, uint32_t now) {
   if (workouts->phase != WorkoutsNotStarted) {
     return;
   }
   workouts->phase = WorkoutsUnderway;
   workouts->started_at = now;
+  workouts->has_wearer = true;
+  workouts->wearer = wearer;
+}
+
+bool workouts_wearer(const Session *session, const Workouts *workouts, uint8_t *wearer) {
+  if (session->lifter_count == 1) {
+    *wearer = 0;
+    return true;
+  }
+  *wearer = workouts->wearer;
+  return workouts->has_wearer;
 }
 
 // passed's turns count as entered, which is how workouts_next_turn looks past
@@ -120,12 +131,47 @@ bool workouts_turn(const Session *session, const Workouts *workouts, Turn *turn)
     workouts_next_turn(session, workouts, &passed, turn);
 }
 
-bool workouts_turn_after(const Session *session, const Workouts *workouts, Turn *turn) {
-  TurnsPassed passed = { 0 };
-  Turn current;
-  return workouts->phase == WorkoutsUnderway &&
-    workouts_next_turn(session, workouts, &passed, &current) &&
-    workouts_next_turn(session, workouts, &passed, turn);
+static bool prv_is_same_turn(const Turn *one, const Turn *other) {
+  return one->exercise == other->exercise && one->lifter == other->lifter && one->set == other->set;
+}
+
+bool workouts_started_set(
+  const Session *session,
+  const Workouts *workouts,
+  StartedSet *started_set
+) {
+  Turn turn;
+  *started_set = workouts->started_set;
+  return workouts->has_started_set && workouts_turn(session, workouts, &turn) &&
+    prv_is_same_turn(&turn, &started_set->turn);
+}
+
+static void prv_forget_started_set(Workouts *workouts) {
+  workouts->has_started_set = false;
+  workouts->started_set = (StartedSet){ 0 };
+}
+
+bool workouts_start_set(const Session *session, Workouts *workouts, uint32_t now) {
+  Turn turn;
+  StartedSet started_set;
+  if (
+    workouts_timed_out(workouts, now) || !workouts_turn(session, workouts, &turn) ||
+    workouts_started_set(session, workouts, &started_set)
+  ) {
+    return false;
+  }
+  workouts->has_started_set = true;
+  workouts->started_set = (StartedSet){ .turn = turn, .started_at = now };
+  return true;
+}
+
+bool workouts_cancel_set_start(const Session *session, Workouts *workouts) {
+  StartedSet started_set;
+  if (!workouts_started_set(session, workouts, &started_set)) {
+    return false;
+  }
+  prv_forget_started_set(workouts);
+  return true;
 }
 
 // How many entries a lifter has made at an exercise: the sets, then the
@@ -158,6 +204,7 @@ static Entry prv_entry_at_index(
     .lifter = lifter,
     .set = index,
     .reps = entered_set->reps,
+    .took_seconds = entered_set->took_seconds,
     .entered_after_seconds = entered_set->entered_after_seconds,
   };
 }
@@ -245,20 +292,44 @@ static uint16_t prv_entered_after_seconds(
   return after_start;
 }
 
+// How long a set started at started_at and ended at now took, or 0 for one
+// whose time is not known: SET_MIN_TOOK_SECONDS and SET_MAX_TOOK_SECONDS say
+// which, and one ended before its start had the watch's clock set back.
+static uint8_t prv_took_seconds(uint32_t started_at, uint32_t now) {
+  uint32_t seconds = now > started_at ? now - started_at : 0;
+  bool is_known = seconds >= SET_MIN_TOOK_SECONDS && seconds <= SET_MAX_TOOK_SECONDS;
+  return is_known ? (uint8_t)seconds : 0;
+}
+
+static SetWearer prv_set_wearer(const Session *session, const Workouts *workouts, uint8_t lifter) {
+  uint8_t wearer;
+  if (!workouts_wearer(session, workouts, &wearer)) {
+    return SetWearerNotKnown;
+  }
+  return wearer == lifter ? SetWearerWasItsLifter : SetWearerWasTheOther;
+}
+
 bool workouts_enter_set(const Session *session, Workouts *workouts, uint8_t reps, uint32_t now) {
   Turn turn;
   if (
     workouts_timed_out(workouts, now) || !workouts_turn(session, workouts, &turn) ||
-    reps > session->exercises[turn.exercise].planned[turn.lifter].reps
+    reps > SESSION_MAX_REPS
   ) {
     return false;
   }
-  WorkoutExercise *at_exercise = &workouts->workouts[turn.lifter].exercises[turn.exercise];
-  at_exercise->entered_sets[turn.set] = (EnteredSet){
+  EnteredSet entered_set = {
     .entered_after_seconds = prv_entered_after_seconds(session, workouts, now),
     .reps = reps,
   };
+  StartedSet started_set;
+  if (workouts_started_set(session, workouts, &started_set)) {
+    entered_set.took_seconds = prv_took_seconds(started_set.started_at, now);
+    entered_set.wearer = prv_set_wearer(session, workouts, turn.lifter);
+  }
+  WorkoutExercise *at_exercise = &workouts->workouts[turn.lifter].exercises[turn.exercise];
+  at_exercise->entered_sets[turn.set] = entered_set;
   at_exercise->entered_set_count++;
+  prv_forget_started_set(workouts);
   return true;
 }
 
@@ -274,12 +345,32 @@ bool workouts_sit_out(const Session *session, Workouts *workouts, uint8_t lifter
   WorkoutExercise *at_exercise = &workouts->workouts[lifter].exercises[turn.exercise];
   at_exercise->sat_out_after_seconds = prv_entered_after_seconds(session, workouts, now);
   at_exercise->sat_out = true;
+  if (lifter == turn.lifter) {
+    prv_forget_started_set(workouts);
+  }
   return true;
 }
 
-// Whether what is entered can change at now.
-static bool prv_takes_changes(const Workouts *workouts, uint32_t now) {
-  return workouts->phase == WorkoutsUnderway && !workouts_timed_out(workouts, now);
+// Whether anything but the set under way can change at now: that set is ended
+// or cancelled first.
+static bool prv_takes_changes(const Session *session, const Workouts *workouts, uint32_t now) {
+  StartedSet started_set;
+  return workouts->phase == WorkoutsUnderway && !workouts_timed_out(workouts, now) &&
+    !workouts_started_set(session, workouts, &started_set);
+}
+
+bool workouts_change_wearer(
+  const Session *session,
+  Workouts *workouts,
+  uint8_t wearer,
+  uint32_t now
+) {
+  if (!prv_takes_changes(session, workouts, now) || wearer >= session->lifter_count) {
+    return false;
+  }
+  workouts->has_wearer = true;
+  workouts->wearer = wearer;
+  return true;
 }
 
 static void prv_choose_exercise(Workouts *workouts, uint8_t exercise) {
@@ -296,7 +387,7 @@ bool workouts_choose_exercise(
   TurnsPassed none_passed = { 0 };
   Turn turn;
   if (
-    !prv_takes_changes(workouts, now) || exercise >= session->exercise_count ||
+    !prv_takes_changes(session, workouts, now) || exercise >= session->exercise_count ||
     !prv_turn_at_exercise(session, workouts, exercise, &none_passed, &turn)
   ) {
     return false;
@@ -330,9 +421,8 @@ bool workouts_change_reps(
   uint32_t now
 ) {
   if (
-    !prv_takes_changes(workouts, now) || entry->kind != EntrySet ||
-    !prv_is_entered(session, workouts, entry) ||
-    reps > session->exercises[entry->exercise].planned[entry->lifter].reps
+    !prv_takes_changes(session, workouts, now) || entry->kind != EntrySet ||
+    !prv_is_entered(session, workouts, entry) || reps > SESSION_MAX_REPS
   ) {
     return false;
   }
@@ -361,11 +451,14 @@ bool workouts_take_back_entry(
 ) {
   Entry last_entry;
   if (
-    !prv_takes_changes(workouts, now) || !prv_is_entered(session, workouts, entry) ||
+    !prv_takes_changes(session, workouts, now) || !prv_is_entered(session, workouts, entry) ||
     !workouts_last_entry(session, workouts, &last_entry)
   ) {
     return false;
   }
+  // Were a start left over for the set taken back, that set would be under way
+  // again.
+  prv_forget_started_set(workouts);
   Turn turn;
   // No two entries have the same time.
   bool is_last_entry = entry->entered_after_seconds == last_entry.entered_after_seconds;
@@ -396,6 +489,7 @@ void workouts_finish(Workouts *workouts) {
   }
   for (uint8_t lifter = 0; lifter < SESSION_MAX_LIFTERS; lifter++) {
     if (workouts_entered_set_count(workouts, lifter) > 0) {
+      prv_forget_started_set(workouts);
       workouts->phase = WorkoutsFinished;
       return;
     }

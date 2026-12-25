@@ -11,9 +11,17 @@
 // Every size fits the longest text its function writes, NUL included, for
 // any session session-wire.h decodes.
 
-// Which set of how many a turn is, counting from 1: "set 3/5".
-#define WORKOUTS_TEXT_SET_SIZE sizeof("set 8/8")
-void workouts_text_format_set(char text[WORKOUTS_TEXT_SET_SIZE], uint8_t set, uint8_t sets);
+// Which set of how many a turn is, counting from 1: "3 of 5".
+#define WORKOUTS_TEXT_SET_OF_SETS_SIZE sizeof("8 of 8")
+void workouts_text_format_set_of_sets(
+  char text[WORKOUTS_TEXT_SET_OF_SETS_SIZE],
+  uint8_t set,
+  uint8_t sets
+);
+
+// Which set of its lifter's an entry is, counting from 1: "set 3".
+#define WORKOUTS_TEXT_SET_SIZE sizeof("set 8")
+void workouts_text_format_set(char text[WORKOUTS_TEXT_SET_SIZE], uint8_t set);
 
 // A load with the session's unit: "60 lb", "42.5 kg".
 #define WORKOUTS_TEXT_LOAD_SIZE (SESSION_TEXT_LOAD_SIZE + sizeof(" lb") - 1)
@@ -23,12 +31,8 @@ void workouts_text_format_load(
   Load load
 );
 
-// The reps of a set, after its load: "x 5".
-#define WORKOUTS_TEXT_REPS_SIZE sizeof("x 99")
-void workouts_text_format_reps(char text[WORKOUTS_TEXT_REPS_SIZE], uint8_t reps);
-
 // A set to load and lift: "60 lb x 5".
-#define WORKOUTS_TEXT_LOAD_AND_REPS_SIZE (WORKOUTS_TEXT_LOAD_SIZE + WORKOUTS_TEXT_REPS_SIZE)
+#define WORKOUTS_TEXT_LOAD_AND_REPS_SIZE (WORKOUTS_TEXT_LOAD_SIZE + sizeof(" x 99") - 1)
 void workouts_text_format_load_and_reps(
   char text[WORKOUTS_TEXT_LOAD_AND_REPS_SIZE],
   const Session *session,
@@ -56,75 +60,53 @@ void workouts_text_format_bar_loading(
   BarLoadingLength length
 );
 
-// The reps about to be entered for a short set, against the reps asked for:
-// "4 of 5 reps".
-#define WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE sizeof("98 of 99 reps")
+// The reps of a set entered, against the reps asked for: "4 of 5 reps".
+#define WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE sizeof("99 of 99 reps")
 void workouts_text_format_reps_of_asked_for(
   char text[WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE],
   uint8_t reps,
   uint8_t reps_asked_for
 );
 
-// How far a lifter's last set at the exercise fell short of the reps asked
-// for: "last set 1 short".
-#define WORKOUTS_TEXT_LAST_SET_SHORT_SIZE sizeof("last set 99 short")
-void workouts_text_format_last_set_short(
-  char text[WORKOUTS_TEXT_LAST_SET_SHORT_SIZE],
-  uint8_t reps_short
-);
+// Minutes and seconds, past an hour too: "1:42", "62:05". It stops at 999:59.
+#define WORKOUTS_TEXT_DURATION_SIZE sizeof("999:59")
+void workouts_text_format_duration(char text[WORKOUTS_TEXT_DURATION_SIZE], uint32_t seconds);
 
-// How long the lifter whose turn it is has rested at now, in minutes and
-// seconds, counting on once rested enough: "rest 1:42", "rested 3:00".
-#define WORKOUTS_TEXT_REST_SIZE sizeof("rested 999:59")
+// What a rest is called at now: "rest", and "rested" once it is long enough.
+const char *workouts_text_rest_word(const Rest *rest, uint32_t now);
+
+// How long a lifter has rested at now, counting on once rested enough: "rest
+// 1:42", "rested 3:00".
+#define WORKOUTS_TEXT_REST_SIZE (sizeof("rested ") - 1 + WORKOUTS_TEXT_DURATION_SIZE)
 void workouts_text_format_rest(char text[WORKOUTS_TEXT_REST_SIZE], const Rest *rest, uint32_t now);
 
-// What a lifter sitting out entered before: "2 of 5 sets entered".
-#define WORKOUTS_TEXT_SETS_ENTERED_SIZE sizeof("8 of 8 sets entered")
-void workouts_text_format_sets_entered(
-  char text[WORKOUTS_TEXT_SETS_ENTERED_SIZE],
-  uint8_t entered_set_count,
-  uint8_t sets
-);
+// How long a set entered took: "took 0:44", and "not timed" when it is not
+// known.
+#define WORKOUTS_TEXT_TOOK_SIZE sizeof("took 4:15")
+void workouts_text_format_took(char text[WORKOUTS_TEXT_TOOK_SIZE], uint8_t took_seconds);
 
-// What lifter loads at exercise, for a lifter with no set left at the one
-// under way. The load comes first, so a long name is what an ellipsis cuts:
-// "next: 55 lb Bench Press".
-#define WORKOUTS_TEXT_NEXT_EXERCISE_SIZE \
-  (sizeof("next: ") + WORKOUTS_TEXT_LOAD_SIZE + SESSION_EXERCISE_NAME_SIZE)
-void workouts_text_format_next_exercise(
-  char text[WORKOUTS_TEXT_NEXT_EXERCISE_SIZE],
+// What lifter has left at exercise: "50 lb 5x5" before any set there, "50 lb,
+// 3 left" after some, "done", "sat out", and "not in workout" where the
+// lifter's planned workout lacks the exercise.
+#define WORKOUTS_TEXT_LEFT_AT_EXERCISE_SIZE (WORKOUTS_TEXT_LOAD_SIZE + sizeof(", 8 left") - 1)
+void workouts_text_format_left_at_exercise(
+  char text[WORKOUTS_TEXT_LEFT_AT_EXERCISE_SIZE],
   const Session *session,
+  const Workouts *workouts,
   uint8_t exercise,
   uint8_t lifter
 );
 
-// An entry as the menu names it before taking it back: "Ruth set 3, 4 reps",
-// "Ruth set 1, 1 rep", "Chloe sat out".
-#define WORKOUTS_TEXT_ENTRY_SIZE (SESSION_LIFTER_NAME_SIZE + sizeof(" set 8, 99 reps") - 1)
-void workouts_text_format_entry(
-  char text[WORKOUTS_TEXT_ENTRY_SIZE],
+// How many of the session's sets are entered, both lifters' together: "5 of
+// 30 sets".
+#define WORKOUTS_TEXT_SETS_OF_SESSION_SIZE sizeof("255 of 255 sets")
+void workouts_text_format_sets_of_session(
+  char text[WORKOUTS_TEXT_SETS_OF_SESSION_SIZE],
   const Session *session,
-  const Entry *entry
+  const Workouts *workouts
 );
 
-// Where an entry is, when it is not at the exercise under way: "at Squat".
-#define WORKOUTS_TEXT_AT_EXERCISE_SIZE (sizeof("at ") + SESSION_EXERCISE_NAME_SIZE - 1)
-void workouts_text_format_at_exercise(
-  char text[WORKOUTS_TEXT_AT_EXERCISE_SIZE],
-  const Session *session,
-  uint8_t exercise
-);
-
-// The menu's row for a lifter to sit the exercise under way out: "Ruth sits
-// out".
-#define WORKOUTS_TEXT_SITS_OUT_SIZE (SESSION_LIFTER_NAME_SIZE + sizeof(" sits out") - 1)
-void workouts_text_format_sits_out(
-  char text[WORKOUTS_TEXT_SITS_OUT_SIZE],
-  const Session *session,
-  uint8_t lifter
-);
-
-// What lifter entered at exercise, as the summary before finishing shows it:
+// What lifter entered at exercise, as the exercise's past heading shows it:
 // the reps of each set, and a dash for each set asked for and not entered,
 // "5 5 4 - -"; "sat out" for a lifter who sat out with no set entered; and
 // "not in workout" where the lifter's planned workout lacks the exercise.
@@ -141,11 +123,3 @@ void workouts_text_format_entered_reps(
 // confirmed it keeps it, then "on the phone"; "no sets" for a lifter with no
 // workout.
 const char *workouts_text_finished_workout_place(const Workouts *workouts, uint8_t lifter);
-
-// How many sets a lifter entered over the workout: "25 sets", "1 set", and
-// "no sets" for a lifter with no workout.
-#define WORKOUTS_TEXT_ENTERED_SET_COUNT_SIZE sizeof("255 sets")
-void workouts_text_format_entered_set_count(
-  char text[WORKOUTS_TEXT_ENTERED_SET_COUNT_SIZE],
-  uint8_t entered_set_count
-);

@@ -6,7 +6,7 @@
 #include "session-wire.h"
 #include "state.h"
 #include "ticks.h"
-#include "views/stats-bar-layer.h"
+#include "views/top-line.h"
 #include "windows/finished-window.h"
 #include "windows/new-session-window.h"
 #include "windows/phase-window.h"
@@ -64,8 +64,8 @@ static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
       break;
     case SessionAlreadyHeld:
       // The question was about a session that is no longer the phone's.
-      // The exercise window stays as it is, with the reps a lifter has
-      // counted down for a short set.
+      // The timeline stays as it is, with the reps a lifter has counted down
+      // for a short set.
       new_session_window_hide();
       break;
     case SessionAsksToReplaceWorkouts:
@@ -85,15 +85,15 @@ static void prv_on_health_data(HealthEventType type, void *context) {
   if (type != HealthEventHeartRateUpdate) {
     return;
   }
-  stats_bar_layer_refresh_all();
+  top_line_refresh();
 }
 
 static void prv_subscribe_heart_rate(void) {
   bool health_service_subscribe_success = health_service_events_subscribe(prv_on_health_data, NULL);
   bool sample_rate_success =
     health_service_subscribe_success && health_service_set_heart_rate_sample_period(15);
-  stats_bar_layer_set_heart_rate_available(sample_rate_success);
-  stats_bar_layer_refresh_all();
+  top_line_set_heart_rate_available(sample_rate_success);
+  top_line_refresh();
 }
 
 static void prv_unsubscribe_heart_rate(void) {

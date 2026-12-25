@@ -13,10 +13,17 @@ typedef struct {
 
 // The fonts the app draws lines in.
 static const FontMetrics s_font_metrics[] = {
-  { FONT_KEY_GOTHIC_14_BOLD, 4, 10, 22 },  { FONT_KEY_GOTHIC_18, 5, 13, 26 },
-  { FONT_KEY_GOTHIC_18_BOLD, 5, 13, 26 },  { FONT_KEY_GOTHIC_24, 7, 17, 30 },
-  { FONT_KEY_GOTHIC_24_BOLD, 7, 17, 30 },  { FONT_KEY_GOTHIC_28_BOLD, 9, 19, 34 },
-  { FONT_KEY_BITHAM_30_BLACK, 5, 21, 36 }, { FONT_KEY_BITHAM_42_BOLD, 9, 30, 50 },
+  { FONT_KEY_GOTHIC_14_BOLD, 5, 9, 22 },
+  { FONT_KEY_GOTHIC_18, 7, 11, 26 },
+  { FONT_KEY_GOTHIC_18_BOLD, 7, 11, 26 },
+  { FONT_KEY_GOTHIC_24, 10, 14, 32 },
+  { FONT_KEY_GOTHIC_24_BOLD, 10, 14, 32 },
+  { FONT_KEY_GOTHIC_28_BOLD, 10, 18, 36 },
+  { FONT_KEY_BITHAM_30_BLACK, 9, 21, 38 },
+  { FONT_KEY_BITHAM_42_BOLD, 13, 29, 52 },
+  // Digits and a colon only.
+  { FONT_KEY_LECO_26_BOLD_NUMBERS_AM_PM, 8, 18, 32 },
+  { FONT_KEY_LECO_32_BOLD_NUMBERS, 10, 22, 40 },
 };
 
 static const FontMetrics *prv_metrics(const char *font_key) {
@@ -48,6 +55,24 @@ void text_line_draw(
     alignment,
     NULL
   );
+}
+
+void text_line_draw_first_fitting(
+  GContext *ctx,
+  const SetText settings[],
+  size_t setting_count,
+  GRect line,
+  GTextAlignment alignment,
+  GColor color
+) {
+  const SetText *setting = settings;
+  while (setting < &settings[setting_count - 1] &&
+         text_line_width(setting->text, setting->font_key) > line.size.w) {
+    setting++;
+  }
+  line.origin.y +=
+    text_line_cap_height(settings[0].font_key) - text_line_cap_height(setting->font_key);
+  text_line_draw(ctx, setting->text, setting->font_key, line, alignment, color);
 }
 
 int text_line_width(const char *text, const char *font_key) {

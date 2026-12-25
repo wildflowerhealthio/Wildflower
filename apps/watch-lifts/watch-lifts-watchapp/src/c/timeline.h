@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "session.h"
@@ -50,8 +51,21 @@ typedef struct {
   Stop stops[TIMELINE_MAX_STOPS];
 } Timeline;
 
+// Where a stop is from now.
+typedef enum {
+  PastStop = 0,
+  CurrentStop = 1,
+  StopToCome = 2,
+} StopPlace;
+
+StopPlace timeline_stop_place(const Timeline *timeline, uint16_t index);
+
+// The exercise stop is at. Returns false for the start and the finish, which
+// are at none.
+bool timeline_stop_exercise(const Stop *stop, uint8_t *exercise);
+
 // Fills timeline with the stops, in order:
-//   - the start, only before the workouts are started, when it is now;
+//   - the start, which is now before the workouts are started;
 //   - each entry, in the order made (workouts_next_entry);
 //   - each turn left, in the order the turn rule gives them if every set is
 //     entered (workouts_next_turn). While workouts are under way the first is

@@ -15,6 +15,7 @@
 #define SESSION_MAX_LIFTERS 2
 #define SESSION_MAX_EXERCISES 6
 #define SESSION_MAX_SETS 8
+// Of a set, asked for or entered: a lifter can do more than asked for.
 #define SESSION_MAX_REPS 99
 // Names are UTF-8, NUL included; the phone cuts a longer one at a character.
 #define SESSION_LIFTER_NAME_SIZE 12
@@ -78,6 +79,17 @@ typedef struct {
 } LoadPerSide;
 
 LoadPerSide session_load_per_side(const Session *session, Load load);
+
+// How many sets the session asks its lifters for, all together.
+uint8_t session_set_count(const Session *session);
+
+// The first lifter whose name is name. Returns false for a name no lifter
+// has.
+bool session_lifter_named(
+  const Session *session,
+  const char name[SESSION_LIFTER_NAME_SIZE],
+  uint8_t *lifter
+);
 
 // Whether session is the one the page minted id for: the same session, sent
 // again.

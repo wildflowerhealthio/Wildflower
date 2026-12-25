@@ -15,7 +15,7 @@ import {
   modelTurn,
   plannedAt,
   play,
-  pressesArbitrary as everyPressArbitrary,
+  pressesWithSetsStartedArbitrary,
   STARTED_AT,
 } from './workouts-model.ts'
 
@@ -162,6 +162,16 @@ describe('rest_before_turn', () => {
     ])
   })
 
+  it('should ask 3 minutes after a set of more reps than asked for', () => {
+    const results = runScenario(RUTH_ALONE, [
+      `start ${STARTED_AT}`,
+      `enter 8 ${STARTED_AT + 60}`,
+      'rest',
+    ])
+
+    expect(results[2]).toBe(restText(0, STARTED_AT + 60, THREE_MINUTES_IN_SECONDS))
+  })
+
   it('should ask 5 minutes after a set attempted with no rep made', () => {
     const results = runScenario(RUTH_ALONE, [
       `start ${STARTED_AT}`,
@@ -197,6 +207,74 @@ describe('rest_before_turn', () => {
     ])
 
     expect(results.slice(3)).toEqual(['none', 'none', 'finished', 'none'])
+  })
+})
+
+describe('rest_of_lifter', () => {
+  it('should run for both lifters from the end of their own last set, and stop for the one whose set is under way', () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      'rest-of 1',
+      `enter 4 ${STARTED_AT + 150}`,
+      'rest-of 0',
+      'rest-of 1',
+      `start-set ${STARTED_AT + 200}`,
+      'rest-of 0',
+      'rest-of 1',
+      'cancel-set-start',
+      'rest-of 0',
+      'finish',
+      'rest-of 0',
+    ])
+
+    const restOfRuth = restText(0, STARTED_AT + 60, THREE_MINUTES_IN_SECONDS)
+    const restOfChloe = restText(1, STARTED_AT + 150, FIVE_MINUTES_IN_SECONDS)
+    expect(results.slice(2)).toEqual([
+      'none',
+      'entered',
+      restOfRuth,
+      restOfChloe,
+      'set-started',
+      'none',
+      restOfChloe,
+      'cancelled',
+      restOfRuth,
+      'finished',
+      'none',
+    ])
+  })
+})
+
+describe('rest_before_entered_set', () => {
+  it("should be from the end of the lifter's set before, at whichever exercise, to the start of this one", () => {
+    const results = runScenario(PAIR_AT_DEADLIFT_THEN_SQUAT, [
+      `start ${STARTED_AT}`,
+      `start-set ${STARTED_AT + 20}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `start-set ${STARTED_AT + 80}`,
+      `enter 5 ${STARTED_AT + 120}`,
+      `start-set ${STARTED_AT + 250}`,
+      `enter 5 ${STARTED_AT + 290}`,
+      'rest-before 0 0 0',
+      'rest-before 0 1 0',
+      'rest-before 1 0 0',
+    ])
+
+    expect(results.slice(-3)).toEqual(['none', 'none', '190'])
+  })
+
+  it('should not be known for a set whose own time is not', () => {
+    const results = runScenario(RUTH_ALONE, [
+      `start ${STARTED_AT}`,
+      `start-set ${STARTED_AT + 20}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `start-set ${STARTED_AT + 200}`,
+      `enter 5 ${STARTED_AT + 201}`,
+      'rest-before 0 0 1',
+    ])
+
+    expect(results.at(-1)).toBe('none')
   })
 })
 
@@ -281,6 +359,24 @@ describe('rest_vibration_at', () => {
       ])
     }
   )
+
+  it('should not vibrate while a set is under way, and be due again once its start is cancelled', () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `enter 5 ${STARTED_AT + 150}`,
+      `start-set ${STARTED_AT + 160}`,
+      'vibration-at',
+      'cancel-set-start',
+      'vibration-at',
+    ])
+
+    expect(results.slice(4)).toEqual([
+      'none',
+      'cancelled',
+      String(STARTED_AT + 60 + THREE_MINUTES_IN_SECONDS),
+    ])
+  })
 
   it('should not vibrate when the turn arrives by a sit-out after the rest is over', () => {
     const results = runScenario(PAIR_AT_SQUAT, [
@@ -453,9 +549,9 @@ describe('the rest rule, over any presses', () => {
     )
   })
 
-  it("should run from the lifter's own latest set standing, with its reps as last changed, whichever exercise was chosen", () => {
+  it("should run from the lifter's own latest set standing, with its reps as last changed, whichever exercise was chosen, until their next is started", () => {
     fc.assert(
-      fc.property(sessionArbitrary, everyPressArbitrary, (session, presses) => {
+      fc.property(sessionArbitrary, pressesWithSetsStartedArbitrary, (session, presses) => {
         // Arrange
         const played = play(session, presses)
         const workouts = lastWorkoutsOf(played)
@@ -472,12 +568,13 @@ describe('the rest rule, over any presses', () => {
         const ownLastSet = workouts.entries
           .filter((entry) => entry.kind === 'set')
           .findLast(({ lifter }) => lifter === turn?.lifter)
-        if (ownLastSet === undefined) {
+        // The set under way is of the lifter whose turn it is: their rest is over.
+        if (ownLastSet === undefined || workouts.setStartedAt !== null) {
           expect(rest).toBe('none')
           return
         }
         const { exercise, lifter, reps, enteredAfterSeconds } = ownLastSet
-        const reachedItsReps = reps === plannedAt(session, exercise, lifter)?.reps
+        const reachedItsReps = reps >= (plannedAt(session, exercise, lifter)?.reps ?? 0)
         expect(rest).toBe(
           restText(
             lifter,

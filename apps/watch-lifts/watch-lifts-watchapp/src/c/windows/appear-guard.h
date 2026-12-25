@@ -2,12 +2,12 @@
 
 #include <pebble.h>
 
-// The guard on a window that appears without the lifter asking for it, or as
-// the result of a press: for a second after it appears, a press of Select is
-// taken as meant for the window before, or as the second half of a double
-// press, and does nothing. It runs on a timer, not the clock: the watch's
-// milliseconds are not in step with its seconds, so two readings a moment
-// apart can differ by a second either way.
+// The guard on a window, or a question on one, that appears without the lifter
+// asking for it, or as the result of a press: for a second after it appears, a
+// press of Select is taken as meant for what was up before, or as the second
+// half of a double press, and does nothing. It runs on a timer, not the clock:
+// the watch's milliseconds are not in step with its seconds, so two readings a
+// moment apart can differ by a second either way.
 typedef struct {
   // Running while presses are ignored, NULL otherwise.
   AppTimer *timer;
