@@ -5,7 +5,7 @@ import { LiftSettings, Lifts, PhoneSettings } from '@wildflowerhealthio/watch-li
 import { Either } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { readPageUrl } from './page-url.ts'
+import { openedWeightsStoreOver } from './opened-weights-store.ts'
 import { WeightsPage } from './weights-page.tsx'
 
 afterEach(() => {
@@ -109,11 +109,34 @@ const SAVED: LiftSettings.Type = {
   ],
 }
 
-/** Renders the page as `main.tsx` does for `url`, returning its `navigate`. */
+/**
+ * Renders the page as `AppRoot` does for a page opened at `url`, returning its
+ * `navigate`: the weights as `main.tsx` keeps them, and `return_to` as
+ * `ReturnTargetStore` recalls it.
+ */
 const renderPage = (url: string): ReturnType<typeof vi.fn<(url: string) => void>> => {
   const navigate = vi.fn<(url: string) => void>()
-  const { settings, returnTarget } = readPageUrl(new URL(url))
-  render(<WeightsPage settings={settings} returnTarget={returnTarget} navigate={navigate} />)
+  const pageUrl = new URL(url)
+  const kept = new Map<string, string>()
+  const openedWeights = openedWeightsStoreOver(
+    {
+      getItem: (key) => kept.get(key) ?? null,
+      setItem: (key, value) => {
+        kept.set(key, value)
+      },
+    },
+    'weights'
+  )
+  openedWeights.rememberFrom(pageUrl)
+  render(
+    <WeightsPage
+      settings={openedWeights.recall()}
+      returnTarget={ReturnTarget.decode(
+        pageUrl.searchParams.get(ReturnTarget.PARAM) ?? ReturnTarget.DEFAULT
+      )}
+      navigate={navigate}
+    />
+  )
   return navigate
 }
 

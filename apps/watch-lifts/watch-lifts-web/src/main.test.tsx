@@ -1,4 +1,3 @@
-import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 /**
@@ -9,10 +8,9 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 const IMPORT_TIMEOUT_MILLIS = 30_000
 
 /**
- * The entry module's URL work, which must happen before anything reads the URL,
- * and the page it mounts from that URL. `main.tsx` mounts React only when
- * `#root` exists, so a test that asserts only on the address bar leaves the
- * document empty.
+ * The entry module's URL work, which must happen before anything reads the
+ * URL or navigates away. `main.tsx` mounts React only when `#root` exists, so
+ * these tests leave the document empty.
  */
 const importEntry = async (url: string): Promise<void> => {
   window.history.replaceState(null, '', url)
@@ -36,6 +34,7 @@ describe('main.tsx', () => {
   beforeEach(() => {
     vi.resetModules()
     document.body.innerHTML = ''
+    window.sessionStorage.clear()
     stubMatchMedia()
   })
 
@@ -56,18 +55,30 @@ describe('main.tsx', () => {
   )
 
   it(
-    'should mount the page with the weights the URL carries',
+    'should keep the weights and return_to the page was opened with, for after the sign-in',
     async () => {
-      document.body.innerHTML = '<div id="root"></div>'
+      const weights = '{"weights":[[1,2,3,4,5],[6,7,8,9,10]]}'
 
       await importEntry(
-        `/watch-lifts/?weights=${encodeURIComponent('{"weights":[[1,2,3,4,5],[6,7,8,9,10]]}')}`
+        `/watch-lifts/?weights=${encodeURIComponent(weights)}&return_to=pebblejs%3A%2F%2Fclose%23`
       )
 
-      const deadlift = await screen.findByRole<HTMLInputElement>('textbox', {
-        name: "Chloe's Deadlift weight, lbs",
-      })
-      expect(deadlift.value).toBe('10')
+      expect(window.sessionStorage.getItem('watch-lifts:weights')).toBe(weights)
+      expect(window.sessionStorage.getItem('watch-lifts:return-to')).toBe('pebblejs://close#')
+    },
+    IMPORT_TIMEOUT_MILLIS
+  )
+
+  it(
+    'should leave what it kept alone when the sign-in lands back without them',
+    async () => {
+      await importEntry('/watch-lifts/?weights=%7B%7D&return_to=pebblejs%3A%2F%2Fclose%23')
+      vi.resetModules()
+
+      await importEntry('/watch-lifts/?code=abc&state=xyz')
+
+      expect(window.sessionStorage.getItem('watch-lifts:weights')).toBe('{}')
+      expect(window.sessionStorage.getItem('watch-lifts:return-to')).toBe('pebblejs://close#')
     },
     IMPORT_TIMEOUT_MILLIS
   )

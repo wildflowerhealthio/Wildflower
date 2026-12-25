@@ -1,0 +1,16 @@
+.lifter-workout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.lifter-workout__exercises {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.lifter-workout__exercises th,
+.lifter-workout__exercises td {
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  text-align: left;
+}
