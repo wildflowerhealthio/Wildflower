@@ -11,6 +11,7 @@ import {
   filterArrayWithEveryCheck,
 } from '../internal/filter-array-with-every-check.ts'
 import { guaranteed } from '../internal/guaranteed.ts'
+import { loadInUnitSchema } from '../internal/load-in-unit-schema.ts'
 import { narrowedFrom } from '../internal/narrowed-from.ts'
 import * as Load from '../load/load.ts'
 
@@ -235,12 +236,7 @@ const isAlike = ({
 const movableLoadSchema = (
   progressionRule: TrainingPlanDefinitionProgressionRule
 ): Schema.Schema<Load.Type> =>
-  Schema.typeSchema(Load.Schema).pipe(
-    Schema.filter((load) => Load.unitOf(load) === unitOf(progressionRule), {
-      message: (issue) =>
-        `expected a load in ${unitOf(progressionRule)}, the unit the rule moves, actual ${JSON.stringify(issue.actual)}`,
-    })
-  )
+  loadInUnitSchema({ unit: unitOf(progressionRule), unitOfWhat: 'the unit the rule moves' })
 
 /**
  * The loads a lifter may start `progressionRule`'s exercise at: {@link movableLoadSchema},
