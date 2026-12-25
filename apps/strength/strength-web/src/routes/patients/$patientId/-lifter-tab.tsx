@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { LoadingLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
-import { Match } from 'effect'
+import { Match, Option } from 'effect'
 import { type JSX, useMemo } from 'react'
 
 import { readTrainingRecord, type TrainingRecord } from '@wildflowerhealthio/strength-record'
@@ -19,7 +19,12 @@ interface LifterRecord {
 
 /** Where the read a {@link LifterTab} waits on stands. */
 type LifterRecordRead =
-  | { readonly kind: 'failed'; readonly error: unknown }
+  | {
+      readonly kind: 'failed'
+      readonly error: unknown
+      /** What an earlier read found, when it is a refetch that failed. */
+      readonly lastRead: Option.Option<LifterRecord>
+    }
   | { readonly kind: 'loading' }
   | ({ readonly kind: 'read' } & LifterRecord)
 
@@ -39,7 +44,16 @@ const useLifterRecord = (): LifterRecordRead => {
     queryFn: () => runAuthed(readTrainingRecord(patientId)),
   })
 
-  if (trainingRecord.isError) return { kind: 'failed', error: trainingRecord.error }
+  if (trainingRecord.isError) {
+    return {
+      kind: 'failed',
+      error: trainingRecord.error,
+      lastRead: Option.map(Option.fromNullable(trainingRecord.data), (lastTrainingRecord) => ({
+        session,
+        trainingRecord: lastTrainingRecord,
+      })),
+    }
+  }
   if (trainingRecord.data === undefined) return { kind: 'loading' }
   return { kind: 'read', session, trainingRecord: trainingRecord.data }
 }

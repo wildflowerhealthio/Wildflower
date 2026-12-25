@@ -12,6 +12,7 @@ import {
   type WriteIssue,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, Effect } from 'effect'
 
 import { strengthKeyOf, type StrengthSession } from './strength-session.ts'
@@ -80,10 +81,16 @@ const useStrengthWrite = (
     onWritten,
   })
 
+/** The gateway statuses that can answer for a server that has already applied the transaction. */
+const GATEWAY_STATUS_CODES: ReadonlySet<number> = new Set([502, 504])
+
 /**
- * The server did not accept a transaction: it answered the whole `Bundle`
- * with `status` (so nothing in it was written), or gave no readable answer
- * (`NO_RESPONSE_STATUS`, when it may or may not have been written).
+ * A transaction was not seen to be accepted. Either the server refused the
+ * whole `Bundle` with `status`, so nothing in it was written; or nothing
+ * says what the server did — no readable answer (`NO_RESPONSE_STATUS`), or
+ * a gateway's `502` or `504`, which a relay in front of the server can give
+ * after the server has applied it — so it may or may not have been written
+ * ({@link TransactionNotAccepted.mayHaveBeenWritten}).
  */
 class TransactionNotAccepted extends Data.TaggedError('TransactionNotAccepted')<{
   /** The server's answer to the bundle, as `"NNN Text"`, or `NO_RESPONSE_STATUS`. */
@@ -91,10 +98,18 @@ class TransactionNotAccepted extends Data.TaggedError('TransactionNotAccepted')<
   /** What the server said was wrong. */
   readonly issues: readonly WriteIssue[]
 }> {
+  /** Whether the server may have applied the transaction: nothing readable, or only a gateway, answered. */
+  get mayHaveBeenWritten(): boolean {
+    return (
+      this.status === NO_RESPONSE_STATUS ||
+      GATEWAY_STATUS_CODES.has(Number.parseInt(this.status, 10))
+    )
+  }
+
   // Data.TaggedError leaves `.message` empty by default; this one is shown to the lifter.
   override get message(): string {
-    if (this.status === NO_RESPONSE_STATUS)
-      return 'The server gave no answer, so this workout may or may not have been changed. Your record has been read again: check the workout before trying again.'
+    if (this.mayHaveBeenWritten)
+      return `${this.status === NO_RESPONSE_STATUS ? 'The server gave no answer' : `A gateway answered in the server’s place (${this.status})`}, so this workout may or may not have been changed. Your record has been read again.`
     const said = this.issues.map(({ text }) => text).filter((text) => text !== '')
     return `The server refused the change (${[this.status, ...said].join(': ')}), so nothing was changed. Correcting or removing a workout is written as one FHIR transaction, which this server may not accept.`
   }
@@ -110,7 +125,8 @@ class TransactionNotAccepted extends Data.TaggedError('TransactionNotAccepted')<
  *
  * @remarks
  * A server refuses a transaction as a whole, so every entry carries the same
- * answer and the first one's is reported. The record is read again once the
+ * answer and the first one's is reported. The mutation's `error` is the
+ * {@link TransactionNotAccepted} itself, not the runtime's wrapper of it. The record is read again once the
  * write settles, as after {@link useStrengthWrite}'s.
  */
 const useStrengthTransactionWrite = (session: StrengthSession, writeName: string): StrengthWrite =>
@@ -118,18 +134,22 @@ const useStrengthTransactionWrite = (session: StrengthSession, writeName: string
     session,
     writeName,
     persist: (resources) =>
-      session.runAuthed(
-        Effect.flatMap(persistTransactionBundle(resources), (outcomes) =>
-          Arr.match(
-            outcomes.filter((outcome) => !outcome.ok),
-            {
-              onEmpty: () => Effect.succeed(outcomes),
-              onNonEmpty: ([{ status, issues }]) =>
-                Effect.fail(new TransactionNotAccepted({ status, issues })),
-            }
+      session
+        .runAuthed(
+          Effect.flatMap(persistTransactionBundle(resources), (outcomes) =>
+            Arr.match(
+              outcomes.filter((outcome) => !outcome.ok),
+              {
+                onEmpty: () => Effect.succeed(outcomes),
+                onNonEmpty: ([{ status, issues }]) =>
+                  Effect.fail(new TransactionNotAccepted({ status, issues })),
+              }
+            )
           )
         )
-      ),
+        // The runtime rejects with a `FiberFailure` around the failure: hand the
+        // screen the `TransactionNotAccepted` itself, which it asks what happened.
+        .catch((caught: unknown) => Promise.reject(unwrapFiberFailure(caught))),
     onWritten: () => undefined,
   })
 

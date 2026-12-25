@@ -24,7 +24,10 @@ type WorkoutCorrectionViewProps = WorkoutCorrectionFormProps
  * differ from those recorded and at least one set is entered.
  *
  * What is entered resets when another workout is corrected (the form is keyed
- * by the workout's `Procedure` id).
+ * by the workout's `Procedure` id), and stays when the same workout is handed
+ * again as a later read found it. A refusal from `correct` that the workout
+ * can no longer be changed is said in the history's words, with nothing to
+ * save.
  */
 const WorkoutCorrectionView = (props: WorkoutCorrectionViewProps): JSX.Element => (
   <WorkoutCorrectionForm key={props.submittedWorkout.workoutProcedure.id} {...props} />

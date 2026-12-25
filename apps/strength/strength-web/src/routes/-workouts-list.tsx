@@ -48,16 +48,24 @@ interface WorkoutsListProps {
 /**
  * The workouts of `patientChoice` read (`readWorkoutHistory`), what of them
  * could not be read said above, and `children` over them: a lifter's
- * Workouts tab, and every patient's `/workouts`.
+ * Workouts tab, and every patient's `/workouts`. When a later read of them
+ * fails, the failure is said above the workouts last read, which stay up: a
+ * change the lifter has open over them is not lost.
  */
 function WorkoutsList({ patientChoice, children }: WorkoutsListProps): JSX.Element {
   const { subject, workoutHistory } = useWorkoutHistory(patientChoice)
-  if (workoutHistory.isError) {
-    return <ReadFailureLine subject={subject} error={workoutHistory.error} />
+  if (workoutHistory.data === undefined) {
+    return workoutHistory.isError ? (
+      <ReadFailureLine subject={subject} error={workoutHistory.error} />
+    ) : (
+      <LoadingLine subject={subject} />
+    )
   }
-  if (workoutHistory.data === undefined) return <LoadingLine subject={subject} />
   return (
     <>
+      {workoutHistory.isError ? (
+        <ReadFailureLine subject={subject} error={workoutHistory.error} />
+      ) : null}
       <UnreadableNotice unreadable={workoutHistory.data.unreadable} />
       {children(workoutHistory.data)}
     </>

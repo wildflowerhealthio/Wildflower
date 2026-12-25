@@ -1,42 +1,12 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
-import {
-  ExerciseConcept,
-  ExerciseRequest,
-  SubmittedWorkout,
-} from '@wildflowerhealthio/strength-core'
-import { Either, Match, Option } from 'effect'
+import { Either, Option } from 'effect'
 import { Fragment, type JSX, useState } from 'react'
 
 import type { LatestWorkoutChange } from './latest-workout-change.ts'
 import { RemoveWorkoutConfirmDialog } from './remove-workout-confirm-dialog.tsx'
+import { unchangeableReasonOf } from './unchangeable-reason.ts'
 import styles from './latest-workout-actions.module.css'
-
-/** Why the latest workout can no longer be corrected or removed, as the lifter reads it. */
-const unchangeableReasonOf = (
-  submittedWorkout: SubmittedWorkout.Type,
-  refusal:
-    | SubmittedWorkout.WorkoutStartedSinceSubmitted
-    | SubmittedWorkout.ExerciseChangedSinceSubmitted
-): string =>
-  Match.value(refusal).pipe(
-    Match.tag(
-      'WorkoutStartedSinceSubmitted',
-      () => 'A later workout has started, so this one can no longer be corrected or removed.'
-    ),
-    Match.tag('ExerciseChangedSinceSubmitted', ({ exercises }) => {
-      const changedExerciseIds = new Set(exercises.map(({ exerciseId }) => exerciseId))
-      const changedExerciseNames = submittedWorkout.submittedWorkoutExercises
-        .filter((submittedWorkoutExercise) =>
-          changedExerciseIds.has(SubmittedWorkout.exerciseIdOf(submittedWorkoutExercise))
-        )
-        .map(({ exerciseRequest }) =>
-          ExerciseConcept.nameOf(ExerciseRequest.exerciseOf(exerciseRequest))
-        )
-      return `${new Intl.ListFormat('en-US', { type: 'conjunction' }).format(changedExerciseNames)} changed after this workout (the program or a weight), so it can no longer be corrected or removed.`
-    }),
-    Match.exhaustive
-  )
 
 /**
  * The two things the latest workout of a history offers: "Correct", which

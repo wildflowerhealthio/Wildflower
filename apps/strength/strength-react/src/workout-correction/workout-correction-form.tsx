@@ -13,6 +13,7 @@ import { useId, useState } from 'react'
 import type { EnteredSetReps } from '../planned-workout/entered-set-reps.ts'
 import { PlannedWorkoutExercise } from '../planned-workout/planned-workout-exercise.tsx'
 import { ExerciseRequestProgressList } from '../submitted-workout/exercise-request-progress-list.tsx'
+import { unchangeableReasonOf } from '../workout-history/unchangeable-reason.ts'
 import { workoutTitleOf } from '../workout-title.ts'
 import styles from './workout-correction-form.module.css'
 
@@ -34,14 +35,25 @@ interface WorkoutCorrectionFormProps {
   /** The correction is being written: every control is disabled until it settles. */
   readonly pending?: boolean
   /**
-   * The sets entered are fixed — a failed write's retry writes them again —
-   * so the set buttons are disabled, a line above them says why, and "Save
-   * correction" stays enabled.
+   * The sets entered are fixed: a write of them got no answer, so they may
+   * already be saved and its retry writes them again. The set buttons are
+   * disabled, a line above them says why, and "Save" stays enabled.
    */
   readonly setsFixed?: boolean
   /** Why the last write failed, shown in an `ErrorBanner`; `null` or absent when it didn't. */
   readonly error?: unknown
 }
+
+/**
+ * A refusal of the correction as the lifter reads it: one of
+ * `SubmittedWorkout`'s, that the workout can no longer be changed, in the
+ * history's words for it; any other as it is.
+ */
+const refusalAsReadOf = (submittedWorkout: SubmittedWorkout.Type, refusal: unknown): unknown =>
+  refusal instanceof SubmittedWorkout.WorkoutStartedSinceSubmitted ||
+  refusal instanceof SubmittedWorkout.ExerciseChangedSinceSubmitted
+    ? new Error(unchangeableReasonOf(submittedWorkout, refusal))
+    : refusal
 
 /** The reps recorded for each set of an exercise, then a set not done for each one asked for past them. */
 const recordedSetRepsOf = (submittedWorkoutExercise: SubmittedWorkout.Exercise): EnteredSetReps => {
@@ -137,8 +149,8 @@ const WorkoutCorrectionForm = ({
       </h2>
       {setsFixed && (
         <p className={cn('text-body-2', styles['workout-correction-form__sets-fixed'])}>
-          This correction may already be saved, so its sets can’t be changed. Save it again to
-          finish saving it.
+          The server gave no answer, so this correction may already be saved and its sets can’t be
+          changed. Save it again to make sure.
         </p>
       )}
       <ol className={styles['workout-correction-form__exercises']}>
@@ -190,7 +202,12 @@ const WorkoutCorrectionForm = ({
         >
           After Saving
         </h3>
-        <ErrorBanner error={Either.getLeft(corrected).pipe(Option.getOrNull)} />
+        <ErrorBanner
+          error={Either.getLeft(corrected).pipe(
+            Option.map((refusal) => refusalAsReadOf(submittedWorkout, refusal)),
+            Option.getOrNull
+          )}
+        />
         {Either.getRight(corrected).pipe(
           Option.map(({ submitted }) => (
             <ExerciseRequestProgressList
