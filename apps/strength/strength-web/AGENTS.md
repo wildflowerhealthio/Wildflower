@@ -39,8 +39,8 @@ screen or concern:
   record.
 - `start-program/` — `StartProgram`, the start of a training plan definition
   the Today and Plan tabs share, with what it writes
-  (`training-plan-definition-change-resources.ts`) and the current loads it
-  suggests (`current-loads.ts`).
+  (`training-plan-definition-change-resources.ts`). The loads both tabs have
+  it suggest are `ExerciseRequest.currentLoadsOf`'s.
 - `record/` — the lifter's record and its reads: `training-record.ts`
   (`readTrainingRecord`), `workout-history.ts` (`readWorkoutHistory`), the
   paging and decoding both share (`read-every-page.ts`), `UnreadableCounts`,
