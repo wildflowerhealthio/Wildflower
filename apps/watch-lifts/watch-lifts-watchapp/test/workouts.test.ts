@@ -984,11 +984,13 @@ describe('workouts_all_received_by_phone', () => {
       'mark-received 0',
       'progress',
     ])
-    const [, versionOneSize = 0] = runScenario(PAIR_AT_SQUAT, ['progress-sizes'])[0]
+    const [, versionOneSize = 0, , versionOne = 0] = runScenario(PAIR_AT_SQUAT, [
+      'progress-sizes',
+    ])[0]
       ?.split(' ')
-      .map(Number) ?? [0, 0]
+      .map(Number) ?? [0, 0, 0, 0]
     const asVersionOne = (progress: string): string =>
-      [1, ...progress.split(' ').slice(1, versionOneSize)].join(' ')
+      [versionOne, ...progress.split(' ').slice(1, versionOneSize)].join(' ')
 
     const results = runScenario(PAIR_AT_SQUAT, [
       `decode-progress ${asVersionOne(underway)}`,
@@ -996,7 +998,8 @@ describe('workouts_all_received_by_phone', () => {
       `decode-progress ${asVersionOne(finished)}`,
       'progress',
       `decode-progress ${asVersionOne(underway)} 0`,
-      `decode-progress ${[1, ...underway.split(' ').slice(1)].join(' ')}`,
+      // Too long for version 1, and version 1's number on this version's length.
+      `decode-progress ${[versionOne, ...underway.split(' ').slice(1)].join(' ')}`,
     ])
 
     const finishedWithNoneConfirmed = [...finished.split(' ').slice(0, versionOneSize), 0, 0].join(

@@ -12,11 +12,11 @@
 
 #define LIFTER_LINE_HEIGHT 19
 
-// Kept as the window's user data, since window handlers receive only the
-// Window.
 // The window while it is up, so the phone's answer can draw it again.
 static Window *s_window;
 
+// Kept as the window's user data, since window handlers receive only the
+// Window.
 typedef struct FinishedWindow {
   TitleLayer *title_layer;
   Layer *workouts_layer;
@@ -37,8 +37,6 @@ static void prv_format_time_of_day(char text[TIME_OF_DAY_SIZE], uint32_t at) {
   snprintf(text, TIME_OF_DAY_SIZE, "%s", has_leading_zero ? &padded[1] : padded);
 }
 
-// The last words of the window: where the workouts are, or what a waiting
-// session and Select held would do to them.
 // What the lines under the lifters say: where the workouts are and what the
 // lifter can do about it.
 static const char *prv_words_on_keeping(const FinishedWindow *finished_window) {
@@ -46,8 +44,8 @@ static const char *prv_words_on_keeping(const FinishedWindow *finished_window) {
     return "Open WatchLifts' settings on the phone to save them to your records.";
   }
   return finished_window->discard_confirmation.asks_to_confirm
-    ? "Discard these workouts? The phone does not have them. Hold Select again to discard, "
-      "Select to keep."
+    ? "Discard these workouts? The phone has not confirmed them. Hold Select again to "
+      "discard, Select to keep."
     : "Waiting for the phone. Kept here until it has them. Hold Select to discard.";
 }
 

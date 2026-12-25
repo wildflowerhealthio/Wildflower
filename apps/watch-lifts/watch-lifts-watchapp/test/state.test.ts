@@ -563,9 +563,9 @@ describe('the workouts', () => {
       held(SESSION),
       finished,
       'discarded',
-      held(SESSION),
-      expect.stringMatching(/^not-started 0 /),
-      String(PERSIST_KEY_SESSION),
+      'none',
+      expect.stringMatching(/^not-started 0/),
+      '',
     ])
   })
 
@@ -957,40 +957,52 @@ describe('finished workouts and the phone', () => {
     ])
   })
 
-  // An update to this build, mid-workout: the progress as the build before
-  // persisted it, shorter and under version 1.
-  it('should show the same turn and workouts after an update from the build that persisted version 1 of the progress', () => {
-    const versionOneOf = (progress: string): string =>
-      [1, ...progress.split(' ').slice(1, -2)].join(' ')
-    const steps = [`arrive ${wireText(SESSION)}`, ...startAndEnter(3)]
-    const [progress = ''] = runScenario([
-      ...steps,
-      `persisted ${PERSIST_KEY_WORKOUTS_PROGRESS}`,
-    ]).slice(-1)
+  // An update to this build: the progress as the build before persisted it,
+  // shorter and under its own version, both read from workouts-persisted.h.
+  it.each([
+    ['mid-workout', [] as ReadonlyArray<string>, 'underway', 'entered'],
+    ['after the workouts were finished there', ['finish'], 'finished', 'refused'],
+  ])(
+    'should show the same workouts after an update from the build that persisted version 1 of the progress, %s',
+    (_, stepsBeforeUpdate, phase, enteringAfter) => {
+      const [versionOne = 0, versionOneSize = 0] = runScenario(['progress-version-1'])[0]
+        ?.split(' ')
+        .map(Number) ?? [0, 0]
+      const versionOneOf = (progress: string): string =>
+        [versionOne, ...progress.split(' ').slice(1, versionOneSize)].join(' ')
+      const steps = [`arrive ${wireText(SESSION)}`, ...startAndEnter(3), ...stepsBeforeUpdate]
+      const [progress = ''] = runScenario([
+        ...steps,
+        `persisted ${PERSIST_KEY_WORKOUTS_PROGRESS}`,
+      ]).slice(-1)
 
-    const results = runScenario([
-      ...steps,
-      'workouts',
-      'turn',
-      `persist-bytes ${PERSIST_KEY_WORKOUTS_PROGRESS} ${versionOneOf(progress)}`,
-      'restart',
-      'workouts',
-      'turn',
-      `enter 5 ${STARTED_AT + 900}`,
-    ])
+      const results = runScenario([
+        ...steps,
+        'workouts',
+        'turn',
+        `persist-bytes ${PERSIST_KEY_WORKOUTS_PROGRESS} ${versionOneOf(progress)}`,
+        'restart',
+        'workouts',
+        'turn',
+        'all-received',
+        `enter 5 ${STARTED_AT + 900}`,
+      ])
 
-    const [workouts, turn] = results.slice(5)
-    expect(workouts).toMatch(new RegExp(`^underway ${STARTED_AT} `))
-    expect(results.slice(5)).toEqual([
-      workouts,
-      turn,
-      'persisted',
-      held(SESSION),
-      workouts,
-      turn,
-      'entered',
-    ])
-  })
+      const [workouts, turn] = results.slice(steps.length)
+      expect(workouts).toMatch(new RegExp(`^${phase} ${STARTED_AT} `))
+      expect(versionOneOf(progress)).not.toBe(progress)
+      expect(results.slice(steps.length)).toEqual([
+        workouts,
+        turn,
+        'persisted',
+        held(SESSION),
+        workouts,
+        turn,
+        'no',
+        enteringAfter,
+      ])
+    }
+  )
 
   it('should leave another session, changing nothing, while a finished workout waits for the phone', () => {
     const results = runScenario([
@@ -1071,27 +1083,31 @@ describe('finished workouts and the phone', () => {
     expect(results.slice(6)).toEqual(['refused', 'refused', '', 'no'])
   })
 
-  it('should discard finished workouts back to the session as it arrived, confirmed or not', () => {
+  // The phone may hold the workouts with only its answer lost: the same
+  // session started again would be finished under the same workouts' ids.
+  it('should hold no session after discarding finished workouts, across a restart, so the session cannot be started again unless the phone sends it', () => {
     const results = runScenario([
       ...untilFinished,
       'received 0',
       'discard',
       'session',
-      'workouts',
       'keys',
       `start ${STARTED_AT + 5000}`,
+      'workouts',
       'restart',
-      'all-received',
+      `arrive ${wireText(SESSION)}`,
+      'workouts',
     ])
 
     expect(results.slice(7)).toEqual([
       'discarded',
-      held(SESSION),
-      expect.stringMatching(/^not-started 0 /),
-      String(PERSIST_KEY_SESSION),
+      'none',
+      '',
       'started',
-      held(SESSION),
-      'no',
+      expect.stringMatching(/^not-started 0/),
+      'none',
+      'taken',
+      expect.stringMatching(/^not-started 0 /),
     ])
   })
 

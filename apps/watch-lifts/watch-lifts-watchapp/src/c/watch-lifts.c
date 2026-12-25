@@ -55,6 +55,9 @@ static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
   // Workouts that have timed out are finished, not under way, when it comes
   // to what the session does.
   phase_window_show_if_timed_out();
+  // A session that decodes is proof the phone's side is listening: finished
+  // workouts it has not confirmed are sent again now, not at the next start.
+  finished_workout_sender_send_unconfirmed();
   switch (state_session_arrived(&session)) {
     case SessionTaken:
       phase_window_show();
@@ -118,6 +121,7 @@ int main(void) {
 
   app_event_loop();
 
+  finished_workout_sender_deinit();
   ticks_unsubscribe();
   prv_unsubscribe_heart_rate();
 }

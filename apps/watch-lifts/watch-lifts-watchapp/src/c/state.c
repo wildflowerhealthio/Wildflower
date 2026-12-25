@@ -265,7 +265,10 @@ void state_discard_finished_workouts(void) {
   }
   if (s_has_waiting_session) {
     prv_replace_session(&s_waiting_session);
-  } else {
-    prv_reset_workouts();
+    return;
   }
+  // The workouts go first, as when a session is replaced.
+  prv_reset_workouts();
+  s_has_session = false;
+  persist_delete(PersistKeySession);
 }

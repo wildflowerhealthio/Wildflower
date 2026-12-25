@@ -33,6 +33,8 @@
 //                          layout might have left: "persisted"
 //   persist-bytes <key> <bytes>  ->  those bytes written under key, as an
 //                          earlier build left them: "persisted"
+//   progress-version-1  ->  WORKOUTS_PROGRESS_PERSISTED_VERSION_1 and
+//                          WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE
 //   changed            ->  the persist keys written or deleted since the last
 //                          changed step, in order, a deleted one after '-'
 //   start <now>        ->  state_start_workouts: "started"
@@ -378,6 +380,12 @@ static void prv_step(char *step) {
     }
   } else if (strncmp(step, "persisted ", 10) == 0) {
     prv_persisted(step + 10);
+  } else if (strcmp(step, "progress-version-1") == 0) {
+    printf(
+      "%d %d",
+      WORKOUTS_PROGRESS_PERSISTED_VERSION_1,
+      (int)WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE
+    );
   } else if (strncmp(step, "persist-bytes ", 14) == 0) {
     char *args = step + 14;
     uint32_t key = (uint32_t)strtoul(args, &args, 10);

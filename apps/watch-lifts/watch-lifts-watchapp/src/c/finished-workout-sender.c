@@ -88,9 +88,23 @@ static void prv_outbox_failed(
   prv_resend_later();
 }
 
+// The phone is back in reach while the app is open: the workouts it has not
+// confirmed are sent now.
+static void prv_on_phone_connection(bool is_connected) {
+  if (is_connected) {
+    finished_workout_sender_send_unconfirmed();
+  }
+}
+
 void finished_workout_sender_init(void) {
   app_message_register_outbox_sent(prv_outbox_sent);
   app_message_register_outbox_failed(prv_outbox_failed);
+  connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler =
+                                                       prv_on_phone_connection });
+}
+
+void finished_workout_sender_deinit(void) {
+  connection_service_unsubscribe();
 }
 
 void finished_workout_sender_send_unconfirmed(void) {

@@ -100,8 +100,11 @@ bool state_finish_timed_out_workouts(uint32_t now);
 // what that function does.
 bool state_finished_workout_received(uint8_t lifter);
 
-// Discards finished workouts, the phone's confirmation or not: the waiting
-// session is taken when there is one, and otherwise the session held is as
-// it arrived, its workouts not started. Does nothing unless workouts are
-// finished.
+// Discards finished workouts, the phone's confirmation or not. The waiting
+// session is taken when there is one. Otherwise the watch holds no session
+// any more: the phone may have the workouts with only its answer lost, and
+// the same session started again would be finished under the same workouts'
+// ids, so whether the session comes back is the phone's to decide, which
+// sends it again only while it holds no finished workout of it. Does nothing
+// unless workouts are finished.
 void state_discard_finished_workouts(void);

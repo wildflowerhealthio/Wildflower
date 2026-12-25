@@ -53,8 +53,9 @@
 //                               lifter, or "rejected"
 //   wire-sizes              ->  finished-workout-wire.h's sizes and offsets,
 //                               in the order prv_print_wire_sizes prints them
-//   progress-sizes          ->  WORKOUTS_PROGRESS_PERSISTED_SIZE and
-//                               WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE
+//   progress-sizes          ->  WORKOUTS_PROGRESS_PERSISTED_SIZE,
+//                               WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE,
+//                               then the two versions the same way
 //   sizes                   ->  WORKOUT_PERSISTED_SIZE,
 //                               WORKOUTS_PROGRESS_PERSISTED_SIZE and
 //                               WORKOUTS_MAX_SECONDS
@@ -443,9 +444,11 @@ static void prv_step(char *step) {
     prv_print_wire_sizes();
   } else if (prv_is_command(step, "progress-sizes", &args)) {
     printf(
-      "%d %d",
+      "%d %d %d %d",
       (int)WORKOUTS_PROGRESS_PERSISTED_SIZE,
-      (int)WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE
+      (int)WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE,
+      WORKOUTS_PROGRESS_PERSISTED_VERSION,
+      WORKOUTS_PROGRESS_PERSISTED_VERSION_1
     );
   } else if (prv_is_command(step, "sizes", &args)) {
     printf(
