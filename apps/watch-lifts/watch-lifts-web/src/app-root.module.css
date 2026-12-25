@@ -1,0 +1,20 @@
+/*
+ * The line above the shell that swaps the sign-in for the weights table.
+ * Colours and spacing read from the Tundra design tokens.
+ */
+.app-root__switch {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-7) 0;
+  text-align: right;
+}
+
+.app-root__switch-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary-6);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

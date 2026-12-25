@@ -1,0 +1,17 @@
+.session-to-send {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+}
+
+.session-to-send__session {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.session-to-send__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+}
