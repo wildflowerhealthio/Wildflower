@@ -7,6 +7,7 @@ import {
 import { ServiceRequest } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Array as Arr,
+  BigDecimal,
   type Brand,
   Data,
   DateTime,
@@ -522,12 +523,6 @@ interface Progress {
 }
 
 /**
- * Tolerance for floating-point error when rounding a deloaded load down to a
- * step multiple, so `150 × 0.9` computed as `134.99999…` still lands on 135.
- */
-const ROUNDING_TOLERANCE = 1e-9
-
-/**
  * How many of the most recent attempts at an `ExerciseRequest` failed in a
  * row — the count a deload waits on ("failure 2 of 3").
  *
@@ -545,39 +540,61 @@ const consecutiveFailures = (exerciseRequest: Type, attempts: readonly Attempt[]
     Arr.takeWhile((attempt) => !isMetBy(exerciseRequest, attempt))
   ).length
 
-/** `load` rounded down to a multiple of `step`, within {@link ROUNDING_TOLERANCE}. */
+/**
+ * `value` as an exact decimal, read as it is written: 0.1 is 0.1, not the
+ * binary fraction nearest it, so load arithmetic never drifts by a float's
+ * width.
+ */
+const decimalOf = (value: number): BigDecimal.BigDecimal => BigDecimal.unsafeFromNumber(value)
+
+/** `load` rounded down to a multiple of `step`. */
 const roundDownToStep = ({
   load,
   step,
 }: {
-  readonly load: number
-  readonly step: number
-}): number => Math.floor(load / step + ROUNDING_TOLERANCE) * step
+  readonly load: BigDecimal.BigDecimal
+  readonly step: BigDecimal.BigDecimal
+}): BigDecimal.BigDecimal =>
+  BigDecimal.multiply(BigDecimal.floor(BigDecimal.unsafeDivide(load, step)), step)
+
+/** The load an increment lands on: the rule's increment heavier, added as exact decimals. */
+const incrementedLoad = (
+  progressionRule: TrainingPlanDefinition.ProgressionRule.Type,
+  load: number
+): number =>
+  BigDecimal.unsafeToNumber(
+    BigDecimal.sum(
+      decimalOf(load),
+      decimalOf(TrainingPlanDefinition.ProgressionRule.incrementOf(progressionRule))
+    )
+  )
 
 /**
  * The load a deload lands on: cut by the deload fraction, rounded down to a
  * multiple of the load step, and raised back to the minimum load if it fell
- * below it.
+ * below it — worked out as exact decimals.
  *
  * @remarks
  * Rounding down, not to nearest, so a deload never lands above the fraction it
- * promises. The rounded load is also capped at the current load rounded down
- * with no tolerance, so the tolerance can never lift a load that sits a hair
- * under a step multiple.
+ * promises.
  */
 const deloadedLoad = (
   progressionRule: TrainingPlanDefinition.ProgressionRule.Type,
   load: number
 ): number =>
-  Math.max(
-    TrainingPlanDefinition.ProgressionRule.minimumLoadOf(progressionRule),
-    Math.min(
+  BigDecimal.unsafeToNumber(
+    BigDecimal.max(
+      decimalOf(TrainingPlanDefinition.ProgressionRule.minimumLoadOf(progressionRule)),
       roundDownToStep({
-        load: load * (1 - TrainingPlanDefinition.ProgressionRule.deloadFractionOf(progressionRule)),
-        step: TrainingPlanDefinition.ProgressionRule.loadStepOf(progressionRule),
-      }),
-      Math.floor(load / TrainingPlanDefinition.ProgressionRule.loadStepOf(progressionRule)) *
-        TrainingPlanDefinition.ProgressionRule.loadStepOf(progressionRule)
+        load: BigDecimal.multiply(
+          decimalOf(load),
+          BigDecimal.subtract(
+            decimalOf(1),
+            decimalOf(TrainingPlanDefinition.ProgressionRule.deloadFractionOf(progressionRule))
+          )
+        ),
+        step: decimalOf(TrainingPlanDefinition.ProgressionRule.loadStepOf(progressionRule)),
+      })
     )
   )
 
@@ -639,7 +656,7 @@ const progress = (step: {
         Option.filter((latest) => isMetBy(exerciseRequest, latest)),
         Option.map(() => ({
           decision: 'increment' as const,
-          value: value + TrainingPlanDefinition.ProgressionRule.incrementOf(progressionRule),
+          value: incrementedLoad(progressionRule, value),
         })),
         Option.orElse(() =>
           pipe(
