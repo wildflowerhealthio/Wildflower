@@ -2,8 +2,8 @@ import { PartialBanner } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
+import type { TrainingRecord } from '@wildflowerhealthio/strength-record'
 import { countOf } from './count-of.ts'
-import type { TrainingRecord } from './training-record.ts'
 import { UnreadableNotice } from './unreadable-notice.tsx'
 
 /**

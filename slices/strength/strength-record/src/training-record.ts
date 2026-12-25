@@ -11,7 +11,7 @@ import {
   StrengthFeature,
   TrainingPlanDefinition,
   WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Effect, Option } from 'effect'
 
 import {

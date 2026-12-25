@@ -4,8 +4,8 @@ import {
   ExerciseConcept,
   StrongLifts5x5,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
-import { someOrFail } from '@wildflowerhealthio/strength-core-js/test-helpers'
+} from '@wildflowerhealthio/strength-core'
+import { someOrFail } from '@wildflowerhealthio/strength-core/test-helpers'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { TrainingPlanDefinitionEditor } from './training-plan-definition-editor.tsx'

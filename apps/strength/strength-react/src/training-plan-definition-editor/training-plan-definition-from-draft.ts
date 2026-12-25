@@ -1,4 +1,4 @@
-import { ExerciseConcept, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core-js'
+import { ExerciseConcept, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Either, Option, type ParseResult, pipe } from 'effect'
 
 import { enteredNumber } from '../form/entered-number.ts'
@@ -137,7 +137,7 @@ const progressionRuleFromDraft = (
 
 /**
  * An exercise row made into an exercise (definition), level by level as
- * `strength-core-js` makes one: its `ExerciseConcept` and progression rule, then
+ * `strength-core` makes one: its `ExerciseConcept` and progression rule, then
  * the exercise (definition) of them with its sets and reps.
  */
 const exerciseFromDraft = (
@@ -203,7 +203,7 @@ const dayFromDraft = (dayDraft: DayDraft): Made<TrainingPlanDefinition.Day.Type>
 
 /**
  * A draft made into a training plan definition stored under
- * `planDefinitionId`, level by level as `strength-core-js` makes one — each
+ * `planDefinitionId`, level by level as `strength-core` makes one — each
  * exercise row, each day, then the training plan definition of them — or
  * every problem found, each under the field its make's issue path names.
  *

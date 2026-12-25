@@ -4,7 +4,7 @@ import {
   ExerciseRequest,
   PlannedWorkout,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Array as Arr, type DateTime, Option, Record as EffectRecord } from 'effect'
 import type { JSX, SubmitEvent } from 'react'
 import { useId } from 'react'

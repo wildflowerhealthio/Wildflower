@@ -6,7 +6,7 @@ import {
   ExerciseSetObservation,
   type PlannedWorkout,
   WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 import { useId } from 'react'
@@ -52,7 +52,7 @@ const setRepsAgainst = ({
  * it moves from and to, and the reps entered.
  *
  * @remarks
- * Every decision is `strength-core-js`'s, read off each `ExerciseRequest.Progress`:
+ * Every decision is `strength-core`'s, read off each `ExerciseRequest.Progress`:
  * the old load from its `current` `ExerciseRequest`, the new one from its
  * `next`. An exercise with no set entered holds and says so.
  */

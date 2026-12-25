@@ -7,14 +7,14 @@ import {
   Load,
   StrongLifts5x5,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import {
   AUTHORED_ON,
   made,
   someOrFail,
   SUBJECT,
   trainingPlanDefinitionArb,
-} from '@wildflowerhealthio/strength-core-js/test-helpers'
+} from '@wildflowerhealthio/strength-core/test-helpers'
 import { Either, FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 

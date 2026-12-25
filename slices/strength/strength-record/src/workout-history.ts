@@ -9,7 +9,7 @@ import {
   type ExerciseSetObservation,
   StrengthFeature,
   WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Effect } from 'effect'
 
 import {

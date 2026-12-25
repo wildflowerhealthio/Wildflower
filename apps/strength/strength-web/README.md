@@ -10,7 +10,7 @@ connect menu, where the user picks a FHIR server, on a bare visit.
 The screens are [`strength-react`](../AGENTS.md)'s; every
 lifting decision — the day due, whether an attempt met its request, where a
 load goes next, what a submitted workout and a program start write — is
-[`strength-core-js`](../AGENTS.md)'s. This package is the SMART
+[`strength-core`](../AGENTS.md)'s. This package is the SMART
 shell around them: it reads the record, mints the ids, reads the clock and
 writes what core returns.
 
@@ -100,7 +100,7 @@ route returns to the app root.
 ### Reads (`src/record/`)
 
 Every search is read to its last page (`fetchAllResourcePages`) and every
-resource decoded through `strength-core-js`'s `Schema`; what does not decode is
+resource decoded through `strength-core`'s `Schema`; what does not decode is
 counted and said in a banner, never dropped in silence. Retracted
 `Observation`s (`Observation.RETRACTED_STATUSES`) are left out before decoding:
 withdrawn, not unreadable.

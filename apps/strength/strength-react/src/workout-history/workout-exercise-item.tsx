@@ -4,7 +4,7 @@ import {
   ExerciseRequest,
   ExerciseSetObservation,
   type WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Option, pipe } from 'effect'
 
 import { formatLoad, formatSetReps } from '../load-format.ts'

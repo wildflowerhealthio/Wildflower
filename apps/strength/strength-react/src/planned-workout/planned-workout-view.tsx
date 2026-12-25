@@ -1,5 +1,5 @@
-import type { PlannedWorkout } from '@wildflowerhealthio/strength-core-js'
-import { TrainingPlanDefinition } from '@wildflowerhealthio/strength-core-js'
+import type { PlannedWorkout } from '@wildflowerhealthio/strength-core'
+import { TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import type { JSX } from 'react'
 
 import { PlannedWorkoutForm, type PlannedWorkoutFormProps } from './planned-workout-form.tsx'
@@ -27,7 +27,7 @@ const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
  * button per set to enter the reps done.
  *
  * @remarks
- * Every value comes from `strength-core-js`: the day and exercises from the
+ * Every value comes from `strength-core`: the day and exercises from the
  * `PlannedWorkout`, the load and sets × reps from its `ExerciseRequest`, and
  * "failure N of M" from `PlannedWorkout.consecutiveFailuresOf` and
  * `failuresBeforeDeloadOf` (shown once N is above 0).

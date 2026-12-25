@@ -21,8 +21,8 @@ import {
   StrongLifts5x5,
   TrainingPlanDefinition,
   WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
-import { made } from '@wildflowerhealthio/strength-core-js/test-helpers'
+} from '@wildflowerhealthio/strength-core'
+import { made } from '@wildflowerhealthio/strength-core/test-helpers'
 import { DateTime, Option, Schema } from 'effect'
 import { createElement, type ReactNode, StrictMode } from 'react'
 import { onTestFinished, vi } from 'vite-plus/test'
@@ -39,7 +39,7 @@ import {
  * (`fake-fhir-server.test-helpers.ts`): reads go through the real
  * `fhir-r4-react/smart` page readers and writes through the real
  * `persistBatchBundleOrFail`, both on the real `smartRuntimeFor`, and every decision
- * through the real `strength-core-js`. Only the SMART handshake (which needs a
+ * through the real `strength-core`. Only the SMART handshake (which needs a
  * browser redirect) and `useRedirectToRootOnFailure` (which would navigate away)
  * are stubbed, in `app.test.tsx`.
  *
@@ -103,7 +103,7 @@ const endStrengthTest = (): void => {
 }
 
 // ---------------------------------------------------------------------------
-// The lifter's record, built through strength-core-js
+// The lifter's record, built through strength-core
 // ---------------------------------------------------------------------------
 
 /** The `strength-training` category as hand-written wire carries it. */

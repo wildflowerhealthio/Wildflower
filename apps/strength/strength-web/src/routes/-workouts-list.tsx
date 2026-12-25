@@ -8,8 +8,8 @@ import {
 import { WorkoutHistoryView } from '@wildflowerhealthio/strength-react'
 import type { JSX } from 'react'
 
+import { readWorkoutHistory, type WorkoutHistory } from '@wildflowerhealthio/strength-record'
 import { UnreadableNotice } from '../record/unreadable-notice.tsx'
-import { readWorkoutHistory, type WorkoutHistory } from '../record/workout-history.ts'
 import { useStrengthContext } from '../router-context.ts'
 import { strengthKeyOf } from '../session/strength-session.ts'
 

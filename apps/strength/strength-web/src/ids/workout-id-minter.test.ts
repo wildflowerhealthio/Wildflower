@@ -1,10 +1,6 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import {
-  ExerciseRequest,
-  PlannedWorkout,
-  StrongLifts5x5,
-} from '@wildflowerhealthio/strength-core-js'
-import { AUTHORED_ON, made, SUBJECT } from '@wildflowerhealthio/strength-core-js/test-helpers'
+import { ExerciseRequest, PlannedWorkout, StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
+import { AUTHORED_ON, made, SUBJECT } from '@wildflowerhealthio/strength-core/test-helpers'
 import { FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 

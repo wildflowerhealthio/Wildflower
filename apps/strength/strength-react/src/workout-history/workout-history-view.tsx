@@ -4,7 +4,7 @@ import {
   type ExerciseRequest,
   type ExerciseSetObservation,
   WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Array as Arr, DateTime } from 'effect'
 import type { JSX } from 'react'
 import { useId } from 'react'

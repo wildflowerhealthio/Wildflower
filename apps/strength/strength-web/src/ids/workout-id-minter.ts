@@ -1,4 +1,4 @@
-import { ExerciseRequest, PlannedWorkout } from '@wildflowerhealthio/strength-core-js'
+import { ExerciseRequest, PlannedWorkout } from '@wildflowerhealthio/strength-core'
 
 import { exerciseSetObservationIdOf } from './exercise-set-observation-id.ts'
 import { mintResourceId } from './mint-resource-id.ts'

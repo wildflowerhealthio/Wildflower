@@ -17,7 +17,7 @@ template rather than a special case.
 
 ## Packages
 
-- `strength-core-js` — the pure lifting layer. Its root export is one namespace per concept, each mirroring a `fhir-r4`
+- `strength-core` — the pure lifting layer. Its root export is one namespace per concept, each mirroring a `fhir-r4`
   namespace: a `Schema` that decodes the decoded `fhir-r4` type into a `Type`
   narrowing it, a `make` that builds one from the domain inputs (returning the
   `Type` or a `ParseError`), and getters for the domain values it holds.
@@ -109,9 +109,9 @@ template rather than a special case.
 
   No DOM, no platform imports, no clock of its own. Its arbitraries and
   test helpers, each built through the `make`s, are the
-  `strength-core-js/test-helpers` subpath, for its consumers' tests too.
+  `strength-core/test-helpers` subpath, for its consumers' tests too.
 
-- `strength-react` — the screens, over `strength-core-js`'s types as plain props
+- `strength-react` — the screens, over `strength-core`'s types as plain props
   and callbacks:
   - `PlannedWorkoutView` — the `PlannedWorkout` due: its day, and per
     exercise the load, sets × reps and "failure N of M", with a button per
@@ -316,7 +316,7 @@ template rather than a special case.
   they are decoded through `Schema.typeSchema(…)` of a narrowed schema
   (`Load.Schema`, a set's or a workout's span); and a `dateTime` re-encodes as
   a UTC instant. `vp pack` (not `vp check`) is the gate for the TS2883 dts
-  trap: run `vp run -F @wildflowerhealthio/strength-core-js build` when a schema's types change.
+  trap: run `vp run -F @wildflowerhealthio/strength-core build` when a schema's types change.
   Every exported `Schema` is annotated with its `Type` for the same reason.
 - **Property tests build through the `make`s.** A generated training plan
   definition, `ExerciseRequest`, workout or set is made from generated

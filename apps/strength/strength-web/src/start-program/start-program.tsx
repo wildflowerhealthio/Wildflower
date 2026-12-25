@@ -1,4 +1,4 @@
-import { ExerciseRequest, type TrainingPlanDefinition } from '@wildflowerhealthio/strength-core-js'
+import { ExerciseRequest, type TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import {
   StartTrainingPlanDefinitionView,
   type TrainingPlanDefinitionStart,

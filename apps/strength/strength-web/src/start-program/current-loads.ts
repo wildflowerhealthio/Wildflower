@@ -1,4 +1,4 @@
-import { ExerciseConcept, ExerciseRequest } from '@wildflowerhealthio/strength-core-js'
+import { ExerciseConcept, ExerciseRequest } from '@wildflowerhealthio/strength-core'
 
 /**
  * The lifter's current load at each exercise, by exercise id, read off their

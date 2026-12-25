@@ -6,13 +6,13 @@ import {
   PlannedWorkout,
   StrongLifts5x5,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import {
   made,
   startingLoadsAtFloorOf,
   SUBJECT,
   trainingPlanDefinitionArb,
-} from '@wildflowerhealthio/strength-core-js/test-helpers'
+} from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, DateTime, FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 

@@ -4,7 +4,7 @@ import {
   type ExerciseRequest,
   type Load,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Either, Option, pipe, Record as EffectRecord } from 'effect'
 import type { JSX, SubmitEvent } from 'react'
 import { useId, useState } from 'react'
@@ -66,7 +66,7 @@ interface StartForm {
  *
  * @remarks
  * Each field is the amount in its exercise's rule's unit. Its text is checked
- * as `strength-core-js` checks a starting load
+ * as `strength-core` checks a starting load
  * (`TrainingPlanDefinition.ProgressionRule.startingLoadSchema` — in the
  * rule's unit, at or above its minimum load); the first start that finds a
  * problem shows each one under its field with a `role="alert"` summary, and

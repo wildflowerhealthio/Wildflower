@@ -4,7 +4,7 @@ import {
   ExerciseRequest,
   PlannedWorkout,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import type { JSX } from 'react'
 
 import { formatLoad } from '../load-format.ts'
