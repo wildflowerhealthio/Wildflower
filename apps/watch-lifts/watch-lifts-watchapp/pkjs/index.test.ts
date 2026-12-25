@@ -1,20 +1,26 @@
-import { PhoneSettings } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
+import { PhoneSettings, Session } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 // src/index.ts is the glue between PebbleKit JS and the core: what the page's
-// response means and the bytes the watch receives are PhoneSettings', tested
-// in the core. These run the glue itself, loaded fresh per test over stand-ins
-// for the PebbleKit JS globals (pebble-pkjs/pebble-kit-js): the page opened
-// pre-filled, a save stored and sent, and the weights sent again.
+// response means, the session it makes and the bytes the watch receives are
+// PhoneSettings' and Session's, tested in the core. These run the glue itself,
+// loaded fresh per test over stand-ins for the PebbleKit JS globals
+// (pebble-pkjs/pebble-kit-js): the page opened pre-filled, a save stored and
+// its session sent, the session sent again, and a stored record from another
+// build.
 
 /** src/index.ts, imported by URL so the Node-side type-check never loads its ES5 globals. */
 const INDEX_URL = new URL('src/index.ts', import.meta.url).href
 
-const SETTINGS: PhoneSettings.Settings = {
+const STORAGE_KEY = 'settings'
+
+const SAVED: PhoneSettings.Saved = {
+  lifterNames: ['Ruth', 'Chloe'],
   weights: [
     [135, 95, 85, 65, 185],
     [115, 75, 70, 55, 155],
   ],
+  sessionId: '0123456789abcdef',
 }
 
 let listeners: Record<string, (event?: unknown) => void>
@@ -61,41 +67,79 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** The page saves `settings`, as the phone app hands its response over. */
-const save = (settings: PhoneSettings.Settings): void => {
-  listeners['webviewclosed']?.({ response: encodeURIComponent(JSON.stringify(settings)) })
+/** The page saves `saved`, as the phone app hands its response over. */
+const save = (saved: PhoneSettings.Saved): void => {
+  listeners['webviewclosed']?.({ response: encodeURIComponent(JSON.stringify(saved)) })
 }
 
 const pageUrl = (settings: PhoneSettings.Settings): string =>
   PhoneSettings.configurationUrl('https://watch-lifts.wildflowerhealth.io/', settings)
 
+/** The message carrying the session `saved` makes. */
+const sessionMessage = (saved: PhoneSettings.Saved): Session.WatchMessage => {
+  const session = PhoneSettings.toSession(saved, saved.sessionId)
+  if ('kind' in session) {
+    throw new Error(`Not a session: ${session.kind}`)
+  }
+  return Session.toWatchMessage(session)
+}
+
 describe('the settings page', () => {
-  it('should open with the default weights before any were saved', () => {
+  it('should open with the default names and weights before any were saved', () => {
     listeners['showConfiguration']?.()
     expect(opened).toEqual([pageUrl(PhoneSettings.DEFAULT)])
   })
 
-  it('should open with the weights last saved', () => {
+  it('should open with the names and weights last saved', () => {
     // Arrange
-    save(SETTINGS)
+    save(SAVED)
 
     // Act
     listeners['showConfiguration']?.()
 
     // Assert
-    expect(opened).toEqual([pageUrl(SETTINGS)])
+    expect(opened).toEqual([pageUrl(SAVED)])
+  })
+
+  // What the build before lifters had names kept on the phone.
+  it('should open with weights stored alone, under the default names', () => {
+    // Arrange
+    storage.set(STORAGE_KEY, JSON.stringify({ weights: SAVED.weights }))
+
+    // Act
+    listeners['showConfiguration']?.()
+
+    // Assert
+    expect(opened).toEqual([
+      pageUrl({ lifterNames: PhoneSettings.DEFAULT.lifterNames, weights: SAVED.weights }),
+    ])
+  })
+
+  it.each([
+    ['text that is not JSON', '{"weights":'],
+    ['weights of another shape', JSON.stringify({ weights: [[1, 2, 3]] })],
+  ])('should still open, with the defaults, over a stored record of %s', (_, stored) => {
+    // Arrange
+    storage.set(STORAGE_KEY, stored)
+
+    // Act
+    listeners['showConfiguration']?.()
+
+    // Assert: opened, and the record no longer in the way.
+    expect(opened).toEqual([pageUrl(PhoneSettings.DEFAULT)])
+    expect(storage.get(STORAGE_KEY)).toBe(PhoneSettings.toStored(PhoneSettings.NOTHING_SAVED))
   })
 })
 
 describe('a save', () => {
-  it('should send the watch the weights', () => {
-    save(SETTINGS)
-    expect(sent).toEqual([PhoneSettings.toWatchMessage(SETTINGS)])
+  it('should send the watch the session the settings make', () => {
+    save(SAVED)
+    expect(sent).toEqual([sessionMessage(SAVED)])
   })
 
   it('should change nothing when the page closed without saving', () => {
     // Arrange
-    save(SETTINGS)
+    save(SAVED)
     sent = []
 
     // Act
@@ -105,39 +149,62 @@ describe('a save', () => {
 
     // Assert
     expect(sent).toEqual([])
-    expect(opened).toEqual([pageUrl(SETTINGS)])
+    expect(opened).toEqual([pageUrl(SAVED)])
   })
 })
 
 describe('the watchapp starting', () => {
-  it('should send the weights last saved', () => {
+  it('should send the session last saved again, byte for byte', () => {
     // Arrange
-    save(SETTINGS)
+    save(SAVED)
     sent = []
 
     // Act
     listeners['ready']?.()
 
     // Assert
-    expect(sent).toEqual([PhoneSettings.toWatchMessage(SETTINGS)])
+    expect(sent).toEqual([sessionMessage(SAVED)])
   })
 
-  it('should send nothing before any were saved, so the watch keeps its own', () => {
+  it('should send nothing before the page has saved', () => {
     listeners['ready']?.()
     expect(sent).toEqual([])
+  })
+
+  it('should send nothing for weights stored alone: no session was ever made of them', () => {
+    // Arrange
+    storage.set(STORAGE_KEY, JSON.stringify({ weights: SAVED.weights }))
+
+    // Act
+    listeners['ready']?.()
+
+    // Assert
+    expect(sent).toEqual([])
+  })
+
+  it("should send nothing, and not throw, over a stored record that doesn't decode", () => {
+    // Arrange
+    storage.set(STORAGE_KEY, 'not the settings')
+
+    // Act
+    listeners['ready']?.()
+
+    // Assert
+    expect(sent).toEqual([])
+    expect(storage.get(STORAGE_KEY)).toBe(PhoneSettings.toStored(PhoneSettings.NOTHING_SAVED))
   })
 
   // The settings page can save while the watchapp isn't running.
   it('should reach the watch at its next start after a send that failed', () => {
     // Arrange
     sendSucceeds = false
-    save(SETTINGS)
+    save(SAVED)
     sendSucceeds = true
 
     // Act
     listeners['ready']?.()
 
     // Assert
-    expect(sent).toEqual([PhoneSettings.toWatchMessage(SETTINGS)])
+    expect(sent).toEqual([sessionMessage(SAVED)])
   })
 })

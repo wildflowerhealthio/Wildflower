@@ -1,8 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
-import { LiftSettings, Lifts, PhoneSettings } from '@wildflowerhealthio/watch-lifts-core-js'
-import { Either } from 'effect'
+import { LiftSettings, PhoneSettings, Session } from '@wildflowerhealthio/watch-lifts-core-js'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { readPageUrl } from './page-url.ts'
@@ -13,32 +12,32 @@ afterEach(() => {
 })
 
 describe('WeightsPage', () => {
-  it('should show the default weights when opened without any', () => {
+  it('should show the default names and weights when opened without any', () => {
     // Act
     renderPage(PAGE_URL)
 
     // Assert
-    expect(tableValues()).toStrictEqual(LiftSettings.DEFAULT.weights)
+    expect(shownSettings()).toStrictEqual(LiftSettings.DEFAULT)
   })
 
-  it('should show the default weights when the ones it was opened with are not the settings', () => {
+  it('should show the defaults when what it was opened with is not the settings', () => {
     // Act
     renderPage(`${PAGE_URL}?${PhoneSettings.PARAM}=${encodeURIComponent('{"weights":[[1]]}')}`)
 
     // Assert
-    expect(tableValues()).toStrictEqual(LiftSettings.DEFAULT.weights)
+    expect(shownSettings()).toStrictEqual(LiftSettings.DEFAULT)
   })
 
-  it('should show the weights it was opened with, each in its person and exercise cell', () => {
+  it('should show the names and weights it was opened with, each weight in its lifter and exercise cell', () => {
     // Act
     renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED))
 
     // Assert
-    expect(tableValues()).toStrictEqual(SAVED.weights)
+    expect(shownSettings()).toStrictEqual(SAVED)
     expect(weightInput("Chloe's Deadlift weight, lbs").value).toBe('205')
   })
 
-  it('should hand the edited weights back to return_to', async () => {
+  it('should hand the edited names and weights back to return_to, with a new session id', async () => {
     // Arrange
     const user = userEvent.setup()
     const returnTo = 'pebblejs://close#'
@@ -46,26 +45,63 @@ describe('WeightsPage', () => {
       `${PhoneSettings.configurationUrl(PAGE_URL, SAVED)}&${ReturnTarget.PARAM}=${encodeURIComponent(returnTo)}`
     )
     const squat = weightInput("Ruth's Squat weight, lbs")
+    const secondName = nameInput("Second lifter's name")
 
     // Act
     await user.clear(squat)
     await user.type(squat, '135')
+    await user.clear(secondName)
+    await user.type(secondName, ' Zoë ')
+    await user.click(screen.getByRole('button', { name: 'Save to watch' }))
+
+    // Assert: what the watchapp's PebbleKit JS decodes from the hand-off.
+    const [url = ''] = navigate.mock.lastCall ?? []
+    expect(url.startsWith(returnTo)).toBe(true)
+    const handedBack = PhoneSettings.decodeResponse(url.slice(returnTo.length))
+    expect(handedBack).toStrictEqual({
+      lifterNames: ['Ruth', 'Zoë'],
+      weights: [[135, 110, 95, 75, 185], SAVED.weights[1]],
+      sessionId: handedBack.sessionId,
+    })
+    expect(Session.isId(handedBack.sessionId)).toBe(true)
+    expect(navigate).toHaveBeenCalledOnce()
+  })
+
+  it('should mint another session id at every save', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const navigate = renderPage(PAGE_URL)
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Save to watch' }))
     await user.click(screen.getByRole('button', { name: 'Save to watch' }))
 
     // Assert
-    const edited = { weights: [[135, 110, 95, 75, 185], SAVED.weights[1]] }
-    expect(navigate).toHaveBeenCalledExactlyOnceWith(
-      `${returnTo}${encodeURIComponent(LiftSettings.toJson(edited))}`
+    const [first, second] = navigate.mock.calls.map(
+      ([url]) => PhoneSettings.decodeResponse(url.slice(ReturnTarget.DEFAULT.length)).sessionId
     )
-    const [url = ''] = navigate.mock.lastCall ?? []
-    const handedBack = LiftSettings.fromJson(decodeURIComponent(url.slice(returnTo.length)))
-    expect(handedBack).toStrictEqual(Either.right(edited))
+    expect(navigate).toHaveBeenCalledTimes(2)
+    expect(first).not.toBe(second)
+  })
+
+  it("should label a lifter's weights with the name as it is typed", async () => {
+    // Arrange
+    const user = userEvent.setup()
+    renderPage(PAGE_URL)
+    const firstName = nameInput("First lifter's name")
+
+    // Act
+    await user.clear(firstName)
+    await user.type(firstName, 'Ruth')
+
+    // Assert
+    expect(weightInput("Ruth's Squat weight, lbs").value).toBe('60')
   })
 
   it('should name every bad weight and save nothing', async () => {
     // Arrange
     const user = userEvent.setup()
-    const navigate = renderPage(PAGE_URL)
+    const navigate = renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED))
     const bench = weightInput("Chloe's Bench Press weight, lbs")
     const deadlift = weightInput("Ruth's Deadlift weight, lbs")
 
@@ -73,7 +109,7 @@ describe('WeightsPage', () => {
     await user.clear(bench)
     await user.type(bench, '52.5')
     await user.clear(deadlift)
-    await user.type(deadlift, String(Lifts.MAX_WEIGHT + 1))
+    await user.type(deadlift, String(PhoneSettings.MAX_WEIGHT + 1))
     await user.click(screen.getByRole('button', { name: 'Save to watch' }))
 
     // Assert
@@ -83,6 +119,24 @@ describe('WeightsPage', () => {
     expect(bench.getAttribute('aria-invalid')).toBe('true')
     expect(deadlift.getAttribute('aria-invalid')).toBe('true')
     expect(weightInput("Ruth's Squat weight, lbs").getAttribute('aria-invalid')).toBe('false')
+  })
+
+  it('should ask for a name left blank and save nothing', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const navigate = renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED))
+    const secondName = nameInput("Second lifter's name")
+
+    // Act
+    await user.clear(secondName)
+    await user.type(secondName, '  ')
+    await user.click(screen.getByRole('button', { name: 'Save to watch' }))
+
+    // Assert
+    expect(navigate).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toContain('Each lifter needs a name.')
+    expect(secondName.getAttribute('aria-invalid')).toBe('true')
+    expect(nameInput("First lifter's name").getAttribute('aria-invalid')).toBe('false')
   })
 
   it('should refuse to send the weights anywhere but the Pebble app', () => {
@@ -103,6 +157,7 @@ describe('WeightsPage', () => {
 const PAGE_URL = 'https://watch-lifts.wildflowerhealth.io/'
 
 const SAVED: LiftSettings.Type = {
+  lifterNames: ['Ruth', 'Chloe'],
   weights: [
     [115, 110, 95, 75, 185],
     [120, 90, 85, 60, 205],
@@ -120,10 +175,20 @@ const renderPage = (url: string): ReturnType<typeof vi.fn<(url: string) => void>
 const weightInput = (name: string): HTMLInputElement =>
   screen.getByRole<HTMLInputElement>('textbox', { name })
 
-/** Every cell's value, read by its label, as `weights[person][exercise]`. */
-const tableValues = (): ReadonlyArray<ReadonlyArray<number>> =>
-  Lifts.PEOPLE.map((person) =>
-    Lifts.EXERCISES.map((exercise) =>
-      Number(weightInput(`${person}'s ${exercise} weight, lbs`).value)
-    )
+const nameInput = (name: string): HTMLInputElement =>
+  screen.getByRole<HTMLInputElement>('textbox', { name })
+
+/** The names and every cell's value, each read by its label, as the settings they spell. */
+const shownSettings = (): LiftSettings.Type => {
+  const lifterNames = ["First lifter's name", "Second lifter's name"].map(
+    (label) => nameInput(label).value
   )
+  return {
+    lifterNames,
+    weights: lifterNames.map((lifterName) =>
+      PhoneSettings.EXERCISES.map(({ name }) =>
+        Number(weightInput(`${lifterName}'s ${name} weight, lbs`).value)
+      )
+    ),
+  }
+}

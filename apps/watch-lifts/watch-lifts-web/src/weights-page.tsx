@@ -1,8 +1,8 @@
 import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
-import { LiftSettings, Lifts } from '@wildflowerhealthio/watch-lifts-core-js'
-import { Either, ParseResult, Schema } from 'effect'
+import { LiftSettings, PhoneSettings, Session } from '@wildflowerhealthio/watch-lifts-core-js'
+import { Array, Either, ParseResult, Schema } from 'effect'
 import { useState, type SubmitEvent, type JSX } from 'react'
 
 import styles from './weights-page.module.css'
@@ -10,17 +10,34 @@ import styles from './weights-page.module.css'
 /** Why the page will not hand the weights off to a foreign `return_to`, in the user's terms. */
 const FOREIGN_RETURN_TARGET_MESSAGE =
   'This page was opened with a return address that is not the Pebble app, so it will ' +
-  "not send your weights there. Open it again from the watchapp's settings."
+  "not send your session there. Open it again from the watchapp's settings."
 
-/** One cell of the table: a person and an exercise, as indexes into `Lifts`. */
+/** One cell of the table: a lifter and an exercise, as indexes into the settings. */
 interface Cell {
-  readonly person: number
+  readonly lifter: number
   readonly exercise: number
 }
 
-/** A cell's person and exercise by name, as the page labels and reports it. */
-const cellName = ({ person, exercise }: Cell): string =>
-  `${Lifts.PEOPLE[person] ?? ''}'s ${Lifts.EXERCISES[exercise] ?? ''}`
+/** What a failed save blames: the lifters whose names, and the cells whose weights, it refused. */
+interface Invalid {
+  readonly lifters: ReadonlyArray<number>
+  readonly cells: ReadonlyArray<Cell>
+}
+
+const NOTHING_INVALID: Invalid = { lifters: [], cells: [] }
+
+/** A lifter as the page labels and reports them: the name typed, or the default while it is blank. */
+const lifterLabel = (lifterNames: ReadonlyArray<string>, lifter: number): string => {
+  const typed = (lifterNames[lifter] ?? '').trim()
+  return typed === '' ? (PhoneSettings.DEFAULT.lifterNames[lifter] ?? '') : typed
+}
+
+/** A cell's lifter and exercise by name, as the page labels and reports it. */
+const cellName = (lifterNames: ReadonlyArray<string>, { lifter, exercise }: Cell): string =>
+  `${lifterLabel(lifterNames, lifter)}'s ${PhoneSettings.EXERCISES[exercise]?.name ?? ''}`
+
+/** A lifter's place in the session, as the name inputs are labelled. */
+const LIFTER_ORDINALS: ReadonlyArray<string> = ['First', 'Second']
 
 /**
  * A cell's text as a number for the Schema to check: the whole number it
@@ -32,108 +49,152 @@ const parseCell = (text: string): number => {
   return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
 }
 
-/** Checks the table's numbers against `LiftSettings.Schema`, reporting every bad cell. */
-const decodeWeights = Schema.decodeUnknownEither(LiftSettings.Schema, { errors: 'all' })
+/** Checks the names and the table's numbers against `LiftSettings.Schema`, reporting every bad one. */
+const decodeSettings = Schema.decodeUnknownEither(LiftSettings.Schema, { errors: 'all' })
 
-/** Every cell of the table, in table order: exercise by exercise, each person's in turn. */
-const ALL_CELLS: ReadonlyArray<Cell> = Lifts.EXERCISES.flatMap((_, exercise) =>
-  Lifts.PEOPLE.map((__, person) => ({ person, exercise }))
+const LIFTERS: ReadonlyArray<number> = Array.makeBy(PhoneSettings.LIFTER_COUNT, (lifter) => lifter)
+
+/** Every cell of the table, in table order: exercise by exercise, each lifter's in turn. */
+const ALL_CELLS: ReadonlyArray<Cell> = PhoneSettings.EXERCISES.flatMap((_, exercise) =>
+  LIFTERS.map((lifter) => ({ lifter, exercise }))
 )
 
-/** The cells a failed decode of the table blames, each once, in table order. */
-const invalidCells = (error: ParseResult.ParseError): ReadonlyArray<Cell> => {
+/** What a failed decode of the settings blames, each lifter and cell once, in table order. */
+const invalidOf = (error: ParseResult.ParseError): Invalid => {
   const blamed = new Set<string>()
   for (const { path } of ParseResult.ArrayFormatter.formatErrorSync(error)) {
-    const [field, person, exercise] = path
-    if (field === 'weights' && typeof person === 'number' && typeof exercise === 'number') {
-      blamed.add(`${person}/${exercise}`)
-    }
+    blamed.add(path.join('/'))
   }
-  return ALL_CELLS.filter(({ person, exercise }) => blamed.has(`${person}/${exercise}`))
+  return {
+    lifters: LIFTERS.filter((lifter) => blamed.has(`lifterNames/${lifter}`)),
+    cells: ALL_CELLS.filter(({ lifter, exercise }) => blamed.has(`weights/${lifter}/${exercise}`)),
+  }
 }
 
-/** The banner naming the cells that stopped the save. */
-const invalidMessage = (cells: ReadonlyArray<Cell>): string =>
-  `Each weight must be a whole number of pounds from 0 to ${Lifts.MAX_WEIGHT}. ` +
-  `Check ${cells.map(cellName).join(', ')}.`
+/** The banner naming what stopped the save. */
+const invalidMessage = (lifterNames: ReadonlyArray<string>, invalid: Invalid): string =>
+  [
+    ...(invalid.lifters.length > 0 ? ['Each lifter needs a name.'] : []),
+    ...(invalid.cells.length > 0
+      ? [
+          `Each weight must be a whole number of pounds from 0 to ${PhoneSettings.MAX_WEIGHT}. ` +
+            `Check ${invalid.cells.map((cell) => cellName(lifterNames, cell)).join(', ')}.`,
+        ]
+      : []),
+  ].join(' ')
+
+/** A new session's id, from the browser's random numbers. */
+const mintSessionId = (): string =>
+  Session.idOfBytes(crypto.getRandomValues(new Uint8Array(Session.ID_BYTES)))
 
 /** Props for {@link WeightsForm}. */
 interface WeightsFormProps {
-  /** The weights the table starts from. */
+  /** The names and weights the form starts from. */
   readonly settings: LiftSettings.Type
-  /** Where the save hands the weights back to. */
+  /** Where the save hands the session's settings back to. */
   readonly returnTarget: ReturnTarget.Type
   /** Leaves the page for the hand-off URL. */
   readonly navigate: (url: string) => void
 }
 
 /**
- * The table of weights, one row per exercise and one column per person, and
- * the save that hands them to the Pebble phone app.
+ * The table of weights, one row per exercise and one column per lifter headed
+ * by the lifter's name, and the save that hands them to the Pebble phone app
+ * as a new session.
  *
  * @remarks
- * Each cell is free text, so a half-typed value is never rewritten under the
- * user. Save checks the whole table against `LiftSettings.Schema`; a bad cell
- * shows a banner naming it and saves nothing.
+ * Each name and cell is free text, so a half-typed value is never rewritten
+ * under the user. Save checks them all against `LiftSettings.Schema`; a bad
+ * one shows a banner naming it and saves nothing.
  */
 const WeightsForm = ({ settings, returnTarget, navigate }: WeightsFormProps): JSX.Element => {
+  const [lifterNames, setLifterNames] = useState<ReadonlyArray<string>>(settings.lifterNames)
   const [cells, setCells] = useState<ReadonlyArray<ReadonlyArray<string>>>(() =>
     settings.weights.map((row) => row.map(String))
   )
-  const [invalid, setInvalid] = useState<ReadonlyArray<Cell>>([])
+  const [invalid, setInvalid] = useState<Invalid>(NOTHING_INVALID)
 
-  const setCell = ({ person, exercise }: Cell, text: string): void => {
+  const setCell = ({ lifter, exercise }: Cell, text: string): void => {
     setCells((current) =>
-      current.map((row, p) => (p === person ? row.map((t, e) => (e === exercise ? text : t)) : row))
+      current.map((row, l) => (l === lifter ? row.map((t, e) => (e === exercise ? text : t)) : row))
     )
   }
 
   const save = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    Either.match(decodeWeights({ weights: cells.map((row) => row.map(parseCell)) }), {
+    const typed = {
+      lifterNames: lifterNames.map((name) => name.trim()),
+      weights: cells.map((row) => row.map(parseCell)),
+    }
+    Either.match(decodeSettings(typed), {
       onLeft: (error) => {
-        setInvalid(invalidCells(error))
+        setInvalid(invalidOf(error))
       },
-      onRight: (weights) => {
-        setInvalid([])
-        navigate(ReturnTarget.handoffUrl(returnTarget, LiftSettings.toJson(weights)))
+      onRight: (decoded) => {
+        setInvalid(NOTHING_INVALID)
+        navigate(
+          ReturnTarget.handoffUrl(
+            returnTarget,
+            LiftSettings.toSavedJson({ ...decoded, sessionId: mintSessionId() })
+          )
+        )
       },
     })
   }
 
   const isInvalid = (cell: Cell): boolean =>
-    invalid.some(({ person, exercise }) => person === cell.person && exercise === cell.exercise)
+    invalid.cells.some(
+      ({ lifter, exercise }) => lifter === cell.lifter && exercise === cell.exercise
+    )
 
   return (
     <form className={styles['form']} onSubmit={save} noValidate>
-      <ErrorBanner error={invalid.length > 0 ? invalidMessage(invalid) : null} />
+      <ErrorBanner
+        error={
+          invalid.lifters.length > 0 || invalid.cells.length > 0
+            ? invalidMessage(lifterNames, invalid)
+            : null
+        }
+      />
       <table className={cn(styles['table'], 'text-body-3')}>
         <thead>
           <tr>
             <th scope="col">Exercise</th>
-            {Lifts.PEOPLE.map((name) => (
-              <th key={name} scope="col">
-                {name}
+            {LIFTERS.map((lifter) => (
+              <th key={lifter} scope="col">
+                <input
+                  type="text"
+                  autoComplete="off"
+                  className={cn('input-2', styles['lifter-name'])}
+                  aria-label={`${LIFTER_ORDINALS[lifter] ?? ''} lifter's name`}
+                  aria-invalid={invalid.lifters.includes(lifter)}
+                  value={lifterNames[lifter] ?? ''}
+                  onChange={(event): void => {
+                    setLifterNames((current) =>
+                      current.map((name, l) => (l === lifter ? event.target.value : name))
+                    )
+                  }}
+                />
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {Lifts.EXERCISES.map((exerciseName, exercise) => (
-            <tr key={exerciseName}>
-              <th scope="row">{exerciseName}</th>
-              {Lifts.PEOPLE.map((personName, person) => (
-                <td key={personName}>
+          {PhoneSettings.EXERCISES.map(({ exerciseId, name }, exercise) => (
+            <tr key={exerciseId}>
+              <th scope="row">{name}</th>
+              {LIFTERS.map((lifter) => (
+                <td key={lifter}>
                   <input
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
                     className={cn('input-2', styles['weight'])}
-                    aria-label={`${cellName({ person, exercise })} weight, lbs`}
-                    aria-invalid={isInvalid({ person, exercise })}
-                    value={cells[person]?.[exercise] ?? ''}
+                    aria-label={`${cellName(lifterNames, { lifter, exercise })} weight, lbs`}
+                    aria-invalid={isInvalid({ lifter, exercise })}
+                    value={cells[lifter]?.[exercise] ?? ''}
                     onChange={(event): void => {
-                      setCell({ person, exercise }, event.target.value)
+                      setCell({ lifter, exercise }, event.target.value)
                     }}
                   />
                 </td>
@@ -153,7 +214,7 @@ const WeightsForm = ({ settings, returnTarget, navigate }: WeightsFormProps): JS
 
 /** Props for {@link WeightsPage}. */
 interface WeightsPageProps {
-  /** The weights the page was opened with, or the defaults. */
+  /** The names and weights the page was opened with, or the defaults. */
   readonly settings: LiftSettings.Type
   /** The Pebble phone app's `return_to`, or why the page will not hand off to it. */
   readonly returnTarget: Either.Either<ReturnTarget.Type, ReturnTarget.ForeignReturnTargetError>
@@ -162,17 +223,19 @@ interface WeightsPageProps {
 }
 
 /**
- * The settings page the Pebble phone app shows for WatchLifts: every person's
- * weight at every exercise, and the save that sends them to the watch — or,
- * when the page was opened with a `return_to` that is not the Pebble app, a
- * refusal and no save.
+ * The settings page the Pebble phone app shows for WatchLifts: the two
+ * lifters' names, each one's weight at every exercise, and the save that sends
+ * them to the watch as today's session — or, when the page was opened with a
+ * `return_to` that is not the Pebble app, a refusal and no save.
  */
 const WeightsPage = ({ settings, returnTarget, navigate }: WeightsPageProps): JSX.Element => (
   <main className={styles['page']}>
     <header className={styles['header']}>
       <h1 className="text-heading-3">WatchLifts weights</h1>
       <p className={cn(styles['subtitle'], 'text-body-3')}>
-        Each person&apos;s weight at each exercise, in pounds. Save sends them to the watch.
+        Each lifter&apos;s name and their weight at each exercise, in pounds on a{' '}
+        {PhoneSettings.BAR_WEIGHT.value} lb bar. Save sends them to the watch as today&apos;s
+        session. The watch shows about the first {Session.LIFTER_NAME_BYTES} letters of a name.
       </p>
     </header>
 

@@ -1,46 +1,96 @@
 import { decodeWebviewResponse } from '@wildflowerhealthio/pebble-configuration/pkjs'
 
-import { DEFAULT_WEIGHTS, EXERCISES, MAX_WEIGHT, PEOPLE } from './lifts.ts'
+import * as Session from './session.ts'
 
 /**
- * The weights as the watchapp's PebbleKit JS holds them: decoded from the
- * settings page's `webviewclosed` response or from `localStorage`, the page's
- * URL that opens pre-filled with them, and the message the watch receives.
+ * The settings as the watchapp's PebbleKit JS holds them: the two lifters'
+ * names and each one's weight at each exercise, decoded from the settings
+ * page's `webviewclosed` response or from `localStorage`; the page's URL that
+ * opens pre-filled with them; and the session they make for the watch.
  *
  * @remarks
  * A namespace module — consumers speak `PhoneSettings.decodeResponse`,
  * `PhoneSettings.toStored`, `PhoneSettings.decodeStored`,
- * `PhoneSettings.configurationUrl`, `PhoneSettings.toWatchMessage`.
+ * `PhoneSettings.configurationUrl`, `PhoneSettings.toSession`.
  *
- * {@link Settings} is the shape the settings page's `LiftSettings.toJson`
- * writes: `LiftSettings.Schema` is pinned to it. The decode is hand-written
- * rather than that Schema because PebbleKit JS bundles it and the phone's
- * runtime is ES5, which Effect does not run on; `phone-settings.test.ts`
- * round-trips generated settings through `toJson` and this decode to hold the
- * two together. This module imports nothing of `LiftSettings`, not even its
- * types, so type-checking the phone's bundle never loads Effect.
+ * {@link Settings} and {@link Saved} are the shapes the settings page's
+ * `LiftSettings.toJson` and `LiftSettings.toSavedJson` write:
+ * `LiftSettings.Schema` and `LiftSettings.SavedSchema` are pinned to them. The
+ * decode is hand-written rather than those Schemas because PebbleKit JS
+ * bundles it and the phone's runtime is ES5, which Effect does not run on;
+ * `phone-settings.test.ts` round-trips generated settings through the page's
+ * JSON and this decode to hold the two together. This module imports nothing
+ * of `LiftSettings`, not even its types, so type-checking the phone's bundle
+ * never loads Effect.
  *
  * @packageDocumentation
  */
 
-/** Every person's weight at every exercise. */
+/** One exercise of the program the settings are for, as every lifter is asked for it. */
+interface ProgramExercise {
+  readonly exerciseId: string
+  readonly name: string
+  readonly sets: number
+  readonly reps: number
+}
+
+/** The exercises, in the order the page lists them and the session performs them. */
+const EXERCISES: ReadonlyArray<ProgramExercise> = [
+  { exerciseId: 'squat', name: 'Squat', sets: 5, reps: 5 },
+  { exerciseId: 'bench-press', name: 'Bench Press', sets: 5, reps: 5 },
+  { exerciseId: 'bent-over-row', name: 'Bent Over Row', sets: 5, reps: 5 },
+  { exerciseId: 'overhead-press', name: 'Overhead Press', sets: 5, reps: 5 },
+  { exerciseId: 'deadlift', name: 'Deadlift', sets: 1, reps: 5 },
+]
+
+/** How many lifters the settings hold. */
+const LIFTER_COUNT = 2
+
+/** The heaviest weight, in whole pounds, the settings accept: three digits. */
+const MAX_WEIGHT = 999
+
+/** The empty bar every weight is loaded onto. */
+const BAR_WEIGHT: Session.LoadWithUnit = { value: 45, unit: '[lb_av]' }
+
+/** The lifters' names and each one's weight at each exercise. */
 interface Settings {
+  /** The name the watch shows for each lifter, trimmed and not empty; {@link LIFTER_COUNT} of them. */
+  readonly lifterNames: ReadonlyArray<string>
   /**
-   * Whole pounds from 0 to `Lifts.MAX_WEIGHT`, person-major:
-   * `weights[person][exercise]`, one row per `Lifts.PEOPLE` entry and one
-   * column per `Lifts.EXERCISES` entry, in their order.
+   * Whole pounds from 0 to {@link MAX_WEIGHT}, lifter-major:
+   * `weights[lifter][exercise]`, one row per {@link lifterNames} entry and one
+   * column per {@link EXERCISES} entry, in their order.
    */
   readonly weights: ReadonlyArray<ReadonlyArray<number>>
 }
 
-/** The AppMessage dictionary the watch receives, keyed by `messageKeys` name. */
-interface WatchMessage {
-  /** {@link WEIGHTS_BYTES} bytes, as {@link toWatchMessage} lays them out. */
-  readonly Weights: ReadonlyArray<number>
+/** The settings as the page saves them: with the id it minted for the session they make. */
+interface Saved extends Settings {
+  /** A `Session.Type.id`, new at every save. */
+  readonly sessionId: string
 }
 
-/** The settings before the page has saved any: `Lifts.DEFAULT_WEIGHTS`. */
-const DEFAULT: Settings = { weights: DEFAULT_WEIGHTS }
+/** What PebbleKit JS keeps in `localStorage`: the settings the page opens pre-filled with, and the session they make. */
+interface Kept extends Settings {
+  /** The id of the session the settings make; `null` until the page has saved one. */
+  readonly sessionId: string | null
+}
+
+/** The settings before the page has saved any. */
+const DEFAULT: Settings = {
+  lifterNames: ['Lifter 1', 'Lifter 2'],
+  weights: [
+    [60, 50, 50, 50, 85],
+    [65, 55, 55, 45, 85],
+  ],
+}
+
+/** What is kept before the page has saved anything. */
+const NOTHING_SAVED: Kept = {
+  lifterNames: DEFAULT.lifterNames,
+  weights: DEFAULT.weights,
+  sessionId: null,
+}
 
 /**
  * The query parameter the settings page reads the current settings from, as
@@ -48,28 +98,25 @@ const DEFAULT: Settings = { weights: DEFAULT_WEIGHTS }
  */
 const PARAM = 'weights'
 
-/**
- * How many bytes the watch message's `Weights` holds: two per weight, for
- * every person at every exercise. The watch's `WEIGHTS_WIRE_SIZE`
- * (src/c/weights-wire.h) is the same.
- */
-const WEIGHTS_BYTES = 2 * PEOPLE.length * EXERCISES.length
-
 /** Whether `value` is a whole number of pounds the settings accept. */
 const isWeight = (value: unknown): value is number =>
   typeof value === 'number' && value % 1 === 0 && value >= 0 && value <= MAX_WEIGHT
 
-/** `row` checked as one person's weights, one per exercise; throws otherwise. */
-const decodeRow = (row: unknown, person: number): ReadonlyArray<number> => {
+/** Whether `value` is a name the settings accept. */
+const isLifterName = (value: unknown): value is string =>
+  typeof value === 'string' && value !== '' && value.trim() === value
+
+/** `row` checked as one lifter's weights, one per exercise; throws otherwise. */
+const decodeRow = (row: unknown, lifter: number): ReadonlyArray<number> => {
   if (!Array.isArray(row) || row.length !== EXERCISES.length) {
-    throw new Error(`Settings field weights[${person}] must hold ${EXERCISES.length} weights`)
+    throw new Error(`Settings field weights[${lifter}] must hold ${EXERCISES.length} weights`)
   }
   const weights: Array<number> = []
   for (let exercise = 0; exercise < row.length; exercise++) {
     const weight: unknown = row[exercise]
     if (!isWeight(weight)) {
       throw new Error(
-        `Settings field weights[${person}][${exercise}] must be a whole number from 0 to ${MAX_WEIGHT}`
+        `Settings field weights[${lifter}][${exercise}] must be a whole number from 0 to ${MAX_WEIGHT}`
       )
     }
     weights.push(weight)
@@ -77,44 +124,97 @@ const decodeRow = (row: unknown, person: number): ReadonlyArray<number> => {
   return weights
 }
 
-/**
- * Decodes parsed settings JSON, keeping only the fields the settings carry.
- * Throws when the value is not that shape.
- */
-const decodeSettings = (settings: unknown): Settings => {
-  if (typeof settings !== 'object' || settings === null || Array.isArray(settings)) {
-    throw new Error('Settings must be a JSON object')
-  }
-  const weights: unknown = 'weights' in settings ? settings.weights : undefined
-  if (!Array.isArray(weights) || weights.length !== PEOPLE.length) {
-    throw new Error(`Settings field weights must hold a row for each of ${PEOPLE.length} people`)
+/** `weights` checked as a row of weights for each lifter; throws otherwise. */
+const decodeWeights = (weights: unknown): ReadonlyArray<ReadonlyArray<number>> => {
+  if (!Array.isArray(weights) || weights.length !== LIFTER_COUNT) {
+    throw new Error(`Settings field weights must hold a row for each of ${LIFTER_COUNT} lifters`)
   }
   const rows: Array<ReadonlyArray<number>> = []
-  for (let person = 0; person < weights.length; person++) {
-    rows.push(decodeRow(weights[person], person))
+  for (let lifter = 0; lifter < weights.length; lifter++) {
+    rows.push(decodeRow(weights[lifter], lifter))
   }
-  return { weights: rows }
+  return rows
 }
 
+/** `lifterNames` checked as a name for each lifter; throws otherwise. */
+const decodeLifterNames = (lifterNames: unknown): ReadonlyArray<string> => {
+  if (!Array.isArray(lifterNames) || lifterNames.length !== LIFTER_COUNT) {
+    throw new Error(`Settings field lifterNames must hold ${LIFTER_COUNT} names`)
+  }
+  const names: Array<string> = []
+  for (let lifter = 0; lifter < lifterNames.length; lifter++) {
+    const name: unknown = lifterNames[lifter]
+    if (!isLifterName(name)) {
+      throw new Error(`Settings field lifterNames[${lifter}] must be a name, trimmed and not empty`)
+    }
+    names.push(name)
+  }
+  return names
+}
+
+/** `value` checked as a JSON object; throws otherwise. */
+const decodeObject = (value: unknown): object => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('Settings must be a JSON object')
+  }
+  return value
+}
+
+/** `fields` checked as the settings, keeping only the fields they carry; throws otherwise. */
+const decodeSettings = (fields: object): Settings => ({
+  lifterNames: decodeLifterNames('lifterNames' in fields ? fields.lifterNames : undefined),
+  weights: decodeWeights('weights' in fields ? fields.weights : undefined),
+})
+
 /**
- * Decodes the settings page's `webviewclosed` response — the settings JSON,
- * URI-encoded (`pebble-configuration`'s `decodeWebviewResponse`). Throws when
- * the response is not that shape.
+ * Decodes the settings page's `webviewclosed` response — the JSON
+ * `LiftSettings.toSavedJson` writes, URI-encoded (`pebble-configuration`'s
+ * `decodeWebviewResponse`) — keeping only the fields {@link Saved} carries.
+ * Throws when the response is not that shape.
  */
-const decodeResponse = (response: string): Settings =>
-  decodeSettings(decodeWebviewResponse(response))
+const decodeResponse = (response: string): Saved => {
+  const fields = decodeObject(decodeWebviewResponse(response))
+  const { lifterNames, weights } = decodeSettings(fields)
+  const sessionId: unknown = 'sessionId' in fields ? fields.sessionId : undefined
+  if (!Session.isId(sessionId)) {
+    throw new Error(`Settings field sessionId must be ${2 * Session.ID_BYTES} hex digits`)
+  }
+  return { lifterNames, weights, sessionId }
+}
 
-/** The `localStorage` text keeping `settings`. */
-const toStored = (settings: Settings): string => JSON.stringify({ weights: settings.weights })
+/** The `localStorage` text keeping `kept`. */
+const toStored = (kept: Kept): string =>
+  JSON.stringify({
+    lifterNames: kept.lifterNames,
+    weights: kept.weights,
+    sessionId: kept.sessionId,
+  })
 
 /**
- * Decodes what {@link toStored} last wrote: `null` when the settings page has
- * never saved any. Throws when it is not that shape.
+ * Decodes what {@link toStored} wrote, or what the build before lifters had
+ * names wrote: weights alone, which keep the default names and have no
+ * session. `null` for text that is neither: the caller falls back to
+ * {@link NOTHING_SAVED} and overwrites it.
  *
- * @param stored - What `localStorage.getItem` returns for it
+ * @param stored - What `localStorage.getItem` returned for it, when not `null`
  */
-const decodeStored = (stored: string | null): Settings | null =>
-  stored === null ? null : decodeSettings(JSON.parse(stored))
+const decodeStored = (stored: string): Kept | null => {
+  try {
+    const fields = decodeObject(JSON.parse(stored))
+    const sessionId: unknown = 'sessionId' in fields ? fields.sessionId : null
+    if (sessionId !== null && !Session.isId(sessionId)) {
+      return null
+    }
+    return {
+      lifterNames:
+        'lifterNames' in fields ? decodeLifterNames(fields.lifterNames) : DEFAULT.lifterNames,
+      weights: decodeWeights('weights' in fields ? fields.weights : undefined),
+      sessionId,
+    }
+  } catch {
+    return null
+  }
+}
 
 /**
  * The settings page's URL, opened pre-filled with `settings`: `pageUrl` with
@@ -123,34 +223,45 @@ const decodeStored = (stored: string | null): Settings | null =>
  * @param pageUrl - The page's address, without a query or fragment
  */
 const configurationUrl = (pageUrl: string, settings: Settings): string =>
-  `${pageUrl}?${PARAM}=${encodeURIComponent(toStored(settings))}`
+  `${pageUrl}?${PARAM}=${encodeURIComponent(
+    JSON.stringify({ lifterNames: settings.lifterNames, weights: settings.weights })
+  )}`
 
 /**
- * The AppMessage the watch takes the weights from: `Weights`, a byte array of
- * {@link WEIGHTS_BYTES} bytes. Each weight is an unsigned 16-bit integer, low
- * byte first, in `settings.weights`' person-major order: the first person's
- * weight at each exercise, then the next person's. The watch decodes it with
- * `weights_wire_decode` (src/c/weights-wire.h), and the app's
- * `test/weights-wire.test.ts` round-trips one through the other.
+ * The session `settings` make under the id the page minted for it: both
+ * lifters at every one of {@link EXERCISES}, at their weight in pounds on
+ * {@link BAR_WEIGHT}. `Session.make` refuses none of what
+ * {@link decodeResponse} and {@link decodeStored} accept; its refusal is
+ * returned for the caller to log.
  */
-const toWatchMessage = (settings: Settings): WatchMessage => {
-  const bytes: Array<number> = []
-  settings.weights.forEach((row) => {
-    row.forEach((weight) => {
-      bytes.push(weight & 0xff, (weight >> 8) & 0xff)
-    })
+const toSession = (settings: Settings, sessionId: string): Session.Type | Session.NotOneSession =>
+  Session.make({
+    id: sessionId,
+    barWeight: BAR_WEIGHT,
+    lifters: settings.lifterNames.map((lifterName, lifter) => ({
+      lifter: { name: lifterName },
+      plannedExercises: EXERCISES.map(({ exerciseId, name, sets, reps }, exercise) => ({
+        exerciseId,
+        name,
+        load: { value: settings.weights[lifter]?.[exercise] ?? 0, unit: BAR_WEIGHT.unit },
+        sets,
+        reps,
+      })),
+    })),
   })
-  return { Weights: bytes }
-}
 
 export {
+  BAR_WEIGHT,
   configurationUrl,
   decodeResponse,
   decodeStored,
   DEFAULT,
+  EXERCISES,
+  LIFTER_COUNT,
+  MAX_WEIGHT,
+  NOTHING_SAVED,
   PARAM,
+  toSession,
   toStored,
-  toWatchMessage,
-  WEIGHTS_BYTES,
 }
-export type { Settings, WatchMessage }
+export type { Kept, ProgramExercise, Saved, Settings }
