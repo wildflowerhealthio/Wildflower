@@ -183,11 +183,11 @@ const pressesArbitrary: fc.Arbitrary<ReadonlyArray<Press>> = fc.array(
 const takeBackStep = (entries: ReadonlyArray<ModelEntry>, index: number, now: number): string => {
   const entry = entries[index]
   if (entry === undefined) {
-    return `take-back-set 0 0 0 ${now}`
+    return `take-back-set 0 0 0 0 ${now}`
   }
   return entry.kind === 'sit-out'
-    ? `take-back-sit-out ${entry.exercise} ${entry.lifter} ${now}`
-    : `take-back-set ${entry.exercise} ${entry.lifter} ${setNumberOf(entries, index)} ${now}`
+    ? `take-back-sit-out ${entry.exercise} ${entry.lifter} ${entry.enteredAfterSeconds} ${now}`
+    : `take-back-set ${entry.exercise} ${entry.lifter} ${setNumberOf(entries, index)} ${entry.enteredAfterSeconds} ${now}`
 }
 
 /** `workouts` without the entry at `index`: the latest gives its exercise back the turn, and an earlier one leaves the exercise under way. */
@@ -269,9 +269,13 @@ const playPress = (
       const index = entries.length === 0 ? 0 : press.entrySeed % entries.length
       const entry = entries[index]
       if (entry === undefined || entry.kind === 'sit-out') {
-        const { exercise, lifter } = entry ?? { exercise: 0, lifter: 0 }
+        const {
+          exercise,
+          lifter,
+          enteredAfterSeconds: satOutAfterSeconds,
+        } = entry ?? { exercise: 0, lifter: 0, enteredAfterSeconds: 0 }
         return {
-          step: `change-reps-of-sit-out ${exercise} ${lifter} 0 ${now}`,
+          step: `change-reps-of-sit-out ${exercise} ${lifter} ${satOutAfterSeconds} 0 ${now}`,
           answer: 'refused',
           workouts,
         }
@@ -280,7 +284,7 @@ const playPress = (
       const repsAskedFor = plannedAt(session, exercise, lifter)?.reps ?? 0
       const reps = Math.max(0, repsAskedFor - press.repsShort)
       return {
-        step: `change-reps ${exercise} ${lifter} ${setNumberOf(entries, index)} ${reps} ${now}`,
+        step: `change-reps ${exercise} ${lifter} ${setNumberOf(entries, index)} ${entry.enteredAfterSeconds} ${reps} ${now}`,
         answer: 'changed',
         workouts: { ...workouts, entries: entries.with(index, { ...entry, reps }) },
       }

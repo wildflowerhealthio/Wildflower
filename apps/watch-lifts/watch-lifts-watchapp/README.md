@@ -243,8 +243,9 @@ back" names.
 **Changing what was entered.** Until the workouts finish, the reps of any set
 can be changed (`workouts_change_reps`), its time staying, and any entry taken
 back (`workouts_take_back_entry`): the lifter's sets after it at the exercise
-move up one, keeping their times. Taking back the latest entry makes its
-exercise the one under way. Taking back an earlier one leaves the exercise
+move up one, keeping their times. An entry is known by its time as well as its
+place, so one already taken back is refused. Taking back the latest entry makes
+its exercise the one under way. Taking back an earlier one leaves the exercise
 under way as it is, though an exercise before it then has a set left. In both
 the exercise is chosen when the turn rule would give another. The menu takes
 back the latest entry; no screen does the rest.
@@ -440,23 +441,24 @@ same turn:
 | 1   | Nothing this build reads: an earlier build's table of weights                                                                                                                                | Never                                                                                    |
 | 2   | The session, as its 206 wire bytes                                                                                                                                                           | When a session is taken                                                                  |
 | 3   | The progress, 17 bytes: a version, the session's id, under way or finished, when the workouts started, for each lifter whether the phone has their finished workout, and the exercise chosen | At start, at finish, when the exercise chosen changes, and at each answer from the phone |
-| 4   | The first lifter's workout, 168 bytes: for each exercise the sets entered, their reps and when, a sit-out                                                                                    | At start, and at every entry that lifter makes                                           |
-| 5   | The second lifter's workout, the same                                                                                                                                                        | At start, and at every entry that lifter makes                                           |
+| 4   | The first lifter's workout, 168 bytes: for each exercise the sets entered, their reps and when, a sit-out                                                                                    | At start, and when an entry of that lifter's is made, changed or taken back              |
+| 5   | The second lifter's workout, the same                                                                                                                                                        | At start, and when an entry of that lifter's is made, changed or taken back              |
 | 6   | The id of the wakeup for the rest vibration, 4 bytes; absent when no wakeup is scheduled                                                                                                     | At every change to the workouts                                                          |
 | 7   | The id of the session the lifter refused for these workouts, 8 bytes; absent when none is                                                                                                    | When the lifter answers "keep"                                                           |
 
 Every entry is persisted as it is made: a set entered or its reps changed, a
-sit-out or an entry taken back writes the one lifter's workout it changes. The layouts of keys 3
-to 5 are `src/c/workouts-persisted.h`'s, each within the 256 bytes one persist
-value holds. The progress an earlier build persisted is read as nothing where
-it ends, so an update mid-workout keeps every set entered: 16 bytes under
-version 2, no exercise chosen, and 14 under version 1, no workout on the phone
-either. Key 6 is `rest-vibration.c`'s, numbered in `state.h`. Workouts
-not started are not persisted: keys 3 to 5 and 7 are deleted when a session is
-taken and when Finish finds no set entered. At start the workouts are read only under the progress of the session held,
-and whole: a value that is missing, is another session's or holds what the
-session does not ask for leaves workouts not started, and when it is a
-lifter's workout under good progress that is logged.
+sit-out or an entry taken back writes the one lifter's workout it changes. The
+layouts of keys 3 to 5 are `src/c/workouts-persisted.h`'s, each within the 256
+bytes one persist value holds. The progress an earlier build persisted is read
+as nothing where it ends, so an update mid-workout keeps every set entered: 16
+bytes under version 2, no exercise chosen, and 14 under version 1, no workout
+on the phone either. Key 6 is `rest-vibration.c`'s, numbered in `state.h`.
+Workouts not started are not persisted: keys 3 to 5 and 7 are deleted when a
+session is taken and when Finish finds no set entered. At start the workouts
+are read only under the progress of the session held, and whole: a value that
+is missing, is another session's or holds what the session does not ask for
+leaves workouts not started, and when it is a lifter's workout under good
+progress that is logged.
 
 A persist write the watch refuses is logged and nothing more: what it held is
 then in memory only, and the screens carry on. What a restart then finds

@@ -42,9 +42,10 @@
 //   sit-out <lifter> <now>  ->  state_sit_out: "sat-out" or "refused"
 //   take-back <now>    ->  state_take_back_last_entry: "taken-back" or
 //                          "refused"
-//   take-back-set <exercise> <lifter> <set> <now>  ->  state_take_back_entry
-//                          of that set: "taken-back" or "refused"
-//   change-reps <exercise> <lifter> <set> <reps> <now>  ->
+//   take-back-set <exercise> <lifter> <set> <entered_after_seconds> <now>  ->
+//                          state_take_back_entry of that set: "taken-back"
+//                          or "refused"
+//   change-reps <exercise> <lifter> <set> <entered_after_seconds> <reps> <now>  ->
 //                          state_change_reps: "changed" or "refused"
 //   choose <exercise> <now>  ->  state_choose_exercise: "chosen" or "refused"
 //   finish             ->  state_finish_workouts: "finished"
@@ -344,6 +345,7 @@ static Entry prv_take_set(char **args) {
   entry.exercise = (uint8_t)prv_take_number(args);
   entry.lifter = (uint8_t)prv_take_number(args);
   entry.set = (uint8_t)prv_take_number(args);
+  entry.entered_after_seconds = (uint16_t)prv_take_number(args);
   return entry;
 }
 

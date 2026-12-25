@@ -208,9 +208,11 @@ bool workouts_next_entry(
 );
 
 // Changes the reps of a set already entered, at any exercise. Its time stays.
-// Of entry, only which set it is is read. Returns false, changing nothing, for
-// more reps than asked for, a sit-out or a set not entered, unless workouts
-// are under way, and once workouts_timed_out.
+// entry is the set as a walk or workouts_last_entry gives it; all but its reps
+// must match, so an Entry read before another was taken back never changes the
+// set now in its place. Returns false, changing nothing, for more reps than
+// asked for, a sit-out or a set not entered, unless workouts are under way,
+// and once workouts_timed_out.
 bool workouts_change_reps(
   const Session *session,
   Workouts *workouts,
@@ -219,11 +221,13 @@ bool workouts_change_reps(
   uint32_t now
 );
 
-// Takes entry back, as if it had not been entered; of it, only which entry it
-// is is read. The lifter's sets after it at the exercise move up one, keeping
-// their times. Taking back workouts_last_entry makes its exercise the one under
-// way; taking back an earlier entry leaves the exercise under way as it is. Returns false, changing nothing, for something
-// not entered, unless workouts are under way, and once workouts_timed_out.
+// Takes entry back, as if it had not been entered. It is matched as
+// workouts_change_reps matches a set, so an Entry already taken back is
+// refused. The lifter's sets after it at the exercise move up one, keeping
+// their times. Taking back workouts_last_entry makes its exercise the one
+// under way; taking back an earlier entry leaves the exercise under way as it
+// is. Returns false, changing nothing, for something not entered, unless
+// workouts are under way, and once workouts_timed_out.
 bool workouts_take_back_entry(
   const Session *session,
   Workouts *workouts,

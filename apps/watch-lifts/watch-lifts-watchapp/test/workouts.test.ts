@@ -106,6 +106,16 @@ const DEADLIFT: Session.Exercise = {
 const PAIR_AT_SQUAT = sessionOf(['Ruth', 'Chloe'], [SQUAT])
 const PAIR_AT_SQUAT_THEN_BENCH = sessionOf(['Ruth', 'Chloe'], [SQUAT, BENCH_PRESS])
 
+const RUTH_ALONE_AT_SQUAT = sessionOf(['Ruth'], [{ ...SQUAT, planned: [fiveByFive(60)] }])
+
+/** Start, then a lifter alone enters sets of 5, 4 and 3 reps, 60, 120 and 180 seconds in. */
+const FIVE_FOUR_AND_THREE_REPS: ReadonlyArray<string> = [
+  `start ${STARTED_AT}`,
+  `enter 5 ${STARTED_AT + 60}`,
+  `enter 4 ${STARTED_AT + 120}`,
+  `enter 3 ${STARTED_AT + 180}`,
+]
+
 /** Start, then `count` sets each entered at 5 reps a minute apart, printing the turn before each. */
 const turnsWhileEntering = (count: number): ReadonlyArray<string> => [
   `start ${STARTED_AT}`,
@@ -696,9 +706,9 @@ describe('workouts_change_reps', () => {
 
     const results = runScenario(session, [
       ...turnsWhileEntering(5),
-      `change-reps 0 1 1 0 ${STARTED_AT + 400}`,
-      `change-reps 1 0 0 4 ${STARTED_AT + 400}`,
-      `change-reps 0 1 1 6 ${STARTED_AT + 400}`,
+      `change-reps 0 1 1 180 0 ${STARTED_AT + 400}`,
+      `change-reps 1 0 0 300 4 ${STARTED_AT + 400}`,
+      `change-reps 0 1 1 180 6 ${STARTED_AT + 400}`,
       'text entered-reps 0 1',
       'last-entry',
       'turn',
@@ -719,23 +729,36 @@ describe('workouts_change_reps', () => {
       `start ${STARTED_AT}`,
       `enter 5 ${STARTED_AT + 60}`,
       `sit-out 1 ${STARTED_AT + 120}`,
-      `change-reps 0 0 1 4 ${STARTED_AT + 180}`,
-      `change-reps 0 1 0 4 ${STARTED_AT + 180}`,
-      `change-reps-of-sit-out 0 1 4 ${STARTED_AT + 180}`,
-      `change-reps 1 0 0 4 ${STARTED_AT + 180}`,
-      `change-reps 0 2 0 4 ${STARTED_AT + 180}`,
+      `change-reps 0 0 1 60 4 ${STARTED_AT + 180}`,
+      `change-reps 0 1 0 120 4 ${STARTED_AT + 180}`,
+      `change-reps-of-sit-out 0 1 120 4 ${STARTED_AT + 180}`,
+      `change-reps 1 0 0 60 4 ${STARTED_AT + 180}`,
+      `change-reps 0 2 0 60 4 ${STARTED_AT + 180}`,
     ])
 
     expect(results.slice(3)).toEqual(['refused', 'refused', 'refused', 'refused', 'refused'])
+  })
+
+  it('should refuse a set read before another was taken back, leaving the one now in its place', () => {
+    const results = runScenario(RUTH_ALONE_AT_SQUAT, [
+      ...FIVE_FOUR_AND_THREE_REPS,
+      `take-back-set 0 0 0 60 ${STARTED_AT + 240}`,
+      `change-reps 0 0 0 60 1 ${STARTED_AT + 250}`,
+      'text entered-reps 0 0',
+      `change-reps 0 0 0 120 1 ${STARTED_AT + 260}`,
+      'text entered-reps 0 0',
+    ])
+
+    expect(results.slice(4)).toEqual(['taken-back', 'refused', '4 3 - - -', 'changed', '1 3 - - -'])
   })
 
   it('should change nothing once timed out or after finish', () => {
     const results = runScenario(PAIR_AT_SQUAT, [
       `start ${STARTED_AT}`,
       `enter 5 ${STARTED_AT + 60}`,
-      `change-reps 0 0 0 4 ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`,
+      `change-reps 0 0 0 60 4 ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`,
       'finish',
-      `change-reps 0 0 0 4 ${STARTED_AT + 120}`,
+      `change-reps 0 0 0 60 4 ${STARTED_AT + 120}`,
       'last-entry',
     ])
 
@@ -750,7 +773,7 @@ describe('workouts_take_back_entry, of any entry', () => {
     const results = runScenario(session, [
       `start ${STARTED_AT}`,
       ...[5, 5, 3, 4, 5].map((reps, index) => `enter ${reps} ${STARTED_AT + 60 * (index + 1)}`),
-      `take-back-set 0 1 1 ${STARTED_AT + 400}`,
+      `take-back-set 0 1 1 180 ${STARTED_AT + 400}`,
       'turn',
       'last-entry',
       'timeline',
@@ -770,7 +793,7 @@ describe('workouts_take_back_entry, of any entry', () => {
       `enter 5 ${STARTED_AT + 60}`,
       `choose 1 ${STARTED_AT + 90}`,
       'turn',
-      `take-back-set 0 0 0 ${STARTED_AT + 120}`,
+      `take-back-set 0 0 0 60 ${STARTED_AT + 120}`,
       'turn',
     ])
 
@@ -786,7 +809,7 @@ describe('workouts_take_back_entry, of any entry', () => {
       `choose 1 ${STARTED_AT}`,
       ...[1, 2, 3, 4, 5].map((minute) => `enter 5 ${STARTED_AT + 60 * minute}`),
       'turn',
-      `take-back-set 1 1 0 ${STARTED_AT + 400}`,
+      `take-back-set 1 1 0 120 ${STARTED_AT + 400}`,
       'turn',
     ])
 
@@ -798,26 +821,51 @@ describe('workouts_take_back_entry, of any entry', () => {
       `start ${STARTED_AT}`,
       `sit-out 0 ${STARTED_AT + 60}`,
       `enter 5 ${STARTED_AT + 120}`,
-      `take-back-sit-out 0 0 ${STARTED_AT + 180}`,
+      `take-back-sit-out 0 0 60 ${STARTED_AT + 180}`,
       'turn',
-      `take-back-sit-out 0 0 ${STARTED_AT + 180}`,
+      `take-back-sit-out 0 0 60 ${STARTED_AT + 180}`,
     ])
 
     expect(results.slice(2)).toEqual(['entered', 'taken-back', '0 0 0', 'refused'])
+  })
+
+  it('should refuse a set already taken back, leaving the one now in its place', () => {
+    const results = runScenario(RUTH_ALONE_AT_SQUAT, [
+      ...FIVE_FOUR_AND_THREE_REPS,
+      `take-back-set 0 0 0 60 ${STARTED_AT + 240}`,
+      `take-back-set 0 0 0 60 ${STARTED_AT + 250}`,
+      'text entered-reps 0 0',
+    ])
+
+    expect(results.slice(4)).toEqual(['taken-back', 'refused', '4 3 - - -'])
+  })
+
+  it('should refuse a sit-out already taken back when the lifter has sat out again since', () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `sit-out 0 ${STARTED_AT + 60}`,
+      `take-back-sit-out 0 0 60 ${STARTED_AT + 70}`,
+      `sit-out 0 ${STARTED_AT + 80}`,
+      `take-back-sit-out 0 0 60 ${STARTED_AT + 90}`,
+      'standing 0 0',
+      `take-back-sit-out 0 0 80 ${STARTED_AT + 100}`,
+    ])
+
+    expect(results.slice(2)).toEqual(['taken-back', 'sat-out', 'refused', 'sat-out', 'taken-back'])
   })
 
   it('should refuse what is not entered, and anything once timed out or after finish', () => {
     const results = runScenario(PAIR_AT_SQUAT, [
       `start ${STARTED_AT}`,
       `enter 5 ${STARTED_AT + 60}`,
-      `take-back-set 0 0 1 ${STARTED_AT + 120}`,
-      `take-back-set 0 1 0 ${STARTED_AT + 120}`,
-      `take-back-sit-out 0 0 ${STARTED_AT + 120}`,
-      `take-back-set 1 0 0 ${STARTED_AT + 120}`,
-      `take-back-set 0 2 0 ${STARTED_AT + 120}`,
-      `take-back-set 0 0 0 ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`,
+      `take-back-set 0 0 1 60 ${STARTED_AT + 120}`,
+      `take-back-set 0 1 0 60 ${STARTED_AT + 120}`,
+      `take-back-sit-out 0 0 60 ${STARTED_AT + 120}`,
+      `take-back-set 1 0 0 60 ${STARTED_AT + 120}`,
+      `take-back-set 0 2 0 60 ${STARTED_AT + 120}`,
+      `take-back-set 0 0 0 60 ${STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1}`,
       'finish',
-      `take-back-set 0 0 0 ${STARTED_AT + 120}`,
+      `take-back-set 0 0 0 60 ${STARTED_AT + 120}`,
       'last-entry',
     ])
 

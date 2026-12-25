@@ -351,10 +351,10 @@ describe('the workouts', () => {
       // Both lifters' one Squat set, then the first lifter's Bench Press.
       ...[60, 120, 1200].map((seconds) => `enter 5 ${STARTED_AT + seconds}`),
       'changed',
-      `change-reps 0 0 0 3 ${STARTED_AT + 1210}`,
+      `change-reps 0 0 0 60 3 ${STARTED_AT + 1210}`,
       'changed',
       // The turn stays at Bench Press, though Squat has a set left again.
-      `take-back-set 0 0 0 ${STARTED_AT + 1220}`,
+      `take-back-set 0 0 0 60 ${STARTED_AT + 1220}`,
       'changed',
       'turn',
       'workouts',
@@ -378,12 +378,34 @@ describe('the workouts', () => {
     ])
   })
 
+  it('should persist the exercise a take-back puts under way in place of the one chosen before', () => {
+    const results = runScenario([
+      `arrive ${wireText(TWO_EXERCISE_SESSION)}`,
+      ...startAndEnter(1),
+      `choose 1 ${STARTED_AT + 90}`,
+      'turn',
+      `take-back ${STARTED_AT + 120}`,
+      'turn',
+      'restart',
+      'turn',
+    ])
+
+    expect(results.slice(3)).toEqual([
+      'chosen',
+      '1 0 0',
+      'taken-back',
+      '0 0 0',
+      held(TWO_EXERCISE_SESSION),
+      '0 0 0',
+    ])
+  })
+
   it('should refuse to choose, change reps or take back before start, once timed out and after finish, persisting nothing', () => {
     const changesAt = (now: number): ReadonlyArray<string> => [
       'changed',
       `choose 1 ${now}`,
-      `change-reps 0 0 0 3 ${now}`,
-      `take-back-set 0 0 0 ${now}`,
+      `change-reps 0 0 0 60 3 ${now}`,
+      `take-back-set 0 0 0 60 ${now}`,
       `take-back ${now}`,
       'changed',
     ]
@@ -906,10 +928,10 @@ describe('the rest vibration', () => {
       'turn',
       'rest-vibration',
       // Her set fell short: two minutes more.
-      `change-reps 0 1 0 4 ${now + 5}`,
+      `change-reps 0 1 0 160 4 ${now + 5}`,
       'rest-vibration',
       // Without it she has none to rest from.
-      `take-back-set 0 1 0 ${now + 10}`,
+      `take-back-set 0 1 0 160 ${now + 10}`,
       'turn',
       'rest-vibration',
     ])

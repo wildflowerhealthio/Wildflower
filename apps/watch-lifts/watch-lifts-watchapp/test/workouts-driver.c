@@ -19,14 +19,15 @@
 //   take-back               ->  workouts_take_back_entry of
 //                               workouts_last_entry, at the start:
 //                               "taken-back" or "refused"
-//   take-back-set <exercise> <lifter> <set> <now>  ->  workouts_take_back_entry
-//                               of that set: "taken-back" or "refused"
-//   take-back-sit-out <exercise> <lifter> <now>    ->  the same, of that
-//                               sit-out
-//   change-reps <exercise> <lifter> <set> <reps> <now>  ->
+//   take-back-set <exercise> <lifter> <set> <entered_after_seconds> <now>  ->
+//                               workouts_take_back_entry of that set:
+//                               "taken-back" or "refused"
+//   take-back-sit-out <exercise> <lifter> <entered_after_seconds> <now>  ->
+//                               the same, of that sit-out
+//   change-reps <exercise> <lifter> <set> <entered_after_seconds> <reps> <now>  ->
 //                               workouts_change_reps: "changed" or "refused"
-//   change-reps-of-sit-out <exercise> <lifter> <reps> <now>  ->  the same, of
-//                               that sit-out
+//   change-reps-of-sit-out <exercise> <lifter> <entered_after_seconds> <reps> <now>  ->
+//                               the same, of that sit-out
 //   choose <exercise> <now>  ->  workouts_choose_exercise: "chosen" or
 //                               "refused"
 //   timeline                ->  timeline_make: "now <index> | " and each stop,
@@ -177,6 +178,7 @@ static Entry prv_take_entry(EntryKind kind, char **args) {
   if (kind == EntrySet) {
     entry.set = (uint8_t)prv_take_number(args);
   }
+  entry.entered_after_seconds = (uint16_t)prv_take_number(args);
   return entry;
 }
 

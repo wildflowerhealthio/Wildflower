@@ -305,15 +305,21 @@ bool workouts_choose_exercise(
   return true;
 }
 
-// Whether entry's kind, exercise, lifter and set are those of one entered.
+// Whether entry is one entered: its kind, exercise, lifter, set and time are.
+// The set alone is not enough, since taking one back moves the sets after it
+// into its place.
 static bool prv_is_entered(const Session *session, const Workouts *workouts, const Entry *entry) {
   if (entry->exercise >= session->exercise_count || entry->lifter >= session->lifter_count) {
     return false;
   }
   const WorkoutExercise *at_exercise =
     &workouts->workouts[entry->lifter].exercises[entry->exercise];
-  return entry->kind == EntrySitOut ? at_exercise->sat_out
-                                    : entry->set < at_exercise->entered_set_count;
+  if (entry->kind == EntrySitOut) {
+    return at_exercise->sat_out &&
+      at_exercise->sat_out_after_seconds == entry->entered_after_seconds;
+  }
+  return entry->set < at_exercise->entered_set_count &&
+    at_exercise->entered_sets[entry->set].entered_after_seconds == entry->entered_after_seconds;
 }
 
 bool workouts_change_reps(
@@ -347,12 +353,6 @@ static void prv_remove_entry(WorkoutExercise *at_exercise, const Entry *entry) {
   at_exercise->entered_sets[at_exercise->entered_set_count] = (EnteredSet){ 0 };
 }
 
-// Whether two entries entered are the same one.
-static bool prv_is_same_entry(const Entry *entry, const Entry *other) {
-  return entry->kind == other->kind && entry->exercise == other->exercise &&
-    entry->lifter == other->lifter && (entry->kind == EntrySitOut || entry->set == other->set);
-}
-
 bool workouts_take_back_entry(
   const Session *session,
   Workouts *workouts,
@@ -367,8 +367,9 @@ bool workouts_take_back_entry(
     return false;
   }
   Turn turn;
-  bool leaves_exercise_under_way =
-    workouts_turn(session, workouts, &turn) && !prv_is_same_entry(entry, &last_entry);
+  // No two entries have the same time.
+  bool is_last_entry = entry->entered_after_seconds == last_entry.entered_after_seconds;
+  bool leaves_exercise_under_way = workouts_turn(session, workouts, &turn) && !is_last_entry;
   uint8_t exercise_under_way = leaves_exercise_under_way ? turn.exercise : entry->exercise;
   prv_remove_entry(&workouts->workouts[entry->lifter].exercises[entry->exercise], entry);
   // The set given back can put another exercise under way: an earlier one in
