@@ -13,7 +13,9 @@ static const int LOAD[EXERCISES][LIFTERS] = {{60, 65}, {50, 55}, {50, 55}};
 static const char *PLATES[EXERCISES][LIFTERS] = {
   {"5 2.5 a side", "10 a side"}, {"2.5 a side", "5 a side"}, {"2.5 a side", "5 a side"}};
 
-typedef struct { uint8_t ex, lifter, reps; time_t at; } Entry;
+// at is when the set ended; took is how long it lasted, rest how long before it (-1 none).
+typedef struct { uint8_t ex, lifter, reps; time_t at; int took, rest; } Entry;
+static time_t s_lifting_since;
 static Entry s_log[EXERCISES * LIFTERS * SETS];
 static int s_log_n;
 static bool s_sat[EXERCISES][LIFTERS];
@@ -128,20 +130,53 @@ static int rested(void) {
   return rested_by(s_stops[s_now].lifter);
 }
 // Now, while resting: the rest is the largest thing, the load to put on under it.
-static void draw_resting(GContext *ctx, const Stop *s, int y, int secs) {
+static void clock_text(char *b, size_t n, int secs) { snprintf(b, n, "%d:%02d", secs / 60, secs % 60); }
+// The top of a set: its exercise, and the rest before it.
+static void draw_top(GContext *ctx, int ex, int y, int secs, GColor col) {
+  char b[16];
+  text(ctx, EX[ex], G18B, X, y - 3, W, L, col);
+  if (secs < 0) return;
+  text(ctx, "rest", G18, X, y + 14, W, L, col);
+  clock_text(b, sizeof b, secs);
+  text(ctx, b, FONT_KEY_LECO_32_BOLD_NUMBERS, X, y - 1, FW - 8, R, col);
+}
+// Made-up heart rate, one reading each 2 seconds of a set.
+static int fake_bpm(int i) { static const int8_t w[] = {0, 1, 3, 2, 5, 4, 6, 9, 8, 10}; return 116 + (i < 24 ? i : 24) + w[i % 10] / 2; }
+static void draw_trace(GContext *ctx, GRect r, int secs, GColor col) {
+  int n = secs / 2 + 1;
+  if (n > 30) n = 30;
+  graphics_context_set_stroke_color(ctx, col);
+  graphics_context_set_stroke_width(ctx, 3);
+  for (int i = 1; i < n; i++)
+    graphics_draw_line(ctx,
+      GPoint(r.origin.x + (i - 1) * r.size.w / 30, r.origin.y + r.size.h - (fake_bpm(i - 1) - 112) * r.size.h / 36),
+      GPoint(r.origin.x + i * r.size.w / 30, r.origin.y + r.size.h - (fake_bpm(i) - 112) * r.size.h / 36));
+}
+static void draw_ready(GContext *ctx, const Stop *s, int y, int secs) {
   char b[32];
-  text(ctx, EX[s->ex], G18B, X, y - 3, W, L, GColorBlack);
-  snprintf(b, sizeof b, "%d:%02d", secs / 60, secs % 60);
-  text(ctx, b, FONT_KEY_LECO_42_NUMBERS, X, y + 14, 110, L, GColorBlack);
-  text(ctx, "rest", G18B, X, y + 18, FW, R, GColorBlack);
-  snprintf(b, sizeof b, "of %d:%02d", REST_LENGTH / 60, REST_LENGTH % 60);
-  text(ctx, b, G18, X, y + 36, FW, R, GColorBlack);
-  text(ctx, NAMES[s->lifter], G24B, X, y + 65, 62, L, GColorIslamicGreen);
-  snprintf(b, sizeof b, "%d lb x %d", LOAD[s->ex][s->lifter], REPS);
-  text(ctx, b, G24B, X, y + 65, FW, R, GColorBlack);
-  text(ctx, PLATES[s->ex][s->lifter], G18, X, y + 96, FW, L, GColorBlack);
+  draw_top(ctx, s->ex, y, secs, GColorBlack);
+  text(ctx, NAMES[s->lifter], G24B, X, y + 34, 80, L, GColorIslamicGreen);
   snprintf(b, sizeof b, "%d of %d", s->set + 1, SETS);
-  text(ctx, b, G18, X, y + 96, FW, R, GColorBlack);
+  text(ctx, b, G24, X, y + 34, FW, R, GColorBlack);
+  snprintf(b, sizeof b, "%d lb x %d", LOAD[s->ex][s->lifter], REPS);
+  text(ctx, b, FONT_KEY_BITHAM_30_BLACK, X, y + 60, 170 - X, L, GColorBlack);
+  text(ctx, PLATES[s->ex][s->lifter], G18, X, y + 97, FW, L, GColorBlack);
+}
+static void draw_past(GContext *ctx, const Stop *s, int y) {
+  Entry *e = &s_log[s->log];
+  char b[32], c[12];
+  draw_top(ctx, s->ex, y, e->rest, GColorBlack);
+  text(ctx, NAMES[s->lifter], G24B, X, y + 34, 80, L, GColorBlack);
+  snprintf(b, sizeof b, "set %d", s->set + 1);
+  text(ctx, b, G24, X, y + 34, FW, R, GColorBlack);
+  snprintf(b, sizeof b, "%d of %d reps", e->reps, REPS);
+  text(ctx, b, G24B, X, y + 60, FW, L, e->reps < REPS ? GColorDarkCandyAppleRed : GColorBlack);
+  if (e->took >= 5) {
+    clock_text(c, sizeof c, e->took);
+    snprintf(b, sizeof b, "took %s", c);
+    text(ctx, b, G18, X, y + 97, FW, L, GColorBlack);
+    if (s->lifter == 0) draw_trace(ctx, GRect(X + 82, y + 94, 80, 24), e->took, GColorSunsetOrange);
+  }
 }
 
 static void draw_row(GContext *ctx, const Stop *s, int y) {
@@ -260,6 +295,7 @@ static void draw_stop(GContext *ctx, const Stop *s, int y, bool fat) {
 
 static void draw_asking(GContext *ctx, const Stop *s, int y) {
   bool now = s->kind == NOW;
+  int lifting = (int)(time(NULL) - s_lifting_since);
   graphics_context_set_fill_color(ctx, now ? GColorIslamicGreen : s->kind == FINISH ? GColorVividCerulean : GColorChromeYellow);
   graphics_fill_rect(ctx, GRect(0, y - 1, 200 - BAR_W, FAT_H - 1), 0, GCornerNone);
   GColor col = now ? GColorWhite : GColorBlack;
@@ -277,12 +313,18 @@ static void draw_asking(GContext *ctx, const Stop *s, int y) {
   if (s_answer == OTHER) text(ctx, now ? "sit out" : "take back", FONT_KEY_BITHAM_30_BLACK, X, y + 42, 170 - X, L, col);
   else {
     snprintf(b, sizeof b, "%d", s_answer);
-    text(ctx, b, FONT_KEY_BITHAM_42_BOLD, X, y + 34, 40, L, col);
+    text(ctx, b, FONT_KEY_BITHAM_42_BOLD, X, y + 28, 40, L, col);
     snprintf(b, sizeof b, "of %d reps", REPS);
-    text(ctx, b, G28B, X + 42, y + 45, 120, L, col);
+    text(ctx, b, G28B, X + 42, y + 39, 120, L, col);
   }
-  snprintf(b, sizeof b, "%s, %d lb", EX[s->ex], LOAD[s->ex][s->lifter]);
-  text(ctx, b, G18, X, y + 96, FW, L, col);
+  if (now) {
+    clock_text(b, sizeof b, lifting);
+    text(ctx, b, FONT_KEY_LECO_26_BOLD_NUMBERS_AM_PM, X, y + 92, 80, L, col);
+    if (s->lifter == 0) draw_trace(ctx, GRect(X + 76, y + 92, 84, 26), lifting, col);
+  } else {
+    snprintf(b, sizeof b, "%s, %d lb", EX[s->ex], LOAD[s->ex][s->lifter]);
+    text(ctx, b, G18, X, y + 96, FW, L, col);
+  }
 }
 
 static void draw_icon(GContext *ctx, Kind k) {
@@ -320,13 +362,9 @@ static void update(Layer *layer, GContext *ctx) {
       int r = rested_by(s_stops[i].lifter);
       char t[24];
       draw_row(ctx, &s_stops[i], ry);
-      text(ctx, r < REST_LENGTH ? "resting" : "rested", G18, X, ry + 24, FW, L, GColorBlack);
+      text(ctx, "rest", G18, X, ry + 24, FW, L, GColorBlack);
       snprintf(t, sizeof t, "%d:%02d", r / 60, r % 60);
       text(ctx, t, G24B, X, ry + 18, FW, R, GColorBlack);
-      graphics_context_set_fill_color(ctx, GColorLightGray);
-      graphics_fill_rect(ctx, GRect(X + 52, ry + 34, 62, 6), 0, GCornerNone);
-      graphics_context_set_fill_color(ctx, GColorCobaltBlue);
-      graphics_fill_rect(ctx, GRect(X + 52, ry + 34, 62 * (r < REST_LENGTH ? r : REST_LENGTH) / REST_LENGTH, 6), 0, GCornerNone);
       break;
     }
     if (ry > -ROW_H) draw_row(ctx, &s_stops[i], ry);
@@ -335,7 +373,8 @@ static void update(Layer *layer, GContext *ctx) {
   graphics_fill_rect(ctx, GRect(0, y - 1, 200 - BAR_W, 2), 0, GCornerNone);
   graphics_fill_rect(ctx, GRect(0, y + FAT_H - 2, 200 - BAR_W, 2), 0, GCornerNone);
   if (s_asking) draw_asking(ctx, &s_stops[s_cursor], y + 2);
-  else if (s_cursor == s_now && rested() >= 0 && rested() < REST_LENGTH) draw_resting(ctx, &s_stops[s_cursor], y + 2, rested());
+  else if (s_stops[s_cursor].kind == NOW) draw_ready(ctx, &s_stops[s_cursor], y + 2, rested());
+  else if (s_stops[s_cursor].kind == PAST_SET) draw_past(ctx, &s_stops[s_cursor], y + 2);
   else draw_stop(ctx, &s_stops[s_cursor], y + 2, true);
   // status
   graphics_context_set_fill_color(ctx, GColorWhite);
@@ -362,7 +401,7 @@ static void update(Layer *layer, GContext *ctx) {
   GColor bar = k == PAST_EX || k == PAST_SET ? GColorChromeYellow : k == NOW ? GColorIslamicGreen : GColorVividCerulean;
   graphics_context_set_fill_color(ctx, bar);
   graphics_fill_rect(ctx, GRect(200 - BAR_W, 0, BAR_W, 228), 0, GCornerNone);
-  if (k == NOW && rested() >= 0 && rested() < REST_LENGTH && !s_asking) {
+  if (false) {
     int full = 228 * rested() / REST_LENGTH;
     graphics_context_set_fill_color(ctx, GColorDarkGray);
     graphics_fill_rect(ctx, GRect(200 - BAR_W, 0, BAR_W, 228 - full), 0, GCornerNone);
@@ -388,7 +427,7 @@ static void update(Layer *layer, GContext *ctx) {
     }
     return;
   }
-  if (!same) draw_icon(ctx, k == NEXT_SET ? FUTURE_EX : k);
+  if (!same) draw_icon(ctx, k == NEXT_SET || k == NOW ? FUTURE_EX : k);
 }
 
 static void anim_update(Animation *a, const AnimationProgress p) {
@@ -416,11 +455,13 @@ static void to_now(int dir) {
 static void enter(int reps) {
   Stop *s = &s_stops[s_now];
   s_started = true;
-  s_log[s_log_n++] = (Entry){s->ex, s->lifter, reps, time(NULL)};
+  time_t now = time(NULL);
+  int took = (int)(now - s_lifting_since), rest = rested();
+  s_log[s_log_n++] = (Entry){s->ex, s->lifter, reps, now, took, rest < 0 ? -1 : rest - took};
   to_now(1);
 }
 
-static void ask(int reps) { s_asking = true; s_answer = reps; layer_mark_dirty(s_layer); }
+static void ask(int reps) { s_asking = true; s_lifting_since = time(NULL); s_answer = reps; layer_mark_dirty(s_layer); }
 static void confirm(void) {
   Stop t = s_stops[s_cursor];
   s_asking = false;
