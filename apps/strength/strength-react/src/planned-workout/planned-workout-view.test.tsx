@@ -264,7 +264,7 @@ describe('PlannedWorkoutView', () => {
     await user.click(screen.getByRole('button', { name: 'Submit workout' }))
 
     expect(onSubmit).toHaveBeenCalledOnce()
-    expect(screen.queryByText(/not entered/)).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('should show a failed write in an alert', () => {
