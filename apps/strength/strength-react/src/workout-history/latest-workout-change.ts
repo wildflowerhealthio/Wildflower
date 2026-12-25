@@ -11,12 +11,9 @@ interface LatestWorkoutChange {
   /**
    * What removing it writes (`SubmittedWorkout.remove`) on the record as
    * shown, which the confirm describes, or why it can no longer be removed
-   * or corrected.
+   * or corrected, as a sentence the lifter reads.
    */
-  readonly removal: Either.Either<
-    SubmittedWorkout.Removed,
-    SubmittedWorkout.WorkoutStartedSinceSubmitted | SubmittedWorkout.ExerciseChangedSinceSubmitted
-  >
+  readonly removal: Either.Either<SubmittedWorkout.Removed, string>
   /** Called on "Remove", before the lifter is asked: the moment to read the record afresh. */
   readonly startRemoval: () => void
   /** Called on "Correct", to open the workout's sets. */

@@ -12,7 +12,6 @@ import { useId, useState } from 'react'
 import type { EnteredSetReps } from '../planned-workout/entered-set-reps.ts'
 import { PlannedWorkoutExercise } from '../planned-workout/planned-workout-exercise.tsx'
 import { ExerciseRequestProgressList } from '../submitted-workout/exercise-request-progress-list.tsx'
-import { unchangeableReasonOf } from '../workout-history/unchangeable-reason.ts'
 import { workoutTitleOf } from '../workout-title.ts'
 import {
   correctionEntryAfterRead,
@@ -27,8 +26,9 @@ interface WorkoutCorrectionFormProps {
   readonly submittedWorkout: SubmittedWorkout.Type
   /**
    * The correction the reps entered make: `SubmittedWorkout.correct` over
-   * `submittedWorkout`, with the ids the caller mints, or its refusal.
-   * Called while rendering, to show what each decision becomes.
+   * `submittedWorkout`, with the ids the caller mints, or why there is none,
+   * as an error whose message the lifter reads. Called while rendering, to
+   * show what each decision becomes, or that message in their place.
    */
   readonly correct: (
     setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
@@ -57,17 +57,6 @@ interface WorkoutCorrectionFormProps {
   /** Why the last write failed, shown in an `ErrorBanner`; `null` or absent when it didn't. */
   readonly error?: unknown
 }
-
-/**
- * A refusal of the correction as the lifter reads it: one of
- * `SubmittedWorkout`'s, that the workout can no longer be changed, in the
- * history's words for it; any other as it is.
- */
-const refusalAsReadOf = (submittedWorkout: SubmittedWorkout.Type, refusal: unknown): unknown =>
-  refusal instanceof SubmittedWorkout.WorkoutStartedSinceSubmitted ||
-  refusal instanceof SubmittedWorkout.ExerciseChangedSinceSubmitted
-    ? new Error(unchangeableReasonOf(submittedWorkout, refusal))
-    : refusal
 
 /** The reps entered at each exercise as `SubmittedWorkout.correct` takes them: a set not done is left out, and an exercise with none is absent. */
 const setRepsByExerciseIdOf = (
@@ -201,12 +190,7 @@ const WorkoutCorrectionForm = ({
         >
           After Saving
         </h3>
-        <ErrorBanner
-          error={Either.getLeft(corrected).pipe(
-            Option.map((refusal) => refusalAsReadOf(submittedWorkout, refusal)),
-            Option.getOrNull
-          )}
-        />
+        <ErrorBanner error={Either.getLeft(corrected).pipe(Option.getOrNull)} />
         {Either.getRight(corrected).pipe(
           Option.map(({ submitted }) => (
             <ExerciseRequestProgressList

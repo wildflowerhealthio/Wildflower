@@ -5,7 +5,6 @@ import { Fragment, type JSX, useState } from 'react'
 
 import type { LatestWorkoutChange } from './latest-workout-change.ts'
 import { RemoveWorkoutConfirmDialog } from './remove-workout-confirm-dialog.tsx'
-import { unchangeableReasonOf } from './unchangeable-reason.ts'
 import styles from './latest-workout-actions.module.css'
 
 /**
@@ -28,12 +27,12 @@ const LatestWorkoutActions = ({
     <div className={styles['latest-workout-actions']}>
       <ErrorBanner error={error} />
       {Either.getLeft(removal).pipe(
-        Option.map((refusal) => (
+        Option.map((whyNot) => (
           <p
             key="unchangeable"
             className={cn('text-body-4', styles['latest-workout-actions__unchangeable'])}
           >
-            {unchangeableReasonOf(submittedWorkout, refusal)}
+            {whyNot}
           </p>
         )),
         Option.getOrNull

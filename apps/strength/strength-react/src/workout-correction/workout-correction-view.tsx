@@ -29,9 +29,8 @@ type WorkoutCorrectionViewProps = WorkoutCorrectionFormProps
  * form opened on, and they are not the ones entered, they were changed
  * elsewhere: a line above the actions says so, each exercise the lifter has
  * not touched shows the sets now recorded, and one they have keeps what they
- * entered (`correction-entry.ts`). A refusal from `correct` that the workout
- * can no longer be changed is said in the history's words, with nothing to
- * save.
+ * entered (`correction-entry.ts`). A refusal from `correct` is shown by its
+ * message where the decisions would be, with nothing to save.
  */
 const WorkoutCorrectionView = (props: WorkoutCorrectionViewProps): JSX.Element => (
   <WorkoutCorrectionForm key={props.submittedWorkout.workoutProcedure.id} {...props} />
