@@ -1,5 +1,5 @@
-// Host-side driver for workouts.c and workouts-persisted.c, built and run by
-// workouts.test.ts. One command line is one scenario: a session's wire bytes,
+// Host-side driver for workouts.c, workouts-persisted.c and workouts-text.c,
+// built and run by workouts.test.ts and workouts-text.test.ts. One command line is one scenario: a session's wire bytes,
 // which must decode, then '|', then steps separated by ';', run in order on
 // workouts that begin reset, each printing one result, joined by "; ":
 //   start <now>             ->  workouts_start: "started"
@@ -36,14 +36,30 @@
 //   sizes                   ->  WORKOUT_PERSISTED_SIZE,
 //                               WORKOUTS_PROGRESS_PERSISTED_SIZE and
 //                               WORKOUTS_MAX_SECONDS
-// Every buffer of persisted bytes is malloc'd at exactly its size, so the
-// tests' AddressSanitizer build fails on any read or write past it.
+//   text <words> ...        ->  what one workouts-text.c function writes:
+//     set <set> <sets>                   workouts_text_format_set
+//     load <halves>                      workouts_text_format_load
+//     reps <reps>                        workouts_text_format_reps
+//     load-and-reps <halves> <reps>      workouts_text_format_load_and_reps
+//     reps-of-asked-for <reps> <asked>   workouts_text_format_reps_of_asked_for
+//     last-set-short <reps>              workouts_text_format_last_set_short
+//     sets-entered <entered> <sets>      workouts_text_format_sets_entered
+//     next-exercise <exercise> <lifter>  workouts_text_format_next_exercise
+//     last-entry                         workouts_text_format_entry, of
+//                                        workouts_last_entry
+//     at-exercise <exercise>             workouts_text_format_at_exercise
+//     sits-out <lifter>                  workouts_text_format_sits_out
+//     entered-reps <exercise> <lifter>   workouts_text_format_entered_reps
+//     entered-set-count <count>          workouts_text_format_entered_set_count
+// Every buffer of persisted bytes or of text is malloc'd at exactly its size,
+// so the tests' AddressSanitizer build fails on any read or write past it.
 
 #include <stdbool.h>
 
 #include "driver-bytes.h"
 #include "../src/c/session-wire.h"
 #include "../src/c/workouts-persisted.h"
+#include "../src/c/workouts-text.h"
 #include "../src/c/workouts.h"
 
 #define MAX_SCENARIO_LINE 32768
@@ -121,6 +137,94 @@ static void prv_decode_progress(char *args) {
   free(bytes);
 }
 
+static void prv_print_and_free(char *text) {
+  printf("%s", text);
+  free(text);
+}
+
+static bool prv_is_command(char *step, const char *command, char **args);
+
+static void prv_text(char *words) {
+  while (*words == ' ') {
+    words++;
+  }
+  char *args;
+  if (prv_is_command(words, "set", &args)) {
+    uint8_t set = (uint8_t)prv_take_number(&args);
+    char *text = malloc(WORKOUTS_TEXT_SET_SIZE);
+    workouts_text_format_set(text, set, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "load", &args)) {
+    char *text = malloc(WORKOUTS_TEXT_LOAD_SIZE);
+    Load load = { .halves = (uint16_t)prv_take_number(&args) };
+    workouts_text_format_load(text, &s_session, load);
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "reps", &args)) {
+    char *text = malloc(WORKOUTS_TEXT_REPS_SIZE);
+    workouts_text_format_reps(text, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "load-and-reps", &args)) {
+    Load load = { .halves = (uint16_t)prv_take_number(&args) };
+    char *text = malloc(WORKOUTS_TEXT_LOAD_AND_REPS_SIZE);
+    workouts_text_format_load_and_reps(text, &s_session, load, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "reps-of-asked-for", &args)) {
+    uint8_t reps = (uint8_t)prv_take_number(&args);
+    char *text = malloc(WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE);
+    workouts_text_format_reps_of_asked_for(text, reps, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "last-set-short", &args)) {
+    char *text = malloc(WORKOUTS_TEXT_LAST_SET_SHORT_SIZE);
+    workouts_text_format_last_set_short(text, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "sets-entered", &args)) {
+    uint8_t entered_set_count = (uint8_t)prv_take_number(&args);
+    char *text = malloc(WORKOUTS_TEXT_SETS_ENTERED_SIZE);
+    workouts_text_format_sets_entered(text, entered_set_count, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "next-exercise", &args)) {
+    uint8_t exercise = (uint8_t)prv_take_number(&args);
+    char *text = malloc(WORKOUTS_TEXT_NEXT_EXERCISE_SIZE);
+    workouts_text_format_next_exercise(text, &s_session, exercise, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "last-entry", &args)) {
+    Entry entry;
+    if (!workouts_last_entry(&s_session, &s_workouts, &entry)) {
+      fprintf(stderr, "no entry to word\n");
+      exit(1);
+    }
+    char *text = malloc(WORKOUTS_TEXT_ENTRY_SIZE);
+    workouts_text_format_entry(text, &s_session, &entry);
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "at-exercise", &args)) {
+    char *text = malloc(WORKOUTS_TEXT_AT_EXERCISE_SIZE);
+    workouts_text_format_at_exercise(text, &s_session, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "sits-out", &args)) {
+    char *text = malloc(WORKOUTS_TEXT_SITS_OUT_SIZE);
+    workouts_text_format_sits_out(text, &s_session, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "entered-reps", &args)) {
+    uint8_t exercise = (uint8_t)prv_take_number(&args);
+    char *text = malloc(WORKOUTS_TEXT_ENTERED_REPS_SIZE);
+    workouts_text_format_entered_reps(
+      text,
+      &s_session,
+      &s_workouts,
+      exercise,
+      (uint8_t)prv_take_number(&args)
+    );
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "entered-set-count", &args)) {
+    char *text = malloc(WORKOUTS_TEXT_ENTERED_SET_COUNT_SIZE);
+    workouts_text_format_entered_set_count(text, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else {
+    fprintf(stderr, "unknown words: %s\n", words);
+    exit(1);
+  }
+}
+
 // Whether step is command, alone or followed by arguments, which *args is
 // then left at.
 static bool prv_is_command(char *step, const char *command, char **args) {
@@ -188,6 +292,8 @@ static void prv_step(char *step) {
     prv_decode_workout(args);
   } else if (prv_is_command(step, "decode-progress", &args)) {
     prv_decode_progress(args);
+  } else if (prv_is_command(step, "text", &args)) {
+    prv_text(args);
   } else if (prv_is_command(step, "sizes", &args)) {
     printf(
       "%d %d %d",

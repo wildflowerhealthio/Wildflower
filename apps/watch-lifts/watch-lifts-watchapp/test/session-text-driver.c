@@ -1,12 +1,14 @@
 // Host-side driver for session-text.c, built and run by session-text.test.ts.
 // Reads one command per stdin line and prints the text one function writes.
-// Every command but load ends with a session's wire bytes, which must decode:
+// Every command but load and exercises-shown ends with a session's wire bytes,
+// which must decode:
 //   load <halves>                     ->  session_text_format_load
 //   lifters <bytes>                   ->  session_text_format_lifters
 //   unit-and-bar <bytes>              ->  session_text_format_unit_and_bar
 //   shared <exercise> <bytes>         ->  session_text_format_shared_sets_and_reps
 //   planned <exercise> <lifter> <bytes>  ->  session_text_format_planned
 //   per-side <halves> <bytes>         ->  session_text_format_per_side
+//   exercises-shown <first> <shown> <count>  ->  session_text_format_exercises_shown
 // Each text buffer is malloc'd at exactly its documented size, so the tests'
 // AddressSanitizer build fails on any write past it.
 
@@ -78,6 +80,17 @@ int main(void) {
       Session session = prv_take_session(args);
       char *text = malloc(SESSION_TEXT_PER_SIDE_SIZE);
       session_text_format_per_side(text, &session, load);
+      prv_print_and_free(text);
+    } else if (strcmp(line, "exercises-shown") == 0) {
+      uint8_t first = (uint8_t)prv_take_number(&args);
+      uint8_t shown_count = (uint8_t)prv_take_number(&args);
+      char *text = malloc(SESSION_TEXT_EXERCISES_SHOWN_SIZE);
+      session_text_format_exercises_shown(
+        text,
+        first,
+        shown_count,
+        (uint8_t)prv_take_number(&args)
+      );
       prv_print_and_free(text);
     } else {
       fprintf(stderr, "unknown command: %s\n", line);

@@ -247,3 +247,15 @@ describe('session_text_format_per_side', () => {
     )
   })
 })
+
+describe('session_text_format_exercises_shown', () => {
+  it.each([
+    ['the first of a longer list', 0, 3, 5, '1-3 of 5'],
+    ['the list scrolled to its end', 2, 3, 5, '3-5 of 5'],
+    ['one exercise of the most', 5, 1, Session.MAX_EXERCISES, '6-6 of 6'],
+    ['nothing when every exercise is shown', 0, 3, 3, ''],
+    ['nothing when more would fit', 0, 4, 2, ''],
+  ])('should write %s', (_, first, shownCount, exerciseCount, text) => {
+    expect(driver.run(`exercises-shown ${first} ${shownCount} ${exerciseCount}`)).toBe(text)
+  })
+})

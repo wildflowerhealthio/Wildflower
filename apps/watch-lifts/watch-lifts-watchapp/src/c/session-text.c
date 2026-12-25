@@ -127,3 +127,24 @@ void session_text_format_per_side(
     quarters[per_side.quarters % 4]
   );
 }
+
+void session_text_format_exercises_shown(
+  char text[SESSION_TEXT_EXERCISES_SHOWN_SIZE],
+  uint8_t first,
+  uint8_t shown_count,
+  uint8_t exercise_count
+) {
+  if (shown_count >= exercise_count) {
+    text[0] = '\0';
+    return;
+  }
+  // The remainders keep each count to the one digit the caps give it.
+  snprintf(
+    text,
+    SESSION_TEXT_EXERCISES_SHOWN_SIZE,
+    "%u-%u of %u",
+    (first + 1u) % 10u,
+    ((unsigned)first + shown_count) % 10u,
+    exercise_count % 10u
+  );
+}
