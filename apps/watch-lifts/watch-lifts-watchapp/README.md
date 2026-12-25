@@ -125,9 +125,12 @@ When the workouts started and ended ("17:02 to 17:51"), how many sets each
 lifter entered ("25 sets"), and "Kept on this watch." The watch is the only
 place the workouts are, so they stay until a press discards them. While
 another session from the phone is waiting the last line reads "New session
-from the phone. Hold Select to replace these workouts.", and **Select, held**
-discards the workouts and takes that session. Nothing else but Back does
-anything.
+from the phone. Hold Select to replace these workouts." **Select, held** then
+asks "Discard these workouts?", and only **Select, held** again discards them
+and takes that session; Select keeps them. As on the question below, Select
+does nothing, pressed or held, for a second after the screen appears and
+after it asks: the screen can appear unasked, when workouts time out as the
+phone's session arrives. Nothing else but Back does anything.
 
 ### A new session while workouts are under way (`windows/new-session-window.c`)
 
@@ -259,12 +262,19 @@ taken back writes the one lifter's workout it changes. The layouts of keys 3
 to 5 are `src/c/workouts-persisted.h`'s, each within the 256 bytes one persist
 value holds. Key 6 is kept for the rest's wakeup, which is not built. Workouts
 not started are not persisted: keys 3 to 5 and 7 are deleted when a session is
-taken and when Finish finds no set entered. A persist write the watch refuses is logged and nothing more: the entry is
-then kept in memory only, the screens carry on, and a restart shows the
-workouts without it. At start the
-workouts are read only under the progress of the session held, and whole: a
-value that is missing, is another session's or holds what the session does
-not ask for leaves workouts not started.
+taken and when Finish finds no set entered. At start the workouts are read only under the progress of the session held,
+and whole: a value that is missing, is another session's or holds what the
+session does not ask for leaves workouts not started, and when it is a
+lifter's workout under good progress that is logged.
+
+A persist write the watch refuses is logged and nothing more: what it held is
+then in memory only, and the screens carry on. What a restart then finds
+depends on the write. A lifter's workout holds all their sets, so their next
+write that succeeds makes up for a refused one; until then a restart shows
+that lifter's workout as it was last written, or, when it was never written
+(the write at Start was the one refused), workouts not started for both
+lifters. A refused write of the progress at Start leaves a restart finding
+workouts not started however many sets are entered after it.
 
 ## Wire
 
@@ -350,6 +360,11 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   they were, each within one persist value.
 - `workouts-text.test.ts` drives the words of the exercise screen, the menu
   and the finish screen (`workouts-text.c`) through the same driver.
+- `discard-confirmation.test.ts` drives `windows/discard-confirmation.c`, which
+  the new-session question and the finished screen share, through
+  `discard-confirmation-driver.c` and a timer stand-in: a hold in the second
+  after the offer appears is ignored, the first hold that counts only asks,
+  and nothing discards but a second hold a second after that.
 - `state.test.ts` runs `state.c` through `state-driver.c`: the session kept
   across a restart under persist key 2, the same session arriving again, key 1
   left alone; each entry persisted as it is made, under the one key it
@@ -359,7 +374,8 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   workouts until the lifter takes it.
   `state.c` includes `pebble.h`, so its build puts `test/pebble-stand-in/` on
   the include path: its `pebble.h` declares the persist calls, and the driver
-  keeps them in memory.
+  keeps them in memory. The same stand-in declares the timers
+  `discard-confirmation.c` runs on.
 
 The drivers take a session as its wire bytes; `session-arbitrary.ts` generates
 them.
