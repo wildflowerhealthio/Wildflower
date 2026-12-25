@@ -4,6 +4,11 @@
 #include "views/stats-bar-layer.h"
 #include "weights-wire.h"
 #include "windows/select-exercise-window.h"
+#include "prototype/prototype-window.h"
+
+// THROWAWAY PROTOTYPE (watch-session-sketch-screens): 1 shows the session
+// sketch's screens instead of the app.
+#define WATCH_LIFTS_PROTOTYPE 1
 
 // PebbleKit JS sends the weights when the settings page saves and whenever
 // the app starts: the Weights key, laid out in weights-wire.h. A message that
@@ -60,6 +65,15 @@ static void prv_unsubscribe_minute_ticks(void) {
 }
 
 int main(void) {
+#if WATCH_LIFTS_PROTOTYPE
+  prototype_window_push();
+  prv_subscribe_heart_rate();
+  prv_subscribe_minute_ticks();
+  app_event_loop();
+  prv_unsubscribe_minute_ticks();
+  prv_unsubscribe_heart_rate();
+  return 0;
+#endif
   state_load();
   Window *select_exercise_window = select_exercise_window_push();
 
