@@ -2,7 +2,9 @@ import {
   answerJson,
   answerStatus,
   bundleOf,
+  dropRequest,
   STUB_FHIR_BASE,
+  type StubAnswer,
   stubFhirServer,
   type StubFhirServer,
 } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
@@ -43,6 +45,7 @@ const MARY: SeededLifter = { patientId: 'mary', given: 'Mary', family: 'Somervil
 const StoredResourceFields = Schema.Struct({
   resourceType: Schema.String,
   id: Schema.optional(Schema.String),
+  status: Schema.optional(Schema.String),
   subject: Schema.optional(Schema.Struct({ reference: Schema.optional(Schema.String) })),
   basedOn: Schema.optional(
     Schema.Array(Schema.Struct({ reference: Schema.optional(Schema.String) }))
@@ -50,11 +53,28 @@ const StoredResourceFields = Schema.Struct({
 })
 const fieldsOf = Schema.decodeUnknownSync(StoredResourceFields)
 
-/** A stub FHIR server holding lifters' records, and how its searches fail. */
+/** The bundle a write submits, as far as the stub server reads it. */
+const SubmittedBundle = Schema.parseJson(
+  Schema.Struct({
+    type: Schema.String,
+    entry: Schema.Array(Schema.Struct({ resource: Schema.Unknown })),
+  })
+)
+
+/** What the stub server does with a submitted `Bundle`. */
+type WriteAnswer = 'storing' | 'refusing' | 'storingUnanswered'
+
+/** A stub FHIR server holding lifters' records, and how its searches and writes fail. */
 interface LiftersServer {
   readonly server: StubFhirServer
   /** Store `resource` as Strength writes one: its JSON. */
   readonly seed: (resource: unknown) => void
+  /** The stored resources of `resourceType`, as JSON. */
+  readonly storedOf: (resourceType: string) => readonly unknown[]
+  /** The type of each `Bundle` submitted, refused ones included. */
+  readonly submittedBundleTypes: readonly string[]
+  /** How the server answers a submitted `Bundle` from now on: stores it, refuses it, or stores it and loses the answer. */
+  readonly answerWritesBy: (writeAnswer: WriteAnswer) => void
   /** Fail every search of `patientId`'s lifting requests from now on. */
   readonly failTrainingOf: (patientId: string) => void
 }
@@ -65,28 +85,57 @@ const PATIENTS_FROM = 'from'
 /**
  * A stub server answering from what was seeded: each search by resource type
  * and the `patient` and `based-on` parameters the readers send, and a read of
- * `Patient/<id>` with that patient or a 404. With `patientPageSize`, the
- * patient list comes that many to a page.
+ * `Patient/<id>` or `Procedure/<id>` with that resource or a 404. A submitted
+ * `Bundle` is stored whole. With `patientPageSize`, the patient list comes
+ * that many to a page.
  */
 const liftersServer = ({
   patientPageSize = Number.POSITIVE_INFINITY,
 }: { readonly patientPageSize?: number } = {}): LiftersServer => {
   const stored: unknown[] = []
   const failingPatientIds = new Set<string>()
+  const submittedBundleTypes: string[] = []
+  let writeAnswer: WriteAnswer = 'storing'
+  const store = (resource: unknown): void => {
+    const { resourceType, id } = fieldsOf(resource)
+    const index = stored.findIndex((earlier) => {
+      const fields = fieldsOf(earlier)
+      return fields.resourceType === resourceType && fields.id === id
+    })
+    if (index === -1) stored.push(resource)
+    else stored[index] = resource
+  }
+  const answerSubmitted: StubAnswer = (request) => {
+    if (request.body._tag !== 'Uint8Array') throw new Error('a write must have a JSON body')
+    const { type, entry } = Schema.decodeUnknownSync(SubmittedBundle)(
+      new TextDecoder().decode(request.body.body)
+    )
+    submittedBundleTypes.push(type)
+    if (writeAnswer === 'refusing') return answerStatus(500)(request)
+    for (const { resource } of entry) store(resource)
+    if (writeAnswer === 'storingUnanswered') return dropRequest(request)
+    return answerJson({
+      resourceType: 'Bundle',
+      type: `${type}-response`,
+      entry: entry.map(() => ({ response: { status: '201 Created' } })),
+    })(request)
+  }
   const server = stubFhirServer({
     [STUB_FHIR_BASE]: (request) => {
+      if (request.method === 'POST') return answerSubmitted(request)
       const { pathname, searchParams } = new URL(request.url)
       const [lastSegment = '', segmentBefore] = pathname.split('/').toReversed()
-      if (segmentBefore === 'Patient') {
-        const patient = stored.find((resource) => {
+      if (segmentBefore === 'Patient' || segmentBefore === 'Procedure') {
+        const found = stored.find((resource) => {
           const fields = fieldsOf(resource)
-          return fields.resourceType === 'Patient' && fields.id === lastSegment
+          return fields.resourceType === segmentBefore && fields.id === lastSegment
         })
-        return patient === undefined ? answerStatus(404)(request) : answerJson(patient)(request)
+        return found === undefined ? answerStatus(404)(request) : answerJson(found)(request)
       }
       const resourceType = lastSegment
       const patientId = searchParams.get('patient')
       const basedOn = searchParams.get('based-on')
+      const status = searchParams.get('status')
       if (
         resourceType === 'ServiceRequest' &&
         patientId !== null &&
@@ -98,6 +147,7 @@ const liftersServer = ({
         const fields = fieldsOf(resource)
         return (
           fields.resourceType === resourceType &&
+          (status === null || fields.status === status) &&
           (patientId === null || fields.subject?.reference === `Patient/${patientId}`) &&
           (basedOn === null ||
             (fields.basedOn ?? []).some(({ reference }) => reference === basedOn))
@@ -120,6 +170,12 @@ const liftersServer = ({
     server,
     seed: (resource) => {
       stored.push(JSON.parse(JSON.stringify(resource)))
+    },
+    storedOf: (resourceType) =>
+      stored.filter((resource) => fieldsOf(resource).resourceType === resourceType),
+    submittedBundleTypes,
+    answerWritesBy: (next) => {
+      writeAnswer = next
     },
     failTrainingOf: (patientId) => {
       failingPatientIds.add(patientId)

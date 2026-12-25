@@ -30,7 +30,7 @@ describe('WeightsPage', () => {
 
   it('should show the names and weights it was opened with, each weight in its lifter and exercise cell', () => {
     // Act
-    renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED))
+    renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED, []))
 
     // Assert
     expect(shownSettings()).toStrictEqual(SAVED)
@@ -55,7 +55,7 @@ describe('WeightsPage', () => {
     const user = userEvent.setup()
     const returnTo = 'pebblejs://close#'
     const navigate = renderPage(
-      `${PhoneSettings.configurationUrl(PAGE_URL, SAVED)}&${ReturnTarget.PARAM}=${encodeURIComponent(returnTo)}`
+      `${PhoneSettings.configurationUrl(PAGE_URL, SAVED, [])}&${ReturnTarget.PARAM}=${encodeURIComponent(returnTo)}`
     )
     const squat = weightInput("Ruth's Squat weight, lbs")
     const secondName = nameInput("Second lifter's name")
@@ -114,7 +114,7 @@ describe('WeightsPage', () => {
   it('should name every bad weight and save nothing', async () => {
     // Arrange
     const user = userEvent.setup()
-    const navigate = renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED))
+    const navigate = renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED, []))
     const bench = weightInput("Chloe's Bench Press weight, lbs")
     const deadlift = weightInput("Ruth's Deadlift weight, lbs")
 
@@ -137,7 +137,7 @@ describe('WeightsPage', () => {
   it('should ask for a name left blank and save nothing', async () => {
     // Arrange
     const user = userEvent.setup()
-    const navigate = renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED))
+    const navigate = renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED, []))
     const secondName = nameInput("Second lifter's name")
 
     // Act

@@ -90,6 +90,22 @@ describe('main.tsx', () => {
   )
 
   it(
+    'should keep the waiting workouts of the fragment, and take them out of the address',
+    async () => {
+      const opened = '/watch-lifts/?weights=%7B%7D#waiting=%5B%5D'
+
+      await importEntry(opened)
+
+      expect(window.location.hash).toBe('')
+      expect(window.location.search).toBe('?weights=%7B%7D')
+      expect(window.sessionStorage.getItem('watch-lifts:opened-at')).toBe(
+        new URL(opened, window.location.origin).href
+      )
+    },
+    IMPORT_TIMEOUT_MILLIS
+  )
+
+  it(
     'should mount the page with the weights table one press away, filled from the URL',
     async () => {
       // Arrange: a returning visitor's answer, so the page is past the consent dialog.

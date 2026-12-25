@@ -309,7 +309,7 @@ describe('toSession', () => {
 
         const kept = PhoneSettings.afterResponse(
           PhoneSettings.NOTHING_SAVED,
-          encodeURIComponent(PhoneSettings.toSessionResponse(session))
+          encodeURIComponent(PhoneSettings.toSessionResponse(session, []))
         )
 
         expect(kept.sent).toStrictEqual([session])

@@ -2,7 +2,7 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Arbitrary, FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type * as FinishedWorkout from './finished-workout.ts'
+import * as FinishedWorkout from './finished-workout.ts'
 import * as LiftSettings from './lift-settings.ts'
 import { phoneKeptArbitrary } from './phone-kept.test-helpers.ts'
 import * as PhoneSettings from './phone-settings.ts'
@@ -183,7 +183,7 @@ describe('afterResponse', () => {
     expect(
       PhoneSettings.afterResponse(
         keptAfterSaving(SAVED),
-        responseFor(PhoneSettings.toSessionResponse(SESSION_OF_RECORDS))
+        responseFor(PhoneSettings.toSessionResponse(SESSION_OF_RECORDS, []))
       )
     ).toStrictEqual({
       lifterNames: SAVED.lifterNames,
@@ -244,6 +244,65 @@ describe('what a response keeps of the sessions sent before', () => {
       waiting: [WAITING_OF_RECORDS],
       written: [],
     })
+  })
+})
+
+describe('a response naming workouts written', () => {
+  const waitingTwice: PhoneSettings.Kept = {
+    ...PhoneSettings.DEFAULT,
+    sent: [SESSION_OF_RECORDS],
+    waiting: [
+      WAITING_OF_RECORDS,
+      {
+        session: sessionOf(SAVED),
+        finishedWorkout: {
+          ...WAITING_OF_RECORDS.finishedWorkout,
+          sessionId: SAVED.sessionId,
+          setRepsByExerciseIndex: [[5]],
+        },
+      },
+    ],
+    written: [],
+  }
+
+  it('should forget only the workouts it names, and remember they were written', () => {
+    expect(
+      PhoneSettings.afterResponse(
+        waitingTwice,
+        responseFor(PhoneSettings.toWrittenResponse([WAITING_OF_RECORDS.finishedWorkout]))
+      )
+    ).toStrictEqual({
+      ...waitingTwice,
+      waiting: waitingTwice.waiting.slice(1),
+      written: [{ sessionId: SESSION_OF_RECORDS.id, lifterIndex: 0 }],
+    })
+  })
+
+  it('should keep the session sent beside them as the last', () => {
+    // Arrange
+    const nextSession: Session.OfRecords = { ...SESSION_OF_RECORDS, id: '00000000000000aa' }
+
+    // Act
+    const kept = PhoneSettings.afterResponse(
+      waitingTwice,
+      responseFor(
+        PhoneSettings.toSessionResponse(nextSession, [WAITING_OF_RECORDS.finishedWorkout])
+      )
+    )
+
+    // Assert
+    expect(kept.sent.at(-1)).toStrictEqual(nextSession)
+    expect(kept.waiting).toStrictEqual(waitingTwice.waiting.slice(1))
+    expect(FinishedWorkout.sessionToSend(kept)).toStrictEqual(nextSession)
+  })
+
+  it('should throw, forgetting nothing, on an id that is not one', () => {
+    expect(() =>
+      PhoneSettings.afterResponse(
+        waitingTwice,
+        responseFor(JSON.stringify({ written: [{ sessionId: 'nope', lifterIndex: 0 }] }))
+      )
+    ).toThrow()
   })
 })
 
@@ -475,7 +534,9 @@ describe('configurationUrl', () => {
     fc.assert(
       fc.property(settingsArbitrary, (settings) => {
         // Act
-        const url = new URL(PhoneSettings.configurationUrl('https://example.test/lifts/', settings))
+        const url = new URL(
+          PhoneSettings.configurationUrl('https://example.test/lifts/', settings, [])
+        )
 
         // Assert
         expect(url.origin + url.pathname).toBe('https://example.test/lifts/')
@@ -487,16 +548,38 @@ describe('configurationUrl', () => {
   })
 
   it('should leave the session id out when given what the phone keeps', () => {
-    expect(PhoneSettings.configurationUrl('https://example.test/', SAVED)).toBe(
-      PhoneSettings.configurationUrl('https://example.test/', {
-        lifterNames: SAVED.lifterNames,
-        weights: SAVED.weights,
-      })
+    expect(PhoneSettings.configurationUrl('https://example.test/', SAVED, [])).toBe(
+      PhoneSettings.configurationUrl(
+        'https://example.test/',
+        { lifterNames: SAVED.lifterNames, weights: SAVED.weights },
+        []
+      )
+    )
+  })
+
+  it('should carry the waiting workouts in the fragment, which no server is sent', () => {
+    fc.assert(
+      fc.property(settingsArbitrary, phoneKeptArbitrary, (settings, { waiting }) => {
+        // Act
+        const url = new URL(
+          PhoneSettings.configurationUrl('https://example.test/lifts/', settings, waiting)
+        )
+
+        // Assert
+        expect([...url.searchParams.keys()]).toStrictEqual([PhoneSettings.PARAM])
+        const json = new URLSearchParams(url.hash.slice(1)).get(PhoneSettings.WAITING_PARAM)
+        expect(json === null).toBe(waiting.length === 0)
+        expect(FinishedWorkout.decodeWaitingJson(json ?? '[]')).toStrictEqual({
+          waiting,
+          undecodable: [],
+        })
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
     )
   })
 
   it('should open the page with the defaults', () => {
-    expect(PhoneSettings.configurationUrl('https://example.test/', PhoneSettings.DEFAULT)).toBe(
+    expect(PhoneSettings.configurationUrl('https://example.test/', PhoneSettings.DEFAULT, [])).toBe(
       'https://example.test/?weights=' +
         encodeURIComponent(
           '{"lifterNames":["Lifter 1","Lifter 2"],"weights":[[60,50,50,50,85],[65,55,55,45,85]]}'
