@@ -113,7 +113,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     // Act — the same planned workout is still shown; submit it again
     expect(screen.getByRole('heading', { name: 'Workout A' })).toBeDefined()
-    await submitWorkoutWithSetsNotEntered(user)
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
 
     // Assert
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
@@ -133,7 +133,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await tapEverySet(user, 'Squat', 5)
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
 
     // Assert
     expect(await screen.findByRole('button', { name: 'Submitting…' })).toBeDefined()
@@ -150,7 +150,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     mountStrengthApp(server)
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 5)
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
     expect(await screen.findAllByText(/1 of 8 batch entries were rejected/)).not.toHaveLength(0)
     const submitButton = screen.getByRole('button', { name: 'Submit workout' })
     await waitFor(() => {
