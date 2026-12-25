@@ -1,11 +1,11 @@
 /*
  * PlannedWorkoutExercise skin — one exercise of the stack, a hairline above
- * it: its name and its load (the largest text, with sets × reps beside it)
- * on one wrapping line, then a row of "failure N of M" in the danger ramp
- * and "Change weight" at its end (its editor filling the row once open), and a grid of
- * set buttons at least 56px wide, five to a phone-width row, with the reps
- * choices of a set under them. No card padding, so the sets have the
- * width. Tokens only, so dark mode needs no rule here.
+ * it: its name and its load (the largest text, with sets × reps beside it and
+ * the plates under it) on one wrapping line, the load always at its end, then
+ * "failure N of M" in the danger ramp, then a row with "Warm-up" at its start
+ * and "Change weight" at its end, and a grid of set buttons at least 56px wide, five to a phone-width
+ * row, with the reps choices of a set under them. No card padding, so the sets
+ * have the width. Tokens only, so dark mode needs no rule here.
  */
 
 .planned-workout-exercise {
@@ -30,6 +30,11 @@
   line-height: var(--line-height-3);
 }
 
+.planned-workout-exercise__load-and-plates {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
 .planned-workout-exercise__prescription {
   margin: 0;
   white-space: nowrap;
@@ -45,6 +50,12 @@
   font-weight: var(--font-weight-3);
 }
 
+.planned-workout-exercise__plates {
+  margin: 0;
+  font-weight: var(--font-weight-3);
+  line-height: var(--line-height-3);
+}
+
 .planned-workout-exercise__failures {
   margin: 0;
   color: var(--color-red-3);
@@ -57,10 +68,14 @@
   gap: var(--space-4);
 }
 
-.planned-workout-exercise__load-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+/*
+ * The warm-up and the button share the first row, the warm-up taking its whole
+ * width, so opening it moves neither; the weight's editor, which takes the
+ * button's place, goes on a row of its own.
+ */
+.planned-workout-exercise__load-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: var(--space-3);
+  margin-block: calc(-1 * var(--space-3));
 }
