@@ -5,11 +5,15 @@ import {
   StrongLifts5x5,
   WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
-import { progressionCaseArb } from '@wildflowerhealthio/strength-core/test-helpers'
+import {
+  afterWorkout,
+  type LifterRecord,
+  progressionCaseArb,
+  startedLifterRecord,
+} from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, FastCheck as fc } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { afterWorkout, type LifterRecord, startedLifterRecord } from '../strength.test-helpers.ts'
 import { WorkoutHistoryView } from './workout-history-view.tsx'
 
 beforeEach(() => {

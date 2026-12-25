@@ -5,8 +5,8 @@
  * to each exercise's load; {@link StartTrainingPlanDefinitionView} starts a
  * training plan definition at a load per exercise;
  * {@link TrainingPlanDefinitionEditor} creates or edits one (or seeds one from
- * StrongLifts 5×5); and {@link WorkoutHistoryView} lists the completed
- * workouts.
+ * StrongLifts 5×5); {@link WorkoutHistoryView} lists the completed
+ * workouts; and {@link LiftProgressView} charts each lift's load across them.
  *
  * Components take `strength-core`'s narrowed FHIR resources as plain props and
  * hand back callbacks; they never fetch, mint an id or read the clock unless
@@ -16,6 +16,10 @@
  *
  * @packageDocumentation
  */
+export {
+  LiftProgressView,
+  type LiftProgressViewProps,
+} from './lift-progress/lift-progress-view.tsx'
 export {
   PlannedWorkoutView,
   type PlannedWorkoutViewProps,
