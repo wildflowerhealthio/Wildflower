@@ -1,3 +1,4 @@
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { LiftProgress, StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
 import { afterWorkout, startedLifterRecord } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, FastCheck as fc, Option } from 'effect'
@@ -20,7 +21,8 @@ describe('gridLoadValuesOf', () => {
         gridLoadValues.forEach((loadValue, index) => {
           expect(loadValue).toBeCloseTo(index * step)
         })
-      })
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 })
