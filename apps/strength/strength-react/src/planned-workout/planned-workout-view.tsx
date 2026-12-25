@@ -1,25 +1,10 @@
-import type { PlannedWorkout } from '@wildflowerhealthio/strength-core'
-import { TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import type { JSX } from 'react'
 
 import { PlannedWorkoutForm, type PlannedWorkoutFormProps } from './planned-workout-form.tsx'
+import { plannedWorkoutKeyOf } from './planned-workout-identity.ts'
 
 /** {@link PlannedWorkoutView}'s props: those of the form it shows for the workout due. */
 type PlannedWorkoutViewProps = PlannedWorkoutFormProps
-
-/**
- * Identifies one planned workout: its day, and per exercise the
- * `ExerciseRequest` worked at and how many attempts it has — so a workout
- * submitted and planned again (even the same day at the same loads) starts
- * with nothing entered.
- */
-const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
-  [
-    TrainingPlanDefinition.Day.labelOf(plannedWorkout.trainingPlanDefinitionDay),
-    ...plannedWorkout.plannedWorkoutExercises.map(
-      ({ exerciseRequest, attempts }) => `${exerciseRequest.id}#${attempts.length}`
-    ),
-  ].join('|')
 
 /**
  * The **planned workout**: the day due, and each of its exercises with its
@@ -42,10 +27,21 @@ const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
  * saying how many ("10 sets not entered. Finish the workout anyway?"), and
  * hands the workout over only on "Finish workout".
  *
- * What is entered resets when another workout is planned (see
- * {@link plannedWorkoutKeyOf}). The view keeps nothing past its unmount: a
- * caller that keeps the entry has each change through `onEntryChange` and
- * hands it back as `resumedEntry` when the same planned workout opens again.
+ * "Change weight" on an exercise opens an editor of its load in place
+ * (`ExerciseLoadChange`), and its "Save" hands `onChangeLoad` the exercise
+ * and the load to work at from now on. Sets are entered against the
+ * `ExerciseRequest` shown, so once the change is written and the exercise
+ * shows the one issued in its place, the sets entered for it at the load it
+ * had are gone — the editor says so first — and the sets entered for the
+ * other exercises stay. A change whose write failed is passed back as
+ * `unwrittenLoadChange` until it is written.
+ *
+ * What is entered resets when another workout is planned: one with another
+ * `PlannedWorkoutIdentity` (`planned-workout-identity.ts`). The view keeps
+ * nothing past its unmount: a caller that keeps the entry has each change
+ * through `onEntryChange` and hands it back as `resumedEntry` when a planned
+ * workout of the same identity opens again; sets it holds for a request the
+ * workout no longer works at are not shown, and not handed back again.
  */
 const PlannedWorkoutView = (props: PlannedWorkoutViewProps): JSX.Element => (
   <PlannedWorkoutForm key={plannedWorkoutKeyOf(props.plannedWorkout)} {...props} />

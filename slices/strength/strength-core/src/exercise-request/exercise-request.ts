@@ -49,8 +49,9 @@ import * as WorkoutProcedure from '../workout-procedure/workout-procedure.ts'
  * @remarks
  * Each one is one load: a met workout closes it (`completed`) and issues the
  * next one heavier, a deload closes it (`revoked`) and issues the next one
- * lighter, and a change of program revokes every one it does not keep
- * ({@link changeTrainingPlanDefinition}). It carries no rule:
+ * lighter, a load changed by hand closes it (`revoked`) and issues the next
+ * one at that load, and a change of program revokes every one it does not
+ * keep ({@link changeTrainingPlanDefinition}). It carries no rule:
  * how its load moves is the training plan definition's, on its exercise
  * (definition) for the same exercise. Its `status` is not narrowed — the app
  * searches `status=active`. Other order details ride along untouched.
@@ -440,8 +441,8 @@ type ClosingStatus = Extract<ServiceRequest.Type['status'], 'completed' | 'revok
 
 /**
  * An `ExerciseRequest` closed: `completed` when met, or `revoked` when
- * abandoned — on a deload, and for every active one a change of training
- * plan definition does not keep.
+ * abandoned — on a deload, on a load changed by hand, and for every active
+ * one a change of training plan definition does not keep.
  */
 const close = (exerciseRequest: Type, status: ClosingStatus): Type => ({
   ...exerciseRequest,
@@ -633,6 +634,40 @@ const deloadedLoad = (
     )
   )
 
+/**
+ * The `ExerciseRequest` issued in place of `exerciseRequest`: at `load`,
+ * everything else unchanged, `replaces` naming the one it succeeds.
+ */
+const makeNext = ({
+  exerciseRequest,
+  load,
+  nextServiceRequestId,
+  authoredOn,
+}: {
+  readonly exerciseRequest: Type
+  readonly load: Load.Type
+  readonly nextServiceRequestId: string
+  readonly authoredOn: DateTime.Utc
+}): Either.Either<Type, ParseResult.ParseError> =>
+  decodeServiceRequest({
+    id: nextServiceRequestId,
+    subject: exerciseRequest.subject,
+    instantiatesCanonical: exerciseRequest.instantiatesCanonical,
+    code: exerciseOf(exerciseRequest),
+    orderDetail: exerciseRequest.orderDetail.map((detail) =>
+      isExerciseParameterConcept(ExerciseParameter.Code.Load)(detail)
+        ? loadExerciseParameterConcept(load)
+        : detail
+    ),
+    replaces: [
+      IdentifierAndReference.referenceTo({
+        resourceType: 'ServiceRequest',
+        id: exerciseRequest.id,
+      }),
+    ],
+    authoredOn: DateTime.formatIso(authoredOn),
+  })
+
 /** The status each moving decision closes the current `ExerciseRequest` with. */
 const CLOSING_STATUS_OF: { readonly [Moved in Exclude<Decision, 'hold'>]: ClosingStatus } = {
   increment: 'completed',
@@ -713,23 +748,11 @@ const progress = (step: {
           pipe(
             Load.withValue(load, nextValue),
             Either.flatMap((nextLoad) =>
-              decodeServiceRequest({
-                id: step.nextServiceRequestId,
-                subject: exerciseRequest.subject,
-                instantiatesCanonical: exerciseRequest.instantiatesCanonical,
-                code: exerciseOf(exerciseRequest),
-                orderDetail: exerciseRequest.orderDetail.map((detail) =>
-                  isExerciseParameterConcept(ExerciseParameter.Code.Load)(detail)
-                    ? loadExerciseParameterConcept(nextLoad)
-                    : detail
-                ),
-                replaces: [
-                  IdentifierAndReference.referenceTo({
-                    resourceType: 'ServiceRequest',
-                    id: exerciseRequest.id,
-                  }),
-                ],
-                authoredOn: DateTime.formatIso(step.authoredOn),
+              makeNext({
+                exerciseRequest,
+                load: nextLoad,
+                nextServiceRequestId: step.nextServiceRequestId,
+                authoredOn: step.authoredOn,
               })
             ),
             Either.map((next): Progress => ({
@@ -743,8 +766,71 @@ const progress = (step: {
   )
 }
 
+/** The `ServiceRequest`s {@link changeLoad} writes. */
+interface LoadChange {
+  /** The current `ExerciseRequest`, closed `revoked`. */
+  readonly current: Type
+  /**
+   * The one issued in its place — at the new load, everything else
+   * unchanged, `replaces` naming the current one.
+   */
+  readonly next: Type
+}
+
+/**
+ * A lifter changing one exercise's load by hand, outside the rule's own
+ * steps: the current `ExerciseRequest` is closed and the next one issued in
+ * its place at `load`.
+ *
+ * @param change - The current `ExerciseRequest`, the active one at its
+ *   exercise; the training plan definition's rule for the exercise; the load
+ *   to work at from now on; the id the app minted for the next
+ *   `ServiceRequest`; and when the change was made, its `authoredOn`
+ * @returns The current one closed and the next one; or a `ParseError` when
+ *   the load is in another unit than the rule moves, or under its minimum
+ *   load
+ *
+ * @remarks
+ * The load is checked as a starting load is
+ * (`TrainingPlanDefinition.ProgressionRule.startingLoadSchema`), so it need
+ * not be a multiple of the rule's load step: the lifter says what is on the
+ * bar, and only a deload rounds to the step. The next `ExerciseRequest` has
+ * no attempts yet, so its failures count from none — also when the load is
+ * the one it already had. Earlier workouts keep reading against the closed
+ * one they carried out.
+ */
+const changeLoad = (change: {
+  readonly exerciseRequest: Type
+  readonly progressionRule: TrainingPlanDefinition.ProgressionRule.Type
+  readonly load: Load.Type
+  readonly nextServiceRequestId: string
+  readonly authoredOn: DateTime.Utc
+}): Either.Either<LoadChange, ParseResult.ParseError> =>
+  pipe(
+    Schema.validateEither(
+      TrainingPlanDefinition.ProgressionRule.startingLoadSchema(change.progressionRule),
+      { errors: 'all' }
+    )(change.load),
+    Either.flatMap((load) =>
+      makeNext({
+        exerciseRequest: change.exerciseRequest,
+        load,
+        nextServiceRequestId: change.nextServiceRequestId,
+        authoredOn: change.authoredOn,
+      })
+    ),
+    Either.map((next): LoadChange => ({
+      // `revoked`: the lifter stopped working at the load before meeting it — not
+      // `completed`, which says it was met, nor `entered-in-error`, which voids
+      // a request workouts may already have carried out.
+      current: close(change.exerciseRequest, 'revoked'),
+      next,
+    }))
+  )
+
 export {
   attemptsAt,
+  changeLoad,
   changeTrainingPlanDefinition,
   close,
   consecutiveFailures,
@@ -766,6 +852,7 @@ export type {
   Attempt,
   ClosingStatus,
   Decision,
+  LoadChange,
   Progress,
   StartingLoads,
   TrainingPlanDefinitionChange,

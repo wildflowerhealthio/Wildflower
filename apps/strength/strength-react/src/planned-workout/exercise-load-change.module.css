@@ -1,0 +1,12 @@
+/*
+ * ExerciseLoadChange skin — "Change weight" as a quiet button at the end of
+ * the row under the exercise's load, its label flush with the load's right
+ * edge and tucked up under it, beside any "failure N of M". Tokens only, so
+ * dark mode needs no rule here.
+ */
+
+.exercise-load-change {
+  margin-block-start: calc(-1 * var(--space-3));
+  margin-inline-start: auto;
+  padding-inline: 0;
+}

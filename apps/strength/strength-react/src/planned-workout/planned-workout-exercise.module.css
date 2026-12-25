@@ -1,7 +1,8 @@
 /*
  * PlannedWorkoutExercise skin — one exercise of the stack, a hairline above
  * it: its name and its load (the largest text, with sets × reps beside it)
- * on one wrapping line, "failure N of M" in the danger ramp, and a grid of
+ * on one wrapping line, then a row of "failure N of M" in the danger ramp
+ * and "Change weight" at its end (its editor filling the row once open), and a grid of
  * set buttons at least 56px wide, five to a phone-width row, with the reps
  * choices of a set under them. No card padding, so the sets have the
  * width. Tokens only, so dark mode needs no rule here.
@@ -54,4 +55,12 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--space-13), 1fr));
   gap: var(--space-4);
+}
+
+.planned-workout-exercise__load-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }

@@ -43,6 +43,11 @@ interface PlannedWorkoutExercise {
 interface PlannedWorkout {
   /** The training plan definition the workout performs a day of. */
   readonly trainingPlanDefinition: TrainingPlanDefinition.Type
+  /**
+   * The lifter's latest completed workout of the training plan definition,
+   * which the day due follows; `None` before the first.
+   */
+  readonly latestCompletedWorkoutProcedure: Option.Option<WorkoutProcedure.Type>
   /** The day due, as `TrainingPlanDefinition.nextDay` finds it. */
   readonly trainingPlanDefinitionDay: TrainingPlanDefinition.Day.Type
   /** Each exercise the day runs, once, in the order it first runs it. */
@@ -116,9 +121,10 @@ const make = (inputs: {
     (workoutProcedure) =>
       WorkoutProcedure.trainingPlanDefinitionUrlOf(workoutProcedure) === trainingPlanDefinition.url
   )
+  const latestCompletedWorkoutProcedure = WorkoutProcedure.latestCompleted(workoutProcedures)
   const trainingPlanDefinitionDay = TrainingPlanDefinition.nextDay({
     trainingPlanDefinition,
-    latestCompletedWorkoutProcedure: WorkoutProcedure.latestCompleted(workoutProcedures),
+    latestCompletedWorkoutProcedure,
   })
   const activeExerciseRequests = inputs.exerciseRequests.filter(
     (exerciseRequest) =>
@@ -172,6 +178,7 @@ const make = (inputs: {
     )
   return Either.right({
     trainingPlanDefinition,
+    latestCompletedWorkoutProcedure,
     trainingPlanDefinitionDay,
     plannedWorkoutExercises,
   })

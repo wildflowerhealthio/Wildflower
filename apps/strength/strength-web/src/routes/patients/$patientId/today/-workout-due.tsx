@@ -1,14 +1,16 @@
+// oxlint-disable import/max-dependencies -- Today composes the workout's write, the draft kept of it and the change of one weight
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
-import { type ExerciseRequest, PlannedWorkout } from '@wildflowerhealthio/strength-core'
+import { PlannedWorkout, type TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import {
+  plannedWorkoutIdentityOf,
   PlannedWorkoutView,
   SubmittedWorkoutView,
   type WorkoutSubmission,
 } from '@wildflowerhealthio/strength-react'
-import { Array as Arr, Either, Option } from 'effect'
+import { Array as Arr, Either, Option, pipe } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 
-import type { CurrentTraining } from '@wildflowerhealthio/strength-record'
+import type { TrainingRecord } from '@wildflowerhealthio/strength-record'
 import { now } from '../../../../clock.ts'
 import { workoutIdMinter } from '../../../../ids/workout-id-minter.ts'
 import { type StrengthSession, subjectOf } from '../../../../session/strength-session.ts'
@@ -16,8 +18,8 @@ import { useStrengthWrite, useStrengthWriting } from '../../../../session/use-st
 import { currentLoadsOf } from '../../../../start-program/current-loads.ts'
 import { StartProgram } from '../../../../start-program/start-program.tsx'
 import { submittedWorkoutResources } from './-submitted-workout-resources.ts'
+import { useLoadChange } from './-use-load-change.ts'
 import {
-  makePlannedWorkoutIdentity,
   readWorkoutDraft,
   removeWorkoutDraft,
   runOnLocalStorage,
@@ -39,11 +41,17 @@ interface WorkoutAttempt {
 /** Props for {@link WorkoutDue}. */
 interface WorkoutDueProps {
   readonly session: StrengthSession
-  /** The lifter's current program, as the record read found it. */
-  readonly currentTraining: CurrentTraining
-  /** Every active `ExerciseRequest` of the lifter's, each kept or revoked by a restart. */
-  readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
+  /** The lifter's training record, as last read: its current program, and every active `ExerciseRequest`. */
+  readonly trainingRecord: TrainingRecord
+  /** What Today shows while the record has no current program and no attempt holds a workout shown. */
+  readonly noProgram: JSX.Element
 }
+
+/** The workout `PlannedWorkout.make` plans over a current program, or its refusal with the program refused. */
+type PlannedWorkoutDue = Either.Either<
+  PlannedWorkout.Type,
+  { readonly refusal: unknown; readonly trainingPlanDefinition: TrainingPlanDefinition.Type }
+>
 
 /**
  * The workout due: `PlannedWorkout.make` over the current program, shown by
@@ -62,18 +70,24 @@ interface WorkoutDueProps {
  *
  * The sets entered so far and the workout's start are kept on this device as
  * the lifter's draft (`-workout-draft.ts`) with every set entered or put right, resumed when Today
- * opens on the same planned workout within 12 hours of its start, and removed once its write succeeds,
+ * opens on the same planned workout (`PlannedWorkoutIdentity`, so across a change of weight) within 12 hours of its start, and removed once its write succeeds,
  * whether or not Today is still open.
+ *
+ * "Change weight" on an exercise goes through {@link useLoadChange}. A change
+ * pins the planned workout shown the same way until a record read after its
+ * write has arrived, whatever that record plans, and one whose write failed has its editor held
+ * open on the load attempted, with no workout submitted, until a retry has
+ * written it.
  *
  * When the program has an exercise of the day due with no active
  * `ExerciseRequest`, or several, the refusal is shown above a restart of the
- * program at the lifter's current loads.
+ * program at the lifter's current loads. With no current program it shows
+ * `noProgram` — but only once no attempt holds a workout shown: a partly
+ * landed write can leave a one-exercise program with no active request, and
+ * its retry is still what the lifter is offered. So `WorkoutDue` stays
+ * mounted across the record's reads, holding its attempts.
  */
-const WorkoutDue = ({
-  session,
-  currentTraining,
-  activeExerciseRequests,
-}: WorkoutDueProps): JSX.Element => {
+const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JSX.Element => {
   const workoutWrite = useStrengthWrite(session, 'workout', () => {
     runOnLocalStorage(removeWorkoutDraft(session.patientId))
   })
@@ -81,32 +95,50 @@ const WorkoutDue = ({
   const [workoutAttempt, setWorkoutAttempt] = useState<Option.Option<WorkoutAttempt>>(Option.none())
   const [submitRefusal, setSubmitRefusal] = useState<unknown>(null)
   const [submitted, setSubmitted] = useState<Option.Option<PlannedWorkout.Submitted>>(Option.none())
-  const plannedWorkout = useMemo(() => PlannedWorkout.make(currentTraining), [currentTraining])
-  // A submission under way keeps showing the planned workout it submitted.
+  const { current, activeExerciseRequests } = trainingRecord
+  const plannedWorkout = useMemo(
+    (): Option.Option<PlannedWorkoutDue> =>
+      Option.map(current, (currentTraining) =>
+        Either.mapLeft(PlannedWorkout.make(currentTraining), (refusal) => ({
+          refusal,
+          trainingPlanDefinition: currentTraining.trainingPlanDefinition,
+        }))
+      ),
+    [current]
+  )
+  const loadChange = useLoadChange({ session, trainingRecord })
+  // The planned workout itself, not a fresh `Option` each render, so the draft below is read only when it changes.
+  const pinnedPlannedWorkout = Option.getOrNull(loadChange.pinnedPlannedWorkout)
+  // A submission under way keeps showing the planned workout it submitted,
+  // and a change of load the one it was made on.
   const shownPlannedWorkout = useMemo(
     () =>
-      Option.match(workoutAttempt, {
-        onNone: () => plannedWorkout,
-        onSome: (attempt) => Either.right(attempt.plannedWorkout),
-      }),
-    [plannedWorkout, workoutAttempt]
+      pipe(
+        Option.map(workoutAttempt, (attempt) => attempt.plannedWorkout),
+        Option.orElse(() => Option.fromNullable(pinnedPlannedWorkout)),
+        Option.match({
+          onNone: () => plannedWorkout,
+          onSome: (pinned) => Option.some<PlannedWorkoutDue>(Either.right(pinned)),
+        })
+      ),
+    [plannedWorkout, workoutAttempt, pinnedPlannedWorkout]
   )
   // Read once per planned workout shown: the form takes it only as it opens.
   const resumedEntry = useMemo(
     () =>
-      Either.match(shownPlannedWorkout, {
-        onLeft: () => Option.none(),
-        onRight: (shown) =>
+      pipe(
+        shownPlannedWorkout,
+        Option.flatMap(Either.getRight),
+        Option.flatMap((shown) =>
           runOnLocalStorage(
             readWorkoutDraft({
-              plannedWorkoutIdentity: makePlannedWorkoutIdentity({
-                patientId: session.patientId,
-                plannedWorkout: shown,
-              }),
+              patientId: session.patientId,
+              plannedWorkoutIdentity: plannedWorkoutIdentityOf(shown),
               now: now(),
             })
-          ),
-      }),
+          )
+        )
+      ),
     [session.patientId, shownPlannedWorkout]
   )
 
@@ -156,13 +188,15 @@ const WorkoutDue = ({
     )
   }
 
-  if (Either.isLeft(shownPlannedWorkout)) {
+  if (Option.isNone(shownPlannedWorkout)) return noProgram
+  const shownPlannedWorkoutDue = shownPlannedWorkout.value
+  if (Either.isLeft(shownPlannedWorkoutDue)) {
     return (
       <>
-        <ErrorBanner error={shownPlannedWorkout.left} />
+        <ErrorBanner error={shownPlannedWorkoutDue.left.refusal} />
         <StartProgram
           session={session}
-          trainingPlanDefinitions={Arr.of(currentTraining.trainingPlanDefinition)}
+          trainingPlanDefinitions={Arr.of(shownPlannedWorkoutDue.left.trainingPlanDefinition)}
           storesTrainingPlanDefinition={false}
           suggestedStartingLoads={currentLoadsOf(activeExerciseRequests)}
           activeExerciseRequests={activeExerciseRequests}
@@ -172,15 +206,13 @@ const WorkoutDue = ({
   }
   return (
     <PlannedWorkoutView
-      plannedWorkout={shownPlannedWorkout.right}
+      plannedWorkout={shownPlannedWorkoutDue.right}
       resumedEntry={resumedEntry}
       onEntryChange={(workoutEntry) => {
         runOnLocalStorage(
           writeWorkoutDraft({
-            plannedWorkoutIdentity: makePlannedWorkoutIdentity({
-              patientId: session.patientId,
-              plannedWorkout: shownPlannedWorkout.right,
-            }),
+            patientId: session.patientId,
+            plannedWorkoutIdentity: plannedWorkoutIdentityOf(shownPlannedWorkoutDue.right),
             workoutEntry,
           })
         )
@@ -189,15 +221,26 @@ const WorkoutDue = ({
       onSubmit={(workoutSubmission) => {
         submit(
           Option.getOrElse(workoutAttempt, (): WorkoutAttempt => ({
-            plannedWorkout: shownPlannedWorkout.right,
+            plannedWorkout: shownPlannedWorkoutDue.right,
             workoutSubmission,
-            mintId: workoutIdMinter(shownPlannedWorkout.right),
+            mintId: workoutIdMinter(shownPlannedWorkoutDue.right),
           }))
         )
       }}
+      onChangeLoad={(plannedWorkoutExercise, load) => {
+        // A refused submission said nothing about this change.
+        setSubmitRefusal(null)
+        loadChange.changeLoad({
+          plannedWorkout: shownPlannedWorkoutDue.right,
+          plannedWorkoutExercise,
+          load,
+        })
+      }}
       pending={writing}
+      submitting={workoutWrite.isPending}
       setsFixed={Option.isSome(workoutAttempt) && !writing}
-      error={submitRefusal ?? workoutWrite.error}
+      unwrittenLoadChange={Option.filter(loadChange.unwritten, () => !writing)}
+      error={submitRefusal ?? workoutWrite.error ?? loadChange.error}
     />
   )
 }

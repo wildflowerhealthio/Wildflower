@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
-import { Array as Arr, Match } from 'effect'
+import { Array as Arr } from 'effect'
 import type { JSX } from 'react'
 
 import { LifterTab } from '../-lifter-tab.tsx'
@@ -10,22 +10,19 @@ import { WorkoutDue } from './-workout-due.tsx'
 
 /**
  * The Today tab: the workout due under the lifter's current program, or, with
- * none, a start of the StrongLifts 5×5 template at its starting loads.
+ * none (and no attempt holding a workout shown), a start of the StrongLifts
+ * 5×5 template at its starting loads.
  */
 function TodayTab(): JSX.Element {
   const { strongLiftsPlanDefinitionIdFor } = useStrengthContext()
   return (
     <LifterTab>
-      {({ session, trainingRecord }) =>
-        Match.value(trainingRecord.current).pipe(
-          Match.tag('Some', ({ value: currentTraining }) => (
-            <WorkoutDue
-              session={session}
-              currentTraining={currentTraining}
-              activeExerciseRequests={trainingRecord.activeExerciseRequests}
-            />
-          )),
-          Match.tag('None', () => (
+      {({ session, trainingRecord }) => (
+        // Shown with or without a current program: it holds the attempts a partly landed write leaves.
+        <WorkoutDue
+          session={session}
+          trainingRecord={trainingRecord}
+          noProgram={
             <StartProgram
               session={session}
               trainingPlanDefinitions={Arr.of(
@@ -37,10 +34,9 @@ function TodayTab(): JSX.Element {
               suggestedStartingLoads={StrongLifts5x5.STARTING_LOADS}
               activeExerciseRequests={trainingRecord.activeExerciseRequests}
             />
-          )),
-          Match.exhaustive
-        )
-      }
+          }
+        />
+      )}
     </LifterTab>
   )
 }

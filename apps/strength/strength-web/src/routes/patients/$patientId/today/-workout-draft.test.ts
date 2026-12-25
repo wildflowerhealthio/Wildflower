@@ -8,18 +8,22 @@ import {
   type WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
 import {
+  afterLoadChange,
   AUTHORED_ON,
-  exerciseIdArb,
   made,
+  plannedWorkoutOf,
+  startedLifterRecord,
   SUBJECT,
 } from '@wildflowerhealthio/strength-core/test-helpers'
-import type { WorkoutEntry } from '@wildflowerhealthio/strength-react'
+import {
+  PlannedWorkoutIdentity,
+  plannedWorkoutIdentityOf,
+  type WorkoutEntry,
+} from '@wildflowerhealthio/strength-react'
 import { Arbitrary, DateTime, Duration, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  makePlannedWorkoutIdentity,
-  PlannedWorkoutIdentity,
   readWorkoutDraft,
   removeWorkoutDraft,
   WORKOUT_DRAFT_RESUMABLE_FOR,
@@ -30,14 +34,16 @@ import {
 
 const plannedWorkoutIdentityArb = Arbitrary.make(PlannedWorkoutIdentity)
 /**
- * A draft as Today keeps one: sets under exercise ids, and a start, which an
- * entry has once a set is entered, in this century or the next.
+ * A draft as Today keeps one, with its lifter: sets under `ExerciseRequest`
+ * ids, and a start, which an entry has once a set is entered, in this century
+ * or the next.
  */
 const workoutDraftArb = fc.record({
+  patientId: fc.string(),
   plannedWorkoutIdentity: plannedWorkoutIdentityArb,
   workoutEntry: fc.record({
-    enteredSetRepsByExerciseId: fc.dictionary(
-      exerciseIdArb,
+    enteredSetRepsByExerciseRequestId: fc.dictionary(
+      fc.stringMatching(/^[A-Za-z0-9\-.]{1,64}$/),
       fc.array(Arbitrary.make(Schema.OptionFromNullOr(Schema.NonNegativeInt)), { maxLength: 8 }),
       { maxKeys: 4 }
     ),
@@ -53,11 +59,17 @@ const isSameWorkoutEntry = Schema.equivalence(WorkoutDraft.fields.workoutEntry)
 /** Any time a read is made at, where the draft read has no start to match. */
 const SOME_TIME = DateTime.unsafeMake('2026-09-21T17:30:00Z')
 
-/** A read of `workoutDraft`'s planned workout at the draft's own start. */
+/** A read of `workoutDraft`'s planned workout, for its lifter, at the draft's own start. */
 const atStartOf = (workoutDraft: {
+  readonly patientId: string
   readonly plannedWorkoutIdentity: PlannedWorkoutIdentity
   readonly workoutEntry: WorkoutEntry
-}): { readonly plannedWorkoutIdentity: PlannedWorkoutIdentity; readonly now: DateTime.Utc } => ({
+}): {
+  readonly patientId: string
+  readonly plannedWorkoutIdentity: PlannedWorkoutIdentity
+  readonly now: DateTime.Utc
+} => ({
+  patientId: workoutDraft.patientId,
   plannedWorkoutIdentity: workoutDraft.plannedWorkoutIdentity,
   now: Option.getOrElse(workoutDraft.workoutEntry.start, () => SOME_TIME),
 })
@@ -118,16 +130,17 @@ describe('workout draft', () => {
           fc.integer({ min: 0, max: 30 * resumableForMillis })
         ),
         (workoutDraft, millisSinceStart) => {
-          const { plannedWorkoutIdentity } = workoutDraft
+          const { patientId, plannedWorkoutIdentity } = workoutDraft
           const { now: start } = atStartOf(workoutDraft)
           const [resumedEntry, keptAfter] = runOnMemory(
             Effect.gen(function* () {
               yield* writeWorkoutDraft(workoutDraft)
               const resumed = yield* readWorkoutDraft({
+                patientId,
                 plannedWorkoutIdentity,
                 now: DateTime.add(start, { millis: millisSinceStart }),
               })
-              const after = yield* keptUnder(plannedWorkoutIdentity.patientId)
+              const after = yield* keptUnder(patientId)
               return [resumed, after] as const
             }).pipe(Effect.orDie)
           )
@@ -146,17 +159,18 @@ describe('workout draft', () => {
   it('should keep nothing for an entry with no set entered, removing the draft before it', () => {
     fc.assert(
       fc.property(workoutDraftArb, (workoutDraft) => {
-        const { plannedWorkoutIdentity } = workoutDraft
+        const { patientId, plannedWorkoutIdentity } = workoutDraft
         const [resumedEntry, keptAfter] = runOnMemory(
           Effect.gen(function* () {
             yield* writeWorkoutDraft(workoutDraft)
             yield* writeWorkoutDraft({
+              patientId,
               plannedWorkoutIdentity,
-              workoutEntry: { enteredSetRepsByExerciseId: {}, start: Option.none() },
+              workoutEntry: { enteredSetRepsByExerciseRequestId: {}, start: Option.none() },
             })
             return [
               yield* readWorkoutDraft(atStartOf(workoutDraft)),
-              yield* keptUnder(plannedWorkoutIdentity.patientId),
+              yield* keptUnder(patientId),
             ] as const
           }).pipe(Effect.orDie)
         )
@@ -173,9 +187,8 @@ describe('workout draft', () => {
       fc.property(
         workoutDraftArb,
         plannedWorkoutIdentityArb,
-        (workoutDraft, otherPlannedWorkoutIdentity) => {
-          const { patientId } = workoutDraft.plannedWorkoutIdentity
-          const plannedWorkoutIdentityDue = { ...otherPlannedWorkoutIdentity, patientId }
+        (workoutDraft, plannedWorkoutIdentityDue) => {
+          const { patientId } = workoutDraft
           fc.pre(
             !isSamePlannedWorkout(plannedWorkoutIdentityDue, workoutDraft.plannedWorkoutIdentity)
           )
@@ -185,6 +198,7 @@ describe('workout draft', () => {
               yield* writeWorkoutDraft(workoutDraft)
               const before = yield* keptUnder(patientId)
               const resumed = yield* readWorkoutDraft({
+                patientId,
                 plannedWorkoutIdentity: plannedWorkoutIdentityDue,
                 now: atStartOf(workoutDraft).now,
               })
@@ -204,38 +218,126 @@ describe('workout draft', () => {
 
   it('should read nothing for an entry that does not decode, and remove it', () => {
     fc.assert(
-      fc.property(plannedWorkoutIdentityArb, fc.string(), (plannedWorkoutIdentity, unreadable) => {
-        const { patientId } = plannedWorkoutIdentity
-        const [resumedEntry, keptAfter] = runOnMemory(
-          Effect.gen(function* () {
-            const store = yield* KeyValueStore.KeyValueStore
-            yield* store.set(workoutDraftKeyOf(patientId), unreadable)
-            const resumed = yield* readWorkoutDraft({ plannedWorkoutIdentity, now: SOME_TIME })
-            const after = yield* keptUnder(patientId)
-            return [resumed, after] as const
-          }).pipe(Effect.orDie)
-        )
+      fc.property(
+        fc.string(),
+        plannedWorkoutIdentityArb,
+        fc.string(),
+        (patientId, plannedWorkoutIdentity, unreadable) => {
+          const [resumedEntry, keptAfter] = runOnMemory(
+            Effect.gen(function* () {
+              const store = yield* KeyValueStore.KeyValueStore
+              yield* store.set(workoutDraftKeyOf(patientId), unreadable)
+              const resumed = yield* readWorkoutDraft({
+                patientId,
+                plannedWorkoutIdentity,
+                now: SOME_TIME,
+              })
+              const after = yield* keptUnder(patientId)
+              return [resumed, after] as const
+            }).pipe(Effect.orDie)
+          )
 
-        expect(resumedEntry).toEqual(Option.none())
-        expect(keptAfter).toEqual(Option.none())
-      }),
+          expect(resumedEntry).toEqual(Option.none())
+          expect(keptAfter).toEqual(Option.none())
+        }
+      ),
       { numRuns: numRunsFor({ base: 100 }) }
     )
+  })
+
+  it('should read nothing for a draft kept in the shape before sets were kept by request, and remove it', () => {
+    // As a draft was kept while its sets were keyed by exercise and its
+    // planned workout named by each request and its attempts.
+    const keptBefore = JSON.stringify({
+      plannedWorkoutIdentity: {
+        patientId: 'pat-1',
+        trainingPlanDefinitionUrl: 'https://wildflowerhealth.io/fhir/PlanDefinition/plan-1',
+        dayLabel: 'A',
+        exerciseRequests: [{ id: 'sr-squat', attemptCount: 0 }],
+      },
+      workoutEntry: {
+        enteredSetRepsByExerciseId: { squat: [5, null, null, null, null] },
+        start: '2026-09-21T17:30:00.000Z',
+      },
+    })
+    const plannedWorkoutIdentity = plannedWorkoutIdentityOf(
+      plannedWorkoutOf(
+        startedLifterRecord({
+          trainingPlanDefinition: StrongLifts5x5.trainingPlanDefinition('plan-1'),
+          startingLoads: StrongLifts5x5.STARTING_LOADS,
+        })
+      )
+    )
+
+    const now = DateTime.unsafeMake('2026-09-21T17:40:00Z')
+    const workoutEntry: WorkoutEntry = {
+      enteredSetRepsByExerciseRequestId: { 'sr-squat': [Option.some(5)] },
+      start: Option.some(DateTime.unsafeMake('2026-09-21T17:30:00Z')),
+    }
+
+    const [resumedInTodaysShape, resumedEntry, keptAfter] = runOnMemory(
+      Effect.gen(function* () {
+        yield* writeWorkoutDraft({ patientId: 'pat-1', plannedWorkoutIdentity, workoutEntry })
+        const inTodaysShape = yield* readWorkoutDraft({
+          patientId: 'pat-1',
+          plannedWorkoutIdentity,
+          now,
+        })
+        const store = yield* KeyValueStore.KeyValueStore
+        yield* store.set(workoutDraftKeyOf('pat-1'), keptBefore)
+        const resumed = yield* readWorkoutDraft({ patientId: 'pat-1', plannedWorkoutIdentity, now })
+        return [inTodaysShape, resumed, yield* keptUnder('pat-1')] as const
+      }).pipe(Effect.orDie)
+    )
+
+    expect(resumedInTodaysShape).toEqual(Option.some(workoutEntry))
+    expect(resumedEntry).toEqual(Option.none())
+    expect(keptAfter).toEqual(Option.none())
+  })
+
+  it('should leave out sets kept under a key no `ExerciseRequest` id could be', () => {
+    const plannedWorkoutIdentity = plannedWorkoutIdentityOf(
+      plannedWorkoutOf(
+        startedLifterRecord({
+          trainingPlanDefinition: StrongLifts5x5.trainingPlanDefinition('plan-1'),
+          startingLoads: StrongLifts5x5.STARTING_LOADS,
+        })
+      )
+    )
+    const now = DateTime.unsafeMake('2026-09-21T17:40:00Z')
+    const keptUnderAnotherKey = JSON.stringify({
+      plannedWorkoutIdentity: Schema.encodeSync(PlannedWorkoutIdentity)(plannedWorkoutIdentity),
+      workoutEntry: {
+        enteredSetRepsByExerciseRequestId: { 'not an id': [5], 'sr-squat': [5] },
+        start: '2026-09-21T17:30:00.000Z',
+      },
+    })
+
+    const resumedEntry = runOnMemory(
+      Effect.gen(function* () {
+        const store = yield* KeyValueStore.KeyValueStore
+        yield* store.set(workoutDraftKeyOf('pat-1'), keptUnderAnotherKey)
+        return yield* readWorkoutDraft({ patientId: 'pat-1', plannedWorkoutIdentity, now })
+      }).pipe(Effect.orDie)
+    )
+
+    expect(
+      Option.map(resumedEntry, (workoutEntry) =>
+        Object.keys(workoutEntry.enteredSetRepsByExerciseRequestId)
+      )
+    ).toEqual(Option.some(['sr-squat']))
   })
 
   it('should keep one draft per lifter, and remove only that lifter’s', () => {
     fc.assert(
       fc.property(workoutDraftArb, workoutDraftArb, (workoutDraft, otherLiftersDraft) => {
-        fc.pre(
-          workoutDraft.plannedWorkoutIdentity.patientId !==
-            otherLiftersDraft.plannedWorkoutIdentity.patientId
-        )
+        fc.pre(workoutDraft.patientId !== otherLiftersDraft.patientId)
 
         const [resumedEntry, otherLiftersEntry] = runOnMemory(
           Effect.gen(function* () {
             yield* writeWorkoutDraft(workoutDraft)
             yield* writeWorkoutDraft(otherLiftersDraft)
-            yield* removeWorkoutDraft(otherLiftersDraft.plannedWorkoutIdentity.patientId)
+            yield* removeWorkoutDraft(otherLiftersDraft.patientId)
             return [
               yield* readWorkoutDraft(atStartOf(workoutDraft)),
               yield* readWorkoutDraft(atStartOf(otherLiftersDraft)),
@@ -261,7 +363,7 @@ describe('workout draft', () => {
         const resumedEntry = Effect.runSync(
           Effect.gen(function* () {
             yield* writeWorkoutDraft(workoutDraft)
-            yield* removeWorkoutDraft(workoutDraft.plannedWorkoutIdentity.patientId)
+            yield* removeWorkoutDraft(workoutDraft.patientId)
             return yield* readWorkoutDraft(atStartOf(workoutDraft))
           }).pipe(Effect.provide(refusingStoreLayer))
         )
@@ -273,7 +375,7 @@ describe('workout draft', () => {
   })
 })
 
-describe('makePlannedWorkoutIdentity', () => {
+describe('plannedWorkoutIdentityOf', () => {
   const trainingPlanDefinition = StrongLifts5x5.trainingPlanDefinition('plan-1')
   /** What a lifter who has just started has on record, each request minted as `<prefix>-<exercise id>`. */
   const startedOnRecord = (serviceRequestIdPrefix: string): OnRecord => ({
@@ -295,51 +397,46 @@ describe('makePlannedWorkoutIdentity', () => {
       PlannedWorkout.make({ trainingPlanDefinition, ...startedOnRecord(serviceRequestIdPrefix) })
     )
 
-  it('should name the lifter, the plan, the day and each exercise’s active request', () => {
-    expect(
-      makePlannedWorkoutIdentity({ patientId: 'pat-1', plannedWorkout: firstPlannedWorkout('sr') })
-    ).toEqual({
-      patientId: 'pat-1',
+  it('should name the plan, the day and the latest completed workout it follows', () => {
+    expect(plannedWorkoutIdentityOf(firstPlannedWorkout('sr'))).toEqual({
       trainingPlanDefinitionUrl: trainingPlanDefinition.url,
       dayLabel: 'A',
-      exerciseRequests: [
-        { id: 'sr-squat', attemptCount: 0 },
-        { id: 'sr-bench-press', attemptCount: 0 },
-        { id: 'sr-barbell-row', attemptCount: 0 },
-      ],
+      latestCompletedWorkoutProcedureId: Option.none(),
     })
   })
 
   const enteredAt = DateTime.unsafeMake('2026-09-21T17:30:00Z')
 
-  it('should not resume a draft once the requests worked at are others', () => {
-    const plannedWorkoutIdentity = makePlannedWorkoutIdentity({
-      patientId: 'pat-1',
-      plannedWorkout: firstPlannedWorkout('sr'),
+  it('should resume a draft across a weight changed by hand, its sets still under the request each was entered against', () => {
+    const lifterRecord = startedLifterRecord({
+      trainingPlanDefinition,
+      startingLoads: StrongLifts5x5.STARTING_LOADS,
     })
-    const restartedPlannedWorkoutIdentity = makePlannedWorkoutIdentity({
-      patientId: 'pat-1',
-      plannedWorkout: firstPlannedWorkout('restarted'),
-    })
-    const workoutEntry = {
-      enteredSetRepsByExerciseId: { squat: [Option.some(5)] },
+    const plannedWorkoutIdentity = plannedWorkoutIdentityOf(plannedWorkoutOf(lifterRecord))
+    const changedPlannedWorkoutIdentity = plannedWorkoutIdentityOf(
+      plannedWorkoutOf(afterLoadChange({ lifterRecord, exerciseId: 'squat', value: 60 }))
+    )
+    const workoutEntry: WorkoutEntry = {
+      enteredSetRepsByExerciseRequestId: {
+        'sr-squat': [Option.some(5)],
+        'sr-bench-press': [Option.some(5)],
+      },
       start: Option.some(enteredAt),
     }
 
-    const [resumedForSame, resumedForRestarted] = runOnMemory(
-      Effect.gen(function* () {
-        yield* writeWorkoutDraft({ plannedWorkoutIdentity, workoutEntry })
-        const forSame = yield* readWorkoutDraft({ plannedWorkoutIdentity, now: enteredAt })
-        const forRestarted = yield* readWorkoutDraft({
-          plannedWorkoutIdentity: restartedPlannedWorkoutIdentity,
+    const resumedEntry = runOnMemory(
+      Effect.zipRight(
+        writeWorkoutDraft({ patientId: 'pat-1', plannedWorkoutIdentity, workoutEntry }),
+        readWorkoutDraft({
+          patientId: 'pat-1',
+          plannedWorkoutIdentity: changedPlannedWorkoutIdentity,
           now: enteredAt,
         })
-        return [forSame, forRestarted] as const
-      })
+      )
     )
 
-    expect(resumedForSame).toEqual(Option.some(workoutEntry))
-    expect(resumedForRestarted).toEqual(Option.none())
+    expect(isSamePlannedWorkout(plannedWorkoutIdentity, changedPlannedWorkoutIdentity)).toBe(true)
+    expect(resumedEntry).toEqual(Option.some(workoutEntry))
   })
 
   it('should not resume a draft once a workout at the same loads is logged', () => {
@@ -361,21 +458,18 @@ describe('makePlannedWorkoutIdentity', () => {
     })
     const plannedWorkoutAAgain = made(PlannedWorkout.make({ trainingPlanDefinition, ...afterB }))
 
-    const identityA = makePlannedWorkoutIdentity({
-      patientId: 'pat-1',
-      plannedWorkout: plannedWorkoutA,
-    })
-    const identityAAgain = makePlannedWorkoutIdentity({
-      patientId: 'pat-1',
-      plannedWorkout: plannedWorkoutAAgain,
-    })
+    const identityA = plannedWorkoutIdentityOf(plannedWorkoutA)
+    const identityAAgain = plannedWorkoutIdentityOf(plannedWorkoutAAgain)
 
-    expect(identityAAgain.exerciseRequests.map(({ id }) => id)).toEqual(
-      identityA.exerciseRequests.map(({ id }) => id)
+    expect(
+      plannedWorkoutAAgain.plannedWorkoutExercises.map(({ exerciseRequest }) => exerciseRequest.id)
+    ).toEqual(
+      plannedWorkoutA.plannedWorkoutExercises.map(({ exerciseRequest }) => exerciseRequest.id)
     )
-    expect(identityAAgain.exerciseRequests.map(({ attemptCount }) => attemptCount)).toEqual([
-      1, 1, 1,
-    ])
+    expect(identityAAgain).toEqual({
+      ...identityA,
+      latestCompletedWorkoutProcedureId: Option.some('workout-1'),
+    })
     expect(isSamePlannedWorkout(identityA, identityAAgain)).toBe(false)
   })
 

@@ -6,6 +6,7 @@ import {
   WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
 import {
+  afterLoadChange,
   afterWorkout,
   type LifterRecord,
   progressionCaseArb,
@@ -64,6 +65,34 @@ describe('WorkoutHistoryView', () => {
     expect(badgeOf('Bench Press')).toBe('Success: Met')
     expect(rowOf('Barbell Row').textContent).toContain('No sets logged')
     expect(badgeOf('Barbell Row')).toBe('Skipped')
+  })
+
+  it('should keep showing an earlier workout at the load it was done at once that load is changed by hand', () => {
+    // Workout A fails the squat at 45 lb; the lifter changes it to 60 lb and meets that in workout B.
+    const lifterRecord = afterWorkout({
+      lifterRecord: afterLoadChange({
+        lifterRecord: afterWorkout({
+          lifterRecord: strongLifts,
+          setRepsByExerciseId: { squat: [5, 5, 5, 4, 3] },
+        }),
+        exerciseId: 'squat',
+        value: 60,
+      }),
+      setRepsByExerciseId: { squat: [5, 5, 5, 5, 5] },
+    })
+
+    render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
+
+    const [workoutB, workoutA] = screen.getAllByRole('heading', { level: 3 })
+    expect([workoutB?.textContent, workoutA?.textContent]).toEqual([
+      'Workout B · Tue, Sep 22, 2026',
+      'Workout A · Mon, Sep 21, 2026',
+    ])
+    const [squatInB, squatInA] = screen.getAllByText('Squat').map((name) => name.closest('li'))
+    expect(squatInB?.textContent).toContain('60 lb · 5×5 · 5/5/5/5/5')
+    expect(squatInB?.textContent).toContain('Met')
+    expect(squatInA?.textContent).toContain('45 lb · 5×5 · 5/5/5/4/3')
+    expect(squatInA?.textContent).toContain('Failed')
   })
 
   it('should name a set by its own exercise, unbadged, when its ExerciseRequest is not passed', () => {
