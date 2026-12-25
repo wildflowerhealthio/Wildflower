@@ -62,6 +62,13 @@ const toJson: (settings: Type) => string = Schema.encodeSync(Schema.parseJson(Li
  * JSON, or the weights alone, which an installed watchapp from before the
  * lifters had names still sends. Those decode with the default names, as
  * `PhoneSettings.decodeStored` reads a record of weights alone.
+ *
+ * Kept, before launch, because such a watchapp is installed: it keeps the
+ * weights the page hands back, so opening on the defaults would replace real
+ * weights at the next save. Delete it, and decode with
+ * {@link LiftSettingsSchema} again, once no watchapp from before the lifters
+ * had names is installed: after the next release's `.pbw` is on the
+ * maintainer's watch.
  */
 const OpenedWithSchema = Schema.Struct({
   ...fields,

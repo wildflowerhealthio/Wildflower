@@ -71,7 +71,9 @@ next exercise ("next: 55 lb Bench Press"), or "sitting out" with the sets
 entered before ("2 of 5 sets entered"). A lifter alone has the whole screen,
 the load on its own line and the reps under it.
 
-- **Select** enters the set at the reps shown. The turn passes.
+- **Select** enters the set at the reps shown. The turn passes. For a second
+  after Start it enters nothing, so a double press of "Select: start" is not a
+  set.
 - **Down** takes one off the reps to enter, down to 0, a set attempted with no
   rep made; **Up** puts one back, up to the reps asked for. The bottom line
   then reads "4 of 5 reps" in place of the side, so the load stays the largest
@@ -131,7 +133,13 @@ anything.
 
 "New session from the phone. Keep entering this one?" **Select**, or Back,
 keeps the session held and its workouts, and that session does not ask again.
-**Select, held** discards the workouts and takes the new session.
+**Select, held** asks once more, "Discard these workouts?", and only **Select,
+held** again discards them and takes the new session; Select or Back there
+keeps them. The question appears when the phone's message arrives, not when
+the lifter asks, so for a second after either question appears Select does
+nothing, pressed or held: a hold meant for the menu of the screen under it
+discards nothing. If the workouts have timed out by the second hold, they are
+finished and kept instead.
 
 ### The rules
 
@@ -251,8 +259,9 @@ taken back writes the one lifter's workout it changes. The layouts of keys 3
 to 5 are `src/c/workouts-persisted.h`'s, each within the 256 bytes one persist
 value holds. Key 6 is kept for the rest's wakeup, which is not built. Workouts
 not started are not persisted: keys 3 to 5 and 7 are deleted when a session is
-taken and when Finish finds no set entered. A persist write that fails is
-logged. At start the
+taken and when Finish finds no set entered. A persist write the watch refuses is logged and nothing more: the entry is
+then kept in memory only, the screens carry on, and a restart shows the
+workouts without it. At start the
 workouts are read only under the progress of the session held, and whole: a
 value that is missing, is another session's or holds what the session does
 not ask for leaves workouts not started.
@@ -308,6 +317,10 @@ in one unit, a load that is not a multiple of 0.5, and anything past a cap.
 - **A window under the top one appears as the top one is removed.** The menu
   changes the workouts before it removes itself, so the exercise window reads
   the turn after the change.
+- **The watch's milliseconds are not in step with its seconds.** Two
+  `time_ms` readings a moment apart can differ by a second either way, so the
+  second for which a window that has just appeared ignores Select
+  (`windows/appear-guard.c`) runs on an `AppTimer`, not on the clock.
 - **One window is at the bottom of the stack at a time** (`phase_window_show`):
   the session, the exercise or the finished window, each replacing the others,
   so Back from any of them leaves the app.
