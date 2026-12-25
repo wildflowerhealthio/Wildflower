@@ -3,11 +3,8 @@ import { Load } from '@wildflowerhealthio/strength-core'
 /** Up to two decimals — enough for 1.25 lb micro-plates — and no trailing zeros. */
 const amountFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 
-/** How a person reads each UCUM code a load is in. */
-const DISPLAY_UNIT_OF: { readonly [Unit in Load.Unit]: string } = { '[lb_av]': 'lb', kg: 'kg' }
-
 /** A unit as a person reads it, e.g. `"lb"` for `[lb_av]`. */
-const formatUnit = (unit: Load.Unit): string => DISPLAY_UNIT_OF[unit]
+const formatUnit = (unit: Load.Unit): string => Load.DISPLAY_UNIT_OF[unit]
 
 /** A load's amount without its unit, e.g. `"47.5"`, for a scale whose unit is named once. */
 const formatLoadAmount = (amount: number): string => amountFormat.format(amount)

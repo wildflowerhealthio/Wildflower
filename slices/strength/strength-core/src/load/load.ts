@@ -15,7 +15,10 @@ const UnitSchema = Schema.Literal('[lb_av]', 'kg')
 /** A UCUM code a load is lifted in: `[lb_av]` or `kg`. */
 type Unit = typeof UnitSchema.Type
 
-/** The display `unit` a load in each UCUM code is written with, for a person to read. */
+/**
+ * How a person reads each UCUM code a load is in: `lb` for `[lb_av]`. A load
+ * is written with it as its display `unit`.
+ */
 const DISPLAY_UNIT_OF = { '[lb_av]': 'lb', kg: 'kg' } as const satisfies Record<Unit, string>
 
 /** A load's UCUM `code`, as a FHIR `code`. */
@@ -90,5 +93,5 @@ const unitOf = (load: Type): Unit => load.code
 const withValue = (load: Type, value: number): Either.Either<Type, ParseResult.ParseError> =>
   make({ value, unit: unitOf(load) })
 
-export { LoadSchema as Schema, make, UnitSchema, unitOf, valueOf, withValue }
+export { DISPLAY_UNIT_OF, LoadSchema as Schema, make, UnitSchema, unitOf, valueOf, withValue }
 export type { Type, Unit }
