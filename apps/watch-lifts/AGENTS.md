@@ -115,7 +115,8 @@ generic over the settings.
   the watch, on the phone (`FinishedWorkout.isOfSession`) and on the record;
   Strength counts it as met. More sets than asked for is refused at every step.
 - **A set's time is never made up.** One started and ended within 5 seconds, or
-  over 255 apart, is kept as not known, as is the rest before it.
+  over 255 apart, is kept as not known, as is the rest before it, and goes on
+  the record over the whole workout.
 - **The watch's plates are `strength-core`'s `BarLoading` in C**
   (`watch-lifts-watchapp/src/c/bar-loading.c`): the same plates per unit and
   the same greedy rule. The app's `test/bar-loading.test.ts` holds the two

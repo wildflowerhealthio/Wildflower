@@ -492,7 +492,7 @@ describe('plannedWorkoutIdentityOf', () => {
         subject: SUBJECT,
         start,
         end: DateTime.addDuration(start, '1 hour'),
-        setRepsByExerciseId,
+        setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
         mintId: (idToMint) =>
           idToMint.resourceType === 'Procedure'
             ? `workout-${index}`

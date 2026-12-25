@@ -1,7 +1,7 @@
 import { CodeableConcept, IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, DateTime, Either, FastCheck as fc, Schema } from 'effect'
+import { Arbitrary, DateTime, Either, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as ExerciseRequest from '../exercise-request/exercise-request.ts'
@@ -10,13 +10,17 @@ import * as StrongLifts5x5 from '../plans/strong-lifts.ts'
 import {
   AUTHORED_ON,
   completedWorkoutAt,
+  exerciseSetObservationAt,
   exerciseRequestArb,
   instantArb,
   issuePathsOf,
   made,
+  startedWorkoutAt,
   SUBJECT,
   throughWire,
+  WORKOUT_LENGTH_MS,
 } from '../test-helpers.ts'
+import * as WorkoutProcedure from '../workout-procedure/workout-procedure.ts'
 import * as ExerciseSetObservation from './exercise-set-observation.ts'
 
 const RUNS = numRunsFor({ base: 100 })
@@ -44,14 +48,14 @@ const exerciseSetObservationInputArb = fc
     lengthMillis: fc.nat({ max: 600_000 }),
     reps: fc.nat({ max: 30 }),
   })
-  .map(({ lengthMillis, workoutIndex, ...exerciseSetObservationInput }) => ({
+  .map(({ start, lengthMillis, workoutIndex, ...exerciseSetObservationInput }) => ({
     ...exerciseSetObservationInput,
     workoutProcedure: completedWorkoutAt({
       exerciseRequest: exerciseSetObservationInput.exerciseRequest,
       index: workoutIndex,
     }),
     observationId: 'obs-1',
-    end: DateTime.addDuration(exerciseSetObservationInput.start, `${lengthMillis} millis`),
+    span: Option.some({ start, end: DateTime.addDuration(start, `${lengthMillis} millis`) }),
   }))
 
 /** Any exercise set observation, as made. */
@@ -78,8 +82,10 @@ describe('ExerciseSetObservation', () => {
           observationId: 'obs-1',
           exerciseRequest: squatExerciseRequest,
           workoutProcedure: completedWorkoutAt({ exerciseRequest: squatExerciseRequest, index: 4 }),
-          start: DateTime.unsafeMake('2026-01-05T18:00:00Z'),
-          end: DateTime.unsafeMake('2026-01-05T18:00:40Z'),
+          span: Option.some({
+            start: DateTime.unsafeMake('2026-01-05T18:00:00Z'),
+            end: DateTime.unsafeMake('2026-01-05T18:00:40Z'),
+          }),
           reps: 4,
         })
       )
@@ -119,14 +125,41 @@ describe('ExerciseSetObservation', () => {
         }).toEqual({
           exerciseId: ExerciseConcept.idOf(ExerciseRequest.exerciseOf(input.exerciseRequest)),
           procedureId: input.workoutProcedure.id,
-          start: DateTime.toEpochMillis(input.start),
-          end: DateTime.toEpochMillis(input.end),
+          ...Option.getOrThrow(
+            Option.map(input.span, ({ start, end }) => ({
+              start: DateTime.toEpochMillis(start),
+              end: DateTime.toEpochMillis(end),
+            }))
+          ),
           reps: input.reps,
           serviceRequestId: input.exerciseRequest.id,
         })
       }),
       { numRuns: WIRE_RUNS }
     )
+  })
+
+  it('should store a set whose span is not known over the whole workout, once that has ended', () => {
+    const untimedSetIn = (
+      workoutProcedure: WorkoutProcedure.Type
+    ): ReturnType<typeof ExerciseSetObservation.make> =>
+      ExerciseSetObservation.make({
+        observationId: 'obs-1',
+        exerciseRequest: squatExerciseRequest,
+        workoutProcedure,
+        span: Option.none(),
+        reps: 5,
+      })
+    const done = completedWorkoutAt({ exerciseRequest: squatExerciseRequest, index: 4 })
+    const underWay = startedWorkoutAt({ exerciseRequest: squatExerciseRequest, index: 4 })
+
+    const untimedSet = made(untimedSetIn(done))
+
+    expect(Option.some(ExerciseSetObservation.endOf(untimedSet))).toEqual(
+      WorkoutProcedure.endOf(done)
+    )
+    expect(ExerciseSetObservation.startOf(untimedSet)).toEqual(WorkoutProcedure.startOf(done))
+    expect(issuePathsOf(untimedSetIn(underWay))).toEqual(['effectivePeriod.end'])
   })
 
   it('should refuse a retracted observation, and read any other status', () => {
@@ -314,43 +347,153 @@ describe('ExerciseSetObservation', () => {
   })
 })
 
-describe('sortByStart', () => {
-  it('should order sets earliest first, and by id among sets started together', () => {
-    fc.assert(
-      fc.property(
-        fc.array(exerciseSetObservationArb, { maxLength: 6 }),
-        (exerciseSetObservations) => {
-          const sorted = ExerciseSetObservation.sortByStart(exerciseSetObservations)
-          const starts = sorted.map((exerciseSetObservation) =>
-            DateTime.toEpochMillis(ExerciseSetObservation.startOf(exerciseSetObservation))
-          )
-          expect(starts).toEqual(starts.toSorted((a, b) => a - b))
-          expect(sorted).toHaveLength(exerciseSetObservations.length)
-          expect(
-            exerciseSetObservations.every((exerciseSetObservation) =>
-              sorted.includes(exerciseSetObservation)
+describe('performedIn', () => {
+  const workoutProcedure = completedWorkoutAt({ exerciseRequest: squatExerciseRequest, index: 4 })
+  const workoutStart = WorkoutProcedure.startOf(workoutProcedure)
+  const squatInWorkout = { workoutProcedure, serviceRequestId: squatExerciseRequest.id }
+
+  /** A set against the squat's request in the workout, over `span`, `reps` its place in the order done. */
+  const setDone = (set: {
+    readonly observationId: string
+    readonly span: Option.Option<ExerciseSetObservation.Span>
+    readonly reps: number
+  }): ExerciseSetObservation.Type =>
+    made(
+      ExerciseSetObservation.make({
+        ...set,
+        exerciseRequest: squatExerciseRequest,
+        workoutProcedure,
+      })
+    )
+
+  /** An id for the set at each index: in set order, as {@link ExerciseSetObservation.performedIn} is told by, or any. */
+  const idsInOrderArb = fc.constant(Array.from({ length: 8 }, (_, setIndex) => `obs-0${setIndex}`))
+  const anyIdsArb = fc.uniqueArray(fc.stringMatching(/^[A-Za-z0-9.-]{1,8}$/), {
+    minLength: 8,
+    maxLength: 8,
+  })
+
+  /**
+   * Up to eight sets one after another within the workout, in the order done,
+   * each timed or not, and the same ones in any order.
+   */
+  const setsDoneArb = (
+    idsArb: fc.Arbitrary<readonly string[]>,
+    isTimedArb: fc.Arbitrary<boolean>
+  ): fc.Arbitrary<{
+    readonly inOrderDone: readonly ExerciseSetObservation.Type[]
+    readonly timed: readonly ExerciseSetObservation.Type[]
+    readonly shuffled: readonly ExerciseSetObservation.Type[]
+  }> =>
+    fc
+      .record({
+        ids: idsArb,
+        sets: fc.array(
+          fc.record({
+            isTimed: isTimedArb,
+            restMillis: fc.nat({ max: WORKOUT_LENGTH_MS / 16 }),
+            lengthMillis: fc.integer({ min: 1, max: WORKOUT_LENGTH_MS / 16 - 1 }),
+          }),
+          { maxLength: 8 }
+        ),
+      })
+      .chain(({ ids, sets }) => {
+        const spans = sets.reduce<readonly ExerciseSetObservation.Span[]>(
+          (earlier, { restMillis, lengthMillis }) => {
+            const start = DateTime.addDuration(
+              earlier.at(-1)?.end ?? workoutStart,
+              `${restMillis} millis`
             )
-          ).toBe(true)
-        }
-      ),
+            const end = DateTime.addDuration(start, `${lengthMillis} millis`)
+            return [...earlier, { start, end }]
+          },
+          []
+        )
+        const inOrderDone = sets.map(({ isTimed }, setIndex) =>
+          setDone({
+            observationId: ids[setIndex] ?? '',
+            span: isTimed ? Option.fromNullable(spans[setIndex]) : Option.none(),
+            reps: setIndex,
+          })
+        )
+        return fc.record({
+          inOrderDone: fc.constant(inOrderDone),
+          timed: fc.constant(inOrderDone.filter((_, setIndex) => sets[setIndex]?.isTimed)),
+          shuffled: fc.shuffledSubarray(inOrderDone, {
+            minLength: inOrderDone.length,
+            maxLength: inOrderDone.length,
+          }),
+        })
+      })
+
+  it('should give the sets in the order done, some timed and some not, when their ids sort in it', () => {
+    fc.assert(
+      fc.property(setsDoneArb(idsInOrderArb, fc.boolean()), ({ inOrderDone, shuffled }) => {
+        expect(ExerciseSetObservation.performedIn(squatInWorkout, shuffled)).toEqual(inOrderDone)
+      }),
       { numRuns: LIST_RUNS }
     )
   })
 
-  it('should give the same order whatever order the sets arrive in', () => {
+  it('should give the sets in the order done, all timed, whatever their ids', () => {
     fc.assert(
-      fc.property(
-        fc.uniqueArray(exerciseSetObservationArb, {
-          maxLength: 6,
-          selector: (exerciseSetObservation) => exerciseSetObservation.id,
-        }),
-        (exerciseSetObservations) => {
-          expect(ExerciseSetObservation.sortByStart(exerciseSetObservations.toReversed())).toEqual(
-            ExerciseSetObservation.sortByStart(exerciseSetObservations)
-          )
-        }
-      ),
+      fc.property(setsDoneArb(anyIdsArb, fc.constant(true)), ({ inOrderDone, shuffled }) => {
+        expect(ExerciseSetObservation.performedIn(squatInWorkout, shuffled)).toEqual(inOrderDone)
+      }),
       { numRuns: LIST_RUNS }
     )
+  })
+
+  it('should give the timed sets in the order done, and every set in one order, some timed and whatever their ids', () => {
+    fc.assert(
+      fc.property(setsDoneArb(anyIdsArb, fc.boolean()), ({ inOrderDone, timed, shuffled }) => {
+        const performed = ExerciseSetObservation.performedIn(squatInWorkout, shuffled)
+
+        expect(performed.filter((set) => timed.includes(set))).toEqual(timed)
+        expect(performed).toHaveLength(inOrderDone.length)
+        expect(ExerciseSetObservation.performedIn(squatInWorkout, inOrderDone)).toEqual(performed)
+      }),
+      { numRuns: LIST_RUNS }
+    )
+  })
+
+  it('should put the sets without spans last where the ids of the others say nothing of the order', () => {
+    const minuteFrom = (minutes: number): Option.Option<ExerciseSetObservation.Span> => {
+      const start = DateTime.addDuration(workoutStart, `${minutes} minutes`)
+      return Option.some({ start, end: DateTime.addDuration(start, '1 minutes') })
+    }
+    const first = setDone({ observationId: 'z', span: minuteFrom(1), reps: 1 })
+    const second = setDone({ observationId: 'b', span: minuteFrom(5), reps: 2 })
+    const untimed = setDone({ observationId: 'a', span: Option.none(), reps: 3 })
+
+    expect(ExerciseSetObservation.performedIn(squatInWorkout, [untimed, second, first])).toEqual([
+      first,
+      second,
+      untimed,
+    ])
+  })
+
+  it('should leave out the sets of other workouts and of other requests', () => {
+    const ofThisWorkout = setDone({ observationId: 'obs-1', span: Option.none(), reps: 5 })
+    const ofAnotherWorkout = exerciseSetObservationAt({
+      exerciseRequest: squatExerciseRequest,
+      workoutProcedure: completedWorkoutAt({ exerciseRequest: squatExerciseRequest, index: 5 }),
+      start: workoutStart,
+      reps: 5,
+    })
+    const ofAnotherRequest = exerciseSetObservationAt({
+      exerciseRequest: { ...squatExerciseRequest, id: 'sr-other' },
+      workoutProcedure,
+      start: workoutStart,
+      reps: 5,
+    })
+
+    expect(
+      ExerciseSetObservation.performedIn(squatInWorkout, [
+        ofAnotherWorkout,
+        ofThisWorkout,
+        ofAnotherRequest,
+      ])
+    ).toEqual([ofThisWorkout])
   })
 })

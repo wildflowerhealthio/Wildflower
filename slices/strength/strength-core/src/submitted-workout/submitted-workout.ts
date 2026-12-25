@@ -156,10 +156,6 @@ const latest = (record: {
     workoutProcedure: WorkoutProcedure.Type
   ): Either.Either<SubmittedWorkout, Mismatch> => {
     const otherWorkoutProcedures = workoutProcedures.filter(({ id }) => id !== workoutProcedure.id)
-    const exerciseSetObservationsOfWorkout = record.exerciseSetObservations.filter(
-      (exerciseSetObservation) =>
-        ExerciseSetObservation.procedureIdOf(exerciseSetObservation) === workoutProcedure.id
-    )
     const submittedWorkoutExerciseOf = (
       serviceRequestId: string
     ): Either.Either<SubmittedWorkoutExercise, Mismatch> =>
@@ -182,12 +178,9 @@ const latest = (record: {
             workoutProcedures: otherWorkoutProcedures,
             exerciseSetObservations: record.exerciseSetObservations,
           }),
-          exerciseSetObservations: ExerciseSetObservation.sortByStart(
-            exerciseSetObservationsOfWorkout.filter(
-              (exerciseSetObservation) =>
-                ExerciseSetObservation.serviceRequestIdOf(exerciseSetObservation) ===
-                serviceRequestId
-            )
+          exerciseSetObservations: ExerciseSetObservation.performedIn(
+            { workoutProcedure, serviceRequestId },
+            record.exerciseSetObservations
           ),
           nextExerciseRequests: exerciseRequests.filter((candidate) =>
             ExerciseRequest.replacedServiceRequestIdsOf(candidate).includes(serviceRequestId)
@@ -540,7 +533,8 @@ interface Corrected {
    * workout was written with and its own start and end. The workout's
    * `Procedure`, a set whose reps did not change and a next
    * `ExerciseRequest` still issued at the same load are the resources the
-   * record holds; a set whose reps changed is `corrected`.
+   * record holds; a set whose reps changed is `corrected`, its span as it
+   * was; a set past those recorded has no span of its own.
    */
   readonly submitted: PlannedWorkout.Submitted
   /** Each set the workout recorded that the correction leaves not done, `entered-in-error`. */
@@ -607,8 +601,7 @@ const progressKeepingRecorded = (
  * followed made again from the corrected sets.
  *
  * @param correction - The submitted workout; the lifter's workouts; the
- *   corrected reps of each set, by exercise id, as `PlannedWorkout.submit`
- *   takes them; and `mintId` for what the workout did not write (see
+ *   corrected reps of each set, by exercise id, in set order; and `mintId` for what the workout did not write (see
  *   {@link IdToMint}), which names a set past those recorded so that it sorts
  *   after them
  * @returns What to write; the refusals of {@link remove}; or what
@@ -679,7 +672,7 @@ const correct = (correction: {
       end: Option.getOrElse(WorkoutProcedure.endOf(workoutProcedure), () =>
         WorkoutProcedure.startOf(workoutProcedure)
       ),
-      setRepsByExerciseId: correction.setRepsByExerciseId,
+      setsByExerciseId: PlannedWorkout.untimedSetsOf(correction.setRepsByExerciseId),
       mintId: (idToMint) =>
         idToMint.resourceType === 'Procedure'
           ? workoutProcedure.id

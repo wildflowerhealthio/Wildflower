@@ -26,12 +26,9 @@ const workoutExerciseItemOf = ({
   readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
   readonly exerciseRequests: readonly ExerciseRequest.Type[]
 }): Option.Option<ItemListItem> => {
-  const setsInWorkout = ExerciseSetObservation.sortByStart(
-    exerciseSetObservations.filter(
-      (exerciseSetObservation) =>
-        ExerciseSetObservation.serviceRequestIdOf(exerciseSetObservation) === serviceRequestId &&
-        ExerciseSetObservation.procedureIdOf(exerciseSetObservation) === workoutProcedure.id
-    )
+  const setsInWorkout = ExerciseSetObservation.performedIn(
+    { workoutProcedure, serviceRequestId },
+    exerciseSetObservations
   )
   const setReps = setsInWorkout.map(ExerciseSetObservation.repsOf)
   const exerciseRequest = Arr.findFirst(

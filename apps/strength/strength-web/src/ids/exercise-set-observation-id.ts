@@ -41,9 +41,10 @@ const exerciseIdPartOf = ({
  * to fit {@link FHIR_ID_MAX_LENGTH} ({@link exerciseIdPartOf}).
  *
  * @remarks
- * A workout's sets tie on start, so `ExerciseSetObservation.sortByStart`
- * orders them by id: the sets of one exercise in one workout share
- * everything up to the set index, so their ids sort in set order.
+ * The form times no set, so only their ids say which came first
+ * (`ExerciseSetObservation.performedIn`): the sets of one exercise in one
+ * workout share everything up to the set index, so their ids sort in set
+ * order.
  */
 const exerciseSetObservationIdOf = ({
   procedureId,

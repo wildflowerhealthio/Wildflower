@@ -188,7 +188,7 @@ const seedWorkout = (
       subject: SUBJECT_REFERENCE,
       start,
       end: DateTime.addDuration(start, '1 hour'),
-      setRepsByExerciseId,
+      setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
       mintId: (idToMint) => {
         if (idToMint.resourceType === 'Procedure') return `workout-${index}`
         if (idToMint.resourceType === 'Observation')

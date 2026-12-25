@@ -44,6 +44,18 @@ const mintId = (idToMint: PlannedWorkout.IdToMint): string => {
   return `sr-next-${idToMint.exerciseId}`
 }
 
+/** Where a set is within a workout, from 0 at its start to 1 at its end; `None` for a set whose span isn't known. */
+const withinWorkoutArb: fc.Arbitrary<Option.Option<readonly [from: number, to: number]>> = fc
+  .option(
+    fc.tuple(fc.double({ min: 0, max: 1, noNaN: true }), fc.double({ min: 0, max: 1, noNaN: true }))
+  )
+  .map((bounds) =>
+    Option.map(Option.fromNullable(bounds), ([one, other]) => [
+      Math.min(one, other),
+      Math.max(one, other),
+    ])
+  )
+
 /** The exercise id an `ExerciseRequest` asks for. */
 const exerciseIdOf = (exerciseRequest: ExerciseRequest.Type): string =>
   ExerciseConcept.idOf(ExerciseRequest.exerciseOf(exerciseRequest))
@@ -401,7 +413,10 @@ describe('PlannedWorkout.submit', () => {
         subject: SUBJECT,
         start: START,
         end: END,
-        setRepsByExerciseId: { squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 4, 3] },
+        setsByExerciseId: PlannedWorkout.untimedSetsOf({
+          squat: [5, 5, 5, 5, 5],
+          'bench-press': [5, 5, 5, 4, 3],
+        }),
         mintId,
       })
     )
@@ -451,33 +466,49 @@ describe('PlannedWorkout.submit', () => {
     expect(someOrFail(Arr.last(submitted.exerciseRequestProgresses)).current).toBe(barbellRow)
   })
 
-  it('should write a set per rep count entered over the workout span, and progress each exercise with sets as ExerciseRequest.progress does', () => {
+  it('should write a set per set entered, over its span or the whole workout when it has none, and progress each exercise with sets as ExerciseRequest.progress does', () => {
     fc.assert(
       fc.property(
         firstPlannedWorkoutArb.chain(({ plannedWorkout }) =>
           fc.record({
             plannedWorkout: fc.constant(plannedWorkout),
-            setReps: fc.tuple(
+            setsEntered: fc.tuple(
               ...plannedWorkout.plannedWorkoutExercises.map(() =>
-                fc.array(fc.nat({ max: 25 }), { maxLength: 6 })
+                fc.array(
+                  fc.record({ reps: fc.nat({ max: 25 }), withinWorkout: withinWorkoutArb }),
+                  {
+                    maxLength: 6,
+                  }
+                )
               )
             ),
             start: instantArb,
             lengthMillis: fc.nat({ max: 4 * 3_600_000 }),
           })
         ),
-        ({ plannedWorkout, setReps, start, lengthMillis }) => {
+        ({ plannedWorkout, setsEntered, start, lengthMillis }) => {
           // Arrange
-          const end = DateTime.addDuration(start, `${lengthMillis} millis`)
+          const instantAt = (partOfWorkout: number): DateTime.Utc =>
+            DateTime.addDuration(start, `${Math.floor(partOfWorkout * lengthMillis)} millis`)
+          const end = instantAt(1)
+          const performedSets = setsEntered.map((sets) =>
+            sets.map(({ reps, withinWorkout }) => ({
+              reps,
+              span: Option.map(withinWorkout, ([from, to]) => ({
+                start: instantAt(from),
+                end: instantAt(to),
+              })),
+            }))
+          )
           const submission = {
             plannedWorkout,
             subject: SUBJECT,
             start,
             end,
-            setRepsByExerciseId: Object.fromEntries(
+            setsByExerciseId: Object.fromEntries(
               plannedWorkout.plannedWorkoutExercises.map((plannedWorkoutExercise, index) => [
                 PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
-                setReps[index] ?? [],
+                performedSets[index] ?? [],
               ])
             ),
             mintId,
@@ -490,14 +521,16 @@ describe('PlannedWorkout.submit', () => {
           expect(PlannedWorkout.submit(submission)).toEqual(Either.right(submitted))
           expect(WorkoutProcedure.isCompleted(submitted.workoutProcedure)).toBe(true)
           expect(submitted.exerciseSetObservations.map(ExerciseSetObservation.repsOf)).toEqual(
-            setReps.flat()
+            performedSets.flat().map(({ reps }) => reps)
           )
-          for (const exerciseSetObservation of submitted.exerciseSetObservations) {
-            expect([
-              ExerciseSetObservation.startOf(exerciseSetObservation),
-              ExerciseSetObservation.endOf(exerciseSetObservation),
-            ]).toEqual([start, end])
-          }
+          expect(
+            submitted.exerciseSetObservations.map((exerciseSetObservation) => ({
+              start: ExerciseSetObservation.startOf(exerciseSetObservation),
+              end: ExerciseSetObservation.endOf(exerciseSetObservation),
+            }))
+          ).toEqual(
+            performedSets.flat().map(({ span }) => Option.getOrElse(span, () => ({ start, end })))
+          )
           plannedWorkout.plannedWorkoutExercises.forEach((plannedWorkoutExercise, index) => {
             const progress = submitted.exerciseRequestProgresses[index]
             const exerciseSetObservations = submitted.exerciseSetObservations.filter(
@@ -549,7 +582,11 @@ describe('PlannedWorkout.submit', () => {
       subject: SUBJECT,
       start: START,
       end: END,
-      setRepsByExerciseId: { squat: [5], deadlift: [5], 'overhead-press': [5] },
+      setsByExerciseId: PlannedWorkout.untimedSetsOf({
+        squat: [5],
+        deadlift: [5],
+        'overhead-press': [5],
+      }),
       mintId,
     })
 
@@ -587,7 +624,7 @@ describe('PlannedWorkout.submit', () => {
           subject: SUBJECT,
           start: START,
           end,
-          setRepsByExerciseId: { squat: [reps] },
+          setsByExerciseId: PlannedWorkout.untimedSetsOf({ squat: [reps] }),
           mintId,
         }),
         { onLeft: (error) => error.message, onRight: () => '' }
@@ -626,16 +663,18 @@ describe('PlannedWorkout.submit', () => {
           subject: SUBJECT,
           start: DateTime.add(START, { days: workoutIndex }),
           end: DateTime.add(END, { days: workoutIndex }),
-          setRepsByExerciseId: EffectRecord.fromEntries(
-            plannedWorkout.plannedWorkoutExercises.map((plannedWorkoutExercise) => [
-              PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
-              PlannedWorkout.exerciseIdOf(plannedWorkoutExercise) === 'bench-press'
-                ? [5, 5, 5, 5, 4]
-                : Array.from(
-                    { length: ExerciseRequest.setsOf(plannedWorkoutExercise.exerciseRequest) },
-                    () => 5
-                  ),
-            ])
+          setsByExerciseId: PlannedWorkout.untimedSetsOf(
+            EffectRecord.fromEntries(
+              plannedWorkout.plannedWorkoutExercises.map((plannedWorkoutExercise) => [
+                PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
+                PlannedWorkout.exerciseIdOf(plannedWorkoutExercise) === 'bench-press'
+                  ? [5, 5, 5, 5, 4]
+                  : Array.from(
+                      { length: ExerciseRequest.setsOf(plannedWorkoutExercise.exerciseRequest) },
+                      () => 5
+                    ),
+              ])
+            )
           ),
           mintId: (idToMint) => `${workoutIndex}-${mintId(idToMint)}`,
         })

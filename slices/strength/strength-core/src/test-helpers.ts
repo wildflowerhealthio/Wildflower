@@ -390,8 +390,7 @@ const exerciseSetObservationAt = ({
       observationId: `set-${DateTime.toEpochMillis(start)}`,
       exerciseRequest,
       workoutProcedure,
-      start,
-      end: DateTime.addDuration(start, `${SET_LENGTH_MS} millis`),
+      span: Option.some({ start, end: DateTime.addDuration(start, `${SET_LENGTH_MS} millis`) }),
       reps,
     })
   )
@@ -721,7 +720,7 @@ const submittedOf = ({
       subject: SUBJECT,
       start: lifterWorkoutStartAt(index),
       end: lifterWorkoutEndAt(index),
-      setRepsByExerciseId,
+      setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
       mintId: (idToMint) => {
         if (idToMint.resourceType === 'Procedure') return `workout-${index}`
         if (idToMint.resourceType === 'Observation')
@@ -731,6 +730,35 @@ const submittedOf = ({
     })
   )
 }
+
+/**
+ * The lifter's record with some of its sets timed on their own, as a watch
+ * times them: `isTimed`, over and over, says which of each workout's sets, in
+ * the order they were written, has a span of {@link SET_LENGTH_MS}, each two
+ * minutes after the last.
+ */
+const withSetsTimed = (lifterRecord: LifterRecord, isTimed: readonly boolean[]): LifterRecord => ({
+  ...lifterRecord,
+  exerciseSetObservations: lifterRecord.workoutProcedures.flatMap((workoutProcedure) =>
+    lifterRecord.exerciseSetObservations
+      .filter(
+        (exerciseSetObservation) =>
+          ExerciseSetObservation.procedureIdOf(exerciseSetObservation) === workoutProcedure.id
+      )
+      .map((exerciseSetObservation, index) => {
+        if (!isTimed[index % isTimed.length]) return exerciseSetObservation
+        const start = DateTime.addDuration(
+          WorkoutProcedure.startOf(workoutProcedure),
+          `${2 * (index + 1)} minutes`
+        )
+        const end = DateTime.addDuration(start, `${SET_LENGTH_MS} millis`)
+        return {
+          ...exerciseSetObservation,
+          effectivePeriod: { ...exerciseSetObservation.effectivePeriod, start, end },
+        }
+      })
+  ),
+})
 
 /** The lifter's record once what `submitted` writes is written. */
 const withSubmitted = ({
@@ -1072,6 +1100,7 @@ export {
   smallTrainingPlanDefinitionArb,
   someOrFail,
   startedWorkoutAt,
+  WORKOUT_LENGTH_MS,
   startingLoadsAtFloorOf,
   squatInKilograms,
   startedLifterRecord,
@@ -1080,6 +1109,7 @@ export {
   plannedWorkoutOf,
   withCorrected,
   withRemoved,
+  withSetsTimed,
   withSubmitted,
   successfulRepsArb,
   throughWire,

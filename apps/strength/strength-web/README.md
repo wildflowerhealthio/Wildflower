@@ -330,9 +330,8 @@ Ids are random UUIDs, except each set's `Observation`:
 `<procedureId>-<exerciseId>-<setIndex>`, the set index zero-padded to two
 digits (more when an exercise asks for 100 sets or more) and the exercise id
 cut to keep the id within FHIR's 64 characters (its head and an FNV-1a hash
-when it is too long). A workout's sets tie on start, so
-`ExerciseSetObservation.sortByStart` orders them by id: these sort in set
-order.
+when it is too long). The form times no set, so only their ids say which came
+first (`ExerciseSetObservation.performedIn`): these sort in set order.
 
 ### Kept on this device
 
