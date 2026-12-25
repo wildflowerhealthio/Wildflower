@@ -12,7 +12,10 @@ import styles from './session-offer.module.css'
 interface SessionOfferProps {
   /** Whose workouts due the session is made of. */
   readonly lifters: Arr.NonEmptyReadonlyArray<WorkoutDue.PlannedLifter>
-  /** Whether that is everyone chosen, so the page need not say whose it is. */
+  /**
+   * Whether that is everyone chosen, a lifter chosen last time and left out
+   * included, so the page need not say whose it is.
+   */
   readonly isOfEveryLifter: boolean
   /** The session `lifters` make, or why the watch does not take it. */
   readonly session: Session.OfRecords | Session.NotOneSession

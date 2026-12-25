@@ -43,6 +43,10 @@ type WorkoutWrite = Data.TaggedEnum<{
 
 const WorkoutWrite = Data.taggedEnum<WorkoutWrite>()
 
+/** Whether the workout is on the lifter's record, by this visit's write or an earlier one's. */
+const isOnRecord = (workoutWrite: WorkoutWrite): boolean =>
+  workoutWrite._tag === 'Written' || workoutWrite._tag === 'AlreadyWritten'
+
 /** A waiting workout and what came of writing it. */
 interface WaitingWorkoutWrite {
   readonly waiting: FinishedWorkout.Waiting
@@ -140,6 +144,7 @@ const writeWaitingWorkouts = (
   )
 
 export {
+  isOnRecord,
   type WaitingWorkoutWrite,
   WorkoutNotAccepted,
   WorkoutWrite,

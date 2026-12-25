@@ -6,11 +6,11 @@ import { Array as Arr } from 'effect'
 import { useState, type JSX } from 'react'
 
 import type { ChosenLiftersStore } from './chosen-lifters-store.ts'
-import { isOnRecord } from './is-on-record.ts'
 import { LifterChoice } from './lifter-choice.tsx'
 import { PageAction } from './page-action.tsx'
 import { useWaitingWorkoutWrites } from './use-waiting-workout-writes.ts'
 import { WaitingWorkoutArticle } from './waiting-workout-article.tsx'
+import { isOnRecord } from './write-waiting-workouts.ts'
 import styles from './signed-in-session.module.css'
 
 /** Props for {@link SignedInSession}. */
@@ -40,7 +40,8 @@ interface SignedInSessionProps {
  * opens on shows it. The page's main button is the one that finishes with
  * these workouts, while there is one: "Try saving again" while any failed,
  * else "Done", since a workout just saved is followed by going home and not by
- * the next one. Otherwise it is the send.
+ * the next one. Otherwise it is the send. When a write broke without an
+ * outcome neither is: whether its workout is saved is not known.
  */
 const SignedInSession = ({
   waitingWorkouts: { waiting, undecodable },
@@ -106,7 +107,7 @@ const SignedInSession = ({
           )}
           {!isWriting && canHandBackNow && (
             <PageAction
-              isMain={!hasFailed}
+              isMain={!hasFailed && error === null}
               onClick={() => {
                 navigate(
                   ReturnTarget.handoffUrl(returnTarget, PhoneSettings.toWrittenResponse(doneWith))
@@ -121,7 +122,7 @@ const SignedInSession = ({
       {!isWriting && (
         <LifterChoice
           chosenLifters={chosenLifters}
-          isSendMain={!hasFailed && !canHandBackNow}
+          isSendMain={!hasFailed && !canHandBackNow && error === null}
           sendSession={(session) => {
             navigate(
               ReturnTarget.handoffUrl(

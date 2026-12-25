@@ -18,6 +18,8 @@ import styles from './session-to-send.module.css'
 interface SessionToSendProps {
   /** The lifters chosen, in the order chosen. */
   readonly patients: ReadonlyArray<WorkoutDue.Patient>
+  /** Whether someone else chosen last time is not among `patients`: not on this server, or not readable. */
+  readonly isAnyoneLeftOut: boolean
   /** Whether sending is what the page expects next, rather than finishing with a workout already done. */
   readonly isSendMain: boolean
   /** Hands the session back to the phone, which sends it to the watch. */
@@ -37,6 +39,8 @@ interface SessionToSendProps {
  * and sending another would have the watch take a workout that record does
  * not expect next. Each send is under the table it sends, and neither of two
  * is the page's main button: which lifter goes on the watch is theirs to say.
+ * Nor is the send while a lifter chosen last time is left out: it is one
+ * lifter's workout where two are expected.
  *
  * A send hands back the session whole, with each lifter's Patient and each planned exercise's `ExerciseRequest`,
  * which the watchapp's PebbleKit JS keeps on the phone and sends the watch
@@ -44,6 +48,7 @@ interface SessionToSendProps {
  */
 const SessionToSend = ({
   patients,
+  isAnyoneLeftOut,
   isSendMain,
   sendSession,
 }: SessionToSendProps): JSX.Element | null => {
@@ -77,7 +82,7 @@ const SessionToSend = ({
   const offers = (everyRecordIsRead ? WorkoutDue.liftersOfEachSession(workoutsDue) : []).map(
     (lifters) => ({
       lifters,
-      isOfEveryLifter: lifters.length === patients.length,
+      isOfEveryLifter: !isAnyoneLeftOut && lifters.length === patients.length,
       session: WorkoutDue.toSession(lifters, sessionId),
     })
   )
@@ -135,7 +140,7 @@ const SessionToSend = ({
           lifters={lifters}
           isOfEveryLifter={isOfEveryLifter}
           session={session}
-          isSendMain={isSendMain && sendableCount === 1}
+          isSendMain={isSendMain && !isAnyoneLeftOut && sendableCount === 1}
           sendSession={send}
         />
       ))}

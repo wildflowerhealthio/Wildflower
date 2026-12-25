@@ -179,6 +179,16 @@ const LifterChoice = ({
   const chosenPatients = chosenPatientIds.flatMap((chosenPatientId) =>
     everyPatient.filter(({ patient }) => patient.patientId === chosenPatientId)
   )
+  /** A chosen lifter by name, with the birth date when the list shows someone else of that name. */
+  const chosenNameOf = ({ patient, birthLine }: ListedPatient): string => {
+    const isNameShared = everyPatient.some(
+      ({ patient: { patientId, displayName } }) =>
+        patientId !== patient.patientId && displayName === patient.displayName
+    )
+    return isNameShared && birthLine !== null
+      ? `${patient.displayName} (${birthLine})`
+      : patient.displayName
+  }
   /** The choice as a change starts from it: without the lifters this server was found not to have. */
   const chosenIdsKept = chosenPatientIds.filter(
     (patientId) =>
@@ -219,7 +229,7 @@ const LifterChoice = ({
         <summary className={cn(styles['lifter-choice__summary'], 'text-body-3')}>
           {chosenPatients.length === 0
             ? 'Who is lifting?'
-            : `Lifting: ${chosenPatients.map(({ patient }) => patient.displayName).join(' and ')}`}
+            : `Lifting: ${chosenPatients.map(chosenNameOf).join(' and ')}`}
           {!isListOpen && (
             <>
               {' '}
@@ -279,6 +289,7 @@ const LifterChoice = ({
       ) : (
         <SessionToSend
           patients={chosenPatients.map(({ patient }) => patient)}
+          isAnyoneLeftOut={isAnyoneLeftOut}
           isSendMain={isSendMain}
           sendSession={sendSession}
         />

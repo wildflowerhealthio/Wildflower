@@ -10,9 +10,9 @@ import type { FinishedWorkout, WorkoutSubmission } from '@wildflowerhealthio/wat
 import { DateTime, Match, Option } from 'effect'
 import type { JSX } from 'react'
 
-import { isOnRecord } from './is-on-record.ts'
 import { loadTextOf } from './load-text.ts'
 import {
+  isOnRecord,
   type WaitingWorkoutWrite,
   type WorkoutWrite,
   type WriteFailure,
