@@ -120,6 +120,7 @@ describe('PlannedWorkoutView', () => {
       ['3', 'false'],
       ['4', 'false'],
       ['5', 'true'],
+      ['More', null],
     ])
 
     await user.click(setButton)
@@ -154,6 +155,57 @@ describe('PlannedWorkoutView', () => {
     expect(setButton.getAttribute('aria-label')).toBe('Squat set 2: not done')
     expect(setButton.getAttribute('aria-expanded')).toBeNull()
     expect(document.activeElement).toBe(setButton)
+  })
+
+  it('should add the next five counts on "More", from the keyboard too, and enter one of them', async () => {
+    const user = userEvent.setup()
+    render(<PlannedWorkoutView {...plannedWorkoutProps()} />)
+    await tapSets('Squat', 1)
+    await user.click(screen.getByRole('button', { name: 'Squat set 1: 5 of 5 reps' }))
+
+    // Act: "More" pressed, then again after a tab through the counts it added
+    screen.getByRole('button', { name: 'More: up to 10 reps' }).focus()
+    await user.keyboard('{Enter}')
+    expect(countsShown()).toEqual(countsUpTo(10))
+    expect(document.activeElement?.textContent).toBe('6')
+    await user.tab()
+    await user.tab()
+    expect(document.activeElement?.textContent).toBe('8')
+    await user.click(screen.getByRole('button', { name: 'More: up to 15 reps' }))
+    expect(countsShown()).toEqual(countsUpTo(15))
+    expect(document.activeElement?.textContent).toBe('11')
+    await user.click(screen.getByRole('button', { name: '12' }))
+
+    // Assert
+    const setButton = screen.getByRole('button', { name: 'Squat set 1: 12 reps, 5 asked for' })
+    expect(setButton.textContent).toBe('12')
+    expect(document.activeElement).toBe(setButton)
+  })
+
+  it("should open each set's row to its own reps, whatever another's was opened to", async () => {
+    const user = userEvent.setup()
+    render(<PlannedWorkoutView {...plannedWorkoutProps({ resumedEntry: squatEntryOf([8, 5]) })} />)
+
+    await user.click(screen.getByRole('button', { name: 'Squat set 1: 8 reps, 5 asked for' }))
+    expect(countsShown()).toEqual(countsUpTo(8))
+    expect(screen.getByRole('button', { pressed: true }).textContent).toBe('8')
+    await user.click(screen.getByRole('button', { name: 'More: up to 13 reps' }))
+    expect(countsShown()).toEqual(countsUpTo(13))
+
+    await user.click(screen.getByRole('button', { name: 'Squat set 2: 5 of 5 reps' }))
+    expect(countsShown()).toEqual(countsUpTo(5))
+  })
+
+  it('should add counts up to 99 and then offer no more, with focus still in the row', async () => {
+    const user = userEvent.setup()
+    render(<PlannedWorkoutView {...plannedWorkoutProps({ resumedEntry: squatEntryOf([97]) })} />)
+    await user.click(screen.getByRole('button', { name: 'Squat set 1: 97 reps, 5 asked for' }))
+
+    await user.click(screen.getByRole('button', { name: 'More: up to 99 reps' }))
+
+    expect(countsShown()).toEqual(countsUpTo(99))
+    expect(screen.queryByRole('button', { name: /^More/ })).toBeNull()
+    expect(document.activeElement?.textContent).toBe('98')
   })
 
   it('should mark the next set to do: the first set not done of the first exercise with one', async () => {
@@ -847,6 +899,24 @@ const plannedWorkoutProps = (
   onChangeLoad: () => undefined,
   ...overrides,
 })
+
+/** Squat sets entered earlier at `setReps`, the rest of the five not done, to resume. */
+const squatEntryOf = (setReps: readonly number[]): Option.Option<WorkoutEntry> =>
+  Option.some({
+    enteredSetRepsByExerciseRequestId: {
+      'sr-squat': Arr.makeBy(5, (setIndex) => Arr.get(setReps, setIndex)),
+    },
+    start: Option.some(resumedStart),
+  })
+
+/** The counts the open reps row shows, in order. */
+const countsShown = (): readonly (string | null)[] =>
+  within(screen.getByRole('group', { name: / reps$/ }))
+    .getAllByRole('button', { name: /^\d+$/ })
+    .map((count) => count.textContent)
+
+/** Every count from 0 to `lastCount`, as the reps row reads. */
+const countsUpTo = (lastCount: number): readonly string[] => Arr.range(0, lastCount).map(String)
 
 /** A planned exercise's name. */
 const nameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string =>

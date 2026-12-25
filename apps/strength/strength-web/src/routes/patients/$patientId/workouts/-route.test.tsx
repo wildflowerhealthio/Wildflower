@@ -403,6 +403,36 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.getByText('Failure 1 of 3 before a deload')).toBeDefined()
   })
 
+  it('should list a set recorded above plan as met, and leave it as recorded when another set is corrected', async () => {
+    // Arrange — workout A done, the first squat set for 8 reps
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [8, 5, 5, 5, 5] })
+    await openWorkoutsTab(user, 'B')
+    expect(await screen.findByText(/45 lb · 5×5 · 8\/5\/5\/5\/5/)).toBeDefined()
+    expect(screen.getAllByText('Met').length).toBeGreaterThan(0)
+
+    // Act — the fifth set made 7 reps too
+    await openCorrection(user)
+    expect(screen.getByRole('button', { name: 'Squat set 1: 8 reps, 5 asked for' })).toBeDefined()
+    await user.click(screen.getByRole('button', { name: /^Squat set 5: / }))
+    await user.click(screen.getByRole('button', { name: 'More: up to 10 reps' }))
+    await user.click(screen.getByRole('button', { name: '7' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert — only the fifth set changed, and the squat's next load stands
+    expect(await screen.findByText(/45 lb · 5×5 · 8\/5\/5\/5\/7/)).toBeDefined()
+    expect(storedRepsOf('set-0-squat-00')).toBe(8)
+    expect(statusesOf('Observation')).toMatchObject({
+      'set-0-squat-00': 'final',
+      'set-0-squat-04': 'corrected',
+    })
+    expect(statusesOf('ServiceRequest')).toMatchObject({
+      'sr-squat': 'completed',
+      'sr-0-squat': 'active',
+    })
+  })
+
   it('should leave the record as it was when the server refuses the transaction, say so, and retry the same write', async () => {
     // Arrange — workout A done; the server refuses the next transaction whole
     const user = userEvent.setup()

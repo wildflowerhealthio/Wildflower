@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { StrongLifts5x5, SubmittedWorkout } from '@wildflowerhealthio/strength-core'
 import {
   afterWorkout,
@@ -11,7 +12,7 @@ import {
   startedLifterRecord,
   withCorrected,
 } from '@wildflowerhealthio/strength-core/test-helpers'
-import { Array as Arr, Either } from 'effect'
+import { Array as Arr, Either, FastCheck as fc } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { failuresLineOf } from '../planned-workout/failures-line.ts'
@@ -61,6 +62,43 @@ describe('WorkoutCorrectionView', () => {
     expect(decisionRowOf('Squat').textContent).toContain('45 lb · 5/5/5/4/3')
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
     expect(screen.getByText(/Tap a set to change its reps/)).toBeDefined()
+  })
+
+  it('should open on any reps recorded from 0 to 99, and save them as recorded beside a set changed', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.integer({ min: 0, max: 99 }), { minLength: 4, maxLength: 4 }),
+        async (recordedReps) => {
+          const user = userEvent.setup({ delay: null })
+          const props = correctionProps(
+            afterWorkout({
+              lifterRecord: strongLifts,
+              setRepsByExerciseId: { squat: [...recordedReps, 5] },
+            })
+          )
+          render(<WorkoutCorrectionView {...props} />)
+          try {
+            expect(
+              within(screen.getByRole('group', { name: 'Squat sets' }))
+                .getAllByRole('button')
+                .map((button) => button.textContent)
+            ).toEqual([...recordedReps, 5].map(String))
+            expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+
+            await chooseSetReps(user, 'Squat', 5, '4')
+            await user.click(screen.getByRole('button', { name: 'Save' }))
+
+            expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
+              setRepsByExerciseId: { squat: [...recordedReps, 4] },
+              recordedSetRepsByExerciseId: { squat: [...recordedReps, 5] },
+            })
+          } finally {
+            cleanup()
+          }
+        }
+      ),
+      { numRuns: numRunsFor({ base: 11 }) }
+    )
   })
 
   it('should word the failures from before the workout as Today does, by where they stand against a deload', () => {
