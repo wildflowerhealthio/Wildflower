@@ -5,7 +5,7 @@ import {
   patientScopeOf,
   ReadFailureLine,
 } from '@wildflowerhealthio/smart-app-react'
-import { WorkoutHistoryView } from '@wildflowerhealthio/strength-react'
+import { LiftProgressView, WorkoutHistoryView } from '@wildflowerhealthio/strength-react'
 import type { JSX } from 'react'
 
 import { readWorkoutHistory, type WorkoutHistory } from '@wildflowerhealthio/strength-record'
@@ -42,8 +42,10 @@ const useWorkoutHistory = (patientChoice: PatientChoice): WorkoutHistoryRead => 
 /**
  * The completed workouts of `patientChoice`, newest first, shown by
  * `WorkoutHistoryView`, with what could not be read said above them: a
- * lifter's Workouts tab, and every patient's `/workouts`. It only reads, so
- * it needs no lifter.
+ * lifter's Workouts tab, and every patient's `/workouts`. A lifter's tab opens
+ * on `LiftProgressView`, each lift's load over those workouts; every
+ * patient's has none, since their lifts would mix on one scale. It only
+ * reads, so it needs no lifter.
  */
 function WorkoutsList({ patientChoice }: { readonly patientChoice: PatientChoice }): JSX.Element {
   const { subject, workoutHistory } = useWorkoutHistory(patientChoice)
@@ -54,6 +56,13 @@ function WorkoutsList({ patientChoice }: { readonly patientChoice: PatientChoice
   return (
     <>
       <UnreadableNotice unreadable={workoutHistory.data.unreadable} />
+      {patientChoice.kind === 'patient' ? (
+        <LiftProgressView
+          workoutProcedures={workoutHistory.data.workoutProcedures}
+          exerciseSetObservations={workoutHistory.data.exerciseSetObservations}
+          exerciseRequests={workoutHistory.data.exerciseRequests}
+        />
+      ) : null}
       <WorkoutHistoryView
         workoutProcedures={workoutHistory.data.workoutProcedures}
         exerciseSetObservations={workoutHistory.data.exerciseSetObservations}

@@ -1,0 +1,130 @@
+/*
+ * LiftProgressRow skin — a full-width summary button (name and change over a
+ * sparkline and the latest load), and the detail it opens: charts, legend and
+ * the attempts table. Tokens only, so dark mode needs no rule here.
+ */
+
+.lift-progress-row {
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.lift-progress-row:last-child {
+  border-bottom: 0;
+}
+
+.lift-progress-row__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--space-12);
+  padding: var(--space-5) var(--space-6);
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lift-progress-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lift-progress-row__name {
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  color: var(--color-foreground);
+}
+
+.lift-progress-row__change {
+  color: var(--color-neutral-4);
+}
+
+.lift-progress-row__load {
+  flex: 0 0 auto;
+  min-width: 4.5em;
+  text-align: right;
+  font-weight: var(--font-weight-3);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-foreground);
+}
+
+.lift-progress-row__chevron {
+  flex: 0 0 auto;
+  fill: none;
+  stroke: var(--color-neutral-5);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 150ms ease;
+}
+
+.lift-progress-row__chevron--expanded {
+  transform: rotate(90deg);
+}
+
+.lift-progress-row__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: 0 var(--space-6) var(--space-6);
+}
+
+.lift-progress-row__detail[hidden] {
+  display: none;
+}
+
+.lift-progress-row__note,
+.lift-progress-row__caption {
+  margin: 0;
+  color: var(--color-neutral-4);
+}
+
+.lift-progress-row__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.lift-progress-row__legend {
+  display: flex;
+  gap: var(--space-6);
+  margin: 0;
+  color: var(--color-neutral-4);
+}
+
+.lift-progress-row__legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.lift-progress-row__attempts {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.lift-progress-row__attempts-caption {
+  text-align: left;
+  padding-bottom: var(--space-3);
+  color: var(--color-neutral-4);
+}
+
+.lift-progress-row__attempts th,
+.lift-progress-row__attempts td {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  text-align: left;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.lift-progress-row__attempts th {
+  font-weight: var(--font-weight-2);
+  color: var(--color-neutral-4);
+}

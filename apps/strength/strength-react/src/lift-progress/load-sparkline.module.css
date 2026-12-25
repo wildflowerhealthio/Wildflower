@@ -1,0 +1,22 @@
+/*
+ * LoadSparkline skin — a thin series line over a hairline at 0. Tokens only,
+ * so dark mode needs no rule here.
+ */
+
+.load-sparkline {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.load-sparkline__baseline {
+  stroke: var(--color-divider);
+  stroke-width: 1px;
+}
+
+.load-sparkline__line {
+  fill: none;
+  stroke: var(--color-series-1);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}

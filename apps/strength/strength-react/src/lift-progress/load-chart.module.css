@@ -1,0 +1,51 @@
+/*
+ * LoadChart skin — recessive gridlines and axis text, one 2px series line,
+ * point labels in text ink with a surface halo so the line never cuts them.
+ * Tokens only, so dark mode needs no rule here.
+ */
+
+.load-chart {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  height: auto;
+  overflow: visible;
+}
+
+.load-chart__gridline {
+  stroke: var(--color-divider);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.load-chart__baseline {
+  stroke: var(--color-neutral-6);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.load-chart__axis-label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  fill: var(--color-neutral-5);
+}
+
+.load-chart__line {
+  fill: none;
+  stroke: var(--color-series-1);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.load-chart__point-label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: var(--font-weight-3);
+  fill: var(--color-foreground);
+  paint-order: stroke;
+  stroke: var(--card-color-background);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}

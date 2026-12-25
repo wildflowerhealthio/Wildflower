@@ -1,0 +1,21 @@
+/*
+ * AttemptMark skin — a met attempt is a solid dot, a failed one a ring, both
+ * in the one series colour. The surface-coloured stroke on the dot keeps
+ * neighbouring marks apart where they touch.
+ */
+
+.attempt-mark {
+  vector-effect: non-scaling-stroke;
+}
+
+.attempt-mark--met {
+  fill: var(--color-series-1);
+  stroke: var(--card-color-background);
+  stroke-width: 1.5px;
+}
+
+.attempt-mark--failed {
+  fill: var(--card-color-background);
+  stroke: var(--color-series-1);
+  stroke-width: 2px;
+}
