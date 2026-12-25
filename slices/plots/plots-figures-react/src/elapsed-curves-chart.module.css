@@ -1,0 +1,58 @@
+/*
+ * ElapsedCurvesChart skin — the key, then the panels. Plot's SVG takes its text
+ * and grid colour from here, so only the lines wear the members' colours.
+ */
+
+.elapsed-curves-chart__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-1);
+  color: var(--color-neutral-3);
+}
+
+.elapsed-curves-chart__member {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.elapsed-curves-chart__swatch {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* Two abreast on a phone; one under another only where a panel would be a sliver. */
+.elapsed-curves-chart__panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.elapsed-curves-chart__panel {
+  min-width: 0;
+  margin: 0;
+}
+
+.elapsed-curves-chart__title {
+  font-size: var(--font-size-1);
+  font-weight: var(--font-weight-3);
+  color: var(--color-neutral-3);
+}
+
+.elapsed-curves-chart__figure {
+  color: var(--color-neutral-4);
+}
+
+.elapsed-curves-chart__figure svg {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+  font-family: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}

@@ -13,6 +13,7 @@
 export * as Buckets from './buckets.ts'
 export * as ColourSlots from './colour-slots.ts'
 export * as Crosshair from './crosshair.ts'
+export * as ElapsedCurves from './elapsed-curves.ts'
 export * as Level from './level.ts'
 export * as LevelSeries from './level-series.ts'
 export * as PointSeries from './point-series.ts'

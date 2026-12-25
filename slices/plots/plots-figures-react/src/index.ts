@@ -5,6 +5,8 @@
  *
  * @packageDocumentation
  */
+export { ElapsedCurvesChart, type ElapsedCurvesChartProps } from './elapsed-curves-chart.tsx'
+
 export {
   FALLBACK_WIDTH,
   usePlot,
