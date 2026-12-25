@@ -63,8 +63,8 @@ nothing.
   exercise's heading, now, the start or the finish.
 - **Back** returns to now. At now it leaves the app, and nothing is lost by
   leaving.
-- Away from now, the rest of the lifter whose turn it is takes the heart rate's
-  place in the top line.
+- Away from now, the rest of the lifter whose turn it is takes the clock's
+  place in the top line. The heart rate is always there.
 
 Whatever the watch asks, it asks on the card itself, which fills with the bar's
 colour: Up and Down change the answer, Select gives it and Back asks no more.

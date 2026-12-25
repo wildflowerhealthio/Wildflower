@@ -2,8 +2,8 @@
 
 #include <pebble.h>
 
-// The line across the top of every window: the time, and at its right the
-// heart rate, or rest in its place unless that is NULL. Draws it over the
+// The line across the top of every window: the time, or rest in its
+// place unless that is NULL, and at its right the heart rate. Draws it over the
 // first TOP_LINE_HEIGHT of ctx's layer, as wide as width.
 void top_line_draw(GContext *ctx, int width, const char *rest);
 
