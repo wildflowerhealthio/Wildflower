@@ -8,8 +8,9 @@
 
 // The rest rule: a lifter rests from the end of their last set to the start of
 // their next, and how long is enough. Read from the sets every time, as the
-// turn is, so nothing stores a rest or starts one. No pebble.h and no clock of its own:
-// the caller passes now, and the host tests drive it (test/rest.test.ts).
+// turn is, so nothing stores a rest or starts one. No pebble.h and no clock of
+// its own: the caller passes now, and the host tests drive it
+// (test/rest.test.ts).
 
 // StrongLifts' rests after a hard set and after a failed one. The watch can't
 // tell an easy set, StrongLifts' 90 seconds, from a hard one.

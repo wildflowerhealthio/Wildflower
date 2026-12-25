@@ -16,6 +16,8 @@ The [watchapp's README](../watch-lifts-watchapp/README.md) and the [page's AGENT
 
 **A lifter with no set entered has no workout:** nothing is sent or written for them, so two lifters' records can come apart by a day.
 
+**A set has a start and an end on the watch.** Its lifter starts it and ends it with the reps, so the watch knows how long each set took and how long its lifter had rested, and asks who has the watch on, so it knows whose sets it was worn for. Neither is guessed: a set entered after the fact has no time. The finished workout the phone gets carries the reps, not these.
+
 **The watch works out the plates.** The session already carries the unit, the bar and each load, so which plates go on each side needs no more of the message. The rule is Strength's (`strength-core`'s `BarLoading`), written a second time in C, and a test compares the two at every load a session can carry.
 
 ## Not in the first version

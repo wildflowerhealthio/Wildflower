@@ -26,32 +26,35 @@ static int prv_names_width(void) {
   return width;
 }
 
-// A row of a lifter's: the name, set_number, and at the right text, or
-// shorter_text where text leaves too little room for them. A name still too
-// wide is set in lighter type, then cut.
-static void prv_draw_lifter_row(
-  GContext *ctx,
-  GRect line,
-  uint8_t lifter,
-  const char *set_number,
-  const char *text,
-  const char *shorter_text,
-  const char *text_font_key,
-  GColor name_color,
-  GColor text_color
-) {
+// A row of a lifter's: the name, set_number, and at the right text.
+typedef struct {
+  uint8_t lifter;
+  const char *set_number;
+  const char *text;
+  // In place of text where that leaves too little room for the name.
+  const char *shorter_text;
+  const char *text_font_key;
+  GColor name_color;
+  GColor text_color;
+} LifterRow;
+
+// A name still too wide beside the shorter text is set in lighter type, then
+// cut.
+static void prv_draw_lifter_row(GContext *ctx, GRect line, const LifterRow *row) {
   int set_width = text_line_width("8", FONT_KEY_GOTHIC_18);
   int widest_name = prv_names_width();
   int width_for_text = line.size.w - widest_name - GAP_AFTER_NAME - set_width - GAP_AFTER_SET;
-  const char *right = text_line_width(text, text_font_key) <= width_for_text ? text : shorter_text;
-  text_line_draw(ctx, right, text_font_key, line, GTextAlignmentRight, text_color);
+  const char *right = text_line_width(row->text, row->text_font_key) <= width_for_text
+    ? row->text
+    : row->shorter_text;
+  text_line_draw(ctx, right, row->text_font_key, line, GTextAlignmentRight, row->text_color);
 
-  int width_for_name = line.size.w - text_line_width(right, text_font_key) - GAP_AFTER_SET -
+  int width_for_name = line.size.w - text_line_width(right, row->text_font_key) - GAP_AFTER_SET -
     set_width - GAP_AFTER_NAME;
   int name_width = widest_name < width_for_name ? widest_name : width_for_name;
   GRect name_line = line;
   name_line.size.w = name_width;
-  const char *name = s_session.lifter_names[lifter];
+  const char *name = s_session.lifter_names[row->lifter];
   const SetText names[] = {
     { name, FONT_KEY_GOTHIC_18_BOLD },
     { name, FONT_KEY_GOTHIC_18 },
@@ -62,10 +65,17 @@ static void prv_draw_lifter_row(
     ARRAY_LENGTH(names),
     name_line,
     GTextAlignmentLeft,
-    name_color
+    row->name_color
   );
   line.origin.x += name_width + GAP_AFTER_NAME;
-  text_line_draw(ctx, set_number, FONT_KEY_GOTHIC_18, line, GTextAlignmentLeft, QUIET_TEXT_COLOR);
+  text_line_draw(
+    ctx,
+    row->set_number,
+    FONT_KEY_GOTHIC_18,
+    line,
+    GTextAlignmentLeft,
+    QUIET_TEXT_COLOR
+  );
 }
 
 #define SET_NUMBER_SIZE sizeof("8")
@@ -78,13 +88,15 @@ static void prv_draw_entry(GContext *ctx, GRect line, const Entry *entry) {
     prv_draw_lifter_row(
       ctx,
       line,
-      entry->lifter,
-      "",
-      "sat out",
-      "sat out",
-      FONT_KEY_GOTHIC_18,
-      QUIET_TEXT_COLOR,
-      QUIET_TEXT_COLOR
+      &(LifterRow){
+        .lifter = entry->lifter,
+        .set_number = "",
+        .text = "sat out",
+        .shorter_text = "sat out",
+        .text_font_key = FONT_KEY_GOTHIC_18,
+        .name_color = QUIET_TEXT_COLOR,
+        .text_color = QUIET_TEXT_COLOR,
+      }
     );
     return;
   }
@@ -99,13 +111,15 @@ static void prv_draw_entry(GContext *ctx, GRect line, const Entry *entry) {
   prv_draw_lifter_row(
     ctx,
     line,
-    entry->lifter,
-    set_number,
-    reps,
-    shorter,
-    is_short ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_18,
-    QUIET_TEXT_COLOR,
-    is_short ? SHORT_SET_COLOR : QUIET_TEXT_COLOR
+    &(LifterRow){
+      .lifter = entry->lifter,
+      .set_number = set_number,
+      .text = reps,
+      .shorter_text = shorter,
+      .text_font_key = is_short ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_18,
+      .name_color = QUIET_TEXT_COLOR,
+      .text_color = is_short ? SHORT_SET_COLOR : QUIET_TEXT_COLOR,
+    }
   );
 }
 
@@ -123,13 +137,15 @@ static void prv_draw_turn(GContext *ctx, GRect line, const Turn *turn, StopPlace
   prv_draw_lifter_row(
     ctx,
     line,
-    turn->lifter,
-    set_number,
-    load_and_reps,
-    without_unit,
-    FONT_KEY_GOTHIC_18_BOLD,
-    timeline_name_color(place),
-    GColorBlack
+    &(LifterRow){
+      .lifter = turn->lifter,
+      .set_number = set_number,
+      .text = load_and_reps,
+      .shorter_text = without_unit,
+      .text_font_key = FONT_KEY_GOTHIC_18_BOLD,
+      .name_color = timeline_name_color(place),
+      .text_color = GColorBlack,
+    }
   );
 }
 

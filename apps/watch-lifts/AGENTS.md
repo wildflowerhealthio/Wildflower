@@ -7,8 +7,9 @@ is [`watch-lifts-web`](./watch-lifts-web/AGENTS.md). The package beside them,
 `watch-lifts-core-js`, holds the session the watch is sent and the two ways
 the page makes one: from each chosen lifter's Strength record, once signed in,
 or from the lifters' names and weights typed into its table. The lifters enter
-their sets on the watch, alternating set by set, the watch counts each one's
-rest and vibrates when it has been long enough, and the finished workouts go
+their sets on the watch, alternating set by set, starting and ending each one,
+the watch counts each one's rest and vibrates when it has been long enough, and
+the finished workouts go
 to the phone, which keeps them until the page has written them to the lifters'
 records. [Watch Session Explanation](./docs/Watch%20Session%20Explanation.md)
 is the model the parts share.
@@ -90,19 +91,27 @@ generic over the settings.
   (`watch-lifts-watchapp/src/c/session-wire.c`) reads, and `Session`'s caps
   are `session.h`'s; the app's `test/session-wire.test.ts` round-trips one
   through the other and compares the caps.
-- **The watch stores only the sets entered and the exercise chosen.** Whose
-  turn it is, the exercise under way and the end are read from them every time
+- **The watch stores the entries and only what they don't say:** the exercise
+  chosen, who has the watch on and the start of the set under way. Whose turn it
+  is, the exercise under way and the end are read from them every time
   (`watch-lifts-watchapp/src/c/workouts.c`), so nothing stores a turn or
   advances one. The turn rule is written once, in `workouts.c`: what looks
   ahead, as the timeline of the workouts (`timeline.c`) does, walks
-  `workouts_next_turn`. `workouts.c`, `timeline.c` and the words of the screens
-  (`workouts-text.c`) stay free of `pebble.h`, and the host tests drive them.
+  `workouts_next_turn`.
+- **What a press does is decided without `pebble.h`,** in `timeline-view.c`, and
+  done by `state_do`; the window only draws and passes presses on. Those files,
+  `workouts.c`, `rest.c`, `timeline.c` and the words (`workouts-text.c`) are
+  what the host tests drive. The timeline and its view are made again after
+  every act: an `Entry` from before a change is refused.
+- **A set's time is never made up.** One started and ended within 5 seconds, or
+  over 255 apart, is kept as not known, as is the rest before it.
 - **The watch's plates are `strength-core`'s `BarLoading` in C**
   (`watch-lifts-watchapp/src/c/bar-loading.c`): the same plates per unit and
   the same greedy rule. The app's `test/bar-loading.test.ts` holds the two
   together over every load the wire carries, so change both. The session
   carries no plates.
-- **The rest is read from the sets too** (`rest.c`), and the one vibration is
+- **The rest is read from the sets too** (`rest.c`), from the end of one to the
+  start of the lifter's next, and the one vibration is
   scheduled from it afresh after every change to the workouts
   (`rest-vibration.c`, which `state.c` calls): a timer while the app runs and
   a wakeup for when it was left. Nothing stores a rest or starts one.
