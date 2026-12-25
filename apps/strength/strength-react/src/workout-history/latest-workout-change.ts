@@ -1,19 +1,27 @@
 import type { SubmittedWorkout } from '@wildflowerhealthio/strength-core'
-import type { Either } from 'effect'
 
 /**
- * The lifter's latest workout as one that may be corrected or removed: what
- * the history offers on it, and nowhere else.
+ * The lifter's latest workout as the history shows it under its exercises:
+ * one that may be corrected or removed, with both offered, or one that may
+ * not, with why. No other workout has either.
  */
-interface LatestWorkoutChange {
-  /** The latest workout, with everything submitting it wrote. */
+type LatestWorkoutChange = ChangeableLatestWorkout | UnchangeableLatestWorkout
+
+/** What both cases say of the workout. */
+interface LatestWorkout {
+  /** The id of the workout's `Procedure`: the history shows this under that workout. */
+  readonly procedureId: string
+  /** Why the last attempt at a change failed, shown above the actions or the reason; `null` or absent when none did. */
+  readonly error?: unknown
+}
+
+/** The latest workout, open to a correction or a removal. */
+interface ChangeableLatestWorkout extends LatestWorkout {
+  readonly kind: 'changeable'
+  /** The workout, with everything submitting it wrote. */
   readonly submittedWorkout: SubmittedWorkout.Type
-  /**
-   * What removing it writes (`SubmittedWorkout.remove`) on the record as
-   * shown, which the confirm describes, or why it can no longer be removed
-   * or corrected, as a sentence the lifter reads.
-   */
-  readonly removal: Either.Either<SubmittedWorkout.Removed, string>
+  /** What removing it writes (`SubmittedWorkout.remove`) on the record as shown, which the confirm describes. */
+  readonly removed: SubmittedWorkout.Removed
   /** Called on "Remove", before the lifter is asked: the moment to read the record afresh. */
   readonly startRemoval: () => void
   /** Called on "Correct", to open the workout's sets. */
@@ -25,8 +33,13 @@ interface LatestWorkoutChange {
   readonly removeWorkout: () => void
   /** The record is being read or written: both actions, and the confirm, are disabled until it settles. */
   readonly pending: boolean
-  /** Why the last removal failed, shown above the actions; `null` or absent when it didn't. */
-  readonly error?: unknown
 }
 
-export type { LatestWorkoutChange }
+/** The latest workout, which can no longer be corrected or removed. */
+interface UnchangeableLatestWorkout extends LatestWorkout {
+  readonly kind: 'unchangeable'
+  /** Why, as a sentence the lifter reads in place of the two actions. */
+  readonly whyNot: string
+}
+
+export type { ChangeableLatestWorkout, LatestWorkoutChange, UnchangeableLatestWorkout }

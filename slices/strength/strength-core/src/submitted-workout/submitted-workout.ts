@@ -94,6 +94,36 @@ const decisionOf = ({
   )
 
 /**
+ * How the latest completed workout no longer matches what it is read
+ * against:
+ *
+ * - `day-not-in-program`: the training plan definition has no day with the
+ *   workout's label (an edit relabelled or removed it).
+ * - `exercise-not-in-program`: an `ExerciseRequest` it carried out is for an
+ *   exercise the training plan definition no longer runs.
+ * - `exercise-request-not-in-record`: an `ExerciseRequest` it carried out is
+ *   not among those read.
+ */
+type Mismatch = 'day-not-in-program' | 'exercise-not-in-program' | 'exercise-request-not-in-record'
+
+/**
+ * {@link latest} found the latest completed workout but cannot read it back
+ * whole: the workout is on the record, and no longer matches the training
+ * plan definition or the `ExerciseRequest`s it is read against.
+ */
+class LatestWorkoutNotReadWhole extends Data.TaggedError('LatestWorkoutNotReadWhole')<{
+  /** The latest completed workout, as the record holds it. */
+  readonly workoutProcedure: WorkoutProcedure.Type
+  readonly mismatch: Mismatch
+}> {
+  // Data.TaggedError leaves `.message` empty by default; name the workout so
+  // a logged or thrown refusal says what was wrong.
+  override get message(): string {
+    return `the workout ${JSON.stringify(this.workoutProcedure.id)} cannot be read back with what submitting it wrote (${this.mismatch})`
+  }
+}
+
+/**
  * The lifter's latest completed workout under `trainingPlanDefinition`
  * (`WorkoutProcedure.latestCompleted`), with what submitting it wrote.
  *
@@ -101,11 +131,11 @@ const decisionOf = ({
  *   `ExerciseRequest`s **in every live status** (the workout history read,
  *   not the training record, which holds only active ones); and the lifter's
  *   workouts and sets, in any order
- * @returns The submitted workout; `None` when no workout is completed under
- *   the training plan definition, or when the latest one cannot be read
- *   whole: the training plan definition has no day with its label, or an
- *   `ExerciseRequest` it carried out is not in the record or is for an
- *   exercise the training plan definition does not run
+ * @returns The submitted workout, `None` when no workout is completed under
+ *   the training plan definition; or {@link LatestWorkoutNotReadWhole} when
+ *   there is one and it cannot be read whole, saying how it no longer
+ *   matches (the first {@link Mismatch} found: its day, then each
+ *   `ExerciseRequest` in the workout's order)
  *
  * @remarks
  * It reads what is there and judges nothing: whether the workout can still
@@ -116,13 +146,15 @@ const latest = (record: {
   readonly exerciseRequests: readonly ExerciseRequest.Type[]
   readonly workoutProcedures: readonly WorkoutProcedure.Type[]
   readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
-}): Option.Option<SubmittedWorkout> => {
+}): Either.Either<Option.Option<SubmittedWorkout>, LatestWorkoutNotReadWhole> => {
   const { trainingPlanDefinition, exerciseRequests } = record
   const workoutProcedures = record.workoutProcedures.filter(
     (workoutProcedure) =>
       WorkoutProcedure.trainingPlanDefinitionUrlOf(workoutProcedure) === trainingPlanDefinition.url
   )
-  return Option.flatMap(WorkoutProcedure.latestCompleted(workoutProcedures), (workoutProcedure) => {
+  const readBack = (
+    workoutProcedure: WorkoutProcedure.Type
+  ): Either.Either<SubmittedWorkout, Mismatch> => {
     const otherWorkoutProcedures = workoutProcedures.filter(({ id }) => id !== workoutProcedure.id)
     const exerciseSetObservationsOfWorkout = record.exerciseSetObservations.filter(
       (exerciseSetObservation) =>
@@ -130,16 +162,19 @@ const latest = (record: {
     )
     const submittedWorkoutExerciseOf = (
       serviceRequestId: string
-    ): Option.Option<SubmittedWorkoutExercise> =>
-      Option.gen(function* () {
-        const exerciseRequest = yield* Arr.findFirst(
-          exerciseRequests,
-          ({ id }) => id === serviceRequestId
+    ): Either.Either<SubmittedWorkoutExercise, Mismatch> =>
+      Either.gen(function* () {
+        const exerciseRequest = yield* Either.fromOption(
+          Arr.findFirst(exerciseRequests, ({ id }) => id === serviceRequestId),
+          (): Mismatch => 'exercise-request-not-in-record'
         )
-        const trainingPlanDefinitionExercise = yield* TrainingPlanDefinition.exerciseOf({
-          trainingPlanDefinition,
-          exerciseId: ExerciseConcept.idOf(ExerciseRequest.exerciseOf(exerciseRequest)),
-        })
+        const trainingPlanDefinitionExercise = yield* Either.fromOption(
+          TrainingPlanDefinition.exerciseOf({
+            trainingPlanDefinition,
+            exerciseId: ExerciseConcept.idOf(ExerciseRequest.exerciseOf(exerciseRequest)),
+          }),
+          (): Mismatch => 'exercise-not-in-program'
+        )
         return {
           trainingPlanDefinitionExercise,
           exerciseRequest,
@@ -159,25 +194,35 @@ const latest = (record: {
           ),
         }
       })
-    return Option.all({
-      trainingPlanDefinitionDay: Arr.findFirst(
-        TrainingPlanDefinition.daysOf(trainingPlanDefinition),
-        (trainingPlanDefinitionDay) =>
-          TrainingPlanDefinition.Day.labelOf(trainingPlanDefinitionDay) ===
-          WorkoutProcedure.dayLabelOf(workoutProcedure)
-      ),
-      submittedWorkoutExercises: Option.all(
+    return Either.gen(function* () {
+      const trainingPlanDefinitionDay = yield* Either.fromOption(
+        Arr.findFirst(
+          TrainingPlanDefinition.daysOf(trainingPlanDefinition),
+          (candidateDay) =>
+            TrainingPlanDefinition.Day.labelOf(candidateDay) ===
+            WorkoutProcedure.dayLabelOf(workoutProcedure)
+        ),
+        (): Mismatch => 'day-not-in-program'
+      )
+      const submittedWorkoutExercises = yield* Either.all(
         WorkoutProcedure.serviceRequestIdsOf(workoutProcedure).map(submittedWorkoutExerciseOf)
-      ),
-    }).pipe(
-      Option.map(({ trainingPlanDefinitionDay, submittedWorkoutExercises }): SubmittedWorkout => ({
+      )
+      return {
         trainingPlanDefinition,
         trainingPlanDefinitionDay,
         workoutProcedure,
         previousCompletedWorkoutProcedure: WorkoutProcedure.latestCompleted(otherWorkoutProcedures),
         submittedWorkoutExercises,
-      }))
-    )
+      }
+    })
+  }
+  return Option.match(WorkoutProcedure.latestCompleted(workoutProcedures), {
+    onNone: () => Either.right(Option.none()),
+    onSome: (workoutProcedure) =>
+      Either.mapBoth(readBack(workoutProcedure), {
+        onLeft: (mismatch) => new LatestWorkoutNotReadWhole({ workoutProcedure, mismatch }),
+        onRight: Option.some,
+      }),
   })
 }
 
@@ -578,7 +623,13 @@ const progressKeepingRecorded = (
  * workout's end as before.
  *
  * Correcting to the reps already recorded returns every resource as the
- * record holds it.
+ * record holds it, while `submittedWorkout.trainingPlanDefinition` still
+ * runs each exercise by the rule the workout was decided under. Every
+ * decision is made again by the rule as the training plan definition has it
+ * now, which keeps no history of its rules: after an edit in place of a
+ * rule (an increment of 5 made 10), correcting one lift also rewrites the
+ * next `ExerciseRequest` of every other lift the edit touches, at the load
+ * the rule now gives, though its sets and its decision are unchanged.
  */
 const correct = (correction: {
   readonly submittedWorkout: SubmittedWorkout
@@ -706,6 +757,7 @@ export {
   ExerciseChangedSinceSubmitted,
   exerciseIdOf,
   latest,
+  LatestWorkoutNotReadWhole,
   plannedWorkoutBefore,
   remove,
   removedResourcesOf,
@@ -716,6 +768,7 @@ export type {
   Corrected,
   ExerciseAndChange,
   IdToMint,
+  Mismatch,
   Removed,
   SubmittedWorkout as Type,
   SubmittedWorkoutExercise as Exercise,

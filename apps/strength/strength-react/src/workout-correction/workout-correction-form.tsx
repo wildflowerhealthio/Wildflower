@@ -1,7 +1,7 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import {
-  type ExerciseRequest,
+  ExerciseRequest,
   PlannedWorkout,
   SubmittedWorkout,
 } from '@wildflowerhealthio/strength-core'
@@ -11,7 +11,10 @@ import { useId, useState } from 'react'
 
 import type { EnteredSetReps } from '../planned-workout/entered-set-reps.ts'
 import { PlannedWorkoutExercise } from '../planned-workout/planned-workout-exercise.tsx'
-import { ExerciseRequestProgressList } from '../submitted-workout/exercise-request-progress-list.tsx'
+import {
+  ExerciseRequestProgressList,
+  type ProgressBefore,
+} from '../submitted-workout/exercise-request-progress-list.tsx'
 import { workoutTitleOf } from '../workout-title.ts'
 import {
   correctionEntryAfterRead,
@@ -20,6 +23,12 @@ import {
   setRepsAt,
 } from './correction-entry.ts'
 import styles from './workout-correction-form.module.css'
+
+/** What "Save" hands back: the reps entered, and the recorded reps they were entered over, each by exercise id. */
+interface CorrectionToSave {
+  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  readonly recordedSetRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+}
 
 interface WorkoutCorrectionFormProps {
   /** The latest workout, with everything submitting it wrote. */
@@ -34,11 +43,12 @@ interface WorkoutCorrectionFormProps {
     setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
   ) => Either.Either<SubmittedWorkout.Corrected, unknown>
   /**
-   * Called on "Save" with the reps entered, by exercise id, as `correct`
-   * takes them: the caller makes the correction again from the record as it
-   * then reads, rather than writing the one shown.
+   * Called on "Save" with the reps entered and the recorded reps they were
+   * entered over: the caller makes the correction again from the record as
+   * it then reads, rather than writing the one shown, and can tell whether
+   * that record still holds what the lifter saw.
    */
-  readonly saveCorrection: (setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId) => void
+  readonly saveCorrection: (correctionToSave: CorrectionToSave) => void
   /** Called on "Cancel": the workout stays as recorded. */
   readonly cancelCorrection: () => void
   /**
@@ -111,18 +121,31 @@ const WorkoutCorrectionForm = ({
       )
   )
   const corrected = correct(setRepsByExerciseId)
-  const decisionBefore = (serviceRequestId: string): Option.Option<ExerciseRequest.Decision> =>
+  const progressBefore = (serviceRequestId: string): Option.Option<ProgressBefore> =>
     pipe(
       Arr.findFirst(
         submittedWorkout.submittedWorkoutExercises,
         ({ exerciseRequest }) => exerciseRequest.id === serviceRequestId
       ),
-      Option.map(SubmittedWorkout.decisionOf)
+      Option.map((submittedWorkoutExercise) => ({
+        decision: SubmittedWorkout.decisionOf(submittedWorkoutExercise),
+        nextLoad: Option.map(
+          Arr.head(submittedWorkoutExercise.nextExerciseRequests),
+          ExerciseRequest.loadOf
+        ),
+      }))
     )
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    if (Either.isRight(corrected)) saveCorrection(setRepsByExerciseId)
+    if (Either.isRight(corrected)) {
+      saveCorrection({
+        setRepsByExerciseId,
+        recordedSetRepsByExerciseId: setRepsByExerciseIdOf(
+          correctionEntry.recordedSetRepsByExerciseId
+        ),
+      })
+    }
   }
 
   return (
@@ -196,7 +219,7 @@ const WorkoutCorrectionForm = ({
             <ExerciseRequestProgressList
               key="decisions"
               submitted={submitted}
-              decisionBefore={decisionBefore}
+              progressBefore={progressBefore}
             />
           )),
           Option.getOrNull
@@ -247,4 +270,4 @@ const WorkoutCorrectionForm = ({
 }
 
 export { WorkoutCorrectionForm }
-export type { WorkoutCorrectionFormProps }
+export type { CorrectionToSave, WorkoutCorrectionFormProps }

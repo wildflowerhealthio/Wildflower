@@ -46,6 +46,7 @@ export {
   type TrainingPlanDefinitionEditorProps,
 } from './training-plan-definition-editor/training-plan-definition-editor.tsx'
 export {
+  type CorrectionToSave,
   WorkoutCorrectionView,
   type WorkoutCorrectionViewProps,
 } from './workout-correction/workout-correction-view.tsx'

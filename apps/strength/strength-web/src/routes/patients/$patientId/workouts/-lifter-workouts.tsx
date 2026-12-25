@@ -1,20 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ErrorBanner, PartialBanner } from '@wildflowerhealthio/react-tundraish'
 import { ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
-import {
-  type PlannedWorkout,
-  type SubmittedWorkout,
-  type TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core'
+import type { PlannedWorkout, SubmittedWorkout } from '@wildflowerhealthio/strength-core'
 import {
   type LatestWorkoutChange,
   LiftProgressView,
   WorkoutCorrectionView,
   WorkoutHistoryView,
 } from '@wildflowerhealthio/strength-react'
-import type { WorkoutHistory } from '@wildflowerhealthio/strength-record'
+import type { TrainingRecord, WorkoutHistory } from '@wildflowerhealthio/strength-record'
 import { Either, Match, Option, pipe } from 'effect'
-import { type JSX, useState } from 'react'
+import { type JSX, useMemo, useState } from 'react'
 
 import { type LifterRecord, useLifterRecord } from '../-lifter-tab.tsx'
 import { now } from '../../../../clock.ts'
@@ -27,8 +23,10 @@ import {
   useStrengthWriting,
 } from '../../../../session/use-strength-write.ts'
 import {
+  type CorrectionShown,
   correctionOf,
   latestChangeableWorkoutOf,
+  latestProcedureIdOf,
   RecordNotReadBeforeChange,
   type RecordRead,
   removalOf,
@@ -40,8 +38,8 @@ import {
 } from './-workout-change.ts'
 
 /**
- * A correction of a workout, open on the page: the workout as it stood when
- * "Correct" was tapped, shown while no later read holds it as the latest;
+ * A correction of a workout, open on the page: the workout as the last read
+ * that held it as the latest found it, which is what the form shows;
  * the program it was the latest workout of; the `mintId` that names what
  * the correction adds, the same on every attempt; and whether a write of it
  * has gone unanswered, so that it may already be saved.
@@ -91,8 +89,8 @@ const useReadRecordAfresh = (session: StrengthSession): (() => Promise<RecordRea
 /** Props for {@link ChangeableWorkouts}. */
 interface ChangeableWorkoutsProps {
   readonly session: StrengthSession
-  /** The program the lifter follows, when they follow one: the latest workout under it is the one that can be changed. */
-  readonly trainingPlanDefinition: Option.Option<TrainingPlanDefinition.Type>
+  /** The lifter's training record: the latest workout under the program it names, when it names one, is the one that can be changed. */
+  readonly trainingRecord: TrainingRecord
   readonly workoutHistory: WorkoutHistory
 }
 
@@ -124,7 +122,11 @@ interface ChangeableWorkoutsProps {
  * place to say so: a correction's above its actions, or, when the record as
  * shown refuses it too, where its decisions would be; a removal's above the
  * latest workout's actions, or above the lists when none is offered, unless
- * the line in place of that workout's actions already says the same.
+ * the line in place of that workout's actions already says the same. A
+ * refusal that only answers a stale screen (the workout corrected, or the
+ * program edited, since it was shown) is always said above the actions: the
+ * read that met it has by then put the record on the page, and the same
+ * save is judged anew.
  *
  * A transaction lands whole or not at all, so an attempt after an answer
  * that never came meets either the workout as it was, and writes the change
@@ -136,7 +138,7 @@ interface ChangeableWorkoutsProps {
  */
 const ChangeableWorkouts = ({
   session,
-  trainingPlanDefinition,
+  trainingRecord,
   workoutHistory,
 }: ChangeableWorkoutsProps): JSX.Element => {
   const readRecordAfresh = useReadRecordAfresh(session)
@@ -163,56 +165,83 @@ const ChangeableWorkouts = ({
   /** The id of the `Procedure` of the workout whose removal was last attempted. */
   const [removalProcedureId, setRemovalProcedureId] = useState<Option.Option<string>>(Option.none())
   const [openCorrection, setOpenCorrection] = useState<Option.Option<OpenCorrection>>(Option.none())
-  const recordRead: RecordRead = { trainingPlanDefinition, workoutHistory }
-  const latestChangeableWorkout = latestChangeableWorkoutOf(recordRead)
-  const latestIfWhollyRead = Either.getOrElse(
-    latestChangeableWorkout,
-    (): Option.Option<SubmittedWorkout.Type> => Option.none()
+  // One value per read: an open correction keeps the workout it last read by identity.
+  const { current: currentTraining } = trainingRecord
+  const recordRead = useMemo(
+    (): RecordRead => ({
+      trainingPlanDefinition: Option.map(
+        currentTraining,
+        ({ trainingPlanDefinition }) => trainingPlanDefinition
+      ),
+      workoutHistory,
+    }),
+    [currentTraining, workoutHistory]
   )
+  const latestChangeableWorkout = useMemo(() => latestChangeableWorkoutOf(recordRead), [recordRead])
 
   if (Option.isSome(openCorrection)) {
     const { mintId, trainingPlanDefinitionUrl, mayAlreadyBeSaved } = openCorrection.value
     const procedureId = openCorrection.value.submittedWorkout.workoutProcedure.id
+    // The workout as this read holds it, while it is still the latest and
+    // read whole; else as the last read that did hold it left it. Kept, so
+    // the form is never handed an older version of the workout than it has
+    // shown: it takes any other version for a later read.
+    const submittedWorkout = pipe(
+      Either.getOrElse(latestChangeableWorkout, (): Option.Option<SubmittedWorkout.Type> =>
+        Option.none()
+      ),
+      Option.filter(({ workoutProcedure }) => workoutProcedure.id === procedureId),
+      Option.getOrElse(() => openCorrection.value.submittedWorkout)
+    )
+    if (submittedWorkout !== openCorrection.value.submittedWorkout)
+      setOpenCorrection(Option.some({ ...openCorrection.value, submittedWorkout }))
     const correctionOfReps = (
-      setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+      setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId,
+      shown: Option.Option<CorrectionShown>
     ): Extract<WorkoutChange, { readonly kind: 'correction' }> => ({
       kind: 'correction',
       procedureId,
       trainingPlanDefinitionUrl,
       setRepsByExerciseId,
       mintId,
+      shown,
     })
     return (
       <WorkoutCorrectionView
-        // The workout as the record holds it now, while it is still the latest.
-        submittedWorkout={pipe(
-          latestIfWhollyRead,
-          Option.filter(({ workoutProcedure }) => workoutProcedure.id === procedureId),
-          Option.getOrElse(() => openCorrection.value.submittedWorkout)
-        )}
+        submittedWorkout={submittedWorkout}
         correct={(setRepsByExerciseId) =>
           Either.mapLeft(
-            correctionOf(correctionOfReps(setRepsByExerciseId), recordRead),
+            correctionOf(correctionOfReps(setRepsByExerciseId, Option.none()), recordRead),
             (refusal) => new Error(sentenceOf(refusal, recordRead))
           )
         }
-        saveCorrection={(setRepsByExerciseId) => {
-          changeWrite.mutate(correctionOfReps(setRepsByExerciseId), {
-            onSuccess: () => {
-              setOpenCorrection(Option.none())
-            },
-            onError: (writeError) => {
-              setOpenCorrection(
-                Option.map((correction) => ({
-                  ...correction,
-                  mayAlreadyBeSaved:
-                    mayHaveBeenWritten(writeError) ||
-                    (writeError instanceof RecordNotReadBeforeChange &&
-                      correction.mayAlreadyBeSaved),
-                }))
-              )
-            },
-          })
+        saveCorrection={({ setRepsByExerciseId, recordedSetRepsByExerciseId }) => {
+          changeWrite.mutate(
+            correctionOfReps(
+              setRepsByExerciseId,
+              // What the lifter saw: these recorded sets, and decisions by this program's rules.
+              Option.some({
+                trainingPlanDefinition: submittedWorkout.trainingPlanDefinition,
+                recordedSetRepsByExerciseId,
+              })
+            ),
+            {
+              onSuccess: () => {
+                setOpenCorrection(Option.none())
+              },
+              onError: (writeError) => {
+                setOpenCorrection(
+                  Option.map((correction) => ({
+                    ...correction,
+                    mayAlreadyBeSaved:
+                      mayHaveBeenWritten(writeError) ||
+                      (writeError instanceof RecordNotReadBeforeChange &&
+                        correction.mayAlreadyBeSaved),
+                  }))
+                )
+              },
+            }
+          )
         }}
         cancelCorrection={() => {
           changeWrite.reset()
@@ -221,11 +250,19 @@ const ChangeableWorkouts = ({
         pending={writing}
         saving={changeWrite.isPending}
         setsFixed={mayAlreadyBeSaved && !writing}
-        // A refusal on the record just read shows, in the same words, where the decisions would.
-        error={changeWrite.error instanceof WorkoutChangeRefused ? null : changeWrite.error}
+        // A refusal that stands on the record just read shows, in the same
+        // words, where the decisions would.
+        error={
+          changeWrite.error instanceof WorkoutChangeRefused && changeWrite.error.standsOnRecord
+            ? null
+            : changeWrite.error
+        }
       />
     )
   }
+
+  /** The latest workout under the lifter's program, whether it can be changed or not, when the history shows one. */
+  const latestProcedureId = latestProcedureIdOf(latestChangeableWorkout)
 
   /** Why the last removal attempted failed; `null` when none was, it did not, or it has since landed. */
   const removalError =
@@ -233,65 +270,96 @@ const ChangeableWorkouts = ({
     // An answer that never came is about the workout it was sent for: once
     // that one is no longer the latest, the removal landed.
     (mayHaveBeenWritten(changeWrite.error) &&
-      !Option.exists(latestIfWhollyRead, ({ workoutProcedure }) =>
-        Option.contains(removalProcedureId, workoutProcedure.id)
+      !Option.exists(latestProcedureId, (procedureId) =>
+        Option.contains(removalProcedureId, procedureId)
       ))
       ? null
       : changeWrite.error
 
-  const latestWorkoutChangeOf = (submittedWorkout: SubmittedWorkout.Type): LatestWorkoutChange => {
-    const workoutShown: WorkoutShown = {
-      procedureId: submittedWorkout.workoutProcedure.id,
-      trainingPlanDefinitionUrl: submittedWorkout.trainingPlanDefinition.url,
-    }
-    const removal = Either.mapLeft(removalOf(workoutShown, recordRead), (refusal) =>
-      sentenceOf(refusal, recordRead)
-    )
-    return {
-      submittedWorkout,
-      removal,
-      startRemoval: () => {
-        recordRefresh.mutate()
-      },
-      startCorrection: () => {
-        changeWrite.reset()
-        setRemovalProcedureId(Option.none())
-        setOpenCorrection(
-          Option.some({
+  /**
+   * The latest workout as the history shows it: open to both changes, or
+   * with why it is open to neither.
+   */
+  const latestWorkoutAsShown: Option.Option<LatestWorkoutChange> = Either.match(
+    latestChangeableWorkout,
+    {
+      onLeft: (notRead): Option.Option<LatestWorkoutChange> =>
+        notRead._tag === 'LatestWorkoutNotReadWhole'
+          ? Option.some({
+              kind: 'unchangeable',
+              procedureId: notRead.workoutProcedure.id,
+              whyNot: sentenceOf(notRead, recordRead),
+            })
+          : Option.none(),
+      onRight: Option.map((submittedWorkout): LatestWorkoutChange => {
+        const workoutShown: WorkoutShown = {
+          procedureId: submittedWorkout.workoutProcedure.id,
+          trainingPlanDefinitionUrl: submittedWorkout.trainingPlanDefinition.url,
+        }
+        return Either.match(removalOf(workoutShown, recordRead), {
+          onLeft: (refusal): LatestWorkoutChange => ({
+            kind: 'unchangeable',
+            procedureId: workoutShown.procedureId,
+            whyNot: sentenceOf(refusal, recordRead),
+          }),
+          onRight: (removed): LatestWorkoutChange => ({
+            kind: 'changeable',
+            procedureId: workoutShown.procedureId,
             submittedWorkout,
-            trainingPlanDefinitionUrl: workoutShown.trainingPlanDefinitionUrl,
-            mintId: workoutCorrectionIdMinter(submittedWorkout),
-            mayAlreadyBeSaved: false,
-          })
-        )
-        recordRefresh.mutate()
-      },
-      removeWorkout: () => {
-        setRemovalProcedureId(Option.some(workoutShown.procedureId))
-        changeWrite.mutate(
-          { kind: 'removal', ...workoutShown },
-          {
-            onSuccess: () => {
-              setRemovalProcedureId(Option.none())
+            removed,
+            startRemoval: () => {
+              recordRefresh.mutate()
             },
-          }
-        )
-      },
-      pending: writing,
-      // The line in place of this workout's actions already says, in the same
-      // words, why its removal was refused.
+            startCorrection: () => {
+              changeWrite.reset()
+              setRemovalProcedureId(Option.none())
+              setOpenCorrection(
+                Option.some({
+                  submittedWorkout,
+                  trainingPlanDefinitionUrl: workoutShown.trainingPlanDefinitionUrl,
+                  mintId: workoutCorrectionIdMinter(submittedWorkout),
+                  mayAlreadyBeSaved: false,
+                })
+              )
+              recordRefresh.mutate()
+            },
+            removeWorkout: () => {
+              setRemovalProcedureId(Option.some(workoutShown.procedureId))
+              changeWrite.mutate(
+                { kind: 'removal', ...workoutShown },
+                {
+                  onSuccess: () => {
+                    setRemovalProcedureId(Option.none())
+                  },
+                }
+              )
+            },
+            pending: writing,
+          }),
+        })
+      }),
+    }
+  )
+  const latestWorkoutChange = Option.map(
+    latestWorkoutAsShown,
+    (latestWorkout): LatestWorkoutChange => ({
+      ...latestWorkout,
+      // The line in place of this workout's actions already says, in the
+      // same words, why its removal was refused.
       error:
         removalError instanceof WorkoutChangeRefused &&
-        Option.contains(removalProcedureId, workoutShown.procedureId) &&
-        Either.isLeft(removal)
+        removalError.standsOnRecord &&
+        latestWorkout.kind === 'unchangeable' &&
+        Option.contains(removalProcedureId, latestWorkout.procedureId)
           ? null
           : removalError,
-    }
-  }
+    })
+  )
 
   return (
     <>
       {Either.getLeft(latestChangeableWorkout).pipe(
+        Option.filter((notRead) => notRead._tag === 'HistoryNotWhollyRead'),
         Option.map((historyNotWhollyRead) => (
           <PartialBanner key="not-wholly-read">
             {sentenceOf(historyNotWhollyRead, recordRead)}
@@ -299,7 +367,7 @@ const ChangeableWorkouts = ({
         )),
         Option.getOrNull
       )}
-      {Option.isNone(latestIfWhollyRead) ? <ErrorBanner error={removalError} /> : null}
+      {Option.isNone(latestWorkoutChange) ? <ErrorBanner error={removalError} /> : null}
       <LiftProgressView
         workoutProcedures={workoutHistory.workoutProcedures}
         exerciseSetObservations={workoutHistory.exerciseSetObservations}
@@ -310,7 +378,7 @@ const ChangeableWorkouts = ({
         workoutProcedures={workoutHistory.workoutProcedures}
         exerciseSetObservations={workoutHistory.exerciseSetObservations}
         exerciseRequests={workoutHistory.exerciseRequests}
-        latestWorkoutChange={Option.map(latestIfWhollyRead, latestWorkoutChangeOf)}
+        latestWorkoutChange={latestWorkoutChange}
       />
     </>
   )
@@ -353,10 +421,7 @@ const LifterWorkouts = ({
           <ChangeableWorkouts
             key="workouts"
             session={session}
-            trainingPlanDefinition={Option.map(
-              trainingRecord.current,
-              ({ trainingPlanDefinition }) => trainingPlanDefinition
-            )}
+            trainingRecord={trainingRecord}
             workoutHistory={workoutHistory}
           />
         )),

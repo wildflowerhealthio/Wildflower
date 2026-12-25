@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 
 import {
+  type CorrectionToSave,
   WorkoutCorrectionForm,
   type WorkoutCorrectionFormProps,
 } from './workout-correction-form.tsx'
@@ -12,8 +13,10 @@ type WorkoutCorrectionViewProps = WorkoutCorrectionFormProps
  * The **workout correction**: the latest workout's sets, opened on the reps
  * recorded, with the set buttons and reps choices Today enters them with; what
  * each exercise's decision becomes with the reps as entered ("was Increase"
- * beside one that changes); and "Save", which hands `saveCorrection`
- * the reps entered.
+ * beside one that changes, "was → 50 lb" beside one whose next load alone
+ * does, as after an edit of its rule); and "Save", which hands
+ * `saveCorrection` the reps entered and the recorded reps they were entered
+ * over.
  *
  * @remarks
  * Every value comes from `strength-core`: the exercises, loads and "failure N
@@ -37,4 +40,4 @@ const WorkoutCorrectionView = (props: WorkoutCorrectionViewProps): JSX.Element =
 )
 
 export { WorkoutCorrectionView }
-export type { WorkoutCorrectionViewProps }
+export type { CorrectionToSave, WorkoutCorrectionViewProps }

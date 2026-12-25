@@ -26,8 +26,8 @@ interface WorkoutHistoryViewProps {
    */
   readonly exerciseRequests: readonly ExerciseRequest.Type[]
   /**
-   * The latest workout as one the lifter may correct or remove, offered
-   * under it; `None` or absent where the history only reads.
+   * The latest workout as one the lifter may correct or remove, or may no
+   * longer, shown under it; `None` or absent where the history only reads.
    */
   readonly latestWorkoutChange?: Option.Option<LatestWorkoutChange>
 }
@@ -48,8 +48,9 @@ interface WorkoutHistoryViewProps {
  * is never hidden for a missing `ServiceRequest` — but then has no badge.
  *
  * With a `latestWorkoutChange`, the workout it names has "Correct" and
- * "Remove" under its exercises ({@link LatestWorkoutActions}); no other
- * workout has either.
+ * "Remove" under its exercises, or the sentence that says why it can no
+ * longer be changed ({@link LatestWorkoutActions}); no other workout has
+ * either.
  */
 const WorkoutHistoryView = ({
   workoutProcedures,
@@ -86,12 +87,9 @@ const WorkoutHistoryView = ({
             />
             {pipe(
               latestWorkoutChange,
-              Option.filter(
-                ({ submittedWorkout }) =>
-                  submittedWorkout.workoutProcedure.id === workoutProcedure.id
-              ),
+              Option.filter(({ procedureId }) => procedureId === workoutProcedure.id),
               Option.map((latestWorkoutChangeHere) => (
-                <LatestWorkoutActions key="actions" {...latestWorkoutChangeHere} />
+                <LatestWorkoutActions key="actions" latestWorkoutChange={latestWorkoutChangeHere} />
               )),
               Option.getOrNull
             )}
