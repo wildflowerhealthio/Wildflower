@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import * as LiftSettings from './lift-settings.ts'
 import * as PhoneSettings from './phone-settings.ts'
+import type * as Session from './session.ts'
 
 const settingsArbitrary = Arbitrary.make(LiftSettings.Schema)
 const savedArbitrary = Arbitrary.make(LiftSettings.SavedSchema)
@@ -18,6 +19,37 @@ const SAVED: PhoneSettings.Saved = {
     [115, 75, 70, 55, 155],
   ],
   sessionId: '0123456789abcdef',
+}
+
+/** The session `saved` make; throws on a refusal. */
+const sessionOf = (saved: PhoneSettings.Saved): Session.Type => {
+  const session = PhoneSettings.toSession(saved, saved.sessionId)
+  if ('kind' in session) {
+    throw new Error(`Not a session: ${session.kind}`)
+  }
+  return session
+}
+
+/** What the phone keeps once the page has saved `saved`. */
+const keptAfterSaving = (saved: PhoneSettings.Saved): PhoneSettings.Kept => ({
+  lifterNames: saved.lifterNames,
+  weights: saved.weights,
+  session: sessionOf(saved),
+})
+
+/** A session a signed-in page sends: Ruth alone, from her record. */
+const SESSION_OF_RECORDS: Session.OfRecords = {
+  id: 'fedcba9876543210',
+  unit: 'kg',
+  barWeight: 20,
+  lifters: [{ name: 'Ruth', patientId: 'patient-ruth' }],
+  exercises: [
+    {
+      exerciseId: 'squat',
+      name: 'Squat',
+      planned: [{ load: 42.5, sets: 5, reps: 5, exerciseRequestId: 'request-squat' }],
+    },
+  ],
 }
 
 /** A value that is not a weight the settings accept. */
@@ -128,17 +160,85 @@ describe('decodeResponse', () => {
   })
 })
 
+describe('afterResponse', () => {
+  it('should keep the settings the page saves, and the session they make under the id it minted', () => {
+    fc.assert(
+      fc.property(savedArbitrary, (saved) => {
+        expect(
+          PhoneSettings.afterResponse(
+            PhoneSettings.NOTHING_SAVED,
+            responseFor(LiftSettings.toSavedJson(saved))
+          )
+        ).toEqual(keptAfterSaving(saved))
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('should keep a session made from records whole, beside the settings as they were', () => {
+    expect(
+      PhoneSettings.afterResponse(
+        keptAfterSaving(SAVED),
+        responseFor(PhoneSettings.toSessionResponse(SESSION_OF_RECORDS))
+      )
+    ).toStrictEqual({
+      lifterNames: SAVED.lifterNames,
+      weights: SAVED.weights,
+      session: SESSION_OF_RECORDS,
+    })
+  })
+
+  it.each([
+    ['a session that is not one', { session: { ...SESSION_OF_RECORDS, lifters: [] } }],
+    ['a session and nothing in it', { session: null }],
+    ['neither a session nor settings', { saved: true }],
+  ])('should throw on a response with %s', (_, response) => {
+    expect(() =>
+      PhoneSettings.afterResponse(
+        PhoneSettings.NOTHING_SAVED,
+        responseFor(JSON.stringify(response))
+      )
+    ).toThrow()
+  })
+})
+
 describe('decodeStored', () => {
   it('should decode what a save stored', () => {
     fc.assert(
       fc.property(savedArbitrary, (saved) => {
         const stored = PhoneSettings.toStored(
-          PhoneSettings.decodeResponse(responseFor(LiftSettings.toSavedJson(saved)))
+          PhoneSettings.afterResponse(
+            PhoneSettings.NOTHING_SAVED,
+            responseFor(LiftSettings.toSavedJson(saved))
+          )
         )
-        expect(PhoneSettings.decodeStored(stored)).toEqual(saved)
+        expect(PhoneSettings.decodeStored(stored)).toEqual(keptAfterSaving(saved))
       }),
       { numRuns: numRunsFor({ base: 100 }) }
     )
+  })
+
+  it('should decode a session made from records with the ids it was stored with', () => {
+    const kept: PhoneSettings.Kept = { ...PhoneSettings.DEFAULT, session: SESSION_OF_RECORDS }
+
+    expect(PhoneSettings.decodeStored(PhoneSettings.toStored(kept))).toStrictEqual(kept)
+  })
+
+  // What the build before sessions were kept whole stored: the settings and
+  // the id of the session they make.
+  it('should make the session again from settings stored with its id alone', () => {
+    fc.assert(
+      fc.property(savedArbitrary, (saved) => {
+        expect(PhoneSettings.decodeStored(JSON.stringify(saved))).toEqual(keptAfterSaving(saved))
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+
+  it('should decode settings stored with no session id as having no session', () => {
+    expect(
+      PhoneSettings.decodeStored(JSON.stringify({ ...PhoneSettings.DEFAULT, sessionId: null }))
+    ).toEqual(PhoneSettings.NOTHING_SAVED)
   })
 
   it('should decode nothing saved as it was stored', () => {
@@ -152,7 +252,7 @@ describe('decodeStored', () => {
     expect(PhoneSettings.decodeStored(JSON.stringify({ weights: SAVED.weights }))).toEqual({
       lifterNames: PhoneSettings.DEFAULT.lifterNames,
       weights: SAVED.weights,
-      sessionId: null,
+      session: null,
     })
   })
 
@@ -165,6 +265,10 @@ describe('decodeStored', () => {
     ['a weight over 999', JSON.stringify({ weights: [[1000, 2, 3, 4, 5], SAVED.weights[1]] })],
     ['an empty name', JSON.stringify({ ...SAVED, lifterNames: ['', 'Chloe'] })],
     ['a session id of another shape', JSON.stringify({ ...SAVED, sessionId: 7 })],
+    [
+      'a session that is not one',
+      JSON.stringify({ ...PhoneSettings.DEFAULT, session: { ...SESSION_OF_RECORDS, unit: 'st' } }),
+    ],
   ])('should read %s as not decodable, and not throw', (_, stored) => {
     expect(PhoneSettings.decodeStored(stored)).toBeNull()
   })

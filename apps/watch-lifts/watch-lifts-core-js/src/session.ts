@@ -8,7 +8,10 @@
  * nothing and uses no ES2015 library call.
  *
  * The watch never sees an id but the session's: it names lifters and
- * exercises by their index here.
+ * exercises by their index here. A session made from the lifters' records
+ * ({@link SessionOfRecords}) is the same session with, on the phone only,
+ * whose record each workout is written to and which `ExerciseRequest` each
+ * planned exercise was read from.
  *
  * @packageDocumentation
  */
@@ -45,28 +48,52 @@ interface PlannedExercise {
   readonly reps: number
 }
 
+/** A lifter whose workout is written to their record. */
+interface LifterOfRecord extends Lifter {
+  /** The id of the lifter's Patient; stays on the phone. */
+  readonly patientId: string
+}
+
+/** A planned exercise read from a lifter's record. */
+interface PlannedExerciseOfRecord extends PlannedExercise {
+  /** The id of the `ExerciseRequest` it was read from, which the sets are performed against; stays on the phone. */
+  readonly exerciseRequestId: string
+}
+
 /** One exercise of the session. */
-interface SessionExercise {
+interface SessionExercise<P extends PlannedExercise = PlannedExercise> {
   /** Which exercise it is, to whoever made the session; stays on the phone. */
   readonly exerciseId: string
   /** The name the watch shows. */
   readonly name: string
   /** What each lifter is asked for, one per {@link Session.lifters} entry in its order; `null` where the lifter's planned workout lacks the exercise. */
-  readonly planned: ReadonlyArray<PlannedExercise | null>
+  readonly planned: ReadonlyArray<P | null>
 }
 
-/** The session PebbleKit JS sends the watch. */
-interface Session {
+/**
+ * The session PebbleKit JS sends the watch.
+ *
+ * @typeParam L - What is known of each lifter: the name alone, or their record too
+ * @typeParam P - What is known of each planned exercise, likewise
+ */
+interface Session<L extends Lifter = Lifter, P extends PlannedExercise = PlannedExercise> {
   /** Minted by the settings page for each session it makes ({@link idOfBytes}): 16 lowercase hex digits, the watch's {@link ID_BYTES} id bytes. */
   readonly id: string
   readonly unit: LoadUnit
   /** The weight of the empty bar, in {@link unit}. */
   readonly barWeight: number
   /** One or two; the first goes first at every exercise. */
-  readonly lifters: ReadonlyArray<Lifter>
+  readonly lifters: ReadonlyArray<L>
   /** One to {@link MAX_EXERCISES}, in the order performed. */
-  readonly exercises: ReadonlyArray<SessionExercise>
+  readonly exercises: ReadonlyArray<SessionExercise<P>>
 }
+
+/**
+ * A session made from the lifters' records: every lifter with their Patient
+ * and every planned exercise with its `ExerciseRequest`, which writing the
+ * finished workouts back needs. The watch is sent it as any other session.
+ */
+type SessionOfRecords = Session<LifterOfRecord, PlannedExerciseOfRecord>
 
 /** A load with its own unit: what {@link make} takes, so no caller has to check the units agree. */
 interface LoadWithUnit {
@@ -83,10 +110,26 @@ interface ExerciseOfPlannedWorkout {
   readonly reps: number
 }
 
+/** One exercise of a planned workout read from a lifter's record. */
+interface ExerciseOfPlannedWorkoutOfRecord extends ExerciseOfPlannedWorkout {
+  /** `PlannedExerciseOfRecord.exerciseRequestId`. */
+  readonly exerciseRequestId: string
+}
+
 /** One lifter and the exercises of their planned workout, in its order. */
-interface LifterAndPlannedExercises {
-  readonly lifter: Lifter
-  readonly plannedExercises: ReadonlyArray<ExerciseOfPlannedWorkout>
+interface LifterAndPlannedExercises<
+  L extends Lifter = Lifter,
+  E extends ExerciseOfPlannedWorkout = ExerciseOfPlannedWorkout,
+> {
+  readonly lifter: L
+  readonly plannedExercises: ReadonlyArray<E>
+}
+
+/** What {@link make} and {@link makeOfRecords} take. */
+interface MakeInputs<L extends Lifter, E extends ExerciseOfPlannedWorkout> {
+  readonly id: string
+  readonly barWeight: LoadWithUnit
+  readonly lifters: ReadonlyArray<LifterAndPlannedExercises<L, E>>
 }
 
 /** One lifter's load at one exercise, as a refusal names it. */
@@ -129,10 +172,10 @@ const isInHalves = (load: number): boolean => (load * 2) % 1 === 0
 const isUpToMaxLoad = (load: number): boolean => load >= 0 && load <= MAX_LOAD
 
 /** The exercise with `exerciseId` among `plannedExercises`, or `null`. */
-const plannedExerciseWithId = (
-  plannedExercises: ReadonlyArray<ExerciseOfPlannedWorkout>,
+const plannedExerciseWithId = <E extends ExerciseOfPlannedWorkout>(
+  plannedExercises: ReadonlyArray<E>,
   exerciseId: string
-): ExerciseOfPlannedWorkout | null => {
+): E | null => {
   const withId = plannedExercises.filter(
     (plannedExercise) => plannedExercise.exerciseId === exerciseId
   )
@@ -187,17 +230,14 @@ const lifterExercisesPastACap = (
 }
 
 /**
- * The session of these lifters: one list of exercises, the first lifter's in
- * their order, then any only the second has, so no caller lines two lists up
- * by position. Its unit is the one the bar and every load share.
- *
- * @returns The session, or why these planned workouts are not one
+ * The session of these lifters, each planned exercise as `plannedExerciseOf`
+ * gives it: what {@link make} and {@link makeOfRecords} share, the checks and
+ * the one list of exercises.
  */
-const make = (inputs: {
-  readonly id: string
-  readonly barWeight: LoadWithUnit
-  readonly lifters: ReadonlyArray<LifterAndPlannedExercises>
-}): Session | NotOneSession => {
+const makeWith = <L extends Lifter, E extends ExerciseOfPlannedWorkout, P extends PlannedExercise>(
+  inputs: MakeInputs<L, E>,
+  plannedExerciseOf: (exerciseOfPlannedWorkout: E) => P
+): Session<L, P> | NotOneSession => {
   const { id, barWeight, lifters } = inputs
   if (lifters.length < 1 || lifters.length > MAX_LIFTERS) {
     return { kind: 'NoLifterOrTooMany', lifterCount: lifters.length }
@@ -239,17 +279,36 @@ const make = (inputs: {
       name,
       planned: lifters.map(({ plannedExercises }) => {
         const plannedExercise = plannedExerciseWithId(plannedExercises, exerciseId)
-        return plannedExercise === null
-          ? null
-          : {
-              load: plannedExercise.load.value,
-              sets: plannedExercise.sets,
-              reps: plannedExercise.reps,
-            }
+        return plannedExercise === null ? null : plannedExerciseOf(plannedExercise)
       }),
     })),
   }
 }
+
+/**
+ * The session of these lifters: one list of exercises, the first lifter's in
+ * their order, then any only the second has, so no caller lines two lists up
+ * by position. Its unit is the one the bar and every load share.
+ *
+ * @returns The session, or why these planned workouts are not one
+ */
+const make = (inputs: MakeInputs<Lifter, ExerciseOfPlannedWorkout>): Session | NotOneSession =>
+  makeWith(inputs, ({ load, sets, reps }) => ({ load: load.value, sets, reps }))
+
+/**
+ * {@link make} for lifters and planned workouts read from their records: the
+ * same session, by the same checks, keeping each lifter's Patient and each
+ * planned exercise's `ExerciseRequest`.
+ */
+const makeOfRecords = (
+  inputs: MakeInputs<LifterOfRecord, ExerciseOfPlannedWorkoutOfRecord>
+): SessionOfRecords | NotOneSession =>
+  makeWith(inputs, ({ load, sets, reps, exerciseRequestId }) => ({
+    load: load.value,
+    sets,
+    reps,
+    exerciseRequestId,
+  }))
 
 const HEX_DIGITS = '0123456789abcdef'
 
@@ -399,13 +458,157 @@ const toWatchMessage = (session: Session): WatchMessage => {
   return { Session: bytes }
 }
 
+/** `value` checked as a JSON object; throws otherwise. */
+const decodeObject = (value: unknown, what: string): object => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error(`${what} must be a JSON object`)
+  }
+  return value
+}
+
+/** `value` checked as text that is not empty; throws otherwise. */
+const decodeId = (value: unknown, what: string): string => {
+  if (typeof value !== 'string' || value === '') {
+    throw new Error(`${what} must be text, not empty`)
+  }
+  return value
+}
+
+/** `value` checked as a load the wire carries; throws otherwise. */
+const decodeLoad = (value: unknown, what: string): number => {
+  if (typeof value !== 'number' || !isInHalves(value) || !isUpToMaxLoad(value)) {
+    throw new Error(`${what} must be a multiple of 0.5 from 0 to ${MAX_LOAD}`)
+  }
+  return value
+}
+
+/** `value` checked as a whole number from 1 to `max`; throws otherwise. */
+const decodeCount = (value: unknown, max: number, what: string): number => {
+  if (typeof value !== 'number' || !isWholeBetween(value, 1, max)) {
+    throw new Error(`${what} must be a whole number from 1 to ${max}`)
+  }
+  return value
+}
+
+/** `value` checked as a list of `min` to `max` items; throws otherwise. */
+const decodeList = (
+  value: unknown,
+  min: number,
+  max: number,
+  what: string
+): ReadonlyArray<unknown> => {
+  if (!Array.isArray(value) || value.length < min || value.length > max) {
+    throw new Error(`${what} must hold ${min} to ${max} items`)
+  }
+  return value
+}
+
+/** `value` checked as a lifter, of record when it names a Patient; throws otherwise. */
+const decodeLifter = (value: unknown, what: string): Lifter | LifterOfRecord => {
+  const fields = decodeObject(value, what)
+  const name: unknown = 'name' in fields ? fields.name : undefined
+  if (typeof name !== 'string') {
+    throw new Error(`${what}.name must be text`)
+  }
+  return 'patientId' in fields
+    ? { name, patientId: decodeId(fields.patientId, `${what}.patientId`) }
+    : { name }
+}
+
+/** `value` checked as what one lifter is asked for at an exercise, of record when it names an `ExerciseRequest`; throws otherwise. */
+const decodePlanned = (
+  value: unknown,
+  what: string
+): PlannedExercise | PlannedExerciseOfRecord | null => {
+  if (value === null) {
+    return null
+  }
+  const fields = decodeObject(value, what)
+  const planned = {
+    load: decodeLoad('load' in fields ? fields.load : undefined, `${what}.load`),
+    sets: decodeCount('sets' in fields ? fields.sets : undefined, MAX_SETS, `${what}.sets`),
+    reps: decodeCount('reps' in fields ? fields.reps : undefined, MAX_REPS, `${what}.reps`),
+  }
+  return 'exerciseRequestId' in fields
+    ? {
+        load: planned.load,
+        sets: planned.sets,
+        reps: planned.reps,
+        exerciseRequestId: decodeId(fields.exerciseRequestId, `${what}.exerciseRequestId`),
+      }
+    : planned
+}
+
+/** `value` checked as one exercise of a session of `lifterCount` lifters; throws otherwise. */
+const decodeExercise = (value: unknown, lifterCount: number, what: string): SessionExercise => {
+  const fields = decodeObject(value, what)
+  const name: unknown = 'name' in fields ? fields.name : undefined
+  if (typeof name !== 'string') {
+    throw new Error(`${what}.name must be text`)
+  }
+  return {
+    exerciseId: decodeId(
+      'exerciseId' in fields ? fields.exerciseId : undefined,
+      `${what}.exerciseId`
+    ),
+    name,
+    planned: decodeList(
+      'planned' in fields ? fields.planned : undefined,
+      lifterCount,
+      lifterCount,
+      `${what}.planned`
+    ).map((planned, lifterIndex) => decodePlanned(planned, `${what}.planned[${lifterIndex}]`)),
+  }
+}
+
+/**
+ * `value`, a session as JSON gives it back, checked as one
+ * {@link toWatchMessage} can write: what {@link make} and
+ * {@link makeOfRecords} return and no more. A lifter's Patient and a planned
+ * exercise's `ExerciseRequest` are kept where the session names them. Throws
+ * when it is not a session.
+ */
+const decode = (value: unknown): Session => {
+  const fields = decodeObject(value, 'A session')
+  const id: unknown = 'id' in fields ? fields.id : undefined
+  if (!isId(id)) {
+    throw new Error(`A session's id must be ${2 * ID_BYTES} hex digits`)
+  }
+  const unit: unknown = 'unit' in fields ? fields.unit : undefined
+  if (unit !== '[lb_av]' && unit !== 'kg') {
+    throw new Error("A session's unit must be [lb_av] or kg")
+  }
+  const lifters = decodeList(
+    'lifters' in fields ? fields.lifters : undefined,
+    1,
+    MAX_LIFTERS,
+    "A session's lifters"
+  ).map((lifter, lifterIndex) => decodeLifter(lifter, `lifters[${lifterIndex}]`))
+  return {
+    id,
+    unit,
+    barWeight: decodeLoad('barWeight' in fields ? fields.barWeight : undefined, 'barWeight'),
+    lifters,
+    exercises: decodeList(
+      'exercises' in fields ? fields.exercises : undefined,
+      1,
+      MAX_EXERCISES,
+      "A session's exercises"
+    ).map((exercise, exerciseIndex) =>
+      decodeExercise(exercise, lifters.length, `exercises[${exerciseIndex}]`)
+    ),
+  }
+}
+
 export {
+  decode,
   EXERCISE_NAME_BYTES,
   ID_BYTES,
   idOfBytes,
   isId,
   LIFTER_NAME_BYTES,
   make,
+  makeOfRecords,
   MAX_EXERCISES,
   MAX_LIFTERS,
   MAX_LOAD,
@@ -417,15 +620,19 @@ export {
 }
 export type {
   ExerciseOfPlannedWorkout,
+  ExerciseOfPlannedWorkoutOfRecord,
   Lifter,
   LifterAndPlannedExercises,
   LifterAtExercise,
   LifterLoad,
+  LifterOfRecord,
   LoadUnit,
   LoadWithUnit,
   NotOneSession,
   PlannedExercise,
+  PlannedExerciseOfRecord,
   Session as Type,
+  SessionOfRecords as OfRecords,
   SessionExercise as Exercise,
   WatchMessage,
 }

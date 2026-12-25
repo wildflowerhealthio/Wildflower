@@ -164,6 +164,186 @@ describe('make', () => {
   })
 })
 
+describe('makeOfRecords', () => {
+  const ofRecord = (
+    exerciseOfPlannedWorkout: Session.ExerciseOfPlannedWorkout,
+    exerciseRequestId: string
+  ): Session.ExerciseOfPlannedWorkoutOfRecord => ({
+    ...exerciseOfPlannedWorkout,
+    exerciseRequestId,
+  })
+
+  it("should keep each lifter's Patient and each planned exercise's request, in the session make makes", () => {
+    // Arrange
+    const ruth = [ofRecord(fiveByFive('squat', kilograms(60)), 'request-1')]
+    const chloe = [
+      ofRecord(fiveByFive('row', kilograms(40)), 'request-2'),
+      ofRecord(fiveByFive('squat', kilograms(62.5)), 'request-3'),
+    ]
+
+    // Act
+    const session = Session.makeOfRecords({
+      id: ID,
+      barWeight: kilograms(20),
+      lifters: [
+        { lifter: { name: 'Ruth', patientId: 'patient-1' }, plannedExercises: ruth },
+        { lifter: { name: 'Chloe', patientId: 'patient-2' }, plannedExercises: chloe },
+      ],
+    })
+
+    // Assert
+    expect(session).toStrictEqual({
+      id: ID,
+      unit: 'kg',
+      barWeight: 20,
+      lifters: [
+        { name: 'Ruth', patientId: 'patient-1' },
+        { name: 'Chloe', patientId: 'patient-2' },
+      ],
+      exercises: [
+        {
+          exerciseId: 'squat',
+          name: 'squat',
+          planned: [
+            { load: 60, sets: 5, reps: 5, exerciseRequestId: 'request-1' },
+            { load: 62.5, sets: 5, reps: 5, exerciseRequestId: 'request-3' },
+          ],
+        },
+        {
+          exerciseId: 'row',
+          name: 'row',
+          planned: [null, { load: 40, sets: 5, reps: 5, exerciseRequestId: 'request-2' }],
+        },
+      ],
+    })
+  })
+
+  it('should refuse what make refuses', () => {
+    expect(
+      Session.makeOfRecords({
+        id: ID,
+        barWeight: pounds(45),
+        lifters: [
+          {
+            lifter: { name: 'Ruth', patientId: 'patient-1' },
+            plannedExercises: [ofRecord(fiveByFive('squat', kilograms(61.25)), 'request-1')],
+          },
+        ],
+      })
+    ).toEqual({
+      kind: 'MixedUnits',
+      barUnit: '[lb_av]',
+      loads: [{ lifterName: 'Ruth', exerciseId: 'squat', load: kilograms(61.25) }],
+    })
+  })
+})
+
+describe('decode', () => {
+  const SESSION: Session.OfRecords = {
+    id: ID,
+    unit: 'kg',
+    barWeight: 20,
+    lifters: [
+      { name: 'Ruth', patientId: 'patient-1' },
+      { name: 'Zoë', patientId: 'patient-2' },
+    ],
+    exercises: [
+      {
+        exerciseId: 'squat',
+        name: 'Squat',
+        planned: [
+          { load: 42.5, sets: 5, reps: 5, exerciseRequestId: 'request-1' },
+          { load: 150, sets: 3, reps: 8, exerciseRequestId: 'request-2' },
+        ],
+      },
+      {
+        exerciseId: 'deadlift',
+        name: 'Deadlift',
+        planned: [null, { load: 60, sets: 1, reps: 5, exerciseRequestId: 'request-3' }],
+      },
+    ],
+  }
+
+  /** `value` as JSON gives it back. */
+  const throughJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
+
+  it('should read back a session made from records, ids and all', () => {
+    expect(Session.decode(throughJson(SESSION))).toStrictEqual(SESSION)
+  })
+
+  it('should read back a session that names no record', () => {
+    const typed: Session.Type = {
+      ...SESSION,
+      lifters: [{ name: 'Ruth' }, { name: 'Zoë' }],
+      exercises: [
+        { exerciseId: 'squat', name: 'Squat', planned: [{ load: 60, sets: 5, reps: 5 }, null] },
+      ],
+    }
+
+    expect(Session.decode(throughJson(typed))).toStrictEqual(typed)
+  })
+
+  it('should drop fields a session does not carry', () => {
+    expect(Session.decode(throughJson({ ...SESSION, dayLabel: 'A' }))).toStrictEqual(SESSION)
+  })
+
+  const [squat] = SESSION.exercises
+  const plannedAtSquat = (planned: unknown): object => ({
+    ...SESSION,
+    exercises: [{ ...squat, planned: [planned, null] }],
+  })
+
+  it.each([
+    ['text', 'session'],
+    ['an id that is not sixteen hex digits', { ...SESSION, id: 'today' }],
+    ['a unit the watch does not know', { ...SESSION, unit: 'st' }],
+    ['a bar not in halves', { ...SESSION, barWeight: 44.25 }],
+    ['no lifters', { ...SESSION, lifters: [] }],
+    ['three lifters', { ...SESSION, lifters: [...SESSION.lifters, { name: 'Ada' }] }],
+    [
+      'a lifter without a name',
+      { ...SESSION, lifters: [{ patientId: 'patient-1' }, { name: 'Zoë' }] },
+    ],
+    [
+      'a Patient id that is empty',
+      { ...SESSION, lifters: [{ name: 'Ruth', patientId: '' }, { name: 'Zoë' }] },
+    ],
+    ['no exercises', { ...SESSION, exercises: [] }],
+    [
+      'more exercises than the watch holds',
+      { ...SESSION, exercises: Array.from({ length: Session.MAX_EXERCISES + 1 }, () => squat) },
+    ],
+    [
+      'an exercise planned for one lifter of two',
+      { ...SESSION, exercises: [{ ...squat, planned: [null] }] },
+    ],
+    ['a load not in halves', plannedAtSquat({ load: 61.25, sets: 5, reps: 5 })],
+    ['a load over the heaviest', plannedAtSquat({ load: 1000, sets: 5, reps: 5 })],
+    ['no sets', plannedAtSquat({ load: 60, sets: 0, reps: 5 })],
+    ['more sets than the watch holds', plannedAtSquat({ load: 60, sets: 9, reps: 5 })],
+    ['reps that are not a whole number', plannedAtSquat({ load: 60, sets: 5, reps: 2.5 })],
+    [
+      'a request id that is not text',
+      plannedAtSquat({ load: 60, sets: 5, reps: 5, exerciseRequestId: 7 }),
+    ],
+  ])('should refuse %s', (_, notASession) => {
+    expect(() => Session.decode(throughJson(notASession))).toThrow()
+  })
+
+  it('should never throw anything but an Error, whatever JSON it is given', () => {
+    fc.assert(
+      fc.property(fc.jsonValue(), (value) => {
+        try {
+          Session.decode(value)
+        } catch (error) {
+          expect(error).toBeInstanceOf(Error)
+        }
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+})
+
 describe('idOfBytes', () => {
   it('should write each byte as two lowercase hex digits', () => {
     expect(Session.idOfBytes([0x00, 0x0f, 0x10, 0xab, 0xff, 0x7e, 0x01, 0x80])).toBe(

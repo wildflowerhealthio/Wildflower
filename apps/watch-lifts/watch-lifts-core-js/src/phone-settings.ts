@@ -3,15 +3,23 @@ import { decodeWebviewResponse } from '@wildflowerhealthio/pebble-configuration/
 import * as Session from './session.ts'
 
 /**
- * The settings as the watchapp's PebbleKit JS holds them: the two lifters'
- * names and each one's weight at each exercise, decoded from the settings
- * page's `webviewclosed` response or from `localStorage`; the page's URL that
- * opens pre-filled with them; and the session they make for the watch.
+ * What the watchapp's PebbleKit JS holds: the settings, the two lifters'
+ * names and each one's weight at each exercise, and the session it last sent
+ * the watch, both decoded from the settings page's `webviewclosed` response
+ * or from `localStorage`; the page's URL that opens pre-filled with the
+ * settings; and the session the settings make for the watch.
  *
  * @remarks
- * A namespace module — consumers speak `PhoneSettings.decodeResponse`,
+ * A namespace module — consumers speak `PhoneSettings.afterResponse`,
  * `PhoneSettings.toStored`, `PhoneSettings.decodeStored`,
  * `PhoneSettings.configurationUrl`, `PhoneSettings.toSession`.
+ *
+ * The page hands back one of two things. Saved from its table of weights:
+ * the settings and a session id ({@link Saved}), and PebbleKit JS makes the
+ * session ({@link toSession}). Sent by a signed-in page: the session itself,
+ * made from the lifters' records ({@link toSessionResponse}), which PebbleKit
+ * JS could not make. Either way the session is kept whole
+ * ({@link Kept.session}) and sent the watch.
  *
  * {@link Settings} and {@link Saved} are the shapes the settings page's
  * `LiftSettings.toJson` and `LiftSettings.toSavedJson` write:
@@ -70,10 +78,15 @@ interface Saved extends Settings {
   readonly sessionId: string
 }
 
-/** What PebbleKit JS keeps in `localStorage`: the settings the page opens pre-filled with, and the session they make. */
+/** What PebbleKit JS keeps in `localStorage`: the settings the page opens pre-filled with, and the session it last sent. */
 interface Kept extends Settings {
-  /** The id of the session the settings make; `null` until the page has saved one. */
-  readonly sessionId: string | null
+  /**
+   * The session the page last saved or sent, which the watch is sent at
+   * every start; `null` until there is one. Made from the lifters' records,
+   * it holds their Patient and `ExerciseRequest` ids
+   * (`Session.OfRecords`), which never leave the phone.
+   */
+  readonly session: Session.Type | null
 }
 
 /** The settings before the page has saved any. */
@@ -89,7 +102,7 @@ const DEFAULT: Settings = {
 const NOTHING_SAVED: Kept = {
   lifterNames: DEFAULT.lifterNames,
   weights: DEFAULT.weights,
-  sessionId: null,
+  session: null,
 }
 
 /**
@@ -182,57 +195,12 @@ const decodeResponse = (response: string): Saved => {
   return { lifterNames, weights, sessionId }
 }
 
-/** The `localStorage` text keeping `kept`. */
-const toStored = (kept: Kept): string =>
-  JSON.stringify({
-    lifterNames: kept.lifterNames,
-    weights: kept.weights,
-    sessionId: kept.sessionId,
-  })
-
-/**
- * Decodes what {@link toStored} wrote, or what the build before lifters had
- * names wrote: weights alone, which keep the default names and have no
- * session. `null` for text that is neither: the caller falls back to
- * {@link NOTHING_SAVED} and overwrites it.
- *
- * @param stored - What `localStorage.getItem` returned for it, when not `null`
- */
-const decodeStored = (stored: string): Kept | null => {
-  try {
-    const fields = decodeObject(JSON.parse(stored))
-    const sessionId: unknown = 'sessionId' in fields ? fields.sessionId : null
-    if (sessionId !== null && !Session.isId(sessionId)) {
-      return null
-    }
-    return {
-      lifterNames:
-        'lifterNames' in fields ? decodeLifterNames(fields.lifterNames) : DEFAULT.lifterNames,
-      weights: decodeWeights('weights' in fields ? fields.weights : undefined),
-      sessionId,
-    }
-  } catch {
-    return null
-  }
-}
-
-/**
- * The settings page's URL, opened pre-filled with `settings`: `pageUrl` with
- * {@link PARAM} set to their JSON, URI-encoded.
- *
- * @param pageUrl - The page's address, without a query or fragment
- */
-const configurationUrl = (pageUrl: string, settings: Settings): string =>
-  `${pageUrl}?${PARAM}=${encodeURIComponent(
-    JSON.stringify({ lifterNames: settings.lifterNames, weights: settings.weights })
-  )}`
-
 /**
  * The session `settings` make under the id the page minted for it: both
  * lifters at every one of {@link EXERCISES}, at their weight in pounds on
  * {@link BAR_WEIGHT}. `Session.make` refuses none of what
  * {@link decodeResponse} and {@link decodeStored} accept; its refusal is
- * returned for the caller to log.
+ * returned all the same.
  */
 const toSession = (settings: Settings, sessionId: string): Session.Type | Session.NotOneSession =>
   Session.make({
@@ -250,7 +218,107 @@ const toSession = (settings: Settings, sessionId: string): Session.Type | Sessio
     })),
   })
 
+/**
+ * The response a signed-in page hands back to send `session`, made from the
+ * lifters' records: JSON with the session whole in its `session` field,
+ * which {@link afterResponse} reads.
+ */
+const toSessionResponse = (session: Session.OfRecords): string => JSON.stringify({ session })
+
+/**
+ * What the phone keeps once the page has handed `response` back, the
+ * `webviewclosed` response, URI-encoded (`pebble-configuration`'s
+ * `decodeWebviewResponse`):
+ *
+ * - {@link toSessionResponse}'s, from a signed-in page: the settings as they
+ *   were, and that session.
+ * - `LiftSettings.toSavedJson`'s, from the table of weights
+ *   ({@link decodeResponse}): those settings, and the session they make.
+ *
+ * Throws when the response is neither.
+ */
+const afterResponse = (kept: Kept, response: string): Kept => {
+  const fields = decodeObject(decodeWebviewResponse(response))
+  if ('session' in fields) {
+    return {
+      lifterNames: kept.lifterNames,
+      weights: kept.weights,
+      session: Session.decode(fields.session),
+    }
+  }
+  const saved = decodeResponse(response)
+  const session = toSession(saved, saved.sessionId)
+  if ('kind' in session) {
+    throw new Error(`The settings don't make a session: ${JSON.stringify(session)}`)
+  }
+  return { lifterNames: saved.lifterNames, weights: saved.weights, session }
+}
+
+/** The `localStorage` text keeping `kept`. */
+const toStored = (kept: Kept): string =>
+  JSON.stringify({
+    lifterNames: kept.lifterNames,
+    weights: kept.weights,
+    session: kept.session,
+  })
+
+/** The session `fields`, a stored record, hold for `settings`: `null` when it holds none. Throws on one that is not a session. */
+const decodeStoredSession = (fields: object, settings: Settings): Session.Type | null => {
+  if ('session' in fields) {
+    return fields.session === null ? null : Session.decode(fields.session)
+  }
+  // The build before sessions were kept whole kept the id of the one the settings make.
+  const sessionId: unknown = 'sessionId' in fields ? fields.sessionId : null
+  if (sessionId === null) {
+    return null
+  }
+  if (!Session.isId(sessionId)) {
+    throw new Error(`Stored field sessionId must be ${2 * Session.ID_BYTES} hex digits`)
+  }
+  const session = toSession(settings, sessionId)
+  return 'kind' in session ? null : session
+}
+
+/**
+ * Decodes what {@link toStored} wrote, or what an earlier build wrote: the
+ * settings with the id of the session they make, which is made again here;
+ * or, from before lifters had names, weights alone, which keep the default
+ * names and have no session. `null` for text that is none of these: the
+ * caller falls back to {@link NOTHING_SAVED} and overwrites it.
+ *
+ * @param stored - What `localStorage.getItem` returned for it, when not `null`
+ */
+const decodeStored = (stored: string): Kept | null => {
+  try {
+    const fields = decodeObject(JSON.parse(stored))
+    const settings: Settings = {
+      lifterNames:
+        'lifterNames' in fields ? decodeLifterNames(fields.lifterNames) : DEFAULT.lifterNames,
+      weights: decodeWeights('weights' in fields ? fields.weights : undefined),
+    }
+    return {
+      lifterNames: settings.lifterNames,
+      weights: settings.weights,
+      session: decodeStoredSession(fields, settings),
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The settings page's URL, opened pre-filled with `settings`: `pageUrl` with
+ * {@link PARAM} set to their JSON, URI-encoded.
+ *
+ * @param pageUrl - The page's address, without a query or fragment
+ */
+const configurationUrl = (pageUrl: string, settings: Settings): string =>
+  `${pageUrl}?${PARAM}=${encodeURIComponent(
+    JSON.stringify({ lifterNames: settings.lifterNames, weights: settings.weights })
+  )}`
+
 export {
+  afterResponse,
   BAR_WEIGHT,
   configurationUrl,
   decodeResponse,
@@ -262,6 +330,7 @@ export {
   NOTHING_SAVED,
   PARAM,
   toSession,
+  toSessionResponse,
   toStored,
 }
 export type { Kept, ProgramExercise, Saved, Settings }

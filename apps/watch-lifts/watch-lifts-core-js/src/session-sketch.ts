@@ -2,28 +2,14 @@ import type * as Session from './session.ts'
 
 /**
  * SKETCH (`apps/watch-lifts/docs/Watch Session Explanation.md`): declarations
- * only, exported from no entry yet. What `session.ts` gains once the page
- * signs in (#1904) and finished workouts come back (#1903), under the names
- * it will have there: `Session.decodeResponse`, `Session.Sent`,
- * `Session.rememberSent`, `Session.lastSent`, `Session.sentWithId`.
+ * only, exported from no entry yet. What `session.ts` gains once finished
+ * workouts come back (#1903), under the names it will have there:
+ * `Session.Sent`, `Session.rememberSent`, `Session.lastSent`,
+ * `Session.sentWithId`. Until then the phone keeps the one session it last
+ * sent (`PhoneSettings.Kept`).
  *
  * @packageDocumentation
  */
-
-/** What `Session.Lifter` gains with #1904. */
-interface LifterOfRecord extends Session.Lifter {
-  /** The id of the lifter's Patient, whose record the workout is written to. */
-  readonly patientId: string
-}
-
-/** What `Session.PlannedExercise` gains with #1904. */
-interface PlannedExerciseOfRecord extends Session.PlannedExercise {
-  /** The id of the `ExerciseRequest` it was read from, checked still active before writing. */
-  readonly exerciseRequestId: string
-}
-
-/** The page's `webviewclosed` response decoded; throws when it is not a session. */
-declare const decodeResponse: (response: string) => Session.Type
 
 /**
  * Every session the phone has sent the watch and may still get a workout
@@ -45,5 +31,5 @@ declare const sentWithId: (sent: Sent, sessionId: string) => Session.Type | null
 
 // `sent` is stored as part of `FinishedWorkout.PhoneKept`, one `localStorage` value.
 
-export { decodeResponse, lastSent, rememberSent, sentWithId }
-export type { LifterOfRecord, PlannedExerciseOfRecord, Sent }
+export { lastSent, rememberSent, sentWithId }
+export type { Sent }

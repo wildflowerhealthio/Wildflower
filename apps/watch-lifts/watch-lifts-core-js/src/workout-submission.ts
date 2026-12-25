@@ -24,7 +24,7 @@ type IdToMint =
 
 /** `PlannedWorkout.submit`'s inputs, less the planned workout the page makes afresh from the record. */
 interface WorkoutSubmission {
-  /** `Session.Lifter.patientId`: the `subject`, and whose record to read the planned workout from. */
+  /** `Session.LifterOfRecord.patientId`: the `subject`, and whose record to read the planned workout from. */
   readonly patientId: string
   /** The `ExerciseRequest` ids the workout was performed against, by exercise id: the page writes only if the planned workout it makes still has exactly these. */
   readonly exerciseRequestIdByExerciseId: Readonly<Record<string, string>>
