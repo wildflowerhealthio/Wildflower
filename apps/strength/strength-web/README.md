@@ -227,13 +227,14 @@ requests it issued become.
 ### Writes
 
 Every write is one `Bundle`, each resource `PUT` to an id the app minted
-(`src/ids/`). A submitted workout and a program start are a batch through
+(`src/ids/`). A program start and a change of weight are a batch through
 `persistBatchBundleOrFail`, which fails unless every entry was accepted. Once it settles, failed or not, the record is read
 again, and every screen's controls stay disabled until that lands
 (`src/session/use-strength-write.ts`).
 
-A batch's entries land independently, so a failed write may have partly
-landed. Its first attempt fixes what it writes from — the planned workout, the
+A batch's entries land independently, so a failed one may have partly landed;
+a transaction may have landed whole and lost its answer. Either way the first
+attempt fixes what it writes from — the planned workout, the
 reps of each set entered, the workout's start and end and its `mintId`; the
 starting loads of a start, the requests it keeps or revokes, its
 `mintServiceRequestId` and its `authoredOn`; or the exercise whose load
@@ -260,16 +261,16 @@ restarts the program as stored; and the request of a removed exercise whose
 revoke failed stays active, unshown, since no day runs it. Editing the
 program again and starting it puts each of these right.
 
-Correcting or removing the latest workout is the one write that is a
+Submitting a workout, and correcting or removing the latest one, is a
 `transaction` `Bundle` (`useStrengthTransactionWrite`, through
 `persistTransactionBundle`): the server applies every entry or none, so the
-record never holds a workout withdrawn with its loads still moved, or two
-active requests at one lift. It needs a server that accepts a FHIR
+record never holds a workout with some of its sets, one withdrawn with its
+loads still moved, or two active requests at one lift. It needs a server that accepts a FHIR
 transaction of `PUT` entries; one that refuses it writes nothing, and the
 page says so above the actions ("The server refused the change (…), so
-nothing was changed…"). When no readable answer came back, or only a
+nothing was saved…"). When no readable answer came back, or only a
 gateway's `502` or `504`, the server may have applied it, and the page says
-the workout may or may not have been changed (`TransactionNotAccepted`). The
+the workout may or may not have been saved (`TransactionNotAccepted`). The
 Wildflower server authorizes a transaction entry by entry, a `PUT` as an
 update of its resource type, so the scopes below cover it.
 
