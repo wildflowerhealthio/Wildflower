@@ -34,12 +34,7 @@ const SessionPage = ({ openedPage, chosenLifters, navigate }: PageServices): JSX
   const [{ returnTarget, waitingWorkouts }] = useState(() => openedPage.recall())
   return (
     <>
-      <header className={styles['session-page__header']}>
-        <h1 className="text-heading-3">WatchLifts</h1>
-        <p className={cn(styles['session-page__subtitle'], 'text-body-3')}>
-          Choose who is lifting, then send today&apos;s session to the watch.
-        </p>
-      </header>
+      <h1 className={cn(styles['session-page__heading'], 'text-heading-3')}>WatchLifts</h1>
 
       {Either.match(returnTarget, {
         // oxlint-disable-next-line react/no-unstable-nested-components

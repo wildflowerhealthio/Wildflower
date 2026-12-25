@@ -168,6 +168,14 @@ template rather than a special case.
     none when none is left — refusing a bar in another unit. Warm-ups are
     never written as `ExerciseSetObservation`s, which an attempt is judged
     on.
+  - `BarbellLift` — the two above for an exercise of a planned workout, on the
+    common bar and plates of its load's unit. `barLoadingOf` is `None` for an
+    exercise that is not a barbell lift: neither one of the lifts it knows by
+    exercise id nor under a rule whose `minimumLoad` is at least the bar.
+    `warmUpSetsOf` gives each set its `BarLoading` too, in steps the plates
+    make exactly, and only for the lifts it knows to warm up from the empty
+    bar: not the deadlift or the barbell row, which start from the floor, nor
+    an exercise a lifter named, whose start nothing on the record says.
   - `ExerciseParameter` (`Code`, the exercise parameter codes) and
     `StrengthFeature` (the `strength-training` feature `CODE`, its `concept`,
     and the `TOKEN` that searches for lifting resources).
@@ -187,7 +195,11 @@ template rather than a special case.
     reps entered when they are more), "More" to add the next five counts, up
     to 99, and "Not done", so a set is put right in two taps and one done for
     more reps than asked is entered as it was; one set's row is open at a
-    time. The next
+    time. Under the load are the plates for each side of the bar, in the words
+    WatchLifts' watch has for them ("45+5 a side", "2×45+25 a side, 1.25
+    short", "empty bar"), and "Warm-up", closed until opened, lists the warm-up
+    sets with their loads, reps and plates (`BarbellLift`): read, never
+    entered, counted or handed back. The next
     set to do — the first not done of the first exercise with one — has a
     heavier ring and is `aria-current="step"`. "Change
     weight" on an exercise opens an editor of its load in place, checked by
