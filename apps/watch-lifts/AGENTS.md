@@ -7,8 +7,9 @@ is [`watch-lifts-web`](./watch-lifts-web/AGENTS.md). The package beside them,
 `watch-lifts-core-js`, holds the session the watch is sent and the two ways
 the page makes one: from each chosen lifter's Strength record, once signed in,
 or from the lifters' names and weights typed into its table. The lifters enter
-their sets on the watch, alternating set by set; the rest between sets and
-handing the finished workouts to the phone are designed in
+their sets on the watch, alternating set by set, and the watch counts each
+one's rest and vibrates when it has been long enough; handing the finished
+workouts to the phone is designed in
 [Watch Session Explanation](./docs/Watch%20Session%20Explanation.md) and not
 built.
 
@@ -82,6 +83,10 @@ generic over the settings.
   advances one, and taking the latest entry back needs no bookkeeping.
   `workouts.c` and the words of the screens (`workouts-text.c`) stay free of
   `pebble.h`, and the host tests drive them.
+- **The rest is read from the sets too** (`rest.c`), and the one vibration is
+  scheduled from it afresh after every change to the workouts
+  (`rest-vibration.c`, which `state.c` calls): a timer while the app runs and
+  a wakeup for when it was left. Nothing stores a rest or starts one.
 - **Persist keys are never renumbered,** and every entry is persisted as it is
   made (`state.c`): the workouts change only through its `state_*` functions.
 - **`localStorage` outlives a build.** `PhoneSettings.decodeStored` returns
