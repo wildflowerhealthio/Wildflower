@@ -32,9 +32,11 @@
 /apps/synthetic-data/**/docs/
 /apps/synthetic-data/**/AGENTS.md
 
-# Strength, the lifting app.
+# Strength, the lifting app, and the packages of it that other apps build on.
 /apps/strength/**/src/
 /apps/strength/**/*.md
+/slices/strength/**/src/
+/slices/strength/**/*.md
 
 # The Pebble watchapps, WatchLifts and FHIR Sync for Pebble. Their tests, and the
 # C those drive, sit outside `src/`.
