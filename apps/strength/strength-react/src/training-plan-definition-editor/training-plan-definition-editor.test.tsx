@@ -5,7 +5,7 @@ import {
   StrongLifts5x5,
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
-import { someOrFail } from '@wildflowerhealthio/strength-core/test-helpers'
+import { made, someOrFail } from '@wildflowerhealthio/strength-core/test-helpers'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { TrainingPlanDefinitionEditor } from './training-plan-definition-editor.tsx'
@@ -20,7 +20,7 @@ describe('TrainingPlanDefinitionEditor', () => {
     const user = userEvent.setup()
     const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
     render(
-      <TrainingPlanDefinitionEditor initial={null} planDefinitionId="plan-1" onSave={onSave} />
+      <TrainingPlanDefinitionEditor current={null} newPlanDefinitionId="plan-1" onSave={onSave} />
     )
 
     // Act
@@ -35,8 +35,8 @@ describe('TrainingPlanDefinitionEditor', () => {
   it('should offer the StrongLifts seed only for a new training plan definition', () => {
     render(
       <TrainingPlanDefinitionEditor
-        initial={strongLifts}
-        planDefinitionId="plan-1"
+        current={strongLifts}
+        newPlanDefinitionId="plan-1"
         onSave={() => undefined}
       />
     )
@@ -48,7 +48,7 @@ describe('TrainingPlanDefinitionEditor', () => {
     const user = userEvent.setup()
     const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
     render(
-      <TrainingPlanDefinitionEditor initial={null} planDefinitionId="plan-1" onSave={onSave} />
+      <TrainingPlanDefinitionEditor current={null} newPlanDefinitionId="plan-1" onSave={onSave} />
     )
 
     await user.click(saveButton())
@@ -66,8 +66,8 @@ describe('TrainingPlanDefinitionEditor', () => {
     const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
     render(
       <TrainingPlanDefinitionEditor
-        initial={strongLifts}
-        planDefinitionId="plan-1"
+        current={strongLifts}
+        newPlanDefinitionId="plan-1"
         onSave={onSave}
       />
     )
@@ -105,7 +105,7 @@ describe('TrainingPlanDefinitionEditor', () => {
     const user = userEvent.setup()
     const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
     render(
-      <TrainingPlanDefinitionEditor initial={null} planDefinitionId="plan-2" onSave={onSave} />
+      <TrainingPlanDefinitionEditor current={null} newPlanDefinitionId="plan-2" onSave={onSave} />
     )
 
     // Act
@@ -137,8 +137,8 @@ describe('TrainingPlanDefinitionEditor', () => {
     const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
     render(
       <TrainingPlanDefinitionEditor
-        initial={strongLifts}
-        planDefinitionId="plan-1"
+        current={strongLifts}
+        newPlanDefinitionId="plan-1"
         onSave={onSave}
       />
     )
@@ -160,8 +160,8 @@ describe('TrainingPlanDefinitionEditor', () => {
     const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
     render(
       <TrainingPlanDefinitionEditor
-        initial={strongLifts}
-        planDefinitionId="plan-1"
+        current={strongLifts}
+        newPlanDefinitionId="plan-1"
         onSave={onSave}
       />
     )
@@ -187,8 +187,8 @@ describe('TrainingPlanDefinitionEditor', () => {
   it('should disable every field and action while the training plan definition is saving', () => {
     render(
       <TrainingPlanDefinitionEditor
-        initial={strongLifts}
-        planDefinitionId="plan-1"
+        current={strongLifts}
+        newPlanDefinitionId="plan-1"
         onSave={() => undefined}
         pending
       />
@@ -203,29 +203,98 @@ describe('TrainingPlanDefinitionEditor', () => {
     for (const control of controls) expect(control.matches(':disabled')).toBe(true)
   })
 
-  it('should show a failed save in an alert and offer cancel when given one', async () => {
+  it('should offer cancel when given one', async () => {
     const user = userEvent.setup()
     const onCancel = vi.fn<() => void>()
     render(
       <TrainingPlanDefinitionEditor
-        initial={strongLifts}
-        planDefinitionId="plan-1"
+        current={strongLifts}
+        newPlanDefinitionId="plan-new"
         onSave={() => undefined}
         onCancel={onCancel}
-        error="The server is unreachable"
       />
     )
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
-    expect(screen.getByRole('alert').textContent).toContain('The server is unreachable')
     expect(onCancel).toHaveBeenCalledOnce()
+  })
+
+  it('should seed an unedited form again when the program it edits changes elsewhere', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
+    const { rerender } = render(
+      <TrainingPlanDefinitionEditor
+        current={strongLifts}
+        newPlanDefinitionId="plan-new"
+        onSave={onSave}
+      />
+    )
+
+    // Act
+    rerender(
+      <TrainingPlanDefinitionEditor
+        current={strongLiftsRetitled}
+        newPlanDefinitionId="plan-new"
+        onSave={onSave}
+      />
+    )
+    await user.click(saveButton())
+
+    // Assert
+    expect(screen.getByLabelText('Title')).toHaveProperty('value', 'My 5×5')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(savedBy(onSave)).toMatchObject({ id: strongLifts.id, title: 'My 5×5' })
+  })
+
+  it('should refuse to save an edited form over a program changed elsewhere, and offer to load it', async () => {
+    // Arrange — the title edited here, then the program retitled elsewhere
+    const user = userEvent.setup()
+    const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
+    const { rerender } = render(
+      <TrainingPlanDefinitionEditor
+        current={strongLifts}
+        newPlanDefinitionId="plan-new"
+        onSave={onSave}
+      />
+    )
+    await user.type(screen.getByLabelText('Title'), ' (mine)')
+    rerender(
+      <TrainingPlanDefinitionEditor
+        current={strongLiftsRetitled}
+        newPlanDefinitionId="plan-new"
+        onSave={onSave}
+      />
+    )
+
+    // Act
+    const refusal = screen.getByRole('alert').textContent
+    const saveDisabled = saveButton().matches(':disabled')
+    await user.click(screen.getByRole('button', { name: 'Load the changed program' }))
+
+    // Assert — the edit is dropped for the program as it is now
+    expect(refusal).toContain('changed on another device')
+    expect(saveDisabled).toBe(true)
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Title')).toHaveProperty('value', 'My 5×5')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(saveButton().matches(':disabled')).toBe(false)
   })
 })
 
 // Helpers
 
 const strongLifts = StrongLifts5x5.trainingPlanDefinition('plan-1')
+
+/** StrongLifts as retitled elsewhere, under the same id. */
+const strongLiftsRetitled = made(
+  TrainingPlanDefinition.make({
+    planDefinitionId: strongLifts.id,
+    title: 'My 5×5',
+    trainingPlanDefinitionDays: TrainingPlanDefinition.daysOf(strongLifts),
+  })
+)
 
 /** The save action. */
 const saveButton = (): HTMLElement => screen.getByRole('button', { name: 'Save' })

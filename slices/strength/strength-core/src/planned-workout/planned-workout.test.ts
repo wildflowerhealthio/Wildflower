@@ -15,10 +15,12 @@ import * as ExerciseConcept from '../exercise/exercise-concept.ts'
 import * as Load from '../load/load.ts'
 import * as StrongLifts5x5 from '../plans/strong-lifts.ts'
 import {
+  afterWorkout,
   AUTHORED_ON,
   instantArb,
   made,
   someOrFail,
+  startedLifterRecord,
   startingLoadsAtFloorOf,
   SUBJECT,
   trainingPlanDefinitionArb,
@@ -289,6 +291,90 @@ describe('PlannedWorkout.make', () => {
         someOrFail(ExerciseRequest.forExercise(exerciseRequests, exerciseId))
       )
     )
+  })
+})
+
+describe('PlannedWorkout.isDeloadDue', () => {
+  it('should say a deload is due once the failures counted reach a lowered limit, but not at the floor', () => {
+    // Arrange — day A with the squat (at its 45 lb floor) and the row failed,
+    // then day B; then every lift deloads after one failure
+    const record = afterWorkout({
+      lifterRecord: afterWorkout({
+        lifterRecord: startedLifterRecord({
+          trainingPlanDefinition: strongLifts,
+          startingLoads: StrongLifts5x5.STARTING_LOADS,
+        }),
+        setRepsByExerciseId: {
+          squat: [5, 5, 5, 5, 4],
+          'bench-press': [5, 5, 5, 5, 5],
+          'barbell-row': [5, 5, 5, 5, 4],
+        },
+      }),
+      setRepsByExerciseId: {},
+    })
+    const deloadingAfterOneFailure = made(
+      TrainingPlanDefinition.make({
+        planDefinitionId: strongLifts.id,
+        title: strongLifts.title,
+        trainingPlanDefinitionDays: TrainingPlanDefinition.daysOf(strongLifts).map((day) =>
+          made(
+            TrainingPlanDefinition.Day.make({
+              label: TrainingPlanDefinition.Day.labelOf(day),
+              trainingPlanDefinitionExercises: TrainingPlanDefinition.Day.exercisesOf(day).map(
+                (trainingPlanDefinitionExercise) => {
+                  const progressionRule = TrainingPlanDefinition.Exercise.progressionRuleOf(
+                    trainingPlanDefinitionExercise
+                  )
+                  return made(
+                    TrainingPlanDefinition.Exercise.make({
+                      exerciseConcept: TrainingPlanDefinition.Exercise.exerciseConceptOf(
+                        trainingPlanDefinitionExercise
+                      ),
+                      sets: TrainingPlanDefinition.Exercise.setsOf(trainingPlanDefinitionExercise),
+                      reps: TrainingPlanDefinition.Exercise.repsOf(trainingPlanDefinitionExercise),
+                      progressionRule: made(
+                        TrainingPlanDefinition.ProgressionRule.make({
+                          unit: TrainingPlanDefinition.ProgressionRule.unitOf(progressionRule),
+                          increment:
+                            TrainingPlanDefinition.ProgressionRule.incrementOf(progressionRule),
+                          failuresBeforeDeload: 1,
+                          deloadFraction:
+                            TrainingPlanDefinition.ProgressionRule.deloadFractionOf(
+                              progressionRule
+                            ),
+                          minimumLoad:
+                            TrainingPlanDefinition.ProgressionRule.minimumLoadOf(progressionRule),
+                          loadStep:
+                            TrainingPlanDefinition.ProgressionRule.loadStepOf(progressionRule),
+                        })
+                      ),
+                    })
+                  )
+                }
+              ),
+            })
+          )
+        ),
+      })
+    )
+
+    // Act
+    const plannedWorkout = made(
+      PlannedWorkout.make({ ...record, trainingPlanDefinition: deloadingAfterOneFailure })
+    )
+
+    // Assert
+    expect(
+      plannedWorkout.plannedWorkoutExercises.map((plannedWorkoutExercise) => [
+        PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
+        PlannedWorkout.consecutiveFailuresOf(plannedWorkoutExercise),
+        PlannedWorkout.isDeloadDue(plannedWorkoutExercise),
+      ])
+    ).toEqual([
+      ['squat', 1, false],
+      ['bench-press', 0, false],
+      ['barbell-row', 1, true],
+    ])
   })
 })
 

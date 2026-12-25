@@ -1,6 +1,15 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ExerciseConcept, ExerciseRequest, StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  ExerciseConcept,
+  ExerciseRequest,
+  StrongLifts5x5,
+  TrainingPlanDefinition,
+} from '@wildflowerhealthio/strength-core'
+import { made, someOrFail } from '@wildflowerhealthio/strength-core/test-helpers'
+import { Array as Arr, DateTime } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -38,7 +47,10 @@ beforeEach(() => {
   server = startStrengthTest()
 })
 
-afterEach(endStrengthTest)
+afterEach(() => {
+  focusManager.setFocused(undefined)
+  endStrengthTest()
+})
 
 describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
   it('should open Plan at /patients/$patientId/plan', async () => {
@@ -73,12 +85,15 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.click(tabLink('Plan'))
     await screen.findByLabelText('Title')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await user.click(await screen.findByRole('button', { name: 'Start program' }))
+    const startButton = await screen.findByRole('button', { name: 'Start program' })
+    const unsavedLineShown = screen.queryByText(UNSAVED_LINE) !== null
+    await user.click(startButton)
 
     // Assert — the same workout is due, with the squat's failure still counted
     expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
     expect(currentRoute()).toBe(`patients/${PATIENT_ID}/today`)
     expect(screen.getByText('Failure 1 of 3 before a deload')).toBeDefined()
+    expect(unsavedLineShown).toBe(false)
     expect(server.writes).toEqual([])
     expect(server.storedIds('PlanDefinition')).toEqual([SEEDED_PLAN_DEFINITION_ID])
     expect(server.storedIds('ServiceRequest')).toEqual(exerciseRequestIdsBefore)
@@ -170,9 +185,16 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const title = await screen.findByLabelText('Title')
     await user.clear(title)
     await user.type(title, 'My 5×5')
-    await saveAndStart(user)
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const startButton = await screen.findByRole('button', { name: 'Start program' })
+    const writesBeforeStart = server.writes.length
+    const unsavedLineShown = screen.queryByText(UNSAVED_LINE) !== null
+    await user.click(startButton)
 
-    // Assert — one batch, of the PlanDefinition alone, under the id it had
+    // Assert — nothing written until the start, said above it; then one
+    // batch, of the PlanDefinition alone, under the id it had
+    expect(writesBeforeStart).toBe(0)
+    expect(unsavedLineShown).toBe(true)
     expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
     expect(currentRoute()).toBe(`patients/${PATIENT_ID}/today`)
     expect(screen.getByText('Failure 1 of 3 before a deload')).toBeDefined()
@@ -489,6 +511,103 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       new Set(startedExerciseRequests.map(ExerciseRequest.trainingPlanDefinitionUrlOf))
     ).toEqual(new Set([startedTrainingPlanDefinition.url]))
   })
+
+  it('should say the next failed workout deloads when an edit lowers the limit to the failures counted', async () => {
+    // Arrange — Workout A with the row failed at 65 lb, then Workout B: A is due
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, {
+      squat: [5, 5, 5, 5, 5],
+      'bench-press': [5, 5, 5, 5, 5],
+      'barbell-row': [5, 5, 5, 5, 4],
+    })
+    seedWorkout(server, {})
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
+    await screen.findByLabelText('Title')
+
+    // Act — the row, on day A alone, deloads after one failure
+    const failuresBeforeDeload = within(exerciseGroup('Day 1', 3)).getByLabelText(
+      'Failures before deload'
+    )
+    await user.clear(failuresBeforeDeload)
+    await user.type(failuresBeforeDeload, '1')
+    await saveAndStart(user)
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
+    expect(screen.getByText('1 failure in a row: the next failed workout deloads')).toBeDefined()
+    expect(screen.queryByText(/Failure 1 of 1/)).toBeNull()
+  })
+
+  it('should seed an unedited form again when the program changes on another device, so a save overwrites nothing', async () => {
+    // Arrange — the Plan tab open over StrongLifts
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
+    await screen.findByLabelText('Title')
+    expect(deadliftSetsField()).toHaveProperty('value', '1')
+
+    // Act — the deadlift goes to 3×5 on another device, and the record is read again
+    editDeadliftElsewhere(server)
+    readRecordAgain()
+    await waitFor(() => {
+      expect(deadliftSetsField()).toHaveProperty('value', '3')
+    })
+    await saveAndStart(user)
+
+    // Assert — the other device's program stands, and nothing was written here
+    expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
+    expect(server.writes).toEqual([])
+    expect(storedDeadliftSets(server)).toEqual({ planDefinition: 3, activeRequests: [3] })
+  })
+
+  it('should refuse to save an edited form over a program changed on another device, and offer to load it', async () => {
+    // Arrange — the title edited here, then the deadlift changed elsewhere
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
+    const title = await screen.findByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'My 5×5')
+    editDeadliftElsewhere(server)
+    readRecordAgain()
+
+    // Act
+    const refusal = await screen.findByText(/changed on another device since you began this edit/)
+    const saveDisabled = screen.getByRole('button', { name: 'Save' }).matches(':disabled')
+    await user.click(screen.getByRole('button', { name: 'Load the changed program' }))
+
+    // Assert — the form shows the program as it is now, and nothing was written
+    expect(refusal).toBeDefined()
+    expect(saveDisabled).toBe(true)
+    expect(screen.getByLabelText('Title')).toHaveProperty('value', 'StrongLifts 5×5')
+    expect(deadliftSetsField()).toHaveProperty('value', '3')
+    expect(server.writes).toEqual([])
+    expect(storedDeadliftSets(server)).toEqual({ planDefinition: 3, activeRequests: [3] })
+  })
+
+  it('should give a saved edit back to the editor when the program changes on another device before it starts', async () => {
+    // Arrange — the title edited and saved, its start on screen
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
+    const title = await screen.findByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'My 5×5')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('button', { name: 'Start program' })
+
+    // Act
+    editDeadliftElsewhere(server)
+    readRecordAgain()
+
+    // Assert — the editor over the program as it is now, saying the edit was not saved
+    expect(await screen.findByText(/before your edit was started/)).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Start program' })).toBeNull()
+    expect(screen.getByLabelText('Title')).toHaveProperty('value', 'StrongLifts 5×5')
+    expect(deadliftSetsField()).toHaveProperty('value', '3')
+    expect(server.writes).toEqual([])
+  })
 })
 
 // Helpers
@@ -523,6 +642,101 @@ const exerciseGroup = (dayLegend: string, position: number): HTMLElement =>
   within(screen.getByRole('group', { name: dayLegend })).getByRole('group', {
     name: `Exercise ${position}`,
   })
+
+/** The line the start shows above "Start program" after an edit. */
+const UNSAVED_LINE = /aren’t saved yet: they are saved when you start it/
+
+/** The editor's sets field of the deadlift, the third exercise of day B. */
+const deadliftSetsField = (): HTMLElement =>
+  within(exerciseGroup('Day 2', 3)).getByLabelText('Sets')
+
+/**
+ * Another device edits the seeded program in place, the deadlift from 1×5 to
+ * 3×5, and starts it: the PlanDefinition rewritten, the deadlift's request
+ * revoked and one for 3×5 started.
+ */
+const editDeadliftElsewhere = (editedServer: FakeFhirServer): void => {
+  const seeded = StrongLifts5x5.trainingPlanDefinition(SEEDED_PLAN_DEFINITION_ID)
+  const deadliftAtThreeSets = made(
+    TrainingPlanDefinition.Exercise.make({
+      exerciseConcept: StrongLifts5x5.EXERCISES.deadlift,
+      sets: 3,
+      reps: 5,
+      progressionRule: TrainingPlanDefinition.Exercise.progressionRuleOf(
+        someOrFail(
+          TrainingPlanDefinition.exerciseOf({
+            trainingPlanDefinition: seeded,
+            exerciseId: 'deadlift',
+          })
+        )
+      ),
+    })
+  )
+  const edited = made(
+    TrainingPlanDefinition.make({
+      planDefinitionId: seeded.id,
+      title: seeded.title,
+      trainingPlanDefinitionDays: TrainingPlanDefinition.daysOf(seeded).map((day) =>
+        made(
+          TrainingPlanDefinition.Day.make({
+            label: TrainingPlanDefinition.Day.labelOf(day),
+            trainingPlanDefinitionExercises: TrainingPlanDefinition.Day.exercisesOf(day).map(
+              (trainingPlanDefinitionExercise) =>
+                TrainingPlanDefinition.Exercise.exerciseIdOf(trainingPlanDefinitionExercise) ===
+                'deadlift'
+                  ? deadliftAtThreeSets
+                  : trainingPlanDefinitionExercise
+            ),
+          })
+        )
+      ),
+    })
+  )
+  const { revokedExerciseRequests, startedExerciseRequests } = made(
+    ExerciseRequest.changeTrainingPlanDefinition({
+      exerciseRequests: editedServer.stored('ServiceRequest', exerciseRequestWireSchema),
+      subject: IdentifierAndReference.referenceTo({ resourceType: 'Patient', id: PATIENT_ID }),
+      trainingPlanDefinition: edited,
+      startingLoads: StrongLifts5x5.STARTING_LOADS,
+      mintServiceRequestId: (exerciseId) => `elsewhere-${exerciseId}`,
+      authoredOn: DateTime.unsafeMake('2026-09-10T09:00:00Z'),
+    })
+  )
+  for (const resource of [edited, ...revokedExerciseRequests, ...startedExerciseRequests])
+    editedServer.seedResource(resource)
+}
+
+/** Read the lifter's record again, as a window regaining focus does. */
+const readRecordAgain = (): void => {
+  act(() => {
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+  })
+}
+
+/** The deadlift's sets as the stored PlanDefinition and the active requests ask them. */
+const storedDeadliftSets = (
+  storingServer: FakeFhirServer
+): { readonly planDefinition: number; readonly activeRequests: readonly number[] } => ({
+  planDefinition: TrainingPlanDefinition.Exercise.setsOf(
+    someOrFail(
+      TrainingPlanDefinition.exerciseOf({
+        trainingPlanDefinition: someOrFail(
+          Arr.head(storingServer.stored('PlanDefinition', trainingPlanDefinitionWireSchema))
+        ),
+        exerciseId: 'deadlift',
+      })
+    )
+  ),
+  activeRequests: storingServer
+    .stored('ServiceRequest', exerciseRequestWireSchema)
+    .filter(
+      (exerciseRequest) =>
+        exerciseRequest.status === 'active' &&
+        ExerciseConcept.idOf(ExerciseRequest.exerciseOf(exerciseRequest)) === 'deadlift'
+    )
+    .map(ExerciseRequest.setsOf),
+})
 
 /** The resource type of each resource in one written batch, in order. */
 const writtenResourceTypes = (batch: readonly unknown[] | undefined): readonly string[] =>
