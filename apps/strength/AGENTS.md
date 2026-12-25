@@ -104,6 +104,15 @@ template rather than a special case.
     (`ExerciseNotRequestedOnce`). `submit` turns it and the reps entered per
     set into everything to write: the completed `WorkoutProcedure`, an
     `ExerciseSetObservation` per set, and each `ExerciseRequest.Progress`.
+  - `LiftProgress` — a lift's progress, derived and never stored:
+    `forEachLift` takes the lifter's workouts, sets and `ExerciseRequest`s
+    and returns, per lift in the order first attempted, every attempt at it
+    (`ExerciseRequest.attemptsAt`, one per completed workout with sets of the
+    lift, in start order) beside the `ExerciseRequest` it was judged against
+    (a `JudgedAttempt`: `loadOf`, `isMet`, `setRepsOf`). `unitRunsOf` splits
+    a lift's attempts into runs of one unit, a new run at every change of
+    unit (kg, lb, kg is three runs), and `peakOf` is a run's earliest
+    attempt at its heaviest load.
   - `StrongLifts5x5` — the template: `trainingPlanDefinition(planDefinitionId)`,
     `EXERCISES` and `STARTING_LOADS`.
   - `BarLoading` — the plates for each side of a bar to reach a `Load`,
@@ -156,16 +165,17 @@ template rather than a special case.
   - `WorkoutHistoryView` — the completed workouts, newest first, one group
     per workout: its day and date, and per exercise the load, sets × reps,
     reps per set and met / failed (`ExerciseRequest.isMetBy`).
-  - `LiftProgressView` — each lift the completed workouts attempted, in the
-    order first attempted (`liftProgressesOf`: one attempt per completed
-    workout with sets of the lift, in start order, beside the
-    `ExerciseRequest` it was judged against), as a row of its latest load,
-    the change since the first workout in that unit and a plain line of
-    load. A row opens to a chart per unit (x the workout date, y the load
-    from 0, met attempts dots and failed ones rings, the first, peak and
-    latest loads labelled) and a table of every attempt, newest first: date,
-    load, reps per set, met / failed. A lift logged in two units is charted
-    once per unit (`unitRunsOf`), never converted. Charts are inline SVG.
+  - `LiftProgressView` — each lift the completed workouts attempted
+    (`LiftProgress.forEachLift`), as a row of its latest load, the change
+    across its latest run of one unit (`"+90 lb since Sep 21"`, or
+    `"since moving to kg on …"` when it was logged in another unit before)
+    and a plain line of load. Dates carry their year unless they fall in the
+    current one, read from the `now` it is passed. A row opens to a chart per
+    run of one unit, in time order (x the workout date, y the load from 0,
+    met attempts dots and failed ones rings, the first and latest loads
+    labelled, and the peak when its label clears theirs), and a table of
+    every attempt, newest first: date, load, reps per set, met / failed. No
+    load is converted. Charts are inline SVG.
 
   Writing screens take `pending` (controls disabled) and `error` (an
   `ErrorBanner`). Nothing here fetches, mints an id or reads a clock it was
@@ -361,9 +371,10 @@ template rather than a special case.
   a random resource almost never meets). fhir-r4's `Extension` schema is
   costly to check, and decoding a training plan definition checks every
   exercise (definition)'s rule extension on every day, so keep generated
-  ones small and wire round trips few. `strength-react`'s tests build a
-  lifter's record the same way, workout by workout through
-  `PlannedWorkout.submit`.
+  ones small and wire round trips few. A lifter's whole record is built the
+  same way, workout by workout through `PlannedWorkout.submit`
+  (`startedLifterRecord`, `afterWorkout` and
+  `afterTrainingPlanDefinitionChange` in the test helpers).
 
 ## References
 
