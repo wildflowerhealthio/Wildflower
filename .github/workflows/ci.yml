@@ -14,6 +14,10 @@ name: CI
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  # The merge queue asks for `Required` again on the commit it would land: the
+  # pull request on top of the branch and of the ones queued ahead of it.
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
@@ -56,6 +60,16 @@ jobs:
       android: ${{ steps.filter.outputs.android }}
       android-bundle: ${{ steps.filter.outputs.android-bundle }}
     steps:
+      # A pull request's changed files come from the GitHub API. A merge
+      # group's come from git: the filter compares the group's commit with the
+      # one it is built on, which holds the pull requests ahead of it, and
+      # each of those is checked by its own group.
+      - name: Checkout the merge group
+        if: github.event_name == 'merge_group'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - uses: dorny/paths-filter@v4
         id: filter
         with:
@@ -239,7 +253,7 @@ jobs:
       # The planners diff against their merge-base with origin/main, so they
       # need the full history.
       - name: Checkout code
-        if: steps.filter.outputs.typescript == 'true' || steps.filter.outputs.rust == 'true'
+        if: github.event_name != 'merge_group' && (steps.filter.outputs.typescript == 'true' || steps.filter.outputs.rust == 'true')
         uses: actions/checkout@v7
         with:
           fetch-depth: 0

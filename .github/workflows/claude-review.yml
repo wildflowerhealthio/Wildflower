@@ -6,6 +6,7 @@ name: Claude Review
 # the maintainer approves it, as she has to anyway; her own, which GitHub won't
 # let her approve, Claude reads too. Adding the `claude-review`
 # label has Claude read a pull request once, whoever owns its files.
+# The commit the merge queue lands takes its pull request's status.
 # Why it is shaped this way: docs/CI/Claude Review Explanation.md.
 
 on:
@@ -14,6 +15,10 @@ on:
   # The maintainer's approval stands in for the review, until she withdraws it.
   pull_request_review:
     types: [submitted, dismissed]
+  # The merge queue asks for the status again on the commit it would land.
+  # Nothing is read twice: that commit takes its pull request's verdict.
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
@@ -300,3 +305,73 @@ jobs:
               "$RUNNER_TEMP/review.json" > "$RUNNER_TEMP/summary-only.json"
             post "$RUNNER_TEMP/summary-only.json"
           }
+
+  # A merge group's commit passes when the pull request it adds has a pass on
+  # its head commit now. This job reads statuses and writes one: it holds no
+  # sign-in for Claude, checks nothing out and runs nothing from the change.
+  queue:
+    name: Queue
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+      statuses: write
+    env:
+      GROUP_SHA: ${{ github.event.merge_group.head_sha }}
+      GROUP_REF: ${{ github.event.merge_group.head_ref }}
+      GROUP_BASE_REF: ${{ github.event.merge_group.base_ref }}
+    steps:
+      - name: Read the pull request's status
+        id: read
+        run: |
+          set -euo pipefail
+          refuse() {
+            echo "refused=$1" >> "$GITHUB_OUTPUT"
+            echo "::error::$1"
+            exit 0
+          }
+          branch="${GROUP_BASE_REF#refs/heads/}"
+          # The commit also holds the pull requests queued ahead. One verdict
+          # covers it only while each of those needs its own group to pass.
+          strategy="$(gh api "repos/$REPO/rules/branches/$branch" --jq '
+            map(select(.type == "merge_queue") | .parameters.grouping_strategy) | unique | join(" ")')"
+          [[ "$strategy" == ALLGREEN ]] ||
+            refuse "The queue's grouping strategy must be ALLGREEN, not '$strategy'"
+          # GitHub names a group's branch gh-readonly-queue/<base>/pr-<number>-<sha>.
+          [[ "$GROUP_REF" =~ ^refs/heads/gh-readonly-queue/(.+)/pr-([0-9]+)-[0-9a-f]+$ &&
+            "${BASH_REMATCH[1]}" == "$branch" ]] ||
+            refuse "The group's branch doesn't name a pull request into $branch"
+          number="${BASH_REMATCH[2]}"
+          head="$(gh api "repos/$REPO/pulls/$number" | BRANCH="$branch" jq -r '
+            select(.state == "open" and .base.ref == env.BRANCH) | .head.sha')"
+          [[ -n "$head" ]] || refuse "#$number is not an open pull request into $branch"
+          # The latest status wins, as it does for the branch rules, and only
+          # one a workflow wrote counts. GitHub lists the newest first.
+          latest="$(gh api "repos/$REPO/commits/$head/statuses?per_page=100" --jq '
+            map(select(.context == "Claude Review")) | first // empty
+            | "\(.state) \(.creator.login)"')"
+          [[ "$latest" == 'success github-actions[bot]' ]] ||
+            refuse "#$number has no passing Claude Review on its head commit ${head:0:9}"
+          echo "passed=#$number passed on its head commit ${head:0:9}" >> "$GITHUB_OUTPUT"
+
+      # Whatever went wrong above is a failure here: a missing status would
+      # hold the queue until it times out.
+      - name: Report it on the group's commit
+        if: ${{ !cancelled() }}
+        env:
+          READ: ${{ steps.read.outcome }}
+          PASSED: ${{ steps.read.outputs.passed }}
+          REFUSED: ${{ steps.read.outputs.refused }}
+        run: |
+          set -euo pipefail
+          status() {
+            gh api "repos/$REPO/statuses/$GROUP_SHA" -f context='Claude Review' \
+              -f state="$1" -f description="$2" -f target_url="$RUN_URL" --silent
+          }
+          if [[ "$READ" == success && -n "$PASSED" ]]; then
+            status success "$PASSED"
+          else
+            status failure "${REFUSED:-Could not read the status of the pull request; see the run}"
+            exit 1
+          fi
