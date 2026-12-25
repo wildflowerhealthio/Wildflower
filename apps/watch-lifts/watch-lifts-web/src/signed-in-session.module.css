@@ -4,9 +4,3 @@
   gap: var(--space-5);
   margin-bottom: var(--space-9);
 }
-
-.signed-in-session__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-5);
-}

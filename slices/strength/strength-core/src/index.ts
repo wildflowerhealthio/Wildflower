@@ -24,7 +24,8 @@
  * judged against, also derived. {@link StrongLifts5x5}
  * is a template; {@link ExerciseParameter} and {@link StrengthFeature} hold
  * the lifting codes. {@link BarLoading} says which plates load a bar to a
- * load, and {@link WarmUpSet} the warm-up sets before a work load.
+ * load, {@link WarmUpSet} the warm-up sets before a work load, and
+ * {@link BarbellLift} both for an exercise of a planned workout.
  *
  * Each concept is a namespace: a `Schema` narrowing the decoded `fhir-r4`
  * type, the `Type` it decodes to, a `make` that builds one, and getters for
@@ -34,6 +35,7 @@
  * @packageDocumentation
  */
 export { BarLoading } from './bar-loading/index.ts'
+export { BarbellLift } from './barbell-lift/index.ts'
 export { ExerciseConcept } from './exercise/index.ts'
 export { ExerciseRequest } from './exercise-request/index.ts'
 export { ExerciseSetObservation } from './exercise-set-observation/index.ts'

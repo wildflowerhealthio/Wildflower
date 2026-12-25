@@ -7,9 +7,10 @@
 
 .exercise-load-editor {
   display: flex;
-  flex: 1 1 100%;
   flex-direction: column;
+  grid-column: 1 / -1;
   gap: var(--space-4);
+  margin-block: var(--space-3);
   padding: var(--space-5);
   border-radius: var(--radius-3);
   background: var(--color-sunken);
