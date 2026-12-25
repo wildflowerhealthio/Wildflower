@@ -112,8 +112,9 @@ they cover.
   invalidate the lifter's queries on success and failure alike; `useStrengthWriting`
   disables every screen while any write is pending (`src/session/`). A retry
   reuses what the first attempt fixed (`WorkoutAttempt`, `StartAttempt`), so
-  its ids match; a workout's attempt fixes its sets too, and a start's its
-  starting loads, which stay disabled until it is written.
+  its ids match: a start's until it is written, its starting loads disabled;
+  a workout's once a write of it went unanswered, its sets disabled. A refused
+  workout wrote nothing, so its sets open and it is submitted as new.
 - **Submitting, correcting or removing a workout is one transaction.**
   `useStrengthTransactionWrite` writes what `PlannedWorkout.submit`,
   `SubmittedWorkout.correct` or `remove` returns through

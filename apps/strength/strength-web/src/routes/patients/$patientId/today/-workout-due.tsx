@@ -70,8 +70,8 @@ type PlannedWorkoutDue = Either.Either<
  * refetch would plan after a write that landed and lost its answer — with its
  * sets fixed, and a retry submits it again under the same ids, overwriting
  * what landed. A refusal wrote nothing, so it lets the attempt go and the sets
- * open again, unless an earlier write of it went unanswered. A reload forgets
- * the attempt: the record then holds the whole workout, and plans the next, or
+ * open again, unless an earlier write of it went unanswered. A reload,
+ * leaving Today or a read that fails forgets the attempt: the record then holds the whole workout, and plans the next, or
  * none of it, and the draft is resumed. An
  * attempt is fixed once its write starts, so a submission
  * `PlannedWorkout.submit` refuses leaves the sets open to change.
@@ -250,8 +250,9 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
         )
       }}
       onChangeLoad={(plannedWorkoutExercise, load) => {
-        // A refused submission said nothing about this change.
+        // A refused submission said nothing about this change, whoever refused it.
         setSubmitRefusal(null)
+        workoutWrite.reset()
         loadChange.changeLoad({
           plannedWorkout: shownPlannedWorkoutDue.right,
           plannedWorkoutExercise,

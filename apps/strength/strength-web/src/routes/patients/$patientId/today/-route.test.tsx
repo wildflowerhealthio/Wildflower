@@ -122,7 +122,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 5)
     await submitWorkoutWithSetsNotEntered(user)
-    expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/so this attempt saved nothing/)).not.toHaveLength(0)
 
     for (const resourceType of ['Procedure', 'Observation']) {
       expect(server.storedIds(resourceType)).toHaveLength(0)
@@ -153,7 +153,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 5)
     await submitWorkoutWithSetsNotEntered(user)
-    expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/so this attempt saved nothing/)).not.toHaveLength(0)
 
     // Act — the page reloads, and the resumed workout is submitted under new ids
     cleanup()
@@ -218,7 +218,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 5)
     await submitWorkoutWithSetsNotEntered(user)
-    expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/so this attempt saved nothing/)).not.toHaveLength(0)
     expect(screen.queryByText(/may already be saved/)).toBeNull()
 
     // Act — a rep off the last set, then submitted again
@@ -260,7 +260,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.click(screen.getByRole('button', { name: 'Submit workout' }))
 
     // Assert — then the retry under the same ids leaves the one workout
-    expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/so this attempt saved nothing/)).not.toHaveLength(0)
     expect(screen.getByText(/its sets can’t be changed/)).toBeDefined()
     await user.click(screen.getByRole('button', { name: 'Submit workout' }))
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
@@ -434,7 +434,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await submitWorkoutWithSetsNotEntered(user)
 
     // Assert — the draft stays until a retry is written
-    expect(await screen.findAllByText(/so nothing was saved/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/so this attempt saved nothing/)).not.toHaveLength(0)
     expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
     await submitWorkoutWithSetsNotEntered(user)
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
@@ -689,6 +689,32 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findByText('25 kg')).toBeDefined()
     expect(server.writes[1]).toEqual(server.writes[0])
     expect(loadsByExerciseId(activeExerciseRequests())).toStrictEqual({ squat: 25 })
+  })
+
+  it('should say why a changed weight failed, not why the workout refused before it did', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    server.rejectOnce('Observation')
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Bench Press', 5)
+    await submitWorkoutWithSetsNotEntered(user)
+    expect(await screen.findAllByText(/so this attempt saved nothing/)).not.toHaveLength(0)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Change Squat weight' })).toHaveProperty(
+        'disabled',
+        false
+      )
+    })
+
+    // Act
+    server.rejectOnce('ServiceRequest')
+    await changeWeight(user, 'Squat', '60')
+
+    // Assert
+    expect(await screen.findAllByText(/1 of 2 batch entries were rejected/)).not.toHaveLength(0)
+    expect(screen.queryByText(/so this attempt saved nothing/)).toBeNull()
   })
 
   it('should fix a changed weight whose write failed, so its retry writes the same two requests', async () => {

@@ -107,7 +107,7 @@ class TransactionNotAccepted extends Data.TaggedError('TransactionNotAccepted')<
     if (this.mayHaveBeenWritten)
       return `${this.status === NO_RESPONSE_STATUS ? 'The server gave no answer' : `A gateway answered in the server’s place (${this.status})`}, so this workout may or may not have been saved. Your record has been read again.`
     const said = this.issues.map(({ text }) => text).filter((text) => text !== '')
-    return `The server refused this (${[this.status, ...said].join(': ')}), so nothing was saved. A workout is written as one FHIR transaction, which this server may not accept.`
+    return `The server refused this (${[this.status, ...said].join(': ')}), so this attempt saved nothing. A workout is written as one FHIR transaction, which this server may not accept.`
   }
 }
 

@@ -269,7 +269,7 @@ record never holds a workout with some of its sets, one withdrawn with its
 loads still moved, or two active requests at one lift. It needs a server that accepts a FHIR
 transaction of `PUT` entries; one that refuses it writes nothing, and the
 page says so above the actions ("The server refused this (…), so
-nothing was saved…"). When no readable answer came back, or only a
+this attempt saved nothing…"). When no readable answer came back, or only a
 gateway's `502` or `504`, the server may have applied it, and the page says
 the workout may or may not have been saved (`TransactionNotAccepted`). The
 Wildflower server authorizes a transaction entry by entry, a `PUT` as an
@@ -296,9 +296,10 @@ anew. A read that fails writes nothing either, and says so. Tapping
 lands, so what is shown and confirmed is current.
 
 A transaction the server is still applying when its answer is lost can land
-after the record is read again. Today keeps the attempt and its ids until it is
-written, but a reload in that moment resumes the draft, and submitting it then
-writes the workout a second time.
+after the record is read again. Today keeps the attempt and its ids while it stays
+open, but a reload, leaving the tab or a read that fails forgets them; if the
+record is then read before the transaction lands, the draft is resumed, and
+submitting it writes the workout a second time.
 
 **The window that remains** for a correction or a removal is between an attempt's read and its write, one
 request apart: a workout submitted from another device inside it is written
