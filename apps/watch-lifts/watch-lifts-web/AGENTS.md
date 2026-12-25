@@ -37,21 +37,26 @@ differs is below.
 - `signed-in-session.tsx` — the finished workouts, then the lifter choice, and
   every hand-back to the phone. `use-waiting-workout-writes.ts` runs the writes
   as the page opens, `write-waiting-workouts.ts` is one lifter's writes in
-  order, and `waiting-workout-article.tsx` shows what came of each.
+  order, `is-on-record.ts` which of them leave a workout saved, and
+  `waiting-workout-article.tsx` shows what came of each.
 - `lifter-choice.tsx` — the server's patients (`fetchPatientPage`, a page at a
   time) as checkboxes, at most `Session.MAX_LIFTERS` chosen, starting from the
   choice last made on this device (`chosen-lifters-store.ts`, patient ids in
   `localStorage`). A remembered lifter the pages read so far do not list is
-  read by id (`fetchPatient`) and has a row above the list. `listedPatientOf`
+  read by id (`fetchPatient`) and has a row above the list. The
+  list is folded under a line naming the lifters. `listedPatientOf`
   gives each the name and birth line the page lists them by, as
   `smart-app-react`'s patient picker does, and the names the watch may show
   them under.
 - `session-to-send.tsx` — reads each chosen lifter's training record
   (`strength-record`'s `readTrainingRecord`), makes the workout due
   (`WorkoutDue.make`) and, for each group `WorkoutDue.liftersOfEachSession`
-  returns, the session (`WorkoutDue.toSession`): shown by `session-table.tsx`,
-  or refused in the words of `not-one-session-message.ts`. A lifter with no
-  workout to send is `lifter-without-workout.tsx`'s.
+  returns, the session (`WorkoutDue.toSession`), as a `session-offer.tsx`:
+  shown by `session-table.tsx` over its send, or refused in the words of
+  `not-one-session-message.ts`. A lifter with no workout to send is
+  `lifter-without-workout.tsx`'s.
+- `page-action.tsx` — the full-width button of a send, "Done" and "Try saving
+  again", filled when it is the page's main one.
 - `session-id.ts` — `mintSessionId`, for both ways of sending.
 - `weights-page.tsx` — the table, one row per exercise and one column per
   lifter, headed by a text input for the lifter's name; or, for a foreign
@@ -84,6 +89,23 @@ callback lands back on the same `index.html`, where the launched branch mounts
 
 ## What the page shows
 
+The page is opened on a phone before each workout, to send it, and after, to
+save it. So a send is one tap on the first screen, and at most one button is
+filled, the page's main one:
+
+- **"Try saving again"** while a finished workout failed to save.
+- **"Done"** otherwise, once a finished workout is saved or removed: the lifter
+  is going home, and the next workout is days away. Its send is below,
+  outlined.
+- **The send** when neither is there, and it is the only one. With two lifters
+  due different workouts neither send is filled: which goes on the watch is
+  theirs to say.
+
+The lifters are one line, "Lifting: (names) Change", over the list of people it
+opens. The list starts open when nobody is remembered, and opens when a
+remembered lifter is not on the server or could not be read. A change of the
+choice leaves it open.
+
 Nothing is offered until every chosen lifter's record is read. A failed read
 shows the failure; a record with resources that did not decode shows a banner
 naming the lifter, since the day due may be wrong. Then, per lifter with no
@@ -98,7 +120,9 @@ workout to send:
   ("Bench Press has no current weight", "Squat has 2 current weights") and
   links to Strength to start the program again.
 
-Then each session that could be sent, headed by its lifters and the day:
+Then, when two lifters are due different workouts, another program or another
+day of it, a line saying so. Then each session that could be sent, headed by the
+day, and by its lifter when it is not everyone's:
 
 - **A session**: a table, one row per exercise and one column per lifter
   under the name the watch shows, each cell the load and sets × reps; and a
@@ -108,12 +132,10 @@ Then each session that could be sent, headed by its lifters and the day:
 - **A refusal** (`Session.make`'s `NotOneSession`), in a banner: loads not all
   in one unit, a load that is not a whole or half unit, more than six
   exercises together, sets, reps or a load past the watch's caps. Nothing is
-  rounded or converted to make a session fit. The advice to untick one
+  rounded or converted to make a session fit. The advice to choose only one
   lifter is for two lifters only.
 
-Then, above the buttons, when two lifters are due different workouts, another
-program or another day of it, a line saying so. The buttons are the sessions
-that can be sent:
+Under each session that can be sent is its button:
 
 - Every chosen lifter planned, on the same day of the same program: one
   **Send to watch**. One list of exercises: the first lifter's in order, then
@@ -129,7 +151,9 @@ is shown while a remembered lifter is still being read.
 
 Written as the page opens, before any session is offered, since the workout
 due follows from them. Each lifter's are written in the order performed, one
-FHIR `transaction` each, so a workout is on the record whole or not at all:
+FHIR `transaction` each, so a workout is on the record whole or not at all.
+Those not saved are shown first, with their reps in full; the reps of a saved
+one are folded away:
 
 - **Saved**: with the load each exercise moves to, as Strength decides it.
 - **Saved earlier**: the server has the workout's `Procedure`
