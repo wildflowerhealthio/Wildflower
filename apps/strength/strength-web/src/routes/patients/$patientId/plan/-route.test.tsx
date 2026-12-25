@@ -6,6 +6,7 @@ import {
   ExerciseConcept,
   ExerciseRequest,
   ExerciseSetObservation,
+  Load,
   StrongLifts5x5,
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
@@ -756,6 +757,59 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       screen.getByText('1 failure in a row: already at its lowest load, so a failure holds it here')
     ).toBeDefined()
     expect(screen.queryByText(/Failure 1 of 1/)).toBeNull()
+  })
+
+  it('should keep the request of a lift whose weight was changed by hand when the program is then edited', async () => {
+    // Arrange — the deadlift moved from 95 to 100 lb on Today (`changeLoad`)
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    const seeded = StrongLifts5x5.trainingPlanDefinition(SEEDED_PLAN_DEFINITION_ID)
+    const deadliftRequest = someOrFail(
+      Arr.findFirst(
+        server.stored('ServiceRequest', exerciseRequestWireSchema),
+        (exerciseRequest) =>
+          ExerciseConcept.idOf(ExerciseRequest.exerciseOf(exerciseRequest)) === 'deadlift'
+      )
+    )
+    const { current: closed, next: changed } = made(
+      ExerciseRequest.changeLoad({
+        exerciseRequest: deadliftRequest,
+        progressionRule: TrainingPlanDefinition.Exercise.progressionRuleOf(
+          someOrFail(
+            TrainingPlanDefinition.exerciseOf({
+              trainingPlanDefinition: seeded,
+              exerciseId: 'deadlift',
+            })
+          )
+        ),
+        load: made(Load.make({ value: 100, unit: '[lb_av]' })),
+        nextServiceRequestId: 'sr-deadlift-by-hand',
+        authoredOn: DateTime.unsafeMake('2026-09-05T09:00:00Z'),
+      })
+    )
+    server.seedResource(closed)
+    server.seedResource(changed)
+    mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
+
+    // Act — retitled, saved and started at the loads suggested
+    const title = await screen.findByLabelText('Title')
+    await user.clear(title)
+    await user.type(title, 'My 5×5')
+    await saveAndStart(user)
+
+    // Assert — the batch is the PlanDefinition alone; the changed request stays active
+    expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
+    expect(writtenResourceTypes(server.writes[0])).toEqual(['PlanDefinition'])
+    expect(
+      server
+        .stored('ServiceRequest', exerciseRequestWireSchema)
+        .filter(
+          (exerciseRequest) =>
+            exerciseRequest.status === 'active' &&
+            ExerciseConcept.idOf(ExerciseRequest.exerciseOf(exerciseRequest)) === 'deadlift'
+        )
+        .map((exerciseRequest) => [exerciseRequest.id, loadsByExerciseId([exerciseRequest])])
+    ).toEqual([['sr-deadlift-by-hand', { deadlift: 100 }]])
   })
 })
 
