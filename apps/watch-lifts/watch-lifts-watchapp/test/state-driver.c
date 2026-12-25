@@ -33,8 +33,8 @@
 //                          layout might have left: "persisted"
 //   persist-bytes <key> <bytes>  ->  those bytes written under key, as an
 //                          earlier build left them: "persisted"
-//   progress-version-1  ->  WORKOUTS_PROGRESS_PERSISTED_VERSION_1 and
-//                          WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE
+//   earlier-progress-versions  ->  each earlier version of the progress and
+//                          its size, the first version first
 //   changed            ->  the persist keys written or deleted since the last
 //                          changed step, in order, a deleted one after '-'
 //   start <now>        ->  state_start_workouts: "started"
@@ -42,6 +42,12 @@
 //   sit-out <lifter> <now>  ->  state_sit_out: "sat-out" or "refused"
 //   take-back <now>    ->  state_take_back_last_entry: "taken-back" or
 //                          "refused"
+//   take-back-set <exercise> <lifter> <set> <entered_after_seconds> <now>  ->
+//                          state_take_back_entry of that set: "taken-back"
+//                          or "refused"
+//   change-reps <exercise> <lifter> <set> <entered_after_seconds> <reps> <now>  ->
+//                          state_change_reps: "changed" or "refused"
+//   choose <exercise> <now>  ->  state_choose_exercise: "chosen" or "refused"
 //   finish             ->  state_finish_workouts: "finished"
 //   received <lifter>  ->  state_finished_workout_received: "received" or
 //                          "refused"
@@ -58,6 +64,7 @@
 #include <pebble.h>
 
 #include "driver-bytes.h"
+#include "driver-progress-versions.h"
 #include "../src/c/rest-vibration.h"
 #include "../src/c/rest.h"
 #include "../src/c/session-wire.h"
@@ -327,6 +334,32 @@ static void prv_sit_out(char *args) {
   printf(state_sit_out(lifter, prv_take_number(&args)) ? "sat-out" : "refused");
 }
 
+static void prv_choose(char *args) {
+  uint8_t exercise = (uint8_t)prv_take_number(&args);
+  printf(state_choose_exercise(exercise, prv_take_number(&args)) ? "chosen" : "refused");
+}
+
+// Which set the numbers that start *args name, leaving *args after them.
+static Entry prv_take_set(char **args) {
+  Entry entry = { .kind = EntrySet };
+  entry.exercise = (uint8_t)prv_take_number(args);
+  entry.lifter = (uint8_t)prv_take_number(args);
+  entry.set = (uint8_t)prv_take_number(args);
+  entry.entered_after_seconds = (uint16_t)prv_take_number(args);
+  return entry;
+}
+
+static void prv_change_reps(char *args) {
+  Entry entry = prv_take_set(&args);
+  uint8_t reps = (uint8_t)prv_take_number(&args);
+  printf(state_change_reps(&entry, reps, prv_take_number(&args)) ? "changed" : "refused");
+}
+
+static void prv_take_back_set(char *args) {
+  Entry entry = prv_take_set(&args);
+  printf(state_take_back_entry(&entry, prv_take_number(&args)) ? "taken-back" : "refused");
+}
+
 static void prv_print_turn(void) {
   Turn turn;
   if (workouts_turn(&s_session, &s_workouts, &turn)) {
@@ -380,12 +413,8 @@ static void prv_step(char *step) {
     }
   } else if (strncmp(step, "persisted ", 10) == 0) {
     prv_persisted(step + 10);
-  } else if (strcmp(step, "progress-version-1") == 0) {
-    printf(
-      "%d %d",
-      WORKOUTS_PROGRESS_PERSISTED_VERSION_1,
-      (int)WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE
-    );
+  } else if (strcmp(step, "earlier-progress-versions") == 0) {
+    driver_print_earlier_progress_versions();
   } else if (strncmp(step, "persist-bytes ", 14) == 0) {
     char *args = step + 14;
     uint32_t key = (uint32_t)strtoul(args, &args, 10);
@@ -423,6 +452,12 @@ static void prv_step(char *step) {
   } else if (strncmp(step, "take-back ", 10) == 0) {
     uint32_t now = (uint32_t)strtoul(step + 10, NULL, 10);
     printf(state_take_back_last_entry(now) ? "taken-back" : "refused");
+  } else if (strncmp(step, "take-back-set ", 14) == 0) {
+    prv_take_back_set(step + 14);
+  } else if (strncmp(step, "change-reps ", 12) == 0) {
+    prv_change_reps(step + 12);
+  } else if (strncmp(step, "choose ", 7) == 0) {
+    prv_choose(step + 7);
   } else if (strncmp(step, "launch ", 7) == 0) {
     prv_launch(step + 7);
   } else if (strcmp(step, "vibration-at") == 0) {

@@ -39,7 +39,9 @@ uint32_t rest_seconds_rested(const Rest *rest, uint32_t now);
 bool rest_rested_enough(const Rest *rest, uint32_t now);
 
 // When the watch vibrates: once, at since + length_seconds. Returns false
-// when there is no rest, and when the rest was already over as the turn came
-// (workouts_last_entered_at is at or after it): the press that passed the
-// turn is signal enough. Read afresh after every change to the workouts.
+// when there is no rest, and when the rest was already over at the last entry
+// (workouts_last_entered_at is at or after it): that press is signal enough.
+// The turn can also come later than the last entry, by an exercise chosen or
+// an entry taken back, so the moment may already have passed: the caller
+// checks it against now. Read afresh after every change to the workouts.
 bool rest_vibration_at(const Session *session, const Workouts *workouts, uint32_t *at);

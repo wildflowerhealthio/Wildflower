@@ -80,12 +80,17 @@ void state_refuse_waiting_session(void);
 
 // Each of these does to s_workouts what the workouts_* function it is named
 // for does, and persists what that changed: an entry writes the one lifter's
-// workout it is in. The ones returning bool return what that function does.
+// workout it is in, and an exercise chosen the progress. The ones returning
+// bool return what that function does.
 // Each also leaves the rest vibration scheduled that the workouts now give
 // (rest-vibration.h), as every other change to s_workouts here does.
 void state_start_workouts(uint32_t now);
 bool state_enter_set(uint8_t reps, uint32_t now);
 bool state_sit_out(uint8_t lifter, uint32_t now);
+bool state_choose_exercise(uint8_t exercise, uint32_t now);
+bool state_change_reps(const Entry *entry, uint8_t reps, uint32_t now);
+bool state_take_back_entry(const Entry *entry, uint32_t now);
+// Takes workouts_last_entry back, as state_take_back_entry does.
 bool state_take_back_last_entry(uint32_t now);
 // With no set entered there are no workouts to keep, and a waiting session is
 // taken.

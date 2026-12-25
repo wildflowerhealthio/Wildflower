@@ -82,6 +82,29 @@ const SESSION: Session.Type = {
 const OTHER_SESSION: Session.Type = { ...SESSION, id: 'fedcba9876543210' }
 const THIRD_SESSION: Session.Type = { ...SESSION, id: '0011223344556677' }
 
+/** One Squat set each, then Bench Press. */
+const TWO_EXERCISE_SESSION: Session.Type = {
+  ...SESSION,
+  exercises: [
+    {
+      exerciseId: 'squat',
+      name: 'Squat',
+      planned: [
+        { load: 60, sets: 1, reps: 5 },
+        { load: 65, sets: 1, reps: 5 },
+      ],
+    },
+    {
+      exerciseId: 'bench-press',
+      name: 'Bench Press',
+      planned: [
+        { load: 50, sets: 5, reps: 5 },
+        { load: 55, sets: 5, reps: 5 },
+      ],
+    },
+  ],
+}
+
 const waiting = (session: Session.Type): string => `waiting ${wireText(session)}`
 
 /** When the scenarios press start, in seconds since the epoch. */
@@ -290,6 +313,117 @@ describe('the workouts', () => {
       `${secondLifter} -${wakeup}`,
       'refused',
       '',
+    ])
+  })
+
+  it('should persist an exercise chosen in the progress, and keep it under way across a restart', () => {
+    const results = runScenario([
+      `arrive ${wireText(TWO_EXERCISE_SESSION)}`,
+      ...startAndEnter(1),
+      'changed',
+      `choose 1 ${STARTED_AT + 90}`,
+      'changed',
+      'turn',
+      'restart',
+      'turn',
+      `enter 5 ${STARTED_AT + 120}`,
+      'restart',
+      'turn',
+    ])
+
+    expect(results.slice(4)).toEqual([
+      'chosen',
+      // The turn is the first lifter's again, whose rest now has a wakeup.
+      `${PERSIST_KEY_WORKOUTS_PROGRESS} ${PERSIST_KEY_REST_WAKEUP}`,
+      '1 0 0',
+      held(TWO_EXERCISE_SESSION),
+      '1 0 0',
+      'entered',
+      held(TWO_EXERCISE_SESSION),
+      '1 1 0',
+    ])
+  })
+
+  it("should persist changed reps and a set taken back, the one lifter's workout, and the progress only with the choice changed", () => {
+    const results = runScenario([
+      `arrive ${wireText(TWO_EXERCISE_SESSION)}`,
+      `start ${STARTED_AT}`,
+      // Both lifters' one Squat set, then the first lifter's Bench Press.
+      ...[60, 120, 1200].map((seconds) => `enter 5 ${STARTED_AT + seconds}`),
+      'changed',
+      `change-reps 0 0 0 60 3 ${STARTED_AT + 1210}`,
+      'changed',
+      // The turn stays at Bench Press, though Squat has a set left again.
+      `take-back-set 0 0 0 60 ${STARTED_AT + 1220}`,
+      'changed',
+      'turn',
+      'workouts',
+      'restart',
+      'turn',
+      'workouts',
+    ])
+
+    const firstLifter = PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER
+    const workouts = results[11]
+    expect(results.slice(6)).toEqual([
+      'changed',
+      String(firstLifter),
+      'taken-back',
+      `${firstLifter} ${PERSIST_KEY_WORKOUTS_PROGRESS}`,
+      '1 1 0',
+      workouts,
+      held(TWO_EXERCISE_SESSION),
+      '1 1 0',
+      workouts,
+    ])
+  })
+
+  it('should persist the exercise a take-back puts under way in place of the one chosen before', () => {
+    const results = runScenario([
+      `arrive ${wireText(TWO_EXERCISE_SESSION)}`,
+      ...startAndEnter(1),
+      `choose 1 ${STARTED_AT + 90}`,
+      'turn',
+      `take-back ${STARTED_AT + 120}`,
+      'turn',
+      'restart',
+      'turn',
+    ])
+
+    expect(results.slice(3)).toEqual([
+      'chosen',
+      '1 0 0',
+      'taken-back',
+      '0 0 0',
+      held(TWO_EXERCISE_SESSION),
+      '0 0 0',
+    ])
+  })
+
+  it('should refuse to choose, change reps or take back before start, once timed out and after finish, persisting nothing', () => {
+    const changesAt = (now: number): ReadonlyArray<string> => [
+      'changed',
+      `choose 1 ${now}`,
+      `change-reps 0 0 0 60 3 ${now}`,
+      `take-back-set 0 0 0 60 ${now}`,
+      `take-back ${now}`,
+      'changed',
+    ]
+
+    const results = runScenario([
+      `arrive ${wireText(TWO_EXERCISE_SESSION)}`,
+      ...changesAt(STARTED_AT),
+      ...startAndEnter(1),
+      ...changesAt(STARTED_AT + TWELVE_HOURS_IN_SECONDS + 1),
+      'finish',
+      ...changesAt(STARTED_AT + 120),
+    ])
+
+    const allRefused = [...Array.from({ length: 4 }, () => 'refused'), '']
+    expect([results.slice(2, 7), results.slice(10, 15), results.slice(17)]).toEqual([
+      allRefused,
+      allRefused,
+      allRefused,
     ])
   })
 
@@ -641,7 +775,7 @@ describe('the workouts', () => {
   })
 
   it.each([
-    ['the progress', PERSIST_KEY_WORKOUTS_PROGRESS, 16],
+    ['the progress', PERSIST_KEY_WORKOUTS_PROGRESS, 17],
     ["the first lifter's workout", PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER, 168],
     ["the second lifter's workout", PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER, 168],
   ])('should hold workouts not started when %s persisted is not one', (_, key, size) => {
@@ -769,6 +903,51 @@ describe('the rest vibration', () => {
       'taken-back',
       '0 0 1',
       timerAndWakeup(SECOND_SET_AT + 20, FIRST_LIFTER_RESTED_AT),
+      'taken-back',
+      '0 1 0',
+      'none',
+    ])
+  })
+
+  it('should schedule the vibration now due after an exercise is chosen, reps are changed and an earlier set is taken back', () => {
+    const now = SECOND_SET_AT + 10
+    const twoMinutesInSeconds = 120
+
+    const results = runScenario([
+      `arrive ${wireText(TWO_EXERCISE_SESSION)}`,
+      `start ${STARTED_AT}`,
+      `enter 5 ${FIRST_SET_AT}`,
+      'rest-vibration',
+      // From Chloe, with no set yet, to Ruth, resting since hers.
+      `choose 1 ${FIRST_SET_AT + 10}`,
+      'rest-vibration',
+      `enter 5 ${SECOND_SET_AT}`,
+      `choose 0 ${now}`,
+      `enter 5 ${now}`,
+      // Chloe's turn at Bench Press.
+      'turn',
+      'rest-vibration',
+      // Her set fell short: two minutes more.
+      `change-reps 0 1 0 160 4 ${now + 5}`,
+      'rest-vibration',
+      // Without it she has none to rest from.
+      `take-back-set 0 1 0 160 ${now + 10}`,
+      'turn',
+      'rest-vibration',
+    ])
+
+    const restedAt = now + THREE_MINUTES_IN_SECONDS
+    expect(results.slice(3)).toEqual([
+      'none',
+      'chosen',
+      timerAndWakeup(FIRST_SET_AT + 10, FIRST_LIFTER_RESTED_AT),
+      'entered',
+      'chosen',
+      'entered',
+      '1 1 0',
+      timerAndWakeup(now, restedAt),
+      'changed',
+      timerAndWakeup(now + 5, restedAt + twoMinutesInSeconds),
       'taken-back',
       '0 1 0',
       'none',
@@ -957,50 +1136,53 @@ describe('finished workouts and the phone', () => {
     ])
   })
 
-  // An update to this build: the progress as the build before persisted it,
-  // shorter and under its own version, both read from workouts-persisted.h.
+  // An update to this build: the progress as an earlier build persisted it,
+  // shorter and under its own version.
   it.each([
     ['mid-workout', [] as ReadonlyArray<string>, 'underway', 'entered'],
     ['after the workouts were finished there', ['finish'], 'finished', 'refused'],
   ])(
-    'should show the same workouts after an update from the build that persisted version 1 of the progress, %s',
+    'should show the same workouts after an update from a build that persisted an earlier version of the progress, %s',
     (_, stepsBeforeUpdate, phase, enteringAfter) => {
-      const [versionOne = 0, versionOneSize = 0] = runScenario(['progress-version-1'])[0]
-        ?.split(' ')
-        .map(Number) ?? [0, 0]
-      const versionOneOf = (progress: string): string =>
-        [versionOne, ...progress.split(' ').slice(1, versionOneSize)].join(' ')
+      const [versionOne = 0, sizeOfOne = 0, versionTwo = 0, sizeOfTwo = 0] =
+        runScenario(['earlier-progress-versions'])[0]?.split(' ').map(Number) ?? []
       const steps = [`arrive ${wireText(SESSION)}`, ...startAndEnter(3), ...stepsBeforeUpdate]
       const [progress = ''] = runScenario([
         ...steps,
         `persisted ${PERSIST_KEY_WORKOUTS_PROGRESS}`,
       ]).slice(-1)
 
-      const results = runScenario([
-        ...steps,
-        'workouts',
-        'turn',
-        `persist-bytes ${PERSIST_KEY_WORKOUTS_PROGRESS} ${versionOneOf(progress)}`,
-        'restart',
-        'workouts',
-        'turn',
-        'all-received',
-        `enter 5 ${STARTED_AT + 900}`,
-      ])
+      for (const [version, size] of [
+        [versionOne, sizeOfOne],
+        [versionTwo, sizeOfTwo],
+      ]) {
+        const earlierProgress = [version, ...progress.split(' ').slice(1, size)].join(' ')
+        const results = runScenario([
+          ...steps,
+          'workouts',
+          'turn',
+          `persist-bytes ${PERSIST_KEY_WORKOUTS_PROGRESS} ${earlierProgress}`,
+          'restart',
+          'workouts',
+          'turn',
+          'all-received',
+          `enter 5 ${STARTED_AT + 900}`,
+        ])
 
-      const [workouts, turn] = results.slice(steps.length)
-      expect(workouts).toMatch(new RegExp(`^${phase} ${STARTED_AT} `))
-      expect(versionOneOf(progress)).not.toBe(progress)
-      expect(results.slice(steps.length)).toEqual([
-        workouts,
-        turn,
-        'persisted',
-        held(SESSION),
-        workouts,
-        turn,
-        'no',
-        enteringAfter,
-      ])
+        const [workouts, turn] = results.slice(steps.length)
+        expect(workouts).toMatch(new RegExp(`^${phase} ${STARTED_AT} `))
+        expect(earlierProgress).not.toBe(progress)
+        expect(results.slice(steps.length)).toEqual([
+          workouts,
+          turn,
+          'persisted',
+          held(SESSION),
+          workouts,
+          turn,
+          'no',
+          enteringAfter,
+        ])
+      }
     }
   )
 

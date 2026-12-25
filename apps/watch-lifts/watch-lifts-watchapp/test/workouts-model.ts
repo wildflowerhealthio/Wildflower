@@ -1,0 +1,342 @@
+import type { Session } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
+import * as fc from 'fast-check'
+
+// The model the properties hold workouts.c and timeline.c to: the entries in
+// the order made and the exercise chosen, the turn rule over them, written
+// from the README's wording, and what each press changes.
+
+/** When the scenarios press start, in seconds since the epoch. */
+const STARTED_AT = 1_800_000_000
+
+type ModelEntry =
+  | {
+      readonly kind: 'set'
+      readonly exercise: number
+      readonly lifter: number
+      readonly reps: number
+      readonly enteredAfterSeconds: number
+    }
+  | {
+      readonly kind: 'sit-out'
+      readonly exercise: number
+      readonly lifter: number
+      readonly enteredAfterSeconds: number
+    }
+
+interface ModelWorkouts {
+  /** In the order made. */
+  readonly entries: ReadonlyArray<ModelEntry>
+  readonly chosenExercise: number | null
+}
+
+interface ModelTurn {
+  readonly exercise: number
+  readonly lifter: number
+  readonly set: number
+}
+
+const NOTHING_ENTERED: ModelWorkouts = { entries: [], chosenExercise: null }
+
+const plannedAt = (
+  session: Session.Type,
+  exercise: number,
+  lifter: number
+): Session.PlannedExercise | null => session.exercises[exercise]?.planned[lifter] ?? null
+
+const enteredSetCount = (
+  entries: ReadonlyArray<ModelEntry>,
+  exercise: number,
+  lifter: number
+): number =>
+  entries.filter(
+    (entry) => entry.kind === 'set' && entry.exercise === exercise && entry.lifter === lifter
+  ).length
+
+const hasSetsLeft = (
+  session: Session.Type,
+  entries: ReadonlyArray<ModelEntry>,
+  exercise: number,
+  lifter: number
+): boolean =>
+  enteredSetCount(entries, exercise, lifter) < (plannedAt(session, exercise, lifter)?.sets ?? 0) &&
+  !entries.some(
+    (entry) => entry.kind === 'sit-out' && entry.exercise === exercise && entry.lifter === lifter
+  )
+
+/** At the first of `exercises` at which some lifter has sets left, the lifter with the fewest entered, the first on a tie. */
+const turnAtFirstOf = (
+  exercises: ReadonlyArray<number>,
+  session: Session.Type,
+  entries: ReadonlyArray<ModelEntry>
+): ModelTurn | null => {
+  for (const exercise of exercises) {
+    const turns = [...session.lifters.keys()]
+      .filter((lifter) => hasSetsLeft(session, entries, exercise, lifter))
+      .map((lifter) => ({ exercise, lifter, set: enteredSetCount(entries, exercise, lifter) }))
+      .toSorted((one, other) => one.set - other.set)
+    if (turns[0] !== undefined) {
+      return turns[0]
+    }
+  }
+  return null
+}
+
+/** The turn with no exercise chosen: at the first exercise in the session's order at which some lifter has sets left. */
+const turnInSessionOrder = (
+  session: Session.Type,
+  entries: ReadonlyArray<ModelEntry>
+): ModelTurn | null => turnAtFirstOf([...session.exercises.keys()], session, entries)
+
+/** The turn, at the chosen exercise while some lifter has sets left there. */
+const modelTurn = (
+  session: Session.Type,
+  { entries, chosenExercise }: ModelWorkouts
+): ModelTurn | null =>
+  (chosenExercise === null ? null : turnAtFirstOf([chosenExercise], session, entries)) ??
+  turnInSessionOrder(session, entries)
+
+/** Which of its lifter's sets at the exercise the entry at `index` is, from 0. */
+const setNumberOf = (entries: ReadonlyArray<ModelEntry>, index: number): number => {
+  const entry = entries[index]
+  return entry === undefined
+    ? 0
+    : enteredSetCount(entries.slice(0, index), entry.exercise, entry.lifter)
+}
+
+/** Something a lifter does at the watch, whatever the turn is when they do it. */
+type Press =
+  | { readonly kind: 'enter'; readonly repsShort: number; readonly secondsLater: number }
+  | { readonly kind: 'sit-out'; readonly lifterSeed: number; readonly secondsLater: number }
+  | { readonly kind: 'take-back' }
+  | { readonly kind: 'take-back-entry'; readonly entrySeed: number }
+  | { readonly kind: 'change-reps'; readonly entrySeed: number; readonly repsShort: number }
+  | { readonly kind: 'choose'; readonly exerciseSeed: number }
+
+/** The same second as the press before, a clock set back, or up to a long rest later. */
+const secondsLaterArbitrary = fc.oneof(
+  { weight: 1, arbitrary: fc.constant(0) },
+  { weight: 1, arbitrary: fc.integer({ min: -30, max: -1 }) },
+  { weight: 6, arbitrary: fc.integer({ min: 1, max: 400 }) }
+)
+
+/** Most sets reach their reps. */
+const repsShortArbitrary = fc.oneof(
+  { weight: 3, arbitrary: fc.constant(0) },
+  { weight: 1, arbitrary: fc.nat({ max: 99 }) }
+)
+
+const enterArbitrary: fc.Arbitrary<Press> = fc.record({
+  kind: fc.constant('enter' as const),
+  repsShort: repsShortArbitrary,
+  secondsLater: secondsLaterArbitrary,
+})
+
+const sitOutArbitrary: fc.Arbitrary<Press> = fc.record({
+  kind: fc.constant('sit-out' as const),
+  lifterSeed: fc.nat(),
+  secondsLater: secondsLaterArbitrary,
+})
+
+/** Sets and sit-outs entered, no exercise chosen. */
+const entryPressesArbitrary = fc.array(
+  fc.oneof({ weight: 8, arbitrary: enterArbitrary }, { weight: 1, arbitrary: sitOutArbitrary }),
+  { maxLength: 60 }
+)
+
+/** Entries and the latest of them taken back, no exercise chosen. */
+const pressesWithNoChoiceArbitrary = fc.array(
+  fc.oneof(
+    { weight: 8, arbitrary: enterArbitrary },
+    { weight: 1, arbitrary: sitOutArbitrary },
+    { weight: 2, arbitrary: fc.constant<Press>({ kind: 'take-back' }) }
+  ),
+  { maxLength: 60 }
+)
+
+/** Everything the lifters can do to workouts under way. */
+const pressesArbitrary: fc.Arbitrary<ReadonlyArray<Press>> = fc.array(
+  fc.oneof(
+    { weight: 12, arbitrary: enterArbitrary },
+    { weight: 1, arbitrary: sitOutArbitrary },
+    { weight: 1, arbitrary: fc.constant<Press>({ kind: 'take-back' }) },
+    {
+      weight: 2,
+      arbitrary: fc.record({ kind: fc.constant('take-back-entry' as const), entrySeed: fc.nat() }),
+    },
+    {
+      weight: 1,
+      arbitrary: fc.record({
+        kind: fc.constant('change-reps' as const),
+        entrySeed: fc.nat(),
+        repsShort: repsShortArbitrary,
+      }),
+    },
+    {
+      weight: 2,
+      arbitrary: fc.record({ kind: fc.constant('choose' as const), exerciseSeed: fc.nat() }),
+    }
+  ),
+  { maxLength: 60 }
+)
+
+/** The driver step that takes back the entry at `index`. */
+const takeBackStep = (entries: ReadonlyArray<ModelEntry>, index: number, now: number): string => {
+  const entry = entries[index]
+  if (entry === undefined) {
+    return `take-back-set 0 0 0 0 ${now}`
+  }
+  return entry.kind === 'sit-out'
+    ? `take-back-sit-out ${entry.exercise} ${entry.lifter} ${entry.enteredAfterSeconds} ${now}`
+    : `take-back-set ${entry.exercise} ${entry.lifter} ${setNumberOf(entries, index)} ${entry.enteredAfterSeconds} ${now}`
+}
+
+/** `workouts` without the entry at `index`: the latest gives its exercise back the turn, and an earlier one leaves the exercise under way. */
+const withoutEntry = (
+  session: Session.Type,
+  workouts: ModelWorkouts,
+  index: number
+): ModelWorkouts => {
+  const isLatest = index === workouts.entries.length - 1
+  const exerciseUnderWay = modelTurn(session, workouts)?.exercise ?? null
+  return {
+    entries: workouts.entries.toSpliced(index, 1),
+    chosenExercise: isLatest ? (workouts.entries[index]?.exercise ?? null) : exerciseUnderWay,
+  }
+}
+
+/** A press as the driver makes it, and what it does to the workouts. */
+interface PlayedPress {
+  readonly step: string
+  /** What workouts.c should answer it with. */
+  readonly answer: string
+  /** The model's workouts once it is made. */
+  readonly workouts: ModelWorkouts
+}
+
+/** `press`, made at `now` on `workouts` under way. */
+const playPress = (
+  session: Session.Type,
+  workouts: ModelWorkouts,
+  press: Press,
+  now: number
+): PlayedPress => {
+  const { entries } = workouts
+  const turn = modelTurn(session, workouts)
+  const enteredAfterSeconds = Math.max(
+    0,
+    now - STARTED_AT,
+    (entries.at(-1)?.enteredAfterSeconds ?? -1) + 1
+  )
+  switch (press.kind) {
+    case 'enter': {
+      const repsAskedFor =
+        turn === null ? 0 : (plannedAt(session, turn.exercise, turn.lifter)?.reps ?? 0)
+      const reps = Math.max(0, repsAskedFor - press.repsShort)
+      const step = `enter ${reps} ${now}`
+      if (turn === null) {
+        return { step, answer: 'refused', workouts }
+      }
+      const { exercise, lifter } = turn
+      const entered: ModelEntry = { kind: 'set', exercise, lifter, reps, enteredAfterSeconds }
+      return { step, answer: 'entered', workouts: { ...workouts, entries: [...entries, entered] } }
+    }
+    case 'sit-out': {
+      const lifter = press.lifterSeed % session.lifters.length
+      const step = `sit-out ${lifter} ${now}`
+      if (turn === null || !hasSetsLeft(session, entries, turn.exercise, lifter)) {
+        return { step, answer: 'refused', workouts }
+      }
+      const { exercise } = turn
+      const satOut: ModelEntry = { kind: 'sit-out', exercise, lifter, enteredAfterSeconds }
+      return { step, answer: 'sat-out', workouts: { ...workouts, entries: [...entries, satOut] } }
+    }
+    case 'take-back':
+      return entries.length === 0
+        ? { step: 'take-back', answer: 'refused', workouts }
+        : {
+            step: 'take-back',
+            answer: 'taken-back',
+            workouts: withoutEntry(session, workouts, entries.length - 1),
+          }
+    case 'take-back-entry': {
+      const index = entries.length === 0 ? 0 : press.entrySeed % entries.length
+      const step = takeBackStep(entries, index, now)
+      return entries.length === 0
+        ? { step, answer: 'refused', workouts }
+        : { step, answer: 'taken-back', workouts: withoutEntry(session, workouts, index) }
+    }
+    case 'change-reps': {
+      const index = entries.length === 0 ? 0 : press.entrySeed % entries.length
+      const entry = entries[index]
+      if (entry === undefined || entry.kind === 'sit-out') {
+        const {
+          exercise,
+          lifter,
+          enteredAfterSeconds: satOutAfterSeconds,
+        } = entry ?? { exercise: 0, lifter: 0, enteredAfterSeconds: 0 }
+        return {
+          step: `change-reps-of-sit-out ${exercise} ${lifter} ${satOutAfterSeconds} 0 ${now}`,
+          answer: 'refused',
+          workouts,
+        }
+      }
+      const { exercise, lifter } = entry
+      const repsAskedFor = plannedAt(session, exercise, lifter)?.reps ?? 0
+      const reps = Math.max(0, repsAskedFor - press.repsShort)
+      return {
+        step: `change-reps ${exercise} ${lifter} ${setNumberOf(entries, index)} ${entry.enteredAfterSeconds} ${reps} ${now}`,
+        answer: 'changed',
+        workouts: { ...workouts, entries: entries.with(index, { ...entry, reps }) },
+      }
+    }
+    case 'choose':
+      break
+  }
+  const exercise = press.exerciseSeed % session.exercises.length
+  const isChosen = turnAtFirstOf([exercise], session, entries) !== null
+  return {
+    step: `choose ${exercise} ${now}`,
+    answer: isChosen ? 'chosen' : 'refused',
+    workouts: isChosen ? { ...workouts, chosenExercise: exercise } : workouts,
+  }
+}
+
+/** Each of `presses` as a driver step with the answer and workouts the model gives it, after a start at `STARTED_AT`. */
+const play = (session: Session.Type, presses: ReadonlyArray<Press>): ReadonlyArray<PlayedPress> => {
+  const played: Array<PlayedPress> = []
+  let workouts = NOTHING_ENTERED
+  let now = STARTED_AT
+  for (const press of presses) {
+    if (press.kind === 'enter' || press.kind === 'sit-out') {
+      // A clock set back may land a little before the start.
+      now = Math.max(STARTED_AT - 10, now + press.secondsLater)
+    }
+    const playedPress = playPress(session, workouts, press, now)
+    played.push(playedPress)
+    workouts = playedPress.workouts
+  }
+  return played
+}
+
+/** The workouts standing after every press. */
+const lastWorkoutsOf = (played: ReadonlyArray<PlayedPress>): ModelWorkouts =>
+  played.at(-1)?.workouts ?? NOTHING_ENTERED
+
+export {
+  entryPressesArbitrary,
+  hasSetsLeft,
+  lastWorkoutsOf,
+  type ModelEntry,
+  type ModelTurn,
+  modelTurn,
+  type ModelWorkouts,
+  NOTHING_ENTERED,
+  plannedAt,
+  play,
+  pressesArbitrary,
+  pressesWithNoChoiceArbitrary,
+  setNumberOf,
+  STARTED_AT,
+  takeBackStep,
+  turnInSessionOrder,
+}

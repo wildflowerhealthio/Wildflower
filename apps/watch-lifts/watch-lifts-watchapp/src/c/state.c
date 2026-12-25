@@ -45,8 +45,8 @@ static void prv_persist(uint32_t key, const uint8_t *bytes, size_t size) {
   }
 }
 
-// The progress as this build persists it, or as the build before did
-// (workouts-persisted.h): the decode tells the two apart by their length.
+// The progress as this build persists it, or as an earlier one did
+// (workouts-persisted.h).
 static bool prv_load_progress(void) {
   uint8_t bytes[WORKOUTS_PROGRESS_PERSISTED_SIZE];
   int size = persist_get_size(PersistKeyWorkoutsProgress);
@@ -215,17 +215,45 @@ bool state_sit_out(uint8_t lifter, uint32_t now) {
   return true;
 }
 
-bool state_take_back_last_entry(uint32_t now) {
-  Entry entry;
-  if (
-    !workouts_last_entry(&s_session, &s_workouts, &entry) ||
-    !workouts_take_back_last_entry(&s_session, &s_workouts)
-  ) {
+bool state_choose_exercise(uint8_t exercise, uint32_t now) {
+  if (!workouts_choose_exercise(&s_session, &s_workouts, exercise, now)) {
     return false;
   }
-  prv_persist_workout(entry.lifter);
+  prv_persist_progress();
   rest_vibration_schedule(&s_session, &s_workouts, now);
   return true;
+}
+
+bool state_change_reps(const Entry *entry, uint8_t reps, uint32_t now) {
+  if (!workouts_change_reps(&s_session, &s_workouts, entry, reps, now)) {
+    return false;
+  }
+  prv_persist_workout(entry->lifter);
+  rest_vibration_schedule(&s_session, &s_workouts, now);
+  return true;
+}
+
+bool state_take_back_entry(const Entry *entry, uint32_t now) {
+  bool had_chosen_exercise = s_workouts.has_chosen_exercise;
+  uint8_t chosen_exercise_before = s_workouts.chosen_exercise;
+  if (!workouts_take_back_entry(&s_session, &s_workouts, entry, now)) {
+    return false;
+  }
+  prv_persist_workout(entry->lifter);
+  if (
+    s_workouts.has_chosen_exercise != had_chosen_exercise ||
+    s_workouts.chosen_exercise != chosen_exercise_before
+  ) {
+    prv_persist_progress();
+  }
+  rest_vibration_schedule(&s_session, &s_workouts, now);
+  return true;
+}
+
+bool state_take_back_last_entry(uint32_t now) {
+  Entry last_entry;
+  return workouts_last_entry(&s_session, &s_workouts, &last_entry) &&
+    state_take_back_entry(&last_entry, now);
 }
 
 void state_finish_workouts(void) {

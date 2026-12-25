@@ -6,11 +6,11 @@
 #include "session.h"
 
 // The workouts of a session's lifters as they are entered on the wrist: for
-// each lifter, the sets entered at each exercise. Whose turn it is, which
-// exercise and which set are read from the sets entered and never stored, so
-// taking an entry back needs no bookkeeping. No pebble.h and no clock of its
-// own: the caller passes now, in seconds since the epoch, and the host tests
-// drive it (test/workouts.test.ts).
+// each lifter, the sets entered at each exercise, and beside them the exercise
+// the lifters chose. Whose turn it is, which exercise and which set are read
+// from those every time and never stored. No pebble.h and no clock of its own:
+// the caller passes now, in seconds since the epoch, and the host tests drive
+// it (test/workouts.test.ts).
 
 // How long workouts stay under way: 12 hours from the start. Past it nothing
 // is entered (workouts_timed_out), so a set is never entered the next day
@@ -19,16 +19,18 @@
 
 // One set as entered: its reps, and when.
 typedef struct {
-  // Seconds after the workouts started, and later than every entry before it:
-  // an entry made in the same second as the one before, or after the watch's
-  // clock was set back, is a second after that one. So the entries have one
-  // order, the one they were made in, and the latest is the one to take back.
-  // WORKOUTS_MAX_SECONDS and a second for each entry there can be fit.
+  // Seconds after the workouts started, and later than every entry standing
+  // when it was made: an entry made in the same second as the latest, or after
+  // the watch's clock was set back, is a second after that one. So the entries
+  // have one order, the one they were made in. Past WORKOUTS_MAX_SECONDS there
+  // is room for thousands of entries a second apart.
   uint16_t entered_after_seconds;
   uint8_t reps;
 } EnteredSet;
 
-// One lifter's sets at one exercise, in the order entered.
+// One lifter's sets at one exercise, in the order entered. What is past the
+// count, and the time of a sit-out there is none of, are zero, so workouts
+// with the same entries are the same bytes however they were reached.
 typedef struct {
   uint8_t entered_set_count;
   // The lifter takes no more turns at the exercise. The sets entered before
@@ -61,6 +63,13 @@ typedef struct {
   // When start was pressed; every workout's start. Only meaningful past
   // WorkoutsNotStarted.
   uint32_t started_at;
+  // The exercise the lifters chose to do, by index in the session: the one
+  // under way while a lifter has sets left there. Entering a set keeps it, and
+  // so does the last one there, after which the session's order says what is
+  // next. Stored because nothing entered says it before the first set there.
+  bool has_chosen_exercise;
+  // Only meaningful when has_chosen_exercise, and otherwise 0.
+  uint8_t chosen_exercise;
   // By lifter index.
   Workout workouts[SESSION_MAX_LIFTERS];
   // By lifter index, and only meaningful when WorkoutsFinished: whether the
@@ -76,7 +85,7 @@ typedef struct {
   uint8_t set;
 } Turn;
 
-// Something entered, as the menu names it before taking it back.
+// Something entered.
 typedef enum {
   EntrySet = 0,
   EntrySitOut = 1,
@@ -86,9 +95,12 @@ typedef struct {
   EntryKind kind;
   uint8_t exercise;
   uint8_t lifter;
-  // Only meaningful for EntrySet.
+  // Only meaningful for EntrySet: its place among the lifter's sets at the
+  // exercise, from 0, and its reps.
   uint8_t set;
   uint8_t reps;
+  // As EnteredSet's.
+  uint16_t entered_after_seconds;
 } Entry;
 
 // Where a lifter stands at one exercise.
@@ -115,18 +127,47 @@ LifterStanding workouts_lifter_standing(
   uint8_t lifter
 );
 
-// The turn rule, in one place. The exercise is the first, in the session's
-// order, at which some lifter has sets left (LifterHasSetsLeft). At it the
-// turn is the lifter with sets left who has entered the fewest, the first
-// lifter on a tie. So two lifters alternate from set 1, a lifter with more
-// sets finishes them alone, and a lifter alone takes every turn. Returns
-// false unless workouts are under way, and when no lifter has a set left at
-// any exercise.
+// The turn rule, in one place. The exercise under way is the chosen one while
+// some lifter has sets left there (LifterHasSetsLeft), and otherwise the
+// first, in the session's order, at which some lifter has. At it the turn is
+// the lifter with sets left who has entered the fewest, the first lifter on a
+// tie. So two lifters alternate from set 1, a lifter with more sets finishes
+// them alone, and a lifter alone takes every turn. Returns false unless
+// workouts are under way, and when no lifter has a set left at any exercise.
 bool workouts_turn(const Session *session, const Workouts *workouts, Turn *turn);
 
 // The turn once the current one's set is entered: whose line says to load
 // next. Returns false when there is no current turn, or it is the last.
 bool workouts_turn_after(const Session *session, const Workouts *workouts, Turn *turn);
+
+// How far a walk of the turns has come (workouts_next_turn): by lifter and
+// exercise index, how many turns it has passed.
+typedef struct {
+  uint8_t turn_counts[SESSION_MAX_LIFTERS][SESSION_MAX_EXERCISES];
+} TurnsPassed;
+
+// Walks the turns the turn rule gives if every set is entered and nothing else
+// is done: the current turn first, from a passed of { 0 }, and the one after
+// on each call. Before the workouts start they are the turns a start gives.
+// Returns false once every set has had its turn, and when workouts are
+// finished.
+bool workouts_next_turn(
+  const Session *session,
+  const Workouts *workouts,
+  TurnsPassed *passed,
+  Turn *turn
+);
+
+// The lifters do exercise now, leaving the one under way with the sets entered
+// there. Returns false, changing nothing, unless some lifter has sets left at
+// exercise, and where nothing can be entered: unless workouts are under way,
+// and once workouts_timed_out.
+bool workouts_choose_exercise(
+  const Session *session,
+  Workouts *workouts,
+  uint8_t exercise,
+  uint32_t now
+);
 
 // Enters the current turn's set at reps, which may be 0 and is at most the
 // reps asked for. Returns false, entering nothing, for more reps than that,
@@ -142,19 +183,57 @@ bool workouts_sit_out(const Session *session, Workouts *workouts, uint8_t lifter
 // false when nothing is entered.
 bool workouts_last_entry(const Session *session, const Workouts *workouts, Entry *entry);
 
-// When workouts_last_entry was entered, in seconds since the epoch: the
-// moment the turn became the one it is. Returns false when nothing is
-// entered.
+// When workouts_last_entry was entered, in seconds since the epoch. Returns
+// false when nothing is entered.
 bool workouts_last_entered_at(
   const Session *session,
   const Workouts *workouts,
   uint32_t *entered_at
 );
 
-// Takes workouts_last_entry back, as if it had not been entered: the turn
-// returns to where it was. Returns false, changing nothing, unless workouts
-// are under way with something entered.
-bool workouts_take_back_last_entry(const Session *session, Workouts *workouts);
+// How far a walk of the entries has come (workouts_next_entry): by lifter and
+// exercise index, how many entries it has passed.
+typedef struct {
+  uint8_t entry_counts[SESSION_MAX_LIFTERS][SESSION_MAX_EXERCISES];
+} EntriesPassed;
+
+// Walks the entries in the order they were made, across exercises: the first
+// from a passed of { 0 }, and the one after on each call. Returns false after
+// the last.
+bool workouts_next_entry(
+  const Session *session,
+  const Workouts *workouts,
+  EntriesPassed *passed,
+  Entry *entry
+);
+
+// Changes the reps of a set already entered, at any exercise. Its time stays.
+// entry is the set as a walk or workouts_last_entry gives it; all but its reps
+// must match, so an Entry read before another was taken back never changes the
+// set now in its place. Returns false, changing nothing, for more reps than
+// asked for, a sit-out or a set not entered, unless workouts are under way,
+// and once workouts_timed_out.
+bool workouts_change_reps(
+  const Session *session,
+  Workouts *workouts,
+  const Entry *entry,
+  uint8_t reps,
+  uint32_t now
+);
+
+// Takes entry back, as if it had not been entered. It is matched as
+// workouts_change_reps matches a set, so an Entry already taken back is
+// refused. The lifter's sets after it at the exercise move up one, keeping
+// their times. Taking back workouts_last_entry makes its exercise the one
+// under way; taking back an earlier entry leaves the exercise under way as it
+// is. Returns false, changing nothing, for something not entered, unless
+// workouts are under way, and once workouts_timed_out.
+bool workouts_take_back_entry(
+  const Session *session,
+  Workouts *workouts,
+  const Entry *entry,
+  uint32_t now
+);
 
 // Whether workouts are under way and now is more than WORKOUTS_MAX_SECONDS
 // after started_at. The watch then finishes them (workouts_finish) before

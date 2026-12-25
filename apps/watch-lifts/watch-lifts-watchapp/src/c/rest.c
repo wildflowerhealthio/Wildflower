@@ -55,15 +55,15 @@ bool rest_rested_enough(const Rest *rest, uint32_t now) {
 
 bool rest_vibration_at(const Session *session, const Workouts *workouts, uint32_t *at) {
   Rest rest;
-  uint32_t turn_came_at;
+  uint32_t last_entered_at;
   if (
     !rest_before_turn(session, workouts, &rest) ||
-    !workouts_last_entered_at(session, workouts, &turn_came_at)
+    !workouts_last_entered_at(session, workouts, &last_entered_at)
   ) {
     return false;
   }
   uint32_t rested_enough_at = rest.since + rest.length_seconds;
-  if (turn_came_at >= rested_enough_at) {
+  if (last_entered_at >= rested_enough_at) {
     return false;
   }
   *at = rested_enough_at;

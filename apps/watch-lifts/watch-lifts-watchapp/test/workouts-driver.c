@@ -1,6 +1,7 @@
-// Host-side driver for workouts.c, workouts-persisted.c, rest.c and
-// workouts-text.c, built and run by workouts.test.ts, rest.test.ts and
-// workouts-text.test.ts. One command line is one scenario: a session's wire bytes,
+// Host-side driver for workouts.c, workouts-persisted.c, timeline.c, rest.c,
+// finished-workout-wire.c and workouts-text.c, built and run by
+// workouts.test.ts, timeline.test.ts, rest.test.ts,
+// finished-workout-wire.test.ts and workouts-text.test.ts. One command line is one scenario: a session's wire bytes,
 // which must decode, then '|', then steps separated by ';', run in order on
 // workouts that begin reset, each printing one result, joined by "; ":
 //   start <now>             ->  workouts_start: "started"
@@ -15,8 +16,26 @@
 //   last-entry              ->  workouts_last_entry: "set <exercise> <lifter>
 //                               <set> <reps>", "sit-out <exercise> <lifter>",
 //                               or "none"
-//   take-back               ->  workouts_take_back_last_entry: "taken-back" or
+//   take-back               ->  workouts_take_back_entry of
+//                               workouts_last_entry, at the start:
+//                               "taken-back" or "refused"
+//   take-back-set <exercise> <lifter> <set> <entered_after_seconds> <now>  ->
+//                               workouts_take_back_entry of that set:
+//                               "taken-back" or "refused"
+//   take-back-sit-out <exercise> <lifter> <entered_after_seconds> <now>  ->
+//                               the same, of that sit-out
+//   change-reps <exercise> <lifter> <set> <entered_after_seconds> <reps> <now>  ->
+//                               workouts_change_reps: "changed" or "refused"
+//   change-reps-of-sit-out <exercise> <lifter> <entered_after_seconds> <reps> <now>  ->
+//                               the same, of that sit-out
+//   choose <exercise> <now>  ->  workouts_choose_exercise: "chosen" or
 //                               "refused"
+//   timeline                ->  timeline_make: "now <index> | " and each stop,
+//                               joined by ", ": "start", "exercise
+//                               <exercise>", "set <exercise> <lifter> <set>
+//                               <reps> <entered_after_seconds>", "sit-out
+//                               <exercise> <lifter> <entered_after_seconds>",
+//                               "turn <exercise> <lifter> <set>" or "finish"
 //   finish                  ->  workouts_finish, then the phase as phase
 //                               prints it
 //   last-entered-at         ->  workouts_last_entered_at, or "none"
@@ -53,9 +72,8 @@
 //                               lifter, or "rejected"
 //   wire-sizes              ->  finished-workout-wire.h's sizes and offsets,
 //                               in the order prv_print_wire_sizes prints them
-//   progress-sizes          ->  WORKOUTS_PROGRESS_PERSISTED_SIZE,
-//                               WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE,
-//                               then the two versions the same way
+//   earlier-progress-versions  ->  each earlier version of the progress and
+//                               its size, the first version first
 //   sizes                   ->  WORKOUT_PERSISTED_SIZE,
 //                               WORKOUTS_PROGRESS_PERSISTED_SIZE and
 //                               WORKOUTS_MAX_SECONDS
@@ -87,9 +105,11 @@
 #include <stdbool.h>
 
 #include "driver-bytes.h"
+#include "driver-progress-versions.h"
 #include "../src/c/finished-workout-wire.h"
 #include "../src/c/rest.h"
 #include "../src/c/session-wire.h"
+#include "../src/c/timeline.h"
 #include "../src/c/workouts-persisted.h"
 #include "../src/c/workouts-text.h"
 #include "../src/c/workouts.h"
@@ -133,6 +153,91 @@ static void prv_print_last_entry(void) {
   } else {
     printf("set %u %u %u %u", entry.exercise, entry.lifter, entry.set, entry.reps);
   }
+}
+
+static void prv_take_back(const Entry *entry, uint32_t now) {
+  bool taken_back = workouts_take_back_entry(&s_session, &s_workouts, entry, now);
+  printf(taken_back ? "taken-back" : "refused");
+}
+
+static void prv_take_back_last_entry(void) {
+  Entry last_entry;
+  if (workouts_last_entry(&s_session, &s_workouts, &last_entry)) {
+    prv_take_back(&last_entry, s_workouts.started_at);
+  } else {
+    printf("refused");
+  }
+}
+
+// Which entry of kind the numbers that start *args name, leaving *args after
+// them.
+static Entry prv_take_entry(EntryKind kind, char **args) {
+  Entry entry = { .kind = kind };
+  entry.exercise = (uint8_t)prv_take_number(args);
+  entry.lifter = (uint8_t)prv_take_number(args);
+  if (kind == EntrySet) {
+    entry.set = (uint8_t)prv_take_number(args);
+  }
+  entry.entered_after_seconds = (uint16_t)prv_take_number(args);
+  return entry;
+}
+
+static void prv_take_back_entry(EntryKind kind, char *args) {
+  Entry entry = prv_take_entry(kind, &args);
+  prv_take_back(&entry, prv_take_number(&args));
+}
+
+static void prv_change_reps(EntryKind kind, char *args) {
+  Entry entry = prv_take_entry(kind, &args);
+  uint8_t reps = (uint8_t)prv_take_number(&args);
+  uint32_t now = prv_take_number(&args);
+  bool changed = workouts_change_reps(&s_session, &s_workouts, &entry, reps, now);
+  printf(changed ? "changed" : "refused");
+}
+
+static void prv_print_stop(const Stop *stop) {
+  const Entry *entry = &stop->entry;
+  switch (stop->kind) {
+    case StopStart:
+      printf("start");
+      break;
+    case StopExercise:
+      printf("exercise %u", stop->exercise);
+      break;
+    case StopEntry:
+      if (entry->kind == EntrySitOut) {
+        printf("sit-out %u %u %u", entry->exercise, entry->lifter, entry->entered_after_seconds);
+      } else {
+        printf(
+          "set %u %u %u %u %u",
+          entry->exercise,
+          entry->lifter,
+          entry->set,
+          entry->reps,
+          entry->entered_after_seconds
+        );
+      }
+      break;
+    case StopTurn:
+      printf("turn %u %u %u", stop->turn.exercise, stop->turn.lifter, stop->turn.set);
+      break;
+    case StopFinish:
+      printf("finish");
+      break;
+  }
+}
+
+static void prv_print_timeline(void) {
+  Timeline *timeline = malloc(sizeof(Timeline));
+  timeline_make(&s_session, &s_workouts, timeline);
+  printf("now %u | ", timeline->now);
+  for (uint16_t i = 0; i < timeline->stop_count; i++) {
+    if (i > 0) {
+      printf(", ");
+    }
+    prv_print_stop(&timeline->stops[i]);
+  }
+  free(timeline);
 }
 
 static void prv_print_standing(char *args) {
@@ -404,7 +509,22 @@ static void prv_step(char *step) {
   } else if (prv_is_command(step, "last-entry", &args)) {
     prv_print_last_entry();
   } else if (prv_is_command(step, "take-back", &args)) {
-    printf(workouts_take_back_last_entry(&s_session, &s_workouts) ? "taken-back" : "refused");
+    prv_take_back_last_entry();
+  } else if (prv_is_command(step, "take-back-set", &args)) {
+    prv_take_back_entry(EntrySet, args);
+  } else if (prv_is_command(step, "take-back-sit-out", &args)) {
+    prv_take_back_entry(EntrySitOut, args);
+  } else if (prv_is_command(step, "change-reps", &args)) {
+    prv_change_reps(EntrySet, args);
+  } else if (prv_is_command(step, "change-reps-of-sit-out", &args)) {
+    prv_change_reps(EntrySitOut, args);
+  } else if (prv_is_command(step, "choose", &args)) {
+    uint8_t exercise = (uint8_t)prv_take_number(&args);
+    uint32_t now = prv_take_number(&args);
+    bool chosen = workouts_choose_exercise(&s_session, &s_workouts, exercise, now);
+    printf(chosen ? "chosen" : "refused");
+  } else if (prv_is_command(step, "timeline", &args)) {
+    prv_print_timeline();
   } else if (prv_is_command(step, "finish", &args)) {
     workouts_finish(&s_workouts);
     prv_print_phase();
@@ -459,14 +579,8 @@ static void prv_step(char *step) {
     prv_decode_received(args);
   } else if (prv_is_command(step, "wire-sizes", &args)) {
     prv_print_wire_sizes();
-  } else if (prv_is_command(step, "progress-sizes", &args)) {
-    printf(
-      "%d %d %d %d",
-      (int)WORKOUTS_PROGRESS_PERSISTED_SIZE,
-      (int)WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE,
-      WORKOUTS_PROGRESS_PERSISTED_VERSION,
-      WORKOUTS_PROGRESS_PERSISTED_VERSION_1
-    );
+  } else if (prv_is_command(step, "earlier-progress-versions", &args)) {
+    driver_print_earlier_progress_versions();
   } else if (prv_is_command(step, "sizes", &args)) {
     printf(
       "%d %d %d",
