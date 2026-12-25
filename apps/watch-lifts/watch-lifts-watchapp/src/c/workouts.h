@@ -1,0 +1,136 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "session.h"
+
+// SKETCH (docs/Watch Session Sketch.md): declarations only; nothing defines
+// them yet.
+//
+// The workouts of a session's lifters as they are entered on the wrist: for
+// each lifter, the sets entered at each exercise. Whose turn it is, which
+// exercise and which set are read from the sets entered and never stored, so
+// taking an entry back needs no bookkeeping. No pebble.h and no clock of its
+// own: the caller passes now, in seconds since the epoch, and the host tests
+// drive it (test/workouts.test.ts).
+
+// One set as entered: its reps, and when.
+typedef struct {
+  // Seconds after the workouts started, held at 65535 past that.
+  uint16_t entered_after_seconds;
+  uint8_t reps;
+} EnteredSet;
+
+// One lifter's sets at one exercise, in the order entered.
+typedef struct {
+  uint8_t entered_set_count;
+  // The lifter takes no more turns at the exercise. The sets entered before
+  // stay, and Strength judges the exercise on them; with none it is left
+  // unjudged.
+  bool sat_out;
+  // Only meaningful when sat_out.
+  uint16_t sat_out_after_seconds;
+  EnteredSet entered_sets[SESSION_MAX_SETS];
+} WorkoutExercise;
+
+// One lifter's workout: what Strength writes as one WorkoutProcedure and its
+// sets. By exercise index in the session. 216 bytes, one persist value.
+typedef struct {
+  WorkoutExercise exercises[SESSION_MAX_EXERCISES];
+} Workout;
+
+typedef enum {
+  // The session is on the watch and nobody has pressed start.
+  WorkoutsNotStarted = 0,
+  // Sets are being entered.
+  WorkoutsUnderway = 1,
+  // Nothing more is entered or taken back; the workouts are the phone's to
+  // collect.
+  WorkoutsFinished = 2,
+} WorkoutsPhase;
+
+// Both lifters' workouts in one session.
+typedef struct {
+  WorkoutsPhase phase;
+  // When start was pressed; every workout's start. Only meaningful past
+  // WorkoutsNotStarted.
+  uint32_t started_at;
+  // By lifter index.
+  Workout workouts[SESSION_MAX_LIFTERS];
+  // Whether the phone has confirmed it keeps each lifter's finished workout.
+  // Only meaningful when WorkoutsFinished.
+  bool received_by_phone[SESSION_MAX_LIFTERS];
+} Workouts;
+
+// The set to enter next.
+typedef struct {
+  uint8_t exercise;
+  uint8_t lifter;
+  // From 0: the lifter's entered_set_count at the exercise.
+  uint8_t set;
+} Turn;
+
+// Something entered, as the menu names it before taking it back.
+typedef enum {
+  EntrySet = 0,
+  EntrySitOut = 1,
+} EntryKind;
+
+typedef struct {
+  EntryKind kind;
+  uint8_t exercise;
+  uint8_t lifter;
+  // Only meaningful for EntrySet.
+  uint8_t set;
+  uint8_t reps;
+} Entry;
+
+// Empties workouts for a session just taken: WorkoutsNotStarted.
+void workouts_reset(Workouts *workouts);
+
+// WorkoutsNotStarted to WorkoutsUnderway, starting at now.
+void workouts_start(Workouts *workouts, uint32_t now);
+
+// The turn rule, in one place. The exercise is the first, in the session's
+// order, at which some lifter has sets left: fewer entered than asked for,
+// and not sat out. At it the turn is the lifter with sets left who has
+// entered the fewest, the first lifter on a tie. So two lifters alternate
+// from set 1, a lifter with more sets finishes them alone, and a lifter
+// alone takes every turn. Returns false when no lifter has a set left at any
+// exercise.
+bool workouts_turn(const Session *session, const Workouts *workouts, Turn *turn);
+
+// The turn once the current one's set is entered: what the other lifter's
+// line shows to load next. Returns false when the current turn is the last.
+bool workouts_turn_after(const Session *session, const Workouts *workouts, Turn *turn);
+
+// Enters the current turn's set at reps, which may be 0 and is at most the
+// reps asked for. Only while WorkoutsUnderway with a turn left.
+void workouts_enter_set(const Session *session, Workouts *workouts, uint8_t reps, uint32_t now);
+
+// lifter sits out the current turn's exercise from here on.
+void workouts_sit_out(const Session *session, Workouts *workouts, uint8_t lifter, uint32_t now);
+
+// The latest set or sit-out entered, whichever exercise it is at. Of two in
+// the same second, the one the turn rule puts later. Returns false when
+// nothing is entered.
+bool workouts_last_entry(const Session *session, const Workouts *workouts, Entry *entry);
+
+// Takes workouts_last_entry back, as if it had not been entered: the turn
+// returns to where it was. Only while WorkoutsUnderway.
+void workouts_take_back_last_entry(const Session *session, Workouts *workouts);
+
+// WorkoutsUnderway to WorkoutsFinished, whatever sets are left. With no set
+// entered by anyone there is nothing to keep, and it goes back to
+// WorkoutsNotStarted.
+void workouts_finish(Workouts *workouts);
+
+// When the last set was entered; every workout's end.
+uint32_t workouts_ended_at(const Workouts *workouts);
+
+// Whether lifter entered any set: a lifter with none has no workout to send.
+bool workouts_lifter_has_sets(const Workouts *workouts, uint8_t lifter);
+
+// Whether every lifter with sets has received_by_phone set.
+bool workouts_all_received_by_phone(const Session *session, const Workouts *workouts);

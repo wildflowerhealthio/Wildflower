@@ -23,3 +23,62 @@ void state_load(void);
 
 // Replaces s_weights with weights and persists them.
 void state_set_weights(const int weights[PEOPLE_COUNT][EXERCISE_COUNT]);
+
+// SKETCH (docs/Watch Session Sketch.md): what this header holds once the
+// session takes the weights' place. Declarations only; nothing defines them
+// yet, and everything above goes.
+
+#include "session.h"
+#include "workouts.h"
+
+// The new persist keys, state.c's once built. 1 stays PersistKeyWeights'
+// number for good: an installed watch still holds weights under it.
+enum {
+  // The session, as its SESSION_WIRE_SIZE wire bytes (session-wire.h): one
+  // layout on arrival and at start. A value that doesn't decode is no session.
+  PersistKeySession = 2,
+  // Whose workouts the next keys hold and how far they are: the session's id,
+  // the WorkoutsPhase, started_at and received_by_phone. Workouts under
+  // another session's id are no workouts.
+  PersistKeyWorkoutsProgress = 3,
+  // Each lifter's Workout, 216 bytes: this key for the first lifter, the next
+  // for the second. Written for the one lifter an entry changes.
+  PersistKeyWorkoutOfFirstLifter = 4,
+  PersistKeyWorkoutOfSecondLifter = 5,
+  // The WakeupId of the rest vibration scheduled, so the next entry, or the
+  // next run, can cancel it.
+  PersistKeyRestWakeup = 6,
+};
+
+// Whether the phone has ever sent a session this build decodes.
+extern bool s_has_session;
+// Only meaningful when s_has_session. Change them only through the state_*
+// functions below, which persist them.
+extern Session s_session;
+extern Workouts s_workouts;
+
+// What the watch does with a session the phone sends.
+typedef enum {
+  // It replaced the one held, with workouts not started: there was none, or
+  // nobody had pressed start, or every finished workout was with the phone.
+  SessionTaken = 0,
+  // It is the session already held, sent again; nothing changes.
+  SessionAlreadyHeld = 1,
+  // Workouts are under way in another session. Nothing changes until the
+  // lifter answers on the wrist (state_replace_session).
+  SessionWaitsOnWorkoutsUnderway = 2,
+  // Finished workouts are still waiting for the phone. Nothing changes; the
+  // phone sends the session again after it confirms them.
+  SessionWaitsOnPhone = 3,
+} SessionArrival;
+
+SessionArrival state_session_arrived(const Session *session);
+
+// Takes session whatever is held, discarding workouts under way or waiting.
+void state_replace_session(const Session *session);
+
+// Persists s_workouts after an entry by lifter, or a change of phase.
+void state_workouts_changed(uint8_t lifter);
+
+// Marks lifter's finished workout as kept by the phone, and persists it.
+void state_finished_workout_received(uint8_t lifter);
