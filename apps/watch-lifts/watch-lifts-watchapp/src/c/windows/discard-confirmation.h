@@ -4,11 +4,12 @@
 
 #include "appear-guard.h"
 
-// What stands between a hold of Select and the workouts it would discard for
-// the waiting session, on the two windows that offer it: the new-session
-// question and the finished window. The offer appears unasked, when the
-// phone's message arrives, so for a second after it appears a hold does
-// nothing (it may be meant for the window that was up); then a hold asks
+// What stands between a hold of Select and the workouts it would discard, on
+// the two windows that offer it: the new-session question, for the waiting
+// session, and the finished window, while a workout waits for the phone. The
+// offer can appear unasked, when the phone's message arrives or workouts time
+// out, so for a second after it appears a hold does nothing (it may be meant
+// for the window that was up); then a hold asks
 // "Discard these workouts?", and only another hold, a second or more after
 // that question appeared, discards. Includes pebble.h only for the timer the
 // guard runs on, so the host tests build it against the stand-in.

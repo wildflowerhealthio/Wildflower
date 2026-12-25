@@ -69,6 +69,6 @@ const sessionHandedBack = (
   PhoneSettings.afterResponse(
     PhoneSettings.NOTHING_SAVED,
     (navigate.mock.lastCall?.[0] ?? '').slice(returnTo.length)
-  ).session
+  ).sent.at(-1) ?? null
 
 export { chosenLiftersStarting, mountSessionPage, sessionHandedBack }

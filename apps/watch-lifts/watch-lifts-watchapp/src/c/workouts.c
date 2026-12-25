@@ -270,3 +270,26 @@ uint32_t workouts_ended_at(const Workouts *workouts) {
   }
   return workouts->started_at + last_set_entered_after_seconds;
 }
+
+bool workouts_mark_received_by_phone(Workouts *workouts, uint8_t lifter) {
+  if (
+    workouts->phase != WorkoutsFinished || lifter >= SESSION_MAX_LIFTERS ||
+    workouts_entered_set_count(workouts, lifter) == 0
+  ) {
+    return false;
+  }
+  workouts->received_by_phone[lifter] = true;
+  return true;
+}
+
+bool workouts_all_received_by_phone(const Workouts *workouts) {
+  if (workouts->phase != WorkoutsFinished) {
+    return false;
+  }
+  for (uint8_t lifter = 0; lifter < SESSION_MAX_LIFTERS; lifter++) {
+    if (workouts_entered_set_count(workouts, lifter) > 0 && !workouts->received_by_phone[lifter]) {
+      return false;
+    }
+  }
+  return true;
+}

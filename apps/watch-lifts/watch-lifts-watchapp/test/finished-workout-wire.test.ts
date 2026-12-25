@@ -1,0 +1,354 @@
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import {
+  buildHostCDriver,
+  type HostCDriver,
+  numRunsFor,
+} from '@wildflowerhealthio/kitchen-sink/test'
+import { FinishedWorkout, Session } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
+import * as fc from 'fast-check'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
+
+import { idArbitrary, sessionArbitrary, wireText } from './session-arbitrary.ts'
+
+// The two ends of the finished workout's wire, tested together: the bytes
+// finished_workout_wire_encode writes are fed to watch-lifts-core-js's
+// FinishedWorkout.decodeWatchMessage, and the bytes
+// FinishedWorkout.toReceivedMessage writes to
+// finished_workout_received_wire_decode, through workouts-driver.c. The
+// layout is read from the driver's wire-sizes step, never copied here.
+const packageDir = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+let driver: HostCDriver
+
+let sizes: {
+  readonly wireSize: number
+  readonly wireVersion: number
+  readonly receivedWireSize: number
+  readonly outboxSize: number
+  readonly exerciseSize: number
+  readonly offsetOfSessionId: number
+  readonly offsetOfLifter: number
+  readonly offsetOfStartedAt: number
+  readonly offsetOfEndedAt: number
+  readonly offsetOfExercises: number
+}
+
+beforeAll(() => {
+  driver = buildHostCDriver({
+    name: 'watch-lifts-finished-workout-wire',
+    sources: [
+      join(packageDir, 'test/workouts-driver.c'),
+      join(packageDir, 'src/c/finished-workout-wire.c'),
+      join(packageDir, 'src/c/rest.c'),
+      join(packageDir, 'src/c/workouts.c'),
+      join(packageDir, 'src/c/workouts-persisted.c'),
+      join(packageDir, 'src/c/workouts-text.c'),
+      join(packageDir, 'src/c/session-text.c'),
+      join(packageDir, 'src/c/session-wire.c'),
+      join(packageDir, 'src/c/session.c'),
+    ],
+  })
+  const [
+    wireSize = 0,
+    wireVersion = 0,
+    receivedWireSize = 0,
+    outboxSize = 0,
+    exerciseSize = 0,
+    offsetOfSessionId = 0,
+    offsetOfLifter = 0,
+    offsetOfStartedAt = 0,
+    offsetOfEndedAt = 0,
+    offsetOfExercises = 0,
+  ] = runScenario(SESSION, ['wire-sizes'])[0]?.split(' ').map(Number) ?? []
+  sizes = {
+    wireSize,
+    wireVersion,
+    receivedWireSize,
+    outboxSize,
+    exerciseSize,
+    offsetOfSessionId,
+    offsetOfLifter,
+    offsetOfStartedAt,
+    offsetOfEndedAt,
+    offsetOfExercises,
+  }
+})
+
+afterAll(() => {
+  driver.dispose()
+})
+
+/** Runs `steps` on workouts of `session` that begin reset, and returns each step's output. */
+const runScenario = (session: Session.Type, steps: ReadonlyArray<string>): ReadonlyArray<string> =>
+  driver.run(`${wireText(session)} | ${steps.join('; ')}`).split('; ')
+
+const bytesOfText = (text: string): ReadonlyArray<number> => text.split(' ').map(Number)
+
+/** When the scenarios press start, in seconds since the epoch. */
+const STARTED_AT = 1_800_000_000
+
+const SESSION: Session.Type = {
+  id: '0123456789abcdef',
+  unit: '[lb_av]',
+  barWeight: 45,
+  lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+  exercises: [
+    {
+      exerciseId: 'squat',
+      name: 'Squat',
+      planned: [
+        { load: 60, sets: 2, reps: 5 },
+        { load: 65, sets: 2, reps: 5 },
+      ],
+    },
+    {
+      exerciseId: 'deadlift',
+      name: 'Deadlift',
+      planned: [{ load: 85, sets: 1, reps: 5 }, null],
+    },
+  ],
+}
+
+/** Ruth 5 and 4 at Squat and 5 at Deadlift; Chloe 5 and 0 at Squat. */
+const SESSION_ENTERED: ReadonlyArray<string> = [
+  `start ${STARTED_AT}`,
+  `enter 5 ${STARTED_AT + 60}`,
+  `enter 5 ${STARTED_AT + 120}`,
+  `enter 4 ${STARTED_AT + 180}`,
+  `enter 0 ${STARTED_AT + 240}`,
+  `enter 5 ${STARTED_AT + 300}`,
+  'finish',
+]
+
+/** The reps the driver's `text entered-reps` step words: each number, with nothing for a dash, "sat out" or "not in workout". */
+const setRepsOfEnteredRepsText = (text: string): ReadonlyArray<number> =>
+  text
+    .split(' ')
+    .filter((word) => /^\d+$/.test(word))
+    .map(Number)
+
+describe('the sizes', () => {
+  it("should be the phone's, number for number", () => {
+    expect({
+      wireSize: sizes.wireSize,
+      wireVersion: sizes.wireVersion,
+      receivedWireSize: sizes.receivedWireSize,
+      exerciseSize: sizes.exerciseSize,
+    }).toEqual({
+      wireSize: FinishedWorkout.WIRE_BYTES,
+      wireVersion: FinishedWorkout.WIRE_VERSION,
+      receivedWireSize: FinishedWorkout.RECEIVED_WIRE_BYTES,
+      exerciseSize: 1 + Session.MAX_SETS,
+    })
+  })
+
+  it('should open an outbox that fits the FinishedWorkout message', () => {
+    expect(sizes.outboxSize).toBeGreaterThanOrEqual(1 + 7 + FinishedWorkout.WIRE_BYTES)
+  })
+})
+
+describe('finished_workout_wire_encode', () => {
+  it("should write what the phone decodes to each lifter's workout", () => {
+    const results = runScenario(SESSION, [
+      ...SESSION_ENTERED,
+      'finished-workout 0',
+      'finished-workout 1',
+    ])
+
+    const [ruth = '', chloe = ''] = results.slice(-2)
+    expect([
+      FinishedWorkout.decodeWatchMessage(bytesOfText(ruth)),
+      FinishedWorkout.decodeWatchMessage(bytesOfText(chloe)),
+    ]).toEqual([
+      {
+        sessionId: SESSION.id,
+        lifterIndex: 0,
+        startedAt: STARTED_AT,
+        endedAt: STARTED_AT + 300,
+        setRepsByExerciseIndex: [[5, 4], [5], [], [], [], []],
+      },
+      {
+        sessionId: SESSION.id,
+        lifterIndex: 1,
+        startedAt: STARTED_AT,
+        endedAt: STARTED_AT + 300,
+        setRepsByExerciseIndex: [[5, 0], [], [], [], [], []],
+      },
+    ])
+  })
+
+  it('should lay the workout out as finished-workout-wire.h says, zeros past what it holds', () => {
+    const [bytesText = ''] = runScenario(SESSION, [...SESSION_ENTERED, 'finished-workout 0']).slice(
+      -1
+    )
+    const bytes = bytesOfText(bytesText)
+
+    const squat = sizes.offsetOfExercises
+    const deadlift = squat + sizes.exerciseSize
+    expect({
+      length: bytes.length,
+      version: bytes[0],
+      sessionId: bytes.slice(sizes.offsetOfSessionId, sizes.offsetOfLifter),
+      lifter: bytes[sizes.offsetOfLifter],
+      // Low byte first.
+      startedAt: bytes.slice(sizes.offsetOfStartedAt, sizes.offsetOfEndedAt),
+      endedAt: bytes.slice(sizes.offsetOfEndedAt, sizes.offsetOfExercises),
+      squat: bytes.slice(squat, deadlift),
+      deadlift: bytes.slice(deadlift, deadlift + sizes.exerciseSize),
+      pastTheSession: bytes.slice(deadlift + sizes.exerciseSize).every((byte) => byte === 0),
+    }).toEqual({
+      length: sizes.wireSize,
+      version: sizes.wireVersion,
+      sessionId: Session.bytesOfId(SESSION.id),
+      lifter: 0,
+      startedAt: [0x00, 0xd2, 0x49, 0x6b],
+      endedAt: [0x2c, 0xd3, 0x49, 0x6b],
+      squat: [2, 5, 4, 0, 0, 0, 0, 0, 0],
+      deadlift: [1, 5, 0, 0, 0, 0, 0, 0, 0],
+      pastTheSession: true,
+    })
+  })
+
+  it('should write, for any session and any sets entered, the workout the phone decodes: the id, the lifter, the times and the reps of every set', () => {
+    const entriesArbitrary = fc.array(
+      fc.record({
+        repsShort: fc.oneof(
+          { weight: 2, arbitrary: fc.constant(0) },
+          { weight: 1, arbitrary: fc.nat({ max: 99 }) }
+        ),
+        secondsLater: fc.integer({ min: 1, max: 400 }),
+      }),
+      { minLength: 1, maxLength: 96 }
+    )
+    fc.assert(
+      fc.property(sessionArbitrary, entriesArbitrary, (session, entries) => {
+        let now = STARTED_AT
+        const enterSteps = entries.map(({ repsShort, secondsLater }) => {
+          now += secondsLater
+          return `enter-short ${repsShort} ${now}`
+        })
+        const exerciseIndexes = session.exercises.map((_, exerciseIndex) => exerciseIndex)
+
+        for (const lifterIndex of session.lifters.keys()) {
+          const results = runScenario(session, [
+            `start ${STARTED_AT}`,
+            ...enterSteps,
+            'finish',
+            'ended-at',
+            ...exerciseIndexes.map(
+              (exerciseIndex) => `text entered-reps ${exerciseIndex} ${lifterIndex}`
+            ),
+            `finished-workout ${lifterIndex}`,
+          ])
+
+          const [endedAt = '', ...enteredRepsThenBytes] = results.slice(-2 - exerciseIndexes.length)
+          const enteredReps = enteredRepsThenBytes.slice(0, -1)
+          const bytesText = enteredRepsThenBytes.at(-1) ?? ''
+          const noSets = Array.from(
+            { length: Session.MAX_EXERCISES - exerciseIndexes.length },
+            () => []
+          )
+          expect(FinishedWorkout.decodeWatchMessage(bytesOfText(bytesText))).toEqual({
+            sessionId: session.id,
+            lifterIndex,
+            startedAt: STARTED_AT,
+            endedAt: Number(endedAt),
+            setRepsByExerciseIndex: [...enteredReps.map(setRepsOfEnteredRepsText), ...noSets],
+          })
+        }
+      }),
+      { numRuns: numRunsFor({ base: 40 }) }
+    )
+  })
+})
+
+describe('FinishedWorkout.decodeWatchMessage', () => {
+  const encoded = (): ReadonlyArray<number> =>
+    bytesOfText(runScenario(SESSION, [...SESSION_ENTERED, 'finished-workout 0']).at(-1) ?? '')
+  const withByte = (offset: number, value: number): ReadonlyArray<number> =>
+    encoded().map((byte, index) => (index === offset ? value : byte))
+
+  it('should refuse another length, another version, and a lifter, set count or reps past its cap', () => {
+    expect([
+      FinishedWorkout.decodeWatchMessage(encoded().slice(1)),
+      FinishedWorkout.decodeWatchMessage([...encoded(), 0]),
+      FinishedWorkout.decodeWatchMessage(withByte(0, sizes.wireVersion + 1)),
+      FinishedWorkout.decodeWatchMessage(withByte(sizes.offsetOfLifter, Session.MAX_LIFTERS)),
+      FinishedWorkout.decodeWatchMessage(withByte(sizes.offsetOfExercises, Session.MAX_SETS + 1)),
+      FinishedWorkout.decodeWatchMessage(
+        withByte(sizes.offsetOfExercises + 1, Session.MAX_REPS + 1)
+      ),
+    ]).toEqual([null, null, null, null, null, null])
+    // The same bytes untouched decode.
+    expect(FinishedWorkout.decodeWatchMessage(encoded())).not.toBeNull()
+  })
+
+  it.each([
+    ['nothing', undefined],
+    ['text', 'not bytes'],
+    ['numbers that are no bytes', Array.from({ length: 72 }, () => 256)],
+  ])('should refuse %s', (_, payload) => {
+    expect(FinishedWorkout.decodeWatchMessage(payload)).toBeNull()
+  })
+})
+
+describe('finished_workout_received_wire_decode', () => {
+  it("should read the phone's answer for each lifter of any session", () => {
+    fc.assert(
+      fc.property(sessionArbitrary, (session) => {
+        const results = runScenario(
+          session,
+          [...session.lifters.keys()].map(
+            (lifterIndex) =>
+              `decode-received ${FinishedWorkout.toReceivedMessage({ sessionId: session.id, lifterIndex }).FinishedWorkoutReceived.join(' ')}`
+          )
+        )
+
+        expect(results).toEqual([...session.lifters.keys()].map(String))
+      }),
+      { numRuns: numRunsFor({ base: 40 }) }
+    )
+  })
+
+  it("should refuse an answer under another session's id", () => {
+    fc.assert(
+      fc.property(idArbitrary, (otherId) => {
+        fc.pre(otherId !== SESSION.id)
+        const answer = FinishedWorkout.toReceivedMessage({ sessionId: otherId, lifterIndex: 0 })
+
+        expect(
+          runScenario(SESSION, [`decode-received ${answer.FinishedWorkoutReceived.join(' ')}`])
+        ).toEqual(['rejected'])
+      }),
+      { numRuns: numRunsFor({ base: 20 }) }
+    )
+  })
+
+  it('should refuse an answer for a lifter the session lacks, and one of another length', () => {
+    const alone: Session.Type = {
+      ...SESSION,
+      lifters: [{ name: 'Ruth' }],
+      exercises: [
+        { exerciseId: 'squat', name: 'Squat', planned: [{ load: 60, sets: 2, reps: 5 }] },
+      ],
+    }
+    const forSecondLifter = FinishedWorkout.toReceivedMessage({
+      sessionId: alone.id,
+      lifterIndex: 1,
+    }).FinishedWorkoutReceived
+    const forFirstLifter = FinishedWorkout.toReceivedMessage({
+      sessionId: alone.id,
+      lifterIndex: 0,
+    }).FinishedWorkoutReceived
+
+    expect(
+      runScenario(alone, [
+        `decode-received ${forSecondLifter.join(' ')}`,
+        `decode-received ${forFirstLifter.slice(0, -1).join(' ')}`,
+        `decode-received ${[...forFirstLifter, 0].join(' ')}`,
+        `decode-received ${forFirstLifter.join(' ')}`,
+      ])
+    ).toEqual(['rejected', 'rejected', 'rejected', '0'])
+  })
+})

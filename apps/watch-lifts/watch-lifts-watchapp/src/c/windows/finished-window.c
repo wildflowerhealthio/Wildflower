@@ -12,14 +12,17 @@
 
 #define LIFTER_LINE_HEIGHT 19
 
+// The window while it is up, so the phone's answer can draw it again.
+static Window *s_window;
+
 // Kept as the window's user data, since window handlers receive only the
 // Window.
 typedef struct FinishedWindow {
   TitleLayer *title_layer;
   Layer *workouts_layer;
   StatsBarLayer *stats_bar_layer;
-  // What a hold of Select does while a session is waiting, and whether
-  // "Discard these workouts?" is up.
+  // What a hold of Select does while a workout waits for the phone, and
+  // whether "Discard these workouts?" is up.
   DiscardConfirmation discard_confirmation;
 } FinishedWindow;
 
@@ -34,15 +37,16 @@ static void prv_format_time_of_day(char text[TIME_OF_DAY_SIZE], uint32_t at) {
   snprintf(text, TIME_OF_DAY_SIZE, "%s", has_leading_zero ? &padded[1] : padded);
 }
 
-// The last words of the window: where the workouts are, or what a waiting
-// session and Select held would do to them.
+// What the lines under the lifters say: where the workouts are and what the
+// lifter can do about it.
 static const char *prv_words_on_keeping(const FinishedWindow *finished_window) {
-  if (!s_has_waiting_session) {
-    return "Kept on this watch.";
+  if (workouts_all_received_by_phone(&s_workouts)) {
+    return "Open WatchLifts' settings on the phone to save them to your records.";
   }
   return finished_window->discard_confirmation.asks_to_confirm
-    ? "Discard these workouts? Hold Select again to discard, Select to keep."
-    : "New session from the phone. Hold Select to replace these workouts.";
+    ? "Discard these workouts? The phone has not confirmed them. Hold Select again to "
+      "discard, Select to keep."
+    : "Waiting for the phone. Kept here until it has them. Hold Select to discard.";
 }
 
 static void prv_update_workouts_layer(Layer *layer, GContext *ctx) {
@@ -67,13 +71,9 @@ static void prv_update_workouts_layer(Layer *layer, GContext *ctx) {
 
   line.origin.y += 30;
   for (uint8_t lifter = 0; lifter < s_session.lifter_count; lifter++) {
-    char entered_set_count[WORKOUTS_TEXT_ENTERED_SET_COUNT_SIZE];
-    workouts_text_format_entered_set_count(
-      entered_set_count,
-      workouts_entered_set_count(&s_workouts, lifter)
-    );
+    const char *place = workouts_text_finished_workout_place(&s_workouts, lifter);
     GRect name_line = line;
-    name_line.size.w -= text_line_width(entered_set_count, FONT_KEY_GOTHIC_18_BOLD) + side_margin;
+    name_line.size.w -= text_line_width(place, FONT_KEY_GOTHIC_18_BOLD) + side_margin;
     text_line_draw(
       ctx,
       s_session.lifter_names[lifter],
@@ -82,14 +82,7 @@ static void prv_update_workouts_layer(Layer *layer, GContext *ctx) {
       GTextAlignmentLeft,
       QUIET_TEXT_COLOR
     );
-    text_line_draw(
-      ctx,
-      entered_set_count,
-      FONT_KEY_GOTHIC_18_BOLD,
-      line,
-      GTextAlignmentRight,
-      GColorBlack
-    );
+    text_line_draw(ctx, place, FONT_KEY_GOTHIC_18_BOLD, line, GTextAlignmentRight, GColorBlack);
     line.origin.y += LIFTER_LINE_HEIGHT;
   }
 
@@ -106,12 +99,14 @@ static void prv_update_workouts_layer(Layer *layer, GContext *ctx) {
   );
 }
 
-// The first hold asks once more; only a second, on that question, discards
-// the workouts (discard-confirmation.h). The watch is the only place they
-// are.
+// The way out when the phone is never coming back, and only while a workout
+// waits for it: workouts that are all on the phone go when the next session
+// arrives. The first hold asks once more; only a second, on that question,
+// discards the workouts (discard-confirmation.h). The watch is the only
+// place they are.
 static void prv_on_select_long_click(ClickRecognizerRef recognizer, void *context) {
   FinishedWindow *finished_window = window_get_user_data(context);
-  if (!s_has_waiting_session) {
+  if (workouts_all_received_by_phone(&s_workouts)) {
     return;
   }
   switch (discard_confirmation_on_select_held(&finished_window->discard_confirmation)) {
@@ -121,7 +116,7 @@ static void prv_on_select_long_click(ClickRecognizerRef recognizer, void *contex
       layer_mark_dirty(finished_window->workouts_layer);
       return;
     case DiscardHoldDiscards:
-      state_take_waiting_session();
+      state_discard_finished_workouts();
       phase_window_show();
       return;
   }
@@ -172,16 +167,33 @@ static void prv_window_unload(Window *window) {
   title_layer_destroy(finished_window->title_layer);
   free(finished_window);
   window_destroy(window);
+  if (s_window == window) {
+    s_window = NULL;
+  }
+}
+
+void finished_window_refresh(void) {
+  if (s_window == NULL) {
+    return;
+  }
+  FinishedWindow *finished_window = window_get_user_data(s_window);
+  // With every workout on the phone there is nothing left to discard.
+  if (workouts_all_received_by_phone(&s_workouts)) {
+    discard_confirmation_keep(&finished_window->discard_confirmation);
+  }
+  layer_mark_dirty(finished_window->workouts_layer);
 }
 
 Window *finished_window_push(void) {
   FinishedWindow *finished_window = malloc(sizeof(FinishedWindow));
   // The layers are created when the window loads.
   *finished_window = (FinishedWindow){ 0 };
-  // The window may appear unasked, with a session already waiting: when
-  // workouts time out as the phone's session arrives.
+  // The window appears as the result of a press, or unasked when workouts
+  // time out: a hold still down, or meant for the window before, must not
+  // land on it.
   discard_confirmation_start(&finished_window->discard_confirmation);
   Window *window = window_create();
+  s_window = window;
   window_set_user_data(window, finished_window);
   window_set_click_config_provider_with_context(window, prv_click_config_provider, window);
   window_set_window_handlers(

@@ -312,8 +312,11 @@ describe('toSession', () => {
           encodeURIComponent(PhoneSettings.toSessionResponse(session))
         )
 
-        expect(kept.session).toStrictEqual(session)
-        expect(PhoneSettings.decodeStored(PhoneSettings.toStored(kept))).toStrictEqual(kept)
+        expect(kept.sent).toStrictEqual([session])
+        expect(PhoneSettings.decodeStored(PhoneSettings.toStored(kept))).toStrictEqual({
+          kept,
+          undecodable: [],
+        })
         expect(Session.toWatchMessage(session)).toStrictEqual(
           Session.toWatchMessage({
             ...session,

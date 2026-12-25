@@ -426,8 +426,8 @@ const loadField = (load: number): ReadonlyArray<number> => {
   return [halves & 0xff, (halves >> 8) & 0xff]
 }
 
-/** The session's id as its {@link ID_BYTES} bytes. */
-const idField = (id: string): ReadonlyArray<number> => {
+/** The session's id as its {@link ID_BYTES} bytes, as the wire carries it. */
+const bytesOfId = (id: string): ReadonlyArray<number> => {
   const bytes: Array<number> = []
   for (let index = 0; index < ID_BYTES; index++) {
     bytes.push(parseInt(id.slice(2 * index, 2 * index + 2), 16))
@@ -449,7 +449,7 @@ const plannedField = (planned: PlannedExercise | null | undefined): ReadonlyArra
  */
 const toWatchMessage = (session: Session): WatchMessage => {
   let bytes: ReadonlyArray<number> = [WIRE_VERSION]
-    .concat(idField(session.id))
+    .concat(bytesOfId(session.id))
     .concat([WIRE_UNITS[session.unit]])
     .concat(loadField(session.barWeight))
     .concat([session.lifters.length, session.exercises.length])
@@ -620,13 +620,53 @@ const decode = (value: unknown): Session => {
   }
 }
 
+/**
+ * Every session the phone has sent the watch and may still get a finished
+ * workout back from, oldest first; a session of records with its Patient and
+ * `ExerciseRequest` ids. A session leaves only through
+ * `FinishedWorkout.receive`: when a workout of a later one arrives, the
+ * watch, which holds one session at a time, can no longer hold it.
+ */
+type Sent = ReadonlyArray<Session>
+
+/**
+ * How many sessions the phone keeps as sent, the latest ones: what bounds
+ * {@link Sent} for a phone no finished workout ever comes back to. A session
+ * older than these is not one a watch still has under way.
+ */
+const MAX_SENT = 8
+
+/**
+ * `sent` with `session` as its last: the page saved or sent it. A session
+ * whose id is already there stays as it was first sent, and becomes the
+ * last: the watch keeps the first session it received under an id, so that
+ * is the one its workouts were entered against. Only the latest
+ * {@link MAX_SENT} are kept.
+ */
+const rememberSent = (sent: Sent, session: Session): Sent => {
+  const firstSentUnderId = sent.filter((earlier) => earlier.id === session.id)[0] ?? session
+  const remembered = sent.filter((earlier) => earlier.id !== session.id).concat([firstSentUnderId])
+  return remembered.slice(Math.max(0, remembered.length - MAX_SENT))
+}
+
+/** The session the page last saved or sent; `null` before there is one. */
+const lastSent = (sent: Sent): Session | null => sent[sent.length - 1] ?? null
+
+/** The one of `sent` with this id, wherever it is; `null` when the phone has forgotten it or never sent it. */
+const sentWithId = (sent: Sent, sessionId: string): Session | null => {
+  const withId = sent.filter((session) => session.id === sessionId)
+  return withId[0] ?? null
+}
+
 export {
+  bytesOfId,
   decode,
   EXERCISE_NAME_BYTES,
   ID_BYTES,
   idOfBytes,
   isId,
   isSameLifterNameOnWatch,
+  lastSent,
   LIFTER_NAME_BYTES,
   make,
   makeOfRecords,
@@ -634,7 +674,10 @@ export {
   MAX_LIFTERS,
   MAX_LOAD,
   MAX_REPS,
+  MAX_SENT,
   MAX_SETS,
+  rememberSent,
+  sentWithId,
   toWatchMessage,
   WIRE_BYTES,
   WIRE_VERSION,
@@ -652,6 +695,7 @@ export type {
   NotOneSession,
   PlannedExercise,
   PlannedExerciseOfRecord,
+  Sent,
   Session as Type,
   SessionOfRecords as OfRecords,
   SessionExercise as Exercise,

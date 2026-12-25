@@ -7,9 +7,6 @@
 #include "session.h"
 #include "workouts.h"
 
-// SKETCH (docs/Watch Session Explanation.md): declarations only; nothing defines
-// them yet.
-//
 // One lifter's finished workout as the watch sends it to the phone, in the
 // FinishedWorkout message key's byte array, FINISHED_WORKOUT_WIRE_SIZE bytes:
 //   [0]        FINISHED_WORKOUT_WIRE_VERSION
@@ -22,17 +19,32 @@
 //              bytes: how many sets the lifter entered, then each one's reps
 // The session's id and the lifter's index are the finished workout's id: the
 // phone kept the session, and finds the exercise ids and whose record it is
-// there. Decoded by watch-lifts-core-js's FinishedWorkout.decodeWatchMessage.
+// there. An exercise past the session's has no sets. Decoded by
+// watch-lifts-core-js's FinishedWorkout.decodeWatchMessage.
 //
 // The phone answers with the FinishedWorkoutReceived key once it has the
 // workout in localStorage: FINISHED_WORKOUT_RECEIVED_WIRE_SIZE bytes, the
 // session's id then the lifter's index. Kept free of pebble.h so the host
 // tests build it.
 #define FINISHED_WORKOUT_WIRE_VERSION 1
-#define FINISHED_WORKOUT_WIRE_SIZE (18 + SESSION_MAX_EXERCISES * (1 + SESSION_MAX_SETS))
+#define FINISHED_WORKOUT_WIRE_EXERCISE_SIZE (1 + SESSION_MAX_SETS)
+
+// Where each part of the layout above starts.
+enum {
+  FinishedWorkoutWireOffsetVersion = 0,
+  FinishedWorkoutWireOffsetSessionId = 1,
+  FinishedWorkoutWireOffsetLifter = FinishedWorkoutWireOffsetSessionId + SESSION_ID_SIZE,
+  FinishedWorkoutWireOffsetStartedAt = FinishedWorkoutWireOffsetLifter + 1,
+  FinishedWorkoutWireOffsetEndedAt = FinishedWorkoutWireOffsetStartedAt + 4,
+  FinishedWorkoutWireOffsetExercises = FinishedWorkoutWireOffsetEndedAt + 4,
+};
+#define FINISHED_WORKOUT_WIRE_SIZE \
+  (FinishedWorkoutWireOffsetExercises + SESSION_MAX_EXERCISES * FINISHED_WORKOUT_WIRE_EXERCISE_SIZE)
 #define FINISHED_WORKOUT_RECEIVED_WIRE_SIZE (SESSION_ID_SIZE + 1)
 
-// The AppMessage outbox main opens; within AppMessage's guaranteed 636.
+// The AppMessage outbox main opens: the dictionary's 1-byte header, then the
+// one tuple's 7-byte header and its bytes. Within AppMessage's guaranteed
+// 636.
 #define FINISHED_WORKOUT_WIRE_OUTBOX_SIZE (1 + 7 + FINISHED_WORKOUT_WIRE_SIZE)
 
 // Writes lifter's finished workout into out.

@@ -7,9 +7,10 @@ is [`watch-lifts-web`](./watch-lifts-web/AGENTS.md). The package beside them,
 `watch-lifts-core-js`, holds the session the watch is sent and the two ways
 the page makes one: from each chosen lifter's Strength record, once signed in,
 or from the lifters' names and weights typed into its table. The lifters enter
-their sets on the watch, alternating set by set, and the watch counts each
-one's rest and vibrates when it has been long enough; handing the finished
-workouts to the phone is designed in
+their sets on the watch, alternating set by set, the watch counts each one's
+rest and vibrates when it has been long enough, and the finished workouts go
+to the phone, which keeps them until the page has written them to the lifters'
+records. Writing them is designed in
 [Watch Session Explanation](./docs/Watch%20Session%20Explanation.md) and not
 built.
 
@@ -31,11 +32,14 @@ built.
   for its unit, each lifter under a name the watch shows unlike the other's).
   For the PebbleKit JS, also exported alone as `watch-lifts-core-js/pkjs`:
   `Session` (the session the watch shows, its caps, `make`, `makeOfRecords`,
-  `decode` and the watch's `Session` message) and `PhoneSettings` (the
-  exercises and the bar of the table, what the page's `webviewclosed`
-  response leaves the phone keeping, `afterResponse`, what is kept in
-  `localStorage`, the page's URL pre-filled with it, and the session the
-  settings make). No DOM, no React, no platform imports.
+  `decode`, the watch's `Session` message and the sessions sent),
+  `FinishedWorkout` (a finished workout from the watch decoded, what the phone
+  keeps of the sessions sent and the workouts waiting and written, and the
+  answer the watch waits for) and `PhoneSettings` (the exercises and the bar
+  of the table, what the page's `webviewclosed` response leaves the phone
+  keeping, `afterResponse`, the one value kept in `localStorage`, the page's
+  URL pre-filled with it, and the session the settings make). No DOM, no
+  React, no platform imports.
 
 Where the page may hand the settings back to (`ReturnTarget`) and the
 `webviewclosed` response's decoding (`decodeWebviewResponse`, which
@@ -71,7 +75,10 @@ generic over the settings.
 - **The page mints the session's id, a new one at every save or send.** The
   watch knows a session only by its id: the same id arriving again changes
   nothing on the watch, so the PebbleKit JS keeps the session and sends the
-  same one at every start.
+  same one at every start, until a finished workout of it has come back. A
+  finished workout's id is the session's id and the lifter's index, so a
+  session is written once however often it is sent: a changed session needs a
+  new id.
 - **The wire layout and the caps are shared with the watch's C.**
   `Session.toWatchMessage` writes the 206 bytes `session_wire_decode`
   (`watch-lifts-watchapp/src/c/session-wire.c`) reads, and `Session`'s caps
@@ -87,6 +94,26 @@ generic over the settings.
   scheduled from it afresh after every change to the workouts
   (`rest-vibration.c`, which `state.c` calls): a timer while the app runs and
   a wakeup for when it was left. Nothing stores a rest or starts one.
+- **The watch never gives up the only copy of a workout without a press.**
+  Workouts under way and finished workouts the phone has not confirmed are
+  replaced only by a confirmed, guarded hold (`windows/discard-confirmation.c`);
+  finished workouts that are all on the phone go when the next session
+  arrives (`state_session_arrived`).
+- **A discard on the watch forgets the session too** (`state_discard_finished_workouts`),
+  unless one is waiting: the phone may hold the discarded workouts, and a
+  session started again would finish under the same workouts' ids.
+- **What the phone keeps is read part by part** (`PhoneSettings.decodeStored`):
+  one session or workout this build can't read never costs the others, and the
+  stored text is put aside under `settings-undecodable` before it is
+  rewritten.
+- **The phone answers a finished workout only once it is stored.**
+  `pkjs/src/index.ts` writes `FinishedWorkout.receive`'s `kept` to
+  `localStorage` before it sends `FinishedWorkoutReceived`; a workout of a
+  session it never sent is not answered. Nothing in the PebbleKit JS writes to
+  a record.
+- **The finished workout's wire layout is shared with the watch's C** as the
+  session's is: `finished-workout-wire.h` and `FinishedWorkout`'s offsets, held
+  together by the app's `test/finished-workout-wire.test.ts`.
 - **Persist keys are never renumbered,** and every entry is persisted as it is
   made (`state.c`): the workouts change only through its `state_*` functions.
 - **`localStorage` outlives a build.** `PhoneSettings.decodeStored` returns

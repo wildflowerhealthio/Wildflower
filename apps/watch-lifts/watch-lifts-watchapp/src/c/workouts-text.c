@@ -195,3 +195,10 @@ void workouts_text_format_entered_set_count(
     );
   }
 }
+
+const char *workouts_text_finished_workout_place(const Workouts *workouts, uint8_t lifter) {
+  if (workouts_entered_set_count(workouts, lifter) == 0) {
+    return "no sets";
+  }
+  return workouts->received_by_phone[lifter] ? "on the phone" : "waiting";
+}

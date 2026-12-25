@@ -20,8 +20,8 @@
 //   refuse-wakeups     ->  wakeup_schedule answers E_RANGE from here on:
 //                          "refusing"
 //   arrive <bytes>     ->  state_session_arrived with the session the wire
-//                          bytes decode to: "taken", "already-held", "asks"
-//                          or "waits"
+//                          bytes decode to: "taken", "already-held", "asks",
+//                          "waits" or "left"
 //   waiting            ->  the waiting session: "none", or "waiting" and its
 //                          wire bytes
 //   refuse             ->  state_refuse_waiting_session: "refused"
@@ -31,6 +31,10 @@
 //   persisted <key>    ->  the bytes persisted under key, or "nothing"
 //   persist <key> <n>  ->  n bytes of 0x7f written under key, as another
 //                          layout might have left: "persisted"
+//   persist-bytes <key> <bytes>  ->  those bytes written under key, as an
+//                          earlier build left them: "persisted"
+//   progress-version-1  ->  WORKOUTS_PROGRESS_PERSISTED_VERSION_1 and
+//                          WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE
 //   changed            ->  the persist keys written or deleted since the last
 //                          changed step, in order, a deleted one after '-'
 //   start <now>        ->  state_start_workouts: "started"
@@ -39,6 +43,10 @@
 //   take-back <now>    ->  state_take_back_last_entry: "taken-back" or
 //                          "refused"
 //   finish             ->  state_finish_workouts: "finished"
+//   received <lifter>  ->  state_finished_workout_received: "received" or
+//                          "refused"
+//   all-received       ->  workouts_all_received_by_phone: "yes" or "no"
+//   discard            ->  state_discard_finished_workouts: "discarded"
 //   finish-timed-out <now>  ->  state_finish_timed_out_workouts: "timed-out"
 //                          or "in-time"
 //   workouts           ->  s_workouts: the phase, started_at, then for each
@@ -276,7 +284,7 @@ static Session prv_take_session(char *args) {
 }
 
 static void prv_arrive(char *args) {
-  static const char *const arrivals[] = { "taken", "already-held", "asks", "waits" };
+  static const char *const arrivals[] = { "taken", "already-held", "asks", "waits", "left" };
   Session session = prv_take_session(args);
   printf("%s", arrivals[state_session_arrived(&session)]);
 }
@@ -372,6 +380,20 @@ static void prv_step(char *step) {
     }
   } else if (strncmp(step, "persisted ", 10) == 0) {
     prv_persisted(step + 10);
+  } else if (strcmp(step, "progress-version-1") == 0) {
+    printf(
+      "%d %d",
+      WORKOUTS_PROGRESS_PERSISTED_VERSION_1,
+      (int)WORKOUTS_PROGRESS_PERSISTED_VERSION_1_SIZE
+    );
+  } else if (strncmp(step, "persist-bytes ", 14) == 0) {
+    char *args = step + 14;
+    uint32_t key = (uint32_t)strtoul(args, &args, 10);
+    size_t length;
+    uint8_t *bytes = driver_bytes_parse(args, &length);
+    persist_write_data(key, bytes, length);
+    free(bytes);
+    printf("persisted");
   } else if (strncmp(step, "persist ", 8) == 0) {
     prv_persist(step + 8);
   } else if (strcmp(step, "waiting") == 0) {
@@ -420,6 +442,14 @@ static void prv_step(char *step) {
   } else if (strcmp(step, "finish") == 0) {
     state_finish_workouts();
     printf("finished");
+  } else if (strncmp(step, "received ", 9) == 0) {
+    uint8_t lifter = (uint8_t)strtoul(step + 9, NULL, 10);
+    printf(state_finished_workout_received(lifter) ? "received" : "refused");
+  } else if (strcmp(step, "all-received") == 0) {
+    printf(workouts_all_received_by_phone(&s_workouts) ? "yes" : "no");
+  } else if (strcmp(step, "discard") == 0) {
+    state_discard_finished_workouts();
+    printf("discarded");
   } else if (strncmp(step, "finish-timed-out ", 17) == 0) {
     bool timed_out = state_finish_timed_out_workouts((uint32_t)strtoul(step + 17, NULL, 10));
     printf(timed_out ? "timed-out" : "in-time");

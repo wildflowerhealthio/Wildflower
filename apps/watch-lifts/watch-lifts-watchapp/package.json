@@ -27,7 +27,9 @@
       "watchface": false
     },
     "messageKeys": [
-      "Session"
+      "Session",
+      "FinishedWorkout",
+      "FinishedWorkoutReceived"
     ],
     "resources": {
       "media": []

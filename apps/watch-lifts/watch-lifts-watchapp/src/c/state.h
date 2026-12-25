@@ -40,12 +40,14 @@ extern Session s_waiting_session;
 // waiting.
 void state_load(void);
 
-// What the watch does with a session the phone sends. Once workouts are
-// started, another session never replaces them without a press.
+// What the watch does with a session the phone sends. Workouts the watch
+// holds the only copy of are never replaced without a press: those under
+// way, and finished ones the phone has not confirmed it keeps.
 typedef enum {
   // It replaced the one held, or there was none: it is now s_session, with
   // workouts not started, and persisted. The one held had workouts not
-  // started.
+  // started, or finished ones that are all with the phone
+  // (workouts_all_received_by_phone).
   SessionTaken = 0,
   // It is the session already held, sent again: the phone's session is the
   // one held, so no session is waiting any more. Nothing else changes.
@@ -54,15 +56,21 @@ typedef enum {
   // session, and the lifter is to be asked whether to keep entering them.
   SessionAsksToReplaceWorkouts = 2,
   // It is now the waiting session, and nothing is asked: the workouts are
-  // finished, and the finished window says a session is waiting; or they are
   // under way and the lifter has already refused this session.
   SessionWaits = 3,
+  // Finished workouts wait for the phone to confirm them: nothing changes,
+  // and no press takes this session but discarding them
+  // (state_discard_finished_workouts takes the waiting session, if one
+  // arrived while they were under way). The phone sends it again at the
+  // watchapp's next start, when it may have confirmed them.
+  SessionLeftForUnconfirmedWorkouts = 4,
 } SessionArrival;
 
 SessionArrival state_session_arrived(const Session *session);
 
-// Takes the waiting session, discarding the workouts of the one held. Does
-// nothing when none is waiting.
+// Takes the waiting session, discarding the workouts under way in the one
+// held. Does nothing when none is waiting, and once the workouts are
+// finished, which state_discard_finished_workouts discards.
 void state_take_waiting_session(void);
 
 // The lifter keeps entering the workouts under way: the waiting session
@@ -87,14 +95,16 @@ void state_finish_workouts(void);
 // did.
 bool state_finish_timed_out_workouts(uint32_t now);
 
-// SKETCH (docs/Watch Session Explanation.md): what this header gains with the
-// finished workouts sent to the phone (#1903). Declarations only; nothing
-// defines them yet.
+// Marks lifter's finished workout as one the phone has confirmed it keeps
+// (workouts_mark_received_by_phone), and persists it in the progress. Returns
+// what that function does.
+bool state_finished_workout_received(uint8_t lifter);
 
-// Finished workouts that are all with the phone no longer hold a session
-// back: SessionTaken then also covers them, and only finished workouts the
-// phone has not confirmed leave another session waiting.
-
-// Marks lifter's finished workout as kept by the phone, and persists it in
-// the progress, which gains received_by_phone.
-void state_finished_workout_received(uint8_t lifter);
+// Discards finished workouts, the phone's confirmation or not. The waiting
+// session is taken when there is one. Otherwise the watch holds no session
+// any more: the phone may have the workouts with only its answer lost, and
+// the same session started again would be finished under the same workouts'
+// ids, so whether the session comes back is the phone's to decide, which
+// sends it again only while it holds no finished workout of it. Does nothing
+// unless workouts are finished.
+void state_discard_finished_workouts(void);

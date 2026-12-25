@@ -5,6 +5,7 @@
 #include "finish-window.h"
 #include "finished-window.h"
 #include "session-window.h"
+#include "../finished-workout-sender.h"
 #include "../state.h"
 
 void phase_window_show(void) {
@@ -26,6 +27,7 @@ bool phase_window_show_if_timed_out(void) {
   if (!state_finish_timed_out_workouts((uint32_t)time(NULL))) {
     return false;
   }
+  finished_workout_sender_send_unconfirmed();
   phase_window_show();
   return true;
 }

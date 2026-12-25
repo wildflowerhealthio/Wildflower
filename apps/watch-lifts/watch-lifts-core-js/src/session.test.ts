@@ -528,3 +528,60 @@ describe('toWatchMessage', () => {
     )
   })
 })
+
+describe('the sessions sent', () => {
+  const SQUAT_SESSION = makeFor([lifterWith('Ruth', [fiveByFive('squat', pounds(60))])])
+  if ('kind' in SQUAT_SESSION) {
+    throw new Error(`Not a session: ${SQUAT_SESSION.kind}`)
+  }
+  const earlier: Session.Type = { ...SQUAT_SESSION, id: '00000000000000a1' }
+  const later: Session.Type = { ...SQUAT_SESSION, id: '00000000000000a2' }
+
+  it('should remember a session as the last sent', () => {
+    expect(Session.rememberSent([earlier], later)).toEqual([earlier, later])
+  })
+
+  // The watch keeps the first session it received under an id.
+  it('should keep a session as it was first sent when its id is sent again, and make it the last', () => {
+    const earlierChanged: Session.Type = { ...earlier, barWeight: 35 }
+
+    expect(Session.rememberSent([earlier, later], earlierChanged)).toEqual([later, earlier])
+  })
+
+  it('should keep only the latest sessions, MAX_SENT of them', () => {
+    const sessions = Array.from({ length: Session.MAX_SENT + 3 }, (_, index) => ({
+      ...earlier,
+      id: Session.idOfBytes([index, 0, 0, 0, 0, 0, 0, 0]),
+    }))
+
+    const sent = sessions.reduce<Session.Sent>(Session.rememberSent, [])
+
+    expect(sent).toEqual(sessions.slice(3))
+  })
+
+  it('should find a sent session by its id, wherever it is, and none for an id never sent', () => {
+    expect([
+      Session.sentWithId([earlier, later], earlier.id),
+      Session.sentWithId([earlier, later], later.id),
+      Session.sentWithId([earlier], later.id),
+    ]).toEqual([earlier, later, null])
+  })
+
+  it('should have the last sent as the latest, and none before any is sent', () => {
+    expect([Session.lastSent([earlier, later]), Session.lastSent([])]).toEqual([later, null])
+  })
+})
+
+describe('bytesOfId', () => {
+  it('should write an id as the bytes idOfBytes read it from', () => {
+    fc.assert(
+      fc.property(
+        fc.uint8Array({ minLength: Session.ID_BYTES, maxLength: Session.ID_BYTES }),
+        (bytes) => {
+          expect(Session.bytesOfId(Session.idOfBytes(bytes))).toEqual([...bytes])
+        }
+      ),
+      { numRuns: numRunsFor({ base: 50 }) }
+    )
+  })
+})
