@@ -214,7 +214,10 @@ requests it issued become.
 
   When a later workout has started, or the program or a lift's weight has
   changed since, a line under the workout says so in place of the two
-  actions. `/workouts` shows the history for every patient without
+  actions. When the training record, which names the program, could
+  not be read, that is said above the history, where nothing can then be
+  changed; a read that fails later leaves the workouts last read, and a
+  correction open over them, in place under the same line. `/workouts` shows the history for every patient without
   `LiftProgressView`, since their lifts would share one scale, and with
   nothing to correct or remove.
 
@@ -261,15 +264,26 @@ record never holds a workout withdrawn with its loads still moved, or two
 active requests at one lift. It needs a server that accepts a FHIR
 transaction of `PUT` entries; one that refuses it writes nothing, and the
 page says so above the actions ("The server refused the change (…), so
-nothing was changed…"), or, when no answer came back, that the workout may
-or may not have been changed. The Wildflower server authorizes a
-transaction entry by entry, a `PUT` as an update of its resource type, so
-the scopes below cover it. The first attempt still fixes what is written,
-and a retry sends the same resources: a removal's are kept until it lands,
-and a correction's sets are disabled until its retry does. A correction
+nothing was changed…"). When no readable answer came back, or only a
+gateway's `502` or `504`, the server may have applied it, and the page says
+the workout may or may not have been changed (`TransactionNotAccepted`). The
+Wildflower server authorizes a transaction entry by entry, a `PUT` as an
+update of its resource type, so the scopes below cover it.
+
+Every attempt, a retry too, is worked out again over the record as it was
+read after the last write, so a workout submitted or a weight changed
+elsewhere in between is refused rather than written over: a removal writes
+what `SubmittedWorkout.remove` returns for the workout as it now stands, and
+a correction what `SubmittedWorkout.correct` returns for the reps entered,
+refused once its workout is no longer the latest or no longer on the record.
+After a refusal a correction's sets stay open to change. After no answer
+they are disabled until a retry is answered: the retry then meets either
+the workout as it was, and writes what the first attempt wrote, or the
+correction already there, and rewrites each resource as it is. A correction
 keeps the ids the workout was written under and mints only what the workout
-did not write (`workoutCorrectionIdMinter`): a set past those recorded, as
-below, and the next request of a lift the workout had held.
+did not write (`workoutCorrectionIdMinter`, kept across its attempts): a set
+past those recorded, as below, and the next request of a lift the workout
+had held.
 
 Ids are random UUIDs, except each set's `Observation`:
 `<procedureId>-<exerciseId>-<setIndex>`, the set index zero-padded to two

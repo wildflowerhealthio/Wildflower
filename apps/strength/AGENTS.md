@@ -234,8 +234,10 @@ template rather than a special case.
     (`SubmittedWorkout.plannedWorkoutBefore`); under them what each decision
     becomes ("was Increase" beside one that changes), from the `correct` it
     is passed, run on every change; "Save" hands back that
-    `SubmittedWorkout.Corrected`. `setsFixed` disables the set buttons alone,
-    for the retry of a failed write.
+    `SubmittedWorkout.Corrected`. A refusal from `correct` that the workout
+    can no longer be changed is said in the history's words. `setsFixed`
+    disables the set buttons alone, for the retry of a write that got no
+    answer and may already be saved.
   - `LiftProgressView` — each lift the completed workouts attempted
     (`LiftProgress.forEachLift`), as a row of its latest load, the change
     across its latest run of one unit (`"+90 lb since Sep 21"`, or

@@ -115,7 +115,11 @@ they cover.
   `useStrengthTransactionWrite` writes what `SubmittedWorkout.correct` or
   `remove` returns through `persistTransactionBundle`, failing with
   `TransactionNotAccepted` (whose message the page shows) unless the server
-  accepted it whole, and refetches as every write does. Never write either
+  accepted it whole, and refetches as every write does. Each attempt, a
+  retry too, is worked out over the record as last read, never resent from
+  an earlier attempt's result, so core's refusals judge what is there now;
+  a correction's sets are fixed only while a write of them went unanswered
+  (`TransactionNotAccepted.mayHaveBeenWritten`). Never write either
   as a batch: a part-landed one reads as a valid record that plans the wrong
   workout. The two actions sit on the latest workout of a lifter's Workouts
   tab only; whether it can still be changed is core's to say.
