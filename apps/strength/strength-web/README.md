@@ -162,8 +162,11 @@ withdrawn, not unreadable.
   written.
 
 - **Workouts** (`src/routes/patients/$patientId/workouts/`).
-  `WorkoutHistoryView` over the lifter's workouts read
-  (`routes/-workouts-list.tsx`, which `/workouts` shows for every patient).
+  `LiftProgressView`, each lift's load over the lifter's workouts, above
+  `WorkoutHistoryView`, both over the lifter's workouts read
+  (`routes/-workouts-list.tsx`). `/workouts` shows the same list for every
+  patient without `LiftProgressView`, since their lifts would share one
+  scale.
 
 ### Writes
 

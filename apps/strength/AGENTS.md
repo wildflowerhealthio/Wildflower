@@ -156,6 +156,16 @@ template rather than a special case.
   - `WorkoutHistoryView` — the completed workouts, newest first, one group
     per workout: its day and date, and per exercise the load, sets × reps,
     reps per set and met / failed (`ExerciseRequest.isMetBy`).
+  - `LiftProgressView` — each lift the completed workouts attempted, in the
+    order first attempted (`liftProgressesOf`: one attempt per completed
+    workout with sets of the lift, in start order, beside the
+    `ExerciseRequest` it was judged against), as a row of its latest load,
+    the change since the first workout in that unit and a plain line of
+    load. A row opens to a chart per unit (x the workout date, y the load
+    from 0, met attempts dots and failed ones rings, the first, peak and
+    latest loads labelled) and a table of every attempt, newest first: date,
+    load, reps per set, met / failed. A lift logged in two units is charted
+    once per unit (`unitRunsOf`), never converted. Charts are inline SVG.
 
   Writing screens take `pending` (controls disabled) and `error` (an
   `ErrorBanner`). Nothing here fetches, mints an id or reads a clock it was
@@ -163,7 +173,8 @@ template rather than a special case.
 
   Each screen is a folder of `src/` — `planned-workout/`,
   `submitted-workout/`, `start-training-plan-definition/`,
-  `training-plan-definition-editor/` and `workout-history/` — holding its
+  `training-plan-definition-editor/`, `workout-history/` and
+  `lift-progress/` — holding its
   components, one per file named after it in kebab-case, each with its own
   CSS module (BEM: the block is the file's name, read as
   `styles['block__element']`), and its tests and local helpers beside them.
