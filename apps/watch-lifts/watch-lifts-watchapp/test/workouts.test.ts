@@ -922,3 +922,109 @@ describe('the persisted workouts', () => {
     expect(results[8]).toMatch(new RegExp(`^underway ${STARTED_AT} `))
   })
 })
+
+describe('workouts_all_received_by_phone', () => {
+  it("should be every lifter's with a set entered, and only once workouts are finished", () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      'all-received',
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `enter 5 ${STARTED_AT + 120}`,
+      'mark-received 0',
+      'all-received',
+      'finish',
+      'all-received',
+      'mark-received 0',
+      'all-received',
+      'mark-received 1',
+      'all-received',
+    ])
+
+    expect(results).toEqual([
+      'no',
+      'started',
+      'entered',
+      'entered',
+      'refused',
+      'no',
+      'finished',
+      'no',
+      'marked',
+      'no',
+      'marked',
+      'yes',
+    ])
+  })
+
+  it('should not wait on a lifter who entered no set, and refuse to mark one', () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      'finish',
+      'mark-received 1',
+      'mark-received 0',
+      'all-received',
+    ])
+
+    expect(results.slice(3)).toEqual(['refused', 'marked', 'yes'])
+  })
+
+  // What a build before finished workouts went to the phone persisted: the
+  // progress without its last bytes, under version 1.
+  it('should read version 1 of the progress, under way or finished, as no workout confirmed', () => {
+    const steps = [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `enter 5 ${STARTED_AT + 120}`,
+    ]
+    const [, , , underway = ''] = runScenario(PAIR_AT_SQUAT, [...steps, 'progress'])
+    const [, , , , , finished = ''] = runScenario(PAIR_AT_SQUAT, [
+      ...steps,
+      'finish',
+      'mark-received 0',
+      'progress',
+    ])
+    const [, versionOneSize = 0] = runScenario(PAIR_AT_SQUAT, ['progress-sizes'])[0]
+      ?.split(' ')
+      .map(Number) ?? [0, 0]
+    const asVersionOne = (progress: string): string =>
+      [1, ...progress.split(' ').slice(1, versionOneSize)].join(' ')
+
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `decode-progress ${asVersionOne(underway)}`,
+      'progress',
+      `decode-progress ${asVersionOne(finished)}`,
+      'progress',
+      `decode-progress ${asVersionOne(underway)} 0`,
+      `decode-progress ${[1, ...underway.split(' ').slice(1)].join(' ')}`,
+    ])
+
+    const finishedWithNoneConfirmed = [...finished.split(' ').slice(0, versionOneSize), 0, 0].join(
+      ' '
+    )
+    expect(finished).not.toBe(finishedWithNoneConfirmed)
+    expect(results).toEqual([
+      'decoded',
+      underway,
+      'decoded',
+      finishedWithNoneConfirmed,
+      'rejected',
+      'rejected',
+    ])
+  })
+
+  it('should come back from the persisted progress', () => {
+    const [, , , , , progress = ''] = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `enter 5 ${STARTED_AT + 120}`,
+      'finish',
+      'mark-received 1',
+      'progress',
+    ])
+
+    const results = runScenario(PAIR_AT_SQUAT, [`decode-progress ${progress}`, 'progress', 'phase'])
+
+    expect(results).toEqual(['decoded', progress, 'finished'])
+  })
+})

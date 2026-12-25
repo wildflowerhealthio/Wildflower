@@ -917,3 +917,219 @@ describe('the rest vibration', () => {
     )
   })
 })
+
+// What the phone confirming a finished workout changes: workouts that are all
+// on the phone are no longer the only copy, and the next session replaces
+// them without a press.
+describe('finished workouts and the phone', () => {
+  /** Both lifters with sets entered, finished. */
+  const untilFinished: ReadonlyArray<string> = [
+    `arrive ${wireText(SESSION)}`,
+    ...startAndEnter(3),
+    'finish',
+  ]
+
+  it("should mark a lifter's finished workout received, in the progress alone, and keep it across a restart", () => {
+    const results = runScenario([
+      ...untilFinished,
+      'changed',
+      'received 0',
+      'changed',
+      'all-received',
+      'restart',
+      'all-received',
+      'received 1',
+      'all-received',
+      'restart',
+      'all-received',
+    ])
+
+    expect(results.slice(7)).toEqual([
+      'received',
+      String(PERSIST_KEY_WORKOUTS_PROGRESS),
+      'no',
+      held(SESSION),
+      'no',
+      'received',
+      'yes',
+      held(SESSION),
+      'yes',
+    ])
+  })
+
+  // An update to this build, mid-workout: the progress as the build before
+  // persisted it, shorter and under version 1.
+  it('should show the same turn and workouts after an update from the build that persisted version 1 of the progress', () => {
+    const versionOneOf = (progress: string): string =>
+      [1, ...progress.split(' ').slice(1, -2)].join(' ')
+    const steps = [`arrive ${wireText(SESSION)}`, ...startAndEnter(3)]
+    const [progress = ''] = runScenario([
+      ...steps,
+      `persisted ${PERSIST_KEY_WORKOUTS_PROGRESS}`,
+    ]).slice(-1)
+
+    const results = runScenario([
+      ...steps,
+      'workouts',
+      'turn',
+      `persist-bytes ${PERSIST_KEY_WORKOUTS_PROGRESS} ${versionOneOf(progress)}`,
+      'restart',
+      'workouts',
+      'turn',
+      `enter 5 ${STARTED_AT + 900}`,
+    ])
+
+    const [workouts, turn] = results.slice(5)
+    expect(workouts).toMatch(new RegExp(`^underway ${STARTED_AT} `))
+    expect(results.slice(5)).toEqual([
+      workouts,
+      turn,
+      'persisted',
+      held(SESSION),
+      workouts,
+      turn,
+      'entered',
+    ])
+  })
+
+  it('should leave another session, changing nothing, while a finished workout waits for the phone', () => {
+    const results = runScenario([
+      ...untilFinished,
+      'received 0',
+      'workouts',
+      'changed',
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'changed',
+      'session',
+      'workouts',
+      'waiting',
+    ])
+
+    const finished = results[7]
+    expect(finished).toMatch(new RegExp(`^finished ${STARTED_AT} `))
+    expect(results.slice(8)).toEqual([
+      expect.any(String),
+      'left',
+      '',
+      held(SESSION),
+      finished,
+      'none',
+    ])
+  })
+
+  it('should take another session without a press once every finished workout is on the phone', () => {
+    const results = runScenario([
+      ...untilFinished,
+      'received 0',
+      'received 1',
+      `arrive ${wireText(SESSION)}`,
+      'workouts',
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'session',
+      'workouts',
+      'restart',
+      'workouts',
+    ])
+
+    expect(results.slice(8)).toEqual([
+      'already-held',
+      expect.stringMatching(new RegExp(`^finished ${STARTED_AT} `)),
+      'taken',
+      held(OTHER_SESSION),
+      expect.stringMatching(/^not-started 0 /),
+      held(OTHER_SESSION),
+      expect.stringMatching(/^not-started 0 /),
+    ])
+  })
+
+  it('should count only lifters with a set entered: one lifter with a workout, on the phone, is all of them', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(1),
+      'finish',
+      'received 1',
+      'all-received',
+      'received 0',
+      'all-received',
+      `arrive ${wireText(OTHER_SESSION)}`,
+    ])
+
+    expect(results.slice(4)).toEqual(['refused', 'no', 'received', 'yes', 'taken'])
+  })
+
+  it('should refuse an answer while workouts are under way, and for a lifter the session lacks', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(3),
+      'changed',
+      'received 0',
+      'received 2',
+      'changed',
+      'all-received',
+    ])
+
+    expect(results.slice(6)).toEqual(['refused', 'refused', '', 'no'])
+  })
+
+  it('should discard finished workouts back to the session as it arrived, confirmed or not', () => {
+    const results = runScenario([
+      ...untilFinished,
+      'received 0',
+      'discard',
+      'session',
+      'workouts',
+      'keys',
+      `start ${STARTED_AT + 5000}`,
+      'restart',
+      'all-received',
+    ])
+
+    expect(results.slice(7)).toEqual([
+      'discarded',
+      held(SESSION),
+      expect.stringMatching(/^not-started 0 /),
+      String(PERSIST_KEY_SESSION),
+      'started',
+      held(SESSION),
+      'no',
+    ])
+  })
+
+  it('should take, on discarding, the session that arrived and was refused while the workouts were under way', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(3),
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'refuse',
+      'finish',
+      'take-waiting',
+      'session',
+      'discard',
+      'session',
+      'workouts',
+    ])
+
+    expect(results.slice(5)).toEqual([
+      'asks',
+      'refused',
+      'finished',
+      'taken',
+      held(SESSION),
+      'discarded',
+      held(OTHER_SESSION),
+      expect.stringMatching(/^not-started 0 /),
+    ])
+  })
+
+  it('should not discard workouts under way', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(3),
+      'workouts',
+      'discard',
+      'workouts',
+    ])
+
+    expect(results[7]).toBe(results[5])
+  })
+})

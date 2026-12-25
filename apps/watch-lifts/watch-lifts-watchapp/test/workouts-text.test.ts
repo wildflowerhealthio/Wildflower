@@ -216,3 +216,15 @@ describe('the words of a rest', () => {
     )
   })
 })
+
+describe('the words of the finished screen', () => {
+  it('should say where each finished workout is: waiting, then on the phone, and no sets for a lifter with none', () => {
+    const steps = [`start ${STARTED_AT}`, `enter 5 ${STARTED_AT + 60}`, 'finish']
+
+    expect([
+      lastOf(SESSION, [...steps, 'text finished-workout-place 0']),
+      lastOf(SESSION, [...steps, 'mark-received 0', 'text finished-workout-place 0']),
+      lastOf(SESSION, [...steps, 'text finished-workout-place 1']),
+    ]).toEqual(['waiting', 'on the phone', 'no sets'])
+  })
+})

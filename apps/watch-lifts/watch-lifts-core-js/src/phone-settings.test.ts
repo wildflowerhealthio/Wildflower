@@ -2,7 +2,9 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Arbitrary, FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import type * as FinishedWorkout from './finished-workout.ts'
 import * as LiftSettings from './lift-settings.ts'
+import { phoneKeptArbitrary } from './phone-kept.test-helpers.ts'
 import * as PhoneSettings from './phone-settings.ts'
 import type * as Session from './session.ts'
 
@@ -206,7 +208,98 @@ describe('afterResponse', () => {
   })
 })
 
+/** Ruth's finished workout of `SESSION_OF_RECORDS`, as the phone keeps it waiting. */
+const WAITING_OF_RECORDS: FinishedWorkout.Waiting = {
+  session: SESSION_OF_RECORDS,
+  finishedWorkout: {
+    sessionId: SESSION_OF_RECORDS.id,
+    lifterIndex: 0,
+    startedAt: 1_800_000_000,
+    endedAt: 1_800_002_940,
+    setRepsByExerciseIndex: SESSION_OF_RECORDS.exercises.map(() => [5]),
+  },
+}
+
+describe('what a response keeps of the sessions sent before', () => {
+  it('should keep every session sent, the last the latest, and the finished workouts as they were', () => {
+    // Arrange
+    const kept: PhoneSettings.Kept = {
+      ...PhoneSettings.DEFAULT,
+      sent: [SESSION_OF_RECORDS],
+      waiting: [WAITING_OF_RECORDS],
+      written: [],
+    }
+
+    // Act
+    const afterSaving = PhoneSettings.afterResponse(
+      kept,
+      responseFor(LiftSettings.toSavedJson(SAVED))
+    )
+
+    // Assert
+    expect(afterSaving).toStrictEqual({
+      lifterNames: SAVED.lifterNames,
+      weights: SAVED.weights,
+      sent: [SESSION_OF_RECORDS, sessionOf(SAVED)],
+      waiting: [WAITING_OF_RECORDS],
+      written: [],
+    })
+  })
+})
+
+describe('withWorkouts', () => {
+  it('should keep the sessions and finished workouts given beside the settings as they were', () => {
+    fc.assert(
+      fc.property(phoneKeptArbitrary, (workouts) => {
+        expect(PhoneSettings.withWorkouts(keptAfterSaving(SAVED), workouts)).toStrictEqual({
+          lifterNames: SAVED.lifterNames,
+          weights: SAVED.weights,
+          sent: workouts.sent,
+          waiting: workouts.waiting,
+          written: workouts.written,
+        })
+      }),
+      { numRuns: numRunsFor({ base: 30 }) }
+    )
+  })
+})
+
 describe('decodeStored', () => {
+  it('should read back whatever was kept: the settings, every session sent and the finished workouts', () => {
+    fc.assert(
+      fc.property(settingsArbitrary, phoneKeptArbitrary, (settings, workouts) => {
+        const kept = PhoneSettings.withWorkouts(
+          { ...PhoneSettings.NOTHING_SAVED, ...settings },
+          workouts
+        )
+
+        expect(PhoneSettings.decodeStored(PhoneSettings.toStored(kept))).toStrictEqual(kept)
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  // What the build before every session sent was kept stored: the settings
+  // and the one session last sent, whole.
+  it('should decode a record of the one session last sent as that session sent, ids and all, with no finished workout', () => {
+    expect(
+      PhoneSettings.decodeStored(
+        JSON.stringify({ ...PhoneSettings.DEFAULT, session: SESSION_OF_RECORDS })
+      )
+    ).toStrictEqual({
+      ...PhoneSettings.DEFAULT,
+      sent: [SESSION_OF_RECORDS],
+      waiting: [],
+      written: [],
+    })
+  })
+
+  it('should decode a record of no session last sent as no session sent', () => {
+    expect(
+      PhoneSettings.decodeStored(JSON.stringify({ ...PhoneSettings.DEFAULT, session: null }))
+    ).toStrictEqual(PhoneSettings.NOTHING_SAVED)
+  })
+
   it('should decode what a save stored', () => {
     fc.assert(
       fc.property(savedArbitrary, (saved) => {
@@ -279,6 +372,19 @@ describe('decodeStored', () => {
     [
       'a session that is not one',
       JSON.stringify({ ...PhoneSettings.DEFAULT, session: { ...SESSION_OF_RECORDS, unit: 'st' } }),
+    ],
+    [
+      'a sent session that is not one',
+      JSON.stringify({
+        ...PhoneSettings.DEFAULT,
+        sent: [{ ...SESSION_OF_RECORDS, unit: 'st' }],
+        waiting: [],
+        written: [],
+      }),
+    ],
+    [
+      'sessions sent with no list of finished workouts',
+      JSON.stringify({ ...PhoneSettings.DEFAULT, sent: [SESSION_OF_RECORDS] }),
     ],
   ])('should read %s as not decodable, and not throw', (_, stored) => {
     expect(PhoneSettings.decodeStored(stored)).toBeNull()
