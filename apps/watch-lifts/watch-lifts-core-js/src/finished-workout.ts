@@ -200,10 +200,10 @@ const sessionOfWorkout = (
 /**
  * Whether `finishedWorkout` is one `session` could have been finished as:
  * its lifter is one of the session's, and at each exercise the lifter
- * entered no more sets than they were asked for, none of more reps than
- * asked for, and none where their planned workout lacks the exercise or the
- * session has no such exercise. The watch enters nothing past these, so
- * anything past them was entered against another session.
+ * entered no more sets than they were asked for, and none where their planned
+ * workout lacks the exercise or the session has no such exercise. The watch
+ * enters nothing past these, so anything past them was entered against another
+ * session. A set can be of more reps than asked for, up to `Session.MAX_REPS`.
  */
 const isOfSession = (session: Session.Type, finishedWorkout: FinishedWorkout): boolean => {
   if (finishedWorkout.lifterIndex >= session.lifters.length) {
@@ -214,7 +214,7 @@ const isOfSession = (session: Session.Type, finishedWorkout: FinishedWorkout): b
     if (planned === null) {
       return setReps.length === 0
     }
-    return setReps.length <= planned.sets && setReps.every((reps) => reps <= planned.reps)
+    return setReps.length <= planned.sets && setReps.every((reps) => reps <= Session.MAX_REPS)
   })
 }
 

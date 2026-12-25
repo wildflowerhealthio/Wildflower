@@ -88,14 +88,15 @@ const waitingArbitrary: fc.Arbitrary<FinishedWorkout.Waiting> = sessionArbitrary
   )
   .chain((waiting) =>
     // The sets a lifter could have entered: at each exercise no more than asked
-    // for, none of more reps, and none where their planned workout lacks it.
+    // for, and none where their planned workout lacks it. A set's reps can be
+    // more than asked for.
     fc
       .tuple(
         ...waiting.session.exercises.map(({ planned }) => {
           const asked = planned[waiting.finishedWorkout.lifterIndex] ?? null
           return asked === null
             ? fc.constant<ReadonlyArray<number>>([])
-            : fc.array(fc.nat({ max: asked.reps }), { maxLength: asked.sets })
+            : fc.array(fc.nat({ max: Session.MAX_REPS }), { maxLength: asked.sets })
         })
       )
       .map((setRepsByExerciseIndex) => ({
