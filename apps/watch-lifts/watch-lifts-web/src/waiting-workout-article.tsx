@@ -7,13 +7,14 @@ import {
   type PlannedWorkout,
 } from '@wildflowerhealthio/strength-core'
 import type { FinishedWorkout, WorkoutSubmission } from '@wildflowerhealthio/watch-lifts-core-js'
-import { Array as Arr, DateTime, Match, Option, pipe } from 'effect'
+import { DateTime, Match, Option } from 'effect'
 import type { JSX } from 'react'
 
+import { isOnRecord } from './is-on-record.ts'
 import { loadTextOf } from './load-text.ts'
 import {
   type WaitingWorkoutWrite,
-  WorkoutWrite,
+  type WorkoutWrite,
   type WriteFailure,
 } from './write-waiting-workouts.ts'
 import styles from './waiting-workout-article.module.css'
@@ -49,29 +50,25 @@ const refusalMessage = (refusal: WorkoutSubmission.Refusal, lifterName: string):
     })
   )
 
-/** What a progression decided, with the load it moves to: `Up to 50 lb`, `Stays at 45 lb`. */
+/** What a progression decided, with the load it moves to: `up to 50 lb`, `stays at 45 lb`. */
 const nextLoadText = ({ decision, current, next }: ExerciseRequest.Progress): string => {
   const load = ExerciseRequest.loadOf(Option.getOrElse(next, () => current))
   const loadText = loadTextOf({ value: Load.valueOf(load), unit: Load.unitOf(load) })
   return {
-    increment: `Up to ${loadText}`,
-    hold: `Stays at ${loadText}`,
-    deload: `Down to ${loadText}`,
+    increment: `up to ${loadText}`,
+    hold: `stays at ${loadText}`,
+    deload: `down to ${loadText}`,
   }[decision]
 }
 
-/** What `submitted` decided at the exercise `exerciseId`. */
-const nextLoadTextAt = (
-  { exerciseRequestProgresses }: PlannedWorkout.Submitted,
-  exerciseId: string
-): Option.Option<string> =>
-  pipe(
-    Arr.findFirst(
-      exerciseRequestProgresses,
-      ({ current }) => ExerciseConcept.idOf(ExerciseRequest.exerciseOf(current)) === exerciseId
-    ),
-    Option.map(nextLoadText)
-  )
+/** What `submitted` decided at each exercise: `Squat up to 50 lb, Bench Press stays at 45 lb`. */
+const nextLoadsText = ({ exerciseRequestProgresses }: PlannedWorkout.Submitted): string =>
+  exerciseRequestProgresses
+    .map(
+      (progress) =>
+        `${ExerciseConcept.nameOf(ExerciseRequest.exerciseOf(progress.current))} ${nextLoadText(progress)}`
+    )
+    .join(', ')
 
 /** Why a read or a write failed, as far as the server said. */
 const failureReasonOf = (error: WriteFailure): string =>
@@ -124,10 +121,45 @@ interface WaitingWorkoutArticleProps {
   readonly onRemovedChange: (isRemoved: boolean) => void
 }
 
+/** A finished workout's loads and the reps of each set, one row per exercise the lifter was asked for. */
+const RepsTable = ({
+  waiting: { session, finishedWorkout },
+}: {
+  readonly waiting: FinishedWorkout.Waiting
+}): JSX.Element => {
+  const { lifterIndex, setRepsByExerciseIndex } = finishedWorkout
+  return (
+    <table className={cn(styles['waiting-workout-article__exercises'], 'text-body-3')}>
+      <thead>
+        <tr>
+          <th scope="col">Exercise</th>
+          <th scope="col">Reps</th>
+        </tr>
+      </thead>
+      <tbody>
+        {session.exercises.map(({ exerciseId, name, planned }, exerciseIndex) => {
+          const plannedExercise = planned[lifterIndex] ?? null
+          const setReps = setRepsByExerciseIndex[exerciseIndex] ?? []
+          return plannedExercise === null ? null : (
+            <tr key={exerciseId}>
+              <th scope="row">{name}</th>
+              <td>
+                {loadTextOf({ value: plannedExercise.load, unit: session.unit })}{' '}
+                {setReps.length === 0 ? 'No sets entered' : setReps.join('/')}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
 /**
- * One finished workout and what came of writing it: its loads and reps, the
- * next load where it was written, and otherwise why not. The reps are always
- * shown, so a workout that can't be written can be entered by hand.
+ * One finished workout and what came of writing it. One on the record is
+ * short: that it is saved, the load each exercise moves to where this visit
+ * wrote it, and the reps folded away. One that is not says why and shows its
+ * reps, so it can be entered by hand.
  *
  * @remarks
  * Only a refused workout can be removed from the phone: a failed one may yet
@@ -135,16 +167,12 @@ interface WaitingWorkoutArticleProps {
  * the next hand-back and can be undone until then.
  */
 const WaitingWorkoutArticle = ({
-  waitingWorkoutWrite: {
-    waiting: { session, finishedWorkout },
-    workoutWrite,
-  },
+  waitingWorkoutWrite: { waiting, workoutWrite },
   isRemoved,
   onRemovedChange,
 }: WaitingWorkoutArticleProps): JSX.Element => {
-  const { lifterIndex, setRepsByExerciseIndex } = finishedWorkout
-  const lifterName = session.lifters[lifterIndex]?.name ?? ''
-  const isWritten = WorkoutWrite.$is('Written')(workoutWrite)
+  const { session, finishedWorkout } = waiting
+  const lifterName = session.lifters[finishedWorkout.lifterIndex]?.name ?? ''
   const writeStatus = writeStatusOf(workoutWrite, { lifterName, isRemoved })
   return (
     <article className={styles['waiting-workout-article']}>
@@ -158,33 +186,19 @@ const WaitingWorkoutArticle = ({
           {writeStatus.text}
         </p>
       )}
-      <table className={cn(styles['waiting-workout-article__exercises'], 'text-body-3')}>
-        <thead>
-          <tr>
-            <th scope="col">Exercise</th>
-            <th scope="col">Reps</th>
-            {isWritten && <th scope="col">Next time</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {session.exercises.map(({ exerciseId, name, planned }, exerciseIndex) => {
-            const plannedExercise = planned[lifterIndex] ?? null
-            const setReps = setRepsByExerciseIndex[exerciseIndex] ?? []
-            return plannedExercise === null ? null : (
-              <tr key={exerciseId}>
-                <th scope="row">{name}</th>
-                <td>
-                  {loadTextOf({ value: plannedExercise.load, unit: session.unit })}{' '}
-                  {setReps.length === 0 ? 'No sets entered' : setReps.join('/')}
-                </td>
-                {isWritten && (
-                  <td>{Option.getOrNull(nextLoadTextAt(workoutWrite.submitted, exerciseId))}</td>
-                )}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      {workoutWrite._tag === 'Written' && (
+        <p className="text-body-3">Next time: {nextLoadsText(workoutWrite.submitted)}.</p>
+      )}
+      {isOnRecord(workoutWrite) ? (
+        <details className={styles['waiting-workout-article__reps']}>
+          <summary className={cn(styles['waiting-workout-article__reps-summary'], 'text-body-3')}>
+            {lifterName}&apos;s reps
+          </summary>
+          <RepsTable waiting={waiting} />
+        </details>
+      ) : (
+        <RepsTable waiting={waiting} />
+      )}
       {workoutWrite._tag === 'Refused' && (
         <button
           type="button"

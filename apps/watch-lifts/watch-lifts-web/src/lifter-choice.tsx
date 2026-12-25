@@ -93,6 +93,8 @@ const listedPatientOf = (patient: PatientResource): Option.Option<ListedPatient>
 interface LifterChoiceProps {
   /** The lifters last chosen on this device. */
   readonly chosenLifters: ChosenLiftersStore
+  /** Whether sending is the page's main action; see `SessionToSend`. */
+  readonly isSendMain: boolean
   /** Hands the session back to the phone, which sends it to the watch. */
   readonly sendSession: (session: Session.OfRecords) => void
 }
@@ -113,8 +115,17 @@ interface LifterChoiceProps {
  * have is said to be missing, and is forgotten at the next change; until the
  * remembered lifters are all read or found missing, no session is shown, so
  * none is headed by one lifter of two without a word.
+ *
+ * The same people lift workout after workout, so the list is folded under a
+ * line naming them. It starts open when nobody is remembered, and opens when
+ * a remembered lifter is missing or could not be read. Choosing leaves it as
+ * it is, so a second lifter can be chosen after the first.
  */
-const LifterChoice = ({ chosenLifters, sendSession }: LifterChoiceProps): JSX.Element => {
+const LifterChoice = ({
+  chosenLifters,
+  isSendMain,
+  sendSession,
+}: LifterChoiceProps): JSX.Element => {
   const runSmart = useRunSmart()
   const patientPages = useInfiniteQuery({
     queryKey: ['watch-lifts', 'patients'],
@@ -125,6 +136,10 @@ const LifterChoice = ({ chosenLifters, sendSession }: LifterChoiceProps): JSX.El
       lastPage.nextPageUrl === null ? undefined : { pageUrl: lastPage.nextPageUrl },
   })
   const [chosenPatientIds, setChosenPatientIds] = useState(() => chosenLifters.recall())
+  /** Whether the list of people is open, once it has been opened or closed. */
+  const [isListOpenAsLeft, setIsListOpenAsLeft] = useState<Option.Option<boolean>>(() =>
+    chosenPatientIds.length === 0 ? Option.some(true) : Option.none()
+  )
 
   const listedPatients = (patientPages.data?.pages ?? []).flatMap((page) =>
     page.items.flatMap((patient) => Option.toArray(listedPatientOf(patient)))
@@ -155,6 +170,11 @@ const LifterChoice = ({ chosenLifters, sendSession }: LifterChoiceProps): JSX.El
     ({ read, found }) => read?.isSuccess && Option.isNone(found)
   ).length
 
+  const isAnyoneLeftOut = chosenNotListed.some(
+    ({ read, found }) => !read?.isPending && Option.isNone(found)
+  )
+  const isListOpen = Option.getOrElse(isListOpenAsLeft, () => isAnyoneLeftOut)
+
   const everyPatient = [...chosenPatientsNotListed, ...listedPatients]
   const chosenPatients = chosenPatientIds.flatMap((chosenPatientId) =>
     everyPatient.filter(({ patient }) => patient.patientId === chosenPatientId)
@@ -173,6 +193,7 @@ const LifterChoice = ({ chosenLifters, sendSession }: LifterChoiceProps): JSX.El
 
   const choose = (patientIds: readonly string[]): void => {
     setChosenPatientIds(patientIds)
+    setIsListOpenAsLeft(Option.some(true))
     chosenLifters.remember(patientIds)
   }
 
@@ -189,39 +210,58 @@ const LifterChoice = ({ chosenLifters, sendSession }: LifterChoiceProps): JSX.El
   )
   const patientList = (footer: JSX.Element | null): JSX.Element => (
     <>
-      <fieldset className={styles['lifter-choice__patients']}>
-        <legend className="text-heading-2">Who is lifting?</legend>
-        <p className="text-body-3">Choose one or two people.</p>
-        {everyPatient.length === 0 && <p className="text-body-3">No patients on this server.</p>}
-        {everyPatient.map(({ patient: { patientId, displayName }, birthLine }) => {
-          const isChosen = chosenIdsKept.includes(patientId)
-          return (
-            <label key={patientId} className={styles['lifter-choice__patient']}>
-              <input
-                type="checkbox"
-                checked={isChosen}
-                disabled={!isChosen && everyPlaceIsTaken}
-                onChange={(event): void => {
-                  choose(
-                    event.target.checked
-                      ? [...chosenIdsKept, patientId]
-                      : chosenIdsKept.filter((chosen) => chosen !== patientId)
-                  )
-                }}
-              />
-              <span className={styles['lifter-choice__name']}>
-                {displayName}{' '}
-                {birthLine !== null && (
-                  <span className={cn(styles['lifter-choice__birth'], 'text-body-3')}>
-                    {birthLine}
-                  </span>
-                )}
-              </span>
-            </label>
-          )
-        })}
-        {footer}
-      </fieldset>
+      <details
+        open={isListOpen}
+        onToggle={(event): void => {
+          setIsListOpenAsLeft(Option.some(event.currentTarget.open))
+        }}
+      >
+        <summary className={cn(styles['lifter-choice__summary'], 'text-body-3')}>
+          {chosenPatients.length === 0
+            ? 'Who is lifting?'
+            : `Lifting: ${chosenPatients.map(({ patient }) => patient.displayName).join(' and ')}`}
+          {!isListOpen && (
+            <>
+              {' '}
+              <span className={styles['lifter-choice__change']}>Change</span>
+            </>
+          )}
+        </summary>
+        <fieldset className={styles['lifter-choice__patients']}>
+          <legend className={cn(styles['lifter-choice__legend'], 'text-body-3')}>
+            Choose one or two people.
+          </legend>
+          {everyPatient.length === 0 && <p className="text-body-3">No patients on this server.</p>}
+          {everyPatient.map(({ patient: { patientId, displayName }, birthLine }) => {
+            const isChosen = chosenIdsKept.includes(patientId)
+            return (
+              <label key={patientId} className={styles['lifter-choice__patient']}>
+                <input
+                  type="checkbox"
+                  checked={isChosen}
+                  disabled={!isChosen && everyPlaceIsTaken}
+                  onChange={(event): void => {
+                    choose(
+                      event.target.checked
+                        ? [...chosenIdsKept, patientId]
+                        : chosenIdsKept.filter((chosen) => chosen !== patientId)
+                    )
+                  }}
+                />
+                <span className={styles['lifter-choice__name']}>
+                  {displayName}{' '}
+                  {birthLine !== null && (
+                    <span className={cn(styles['lifter-choice__birth'], 'text-body-3')}>
+                      {birthLine}
+                    </span>
+                  )}
+                </span>
+              </label>
+            )
+          })}
+          {footer}
+        </fieldset>
+      </details>
       {chosenNotListed.map(({ patientId, read }) =>
         read?.isError ? (
           <ReadFailureLine key={patientId} subject="a lifter chosen last time" error={read.error} />
@@ -239,6 +279,7 @@ const LifterChoice = ({ chosenLifters, sendSession }: LifterChoiceProps): JSX.El
       ) : (
         <SessionToSend
           patients={chosenPatients.map(({ patient }) => patient)}
+          isSendMain={isSendMain}
           sendSession={sendSession}
         />
       )}

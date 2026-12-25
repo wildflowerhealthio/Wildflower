@@ -16,3 +16,12 @@
   text-align: left;
   vertical-align: top;
 }
+
+.waiting-workout-article__reps {
+  width: 100%;
+}
+
+.waiting-workout-article__reps-summary {
+  padding: var(--space-4) 0;
+  cursor: pointer;
+}

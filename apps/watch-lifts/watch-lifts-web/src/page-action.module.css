@@ -1,0 +1,5 @@
+.page-action {
+  justify-content: center;
+  width: 100%;
+  min-height: var(--space-13);
+}

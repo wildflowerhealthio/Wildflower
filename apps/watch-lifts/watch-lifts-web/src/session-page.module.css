@@ -1,8 +1,3 @@
-.session-page__header {
-  margin-bottom: var(--space-9);
-}
-
-.session-page__subtitle {
-  margin-top: var(--space-3);
-  color: var(--color-neutral-5);
+.session-page__heading {
+  margin-bottom: var(--space-5);
 }
