@@ -96,6 +96,11 @@ generic over the settings.
   advances one, and taking the latest entry back needs no bookkeeping.
   `workouts.c` and the words of the screens (`workouts-text.c`) stay free of
   `pebble.h`, and the host tests drive them.
+- **The watch's plates are `strength-core`'s `BarLoading` in C**
+  (`watch-lifts-watchapp/src/c/bar-loading.c`): the same plates per unit and
+  the same greedy rule. The app's `test/bar-loading.test.ts` holds the two
+  together over every load the wire carries, so change both. The session
+  carries no plates.
 - **The rest is read from the sets too** (`rest.c`), and the one vibration is
   scheduled from it afresh after every change to the workouts
   (`rest-vibration.c`, which `state.c` calls): a timer while the app runs and

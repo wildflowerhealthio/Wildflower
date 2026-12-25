@@ -19,6 +19,7 @@ beforeAll(() => {
     name: 'watch-lifts-workouts-text',
     sources: [
       join(packageDir, 'test/workouts-driver.c'),
+      join(packageDir, 'src/c/bar-loading.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/workouts-text.c'),
@@ -112,6 +113,40 @@ describe('the words of a turn', () => {
     ],
   ])('should word %s', (_, session, words, text) => {
     expect(lastOf(session, [`text ${words}`])).toBe(text)
+  })
+})
+
+describe('the words of the plates', () => {
+  /** `SESSION` on a bar of `barWeight`, in `unit`. */
+  const onBar = (barWeight: number, unit: Session.LoadUnit): Session.Type => ({
+    ...SESSION,
+    barWeight,
+    unit,
+  })
+  const POUNDS = onBar(45, '[lb_av]')
+  const KILOGRAMS = onBar(20, 'kg')
+
+  it.each([
+    ['one plate', POUNDS, 135, '45 a side', '45'],
+    ['plates of different weights', POUNDS, 145, '45+5 a side', '45+5'],
+    ['more than one of a weight', POUNDS, 290, '2x45+25+5+2.5 a side', '2x45+25+5+2.5'],
+    ['fractional kilogram plates', KILOGRAMS, 97.5, '25+10+2.5+1.25 a side', '25+10+2.5+1.25'],
+    ['the bare bar', POUNDS, 45, 'empty bar', 'empty bar'],
+    ['a load lighter than the bar', POUNDS, 40, 'less than the bar', 'below the bar'],
+    ['a remainder', POUNDS, 147.5, '45+5 a side, 1.25 short', '45+5, 1.25 short'],
+    ['a remainder with no plates', POUNDS, 47.5, 'empty bar, 1.25 short', 'bar, 1.25 short'],
+    [
+      'a list as long as a session can ask for',
+      onBar(0, 'kg'),
+      988.5,
+      '10x25+10x20+2x15+10+2.5+1.25 a side, 0.5 short',
+      '10x25+10x20+2x15+10+2.5+1.25, 0.5 short',
+    ],
+  ])('should word %s', (_, session, load, inFull, inShort) => {
+    expect({
+      inFull: lastOf(session, [`text plates-in-full ${load * 2}`]),
+      inShort: lastOf(session, [`text plates-in-short ${load * 2}`]),
+    }).toEqual({ inFull, inShort })
   })
 })
 

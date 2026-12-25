@@ -175,7 +175,7 @@ const RECORD_NOT_READ =
   'Nothing was changed: your record could not be read from the server just now, and a workout is only changed over the record as it stands. Try again.'
 
 const NO_ANSWER =
-  'The server gave no answer, so this workout may or may not have been changed. Your record has been read again.'
+  'The server gave no answer, so this workout may or may not have been saved. Your record has been read again.'
 
 const HISTORY_NOT_WHOLLY_READ =
   'Part of your workout history could not be read, so the latest workout can’t be corrected or removed: a later workout, or one of its sets, may be among what is left out.'
@@ -423,7 +423,7 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Assert — said plainly above the actions, and nothing of it landed
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain(
-      'The server refused the change (400 Bad Request: transaction refused), so nothing was changed. Correcting or removing a workout is written as one FHIR transaction, which this server may not accept.'
+      'The server refused this (400 Bad Request: transaction refused), so this attempt saved nothing. A workout is written as one FHIR transaction, which this server may not accept.'
     )
     expect(
       alert.compareDocumentPosition(screen.getByRole('button', { name: 'Remove' })) &
@@ -459,7 +459,9 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await openCorrection(user)
     await chooseSquatSet5Reps(user, '3')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect((await screen.findByRole('alert')).textContent).toContain('so nothing was changed')
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'so this attempt saved nothing'
+    )
     expect(statusesOf('ServiceRequest')).toMatchObject({ 'sr-squat': 'completed' })
 
     // Act — nothing was written, so the set can still be put right; save again
@@ -750,7 +752,7 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
         .getAllByRole('alert')
         .some((alert) =>
           alert.textContent.includes(
-            'The server gave no answer, so this workout may or may not have been changed'
+            'The server gave no answer, so this workout may or may not have been saved'
           )
         )
     ).toBe(true)

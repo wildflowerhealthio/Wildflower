@@ -6,7 +6,6 @@
  * @packageDocumentation
  */
 import {
-  FHIR_ID_PATTERN,
   IdentifierAndReference,
   type IdentifierType,
   type ReferenceType,
@@ -204,7 +203,7 @@ const storedReferenceOf = (resourceType: string, { system, value }: Key): string
  * outside the spec's set (a space, a slash), and a token R4 does not define
  * (carebook's `PrescriptionOrder`) all pass through untouched.
  */
-const RELATIVE_REFERENCE = new RegExp(`^([A-Za-z]+)/(${FHIR_ID_PATTERN})$`)
+const RELATIVE_REFERENCE = /^([A-Za-z]+)\/([A-Za-z0-9\-.]{1,64})$/
 
 /**
  * `new URL`, memoised for one {@link fromServerRecord}.

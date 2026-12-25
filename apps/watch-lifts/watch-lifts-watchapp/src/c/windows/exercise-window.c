@@ -5,6 +5,7 @@
 #include "finish-window.h"
 #include "menu-window.h"
 #include "phase-window.h"
+#include "../bar-loading.h"
 #include "../rest.h"
 #include "../session-text.h"
 #include "../state.h"
@@ -23,6 +24,8 @@
 // sides, and above and below their capitals.
 #define REST_BOX_SIDE_PADDING 4
 #define REST_BOX_CAP_PADDING 3
+// Between the lines of a lifter alone, under the load.
+#define GAP_BETWEEN_LINES_ALONE 8
 
 // Kept as the window's user data, since window handlers receive only the
 // Window.
@@ -71,7 +74,7 @@ static const HalfLayout s_half_alone = {
   .words_bold_font_key = FONT_KEY_GOTHIC_24_BOLD,
   .top_padding = 6,
   .bottom_padding = 8,
-  .gap_under_head = 12,
+  .gap_under_head = 8,
 };
 
 static const PlannedExercise *prv_planned(uint8_t exercise, uint8_t lifter) {
@@ -121,11 +124,50 @@ static void prv_draw_load_and_reps(
   text_line_draw(ctx, load_and_reps, font_key, line, GTextAlignmentLeft, color);
 }
 
-// The set a lifter alone is to lift: the load on its own line in the largest
-// type, the reps under it.
-static void prv_draw_load_over_reps(
+// Which plates go on each side of the bar for load, in the first of these
+// that fits line's width: bold in full, then in short, then in lighter and in
+// smaller type. When none fits, the weight a side, "158.75/side", so no plate
+// is ever cut off unseen.
+static void prv_draw_bar_loading(
   GContext *ctx,
   GRect line,
+  const HalfLayout *layout,
+  Load load,
+  GColor color
+) {
+  BarLoading loading = bar_loading_make(&s_session, load);
+  const struct {
+    const char *font_key;
+    BarLoadingLength length;
+  } settings[] = {
+    { layout->words_bold_font_key, BarLoadingInFull },
+    { layout->words_bold_font_key, BarLoadingInShort },
+    { layout->words_font_key, BarLoadingInShort },
+    { FONT_KEY_GOTHIC_14_BOLD, BarLoadingInShort },
+  };
+  for (size_t i = 0; i < ARRAY_LENGTH(settings); i++) {
+    const char *font_key = settings[i].font_key;
+    char plates[WORKOUTS_TEXT_BAR_LOADING_SIZE];
+    workouts_text_format_bar_loading(plates, &loading, settings[i].length);
+    if (text_line_width(plates, font_key) <= line.size.w) {
+      // Smaller type stands on the same baseline.
+      line.origin.y +=
+        text_line_cap_height(layout->words_bold_font_key) - text_line_cap_height(font_key);
+      text_line_draw(ctx, plates, font_key, line, GTextAlignmentLeft, color);
+      return;
+    }
+  }
+  char per_side[SESSION_TEXT_PER_SIDE_SIZE];
+  session_text_format_per_side(per_side, &s_session, load);
+  text_line_draw(ctx, per_side, layout->words_bold_font_key, line, GTextAlignmentLeft, color);
+}
+
+// The set a lifter alone is to lift, a line each: the load in the largest
+// type, the reps, and the plates across the whole width.
+static void prv_draw_load_reps_and_plates(
+  GContext *ctx,
+  GRect line,
+  const HalfLayout *layout,
   Load load,
   uint8_t reps,
   GColor color
@@ -143,8 +185,12 @@ static void prv_draw_load_over_reps(
   char reps_text[WORKOUTS_TEXT_REPS_SIZE];
   workouts_text_format_reps(reps_text, reps);
   GRect reps_line = line;
-  reps_line.origin.y += text_line_cap_height(FONT_KEY_BITHAM_42_BOLD) + 12;
+  reps_line.origin.y += text_line_cap_height(FONT_KEY_BITHAM_42_BOLD) + GAP_BETWEEN_LINES_ALONE;
   text_line_draw(ctx, reps_text, FONT_KEY_BITHAM_30_BLACK, reps_line, GTextAlignmentLeft, color);
+
+  GRect plates_line = reps_line;
+  plates_line.origin.y += text_line_cap_height(FONT_KEY_BITHAM_30_BLACK) + GAP_BETWEEN_LINES_ALONE;
+  prv_draw_bar_loading(ctx, plates_line, layout, load, color);
 }
 
 // How many reps lifter's last set at exercise fell short of the reps asked
@@ -160,8 +206,9 @@ static uint8_t prv_last_set_reps_short(uint8_t exercise, uint8_t lifter) {
 
 // The rest of the lifter whose turn it is, at the right of line: how long,
 // counting up, and once rested enough boxed in the half's colours reversed,
-// so the change reads from across the rack. Returns the width it took, 0
-// when there is no rest.
+// so the change reads from across the rack. Returns the width to keep for it,
+// 0 when there is no rest: always at least the box's, so the plates beside it
+// keep their wording and type when the box appears.
 static int prv_draw_rest(GContext *ctx, GRect line, const HalfLayout *layout) {
   Rest rest;
   if (!rest_before_turn(&s_session, &s_workouts, &rest)) {
@@ -179,7 +226,7 @@ static int prv_draw_rest(GContext *ctx, GRect line, const HalfLayout *layout) {
       GTextAlignmentRight,
       TURN_TEXT_COLOR
     );
-    return text_line_width(rest_text, layout->words_font_key);
+    return text_line_width("rested 0:00", layout->words_bold_font_key) + 2 * REST_BOX_SIDE_PADDING;
   }
   int width = text_line_width(rest_text, layout->words_bold_font_key);
   GRect text_line = line;
@@ -252,10 +299,8 @@ static void prv_draw_bottom_line(
       GTextAlignmentLeft,
       color
     );
-  } else {
-    char per_side[SESSION_TEXT_PER_SIDE_SIZE];
-    session_text_format_per_side(per_side, &s_session, planned->load);
-    text_line_draw(ctx, per_side, layout->words_font_key, left, GTextAlignmentLeft, color);
+  } else if (layout != &s_half_alone) {
+    prv_draw_bar_loading(ctx, left, layout, planned->load, color);
   }
 }
 
@@ -364,7 +409,7 @@ static void prv_draw_half(
   const PlannedExercise *planned = prv_planned(turn->exercise, lifter);
   uint8_t reps = is_turn ? exercise_window->reps_to_enter : planned->reps;
   if (layout == &s_half_alone) {
-    prv_draw_load_over_reps(ctx, middle_line, planned->load, reps, color);
+    prv_draw_load_reps_and_plates(ctx, middle_line, layout, planned->load, reps, color);
   } else {
     prv_draw_load_and_reps(ctx, middle_line, planned->load, reps, is_turn, color);
   }

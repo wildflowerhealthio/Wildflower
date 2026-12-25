@@ -52,8 +52,8 @@ interface PlannedWorkoutFormProps {
   /** The write under way is the workout's: "Submit workout" reads "Submitting…". */
   readonly submitting?: boolean
   /**
-   * The sets entered are fixed — a failed write's retry writes them again —
-   * so the set buttons are disabled, a line above them says why, and "Submit
+   * The sets entered are fixed — a write of them got no answer, and its retry
+   * writes them again — so the set buttons are disabled, a line above them says why, and "Submit
    * workout" stays enabled.
    */
   readonly setsFixed?: boolean
@@ -231,8 +231,8 @@ const PlannedWorkoutForm = ({
       <ErrorBanner error={error} />
       {setsFixed && (
         <p className={cn('text-body-2', styles['planned-workout-form__sets-fixed'])}>
-          Part of this workout may already be saved, so its sets can’t be changed. Submit it again
-          to finish saving it.
+          This workout may already be saved, so its sets can’t be changed. Submit it again to make
+          sure.
         </p>
       )}
       <ol className={styles['planned-workout-form__exercises']}>

@@ -264,6 +264,8 @@ includes it):
   HealthService's activities: `SyncStart` first with its id and connection, the
   60 s and then 90 s timer, answers matched by id, `sync_abandon`, and the
   activity lookback.
+- `pebble-stand-in.test.ts` holds the message keys of the stand-in `pebble.h`
+  below to this `package.json`'s `messageKeys`, every one in its order.
 
 `state.c` and `sync.c` include `pebble.h`, so their builds put
 `test/pebble-stand-in/` on the include path (`buildHostCDriver`'s
@@ -273,7 +275,9 @@ spawns a process, so the C properties run fewer cases than usual.
 
 `vp test --project @wildflowerhealthio/fhir-sync-pebble-pkjs` runs `src/index.ts` over stand-ins
 for the PebbleKit JS globals with fake timers (`index.test.ts`): the settings sent again, one
-answer per sync, the request timeout. What each message does is the core's
+answer per sync, the request's failures and timeout, and every message key the phone reads
+or writes checked against the manifest's `messageKeys`
+([how](../../../global/pebble/pebble-pkjs/README.md#testing-the-message-keys)). What each message does is the core's
 `WatchSync.receive`, tested there.
 
 The rest of the watch code (the windows and views) needs more of `pebble.h`

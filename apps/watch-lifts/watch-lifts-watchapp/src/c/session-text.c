@@ -6,6 +6,11 @@ void session_text_format_load(char text[SESSION_TEXT_LOAD_SIZE], Load load) {
   snprintf(text, SESSION_TEXT_LOAD_SIZE, "%u%s", load.halves / 2u, load.halves % 2 ? ".5" : "");
 }
 
+void session_text_format_quarters(char text[SESSION_TEXT_QUARTERS_SIZE], uint16_t quarters) {
+  static const char *const fractions[] = { "", ".25", ".5", ".75" };
+  snprintf(text, SESSION_TEXT_QUARTERS_SIZE, "%u%s", quarters / 4u, fractions[quarters % 4]);
+}
+
 void session_text_format_lifters(char text[SESSION_TEXT_LIFTERS_SIZE], const Session *session) {
   if (session->lifter_count == 1) {
     snprintf(text, SESSION_TEXT_LIFTERS_SIZE, "%s", session->lifter_names[0]);
@@ -118,14 +123,9 @@ void session_text_format_per_side(
     snprintf(text, SESSION_TEXT_PER_SIDE_SIZE, "less than the bar");
     return;
   }
-  static const char *const quarters[] = { "", ".25", ".5", ".75" };
-  snprintf(
-    text,
-    SESSION_TEXT_PER_SIDE_SIZE,
-    "%u%s/side",
-    per_side.quarters / 4u,
-    quarters[per_side.quarters % 4]
-  );
+  char quarters[SESSION_TEXT_QUARTERS_SIZE];
+  session_text_format_quarters(quarters, per_side.quarters);
+  snprintf(text, SESSION_TEXT_PER_SIDE_SIZE, "%s/side", quarters);
 }
 
 void session_text_format_exercises_shown(

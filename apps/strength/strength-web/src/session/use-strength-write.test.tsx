@@ -66,7 +66,7 @@ describe('useStrengthWriting', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 })
 
 describe('TransactionNotAccepted', () => {
-  it('should say nothing was changed when the server itself refused the transaction', () => {
+  it('should say nothing was saved when the server itself refused the transaction', () => {
     const refused = new TransactionNotAccepted({
       status: '403 Forbidden',
       issues: [{ severity: 'error', code: 'forbidden', text: 'Insufficient scope' }],
@@ -74,11 +74,11 @@ describe('TransactionNotAccepted', () => {
 
     expect(refused.mayHaveBeenWritten).toBe(false)
     expect(refused.message).toBe(
-      'The server refused the change (403 Forbidden: Insufficient scope), so nothing was changed. Correcting or removing a workout is written as one FHIR transaction, which this server may not accept.'
+      'The server refused this (403 Forbidden: Insufficient scope), so this attempt saved nothing. A workout is written as one FHIR transaction, which this server may not accept.'
     )
   })
 
-  it('should say the workout may or may not have been changed when nothing, or only a gateway, answered', () => {
+  it('should say the workout may or may not have been saved when nothing, or only a gateway, answered', () => {
     const messageOf = (status: string): string =>
       new TransactionNotAccepted({ status, issues: [] }).message
 
@@ -88,10 +88,10 @@ describe('TransactionNotAccepted', () => {
       )
     ).toEqual([true, true, true])
     expect(messageOf(NO_RESPONSE_STATUS)).toBe(
-      'The server gave no answer, so this workout may or may not have been changed. Your record has been read again.'
+      'The server gave no answer, so this workout may or may not have been saved. Your record has been read again.'
     )
     expect(messageOf('504 Gateway Timeout')).toBe(
-      'A gateway answered in the server’s place (504 Gateway Timeout), so this workout may or may not have been changed. Your record has been read again.'
+      'A gateway answered in the server’s place (504 Gateway Timeout), so this workout may or may not have been saved. Your record has been read again.'
     )
   })
 })
