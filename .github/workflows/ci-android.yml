@@ -165,7 +165,8 @@ jobs:
   # job needs none of the `android-play` environment's secrets.
   bundle:
     name: Build App Bundle
-    if: inputs.bundle || github.event_name != 'pull_request'
+    # A call from ci.yml carries its event, a pull request's or a merge group's.
+    if: inputs.bundle || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
