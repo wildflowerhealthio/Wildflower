@@ -101,9 +101,11 @@ route returns to the app root.
 
 Every search is read to its last page (`fetchAllResourcePages`) and every
 resource decoded through `strength-core`'s `Schema`; what does not decode is
-counted and said in a banner, never dropped in silence. Retracted
-`Observation`s (`Observation.RETRACTED_STATUSES`) are left out before decoding:
-withdrawn, not unreadable.
+counted and said in a banner, never dropped in silence. Withdrawn resources
+are left out before decoding, withdrawn and not unreadable: retracted
+`Observation`s (`Observation.RETRACTED_STATUSES`), and `entered-in-error`
+`Procedure`s and `ServiceRequest`s, which is what a removed workout and the
+requests it issued become.
 
 - **The training record** (`readTrainingRecord`, `training-record.ts`), what the app opens on:
   1. The patient's active lifting `ServiceRequest`s
@@ -197,15 +199,36 @@ withdrawn, not unreadable.
 - **Workouts** (`src/routes/patients/$patientId/workouts/`).
   `LiftProgressView`, each lift's load over the lifter's workouts, above
   `WorkoutHistoryView`, both over the lifter's workouts read
-  (`routes/-workouts-list.tsx`). `/workouts` shows the same list for every
-  patient without `LiftProgressView`, since their lifts would share one
-  scale.
+  (`routes/-workouts-list.tsx`, the read both lists share). The latest
+  workout under the program the lifter follows has "Correct" and "Remove"
+  under it (`-lifter-workouts.tsx`), and no other workout has either:
+  - **Correct** opens `WorkoutCorrectionView` in place of the lists: the
+    workout's sets on the reps recorded, changed with Today's set buttons
+    and reps row, and under them what each decision becomes. "Save" writes
+    what `SubmittedWorkout.correct` returns; "Cancel" leaves the workout as
+    recorded.
+  - **Remove** asks first, saying how many sets come off the record, each
+    load that goes back and the day due again, then writes what
+    `SubmittedWorkout.remove` returns. The workout leaves the history, and
+    Today plans the workout it planned before.
+
+  When a later workout has started, or the program or a lift's weight has
+  changed since, a line under the workout says so in place of the two
+  actions; so too when the program was edited in place and no longer has the
+  workout's day or one of its lifts. When any part of the workout history could not be read, neither
+  action is offered and a line says why: a later workout, or one of the
+  latest one's sets, may be among what did not decode. When the training record, which names the program, could
+  not be read, that is said above the history, where nothing can then be
+  changed; a read that fails later leaves the workouts last read, and a
+  correction open over them, in place under the same line. `/workouts` shows the history for every patient without
+  `LiftProgressView`, since their lifts would share one scale, and with
+  nothing to correct or remove.
 
 ### Writes
 
-Every write is one batch `Bundle` through `persistBatchBundleOrFail`, each
-resource `PUT` to an id the app minted (`src/ids/`); it fails unless
-every entry was accepted. Once it settles, failed or not, the record is read
+Every write is one `Bundle`, each resource `PUT` to an id the app minted
+(`src/ids/`). A submitted workout and a program start are a batch through
+`persistBatchBundleOrFail`, which fails unless every entry was accepted. Once it settles, failed or not, the record is read
 again, and every screen's controls stay disabled until that lands
 (`src/session/use-strength-write.ts`).
 
@@ -236,6 +259,64 @@ or several shows as the refusal above a restart at the current loads, which
 restarts the program as stored; and the request of a removed exercise whose
 revoke failed stays active, unshown, since no day runs it. Editing the
 program again and starting it puts each of these right.
+
+Correcting or removing the latest workout is the one write that is a
+`transaction` `Bundle` (`useStrengthTransactionWrite`, through
+`persistTransactionBundle`): the server applies every entry or none, so the
+record never holds a workout withdrawn with its loads still moved, or two
+active requests at one lift. It needs a server that accepts a FHIR
+transaction of `PUT` entries; one that refuses it writes nothing, and the
+page says so above the actions ("The server refused the change (…), so
+nothing was changed…"). When no readable answer came back, or only a
+gateway's `502` or `504`, the server may have applied it, and the page says
+the workout may or may not have been changed (`TransactionNotAccepted`). The
+Wildflower server authorizes a transaction entry by entry, a `PUT` as an
+update of its resource type, so the scopes below cover it.
+
+What the Workouts tab shows is a cached read, which may be minutes old (the
+SMART query cache keeps a read for five minutes and does not read again on
+focus). So every attempt — "Remove workout" in the question and every
+"Save", a retry too — first reads the training record and the workout
+history from the server and waits for both, then judges the change on what
+that read found and writes what it then makes (`-workout-change.ts`):
+`SubmittedWorkout.remove` for the workout as it now stands, or
+`SubmittedWorkout.correct` for the reps entered. A workout submitted or a
+weight changed elsewhere before that read is refused, with nothing written
+("Nothing was changed. …"); so is a workout no longer the latest or no
+longer on the record, one whose program was changed on another device
+since it was shown, and one the program, edited in place, no longer
+matches. A Save is also held to what the lifter saw: when the fresh read
+holds other sets for the workout than the form was entered over, or the
+program's rules were edited since the decisions were shown, it is refused
+once, the page shows the record as read, and the same Save is then judged
+anew. A read that fails writes nothing either, and says so. Tapping
+"Correct" or "Remove" reads afresh too, with the controls disabled until it
+lands, so what is shown and confirmed is current.
+
+**The window that remains** is between an attempt's read and its write, one
+request apart: a workout submitted from another device inside it is written
+over, leaving that workout's sets against a withdrawn request and two
+active requests at the lift. Only a precondition on the write closes it —
+`If-Match` on each entry, which `fhir-r4`'s bundle writer does not send.
+
+Every refusal has one sentence, from one function over all of them
+(`sentenceOf`), and every failed attempt a place to say its own: a
+correction's above its actions, or where its decisions would be when the
+record as shown refuses it too; a removal's above the latest workout's
+actions, or above the lists when no workout is offered any more.
+
+After a refusal nothing was written, and a correction's sets stay open to
+change. After no answer they are disabled until a write is answered — an
+attempt that fails before it writes, because its read failed, answers
+nothing and leaves them disabled: the retry reads again and meets either the workout as it was, and writes the
+correction, or the correction already there, and rewrites each resource as
+it is. A correction keeps the ids the workout was written under and mints
+only what the workout did not write (`workoutCorrectionIdMinter`, kept
+across its attempts): a set past those recorded, as below, and the next
+request of a lift the workout had held. When a later read shows the
+workout's sets changed elsewhere while a correction is open, the form says
+so above its actions and shows the recorded sets at every lift the lifter
+had not touched.
 
 Ids are random UUIDs, except each set's `Observation`:
 `<procedureId>-<exerciseId>-<setIndex>`, the set index zero-padded to two
@@ -286,7 +367,7 @@ search is scoped with `patient=` (or unscoped for All patients).
 `system/Patient.rs` reads the patients the picker lists and the one named
 under the title. `crus` is create + read + update + search: every write is an
 update to a client-minted id that creates the resource the first time, and the
-app never deletes. That one string is what the `strength` tile's OAuth client
+app never deletes: a removed workout is marked `entered-in-error`. That one string is what the `strength` tile's OAuth client
 (authorization server migrations `0019_seed_lifting_app_client`,
 `0020_first_party_apps_pick_the_patient` and `0025_rekey_lifting_app_clients`)
 and the debug-only `strength-dev` tile's client (`seed_dev_app_clients` in

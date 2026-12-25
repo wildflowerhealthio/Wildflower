@@ -458,6 +458,36 @@ const close = (exerciseRequest: Type, status: ClosingStatus): Type => ({
   status,
 })
 
+/**
+ * The `ServiceRequest.status` of an `ExerciseRequest` issued by mistake and
+ * withdrawn ({@link withdraw}). A read leaves a `ServiceRequest` in it out
+ * before decoding: withdrawn, not unreadable.
+ */
+const WITHDRAWN_STATUS = 'entered-in-error' satisfies ServiceRequest.Type['status']
+
+/**
+ * A closed `ExerciseRequest` made `active` again, otherwise as it was: what
+ * taking back the workout that closed it does, so the attempts at it count
+ * as they did before that workout.
+ */
+const reopen = (exerciseRequest: Type): Type => ({ ...exerciseRequest, status: 'active' })
+
+/**
+ * An `ExerciseRequest` that should never have been issued, `entered-in-error`
+ * ({@link WITHDRAWN_STATUS}): the next one a workout issued, once that
+ * workout is taken back or its decision is made again as a hold.
+ */
+const withdraw = (exerciseRequest: Type): Type => ({
+  ...exerciseRequest,
+  status: WITHDRAWN_STATUS,
+})
+
+/** The ids of the `ServiceRequest`s the `ExerciseRequest` `replaces`. */
+const replacedServiceRequestIdsOf = (exerciseRequest: Type): readonly string[] =>
+  Arr.filterMap(exerciseRequest.replaces, (reference) =>
+    IdentifierAndReference.referencedIdOf(reference, 'ServiceRequest')
+  )
+
 /** The one `ExerciseRequest` among several at `exerciseId`; `None` when there are none or several. */
 const forExercise = (
   exerciseRequests: readonly Type[],
@@ -851,6 +881,7 @@ const changeLoad = (change: {
   )
 
 export {
+  asksForTheSameWork,
   attemptsAt,
   canDeload,
   changeLoad,
@@ -868,8 +899,12 @@ export {
   makeForEachExercise,
   trainingPlanDefinitionUrlOf,
   progress,
+  reopen,
+  replacedServiceRequestIdsOf,
   repsOf,
   setsOf,
+  withdraw,
+  WITHDRAWN_STATUS,
 }
 export type {
   Attempt,

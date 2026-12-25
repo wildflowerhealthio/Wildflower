@@ -17,3 +17,8 @@
   margin: 0;
   color: var(--color-neutral-5);
 }
+
+.workout-history-view__workout {
+  display: flex;
+  flex-direction: column;
+}

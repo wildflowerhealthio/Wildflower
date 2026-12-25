@@ -80,7 +80,9 @@ template rather than a special case.
     revokes the others and starts one per exercise left without. `attemptsAt`, `isMetBy`,
     `consecutiveFailures` ("failure 2 of 3"), `canDeload` (whether a
     deload would lower the load, not at the rule's floor), `close` and
-    `forExercise` complete it.
+    `forExercise` complete it; `reopen` makes a closed one `active` again and
+    `withdraw` marks one issued by mistake `entered-in-error`
+    (`WITHDRAWN_STATUS`).
   - `WorkoutProcedure` — a `Procedure` performing one day of a training plan
     definition, narrowed to an `id`, a status of `in-progress` or
     `completed`, the day's label as its `code` (in
@@ -94,13 +96,16 @@ template rather than a special case.
     training plan definition, naming every one
     (`ExerciseRequestNotOfTrainingPlanDefinition`); `complete` ends it;
     `dayLabelOf` and `trainingPlanDefinitionUrlOf` read it; `latestCompleted`
-    and `completedByStart` order them.
+    and `completedByStart` order them; `withdraw` takes one off the record
+    (`entered-in-error`, `WITHDRAWN_STATUS`), which is then no workout.
   - `ExerciseSetObservation` — an `Observation` narrowed to an `id`, a status
     other than a retracted one, an `ExerciseConcept` `code`, an
     `effectivePeriod` with a start and an end at or after it, a non-negative
     `valueInteger` (the reps), exactly one `basedOn` `ServiceRequest` and
     exactly one `partOf` `Procedure`. `make` takes the `ExerciseRequest` the
-    set was performed against and the `WorkoutProcedure` it was part of.
+    set was performed against and the `WorkoutProcedure` it was part of;
+    `correctReps` puts a set's reps right (`corrected`) and `withdraw` takes
+    it off the record (`entered-in-error`).
   - `PlannedWorkout` — the workout due next, derived and never stored: `make`
     takes a training plan definition, the lifter's `ExerciseRequest`s and
     their workouts and sets, and returns the `nextDay`, the latest completed
@@ -115,6 +120,25 @@ template rather than a special case.
     (`ExerciseNotRequestedOnce`). `submit` turns it and the reps entered per
     set into everything to write: the completed `WorkoutProcedure`, an
     `ExerciseSetObservation` per set, and each `ExerciseRequest.Progress`.
+  - `SubmittedWorkout` — the latest completed workout read back from the
+    record with everything submitting it wrote, derived and never stored:
+    `latest` takes a training plan definition, the lifter's
+    `ExerciseRequest`s in every live status and their workouts and sets, and
+    returns the workout's `WorkoutProcedure`, its day and, per
+    `ExerciseRequest` it carried out, the sets entered, the earlier attempts
+    and every `ExerciseRequest` that `replaces` it (`decisionOf`,
+    `plannedWorkoutBefore` — the workout as it was planned); or, when the
+    latest workout is there and no longer matches what it is read against,
+    `LatestWorkoutNotReadWhole`, saying how (its day or one of its exercises
+    is no longer in the program, or a request it carried out was not read). `remove` takes
+    it off the record: the `Procedure` and every set withdrawn, each request
+    it closed reopened, each one it issued withdrawn. `correct` puts its reps
+    right: `remove` then `PlannedWorkout.submit` under the workout's own ids,
+    folded into one final state per resource id. Both refuse once another
+    workout has started after it (`WorkoutStartedSinceSubmitted`) or a
+    request it closed or issued has changed since, naming every exercise
+    (`ExerciseChangedSinceSubmitted`). `removedResourcesOf` and
+    `correctedResourcesOf` list what each writes.
   - `LiftProgress` — a lift's progress, derived and never stored:
     `forEachLift` takes the lifter's workouts, sets and `ExerciseRequest`s
     and returns, per lift in the order first attempted, every attempt at it
@@ -202,7 +226,30 @@ template rather than a special case.
     offers to load the changed program.
   - `WorkoutHistoryView` — the completed workouts, newest first, one group
     per workout: its day and date, and per exercise the load, sets × reps,
-    reps per set and met / failed (`ExerciseRequest.isMetBy`).
+    reps per set and met / failed (`ExerciseRequest.isMetBy`). Handed a
+    `LatestWorkoutChange` — the latest workout as `changeable`, or as
+    `unchangeable` with the sentence that says why — it offers "Correct" and
+    "Remove" under that workout and no other; "Remove" tells the caller (`startRemoval`, the
+    moment to read the record afresh) and asks first, saying each load that
+    goes back and the day due again, and when the workout can no longer be
+    changed the sentence it is handed says why in place of the two.
+  - `WorkoutCorrectionView` — the latest workout's sets opened on the reps
+    recorded, entered with `PlannedWorkoutView`'s set buttons and reps row,
+    at the loads and "failure N of M" from before the workout
+    (`SubmittedWorkout.plannedWorkoutBefore`); under them what each decision
+    becomes ("was Increase" beside one that changes), from the `correct` it
+    is passed, run on every change, with "was → 50 lb" beside a lift whose
+    next load alone changes (its rule was edited); "Save" hands back the
+    reps entered and the recorded reps they were entered over, for the
+    caller to make the correction from the record as it then reads. A
+    refusal from `correct` is shown by its message where the decisions would
+    be. Handed the same workout again as a later read
+    found it, with other sets than it opened on, it says above its actions
+    that they were changed elsewhere, shows the recorded sets at each lift
+    not touched and keeps what was entered at the rest. `setsFixed` disables
+    the set buttons alone, for the retry of a write that got no answer and
+    may already be saved; `pending` disables every control, and `saving`
+    words "Save" as under way.
   - `LiftProgressView` — each lift the completed workouts attempted
     (`LiftProgress.forEachLift`), as a row of its latest load, the change
     across its latest run of one unit (`"+90 lb since Sep 21"`, or
@@ -221,8 +268,8 @@ template rather than a special case.
 
   Each screen is a folder of `src/` — `planned-workout/`,
   `submitted-workout/`, `start-training-plan-definition/`,
-  `training-plan-definition-editor/`, `workout-history/` and
-  `lift-progress/` — holding its
+  `training-plan-definition-editor/`, `workout-history/`,
+  `workout-correction/` and `lift-progress/` — holding its
   components, one per file named after it in kebab-case, each with its own
   CSS module (BEM: the block is the file's name, read as
   `styles['block__element']`), and its tests and local helpers beside them.
@@ -265,9 +312,11 @@ template rather than a special case.
   `ExerciseRequest.ExerciseNotInTrainingPlanDefinition` and
   `.ExerciseWithoutStartingLoad`,
   `WorkoutProcedure.DayNotInTrainingPlanDefinition` and
-  `.ExerciseRequestNotOfTrainingPlanDefinition`, and
+  `.ExerciseRequestNotOfTrainingPlanDefinition`,
   `PlannedWorkout.ExerciseNotRequestedOnce` and
-  `.ExerciseNotInPlannedWorkout`.
+  `.ExerciseNotInPlannedWorkout`, and
+  `SubmittedWorkout.WorkoutStartedSinceSubmitted` and
+  `.ExerciseChangedSinceSubmitted`.
 - **Each `make` validates its own level.** A `TrainingPlanDefinition` is
   made from days already made, a day from exercises (definitions), an
   exercise (definition) from an `ExerciseConcept` and a progression rule, so
@@ -354,6 +403,33 @@ template rather than a special case.
   orders them by `id`: the app mints an exercise's set ids to sort in set order.
   An exercise with no set entered is no attempt: its `ExerciseRequest` is left
   untouched (a hold), while the workout still completes the day.
+- **Only the latest workout is corrected or removed, and it is rewritten
+  whole.** The requests the latest workout issued have had nothing lifted
+  against them, so reversing it touches only what it wrote.
+  `SubmittedWorkout.remove` withdraws the `Procedure` and every set
+  (`entered-in-error`, never deleted), sets each request the workout closed
+  back to `active` under its id, so its earlier attempts and "failure N of
+  M" count as before, and withdraws each request the workout issued.
+  `SubmittedWorkout.correct` is that removal followed by
+  `PlannedWorkout.submit` with the corrected reps, as one write: the
+  `Procedure` keeps its id, start and end; a set whose reps changed becomes
+  `corrected` and one left alone stays as it is; a set no longer entered is
+  withdrawn (sets are positional, so those after it move up one); a request
+  still issued keeps its id, rewritten at the corrected load with the same
+  `authoredOn`; and one no longer issued is withdrawn. Nothing on a resource
+  says it was corrected beyond those statuses and the server's version
+  history. A request that `replaces` the one the workout carried out is the
+  workout's own when its `authoredOn` is the workout's end; a change of the
+  lift's weight by hand (`changeLoad`) replaces a request too, at another
+  instant, and is a change since. Decisions are made again by the rule as
+  the program has it now, which an edit in place may have moved: correcting
+  one lift then also rewrites the next request of every other lift whose
+  rule the edit touched. Both
+  refuse once another workout has started or a request the workout closed or
+  issued has changed (a hand change of its weight, or an edit that reissued
+  it), and a workout the program, edited in place, no longer matches (its
+  day or one of its lifts gone) can be neither, which `latest` says; both are written as one FHIR
+  `transaction`, so no reader ever plans from part of one.
 - **Loads carry their unit, and a rule moves only its own unit.** A
   progression rule's `increment`, `minimumLoad` and `loadStep` are in its
   `unit`, the same UCUM code a `Load` carries; `ExerciseRequest.make` and
@@ -361,13 +437,17 @@ template rather than a special case.
   and never goes below `minimumLoad` (StrongLifts: 5 lb steps, the 45 lb
   bar); a deload that cannot lower the load holds instead. The StrongLifts
   template is pounds only.
-- **Only live resources decode.** A retracted `Observation` (fhir-r4's
-  `Observation.RETRACTED_STATUSES`) fails to decode as an
-  `ExerciseSetObservation`, so an app that counts skipped sets apart from
-  unreadable ones filters those statuses out before decoding. A `Procedure`
-  in any status but `in-progress` or `completed` fails to decode as a
-  `WorkoutProcedure`, with a message that says so. An `ExerciseRequest`'s
-  status is not narrowed — the app searches `status=active`. Each lifting
+- **Only live resources decode, and a withdrawn one is left out first.** A
+  retracted `Observation` (fhir-r4's `Observation.RETRACTED_STATUSES`) fails
+  to decode as an `ExerciseSetObservation`, and a `Procedure` in any status
+  but `in-progress` or `completed` fails to decode as a `WorkoutProcedure`,
+  with a message that says so. An `ExerciseRequest`'s status is not narrowed
+  — the training record searches `status=active`. A read
+  (`strength-record`) leaves every withdrawn resource out before decoding —
+  a retracted `Observation`, a `Procedure` in
+  `WorkoutProcedure.WITHDRAWN_STATUS` and a `ServiceRequest` in
+  `ExerciseRequest.WITHDRAWN_STATUS` (both `entered-in-error`) — so it is in
+  no list and is not counted unreadable. Each lifting
   resource is found by the search parameter its wire shape fills: a
   training plan definition by `topic` (`StrengthFeature.TOKEN`), an
   `ExerciseRequest` or a workout by `category` (the same token) and by
@@ -380,20 +460,25 @@ template rather than a special case.
   feature as `topic`, one `action` per day (the label as its `title`), each
   with one nested `action` per exercise (definition): the `ExerciseConcept`,
   `sets` and `reps` exercise parameter concepts as its `code`, and the rule as a
-  `LiftingProgression` extension. An exercise `ServiceRequest` is `active`,
-  intent `plan`, priority `routine`, the `strength-training` feature as
+  `LiftingProgression` extension. An exercise `ServiceRequest` is `active`
+  until `completed` (met) or `revoked` (a deload, or a change of program),
+  `active` again when the workout that closed it is taken back, and
+  `entered-in-error` when the workout that issued it is; intent `plan`, priority `routine`, the `strength-training` feature as
   `category`, the exercise as `code`, one `orderDetail` per exercise
   parameter (`load`, `sets`, `reps`), `instantiatesCanonical` the training
   plan definition url, `replaces` the `ServiceRequest` it succeeds,
   `authoredOn` when issued. A workout
-  `Procedure` is `in-progress` until `completed`, the `strength-training`
+  `Procedure` is `in-progress` until `completed`, and `entered-in-error`
+  once removed, the `strength-training`
   feature as `category`, its day's label as `code` in
   `WildflowerCodeSystem.TrainingPlanDefinitionDay` (what a generic viewer
   labels it by; the training plan definition url beside it says which program
   the label belongs to, whose days an edit may since have relabelled),
   `instantiatesCanonical` the training plan definition url, `basedOn`
   the `ServiceRequest`s it carries out, and `performedPeriod` its span. A set
-  `Observation` is `final`, in the `activity` category
+  `Observation` is `final`, `corrected` once its reps are put right and
+  `entered-in-error` once its workout is removed or a correction leaves it
+  not done, in the `activity` category
   (`Observation.ACTIVITY_CATEGORY`, as the Physical Activity IG files
   exercise) with the exercise name as `code.text` so a generic viewer can
   label it, `basedOn` its `ServiceRequest`, `partOf` its workout's
@@ -442,7 +527,9 @@ template rather than a special case.
   ones small and wire round trips few. A lifter's whole record is built the
   same way, workout by workout through `PlannedWorkout.submit`
   (`startedLifterRecord`, `afterWorkout` and
-  `afterTrainingPlanDefinitionChange` in the test helpers).
+  `afterTrainingPlanDefinitionChange` in the test helpers; `withRemoved` and
+  `withCorrected` give the record as it reads after a removal or a
+  correction).
 
 ## References
 

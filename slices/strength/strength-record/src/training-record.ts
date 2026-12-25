@@ -10,13 +10,15 @@ import {
   type ExerciseSetObservation,
   StrengthFeature,
   TrainingPlanDefinition,
-  WorkoutProcedure,
+  type WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Effect, Option } from 'effect'
 
 import {
   decodeEvery,
+  decodeExerciseRequests,
   decodeExerciseSetObservations,
+  decodeWorkoutProcedures,
   fetchEveryObservation,
   type ReadFailure,
   SEARCH_CONCURRENCY,
@@ -82,7 +84,9 @@ const currentTrainingPlanDefinitionUrlOf = (
  * each workout would grow a search per workout ever performed.
  *
  * Every page is read: the day due and each "failure N of M" are decided over
- * the whole record, so a partial read would get them wrong.
+ * the whole record, so a partial read would get them wrong. A withdrawn
+ * workout (`entered-in-error`) is left out before decoding, so the day due
+ * and the attempts pass over it and it is not counted unreadable.
  */
 const readTrainingRecord = (
   patientId: string
@@ -93,7 +97,7 @@ const readTrainingRecord = (
       categoryToken: StrengthFeature.TOKEN,
       instantiatesCanonicalUrl: null,
     })
-    const activeExerciseRequests = decodeEvery(ExerciseRequest.Schema, serviceRequests)
+    const activeExerciseRequests = decodeExerciseRequests(serviceRequests)
     const unreadableRequests = {
       ...NO_UNREADABLE,
       exerciseRequests: activeExerciseRequests.unreadableCount,
@@ -138,7 +142,7 @@ const readTrainingRecord = (
       { concurrency: 'unbounded' }
     )
     const trainingPlanDefinitions = decodeEvery(TrainingPlanDefinition.Schema, planDefinitions)
-    const workoutProcedures = decodeEvery(WorkoutProcedure.Schema, procedures)
+    const workoutProcedures = decodeWorkoutProcedures(procedures)
     const exerciseSetObservations = exerciseSetObservationReads.map(decodeExerciseSetObservations)
     const unreadable: UnreadableCounts = {
       ...unreadableRequests,

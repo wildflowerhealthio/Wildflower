@@ -5,10 +5,13 @@ import {
   type ExerciseSetObservation,
   WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
-import { Array as Arr, DateTime } from 'effect'
+import { Array as Arr, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 import { useId } from 'react'
 
+import { workoutTitleOf } from '../workout-title.ts'
+import { LatestWorkoutActions } from './latest-workout-actions.tsx'
+import type { LatestWorkoutChange } from './latest-workout-change.ts'
 import { workoutExerciseItemOf } from './workout-exercise-item.tsx'
 import styles from './workout-history-view.module.css'
 
@@ -22,20 +25,12 @@ interface WorkoutHistoryViewProps {
    * each workout was judged against the one it carried out.
    */
   readonly exerciseRequests: readonly ExerciseRequest.Type[]
+  /**
+   * The latest workout as one the lifter may correct or remove, or may no
+   * longer, shown under it; `None` or absent where the history only reads.
+   */
+  readonly latestWorkoutChange?: Option.Option<LatestWorkoutChange>
 }
-
-/**
- * A formatter for when a workout started, e.g. `"Mon, Sep 21, 2026"`, in the
- * viewer's zone. Made per render: an `Intl.DateTimeFormat` fixes the zone it
- * was made in.
- */
-const workoutDateFormat = (): Intl.DateTimeFormat =>
-  new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
 
 /**
  * The **workout history**: every completed workout, newest first, each under
@@ -51,14 +46,19 @@ const workoutDateFormat = (): Intl.DateTimeFormat =>
  * set logged is no attempt, and reads "Skipped". A set's exercise is named
  * even when its `ExerciseRequest` is not among `exerciseRequests` — history
  * is never hidden for a missing `ServiceRequest` — but then has no badge.
+ *
+ * With a `latestWorkoutChange`, the workout it names has "Correct" and
+ * "Remove" under its exercises, or the sentence that says why it can no
+ * longer be changed ({@link LatestWorkoutActions}); no other workout has
+ * either.
  */
 const WorkoutHistoryView = ({
   workoutProcedures,
   exerciseSetObservations,
   exerciseRequests,
+  latestWorkoutChange = Option.none(),
 }: WorkoutHistoryViewProps): JSX.Element => {
   const headingId = useId()
-  const workoutDate = workoutDateFormat()
   const completedNewestFirst = Arr.reverse(WorkoutProcedure.completedByStart(workoutProcedures))
   return (
     <section className={styles['workout-history-view']} aria-labelledby={headingId}>
@@ -71,22 +71,29 @@ const WorkoutHistoryView = ({
         </p>
       ) : (
         completedNewestFirst.map((workoutProcedure) => (
-          <ItemList
-            key={workoutProcedure.id}
-            title={`Workout ${WorkoutProcedure.dayLabelOf(workoutProcedure)} · ${workoutDate.format(
-              DateTime.toDateUtc(WorkoutProcedure.startOf(workoutProcedure))
-            )}`}
-            items={Arr.filterMap(
-              WorkoutProcedure.serviceRequestIdsOf(workoutProcedure),
-              (serviceRequestId) =>
-                workoutExerciseItemOf({
-                  workoutProcedure,
-                  serviceRequestId,
-                  exerciseSetObservations,
-                  exerciseRequests,
-                })
+          <div key={workoutProcedure.id} className={styles['workout-history-view__workout']}>
+            <ItemList
+              title={workoutTitleOf(workoutProcedure)}
+              items={Arr.filterMap(
+                WorkoutProcedure.serviceRequestIdsOf(workoutProcedure),
+                (serviceRequestId) =>
+                  workoutExerciseItemOf({
+                    workoutProcedure,
+                    serviceRequestId,
+                    exerciseSetObservations,
+                    exerciseRequests,
+                  })
+              )}
+            />
+            {pipe(
+              latestWorkoutChange,
+              Option.filter(({ procedureId }) => procedureId === workoutProcedure.id),
+              Option.map((latestWorkoutChangeHere) => (
+                <LatestWorkoutActions key="actions" latestWorkoutChange={latestWorkoutChangeHere} />
+              )),
+              Option.getOrNull
             )}
-          />
+          </div>
         ))
       )}
     </section>
@@ -94,4 +101,4 @@ const WorkoutHistoryView = ({
 }
 
 export { WorkoutHistoryView }
-export type { WorkoutHistoryViewProps }
+export type { LatestWorkoutChange, WorkoutHistoryViewProps }

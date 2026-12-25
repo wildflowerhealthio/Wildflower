@@ -1,0 +1,27 @@
+/*
+ * LatestWorkoutActions skin — under the latest workout's exercises: what
+ * went wrong or why it cannot be changed, over the two actions side by side,
+ * each wide enough for a thumb. Tokens only, so dark mode needs no rule here.
+ */
+
+.latest-workout-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+}
+
+.latest-workout-actions__unchangeable {
+  margin: 0;
+  color: var(--color-neutral-5);
+}
+
+.latest-workout-actions__buttons {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.latest-workout-actions__button {
+  flex: 1;
+  justify-content: center;
+}
