@@ -9,11 +9,11 @@ import {
   type ServerComparison,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { Chip } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import { type JSX, useState } from 'react'
 
+import { plural } from './preview-text.ts'
 import styles from './diff-badge.module.css'
 
 /**
@@ -155,7 +155,7 @@ const DiffBadge = ({
     )
   }
   const open = pinned || hovered
-  const label = `${DIFF_STATUS_LABEL.changed}: ${formatCount(fields.length, 'field')}`
+  const label = `${DIFF_STATUS_LABEL.changed}: ${fields.length} ${plural(fields.length, 'field')}`
   return (
     <span
       className={styles['diff-badge__container']}

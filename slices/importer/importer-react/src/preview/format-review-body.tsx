@@ -29,7 +29,7 @@ import {
   NEEDS_A_PATIENT_HEADING,
   NEEDS_A_PROVIDER_HEADING,
   NO_RESOURCES_MESSAGE,
-  notesSummary,
+  plural,
   UNREADABLE_FILE_MESSAGE,
 } from './preview-text.ts'
 import { SectionToggle } from './section-toggle.tsx'
@@ -508,7 +508,7 @@ const FormatReviewBody = ({
       {notes.length > 0 && (
         <details className={styles['review-body__notes']}>
           <summary className={styles['review-body__notes-summary']}>
-            {notesSummary(notes.length)}
+            {`${notes.length} ${plural(notes.length, 'note')}`}
           </summary>
           <ul className={styles['review-body__note-list']}>
             {notes.map((note) => (

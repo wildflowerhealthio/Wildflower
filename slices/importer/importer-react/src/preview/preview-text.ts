@@ -6,8 +6,6 @@
  * @packageDocumentation
  */
 
-import { formatCount } from '@wildflowerhealthio/kitchen-sink'
-
 /** Heading for a batch with nothing chosen — no resource is included. */
 const NOTHING_TO_IMPORT_HEADING = 'Nothing to import'
 
@@ -75,22 +73,17 @@ const mentionRole = (mentionPath: string): string => {
   return field === 'subject' ? 'Patient' : field.charAt(0).toUpperCase() + field.slice(1)
 }
 
-/** The line over a batch of several files: what its resources to write number, across how many files. */
-const batchSummaryLine = (writable: number, totalFiles: number): string =>
-  `${formatCount(writable, 'resource')} across ${totalFiles} files`
-
-/** The summary of a review's folded notes. */
-const notesSummary = (noteCount: number): string => formatCount(noteCount, 'note')
+/** `noun` singular when `count === 1`, else its `-s` plural. */
+const plural = (count: number, noun: string): string => (count === 1 ? noun : `${noun}s`)
 
 /** The confirm button's label, factored out so the render stays a single expression. */
 const confirmLabel = (writable: number, excluded: number, confirming: boolean): string => {
   if (confirming) return 'Importing…'
-  const base = `Import ${formatCount(writable, 'resource')}`
+  const base = `Import ${writable} ${plural(writable, 'resource')}`
   return excluded > 0 ? `${base} (${excluded} excluded)` : base
 }
 
 export {
-  batchSummaryLine,
   confirmLabel,
   fieldOfPath,
   LINKED_RECORDS_HEADING,
@@ -103,8 +96,8 @@ export {
   NEEDS_A_PATIENT_HEADING,
   NEEDS_A_PROVIDER_HEADING,
   NO_RESOURCES_MESSAGE,
-  notesSummary,
   NOTHING_TO_IMPORT_HEADING,
+  plural,
   POINTS_OUTSIDE_IMPORT,
   PREVIEW_HEADING,
   UNREADABLE_FILE_MESSAGE,

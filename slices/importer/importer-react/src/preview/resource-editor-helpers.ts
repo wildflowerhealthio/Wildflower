@@ -3,7 +3,6 @@ import {
   type FhirResourceWithId,
   hasId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { Either, Schema } from 'effect'
 
 /**
@@ -183,7 +182,7 @@ class PlaceholderEditedWarning extends Error {
     const count = editedPlaceholders.length
     const fields = editedPlaceholders.map((s) => s.path.join('.')).join(', ')
     super(
-      `${formatCount(count, 'truncated field')} (${fields}) ` +
+      `${count} truncated field${count === 1 ? '' : 's'} (${fields}) ` +
         `${count === 1 ? 'was' : 'were'} edited — the original data will be replaced by your typed text.`
     )
     this.name = 'PlaceholderEditedWarning'

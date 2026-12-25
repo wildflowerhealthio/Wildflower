@@ -39,6 +39,7 @@ beforeAll(() => {
     name: 'watch-lifts-finished-workout-wire',
     sources: [
       join(packageDir, 'test/workouts-driver.c'),
+      join(packageDir, 'src/c/bar-loading.c'),
       join(packageDir, 'src/c/finished-workout-wire.c'),
       join(packageDir, 'src/c/rest.c'),
       join(packageDir, 'src/c/workouts.c'),

@@ -1,4 +1,3 @@
-import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { DateTime, Either, Option, Schema } from 'effect'
 
 import {
@@ -294,7 +293,10 @@ const typeAndSummaryOf = (resource: unknown): Omit<ResourceDescription, 'subject
         effective = [start, end].filter((part) => part.length > 0).join(' – ')
       }
       const results = report?.result ?? []
-      const resultCount = results.length === 0 ? '' : formatCount(results.length, 'result')
+      const resultCount =
+        results.length === 0
+          ? ''
+          : `${results.length} ${results.length === 1 ? 'result' : 'results'}`
       const status = (report?.status ?? '').trim()
       const summary = joinSummary([code, effective, resultCount, status])
       return {

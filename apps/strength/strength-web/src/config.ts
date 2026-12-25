@@ -9,7 +9,7 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * exercise, a `Procedure` per workout and an `Observation` per set.
  *
  * SMART v2 letters: `crus` is create + read + update + search. Every write is
- * a `PUT /{type}/{client-minted id}` entry in one batch `Bundle` — an update
+ * a `PUT /{type}/{client-minted id}` entry in one `Bundle` — an update
  * that creates the resource the first time — so a server that gates
  * update-as-create on `create` accepts it; the app never deletes. `system/`
  * only, with no `launch/patient`, as the sibling apps ask: the reader picks
