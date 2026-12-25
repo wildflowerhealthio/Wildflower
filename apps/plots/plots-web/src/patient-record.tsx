@@ -1,3 +1,4 @@
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import {
   type PlotView,
   type RangePreset,
@@ -32,10 +33,6 @@ import { PLOTS_WALKTHROUGH_STEPS, usePlotsWalkthrough } from './plots-walkthroug
 import { type RecordRead, useRecordRead } from './use-record-read.ts'
 import type { SelectionUpdate } from './use-url-selection.ts'
 import styles from './app.module.css'
-
-/** `amount` with its noun, pluralised with a plain `s`. */
-const formatCount = (amount: number, noun: string): string =>
-  `${amount} ${amount === 1 ? noun : `${noun}s`}`
 
 /** What the chart left out, as the notes under it: undated, then unreadable. */
 const leftOutNotesOf = (undatedCount: number, unreadableCount: number): readonly string[] => [

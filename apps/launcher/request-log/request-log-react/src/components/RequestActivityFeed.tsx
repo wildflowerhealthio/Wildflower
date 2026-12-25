@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { formatRelativeTime } from '@wildflowerhealthio/kitchen-sink'
+import { formatCount, formatRelativeTime } from '@wildflowerhealthio/kitchen-sink'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ItemList, type ItemListItem } from '@wildflowerhealthio/react-tundraish'
 import { DateTime, Duration } from 'effect'
@@ -59,12 +59,9 @@ const toItem = (entry: ActivityEntry, index: number, now: DateTime.DateTime): It
   ),
 })
 
-const plural = (count: number, one: string, many: string): string =>
-  `${count} ${count === 1 ? one : many}`
-
 const describeCounts = (counts: ActivityCounts): string =>
   [
-    plural(counts.authorized + counts.public + counts.refused, 'request', 'requests'),
+    formatCount(counts.authorized + counts.public + counts.refused, 'request'),
     `${counts.authorized} signed in`,
     `${counts.public} no sign-in needed`,
     `${counts.refused} refused`,
@@ -99,8 +96,8 @@ const RequestActivityFeed = ({
       <p className={styles['request-activity-feed__summary']}>{describeCounts(counts)}</p>
       {streaks.map((streak) => (
         <p key={streak.address} className={styles['request-activity-feed__warning']} role="alert">
-          {plural(streak.count, 'refused request', 'refused requests')} from {streak.address} in the
-          last {Duration.toMinutes(REFUSED_STREAK_WINDOW)} minutes — possible credential guessing.{' '}
+          {formatCount(streak.count, 'refused request')} from {streak.address} in the last{' '}
+          {Duration.toMinutes(REFUSED_STREAK_WINDOW)} minutes — possible credential guessing.{' '}
           <Link
             className={styles['request-activity-feed__warning-link']}
             to="/settings/requests"

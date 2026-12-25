@@ -1,4 +1,4 @@
-import { formatRelativeTime } from '@wildflowerhealthio/kitchen-sink'
+import { formatCount, formatRelativeTime } from '@wildflowerhealthio/kitchen-sink'
 import {
   ConfirmDialog,
   ErrorBanner,
@@ -355,7 +355,7 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
       {Match.value(state).pipe(
         Match.when({ _tag: 'Recording' }, (s) => (
           <p className={styles['recorder-page__status']} role="status">
-            {s.count} {s.count === 1 ? 'response' : 'responses'} recorded
+            {formatCount(s.count, 'response')} recorded
           </p>
         )),
         Match.when({ _tag: 'Saving' }, (s) => (

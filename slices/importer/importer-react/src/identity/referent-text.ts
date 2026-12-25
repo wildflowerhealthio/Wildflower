@@ -12,8 +12,7 @@ import type {
   Referent,
   ReferentTally,
 } from '@wildflowerhealthio/importer-fundamentals'
-
-import { plural } from '../preview/preview-text.ts'
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 
 /** The heading of the block above the format groups. */
 const REFERENTS_HEADING = 'People and providers in this import'
@@ -83,7 +82,7 @@ const differingDemographicsWarning = (
 
 /** The tally line: how many stored records are linked to, and how many records this import writes. */
 const referentTallyLine = ({ onServer, fromImport }: ReferentTally.Type): string =>
-  `${onServer} ${plural(onServer, 'record')} on the server, ${fromImport} ${plural(fromImport, 'record')} from this import`
+  `${formatCount(onServer, 'record')} on the server, ${formatCount(fromImport, 'record')} from this import`
 
 export {
   CHOOSE_OTHER_FILES_LABEL,

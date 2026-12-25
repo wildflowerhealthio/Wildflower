@@ -20,11 +20,11 @@ import { describeResource } from './describe-resource.ts'
 import { DiffBadge } from './diff-badge.tsx'
 import { type ChooseMention, FormatReviewBody } from './format-review-body.tsx'
 import {
+  batchSummaryLine,
   confirmLabel,
   LINKED_RECORDS_HEADING,
   LINKED_RECORDS_NOTE,
   NOTHING_TO_IMPORT_HEADING,
-  plural,
   PREVIEW_HEADING,
   UNRECOGNIZED_FILE_MESSAGE,
 } from './preview-text.ts'
@@ -299,7 +299,7 @@ const PreviewPanel = ({
       </h2>
       {totalFiles > 1 && writableCount > 0 && (
         <p role="status" className={panelStyles['preview-panel__batch-summary']}>
-          {`${writableCount} ${plural(writableCount, 'resource')} across ${totalFiles} files`}
+          {batchSummaryLine(writableCount, totalFiles)}
         </p>
       )}
       {referentRows}
