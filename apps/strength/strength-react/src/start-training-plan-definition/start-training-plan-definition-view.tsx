@@ -52,6 +52,12 @@ interface StartTrainingPlanDefinitionViewProps {
    */
   readonly startFixed?: boolean
   /**
+   * The training plan definition is an edit not saved yet: a line above the
+   * start action says nothing is saved until the program is started (unless
+   * `startFixed`, whose line says part of it may be).
+   */
+  readonly programUnsaved?: boolean
+  /**
    * Why the last write failed — e.g. a mutation's `error`, passed straight
    * through — shown in an `ErrorBanner`; `null` or absent when it didn't.
    */
@@ -88,6 +94,7 @@ const StartTrainingPlanDefinitionView = ({
   onStart,
   pending = false,
   startFixed = false,
+  programUnsaved = false,
   error,
 }: StartTrainingPlanDefinitionViewProps): JSX.Element => {
   const headingId = useId()
@@ -205,6 +212,11 @@ const StartTrainingPlanDefinitionView = ({
           </p>
         ) : null}
         <ErrorBanner error={error} />
+        {programUnsaved && !startFixed && (
+          <p className={cn('text-body-2', styles['start-training-plan-definition-view__unsaved'])}>
+            Your changes to the program aren’t saved yet: they are saved when you start it.
+          </p>
+        )}
         {startFixed && (
           <p
             className={cn(

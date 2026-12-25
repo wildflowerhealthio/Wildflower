@@ -131,6 +131,8 @@ interface FakeFhirServer {
    * first, or the `nth` (from 0) of that type.
    */
   readonly rejectOnce: (resourceType: string, nth?: number) => void
+  /** Refuse every entry of the next batch whose resource `rejects`, for that batch only. */
+  readonly rejectInNextBatch: (rejects: (wire: unknown) => boolean) => void
   /** Hold every batch's response until the returned function is called. */
   readonly holdWrites: () => () => void
   /** Fail every search from now on. */
@@ -138,6 +140,9 @@ interface FakeFhirServer {
   /** The ids of the stored resources of `resourceType`, sorted. */
   readonly storedIds: (resourceType: string) => readonly string[]
 }
+
+/** A batch's entries are all accepted unless a test says otherwise. */
+const rejectsNone = (): boolean => false
 
 /** How many entries the fake server puts on one search page — small, so paging is exercised. */
 const PAGE_SIZE = 2
@@ -203,6 +208,7 @@ const fakeFhirServer = (): FakeFhirServer => {
   let rejectOnceType: string | null = null
   /** How many more entries of `rejectOnceType` pass before the one refused. */
   let rejectOnceAfter = 0
+  let rejectsInNextBatch: (wire: unknown) => boolean = rejectsNone
   let held: Promise<void> = Promise.resolve()
   let searchesFail = false
 
@@ -254,8 +260,11 @@ const fakeFhirServer = (): FakeFhirServer => {
     requests.push({ url: request.url, authorization: request.headers['authorization'] })
     const bundle = Schema.decodeUnknownSync(BatchBundle)(decodeBody(request.body))
     writes.push(bundle.entry.map((entry) => entry.resource))
+    const rejects = rejectsInNextBatch
+    rejectsInNextBatch = rejectsNone
     const responses = bundle.entry.map((entry) => {
       const entryType = entry.request.url.split('/')[0] ?? ''
+      if (rejects(entry.resource)) return { response: { status: '422 Unprocessable Entity' } }
       if (rejectOnceType === entryType && rejectOnceAfter > 0) rejectOnceAfter -= 1
       else if (rejectOnceType === entryType) {
         rejectOnceType = null
@@ -307,6 +316,9 @@ const fakeFhirServer = (): FakeFhirServer => {
     rejectOnce: (resourceType, nth = 0) => {
       rejectOnceType = resourceType
       rejectOnceAfter = nth
+    },
+    rejectInNextBatch: (rejects) => {
+      rejectsInNextBatch = rejects
     },
     holdWrites: () => {
       let release: (() => void) | undefined

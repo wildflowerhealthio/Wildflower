@@ -31,16 +31,24 @@ interface StartProgramProps {
   /** The training plan definitions to choose among, the first chosen to begin with. */
   readonly trainingPlanDefinitions: Arr.NonEmptyReadonlyArray<TrainingPlanDefinition.Type>
   /**
-   * Whether the training plan definitions are not stored yet (a template
-   * minted here), so the start writes the one chosen in the same batch.
+   * Whether the training plan definitions are not stored as they are — a
+   * template minted here, or the one followed as the Plan tab edited it — so
+   * the start writes the one chosen in the same batch.
    */
   readonly storesTrainingPlanDefinition: boolean
+  /**
+   * Whether the training plan definition is an edit nothing has saved yet, so
+   * the view says above "Start program" that starting it is what saves it.
+   */
+  readonly programUnsaved?: boolean
   /** The loads each starting-load field begins at, by exercise id. */
   readonly suggestedStartingLoads: ExerciseRequest.StartingLoads
   /** The lifter's active `ExerciseRequest`s, each kept or revoked by the start. */
   readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
   /** Called once the start has landed and the record has been read again. */
   readonly onStarted?: () => void
+  /** Called as a start's write is sent, its attempt fixed: from then on part of it may land. */
+  readonly onWriteSent?: () => void
 }
 
 /**
@@ -49,7 +57,8 @@ interface StartProgramProps {
  * `ExerciseRequest.changeTrainingPlanDefinition` keeps each active
  * `ExerciseRequest` that already asks for that work, revokes the others and
  * starts one per exercise left without, and all of it is written in one
- * batch — nothing at all when every one is kept.
+ * batch, with the training plan definition when it is not stored as it is —
+ * nothing at all when that is stored and every request is kept.
  *
  * @remarks
  * The first attempt fixes what the start writes from ({@link StartAttempt}),
@@ -67,9 +76,11 @@ const StartProgram = ({
   session,
   trainingPlanDefinitions,
   storesTrainingPlanDefinition,
+  programUnsaved = false,
   suggestedStartingLoads,
   activeExerciseRequests,
   onStarted,
+  onWriteSent,
 }: StartProgramProps): JSX.Element => {
   const startWrite = useStrengthWrite(session, 'start')
   const writing = useStrengthWriting(session)
@@ -94,6 +105,7 @@ const StartProgram = ({
         onRight: (trainingPlanDefinitionChange) => {
           setStartRefusal(null)
           setStartAttempt(Option.some(attempt))
+          onWriteSent?.()
           startWrite.mutate(
             trainingPlanDefinitionChangeResources({
               unstoredTrainingPlanDefinition: storesTrainingPlanDefinition
@@ -132,6 +144,7 @@ const StartProgram = ({
       }}
       pending={writing}
       startFixed={Option.isSome(startAttempt) && !writing}
+      programUnsaved={programUnsaved}
       error={startRefusal ?? startWrite.error}
     />
   )

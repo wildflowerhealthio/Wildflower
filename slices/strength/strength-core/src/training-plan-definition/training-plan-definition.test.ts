@@ -333,6 +333,50 @@ describe('isSameProgram', () => {
   })
 })
 
+describe('isSameStoredProgram', () => {
+  it('should tell two alike programs apart by their ids, and a changed one under the same id', () => {
+    // Arrange
+    const strongLifts = StrongLifts5x5.trainingPlanDefinition('plan-1')
+    const alikeElsewhere = StrongLifts5x5.trainingPlanDefinition('plan-2')
+    const retitledInPlace = made(
+      TrainingPlanDefinition.make({
+        planDefinitionId: 'plan-1',
+        title: 'My 5×5',
+        trainingPlanDefinitionDays: TrainingPlanDefinition.daysOf(strongLifts),
+      })
+    )
+    const compared = {
+      itself: StrongLifts5x5.trainingPlanDefinition('plan-1'),
+      alikeElsewhere,
+      retitledInPlace,
+    }
+
+    // Act
+    const sameness = Object.fromEntries(
+      Object.entries(compared).map(([comparison, laterTrainingPlanDefinition]) => [
+        comparison,
+        {
+          program: TrainingPlanDefinition.isSameProgram({
+            firstTrainingPlanDefinition: strongLifts,
+            laterTrainingPlanDefinition,
+          }),
+          storedProgram: TrainingPlanDefinition.isSameStoredProgram({
+            firstTrainingPlanDefinition: strongLifts,
+            laterTrainingPlanDefinition,
+          }),
+        },
+      ])
+    )
+
+    // Assert
+    expect(sameness).toEqual({
+      itself: { program: true, storedProgram: true },
+      alikeElsewhere: { program: true, storedProgram: false },
+      retitledInPlace: { program: false, storedProgram: false },
+    })
+  })
+})
+
 describe('nextDay', () => {
   it('should start StrongLifts at A, then alternate B, A, B', () => {
     const trainingPlanDefinition = StrongLifts5x5.trainingPlanDefinition('plan-1')
@@ -392,6 +436,62 @@ describe('nextDay', () => {
           // Assert
           expect(next).toBe(
             trainingPlanDefinitionDays[(latestDayIndex + 1) % trainingPlanDefinitionDays.length]
+          )
+        }
+      ),
+      { numRuns: RUNS }
+    )
+  })
+
+  it('should follow the latest workout’s day into the training plan definition edited in place, whatever days were added or removed', () => {
+    fc.assert(
+      fc.property(
+        trainingPlanDefinitionArb,
+        fc.nat(),
+        instantArb,
+        (trainingPlanDefinition, seed, start) => {
+          // Arrange — a workout of one day; then, under the same id, a day
+          // added after it and the day that followed it removed
+          const trainingPlanDefinitionDays = TrainingPlanDefinition.daysOf(trainingPlanDefinition)
+          const performedIndex = seed % trainingPlanDefinitionDays.length
+          const performedDay = someOrFail(Arr.get(trainingPlanDefinitionDays, performedIndex))
+          const addedDay = made(
+            TrainingPlanDefinition.Day.make({
+              // Longer than every label, so none has it.
+              label: `${trainingPlanDefinitionDays.map(TrainingPlanDefinition.Day.labelOf).join('')}+`,
+              trainingPlanDefinitionExercises: TrainingPlanDefinition.Day.exercisesOf(performedDay),
+            })
+          )
+          const followingIndex = (performedIndex + 1) % trainingPlanDefinitionDays.length
+          const edited = made(
+            TrainingPlanDefinition.make({
+              planDefinitionId: trainingPlanDefinition.id,
+              title: trainingPlanDefinition.title,
+              trainingPlanDefinitionDays: trainingPlanDefinitionDays.flatMap(
+                (trainingPlanDefinitionDay, index) => {
+                  if (index === performedIndex) return [trainingPlanDefinitionDay, addedDay]
+                  if (index === followingIndex) return []
+                  return [trainingPlanDefinitionDay]
+                }
+              ),
+            })
+          )
+
+          // Act
+          const next = TrainingPlanDefinition.nextDay({
+            trainingPlanDefinition: edited,
+            latestCompletedWorkoutProcedure: Option.some(
+              completedIn({
+                trainingPlanDefinition,
+                trainingPlanDefinitionDay: performedDay,
+                start,
+              })
+            ),
+          })
+
+          // Assert
+          expect(TrainingPlanDefinition.Day.labelOf(next)).toBe(
+            TrainingPlanDefinition.Day.labelOf(addedDay)
           )
         }
       ),

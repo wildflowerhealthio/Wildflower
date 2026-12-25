@@ -13,6 +13,7 @@ import { useId } from 'react'
 import { formatLoad } from '../load-format.ts'
 import type { EnteredSetReps } from './entered-set-reps.ts'
 import { ExerciseLoadChange } from './exercise-load-change.tsx'
+import { failuresLineOf } from './failures-line.ts'
 import { type SetMark, SetRepsButton } from './set-reps-button.tsx'
 import { SetRepsChoices } from './set-reps-choices.tsx'
 import styles from './planned-workout-exercise.module.css'
@@ -136,8 +137,7 @@ const PlannedWorkoutExercise = ({
       <div className={styles['planned-workout-exercise__load-row']}>
         {consecutiveFailures > 0 ? (
           <p className={cn('text-body-4', styles['planned-workout-exercise__failures'])}>
-            Failure {consecutiveFailures} of{' '}
-            {PlannedWorkout.failuresBeforeDeloadOf(plannedWorkoutExercise)} before a deload
+            {failuresLineOf(plannedWorkoutExercise)}
           </p>
         ) : null}
         <ExerciseLoadChange

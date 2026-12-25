@@ -205,6 +205,31 @@ const failuresBeforeDeloadOf = (plannedWorkoutExercise: PlannedWorkoutExercise):
     )
   )
 
+/**
+ * Where the failures in a row stand against the rule's limit before a
+ * deload: `counting` while below it ("failure N of M"); `due` once at or past
+ * it — as after an edit lowered it — so the next failed attempt deloads; and
+ * `heldAtFloor` once at or past it with the load at the rule's floor, where a
+ * failure holds (`ExerciseRequest.canDeload`).
+ */
+type DeloadStanding = 'counting' | 'due' | 'heldAtFloor'
+
+/** Where the exercise's failures in a row stand against its rule's limit before a deload. */
+const deloadStandingOf = (plannedWorkoutExercise: PlannedWorkoutExercise): DeloadStanding => {
+  if (
+    consecutiveFailuresOf(plannedWorkoutExercise) < failuresBeforeDeloadOf(plannedWorkoutExercise)
+  )
+    return 'counting'
+  return ExerciseRequest.canDeload(
+    plannedWorkoutExercise.exerciseRequest,
+    TrainingPlanDefinition.Exercise.progressionRuleOf(
+      plannedWorkoutExercise.trainingPlanDefinitionExercise
+    )
+  )
+    ? 'due'
+    : 'heldAtFloor'
+}
+
 /** The id of the exercise, from its exercise (definition). */
 const exerciseIdOf = (plannedWorkoutExercise: PlannedWorkoutExercise): string =>
   TrainingPlanDefinition.Exercise.exerciseIdOf(
@@ -450,10 +475,12 @@ export {
   ExerciseNotRequestedOnce,
   exerciseIdOf,
   failuresBeforeDeloadOf,
+  deloadStandingOf,
   make,
   submit,
 }
 export type {
+  DeloadStanding,
   ExerciseAndServiceRequestIds,
   IdToMint,
   PlannedWorkout as Type,

@@ -43,7 +43,8 @@
   color: var(--color-red-3);
 }
 
-.start-training-plan-definition-view__start-fixed {
+.start-training-plan-definition-view__start-fixed,
+.start-training-plan-definition-view__unsaved {
   margin: 0;
 }
 
