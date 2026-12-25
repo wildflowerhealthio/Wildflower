@@ -228,6 +228,8 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
         )
       }}
       onChangeLoad={(plannedWorkoutExercise, load) => {
+        // A refused submission said nothing about this change.
+        setSubmitRefusal(null)
         loadChange.changeLoad({
           plannedWorkout: shownPlannedWorkoutDue.right,
           plannedWorkoutExercise,
@@ -235,6 +237,7 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
         })
       }}
       pending={writing}
+      submitting={workoutWrite.isPending}
       setsFixed={Option.isSome(workoutAttempt) && !writing}
       unwrittenLoadChange={Option.filter(loadChange.unwritten, () => !writing)}
       error={submitRefusal ?? workoutWrite.error ?? loadChange.error}

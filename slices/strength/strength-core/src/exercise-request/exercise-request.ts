@@ -766,21 +766,9 @@ const progress = (step: {
   )
 }
 
-/**
- * The status a load changed by hand closes the current `ExerciseRequest`
- * with ({@link changeLoad}).
- *
- * @remarks
- * `revoked`, FHIR's "terminated prior to the known full completion of the
- * intended actions": the lifter stopped working at that load before meeting
- * it. Not `completed`, which says it was met, and not `entered-in-error`,
- * which voids a request workouts may already have carried out.
- */
-const LOAD_CHANGE_CLOSING_STATUS: ClosingStatus = 'revoked'
-
 /** The `ServiceRequest`s {@link changeLoad} writes. */
 interface LoadChange {
-  /** The current `ExerciseRequest`, closed as {@link LOAD_CHANGE_CLOSING_STATUS} says. */
+  /** The current `ExerciseRequest`, closed `revoked`. */
   readonly current: Type
   /**
    * The one issued in its place — at the new load, everything else
@@ -832,7 +820,10 @@ const changeLoad = (change: {
       })
     ),
     Either.map((next): LoadChange => ({
-      current: close(change.exerciseRequest, LOAD_CHANGE_CLOSING_STATUS),
+      // `revoked`: the lifter stopped working at the load before meeting it — not
+      // `completed`, which says it was met, nor `entered-in-error`, which voids
+      // a request workouts may already have carried out.
+      current: close(change.exerciseRequest, 'revoked'),
       next,
     }))
   )

@@ -471,6 +471,26 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     ])
   })
 
+  it('should disable "Submit workout" while a change of weight is written, without saying it is submitting', async () => {
+    // Arrange — the write is held
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    const release = server.holdWrites()
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Bench Press', 1)
+
+    // Act
+    await changeWeight(user, 'Squat', '60')
+
+    // Assert
+    const submitButton = screen.getByRole('button', { name: 'Submit workout' })
+    expect(submitButton).toHaveProperty('disabled', true)
+    expect(screen.queryByRole('button', { name: 'Submitting…' })).toBeNull()
+    release()
+    expect(await screen.findByText('60 lb')).toBeDefined()
+  })
+
   it('should show the refusal and its restart once a written change of weight is read back as two requests for the lift', async () => {
     // Arrange — Today open here, then another device changes the squat to 50 lb
     const user = userEvent.setup()

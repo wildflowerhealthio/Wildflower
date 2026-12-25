@@ -590,6 +590,7 @@ describe('PlannedWorkoutView', () => {
     await user.click(within(loadEditor('Squat')).getByRole('button', { name: 'Save' }))
 
     expect(screen.getByRole('button', { name: 'Change Squat weight' })).toBeDefined()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change Squat weight' }))
     expect(onChangeLoad).not.toHaveBeenCalled()
   })
 

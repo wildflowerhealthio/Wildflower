@@ -44,8 +44,13 @@ interface PlannedWorkoutFormProps {
    * and the load to work at from now on, another than the one it has.
    */
   readonly onChangeLoad: (plannedWorkoutExercise: PlannedWorkout.Exercise, load: Load.Type) => void
-  /** The submitted workout is being written: every control is disabled until it settles. */
+  /**
+   * A write is under way — the workout submitted, or a change of weight —
+   * so every control is disabled until it settles.
+   */
   readonly pending?: boolean
+  /** The write under way is the workout's: "Submit workout" reads "Submitting…". */
+  readonly submitting?: boolean
   /**
    * The sets entered are fixed — a failed write's retry writes them again —
    * so the set buttons are disabled, a line above them says why, and "Submit
@@ -89,6 +94,7 @@ const PlannedWorkoutForm = ({
   onSubmit,
   onChangeLoad,
   pending = false,
+  submitting = false,
   setsFixed = false,
   unwrittenLoadChange = Option.none(),
   error,
@@ -268,7 +274,7 @@ const PlannedWorkoutForm = ({
           className={cn('button-4 filled', styles['planned-workout-form__submit'])}
           disabled={pending || !anySetEntered || Option.isSome(unwrittenLoadChange)}
         >
-          {pending ? 'Submitting…' : 'Submit workout'}
+          {submitting ? 'Submitting…' : 'Submit workout'}
         </button>
       </div>
       <SetsNotEnteredConfirmDialog

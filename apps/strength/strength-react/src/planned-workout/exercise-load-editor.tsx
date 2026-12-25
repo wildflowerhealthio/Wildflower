@@ -110,7 +110,11 @@ const ExerciseLoadEditor = ({
     Either.match(enteredLoad, {
       onLeft: () => undefined,
       onRight: (load) => {
-        if (Load.valueOf(load) === Load.valueOf(currentLoad)) onClose()
+        if (
+          Load.valueOf(load) === Load.valueOf(currentLoad) &&
+          Load.unitOf(load) === Load.unitOf(currentLoad)
+        )
+          onClose()
         else onSave(load)
       },
     })
