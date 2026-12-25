@@ -65,7 +65,10 @@ const MarkLegend = (): JSX.Element => (
  * @remarks
  * The row speaks of the latest run of one unit (`LiftProgress.unitRunsOf`),
  * and says so when the lift was logged in another unit before; its detail
- * draws each run on its own chart, in time order.
+ * draws each run on its own chart, in time order. When one workout holds two
+ * attempts at the lift, which only another app writes, the latest load and the
+ * change follow the order the workout lists their `ExerciseRequest`s in, which
+ * need not be the order they were lifted in.
  */
 const LiftProgressRow = ({
   now,

@@ -1,13 +1,7 @@
 import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { PartialBanner } from '@wildflowerhealthio/react-tundraish'
-import {
-  ExerciseConcept,
-  type ExerciseRequest,
-  LiftProgress,
-  type ExerciseSetObservation,
-  type WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core'
+import { ExerciseConcept, LiftProgress } from '@wildflowerhealthio/strength-core'
 import type { DateTime } from 'effect'
 import type { JSX } from 'react'
 import { useId } from 'react'
@@ -15,16 +9,8 @@ import { useId } from 'react'
 import { LiftProgressRow } from './lift-progress-row.tsx'
 import styles from './lift-progress-view.module.css'
 
-interface LiftProgressViewProps {
-  /** The lifter's workouts, in any order; those still in progress are passed over. */
-  readonly workoutProcedures: readonly WorkoutProcedure.Type[]
-  /** The sets logged in them, in any order. */
-  readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
-  /**
-   * The `ExerciseRequest`s the workouts carried out — closed ones too, since
-   * each attempt is placed at the load of the one it was judged against.
-   */
-  readonly exerciseRequests: readonly ExerciseRequest.Type[]
+/** The lifter's history, those workouts still in progress passed over, and the clock. */
+interface LiftProgressViewProps extends LiftProgress.History {
   /** The clock, read once per render: a row's date carries its year unless it is in the current one. */
   readonly now: () => DateTime.Utc
 }
@@ -50,9 +36,9 @@ const LiftProgressView = ({ now, ...history }: LiftProgressViewProps): JSX.Eleme
       </h2>
       {leftOutCount > 0 && (
         <PartialBanner>
-          {formatCount(leftOutCount, 'workout', 'workouts')} on your record{' '}
-          {leftOutCount === 1 ? 'has' : 'have'} a lift that could not be read, and{' '}
-          {leftOutCount === 1 ? 'is' : 'are'} left out of that lift’s progress.
+          {formatCount(leftOutCount, 'workout')} {leftOutCount === 1 ? 'has' : 'have'} a lift whose
+          weight is not known, so {leftOutCount === 1 ? 'it is' : 'they are'} left out of that
+          lift’s progress.
         </PartialBanner>
       )}
       {liftProgresses.length > 0 && (
