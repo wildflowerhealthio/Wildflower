@@ -16,6 +16,13 @@ import { useStrengthWrite, useStrengthWriting } from '../../../../session/use-st
 import { currentLoadsOf } from '../../../../start-program/current-loads.ts'
 import { StartProgram } from '../../../../start-program/start-program.tsx'
 import { submittedWorkoutResources } from './-submitted-workout-resources.ts'
+import {
+  makePlannedWorkoutIdentity,
+  readWorkoutDraft,
+  removeWorkoutDraft,
+  runOnLocalStorage,
+  writeWorkoutDraft,
+} from './-workout-draft.ts'
 import styles from './-workout-due.module.css'
 
 /**
@@ -53,6 +60,11 @@ interface WorkoutDueProps {
  * attempt is fixed once its write starts, so a submission
  * `PlannedWorkout.submit` refuses leaves the sets open to change.
  *
+ * The sets entered so far and the workout's start are kept on this device as
+ * the lifter's draft (`-workout-draft.ts`) with every tap, resumed when Today
+ * opens on the same planned workout within 12 hours of its start, and removed once its write succeeds,
+ * whether or not Today is still open.
+ *
  * When the program has an exercise of the day due with no active
  * `ExerciseRequest`, or several, the refusal is shown above a restart of the
  * program at the lifter's current loads.
@@ -62,12 +74,41 @@ const WorkoutDue = ({
   currentTraining,
   activeExerciseRequests,
 }: WorkoutDueProps): JSX.Element => {
-  const workoutWrite = useStrengthWrite(session, 'workout')
+  const workoutWrite = useStrengthWrite(session, 'workout', () => {
+    runOnLocalStorage(removeWorkoutDraft(session.patientId))
+  })
   const writing = useStrengthWriting(session)
   const [workoutAttempt, setWorkoutAttempt] = useState<Option.Option<WorkoutAttempt>>(Option.none())
   const [submitRefusal, setSubmitRefusal] = useState<unknown>(null)
   const [submitted, setSubmitted] = useState<Option.Option<PlannedWorkout.Submitted>>(Option.none())
   const plannedWorkout = useMemo(() => PlannedWorkout.make(currentTraining), [currentTraining])
+  // A submission under way keeps showing the planned workout it submitted.
+  const shownPlannedWorkout = useMemo(
+    () =>
+      Option.match(workoutAttempt, {
+        onNone: () => plannedWorkout,
+        onSome: (attempt) => Either.right(attempt.plannedWorkout),
+      }),
+    [plannedWorkout, workoutAttempt]
+  )
+  // Read once per planned workout shown: the form takes it only as it opens.
+  const resumedEntry = useMemo(
+    () =>
+      Either.match(shownPlannedWorkout, {
+        onLeft: () => Option.none(),
+        onRight: (shown) =>
+          runOnLocalStorage(
+            readWorkoutDraft({
+              plannedWorkoutIdentity: makePlannedWorkoutIdentity({
+                patientId: session.patientId,
+                plannedWorkout: shown,
+              }),
+              now: now(),
+            })
+          ),
+      }),
+    [session.patientId, shownPlannedWorkout]
+  )
 
   if (Option.isSome(submitted)) {
     return (
@@ -115,11 +156,6 @@ const WorkoutDue = ({
     )
   }
 
-  // A submission under way keeps showing the planned workout it submitted.
-  const shownPlannedWorkout = Option.match(workoutAttempt, {
-    onNone: () => plannedWorkout,
-    onSome: (attempt) => Either.right(attempt.plannedWorkout),
-  })
   if (Either.isLeft(shownPlannedWorkout)) {
     return (
       <>
@@ -137,6 +173,18 @@ const WorkoutDue = ({
   return (
     <PlannedWorkoutView
       plannedWorkout={shownPlannedWorkout.right}
+      resumedEntry={resumedEntry}
+      onEntryChange={(workoutEntry) => {
+        runOnLocalStorage(
+          writeWorkoutDraft({
+            plannedWorkoutIdentity: makePlannedWorkoutIdentity({
+              patientId: session.patientId,
+              plannedWorkout: shownPlannedWorkout.right,
+            }),
+            workoutEntry,
+          })
+        )
+      }}
       now={now}
       onSubmit={(workoutSubmission) => {
         submit(

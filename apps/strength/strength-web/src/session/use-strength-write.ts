@@ -18,6 +18,8 @@ import { strengthKeyOf, type StrengthSession } from './strength-session.ts'
  *
  * @param session - The launch it writes through
  * @param writeName - What it writes, the last segment of its mutation key
+ * @param onWritten - Run once a write succeeds, even after the screen that
+ *   started it has unmounted (a `mutate` call's own `onSuccess` is not)
  *
  * @remarks
  * Once it settles — failed or not, since a batch's entries land independently
@@ -28,13 +30,15 @@ import { strengthKeyOf, type StrengthSession } from './strength-session.ts'
  */
 const useStrengthWrite = (
   session: StrengthSession,
-  writeName: string
+  writeName: string,
+  onWritten: () => void = () => undefined
 ): UseMutationResult<readonly BatchEntryOutcome[], Error, readonly FhirResourceWithId[]> => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...strengthKeyOf(session.patientId), writeName],
     mutationFn: (resources: readonly FhirResourceWithId[]) =>
       session.runAuthed(persistBatchBundleOrFail(resources)),
+    onSuccess: onWritten,
     onSettled: () => queryClient.invalidateQueries({ queryKey: strengthKeyOf(session.patientId) }),
   })
 }

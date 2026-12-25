@@ -23,6 +23,7 @@ export {
 export {
   PlannedWorkoutView,
   type PlannedWorkoutViewProps,
+  type WorkoutEntry,
   type WorkoutSubmission,
 } from './planned-workout/planned-workout-view.tsx'
 export {

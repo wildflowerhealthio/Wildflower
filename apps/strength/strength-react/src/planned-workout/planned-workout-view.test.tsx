@@ -16,12 +16,13 @@ import {
   plannedWorkoutOf,
   startedLifterRecord,
 } from '@wildflowerhealthio/strength-core/test-helpers'
-import { Array as Arr, DateTime, FastCheck as fc } from 'effect'
+import { Array as Arr, DateTime, FastCheck as fc, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   PlannedWorkoutView,
   type PlannedWorkoutViewProps,
+  type WorkoutEntry,
   type WorkoutSubmission,
 } from './planned-workout-view.tsx'
 
@@ -183,6 +184,73 @@ describe('PlannedWorkoutView', () => {
     expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
   })
 
+  it('should carry on from a resumed entry, hand back each change, and submit from its start', async () => {
+    const user = userEvent.setup()
+    const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    const notDone = Option.none<number>()
+    const resumedEntry: WorkoutEntry = {
+      enteredSetRepsByExerciseId: {
+        squat: [Option.some(5), Option.some(4), notDone, notDone, notDone],
+      },
+      start: Option.some(resumedStart),
+    }
+    render(
+      <PlannedWorkoutView
+        {...plannedWorkoutProps({
+          resumedEntry: Option.some(resumedEntry),
+          onEntryChange,
+          onSubmit,
+          now: () => submittedAt,
+        })}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Squat set 2: 4 of 5 reps' })).toBeDefined()
+
+    await user.click(screen.getByRole('button', { name: 'Squat set 3: not done' }))
+    await user.click(submitButton())
+
+    expect(onEntryChange.mock.calls).toEqual([
+      [
+        {
+          enteredSetRepsByExerciseId: {
+            squat: [Option.some(5), Option.some(4), Option.some(5), notDone, notDone],
+          },
+          start: Option.some(resumedStart),
+        },
+      ],
+    ])
+    expect(onSubmit.mock.calls).toEqual([
+      [{ setRepsByExerciseId: { squat: [5, 4, 5] }, start: resumedStart, end: submittedAt }],
+    ])
+  })
+
+  it('should start the workout again once every set is tapped back to not done', async () => {
+    const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    let clock = resumedStart
+    render(
+      <PlannedWorkoutView {...plannedWorkoutProps({ onEntryChange, onSubmit, now: () => clock })} />
+    )
+
+    // A set entered, then tapped round to 0 and back to not done
+    await tapEachSet('Squat', [7])
+    expect(onEntryChange.mock.lastCall).toEqual([
+      {
+        enteredSetRepsByExerciseId: { squat: Arr.replicate(Option.none(), 5) },
+        start: Option.none(),
+      },
+    ])
+    clock = firstSetAt
+    await tapEachSet('Squat', [1])
+    clock = submittedAt
+    await userEvent.setup().click(submitButton())
+
+    expect(onSubmit.mock.calls).toEqual([
+      [{ setRepsByExerciseId: { squat: [5] }, start: firstSetAt, end: submittedAt }],
+    ])
+  })
+
   it("should submit what PlannedWorkout.submit takes, every lift met, for any plan's first workout", async () => {
     await fc.assert(
       fc.asyncProperty(trainingPlanDefinitionArb, async (trainingPlanDefinition) => {
@@ -238,6 +306,7 @@ const strongLifts = startedLifterRecord({
   startingLoads: StrongLifts5x5.STARTING_LOADS,
 })
 
+const resumedStart = DateTime.unsafeMake('2026-09-21T17:10:00Z')
 const firstSetAt = DateTime.unsafeMake('2026-09-21T17:30:00Z')
 const submittedAt = DateTime.unsafeMake('2026-09-21T18:20:00Z')
 

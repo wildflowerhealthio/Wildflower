@@ -136,7 +136,11 @@ withdrawn, not unreadable.
   from `workoutIdMinter`, and writes the completed `Procedure`, every set's
   `Observation`, and each moved request's closed `current` and its `next` (a
   hold writes nothing) in one batch; `SubmittedWorkoutView` shows the outcome
-  until "Next workout". With no program, `StartProgram`
+  until "Next workout". The sets entered and the workout's start are kept on
+  this device until the workout's write succeeds (see "Kept on this device"
+  below), so leaving Today, changing patient and coming back, or reloading
+  the page opens the workout as it was left, within 12 hours of its start.
+  With no program, `StartProgram`
   (`src/start-program/start-program.tsx`) offers StrongLifts 5×5 at
   `StrongLifts5x5.STARTING_LOADS`, and writes the template's
   `PlanDefinition` with its requests in one batch. When the day due has an
@@ -194,6 +198,26 @@ cut to keep the id within FHIR's 64 characters (its head and an FNV-1a hash
 when it is too long). A workout's sets tie on start, so
 `ExerciseSetObservation.sortByStart` orders them by id: these sort in set
 order.
+
+### Kept on this device
+
+Today keeps a workout being entered on the device, in `localStorage`: one
+draft per lifter (`wildflower.strength.workout-draft.<patientId>`,
+`-workout-draft.ts` in Today's folder), written on every tap of a set. It
+holds the reps of each set entered, the workout's start, and which planned
+workout they were entered for: the lifter, the training plan definition url,
+the day, and per exercise its active `ExerciseRequest` and how many attempts
+at it are on the record. Today resumes it when it opens on a planned workout
+with that same identity within 12 hours of the workout's start, the time the
+watch keeps a workout under way; an older draft would be written as one
+workout spanning days, so it is removed instead. A moved load issues a new `ExerciseRequest` and a
+workout logged at a held load adds an attempt, so a draft for any other
+workout is removed rather than shown, as is one that does not decode. A tap
+that leaves no set entered removes the draft too, and the next set entered
+starts the workout afresh. The draft is removed once the workout's write
+succeeds, even if Today was left while it was written; while a failed write
+awaits its retry it stays. A browser that refuses storage keeps no draft,
+and the page works as before.
 
 ## Scopes
 

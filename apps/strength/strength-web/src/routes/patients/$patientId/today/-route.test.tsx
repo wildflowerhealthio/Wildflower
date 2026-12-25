@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ExerciseSetObservation, WorkoutProcedure } from '@wildflowerhealthio/strength-core'
 import { DateTime, Option } from 'effect'
@@ -13,12 +13,16 @@ import {
   exerciseSetObservationWireSchema,
   loadsByExerciseId,
   mountStrengthApp,
+  PATIENT_ID,
   seedStartedLifter,
+  seedWorkout,
   startStrengthTest,
   SUBMITTED_AT,
+  tabLink,
   tapEverySet,
   workoutProcedureWireSchema,
 } from '../../../../strength-app.test-helpers.ts'
+import { workoutDraftKeyOf } from './-workout-draft.ts'
 
 /**
  * The Today tab: a submitted workout written and read back as the next one,
@@ -170,5 +174,124 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
     expect(server.writes).toHaveLength(2)
     expect(server.writes[1]).toEqual(server.writes[0])
+  })
+
+  it('should keep the sets entered across leaving Today for Workouts and across a reload', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 3)
+
+    // Act — Workouts, then Today again
+    await user.click(tabLink('Workouts'))
+    await screen.findByText('Ada Lovelace · born 1990-01-01')
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Workout A' })).toBeNull()
+    })
+    await user.click(tabLink('Today'))
+
+    // Assert
+    expect(await screen.findByRole('button', { name: 'Squat set 3: 5 of 5 reps' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 4: not done' })).toBeDefined()
+
+    // Act — the page reloads: a new app over the same server and device
+    cleanup()
+    mountStrengthApp(server)
+
+    // Assert
+    expect(await screen.findByRole('button', { name: 'Squat set 3: 5 of 5 reps' })).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(server.storedIds('Observation')).toHaveLength(3)
+  })
+
+  it('should drop the sets entered for a workout that is no longer the one due', async () => {
+    // Arrange — sets entered on workout A, then workout A logged elsewhere
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 2)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
+    cleanup()
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+
+    // Act
+    mountStrengthApp(server)
+
+    // Assert — workout B, with nothing entered, and the draft gone
+    expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', true)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
+  })
+
+  it('should remove the sets entered once the workout is written, before the record is read again', async () => {
+    // Arrange — every read after the write fails, so only the write can remove the draft
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
+    server.failSearches()
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+
+    // Assert
+    expect(await screen.findByText(/^Could not load your training: /)).toBeDefined()
+    expect(server.storedIds('Procedure')).toHaveLength(1)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
+  })
+
+  it('should remove the sets entered once the workout is written, after Today is left mid-write', async () => {
+    // Arrange — the write is held while the lifter moves to Workouts
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    const release = server.holdWrites()
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await screen.findByRole('button', { name: 'Submitting…' })
+    await user.click(tabLink('Workouts'))
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Submitting…' })).toBeNull()
+    })
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
+
+    // Act
+    release()
+
+    // Assert
+    expect(await screen.findByText(/^Workout A · /)).toBeDefined()
+    expect(server.storedIds('Procedure')).toHaveLength(1)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
+  })
+
+  it('should drop the sets entered once the workout began more than 12 hours ago', async () => {
+    // Arrange — sets entered, then the page closed until the next day
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 2)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
+    cleanup()
+    vi.setSystemTime(
+      DateTime.toDate(DateTime.add(DateTime.unsafeMake(SUBMITTED_AT), { hours: 13 }))
+    )
+
+    // Act
+    mountStrengthApp(server)
+
+    // Assert — the same workout A, with nothing entered, and the draft gone
+    expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', true)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
   })
 })

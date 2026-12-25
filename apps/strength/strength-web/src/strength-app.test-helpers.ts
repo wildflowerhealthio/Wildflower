@@ -82,11 +82,12 @@ let restoreBrowserApis: () => void = () => undefined
 
 /**
  * Start a test: a server holding only the lifter's `Patient`, the clock
- * stopped at {@link SUBMITTED_AT}, and the browser APIs the page's
- * `RouteTabs` reads that jsdom lacks stubbed (`react-tundraish`'s
- * `stubRouteTabsBrowserApis`).
+ * stopped at {@link SUBMITTED_AT}, nothing kept in `localStorage`, and the
+ * browser APIs the page's `RouteTabs` reads that jsdom lacks stubbed
+ * (`react-tundraish`'s `stubRouteTabsBrowserApis`).
  */
 const startStrengthTest = (): FakeFhirServer => {
+  window.localStorage.clear()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(SUBMITTED_AT))
   restoreBrowserApis = stubRouteTabsBrowserApis()
