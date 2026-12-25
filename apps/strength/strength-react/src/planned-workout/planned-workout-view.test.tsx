@@ -316,6 +316,7 @@ describe('PlannedWorkoutView', () => {
 
     await user.click(screen.getByRole('button', { name: 'Squat set 3: not done' }))
     await user.click(submitButton())
+    await user.click(finishWorkoutButton())
 
     expect(onEntryChange.mock.calls).toEqual([
       [
@@ -351,7 +352,9 @@ describe('PlannedWorkoutView', () => {
     clock = firstSetAt
     await tapEachSet('Squat', [1])
     clock = submittedAt
-    await userEvent.setup().click(submitButton())
+    const user = userEvent.setup()
+    await user.click(submitButton())
+    await user.click(finishWorkoutButton())
 
     expect(onSubmit.mock.calls).toEqual([
       [{ setRepsByExerciseId: { squat: [5] }, start: firstSetAt, end: submittedAt }],
@@ -474,3 +477,7 @@ const accessibleNameOf = (text: string): string => text.replace(/\s+/g, ' ').tri
 
 /** The submit action. */
 const submitButton = (): HTMLElement => screen.getByRole('button', { name: 'Submit workout' })
+
+/** The confirm dialog's "Finish workout", which submits a workout with sets not entered. */
+const finishWorkoutButton = (): HTMLElement =>
+  screen.getByRole('button', { name: 'Finish workout' })

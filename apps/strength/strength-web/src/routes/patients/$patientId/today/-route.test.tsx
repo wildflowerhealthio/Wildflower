@@ -203,7 +203,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     // Assert
     expect(await screen.findByRole('button', { name: 'Squat set 3: 5 of 5 reps' })).toBeDefined()
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
     expect(server.storedIds('Observation')).toHaveLength(3)
   })
@@ -240,7 +240,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     server.failSearches()
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
 
     // Assert
     expect(await screen.findByText(/^Could not load your training: /)).toBeDefined()
@@ -256,7 +256,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     mountStrengthApp(server)
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 5)
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
     await screen.findByRole('button', { name: 'Submitting…' })
     await user.click(tabLink('Workouts'))
     await waitFor(() => {
@@ -270,6 +270,48 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Assert
     expect(await screen.findByText(/^Workout A · /)).toBeDefined()
     expect(server.storedIds('Procedure')).toHaveLength(1)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
+  })
+
+  it('should keep the sets entered when the lifter cancels finishing with sets not entered', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 2)
+    const keptDraft = window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))
+    expect(keptDraft).not.toBeNull()
+
+    // Act — "Submit workout" asks, and the lifter goes back to the sets
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    // Assert — nothing written, the draft as it was, and resumed on a reload
+    expect(server.writes).toHaveLength(0)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBe(keptDraft)
+    cleanup()
+    mountStrengthApp(server)
+    expect(await screen.findByRole('button', { name: 'Squat set 2: 5 of 5 reps' })).toBeDefined()
+  })
+
+  it('should keep the sets entered while a workout confirmed with sets not entered fails to write', async () => {
+    // Arrange — the batch's first set is refused
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    server.rejectOnce('Observation')
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+
+    // Act
+    await submitWorkoutWithSetsNotEntered(user)
+
+    // Assert — the draft stays until a retry is written
+    expect(await screen.findAllByText(/1 of 8 batch entries were rejected/)).not.toHaveLength(0)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
     expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
   })
 
