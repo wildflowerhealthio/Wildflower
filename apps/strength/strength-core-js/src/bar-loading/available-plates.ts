@@ -1,4 +1,4 @@
-import { Array as Arr, type Brand, Either, type ParseResult, Order, Schema } from 'effect'
+import { Array as Arr, type Brand, Either, type ParseResult, Order, pipe, Schema } from 'effect'
 
 import * as Load from '../load/load.ts'
 
@@ -27,19 +27,33 @@ interface AvailablePlatesInput {
   readonly plates: readonly { readonly weight: number; readonly pairs: number }[]
 }
 
+/** The plates on hand, any order: each in range, and each weight once. */
+const PlatesSchema = Schema.Array(PlatePairsSchema).pipe(
+  Schema.filter(
+    (plates) => Arr.dedupe(plates.map(({ weight }) => weight)).length === plates.length,
+    { message: () => 'expected each plate weight once' }
+  )
+)
+
+/** Checks the plates as {@link make} is given them, so an issue's path is the caller's index. */
+const AvailablePlatesInputSchema: Schema.Schema<AvailablePlatesInput> = Schema.Struct({
+  unit: Load.UnitSchema,
+  plates: PlatesSchema,
+})
+
 /**
  * Checks {@link AvailablePlates}: a plate weight in range, a whole number of
- * pairs, and each weight once, heaviest first.
+ * pairs, each weight once, and heaviest first.
  */
 const AvailablePlatesSchema: Schema.Schema<AvailablePlates, AvailablePlatesInput> = Schema.Struct({
   unit: Load.UnitSchema,
-  plates: Schema.Array(PlatePairsSchema).pipe(
+  plates: PlatesSchema.pipe(
     Schema.filter(
       (plates) =>
         plates.every(
           (platePairs, index) => index === 0 || platePairs.weight < plates[index - 1].weight
         ),
-      { message: () => 'expected each plate weight once' }
+      { message: () => 'expected the plates heaviest first' }
     )
   ),
 }).pipe(Schema.brand('AvailablePlates'))
@@ -52,17 +66,22 @@ const byWeightDescending = Order.reverse(
 /**
  * The plates on hand, in `unit`, given in any order.
  *
- * @returns The plates, heaviest first; or a `ParseError` naming each plate
- *   whose weight is not finite and positive or whose pairs are not a whole
- *   number `≥ 0`, and a weight given twice
+ * @returns The plates, heaviest first; or a `ParseError` naming each plate,
+ *   by its index as given, whose weight is not finite and positive or whose
+ *   pairs are not a whole number `≥ 0`, and a weight given twice
  */
 const make = (
   availablePlates: AvailablePlatesInput
 ): Either.Either<AvailablePlates, ParseResult.ParseError> =>
-  Schema.validateEither(AvailablePlatesSchema, { errors: 'all' })({
-    unit: availablePlates.unit,
-    plates: Arr.sort(availablePlates.plates, byWeightDescending),
-  })
+  pipe(
+    Schema.validateEither(AvailablePlatesInputSchema, { errors: 'all' })(availablePlates),
+    Either.flatMap(({ unit, plates }) =>
+      Schema.validateEither(AvailablePlatesSchema, { errors: 'all' })({
+        unit,
+        plates: Arr.sort(plates, byWeightDescending),
+      })
+    )
+  )
 
 /** Ten pairs of each weight: more than one bar's worth for anyone this app is for. */
 const PAIRS_OF_EACH = 10

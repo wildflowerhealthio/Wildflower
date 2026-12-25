@@ -104,7 +104,10 @@ const before = (warmUp: {
   pipe(
     Schema.validateEither(
       Schema.Struct({
-        bar: loadInUnitSchema(Load.unitOf(warmUp.workLoad)),
+        bar: loadInUnitSchema({
+          unit: Load.unitOf(warmUp.workLoad),
+          unitOfWhat: 'the unit of the work load',
+        }),
         loadStep: Schema.Finite.pipe(Schema.positive()),
       }),
       { errors: 'all' }

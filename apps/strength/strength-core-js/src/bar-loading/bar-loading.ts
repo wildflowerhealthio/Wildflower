@@ -84,16 +84,18 @@ const platesPerSideOf = ({
  *   in another unit than the plates, which this package never converts
  *
  * @remarks
- * Greedy, heaviest plate first, which is how a lifter loads a bar. With
- * enough pairs of each plate it reaches the load whenever any choice of
- * plates can, and otherwise leaves less than the lightest plate per side,
- * because the lightest plate of each {@link AvailablePlates.COMMON} set
- * divides every other. It is not always optimal, which is accepted: it can
- * use more plates than needed (60 lb per side is 45 + 10 + 5, where 35 + 25
- * is two plates), and when pairs run short it can miss a load another choice
- * would make (one pair of 25 and two of 20 cannot make 40 per side this way).
- * The arithmetic is on exact decimals, each value as it is written (`0.1`,
- * not the binary fraction nearest it), so sums of tenths never drift; the
+ * Greedy, heaviest plate first, which is how a lifter loads a bar. When the
+ * lightest plate divides every other, as in each {@link AvailablePlates.COMMON}
+ * set, and there are enough pairs, it reaches the load whenever any choice of
+ * plates can, and otherwise leaves less than the lightest plate per side. It
+ * is not always optimal, which is accepted: it can use more plates than
+ * needed (60 lb per side is 45 + 10 + 5, where 35 + 25 is two plates); with
+ * plates the lightest does not divide it can miss a load another choice
+ * makes (pairs of 25 and 20 give 25 for 40 per side, where 20 + 20 is
+ * exact); and so it can when pairs run short (one pair of 25 and two of 20).
+ * This function's own arithmetic is on exact decimals, each value as it is
+ * written (`0.1`, not the binary fraction nearest it), so it adds no drift of
+ * its own; a load that arrives already drifted is taken as it is, and the
  * remainder comes back as the number nearest it.
  */
 const make = ({
@@ -108,8 +110,11 @@ const make = ({
   pipe(
     Schema.validateEither(
       Schema.Struct({
-        bar: loadInUnitSchema(availablePlates.unit),
-        load: loadInUnitSchema(availablePlates.unit),
+        bar: loadInUnitSchema({ unit: availablePlates.unit, unitOfWhat: 'the unit of the plates' }),
+        load: loadInUnitSchema({
+          unit: availablePlates.unit,
+          unitOfWhat: 'the unit of the plates',
+        }),
       }),
       { errors: 'all' }
     )({ bar, load }),

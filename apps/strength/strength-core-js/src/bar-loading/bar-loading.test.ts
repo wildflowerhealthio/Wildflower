@@ -226,6 +226,22 @@ describe('BarLoading.AvailablePlates', () => {
     ).toEqual([['plates.0.weight'], ['plates.0.pairs'], ['plates']])
   })
 
+  it('should name a refused plate by its index as given, not as sorted', () => {
+    expect(
+      issuePathsOf(
+        BarLoading.AvailablePlates.make({
+          unit: '[lb_av]',
+          plates: [
+            { weight: 2.5, pairs: 1 },
+            { weight: 45, pairs: -1 },
+            { weight: 0, pairs: 1 },
+            { weight: 25, pairs: 1 },
+          ],
+        })
+      )
+    ).toEqual(['plates.1.pairs', 'plates.2.weight'])
+  })
+
   it('should hold the common plates in each unit, plenty of pairs of each', () => {
     expect(
       Object.values(BarLoading.AvailablePlates.COMMON).map((availablePlates) =>
