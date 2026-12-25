@@ -4,8 +4,8 @@ import { describe, expect, test } from 'vite-plus/test'
  * An app's page loads nothing of its demo until its reader opens one: the FHIR
  * server a demo runs in the page, the entry that runs an app over it and the
  * made-up records that seed it are reached only through `openDemo`'s
- * `import()`. A fault in any of them can then only reach a reader who opens
- * the demo.
+ * `import()`, or, for the empty server, `smart-app-react`'s. A fault in any of
+ * them can then only reach a reader who opens one.
  *
  * Read off the source of every app whose root is given a demo: each module its
  * `main.tsx` loads as the page boots, through the app and every workspace

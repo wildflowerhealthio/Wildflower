@@ -17,15 +17,16 @@ SMART-built context). What differs is below.
 - `app.tsx` — `App` is the only component that holds the SMART runtime.
   It completes the handshake and turns the runtime it hands over into two
   things: a router context (`buildSmartRouterContext`), and the
-  `PebbleSettings.Connection` the grant carried (token, server), or in a demo
-  `ServerInsidePage`, which is no connection.
+  `PebbleSettings.Connection` the grant carried (token, server), or on a server
+  inside the page `ServerInsidePage`, which is no connection.
   `SettingsApp` mounts the router over that context, so the patient search
   takes its authed runner from route context (`fhir-r4-react`'s
   `useRunAuthed`), like every other first-party SMART app's reads.
 - `settings-page.tsx` — the page: `Either.all` of the connection and the
   recalled return target picks the confirmation or a refusal banner, whose
-  message is an `Effect` `Match` on the refusal's tag. In a demo the
-  connection is `ServerInsidePage`: the patients are listed, with no save.
+  message is an `Effect` `Match` on the refusal's tag. On a server inside the
+  page the connection is `ServerInsidePage`: the patients are listed, with no
+  save.
 - `patient-summaries-query.ts` — the `Patient` search as TanStack Query
   options and a hook, shaped like `fhir-r4-react`'s `patientsQueryOptions`. It
   goes out through the router context's `HttpClient` (the SMART HTTP layer,
@@ -61,14 +62,16 @@ the root URL is the SMART login: `SmartAppRoot`'s standalone branch renders the
 app's `AppLanding` beside the `ConnectMenu`. The OAuth callback lands back on the
 same `index.html`, where `SmartAppRoot`'s launched branch mounts `App`.
 
-## The in-browser demo
+## The servers inside the page
 
 The connect menu's "Demo in this browser" (`openDemo`) opens the page on a FHIR
 server in the page holding the published synthetic patients
 (`synthetic-data-published-snapshot/open-demo`, loaded only then). It lists them
 as any server's and says why there is no save: that server ends with the tab and
-issues no token, so a watch has nothing to connect to. `app-root-demo.test.tsx`
-opens it from the menu.
+issues no token, so a watch has nothing to connect to. "Empty server in this
+browser", `SmartAppRoot`'s own, opens the page on a server with no patients to
+pick, and says the same about the save. `app-root-demo.test.tsx` opens both from
+the menu.
 
 ## The Pebble configuration handoff
 

@@ -18,7 +18,7 @@ function LaunchedApp({
   children,
 }: {
   readonly pendingConnection: PendingConnection
-  /** A line that stays under the brand bar: `DemoLine`, when the app is its demo. */
+  /** A line that stays under the brand bar: `InProcessServerLine`, when the app is open on a server inside the page. */
   readonly belowBrandBar: ReactNode
   /** The app's id, which a crash report carries. */
   readonly telemetryApp: string

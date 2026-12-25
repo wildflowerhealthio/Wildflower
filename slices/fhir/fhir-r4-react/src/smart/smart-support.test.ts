@@ -16,7 +16,11 @@ import {
   type SmartSignInServices,
 } from './retained-sign-in-requests.ts'
 import type { SelfAddressedSignInConfig, SmartLaunchConfig } from './sign-in-redirect.ts'
-import { decodeFhirBaseUrl, IN_PROCESS_BASE_URL } from './smart-connection.ts'
+import {
+  decodeFhirBaseUrl,
+  EMPTY_IN_PROCESS_BASE_URL,
+  IN_PROCESS_BASE_URL,
+} from './smart-connection.ts'
 import {
   detectSmartSupport,
   insecureTargetReason,
@@ -239,19 +243,19 @@ describe('detectSmartSupport', () => {
     expect(support).toEqual(SmartSupport.Open())
   })
 
-  it('is `Open` for the server inside the page, which it sends no probe', async () => {
-    const services = servicesAnswering(dropRequest)
-    const support = await Effect.runPromise(
-      Effect.provide(
-        detectSmartSupport(decodeFhirBaseUrl(IN_PROCESS_BASE_URL.href)),
-        services.layer
+  it.each([IN_PROCESS_BASE_URL.href, EMPTY_IN_PROCESS_BASE_URL.href])(
+    'is `Open` for the server inside the page at %s, which it sends no probe',
+    async (fhirBaseUrl) => {
+      const services = servicesAnswering(dropRequest)
+      const support = await Effect.runPromise(
+        Effect.provide(detectSmartSupport(decodeFhirBaseUrl(fhirBaseUrl)), services.layer)
       )
-    )
-    expect(support).toEqual(SmartSupport.Open())
-    expect(services.urls).toEqual([])
-  })
+      expect(support).toEqual(SmartSupport.Open())
+      expect(services.urls).toEqual([])
+    }
+  )
 
-  it('is `Unreachable` (not `Open`) for any other address on the in-page server’s host', async () => {
+  it('is `Unreachable` (not `Open`) for any other address on the in-page servers’ host', async () => {
     const support = await supportOf(`${IN_PROCESS_BASE_URL.origin}/other`, dropRequest)
     expect(support).toEqual(SmartSupport.Unreachable({ reason: 'Failed to fetch' }))
   })

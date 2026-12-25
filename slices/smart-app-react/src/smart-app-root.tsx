@@ -13,7 +13,6 @@ import {
   appRootRedirectUri,
   buildSmartQueryClient,
   discardRefusedSignInAfterRedirectHere,
-  isInProcessBaseUrl,
   isSmartHandshakeQuery,
   launchError,
   type RootArrival,
@@ -24,7 +23,8 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 
 import { ConnectMenuPage } from './connect-menu-page.tsx'
-import { DemoLine } from './demo-line.tsx'
+import { InProcessServerLine } from './in-process-server-line.tsx'
+import { inProcessServerAt } from './in-process-servers.ts'
 import { LaunchedApp } from './launched-app.tsx'
 import { LaunchingApp } from './launching-app.tsx'
 import { type OpenDemo, type PendingConnection, pendingSignIn } from './pending-connection.ts'
@@ -49,7 +49,7 @@ interface SmartAppTelemetry {
   readonly app: string
 }
 
-/** The `launch` tag telemetry carries for each {@link RootArrival}, until the app turns out to be its demo. */
+/** The `launch` tag telemetry carries for each {@link RootArrival}, until the app turns out to be on a server inside the page. */
 const LAUNCH_TAGS = {
   LaunchRequest: 'launching',
   SignInReturn: 'launched',
@@ -112,15 +112,13 @@ interface SmartAppRootProps {
   /**
    * Build the runtime of the app's in-browser demo: a FHIR server in the page,
    * holding what the app chose to seed it with
-   * (`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`). An app that
-   * gives one has "Demo in this browser" on its connect menu, and opens as its
-   * demo when launched with `?iss=` the server inside the page
-   * (`IN_PROCESS_BASE_URL`). It is first called once a sign-in to that server
+   * (`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`), at
+   * `IN_PROCESS_BASE_URL`. It is first called once a sign-in to that server
    * comes back, so import the server and the seed inside it
    * (`await import(…)`), and nothing of a demo loads before then.
    */
-  readonly openDemo?: OpenDemo
-  /** The app itself, rendered under `BrandBar` once signed in, or in the demo. */
+  readonly openDemo: OpenDemo
+  /** The app itself, rendered under `BrandBar` once connected. */
   readonly children: ReactNode
 }
 
@@ -147,12 +145,13 @@ const replaceWindowLocation = (url: string): void => {
  *   bare visit): {@link ConnectMenuPage}, showing the refusal, or a launch
  *   that failed and landed back here.
  *
- * The app's in-browser demo (`openDemo`) is none of its own: it is a sign-in
- * to the server inside the page (`IN_PROCESS_BASE_URL`), which the menu offers
+ * The app's in-browser demo (`openDemo`) and the empty server are none of
+ * their own: each is a sign-in to a server inside the page
+ * (`IN_PROCESS_BASE_URL`, `EMPTY_IN_PROCESS_BASE_URL`), which the menu offers
  * as a server to pick and a `?iss=` can name. It comes back as any open
- * server's does, and the runtime that reaches that one server is the demo's.
- * {@link DemoLine} shows above the app once it is connected to it, and leaving
- * the demo loads the app root afresh.
+ * server's does, and the runtime that reaches the server is opened in the page.
+ * {@link InProcessServerLine} shows above the app once it is connected to one,
+ * and leaving loads the app root afresh.
  *
  * @remarks
  * **Nothing starts before the visitor answers the consent dialog.** Every
@@ -200,8 +199,11 @@ function SmartAppRoot({
     setConnection(Option.some(connected))
   }, [])
 
-  const demoIsOpen = Option.exists(connection, ({ fhirBaseUrl }) => isInProcessBaseUrl(fhirBaseUrl))
-  const leaveDemo = (): void => {
+  const connectedInProcessServer = Option.flatMap(connection, ({ fhirBaseUrl }) =>
+    inProcessServerAt(fhirBaseUrl)
+  )
+  const isInsidePage = Option.isSome(connectedInProcessServer)
+  const leaveServer = (): void => {
     replaceLocation(redirectUri)
   }
 
@@ -213,7 +215,7 @@ function SmartAppRoot({
           Option.some(
             pendingSignIn(
               { arrival: signInArrival, registration, appRootRedirectUri: redirectUri },
-              { openDemo: Option.fromNullable(openDemo), onConnected }
+              { openDemo, onConnected }
             )
           )
         ),
@@ -294,11 +296,12 @@ function SmartAppRoot({
     if (telemetryStarted) Option.map(connection, tagFhirServerHost)
   }, [telemetryStarted, connection])
 
-  // A demo comes back as a sign-in does, `launched`, and is known for a demo
-  // once it is connected.
+  // A server inside the page comes back as a sign-in does, `launched`, and is
+  // known for one once it is connected. Either is tagged `demo`, which tells
+  // its reports from those of an app on a server that somebody runs.
   useEffect(() => {
-    if (telemetryStarted && demoIsOpen) setLaunchTag('demo')
-  }, [telemetryStarted, demoIsOpen])
+    if (telemetryStarted && isInsidePage) setLaunchTag('demo')
+  }, [telemetryStarted, isInsidePage])
 
   return (
     <TelemetryConsentGate copy={TELEMETRY_CONSENT_COPY} onDecided={startTelemetry}>
@@ -321,7 +324,16 @@ function SmartAppRoot({
                 <LaunchedApp
                   key="launched"
                   pendingConnection={pending}
-                  belowBrandBar={demoIsOpen ? <DemoLine leaveDemo={leaveDemo} /> : null}
+                  belowBrandBar={connectedInProcessServer.pipe(
+                    Option.map((server) => (
+                      <InProcessServerLine
+                        key="in-process-server-line"
+                        server={server}
+                        leaveServer={leaveServer}
+                      />
+                    )),
+                    Option.getOrNull
+                  )}
                   telemetryApp={telemetry.app}
                 >
                   {children}
@@ -334,7 +346,6 @@ function SmartAppRoot({
                   telemetryApp={telemetry.app}
                   redirectUri={redirectUri}
                   launchFailure={launchFailure}
-                  hasDemo={openDemo !== undefined}
                 />
               ))
             )}

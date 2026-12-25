@@ -4,11 +4,18 @@ import { Observation, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { IN_PROCESS_BASE_URL, inProcessSmartRuntime } from './in-process.ts'
 import {
+  emptyServerSmartRuntime,
+  IN_PROCESS_BASE_URL,
+  inProcessSmartRuntime,
+} from './in-process.ts'
+import {
+  decodeFhirBaseUrl,
+  EMPTY_IN_PROCESS_BASE_URL,
   fetchAllResourcePages,
   fetchObservationPage,
   fetchPatient,
+  isInProcessBaseUrl,
   RESOURCE_PAGE_SIZE,
   SmartClient,
   type SmartRuntime,
@@ -17,7 +24,7 @@ import {
 /** Resources as a client writes them, decoded as the server reads them. */
 const identified = Schema.decodeUnknownSync(Schema.Array(StoredResource.IdentifiedResource))
 
-const PATIENT = { resourceType: 'Patient', id: 'p-1', name: [{ family: 'Marsh' }] }
+const PATIENT = { resourceType: 'Patient' as const, id: 'p-1', name: [{ family: 'Marsh' }] }
 
 /** An Observation of `patientId`, as FHIR JSON. */
 const observationJson = (
@@ -162,5 +169,59 @@ describe('inProcessSmartRuntime', () => {
 
     const { items } = await runtime.runSmart(fetchAllResourcePages(fetchObservationPage, 'p-1'))
     expect(items).toHaveLength(1)
+  })
+})
+
+describe('emptyServerSmartRuntime', () => {
+  /** What the server under `runtime` answers a search of every Patient with. */
+  const searchPatients = (runtime: SmartRuntime): Promise<unknown> =>
+    runtime.runSmart(Effect.flatMap(SmartClient, (client) => client.request('Patient')))
+
+  test('connects to a server that holds nobody, with no token, no launch patient and every FHIR scope', async () => {
+    const runtime = await Effect.runPromise(emptyServerSmartRuntime)
+    const { fhirBaseUrl, accessToken, launchPatientId, grantedScopes } = runtime.connection
+
+    expect({
+      fhirBaseUrl,
+      accessToken,
+      launchPatientId,
+      grantedScopes: grantedScopes.map((scope) => scope.serialize()),
+    }).toEqual({
+      fhirBaseUrl: EMPTY_IN_PROCESS_BASE_URL.href,
+      accessToken: Option.none(),
+      launchPatientId: Option.none(),
+      grantedScopes: ['system/*.cruds'],
+    })
+    expect(await searchPatients(runtime)).toMatchObject({
+      resourceType: 'Bundle',
+      type: 'searchset',
+      entry: [],
+    })
+  })
+
+  test('makes another server each run, without what was written to the last', async () => {
+    const written = await Effect.runPromise(emptyServerSmartRuntime)
+    await written.runSmart(
+      Effect.flatMap(SmartClient, (client) => client.create({ resource: PATIENT }))
+    )
+
+    const next = await Effect.runPromise(emptyServerSmartRuntime)
+
+    expect(await searchPatients(written)).toMatchObject({
+      entry: [{ resource: { name: PATIENT.name } }],
+    })
+    expect(await searchPatients(next)).toMatchObject({ entry: [] })
+  })
+})
+
+describe('isInProcessBaseUrl', () => {
+  test.each([
+    { fhirBaseUrl: IN_PROCESS_BASE_URL.href, inProcess: true },
+    { fhirBaseUrl: EMPTY_IN_PROCESS_BASE_URL.href, inProcess: true },
+    { fhirBaseUrl: `${EMPTY_IN_PROCESS_BASE_URL.href}/`, inProcess: true },
+    { fhirBaseUrl: `${IN_PROCESS_BASE_URL.origin}/other`, inProcess: false },
+    { fhirBaseUrl: 'https://ehr.example/empty/fhir', inProcess: false },
+  ])('is $inProcess for $fhirBaseUrl', ({ fhirBaseUrl, inProcess }) => {
+    expect(isInProcessBaseUrl(decodeFhirBaseUrl(fhirBaseUrl))).toBe(inProcess)
   })
 })
