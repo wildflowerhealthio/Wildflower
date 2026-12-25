@@ -362,7 +362,8 @@ interface TrainingPlanDefinitionChange {
  * reps the change moves starts again with none. Only an `ExerciseRequest` of
  * `trainingPlanDefinition` itself (its url) can be kept, so restarting the
  * training plan definition the lifter follows at the loads they are at writes
- * nothing, and changing to another one revokes them all.
+ * nothing, an edit of it made under its url keeps every lift it still asks the
+ * same work of, and changing to another one revokes them all.
  */
 const changeTrainingPlanDefinition = ({
   exerciseRequests,

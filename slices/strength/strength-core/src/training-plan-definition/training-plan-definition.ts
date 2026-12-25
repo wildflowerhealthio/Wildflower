@@ -34,7 +34,9 @@ import * as TrainingPlanDefinitionProgressionRule from './progression-rule.ts'
  * how each exercise is run and how its load moves, never what the load is. An
  * exercise on more than one day (StrongLifts' squat) has an exercise
  * (definition) on each, identical: the schema refuses one defined two ways.
- * Day labels are distinct. Any edit goes back through {@link make}.
+ * Day labels are distinct. Any edit goes back through {@link make}; an edit
+ * of the program a lifter follows is made under its `id`, so its `url`, and
+ * the workouts and `ExerciseRequest`s under that url still count.
  */
 interface TrainingPlanDefinition
   extends
@@ -264,8 +266,8 @@ const isSameDayRunAlike = (
  * each is stored under.
  *
  * @remarks
- * What tells an editor's save that changed nothing from one that made
- * another program: a lifter following the first already follows the later.
+ * What tells an editor's save that changed nothing from one that changed the
+ * program: a lifter following the first already follows the later.
  */
 const isSameProgram = ({
   firstTrainingPlanDefinition,
@@ -288,9 +290,12 @@ const isSameProgram = ({
  * finds it — `None` before the first.
  *
  * @remarks
- * With no completed workout — or one whose day label names no day of the
- * training plan definition, as after its days were replaced — the cycle
- * starts over at the first day.
+ * The workout may predate an edit of the training plan definition: its label
+ * is looked up in the days as they are now, so a day added or removed
+ * elsewhere leaves the cycle following it. With no completed workout — or one
+ * whose day label names no day of the training plan definition, as after an
+ * edit relabelled or removed that day — the cycle starts over at the first
+ * day.
  */
 const nextDay = ({
   trainingPlanDefinition,

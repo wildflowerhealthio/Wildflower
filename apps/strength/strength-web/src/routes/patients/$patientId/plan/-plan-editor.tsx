@@ -1,11 +1,11 @@
 import { type ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { TrainingPlanDefinitionEditor } from '@wildflowerhealthio/strength-react'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Option, pipe } from 'effect'
 import { type JSX, useState } from 'react'
 
 import { mintResourceId } from '../../../../ids/mint-resource-id.ts'
 import type { StrengthSession } from '../../../../session/strength-session.ts'
-import { useStrengthWrite, useStrengthWriting } from '../../../../session/use-strength-write.ts'
+import { useStrengthWriting } from '../../../../session/use-strength-write.ts'
 import { currentLoadsOf } from '../../../../start-program/current-loads.ts'
 import { StartProgram } from '../../../../start-program/start-program.tsx'
 
@@ -20,23 +20,32 @@ interface PlanEditorProps {
   readonly onStarted: () => void
 }
 
+/** What a save hands {@link StartProgram}: the training plan definition to start, and whether the start writes it. */
+interface ProgramToStart {
+  readonly trainingPlanDefinition: TrainingPlanDefinition.Type
+  /** Whether the save changed the program, so the start writes the training plan definition in its batch. */
+  readonly storesTrainingPlanDefinition: boolean
+}
+
 /**
  * Edit the program: `TrainingPlanDefinitionEditor` over the current training
  * plan definition (or an empty form, which offers StrongLifts 5×5); "Save"
- * writes the training plan definition it made, then {@link StartProgram}
- * starts it at the lifter's current loads.
+ * hands the training plan definition it made to {@link StartProgram}, which
+ * starts it at the lifter's current loads and writes it in one batch with the
+ * `ExerciseRequest`s it revokes and starts.
  *
  * @remarks
- * A save that made the same program as the current one
- * (`TrainingPlanDefinition.isSameProgram`) writes nothing, and
- * {@link StartProgram} restarts the current one: the workouts performed under
- * it still say which day is due, and each lift left at its load keeps its
- * `ExerciseRequest` and the attempts at it.
+ * The editor opened over the program the lifter follows edits it in place:
+ * the save is under its id, so under its url, and the workouts and attempts
+ * performed under it still count. With no program followed, the form is a
+ * different program, under an id minted when the tab opens, and its start
+ * revokes every active `ExerciseRequest`. A save that made the same program as
+ * the current one (`TrainingPlanDefinition.isSameProgram`) writes no
+ * `PlanDefinition`.
  *
- * Any other save is a new `PlanDefinition` under an id minted when the tab
- * opens, never the current one rewritten: the closed `ExerciseRequest`s and
- * the workouts already performed instantiate the current one's url, and keep
- * reading against it. A retry of a failed save writes the same id.
+ * The editor is not keyed on the program: a failed start stays on screen,
+ * its attempt fixed, when the record is read again with whatever of it
+ * landed, so the retry writes the same batch.
  */
 const PlanEditor = ({
   session,
@@ -44,19 +53,22 @@ const PlanEditor = ({
   activeExerciseRequests,
   onStarted,
 }: PlanEditorProps): JSX.Element => {
-  const trainingPlanDefinitionWrite = useStrengthWrite(session, 'training-plan-definition')
   const writing = useStrengthWriting(session)
-  const [planDefinitionId] = useState(mintResourceId)
-  const [trainingPlanDefinitionToStart, setTrainingPlanDefinitionToStart] = useState<
-    Option.Option<TrainingPlanDefinition.Type>
-  >(Option.none())
+  const [planDefinitionId] = useState(() =>
+    pipe(
+      currentTrainingPlanDefinition,
+      Option.map(({ id }) => id),
+      Option.getOrElse(mintResourceId)
+    )
+  )
+  const [programToStart, setProgramToStart] = useState<Option.Option<ProgramToStart>>(Option.none())
 
-  if (Option.isSome(trainingPlanDefinitionToStart)) {
+  if (Option.isSome(programToStart)) {
     return (
       <StartProgram
         session={session}
-        trainingPlanDefinitions={Arr.of(trainingPlanDefinitionToStart.value)}
-        storesTrainingPlanDefinition={false}
+        trainingPlanDefinitions={Arr.of(programToStart.value.trainingPlanDefinition)}
+        storesTrainingPlanDefinition={programToStart.value.storesTrainingPlanDefinition}
         suggestedStartingLoads={currentLoadsOf(activeExerciseRequests)}
         activeExerciseRequests={activeExerciseRequests}
         onStarted={onStarted}
@@ -68,7 +80,7 @@ const PlanEditor = ({
       initial={Option.getOrNull(currentTrainingPlanDefinition)}
       planDefinitionId={planDefinitionId}
       onSave={(madeTrainingPlanDefinition) => {
-        const sameProgramAlreadyFollowed = Option.filter(
+        const followedTrainingPlanDefinitionUnchanged = Option.filter(
           currentTrainingPlanDefinition,
           (followedTrainingPlanDefinition) =>
             TrainingPlanDefinition.isSameProgram({
@@ -76,18 +88,17 @@ const PlanEditor = ({
               laterTrainingPlanDefinition: madeTrainingPlanDefinition,
             })
         )
-        if (Option.isSome(sameProgramAlreadyFollowed)) {
-          setTrainingPlanDefinitionToStart(sameProgramAlreadyFollowed)
-          return
-        }
-        trainingPlanDefinitionWrite.mutate([madeTrainingPlanDefinition], {
-          onSuccess: () => {
-            setTrainingPlanDefinitionToStart(Option.some(madeTrainingPlanDefinition))
-          },
-        })
+        setProgramToStart(
+          Option.some({
+            trainingPlanDefinition: Option.getOrElse(
+              followedTrainingPlanDefinitionUnchanged,
+              () => madeTrainingPlanDefinition
+            ),
+            storesTrainingPlanDefinition: Option.isNone(followedTrainingPlanDefinitionUnchanged),
+          })
+        )
       }}
       pending={writing}
-      error={trainingPlanDefinitionWrite.error}
     />
   )
 }

@@ -31,8 +31,9 @@ interface StartProgramProps {
   /** The training plan definitions to choose among, the first chosen to begin with. */
   readonly trainingPlanDefinitions: Arr.NonEmptyReadonlyArray<TrainingPlanDefinition.Type>
   /**
-   * Whether the training plan definitions are not stored yet (a template
-   * minted here), so the start writes the one chosen in the same batch.
+   * Whether the training plan definitions are not stored as they are — a
+   * template minted here, or the one followed as the Plan tab edited it — so
+   * the start writes the one chosen in the same batch.
    */
   readonly storesTrainingPlanDefinition: boolean
   /** The loads each starting-load field begins at, by exercise id. */
@@ -49,7 +50,8 @@ interface StartProgramProps {
  * `ExerciseRequest.changeTrainingPlanDefinition` keeps each active
  * `ExerciseRequest` that already asks for that work, revokes the others and
  * starts one per exercise left without, and all of it is written in one
- * batch — nothing at all when every one is kept.
+ * batch, with the training plan definition when it is not stored as it is —
+ * nothing at all when that is stored and every request is kept.
  *
  * @remarks
  * The first attempt fixes what the start writes from ({@link StartAttempt}),
