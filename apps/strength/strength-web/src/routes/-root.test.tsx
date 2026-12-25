@@ -20,6 +20,7 @@ import {
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
+  submitWorkoutWithSetsNotEntered,
   tabLink,
   tapEverySet,
 } from '../strength-app.test-helpers.ts'
@@ -45,7 +46,7 @@ describe('The strength routes', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.click(await screen.findByRole('button', { name: 'Start program' }))
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 5)
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
     await user.click(await screen.findByRole('button', { name: 'Next workout' }))
     await user.click(tabLink('Workouts'))
     await screen.findByText(/^Workout A · /)

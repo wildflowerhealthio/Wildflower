@@ -37,7 +37,9 @@ const plannedWorkoutKeyOf = (plannedWorkout: PlannedWorkout.Type): string =>
  * one thumb per set, no keyboard. "Submit workout" hands `onSubmit` the
  * entered sets of each exercise in set order (a set not done is left out, so
  * an exercise with none is no attempt and holds), with the workout's span;
- * it is enabled once a set is entered.
+ * it is enabled once a set is entered. With sets not done it asks first,
+ * saying how many ("10 sets not entered. Finish the workout anyway?"), and
+ * hands the workout over only on "Finish workout".
  *
  * What is entered resets when another workout is planned (see
  * {@link plannedWorkoutKeyOf}). The view keeps nothing past its unmount: a

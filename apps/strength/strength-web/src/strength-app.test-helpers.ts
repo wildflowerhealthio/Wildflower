@@ -81,16 +81,39 @@ const BASEPATH = '/strength/'
 let restoreBrowserApis: () => void = () => undefined
 
 /**
+ * jsdom has no native `<dialog>`: `showModal` and `close` are modelled as the
+ * `open` attribute, and the original descriptors are put back after each test.
+ */
+const dialogMethodDescriptors = (['showModal', 'close'] as const).map(
+  (method) =>
+    [method, Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, method)] as const
+)
+
+/** `HTMLDialogElement.showModal` as jsdom lacks it: the dialog gains `open`. */
+function showModalAsOpen(this: HTMLDialogElement): void {
+  this.setAttribute('open', '')
+}
+
+/** `HTMLDialogElement.close` as jsdom lacks it: the dialog loses `open`, and fires `close`. */
+function closeAsNotOpen(this: HTMLDialogElement): void {
+  this.removeAttribute('open')
+  this.dispatchEvent(new Event('close'))
+}
+
+/**
  * Start a test: a server holding only the lifter's `Patient`, the clock
  * stopped at {@link SUBMITTED_AT}, nothing kept in `localStorage`, and the
- * browser APIs the page's `RouteTabs` reads that jsdom lacks stubbed
- * (`react-tundraish`'s `stubRouteTabsBrowserApis`).
+ * browser APIs the page reads that jsdom lacks stubbed: its `RouteTabs`'s
+ * (`react-tundraish`'s `stubRouteTabsBrowserApis`) and the `<dialog>` that
+ * asks before a workout is submitted with sets not entered.
  */
 const startStrengthTest = (): FakeFhirServer => {
   window.localStorage.clear()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(SUBMITTED_AT))
   restoreBrowserApis = stubRouteTabsBrowserApis()
+  HTMLDialogElement.prototype.showModal = showModalAsOpen
+  HTMLDialogElement.prototype.close = closeAsNotOpen
   const server = fakeFhirServer()
   server.seedWire(PATIENT_WIRE)
   return server
@@ -101,6 +124,10 @@ const endStrengthTest = (): void => {
   cleanup()
   vi.useRealTimers()
   restoreBrowserApis()
+  for (const [method, descriptor] of dialogMethodDescriptors) {
+    if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, method)
+    else Object.defineProperty(HTMLDialogElement.prototype, method, descriptor)
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -177,6 +204,17 @@ const seedWorkout = (
     server.seedResource(current)
     for (const nextExerciseRequest of Option.toArray(next)) server.seedResource(nextExerciseRequest)
   }
+}
+
+/**
+ * "Submit workout" with sets not entered, then "Finish workout" in the dialog
+ * that asks first.
+ */
+const submitWorkoutWithSetsNotEntered = async (
+  user: ReturnType<typeof userEvent.setup>
+): Promise<void> => {
+  await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+  await user.click(screen.getByRole('button', { name: 'Finish workout' }))
 }
 
 /** Tap each of an exercise's `sets` set buttons once: each set done at the reps asked for. */
@@ -322,6 +360,7 @@ export {
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
+  submitWorkoutWithSetsNotEntered,
   SUBJECT,
   SUBMITTED_AT,
   tabLink,

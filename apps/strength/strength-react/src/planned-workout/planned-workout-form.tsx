@@ -7,11 +7,12 @@ import {
 } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, type DateTime, Option, Record as EffectRecord } from 'effect'
 import type { JSX, SubmitEvent } from 'react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 
 import { useFormState } from '../form/use-form-state.ts'
 import { type EnteredSetReps, setRepsAfterTap } from './entered-set-reps.ts'
 import { PlannedWorkoutExercise } from './planned-workout-exercise.tsx'
+import { SetsNotEnteredConfirmDialog } from './sets-not-entered-confirm-dialog.tsx'
 import type { WorkoutEntry } from './workout-entry.ts'
 import type { WorkoutSubmission } from './workout-submission.ts'
 import styles from './planned-workout-form.module.css'
@@ -28,7 +29,11 @@ interface PlannedWorkoutFormProps {
    * when it is submitted (its end) — never while rendering.
    */
   readonly now: () => DateTime.Utc
-  /** Called once per "Submit workout" with the reps entered and the workout's span. */
+  /**
+   * Called once per workout submitted with the reps entered and the workout's
+   * span: on "Submit workout" when every set is entered, else once the lifter
+   * confirms finishing with sets not entered.
+   */
   readonly onSubmit: (workoutSubmission: WorkoutSubmission) => void
   /** The submitted workout is being written: every control is disabled until it settles. */
   readonly pending?: boolean
@@ -68,6 +73,7 @@ const PlannedWorkoutForm = ({
 }: PlannedWorkoutFormProps): JSX.Element => {
   const headingId = useId()
   const form = useFormState(() => Option.getOrElse(resumedEntry, () => EMPTY_WORKOUT_ENTRY))
+  const [confirmingSetsNotEntered, setConfirmingSetsNotEntered] = useState(false)
 
   const enteredSetRepsOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): EnteredSetReps =>
     Option.getOrElse(
@@ -90,6 +96,9 @@ const PlannedWorkoutForm = ({
     })
   )
   const anySetEntered = Object.keys(setRepsByExerciseId).length > 0
+  const setsNotEnteredCount = plannedWorkout.plannedWorkoutExercises
+    .flatMap(enteredSetRepsOf)
+    .filter(Option.isNone).length
 
   const tapSet = (plannedWorkoutExercise: PlannedWorkout.Exercise, setIndex: number): void => {
     const enteredSetRepsByExerciseId = EffectRecord.set(
@@ -116,11 +125,17 @@ const PlannedWorkoutForm = ({
     onEntryChange?.(workoutEntry)
   }
 
+  const submitWorkout = (): void => {
+    const end = now()
+    onSubmit({ setRepsByExerciseId, start: Option.getOrElse(form.value.start, () => end), end })
+  }
+
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
     if (!anySetEntered) return
-    const end = now()
-    onSubmit({ setRepsByExerciseId, start: Option.getOrElse(form.value.start, () => end), end })
+    // Fixed sets were confirmed, if they needed it, when they were first submitted.
+    if (setsNotEnteredCount > 0 && !setsFixed) setConfirmingSetsNotEntered(true)
+    else submitWorkout()
   }
 
   const dayLabel = TrainingPlanDefinition.Day.labelOf(plannedWorkout.trainingPlanDefinitionDay)
@@ -159,6 +174,18 @@ const PlannedWorkoutForm = ({
           {pending ? 'Submitting…' : 'Submit workout'}
         </button>
       </div>
+      <SetsNotEnteredConfirmDialog
+        open={confirmingSetsNotEntered}
+        setsNotEnteredCount={setsNotEnteredCount}
+        pending={pending}
+        onConfirm={() => {
+          setConfirmingSetsNotEntered(false)
+          submitWorkout()
+        }}
+        onCancel={() => {
+          setConfirmingSetsNotEntered(false)
+        }}
+      />
     </form>
   )
 }

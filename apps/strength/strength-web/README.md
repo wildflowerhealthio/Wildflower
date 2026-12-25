@@ -131,7 +131,8 @@ withdrawn, not unreadable.
 
 - **Today** (`src/routes/patients/$patientId/today/`). With a current program,
   `PlannedWorkout.make` over it, shown by `PlannedWorkoutView`
-  (`-workout-due.tsx`). "Submit workout" runs
+  (`-workout-due.tsx`). "Submit workout", confirmed first when sets are not
+  entered ("10 sets not entered. Finish the workout anyway?"), runs
   `PlannedWorkout.submit` with the launch patient as `subject` and a `mintId`
   from `workoutIdMinter`, and writes the completed `Procedure`, every set's
   `Observation`, and each moved request's closed `current` and its `next` (a
@@ -216,7 +217,8 @@ workout is removed rather than shown, as is one that does not decode. A tap
 that leaves no set entered removes the draft too, and the next set entered
 starts the workout afresh. The draft is removed once the workout's write
 succeeds, even if Today was left while it was written; while a failed write
-awaits its retry it stays. A browser that refuses storage keeps no draft,
+awaits its retry it stays, as it does when the lifter cancels the ask about
+sets not entered. A browser that refuses storage keeps no draft,
 and the page works as before.
 
 ## Scopes
