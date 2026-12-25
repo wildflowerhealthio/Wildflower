@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
@@ -182,12 +182,11 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     cleanup()
     mountStrengthApp(server)
 
-    // Assert — the whole workout is on the record, and its draft is let go
+    // Assert — the whole workout is on the record, and its sets are not entered again
     expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
     expect(server.storedIds('Procedure')).toHaveLength(1)
     expect(server.storedIds('Observation')).toHaveLength(5)
-    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
   })
 
   it('should not say the sets are fixed while a first write is under way', async () => {
@@ -334,25 +333,26 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(server.storedIds('Observation')).toHaveLength(3)
   })
 
-  it('should drop the sets entered for a workout that is no longer the one due', async () => {
+  it('should not resume the sets entered for a workout that is no longer the one due, and leave them kept', async () => {
     // Arrange — sets entered on workout A, then workout A logged elsewhere
     const user = userEvent.setup()
     seedStartedLifter(server)
     mountStrengthApp(server)
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 2)
-    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
+    const keptDraft = window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))
+    expect(keptDraft).not.toBeNull()
     cleanup()
     seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
 
     // Act
     mountStrengthApp(server)
 
-    // Assert — workout B, with nothing entered, and the draft gone
+    // Assert — workout B, with nothing entered; the draft is another tab's to have kept
     expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', true)
-    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBe(keptDraft)
   })
 
   it('should remove the sets entered once the workout is written, before the record is read again', async () => {
@@ -524,6 +524,136 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', true)
     expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
+  })
+
+  it('should remove another lifter’s draft no longer under way, and only that, as Today opens', async () => {
+    // Arrange — two other lifters' drafts, and a key that is not a draft's
+    const draftStarted = (start: string): string => JSON.stringify({ workoutEntry: { start } })
+    window.localStorage.setItem(workoutDraftKeyOf('past'), draftStarted('2026-09-01T09:00:00Z'))
+    window.localStorage.setItem(workoutDraftKeyOf('under-way'), draftStarted(SUBMITTED_AT))
+    window.localStorage.setItem('another-app.kept', '2026-09-01T09:00:00Z')
+    seedStartedLifter(server)
+
+    // Act
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+
+    // Assert
+    expect(window.localStorage.getItem(workoutDraftKeyOf('past'))).toBeNull()
+    expect(window.localStorage.getItem(workoutDraftKeyOf('under-way'))).not.toBeNull()
+    expect(window.localStorage.getItem('another-app.kept')).not.toBeNull()
+  })
+
+  it('should take no more sets in a workout left open past 12 hours, and submit it as ended at its last set', async () => {
+    // Arrange — two sets an hour apart, then the page left open overnight
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 1)
+    passHours(1)
+    await user.click(screen.getByRole('button', { name: 'Squat set 2: not done' }))
+    const keptDraft = window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))
+    passHours(12)
+
+    // Act — a third set the next day
+    await user.click(screen.getByRole('button', { name: 'Squat set 3: not done' }))
+
+    // Assert — not entered, and said
+    const lateLine = screen.getByRole('alert')
+    expect(lateLine.textContent).toMatch(/^You started this workout more than 12 hours ago/)
+    expect(document.activeElement).toBe(lateLine)
+    expect(screen.getByRole('button', { name: 'Squat set 2: 5 of 5 reps' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 3: not done' })).toBeDefined()
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBe(keptDraft)
+
+    // Act
+    await submitWorkoutWithSetsNotEntered(user)
+
+    // Assert — one workout of an hour, with the two sets
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(writtenSpans()).toEqual([
+      { start: SUBMITTED_AT, end: Option.some(hoursAfterSubmittedAt(1)) },
+    ])
+    expect(server.storedIds('Observation')).toHaveLength(2)
+  })
+
+  it('should start a workout left open past 12 hours again at its next set, once its sets are cleared', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 2)
+    passHours(13)
+    await user.click(screen.getByRole('button', { name: 'Squat set 3: not done' }))
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Clear sets' }))
+
+    // Assert
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Squat set 1: not done' }))
+    await submitWorkoutWithSetsNotEntered(user)
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(writtenSpans()).toEqual([
+      { start: hoursAfterSubmittedAt(13), end: Option.some(hoursAfterSubmittedAt(13)) },
+    ])
+    expect(server.storedIds('Observation')).toHaveLength(1)
+  })
+
+  it('should show the sets another tab enters, and none once that tab has submitted them', async () => {
+    // Arrange — one set entered here, kept as the draft
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 1)
+    const enteredHere = window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID)) ?? ''
+    expect(enteredHere).toContain('[5,null,null,null,null]')
+
+    // Act — another tab goes on to the second set
+    const enteredThere = enteredHere.replace('[5,null,', '[5,5,')
+    changeDraftInAnotherTab(enteredThere)
+
+    // Assert — both sets here, and a set entered here is kept beside them
+    await user.click(await screen.findByRole('button', { name: 'Squat set 3: not done' }))
+    expect(screen.getByRole('button', { name: 'Squat set 2: 5 of 5 reps' })).toBeDefined()
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toContain(
+      '[5,5,5,null,null]'
+    )
+
+    // Act — the other tab's submission lands, and its draft goes
+    changeDraftInAnotherTab(null)
+
+    // Assert
+    expect(await screen.findByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', true)
+  })
+
+  it('should keep the sets of an unanswered write shown when another tab lets the draft go', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    server.loseNextResponse()
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+    await submitWorkoutWithSetsNotEntered(user)
+    expect(await screen.findAllByText(/may or may not have been saved/)).not.toHaveLength(0)
+
+    // Act
+    changeDraftInAnotherTab(null)
+
+    // Assert — the retry still writes them
+    expect(screen.getByRole('button', { name: 'Squat set 5: 5 of 5 reps' })).toBeDefined()
+    const submitButton = screen.getByRole('button', { name: 'Submit workout' })
+    await waitFor(() => {
+      expect(submitButton).toHaveProperty('disabled', false)
+    })
+    await user.click(submitButton)
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(server.writes[1]).toEqual(server.writes[0])
   })
 
   it('should write a changed weight as one batch — the request closed and the one in its place — and keep the other lifts’ sets', async () => {
@@ -787,6 +917,38 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 })
 
 // Helpers
+
+/** The instant `hours` after {@link SUBMITTED_AT}, which every test starts at. */
+const hoursAfterSubmittedAt = (hours: number): string =>
+  DateTime.formatIso(DateTime.add(DateTime.unsafeMake(SUBMITTED_AT), { hours }))
+
+/** When each workout in the first write started and ended. */
+const writtenSpans = (): readonly {
+  readonly start: string
+  readonly end: Option.Option<string>
+}[] =>
+  decodedOfType(server.writes[0], 'Procedure', workoutProcedureWireSchema).map(
+    (workoutProcedure) => ({
+      start: DateTime.formatIso(WorkoutProcedure.startOf(workoutProcedure)),
+      end: Option.map(WorkoutProcedure.endOf(workoutProcedure), DateTime.formatIso),
+    })
+  )
+
+/** Let `hours` pass on the app's clock. */
+const passHours = (hours: number): void => {
+  vi.setSystemTime(Date.now() + hours * 60 * 60 * 1000)
+}
+
+/** The lifter's draft kept as `newValue`, or removed, by another tab: storage changes, then this tab is told. */
+const changeDraftInAnotherTab = (newValue: string | null): void => {
+  const key = workoutDraftKeyOf(PATIENT_ID)
+  const oldValue = window.localStorage.getItem(key)
+  if (newValue === null) window.localStorage.removeItem(key)
+  else window.localStorage.setItem(key, newValue)
+  act(() => {
+    window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue }))
+  })
+}
 
 /** The lifter's active `ExerciseRequest`s, as the server holds them. */
 const activeExerciseRequests = (): readonly ExerciseRequest.Type[] =>
