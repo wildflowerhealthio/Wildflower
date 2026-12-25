@@ -173,12 +173,17 @@ const ExerciseLoadEditor = ({
         </p>
       ) : null}
       <div className={styles['exercise-load-editor__actions']}>
-        <button type="button" className="button-2 filled" disabled={disabled} onClick={save}>
+        <button
+          type="button"
+          className={cn('button-3 filled', styles['exercise-load-editor__action'])}
+          disabled={disabled}
+          onClick={save}
+        >
           Save
         </button>
         <button
           type="button"
-          className="button-2 outline"
+          className={cn('button-3 outline', styles['exercise-load-editor__action'])}
           disabled={disabled || fixed}
           onClick={onClose}
         >

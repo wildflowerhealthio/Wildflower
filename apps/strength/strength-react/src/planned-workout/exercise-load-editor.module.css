@@ -1,13 +1,18 @@
 /*
- * ExerciseLoadEditor skin — the load field, then what the lifter should know
- * before saving, then "Save" and "Cancel" at the foot. Tokens only, so dark
- * mode needs no rule here.
+ * ExerciseLoadEditor skin — a soft panel filling the row it opens in: the
+ * load field, then what the lifter should know before saving, then "Save"
+ * and "Cancel" at the foot, each half the width and thumb-sized. Tokens only,
+ * so dark mode needs no rule here.
  */
 
 .exercise-load-editor {
   display: flex;
+  flex: 1 1 100%;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-3);
+  background: var(--color-sunken);
 }
 
 .exercise-load-editor__message {
@@ -15,7 +20,12 @@
 }
 
 .exercise-load-editor__actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
+}
+
+.exercise-load-editor__action {
+  justify-content: center;
+  min-height: var(--space-12);
 }

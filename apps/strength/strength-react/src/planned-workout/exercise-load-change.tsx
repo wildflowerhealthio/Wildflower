@@ -52,7 +52,7 @@ const ExerciseLoadChange = ({
   ) : (
     <button
       type="button"
-      className={cn('button-3 outline', styles['exercise-load-change'])}
+      className={cn('button-3 ghost', styles['exercise-load-change'])}
       aria-label={`Change ${exerciseName} weight`}
       disabled={disabled}
       onClick={() => {

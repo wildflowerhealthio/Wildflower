@@ -35,7 +35,8 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
  * opens its {@link SetRepsChoices} under the sets (the form keeps one set's
  * open at a time), and a tap on it again closes them; choosing a count, or
  * "Not done", enters it, closes them and puts focus back on the set.
- * "Change weight" ({@link ExerciseLoadChange}) sits under them.
+ * "Change weight" ({@link ExerciseLoadChange}) sits under the load it
+ * changes, beside "failure N of M", and its editor opens there, above the sets.
  */
 const PlannedWorkoutExercise = ({
   plannedWorkoutExercise,
@@ -132,12 +133,23 @@ const PlannedWorkoutExercise = ({
           </span>
         </p>
       </div>
-      {consecutiveFailures > 0 ? (
-        <p className={cn('text-body-4', styles['planned-workout-exercise__failures'])}>
-          Failure {consecutiveFailures} of{' '}
-          {PlannedWorkout.failuresBeforeDeloadOf(plannedWorkoutExercise)} before a deload
-        </p>
-      ) : null}
+      <div className={styles['planned-workout-exercise__load-row']}>
+        {consecutiveFailures > 0 ? (
+          <p className={cn('text-body-4', styles['planned-workout-exercise__failures'])}>
+            Failure {consecutiveFailures} of{' '}
+            {PlannedWorkout.failuresBeforeDeloadOf(plannedWorkoutExercise)} before a deload
+          </p>
+        ) : null}
+        <ExerciseLoadChange
+          key={exerciseRequest.id}
+          exerciseName={exerciseName}
+          plannedWorkoutExercise={plannedWorkoutExercise}
+          hasEnteredSets={enteredSetReps.some(Option.isSome)}
+          unwrittenLoad={unwrittenLoad}
+          disabled={loadChangeDisabled}
+          onChangeLoad={onChangeLoad}
+        />
+      </div>
       <div
         className={styles['planned-workout-exercise__sets']}
         role="group"
@@ -178,15 +190,6 @@ const PlannedWorkoutExercise = ({
         ),
         Option.getOrNull
       )}
-      <ExerciseLoadChange
-        key={exerciseRequest.id}
-        exerciseName={exerciseName}
-        plannedWorkoutExercise={plannedWorkoutExercise}
-        hasEnteredSets={enteredSetReps.some(Option.isSome)}
-        unwrittenLoad={unwrittenLoad}
-        disabled={loadChangeDisabled}
-        onChangeLoad={onChangeLoad}
-      />
     </li>
   )
 }
