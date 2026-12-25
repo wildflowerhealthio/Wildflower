@@ -52,9 +52,10 @@ pub(crate) const FHIR_UI_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
 };
 
 /// A data app's client (Medications, Plots, Strength, Importer, Synthetic
-/// Data, the OHIF viewer, the Assistant): a week unused, thirty days at most,
+/// Data, the OHIF viewer, the Assistant, WatchLifts' settings page): a week unused, thirty days at most,
 /// outliving the browser session. Each dev twin gets its production client's
-/// policy, which migration `0050` seeds (`0051` the Assistant's).
+/// policy, which migration `0050` seeds (`0051` the Assistant's, `0052`
+/// WatchLifts').
 #[cfg(debug_assertions)]
 pub(crate) const DATA_APP_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
     idle_ttl: Some(Duration::days(7)),
@@ -265,6 +266,10 @@ struct DevAppPorts {
     /// loopback redirect names.
     #[serde(rename = "assistant-dev")]
     assistant_dev: u16,
+    /// The port the WatchLifts settings page's vite dev server listens on, and
+    /// its dev client's loopback redirect names.
+    #[serde(rename = "watch-lifts-dev")]
+    watch_lifts_dev: u16,
 }
 
 /// The Medications dev server's client.
@@ -299,6 +304,10 @@ pub(crate) const ASSISTANT_DEV_CLIENT_ID: &str = "17613ed083c9fded0178ed0c5ebf7c
 /// is standalone-only.
 #[cfg(debug_assertions)]
 pub(crate) const FHIR_SYNC_PEBBLE_DEV_CLIENT_ID: &str = "61e195d6b08bab6bf2cedb1ef3831fa7";
+/// The WatchLifts settings page's dev server's client. It has no dev tile: the
+/// page is standalone-only.
+#[cfg(debug_assertions)]
+pub(crate) const WATCH_LIFTS_DEV_CLIENT_ID: &str = "36d72f27a60c98d9fbda9f8f7f1476dc";
 
 /// The Plots dev client's scopes: exactly the scope string in
 /// `apps/plots/plots-web/src/config.ts`, which requests the same set for an EHR
@@ -386,6 +395,24 @@ const STRENGTH_DEV_SCOPES: &[&str] = &[
 #[cfg(debug_assertions)]
 const ASSISTANT_DEV_SCOPES: &[&str] = &["launch", "openid", "fhirUser", "system/*.cruds"];
 
+/// The WatchLifts dev client's scopes: exactly `WATCH_LIFTS_SCOPE` in
+/// `apps/watch-lifts/watch-lifts-web/src/config.ts`, and the same set the
+/// production WatchLifts client allows (the authorization server migration
+/// `0052_seed_watch_lifts_client`). A test below reads that file and pins all
+/// three together. The read half of [`STRENGTH_DEV_SCOPES`], without its
+/// `launch`: the page reads a lifter's training record as Strength does and
+/// writes nothing, and no EHR launches it.
+#[cfg(debug_assertions)]
+const WATCH_LIFTS_DEV_SCOPES: &[&str] = &[
+    "openid",
+    "fhirUser",
+    "system/Patient.rs",
+    "system/PlanDefinition.rs",
+    "system/ServiceRequest.rs",
+    "system/Procedure.rs",
+    "system/Observation.rs",
+];
+
 /// The loopback redirect route for a dev app served at its origin root — every
 /// first-party app but the OHIF viewer, whose launch targets a sub-route.
 #[cfg(debug_assertions)]
@@ -402,8 +429,8 @@ const DEV_ROOT_REDIRECT_PATH: &str = "/";
 /// URL points at the app's local vite dev server on the port
 /// `dev-app-ports.json` pins, and that row needs its own client, under a
 /// random id, whose absolute `http://localhost:{port}` redirect is what the
-/// authorize flow matches (FHIR Sync for Pebble has no row, but its dev server
-/// gets a client the same way). They are separate clients rather than extra
+/// authorize flow matches (FHIR Sync for Pebble and WatchLifts have no row,
+/// but their dev servers get a client the same way). They are separate clients rather than extra
 /// redirect entries on the production ones because adding a plaintext loopback
 /// redirect there would register it on a client that a public website uses.
 ///
@@ -557,6 +584,19 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             // [`ASSISTANT_DEV_SCOPES`].
             ASSISTANT_DEV_SCOPES,
             ports.assistant_dev,
+            DEV_ROOT_REDIRECT_PATH,
+            DATA_APP_REFRESH_POLICY,
+        ),
+        (
+            WATCH_LIFTS_DEV_CLIENT_ID,
+            "WatchLifts (Dev)",
+            // `apps/watch-lifts/watch-lifts-web/src/config.ts`'s
+            // `WATCH_LIFTS_SCOPE` — see [`WATCH_LIFTS_DEV_SCOPES`].
+            // Standalone-only, so there is no
+            // `wildflowerhealthio_apps::dev_seed` row; the loopback root carries
+            // the `ConnectMenu`'s redirect.
+            WATCH_LIFTS_DEV_SCOPES,
+            ports.watch_lifts_dev,
             DEV_ROOT_REDIRECT_PATH,
             DATA_APP_REFRESH_POLICY,
         ),
@@ -858,6 +898,71 @@ mod tests {
             .expect("query client")
             .expect("migration 0051 seeds the Assistant client");
         assert_eq!(production.allowed_scopes, ASSISTANT_DEV_SCOPES);
+        assert_eq!(production.refresh_policy, DATA_APP_REFRESH_POLICY);
+    }
+
+    /// The WatchLifts dev client is seeded on its dev server's loopback root
+    /// with exactly the scopes the page requests and the data apps' refresh
+    /// policy, and the production WatchLifts client (the authorization server
+    /// migration `0052`) allows the same set under the same policy. The page's
+    /// `WATCH_LIFTS_SCOPE` and both client ids are read out of `config.ts`
+    /// itself, the one place the page writes them, so neither client can drift
+    /// from it unnoticed.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn seeds_the_watch_lifts_dev_client_with_the_apps_own_scopes() {
+        const WATCH_LIFTS_CONFIG_TS: &str = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../apps/watch-lifts/watch-lifts-web/src/config.ts"
+        ));
+        /// The production client `0052_seed_watch_lifts_client` seeds.
+        const WATCH_LIFTS_CLIENT_ID: &str = "41525769337d543d1206bfcca47f2e99";
+        // The formatter breaks the declaration after `=`, so the scope string
+        // is matched alone, between its quotes.
+        let scope_string = format!("'{}'", WATCH_LIFTS_DEV_SCOPES.join(" "));
+        assert!(
+            WATCH_LIFTS_CONFIG_TS.contains("const WATCH_LIFTS_SCOPE =")
+                && WATCH_LIFTS_CONFIG_TS.contains(&scope_string),
+            "apps/watch-lifts/watch-lifts-web/src/config.ts must declare WATCH_LIFTS_SCOPE as exactly {scope_string}",
+        );
+        for client_id in [WATCH_LIFTS_DEV_CLIENT_ID, WATCH_LIFTS_CLIENT_ID] {
+            assert!(
+                WATCH_LIFTS_CONFIG_TS.contains(&format!("'{client_id}'")),
+                "apps/watch-lifts/watch-lifts-web/src/config.ts must sign in as {client_id}",
+            );
+        }
+
+        let pool =
+            wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
+        seed_dev_app_clients(pool.clone()).expect("seed dev clients");
+        let store = SqliteGrantStore::new(pool).expect("open grant store");
+        let client = store
+            .read(|tx| tx.client_by_id(WATCH_LIFTS_DEV_CLIENT_ID))
+            .expect("query client")
+            .expect("WatchLifts dev client seeded");
+        let ports: DevAppPorts = serde_json::from_str(DEV_APP_PORTS_JSON).expect("dev ports");
+        assert_eq!(client.name, "WatchLifts (Dev)");
+        assert_eq!(client.kind, ClientKind::Public);
+        assert_eq!(client.allowed_scopes, WATCH_LIFTS_DEV_SCOPES);
+        assert_eq!(
+            client.redirect_uris,
+            vec![
+                url::Url::parse(&format!("http://localhost:{}/", ports.watch_lifts_dev))
+                    .expect("a valid absolute redirect")
+            ],
+        );
+        assert_eq!(client.refresh_policy, DATA_APP_REFRESH_POLICY);
+
+        let production = store
+            .read(|tx| tx.client_by_id(WATCH_LIFTS_CLIENT_ID))
+            .expect("query client")
+            .expect("migration 0052 seeds the WatchLifts client");
+        assert_eq!(production.allowed_scopes, WATCH_LIFTS_DEV_SCOPES);
+        assert_eq!(
+            production.redirect_uris,
+            vec![url::Url::parse("https://watch-lifts.wildflowerhealth.io/")
+                .expect("a valid absolute redirect")],
+        );
         assert_eq!(production.refresh_policy, DATA_APP_REFRESH_POLICY);
     }
 
