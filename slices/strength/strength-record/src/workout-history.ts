@@ -5,7 +5,7 @@ import {
   type SmartClient,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
-  ExerciseRequest,
+  type ExerciseRequest,
   type ExerciseSetObservation,
   StrengthFeature,
   WorkoutProcedure,
@@ -13,8 +13,9 @@ import {
 import { Array as Arr, Effect } from 'effect'
 
 import {
-  decodeEvery,
+  decodeExerciseRequests,
   decodeExerciseSetObservations,
+  decodeWorkoutProcedures,
   fetchEveryObservation,
   type ReadFailure,
   SEARCH_CONCURRENCY,
@@ -27,7 +28,7 @@ import { NO_UNREADABLE, type UnreadableCounts } from './unreadable-counts.ts'
  * everything `WorkoutHistoryView` takes.
  */
 interface WorkoutHistory {
-  /** Every lifting `ExerciseRequest`, closed ones too. */
+  /** Every lifting `ExerciseRequest`, closed ones too; none withdrawn. */
   readonly exerciseRequests: readonly ExerciseRequest.Type[]
   readonly workoutProcedures: readonly WorkoutProcedure.Type[]
   readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
@@ -42,7 +43,9 @@ interface WorkoutHistory {
  * @remarks
  * One set search per completed workout — the groups the history shows. A
  * workout still in progress is passed over by the view, so its sets are not
- * read.
+ * read. A withdrawn workout or `ExerciseRequest` (`entered-in-error`) is left
+ * out before decoding: it is in none of the lists and is not counted
+ * unreadable.
  */
 const readWorkoutHistory = (
   patientId: string | null
@@ -63,8 +66,8 @@ const readWorkoutHistory = (
       ],
       { concurrency: 'unbounded' }
     )
-    const exerciseRequests = decodeEvery(ExerciseRequest.Schema, serviceRequests)
-    const workoutProcedures = decodeEvery(WorkoutProcedure.Schema, procedures)
+    const exerciseRequests = decodeExerciseRequests(serviceRequests)
+    const workoutProcedures = decodeWorkoutProcedures(procedures)
     const exerciseSetObservationReads = yield* Effect.forEach(
       workoutProcedures.resources.filter(WorkoutProcedure.isCompleted),
       (workoutProcedure) =>
