@@ -154,6 +154,7 @@ describe('PlannedWorkoutView', () => {
     expect(setButtons.length).toBe(5 + 5 + 5)
     for (const setButton of setButtons) expect(setButton).toHaveProperty('disabled', true)
     expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', false)
+    expect(screen.getByText(/its sets can’t be changed/)).toBeDefined()
   })
 
   it('should show a failed write in an alert', () => {

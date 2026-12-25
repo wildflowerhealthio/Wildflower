@@ -29,7 +29,8 @@ interface PlannedWorkoutFormProps {
   readonly pending?: boolean
   /**
    * The sets entered are fixed — a failed write's retry writes them again —
-   * so the set buttons are disabled while "Submit workout" stays enabled.
+   * so the set buttons are disabled, a line above them says why, and "Submit
+   * workout" stays enabled.
    */
   readonly setsFixed?: boolean
   /**
@@ -123,6 +124,12 @@ const PlannedWorkoutForm = ({
         Workout {dayLabel}
       </h2>
       <ErrorBanner error={error} />
+      {setsFixed && (
+        <p className={cn('text-body-2', styles['planned-workout-form__sets-fixed'])}>
+          Part of this workout may already be saved, so its sets can’t be changed. Submit it again
+          to finish saving it.
+        </p>
+      )}
       <ol className={styles['planned-workout-form__exercises']}>
         {plannedWorkout.plannedWorkoutExercises.map((plannedWorkoutExercise) => (
           <PlannedWorkoutExercise

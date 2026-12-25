@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ExerciseSetObservation, WorkoutProcedure } from '@wildflowerhealthio/strength-core-js'
 import { DateTime, Option } from 'effect'
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { type FakeFhirServer, idsOf } from '../../../../fake-fhir-server.test-helpers.ts'
 import {
@@ -133,7 +133,10 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       expect(submitButton).toHaveProperty('disabled', false)
     })
 
-    // Act — a tap that would take a rep off the last set, then the retry
+    // Act — a minute later, a tap that would take a rep off the last set, then the retry
+    vi.setSystemTime(
+      DateTime.toDate(DateTime.add(DateTime.unsafeMake(SUBMITTED_AT), { minutes: 1 }))
+    )
     const lastSquatSet = within(screen.getByRole('group', { name: 'Squat sets' })).getByRole(
       'button',
       { name: 'Squat set 5: 5 of 5 reps' }
