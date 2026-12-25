@@ -569,7 +569,8 @@ interface Corrected {
 /**
  * The set as the correction leaves it: the recorded set at its place in the
  * exercise when its reps and period are the ones recorded, that set
- * `corrected` when they are not, and the newly made set when the workout recorded none there.
+ * `corrected` when they are not, and the newly made set when the workout
+ * recorded none there.
  */
 const correctedExerciseSetObservationOf = (
   recordedExerciseSetObservations: readonly ExerciseSetObservation.Type[],
