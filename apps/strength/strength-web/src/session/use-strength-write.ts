@@ -17,15 +17,18 @@ import { Array as Arr, Data, Effect } from 'effect'
 
 import { strengthKeyOf, type StrengthSession } from './strength-session.ts'
 
-/** A write of lifting resources, as a screen holds it: `mutate` takes the resources to `PUT`. */
-type StrengthWrite = UseMutationResult<
+/**
+ * A write of lifting resources, as a screen holds it: `mutate` takes what
+ * the write is made from, the resources to `PUT` unless it says otherwise.
+ */
+type StrengthWrite<Variables = readonly FhirResourceWithId[]> = UseMutationResult<
   readonly BatchEntryOutcome[],
   Error,
-  readonly FhirResourceWithId[]
+  Variables
 >
 
 /**
- * A write of lifting resources through `persist`, under the lifter's key.
+ * A write of lifting resources through `write`, under the lifter's key.
  *
  * @remarks
  * Once it settles, failed or not, it refetches the lifter's record and stays
@@ -33,23 +36,21 @@ type StrengthWrite = UseMutationResult<
  * the server no longer holds. There are no optimistic cache edits. A retry is
  * the caller's to make with the same ids.
  */
-const useStrengthWriteThrough = ({
+const useStrengthWriteThrough = <Variables>({
   session,
   writeName,
-  persist,
+  write,
   onWritten,
 }: {
   readonly session: StrengthSession
   readonly writeName: string
-  readonly persist: (
-    resources: readonly FhirResourceWithId[]
-  ) => Promise<readonly BatchEntryOutcome[]>
+  readonly write: (variables: Variables) => Promise<readonly BatchEntryOutcome[]>
   readonly onWritten: () => void
-}): StrengthWrite => {
+}): StrengthWrite<Variables> => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...strengthKeyOf(session.patientId), writeName],
-    mutationFn: persist,
+    mutationFn: write,
     onSuccess: onWritten,
     onSettled: () => queryClient.invalidateQueries({ queryKey: strengthKeyOf(session.patientId) }),
   })
@@ -77,7 +78,8 @@ const useStrengthWrite = (
   useStrengthWriteThrough({
     session,
     writeName,
-    persist: (resources) => session.runAuthed(persistBatchBundleOrFail(resources)),
+    write: (resources: readonly FhirResourceWithId[]) =>
+      session.runAuthed(persistBatchBundleOrFail(resources)),
     onWritten,
   })
 
@@ -116,40 +118,60 @@ class TransactionNotAccepted extends Data.TaggedError('TransactionNotAccepted')<
 }
 
 /**
- * A write of lifting resources that lands whole or not at all: one
- * `transaction` `Bundle` through `persistTransactionBundle`, failing with
- * {@link TransactionNotAccepted} unless the server accepted it.
- *
- * @param session - The launch it writes through
- * @param writeName - What it writes, the last segment of its mutation key
+ * `resources` written as one `transaction` `Bundle` through
+ * `persistTransactionBundle`, rejecting with {@link TransactionNotAccepted}
+ * unless the server accepted it.
  *
  * @remarks
  * A server refuses a transaction as a whole, so every entry carries the same
- * answer and the first one's is reported. The mutation's `error` is the
- * {@link TransactionNotAccepted} itself, not the runtime's wrapper of it. The record is read again once the
- * write settles, as after {@link useStrengthWrite}'s.
+ * answer and the first one's is reported. The runtime rejects with a
+ * `FiberFailure` around the failure; this rejects with the
+ * `TransactionNotAccepted` itself, which a screen asks what happened.
  */
-const useStrengthTransactionWrite = (session: StrengthSession, writeName: string): StrengthWrite =>
+const persistTransactionOrFail = (
+  session: StrengthSession,
+  resources: readonly FhirResourceWithId[]
+): Promise<readonly BatchEntryOutcome[]> =>
+  session
+    .runAuthed(
+      Effect.flatMap(persistTransactionBundle(resources), (outcomes) =>
+        Arr.match(
+          outcomes.filter((outcome) => !outcome.ok),
+          {
+            onEmpty: () => Effect.succeed(outcomes),
+            onNonEmpty: ([{ status, issues }]) =>
+              Effect.fail(new TransactionNotAccepted({ status, issues })),
+          }
+        )
+      )
+    )
+    .catch((caught: unknown) => Promise.reject(unwrapFiberFailure(caught)))
+
+/**
+ * A write of lifting resources that lands whole or not at all: one
+ * `transaction` `Bundle` ({@link persistTransactionOrFail}) of what
+ * `resourcesToWrite` resolves to for the change `mutate` is given.
+ *
+ * @param session - The launch it writes through
+ * @param writeName - What it writes, the last segment of its mutation key
+ * @param resourcesToWrite - What a change writes, worked out when the write
+ *   starts — after reading the record afresh, say; when it rejects, nothing
+ *   is written and the write fails with what it rejected with
+ *
+ * @remarks
+ * The write is pending from the moment `resourcesToWrite` is asked, and the
+ * record is read again once it settles, as after {@link useStrengthWrite}'s.
+ */
+const useStrengthTransactionWrite = <Change>(
+  session: StrengthSession,
+  writeName: string,
+  resourcesToWrite: (change: Change) => Promise<readonly FhirResourceWithId[]>
+): StrengthWrite<Change> =>
   useStrengthWriteThrough({
     session,
     writeName,
-    persist: (resources) =>
-      session
-        .runAuthed(
-          Effect.flatMap(persistTransactionBundle(resources), (outcomes) =>
-            Arr.match(
-              outcomes.filter((outcome) => !outcome.ok),
-              {
-                onEmpty: () => Effect.succeed(outcomes),
-                onNonEmpty: ([{ status, issues }]) =>
-                  Effect.fail(new TransactionNotAccepted({ status, issues })),
-              }
-            )
-          )
-        )
-        // The runtime rejects with a `FiberFailure` around the failure: hand the
-        // screen the `TransactionNotAccepted` itself, which it asks what happened.
-        .catch((caught: unknown) => Promise.reject(unwrapFiberFailure(caught))),
+    write: (change: Change) =>
+      resourcesToWrite(change).then((resources) => persistTransactionOrFail(session, resources)),
     onWritten: () => undefined,
   })
 

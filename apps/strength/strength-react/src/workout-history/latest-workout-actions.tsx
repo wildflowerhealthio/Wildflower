@@ -17,6 +17,7 @@ import styles from './latest-workout-actions.module.css'
 const LatestWorkoutActions = ({
   submittedWorkout,
   removal,
+  startRemoval,
   startCorrection,
   removeWorkout,
   pending,
@@ -54,6 +55,7 @@ const LatestWorkoutActions = ({
                 className={cn('button-3 outline', styles['latest-workout-actions__button'])}
                 disabled={pending}
                 onClick={() => {
+                  startRemoval()
                   setConfirmingRemoval(true)
                 }}
               >
@@ -67,7 +69,7 @@ const LatestWorkoutActions = ({
                 pending={pending}
                 onConfirm={() => {
                   setConfirmingRemoval(false)
-                  removeWorkout(removed)
+                  removeWorkout()
                 }}
                 onCancel={() => {
                   setConfirmingRemoval(false)

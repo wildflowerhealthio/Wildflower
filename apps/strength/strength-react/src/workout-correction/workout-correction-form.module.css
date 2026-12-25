@@ -14,6 +14,7 @@
 .workout-correction-form__heading,
 .workout-correction-form__decisions-heading,
 .workout-correction-form__sets-fixed,
+.workout-correction-form__changed-elsewhere,
 .workout-correction-form__guidance {
   margin: 0;
 }

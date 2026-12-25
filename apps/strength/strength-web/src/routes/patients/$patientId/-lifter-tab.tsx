@@ -4,10 +4,11 @@ import { LoadingLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-reac
 import { Match, Option } from 'effect'
 import { type JSX, useMemo } from 'react'
 
-import { readTrainingRecord, type TrainingRecord } from '@wildflowerhealthio/strength-record'
+import type { TrainingRecord } from '@wildflowerhealthio/strength-record'
+import { trainingRecordQueryOf } from '../../../record/record-queries.ts'
 import { TrainingRecordNotices } from '../../../record/training-record-notices.tsx'
 import { useStrengthContext } from '../../../router-context.ts'
-import { strengthKeyOf, type StrengthSession } from '../../../session/strength-session.ts'
+import type { StrengthSession } from '../../../session/strength-session.ts'
 
 /** What a lifter's tab is drawn over: what it writes through, and what it shows. */
 interface LifterRecord {
@@ -39,10 +40,7 @@ const useLifterRecord = (): LifterRecordRead => {
     select: (params) => params.patientId,
   })
   const session = useMemo((): StrengthSession => ({ patientId, runAuthed }), [patientId, runAuthed])
-  const trainingRecord = useQuery({
-    queryKey: [...strengthKeyOf(patientId), 'training'],
-    queryFn: () => runAuthed(readTrainingRecord(patientId)),
-  })
+  const trainingRecord = useQuery(trainingRecordQueryOf(runAuthed, patientId))
 
   if (trainingRecord.isError) {
     return {

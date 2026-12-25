@@ -1,8 +1,7 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import {
-  ExerciseRequest,
-  ExerciseSetObservation,
+  type ExerciseRequest,
   PlannedWorkout,
   SubmittedWorkout,
 } from '@wildflowerhealthio/strength-core'
@@ -15,6 +14,12 @@ import { PlannedWorkoutExercise } from '../planned-workout/planned-workout-exerc
 import { ExerciseRequestProgressList } from '../submitted-workout/exercise-request-progress-list.tsx'
 import { unchangeableReasonOf } from '../workout-history/unchangeable-reason.ts'
 import { workoutTitleOf } from '../workout-title.ts'
+import {
+  correctionEntryAfterRead,
+  correctionEntryOpenedOn,
+  sameSetReps,
+  setRepsAt,
+} from './correction-entry.ts'
 import styles from './workout-correction-form.module.css'
 
 interface WorkoutCorrectionFormProps {
@@ -28,12 +33,21 @@ interface WorkoutCorrectionFormProps {
   readonly correct: (
     setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
   ) => Either.Either<SubmittedWorkout.Corrected, unknown>
-  /** Called on "Save" with the correction shown. */
-  readonly saveCorrection: (corrected: SubmittedWorkout.Corrected) => void
+  /**
+   * Called on "Save" with the reps entered, by exercise id, as `correct`
+   * takes them: the caller makes the correction again from the record as it
+   * then reads, rather than writing the one shown.
+   */
+  readonly saveCorrection: (setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId) => void
   /** Called on "Cancel": the workout stays as recorded. */
   readonly cancelCorrection: () => void
-  /** The correction is being written: every control is disabled until it settles. */
+  /**
+   * The record is being read or the correction written: every control is
+   * disabled until it settles.
+   */
   readonly pending?: boolean
+  /** The correction is being saved: "Save" says so. */
+  readonly saving?: boolean
   /**
    * The sets entered are fixed: a write of them got no answer, so they may
    * already be saved and its retry writes them again. The set buttons are
@@ -54,19 +68,6 @@ const refusalAsReadOf = (submittedWorkout: SubmittedWorkout.Type, refusal: unkno
   refusal instanceof SubmittedWorkout.ExerciseChangedSinceSubmitted
     ? new Error(unchangeableReasonOf(submittedWorkout, refusal))
     : refusal
-
-/** The reps recorded for each set of an exercise, then a set not done for each one asked for past them. */
-const recordedSetRepsOf = (submittedWorkoutExercise: SubmittedWorkout.Exercise): EnteredSetReps => {
-  const recorded = submittedWorkoutExercise.exerciseSetObservations.map((exerciseSetObservation) =>
-    Option.some(ExerciseSetObservation.repsOf(exerciseSetObservation))
-  )
-  // `Arr.replicate` never makes fewer than one, and there may be none past those recorded.
-  const setsNotRecorded = Math.max(
-    ExerciseRequest.setsOf(submittedWorkoutExercise.exerciseRequest) - recorded.length,
-    0
-  )
-  return [...recorded, ...Array.from({ length: setsNotRecorded }, () => Option.none<number>())]
-}
 
 /** The reps entered at each exercise as `SubmittedWorkout.correct` takes them: a set not done is left out, and an exercise with none is absent. */
 const setRepsByExerciseIdOf = (
@@ -89,34 +90,35 @@ const WorkoutCorrectionForm = ({
   saveCorrection,
   cancelCorrection,
   pending = false,
+  saving = false,
   setsFixed = false,
   error,
 }: WorkoutCorrectionFormProps): JSX.Element => {
   const headingId = useId()
   const decisionsHeadingId = useId()
-  const [enteredSetRepsByExerciseId, setEnteredSetRepsByExerciseId] = useState(
-    (): EffectRecord.ReadonlyRecord<string, EnteredSetReps> =>
-      Object.fromEntries(
-        submittedWorkout.submittedWorkoutExercises.map((submittedWorkoutExercise) => [
-          SubmittedWorkout.exerciseIdOf(submittedWorkoutExercise),
-          recordedSetRepsOf(submittedWorkoutExercise),
-        ])
-      )
+  const [correctionEntryAsHeld, setCorrectionEntry] = useState(() =>
+    correctionEntryOpenedOn(submittedWorkout)
   )
+  // A later read of the workout may hold other sets than the entry was seeded
+  // from. Taken in during render, as the read arrives, rather than in an
+  // effect, so no frame shows sets the record no longer holds.
+  const correctionEntry = correctionEntryAfterRead(correctionEntryAsHeld, submittedWorkout)
+  if (correctionEntry !== correctionEntryAsHeld) setCorrectionEntry(correctionEntry)
+  const { enteredSetRepsByExerciseId } = correctionEntry
   /** The one set whose reps choices are open, if any: opening another's closes them. */
   const [openSetChoices, setOpenSetChoices] = useState<
     Option.Option<{ readonly exerciseId: string; readonly setIndex: number }>
   >(Option.none())
 
   const enteredSetRepsAt = (exerciseId: string): EnteredSetReps =>
-    Option.getOrElse(EffectRecord.get(enteredSetRepsByExerciseId, exerciseId), () => [])
+    setRepsAt(enteredSetRepsByExerciseId, exerciseId)
   const setRepsByExerciseId = setRepsByExerciseIdOf(enteredSetRepsByExerciseId)
   const anySetEntered = !EffectRecord.isEmptyReadonlyRecord(setRepsByExerciseId)
-  const repsAreAsRecorded = submittedWorkout.submittedWorkoutExercises.every(
-    (submittedWorkoutExercise) =>
-      Arr.getEquivalence(Option.getEquivalence<number>((left, right) => left === right))(
-        enteredSetRepsAt(SubmittedWorkout.exerciseIdOf(submittedWorkoutExercise)),
-        recordedSetRepsOf(submittedWorkoutExercise)
+  const repsAreAsRecorded = Object.keys(correctionEntry.recordedSetRepsByExerciseId).every(
+    (exerciseId) =>
+      sameSetReps(
+        enteredSetRepsAt(exerciseId),
+        setRepsAt(correctionEntry.recordedSetRepsByExerciseId, exerciseId)
       )
   )
   const corrected = correct(setRepsByExerciseId)
@@ -131,7 +133,7 @@ const WorkoutCorrectionForm = ({
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    Either.map(corrected, saveCorrection)
+    if (Either.isRight(corrected)) saveCorrection(setRepsByExerciseId)
   }
 
   return (
@@ -175,17 +177,14 @@ const WorkoutCorrectionForm = ({
                   )
                 }}
                 onEnterSetReps={({ setIndex, setReps }) => {
-                  setEnteredSetRepsByExerciseId((entered) =>
-                    EffectRecord.set(
-                      entered,
+                  setCorrectionEntry({
+                    ...correctionEntry,
+                    enteredSetRepsByExerciseId: EffectRecord.set(
+                      enteredSetRepsByExerciseId,
                       exerciseId,
-                      Arr.replace(
-                        Option.getOrElse(EffectRecord.get(entered, exerciseId), () => []),
-                        setIndex,
-                        setReps
-                      )
-                    )
-                  )
+                      Arr.replace(enteredSetRepsAt(exerciseId), setIndex, setReps)
+                    ),
+                  })
                 }}
               />
             )
@@ -220,6 +219,12 @@ const WorkoutCorrectionForm = ({
         )}
       </section>
       <ErrorBanner error={error} />
+      {correctionEntry.recordedChangedElsewhere ? (
+        <p className={cn('text-body-2', styles['workout-correction-form__changed-elsewhere'])}>
+          This workout’s sets were changed somewhere else after you opened it. The lifts you had not
+          changed now show the sets recorded. Check every lift before you save.
+        </p>
+      ) : null}
       {anySetEntered ? null : (
         <p className={cn('text-body-4', styles['workout-correction-form__guidance'])}>
           A workout needs at least one set. To take this workout off your record, cancel and remove
@@ -242,7 +247,7 @@ const WorkoutCorrectionForm = ({
             (repsAreAsRecorded && !setsFixed)
           }
         >
-          {pending ? 'Saving…' : 'Save'}
+          {saving ? 'Saving…' : 'Save'}
         </button>
         <button
           type="button"

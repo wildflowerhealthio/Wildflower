@@ -7,10 +7,10 @@ import {
 } from '@wildflowerhealthio/smart-app-react'
 import type { JSX } from 'react'
 
-import { readWorkoutHistory, type WorkoutHistory } from '@wildflowerhealthio/strength-record'
+import type { WorkoutHistory } from '@wildflowerhealthio/strength-record'
+import { workoutHistoryQueryOf } from '../record/record-queries.ts'
 import { UnreadableNotice } from '../record/unreadable-notice.tsx'
 import { useStrengthContext } from '../router-context.ts'
-import { strengthKeyOf } from '../session/strength-session.ts'
 
 /** What the workouts list shows: whose workouts it names, and their read. */
 interface WorkoutHistoryRead {
@@ -27,10 +27,7 @@ interface WorkoutHistoryRead {
 const useWorkoutHistory = (patientChoice: PatientChoice): WorkoutHistoryRead => {
   const { runAuthed } = useStrengthContext()
   const patientScope = patientScopeOf(patientChoice)
-  const workoutHistory = useQuery({
-    queryKey: [...strengthKeyOf(patientScope), 'history'],
-    queryFn: () => runAuthed(readWorkoutHistory(patientScope)),
-  })
+  const workoutHistory = useQuery(workoutHistoryQueryOf(runAuthed, patientScope))
   return {
     subject:
       patientChoice.kind === 'patient' ? 'your workout history' : "every patient's workout history",

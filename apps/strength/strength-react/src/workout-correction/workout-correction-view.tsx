@@ -13,7 +13,7 @@ type WorkoutCorrectionViewProps = WorkoutCorrectionFormProps
  * recorded, with the set buttons and reps choices Today enters them with; what
  * each exercise's decision becomes with the reps as entered ("was Increase"
  * beside one that changes); and "Save", which hands `saveCorrection`
- * what `correct` made of them.
+ * the reps entered.
  *
  * @remarks
  * Every value comes from `strength-core`: the exercises, loads and "failure N
@@ -25,7 +25,11 @@ type WorkoutCorrectionViewProps = WorkoutCorrectionFormProps
  *
  * What is entered resets when another workout is corrected (the form is keyed
  * by the workout's `Procedure` id), and stays when the same workout is handed
- * again as a later read found it. A refusal from `correct` that the workout
+ * again as a later read found it. When that read holds other sets than the
+ * form opened on, and they are not the ones entered, they were changed
+ * elsewhere: a line above the actions says so, each exercise the lifter has
+ * not touched shows the sets now recorded, and one they have keeps what they
+ * entered (`correction-entry.ts`). A refusal from `correct` that the workout
  * can no longer be changed is said in the history's words, with nothing to
  * save.
  */
