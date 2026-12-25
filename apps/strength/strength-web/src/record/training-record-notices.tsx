@@ -1,9 +1,9 @@
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { PartialBanner } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import type { TrainingRecord } from '@wildflowerhealthio/strength-record'
-import { countOf } from './count-of.ts'
 import { UnreadableNotice } from './unreadable-notice.tsx'
 
 /**
@@ -26,7 +26,7 @@ const TrainingRecordNotices = ({
     )}
     {trainingRecord.otherActiveExerciseRequestCount > 0 && (
       <PartialBanner>
-        {countOf(
+        {formatCount(
           trainingRecord.otherActiveExerciseRequestCount,
           'active exercise request follows',
           'active exercise requests follow'

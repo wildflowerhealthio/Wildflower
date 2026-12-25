@@ -1,3 +1,4 @@
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { ConfirmDialog } from '@wildflowerhealthio/react-tundraish'
 import {
   ExerciseConcept,
@@ -8,9 +9,6 @@ import type { JSX } from 'react'
 
 import { formatLoad } from '../load-format.ts'
 import { workoutDayTitleOf, workoutTitleOf } from '../workout-title.ts'
-
-/** `"1 set"`, `"15 sets"`. */
-const setCountOf = (count: number): string => (count === 1 ? '1 set' : `${count} sets`)
 
 /**
  * Asks before the latest workout is removed, saying what comes off the
@@ -48,7 +46,7 @@ const RemoveWorkoutConfirmDialog = ({
       onCancel={onCancel}
     >
       {workoutTitleOf(submittedWorkout.workoutProcedure)} and its{' '}
-      {setCountOf(removed.withdrawnObservations.length)} come off your record.{' '}
+      {formatCount(removed.withdrawnObservations.length, 'set')} come off your record.{' '}
       {loadsGoingBack.length === 0
         ? 'No load changes'
         : new Intl.ListFormat('en-US', { type: 'conjunction' }).format(loadsGoingBack)}

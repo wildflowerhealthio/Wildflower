@@ -3,9 +3,9 @@ import {
   groupByStatus,
   type StatusGroup,
 } from '@wildflowerhealthio/fhir-r4/clients'
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import type { JSX } from 'react'
 
-import { countOf } from './count-of.ts'
 import styles from './load-results.module.css'
 
 /** Heading when every resource wrote. */
@@ -49,7 +49,7 @@ const StatusSection = ({
 }): JSX.Element => (
   <details className={styles['load-results__section']} open={!group.ok} data-status-ok={group.ok}>
     <summary className={styles['load-results__summary']}>
-      {group.status} · {countOf(group.outcomes.length, 'resource')}
+      {group.status} · {formatCount(group.outcomes.length, 'resource')}
     </summary>
     <ul className={styles['load-results__rows']}>
       {group.outcomes.map((outcome) => (
@@ -80,7 +80,7 @@ const LoadResults = ({ outcomes, onDone }: LoadResultsProps): JSX.Element => {
         {written === outcomes.length ? COMPLETE_HEADING : PARTIAL_HEADING}
       </h2>
       <p role="status">
-        Wrote {written} of {countOf(outcomes.length, 'resource')}.
+        Wrote {written} of {formatCount(outcomes.length, 'resource')}.
       </p>
       <div className={styles['load-results__groups']}>
         {groupByStatus(outcomes).map((group) => (

@@ -1,9 +1,8 @@
-import { sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
+import { formatCount, sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
 import { PartialBanner } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
 import type { UnreadableCounts } from '@wildflowerhealthio/strength-record'
-import { countOf } from './count-of.ts'
 
 /** How each lifting type is named in the notice, singular and plural, in the order it is listed. */
 const NOUNS: readonly {
@@ -29,7 +28,7 @@ const UnreadableNotice = ({
   readonly unreadable: UnreadableCounts
 }): JSX.Element | null => {
   const parts = NOUNS.flatMap(({ type, singular, plural }) =>
-    unreadable[type] === 0 ? [] : [countOf(unreadable[type], singular, plural)]
+    unreadable[type] === 0 ? [] : [formatCount(unreadable[type], singular, plural)]
   )
   if (parts.length === 0) return null
   const total = NOUNS.reduce((sum, { type }) => sum + unreadable[type], 0)

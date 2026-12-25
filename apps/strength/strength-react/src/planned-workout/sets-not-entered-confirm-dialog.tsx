@@ -1,3 +1,4 @@
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { ConfirmDialog } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
@@ -28,8 +29,7 @@ const SetsNotEnteredConfirmDialog = ({
     onConfirm={onConfirm}
     onCancel={onCancel}
   >
-    {setsNotEnteredCount === 1 ? '1 set' : `${setsNotEnteredCount} sets`} not entered. Finish the
-    workout anyway?
+    {formatCount(setsNotEnteredCount, 'set')} not entered. Finish the workout anyway?
   </ConfirmDialog>
 )
 
