@@ -279,6 +279,116 @@ describe('ExerciseRequest.changeTrainingPlanDefinition', () => {
     ).toEqual([['restart-deadlift', 105]])
   })
 
+  it('should keep each lift a training plan definition edited in place still asks the same work of', () => {
+    // Arrange — StrongLifts edited under its own id: retitled, the squat's
+    // rule changed, the bench press removed, the deadlift at 3×5 and a front
+    // squat added
+    const started = strongLiftsStarted()
+    const strongLiftsDays = TrainingPlanDefinition.daysOf(trainingPlanDefinition)
+    const dayA = Arr.headNonEmpty(strongLiftsDays)
+    const dayB = someOrFail(Arr.get(strongLiftsDays, 1))
+    const exerciseAt = (exerciseId: string): TrainingPlanDefinition.Exercise.Type =>
+      someOrFail(TrainingPlanDefinition.exerciseOf({ trainingPlanDefinition, exerciseId }))
+    const squatProgressionRule = TrainingPlanDefinition.Exercise.progressionRuleOf(
+      exerciseAt('squat')
+    )
+    const squatDeloadingSooner = made(
+      TrainingPlanDefinition.Exercise.make({
+        exerciseConcept: StrongLifts5x5.EXERCISES.squat,
+        sets: 5,
+        reps: 5,
+        progressionRule: made(
+          TrainingPlanDefinition.ProgressionRule.make({
+            unit: TrainingPlanDefinition.ProgressionRule.unitOf(squatProgressionRule),
+            increment: TrainingPlanDefinition.ProgressionRule.incrementOf(squatProgressionRule),
+            failuresBeforeDeload: 2,
+            deloadFraction:
+              TrainingPlanDefinition.ProgressionRule.deloadFractionOf(squatProgressionRule),
+            minimumLoad: TrainingPlanDefinition.ProgressionRule.minimumLoadOf(squatProgressionRule),
+            loadStep: TrainingPlanDefinition.ProgressionRule.loadStepOf(squatProgressionRule),
+          })
+        ),
+      })
+    )
+    const deadliftAtThreeSets = made(
+      TrainingPlanDefinition.Exercise.make({
+        exerciseConcept: StrongLifts5x5.EXERCISES.deadlift,
+        sets: 3,
+        reps: 5,
+        progressionRule: TrainingPlanDefinition.Exercise.progressionRuleOf(exerciseAt('deadlift')),
+      })
+    )
+    const frontSquat = made(
+      TrainingPlanDefinition.Exercise.make({
+        exerciseConcept: made(ExerciseConcept.make({ id: 'front-squat', name: 'Front Squat' })),
+        sets: 3,
+        reps: 5,
+        progressionRule: squatProgressionRule,
+      })
+    )
+    const edited = made(
+      TrainingPlanDefinition.make({
+        planDefinitionId: trainingPlanDefinition.id,
+        title: 'My 5×5',
+        trainingPlanDefinitionDays: [
+          made(
+            TrainingPlanDefinition.Day.make({
+              label: TrainingPlanDefinition.Day.labelOf(dayA),
+              trainingPlanDefinitionExercises: [squatDeloadingSooner, exerciseAt('barbell-row')],
+            })
+          ),
+          made(
+            TrainingPlanDefinition.Day.make({
+              label: TrainingPlanDefinition.Day.labelOf(dayB),
+              trainingPlanDefinitionExercises: [
+                squatDeloadingSooner,
+                exerciseAt('overhead-press'),
+                deadliftAtThreeSets,
+                frontSquat,
+              ],
+            })
+          ),
+        ],
+      })
+    )
+
+    // Act
+    const change = made(
+      ExerciseRequest.changeTrainingPlanDefinition({
+        exerciseRequests: started,
+        subject: SUBJECT,
+        trainingPlanDefinition: edited,
+        startingLoads: {
+          ...StrongLifts5x5.STARTING_LOADS,
+          'front-squat': made(Load.make({ value: 65, unit: '[lb_av]' })),
+        },
+        mintServiceRequestId: (exerciseId) => `edit-${exerciseId}`,
+        authoredOn: AUTHORED_ON,
+      })
+    )
+
+    // Assert — the squat, row and overhead press are kept, in neither list
+    expect(edited.url).toBe(trainingPlanDefinition.url)
+    expect(change.revokedExerciseRequests).toEqual(
+      started
+        .filter((exerciseRequest) =>
+          ['bench-press', 'deadlift'].includes(exerciseIdOf(exerciseRequest))
+        )
+        .map((exerciseRequest) => ({ ...exerciseRequest, status: 'revoked' }))
+    )
+    expect(
+      change.startedExerciseRequests.map((exerciseRequest) => [
+        exerciseRequest.id,
+        ExerciseRequest.trainingPlanDefinitionUrlOf(exerciseRequest),
+        Load.valueOf(ExerciseRequest.loadOf(exerciseRequest)),
+        ExerciseRequest.setsOf(exerciseRequest),
+      ])
+    ).toEqual([
+      ['edit-deadlift', trainingPlanDefinition.url, 95, 3],
+      ['edit-front-squat', trainingPlanDefinition.url, 65, 3],
+    ])
+  })
+
   it('should keep one ExerciseRequest of a lift that has two alike, and revoke the other', () => {
     // Arrange — the squat requested twice at one load
     const started = strongLiftsStarted()

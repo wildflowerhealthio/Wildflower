@@ -399,6 +399,62 @@ describe('nextDay', () => {
     )
   })
 
+  it('should follow the latest workout’s day into the training plan definition edited in place, whatever days were added or removed', () => {
+    fc.assert(
+      fc.property(
+        trainingPlanDefinitionArb,
+        fc.nat(),
+        instantArb,
+        (trainingPlanDefinition, seed, start) => {
+          // Arrange — a workout of one day; then, under the same id, a day
+          // added after it and the day that followed it removed
+          const trainingPlanDefinitionDays = TrainingPlanDefinition.daysOf(trainingPlanDefinition)
+          const performedIndex = seed % trainingPlanDefinitionDays.length
+          const performedDay = someOrFail(Arr.get(trainingPlanDefinitionDays, performedIndex))
+          const addedDay = made(
+            TrainingPlanDefinition.Day.make({
+              // Longer than every label, so none has it.
+              label: `${trainingPlanDefinitionDays.map(TrainingPlanDefinition.Day.labelOf).join('')}+`,
+              trainingPlanDefinitionExercises: TrainingPlanDefinition.Day.exercisesOf(performedDay),
+            })
+          )
+          const followingIndex = (performedIndex + 1) % trainingPlanDefinitionDays.length
+          const edited = made(
+            TrainingPlanDefinition.make({
+              planDefinitionId: trainingPlanDefinition.id,
+              title: trainingPlanDefinition.title,
+              trainingPlanDefinitionDays: trainingPlanDefinitionDays.flatMap(
+                (trainingPlanDefinitionDay, index) => {
+                  if (index === performedIndex) return [trainingPlanDefinitionDay, addedDay]
+                  if (index === followingIndex) return []
+                  return [trainingPlanDefinitionDay]
+                }
+              ),
+            })
+          )
+
+          // Act
+          const next = TrainingPlanDefinition.nextDay({
+            trainingPlanDefinition: edited,
+            latestCompletedWorkoutProcedure: Option.some(
+              completedIn({
+                trainingPlanDefinition,
+                trainingPlanDefinitionDay: performedDay,
+                start,
+              })
+            ),
+          })
+
+          // Assert
+          expect(TrainingPlanDefinition.Day.labelOf(next)).toBe(
+            TrainingPlanDefinition.Day.labelOf(addedDay)
+          )
+        }
+      ),
+      { numRuns: RUNS }
+    )
+  })
+
   it('should start over at the first day when the latest workout performed a day not in the training plan definition', () => {
     fc.assert(
       fc.property(trainingPlanDefinitionArb, instantArb, (trainingPlanDefinition, start) => {
