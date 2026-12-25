@@ -5,9 +5,10 @@ import { notOneSessionMessage } from './not-one-session-message.ts'
 
 const pounds = (value: number): Session.LoadWithUnit => ({ value, unit: '[lb_av]' })
 
-/** Ruth, whose day has a squat and an exercise the program gives no name beyond its id. */
+/** Ruth, whose day is a squat. */
 const RUTH: WorkoutDue.PlannedLifter = {
-  patient: { patientId: 'ruth', displayName: 'Ruth Ito', watchName: 'Ruth' },
+  patient: { patientId: 'ruth', displayName: 'Ruth Ito', watchNames: ['Ruth'] },
+  programTitle: 'StrongLifts 5×5',
   dayLabel: 'A',
   plannedExercises: [
     {
@@ -19,6 +20,11 @@ const RUTH: WorkoutDue.PlannedLifter = {
       exerciseRequestId: 'request-squat',
     },
   ],
+}
+
+const CHLOE: WorkoutDue.PlannedLifter = {
+  ...RUTH,
+  patient: { patientId: 'chloe', displayName: 'Chloe Ito', watchNames: ['Chloe'] },
 }
 
 describe('notOneSessionMessage', () => {
@@ -45,7 +51,7 @@ describe('notOneSessionMessage', () => {
         barUnit: 'kg',
         loads: [{ lifterName: 'Ruth', exerciseId: 'squat', load: pounds(60) }],
       },
-      "The watch takes one unit for the bar, and these loads are not all in kilograms: Ruth's Squat (60 lb). Untick one lifter to send the other's workout alone, or change the unit of the weights in Strength.",
+      "The watch takes one unit for the bar, and these loads are not all in kilograms: Ruth's Squat (60 lb). Untick one lifter to send the other's workout alone. Or change the unit of the weights in Strength.",
     ],
     [
       'a load not in halves',
@@ -65,9 +71,32 @@ describe('notOneSessionMessage', () => {
       { kind: 'BarWeightNotSendable', barWeight: pounds(44.25) },
       "The watch can't take a bar of 44.25 lb.",
     ],
-  ])('should say %s in plain words', (_, notOneSession, message) => {
-    expect(notOneSessionMessage(notOneSession, [RUTH])).toBe(message)
+  ])('should say %s in plain words, of two lifters', (_, notOneSession, message) => {
+    expect(notOneSessionMessage(notOneSession, [RUTH, CHLOE])).toBe(message)
   })
+
+  // Nobody to untick: the advice to send one lifter alone is for two.
+  it.each<[string, Session.NotOneSession, string]>([
+    [
+      'more exercises than the watch holds',
+      { kind: 'NoExerciseOrTooMany', exerciseIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] },
+      'This workout has 7 exercises, and the watch holds 6. Take some out of the day in Strength, then open this page again.',
+    ],
+    [
+      'loads in two units',
+      {
+        kind: 'MixedUnits',
+        barUnit: 'kg',
+        loads: [{ lifterName: 'Ruth', exerciseId: 'squat', load: pounds(60) }],
+      },
+      "The watch takes one unit for the bar, and these loads are not all in kilograms: Ruth's Squat (60 lb). Change the unit of the weights in Strength.",
+    ],
+  ])(
+    'should say %s of a lifter alone without telling them to untick one',
+    (_, notOneSession, message) => {
+      expect(notOneSessionMessage(notOneSession, [RUTH])).toBe(message)
+    }
+  )
 
   it('should name an exercise no lifter has by its id', () => {
     expect(

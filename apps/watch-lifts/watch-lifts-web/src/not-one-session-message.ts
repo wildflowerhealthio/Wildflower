@@ -26,6 +26,10 @@ const loadsTextOf = (
     )
     .join(', ')
 
+/** What to do when two lifters' workouts do not go together; nothing for a lifter alone. */
+const sendOneAloneAdvice = (lifters: ReadonlyArray<WorkoutDue.PlannedLifter>): string =>
+  lifters.length > 1 ? " Untick one lifter to send the other's workout alone." : ''
+
 /**
  * Why `lifters`' workouts are not one session the watch takes
  * (`Session.make`'s refusal), in the user's terms, with what to do about it.
@@ -43,15 +47,18 @@ const notOneSessionMessage = (
     Match.when({ kind: 'NoExerciseOrTooMany' }, ({ exerciseIds }) =>
       exerciseIds.length === 0
         ? 'The day due has no exercises, so there is nothing to send. Check the program in Strength.'
-        : `Together these workouts have ${exerciseIds.length} exercises, and the watch holds ` +
-          `${Session.MAX_EXERCISES}. Untick one lifter to send the other's workout alone.`
+        : `${lifters.length > 1 ? 'Together these workouts have' : 'This workout has'} ` +
+          `${exerciseIds.length} exercises, and the watch holds ${Session.MAX_EXERCISES}.` +
+          (lifters.length > 1
+            ? sendOneAloneAdvice(lifters)
+            : ' Take some out of the day in Strength, then open this page again.')
     ),
     Match.when(
       { kind: 'MixedUnits' },
       ({ barUnit, loads }) =>
         `The watch takes one unit for the bar, and these loads are not all in ` +
-        `${UNIT_NAME[barUnit]}: ${loadsTextOf(loads, lifters)}. Untick one lifter to send the ` +
-        `other's workout alone, or change the unit of the weights in Strength.`
+        `${UNIT_NAME[barUnit]}: ${loadsTextOf(loads, lifters)}.${sendOneAloneAdvice(lifters)} ` +
+        `${lifters.length > 1 ? 'Or change' : 'Change'} the unit of the weights in Strength.`
     ),
     Match.when(
       { kind: 'LoadNotInHalves' },

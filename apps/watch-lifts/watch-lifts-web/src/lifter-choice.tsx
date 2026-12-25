@@ -1,15 +1,17 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueries } from '@tanstack/react-query'
 import {
+  fetchPatient,
   fetchPatientPage,
   type PatientPageCursor,
+  type PatientResource,
   useRunSmart,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { HumanName } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
-import { pagedQueryStatusOf } from '@wildflowerhealthio/react-kitchen-sink'
+import { cn, pagedQueryStatusOf } from '@wildflowerhealthio/react-kitchen-sink'
 import { LoadingLine, LoadingMoreLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
 import { Session, type WorkoutDue } from '@wildflowerhealthio/watch-lifts-core-js'
-import { DateTime, Match, Option, pipe } from 'effect'
+import { Array as Arr, DateTime, Match, Option, pipe } from 'effect'
 import { useState, type JSX } from 'react'
 
 import type { ChosenLiftersStore } from './chosen-lifters-store.ts'
@@ -18,36 +20,74 @@ import styles from './lifter-choice.module.css'
 
 const FIRST_PATIENT_PAGE: PatientPageCursor = { first: null }
 
-/**
- * A person the server lists, as someone who may lift: `None` for one without
- * an `id`, who has nothing to be chosen by. One without a name is listed by
- * id. The watch has room for about `Session.LIFTER_NAME_BYTES` letters, so it
- * shows the first given name of the name the page lists them by, when that
- * name has one.
- */
-const patientOf = ({
-  id,
-  name,
-}: {
-  readonly id: string | null
-  readonly name: ReadonlyArray<HumanName.Displayable>
-}): Option.Option<WorkoutDue.Patient> =>
+/** What a patient without a renderable name is listed as, as `smart-app-react`'s patient picker lists one. */
+const UNNAMED_PATIENT = 'No name on record'
+
+/** What the watch calls a lifter whose record has no name. */
+const UNNAMED_LIFTER = 'Lifter'
+
+/** A person the server holds, as the list shows them and as someone who may lift. */
+interface ListedPatient {
+  readonly patient: WorkoutDue.Patient
+  /** `born YYYY-MM-DD`, or `null` when the record carries no birth date. */
+  readonly birthLine: string | null
+}
+
+/** `text` trimmed, or `None` when nothing is left. */
+const nonBlank = (text: string | null | undefined): Option.Option<string> =>
   pipe(
-    Option.fromNullable(id),
-    Option.map((patientId) => {
-      const displayName = HumanName.displayName(name) ?? patientId
-      return {
-        patientId,
-        displayName,
-        watchName: pipe(
-          HumanName.currentName(name, DateTime.unsafeNow()),
-          Option.flatMapNullable((current) => current.given?.[0]),
-          Option.map((given) => given.trim()),
-          Option.filter((given) => given !== ''),
-          Option.getOrElse(() => displayName)
-        ),
-      }
+    Option.fromNullable(text),
+    Option.map((present) => present.trim()),
+    Option.filter((trimmed) => trimmed !== '')
+  )
+
+/**
+ * The names the watch may show a person under, best first
+ * (`WorkoutDue.Patient.watchNames`). The watch has room for about
+ * `Session.LIFTER_NAME_BYTES` letters, so the first given name of the name
+ * the page lists them by comes first, then the given initial with the family
+ * name, then the whole name.
+ */
+const watchNamesOf = (names: PatientResource['name']): WorkoutDue.Patient['watchNames'] =>
+  pipe(
+    Option.fromNullable(HumanName.displayName(names)),
+    Option.match({
+      onNone: () => Arr.of(UNNAMED_LIFTER),
+      onSome: (displayName) => {
+        const current = HumanName.currentName(names, DateTime.unsafeNow())
+        const given = Option.flatMap(current, (name) => nonBlank(name.given?.[0]))
+        const family = Option.flatMap(current, (name) => nonBlank(name.family))
+        return Arr.appendAll(
+          Arr.getSomes([
+            given,
+            Option.zipWith(given, family, (g, f) => `${Arr.fromIterable(g)[0] ?? ''} ${f}`),
+          ]),
+          Arr.of(displayName)
+        )
+      },
     })
+  )
+
+/**
+ * A person the server holds, as someone who may lift: `None` for one without
+ * an `id`, who has nothing to be chosen by. Listed as the patient picker
+ * lists one: by name, or as having none on record, with the birth date.
+ */
+const listedPatientOf = (patient: PatientResource): Option.Option<ListedPatient> =>
+  pipe(
+    Option.fromNullable(patient.id),
+    Option.map((patientId) => ({
+      patient: {
+        patientId,
+        displayName: HumanName.displayName(patient.name) ?? UNNAMED_PATIENT,
+        watchNames: watchNamesOf(patient.name),
+      },
+      birthLine: pipe(
+        Option.fromNullable(patient.birthDate),
+        Option.map((birthDate) => `born ${birthDate}`),
+        Option.getOrNull
+      ),
+    }))
   )
 
 /** Props for {@link LifterChoice}. */
@@ -67,10 +107,15 @@ interface LifterChoiceProps {
  * @remarks
  * The lifters are chosen here, not by the server's consent step: the grant is
  * `system/`-scoped and carries no patient, and one sign-in reads both
- * lifters' records. The choice starts from the one last made on this device
- * (`chosenLifters`), as far as this server lists those patients, and each
- * change is kept. Once two are chosen the others cannot be: one bar, two
+ * lifters' records. Once two are chosen the others cannot be: one bar, two
  * lifters (`Session.MAX_LIFTERS`).
+ *
+ * The choice starts from the one last made on this device (`chosenLifters`),
+ * and each change is kept. A remembered lifter the pages read so far do not
+ * list is read by id, and has a row above the list. One this server does not
+ * have is said to be missing, and is forgotten at the next change; until the
+ * remembered lifters are all read or found missing, no session is shown, so
+ * none is headed by one lifter of two without a word.
  */
 const LifterChoice = ({
   returnTarget,
@@ -89,18 +134,54 @@ const LifterChoice = ({
   const [chosenPatientIds, setChosenPatientIds] = useState(() => chosenLifters.recall())
 
   const listedPatients = (patientPages.data?.pages ?? []).flatMap((page) =>
-    page.items.flatMap((patient) => Option.toArray(patientOf(patient)))
+    page.items.flatMap((patient) => Option.toArray(listedPatientOf(patient)))
   )
+  const isListed = (patientId: string): boolean =>
+    listedPatients.some(({ patient }) => patient.patientId === patientId)
+  const chosenIdsNotListed = patientPages.isPending
+    ? []
+    : chosenPatientIds.filter((patientId) => !isListed(patientId))
+  const readsById = useQueries({
+    queries: chosenIdsNotListed.map((patientId) => ({
+      queryKey: ['watch-lifts', 'patient', patientId],
+      queryFn: () => runSmart(fetchPatient(patientId)),
+    })),
+  })
+  const chosenNotListed = chosenIdsNotListed.map((patientId, index) => ({
+    patientId,
+    read: readsById[index],
+    found: pipe(
+      Option.fromNullable(readsById[index]?.data),
+      Option.flatten,
+      Option.flatMap(listedPatientOf)
+    ),
+  }))
+  const chosenPatientsNotListed = chosenNotListed.flatMap(({ found }) => Option.toArray(found))
+  const isStillBeingRead = chosenNotListed.some(({ read }) => read?.isPending)
+  const missingCount = chosenNotListed.filter(
+    ({ read, found }) => read?.isSuccess && Option.isNone(found)
+  ).length
+
+  const everyPatient = [...chosenPatientsNotListed, ...listedPatients]
   const chosenPatients = chosenPatientIds.flatMap((chosenPatientId) =>
-    listedPatients.filter(({ patientId }) => patientId === chosenPatientId)
+    everyPatient.filter(({ patient }) => patient.patientId === chosenPatientId)
   )
-  const everyPlaceIsTaken = chosenPatients.length >= Session.MAX_LIFTERS
+  /** The choice as a change starts from it: without the lifters this server was found not to have. */
+  const chosenIdsKept = chosenPatientIds.filter(
+    (patientId) =>
+      !chosenNotListed.some(
+        (notListed) =>
+          notListed.patientId === patientId &&
+          notListed.read?.isSuccess &&
+          Option.isNone(notListed.found)
+      )
+  )
+  const everyPlaceIsTaken = chosenIdsKept.length >= Session.MAX_LIFTERS
 
   const choose = (patientIds: readonly string[]): void => {
     setChosenPatientIds(patientIds)
     chosenLifters.remember(patientIds)
   }
-  const chosenPatientIdsListed = chosenPatients.map(({ patientId }) => patientId)
 
   const morePatientsButton = (
     <button
@@ -118,9 +199,9 @@ const LifterChoice = ({
       <fieldset className={styles['lifter-choice__patients']}>
         <legend className="text-heading-2">Who is lifting?</legend>
         <p className="text-body-3">Choose one or two people.</p>
-        {listedPatients.length === 0 && <p className="text-body-3">No patients on this server.</p>}
-        {listedPatients.map(({ patientId, displayName }) => {
-          const isChosen = chosenPatientIdsListed.includes(patientId)
+        {everyPatient.length === 0 && <p className="text-body-3">No patients on this server.</p>}
+        {everyPatient.map(({ patient: { patientId, displayName }, birthLine }) => {
+          const isChosen = chosenIdsKept.includes(patientId)
           return (
             <label key={patientId} className={styles['lifter-choice__patient']}>
               <input
@@ -130,18 +211,45 @@ const LifterChoice = ({
                 onChange={(event): void => {
                   choose(
                     event.target.checked
-                      ? [...chosenPatientIdsListed, patientId]
-                      : chosenPatientIdsListed.filter((chosen) => chosen !== patientId)
+                      ? [...chosenIdsKept, patientId]
+                      : chosenIdsKept.filter((chosen) => chosen !== patientId)
                   )
                 }}
               />
-              {displayName}
+              <span className={styles['lifter-choice__name']}>
+                {displayName}{' '}
+                {birthLine !== null && (
+                  <span className={cn(styles['lifter-choice__birth'], 'text-body-3')}>
+                    {birthLine}
+                  </span>
+                )}
+              </span>
             </label>
           )
         })}
         {footer}
       </fieldset>
-      <SessionToSend patients={chosenPatients} returnTarget={returnTarget} navigate={navigate} />
+      {chosenNotListed.map(({ patientId, read }) =>
+        read?.isError ? (
+          <ReadFailureLine key={patientId} subject="a lifter chosen last time" error={read.error} />
+        ) : null
+      )}
+      {missingCount > 0 && (
+        <p className="text-body-3" role="status">
+          {missingCount === 1
+            ? 'A lifter chosen last time was not found on this server, so they are left out.'
+            : 'The lifters chosen last time were not found on this server, so they are left out.'}
+        </p>
+      )}
+      {isStillBeingRead ? (
+        <LoadingLine subject="the lifters chosen last time" />
+      ) : (
+        <SessionToSend
+          patients={chosenPatients.map(({ patient }) => patient)}
+          returnTarget={returnTarget}
+          navigate={navigate}
+        />
+      )}
     </>
   )
 

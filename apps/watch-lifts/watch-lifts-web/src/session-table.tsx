@@ -15,7 +15,7 @@ const utf8LengthOf = (text: string): number => new TextEncoder().encode(text).le
  * on.
  *
  * @remarks
- * The bar is `WorkoutDue.COMMON_BAR_WEIGHT`'s for the session's unit, and the
+ * The bar is ``strength-core`'s `BarLoading.COMMON_BAR``'s for the session's unit, and the
  * page says so: Strength's plan holds the loads and no bar, so the lifter
  * must be able to see what was assumed.
  */

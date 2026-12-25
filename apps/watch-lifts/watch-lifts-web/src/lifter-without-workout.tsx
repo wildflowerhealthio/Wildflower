@@ -36,6 +36,17 @@ const LifterWithoutWorkout = ({
         </>
       ),
       // oxlint-disable-next-line react/no-unstable-nested-components
+      ProgramNotReadable: ({ patient }) => (
+        <>
+          <h2 className="text-heading-2">{patient.displayName}</h2>
+          <p className="text-body-3">
+            {patient.displayName} has weights on their record, but the program they belong to could
+            not be read from this server, so there is no workout to send. Check their program in{' '}
+            <a href={sectionUrl('strength')}>Strength</a>.
+          </p>
+        </>
+      ),
+      // oxlint-disable-next-line react/no-unstable-nested-components
       ExercisesNotRequestedOnce: ({ patient, dayLabel, exercises }) => (
         <>
           <h2 className="text-heading-2">

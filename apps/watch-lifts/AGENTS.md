@@ -26,7 +26,8 @@ built.
   `toJson`, `fromJson`, `toSavedJson` and `DEFAULT`) and `WorkoutDue` (what
   one lifter's Strength record says about the workout due, over
   `strength-core`'s `PlannedWorkout.make`; which lifters make a session
-  together; and that session, `toSession`, on the common bar for its unit).
+  together; and that session, `toSession`, on `strength-core`'s common bar
+  for its unit, each lifter under a name the watch shows unlike the other's).
   For the PebbleKit JS, also exported alone as `watch-lifts-core-js/pkjs`:
   `Session` (the session the watch shows, its caps, `make`, `makeOfRecords`,
   `decode` and the watch's `Session` message) and `PhoneSettings` (the

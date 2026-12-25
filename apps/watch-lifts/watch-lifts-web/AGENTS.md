@@ -35,8 +35,11 @@ differs is below.
 - `lifter-choice.tsx` — the server's patients (`fetchPatientPage`, a page at a
   time) as checkboxes, at most `Session.MAX_LIFTERS` chosen, starting from the
   choice last made on this device (`chosen-lifters-store.ts`, patient ids in
-  `localStorage`). `patientOf` gives each the name the page lists them by and
-  the name the watch shows, their first given name.
+  `localStorage`). A remembered lifter the pages read so far do not list is
+  read by id (`fetchPatient`) and has a row above the list. `listedPatientOf`
+  gives each the name and birth line the page lists them by, as
+  `smart-app-react`'s patient picker does, and the names the watch may show
+  them under.
 - `session-to-send.tsx` — reads each chosen lifter's training record
   (`strength-record`'s `readTrainingRecord`), makes the workout due
   (`WorkoutDue.make`) and, for each group `WorkoutDue.liftersOfEachSession`
@@ -80,8 +83,11 @@ shows the failure; a record with resources that did not decode shows a banner
 naming the lifter, since the day due may be wrong. Then, per lifter with no
 workout to send:
 
-- **No program** (no active request, or the program they instantiate is not
-  on the server): says so and links to Strength to start one.
+- **No program** (no active request): says so and links to Strength to start
+  one.
+- **A program that could not be read** (active requests, and the program
+  they instantiate is not among those the read could use): says the weights
+  are there and the program is not, and does not say to start one.
 - **An exercise of the day with no active request, or several**: names each
   ("Bench Press has no current weight", "Squat has 2 current weights") and
   links to Strength to start the program again.
@@ -91,21 +97,27 @@ Then each session that could be sent, headed by its lifters and the day:
 - **A session**: a table, one row per exercise and one column per lifter
   under the name the watch shows, each cell the load and sets × reps; and a
   line naming the bar the loads are on. A lifter's record holds no bar, so
-  the page uses `WorkoutDue.COMMON_BAR_WEIGHT` for the unit, 45 lb or 20 kg,
-  and says it assumed it.
+  the page uses `strength-core`'s `BarLoading.COMMON_BAR` for the unit, 45 lb
+  or 20 kg, and says it assumed it.
 - **A refusal** (`Session.make`'s `NotOneSession`), in a banner: loads not all
   in one unit, a load that is not a whole or half unit, more than six
   exercises together, sets, reps or a load past the watch's caps. Nothing is
-  rounded or converted to make a session fit.
+  rounded or converted to make a session fit. The advice to untick one
+  lifter is for two lifters only.
 
-Then, above the buttons, when two lifters are due different days, a line
-saying so. The buttons are the sessions that can be sent:
+Then, above the buttons, when two lifters are due different workouts, another
+program or another day of it, a line saying so. The buttons are the sessions
+that can be sent:
 
-- Every chosen lifter planned, on the same day: one **Send to watch**. One
-  list of exercises: the first lifter's in order, then any only the second
-  has.
+- Every chosen lifter planned, on the same day of the same program: one
+  **Send to watch**. One list of exercises: the first lifter's in order, then
+  any only the second has.
 - Otherwise one **Send (name)'s workout only** per planned lifter. Two lifters
-  due different days are never sent one lifter's day for both.
+  due different workouts are never sent one lifter's day for both.
+
+A remembered lifter this server does not have is said to be left out, above
+the session, and is forgotten at the next change of the choice. No session
+is shown while a remembered lifter is still being read.
 
 ## The Pebble configuration handoff
 
@@ -145,9 +157,19 @@ Every send and every save is a new session to the watch.
 - **A session's ids stay on the phone.** The hand-back carries Patient and
   `ExerciseRequest` ids to PebbleKit JS, for writing the finished workouts
   back; the watch's message has room for none and is sent none.
-- **The watch's name for a lifter is their first given name.** The watch
-  shows 11 bytes (`Session.LIFTER_NAME_BYTES`). Two lifters with the same
-  given name are sent under the names the page lists them by.
+- **The watch's name for a lifter is their first given name, unless two
+  would look alike there.** The watch shows 11 bytes
+  (`Session.LIFTER_NAME_BYTES`), so names are compared as cut to that
+  (`Session.isSameLifterNameOnWatch`). Two lifters alike by given name are
+  sent by initial and family name, then by whole name, then as the given name
+  cut short with "1" and "2" after it (`WorkoutDue.toSession`).
+- **The program is told by its title, not its url.** Strength stores each
+  lifter's program as their own `PlanDefinition`, so two lifters on one
+  program never share a url; "the same workout" is the same title and day
+  label.
+- **`patientNameOf` and `birthLineOf` are not exported by `smart-app-react`.**
+  `lifter-choice.tsx` restates the two lines they hold; import them when they
+  are.
 - **The patient list is read strictly**, through `fhir-r4`'s `Patient` schema
   (`fetchPatientPage`), as Strength's picker reads it: an entry it cannot
   decode is left out of the list.

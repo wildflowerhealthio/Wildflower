@@ -10,10 +10,10 @@ import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   ExerciseConcept,
   ExerciseRequest,
-  type Load,
+  Load,
   PlannedWorkout,
   StrongLifts5x5,
-  type TrainingPlanDefinition,
+  TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
 import { made } from '@wildflowerhealthio/strength-core/test-helpers'
 import { DateTime, Schema } from 'effect'
@@ -31,6 +31,8 @@ interface SeededLifter {
   readonly patientId: string
   readonly given: string
   readonly family: string
+  /** The birth date on it, when it has one. */
+  readonly birthDate?: string
 }
 
 const ADA: SeededLifter = { patientId: 'ada', given: 'Ada', family: 'Lovelace' }
@@ -40,6 +42,7 @@ const MARY: SeededLifter = { patientId: 'mary', given: 'Mary', family: 'Somervil
 /** The fields of a stored resource the stub server searches on. */
 const StoredResourceFields = Schema.Struct({
   resourceType: Schema.String,
+  id: Schema.optional(Schema.String),
   subject: Schema.optional(Schema.Struct({ reference: Schema.optional(Schema.String) })),
   basedOn: Schema.optional(
     Schema.Array(Schema.Struct({ reference: Schema.optional(Schema.String) }))
@@ -56,17 +59,32 @@ interface LiftersServer {
   readonly failTrainingOf: (patientId: string) => void
 }
 
+/** The query parameter the stub server pages its patient list by. */
+const PATIENTS_FROM = 'from'
+
 /**
- * A stub server answering each search from what was seeded, by resource type
- * and the `patient` and `based-on` parameters the readers send.
+ * A stub server answering from what was seeded: each search by resource type
+ * and the `patient` and `based-on` parameters the readers send, and a read of
+ * `Patient/<id>` with that patient or a 404. With `patientPageSize`, the
+ * patient list comes that many to a page.
  */
-const liftersServer = (): LiftersServer => {
+const liftersServer = ({
+  patientPageSize = Number.POSITIVE_INFINITY,
+}: { readonly patientPageSize?: number } = {}): LiftersServer => {
   const stored: unknown[] = []
   const failingPatientIds = new Set<string>()
   const server = stubFhirServer({
     [STUB_FHIR_BASE]: (request) => {
       const { pathname, searchParams } = new URL(request.url)
-      const resourceType = pathname.split('/').at(-1) ?? ''
+      const [lastSegment = '', segmentBefore] = pathname.split('/').toReversed()
+      if (segmentBefore === 'Patient') {
+        const patient = stored.find((resource) => {
+          const fields = fieldsOf(resource)
+          return fields.resourceType === 'Patient' && fields.id === lastSegment
+        })
+        return patient === undefined ? answerStatus(404)(request) : answerJson(patient)(request)
+      }
+      const resourceType = lastSegment
       const patientId = searchParams.get('patient')
       const basedOn = searchParams.get('based-on')
       if (
@@ -85,7 +103,17 @@ const liftersServer = (): LiftersServer => {
             (fields.basedOn ?? []).some(({ reference }) => reference === basedOn))
         )
       })
-      return answerJson(bundleOf(found))(request)
+      if (resourceType !== 'Patient') {
+        return answerJson(bundleOf(found))(request)
+      }
+      const from = Number(searchParams.get(PATIENTS_FROM) ?? '0')
+      const next = from + patientPageSize
+      return answerJson(
+        bundleOf(
+          found.slice(from, next),
+          next < found.length ? `${STUB_FHIR_BASE}/Patient?${PATIENTS_FROM}=${next}` : undefined
+        )
+      )(request)
     },
   })
   return {
@@ -102,19 +130,88 @@ const liftersServer = (): LiftersServer => {
 const subjectOf = ({ patientId }: SeededLifter): IdentifierAndReference.ReferenceType =>
   IdentifierAndReference.referenceTo({ resourceType: 'Patient', id: patientId })
 
-/** The lifter's own StrongLifts 5×5 program, as Strength starts one per lifter. */
-const trainingPlanDefinitionOf = ({ patientId }: SeededLifter): TrainingPlanDefinition.Type =>
-  StrongLifts5x5.trainingPlanDefinition(`pd-${patientId}`)
+/** Which unit a seeded lifter's program moves its loads in. */
+type ProgramUnit = '[lb_av]' | 'kg'
 
-/** The lifter's requests at `startingLoads`, `sr-<patient id>-<exercise id>`. */
+const kilograms = (value: number): Load.Type => made(Load.make({ value, unit: 'kg' }))
+
+/** StrongLifts' starting loads for a lifter whose plates are in kilograms: the 20 kg bar, 30 kg and 40 kg. */
+const STARTING_LOADS_IN_KILOGRAMS: Readonly<Record<StrongLifts5x5.Lift, Load.Type>> = {
+  squat: kilograms(20),
+  'bench-press': kilograms(20),
+  'barbell-row': kilograms(30),
+  'overhead-press': kilograms(20),
+  deadlift: kilograms(40),
+}
+
+/** A StrongLifts lift as a lifter with kilogram plates runs it. */
+const kilogramExerciseOf = (lift: StrongLifts5x5.Lift): TrainingPlanDefinition.Exercise.Type =>
+  made(
+    TrainingPlanDefinition.Exercise.make({
+      exerciseConcept: StrongLifts5x5.EXERCISES[lift],
+      sets: lift === 'deadlift' ? 1 : 5,
+      reps: 5,
+      progressionRule: made(
+        TrainingPlanDefinition.ProgressionRule.make({
+          unit: 'kg',
+          increment: lift === 'deadlift' ? 5 : 2.5,
+          failuresBeforeDeload: 3,
+          deloadFraction: 0.1,
+          minimumLoad: 20,
+          loadStep: 2.5,
+        })
+      ),
+    })
+  )
+/** A day of those lifts. */
+const kilogramDayOf = (
+  label: string,
+  lifts: ReadonlyArray<StrongLifts5x5.Lift>
+): TrainingPlanDefinition.Day.Type =>
+  made(
+    TrainingPlanDefinition.Day.make({
+      label,
+      trainingPlanDefinitionExercises: lifts.map(kilogramExerciseOf),
+    })
+  )
+/**
+ * StrongLifts 5×5 as a lifter with kilogram plates runs it: the days, lifts
+ * and title of `StrongLifts5x5.trainingPlanDefinition`, every rule moving in
+ * kilograms from the 20 kg bar, built through the same `make`s.
+ */
+const strongLiftsInKilograms = (planDefinitionId: string): TrainingPlanDefinition.Type =>
+  made(
+    TrainingPlanDefinition.make({
+      planDefinitionId,
+      title: 'StrongLifts 5×5',
+      trainingPlanDefinitionDays: [
+        kilogramDayOf('A', ['squat', 'bench-press', 'barbell-row']),
+        kilogramDayOf('B', ['squat', 'overhead-press', 'deadlift']),
+      ],
+    })
+  )
+
+/** The lifter's own StrongLifts 5×5 program, as Strength starts one per lifter, in `unit`. */
+const trainingPlanDefinitionOf = (
+  { patientId }: SeededLifter,
+  unit: ProgramUnit = '[lb_av]'
+): TrainingPlanDefinition.Type =>
+  unit === 'kg'
+    ? strongLiftsInKilograms(`pd-${patientId}`)
+    : StrongLifts5x5.trainingPlanDefinition(`pd-${patientId}`)
+
+/** The lifter's requests at `startingLoads`, `sr-<patient id>-<exercise id>`, under their program in `unit`. */
 const startingExerciseRequestsOf = (
   lifter: SeededLifter,
-  startingLoads: Readonly<Record<string, Load.Type>> = StrongLifts5x5.STARTING_LOADS
+  unit: ProgramUnit = '[lb_av]',
+  startingLoads: Readonly<Record<string, Load.Type>> = unit === 'kg'
+    ? STARTING_LOADS_IN_KILOGRAMS
+    : StrongLifts5x5.STARTING_LOADS
 ): readonly ExerciseRequest.Type[] =>
   made(
     ExerciseRequest.makeForEachExercise({
       subject: subjectOf(lifter),
-      trainingPlanDefinition: trainingPlanDefinitionOf(lifter),
+      trainingPlanDefinition: trainingPlanDefinitionOf(lifter, unit),
       startingLoads,
       mintServiceRequestId: (exerciseId) => `sr-${lifter.patientId}-${exerciseId}`,
       authoredOn: DateTime.unsafeMake('2026-09-01T09:00:00Z'),
@@ -127,14 +224,17 @@ const seedPatient = ({ seed }: LiftersServer, lifter: SeededLifter): void => {
     resourceType: 'Patient',
     id: lifter.patientId,
     name: [{ given: [lifter.given], family: lifter.family }],
+    ...(lifter.birthDate === undefined ? {} : { birthDate: lifter.birthDate }),
   })
 }
 
 /**
- * Seed a lifter who has just started StrongLifts 5×5, so day A is due;
- * `withoutRequestAt` leaves out their request at that exercise, `startingLoads`
- * starts them elsewhere than the program's starting loads, and `inKilograms`
- * stores every load's number as kilograms.
+ * Seed a lifter who has just started StrongLifts 5×5, so day A is due:
+ * `withoutRequestAt` leaves out their request at that exercise,
+ * `startingLoads` starts them elsewhere than the program's starting loads,
+ * `inKilograms` has them run the program in kilograms, and
+ * `withoutProgram` leaves the program itself off the server, with their
+ * requests still naming it.
  */
 const seedStartedLifter = (
   liftersOn: LiftersServer,
@@ -143,21 +243,22 @@ const seedStartedLifter = (
     withoutRequestAt,
     startingLoads,
     inKilograms = false,
+    withoutProgram = false,
   }: {
     readonly withoutRequestAt?: string
     readonly startingLoads?: Readonly<Record<string, Load.Type>>
     readonly inKilograms?: boolean
+    readonly withoutProgram?: boolean
   } = {}
 ): void => {
+  const unit = inKilograms ? 'kg' : '[lb_av]'
   seedPatient(liftersOn, lifter)
-  liftersOn.seed(trainingPlanDefinitionOf(lifter))
-  for (const exerciseRequest of startingExerciseRequestsOf(lifter, startingLoads)) {
+  if (!withoutProgram) {
+    liftersOn.seed(trainingPlanDefinitionOf(lifter, unit))
+  }
+  for (const exerciseRequest of startingExerciseRequestsOf(lifter, unit, startingLoads)) {
     if (ExerciseConcept.idOf(ExerciseRequest.exerciseOf(exerciseRequest)) !== withoutRequestAt) {
-      liftersOn.seed(
-        inKilograms
-          ? JSON.parse(JSON.stringify(exerciseRequest).replaceAll('[lb_av]', 'kg'))
-          : exerciseRequest
-      )
+      liftersOn.seed(exerciseRequest)
     }
   }
 }

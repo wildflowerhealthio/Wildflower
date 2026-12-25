@@ -44,7 +44,7 @@ interface SessionToSendProps {
  *
  * @remarks
  * Nothing is offered until every chosen lifter's record has been read: a
- * session is the lifters together. Two lifters due different days are each
+ * session is the lifters together. Two lifters due different workouts are each
  * offered alone, never one's day for both: the day due is each record's own,
  * and sending another would have the watch take a workout that record does
  * not expect next.
@@ -80,7 +80,7 @@ const SessionToSend = ({
           {
             patient,
             trainingRecord: trainingRecordRead.data,
-            workoutDue: WorkoutDue.make(patient, trainingRecordRead.data.current),
+            workoutDue: WorkoutDue.make(patient, trainingRecordRead.data),
           },
         ]
   )
@@ -149,9 +149,9 @@ const SessionToSend = ({
       ))}
       {everyRecordIsRead && WorkoutDue.areDueDifferentWorkouts(workoutsDue) && (
         <p className="text-body-3" role="status">
-          These lifters are due different days, and the watch takes one workout for the bar. Send
-          one lifter&apos;s workout, or enter the workout that was missed in{' '}
-          <a href={sectionUrl('strength')}>Strength</a> so both are due the same day.
+          These lifters are due different workouts, and the watch takes one workout for the bar.
+          Send one lifter&apos;s workout, or enter the workout that was missed in{' '}
+          <a href={sectionUrl('strength')}>Strength</a> so both are due the same one.
         </p>
       )}
       {offers.some(({ session }) => !('kind' in session)) && (

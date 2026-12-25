@@ -19,3 +19,12 @@
   gap: var(--space-3);
   min-height: 2.75rem;
 }
+
+.lifter-choice__name {
+  display: flex;
+  flex-direction: column;
+}
+
+.lifter-choice__birth {
+  color: var(--color-neutral-5);
+}
