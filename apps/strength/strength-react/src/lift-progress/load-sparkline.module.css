@@ -3,8 +3,12 @@
  * hairline at 0. Tokens only, so dark mode needs no rule here.
  */
 
+/* The row's text takes the width it needs first; the sparkline has what is left, up to its own size. */
 .load-sparkline {
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  min-width: 32px;
+  max-width: 96px;
+  margin-inline-start: auto;
   overflow: visible;
 }
 
