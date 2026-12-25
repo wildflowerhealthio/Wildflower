@@ -246,4 +246,29 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(server.storedIds('Procedure')).toHaveLength(1)
     expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
   })
+
+  it('should remove the sets entered once the workout is written, after Today is left mid-write', async () => {
+    // Arrange — the write is held while the lifter moves to Workouts
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    const release = server.holdWrites()
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await screen.findByRole('button', { name: 'Submitting…' })
+    await user.click(tabLink('Workouts'))
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Submitting…' })).toBeNull()
+    })
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).not.toBeNull()
+
+    // Act
+    release()
+
+    // Assert
+    expect(await screen.findByText(/^Workout A · /)).toBeDefined()
+    expect(server.storedIds('Procedure')).toHaveLength(1)
+    expect(window.localStorage.getItem(workoutDraftKeyOf(PATIENT_ID))).toBeNull()
+  })
 })

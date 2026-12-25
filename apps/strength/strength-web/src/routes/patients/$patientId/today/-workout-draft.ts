@@ -1,19 +1,27 @@
 import { KeyValueStore } from '@effect/platform'
-import { type PlannedWorkout, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core-js'
+import {
+  ExerciseConcept,
+  type PlannedWorkout,
+  TrainingPlanDefinition,
+} from '@wildflowerhealthio/strength-core-js'
 import type { WorkoutEntry } from '@wildflowerhealthio/strength-react'
 import { Effect, Layer, Option, Schema } from 'effect'
 
 /**
  * Which planned workout a draft was entered for: the lifter, the training
- * plan definition's url, the day, and the active `ExerciseRequest` of each
- * exercise in order. A load that moves issues a new `ExerciseRequest`, so the
- * identity changes whenever the workout due does.
+ * plan definition's url, the day, and per exercise in order its active
+ * `ExerciseRequest` and how many attempts at it are on the record. A load
+ * that moves issues a new `ExerciseRequest`, and a workout logged at a held
+ * load adds an attempt, so the identity changes whenever the workout due
+ * does — even the same day at the same loads.
  */
 const PlannedWorkoutIdentity = Schema.Struct({
   patientId: Schema.String,
   trainingPlanDefinitionUrl: Schema.String,
   dayLabel: Schema.String,
-  exerciseRequestIds: Schema.Array(Schema.String),
+  exerciseRequests: Schema.Array(
+    Schema.Struct({ id: Schema.String, attemptCount: Schema.NonNegativeInt })
+  ),
 })
 type PlannedWorkoutIdentity = typeof PlannedWorkoutIdentity.Type
 
@@ -28,12 +36,18 @@ const makePlannedWorkoutIdentity = ({
   patientId,
   trainingPlanDefinitionUrl: plannedWorkout.trainingPlanDefinition.url,
   dayLabel: TrainingPlanDefinition.Day.labelOf(plannedWorkout.trainingPlanDefinitionDay),
-  exerciseRequestIds: plannedWorkout.plannedWorkoutExercises.map(
-    ({ exerciseRequest }) => exerciseRequest.id
-  ),
+  exerciseRequests: plannedWorkout.plannedWorkoutExercises.map(({ exerciseRequest, attempts }) => ({
+    id: exerciseRequest.id,
+    attemptCount: attempts.length,
+  })),
 })
 
 const isSamePlannedWorkout = Schema.equivalence(PlannedWorkoutIdentity)
+
+/** An exercise id: a slug, as `ExerciseConcept.idFromName` makes one of itself. */
+const ExerciseId = Schema.String.pipe(
+  Schema.filter((id) => id !== '' && ExerciseConcept.idFromName(id) === id)
+)
 
 /**
  * The sets entered of one planned workout and its start, kept until it is
@@ -43,7 +57,7 @@ const WorkoutDraft = Schema.Struct({
   plannedWorkoutIdentity: PlannedWorkoutIdentity,
   workoutEntry: Schema.Struct({
     enteredSetRepsByExerciseId: Schema.Record({
-      key: Schema.String,
+      key: ExerciseId,
       value: Schema.Array(Schema.OptionFromNullOr(Schema.NonNegativeInt)),
     }),
     start: Schema.OptionFromNullOr(Schema.DateTimeUtc),
@@ -90,22 +104,30 @@ const readWorkoutDraft = (
     )
   )
 
-/** Keep `workoutEntry` as its lifter's draft of `plannedWorkoutIdentity`, replacing any other. */
-const writeWorkoutDraft = (workoutDraft: {
-  readonly plannedWorkoutIdentity: PlannedWorkoutIdentity
-  readonly workoutEntry: WorkoutEntry
-}): Effect.Effect<void, never, KeyValueStore.KeyValueStore> =>
-  Effect.flatMap(workoutDraftStore, (store) =>
-    store.set(workoutDraftKeyOf(workoutDraft.plannedWorkoutIdentity.patientId), workoutDraft)
-  ).pipe(Effect.catchAll(logRefusal('keep')))
-
-/** Remove the lifter `patientId`'s draft, once its workout is written. */
+/** Remove the lifter `patientId`'s draft: its workout is written, or nothing of it is entered. */
 const removeWorkoutDraft = (
   patientId: string
 ): Effect.Effect<void, never, KeyValueStore.KeyValueStore> =>
   Effect.flatMap(workoutDraftStore, (store) => store.remove(workoutDraftKeyOf(patientId))).pipe(
     Effect.catchAll(logRefusal('remove'))
   )
+
+/**
+ * Keep `workoutEntry` as its lifter's draft of `plannedWorkoutIdentity`,
+ * replacing any other. An entry with no start has no set entered, so there
+ * is nothing to keep: the lifter's draft is removed instead.
+ */
+const writeWorkoutDraft = (workoutDraft: {
+  readonly plannedWorkoutIdentity: PlannedWorkoutIdentity
+  readonly workoutEntry: WorkoutEntry
+}): Effect.Effect<void, never, KeyValueStore.KeyValueStore> => {
+  const { patientId } = workoutDraft.plannedWorkoutIdentity
+  return Option.isNone(workoutDraft.workoutEntry.start)
+    ? removeWorkoutDraft(patientId)
+    : Effect.flatMap(workoutDraftStore, (store) =>
+        store.set(workoutDraftKeyOf(patientId), workoutDraft)
+      ).pipe(Effect.catchAll(logRefusal('keep')))
+}
 
 /**
  * The page's `localStorage`. A browser that refuses even to hand it over

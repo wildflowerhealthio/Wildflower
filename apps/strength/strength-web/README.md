@@ -201,17 +201,20 @@ order.
 ### Kept on this device
 
 Today keeps a workout being entered on the device, in `localStorage`: one
-draft per lifter
-(`wildflower.strength.workout-draft.<patientId>`, `-workout-draft.ts` in
-Today's folder), written on every tap of a set. It holds the reps of each
-set entered, the workout's start, and which planned workout they were
-entered for: the lifter, the training plan definition url, the day, and the
-active `ExerciseRequest` of each exercise. Today resumes it when it opens on
-a planned workout with that same identity; a moved load issues a new
-`ExerciseRequest`, so a draft for any other workout is removed rather than
-shown, as is one that does not decode. The draft is removed once the
-workout's write succeeds; while a failed write awaits its retry it stays. A
-browser that refuses storage keeps no draft, and the page works as before.
+draft per lifter (`wildflower.strength.workout-draft.<patientId>`,
+`-workout-draft.ts` in Today's folder), written on every tap of a set. It
+holds the reps of each set entered, the workout's start, and which planned
+workout they were entered for: the lifter, the training plan definition url,
+the day, and per exercise its active `ExerciseRequest` and how many attempts
+at it are on the record. Today resumes it when it opens on a planned workout
+with that same identity. A moved load issues a new `ExerciseRequest` and a
+workout logged at a held load adds an attempt, so a draft for any other
+workout is removed rather than shown, as is one that does not decode. A tap
+that leaves no set entered removes the draft too, and the next set entered
+starts the workout afresh. The draft is removed once the workout's write
+succeeds, even if Today was left while it was written; while a failed write
+awaits its retry it stays. A browser that refuses storage keeps no draft,
+and the page works as before.
 
 ## Scopes
 

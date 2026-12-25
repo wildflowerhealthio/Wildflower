@@ -111,8 +111,11 @@ they cover.
 - **A workout being entered is kept on the device.** Today keeps one
   draft per lifter in `localStorage` (`-workout-draft.ts`, through
   `@effect/platform`'s `KeyValueStore`), decoded through its `Schema` on
-  every read and resumed only for the planned workout it was entered for;
-  it is removed once the workout's write succeeds. Storage refused never
+  every read and resumed only for the planned workout it was entered for
+  (its identity counts each request's attempts, so a workout at held loads
+  is another one); it is removed once the workout's write succeeds, by the
+  write's own `onWritten` (`useStrengthWrite`), which runs even after Today
+  unmounts. Storage refused never
   breaks the page. The lifter's record itself is never kept there.
 - **Set ids sort in set order.** `exerciseSetObservationIdOf` zero-pads the
   set index and keeps the id within FHIR's grammar; change it only with its
@@ -152,9 +155,10 @@ they cover.
   `stubRouteTabsBrowserApis`.
 - `routes/patients/$patientId/today/-workout-draft.test.ts` — property
   tests: a draft reads back for the planned workout it was written for, is
-  removed for any other or when it does not decode, one lifter's removal
-  leaves another's, and a store refusing every call reads as no draft
-  without failing.
+  removed for any other or when it does not decode, an entry with no set
+  entered is not kept, one lifter's removal leaves another's, and a store
+  refusing every call reads as no draft without failing; and examples that
+  a restart or a workout logged at held loads is another planned workout.
 - `ids/*.test.ts` — property tests: set ids are FHIR ids and sort in set
   order, long exercise ids stay apart, and a minter names one resource with
   one id on every call.

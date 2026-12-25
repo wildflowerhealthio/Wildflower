@@ -92,18 +92,25 @@ const PlannedWorkoutForm = ({
   const anySetEntered = Object.keys(setRepsByExerciseId).length > 0
 
   const tapSet = (plannedWorkoutExercise: PlannedWorkout.Exercise, setIndex: number): void => {
+    const enteredSetRepsByExerciseId = EffectRecord.set(
+      form.value.enteredSetRepsByExerciseId,
+      PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
+      Arr.modify(enteredSetRepsOf(plannedWorkoutExercise), setIndex, (setReps) =>
+        setRepsAfterTap({
+          setReps,
+          repsAskedFor: ExerciseRequest.repsOf(plannedWorkoutExercise.exerciseRequest),
+        })
+      )
+    )
+    const anySetStillEntered = Object.values(enteredSetRepsByExerciseId).some((enteredSetReps) =>
+      enteredSetReps.some(Option.isSome)
+    )
     const workoutEntry: WorkoutEntry = {
-      enteredSetRepsByExerciseId: EffectRecord.set(
-        form.value.enteredSetRepsByExerciseId,
-        PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),
-        Arr.modify(enteredSetRepsOf(plannedWorkoutExercise), setIndex, (setReps) =>
-          setRepsAfterTap({
-            setReps,
-            repsAskedFor: ExerciseRequest.repsOf(plannedWorkoutExercise.exerciseRequest),
-          })
-        )
-      ),
-      start: Option.orElse(form.value.start, () => Option.some(now())),
+      enteredSetRepsByExerciseId,
+      // With every set back to not done the workout has not started: the next set reads the clock.
+      start: anySetStillEntered
+        ? Option.orElse(form.value.start, () => Option.some(now()))
+        : Option.none(),
     }
     form.replace(workoutEntry)
     onEntryChange?.(workoutEntry)

@@ -62,7 +62,8 @@ interface WorkoutDueProps {
  *
  * The sets entered so far and the workout's start are kept on this device as
  * the lifter's draft (`-workout-draft.ts`) with every tap, resumed when Today
- * opens on the same planned workout, and removed once its write succeeds.
+ * opens on the same planned workout, and removed once its write succeeds,
+ * whether or not Today is still open.
  *
  * When the program has an exercise of the day due with no active
  * `ExerciseRequest`, or several, the refusal is shown above a restart of the
@@ -73,7 +74,9 @@ const WorkoutDue = ({
   currentTraining,
   activeExerciseRequests,
 }: WorkoutDueProps): JSX.Element => {
-  const workoutWrite = useStrengthWrite(session, 'workout')
+  const workoutWrite = useStrengthWrite(session, 'workout', () => {
+    runOnLocalStorage(removeWorkoutDraft(session.patientId))
+  })
   const writing = useStrengthWriting(session)
   const [workoutAttempt, setWorkoutAttempt] = useState<Option.Option<WorkoutAttempt>>(Option.none())
   const [submitRefusal, setSubmitRefusal] = useState<unknown>(null)
@@ -140,7 +143,6 @@ const WorkoutDue = ({
           setWorkoutAttempt(Option.some(attempt))
           workoutWrite.mutate(submittedWorkoutResources(submittedWorkout), {
             onSuccess: () => {
-              runOnLocalStorage(removeWorkoutDraft(session.patientId))
               setWorkoutAttempt(Option.none())
               setSubmitted(Option.some(submittedWorkout))
             },

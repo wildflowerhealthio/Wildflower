@@ -150,7 +150,8 @@ template rather than a special case.
     `setsFixed` disables the set buttons alone, for the retry of a failed
     write. It keeps nothing past its unmount: it reports what is entered so
     far (a `WorkoutEntry`) through `onEntryChange` after each tap, and opens
-    on a `resumedEntry` it is handed.
+    on a `resumedEntry` it is handed. The workout's start is the first set
+    entered; a tap that leaves no set entered clears it.
   - `SubmittedWorkoutView` — what `PlannedWorkout.submit` returned: per
     exercise its decision, old → new load and the reps entered.
   - `StartTrainingPlanDefinitionView` — choose among training plan

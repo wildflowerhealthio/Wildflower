@@ -225,6 +225,32 @@ describe('PlannedWorkoutView', () => {
     ])
   })
 
+  it('should start the workout again once every set is tapped back to not done', async () => {
+    const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    let clock = resumedStart
+    render(
+      <PlannedWorkoutView {...plannedWorkoutProps({ onEntryChange, onSubmit, now: () => clock })} />
+    )
+
+    // A set entered, then tapped round to 0 and back to not done
+    await tapEachSet('Squat', [7])
+    expect(onEntryChange.mock.lastCall).toEqual([
+      {
+        enteredSetRepsByExerciseId: { squat: Arr.replicate(Option.none(), 5) },
+        start: Option.none(),
+      },
+    ])
+    clock = firstSetAt
+    await tapEachSet('Squat', [1])
+    clock = submittedAt
+    await userEvent.setup().click(submitButton())
+
+    expect(onSubmit.mock.calls).toEqual([
+      [{ setRepsByExerciseId: { squat: [5] }, start: firstSetAt, end: submittedAt }],
+    ])
+  })
+
   it("should submit what PlannedWorkout.submit takes, every lift met, for any plan's first workout", async () => {
     await fc.assert(
       fc.asyncProperty(trainingPlanDefinitionArb, async (trainingPlanDefinition) => {

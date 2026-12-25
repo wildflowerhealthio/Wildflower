@@ -2,11 +2,18 @@ import { KeyValueStore, type Error as PlatformError } from '@effect/platform'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   ExerciseRequest,
+  type ExerciseSetObservation,
   PlannedWorkout,
   StrongLifts5x5,
+  type WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core-js'
-import { AUTHORED_ON, made, SUBJECT } from '@wildflowerhealthio/strength-core-js/test-helpers'
-import { Arbitrary, Effect, FastCheck as fc, Option, Schema } from 'effect'
+import {
+  AUTHORED_ON,
+  exerciseIdArb,
+  made,
+  SUBJECT,
+} from '@wildflowerhealthio/strength-core-js/test-helpers'
+import { Arbitrary, DateTime, Effect, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -19,8 +26,22 @@ import {
   writeWorkoutDraft,
 } from './-workout-draft.ts'
 
-const workoutDraftArb = Arbitrary.make(WorkoutDraft)
 const plannedWorkoutIdentityArb = Arbitrary.make(PlannedWorkoutIdentity)
+/**
+ * A draft as Today keeps one: sets under exercise ids, and a start, which an
+ * entry has once a set is entered.
+ */
+const workoutDraftArb = fc.record({
+  plannedWorkoutIdentity: plannedWorkoutIdentityArb,
+  workoutEntry: fc.record({
+    enteredSetRepsByExerciseId: fc.dictionary(
+      exerciseIdArb,
+      fc.array(Arbitrary.make(Schema.OptionFromNullOr(Schema.NonNegativeInt)), { maxLength: 8 }),
+      { maxKeys: 4 }
+    ),
+    start: Arbitrary.make(Schema.DateTimeUtc).map(Option.some),
+  }),
+})
 const isSamePlannedWorkout = Schema.equivalence(PlannedWorkoutIdentity)
 /** Two entries alike as Effect data, by the schema's equivalence rather than `toEqual` over their own fields. */
 const isSameWorkoutEntry = Schema.equivalence(WorkoutDraft.fields.workoutEntry)
@@ -68,6 +89,31 @@ describe('workout draft', () => {
         ).toBe(true)
       }),
       { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('should keep nothing for an entry with no set entered, removing the draft before it', () => {
+    fc.assert(
+      fc.property(workoutDraftArb, (workoutDraft) => {
+        const { plannedWorkoutIdentity } = workoutDraft
+        const [resumedEntry, keptAfter] = runOnMemory(
+          Effect.gen(function* () {
+            yield* writeWorkoutDraft(workoutDraft)
+            yield* writeWorkoutDraft({
+              plannedWorkoutIdentity,
+              workoutEntry: { enteredSetRepsByExerciseId: {}, start: Option.none() },
+            })
+            return [
+              yield* readWorkoutDraft(plannedWorkoutIdentity),
+              yield* keptUnder(plannedWorkoutIdentity.patientId),
+            ] as const
+          }).pipe(Effect.orDie)
+        )
+
+        expect(resumedEntry).toEqual(Option.none())
+        expect(keptAfter).toEqual(Option.none())
+      }),
+      { numRuns: numRunsFor({ base: 50 }) }
     )
   })
 
@@ -175,23 +221,24 @@ describe('workout draft', () => {
 
 describe('makePlannedWorkoutIdentity', () => {
   const trainingPlanDefinition = StrongLifts5x5.trainingPlanDefinition('plan-1')
-  /** Workout A for a lifter just started, each request minted as `<prefix>-<exercise id>`. */
+  /** What a lifter who has just started has on record, each request minted as `<prefix>-<exercise id>`. */
+  const startedOnRecord = (serviceRequestIdPrefix: string): OnRecord => ({
+    exerciseRequests: made(
+      ExerciseRequest.makeForEachExercise({
+        subject: SUBJECT,
+        trainingPlanDefinition,
+        startingLoads: StrongLifts5x5.STARTING_LOADS,
+        mintServiceRequestId: (exerciseId) => `${serviceRequestIdPrefix}-${exerciseId}`,
+        authoredOn: AUTHORED_ON,
+      })
+    ),
+    workoutProcedures: [],
+    exerciseSetObservations: [],
+  })
+  /** Workout A for a lifter just started (see {@link startedOnRecord}). */
   const firstPlannedWorkout = (serviceRequestIdPrefix: string): PlannedWorkout.Type =>
     made(
-      PlannedWorkout.make({
-        trainingPlanDefinition,
-        exerciseRequests: made(
-          ExerciseRequest.makeForEachExercise({
-            subject: SUBJECT,
-            trainingPlanDefinition,
-            startingLoads: StrongLifts5x5.STARTING_LOADS,
-            mintServiceRequestId: (exerciseId) => `${serviceRequestIdPrefix}-${exerciseId}`,
-            authoredOn: AUTHORED_ON,
-          })
-        ),
-        workoutProcedures: [],
-        exerciseSetObservations: [],
-      })
+      PlannedWorkout.make({ trainingPlanDefinition, ...startedOnRecord(serviceRequestIdPrefix) })
     )
 
   it('should name the lifter, the plan, the day and each exercise’s active request', () => {
@@ -201,7 +248,11 @@ describe('makePlannedWorkoutIdentity', () => {
       patientId: 'pat-1',
       trainingPlanDefinitionUrl: trainingPlanDefinition.url,
       dayLabel: 'A',
-      exerciseRequestIds: ['sr-squat', 'sr-bench-press', 'sr-barbell-row'],
+      exerciseRequests: [
+        { id: 'sr-squat', attemptCount: 0 },
+        { id: 'sr-bench-press', attemptCount: 0 },
+        { id: 'sr-barbell-row', attemptCount: 0 },
+      ],
     })
   })
 
@@ -216,7 +267,7 @@ describe('makePlannedWorkoutIdentity', () => {
     })
     const workoutEntry = {
       enteredSetRepsByExerciseId: { squat: [Option.some(5)] },
-      start: Option.none(),
+      start: Option.some(DateTime.unsafeMake('2026-09-21T17:30:00Z')),
     }
 
     const [resumedForSame, resumedForRestarted] = runOnMemory(
@@ -231,4 +282,91 @@ describe('makePlannedWorkoutIdentity', () => {
     expect(resumedForSame).toEqual(Option.some(workoutEntry))
     expect(resumedForRestarted).toEqual(Option.none())
   })
+
+  it('should not resume a draft once a workout at the same loads is logged', () => {
+    // Workout A missed at every lift holds every load, and workout B with no
+    // set entered holds its own: workout A comes round again on the same requests.
+    const plannedWorkoutA = firstPlannedWorkout('sr')
+    const afterA = submittedOnto({
+      onRecord: startedOnRecord('sr'),
+      plannedWorkout: plannedWorkoutA,
+      setRepsByExerciseId: { squat: [4], 'bench-press': [4], 'barbell-row': [4] },
+      index: 0,
+    })
+    const plannedWorkoutB = made(PlannedWorkout.make({ trainingPlanDefinition, ...afterA }))
+    const afterB = submittedOnto({
+      onRecord: afterA,
+      plannedWorkout: plannedWorkoutB,
+      setRepsByExerciseId: {},
+      index: 1,
+    })
+    const plannedWorkoutAAgain = made(PlannedWorkout.make({ trainingPlanDefinition, ...afterB }))
+
+    const identityA = makePlannedWorkoutIdentity({
+      patientId: 'pat-1',
+      plannedWorkout: plannedWorkoutA,
+    })
+    const identityAAgain = makePlannedWorkoutIdentity({
+      patientId: 'pat-1',
+      plannedWorkout: plannedWorkoutAAgain,
+    })
+
+    expect(identityAAgain.exerciseRequests.map(({ id }) => id)).toEqual(
+      identityA.exerciseRequests.map(({ id }) => id)
+    )
+    expect(identityAAgain.exerciseRequests.map(({ attemptCount }) => attemptCount)).toEqual([
+      1, 1, 1,
+    ])
+    expect(isSamePlannedWorkout(identityA, identityAAgain)).toBe(false)
+  })
+
+  /** `onRecord` with `plannedWorkout` submitted as the `index`th workout, a day after the last. */
+  const submittedOnto = ({
+    onRecord,
+    plannedWorkout,
+    setRepsByExerciseId,
+    index,
+  }: {
+    readonly onRecord: OnRecord
+    readonly plannedWorkout: PlannedWorkout.Type
+    readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+    readonly index: number
+  }): OnRecord => {
+    const start = DateTime.unsafeMake(Date.UTC(2026, 8, 21 + index, 17, 30))
+    const submitted = made(
+      PlannedWorkout.submit({
+        plannedWorkout,
+        subject: SUBJECT,
+        start,
+        end: DateTime.addDuration(start, '1 hour'),
+        setRepsByExerciseId,
+        mintId: (idToMint) =>
+          idToMint.resourceType === 'Procedure'
+            ? `workout-${index}`
+            : `${idToMint.resourceType}-${index}-${idToMint.exerciseId}-${idToMint.resourceType === 'Observation' ? idToMint.setIndex : 0}`,
+      })
+    )
+    const progressed = submitted.exerciseRequestProgresses.flatMap(({ decision, current, next }) =>
+      decision === 'hold' ? [] : [current, ...Option.toArray(next)]
+    )
+    const progressedIds = new Set(progressed.map(({ id }) => id))
+    return {
+      exerciseRequests: [
+        ...onRecord.exerciseRequests.filter(({ id }) => !progressedIds.has(id)),
+        ...progressed,
+      ],
+      workoutProcedures: [...onRecord.workoutProcedures, submitted.workoutProcedure],
+      exerciseSetObservations: [
+        ...onRecord.exerciseSetObservations,
+        ...submitted.exerciseSetObservations,
+      ],
+    }
+  }
 })
+
+/** A lifter's requests, workouts and sets, as `PlannedWorkout.make` takes them. */
+interface OnRecord {
+  readonly exerciseRequests: readonly ExerciseRequest.Type[]
+  readonly workoutProcedures: readonly WorkoutProcedure.Type[]
+  readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
+}
