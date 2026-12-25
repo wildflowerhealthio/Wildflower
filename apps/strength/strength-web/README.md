@@ -10,9 +10,10 @@ connect menu, where the user picks a FHIR server, on a bare visit.
 The screens are [`strength-react`](../AGENTS.md)'s; every
 lifting decision — the day due, whether an attempt met its request, where a
 load goes next, what a submitted workout and a program start write — is
-[`strength-core`](../AGENTS.md)'s. This package is the SMART
-shell around them: it reads the record, mints the ids, reads the clock and
-writes what core returns.
+[`strength-core`](../../../slices/strength/AGENTS.md)'s. This package is the SMART
+shell around them: it reads the record
+([`strength-record`](../../../slices/strength/AGENTS.md)), mints the ids, reads
+the clock and writes what core returns.
 
 ## Boot structure
 
@@ -97,35 +98,15 @@ to the app root and restored there, opens on its tab. The OAuth redirect URI
 is the same directory (`SmartAppRoot`'s `basepath`), so a launch from any
 route returns to the app root.
 
-### Reads (`src/record/`)
+### Reads
 
-Every search is read to its last page (`fetchAllResourcePages`) and every
+The reads are [`strength-record`](../../../slices/strength/AGENTS.md)'s, which
+WatchLifts' settings page reads through too: `readTrainingRecord`, what a
+lifter's page opens on, and `readWorkoutHistory`, read only when a Workouts
+tab or `/workouts` opens. Every search is read to its last page and every
 resource decoded through `strength-core`'s `Schema`; what does not decode is
-counted and said in a banner, never dropped in silence. Retracted
-`Observation`s (`Observation.RETRACTED_STATUSES`) are left out before decoding:
-withdrawn, not unreadable.
-
-- **The training record** (`readTrainingRecord`, `training-record.ts`), what the app opens on:
-  1. The patient's active lifting `ServiceRequest`s
-     (`fetchActiveServiceRequestPage`, `category` = `StrengthFeature.TOKEN`, any
-     definition), decoded as `ExerciseRequest`s. None → no current program.
-  2. The training plan definition they follow is the url the latest-authored
-     one instantiates. Then, at once: the lifting `PlanDefinition`s
-     (`fetchPlanDefinitionPage`, `topic` = the same token), the one with that
-     url picked; the workouts under it (`fetchProcedurePage` with the url); and
-     the sets `based-on` each active request
-     (`fetchObservationBasedOnOrPartOfPage`).
-
-  Sets are searched per active request, not `part-of` per workout: the
-  attempts at the active requests are all `PlannedWorkout.make` judges, and it
-  is one search per exercise of the program however long the history, where
-  per workout it would grow a search with every workout performed.
-
-- **The workouts** (`readWorkoutHistory`, `workout-history.ts`), read only when a
-  Workouts tab or `/workouts` opens: every lifting `ServiceRequest` in any status (`fetchServiceRequestPage`
-  — closed requests too, since each workout was judged against the one it
-  carried out) and every lifting workout, then the sets `part-of` each
-  completed workout — one search per workout the history shows.
+counted, and `src/record/` says it in a banner (`TrainingRecordNotices`,
+`UnreadableNotice`), never dropping it in silence.
 
 ### The tabs
 

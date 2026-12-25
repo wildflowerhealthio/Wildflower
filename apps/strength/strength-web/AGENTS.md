@@ -37,11 +37,11 @@ screen or concern:
   the Today and Plan tabs share, with what it writes
   (`training-plan-definition-change-resources.ts`) and the current loads it
   suggests (`current-loads.ts`).
-- `record/` — the lifter's record and its reads: `training-record.ts`
-  (`readTrainingRecord`), `workout-history.ts` (`readWorkoutHistory`), the
-  paging and decoding both share (`read-every-page.ts`), `UnreadableCounts`,
-  and the notices that say what could not be read (`TrainingRecordNotices`,
-  `UnreadableNotice`).
+- `record/` — the notices that say what a read of the lifter's record left
+  out (`TrainingRecordNotices`, `UnreadableNotice`). The reads themselves,
+  `readTrainingRecord` and `readWorkoutHistory`, are
+  [`strength-record`](../../../slices/strength/AGENTS.md)'s; their test over
+  the app's in-memory server stays here (`training-record.test.tsx`).
 - `session/` — `StrengthSession` (one launch, for one lifter: what every
   write takes) and the write hooks every screen writes through
   (`use-strength-write.ts`).
@@ -58,9 +58,9 @@ they cover.
 
 ## Rules
 
-- **Compose; decide nothing.** The app wires `strength-core` and
-  `strength-react` together and owns only the SMART shell, the reads, the ids,
-  the clock and the writes; the patient pieces are `smart-app-react`'s
+- **Compose; decide nothing.** The app wires `strength-core`,
+  `strength-record` and `strength-react` together and owns only the SMART
+  shell, the ids, the clock and the writes; the patient pieces are `smart-app-react`'s
   (`PatientPicker`, `PatientChoiceLine`, `requirePatient`,
   `launchStartRoute`, `appRootRedirect`). The day due, the
   progression, what a submission or a start writes, and every check on a
@@ -159,8 +159,9 @@ they cover.
 
 ## References
 
-- [apps/strength/AGENTS.md](../AGENTS.md) — the Strength packages this
-  app composes.
+- [apps/strength/AGENTS.md](../AGENTS.md) — the screens this app composes.
+- [slices/strength/AGENTS.md](../../../slices/strength/AGENTS.md) — the core,
+  the record's reads, and the rules of the lifting resources.
 - [apps/plots/plots-web/README.md](../../plots/plots-web/README.md) — the template.
 - [slices/fhir/AGENTS.md](../../../slices/fhir/AGENTS.md) — `fhir-r4-react/smart`'s
   paged reads.
