@@ -87,7 +87,8 @@ const DraftedWorkoutView = ({
   const [submittedDraft, setSubmittedDraft] = useState<Option.Option<WorkoutDraft>>(Option.none())
   /** How many sets in a row came too late, each saying so afresh. */
   const [lateSetCount, setLateSetCount] = useState(0)
-  const shownDraft = submitting || setsFixed ? submittedDraft : workoutDraft
+  const submissionUnwritten = submitting || setsFixed
+  const shownDraft = submissionUnwritten ? submittedDraft : workoutDraft
 
   useEffect(() => {
     const followOtherTab = ({ key, newValue }: StorageEvent): void => {
@@ -97,19 +98,19 @@ const DraftedWorkoutView = ({
         setWorkoutDraft(keptDraft)
         setLateSetCount(0)
       }
-      if (
-        !Option.exists(
-          keptDraft,
-          ({ workoutEntry }) => !namesUnplannedRequest(plannedWorkout, workoutEntry)
-        )
-      )
+      const recordMayHaveChanged = Option.match(keptDraft, {
+        onNone: () => true,
+        onSome: ({ workoutEntry }) => namesUnplannedRequest(plannedWorkout, workoutEntry),
+      })
+      // A read that failed would close Today, and with it the submission's ids; its write reads the record anyway.
+      if (recordMayHaveChanged && !submissionUnwritten)
         void queryClient.invalidateQueries({ queryKey: strengthKeyOf(patientId) })
     }
     window.addEventListener('storage', followOtherTab)
     return () => {
       window.removeEventListener('storage', followOtherTab)
     }
-  }, [patientId, plannedWorkout, queryClient, workoutDraftKey])
+  }, [patientId, plannedWorkout, queryClient, submissionUnwritten, workoutDraftKey])
 
   const enter = (workoutEntry: WorkoutEntry): void => {
     const lastEnteredAt = now()
@@ -134,17 +135,16 @@ const DraftedWorkoutView = ({
 
   const submit = (workoutSubmission: WorkoutSubmission): void => {
     const { start, end } = workoutSubmission
-    setSubmittedDraft(workoutDraft)
+    // A retry writes the sets first submitted, whatever another tab has entered since.
+    if (!setsFixed) setSubmittedDraft(workoutDraft)
     setLateSetCount(0)
-    onSubmit({
-      ...workoutSubmission,
-      end: workoutDraft.pipe(
-        Option.filter(() => !isUnderWayAt({ start, now: end })),
-        // The clock may have been set back since the start.
-        Option.map(({ lastEnteredAt }) => DateTime.max(start, lastEnteredAt)),
-        Option.getOrElse(() => end)
-      ),
-    })
+    const endWhileUnderWay = workoutDraft.pipe(
+      Option.filter(() => !isUnderWayAt({ start, now: end })),
+      Option.map(({ lastEnteredAt }) => lastEnteredAt),
+      Option.getOrElse(() => end)
+    )
+    // The clock may have been set back since the start.
+    onSubmit({ ...workoutSubmission, end: DateTime.max(start, endWhileUnderWay) })
   }
 
   return (
