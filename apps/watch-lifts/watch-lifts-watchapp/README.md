@@ -133,11 +133,13 @@ keeps it, then "on the phone"; a lifter who entered no set has "no sets" and
 no workout.
 
 - While a workout waits: "Waiting for the phone. Kept here until it has them.
-  Hold Select to discard." The watch is the only place it is. **Select, held**
-  asks "Discard these workouts? The phone does not have them.", and only
-  **Select, held** again discards them, for a phone that is never coming back;
-  Select keeps them. As on the question below, Select does nothing, pressed or
-  held, for a second after the screen appears and after it asks.
+  Hold Select to discard." The watch is the only place it is known to be.
+  **Select, held** asks "Discard these workouts? The phone has not confirmed
+  them.", and only **Select, held** again discards them, for a phone that is
+  never coming back; Select keeps them. The screen then reads "No session
+  yet", unless a session was refused while the workouts were under way, which
+  is taken. As on the question below, Select does nothing, pressed or held,
+  for a second after the screen appears and after it asks.
 - Once every workout is on the phone: "Open WatchLifts' settings on the phone
   to save them to your records." Nothing but Back does anything, and the next
   session the phone sends replaces them.
@@ -232,26 +234,35 @@ workout is on the phone.
   with another id asks.
 - While finished workouts wait for the phone, another session changes nothing
   and is not kept waiting: the phone sends it again at the next start. No
-  press takes it but discarding the workouts on the finished screen, which
-  takes the session that was refused while they were under way when there is
-  one, and otherwise leaves the session held as it arrived, to start again.
+  press takes it but discarding the workouts on the finished screen. A discard
+  takes the session that was refused while they were under way, when there is
+  one. Otherwise the watch holds no session afterwards: the phone may have the
+  workouts with only its answer lost, and the same session started again would
+  be finished under the same workouts' ids, so the phone decides, and sends
+  the session again only while it holds no finished workout of it.
 - Finish with no set entered leaves no workouts to keep, and takes a waiting
   session.
 
 The waiting session is not persisted: the phone sends it again at the next
 start. When the phone sends the session held again, none is waiting any more.
 
-**Until the phone confirms** (`finished-workout-sender.c`). On Finish, or when
-workouts time out, the watch sends each lifter's finished workout, one
-message at a time, the first lifter's first, and keeps the session and the
-workouts. It marks a workout "on the phone" only on the phone's answer, and
-persists that. Every start of the app sends the workouts still unconfirmed
-again. The phone's side starts a moment after the app and hears nothing sent
-before it listens, though the message is acknowledged, so the watch sends the
-unconfirmed ones again every 5 seconds, up to 5 times after each Finish or
-start. The watch goes on holding the session once its workouts are on the
-phone, until another replaces it, so the same session sent again is never
-mistaken for a new one.
+**Until the phone confirms** (`finished-workout-sender.c`). The watch sends
+each lifter's unconfirmed finished workout, one message at a time, the first
+lifter's first, and keeps the session and the workouts. It marks a workout "on
+the phone" only on the phone's answer, and persists that. It sends:
+
+- on Finish, and when workouts time out;
+- at every start of the app;
+- whenever a session arrives from the phone, which proves its side is
+  listening, so a phone that comes back while the app stays open gets them;
+- whenever the phone comes back in reach (`connection_service`).
+
+The phone's side starts a moment after the app and hears nothing sent before
+it listens, though the message is acknowledged, so after each of those the
+watch sends the unconfirmed ones again every 5 seconds, up to 5 times. The
+watch goes on holding the session once its workouts are on the phone, until
+another replaces it, so the same session sent again is never mistaken for a
+new one.
 
 The words are `src/c/session-text.c`'s and `src/c/workouts-text.c`'s. A title
 wider than the bar drops from Gothic 28 bold to Gothic 24 bold, then ends in
@@ -311,19 +322,28 @@ PebbleKit JS keeps one value in `localStorage`, under `settings`
 (`PhoneSettings.Kept`): the names and weights the page opens pre-filled with,
 and beside them (`FinishedWorkout.PhoneKept`):
 
-- `sent`: every session it has sent the watch, whole, by id, oldest first; the
+- `sent`: the sessions it has sent the watch, whole, by id, oldest first; the
   last is the one the page last saved or sent. A session made from records
   holds the lifters' Patient ids and the `ExerciseRequest` ids, which the page
   needs to write the finished workouts back; they stay on the phone, and the
   watch's message carries none of them. The page saving a second session while
   the first is still on the watch loses nothing: the first's workouts find
-  their session when they arrive. A session is forgotten when a workout of a
-  later one arrives, since the watch holds one session at a time and has moved
-  on.
+  their session when they arrive. A session sent again under an id already
+  there stays as it was first sent, since the watch keeps the first it
+  received under an id.
 - `waiting`: each finished workout the page has not written, with its own copy
   of its session.
 - `written`: the ids of the workouts the page has written, of the sessions
   still in `sent`.
+
+What trims it: a session leaves `sent` when a workout of a later one arrives
+(the watch holds one session at a time and has moved on), and beyond the
+latest 8 (`Session.MAX_SENT`), which bounds it for a phone no workout ever
+comes back to. An older session with no workout yet is kept within those 8: it
+may still be under way on the watch after the page has saved another.
+`waiting` shrinks only when the page writes a workout (#1905), and `written`
+with `sent`. A write `localStorage` refuses, as a full one does, throws: the
+watch is not answered and keeps the workout.
 
 What it does with a `FinishedWorkout` message (`FinishedWorkout.receive`):
 
@@ -332,9 +352,15 @@ What it does with a `FinishedWorkout` message (`FinishedWorkout.receive`):
   `localStorage`.
 - The page has already written it (the answer was lost, and the watch sent it
   again): the phone answers and keeps nothing.
-- The phone has no such session (its storage was cleared), or the session has
-  no such lifter: it does not answer. The watch keeps the workout and says
-  "waiting"; discarding it on the finished screen is the way out.
+- The phone has no such session (its storage was cleared): it does not answer.
+  The watch keeps the workout and says "waiting"; discarding it on the
+  finished screen is the way out.
+- It is not a workout of the session the phone has under its id
+  (`FinishedWorkout.isOfSession`): a lifter the session lacks, more sets at an
+  exercise than the lifter was asked for, a set of more reps than asked for,
+  or a set where the lifter or the session has no such exercise. The watch
+  enters none of these, so the two ends hold different sessions under one id;
+  it is not answered or kept, as above.
 
 At the watchapp's start the phone sends the last session sent
 (`FinishedWorkout.sessionToSend`), from the table or from the records alike,
@@ -350,9 +376,12 @@ Records an earlier build stored still decode (`PhoneSettings.decodeStored`):
 - Weights alone: the default names and no session. The page opens with those
   weights, and the watch is sent nothing until the page saves.
 
-A record that doesn't decode at all is logged and overwritten with the
-defaults, in `showConfiguration`, `ready` and `appmessage` alike, so the page
-still opens.
+The stored value holds the phone's only copy of the finished workouts, so it
+is read part by part: settings that don't decode are the defaults, and each
+session, waiting workout or written id that doesn't is left out, the rest
+kept. Before a record with any part left out is rewritten, the text as it was
+stored is put aside under `settings-undecodable` and logged, in
+`showConfiguration`, `ready` and `appmessage` alike, so the page still opens.
 
 ## What the watch persists
 
@@ -538,9 +567,9 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   kept across a restart, a start by the wakeup vibrating, and a wakeup Pebble
   refuses. And what the phone's answer changes: a finished workout marked
   received in the progress and across a restart, another session left while
-  one waits and taken once all are on the phone, the discard, and the same
-  turn after an update from the build that persisted version 1 of the
-  progress.
+  one waits and taken once all are on the phone, no session held after a
+  discard, and the same workouts after an update from the build that persisted
+  version 1 of the progress, mid-workout or finished.
   `state.c` and `rest-vibration.c` include `pebble.h`, so the build puts
   `test/pebble-stand-in/` on the include path: its `pebble.h` declares the
   persist, wakeup, timer and vibration calls, and the driver keeps them in

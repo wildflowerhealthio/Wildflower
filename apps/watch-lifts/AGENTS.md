@@ -99,6 +99,13 @@ generic over the settings.
   replaced only by a confirmed, guarded hold (`windows/discard-confirmation.c`);
   finished workouts that are all on the phone go when the next session
   arrives (`state_session_arrived`).
+- **A discard on the watch forgets the session too** (`state_discard_finished_workouts`),
+  unless one is waiting: the phone may hold the discarded workouts, and a
+  session started again would finish under the same workouts' ids.
+- **What the phone keeps is read part by part** (`PhoneSettings.decodeStored`):
+  one session or workout this build can't read never costs the others, and the
+  stored text is put aside under `settings-undecodable` before it is
+  rewritten.
 - **The phone answers a finished workout only once it is stored.**
   `pkjs/src/index.ts` writes `FinishedWorkout.receive`'s `kept` to
   `localStorage` before it sends `FinishedWorkoutReceived`; a workout of a
