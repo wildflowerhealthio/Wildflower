@@ -604,20 +604,36 @@ const attemptsAt = (
     )
 
 /**
- * Whether an attempt met the `ExerciseRequest`: at least its sets performed,
- * and each of the first that many reaching its reps.
+ * Whether a set logged against the `ExerciseRequest` fell short of it: one of
+ * the first sets it asks for, with fewer than its reps.
+ *
+ * @param set - The set, and its place in the workout's attempt, from 0
  *
  * @remarks
- * Sets past the ones asked for are extra work and do not count either way.
+ * Sets past the ones asked for are extra work and never fall short.
+ */
+const isShortSet = (
+  exerciseRequest: Type,
+  {
+    exerciseSetObservation,
+    setIndex,
+  }: {
+    readonly exerciseSetObservation: ExerciseSetObservation.Type
+    readonly setIndex: number
+  }
+): boolean =>
+  setIndex < setsOf(exerciseRequest) &&
+  ExerciseSetObservation.repsOf(exerciseSetObservation) < repsOf(exerciseRequest)
+
+/**
+ * Whether an attempt met the `ExerciseRequest`: at least its sets performed,
+ * and none of them short ({@link isShortSet}).
  */
 const isMetBy = (exerciseRequest: Type, attempt: Attempt): boolean =>
   attempt.exerciseSetObservations.length >= setsOf(exerciseRequest) &&
-  attempt.exerciseSetObservations
-    .slice(0, setsOf(exerciseRequest))
-    .every(
-      (exerciseSetObservation) =>
-        ExerciseSetObservation.repsOf(exerciseSetObservation) >= repsOf(exerciseRequest)
-    )
+  !attempt.exerciseSetObservations.some((exerciseSetObservation, setIndex) =>
+    isShortSet(exerciseRequest, { exerciseSetObservation, setIndex })
+  )
 
 /**
  * What the attempts at an `ExerciseRequest` do to it: close it as met and
@@ -941,6 +957,7 @@ export {
   exerciseOf,
   forExercise,
   isMetBy,
+  isShortSet,
   loadOf,
   make,
   makeForEachExercise,
