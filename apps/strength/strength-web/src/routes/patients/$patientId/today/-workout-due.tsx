@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- Today composes the workout's write, the draft kept of it and the change of one weight
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { PlannedWorkout, type TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import {
@@ -17,7 +16,6 @@ import { type StrengthSession, subjectOf } from '../../../../session/strength-se
 import { useStrengthWrite, useStrengthWriting } from '../../../../session/use-strength-write.ts'
 import { currentLoadsOf } from '../../../../start-program/current-loads.ts'
 import { StartProgram } from '../../../../start-program/start-program.tsx'
-import { submittedWorkoutResources } from './-submitted-workout-resources.ts'
 import { useLoadChange } from './-use-load-change.ts'
 import {
   readWorkoutDraft,
@@ -177,7 +175,7 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
         onRight: (submittedWorkout) => {
           setSubmitRefusal(null)
           setWorkoutAttempt(Option.some(attempt))
-          workoutWrite.mutate(submittedWorkoutResources(submittedWorkout), {
+          workoutWrite.mutate(PlannedWorkout.resourcesToWriteOf(submittedWorkout), {
             onSuccess: () => {
               setWorkoutAttempt(Option.none())
               setSubmitted(Option.some(submittedWorkout))

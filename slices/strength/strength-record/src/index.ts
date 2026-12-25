@@ -9,11 +9,14 @@
  *   the sets against each request: everything `PlannedWorkout.make` takes.
  * - {@link readWorkoutHistory} — every completed workout with its sets and
  *   the `ExerciseRequest`s it carried out.
+ * - {@link isProcedureStored} — whether a workout was ever written under an
+ *   id, removed ones included.
  * - {@link UnreadableCounts} — how many resources of each lifting type a
  *   read found but could not use.
  *
  * @packageDocumentation
  */
+export { isProcedureStored } from './is-procedure-stored.ts'
 export { type ReadFailure } from './read-every-page.ts'
 export { type CurrentTraining, readTrainingRecord, type TrainingRecord } from './training-record.ts'
 export { NO_UNREADABLE, type UnreadableCounts } from './unreadable-counts.ts'

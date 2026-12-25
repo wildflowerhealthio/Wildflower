@@ -1,4 +1,5 @@
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Array as Arr,
   Data,
@@ -469,6 +470,20 @@ const submit = ({
   )
 }
 
+/**
+ * Every resource a submitted workout writes: the completed workout
+ * `Procedure`, an `Observation` per set, and for each exercise whose load
+ * moved its current `ServiceRequest`, closed, and the next one — nothing for
+ * a hold, which leaves the current one as it is.
+ */
+const resourcesToWriteOf = (submitted: Submitted): readonly FhirResourceWithId[] => [
+  submitted.workoutProcedure,
+  ...submitted.exerciseSetObservations,
+  ...submitted.exerciseRequestProgresses.flatMap(({ decision, current, next }) =>
+    decision === 'hold' ? [] : [current, ...Option.toArray(next)]
+  ),
+]
+
 export {
   consecutiveFailuresOf,
   ExerciseNotInPlannedWorkout,
@@ -477,6 +492,7 @@ export {
   failuresBeforeDeloadOf,
   deloadStandingOf,
   make,
+  resourcesToWriteOf,
   submit,
 }
 export type {

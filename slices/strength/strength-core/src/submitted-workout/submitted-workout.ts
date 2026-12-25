@@ -733,18 +733,12 @@ const correct = (correction: {
   })
 
 /**
- * Every resource correcting the workout writes, one per resource id: the
- * workout, each set entered, and for each exercise whose load moves its
- * `ExerciseRequest`, closed, and the next one (nothing for a hold); then
- * each set and next `ExerciseRequest` withdrawn and each `ExerciseRequest`
+ * Every resource correcting the workout writes, one per resource id: what
+ * submitting it writes (`PlannedWorkout.resourcesToWriteOf`); then each set and next `ExerciseRequest` withdrawn and each `ExerciseRequest`
  * reopened.
  */
 const correctedResourcesOf = (corrected: Corrected): readonly FhirResourceWithId[] => [
-  corrected.submitted.workoutProcedure,
-  ...corrected.submitted.exerciseSetObservations,
-  ...corrected.submitted.exerciseRequestProgresses.flatMap(({ decision, current, next }) =>
-    decision === 'hold' ? [] : [current, ...Option.toArray(next)]
-  ),
+  ...PlannedWorkout.resourcesToWriteOf(corrected.submitted),
   ...corrected.withdrawnObservations,
   ...corrected.reopenedExerciseRequests,
   ...corrected.withdrawnExerciseRequests,
