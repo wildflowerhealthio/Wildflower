@@ -119,6 +119,8 @@ template rather than a special case.
     workout" hands back a `WorkoutSubmission` — the reps per set by exercise
     id and the workout's span, read from the `now` it is passed — which is
     what `PlannedWorkout.submit` takes beside the lifter and `mintId`.
+    `setsFixed` disables the set buttons alone, for the retry of a failed
+    write.
   - `SubmittedWorkoutView` — what `PlannedWorkout.submit` returned: per
     exercise its decision, old → new load and the reps entered.
   - `StartTrainingPlanDefinitionView` — choose among training plan

@@ -28,6 +28,12 @@ interface PlannedWorkoutFormProps {
   /** The submitted workout is being written: every control is disabled until it settles. */
   readonly pending?: boolean
   /**
+   * The sets entered are fixed — a failed write's retry writes them again —
+   * so the set buttons are disabled, a line above them says why, and "Submit
+   * workout" stays enabled.
+   */
+  readonly setsFixed?: boolean
+  /**
    * Why the last write failed — e.g. a mutation's `error`, passed straight
    * through — shown in an `ErrorBanner`; `null` or absent when it didn't.
    */
@@ -58,6 +64,7 @@ const PlannedWorkoutForm = ({
   now,
   onSubmit,
   pending = false,
+  setsFixed = false,
   error,
 }: PlannedWorkoutFormProps): JSX.Element => {
   const headingId = useId()
@@ -117,13 +124,19 @@ const PlannedWorkoutForm = ({
         Workout {dayLabel}
       </h2>
       <ErrorBanner error={error} />
+      {setsFixed && (
+        <p className={cn('text-body-2', styles['planned-workout-form__sets-fixed'])}>
+          Part of this workout may already be saved, so its sets can’t be changed. Submit it again
+          to finish saving it.
+        </p>
+      )}
       <ol className={styles['planned-workout-form__exercises']}>
         {plannedWorkout.plannedWorkoutExercises.map((plannedWorkoutExercise) => (
           <PlannedWorkoutExercise
             key={PlannedWorkout.exerciseIdOf(plannedWorkoutExercise)}
             plannedWorkoutExercise={plannedWorkoutExercise}
             enteredSetReps={enteredSetRepsOf(plannedWorkoutExercise)}
-            pending={pending}
+            setsDisabled={pending || setsFixed}
             onTapSet={(setIndex) => {
               tapSet(plannedWorkoutExercise, setIndex)
             }}

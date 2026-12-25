@@ -14,6 +14,10 @@
   margin: 0;
 }
 
+.planned-workout-form__sets-fixed {
+  margin: 0;
+}
+
 .planned-workout-form__exercises {
   display: flex;
   flex-direction: column;

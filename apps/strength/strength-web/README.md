@@ -162,10 +162,12 @@ again, and every screen's controls stay disabled until that lands
 (`src/session/use-strength-write.ts`).
 
 A batch's entries land independently, so a failed write may have partly
-landed. Its first attempt fixes what it writes from — the planned workout and
-its `mintId`, or the requests a start revokes, its `mintServiceRequestId` and
-its `authoredOn` — and a retry writes from the same, overwriting what landed
-under the same ids rather than writing beside it.
+landed. Its first attempt fixes what it writes from — the planned workout, the
+reps of each set entered, the workout's start and end and its `mintId`, or the
+requests a start revokes, its `mintServiceRequestId` and its `authoredOn` — and
+a retry writes from the same, overwriting what landed under the same ids rather
+than writing beside it. While a workout's attempt is unwritten its set buttons
+are disabled, so the sets shown are the sets a retry writes.
 
 Ids are random UUIDs, except each set's `Observation`:
 `<procedureId>-<exerciseId>-<setIndex>`, the set index zero-padded to two

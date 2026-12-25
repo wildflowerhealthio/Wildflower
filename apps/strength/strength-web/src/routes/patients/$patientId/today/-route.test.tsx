@@ -1,8 +1,8 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ExerciseSetObservation, WorkoutProcedure } from '@wildflowerhealthio/strength-core-js'
 import { DateTime, Option } from 'effect'
-import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { type FakeFhirServer, idsOf } from '../../../../fake-fhir-server.test-helpers.ts'
 import {
@@ -116,5 +116,59 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(server.writes.map(idsOf)).toEqual([idsOf(server.writes[0]), idsOf(server.writes[0])])
     expect(server.storedIds('Procedure')).toHaveLength(1)
     expect(server.storedIds('Observation')).toHaveLength(5)
+  })
+
+  it('should not say the sets are fixed while a first write is under way', async () => {
+    // Arrange — the write is held, so the screen stays on the submission
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    const release = server.holdWrites()
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+
+    // Assert
+    expect(await screen.findByRole('button', { name: 'Submitting…' })).toBeDefined()
+    expect(screen.queryByText(/its sets can’t be changed/)).toBeNull()
+    release()
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+  })
+
+  it('should fix the sets of a failed write, so its retry writes the same resources', async () => {
+    // Arrange — the first batch's first set is refused, then the record is read again
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    server.rejectOnce('Observation')
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    expect(await screen.findAllByText(/1 of 8 batch entries were rejected/)).not.toHaveLength(0)
+    const submitButton = screen.getByRole('button', { name: 'Submit workout' })
+    await waitFor(() => {
+      expect(submitButton).toHaveProperty('disabled', false)
+    })
+
+    expect(screen.getByText(/its sets can’t be changed/)).toBeDefined()
+
+    // Act — a minute later, a tap that would take a rep off the last set, then the retry
+    vi.setSystemTime(
+      DateTime.toDate(DateTime.add(DateTime.unsafeMake(SUBMITTED_AT), { minutes: 1 }))
+    )
+    const lastSquatSet = within(screen.getByRole('group', { name: 'Squat sets' })).getByRole(
+      'button',
+      { name: 'Squat set 5: 5 of 5 reps' }
+    )
+    expect(lastSquatSet).toHaveProperty('disabled', true)
+    await user.click(lastSquatSet)
+    await user.click(submitButton)
+
+    // Assert — the retry wrote the first batch again, resource for resource
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(server.writes).toHaveLength(2)
+    expect(server.writes[1]).toEqual(server.writes[0])
   })
 })
