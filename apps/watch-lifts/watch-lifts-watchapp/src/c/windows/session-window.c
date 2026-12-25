@@ -1,21 +1,20 @@
 #include <pebble.h>
 
 #include "session-window.h"
+#include "phase-window.h"
 #include "../session-text.h"
 #include "../state.h"
 #include "../ui-constants.h"
 #include "../views/stats-bar-layer.h"
+#include "../views/text-line.h"
 #include "../views/title-layer.h"
 
-#define QUIET_TEXT GColorDarkGray
-#define RULE GColorLightGray
-
-// The margin left and right of everything under the title.
-#define SIDE_MARGIN 6
 // The lifters' names heading the two columns of loads.
 #define COLUMN_HEADS_HEIGHT 19
-// The unit and bar, pinned under the exercises.
-#define FOOTER_HEIGHT 24
+// The foot, pinned under the exercises: the unit and bar beside "Select:
+// start", and over them, when the exercises don't all fit, which are shown.
+#define FOOTER_LINE_HEIGHT 17
+#define FOOTER_PADDING 7
 // One exercise: its name and sets x reps, then each lifter's load under it.
 #define LINE_HEIGHT 17
 #define EXERCISE_HEIGHT (2 * LINE_HEIGHT + 1)
@@ -36,58 +35,16 @@ typedef struct SessionWindow {
   char title[SESSION_TEXT_LIFTERS_SIZE];
 } SessionWindow;
 
-// Gothic glyphs sit below the top of their box; this is how far, so a line
-// can be placed by the top of its capitals.
-static int prv_cap_top_offset(const char *font_key) {
-  return strcmp(font_key, FONT_KEY_GOTHIC_24) == 0 || strcmp(font_key, FONT_KEY_GOTHIC_24_BOLD) == 0
-    ? 7
-    : 5;
-}
-
-// One line of text with the top of its capitals at y, within x to x + width.
-// The box is one line tall, so text too long for it ends in an ellipsis.
-static void prv_draw_line(
-  GContext *ctx,
-  const char *text,
-  const char *font_key,
-  GRect line,
-  GTextAlignment alignment,
-  GColor color
-) {
-  int cap_top_offset = prv_cap_top_offset(font_key);
-  graphics_context_set_text_color(ctx, color);
-  graphics_draw_text(
-    ctx,
-    text,
-    fonts_get_system_font(font_key),
-    GRect(line.origin.x, line.origin.y - cap_top_offset, line.size.w, 2 * cap_top_offset + 16),
-    GTextOverflowModeTrailingEllipsis,
-    alignment,
-    NULL
-  );
-}
-
-static int prv_text_width(const char *text, const char *font_key) {
-  return graphics_text_layout_get_content_size(
-           text,
-           fonts_get_system_font(font_key),
-           GRect(0, 0, 1000, 100),
-           GTextOverflowModeWordWrap,
-           GTextAlignmentLeft
-  )
-    .w;
-}
-
 // Where lifter's column of loads is, within a layer width wide: the whole
 // width for a lifter alone, a half each for two.
 static GRect prv_column(int width, uint8_t lifter, int y) {
-  int inner_width = width - 2 * SIDE_MARGIN;
+  int inner_width = width - 2 * side_margin;
   if (s_session.lifter_count == 1) {
-    return GRect(SIDE_MARGIN, y, inner_width, LINE_HEIGHT);
+    return GRect(side_margin, y, inner_width, LINE_HEIGHT);
   }
   int column_width = inner_width / 2;
   return GRect(
-    SIDE_MARGIN + lifter * column_width,
+    side_margin + lifter * column_width,
     y,
     lifter == 0 ? column_width - COLUMN_GAP : column_width,
     LINE_HEIGHT
@@ -100,11 +57,11 @@ static int prv_column_heads_height(void) {
 }
 
 static void prv_draw_no_session(GContext *ctx, GRect bounds) {
-  prv_draw_line(
+  text_line_draw(
     ctx,
     "No session yet.",
     FONT_KEY_GOTHIC_24_BOLD,
-    GRect(SIDE_MARGIN, 12, bounds.size.w - 2 * SIDE_MARGIN, LINE_HEIGHT),
+    GRect(side_margin, 12, bounds.size.w - 2 * side_margin, LINE_HEIGHT),
     GTextAlignmentLeft,
     GColorBlack
   );
@@ -113,7 +70,7 @@ static void prv_draw_no_session(GContext *ctx, GRect bounds) {
     ctx,
     "Open WatchLifts' settings on the phone and send today's session.",
     fonts_get_system_font(FONT_KEY_GOTHIC_24),
-    GRect(SIDE_MARGIN, 33, bounds.size.w - 2 * SIDE_MARGIN, bounds.size.h - 33),
+    GRect(side_margin, 33, bounds.size.w - 2 * side_margin, bounds.size.h - 33),
     GTextOverflowModeWordWrap,
     GTextAlignmentLeft,
     NULL
@@ -122,66 +79,74 @@ static void prv_draw_no_session(GContext *ctx, GRect bounds) {
 
 static void prv_draw_column_heads(GContext *ctx, GRect bounds) {
   for (uint8_t lifter = 0; lifter < s_session.lifter_count; lifter++) {
-    prv_draw_line(
+    text_line_draw(
       ctx,
       s_session.lifter_names[lifter],
       FONT_KEY_GOTHIC_18,
       prv_column(bounds.size.w, lifter, 2),
       GTextAlignmentRight,
-      QUIET_TEXT
+      QUIET_TEXT_COLOR
     );
   }
 }
 
-// Which exercises the scroll layer shows whole, "1-3 of 5", or nothing when it
-// shows them all: the footer's cue that Up and Down scroll.
-#define EXERCISES_SHOWN_SIZE sizeof("1-6 of 6")
-static void prv_format_exercises_shown(
-  char text[EXERCISES_SHOWN_SIZE],
-  SessionWindow *session_window
-) {
-  ScrollLayer *scroll_layer = session_window->exercises_scroll_layer;
-  int shown_count = layer_get_frame(scroll_layer_get_layer(scroll_layer)).size.h / EXERCISE_HEIGHT;
-  if (shown_count >= s_session.exercise_count) {
-    text[0] = '\0';
-    return;
-  }
-  // Scrolling moves a whole exercise at a time (prv_scroll_by).
-  unsigned first = (unsigned)(-scroll_layer_get_content_offset(scroll_layer).y / EXERCISE_HEIGHT);
-  // The remainders keep each count to the one digit the caps give it.
-  snprintf(
-    text,
-    EXERCISES_SHOWN_SIZE,
-    "%u-%u of %u",
-    (first + 1) % 10,
-    (first + (unsigned)shown_count) % 10,
-    s_session.exercise_count % 10u
-  );
+// How many exercises fit whole between the column heads and a foot of
+// footer_height.
+static int prv_fitting_exercise_count(int fixed_height, int footer_height) {
+  return (fixed_height - prv_column_heads_height() - footer_height) / EXERCISE_HEIGHT;
+}
+
+// Whether the exercises don't all fit over a foot of one line: Up and Down
+// then scroll them, and the foot gains a line saying which are shown.
+static bool prv_exercises_scroll(int fixed_height) {
+  return prv_fitting_exercise_count(fixed_height, FOOTER_PADDING + FOOTER_LINE_HEIGHT) <
+    s_session.exercise_count;
+}
+
+static int prv_footer_height(int fixed_height) {
+  return FOOTER_PADDING + (prv_exercises_scroll(fixed_height) ? 2 : 1) * FOOTER_LINE_HEIGHT;
 }
 
 static void prv_draw_footer(GContext *ctx, GRect bounds, SessionWindow *session_window) {
-  int top = bounds.size.h - FOOTER_HEIGHT;
-  graphics_context_set_fill_color(ctx, RULE);
+  int top = bounds.size.h - prv_footer_height(bounds.size.h);
+  graphics_context_set_fill_color(ctx, RULE_COLOR);
   graphics_fill_rect(ctx, GRect(0, top, bounds.size.w, 1), 0, GCornerNone);
+  GRect line = GRect(side_margin, top + 4, bounds.size.w - 2 * side_margin, FOOTER_LINE_HEIGHT);
+
+  if (prv_exercises_scroll(bounds.size.h)) {
+    ScrollLayer *scroll_layer = session_window->exercises_scroll_layer;
+    // Scrolling moves a whole exercise at a time (prv_scroll_by).
+    int first = -scroll_layer_get_content_offset(scroll_layer).y / EXERCISE_HEIGHT;
+    int shown_count =
+      layer_get_frame(scroll_layer_get_layer(scroll_layer)).size.h / EXERCISE_HEIGHT;
+    char exercises_shown[SESSION_TEXT_EXERCISES_SHOWN_SIZE];
+    session_text_format_exercises_shown(
+      exercises_shown,
+      (uint8_t)first,
+      (uint8_t)shown_count,
+      s_session.exercise_count
+    );
+    text_line_draw(
+      ctx,
+      exercises_shown,
+      FONT_KEY_GOTHIC_18,
+      line,
+      GTextAlignmentRight,
+      QUIET_TEXT_COLOR
+    );
+    line.origin.y += FOOTER_LINE_HEIGHT;
+  }
+
   char unit_and_bar[SESSION_TEXT_UNIT_AND_BAR_SIZE];
   session_text_format_unit_and_bar(unit_and_bar, &s_session);
-  prv_draw_line(
+  text_line_draw(ctx, unit_and_bar, FONT_KEY_GOTHIC_18, line, GTextAlignmentLeft, QUIET_TEXT_COLOR);
+  text_line_draw(
     ctx,
-    unit_and_bar,
-    FONT_KEY_GOTHIC_18,
-    GRect(SIDE_MARGIN, top + 4, bounds.size.w - 2 * SIDE_MARGIN, LINE_HEIGHT),
-    GTextAlignmentLeft,
-    QUIET_TEXT
-  );
-  char exercises_shown[EXERCISES_SHOWN_SIZE];
-  prv_format_exercises_shown(exercises_shown, session_window);
-  prv_draw_line(
-    ctx,
-    exercises_shown,
-    FONT_KEY_GOTHIC_18,
-    GRect(SIDE_MARGIN, top + 4, bounds.size.w - 2 * SIDE_MARGIN, LINE_HEIGHT),
+    "Select: start",
+    FONT_KEY_GOTHIC_18_BOLD,
+    line,
     GTextAlignmentRight,
-    QUIET_TEXT
+    GColorBlack
   );
 }
 
@@ -199,33 +164,33 @@ static void prv_update_fixed_layer(Layer *layer, GContext *ctx) {
 
 static void prv_draw_exercise(GContext *ctx, int width, uint8_t exercise) {
   int top = exercise * EXERCISE_HEIGHT;
-  int inner_width = width - 2 * SIDE_MARGIN;
-  graphics_context_set_fill_color(ctx, RULE);
-  graphics_fill_rect(ctx, GRect(SIDE_MARGIN, top, inner_width, 1), 0, GCornerNone);
+  int inner_width = width - 2 * side_margin;
+  graphics_context_set_fill_color(ctx, RULE_COLOR);
+  graphics_fill_rect(ctx, GRect(side_margin, top, inner_width, 1), 0, GCornerNone);
 
   char sets_and_reps[SESSION_TEXT_SETS_AND_REPS_SIZE];
   session_text_format_shared_sets_and_reps(sets_and_reps, &s_session, exercise);
-  int sets_and_reps_width = prv_text_width(sets_and_reps, FONT_KEY_GOTHIC_18_BOLD);
-  prv_draw_line(
+  int sets_and_reps_width = text_line_width(sets_and_reps, FONT_KEY_GOTHIC_18_BOLD);
+  text_line_draw(
     ctx,
     s_session.exercises[exercise].name,
     FONT_KEY_GOTHIC_18_BOLD,
-    GRect(SIDE_MARGIN, top + 4, inner_width - sets_and_reps_width - COLUMN_GAP, LINE_HEIGHT),
+    GRect(side_margin, top + 4, inner_width - sets_and_reps_width - COLUMN_GAP, LINE_HEIGHT),
     GTextAlignmentLeft,
     GColorBlack
   );
-  prv_draw_line(
+  text_line_draw(
     ctx,
     sets_and_reps,
     FONT_KEY_GOTHIC_18_BOLD,
-    GRect(SIDE_MARGIN, top + 4, inner_width, LINE_HEIGHT),
+    GRect(side_margin, top + 4, inner_width, LINE_HEIGHT),
     GTextAlignmentRight,
     GColorBlack
   );
   for (uint8_t lifter = 0; lifter < s_session.lifter_count; lifter++) {
     char planned[SESSION_TEXT_PLANNED_SIZE];
     session_text_format_planned(planned, &s_session, exercise, lifter);
-    prv_draw_line(
+    text_line_draw(
       ctx,
       planned,
       FONT_KEY_GOTHIC_18,
@@ -267,16 +232,25 @@ static void prv_on_down_click(ClickRecognizerRef recognizer, void *context) {
   prv_scroll_by(context, 1);
 }
 
+// Starts the workouts of the session held: this moment is each workout's
+// start.
+static void prv_on_select_click(ClickRecognizerRef recognizer, void *context) {
+  if (!s_has_session) {
+    return;
+  }
+  state_start_workouts((uint32_t)time(NULL));
+  phase_window_show();
+}
+
 static void prv_click_config_provider(void *context) {
   window_single_repeating_click_subscribe(BUTTON_ID_UP, 150, prv_on_up_click);
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, 150, prv_on_down_click);
+  window_single_click_subscribe(BUTTON_ID_SELECT, prv_on_select_click);
 }
 
-void session_window_reload(Window *window) {
+// Lays the window out for s_has_session and s_session.
+static void prv_lay_out(Window *window) {
   SessionWindow *session_window = window_get_user_data(window);
-  if (session_window->fixed_layer == NULL) {
-    return;
-  }
   if (s_has_session) {
     session_text_format_lifters(session_window->title, &s_session);
   } else {
@@ -288,9 +262,13 @@ void session_window_reload(Window *window) {
   ScrollLayer *scroll_layer = session_window->exercises_scroll_layer;
   int heads_height = s_has_session ? prv_column_heads_height() : 0;
   int exercises_height = s_has_session ? s_session.exercise_count * EXERCISE_HEIGHT : 0;
+  // As tall as the exercises that fit whole, so none shows cut off.
+  int shown_height = s_has_session
+    ? prv_fitting_exercise_count(bounds.size.h, prv_footer_height(bounds.size.h)) * EXERCISE_HEIGHT
+    : 0;
   layer_set_frame(
     scroll_layer_get_layer(scroll_layer),
-    GRect(0, heads_height, bounds.size.w, bounds.size.h - heads_height - FOOTER_HEIGHT)
+    GRect(0, heads_height, bounds.size.w, shown_height)
   );
   layer_set_frame(session_window->exercises_layer, GRect(0, 0, bounds.size.w, exercises_height));
   scroll_layer_set_content_size(scroll_layer, GSize(bounds.size.w, exercises_height));
@@ -316,8 +294,8 @@ static void prv_window_load(Window *window) {
   layer_set_update_proc(session_window->fixed_layer, prv_update_fixed_layer);
   layer_add_child(root_layer, session_window->fixed_layer);
 
-  // session_window_reload gives the scroll layer and its exercises their
-  // frames, which depend on the session.
+  // prv_lay_out gives the scroll layer and its exercises their frames, which
+  // depend on the session.
   session_window->exercises_scroll_layer = scroll_layer_create(GRectZero);
   // The shadow that marks more content would cover the last loads shown; the
   // footer says which exercises are shown instead.
@@ -340,7 +318,7 @@ static void prv_window_load(Window *window) {
   );
   layer_add_child(root_layer, stats_bar_layer_get_layer(session_window->stats_bar_layer));
 
-  session_window_reload(window);
+  prv_lay_out(window);
 }
 
 static void prv_window_unload(Window *window) {

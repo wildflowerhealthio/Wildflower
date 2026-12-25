@@ -50,3 +50,14 @@ void session_text_format_per_side(
   const Session *session,
   Load load
 );
+
+// Which exercises of how many a list shows when it can't show them all,
+// counting from 1: "1-3 of 5" for first 0 and shown_count 3. Nothing when it
+// shows them all.
+#define SESSION_TEXT_EXERCISES_SHOWN_SIZE sizeof("1-6 of 6")
+void session_text_format_exercises_shown(
+  char text[SESSION_TEXT_EXERCISES_SHOWN_SIZE],
+  uint8_t first,
+  uint8_t shown_count,
+  uint8_t exercise_count
+);

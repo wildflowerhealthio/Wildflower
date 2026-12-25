@@ -1,0 +1,184 @@
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { buildHostCDriver, type HostCDriver } from '@wildflowerhealthio/kitchen-sink/test'
+import { Session } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
+
+import { wireText } from './session-arbitrary.ts'
+
+// workouts-text.c words the workouts for the screens sets are entered on. It
+// needs no SDK: buildHostCDriver compiles it with the host C compiler under
+// the sanitizers, driven through workouts-driver.c's text steps, each after
+// the presses that bring the workouts to what it words.
+const packageDir = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+let driver: HostCDriver
+
+beforeAll(() => {
+  driver = buildHostCDriver({
+    name: 'watch-lifts-workouts-text',
+    sources: [
+      join(packageDir, 'test/workouts-driver.c'),
+      join(packageDir, 'src/c/workouts.c'),
+      join(packageDir, 'src/c/workouts-persisted.c'),
+      join(packageDir, 'src/c/workouts-text.c'),
+      join(packageDir, 'src/c/session-text.c'),
+      join(packageDir, 'src/c/session-wire.c'),
+      join(packageDir, 'src/c/session.c'),
+    ],
+  })
+})
+
+afterAll(() => {
+  driver.dispose()
+})
+
+/** Runs `steps` on workouts of `session` that begin reset, and returns the last step's output. */
+const lastOf = (session: Session.Type, steps: ReadonlyArray<string>): string | undefined =>
+  driver
+    .run(`${wireText(session)} | ${steps.join('; ')}`)
+    .split('; ')
+    .at(-1)
+
+const STARTED_AT = 1_800_000_000
+
+const fiveByFive = (load: number): Session.PlannedExercise => ({ load, sets: 5, reps: 5 })
+
+const SESSION: Session.Type = {
+  id: '0123456789abcdef',
+  unit: '[lb_av]',
+  barWeight: 45,
+  lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+  exercises: [
+    { exerciseId: 'squat', name: 'Squat', planned: [fiveByFive(60), fiveByFive(102.5)] },
+    { exerciseId: 'row', name: 'Bent Over Row', planned: [null, fiveByFive(55)] },
+  ],
+}
+
+/** The longest names and the largest numbers a session carries, in kilograms. */
+const most: Session.PlannedExercise = {
+  load: Session.MAX_LOAD,
+  sets: Session.MAX_SETS,
+  reps: Session.MAX_REPS,
+}
+const LONGEST_SESSION: Session.Type = {
+  ...SESSION,
+  unit: 'kg',
+  lifters: [{ name: 'Christopher' }, { name: 'Maximiliana' }],
+  exercises: [{ exerciseId: 'thrust', name: 'Barbell Hip Thrusts', planned: [most, most] }],
+}
+
+/** Start, then `count` sets entered at `reps` a minute apart. */
+const startAndEnter = (count: number, reps: number): ReadonlyArray<string> => [
+  `start ${STARTED_AT}`,
+  ...Array.from({ length: count }, (_, index) => `enter ${reps} ${STARTED_AT + 60 * (index + 1)}`),
+]
+
+describe('the words of a turn', () => {
+  it.each([
+    ['the first set, counted from 1', SESSION, 'set 0 5', 'set 1/5'],
+    ['the last of the most sets', SESSION, 'set 7 8', 'set 8/8'],
+    ['a load in pounds', SESSION, 'load 120', '60 lb'],
+    ['a half kilogram', LONGEST_SESSION, 'load 85', '42.5 kg'],
+    ['the heaviest load', LONGEST_SESSION, 'load 1999', '999.5 kg'],
+    ['reps after a load', SESSION, 'reps 5', 'x 5'],
+    ['no rep made', SESSION, 'reps 0', 'x 0'],
+    ['a set to load and lift', SESSION, 'load-and-reps 205 5', '102.5 lb x 5'],
+    [
+      'the heaviest set of the most reps',
+      LONGEST_SESSION,
+      'load-and-reps 1999 99',
+      '999.5 kg x 99',
+    ],
+    ['a short set against the reps asked for', SESSION, 'reps-of-asked-for 4 5', '4 of 5 reps'],
+    ['the most reps, one short', SESSION, 'reps-of-asked-for 98 99', '98 of 99 reps'],
+    ['a last set one rep short', SESSION, 'last-set-short 1', 'last set 1 short'],
+    ['a last set with no rep made', SESSION, 'last-set-short 99', 'last set 99 short'],
+    ['the sets entered before sitting out', SESSION, 'sets-entered 2 5', '2 of 5 sets entered'],
+    ['a sit-out with every set but one', SESSION, 'sets-entered 7 8', '7 of 8 sets entered'],
+    [
+      "the next exercise with the lifter's load first",
+      SESSION,
+      'next-exercise 1 1',
+      'next: 55 lb Bent Over Row',
+    ],
+    [
+      'the longest next exercise',
+      LONGEST_SESSION,
+      'next-exercise 0 1',
+      'next: 999.5 kg Barbell Hip Thrusts',
+    ],
+  ])('should word %s', (_, session, words, text) => {
+    expect(lastOf(session, [`text ${words}`])).toBe(text)
+  })
+})
+
+describe('the words of the menu', () => {
+  it.each([
+    ['a set entered', startAndEnter(1, 4), 'Ruth set 1, 4 reps'],
+    ['one rep', startAndEnter(2, 1), 'Chloe set 1, 1 rep'],
+    ['no rep made', startAndEnter(3, 0), 'Ruth set 2, 0 reps'],
+    ['a sit-out', [...startAndEnter(1, 5), `sit-out 1 ${STARTED_AT + 120}`], 'Chloe sat out'],
+  ])('should name %s as the entry to take back', (_, steps, text) => {
+    expect(lastOf(SESSION, [...steps, 'text last-entry'])).toBe(text)
+  })
+
+  it('should fit the longest entry, exercise and sit-out row', () => {
+    const everySet = startAndEnter(2 * Session.MAX_SETS, Session.MAX_REPS)
+
+    expect(lastOf(LONGEST_SESSION, [...everySet, 'text last-entry'])).toBe(
+      'Maximiliana set 8, 99 reps'
+    )
+    expect(lastOf(LONGEST_SESSION, ['text at-exercise 0'])).toBe('at Barbell Hip Thrusts')
+    expect(lastOf(LONGEST_SESSION, ['text sits-out 1'])).toBe('Maximiliana sits out')
+  })
+
+  it('should say where an entry is, and who would sit out', () => {
+    expect(lastOf(SESSION, ['text at-exercise 1'])).toBe('at Bent Over Row')
+    expect(lastOf(SESSION, ['text sits-out 0'])).toBe('Ruth sits out')
+  })
+})
+
+describe('the words of the summary', () => {
+  it.each([
+    ['a dash for every set asked for before any is entered', [], 0, '- - - - -'],
+    ['the reps entered, then dashes', startAndEnter(6, 4), 0, '4 4 4 - -'],
+    ['every set', startAndEnter(10, 5), 1, '5 5 5 5 5'],
+    [
+      'the sets entered before a sit-out',
+      [...startAndEnter(4, 5), `sit-out 1 ${STARTED_AT + 600}`],
+      1,
+      '5 5 - - -',
+    ],
+    [
+      'a sit-out with no set entered',
+      [`start ${STARTED_AT}`, `sit-out 0 ${STARTED_AT + 60}`],
+      0,
+      'sat out',
+    ],
+  ])('should write %s', (_, steps, lifter, text) => {
+    expect(lastOf(SESSION, [...steps, `text entered-reps 0 ${lifter}`])).toBe(text)
+  })
+
+  it("should say an exercise the lifter's planned workout lacks is not in the workout", () => {
+    expect(lastOf(SESSION, ['text entered-reps 1 0'])).toBe('not in workout')
+  })
+
+  it('should fit the most sets of the most reps', () => {
+    const everySet = startAndEnter(2 * Session.MAX_SETS, Session.MAX_REPS)
+
+    expect(lastOf(LONGEST_SESSION, [...everySet, 'text entered-reps 0 1'])).toBe(
+      Array.from({ length: Session.MAX_SETS }, () => Session.MAX_REPS).join(' ')
+    )
+  })
+
+  it.each([
+    [0, 'no sets'],
+    [1, '1 set'],
+    [25, '25 sets'],
+    [Session.MAX_EXERCISES * Session.MAX_SETS, '48 sets'],
+    [255, '255 sets'],
+  ])('should count %i sets entered as %s', (count, text) => {
+    expect(lastOf(SESSION, [`text entered-set-count ${count}`])).toBe(text)
+  })
+})

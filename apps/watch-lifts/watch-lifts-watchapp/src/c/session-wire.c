@@ -2,17 +2,6 @@
 
 #include "session-wire.h"
 
-enum {
-  OffsetVersion = 0,
-  OffsetId = 1,
-  OffsetUnit = OffsetId + SESSION_ID_SIZE,
-  OffsetBar = OffsetUnit + 1,
-  OffsetLifterCount = OffsetBar + 2,
-  OffsetExerciseCount = OffsetLifterCount + 1,
-  OffsetLifterNames = OffsetExerciseCount + 1,
-  OffsetExercises = OffsetLifterNames + SESSION_MAX_LIFTERS * SESSION_LIFTER_NAME_SIZE,
-};
-
 static Load prv_read_load(const uint8_t *bytes) {
   return (Load){ .halves = (uint16_t)(bytes[0] | (bytes[1] << 8)) };
 }
@@ -51,7 +40,9 @@ static bool prv_read_exercise(const uint8_t *bytes, uint8_t lifter_count, Sessio
     };
     if (
       !prv_is_load(out->planned[lifter].load) || out->planned[lifter].sets > SESSION_MAX_SETS ||
-      out->planned[lifter].reps > SESSION_MAX_REPS
+      out->planned[lifter].reps > SESSION_MAX_REPS ||
+      // Sets are of at least one rep: Session.make sends no others.
+      (out->planned[lifter].sets > 0 && out->planned[lifter].reps == 0)
     ) {
       return false;
     }
@@ -61,21 +52,24 @@ static bool prv_read_exercise(const uint8_t *bytes, uint8_t lifter_count, Sessio
 }
 
 bool session_wire_decode(const uint8_t *bytes, size_t length, Session *out) {
-  if (length != SESSION_WIRE_SIZE || bytes[OffsetVersion] != SESSION_WIRE_VERSION) {
+  if (length != SESSION_WIRE_SIZE || bytes[SessionWireOffsetVersion] != SESSION_WIRE_VERSION) {
     return false;
   }
   // Zeroed first, so the slots past the counts are zero.
   Session decoded;
   memset(&decoded, 0, sizeof(decoded));
 
-  memcpy(decoded.id, &bytes[OffsetId], SESSION_ID_SIZE);
-  if (bytes[OffsetUnit] != LoadUnitPound && bytes[OffsetUnit] != LoadUnitKilogram) {
+  memcpy(decoded.id, &bytes[SessionWireOffsetId], SESSION_ID_SIZE);
+  if (
+    bytes[SessionWireOffsetUnit] != LoadUnitPound &&
+    bytes[SessionWireOffsetUnit] != LoadUnitKilogram
+  ) {
     return false;
   }
-  decoded.unit = (LoadUnit)bytes[OffsetUnit];
-  decoded.bar = prv_read_load(&bytes[OffsetBar]);
-  decoded.lifter_count = bytes[OffsetLifterCount];
-  decoded.exercise_count = bytes[OffsetExerciseCount];
+  decoded.unit = (LoadUnit)bytes[SessionWireOffsetUnit];
+  decoded.bar = prv_read_load(&bytes[SessionWireOffsetBar]);
+  decoded.lifter_count = bytes[SessionWireOffsetLifterCount];
+  decoded.exercise_count = bytes[SessionWireOffsetExerciseCount];
   if (
     !prv_is_load(decoded.bar) || decoded.lifter_count < 1 ||
     decoded.lifter_count > SESSION_MAX_LIFTERS || decoded.exercise_count < 1 ||
@@ -84,13 +78,14 @@ bool session_wire_decode(const uint8_t *bytes, size_t length, Session *out) {
     return false;
   }
   for (uint8_t lifter = 0; lifter < decoded.lifter_count; lifter++) {
-    const uint8_t *name = &bytes[OffsetLifterNames + lifter * SESSION_LIFTER_NAME_SIZE];
+    const uint8_t *name = &bytes[SessionWireOffsetLifterNames + lifter * SESSION_LIFTER_NAME_SIZE];
     if (!prv_read_name(name, SESSION_LIFTER_NAME_SIZE, decoded.lifter_names[lifter])) {
       return false;
     }
   }
   for (uint8_t exercise = 0; exercise < decoded.exercise_count; exercise++) {
-    const uint8_t *exercise_bytes = &bytes[OffsetExercises + exercise * SESSION_WIRE_EXERCISE_SIZE];
+    const uint8_t *exercise_bytes =
+      &bytes[SessionWireOffsetExercises + exercise * SESSION_WIRE_EXERCISE_SIZE];
     if (!prv_read_exercise(exercise_bytes, decoded.lifter_count, &decoded.exercises[exercise])) {
       return false;
     }
@@ -101,19 +96,20 @@ bool session_wire_decode(const uint8_t *bytes, size_t length, Session *out) {
 
 void session_wire_encode(const Session *session, uint8_t out[SESSION_WIRE_SIZE]) {
   memset(out, 0, SESSION_WIRE_SIZE);
-  out[OffsetVersion] = SESSION_WIRE_VERSION;
-  memcpy(&out[OffsetId], session->id, SESSION_ID_SIZE);
-  out[OffsetUnit] = (uint8_t)session->unit;
-  prv_write_load(session->bar, &out[OffsetBar]);
-  out[OffsetLifterCount] = session->lifter_count;
-  out[OffsetExerciseCount] = session->exercise_count;
+  out[SessionWireOffsetVersion] = SESSION_WIRE_VERSION;
+  memcpy(&out[SessionWireOffsetId], session->id, SESSION_ID_SIZE);
+  out[SessionWireOffsetUnit] = (uint8_t)session->unit;
+  prv_write_load(session->bar, &out[SessionWireOffsetBar]);
+  out[SessionWireOffsetLifterCount] = session->lifter_count;
+  out[SessionWireOffsetExerciseCount] = session->exercise_count;
   for (uint8_t lifter = 0; lifter < session->lifter_count; lifter++) {
-    uint8_t *name = &out[OffsetLifterNames + lifter * SESSION_LIFTER_NAME_SIZE];
+    uint8_t *name = &out[SessionWireOffsetLifterNames + lifter * SESSION_LIFTER_NAME_SIZE];
     strncpy((char *)name, session->lifter_names[lifter], SESSION_LIFTER_NAME_SIZE - 1);
   }
   for (uint8_t exercise = 0; exercise < session->exercise_count; exercise++) {
     const SessionExercise *session_exercise = &session->exercises[exercise];
-    uint8_t *exercise_bytes = &out[OffsetExercises + exercise * SESSION_WIRE_EXERCISE_SIZE];
+    uint8_t *exercise_bytes =
+      &out[SessionWireOffsetExercises + exercise * SESSION_WIRE_EXERCISE_SIZE];
     strncpy((char *)exercise_bytes, session_exercise->name, SESSION_EXERCISE_NAME_SIZE - 1);
     for (uint8_t lifter = 0; lifter < session->lifter_count; lifter++) {
       uint8_t *planned = &exercise_bytes[SESSION_EXERCISE_NAME_SIZE + 4 * lifter];

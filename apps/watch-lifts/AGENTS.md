@@ -6,8 +6,11 @@ C for the watch and PebbleKit JS for the phone, is
 is [`watch-lifts-web`](./watch-lifts-web/AGENTS.md). The package beside them,
 `watch-lifts-core-js`, holds what the page edits, the lifters' names and each
 one's weight at every exercise, and the session the PebbleKit JS makes of them
-and sends the watch. Entering a workout on the wrist is designed in
-[Watch Session Explanation](./docs/Watch%20Session%20Explanation.md).
+and sends the watch. The lifters enter their sets on the watch, alternating
+set by set; the rest between sets and handing the finished workouts to the
+phone are designed in
+[Watch Session Explanation](./docs/Watch%20Session%20Explanation.md) and not
+built.
 
 ## Packages
 
@@ -28,7 +31,7 @@ and sends the watch. Entering a workout on the wrist is designed in
   with it, and the session the settings make). No DOM, no React, no platform
   imports.
 
-Where the page may hand the weights back to (`ReturnTarget`) and the
+Where the page may hand the settings back to (`ReturnTarget`) and the
 `webviewclosed` response's decoding (`decodeWebviewResponse`, which
 `PhoneSettings.decodeResponse` builds on) are
 [`pebble-configuration`](../../global/pebble/pebble-configuration/README.md)'s,
@@ -52,6 +55,14 @@ generic over the settings.
   (`watch-lifts-watchapp/src/c/session-wire.c`) reads, and `Session`'s caps
   are `session.h`'s; the app's `test/session-wire.test.ts` round-trips one
   through the other and compares the caps.
+- **The watch stores only the sets entered.** Whose turn it is, the exercise
+  under way and the end are read from them every time
+  (`watch-lifts-watchapp/src/c/workouts.c`), so nothing stores a turn or
+  advances one, and taking the latest entry back needs no bookkeeping.
+  `workouts.c` and the words of the screens (`workouts-text.c`) stay free of
+  `pebble.h`, and the host tests drive them.
+- **Persist keys are never renumbered,** and every entry is persisted as it is
+  made (`state.c`): the workouts change only through its `state_*` functions.
 - **`localStorage` outlives a build.** `PhoneSettings.decodeStored` returns
   `null` for a record it can't decode and never throws; the PebbleKit JS then
   starts from the defaults and overwrites it. A field added to what is kept
