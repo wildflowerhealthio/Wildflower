@@ -72,8 +72,7 @@ const rampOf = ({
  * The warm-up sets before `workLoad`, lightest first: this app's scheme.
  *
  * @param warmUp - The work load; the empty bar, in its unit; and the load
- *   step, the smallest change the plates can make (a progression rule's
- *   `loadStep`), `> 0`
+ *   step, the smallest change the plates can make, `> 0`
  * @returns The sets; or a `ParseError` naming `bar` when it is in another
  *   unit than the work load, or `loadStep` when it is not finite and
  *   positive
