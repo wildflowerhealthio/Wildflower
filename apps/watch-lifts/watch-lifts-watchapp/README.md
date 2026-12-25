@@ -317,6 +317,13 @@ workout is on the phone.
 The waiting session is not persisted: the phone sends it again at the next
 start. When the phone sends the session held again, none is waiting any more.
 
+**The heart rate goes with the finished workout,** in the same message
+(`finished-workout-wire.h`, version 3), so the phone's one answer covers both.
+Each lifter is sent only what was read while they had the watch on. The message
+is then up to 1,755 bytes, past the 636 AppMessage guarantees: the app opens the
+largest outbox there is up to that, and leaves the heart rate out of a message
+it does not fit rather than hold the sets back.
+
 **Until the phone confirms** (`finished-workout-sender.c`). The watch sends
 each lifter's unconfirmed finished workout, one message at a time, the first
 lifter's first, and keeps the session and the workouts. It marks a workout "on
@@ -468,16 +475,17 @@ stored is put aside under `settings-undecodable` and logged, in
 start (`state_load`), so leaving the app, or the watch restarting, shows the
 same turn:
 
-| Key | Holds                                                                                                                                                                                                                                                          | Written                                                                                                                                           |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Nothing this build reads: an earlier build's table of weights                                                                                                                                                                                                  | Never                                                                                                                                             |
-| 2   | The session, as its 206 wire bytes                                                                                                                                                                                                                             | When a session is taken                                                                                                                           |
-| 3   | The progress, 26 bytes: a version, the session's id, under way or finished, when the workouts started, for each lifter whether the phone has their finished workout, the exercise chosen, who has the watch on, and the set under way with when it was started | At start, at finish, when a set is started, ended or cancelled, when the exercise chosen or the wearer changes, and at each answer from the phone |
-| 4   | The first lifter's workout, 229 bytes: a version, then for each exercise the sets entered, their reps, when, how long they took and whether the watch was on their lifter, and a sit-out                                                                       | At start, and when an entry of that lifter's is made, changed or taken back                                                                       |
-| 5   | The second lifter's workout, the same                                                                                                                                                                                                                          | At start, and when an entry of that lifter's is made, changed or taken back                                                                       |
-| 6   | The id of the wakeup for the rest vibration, 4 bytes; absent when no wakeup is scheduled                                                                                                                                                                       | At every change to the workouts                                                                                                                   |
-| 7   | The id of the session the lifter refused for these workouts, 8 bytes; absent when none is                                                                                                                                                                      | When the lifter answers "keep"                                                                                                                    |
-| 8   | The last wearer's name, 12 bytes, whatever session it was in                                                                                                                                                                                                   | At start, and when the wearer changes                                                                                                             |
+| Key     | Holds                                                                                                                                                                                                                                                          | Written                                                                                                                                           |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1       | Nothing this build reads: an earlier build's table of weights                                                                                                                                                                                                  | Never                                                                                                                                             |
+| 2       | The session, as its 206 wire bytes                                                                                                                                                                                                                             | When a session is taken                                                                                                                           |
+| 3       | The progress, 26 bytes: a version, the session's id, under way or finished, when the workouts started, for each lifter whether the phone has their finished workout, the exercise chosen, who has the watch on, and the set under way with when it was started | At start, at finish, when a set is started, ended or cancelled, when the exercise chosen or the wearer changes, and at each answer from the phone |
+| 4       | The first lifter's workout, 229 bytes: a version, then for each exercise the sets entered, their reps, when, how long they took and whether the watch was on their lifter, and a sit-out                                                                       | At start, and when an entry of that lifter's is made, changed or taken back                                                                       |
+| 5       | The second lifter's workout, the same                                                                                                                                                                                                                          | At start, and when an entry of that lifter's is made, changed or taken back                                                                       |
+| 6       | The id of the wakeup for the rest vibration, 4 bytes; absent when no wakeup is scheduled                                                                                                                                                                       | At every change to the workouts                                                                                                                   |
+| 7       | The id of the session the lifter refused for these workouts, 8 bytes; absent when none is                                                                                                                                                                      | When the lifter answers "keep"                                                                                                                    |
+| 8       | The last wearer's name, 12 bytes, whatever session it was in                                                                                                                                                                                                   | At start, and when the wearer changes                                                                                                             |
+| 9 to 16 | The heart rate trace in 8 parts, 221 bytes each: a version, when the workouts started, 192 samples and whose each is; absent until there is a reading in it                                                                                                    | Once a minute while readings come, at finish, and when the app closes                                                                             |
 
 Every entry is persisted as it is made: a set entered or its reps changed, a
 sit-out or an entry taken back writes the one lifter's workout it changes. The
@@ -499,6 +507,13 @@ The end of a set is two writes, the lifter's workout and then the progress,
 which had its start. A restart between them, or a second write refused, finds
 the set entered and its start still there: the start names its set, and one
 whose set is entered is passed over (`workouts_started_set`).
+
+The heart rate (`heart-rate-trace.c`) is a sample every 5 seconds from the
+start, each marked with who had the watch on, for the first 2 hours and 8
+minutes. It is written once a minute, not at every sample, so a crash loses at
+most a minute of it. Its keys are deleted with the workouts', and a part that is
+not of these workouts costs only its own readings. While the app is closed
+nothing is read, and those samples say so.
 
 A persist write the watch refuses is logged and nothing more: what it held is
 then in memory only, and the screens carry on. What a restart then finds

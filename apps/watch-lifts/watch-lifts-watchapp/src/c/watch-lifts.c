@@ -81,17 +81,27 @@ static void prv_inbox_dropped(AppMessageResult reason, void *context) {
   APP_LOG(APP_LOG_LEVEL_ERROR, "Message from the phone dropped: %d", (int)reason);
 }
 
+// How often the heart rate is asked for: more often than the trace keeps one, so
+// a reading that comes late leaves no sample without. Any period up to the
+// sensor's 20-second warm-up keeps the sensor on throughout, so asking less
+// often than this saves little.
+#define HEART_RATE_SAMPLE_PERIOD_SECONDS 3
+
 static void prv_on_health_data(HealthEventType type, void *context) {
   if (type != HealthEventHeartRateUpdate) {
     return;
   }
+  state_add_heart_rate(
+    (int32_t)health_service_peek_current_value(HealthMetricHeartRateRawBPM),
+    (uint32_t)time(NULL)
+  );
   top_line_refresh();
 }
 
 static void prv_subscribe_heart_rate(void) {
   bool health_service_subscribe_success = health_service_events_subscribe(prv_on_health_data, NULL);
-  bool sample_rate_success =
-    health_service_subscribe_success && health_service_set_heart_rate_sample_period(15);
+  bool sample_rate_success = health_service_subscribe_success &&
+    health_service_set_heart_rate_sample_period(HEART_RATE_SAMPLE_PERIOD_SECONDS);
   top_line_set_heart_rate_available(sample_rate_success);
   top_line_refresh();
 }
@@ -110,10 +120,13 @@ int main(void) {
 
   app_message_register_inbox_received(prv_inbox_received);
   app_message_register_inbox_dropped(prv_inbox_dropped);
-  finished_workout_sender_init();
+  uint32_t outbox_size = finished_workout_sender_init();
   // The inbox fits the session, the larger of the phone's two messages, and
   // the outbox a finished workout.
-  app_message_open(SESSION_WIRE_INBOX_SIZE, FINISHED_WORKOUT_WIRE_OUTBOX_SIZE);
+  AppMessageResult open_result = app_message_open(SESSION_WIRE_INBOX_SIZE, outbox_size);
+  if (open_result != APP_MSG_OK) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "AppMessage not opened: %d", (int)open_result);
+  }
   finished_workout_sender_send_unconfirmed();
 
   prv_subscribe_heart_rate();
@@ -124,4 +137,5 @@ int main(void) {
   finished_workout_sender_deinit();
   ticks_unsubscribe();
   prv_unsubscribe_heart_rate();
+  state_persist_heart_rate();
 }

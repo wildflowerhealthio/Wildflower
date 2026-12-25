@@ -38,12 +38,23 @@ static bool prv_is_unconfirmed(uint8_t lifter) {
     !s_workouts.received_by_phone[lifter];
 }
 
+// How many bytes of a finished workout the outbox main opened has room for.
+static size_t s_wire_capacity;
+
 static bool prv_send(uint8_t lifter) {
-  uint8_t bytes[FINISHED_WORKOUT_WIRE_SIZE];
-  finished_workout_wire_encode(&s_session, &s_workouts, lifter, bytes);
+  // Static: too large for the app's stack.
+  static uint8_t bytes[FINISHED_WORKOUT_WIRE_MAX_SIZE];
+  size_t size = finished_workout_wire_encode(
+    &s_session,
+    &s_workouts,
+    &s_heart_rate_trace,
+    lifter,
+    bytes,
+    s_wire_capacity
+  );
   DictionaryIterator *iterator;
   return app_message_outbox_begin(&iterator) == APP_MSG_OK &&
-    dict_write_data(iterator, MESSAGE_KEY_FinishedWorkout, bytes, sizeof(bytes)) == DICT_OK &&
+    dict_write_data(iterator, MESSAGE_KEY_FinishedWorkout, bytes, size) == DICT_OK &&
     app_message_outbox_send() == APP_MSG_OK;
 }
 
@@ -96,11 +107,18 @@ static void prv_on_phone_connection(bool is_connected) {
   }
 }
 
-void finished_workout_sender_init(void) {
+uint32_t finished_workout_sender_init(void) {
+  uint32_t outbox_size = FINISHED_WORKOUT_WIRE_OUTBOX_SIZE(FINISHED_WORKOUT_WIRE_MAX_SIZE);
+  uint32_t largest_outbox_size = app_message_outbox_size_maximum();
+  if (outbox_size > largest_outbox_size) {
+    outbox_size = largest_outbox_size;
+  }
+  s_wire_capacity = outbox_size - FINISHED_WORKOUT_WIRE_OUTBOX_SIZE(0);
   app_message_register_outbox_sent(prv_outbox_sent);
   app_message_register_outbox_failed(prv_outbox_failed);
   connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler =
                                                        prv_on_phone_connection });
+  return outbox_size;
 }
 
 void finished_workout_sender_deinit(void) {

@@ -40,6 +40,8 @@ let sizes: {
   readonly offsetOfExercises: number
   readonly offsetOfSetTimes: number
   readonly exerciseSetTimesSize: number
+  readonly heartRatePeriodSeconds: number
+  readonly maxHeartRateSamples: number
 }
 
 beforeAll(() => {
@@ -51,6 +53,7 @@ beforeAll(() => {
       join(packageDir, 'src/c/finished-workout-wire.c'),
       join(packageDir, 'src/c/rest.c'),
       join(packageDir, 'src/c/timeline.c'),
+      join(packageDir, 'src/c/heart-rate-trace.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/workouts-text.c'),
@@ -72,6 +75,8 @@ beforeAll(() => {
     offsetOfExercises = 0,
     offsetOfSetTimes = 0,
     exerciseSetTimesSize = 0,
+    heartRatePeriodSeconds = 0,
+    maxHeartRateSamples = 0,
   ] = runScenario(SESSION, ['wire-sizes'])[0]?.split(' ').map(Number) ?? []
   sizes = {
     wireSize,
@@ -86,6 +91,8 @@ beforeAll(() => {
     offsetOfExercises,
     offsetOfSetTimes,
     exerciseSetTimesSize,
+    heartRatePeriodSeconds,
+    maxHeartRateSamples,
   }
 })
 
@@ -244,8 +251,10 @@ describe('finished_workout_wire_encode', () => {
       squatTimes: bytes.slice(squatTimes, deadliftTimes),
       deadliftTimes: bytes.slice(deadliftTimes, deadliftTimes + sizes.exerciseSetTimesSize),
       timesPastTheSession: bytes
-        .slice(deadliftTimes + sizes.exerciseSetTimesSize)
+        .slice(deadliftTimes + sizes.exerciseSetTimesSize, -3)
         .every((byte) => byte === 0),
+      // The seconds between samples, then how many: nothing was read.
+      heartRate: bytes.slice(-3),
     }).toEqual({
       length: sizes.wireSize,
       version: sizes.wireVersion,
@@ -259,6 +268,7 @@ describe('finished_workout_wire_encode', () => {
       squatTimes: [60, 0, 40, 0x7c, 0x01, 0, ...Array.from({ length: 18 }, () => 0)],
       deadliftTimes: [0xf4, 0x01, 0, ...Array.from({ length: 21 }, () => 0)],
       timesPastTheSession: true,
+      heartRate: [sizes.heartRatePeriodSeconds, 0, 0],
     })
   })
 
@@ -419,6 +429,86 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
+  })
+})
+
+describe('finished_workout_wire_encode, of a heart rate', () => {
+  const heartRatesOf = (steps: ReadonlyArray<string>): ReadonlyArray<unknown> =>
+    runScenario(SESSION, [...SESSION_ENTERED, ...steps, 'finished-workout 0', 'finished-workout 1'])
+      .slice(-2)
+      .map((bytes) => FinishedWorkout.decodeWatchMessage(bytesOfText(bytes))?.heartRate)
+
+  it('should write each lifter the readings taken while they had the watch on, and never the other’s', () => {
+    // Ruth, no reading at 10 seconds, then Chloe takes the watch.
+    expect(
+      heartRatesOf([
+        `heart-rate 0 90 ${STARTED_AT}`,
+        `heart-rate 0 95 ${STARTED_AT + 6}`,
+        `heart-rate 0 104 ${STARTED_AT + 15}`,
+        `heart-rate 1 120 ${STARTED_AT + 20}`,
+      ])
+    ).toEqual([
+      { everySeconds: sizes.heartRatePeriodSeconds, samplesHex: '5a5f0068' },
+      { everySeconds: sizes.heartRatePeriodSeconds, samplesHex: '0000000078' },
+    ])
+  })
+
+  it('should write the latest reading of a sample, and none after the last set', () => {
+    expect(
+      heartRatesOf([
+        `heart-rate 0 90 ${STARTED_AT + 1}`,
+        `heart-rate 0 91 ${STARTED_AT + 4}`,
+        `heart-rate 0 140 ${STARTED_AT + 505}`,
+      ])
+    ).toEqual([{ everySeconds: sizes.heartRatePeriodSeconds, samplesHex: '5b' }, null])
+  })
+
+  it('should refuse no reading, one before the start or before the last kept, and one past the room there is', () => {
+    const roomSeconds = sizes.maxHeartRateSamples * sizes.heartRatePeriodSeconds
+
+    expect(
+      runScenario(SESSION, [
+        `start ${STARTED_AT}`,
+        `heart-rate 0 0 ${STARTED_AT}`,
+        `heart-rate 0 256 ${STARTED_AT}`,
+        `heart-rate 0 90 ${STARTED_AT - 1}`,
+        `heart-rate 0 90 ${STARTED_AT + 60}`,
+        `heart-rate 0 90 ${STARTED_AT + 50}`,
+        `heart-rate 0 90 ${STARTED_AT + roomSeconds - 1}`,
+        `heart-rate 0 90 ${STARTED_AT + roomSeconds}`,
+      ])
+    ).toEqual(['started', 'refused', 'refused', 'refused', 'kept', 'refused', 'kept', 'refused'])
+  })
+
+  it('should leave the heart rate out, and keep the sets, where there is no room for it', () => {
+    const [withRoom = '', without = ''] = runScenario(SESSION, [
+      ...SESSION_ENTERED,
+      `heart-rate 0 90 ${STARTED_AT}`,
+      `heart-rate 0 91 ${STARTED_AT + 5}`,
+      'finished-workout 0 2',
+      'finished-workout 0 1',
+    ])
+      .slice(-2)
+      .map((bytes) => JSON.stringify(FinishedWorkout.decodeWatchMessage(bytesOfText(bytes))))
+
+    expect(withRoom).toContain('"samplesHex":"5a5b"')
+    expect(without).toBe(withRoom.replace(/"heartRate":\{.*?\}/, '"heartRate":null'))
+  })
+
+  it('should write as many readings as the watch keeps, within the bytes the phone’s count can say', () => {
+    const lastSampleAt = (sizes.maxHeartRateSamples - 1) * sizes.heartRatePeriodSeconds
+    const bytes = bytesOfText(
+      runScenario(SESSION, [
+        `start ${STARTED_AT}`,
+        `heart-rate 0 90 ${STARTED_AT + lastSampleAt}`,
+        `enter 5 ${STARTED_AT + lastSampleAt + 1}`,
+        'finish',
+        'finished-workout 0',
+      ]).at(-1) ?? ''
+    )
+
+    expect(bytes).toHaveLength(sizes.wireSize + sizes.maxHeartRateSamples)
+    expect(FinishedWorkout.decodeWatchMessage(bytes)?.heartRate?.samplesHex).toMatch(/^(00)+5a$/)
   })
 })
 

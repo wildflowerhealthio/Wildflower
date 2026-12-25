@@ -31,6 +31,7 @@ beforeAll(() => {
       join(packageDir, 'src/c/rest.c'),
       join(packageDir, 'src/c/timeline.c'),
       join(packageDir, 'src/c/timeline-view.c'),
+      join(packageDir, 'src/c/heart-rate-trace.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
       join(packageDir, 'src/c/session-wire.c'),
@@ -62,6 +63,8 @@ const PERSIST_KEY_REST_WAKEUP = 6
 const PERSIST_KEY_REFUSED_SESSION_ID = 7
 /** state.c's key for the name of the lifter last said to have the watch on, which outlives its session. */
 const PERSIST_KEY_LAST_WEARER_NAME = 8
+/** state.c's key for the first part of the heart rate trace. */
+const PERSIST_KEY_HEART_RATE = 9
 /** The key an earlier build kept its table of weights under, as 40 bytes. */
 const PERSIST_KEY_OF_EARLIER_WEIGHTS = 1
 const EARLIER_WEIGHTS_BYTES = 40
@@ -939,6 +942,98 @@ describe('the workouts', () => {
       expect.stringMatching(/^not-started 0 /),
       'none',
     ])
+  })
+})
+
+describe('the heart rate', () => {
+  /** Two sets a minute apart under way, the watch on Ruth, with nothing yet read. */
+  const UNDERWAY = [`arrive ${wireText(SESSION)}`, ...startAndEnter(2), 'changed']
+  const heartRates = (count: number, first = 0): ReadonlyArray<string> =>
+    Array.from(
+      { length: count },
+      (_, index) => `heart-rate ${100 + ((first + index) % 50)} ${STARTED_AT + 5 * (first + index)}`
+    )
+  const beats = (count: number): string =>
+    Array.from({ length: count }, (_, index) => 100 + (index % 50)).join(' ')
+
+  it('should persist once a minute, and when asked, only the part that has new readings', () => {
+    expect(
+      runScenario([
+        ...UNDERWAY,
+        ...heartRates(11),
+        'changed',
+        ...heartRates(1, 11),
+        'changed',
+        'persist-heart-rate',
+        'changed',
+        ...heartRates(1, 12),
+        'persist-heart-rate',
+        'changed',
+      ]).filter((_, step) => [16, 18, 20, 23].includes(step))
+    ).toEqual(['', String(PERSIST_KEY_HEART_RATE), '', String(PERSIST_KEY_HEART_RATE)])
+  })
+
+  it('should come back whole after a restart, across the parts it is persisted in', () => {
+    // Past two parts of 192 samples.
+    const results = runScenario([
+      ...UNDERWAY,
+      ...heartRates(400),
+      'persist-heart-rate',
+      'restart',
+      'heart-rate-of 0',
+      'heart-rate-of 1',
+    ])
+
+    expect(results.slice(-2)).toEqual([beats(400), 'none'])
+  })
+
+  it('should be the wearer’s, and change hands with the watch', () => {
+    expect(
+      runScenario([
+        ...UNDERWAY,
+        `heart-rate 100 ${STARTED_AT + 125}`,
+        `change-wearer 1 ${STARTED_AT + 128}`,
+        `heart-rate 140 ${STARTED_AT + 130}`,
+        'persist-heart-rate',
+        'restart',
+        'heart-rate-of 0',
+        'heart-rate-of 1',
+      ])
+        .slice(-2)
+        .map((samples) => samples.split(' ').filter((sample) => sample !== '0'))
+    ).toEqual([['100'], ['140']])
+  })
+
+  it('should keep nothing before the start and after finish, and go with the workouts', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      `heart-rate 90 ${STARTED_AT}`,
+      ...startAndEnter(1),
+      `heart-rate 100 ${STARTED_AT + 1}`,
+      'finish',
+      `heart-rate 110 ${STARTED_AT + 10}`,
+      'heart-rate-of 0',
+      'discard',
+      'heart-rate-of 0',
+      `persisted ${PERSIST_KEY_HEART_RATE}`,
+    ])
+
+    expect(results.slice(-4)).toEqual(['100', 'discarded', 'none', 'nothing'])
+  })
+
+  it('should cost only its own readings, never the workouts, when a part is not one of theirs', () => {
+    const results = runScenario([
+      ...UNDERWAY,
+      ...heartRates(12),
+      'workouts',
+      `persist ${PERSIST_KEY_HEART_RATE} 221`,
+      'restart',
+      'workouts',
+      'heart-rate-of 0',
+    ])
+
+    expect(results.at(-2)).toBe(results.at(-5))
+    expect(results.at(-1)).toBe('none')
   })
 })
 

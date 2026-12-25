@@ -28,11 +28,16 @@ enum {
   // lifter_names holds one, SESSION_LIFTER_NAME_SIZE bytes. It outlives its
   // session: the next one is offered the same person (state_wearer_to_offer).
   PersistKeyLastWearerName = 8,
+  // The parts of the heart rate trace, as heart-rate-trace.h lays each out:
+  // this key for the first, and the HEART_RATE_TRACE_PARTS - 1 after it. A part
+  // is absent until there is a reading in it.
+  PersistKeyHeartRateFirstPart = 9,
 };
 
 bool s_has_session;
 Session s_session;
 Workouts s_workouts;
+HeartRateTrace s_heart_rate_trace;
 bool s_has_waiting_session;
 Session s_waiting_session;
 
@@ -42,6 +47,9 @@ static uint8_t s_refused_session_id[SESSION_ID_SIZE];
 
 // Whether a set's start was cancelled and what is persisted still has it.
 static bool s_has_cancel_to_confirm;
+
+// How many of the heart rate trace's samples are persisted, 0 when none is.
+static uint16_t s_persisted_sample_count;
 
 // A write that fails leaves the watch showing what a restart would not: say
 // so in the log.
@@ -72,6 +80,29 @@ static bool prv_load_workout(uint8_t lifter) {
     workout_persisted_decode(&s_session, lifter, bytes, (size_t)size, &s_workouts.workouts[lifter]);
 }
 
+// Part by part, so one that can't be read costs only its own readings.
+static void prv_load_heart_rate(void) {
+  heart_rate_trace_reset(&s_heart_rate_trace);
+  s_persisted_sample_count = 0;
+  if (s_workouts.phase == WorkoutsNotStarted) {
+    return;
+  }
+  for (uint8_t part = 0; part < HEART_RATE_TRACE_PARTS; part++) {
+    uint8_t bytes[HEART_RATE_TRACE_PART_PERSISTED_SIZE];
+    int size = persist_read_data(PersistKeyHeartRateFirstPart + part, bytes, sizeof(bytes));
+    if (size > 0) {
+      heart_rate_trace_part_decode(
+        &s_heart_rate_trace,
+        s_workouts.started_at,
+        part,
+        bytes,
+        (size_t)size
+      );
+    }
+  }
+  s_persisted_sample_count = s_heart_rate_trace.sample_count;
+}
+
 static bool prv_load_workouts(void) {
   if (!prv_load_progress()) {
     return false;
@@ -100,6 +131,7 @@ void state_load(void) {
   if (s_has_session && !prv_load_workouts()) {
     workouts_reset(&s_workouts);
   }
+  prv_load_heart_rate();
   s_has_waiting_session = false;
   s_has_cancel_to_confirm = false;
   // A session is refused for workouts: without them none is.
@@ -129,10 +161,17 @@ static void prv_reset_workouts(void) {
   rest_vibration_cancel();
   s_has_cancel_to_confirm = false;
   s_has_refused_session_id = false;
+  heart_rate_trace_reset(&s_heart_rate_trace);
+  s_persisted_sample_count = 0;
   persist_delete(PersistKeyWorkoutsProgress);
   persist_delete(PersistKeyWorkoutOfFirstLifter);
   persist_delete(PersistKeyWorkoutOfSecondLifter);
   persist_delete(PersistKeyRefusedSessionId);
+  for (uint8_t part = 0; part < HEART_RATE_TRACE_PARTS; part++) {
+    if (persist_get_size(PersistKeyHeartRateFirstPart + part) > 0) {
+      persist_delete(PersistKeyHeartRateFirstPart + part);
+    }
+  }
 }
 
 // Takes session whatever is held, discarding its workouts. session may be
@@ -256,6 +295,37 @@ void state_confirm_set_start_cancelled(uint32_t now) {
   rest_vibration_schedule(&s_session, &s_workouts, now);
 }
 
+void state_persist_heart_rate(void) {
+  if (s_heart_rate_trace.sample_count == s_persisted_sample_count) {
+    return;
+  }
+  // The part of the last sample persisted may have had room for more.
+  uint8_t part = s_persisted_sample_count == 0
+    ? 0
+    : (uint8_t)((s_persisted_sample_count - 1) / HEART_RATE_TRACE_PART_SAMPLES);
+  for (; part <= heart_rate_trace_last_part(&s_heart_rate_trace); part++) {
+    uint8_t bytes[HEART_RATE_TRACE_PART_PERSISTED_SIZE];
+    heart_rate_trace_part_encode(&s_heart_rate_trace, s_workouts.started_at, part, bytes);
+    prv_persist(PersistKeyHeartRateFirstPart + part, bytes, sizeof(bytes));
+  }
+  s_persisted_sample_count = s_heart_rate_trace.sample_count;
+}
+
+void state_add_heart_rate(int32_t beats_per_minute, uint32_t now) {
+  uint8_t wearer;
+  if (
+    s_workouts.phase != WorkoutsUnderway || workouts_timed_out(&s_workouts, now) ||
+    !workouts_wearer(&s_session, &s_workouts, &wearer) ||
+    !heart_rate_trace_add(&s_heart_rate_trace, s_workouts.started_at, now, wearer, beats_per_minute)
+  ) {
+    return;
+  }
+  const uint16_t samples_a_minute = 60 / HEART_RATE_TRACE_PERIOD_SECONDS;
+  if (s_heart_rate_trace.sample_count >= s_persisted_sample_count + samples_a_minute) {
+    state_persist_heart_rate();
+  }
+}
+
 // Persists the progress when it held the start of a set that is no longer
 // under way. Last, after the entry that ended the set: a restart between the
 // two finds the set entered and passes over its start (workouts_started_set).
@@ -333,6 +403,7 @@ void state_finish_workouts(void) {
   }
   workouts_finish(&s_workouts);
   if (s_workouts.phase == WorkoutsFinished) {
+    state_persist_heart_rate();
     prv_persist_progress();
     rest_vibration_cancel();
   } else if (s_has_waiting_session) {
