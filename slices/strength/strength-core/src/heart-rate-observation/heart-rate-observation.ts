@@ -146,10 +146,12 @@ const DURING_EXERCISE: CodeableConcept.Type = CodeableConcept.make({
   text: 'Exercise activity',
 })
 
+const REST_AFTER_CODE = 'rest-after'
+
 /** The exercise being rested from. */
 const REST_AFTER_EXERCISE: CodeableConcept.Type = CodeableConcept.make({
   system: WildflowerCodeSystem.ExerciseRelation,
-  code: 'rest-after',
+  code: REST_AFTER_CODE,
   display: 'Rest after exercise',
   text: 'Rest after exercise',
 })
@@ -245,6 +247,14 @@ const withdraw = (heartRateObservation: Type): WithMandatoryId<Observation.Type>
 const procedureIdOf = (heartRateObservation: Type): string =>
   ExerciseSetObservation.partOfProcedureIdOf(heartRateObservation)
 
+/** Whether it was measured over a rest, and not over a set. */
+const isOverRest = ({ component }: Type): boolean =>
+  component.some(({ code }) =>
+    code.coding
+      .filter(Coding.isInSystem(new URL(WildflowerCodeSystem.ExerciseRelation).href))
+      .some((coding) => coding.code === REST_AFTER_CODE)
+  )
+
 /** What was measured: {@link make}'s trace. */
 const traceOf = ({ effectivePeriod, valueSampledData }: Type): HeartRateTrace.Type => ({
   start: effectivePeriod.start,
@@ -262,6 +272,7 @@ const traceOf = ({ effectivePeriod, valueSampledData }: Type): HeartRateTrace.Ty
 export {
   HeartRateObservationSchema as Schema,
   isOfHeartRate,
+  isOverRest,
   make,
   procedureIdOf,
   traceOf,

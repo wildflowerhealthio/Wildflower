@@ -239,6 +239,24 @@ describe('WorkoutHeartRate.forEachTimedSet', () => {
     ])
   })
 
+  it('should not take a set corrected away for the rest before it, when that was too short for a sample', () => {
+    // Sets at 0:00 to 0:21, 0:24 to 0:44 and 1:14 to 1:34.
+    const shortRest = afterSquats([timedSet(0, 21), timedSet(3, 20), timedSet(30, 20)])
+    const measured = observationsOf(
+      performedOnce(shortRest),
+      traceFromStart(Array.from({ length: 19 }, (_, index) => 100 + index))
+    )
+    const withoutSecond = performedOnce({
+      ...shortRest,
+      exerciseSetObservations: shortRest.exerciseSetObservations.filter((_, index) => index !== 1),
+    })
+
+    expect(beatsBySet(withoutSecond, measured)).toEqual([
+      [[100, 101, 102, 103, 104], []],
+      [[115, 116, 117, 118], []],
+    ])
+  })
+
   it('should give the rest between two lifts to the set it follows', () => {
     // A squat of 10 seconds at 0:10, a rest of 15, and a bench press of 10.
     const twoLifts = performedOnce(

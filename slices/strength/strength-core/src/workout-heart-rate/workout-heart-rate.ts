@@ -89,7 +89,7 @@ interface SetHeartRate {
   readonly restAfter: Option.Option<HeartRateTrace.Type>
 }
 
-/** Whether `heartRateObservation` is over the set or rest that ended at `end`. */
+/** Whether `heartRateObservation` is over what ended at `end`. */
 const endsAt =
   (end: DateTime.Utc) =>
   ({ effectivePeriod }: HeartRateObservation.Type): boolean =>
@@ -114,10 +114,9 @@ const startsRightAfter =
  *
  * @remarks
  * Found by when they were measured, whole: a sequence is over one set or one
- * rest and is never cut or joined. So a set that a correction took off the
- * record leaves its own sequence unclaimed, and doesn't lend its heart rate to
- * the rest of the set before. The exception is one that began before a single
- * sample of that rest was taken: by time alone it is the rest.
+ * rest, as it says itself, and is never cut or joined. So a set that a
+ * correction took off the record leaves its own sequence unclaimed, and never
+ * lends its heart rate to the rest of the set before.
  */
 const forEachTimedSet = (
   { workoutProcedure, performedLifts }: PerformedWorkout.Type,
@@ -132,19 +131,17 @@ const forEachTimedSet = (
       Option.map(timing, ({ span }) => ({ id: exerciseSetObservation.id, span }))
     )
   )
-  const [betweenSets, duringSets] = Arr.partition(ownObservations, (heartRateObservation) =>
-    timedSets.some(({ span }) => endsAt(span.end)(heartRateObservation))
-  )
+  const [overSets, overRests] = Arr.partition(ownObservations, HeartRateObservation.isOverRest)
   return new Map(
     timedSets.flatMap(({ id, span }) => {
       const setHeartRate: SetHeartRate = {
         span,
         duringSet: Option.map(
-          Arr.findFirst(duringSets, endsAt(span.end)),
+          Arr.findFirst(overSets, endsAt(span.end)),
           HeartRateObservation.traceOf
         ),
         restAfter: Option.map(
-          Arr.findFirst(betweenSets, startsRightAfter(span.end)),
+          Arr.findFirst(overRests, startsRightAfter(span.end)),
           HeartRateObservation.traceOf
         ),
       }
