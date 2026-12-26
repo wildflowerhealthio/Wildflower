@@ -15,10 +15,19 @@ import { Effect, Layer, Option, Schema } from 'effect'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { REFERENTS_HEADING } from './identity/referent-text.ts'
+import {
+  REFERENTS_HEADING,
+  SEARCH_AGAIN_LABEL,
+  SEARCH_ERROR_MESSAGE,
+} from './identity/referent-text.ts'
 import { CHECKING_SERVER_MESSAGE, ImporterScreen } from './importer-screen.tsx'
 import { formatRegistry } from './registry.ts'
-import { SKIPPED_HEADING } from './results/import-results.tsx'
+import {
+  BACK_TO_REVIEW_LABEL,
+  FAILED_HEADING,
+  SKIPPED_HEADING,
+  UNANSWERED_HEADING,
+} from './results/import-results.tsx'
 import {
   dicomFile,
   ID_LESS_OBSERVATIONS_HAR,
@@ -273,6 +282,99 @@ describe('ImporterScreen', () => {
     expect(screen.getAllByText(/DocumentReference\//).length).toBeGreaterThan(0)
     expect(screen.getByRole('status').textContent).toMatch(/Wrote 0 of 4/)
     expect(writes().filter(isResourceWrite)).toHaveLength(0)
+  })
+
+  it('offers no import while the search for stored records has failed, and links to the stored Patient once searched again', async () => {
+    // Arrange — the device holds Tyra, and the server is down as the file is picked
+    let serverIsDown = true
+    currentRunAuthed = routingServer({ stored: [STORED_TYRA], failSearches: () => serverIsDown })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await userEvent.upload(screen.getByLabelText('Import file'), namedPatientHar('a.har'))
+
+    // Assert — the failure is said, and there is nothing to confirm
+    expect((await screen.findByRole('alert')).textContent).toBe(SEARCH_ERROR_MESSAGE)
+    expect(screen.queryByRole('button', { name: /^Import \d/ })).toBeNull()
+
+    // Act — the server is back
+    serverIsDown = false
+    await userEvent.click(screen.getByRole('button', { name: SEARCH_AGAIN_LABEL }))
+
+    // Assert — she is linked to her stored record, and that is the Patient written
+    const person = await screen.findByRole<HTMLSelectElement>('combobox', { name: TYRA })
+    expect(person.value).toBe('stored:Patient/s-1')
+    await userEvent.click(await screen.findByRole('button', { name: /Import 4 resources/ }))
+    await screen.findByRole('heading', { name: /Import complete/ })
+    expect(
+      writes()
+        .map(({ url }) => url)
+        .filter((url) => url.includes('/Patient/'))
+    ).toEqual(['/Patient/s-1'])
+  })
+
+  it('goes back from a refused import to the review as it was left', async () => {
+    // Arrange — one Observation left out, and a server that refuses the import once
+    let refuses = true
+    currentRunAuthed = routingServer({ failWrite: () => refuses })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await userEvent.upload(screen.getByLabelText('Import file'), harFile('portal-session.har'))
+    const [observation] = await screen.findAllByRole('checkbox', { name: /Include Observation/ })
+    if (observation === undefined) throw new Error('unreachable: the capture holds Observations')
+    await userEvent.click(observation)
+    await userEvent.click(screen.getByRole('button', { name: /Import 3 resources/ }))
+    await screen.findByRole('heading', { name: FAILED_HEADING })
+
+    // Act
+    refuses = false
+    await userEvent.click(screen.getByRole('button', { name: BACK_TO_REVIEW_LABEL }))
+
+    // Assert — the Observation is still left out, and the import can be sent again
+    await userEvent.click(screen.getByRole('button', { name: 'Import 3 resources (1 excluded)' }))
+    expect(await screen.findByRole('heading', { name: /Import complete/ })).toBeDefined()
+    expect(writes().filter(isResourceWrite)).toHaveLength(2)
+  })
+
+  it('says an import with no answer may have been written, even once a retry is refused, and writes the same records again', async () => {
+    // Arrange — Observations with no id of their own; the import lands and its answer is lost
+    let answer: 'lost' | 'refused' | 'given' = 'lost'
+    currentRunAuthed = routingServer({
+      loseAnswer: () => answer === 'lost',
+      failWrite: () => answer === 'refused',
+    })
+    render(<ImporterScreen />, { wrapper: withQueryClient })
+    await userEvent.upload(
+      screen.getByLabelText('Import file'),
+      new File([ID_LESS_OBSERVATIONS_HAR], 'a.har', { type: 'application/json' })
+    )
+    const importAgain = async (): Promise<void> => {
+      await userEvent.click(await screen.findByRole('button', { name: /Import 4 resources/ }))
+    }
+    await importAgain()
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: UNANSWERED_HEADING })).toBeDefined()
+    expect(screen.queryByText(/Wrote 0/)).toBeNull()
+    const firstWrites = writes().map(({ url }) => url)
+    expect(firstWrites).toHaveLength(4)
+
+    // Act — the retry is refused, which says nothing of the first attempt
+    answer = 'refused'
+    await userEvent.click(screen.getByRole('button', { name: BACK_TO_REVIEW_LABEL }))
+    await importAgain()
+
+    // Assert
+    expect(await screen.findByText(/400 Bad Request/)).toBeDefined()
+    expect(screen.getByRole('heading', { name: UNANSWERED_HEADING })).toBeDefined()
+    expect(screen.queryByRole('heading', { name: FAILED_HEADING })).toBeNull()
+
+    // Act — and the next one is answered
+    answer = 'given'
+    recorded = []
+    await userEvent.click(screen.getByRole('button', { name: BACK_TO_REVIEW_LABEL }))
+    await importAgain()
+
+    // Assert — the same four records, none under a new id
+    await screen.findByRole('heading', { name: /Import complete/ })
+    expect(writes().map(({ url }) => url)).toEqual(firstWrites)
   })
 
   it('imports several files at once as one batch, each stamped with its own source file', async () => {
@@ -998,13 +1100,17 @@ const urlWithParams = (request: HttpClientRequest.HttpClientRequest): string => 
  * stores and echoes its body (or a 503 when `failWrite` says so). A
  * `transaction` bundle one of whose entries `failWrite` rejects is refused
  * as a whole, as HFS refuses one: a 400 with an OperationOutcome, nothing
- * stored and no entry recorded as written. Enough to drive the whole flow
+ * stored and no entry recorded as written. While `loseAnswer` says so, a
+ * `transaction` is applied and answered by a gateway's 504; while
+ * `failSearches` says so, a typed search is answered 503. Enough to drive the whole flow
  * twice over and read the log back.
  */
 const routingServer = (config: {
   readonly sourceFiles?: readonly StoredSourceFile[]
   readonly stored?: readonly unknown[]
   readonly failWrite?: (request: { readonly method: string; readonly url: string }) => boolean
+  readonly failSearches?: () => boolean
+  readonly loseAnswer?: () => boolean
 }): RunSmart => {
   const sourceFiles = config.sourceFiles ?? []
   const held = new Map<string, unknown>([
@@ -1096,6 +1202,9 @@ const routingServer = (config: {
               ...(entry.resource !== undefined ? { resource: entry.resource } : {}),
             })
           }
+          if (parsed.type === 'transaction' && config.loseAnswer?.() === true) {
+            return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(null, 504)))
+          }
           return Effect.succeed(
             HttpClientResponse.fromWeb(
               request,
@@ -1115,6 +1224,9 @@ const routingServer = (config: {
       // the referent rows' stored lists. Recorded as a read, its parameters
       // in its URL.
       if (request.method === 'POST' && segments.at(-1) === '_search') {
+        if (config.failSearches?.() === true) {
+          return Effect.succeed(HttpClientResponse.fromWeb(request, jsonResponse(null, 503)))
+        }
         const form = new URLSearchParams(body)
         recorded.push({ method: 'SEARCH', url: `${path}?${form.toString()}`, body: '' })
         const hits = heldOfType(segments.at(-2) ?? '').filter((wire) => passesSearch(wire, form))

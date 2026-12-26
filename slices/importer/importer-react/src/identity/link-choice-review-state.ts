@@ -40,8 +40,8 @@ interface MappedIdentityMap {
  * The review's states. `loading` while the batch's match is in flight, when
  * the screen paints a status line instead of the preview. `ready` once the
  * defaults are in. `error` when the match failed and every referent took
- * `CreateResource`. `refused` when the batch cannot be resolved at all. It
- * carries the last resolving of this batch that could be, when a re-decode
+ * `CreateResource`, which the screen does not offer to import. `refused` when
+ * the batch cannot be resolved at all. It carries the last resolving of this batch that could be, when a re-decode
  * is what refused it, so the screen can keep that review up while the
  * reviewer undoes the change.
  */
@@ -55,7 +55,10 @@ type LinkChoiceReviewState =
       readonly previous: Option.Option<MappedIdentityMap>
     }
 
-/** The review's surface: the state, the action the referent rows drive, and the one the mention selects drive. */
+/**
+ * The review's surface: the state, the action the referent rows drive, the one
+ * the mention selects drive, and the search again after a failed match.
+ */
 interface IdentityMapReview {
   readonly state: LinkChoiceReviewState
   /** Set the reviewer's choice for the referent keyed `referentKey`. */
@@ -70,6 +73,8 @@ interface IdentityMapReview {
     mentionPath: string,
     choice: LinkChoice.MentionLinkChoice
   ) => void
+  /** Match the batch against the server again, once its match failed. */
+  readonly searchAgain: () => void
 }
 
 export type {

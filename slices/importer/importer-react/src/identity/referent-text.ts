@@ -27,9 +27,12 @@ const GROUP_HEADINGS: Readonly<Record<LinkableLogicalReference.ResourceType, str
 /** The status line while the batch's match is in flight. */
 const SEARCHING_SERVER_MESSAGE = 'Looking for these people and providers on the server…'
 
-/** The alert when the batch's match failed. */
+/** The alert when the batch's match failed, in place of the review. */
 const SEARCH_ERROR_MESSAGE =
-  'Could not search the server for these people and providers. Each starts as new.'
+  'Could not search the server for the records it already holds. Importing without that could add a second copy of a person, so search again to review this import.'
+
+/** The action that searches again after the batch's match failed. */
+const SEARCH_AGAIN_LABEL = 'Search again'
 
 /** The alert under a group whose stored list could not be read, when only the stored resources the defaults link to or update are offered. */
 const STORED_LIST_ERROR_MESSAGE =
@@ -50,7 +53,7 @@ const duplicateReferentMessage = ({
 const REFUSED_OVER_PREVIOUS_HINT =
   'The review below is from before that change. Undo it, or choose other files.'
 
-/** The action that leaves the refused batch for another pick. */
+/** The action that leaves a batch with no review to show for another pick. */
 const CHOOSE_OTHER_FILES_LABEL = 'Choose other files'
 
 /** The choice that writes the referent's own record as a new record. */
@@ -96,6 +99,7 @@ export {
   REFERENTS_HEADING,
   referentTallyLine,
   REFUSED_OVER_PREVIOUS_HINT,
+  SEARCH_AGAIN_LABEL,
   SEARCH_ERROR_MESSAGE,
   SEARCHING_SERVER_MESSAGE,
   STORED_LIST_ERROR_MESSAGE,

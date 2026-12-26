@@ -14,6 +14,7 @@ import {
   CHOOSE_OTHER_FILES_LABEL,
   duplicateReferentMessage,
   REFUSED_OVER_PREVIOUS_HINT,
+  SEARCH_AGAIN_LABEL,
   SEARCH_ERROR_MESSAGE,
   SEARCHING_SERVER_MESSAGE,
 } from './identity/referent-text.ts'
@@ -58,9 +59,10 @@ import styles from './importer-screen.module.css'
  * reviewer did: a row they never ticked or unticked is out by default when
  * the server holds it unchanged or it is left without a patient as it will
  * be written, derived from the batch as it is now, so a link that gives it
- * a patient takes it back in. A referent's link change drops any edit made
- * on a row holding its resource, since that row now writes a different
- * record.
+ * a patient takes it back in. The review outlives an import that wrote
+ * nothing, so its results can go back to it. A referent's link change drops
+ * any edit made on a row holding its resource, since that row now writes a
+ * different record.
  *
  * The slice owns every level of this flow rather than the host app: an app
  * mounts only this screen. Mount it inside the host's router and
@@ -128,9 +130,10 @@ const ImporterScreen = (): JSX.Element => {
   const identityState = identity.state
   // The identity map the screen shows: the batch as resolved, or, when a
   // re-decode refused it, as it resolved before, so the reviewer can undo the change.
+  // None while the match has failed: unmatched, a person the server holds reads as new.
   const shown = Match.value(identityState).pipe(
-    Match.tag('loading', () => undefined),
-    Match.tag('ready', 'error', (mapped) => mapped),
+    Match.tag('loading', 'error', () => undefined),
+    Match.tag('ready', (mapped) => mapped),
     Match.tag('refused', ({ previous }) => Option.getOrUndefined(previous)),
     Match.exhaustive
   )
@@ -230,7 +233,12 @@ const ImporterScreen = (): JSX.Element => {
   if (confirm.state._tag === 'done') {
     return (
       <div className={styles.screen}>
-        <ImportResults batch={confirm.state.batch} onStartOver={startOver} />
+        <ImportResults
+          batch={confirm.state.batch}
+          mayHaveBeenWritten={confirm.state.mayHaveBeenWritten}
+          onBackToReview={confirm.backToReview}
+          onStartOver={startOver}
+        />
       </div>
     )
   }
@@ -262,6 +270,21 @@ const ImporterScreen = (): JSX.Element => {
         <p role="status" className={styles.status}>
           {SEARCHING_SERVER_MESSAGE}
         </p>
+      )
+    }
+    if (identityState._tag === 'error') {
+      return (
+        <>
+          <p role="alert" className={styles.error}>
+            {SEARCH_ERROR_MESSAGE}
+          </p>
+          <button type="button" className={styles.back} onClick={identity.searchAgain}>
+            {SEARCH_AGAIN_LABEL}
+          </button>
+          <button type="button" className={styles.back} onClick={startOver}>
+            {CHOOSE_OTHER_FILES_LABEL}
+          </button>
+        </>
       )
     }
     // A batch the stage refuses on its first decode has nothing to review:
@@ -297,14 +320,6 @@ const ImporterScreen = (): JSX.Element => {
         {identityState._tag === 'refused' && (
           <p role="alert" className={styles.error}>
             {`${duplicateReferentMessage(identityState.failure)} ${REFUSED_OVER_PREVIOUS_HINT}`}
-          </p>
-        )}
-        {/* The match covers every resource, so it can fail for a batch with
-            no referent. The alert speaks of people and providers, so it shows
-            only when the batch has some. */}
-        {identityState._tag === 'error' && identityState.referents.length > 0 && (
-          <p role="alert" className={styles.error}>
-            {SEARCH_ERROR_MESSAGE}
           </p>
         )}
         {diff._tag === 'error' && (

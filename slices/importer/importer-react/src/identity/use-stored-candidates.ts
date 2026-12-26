@@ -12,7 +12,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { Option } from 'effect'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 
 import { useRunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
@@ -27,6 +27,8 @@ interface StoredCandidatesQuery {
   readonly isPending: boolean
   readonly isError: boolean
   readonly error: Error | null
+  /** Search again after a failure: pending until it is answered. */
+  readonly searchAgain: () => void
 }
 
 /**
@@ -51,12 +53,17 @@ const useStoredCandidates = (
     gcTime: 0,
     retry: false,
   })
+  const { refetch } = query
+  const searchAgain = useCallback((): void => {
+    void refetch()
+  }, [refetch])
   const storedCandidates = useMemo(() => Option.fromNullable(query.data), [query.data])
   return {
     storedCandidates,
     isPending: query.isPending,
     isError: query.isError,
     error: query.error,
+    searchAgain,
   }
 }
 

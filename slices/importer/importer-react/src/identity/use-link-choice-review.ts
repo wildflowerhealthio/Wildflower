@@ -14,7 +14,8 @@
  * default.
  *
  * The stage's failures surface as states. A failed match is `error`: every
- * referent takes `CreateResource`, and the screen says so. A batch two
+ * referent takes `CreateResource`, and the screen shows no review of it until
+ * `searchAgain` succeeds. A batch two
  * decoded resources of one identity refuse (`Referent.DuplicateReferent`) is
  * `refused`, carrying the last resolving of the batch that succeeded
  * (`useLastResolvedBatch`) when a re-decode is what refused it.
@@ -57,7 +58,7 @@ import {
  * @param batch - The decoded batch (undefined until the read is `ready`)
  * @param batchId - The picked batch's id: stable across a settings re-decode,
  *   new for a fresh pick
- * @returns The state, the `choose` action and the `chooseMention` action
+ * @returns The state, and the `choose`, `chooseMention` and `searchAgain` actions
  */
 const useLinkChoiceReview = (
   batch: DecodedBatch | undefined,
@@ -96,7 +97,7 @@ const useLinkChoiceReview = (
     [matched]
   )
   const storedCandidatesQuery = useStoredCandidates(batchId, matchedResources)
-  const { storedCandidates } = storedCandidatesQuery
+  const { storedCandidates, searchAgain } = storedCandidatesQuery
   const loading =
     batch === undefined || (matchedResources.length > 0 && storedCandidatesQuery.isPending)
 
@@ -169,7 +170,7 @@ const useLinkChoiceReview = (
     })
   }, [discovered, mapped, previous, storedCandidatesQuery.isError, storedCandidatesQuery.error])
 
-  return { state, choose, chooseMention }
+  return { state, choose, chooseMention, searchAgain }
 }
 
 export { useLinkChoiceReview }

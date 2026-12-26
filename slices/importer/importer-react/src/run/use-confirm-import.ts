@@ -26,6 +26,7 @@ import {
   type FileImportResult,
   importOutcome,
   type ResourceResult,
+  wentUnanswered,
 } from '../results/import-outcome.ts'
 
 /**
@@ -84,7 +85,12 @@ import {
 type ConfirmState =
   | { readonly _tag: 'idle' }
   | { readonly _tag: 'confirming' }
-  | { readonly _tag: 'done'; readonly batch: BatchOutcome }
+  | {
+      readonly _tag: 'done'
+      readonly batch: BatchOutcome
+      /** Whether this attempt at the batch, or one before it, went unanswered. */
+      readonly mayHaveBeenWritten: boolean
+    }
 
 /** Imperative surface the screen drives the confirm through. */
 interface ConfirmImport {
@@ -104,6 +110,8 @@ interface ConfirmImport {
     excludedByDefaultFor: ExcludedByDefaultFor,
     unchangedLinked: ReadonlySet<string>
   ) => void
+  /** Return to `idle` with the same batch still to import: another attempt at it. */
+  readonly backToReview: () => void
   /** Discard the outcome and return to `idle` (a "start over" from results). */
   readonly reset: () => void
 }
@@ -192,14 +200,17 @@ const importBatch = (
  * `fhir-r4-react`, so mount this inside the host app's router and
  * `QueryClientProvider`.
  *
- * @returns The confirm surface: its `state`, the `confirm` trigger, and a
- *   `reset` back to `idle`
+ * @returns The confirm surface: its `state`, the `confirm` trigger,
+ *   `backToReview` for another attempt, and a `reset` back to `idle`
  */
 const useConfirmImport = (): ConfirmImport => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
   const [state, setState] = useState<ConfirmState>({ _tag: 'idle' })
   const latest = useRef(0)
+  // Held across attempts: a later refusal says nothing of an earlier one that
+  // went unanswered.
+  const anAttemptWentUnanswered = useRef(false)
 
   const confirm = useCallback(
     (
@@ -214,7 +225,12 @@ const useConfirmImport = (): ConfirmImport => {
       void runAuthed(importBatch(batch, selectionFor, excludedByDefaultFor, unchangedLinked)).then(
         (outcome) => {
           if (latest.current !== ticket) return
-          setState({ _tag: 'done', batch: outcome })
+          anAttemptWentUnanswered.current ||= wentUnanswered(outcome)
+          setState({
+            _tag: 'done',
+            batch: outcome,
+            mayHaveBeenWritten: anAttemptWentUnanswered.current,
+          })
           void queryClient.invalidateQueries({ queryKey: SOURCE_FILES_QUERY_KEY })
           void queryClient.invalidateQueries({ queryKey: STORED_RESOURCES_QUERY_KEY })
         }
@@ -223,12 +239,17 @@ const useConfirmImport = (): ConfirmImport => {
     [runAuthed, queryClient]
   )
 
-  const reset = useCallback((): void => {
+  const backToReview = useCallback((): void => {
     latest.current++
     setState({ _tag: 'idle' })
   }, [])
 
-  return { state, confirm, reset }
+  const reset = useCallback((): void => {
+    anAttemptWentUnanswered.current = false
+    backToReview()
+  }, [backToReview])
+
+  return { state, confirm, backToReview, reset }
 }
 
 export { type ConfirmImport, type ConfirmState, useConfirmImport }

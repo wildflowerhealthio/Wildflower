@@ -1,4 +1,4 @@
-import type { BatchEntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import { type BatchEntryOutcome, NO_RESPONSE_STATUS } from '@wildflowerhealthio/fhir-r4/clients'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc } from 'effect'
 import { describe, expect, it, test } from 'vite-plus/test'
@@ -13,6 +13,7 @@ import {
   isPartialOutcome,
   type ResourceResult,
   summarizeBatch,
+  wentUnanswered,
   writtenCount,
 } from './import-outcome.ts'
 
@@ -93,6 +94,24 @@ describe('summarizeBatch and isPartialBatch', () => {
     expect(isPartialBatch(batchOf([imported('a', 2, 1)]))).toBe(true)
     // So does a rejected linked record.
     expect(isPartialBatch(batchOf([imported('a', 2, 0)], linkedResults(0, 1)))).toBe(true)
+  })
+})
+
+describe('wentUnanswered', () => {
+  it.each([
+    ['400 Bad Request', false],
+    ['403 Forbidden', false],
+    ['500 Internal Server Error', true],
+    ['504 Gateway Timeout', true],
+    [NO_RESPONSE_STATUS, true],
+  ])('reads a transaction every entry of which failed with %s as unanswered: %s', (status, is) => {
+    expect(wentUnanswered(batchOf([fileWith('a', [outcome('Patient/p1', status, false)])]))).toBe(
+      is
+    )
+  })
+
+  it('reads a transaction that landed as answered', () => {
+    expect(wentUnanswered(batchOf([imported('a', 2, 0)], linkedResults(1, 0)))).toBe(false)
   })
 })
 

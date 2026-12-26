@@ -106,7 +106,10 @@ The importer has no HTTP wire union to derive, so there is no separate
   override on every row holding a copy of the referent's resource, in every
   format, since that row now writes another record. A cancel or "import
   another" discards the read, every review edit, and any confirm outcome, and
-  returns to the picker; the per-format settings persist across it.
+  returns to the picker; the per-format settings persist across it. An import
+  that wrote nothing offers "Back to the review" too, which discards only the
+  outcome: a second import from there writes the same records under the same
+  ids, as long as no settings change decodes the files again.
 - **`src/registry.ts`** — the React half of the closed format registry (above).
 - **`src/identity/`** — the identity map in the screen.
   The review of a batch is one hook composed of three, each in its own file:
@@ -126,14 +129,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     `New`. The screen blocks its first paint on the batch's match, as it
     does on the server diff, and hands the resolved batch and its stored
     candidates to `useServerDiff`, and the resolved batch to `PreviewPanel` and the
-    confirm, which take a `ResolvedBatch` and so see what gets written; a
-    failed match shows an alert and leaves every referent on `New`.
+    confirm, which take a `ResolvedBatch` and so see what gets written. After a
+    failed match the screen shows no review, only the alert and `searchAgain`:
+    unmatched, a person the server holds would be written a second time.
   - `link-choice-review-state.ts` — the `LinkChoiceReviewState` types: the
     `Mapped` batch (referents, choices, the stored resources the defaults link
     to, the batch's `storedCandidates`, the resolved batch with its plan, and the `mentionLinkOptions` the rows' mention selects offer), the
     `Type` of states (`loading`, `ready`, `error`, `refused`) and the hook's
     `Review` surface: `choose` for a referent, `chooseMention` for one
-    mention of one resource.
+    mention of one resource, `searchAgain` after a failed match.
   - `mention-link-options.ts` — `MentionLinkOptions`, the pure half of the
     per-resource mention selects, read off the plan (`fromPlan`): exactly
     its resolved resources (`LinkPlan.resolvedResources`), one per record
@@ -242,8 +246,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   `id` dropped (`compareWithStoredCopy`), so a copy stored under another id
   still reads `unchanged`. The write still goes to the resource's own id. A
   resource whose stored copy is `None` is compared with the copy under its
-  own id, and so is every resource when the match failed. So a stored copy
-  whose identifiers were edited reads `changed`, not `new`. Every such
+  own id. So a stored copy whose identifiers were edited reads `changed`, not `new`. Every such
   resource goes in one `POST /` batch of GETs (`classifyAgainstServer`),
   sent only when there is one. The screen blocks the
   first paint on it but **not** on the re-classification a settings change or
@@ -464,9 +467,10 @@ The importer has no HTTP wire union to derive, so there is no separate
   which) is `skipped`, never a failure, and never reaches the bundle.
   `isPartialBatch` lifts `collectImportSummary` to the batch: any rejected
   resource, a linked record included, makes it partial, and `import-results.tsx`
-  frames a batch nothing of which wrote as failed; a `skipped` format alone does
-  neither. There is **no** whole-flow `errored` state and no `uploadFailed`
-  result — a refused batch is its rows in the results, their cause the server's
+  frames a batch nothing of which wrote as failed, or, once an attempt at it
+  `wentUnanswered` (a `5xx`, or no readable answer), as one that may have been
+  written; a `skipped` format alone does neither. There is **no** whole-flow
+  `errored` state and no `uploadFailed` result — a refused batch is its rows in the results, their cause the server's
   own response.
 - **The confirm affordance is gated on the batch having a resource to
   write.** `PreviewPanel` shows the single confirm button only when
@@ -627,7 +631,9 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   linked to, and an edit on a Patient's row dropped when that Patient is
   linked to a stored one.
   Its stub refuses a `transaction` one of whose entries fails as a whole, as
-  HFS does, which pins the confirm landing nothing and saying so.
+  HFS does, which pins the confirm landing nothing and saying so, and can lose
+  the answer to one it applied or fail the searches, which pins the way back
+  to the review and that nothing is imported unmatched.
 - `identity/referent-rows.test.tsx` drives `useLinkChoiceReview` and the rows over a
   hand-built batch and a stub server answering the identifier searches, the
   name stage's `birthdate` and `name` searches as HFS does, and the stored

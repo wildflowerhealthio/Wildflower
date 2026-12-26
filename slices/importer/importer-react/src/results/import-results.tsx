@@ -27,6 +27,8 @@ import styles from './import-results.module.css'
  * to the server's own messages. Files that had nothing to write are reported
  * in their own section. The batch is one transaction, so a refusal lands
  * nothing and is framed as a failed import, every entry under the one cause;
+ * one that went unanswered may have landed, and says so. Either goes back to
+ * the review, which the screen has kept;
  * a batch some of whose entries failed is a partial import, a first-class
  * outcome, not a failure banner, with everything that wrote already on the
  * device.
@@ -38,6 +40,10 @@ import styles from './import-results.module.css'
 interface ImportResultsProps {
   /** Every file's result from the confirmed batch. */
   readonly batch: BatchOutcome
+  /** Whether an attempt at the batch went unanswered, so it may be on the server though nothing here wrote. */
+  readonly mayHaveBeenWritten: boolean
+  /** Called to return to the review, offered when nothing wrote. */
+  readonly onBackToReview: () => void
   /** Called to discard the results and return to the source picker. */
   readonly onStartOver: () => void
 }
@@ -48,17 +54,21 @@ const COMPLETE_HEADING = 'Import complete'
 /** Heading when at least one resource write failed. */
 const PARTIAL_HEADING = 'Imported with some failures'
 
-/** Heading when every attempted write failed: the transaction was refused as a whole. */
+/** Heading when the transaction was refused as a whole. */
 const FAILED_HEADING = 'Nothing was imported'
+
+/** Heading when nothing says the batch wrote, and an attempt at it went unanswered. */
+const UNANSWERED_HEADING = 'This import may have been written'
+
+/** What to do about an attempt that went unanswered: a second import from the review writes the same ids. */
+const UNANSWERED_MESSAGE =
+  'The server gave no clear answer to this import, so its records may or may not have been written. To make sure, go back to the review and import again: the same records are written over, not added twice. Choosing the files again instead can add some records twice.'
+
+/** The action that returns to the review of a batch that wrote nothing. */
+const BACK_TO_REVIEW_LABEL = 'Back to the review'
 
 /** Heading for the section listing files that had nothing to write. */
 const SKIPPED_HEADING = 'Files with nothing to import'
-
-/** The heading that frames the batch: failed when nothing of what was attempted wrote, else partial or complete. */
-const headingOf = (written: number, attempted: number, partial: boolean): string => {
-  if (written === 0 && attempted > 0) return FAILED_HEADING
-  return partial ? PARTIAL_HEADING : COMPLETE_HEADING
-}
 
 /** `noun` singular when `count === 1`, else its `-s` plural. */
 const plural = (count: number, noun: string): string => (count === 1 ? noun : `${noun}s`)
@@ -141,20 +151,31 @@ const StatusSection = ({ group }: { readonly group: StatusGroup }): JSX.Element 
 
 /**
  * The results surface. Reads the {@link BatchOutcome}, frames it as a complete
- * or partial import, and lists every resource grouped by response code, then
- * the files that had nothing to write.
+ * or partial import, one that wrote nothing or one that may have, and lists
+ * every resource grouped by response code, then the files that had nothing to
+ * write.
  */
-const ImportResults = ({ batch, onStartOver }: ImportResultsProps): JSX.Element => {
-  const partial = isPartialBatch(batch)
+const ImportResults = ({
+  batch,
+  mayHaveBeenWritten,
+  onBackToReview,
+  onStartOver,
+}: ImportResultsProps): JSX.Element => {
   const summary = summarizeBatch(batch)
   const groups = groupResultsByStatus(batch)
   const skipped = skips(batch)
-  const heading = headingOf(summary.written, summary.attempted, partial)
+  const wroteNothing = summary.written === 0 && summary.attempted > 0
+  const isUnanswered = wroteNothing && mayHaveBeenWritten
+  const heading = ((): string => {
+    if (isUnanswered) return UNANSWERED_HEADING
+    if (wroteNothing) return FAILED_HEADING
+    return isPartialBatch(batch) ? PARTIAL_HEADING : COMPLETE_HEADING
+  })()
   return (
     <section aria-label="Import results" className={styles.results}>
       <h2 className={styles.heading}>{heading}</h2>
       <p role="status" className={styles.summary}>
-        {summaryText(summary)}
+        {isUnanswered ? UNANSWERED_MESSAGE : summaryText(summary)}
       </p>
 
       {groups.length > 0 && (
@@ -180,6 +201,11 @@ const ImportResults = ({ batch, onStartOver }: ImportResultsProps): JSX.Element 
       )}
 
       <div className={styles.actions}>
+        {wroteNothing && (
+          <button type="button" className={styles.startOver} onClick={onBackToReview}>
+            {BACK_TO_REVIEW_LABEL}
+          </button>
+        )}
         <button type="button" className={styles.startOver} onClick={onStartOver}>
           Import another archive
         </button>
@@ -189,10 +215,12 @@ const ImportResults = ({ batch, onStartOver }: ImportResultsProps): JSX.Element 
 }
 
 export {
+  BACK_TO_REVIEW_LABEL,
   COMPLETE_HEADING,
   FAILED_HEADING,
   ImportResults,
   type ImportResultsProps,
   PARTIAL_HEADING,
   SKIPPED_HEADING,
+  UNANSWERED_HEADING,
 }

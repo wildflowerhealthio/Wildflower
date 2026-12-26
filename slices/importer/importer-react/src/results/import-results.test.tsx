@@ -32,7 +32,7 @@ describe('ImportResults', () => {
       importedFile('a', [ok('Patient/p1', '201 Created'), ok('Observation/o1', '201 Created')]),
     ])
 
-    render(<ImportResults batch={batch} onStartOver={vi.fn()} />)
+    render(<ImportResults batch={batch} {...NO_ATTEMPT_UNANSWERED} />)
 
     expect(screen.getByRole('heading', { name: COMPLETE_HEADING })).toBeDefined()
     expect(screen.getByRole('status').textContent).toMatch(/Wrote 2 of 2/)
@@ -46,7 +46,7 @@ describe('ImportResults', () => {
       [{ ...ok('Practitioner/pr1', '201 Created'), title: 'Linked records' }]
     )
 
-    render(<ImportResults batch={batch} onStartOver={vi.fn()} />)
+    render(<ImportResults batch={batch} {...NO_ATTEMPT_UNANSWERED} />)
 
     expect(screen.getByRole('heading', { name: COMPLETE_HEADING })).toBeDefined()
     expect(screen.getByRole('status').textContent).toBe(
@@ -62,7 +62,7 @@ describe('ImportResults', () => {
       [{ ...ok('Patient/s-1', '200 OK'), title: 'Linked records' }]
     )
 
-    render(<ImportResults batch={batch} onStartOver={vi.fn()} />)
+    render(<ImportResults batch={batch} {...NO_ATTEMPT_UNANSWERED} />)
 
     expect(screen.getByRole('heading', { name: COMPLETE_HEADING })).toBeDefined()
     expect(screen.getByRole('status').textContent).toBe(
@@ -80,7 +80,7 @@ describe('ImportResults', () => {
       ]),
     ])
 
-    render(<ImportResults batch={batch} onStartOver={vi.fn()} />)
+    render(<ImportResults batch={batch} {...NO_ATTEMPT_UNANSWERED} />)
 
     expect(screen.getByRole('heading', { name: PARTIAL_HEADING })).toBeDefined()
     // The failure's diagnostics are visible without a click (its section is open).
@@ -101,7 +101,7 @@ describe('ImportResults', () => {
       ]),
     ])
 
-    render(<ImportResults batch={batch} onStartOver={vi.fn()} />)
+    render(<ImportResults batch={batch} {...NO_ATTEMPT_UNANSWERED} />)
 
     expect(screen.getByRole('heading', { name: PARTIAL_HEADING })).toBeDefined()
     // The archive's failure is a normal per-entry row, not a separate section.
@@ -118,7 +118,7 @@ describe('ImportResults', () => {
       [{ ...failed('Patient/s1', '400 Bad Request', refused), title: 'Linked records' }]
     )
 
-    render(<ImportResults batch={batch} onStartOver={vi.fn()} />)
+    render(<ImportResults batch={batch} {...NO_ATTEMPT_UNANSWERED} />)
 
     expect(screen.getByRole('heading', { name: FAILED_HEADING })).toBeDefined()
     expect(screen.getByRole('status').textContent).toMatch(/Wrote 0 of 2/)
@@ -132,7 +132,7 @@ describe('ImportResults', () => {
       { _tag: 'skipped', id: 'c', title: 'c.har', reason: 'nothing' },
     ])
 
-    render(<ImportResults batch={batch} onStartOver={vi.fn()} />)
+    render(<ImportResults batch={batch} {...NO_ATTEMPT_UNANSWERED} />)
 
     // A skip alone is not a failure — the batch is still complete.
     expect(screen.getByRole('heading', { name: COMPLETE_HEADING })).toBeDefined()
@@ -142,6 +142,13 @@ describe('ImportResults', () => {
 })
 
 // Helpers
+
+/** The props of a batch every attempt at which was answered. */
+const NO_ATTEMPT_UNANSWERED = {
+  mayHaveBeenWritten: false,
+  onBackToReview: vi.fn(),
+  onStartOver: vi.fn(),
+}
 
 /** A batch outcome of `files` and the `linked` records' results (none by default). */
 const batchOf = (

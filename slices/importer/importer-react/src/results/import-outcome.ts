@@ -124,6 +124,20 @@ const allResults = (batch: BatchOutcome): readonly ResourceResult[] => [
   ...batch.files.flatMap((result) => (result._tag === 'imported' ? result.outcome.results : [])),
 ]
 
+/** Whether `status` refuses the request as sent: a `4xx`. */
+const isRefusal = (status: string): boolean => {
+  const code = Number.parseInt(status, 10)
+  return code >= 400 && code < 500
+}
+
+/**
+ * Whether an entry of `batch` failed with nothing to say it was not written:
+ * no readable answer, or a `5xx`, which a gateway gives for a transaction it
+ * gave up waiting on and which may still land.
+ */
+const wentUnanswered = (batch: BatchOutcome): boolean =>
+  allResults(batch).some(({ ok, status }) => !ok && !isRefusal(status))
+
 /** Every file the reviewer confirmed that had nothing to write. */
 const skips = (
   batch: BatchOutcome
@@ -230,6 +244,7 @@ export {
   skips,
   type StatusGroup,
   summarizeBatch,
+  wentUnanswered,
   writtenCount,
   type WriteIssue,
 }

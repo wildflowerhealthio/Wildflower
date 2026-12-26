@@ -148,8 +148,8 @@ const byGroupAndKey = (
  * `storedCandidates` ({@link StoredCopy.of}), and every resource without one
  * against the copy under its own id, in one batch.
  *
- * @param storedCandidates - The batch's stored candidates; `None` when the
- *   match failed, so every resource is read by id
+ * @param storedCandidates - The batch's stored candidates; `None` when it was
+ *   not matched, so every resource is read by id
  * @returns The verdicts by `Type/id`; never fails, as `classifyAgainstServer`
  *   does not
  */
@@ -204,9 +204,8 @@ const diffRowsOf = (batch: ResolvedBatch): readonly DiffRow[] =>
  *   re-decode or a link choice over the same files, different for a fresh
  *   pick. It is what decides whether the verdicts the batch last settled on
  *   may stay on screen while the next ones load.
- * @param storedCandidates - The batch's stored candidates; `None` when the
- *   match failed, so every resource is compared with the copy under its own
- *   id
+ * @param storedCandidates - The batch's stored candidates; `None` when it was
+ *   not matched, so every resource is compared with the copy under its own id
  * @returns `loading` until this batch has verdicts worth showing, then `ready`
  */
 const useServerDiff = (
