@@ -34,24 +34,49 @@ const RELAY_NAME_PLACEHOLDER = 'my-server'
 const RELAY_NAME_PROBLEM =
   "Enter your server's relay name: letters, digits and hyphens, e.g. my-server."
 
-/** The name of the server inside the page, which an app's in-browser demo runs on: its group's heading. */
-const DEMO_GROUP_NAME = 'Demo in this browser'
+/** What the connect menu, and the page once it is open, say of a server inside the page. */
+interface InProcessServerCopy {
+  /** Its name: its group's heading on the menu. */
+  readonly groupName: string
+  /** What it is, under the group's heading and address. */
+  readonly groupNotice: string
+  /** The label of the group's one pick. */
+  readonly presetLabel: string
+  /** What `InProcessServerLine` says above the app for as long as the server is open. */
+  readonly lineText: string
+  /** The label of the line's way back to the menu. */
+  readonly leaveLabel: string
+  /** The start of the sentence that says why it did not open. */
+  readonly didNotOpen: string
+}
 
-/** The demo group's notice, under its heading and address: what the demo is. */
-const DEMO_GROUP_NOTICE = 'Try this app with made-up records, with no server to sign in to.'
+/** The server an app's in-browser demo runs on. */
+const DEMO_COPY: InProcessServerCopy = {
+  groupName: 'Demo in this browser',
+  groupNotice: 'Try this app with made-up records, with no server to sign in to.',
+  presetLabel: 'Open the demo',
+  lineText:
+    'This is a demo with made-up records. Changes are kept until this tab closes or refreshes.',
+  leaveLabel: 'Leave the demo',
+  didNotOpen: 'The demo did not open',
+}
 
-/** The label of the demo group's one pick. */
-const DEMO_PRESET_LABEL = 'Open the demo'
-
-/** What `DemoLine` says above the app for as long as a demo runs: that it is one, and how long changes last. */
-const DEMO_LINE_TEXT =
-  'This is a demo with made-up records. Changes are kept until this tab closes or refreshes.'
+/** The server that starts with no records. Once it is open it may hold some, so nothing said then calls it empty. */
+const EMPTY_SERVER_COPY: InProcessServerCopy = {
+  groupName: 'Empty server in this browser',
+  groupNotice:
+    'Starts with no records, with no server to sign in to. Changes are kept until this tab closes or refreshes.',
+  presetLabel: 'Start on an empty server',
+  lineText:
+    'This server started with no records. Changes are kept until this tab closes or refreshes.',
+  leaveLabel: 'Leave this server',
+  didNotOpen: 'The empty server did not open',
+}
 
 export {
-  DEMO_GROUP_NAME,
-  DEMO_GROUP_NOTICE,
-  DEMO_LINE_TEXT,
-  DEMO_PRESET_LABEL,
+  DEMO_COPY,
+  EMPTY_SERVER_COPY,
+  type InProcessServerCopy,
   MENU_COPY,
   RELAY_GROUP_NAME,
   RELAY_NAME_DESCRIPTION,

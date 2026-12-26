@@ -14,7 +14,7 @@ it names none, the menu's copy), is
 `smart-app-core`'s, so a page that is not React (the server-docs console)
 offers the same choices; this package re-exports its preset groups.
 
-- `SmartAppRoot({ app, registration, telemetry, basepath?, search?, replaceLocation?, openDemo?, children })`
+- `SmartAppRoot({ app, registration, telemetry, openDemo, basepath?, search?, replaceLocation?, children })`
   — the app root, and the app's one page: it starts a SMART launch its URL
   carries, completes a sign-in that came back, and shows the landing on a
   plain visit. `registration` is the app's `SmartRegistration` (`clientId`
@@ -28,16 +28,23 @@ offers the same choices; this package re-exports its preset groups.
   visitor consents: its own Sentry project's DSN and the id its events are
   tagged with. `replaceLocation` replaces the page in the session history
   when it leaves for the app root, and defaults to `window.location.replace`.
-  `openDemo` gives the app an in-browser demo; see
-  [The in-browser demo](#the-in-browser-demo).
+  `openDemo` opens the app's in-browser demo; see
+  [The servers inside the page](#the-servers-inside-the-page).
 - `ConnectMenu({ target, … })` and its `DEFAULT_SERVER_PRESET_GROUPS` — the
   standalone connect flow. `target: 'fhir-r4'` signs a SMART app in to a FHIR R4
   base with `redirectToSignIn`; `target: 'wildflower'` hands the Wildflower
   launcher's own sign-in (`connect`) the picked URL (a Wildflower server's
-  API base, or the demo server's FHIR base), and also runs the
+  API base, or a preset's URL), and also runs the
   page's "Sign in to …" row (`chosenServer`) and sign-in on arrival
   (`autoConnect`). Either target shows the problem the page arrived with
-  (`arrivalProblem`).
+  (`arrivalProblem`), and takes the preset groups to show (`presetGroups`) in
+  place of its own.
+- `IN_PROCESS_SERVER_PRESET_GROUPS`, `inProcessServerAt(fhirBaseUrl)` and
+  `InProcessServerLine({ server, leaveServer })` — the servers inside the page
+  as a menu lists them, the one at an address, and the line above a page open on
+  one. An app gets all three from `SmartAppRoot`; they are exported for a page
+  that mounts `ConnectMenu` itself. See
+  [The servers inside the page](#the-servers-inside-the-page).
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
   `basepath`), `SmartHandshakeGate({ connecting, children })`,
   `PendingConnectionContext` (the `PendingConnection` the root provides the
@@ -88,7 +95,8 @@ offers the same choices; this package re-exports its preset groups.
 
 - `./test-helpers` — `openDemoFromMenu(renderAppRoot)`: opens an app's
   in-browser demo from its connect menu and loads the page that sends it to,
-  for the test each app with a demo has.
+  for the test each app has of its demo. `openEmptyServerFromMenu` does the same
+  for the empty server.
 
 Consumers: `apps/medications/medications-web`, `apps/plots/plots-web`, `apps/strength/strength-web`,
 `apps/assistant/assistant-web`,
@@ -269,7 +277,8 @@ package, in an order that is load-bearing:
   authenticated app — and drop the failure banner a launch landed with. The
   telemetry `launch` tag is the arrival's: `launching`, `launched` for
   either return, `standalone` for a refusal or a visit, and `demo` once a
-  return turns out to have connected the app to its demo.
+  return turns out to have connected the app to a server inside the page, its
+  demo or the empty one.
 - **One `QueryClient` per page, built by the shell.** `SmartAppRoot` builds it
   with `buildSmartQueryClient({ onQueryError })` and provides it at the root,
   where the app's `SmartHandshakeGate` runs the handshake; the app hands that
@@ -345,42 +354,45 @@ package, in an order that is load-bearing:
   pick. A page keeps only the policy (which server, whether to sign in on
   arrival, what `connect` means) and holds no sign-in state of its own.
 
-## The in-browser demo
+## The servers inside the page
 
-An app's demo is a FHIR server like any other, at a reserved address:
-`fhir-r4-react/smart`'s `IN_PROCESS_BASE_URL`, the server inside the page. An
-app that passes `SmartAppRoot` an `openDemo` can be connected to it.
-`openDemo` resolves to a `SmartRuntime` over that server
+Every app can be opened on two FHIR servers that run inside the page, each like
+any other server but for its reserved address. The app's **demo**, at
+`fhir-r4-react/smart`'s `IN_PROCESS_BASE_URL`, is what `SmartAppRoot`'s
+`openDemo` resolves to: a `SmartRuntime` over that server
 (`fhir-r4-react/smart/in-process`'s `inProcessSmartRuntime`), whose records and
 launch patient, if any, this package knows nothing about.
-`synthetic-data-published-snapshot/open-demo` makes the ones the apps use.
+`synthetic-data-published-snapshot/open-demo` makes the one the apps use. The
+**empty server**, at `EMPTY_IN_PROCESS_BASE_URL`, starts with no records, and
+the root opens it itself (`emptyServerSmartRuntime`), so an app passes nothing
+for it.
 
-- **Nothing about the way in is the demo's own.** The connect menu offers it
-  as a preset group ("Demo in this browser", first among the servers, built in
-  `connect-menu-page.tsx`), and a launch link can name it
-  (`?iss=https://in-process.invalid/fhir`). Either way the page signs in as it
-  does to any open server: `detectSmartSupport` answers `Open` for that
-  address without a probe, the page redirects to itself, and the return is a
-  `SelfAddressedSignInReturn` the gate completes.
+- **Nothing about the way in is their own.** The connect menu offers them as
+  its first two preset groups, "Demo in this browser" and "Empty server in this
+  browser" (`in-process-servers.ts`), and a launch link can name
+  either (`?iss=https://in-process.invalid/fhir`,
+  `?iss=https://in-process.invalid/empty/fhir`). Either way the page signs in as
+  it does to any open server: `detectSmartSupport` answers `Open` for those
+  addresses without a probe, the page redirects to itself, and the return is a
+  `SelfAddressedSignInReturn` the gate completes. The address the sign-in
+  retained is all that says which was picked.
 - **The one difference is the runtime.** `pendingSignIn` completes into the
   runtime that reaches the server the sign-in connected to
-  (`runtimeReaching`): over the network for every server but the one inside
-  the page, whose runtime is `openDemo`'s. An app with no `openDemo` fails
-  that connection ("This app has no demo to open."), as does an `openDemo`
-  whose server is anywhere else, and a failure goes back to the menu as any
-  failed sign-in does.
-- **Nothing of a demo loads until it is opened.** `openDemo` is first called
-  when the gate completes a sign-in to the server inside the page, and this
-  package imports nothing of the server or its seed
-  (`src/no-demo-imports.test.ts` walks its own modules' imports). So an app
-  imports both inside `openDemo` (`await import(…)`), never at the top of a
-  module, which `scripts/demo-loads-when-opened.test.ts` checks for every app
-  with a demo.
-- **A demo lasts as long as the page.** Once the app is connected to the
-  server inside the page, the root shows `DemoLine` above it and tags
-  telemetry `launch: demo`. "Leave the demo" loads the app root afresh, as a
-  refresh does, which is what discards the server and everything written to
-  it.
+  (`runtimeReaching`): over the network for every server but the two inside
+  the page. A runtime whose server is not at the address picked fails
+  the connection, and a failure goes back to the menu as any failed sign-in does.
+- **Nothing of either loads until it is opened.** `openDemo` is first called,
+  and the empty server's code first imported, when the gate completes a sign-in
+  to that server. This package's modules load nothing of the server or a demo's
+  seed as they load themselves, and its one `import(…)` is the empty server's
+  (`src/no-demo-imports.test.ts` walks them). An app imports its demo's server
+  and seed inside `openDemo` (`await import(…)`), never at the top of a module,
+  which `scripts/demo-loads-when-opened.test.ts` checks for every app.
+- **Each lasts as long as the page.** Once the app is connected to one, the root
+  shows `InProcessServerLine` above it, saying which it is, and tags telemetry
+  `launch: demo` for both. "Leave the demo" or "Leave this server" loads the app
+  root afresh, as a refresh does, which is what discards the server and
+  everything written to it.
 
 ## The patient choice
 

@@ -11,7 +11,9 @@ standalone connect menu, where the user picks a FHIR server, on a bare visit.
 A bare visit's connect menu also offers "Demo in this browser" (`openDemo`):
 the app with no sign-in, on a FHIR server in the page holding the published synthetic
 patients
-(`synthetic-data-published-snapshot/open-demo`, loaded only then).
+(`synthetic-data-published-snapshot/open-demo`, loaded only then). "Empty server in this
+browser", `SmartAppRoot`'s own, opens the app the same way on a server with
+no records.
 
 The chart, the table, the scatter, the series panel, the range presets, the
 view switch and the page layout are
