@@ -118,11 +118,33 @@ pub fn spin_up() -> (AuthorizationServer, String, TestDb) {
 pub fn spin_up_with_authorization_start_gate(
     authorization_start_gate: Arc<dyn AuthorizationStartGate>,
 ) -> (AuthorizationServer, String, TestDb) {
-    // One shared in-memory diesel pool, built once and handed to the slice —
-    // mirrors how the host wires the app-wide `wildflowerhealthio_persistence::open_pool`
-    // pool into each diesel-backed slice. `db.pool` is that shared handle;
-    // `store_handle` clones it to reach the same database.
     let pool = wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
+    spin_up_over(pool, authorization_start_gate)
+}
+
+/// [`spin_up`], over a database file in `database_dir`, as the host runs the
+/// server: for a test whose work runs on a blocking thread, beside the
+/// server's startup sweeps. SQLite waits for another connection's write to a
+/// file, but fails at once on the in-memory database's shared cache.
+pub fn spin_up_over_file(
+    database_dir: &tempfile::TempDir,
+) -> (AuthorizationServer, String, TestDb) {
+    let pool =
+        wildflowerhealthio_persistence::open_pool(&database_dir.path().join("authorization.db"))
+            .expect("open file pool");
+    spin_up_over(pool, Arc::new(AdmitEveryAuthorizationStart))
+}
+
+/// Set up the authorization server over `pool`, a fresh database, and mint an
+/// Owner token for it.
+fn spin_up_over(
+    pool: DieselPool,
+    authorization_start_gate: Arc<dyn AuthorizationStartGate>,
+) -> (AuthorizationServer, String, TestDb) {
+    // One shared diesel pool, handed to the slice — mirrors how the host wires
+    // the app-wide `wildflowerhealthio_persistence::open_pool` pool into each
+    // diesel-backed slice. `db.pool` is that shared handle; `store_handle`
+    // clones it to reach the same database.
     let (pending_consent_tx, pending_consent_rx) = watch::channel::<Option<OwnerPrompt>>(None);
     // The shared revocation store lives on the rusqlite connection the host
     // wires into both the authorization server and the FHIR server (#269). A second handle on

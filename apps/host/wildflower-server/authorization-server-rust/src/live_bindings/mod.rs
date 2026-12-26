@@ -24,6 +24,9 @@
 //!   verifies bearers with), which nothing unlocks, and the caller's-own-session
 //!   capabilities (`AuthenticatedCapability`, acquired through
 //!   `Authenticated<…>`), which a verified token alone unlocks.
+//! - [`PendingConsentDenier`] is in-process too, handed out the same way: the
+//!   host, whose request notifications offer a Deny, declines a pending consent
+//!   through it with the Owner's authority.
 //!
 //! Each binding lifts the store and port handles out of the state (never the
 //! whole state), so `domain/` stays free of both `crate::http` and the
@@ -32,6 +35,7 @@
 
 mod access;
 mod oauth;
+mod pending_consent_denier;
 mod session;
 pub mod state;
 
@@ -47,6 +51,7 @@ pub(crate) use oauth::{
     LivePublicKeysReader, LiveSameDeviceSignIn, LiveSessionShortfall, LiveSessionWidening,
     LiveTokenExchanger,
 };
+pub use pending_consent_denier::PendingConsentDenier;
 pub use session::InProcessTokenVerifier;
 pub(crate) use session::{
     LiveBrowserSessionEnder, LiveBrowserSessionUseRecorder, LiveSessionEnder, LiveSessionReader,

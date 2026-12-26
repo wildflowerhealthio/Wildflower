@@ -279,6 +279,37 @@ async fn a_declined_widening_leaves_the_session_as_it_was() {
     );
 }
 
+/// The host's in-process Deny, from the widening's notification, declines it
+/// as the Owner's card does.
+#[tokio::test]
+async fn the_denier_declines_a_widening() {
+    let database_dir = tempfile::tempdir().expect("tempdir");
+    let (g, _owner_token, db) = spin_up_over_file(&database_dir);
+    seed_app(&db);
+    let (_sid, narrow_token) = limited_browser(&db);
+    let request_id = limited_request_id(
+        &get_authorize(&g.router, &narrow_token, &app_query_prompting_consent()).await,
+    );
+    let widening_id = ask_to_widen(&g, &narrow_token, &request_id).await;
+
+    g.pending_consent_denier
+        .deny(ConsentKey::SessionWidening {
+            id: widening_id.clone(),
+        })
+        .await
+        .expect("the deny");
+
+    let res = post_with_session(
+        &g,
+        &narrow_token,
+        &format!("/oauth/session-widenings/{widening_id}/poll"),
+    )
+    .await;
+    assert!(set_cookie_values(&res).is_empty());
+    assert_eq!(body_json(res.into_body()).await["status"], "declined");
+    assert_eq!(owner_prompt(&db), None);
+}
+
 /// Only the browser whose request it is can ask, and only that browser's
 /// session can poll the widening: anyone else gets the `404` an unknown id
 /// gets.

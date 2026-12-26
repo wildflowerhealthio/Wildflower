@@ -6,15 +6,17 @@ use std::sync::Arc;
 use tokio::sync::watch;
 use tower::ServiceExt as _;
 use url::Url;
+use wildflowerhealthio_authorization_server::domain::authorization_request::approval::Approval;
 use wildflowerhealthio_authorization_server::domain::authorization_request::code::{
     CodeRequest, NewCodeRequestArgs,
 };
+use wildflowerhealthio_authorization_server::domain::authorization_request::RequestStatus;
 use wildflowerhealthio_authorization_server::domain::grant_store::AuthorizationRequestsTx as _;
 use wildflowerhealthio_authorization_server::{
     setup_authorization_server, standing_browser_session, AdmitEveryAuthorizationStart,
     AuthorizationServerConfig, AuthorizationServerState, GrantStore, LaunchContextMinter,
-    OwnerPrompt, PendingConsentWatcher, SameDeviceSignInCodeMinter, SqliteGrantStore,
-    BROWSER_SESSION_COOKIE,
+    OwnerPrompt, PendingConsentDenier, PendingConsentWatcher, SameDeviceSignInCodeMinter,
+    SqliteGrantStore, BROWSER_SESSION_COOKIE,
 };
 use wildflowerhealthio_shared_structures::authorization_app::AuthorizationAppBase;
 use wildflowerhealthio_shared_structures::launcher::LauncherBase;
@@ -40,6 +42,7 @@ pub(crate) struct TestAuthorizationServer {
     pub(crate) launch_context_minter: LaunchContextMinter,
     pub(crate) same_device_sign_in_code_minter: SameDeviceSignInCodeMinter,
     pub(crate) pending_consent_watcher: PendingConsentWatcher,
+    pub(crate) pending_consent_denier: PendingConsentDenier,
     _pending_consent_rx: watch::Receiver<Option<OwnerPrompt>>,
     database_dir: tempfile::TempDir,
 }
@@ -107,34 +110,70 @@ impl TestAuthorizationServer {
     /// Park an app's authorization request under `id`, pending for five
     /// minutes, as `/oauth/authorize` would.
     pub(crate) fn park_consent(&self, id: &str) {
+        self.insert_code_request(&pending_code_request(id));
+    }
+
+    /// Park an app's authorization request under `id`, as
+    /// [`park_consent`](Self::park_consent) does, already approved.
+    pub(crate) fn park_approved_consent(&self, id: &str) {
+        let approval = Approval {
+            granted_scopes: vec!["openid".to_owned()],
+            patient: None,
+        };
+        self.insert_code_request(
+            &pending_code_request(id)
+                .to_approved(approval, chrono::Utc::now())
+                .expect("a pending request approves"),
+        );
+    }
+
+    /// The status of the authorization request `id`.
+    pub(crate) fn consent_status(&self, id: &str) -> RequestStatus {
+        self.store()
+            .read(|tx| tx.code_request_by_id(id))
+            .unwrap()
+            .unwrap()
+            .state
+            .status()
+    }
+
+    /// Store `request` in the authorization server's database.
+    fn insert_code_request(&self, request: &CodeRequest) {
+        self.store()
+            .write(|tx| tx.insert_code_request(request))
+            .unwrap();
+    }
+
+    /// A store over the authorization server's database.
+    fn store(&self) -> SqliteGrantStore {
         let pool = wildflowerhealthio_persistence::open_pool(
             &self.database_dir.path().join(DATABASE_FILE),
         )
         .unwrap();
-        SqliteGrantStore::new(pool)
-            .unwrap()
-            .write(|tx| {
-                tx.insert_code_request(&CodeRequest::new(
-                    NewCodeRequestArgs {
-                        id: id.to_owned(),
-                        client_id: "lifting".to_owned(),
-                        requested_scopes: vec!["openid".to_owned()],
-                        ttl: chrono::Duration::minutes(5),
-                        redirect_uri: Url::parse("https://lifting.example/callback").unwrap(),
-                        code_challenge: "c".repeat(43),
-                        client_state: "state".to_owned(),
-                        sid: "requesting-browser".to_owned(),
-                        launch: None,
-                        launch_bound_patient: None,
-                        pre_approved_scopes: Vec::new(),
-                        decidable_in_requesting_browser: false,
-                        awaits_limited_page: false,
-                    },
-                    chrono::Utc::now(),
-                ))
-            })
-            .unwrap();
+        SqliteGrantStore::new(pool).unwrap()
     }
+}
+
+/// An app's authorization request `id`, pending for five minutes from now.
+fn pending_code_request(id: &str) -> CodeRequest {
+    CodeRequest::new(
+        NewCodeRequestArgs {
+            id: id.to_owned(),
+            client_id: "lifting".to_owned(),
+            requested_scopes: vec!["openid".to_owned()],
+            ttl: chrono::Duration::minutes(5),
+            redirect_uri: Url::parse("https://lifting.example/callback").unwrap(),
+            code_challenge: "c".repeat(43),
+            client_state: "state".to_owned(),
+            sid: "requesting-browser".to_owned(),
+            launch: None,
+            launch_bound_patient: None,
+            pre_approved_scopes: Vec::new(),
+            decidable_in_requesting_browser: false,
+            awaits_limited_page: false,
+        },
+        chrono::Utc::now(),
+    )
 }
 
 /// The authorization server's database in its temporary folder.
@@ -176,6 +215,7 @@ pub(crate) fn test_authorization_server() -> TestAuthorizationServer {
         launch_context_minter: authorization_server.launch_context_minter,
         same_device_sign_in_code_minter: authorization_server.same_device_sign_in_code_minter,
         pending_consent_watcher: authorization_server.pending_consent_watcher,
+        pending_consent_denier: authorization_server.pending_consent_denier,
         _pending_consent_rx: pending_consent_rx,
         database_dir,
     }
