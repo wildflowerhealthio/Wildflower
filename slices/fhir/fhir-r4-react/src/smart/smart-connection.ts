@@ -22,17 +22,35 @@ type FhirBaseUrl = Schema.Schema.Type<typeof FhirBaseUrl>
 const decodeFhirBaseUrl: (fhirBaseUrl: string) => FhirBaseUrl = Schema.decodeSync(FhirBaseUrl)
 
 /**
- * The address of a FHIR server that runs inside the page: no request for it
- * leaves the page, and whoever connects the app to it answers them
- * (`./smart/in-process`'s `inProcessTransport`). `.invalid` never resolves
- * (RFC 2606 § 2), so a request that went out over the network by mistake
- * would fail rather than reach someone's server.
+ * The address of a FHIR server that runs inside the page, where an app's demo,
+ * or a test's server, answers: no request for it leaves the page, and whoever
+ * connects the app to it answers them (`./smart/in-process`'s
+ * `inProcessTransport`). `.invalid` never resolves (RFC 2606 § 2), so a request
+ * that went out over the network by mistake would fail rather than reach
+ * someone's server.
  */
 const IN_PROCESS_BASE_URL = new URL('https://in-process.invalid/fhir')
 
-/** Whether `fhirBaseUrl` is {@link IN_PROCESS_BASE_URL}, the server inside the page. */
+/**
+ * The address of the server inside the page that starts with no records
+ * (`./smart/in-process`'s `emptyServerSmartRuntime`).
+ *
+ * @remarks
+ * Apart from {@link IN_PROCESS_BASE_URL} because the address is all a sign-in
+ * brings back of which server was picked, and because what an app keeps in the
+ * tab by server address, such as the Assistant's chats, must not pass from one
+ * to the other.
+ */
+const EMPTY_IN_PROCESS_BASE_URL = new URL('https://in-process.invalid/empty/fhir')
+
+/**
+ * Whether `fhirBaseUrl` is a server inside the page:
+ * {@link IN_PROCESS_BASE_URL} or {@link EMPTY_IN_PROCESS_BASE_URL}, and no
+ * other address on their host.
+ */
 const isInProcessBaseUrl = (fhirBaseUrl: FhirBaseUrl): boolean =>
-  fhirBaseUrl === decodeFhirBaseUrl(IN_PROCESS_BASE_URL.href)
+  fhirBaseUrl === decodeFhirBaseUrl(IN_PROCESS_BASE_URL.href) ||
+  fhirBaseUrl === decodeFhirBaseUrl(EMPTY_IN_PROCESS_BASE_URL.href)
 
 /**
  * The space-delimited `scope` a sign-in was granted (RFC 6749 §3.3), each
@@ -66,6 +84,7 @@ class SmartConnection extends Schema.Class<SmartConnection>('SmartConnection')({
 
 export {
   decodeFhirBaseUrl,
+  EMPTY_IN_PROCESS_BASE_URL,
   FhirBaseUrl,
   grantedScopesOf,
   IN_PROCESS_BASE_URL,

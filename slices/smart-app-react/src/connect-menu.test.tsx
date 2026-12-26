@@ -16,8 +16,8 @@ import {
   serverPresetGroupsFor,
 } from '@wildflowerhealthio/smart-app-core'
 import { Effect, Option } from 'effect'
-import { ConnectMenu, type ConnectMenuProps } from './connect-menu.tsx'
-import { ConnectProvider } from './connect-provider.tsx'
+import { ConnectMenu } from './connect-menu.tsx'
+import { IN_PROCESS_SERVER_PRESET_GROUPS } from './in-process-servers.ts'
 
 // Stub only the launch seam; keep the real `normalizeServerUrl` so the
 // validation path under test is the production one, not a mock.
@@ -69,7 +69,7 @@ const RELAY_GROUP_NAME = 'Official Wildflower Relay'
 
 const RELAY_NAME_LABEL = 'Official Wildflower Relay Name'
 
-const DEMO_GROUP_NAME = 'Smart Health IT Demo Server'
+const SMART_HEALTH_IT_GROUP_NAME = 'Smart Health IT Demo Server'
 
 /** The demo server's first preset: the same label and URL under either target. */
 const DEMO_PRESET = DEFAULT_SERVER_PRESETS[0] ?? {
@@ -105,7 +105,7 @@ const relayForm = (): HTMLElement => screen.getByRole('form', { name: RELAY_GROU
 
 /** The demo server's first preset button: the pick the tests make when any pick will do. */
 const demoPresetButton = (): HTMLElement =>
-  within(screen.getByRole('region', { name: DEMO_GROUP_NAME })).getByRole('button', {
+  within(screen.getByRole('region', { name: SMART_HEALTH_IT_GROUP_NAME })).getByRole('button', {
     name: DEMO_PRESET.label,
   })
 
@@ -177,7 +177,7 @@ describe('ConnectMenu', () => {
     (_target, menu, freeEntryName) => {
       render(menu)
 
-      expect(groupNames()).toEqual([RELAY_GROUP_NAME, DEMO_GROUP_NAME, freeEntryName])
+      expect(groupNames()).toEqual([RELAY_GROUP_NAME, SMART_HEALTH_IT_GROUP_NAME, freeEntryName])
     }
   )
 
@@ -189,7 +189,7 @@ describe('ConnectMenu', () => {
 
     expect(groupNames()).toEqual([
       RELAY_GROUP_NAME,
-      DEMO_GROUP_NAME,
+      SMART_HEALTH_IT_GROUP_NAME,
       'Second Server',
       'Another FHIR R4 server',
     ])
@@ -368,12 +368,33 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
     expect(connectMock).toHaveBeenCalledWith(picked.url)
   })
 
-  it('offers no demo server to a caller that passes no preset groups', () => {
-    render(<WildflowerMenu presetGroups={[]} />)
+  it.each(IN_PROCESS_SERVER_PRESET_GROUPS)(
+    'offers the servers inside the page before the ones on the network when given them, and signs in to $name',
+    async (group) => {
+      const user = userEvent.setup()
+      render(
+        <ConnectMenu
+          {...WILDFLOWER_PROPS}
+          presetGroups={[
+            ...IN_PROCESS_SERVER_PRESET_GROUPS,
+            ...serverPresetGroupsFor('wildflower'),
+          ]}
+        />
+      )
 
-    expect(screen.queryByRole('region', { name: 'Smart Health IT Demo Server' })).toBeNull()
-    expect(screen.getByRole('form', { name: 'Another Wildflower server' })).toBeDefined()
-  })
+      expect(groupNames()).toEqual([
+        RELAY_GROUP_NAME,
+        'Demo in this browser',
+        'Empty server in this browser',
+        SMART_HEALTH_IT_GROUP_NAME,
+        'Another Wildflower server',
+      ])
+
+      await user.click(within(screen.getByRole('region', { name: group.name })).getByRole('button'))
+
+      expect(connectMock.mock.calls).toEqual([[group.address]])
+    }
+  )
 
   it('signs in to the normalized form of a free-entry URL', async () => {
     const user = userEvent.setup()

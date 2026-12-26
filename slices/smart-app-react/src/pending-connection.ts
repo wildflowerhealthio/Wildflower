@@ -1,7 +1,6 @@
 import {
   completeSignInAfterRedirectHere,
   type ConnectionFailure,
-  isInProcessBaseUrl,
   type SignInLanding,
   type SmartConnection,
   type SmartRuntime,
@@ -12,6 +11,8 @@ import { unknownErrorToString } from '@wildflowerhealthio/kitchen-sink'
 import { useContextOrThrow } from '@wildflowerhealthio/react-kitchen-sink'
 import { Effect, Option } from 'effect'
 import { createContext } from 'react'
+
+import { EMPTY_SERVER, type InProcessServer, inProcessServerAt } from './in-process-servers.ts'
 
 /**
  * The connection the app root has under way, which `SmartHandshakeGate`
@@ -29,39 +30,54 @@ interface PendingConnection {
 
 /**
  * Builds the runtime of the app's in-browser demo: `SmartAppRoot`'s
- * `openDemo`. Its server is the one inside the page, at `IN_PROCESS_BASE_URL`.
+ * `openDemo`. Its server is inside the page, at `IN_PROCESS_BASE_URL`.
  */
 type OpenDemo = () => Promise<SmartRuntime>
 
+/** Builds the runtime of a new empty server, whose code loads only now. */
+const openEmptyServer = async (): Promise<SmartRuntime> => {
+  const { emptyServerSmartRuntime } =
+    await import('@wildflowerhealthio/fhir-r4-react/smart/in-process')
+  return Effect.runPromise(emptyServerSmartRuntime)
+}
+
 /**
- * The runtime that reaches the server `connection` names: over the network
- * for any server but the one inside the page (`IN_PROCESS_BASE_URL`), which
- * is the app's demo, and is opened here, the first time anything of it loads.
+ * The runtime `open` builds for `server`. The page says which server it is on
+ * by the address the runtime is connected to, so one at any other address fails.
+ */
+const openingInProcessServer = (
+  { fhirBaseUrl, copy }: InProcessServer,
+  open: () => Promise<SmartRuntime>
+): Effect.Effect<SmartRuntime, ConnectionFailure> =>
+  Effect.tryPromise({
+    try: open,
+    catch: (cause): ConnectionFailure => ({
+      reason: `${copy.didNotOpen}: ${unknownErrorToString(cause)}`,
+    }),
+  }).pipe(
+    Effect.filterOrFail(
+      (runtime) => runtime.connection.fhirBaseUrl === fhirBaseUrl,
+      (): ConnectionFailure => ({
+        reason: `${copy.didNotOpen}: its server is not the one at ${fhirBaseUrl}.`,
+      })
+    )
+  )
+
+/**
+ * The runtime that reaches the server `connection` names: over the network,
+ * unless it is a server inside the page. Those are opened here, the first time
+ * anything of them loads.
  */
 const runtimeReaching = (
   connection: SmartConnection,
-  openDemo: Option.Option<OpenDemo>
+  openDemo: OpenDemo
 ): Effect.Effect<SmartRuntime, ConnectionFailure> =>
-  isInProcessBaseUrl(connection.fhirBaseUrl)
-    ? Option.match(openDemo, {
-        onNone: () => Effect.fail({ reason: 'This app has no demo to open.' }),
-        onSome: (open) =>
-          Effect.tryPromise({
-            try: open,
-            catch: (cause): ConnectionFailure => ({
-              reason: `The demo did not open: ${unknownErrorToString(cause)}`,
-            }),
-          }).pipe(
-            // The page says it is a demo by the server it is connected to.
-            Effect.filterOrFail(
-              (runtime) => isInProcessBaseUrl(runtime.connection.fhirBaseUrl),
-              (): ConnectionFailure => ({
-                reason: 'The demo did not open: its server is not the one inside the page.',
-              })
-            )
-          ),
-      })
-    : Effect.succeed(smartRuntimeFor(connection))
+  inProcessServerAt(connection.fhirBaseUrl).pipe(
+    Option.map((server) =>
+      openingInProcessServer(server, server === EMPTY_SERVER ? openEmptyServer : openDemo)
+    ),
+    Option.getOrElse(() => Effect.succeed(smartRuntimeFor(connection)))
+  )
 
 /**
  * The sign-in the page landed on, completing into the runtime that reaches
@@ -74,7 +90,7 @@ const pendingSignIn = (
     openDemo,
     onConnected,
   }: Pick<PendingConnection, 'onConnected'> & {
-    readonly openDemo: Option.Option<OpenDemo>
+    readonly openDemo: OpenDemo
   }
 ): PendingConnection => ({
   appRootRedirectUri: landing.appRootRedirectUri,

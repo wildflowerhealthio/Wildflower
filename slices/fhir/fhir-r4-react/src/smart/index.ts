@@ -140,6 +140,7 @@ export { SmartRuntimeContext, useRunSmart } from './use-run-smart.ts'
 
 export {
   decodeFhirBaseUrl,
+  EMPTY_IN_PROCESS_BASE_URL,
   FhirBaseUrl,
   IN_PROCESS_BASE_URL,
   isInProcessBaseUrl,

@@ -40,7 +40,7 @@ interface FhirR4ConnectMenuProps {
    * launch's callback.
    */
   readonly redirectUri: string
-  /** The one-click choices, grouped by server; defaults to `serverPresetGroupsFor('fhir-r4')`. */
+  /** The one-click choices, grouped by server; defaults to the target's {@link serverPresetGroupsFor}. */
   readonly presetGroups?: readonly ServerPresetGroup[]
   /**
    * Why the last launch failed, when the page was reached by failing one —
@@ -51,13 +51,25 @@ interface FhirR4ConnectMenuProps {
 }
 
 /**
- * Props for a {@link ConnectMenu} on a page that runs its own sign-in to a
- * Wildflower server, as the launcher and the App Catalog do. The menu picks
- * the server, from its preset groups and its entries; the `ConnectProvider` the
- * page renders around it runs the sign-in.
+ * Props for a {@link ConnectMenu} that signs the Wildflower launcher in to a
+ * server. The menu picks the server, from its preset groups and its entries;
+ * the caller runs the sign-in.
  */
 interface WildflowerConnectMenuProps {
   readonly target: 'wildflower'
+  /** The one-click choices, grouped by server; defaults to the target's {@link serverPresetGroupsFor}. */
+  readonly presetGroups?: readonly ServerPresetGroup[]
+  /**
+   * Sign in to the server at `url`, a FHIR base in `normalizeServerUrl`'s
+   * canonical form: the server's origin for the relay pick (a Wildflower
+   * server serves FHIR at its root), whatever the reader typed for
+   * the free entry, and the preset's URL for a preset. The sign-in's
+   * discovery reads which kind of server it is.
+   * Resolves to a problem to show in the menu's error banner, or `undefined`
+   * once the page is leaving for the authorization server; a rejection is
+   * shown as its message.
+   */
+  readonly connect: (url: string) => Promise<string | undefined>
   /**
    * Why a sign-in failed before the page loaded (the redemption the page ran
    * at boot). Shown at the top of the menu until the reader starts another
@@ -87,8 +99,7 @@ type ConnectMenuProps = FhirR4ConnectMenuProps | WildflowerConnectMenuProps
  * server's name and address, then, last, a free-entry URL for any other
  * server. What picking one does is the `target`'s: a Standalone SMART
  * App Launch against a FHIR base for `fhir-r4`, the caller's sign-in to the
- * picked URL for `wildflower` (a server's API base, or the demo server's FHIR
- * base).
+ * picked URL for `wildflower` (a server's API base, or a preset's URL).
  *
  * @remarks
  * The free-entry input is a plain `type="text"` with its own validation via
@@ -155,6 +166,30 @@ const Menu = (props: ConnectMenuProps): JSX.Element => {
   const chosenServer = props.target === 'wildflower' ? props.chosenServer : undefined
   const copy = MENU_COPY[props.target]
   const presetGroups = props.presetGroups ?? serverPresetGroupsFor(props.target)
+
+  /**
+   * Connect to `serverUrl` the target's way, resolving to a problem to show or
+   * `undefined` once the page is leaving.
+   */
+  const startConnecting = (serverUrl: string): Promise<string | undefined> =>
+    props.target === 'fhir-r4'
+      ? redirectToSignIn(
+          {
+            fhirBaseUrl: decodeFhirBaseUrl(serverUrl),
+            clientId: props.clientId,
+            scope: props.scope,
+            redirectUri: props.redirectUri,
+          },
+          undefined
+        ).pipe(
+          Effect.provide(smartSignInLayer(window)),
+          Effect.match({
+            onFailure: (failure) => failure.reason,
+            onSuccess: (support) => signInProblem(serverUrl, support),
+          }),
+          Effect.runPromise
+        )
+      : props.connect(serverUrl)
 
   const connectTo = (serverUrl: string, from: ConnectOrigin = 'pick'): void => {
     setArrivalProblemShown(false)

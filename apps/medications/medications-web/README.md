@@ -37,9 +37,10 @@ reads on mount which arrival the URL is:
   (`openDemo`) opens `<App />` with no sign-in, on a FHIR server in the page
   holding the published synthetic patients
   (`synthetic-data-published-snapshot/open-demo`, loaded once the sign-in the
-  button starts, to the server inside the page, comes back:
+  button starts, to that server, comes back:
   `scripts/demo-loads-when-opened.test.ts` walks what the page imports as it boots
-  and fails if any of it is the demo's).
+  and fails if any of it is the demo's). "Empty server in this browser",
+  `SmartAppRoot`'s own, opens it the same way on a server with no records.
 
 The app and the connect menu share the root's single
 `QueryClientProvider`.
