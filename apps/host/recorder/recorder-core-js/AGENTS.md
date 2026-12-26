@@ -27,8 +27,9 @@ runtime.
   `browser-sniffer-core`'s data-plane messages (`ResponseStart`,
   `ResponseData`, `ResponseFinished`, `RequestError`, `Cancelled`,
   `PageLoaded`, `PageRequested`), the sniffer window's `UserDismissed` and
-  `SnifferDisposed`, and `HarSaved` / `HarSaveFailed`. Web→Host: `Open` (an
-  `http(s)` `Uri` source only, `HttpUrl`), `SniffingComplete` and `SaveHar`.
+  `SnifferDisposed`, `OpenFailed`, and `HarSaved` / `HarSaveFailed`. Web→Host:
+  `Open` (an `http(s)` `Uri` source only, `HttpUrl`), `SniffingComplete` and
+  `SaveHar`.
   Every tag and shape is the one `browser-sniffer-tauri` already routes and
   emits. The TSDoc holds each wire string.
 - `src/save-folder.ts` — **`readSaveFolder`**: the host's

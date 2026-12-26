@@ -60,6 +60,13 @@ them after the window has closed. `SaveHar` goes out **before**
 `SniffingComplete`, because `SniffingComplete` is what tears the sniffer
 webview down and the host must hold the bytes first.
 
+The page keeps the archive until `HarSaved`. After a `HarSaveFailed`, Retry save
+sends another `SaveHar` with the same `fileName` and `text`; `save_har` leaves
+nothing behind when it fails, so the name is still free. A new recording
+replaces the unsaved archive when it stops, not when it starts: if the sniffer
+window can't be opened, the host answers `OpenFailed` and Retry save is offered
+again.
+
 ## Where each piece lives, and why
 
 | Piece                  | Home                              | Why there                                                                                                                                                                                                                                                                                                               |
