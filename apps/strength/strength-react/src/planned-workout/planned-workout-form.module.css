@@ -1,8 +1,8 @@
 /*
  * PlannedWorkoutForm skin — the day's heading over the stack of exercises,
- * each under a hairline, with the submit action full width at the foot,
- * under why it failed, a hairline and a wider gap clear of the last sets. Tokens only, so dark mode
- * needs no rule here.
+ * each under a hairline. The submit action is full width at the foot, a
+ * hairline and a wider gap clear of the last sets, with why a submission
+ * failed between them. Tokens only, so dark mode needs no rule here.
  */
 
 .planned-workout-form {

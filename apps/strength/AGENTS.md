@@ -327,8 +327,8 @@ template rather than a special case.
 
   Writing screens take `pending` (controls disabled) and `error` (an
   `ErrorBanner`; `PlannedWorkoutView`, which makes two writes, takes
-  `submitError` and `loadChangeError`). Nothing here fetches, mints an id or reads a clock it was
-  not passed.
+  `submitError` and `loadChangeError`). Nothing here fetches, mints an id or
+  reads a clock it was not passed.
 
   Each screen is a folder of `src/` — `planned-workout/`,
   `submitted-workout/`, `start-training-plan-definition/`,

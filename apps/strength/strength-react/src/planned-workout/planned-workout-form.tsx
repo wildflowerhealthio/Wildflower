@@ -53,8 +53,8 @@ interface PlannedWorkoutFormProps {
   readonly submitting?: boolean
   /**
    * The sets entered are fixed — a write of them got no answer, and its retry
-   * writes them again — so the set buttons are disabled, a line above them says why, and "Submit
-   * workout" stays enabled.
+   * writes them again — so the set buttons are disabled, a line above "Submit
+   * workout" says why, and that button stays enabled.
    */
   readonly setsFixed?: boolean
   /**
@@ -236,12 +236,6 @@ const PlannedWorkoutForm = ({
         Workout {dayLabel}
       </h2>
       <ErrorBanner error={loadChangeError} />
-      {setsFixed && (
-        <p className={cn('text-body-2', styles['planned-workout-form__sets-fixed'])}>
-          This workout may already be saved, so its sets can’t be changed. Submit it again to make
-          sure.
-        </p>
-      )}
       <ol className={styles['planned-workout-form__exercises']}>
         {plannedWorkout.plannedWorkoutExercises.map((plannedWorkoutExercise) => (
           <PlannedWorkoutExercise
@@ -277,6 +271,12 @@ const PlannedWorkoutForm = ({
       </ol>
       <div className={styles['planned-workout-form__actions']}>
         <ErrorBanner error={submitError} />
+        {setsFixed && (
+          <p className={cn('text-body-2', styles['planned-workout-form__sets-fixed'])}>
+            This workout may already be saved, so its sets can’t be changed. Submit it again to make
+            sure.
+          </p>
+        )}
         <button
           type="submit"
           className={cn('button-4 filled', styles['planned-workout-form__submit'])}
