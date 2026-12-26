@@ -154,7 +154,7 @@ describe('workouts_turn', () => {
     expect(runScenario(PAIR_AT_SQUAT, ['phase', 'turn'])).toEqual(['not-started', 'none'])
   })
 
-  it('should alternate two lifters from set 1, the first lifter first', () => {
+  it('should alternate two lifters from set 1, the first lifter first while neither has gone first', () => {
     const results = runScenario(PAIR_AT_SQUAT, turnsWhileEntering(10))
 
     expect(turnsOf(results)).toEqual([
@@ -217,6 +217,55 @@ describe('workouts_turn', () => {
     const results = runScenario(session, turnsWhileEntering(5))
 
     expect(turnsOf(results)).toEqual(['0 0 0', '0 1 0', '0 1 1', '0 1 2', '1 0 0', '1 1 0'])
+  })
+
+  /** A set of `lifter`'s, started and ended whether or not the turn is theirs. */
+  const setOf = (lifter: number, minute: number): ReadonlyArray<string> => [
+    `start-set-of ${lifter} ${STARTED_AT + 60 * minute}`,
+    `enter 5 ${STARTED_AT + 60 * minute + 30}`,
+  ]
+
+  it('should keep the order of an exercise as its first set began it, and offer it at the next', () => {
+    const session = sessionOf(['Ruth', 'Chloe'], [SQUAT, BENCH_PRESS])
+
+    const results = runScenario(session, [
+      `start ${STARTED_AT}`,
+      ...setOf(1, 1),
+      'turn',
+      `enter 5 ${STARTED_AT + 120}`,
+      'turn',
+      `choose 1 ${STARTED_AT + 130}`,
+      'turn',
+      // Ruth first at Bench Press, and Squat's order as it was.
+      ...setOf(0, 3),
+      ...setOf(1, 4),
+      'turn',
+      `choose 0 ${STARTED_AT + 300}`,
+      'turn',
+    ])
+
+    expect(results.filter((result) => /^\d/.test(result))).toEqual([
+      '0 0 0',
+      '0 1 1',
+      '1 1 0',
+      '1 0 1',
+      '0 1 1',
+    ])
+  })
+
+  it('should give the turn to the lifter with fewer sets after one went twice', () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      ...setOf(0, 1),
+      ...setOf(0, 2),
+      'turn',
+      ...setOf(1, 3),
+      'turn',
+      ...setOf(1, 4),
+      'turn',
+    ])
+
+    expect(results.filter((result) => /^\d/.test(result))).toEqual(['0 1 0', '0 1 1', '0 0 2'])
   })
 
   it('should give the turn in the session order while no exercise is chosen', () => {
@@ -395,6 +444,49 @@ describe('workouts_start_set', () => {
       'entered',
       '40 its-lifter',
       '31 the-other',
+    ])
+  })
+
+  it("should put either lifter's set under way, and enter, cancel or sit out that one", () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      'turn',
+      `start-set-of 1 ${STARTED_AT + 20}`,
+      'started-set',
+      'turn',
+      `start-set-of 0 ${STARTED_AT + 25}`,
+      'cancel-set-start',
+      'turn',
+      `start-set-of 1 ${STARTED_AT + 30}`,
+      `enter 4 ${STARTED_AT + 60}`,
+      'last-entry',
+      'facts 0 1 0',
+      `start-set-of 1 ${STARTED_AT + 70}`,
+      `sit-out 1 ${STARTED_AT + 80}`,
+      'started-set',
+      'turn',
+      `start-set-of 1 ${STARTED_AT + 90}`,
+      `start-set-of 2 ${STARTED_AT + 90}`,
+    ])
+
+    expect(results.slice(1)).toEqual([
+      '0 0 0',
+      'set-started',
+      `0 1 0 ${STARTED_AT + 20}`,
+      '0 1 0',
+      'refused',
+      'cancelled',
+      '0 0 0',
+      'set-started',
+      'entered',
+      'set 0 1 0 4',
+      '30 the-other',
+      'set-started',
+      'sat-out',
+      'none',
+      '0 0 0',
+      'refused',
+      'refused',
     ])
   })
 
@@ -592,6 +684,62 @@ describe('workouts_start_set', () => {
       'none',
     ])
   })
+})
+
+describe('workouts_exercise_under_way', () => {
+  it('should be the one chosen, or the one of the last entry, until it is done, and none between', () => {
+    const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+
+    const results = runScenario(session, [
+      'exercise-under-way',
+      `start ${STARTED_AT}`,
+      'exercise-under-way',
+      `choose 0 ${STARTED_AT}`,
+      'exercise-under-way',
+      ...[1, 2, 3, 4].map((minute) => `enter 5 ${STARTED_AT + 60 * minute}`),
+      'exercise-under-way',
+      `enter 5 ${STARTED_AT + 300}`,
+      'exercise-under-way',
+      'finish',
+      'exercise-under-way',
+    ])
+
+    expect(results.filter((result) => /^(\d+|none)$/.test(result))).toEqual([
+      'none',
+      'none',
+      '0',
+      'none',
+      '1',
+      'none',
+    ])
+  })
+
+  // An earlier build moved on to the next exercise by the turn rule alone.
+  it.each([
+    ['the very first', [], '0'],
+    ['the first at the next exercise', [1, 2, 3, 4], '1'],
+  ])(
+    'should be that of a set under way, %s, in progress an earlier build kept with no exercise chosen',
+    (_, minutes, exercise) => {
+      const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+      const [workouts = '', progress = ''] = runScenario(session, [
+        `start ${STARTED_AT}`,
+        ...minutes.map((minute) => `enter 5 ${STARTED_AT + 60 * minute}`),
+        `start-set ${STARTED_AT + 300}`,
+        'workouts',
+        'progress',
+      ]).slice(-2)
+      expect(progress.split(' ')[16]).toBe('0')
+
+      const results = runScenario(session, [
+        `decode-progress ${progress}`,
+        ...workoutBytesOf(workouts).map((bytes, lifter) => `decode-workout ${lifter} ${bytes}`),
+        'exercise-under-way',
+      ])
+
+      expect(results.at(-1)).toBe(exercise)
+    }
+  )
 })
 
 describe('workouts_change_wearer', () => {
@@ -1343,6 +1491,38 @@ describe('the persisted workouts', () => {
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )
+  })
+
+  it('should say whose set is under way in the progress, in turn or out of it, in the bytes version 4 always had', () => {
+    const progressOf = (lifter: number): ReadonlyArray<number> =>
+      runScenario(PAIR_AT_SQUAT, [
+        `start ${STARTED_AT}`,
+        `start-set-of ${lifter} ${STARTED_AT}`,
+        'progress',
+      ])
+        .at(-1)
+        ?.split(' ')
+        .map(Number) ?? []
+    // 1,800,000,000, low byte first.
+    const startedAt = [0, 0xd2, 0x49, 0x6b]
+    const version4 = (lifter: number): ReadonlyArray<number> => {
+      const sessionId = [0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef]
+      const received = [0, 0]
+      const chosenExerciseAndWearer = [0, 1]
+      return [4, ...sessionId, 1, ...startedAt, ...received, ...chosenExerciseAndWearer].concat(
+        [1, 0, lifter, 0],
+        startedAt
+      )
+    }
+
+    expect([progressOf(0), progressOf(1)]).toEqual([version4(0), version4(1)])
+    expect(
+      runScenario(PAIR_AT_SQUAT, [
+        `decode-progress ${version4(1).join(' ')}`,
+        'started-set',
+        'turn',
+      ])
+    ).toEqual(['decoded', `0 1 0 ${STARTED_AT}`, '0 1 0'])
   })
 
   it('should refuse a workout the session does not ask the lifter for, leaving the workout as it was', () => {

@@ -82,7 +82,7 @@ interface Session<L extends Lifter = Lifter, P extends PlannedExercise = Planned
   readonly unit: LoadUnit
   /** The weight of the empty bar, in {@link unit}. */
   readonly barWeight: number
-  /** One or two; the first goes first at every exercise. */
+  /** One or two; the first is offered the first set. */
   readonly lifters: ReadonlyArray<L>
   /** One to {@link MAX_EXERCISES}, in the order performed. */
   readonly exercises: ReadonlyArray<SessionExercise<P>>

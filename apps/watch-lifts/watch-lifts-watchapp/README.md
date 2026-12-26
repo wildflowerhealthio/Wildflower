@@ -190,10 +190,12 @@ in one and not the other fails it. Which plates a gym has is not a setting.
 **The turn** (`workouts_turn`). The exercise under way is the one chosen, while
 some lifter has a set left there, and otherwise the first, in the session's
 order, at which some lifter has. At it, the turn is the lifter with sets left
-who has entered the fewest, the first lifter on a tie. Everything else
-follows:
+who has entered the fewest. On a tie it is whoever entered the first set there;
+before that set, whoever went first at the exercise the lifters did last; and
+before any set, the first lifter. That order is read from the entries like the
+rest, so it is the lifters' to choose by who starts. Everything else follows:
 
-- Two lifters alternate from set 1, the first lifter first.
+- Two lifters alternate from set 1, in the order they began.
 - A lifter alone takes every turn.
 - A lifter with more sets than the other finishes them alone. Deadlift at 1x5
   for one and 3x5 for the other goes Ruth, Chloe, Chloe, Chloe.
@@ -206,8 +208,10 @@ A pair's workout of 30 sets is 64 presses: two to start, two for each set and
 two to finish. Where the wearer has to be chosen, an Up or a Down comes too.
 
 **A set's start and end** (`workouts_start_set`). The set under way is the one
-started, while it is still the turn's; until it is ended or cancelled nothing
-else can change. A set is kept with how many seconds it took, or that it isn't
+started, while it is still its lifter's next at the exercise under way. Either
+lifter with a set left there can start theirs (`workouts_turn_of_lifter`), and
+the turn is then theirs until it is ended or cancelled; until then nothing else
+can change. A set is kept with how many seconds it took, or that it isn't
 known: under 5 seconds is a set entered after the fact, and over 255 one whose
 end was forgotten. Nor is it known for a set whose entry had to be moved
 (below), because another entry was made in the same second or the watch's clock

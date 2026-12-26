@@ -482,6 +482,28 @@ describe('the workouts', () => {
     ])
   })
 
+  it('should keep a set started out of turn that lifter’s across a restart, the watch’s wearer and heart rate as they are', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      ...startAndEnter(0),
+      `start-set-of 1 ${STARTED_AT + 20}`,
+      'restart',
+      'started-set',
+      'turn',
+      'rest-vibration',
+      `heart-rate 120 ${STARTED_AT + 30}`,
+      `enter 5 ${STARTED_AT + 80}`,
+      'workouts',
+      'turn',
+      'heart-rate-of 1',
+    ])
+
+    expect(results.slice(4, 7)).toEqual([`0 1 0 ${STARTED_AT + 20}`, '0 1 0', 'none'])
+    // The second lifter's one set, the watch on the other: at 80, 5 reps, took 60.
+    expect(results[9]).toMatch(/ \| 2 1 0 0 0 0 1 80 0 5 60 0 [0 ]*$/)
+    expect(results.slice(10)).toEqual(['0 0 0', 'none'])
+  })
+
   it('should keep a set under way across a restart, its time running on', () => {
     const results = runScenario([
       `arrive ${wireText(SESSION)}`,

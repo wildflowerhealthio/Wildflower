@@ -269,8 +269,8 @@ WearerAnswer state_wearer_to_offer(void) {
   return offered;
 }
 
-bool state_start_set(uint32_t now) {
-  if (!workouts_start_set(&s_session, &s_workouts, now)) {
+bool state_start_set(uint8_t lifter, uint32_t now) {
+  if (!workouts_start_set(&s_session, &s_workouts, lifter, now)) {
     return false;
   }
   prv_persist_progress();
@@ -431,7 +431,7 @@ void state_do(const TimelineAct *act, uint32_t now) {
       state_choose_exercise(act->exercise, now);
       break;
     case ActStartSet:
-      state_start_set(now);
+      state_start_set(act->lifter, now);
       break;
     case ActCancelSetStart:
       state_cancel_set_start(now);

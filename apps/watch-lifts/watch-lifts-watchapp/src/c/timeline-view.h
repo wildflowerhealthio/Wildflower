@@ -113,7 +113,7 @@ typedef struct {
   uint8_t exercise;
   // For ActEnterSet and ActChangeReps.
   uint8_t reps;
-  // For ActSitOut.
+  // For ActStartSet and ActSitOut.
   uint8_t lifter;
   // For ActChangeReps and ActTakeBackEntry.
   Entry entry;

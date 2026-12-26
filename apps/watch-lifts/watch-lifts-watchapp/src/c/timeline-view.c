@@ -123,7 +123,7 @@ static TimelineAct prv_press_select(
       prv_ask_wearer(view, wearer_offered);
       break;
     case SelectStartsSet:
-      return (TimelineAct){ .kind = ActStartSet };
+      return (TimelineAct){ .kind = ActStartSet, .lifter = stop->turn.lifter };
     case SelectChoosesExercise: {
       TimelineAct act = { .kind = ActChooseExercise };
       timeline_stop_exercise(stop, &act.exercise);

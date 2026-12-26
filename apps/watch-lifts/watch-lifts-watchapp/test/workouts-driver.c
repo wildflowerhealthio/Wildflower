@@ -9,7 +9,10 @@
 //   change-wearer <lifter> <now>  ->  workouts_change_wearer: "changed" or
 //                               "refused"
 //   wearer                  ->  workouts_wearer: the lifter, or "none"
-//   start-set <now>         ->  workouts_start_set: "set-started" or "refused"
+//   start-set <now>         ->  workouts_start_set by the lifter whose turn it
+//                               is: "set-started" or "refused"
+//   start-set-of <lifter> <now>  ->  workouts_start_set by that lifter, the
+//                               same way
 //   cancel-set-start        ->  workouts_cancel_set_start: "cancelled" or
 //                               "refused"
 //   started-set             ->  workouts_started_set: "<exercise> <lifter>
@@ -18,6 +21,8 @@
 //                               then its wearer, "not-known", "its-lifter" or
 //                               "the-other"
 //   turn                    ->  workouts_turn: "<exercise> <lifter> <set>", or
+//                               "none"
+//   exercise-under-way      ->  workouts_exercise_under_way: the exercise, or
 //                               "none"
 //   enter <reps> <now>      ->  workouts_enter_set: "entered" or "refused"
 //   enter-short <reps-short> <now>  ->  workouts_enter_set at that many
@@ -356,6 +361,11 @@ static void prv_print_started_set(void) {
   }
 }
 
+static void prv_start_set(uint8_t lifter, uint32_t now) {
+  bool started = workouts_start_set(&s_session, &s_workouts, lifter, now);
+  printf(started ? "set-started" : "refused");
+}
+
 static void prv_print_facts(char *args) {
   static const char *const wearers[] = { "not-known", "its-lifter", "the-other" };
   Entry entry = prv_take_entry(EntrySet, &args);
@@ -563,8 +573,11 @@ static void prv_step(char *step) {
     bool has_wearer = workouts_wearer(&s_session, &s_workouts, &wearer);
     prv_print_moment(has_wearer, wearer);
   } else if (prv_is_command(step, "start-set", &args)) {
-    bool set_started = workouts_start_set(&s_session, &s_workouts, prv_take_number(&args));
-    printf(set_started ? "set-started" : "refused");
+    workouts_turn(&s_session, &s_workouts, &turn);
+    prv_start_set(turn.lifter, prv_take_number(&args));
+  } else if (prv_is_command(step, "start-set-of", &args)) {
+    uint8_t lifter = (uint8_t)prv_take_number(&args);
+    prv_start_set(lifter, prv_take_number(&args));
   } else if (prv_is_command(step, "cancel-set-start", &args)) {
     printf(workouts_cancel_set_start(&s_session, &s_workouts) ? "cancelled" : "refused");
   } else if (prv_is_command(step, "started-set", &args)) {
@@ -574,6 +587,10 @@ static void prv_step(char *step) {
   } else if (prv_is_command(step, "turn", &args)) {
     bool has_turn = workouts_turn(&s_session, &s_workouts, &turn);
     prv_print_turn(has_turn, turn);
+  } else if (prv_is_command(step, "exercise-under-way", &args)) {
+    uint8_t exercise = 0;
+    bool has_exercise = workouts_exercise_under_way(&s_session, &s_workouts, &exercise);
+    prv_print_moment(has_exercise, exercise);
   } else if (prv_is_command(step, "enter", &args)) {
     uint8_t reps = (uint8_t)prv_take_number(&args);
     uint32_t now = prv_take_number(&args);
