@@ -35,7 +35,7 @@ interface LoadChangeAttempt {
 interface LoadChangeWrite {
   /**
    * Changes the load of one exercise of the planned workout shown: what
-   * `ExerciseRequest.changeLoad` returns, written in one batch. While a
+   * `ExerciseRequest.changeLoad` returns, written in one transaction. While a
    * change is unwritten it writes that one again, whatever it is given.
    */
   readonly changeLoad: (
@@ -56,12 +56,11 @@ interface LoadChangeWrite {
 /**
  * The write behind "Change weight": `ExerciseRequest.changeLoad` closes the
  * exercise's active `ExerciseRequest` and issues one at the new load in its
- * place, and both are written in one batch.
+ * place, and both are written in one transaction, so the exercise always has one.
  *
  * @remarks
- * A batch's entries land independently, so after a failed write the record
- * may hold the exercise with two active requests or none, and the change can
- * no longer be taken back. The attempt is fixed once its write starts
+ * A write with no answer may have landed, so the change can no longer be taken
+ * back. The attempt is fixed once its write starts
  * ({@link LoadChangeAttempt}): until it is written the caller keeps showing
  * its planned workout and offers nothing but the same change again, which
  * writes the same load under the same ids, overwriting what landed. A change

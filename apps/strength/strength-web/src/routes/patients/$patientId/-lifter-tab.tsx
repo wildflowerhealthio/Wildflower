@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { LoadingLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
 import { Match, Option } from 'effect'
-import { type JSX, useMemo } from 'react'
+import { Fragment, type JSX, useMemo } from 'react'
 
 import type { TrainingRecord } from '@wildflowerhealthio/strength-record'
 import { trainingRecordQueryOf } from '../../../record/record-queries.ts'
@@ -66,18 +66,38 @@ interface LifterTabProps {
  * A tab that writes (Today, Plan): the lifter's training record, what of it
  * could not be read, and `children` over it, writing through the lifter's
  * {@link StrengthSession}.
+ *
+ * @remarks
+ * A later read that fails, as when the server stops, is said above `children`,
+ * which stay over the record last read: what the lifter has entered there, an
+ * edit or a save to try again, is not lost with it.
  */
 const LifterTab = ({ children }: LifterTabProps): JSX.Element => {
   const lifterRecordRead = useLifterRecord()
+  const tabOver = (lifterRecord: LifterRecord): JSX.Element => (
+    <>
+      <TrainingRecordNotices trainingRecord={lifterRecord.trainingRecord} />
+      {children(lifterRecord)}
+    </>
+  )
+  // The tab has one place in both cases that show it, so it is never remounted between them.
   return Match.value(lifterRecordRead).pipe(
-    Match.when({ kind: 'failed' }, ({ error }) => (
-      <ReadFailureLine subject="your training" error={error} />
+    Match.when({ kind: 'failed' }, ({ error, lastRead }) => (
+      <>
+        <ReadFailureLine subject="your training" error={error} />
+        {lastRead.pipe(
+          Option.map((lastLifterRecord) => (
+            <Fragment key="tab">{tabOver(lastLifterRecord)}</Fragment>
+          )),
+          Option.getOrNull
+        )}
+      </>
     )),
     Match.when({ kind: 'loading' }, () => <LoadingLine subject="your training" />),
     Match.when({ kind: 'read' }, (read) => (
       <>
-        <TrainingRecordNotices trainingRecord={read.trainingRecord} />
-        {children(read)}
+        {null}
+        <Fragment key="tab">{tabOver(read)}</Fragment>
       </>
     )),
     Match.exhaustive

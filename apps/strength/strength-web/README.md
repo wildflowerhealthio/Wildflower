@@ -167,10 +167,10 @@ requests it issued become.
 - **Plan** (`src/routes/patients/$patientId/plan/`). `TrainingPlanDefinitionEditor` over the
   current program (or an empty form, which offers StrongLifts 5×5). "Save"
   hands the made training plan definition to `StartProgram`, which starts it
-  at the current loads and writes it in one batch with
+  at the current loads and writes it in one transaction with
   `ExerciseRequest.changeTrainingPlanDefinition`'s revoked and started
-  requests; Today opens on it. Nothing is written until "Start program", and
-  after an edit the start says so above it.
+  requests; Today opens on it. Nothing is written until "Start program", which
+  after an edit is "Save program", under a line that says so.
 
   The editor over the current program edits it in place: the save is under
   that `PlanDefinition`'s id, so under its url, and the workouts and requests
@@ -236,13 +236,14 @@ requests it issued become.
 ### Writes
 
 Every write is one `Bundle`, each resource `PUT` to an id the app minted
-(`src/ids/`). A program start and a change of weight are a batch through
-`persistBatchBundleOrFail`, which fails unless every entry was accepted. Once it settles, failed or not, the record is read
+(`src/ids/`). Each is a transaction, so it lands whole or not at all. Once it settles, failed or not, the record is read
 again, and every screen's controls stay disabled until that lands
 (`src/session/use-strength-write.ts`).
 
-A batch's entries land independently, so a failed one may have partly landed;
-a transaction may have landed whole and lost its answer. Either way the first
+A read that then fails, as when the server has stopped, is said above the tab,
+which stays over the record last read with what was entered in it.
+
+A transaction may have landed and lost its answer, so the first
 attempt fixes what it writes from — the planned workout, the
 reps of each set entered, the workout's start and end and its `mintId`; the
 starting loads of a start, the requests it keeps or revokes, its

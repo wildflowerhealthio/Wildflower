@@ -7,7 +7,6 @@ import {
 import {
   type BatchEntryOutcome,
   NO_RESPONSE_STATUS,
-  persistBatchBundleOrFail,
   persistTransactionBundle,
   type WriteIssue,
 } from '@wildflowerhealthio/fhir-r4/clients'
@@ -58,27 +57,6 @@ const useStrengthWriteThrough = <Variables>({
   })
 }
 
-/**
- * A write of lifting resources: one batch `Bundle` through
- * `persistBatchBundleOrFail`, failing unless every entry was accepted.
- *
- * @param session - The launch it writes through
- * @param writeName - What it writes, the last segment of its mutation key
- *
- * @remarks
- * A batch's entries land independently, so a partly rejected write still
- * changed the record: it is read again whether the write failed or not
- * ({@link useStrengthWriteThrough}).
- */
-const useStrengthWrite = (session: StrengthSession, writeName: string): StrengthWrite =>
-  useStrengthWriteThrough({
-    session,
-    writeName,
-    write: (resources: readonly FhirResourceWithId[]) =>
-      session.runAuthed(persistBatchBundleOrFail(resources)),
-    onWritten: () => undefined,
-  })
-
 /** The gateway statuses that can answer for a server that has already applied the transaction. */
 const GATEWAY_STATUS_CODES: ReadonlySet<number> = new Set([502, 504])
 
@@ -107,9 +85,9 @@ class TransactionNotAccepted extends Data.TaggedError('TransactionNotAccepted')<
   // Data.TaggedError leaves `.message` empty by default; this one is shown to the lifter.
   override get message(): string {
     if (this.mayHaveBeenWritten)
-      return `${this.status === NO_RESPONSE_STATUS ? 'The server gave no answer' : `A gateway answered in the server’s place (${this.status})`}, so this workout may or may not have been saved. Your record has been read again.`
+      return `${this.status === NO_RESPONSE_STATUS ? 'The server gave no answer' : `A gateway answered in the server’s place (${this.status})`}, so this may or may not have been saved. Your record has been read again.`
     const said = this.issues.map(({ text }) => text).filter((text) => text !== '')
-    return `The server refused this (${[this.status, ...said].join(': ')}), so this attempt saved nothing. A workout is written as one FHIR transaction, which this server may not accept.`
+    return `The server refused this (${[this.status, ...said].join(': ')}), so this attempt saved nothing. It is written as one FHIR transaction, which this server may not accept.`
   }
 }
 
@@ -162,7 +140,7 @@ const persistTransactionOrFail = (
  *
  * @remarks
  * The write is pending from the moment `resourcesToWrite` is asked, and the
- * record is read again once it settles, as after {@link useStrengthWrite}'s.
+ * record is read again once it settles, as after any write ({@link useStrengthWriteThrough}).
  */
 const useStrengthTransactionWrite = <Change>(
   session: StrengthSession,
@@ -177,6 +155,19 @@ const useStrengthTransactionWrite = <Change>(
       resourcesToWrite(change).then((resources) => persistTransactionOrFail(session, resources)),
     onWritten,
   })
+
+/**
+ * {@link useStrengthTransactionWrite} of the resources `mutate` is given.
+ *
+ * @remarks
+ * Never a `batch`, whose entries land one by one: a server that stops partway
+ * through one leaves requests closed with none in their place, which reads as
+ * a lifter with no program.
+ */
+const useStrengthWrite = (session: StrengthSession, writeName: string): StrengthWrite =>
+  useStrengthTransactionWrite(session, writeName, (resources: readonly FhirResourceWithId[]) =>
+    Promise.resolve(resources)
+  )
 
 /** Whether any lifting write for the lifter is in flight: every screen's controls wait on it. */
 const useStrengthWriting = (session: StrengthSession): boolean =>

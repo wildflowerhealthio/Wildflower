@@ -175,7 +175,7 @@ const RECORD_NOT_READ =
   'Nothing was changed: your record could not be read from the server just now, and a workout is only changed over the record as it stands. Try again.'
 
 const NO_ANSWER =
-  'The server gave no answer, so this workout may or may not have been saved. Your record has been read again.'
+  'The server gave no answer, so this may or may not have been saved. Your record has been read again.'
 
 const HISTORY_NOT_WHOLLY_READ =
   'Part of your workout history could not be read, so the latest workout can’t be corrected or removed: a later workout, or one of its sets, may be among what is left out.'
@@ -459,7 +459,7 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Assert — said plainly above the actions, and nothing of it landed
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain(
-      'The server refused this (400 Bad Request: transaction refused), so this attempt saved nothing. A workout is written as one FHIR transaction, which this server may not accept.'
+      'The server refused this (400 Bad Request: transaction refused), so this attempt saved nothing. It is written as one FHIR transaction, which this server may not accept.'
     )
     expect(
       alert.compareDocumentPosition(screen.getByRole('button', { name: 'Remove' })) &
@@ -788,7 +788,7 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
         .getAllByRole('alert')
         .some((alert) =>
           alert.textContent.includes(
-            'The server gave no answer, so this workout may or may not have been saved'
+            'The server gave no answer, so this may or may not have been saved'
           )
         )
     ).toBe(true)

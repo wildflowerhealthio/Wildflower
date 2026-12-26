@@ -41,6 +41,8 @@ interface StartProgramProps {
    * the view says above "Start program" that starting it is what saves it.
    */
   readonly programUnsaved?: boolean
+  /** Whether this saves an edit of the program the lifter follows, which the view then words as a save. */
+  readonly isEdit?: boolean
   /** The loads each starting-load field begins at, by exercise id. */
   readonly suggestedStartingLoads: ExerciseRequest.StartingLoads
   /** The lifter's active `ExerciseRequest`s, each kept or revoked by the start. */
@@ -57,7 +59,7 @@ interface StartProgramProps {
  * `ExerciseRequest.changeTrainingPlanDefinition` keeps each active
  * `ExerciseRequest` that already asks for that work, revokes the others and
  * starts one per exercise left without, and all of it is written in one
- * batch, with the training plan definition when it is not stored as it is —
+ * transaction, with the training plan definition when it is not stored as it is —
  * nothing at all when that is stored and every request is kept.
  *
  * @remarks
@@ -77,6 +79,7 @@ const StartProgram = ({
   trainingPlanDefinitions,
   storesTrainingPlanDefinition,
   programUnsaved = false,
+  isEdit = false,
   suggestedStartingLoads,
   activeExerciseRequests,
   onStarted,
@@ -145,6 +148,7 @@ const StartProgram = ({
       pending={writing}
       startFixed={Option.isSome(startAttempt) && !writing}
       programUnsaved={programUnsaved}
+      isEdit={isEdit}
       error={startRefusal ?? startWrite.error}
     />
   )

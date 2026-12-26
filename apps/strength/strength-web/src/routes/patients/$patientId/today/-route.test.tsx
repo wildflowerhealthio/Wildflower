@@ -844,8 +844,8 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.queryByRole('button', { name: 'Submit workout' })).toBeNull()
   })
 
-  it('should hold a one-lift program’s failed change of weight open for its retry when the record reads as no program', async () => {
-    // Arrange — a program of one lift; the batch's closed request lands and the one issued is refused
+  it('should keep a one-lift program when the server refuses half a change of weight, and hold the change open for its retry', async () => {
+    // Arrange — a program of one lift; the server refuses the request issued
     const user = userEvent.setup()
     server.seedResource(squatInKilograms)
     for (const exerciseRequest of made(
@@ -870,9 +870,9 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const editor = screen.getByRole('group', { name: 'Change Squat weight' })
     await user.click(within(editor).getByRole('button', { name: 'Save' }))
 
-    // Assert — no active request is left, yet the change waits for its retry, not a new program
-    expect(await screen.findAllByText(/1 of 2 batch entries were rejected/)).not.toHaveLength(0)
-    expect(activeExerciseRequests()).toHaveLength(0)
+    // Assert — the old request is still active, and the change waits for its retry
+    expect(await screen.findAllByText(/The server refused this/)).not.toHaveLength(0)
+    expect(loadsByExerciseId(activeExerciseRequests())).toStrictEqual({ squat: 20 })
     expect(screen.queryByRole('button', { name: 'Start program' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'Workout A' })).toBeDefined()
     expect(editor.textContent).toContain('Save it again to finish')
@@ -908,11 +908,11 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     })
 
     // Act
-    server.rejectOnce('ServiceRequest')
+    server.loseNextRequest()
     await changeWeight(user, 'Squat', '60')
 
     // Assert
-    expect(await screen.findAllByText(/1 of 2 batch entries were rejected/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/The server gave no answer/)).not.toHaveLength(0)
     expect(screen.queryByText(/so this attempt saved nothing/)).toBeNull()
   })
 
@@ -925,7 +925,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await screen.findByRole('heading', { name: 'Workout A' })
     await user.click(screen.getByRole('button', { name: 'Bench Press set 1: not done' }))
     await changeWeight(user, 'Squat', '60')
-    expect(await screen.findAllByText(/1 of 2 batch entries were rejected/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/The server refused this/)).not.toHaveLength(0)
     const editor = screen.getByRole('group', { name: 'Change Squat weight' })
     const saveButton = within(editor).getByRole('button', { name: 'Save' })
     await waitFor(() => {
