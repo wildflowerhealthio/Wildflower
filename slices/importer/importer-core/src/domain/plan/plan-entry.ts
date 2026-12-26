@@ -128,7 +128,7 @@ const nextIdBeside = (resourceType: string, id: string): string =>
  * @remarks
  * A function of the entry alone, whose record and matches never change, so
  * every read gives the same id. The server record under a record's derived
- * id is always among its matches (`gradeMatches`).
+ * id is always among its matches (`gradeCandidatesOfRecord`).
  */
 const idIfSavedAsNew = (entry: Type): string => {
   const resourceType = IncomingResource.resourceTypeOf(entry)

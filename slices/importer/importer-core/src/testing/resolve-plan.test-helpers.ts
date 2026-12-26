@@ -5,7 +5,7 @@ import type * as RecordChoice from '../domain/plan/record-choice.ts'
 import type * as FileSetRecord from '../domain/records/file-set-record.ts'
 import * as OnePerRecord from '../domain/records/one-per-record.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
-import { gradeMatchesOfImport } from '../planning/plan-batch/grade-matches.ts'
+import { gradeCandidatesOfImport } from '../planning/plan-batch/grade-candidates.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 import { suggestPlan } from '../planning/plan-batch/suggest-plan.ts'
 import type * as PlanResolution from '../review/resolve/plan-resolution.ts'
@@ -30,7 +30,7 @@ const NOW = DateTime.unsafeMake('2026-11-28T12:00:00Z')
  * The plan of `fileSetRecords`, grouped into records as `planImport` groups them,
  * given candidates by `candidatesBy` and external reference targets by
  * `externalReferenceTargetsBy` (nothing found by default), their matches
- * graded (`gradeMatchesOfImport`) and
+ * graded (`gradeCandidatesOfImport`) and
  * suggested (`suggestPlan`).
  */
 const planOf = (
@@ -39,7 +39,7 @@ const planOf = (
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type => {
   const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
-  const { recordsWithMatches, externalReferenceTargetMatches } = gradeMatchesOfImport({
+  const { recordsWithMatches, externalReferenceTargetMatches } = gradeCandidatesOfImport({
     recordsWithCandidates: candidatesBy(records),
     recordKeyIndex: recordReferences.recordKeyIndex,
     externalReferenceTargetCandidates: externalReferenceTargetsBy(recordReferences.external),

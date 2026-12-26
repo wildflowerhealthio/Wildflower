@@ -1,16 +1,16 @@
 /**
- * Grade matches: every record of an import beside the server records
- * matched to it, each graded once. A record that names a patient is graded
+ * Grade: every candidate of an import made a match, once. It gives each
+ * record of the import beside the server records matched to it. A record that names a patient is graded
  * knowing what was found for that patient, which says whether a server
  * record that shares its number is hers. Which record of the import a
  * reference names is known here and nowhere in the matcher
- * (`gradeMatchesFound`).
+ * (`gradeCandidates`).
  *
  * @packageDocumentation
  */
 import {
-  gradeExactMatches,
-  gradeMatchesFound,
+  gradeCandidatesByIdentifier,
+  gradeCandidates,
   MatchQuery,
   type ResourceMatch,
 } from '@wildflowerhealthio/fhir-r4/clients'
@@ -39,7 +39,7 @@ interface ImportAsGraded {
 /** The matches of each record of an import that names no patient, by the record's key. */
 type MatchesOfRecordsNamingNoPatient = HashMap.HashMap<
   RecordKey.Type,
-  readonly ResourceMatch.GradedMatch[]
+  readonly ResourceMatch.Type[]
 >
 
 /**
@@ -54,18 +54,18 @@ interface MatchesGradedFirst {
 /**
  * Every server record matched to the record of `recordWithCandidates`, each
  * once, best grade first, as the matcher grades what was found for a query
- * (`gradeMatchesFound`).
+ * (`gradeCandidates`).
  *
  * @param serverPatientsMatchedToPatientOfRecord - The server Patients
  *   matched to the patient the record names, by which a server record of
  *   another patient is told apart; `None` for a record that names no
  *   patient, and for a source file
  */
-const gradeMatches = (
+const gradeCandidatesOfRecord = (
   { record, searchResult, serverRecordUnderDerivedId }: RecordWithCandidates.Type,
-  serverPatientsMatchedToPatientOfRecord: Option.Option<readonly ResourceMatch.GradedMatch[]>
-): readonly ResourceMatch.GradedMatch[] =>
-  gradeMatchesFound({
+  serverPatientsMatchedToPatientOfRecord: Option.Option<readonly ResourceMatch.Type[]>
+): readonly ResourceMatch.Type[] =>
+  gradeCandidates({
     query: MatchQuery.fromResource(IncomingResource.resourceOf(record)),
     searchResult,
     storedUnderDerivedId: serverRecordUnderDerivedId,
@@ -96,7 +96,7 @@ const serverPatientsMatchedTo = (
   recordKeyIndex: RecordKeyIndex.Type,
   { matchesOfRecordsNamingNoPatient, externalReferenceTargetMatches }: MatchesGradedFirst,
   incomingPatientReference: ReferenceType
-): readonly ResourceMatch.GradedMatch[] =>
+): readonly ResourceMatch.Type[] =>
   RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, incomingPatientReference).pipe(
     Option.flatMap((key) => HashMap.get(matchesOfRecordsNamingNoPatient, key)),
     Option.orElse(() =>
@@ -108,12 +108,13 @@ const serverPatientsMatchedTo = (
   )
 
 /**
- * The matches of each external reference of `externalReferenceTargetCandidates`,
- * graded: the server resources found exactly for its target, each on what
- * it is a match on (`gradeExactMatches`). A logical reference carries no
+ * The matches of each external reference of
+ * `externalReferenceTargetCandidates`: the server resources found by
+ * identifier for its target, each on what it is a match on
+ * (`gradeCandidatesByIdentifier`). A logical reference carries no
  * resource and names no patient, so nothing tells a match of it apart.
  */
-const gradeExternalReferenceTargetMatches = (
+const gradeExternalReferenceTargetCandidates = (
   externalReferenceTargetCandidates: ExternalReferenceTargetCandidates.Type
 ): ExternalReferenceTargetMatches.Type =>
   ExternalReferenceTargetMatches.fromEntries(
@@ -121,9 +122,9 @@ const gradeExternalReferenceTargetMatches = (
       ([externalReference, resourcesFoundByIdentifier]) =>
         [
           externalReference,
-          gradeExactMatches({
+          gradeCandidatesByIdentifier({
             query: MatchQuery.fromLogicalReference(externalReference),
-            exactMatches: resourcesFoundByIdentifier,
+            candidatesCarryingIdentifier: resourcesFoundByIdentifier,
             storedUnderDerivedId: Option.none(),
             storedPatientsMatchedToPatientOfQuery: Option.none(),
           }),
@@ -147,13 +148,13 @@ const gradeExternalReferenceTargetMatches = (
  * It grades in two passes, since one depends on the other. First, what no
  * patient is needed to grade ({@link MatchesGradedFirst}): each record that
  * names no patient, by what it and the server records say alone, and each
- * external reference ({@link gradeExternalReferenceTargetMatches}). Then each
+ * external reference ({@link gradeExternalReferenceTargetCandidates}). Then each
  * record that names a patient, knowing the server Patients matched to
  * that patient ({@link serverPatientsMatchedTo}). It reads what Find gave
  * the record's patient, never a suggestion, so no order of the records
  * changes it.
  */
-const gradeMatchesOfImport = ({
+const gradeCandidatesOfImport = ({
   recordsWithCandidates,
   recordKeyIndex,
   externalReferenceTargetCandidates,
@@ -172,18 +173,18 @@ const gradeMatchesOfImport = ({
           (recordWithCandidates) =>
             [
               RecordKeyed.keyOf(recordWithCandidates.record),
-              gradeMatches(recordWithCandidates, Option.none()),
+              gradeCandidatesOfRecord(recordWithCandidates, Option.none()),
             ] as const
         )
     ),
-    externalReferenceTargetMatches: gradeExternalReferenceTargetMatches(
+    externalReferenceTargetMatches: gradeExternalReferenceTargetCandidates(
       externalReferenceTargetCandidates
     ),
   }
   const gradeKnowingPatient = (
     recordWithCandidates: RecordWithCandidates.Type
-  ): readonly ResourceMatch.GradedMatch[] =>
-    gradeMatches(
+  ): readonly ResourceMatch.Type[] =>
+    gradeCandidatesOfRecord(
       recordWithCandidates,
       Option.map(patientReferenceIfNamed(recordWithCandidates), (incomingPatientReference) =>
         serverPatientsMatchedTo(recordKeyIndex, gradedFirst, incomingPatientReference)
@@ -203,5 +204,5 @@ const gradeMatchesOfImport = ({
   }
 }
 
-export { gradeMatches, gradeMatchesOfImport }
+export { gradeCandidatesOfRecord, gradeCandidatesOfImport }
 export type { ImportAsGraded }

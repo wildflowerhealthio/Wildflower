@@ -49,9 +49,7 @@ const factsFor = (
     ...overrides
   }: Partial<Omit<SuggestionFacts, 'recordWithMatches'>> & {
     readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
-    readonly serverPatientsMatchedToPatientOfRecord?: Option.Option<
-      readonly ResourceMatch.GradedMatch[]
-    >
+    readonly serverPatientsMatchedToPatientOfRecord?: Option.Option<readonly ResourceMatch.Type[]>
   } = {}
 ): SuggestionFacts => {
   const [record] = groupFileSetRecords([fileSetRecordOf(resource, 'record')]).records

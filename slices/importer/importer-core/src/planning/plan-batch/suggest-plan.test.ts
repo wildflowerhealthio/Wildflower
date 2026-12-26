@@ -48,7 +48,7 @@ import {
   nothingFoundFor,
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
-import { gradeMatchesOfImport } from './grade-matches.ts'
+import { gradeCandidatesOfImport } from './grade-candidates.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
@@ -120,7 +120,7 @@ describe('suggestPlan', () => {
   it('should hold each record with its matches, and a differences memo of the equivalent literal references of those records', () => {
     // Arrange
     const { records, recordReferences } = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS)
-    const { recordsWithMatches, externalReferenceTargetMatches } = gradeMatchesOfImport({
+    const { recordsWithMatches, externalReferenceTargetMatches } = gradeCandidatesOfImport({
       recordsWithCandidates: sampleServer()(records),
       recordKeyIndex: recordReferences.recordKeyIndex,
       externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
@@ -143,7 +143,7 @@ describe('suggestPlan', () => {
   it('should hold the differences memo it suggested with, so the first possible merges of the plan read the differences Suggest found', () => {
     // Arrange
     const { records, recordReferences } = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS)
-    const { recordsWithMatches, externalReferenceTargetMatches } = gradeMatchesOfImport({
+    const { recordsWithMatches, externalReferenceTargetMatches } = gradeCandidatesOfImport({
       recordsWithCandidates: sampleServer()(records),
       recordKeyIndex: recordReferences.recordKeyIndex,
       externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),

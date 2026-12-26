@@ -43,7 +43,7 @@ const tyraFound = (searchResult: ResourceMatch.SearchResult): RecordWithMatches.
 
 describe('RecordWithMatches.certainMatchOf', () => {
   /** `resource` as the only stored resource that answers to a query's identifiers, which the matcher grades `certain`. */
-  const certainMatch = (resource: FhirResourceWithId): ResourceMatch.GradedMatch => ({
+  const certainMatch = (resource: FhirResourceWithId): ResourceMatch.Type => ({
     resource,
     basis: MatchBasis.ByIdentifier({
       held: 'carried',
@@ -52,9 +52,7 @@ describe('RecordWithMatches.certainMatchOf', () => {
       toldApartBy: Option.none(),
     }),
   })
-  const certainMatchLiteralOf = (
-    matches: readonly ResourceMatch.GradedMatch[]
-  ): Option.Option<string> =>
+  const certainMatchLiteralOf = (matches: readonly ResourceMatch.Type[]): Option.Option<string> =>
     Option.map(RecordWithMatches.certainMatchOf({ matches }), literalReferenceOf)
 
   it('should give the one match graded certain, whatever else matches', () => {

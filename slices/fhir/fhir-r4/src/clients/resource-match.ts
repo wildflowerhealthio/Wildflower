@@ -37,18 +37,19 @@ import type {
 } from './search-pages.ts'
 
 /**
- * A stored resource a search found, and what it is a match of the query's
- * resource on, which gives its grade ({@link gradeOf}): a fuzzy match's
- * basis is by name only, on what its type's name-matching rule says the
- * names agree on, and an exact match's is from `gradeExactMatches`.
+ * A match: a stored resource found for a query, a candidate, once graded.
+ * It holds what it is a match of the query's resource on, which gives its
+ * grade ({@link gradeOf}). A match by name only has its basis from its
+ * type's name-matching rule, which says what the names agree on; a match
+ * by identifier has its from `gradeCandidatesByIdentifier`.
  */
-interface GradedMatch {
+interface Type {
   readonly resource: FhirResourceWithId
   readonly basis: MatchBasis.Type
 }
 
-/** The grade of `gradedMatch`: the one its basis gives (`MatchBasis.gradeOf`). */
-const gradeOf = ({ basis }: GradedMatch): MatchGrade.Type => MatchBasis.gradeOf(basis)
+/** The grade of `match`: the one its basis gives (`MatchBasis.gradeOf`). */
+const gradeOf = ({ basis }: Type): MatchGrade.Type => MatchBasis.gradeOf(basis)
 
 /**
  * The only one of `matches` graded `certain`. `None` when none is, and when
@@ -56,9 +57,7 @@ const gradeOf = ({ basis }: GradedMatch): MatchGrade.Type => MatchBasis.gradeOf(
  * identifiers is graded so (`MatchBasis.gradeOf`), and a caller acts on
  * this answer with nobody asked, so it does not take that on trust.
  */
-const onlyCertainMatchAmong = (
-  matches: readonly GradedMatch[]
-): Option.Option<FhirResourceWithId> =>
+const onlyCertainMatchAmong = (matches: readonly Type[]): Option.Option<FhirResourceWithId> =>
   onlyElement(matches.filter((match) => gradeOf(match) === 'certain')).pipe(
     Option.map(({ resource }) => resource)
   )
@@ -73,7 +72,7 @@ type SearchResult = Data.TaggedEnum<{
   /** Stored resources carrying an identifier of the query, each once, in the order the identifier search found them. */
   ExactMatches: { readonly resources: Array.NonEmptyReadonlyArray<FhirResourceWithId> }
   /** Stored resources whose names agree with the query's resource's on something, each a match by name only, best grade first. */
-  FuzzyMatches: { readonly matches: Array.NonEmptyReadonlyArray<GradedMatch> }
+  FuzzyMatches: { readonly matches: Array.NonEmptyReadonlyArray<Type> }
   /** Nothing, by identifier or by name. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NothingFound: Record<never, never>
@@ -222,13 +221,13 @@ const searchNameCandidatesByType = (
 const fuzzyMatchesAmong = (
   query: MatchQuery.Type,
   nameCandidates: readonly FhirResourceWithId[]
-): readonly GradedMatch[] =>
+): readonly Type[] =>
   pipe(
     Option.toArray(query.resource),
     Array.flatMap((queryResource) =>
       Array.filterMap(nameCandidates, (resource) =>
         nameAgreementBetween(queryResource, resource).pipe(
-          Option.map((nameAgreement): GradedMatch => ({
+          Option.map((nameAgreement): Type => ({
             resource,
             basis: MatchBasis.ByNameOnly({ nameAgreement }),
           }))
@@ -244,7 +243,7 @@ const fuzzyMatchesAmong = (
  */
 const makeSearchResult = (
   exactMatches: readonly FhirResourceWithId[],
-  fuzzyMatches: readonly GradedMatch[]
+  fuzzyMatches: readonly Type[]
 ): SearchResult => {
   if (Array.isNonEmptyReadonlyArray(exactMatches)) return ExactMatches({ resources: exactMatches })
   if (Array.isNonEmptyReadonlyArray(fuzzyMatches)) return FuzzyMatches({ matches: fuzzyMatches })
@@ -293,7 +292,7 @@ const searchExactly = (
  * The identifier stage ({@link searchExactly}) takes one `searchByIdentifiers` per resource type for
  * the whole batch, every qualified identifier of every query of the type in
  * it. A stored resource carrying any of a query's identifiers is one of its
- * exact matches, whatever grade it then takes (`gradeExactMatches`,
+ * exact matches, whatever grade it then takes (`gradeCandidatesByIdentifier`,
  * `MatchBasis.gradeOf`): the only one is `certain`; one of several is
  * `probable` when its family and given names agree with the query's, else
  * `possible`; and a Patient born another day than the query's, or a record
@@ -358,7 +357,7 @@ const resourcesFoundExactlyByIdentifierOf = (
   })
 
 /** The fuzzy matches of `searchResult`, best grade first; none when it found exact matches or nothing. */
-const fuzzyMatchesOf = (searchResult: SearchResult): readonly GradedMatch[] =>
+const fuzzyMatchesOf = (searchResult: SearchResult): readonly Type[] =>
   $match(searchResult, {
     ExactMatches: () => [],
     FuzzyMatches: ({ matches }) => matches,
@@ -376,4 +375,4 @@ export {
   NothingFound,
   resourcesFoundExactlyByIdentifierOf,
 }
-export type { Failure, GradedMatch, Options, SearchResult }
+export type { Failure, Type, Options, SearchResult }

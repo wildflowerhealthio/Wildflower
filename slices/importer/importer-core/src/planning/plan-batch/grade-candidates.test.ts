@@ -36,7 +36,7 @@ import {
   tyraWire,
   tyraWithCandidatesArbitrary,
 } from '../../testing/import-plan.test-helpers.ts'
-import { gradeMatchesOfImport } from './grade-matches.ts'
+import { gradeCandidatesOfImport } from './grade-candidates.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 
 /**
@@ -74,7 +74,7 @@ const ofAnotherPatient = (
     ...Option.toArray(Option.as(foundForTyra, tyraA)),
     incomingRecord,
   ])
-  const { recordsWithMatches } = gradeMatchesOfImport({
+  const { recordsWithMatches } = gradeCandidatesOfImport({
     recordsWithCandidates: serverHolding([
       [RecordKeyed.keyOf(incomingRecord), searchResult],
       ...Option.toArray(
@@ -112,7 +112,7 @@ const tyraBornOn = (birthDate: string, id: string): FhirResourceWithId =>
 /** A stored Tyra keyed by another source, under `p-1`. */
 const namesake = stored({ ...tyraWire('tyra-at-other', {}, OTHER_SOURCE), id: 'p-1' })
 
-describe('gradeMatchesOfImport, the import holding the record’s Patient', () => {
+describe('gradeCandidatesOfImport, the import holding the record’s Patient', () => {
   const byName = fuzzyMatches([namesake, 'probable'])
   const possiblyByName = fuzzyMatches([namesake, 'possible'])
   const byIdentifier = exactMatches(storedTyra)
@@ -214,7 +214,7 @@ describe('gradeMatchesOfImport, the import holding the record’s Patient', () =
   })
 })
 
-describe('gradeMatchesOfImport, the two references as written', () => {
+describe('gradeCandidatesOfImport, the two references as written', () => {
   it.each([
     ['the server’s names none', patientNamedBy('tyra'), undefined],
     ['the server’s holds a display alone', patientNamedBy('tyra'), { display: 'Tyra Ashford' }],
@@ -299,7 +299,7 @@ describe('gradeMatchesOfImport, the two references as written', () => {
   })
 })
 
-describe('gradeMatches, the server record under the derived id', () => {
+describe('gradeCandidatesOfRecord, the server record under the derived id', () => {
   it('should hold the server record under a record’s derived id among its matches, whatever its search found', () => {
     fc.assert(
       fc.property(tyraWithCandidatesArbitrary, (withCandidates) => {
@@ -324,7 +324,7 @@ describe('gradeMatches, the server record under the derived id', () => {
   })
 })
 
-describe('gradeMatchesOfImport, the import’s external references', () => {
+describe('gradeCandidatesOfImport, the import’s external references', () => {
   /** The literal and grade of each match of the Patient a weight names by an identifier no record of the import carries, the server holding `storedPatients` under it. */
   const gradedForPatientOutsideImport = (
     storedPatients: readonly FhirResourceWithId[]
@@ -332,7 +332,7 @@ describe('gradeMatchesOfImport, the import’s external references', () => {
     const { records, recordReferences } = groupFileSetRecords([
       fileSetRecordOf(detached({ ...weightWire, subject: patientNamedBy('tyra') }), 'weight'),
     ])
-    const { externalReferenceTargetMatches } = gradeMatchesOfImport({
+    const { externalReferenceTargetMatches } = gradeCandidatesOfImport({
       recordsWithCandidates: serverHolding([])(records),
       recordKeyIndex: recordReferences.recordKeyIndex,
       externalReferenceTargetCandidates: ExternalReferenceTargetCandidates.fromEntries(
@@ -366,7 +366,7 @@ describe('gradeMatchesOfImport, the import’s external references', () => {
 const [tyraRecord] = groupFileSetRecords([tyraA]).records
 if (tyraRecord === undefined) throw new Error('Tyra makes a record')
 
-describe('gradeMatches', () => {
+describe('gradeCandidatesOfRecord', () => {
   /** Tyra's record with `parts` found for it, as its certain match and the literal and grade of every match. */
   const gradedFor = (
     parts: Pick<RecordWithCandidates.Type, 'searchResult' | 'serverRecordUnderDerivedId'>
@@ -375,8 +375,8 @@ describe('gradeMatches', () => {
       record: tyraRecord,
       ...parts,
     })
-    const literalAndGradeOf = (gradedMatch: ResourceMatch.GradedMatch): string =>
-      `${literalReferenceOf(gradedMatch.resource)} ${ResourceMatch.gradeOf(gradedMatch)}`
+    const literalAndGradeOf = (match: ResourceMatch.Type): string =>
+      `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)}`
     return {
       certain: Option.map(RecordWithMatches.certainMatchOf(withMatches), literalReferenceOf),
       all: withMatches.matches.map(literalAndGradeOf),

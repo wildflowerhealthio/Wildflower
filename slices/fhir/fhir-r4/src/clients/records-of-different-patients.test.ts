@@ -2,7 +2,7 @@ import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type FhirResourceWithId, StoredResourceSchema } from '../resources/index.ts'
-import { gradeExactMatches, MatchBasis, MatchQuery, type ResourceMatch } from './index.ts'
+import { gradeCandidatesByIdentifier, MatchBasis, MatchQuery, type ResourceMatch } from './index.ts'
 import { areRecordsOfDifferentPatients } from './records-of-different-patients.ts'
 
 describe('areRecordsOfDifferentPatients', () => {
@@ -158,14 +158,14 @@ describe('areRecordsOfDifferentPatients', () => {
   })
 })
 
-describe('gradeExactMatches', () => {
+describe('gradeCandidatesByIdentifier', () => {
   const basesOf = (
     exactMatches: readonly FhirResourceWithId[],
-    storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.GradedMatch[]>
+    storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
   ): readonly MatchBasis.Type[] =>
-    gradeExactMatches({
+    gradeCandidatesByIdentifier({
       query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
-      exactMatches,
+      candidatesCarryingIdentifier: exactMatches,
       storedUnderDerivedId: Option.none(),
       storedPatientsMatchedToPatientOfQuery,
     }).map(({ basis }) => basis)
@@ -202,9 +202,9 @@ describe('gradeExactMatches', () => {
       exactMatches: readonly FhirResourceWithId[],
       storedUnderDerivedId: FhirResourceWithId
     ): readonly (readonly [string, MatchBasis.Type])[] =>
-      gradeExactMatches({
+      gradeCandidatesByIdentifier({
         query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
-        exactMatches,
+        candidatesCarryingIdentifier: exactMatches,
         storedUnderDerivedId: Option.some(storedUnderDerivedId),
         storedPatientsMatchedToPatientOfQuery: Option.none(),
       }).map(({ resource, basis }) => [resource.id, basis])
@@ -237,9 +237,9 @@ describe('gradeExactMatches', () => {
     })
 
     // Act
-    const graded = gradeExactMatches({
+    const graded = gradeCandidatesByIdentifier({
       query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
-      exactMatches: [],
+      candidatesCarryingIdentifier: [],
       storedUnderDerivedId: Option.some(strangersUnderDerivedId),
       storedPatientsMatchedToPatientOfQuery: Option.some(tyra),
     })
@@ -270,9 +270,9 @@ describe('gradeExactMatches', () => {
     const unnamed = sharingNumber('unnamed', [])
 
     // Act
-    const graded = gradeExactMatches({
+    const graded = gradeCandidatesByIdentifier({
       query: MatchQuery.fromResource(ann),
-      exactMatches: [ann, beth, unnamed],
+      candidatesCarryingIdentifier: [ann, beth, unnamed],
       storedUnderDerivedId: Option.none(),
       storedPatientsMatchedToPatientOfQuery: Option.none(),
     })
@@ -313,9 +313,9 @@ describe('gradeExactMatches', () => {
     })
 
     // Act
-    const graded = gradeExactMatches({
+    const graded = gradeCandidatesByIdentifier({
       query: MatchQuery.fromResource(query),
-      exactMatches: [renamed],
+      candidatesCarryingIdentifier: [renamed],
       storedUnderDerivedId: Option.none(),
       storedPatientsMatchedToPatientOfQuery: Option.none(),
     })
@@ -358,7 +358,7 @@ const stored = Schema.decodeUnknownSync(StoredResourceSchema)
 /** The stored Patients matched to a patient: each of `matches`, a stored Patient and its basis. */
 const knownAs = (
   matches: readonly (readonly [FhirResourceWithId, MatchBasis.Type])[]
-): readonly ResourceMatch.GradedMatch[] => matches.map(([resource, basis]) => ({ resource, basis }))
+): readonly ResourceMatch.Type[] => matches.map(([resource, basis]) => ({ resource, basis }))
 
 /** A basis by identifier with `parts` over these: carried, the only stored resource that answers, the names agreeing on nothing, nothing telling the two apart. */
 const byIdentifier = (

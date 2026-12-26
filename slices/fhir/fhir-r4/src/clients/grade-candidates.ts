@@ -1,9 +1,10 @@
 /**
- * What an exact match is a match on: the basis each stored resource that
- * answers to an identifier of a query takes, by carrying it or by sitting
- * under the id derived from it. Every fact its grade is read off is found
- * here: how many answer, what their names agree on, and what tells two such
- * records apart.
+ * Grading candidates: the stored resources found for a query, each made a
+ * match (`ResourceMatch.Type`) by giving it its basis, which its grade is
+ * read off. A candidate by identifier answers to an identifier of the
+ * query, by carrying it or by sitting under the id derived from it. Every
+ * fact its grade is read off is found here: how many answer, what their
+ * names agree on, and what tells two such records apart.
  *
  * @packageDocumentation
  */
@@ -16,8 +17,6 @@ import type * as MatchQuery from './match-query.ts'
 import { nameAgreementBetween } from './name-matching-rules.ts'
 import { areRecordsOfDifferentPatients } from './records-of-different-patients.ts'
 import * as ResourceMatch from './resource-match.ts'
-
-type GradedMatch = ResourceMatch.GradedMatch
 
 /**
  * What tells `stored`, a stored resource that answers to an identifier of
@@ -35,7 +34,7 @@ type GradedMatch = ResourceMatch.GradedMatch
 const whatTellsApart = (
   query: MatchQuery.Type,
   stored: FhirResourceWithId,
-  storedPatientsMatchedToPatientOfQuery: Option.Option<readonly GradedMatch[]>
+  storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
 ): Option.Option<MatchBasis.ToldApartBy> =>
   Option.flatMap(query.resource, (queryResource) => {
     const arePatientsBornOnDifferentDays = MatchGrade.arePatientsBornOnDifferentDays(
@@ -55,12 +54,12 @@ const whatTellsApart = (
   })
 
 /**
- * Every stored resource that answers to an identifier of `query`, each
- * once, with what it is a match of it on (`MatchBasis.ByIdentifier`):
- * `exactMatches`, those carrying one of its identifiers, in the order
- * given; then `storedUnderDerivedId`, the one under the id derived from its
- * identifier (`localResourceId`), when it is none of those
- * (`sameStoredResource`).
+ * The matches of `query` by identifier: every stored resource that answers
+ * to an identifier of it, each once, with what it is a match of it on
+ * (`MatchBasis.ByIdentifier`). They are `candidatesCarryingIdentifier`,
+ * those carrying one of its identifiers, in the order given; then
+ * `storedUnderDerivedId`, the one under the id derived from its identifier
+ * (`localResourceId`), when it is none of those (`sameStoredResource`).
  *
  * @param storedUnderDerivedId - `None` when the caller read nothing under
  *   a derived id, or nothing is stored there
@@ -73,28 +72,29 @@ const whatTellsApart = (
  * Each basis holds how many stored resources answer, what the names of this
  * one agree with the query's resource on (`nameAgreementBetween`), and what
  * tells the two apart ({@link whatTellsApart}). The grade those give is
- * `MatchBasis.gradeOf`'s to say, so a rule that lowers an exact match's
- * grade is a fact found here and a line there, never a caller's.
+ * `MatchBasis.gradeOf`'s to say, so a rule that lowers the grade of a
+ * match by identifier is a fact found here and a line there, never a
+ * caller's.
  */
-const gradeExactMatches = ({
+const gradeCandidatesByIdentifier = ({
   query,
-  exactMatches,
+  candidatesCarryingIdentifier,
   storedUnderDerivedId,
   storedPatientsMatchedToPatientOfQuery,
 }: {
   readonly query: MatchQuery.Type
-  readonly exactMatches: readonly FhirResourceWithId[]
+  readonly candidatesCarryingIdentifier: readonly FhirResourceWithId[]
   readonly storedUnderDerivedId: Option.Option<FhirResourceWithId>
-  readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly GradedMatch[]>
-}): readonly GradedMatch[] => {
-  const carrying = Array.dedupeWith(exactMatches, sameStoredResource)
+  readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
+}): readonly ResourceMatch.Type[] => {
+  const carrying = Array.dedupeWith(candidatesCarryingIdentifier, sameStoredResource)
   const underDerivedIdOnly = Option.toArray(storedUnderDerivedId).filter(
     (stored) => !Array.containsWith(sameStoredResource)(carrying, stored)
   )
   const recordsWithIdentifier = carrying.length + underDerivedIdOnly.length
   const gradedAs =
     (held: MatchBasis.IdentifierHeld) =>
-    (stored: FhirResourceWithId): GradedMatch => ({
+    (stored: FhirResourceWithId): ResourceMatch.Type => ({
       resource: stored,
       basis: MatchBasis.ByIdentifier({
         held,
@@ -112,19 +112,21 @@ const gradeExactMatches = ({
 }
 
 /**
- * Every stored resource found for `query`, each once (`sameStoredResource`),
- * best grade first (`MatchGrade.bestFirst`): those that answer to an
- * identifier of it ({@link gradeExactMatches}), then those `searchResult`
- * found by name only, on the basis the search gave them. A stored resource
+ * The matches of `query`: every stored resource found for it, each once
+ * (`sameStoredResource`), best grade first (`MatchGrade.bestFirst`). They
+ * are those that answer to an identifier of it
+ * ({@link gradeCandidatesByIdentifier}), then those `searchResult` found by
+ * name only, on the basis the search gave them. A stored resource
  * that is both, one under the derived id that the search also found by
  * name, is held on what it is a match by identifier on.
  *
  * @param searchResult - What `ResourceMatch.search` found for `query`
- * @param storedUnderDerivedId - As {@link gradeExactMatches} takes it
+ * @param storedUnderDerivedId - As {@link gradeCandidatesByIdentifier}
+ *   takes it
  * @param storedPatientsMatchedToPatientOfQuery - As
- *   {@link gradeExactMatches} takes it
+ *   {@link gradeCandidatesByIdentifier} takes it
  */
-const gradeMatchesFound = ({
+const gradeCandidates = ({
   query,
   searchResult,
   storedUnderDerivedId,
@@ -133,13 +135,14 @@ const gradeMatchesFound = ({
   readonly query: MatchQuery.Type
   readonly searchResult: ResourceMatch.SearchResult
   readonly storedUnderDerivedId: Option.Option<FhirResourceWithId>
-  readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly GradedMatch[]>
-}): readonly GradedMatch[] =>
+  readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
+}): readonly ResourceMatch.Type[] =>
   pipe(
     [
-      ...gradeExactMatches({
+      ...gradeCandidatesByIdentifier({
         query,
-        exactMatches: ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
+        candidatesCarryingIdentifier:
+          ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
         storedUnderDerivedId,
         storedPatientsMatchedToPatientOfQuery,
       }),
@@ -149,4 +152,4 @@ const gradeMatchesFound = ({
     Array.sortWith(ResourceMatch.gradeOf, MatchGrade.bestFirst)
   )
 
-export { gradeExactMatches, gradeMatchesFound }
+export { gradeCandidatesByIdentifier, gradeCandidates }

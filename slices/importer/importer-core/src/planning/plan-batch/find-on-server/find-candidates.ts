@@ -29,7 +29,7 @@ import {
  * @remarks
  * It never sees the records themselves: `planImport` builds the queries and
  * assigns each answer to the record that asked it (`assignCandidateAnswers`),
- * and grades what was found (`gradeMatchesOfImport`).
+ * and grades what was found (`gradeCandidatesOfImport`).
  */
 type Type<out E, out R> = (
   candidateQueries: CandidateQueries.Type

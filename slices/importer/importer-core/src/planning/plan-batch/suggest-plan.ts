@@ -30,10 +30,10 @@ import { suggestRecord } from './suggest-record.ts'
  * accumulated into existing through (`ContributionsMemo.make`).
  *
  * @param recordsWithMatches - The import's records, in plan order, each
- *   beside its matches as graded (`gradeMatchesOfImport`)
+ *   beside its matches as graded (`gradeCandidatesOfImport`)
  * @param externalReferenceTargetMatches - The import's external references, each
  *   beside the server records matched to its target, as graded
- *   (`gradeMatchesOfImport`)
+ *   (`gradeCandidatesOfImport`)
  * @param recordReferences - The references between the records
  *   (`groupFileSetRecords`)
  *

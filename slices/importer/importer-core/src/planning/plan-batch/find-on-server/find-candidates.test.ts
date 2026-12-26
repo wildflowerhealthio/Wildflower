@@ -49,9 +49,9 @@ const searchResultSummaryOf = (searchResult: ResourceMatch.SearchResult): unknow
   Match.valueTags(searchResult, {
     ExactMatches: ({ resources }) => ({ exactly: resources.map(literalReferenceOf) }),
     FuzzyMatches: ({ matches }) => ({
-      fuzzy: matches.map((gradedMatch) => [
-        literalReferenceOf(gradedMatch.resource),
-        ResourceMatch.gradeOf(gradedMatch),
+      fuzzy: matches.map((match) => [
+        literalReferenceOf(match.resource),
+        ResourceMatch.gradeOf(match),
       ]),
     }),
     NothingFound: () => 'nothing',

@@ -141,7 +141,7 @@ values it hands on are in `domain/` when another machine knows them:
 | Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                                                         | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                               |
 | Group          | `planning/plan-batch/group-file-set-records.ts`, `settle-medication-dispense-subjects.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                          |
 | Find on server | `planning/plan-batch/find-on-server/`                                                                             | `RecordWithCandidates`, `ExternalReferenceTargetCandidates` (`domain/candidates/`)             |
-| Grade          | `planning/plan-batch/grade-matches.ts`                                                                            | `RecordWithMatches`, `ExternalReferenceTargetMatches`, `ExistingRecord` (`domain/candidates/`) |
+| Grade          | `planning/plan-batch/grade-candidates.ts`                                                                         | `RecordWithMatches`, `ExternalReferenceTargetMatches`, `ExistingRecord` (`domain/candidates/`) |
 | Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`                                                        | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                       |
 | Resolve        | `review/resolve/`                                                                                                 | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                              |
 | Write          | the Writing machine's handler (`writing/writing-machine.ts`)                                                      | `WriteFailure` (`writing/`)                                                                    |
@@ -540,7 +540,7 @@ A **candidate** is a server record Find on server found that may be of the
 same entity as an incoming record, or be the target of an external
 reference. A **match** is a candidate once the import has graded it. Find
 gives candidates, grading turns them into matches
-(`gradeMatchesOfImport`), and nothing after grading reads a candidate.
+(`gradeCandidatesOfImport`), and nothing after grading reads a candidate.
 
 - **`RecordWithCandidates`** (`record-with-candidates.ts`) — **`Type`**
   `{ record, searchResult, serverRecordUnderDerivedId }`, what Find
@@ -555,7 +555,7 @@ gives candidates, grading turns them into matches
   class that answers `RecordKeyed`, `IncomingResource` and `FileSetMember`
   by asking its record, with the fields **`Parts`** `{ record, matches }`.
   **`make(record, matches)`** holds the record beside the server records
-  matched to it as planning graded them (`gradeMatchesOfImport`), and
+  matched to it as planning graded them (`gradeCandidatesOfImport`), and
   **`unmatched(record)`** beside none.
   **`matches`** is every server record matched to the
   record, each once (`sameStoredResource`), best grade first: those that
@@ -566,7 +566,7 @@ gives candidates, grading turns them into matches
   record, and how sure that is. A server record under the derived id that
   the search also found by name is held on what it is a match by identifier
   on. The model grades nothing: grading takes the rest of the import, so it
-  is planning's (`gradeMatchesOfImport`). The readers below take only the fields they
+  is planning's (`gradeCandidatesOfImport`). The readers below take only the fields they
   read, so a plan entry, which holds them, is read the same way.
   **`certainMatchOf`** is the only match graded `certain`, `None` when none
   is and when several are (`fhir-r4`'s `ResourceMatch.onlyCertainMatchAmong`):
@@ -585,8 +585,8 @@ gives candidates, grading turns them into matches
   **`Type`**, the server resources matched to the target of each external
   reference of an import, each graded, in the references' order; an
   **`Entry`** is `[externalReference, matches]`, each match a
-  `ResourceMatch.GradedMatch`. Planning grades them once
-  (`gradeMatchesOfImport`), as it grades a record's matches, and the plan
+  `ResourceMatch.Type`. Planning grades them once
+  (`gradeCandidatesOfImport`), as it grades a record's candidates, and the plan
   holds them. **`fromEntries(entries)`**; **`matchesOf`**, those of one
   external reference; and **`certainMatches`**, each external reference
   that has a certain match beside it (`ResourceMatch.onlyCertainMatchAmong`),
@@ -756,7 +756,7 @@ gives candidates, grading turns them into matches
   match sits under is taken. An entry's record and matches never change,
   so the id is a function of the entry alone, the same on every read.
   The server record under a record's derived id is always among its
-  matches, which `grade-matches.test.ts` holds as a property, and a record
+  matches, which `grade-candidates.test.ts` holds as a property, and a record
   saved as new beside one carries the same identifiers, so the next
   import's search finds it. It is record keyed (`RecordKeyed`), holds an incoming resource
   (`IncomingResource`) and holds its record as reviewed (`RecordReviewed`),
@@ -1236,7 +1236,7 @@ each candidate graded once. Suggest gives each record its plan entry.
   independent and run at once (`Effect.all`, unbounded). Each finder's
   answers are assigned to the records or references that asked them
   (`assignCandidateAnswers` and `assignExternalReferenceTargetAnswers`).
-  Then it grades every candidate (`gradeMatchesOfImport`), which gives the
+  Then it grades every candidate (`gradeCandidatesOfImport`), which gives the
   records with matches and the external reference target matches, and
   suggests the plan from the two (`suggestPlan`).
   Neither finder handles the records or the references, so the plan is of
@@ -1420,7 +1420,7 @@ Suggest:
   `DocumentReference` holding the import's own copy of a picked file, which
   is no one's health record though its type can be. Any other record with
   no match is saved as new (`NoMatch`).
-- **`gradeMatchesOfImport({ recordsWithCandidates, recordKeyIndex, externalReferenceTargetCandidates })`** (`grade-matches.ts`)
+- **`gradeCandidatesOfImport({ recordsWithCandidates, recordKeyIndex, externalReferenceTargetCandidates })`** (`grade-candidates.ts`)
   grades every candidate of an import, once, a function of what Find gave
   alone, and gives an
   **`ImportAsGraded`** `{ recordsWithMatches, externalReferenceTargetMatches }`:
@@ -1435,19 +1435,19 @@ Suggest:
   (`isSourceFile`), is graded by what it and the server records say alone.
   A record that names a patient is graded after those, knowing the server
   Patients matched to that patient, which `fhir-r4`'s matcher tells a record of
-  another patient apart by (`gradeExactMatches`'
+  another patient apart by (`gradeCandidatesByIdentifier`'
   `storedPatientsMatchedToPatientOfQuery`): the matches of the record of the import
   the reference names or, when the import holds none, the external
   reference target matches of the identifier she is named by.
   Which record of the import a reference names is known here and nowhere in
   the matcher; the rule itself is `fhir-r4`'s. It reads what Find gave the
   record's patient, never a suggestion, so no order of the records changes
-  it. **`gradeMatches(recordWithCandidates, serverPatientsMatchedToPatientOfRecord)`** is one record's matches,
+  it. **`gradeCandidatesOfRecord(recordWithCandidates, serverPatientsMatchedToPatientOfRecord)`** is one record's matches,
   as `fhir-r4`'s matcher grades everything found for a query
-  (`gradeMatchesFound`): each server record once, best grade first.
+  (`gradeCandidates`): each server record once, best grade first.
 - **`suggestPlan(recordsWithMatches, externalReferenceTargetMatches,
   recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
-  `recordsWithMatches` is what `gradeMatchesOfImport` gives: the records
+  `recordsWithMatches` is what `gradeCandidatesOfImport` gives: the records
   with matches, in plan order, and `externalReferenceTargetMatches` the external
   references' beside them. It makes the differences memo of the records with matches
   (`DifferencesMemo.make`) and suggests every record in merge order with it.

@@ -6,7 +6,7 @@
  * @remarks
  * A candidate is a server record that may be of the same entity as the
  * record; a match is a candidate once graded (`RecordWithMatches.Type`).
- * Planning grades a record's candidates once (`gradeMatchesOfImport`), and
+ * Planning grades a record's candidates once (`gradeCandidatesOfImport`), and
  * nothing after reads them.
  *
  * @packageDocumentation

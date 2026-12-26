@@ -120,7 +120,7 @@ const pick = (fileName: string): PickedFile.NamedBytes => ({
 })
 
 /** A stored Patient that matches Tyra by name, under `id`. */
-const namesake = (id: string): ResourceMatch.GradedMatch => ({
+const namesake = (id: string): ResourceMatch.Type => ({
   resource: Schema.decodeUnknownSync(StoredResourceSchema)({
     resourceType: 'Patient',
     id,

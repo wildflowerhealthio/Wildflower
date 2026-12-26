@@ -15,7 +15,7 @@ import { buildCandidateQueries } from './find-on-server/build-candidate-queries.
 import { buildExternalReferenceTargetQueries } from './find-on-server/build-external-reference-target-queries.ts'
 import type * as FindCandidates from './find-on-server/find-candidates.ts'
 import type * as FindExternalReferenceTargets from './find-on-server/find-external-reference-targets.ts'
-import { gradeMatchesOfImport } from './grade-matches.ts'
+import { gradeCandidatesOfImport } from './grade-candidates.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
@@ -27,7 +27,7 @@ import { suggestPlan } from './suggest-plan.ts'
  * once. Each answer is assigned to the record or the external reference that
  * asked it (`assignCandidateAnswers`,
  * `assignExternalReferenceTargetAnswers`). Each record's candidates are then
- * graded (`gradeMatchesOfImport`), and the records are suggested from their
+ * graded (`gradeCandidatesOfImport`), and the records are suggested from their
  * matches ({@link suggestPlan}).
  *
  * @param fileSetRecords - Every file-set record of the import, in plan order
@@ -67,7 +67,7 @@ const planImport = <E, R>(
     { concurrency: 'unbounded' }
   ).pipe(
     Effect.map(({ recordsWithCandidates, externalReferenceTargetCandidates }) => {
-      const { recordsWithMatches, externalReferenceTargetMatches } = gradeMatchesOfImport({
+      const { recordsWithMatches, externalReferenceTargetMatches } = gradeCandidatesOfImport({
         recordsWithCandidates,
         recordKeyIndex: recordReferences.recordKeyIndex,
         externalReferenceTargetCandidates,

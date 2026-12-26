@@ -44,7 +44,7 @@ type ToldApartBy = 'birth date' | 'patient'
  * Why a stored resource is a match of a query.
  *
  * @remarks
- * `ByIdentifier` (`gradeExactMatches`): the stored resource answers to an
+ * `ByIdentifier` (`gradeCandidatesByIdentifier`): the stored resource answers to an
  * identifier of the query.
  * - `held`: how it answers.
  * - `recordsWithIdentifier`: how many stored resources answer to the query's

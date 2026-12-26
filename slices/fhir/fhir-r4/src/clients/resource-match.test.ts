@@ -13,8 +13,8 @@ import {
 } from '../resources/index.ts'
 import {
   FhirR4ResourcesHttpApiClient,
-  gradeExactMatches,
-  gradeMatchesFound,
+  gradeCandidatesByIdentifier,
+  gradeCandidates,
   MatchBasis,
   MatchQuery,
   ResourceMatch,
@@ -413,7 +413,7 @@ describe('ResourceMatch.search: failures', () => {
   })
 })
 
-describe('gradeExactMatches', () => {
+describe('gradeCandidatesByIdentifier', () => {
   /** What the query of a Patient carrying `SHOPPERS_1`, born `queryBirthDate`, finds among `stored`, graded. */
   const foundFor = async (
     queryBirthDate: string | undefined,
@@ -489,7 +489,7 @@ describe('gradeExactMatches', () => {
   })
 })
 
-describe('gradeMatchesFound', () => {
+describe('gradeCandidates', () => {
   const query = queryOf(
     patientWire({ identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN })
   )
@@ -503,15 +503,15 @@ describe('gradeMatchesFound', () => {
     ResourceMatch.FuzzyMatches({
       matches: [{ resource, basis: MatchBasis.ByNameOnly({ nameAgreement }) }],
     })
-  const literalGradeAndBasisOf = (gradedMatch: ResourceMatch.GradedMatch): string =>
-    `${literalReferenceOf(gradedMatch.resource)} ${ResourceMatch.gradeOf(gradedMatch)} ${gradedMatch.basis._tag}`
+  const literalGradeAndBasisOf = (match: ResourceMatch.Type): string =>
+    `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)} ${match.basis._tag}`
 
   it('should hold a stored resource under the derived id that the search also found by name once, as a match by identifier', () => {
     // Arrange
     const underDerivedId = storedPatient({ id: 'p-1', name: [ANN_BROWN], birthDate: BORN })
 
     // Act
-    const graded = gradeMatchesFound({
+    const graded = gradeCandidates({
       query,
       searchResult: foundByName(underDerivedId, 'family and given'),
       storedUnderDerivedId: Option.some(underDerivedId),
@@ -528,7 +528,7 @@ describe('gradeMatchesFound', () => {
     const namesake = storedPatient({ id: 'p-2', name: [ANN_BROWN], birthDate: BORN })
 
     // Act
-    const graded = gradeMatchesFound({
+    const graded = gradeCandidates({
       query,
       searchResult: foundByName(namesake, 'family and given'),
       storedUnderDerivedId: Option.some(bornAnotherDay),
@@ -668,7 +668,7 @@ const logicalReference = (
 
 /**
  * What `searchResult` found for `query`, one line per stored resource: its literal
- * reference, its grade (`gradeExactMatches`, or a fuzzy match's own), and
+ * reference, its grade (`gradeCandidatesByIdentifier`, or a fuzzy match's own), and
  * `exact` or `fuzzy`; nothing for nothing found.
  */
 const foundRefs = (
@@ -677,13 +677,13 @@ const foundRefs = (
 ): readonly string[] => {
   const lineOf =
     (howFound: 'exact' | 'fuzzy') =>
-    (gradedMatch: ResourceMatch.GradedMatch): string =>
-      `${literalReferenceOf(gradedMatch.resource)} ${ResourceMatch.gradeOf(gradedMatch)} ${howFound}`
+    (match: ResourceMatch.Type): string =>
+      `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)} ${howFound}`
   const exactMatches = ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult)
   return [
-    ...gradeExactMatches({
+    ...gradeCandidatesByIdentifier({
       query,
-      exactMatches,
+      candidatesCarryingIdentifier: exactMatches,
       storedUnderDerivedId: Option.none(),
       storedPatientsMatchedToPatientOfQuery: Option.none(),
     }).map(lineOf('exact')),

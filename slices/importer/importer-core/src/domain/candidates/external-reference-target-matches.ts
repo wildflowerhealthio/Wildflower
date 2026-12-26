@@ -7,7 +7,7 @@
  * import carries (`RecordReferences.Type`'s `external`), so the server is
  * asked whether it holds that target
  * (`ExternalReferenceTargetCandidates.Type`), and what it holds is graded once,
- * as planning grades a record's matches (`gradeMatchesOfImport`). A logical
+ * as planning grades a record's candidates (`gradeCandidatesOfImport`). A logical
  * reference carries no resource, so its matches are all by identifier, and
  * nothing tells one apart.
  *
@@ -20,7 +20,7 @@ import { Array as Arr, Option } from 'effect'
 /** One external reference beside the server resources matched to its target, each with what it is a match on. */
 type Entry = readonly [
   externalReference: LogicalReference.Type,
-  matches: readonly ResourceMatch.GradedMatch[],
+  matches: readonly ResourceMatch.Type[],
 ]
 
 /** The matches of each external reference of an import, in the references' order. */
@@ -33,7 +33,7 @@ const fromEntries = (entries: Iterable<Entry>): Type => Arr.fromIterable(entries
 const matchesOf = (
   externalReferenceTargetMatches: Type,
   externalReference: LogicalReference.Type
-): readonly ResourceMatch.GradedMatch[] =>
+): readonly ResourceMatch.Type[] =>
   Arr.findFirst(externalReferenceTargetMatches, ([held]) =>
     LogicalReference.equivalence(held, externalReference)
   ).pipe(

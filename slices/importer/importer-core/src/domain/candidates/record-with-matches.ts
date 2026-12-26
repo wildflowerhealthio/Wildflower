@@ -31,10 +31,10 @@ interface Parts {
    *
    * @remarks
    * Grading them takes the rest of the import, which says whose record a
-   * server record is, so it is a step of planning's (`gradeMatchesOfImport`),
+   * server record is, so it is a step of planning's (`gradeCandidatesOfImport`),
    * and this holds what that step gave.
    */
-  readonly matches: readonly ResourceMatch.GradedMatch[]
+  readonly matches: readonly ResourceMatch.Type[]
 }
 
 /**
@@ -73,10 +73,10 @@ type Type = RecordWithMatches
  * `record` beside its `matches`.
  *
  * @param matches - The server records matched to the record, as graded
- *   (`gradeMatchesOfImport`). Its caller keeps one rule: they are the
+ *   (`gradeCandidatesOfImport`). Its caller keeps one rule: they are the
  *   matches of the record's candidates, each once, best grade first.
  */
-const make = (record: IncomingRecord.Type, matches: readonly ResourceMatch.GradedMatch[]): Type =>
+const make = (record: IncomingRecord.Type, matches: readonly ResourceMatch.Type[]): Type =>
   new RecordWithMatches({ record, matches })
 
 /** `record` with no server record matched to it. */

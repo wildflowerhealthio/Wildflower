@@ -166,11 +166,11 @@ const exactMatches = (
 
 /** A search that found `matches` by name. */
 const fuzzyMatches = (
-  ...matches: Arr.NonEmptyReadonlyArray<ResourceMatch.GradedMatch>
+  ...matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
 ): ResourceMatch.SearchResult => ResourceMatch.FuzzyMatches({ matches })
 
 /** `resource` as a `probable` fuzzy match, found by name. */
-const probableMatch = (resource: FhirResourceWithId): ResourceMatch.GradedMatch => ({
+const probableMatch = (resource: FhirResourceWithId): ResourceMatch.Type => ({
   resource,
   basis: MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }),
 })
@@ -195,7 +195,7 @@ const recordFoundBySearch = (
  */
 const needingDecision = (
   record: IncomingRecord.Type,
-  fuzzyMatchesFound: readonly ResourceMatch.GradedMatch[],
+  fuzzyMatchesFound: readonly ResourceMatch.Type[],
   suggested: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type =>
   PlanEntry.make(

@@ -32,7 +32,7 @@ import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as PlanEntry from '../domain/plan/plan-entry.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as Suggestion from '../domain/plan/suggestion.ts'
-import { gradeMatches } from '../planning/plan-batch/grade-matches.ts'
+import { gradeCandidatesOfRecord } from '../planning/plan-batch/grade-candidates.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 
 /**
@@ -113,19 +113,19 @@ const incomingRecordOfFileSetRecords = (
 
 /**
  * The record of `recordWithCandidates` beside its matches, graded as planning
- * grades one record's (`gradeMatches`), knowing
+ * grades one record's (`gradeCandidatesOfRecord`), knowing
  * `serverPatientsMatchedToPatientOfRecord`: `None`, unless a test says
  * which.
  */
 const recordWithMatches = (
   recordWithCandidates: RecordWithCandidates.Type,
   serverPatientsMatchedToPatientOfRecord: Option.Option<
-    readonly ResourceMatch.GradedMatch[]
+    readonly ResourceMatch.Type[]
   > = Option.none()
 ): RecordWithMatches.Type =>
   RecordWithMatches.make(
     recordWithCandidates.record,
-    gradeMatches(recordWithCandidates, serverPatientsMatchedToPatientOfRecord)
+    gradeCandidatesOfRecord(recordWithCandidates, serverPatientsMatchedToPatientOfRecord)
   )
 
 /** A search that found `resources` exactly, by identifier, in that order. */
@@ -155,7 +155,7 @@ const fuzzyMatches = (
  * none. A server record that names another patient than a record of hers,
  * as written, is told apart from it.
  */
-const PATIENT_MATCHED_TO_NONE: readonly ResourceMatch.GradedMatch[] = []
+const PATIENT_MATCHED_TO_NONE: readonly ResourceMatch.Type[] = []
 
 /** Tyra's Patient wire, keyed by `value` under `system`, with `fields` over it. */
 const tyraWire = (value: string, fields: object = {}, system: string = SOURCE): object => ({

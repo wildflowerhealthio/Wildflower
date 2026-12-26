@@ -15,7 +15,7 @@ import { referenceNames } from '../resources/reference-names.ts'
 
 import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
-import type { GradedMatch } from './resource-match.ts'
+import type * as ResourceMatch from './resource-match.ts'
 
 /**
  * What `patientReference` names its patient by, when that is a type and a
@@ -85,7 +85,7 @@ const patientReferencesDifferAsWritten = (
  */
 const areRecordsOfDifferentPatients = (
   queryResource: FhirResource,
-  storedPatientsMatchedToPatientOfQuery: readonly GradedMatch[],
+  storedPatientsMatchedToPatientOfQuery: readonly ResourceMatch.Type[],
   stored: FhirResourceWithId
 ): boolean => {
   const queryPatientReference = patientReferenceOf(queryResource)
