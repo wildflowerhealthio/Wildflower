@@ -88,6 +88,14 @@ void workouts_text_format_bar_loading(
   }
 }
 
+void workouts_text_format_reps_of(
+  char text[WORKOUTS_TEXT_REPS_OF_SIZE],
+  uint8_t reps,
+  uint8_t reps_asked_for
+) {
+  snprintf(text, WORKOUTS_TEXT_REPS_OF_SIZE, "%u of %u", reps % 100u, reps_asked_for % 100u);
+}
+
 void workouts_text_format_reps_of_asked_for(
   char text[WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE],
   uint8_t reps,
@@ -122,6 +130,17 @@ const char *workouts_text_rest_word(const Rest *rest, uint32_t now) {
 void workouts_text_format_rest(char text[WORKOUTS_TEXT_REST_SIZE], const Rest *rest, uint32_t now) {
   char duration[WORKOUTS_TEXT_DURATION_SIZE];
   workouts_text_format_duration(duration, rest_seconds_rested(rest, now));
+  const char *word = rest_rested_enough(rest, now) ? "rested" : "resting";
+  snprintf(text, WORKOUTS_TEXT_REST_SIZE, "%s %s", word, duration);
+}
+
+void workouts_text_format_rest_in_short(
+  char text[WORKOUTS_TEXT_REST_SIZE],
+  const Rest *rest,
+  uint32_t now
+) {
+  char duration[WORKOUTS_TEXT_DURATION_SIZE];
+  workouts_text_format_duration(duration, rest_seconds_rested(rest, now));
   snprintf(text, WORKOUTS_TEXT_REST_SIZE, "%s %s", workouts_text_rest_word(rest, now), duration);
 }
 
@@ -133,104 +152,67 @@ void workouts_text_format_took(char text[WORKOUTS_TEXT_TOOK_SIZE], uint8_t took_
   snprintf(text, WORKOUTS_TEXT_TOOK_SIZE, "took %u:%02u", took_seconds / 60u, took_seconds % 60u);
 }
 
-void workouts_text_format_left_at_exercise(
-  char text[WORKOUTS_TEXT_LEFT_AT_EXERCISE_SIZE],
+void workouts_text_format_sets_and_reps(
+  char text[WORKOUTS_TEXT_SETS_AND_REPS_SIZE],
   const Session *session,
-  const Workouts *workouts,
-  uint8_t exercise,
-  uint8_t lifter
+  uint8_t exercise
 ) {
-  const char *no_sets_left = NULL;
-  switch (workouts_lifter_standing(session, workouts, exercise, lifter)) {
-    case LifterHasSetsLeft:
-      break;
-    case LifterEnteredEverySet:
-      no_sets_left = "done";
-      break;
-    case LifterSatOut:
-      no_sets_left = "sat out";
-      break;
-    case LifterNotAsked:
-      no_sets_left = "not in workout";
-      break;
-  }
-  if (no_sets_left != NULL) {
-    snprintf(text, WORKOUTS_TEXT_LEFT_AT_EXERCISE_SIZE, "%s", no_sets_left);
-    return;
-  }
-  const PlannedExercise *planned = &session->exercises[exercise].planned[lifter];
-  uint8_t entered = workouts->workouts[lifter].exercises[exercise].entered_set_count;
-  char load_text[WORKOUTS_TEXT_LOAD_SIZE];
-  workouts_text_format_load(load_text, session, planned->load);
-  if (entered == 0) {
-    snprintf(
-      text,
-      WORKOUTS_TEXT_LEFT_AT_EXERCISE_SIZE,
-      "%s %ux%u",
-      load_text,
+  size_t length = 0;
+  const PlannedExercise *planned_before = NULL;
+  for (uint8_t lifter = 0; lifter < session->lifter_count; lifter++) {
+    const PlannedExercise *planned = &session->exercises[exercise].planned[lifter];
+    bool is_as_before = planned_before != NULL && planned_before->sets == planned->sets &&
+      planned_before->reps == planned->reps;
+    if (planned->sets == 0 || is_as_before) {
+      continue;
+    }
+    length += (size_t)snprintf(
+      &text[length],
+      WORKOUTS_TEXT_SETS_AND_REPS_SIZE - length,
+      "%s%ux%u",
+      planned_before == NULL ? "" : ", ",
       planned->sets % 10u,
       planned->reps % 100u
     );
-  } else {
-    unsigned sets_left = planned->sets - entered;
-    snprintf(text, WORKOUTS_TEXT_LEFT_AT_EXERCISE_SIZE, "%s, %u left", load_text, sets_left % 10u);
+    planned_before = planned;
   }
 }
 
-void workouts_text_format_sets_of_session(
-  char text[WORKOUTS_TEXT_SETS_OF_SESSION_SIZE],
-  const Session *session,
-  const Workouts *workouts
-) {
-  uint8_t entered = 0;
-  for (uint8_t lifter = 0; lifter < session->lifter_count; lifter++) {
-    entered += workouts_entered_set_count(workouts, lifter);
-  }
-  snprintf(
-    text,
-    WORKOUTS_TEXT_SETS_OF_SESSION_SIZE,
-    "%u of %u sets",
-    entered,
-    session_set_count(session)
-  );
-}
-
-void workouts_text_format_entered_reps(
-  char text[WORKOUTS_TEXT_ENTERED_REPS_SIZE],
+void workouts_text_format_meanwhile(
+  char text[WORKOUTS_TEXT_MEANWHILE_SIZE],
   const Session *session,
   const Workouts *workouts,
-  uint8_t exercise,
-  uint8_t lifter
+  const Turn *turn_under_way,
+  uint8_t other_lifter,
+  uint32_t now
 ) {
-  const WorkoutExercise *at_exercise = &workouts->workouts[lifter].exercises[exercise];
-  uint8_t sets = session->exercises[exercise].planned[lifter].sets;
-  if (sets == 0) {
-    snprintf(text, WORKOUTS_TEXT_ENTERED_REPS_SIZE, "not in workout");
+  uint8_t exercise = turn_under_way->exercise;
+  switch (workouts_lifter_standing(session, workouts, exercise, other_lifter)) {
+    case LifterHasSetsLeft:
+      break;
+    case LifterEnteredEverySet:
+      snprintf(text, WORKOUTS_TEXT_MEANWHILE_SIZE, "done here");
+      return;
+    case LifterSatOut:
+      snprintf(text, WORKOUTS_TEXT_MEANWHILE_SIZE, "sat out");
+      return;
+    case LifterNotAsked:
+      text[0] = '\0';
+      return;
+  }
+  Rest rest;
+  if (rest_of_lifter(session, workouts, other_lifter, &rest)) {
+    workouts_text_format_rest(text, &rest, now);
     return;
   }
-  if (at_exercise->sat_out && at_exercise->entered_set_count == 0) {
-    snprintf(text, WORKOUTS_TEXT_ENTERED_REPS_SIZE, "sat out");
-    return;
-  }
-  size_t length = 0;
-  for (uint8_t set = 0; set < sets && set < SESSION_MAX_SETS; set++) {
-    const char *separator = set == 0 ? "" : " ";
-    int written = set < at_exercise->entered_set_count
-      ? snprintf(
-          &text[length],
-          WORKOUTS_TEXT_ENTERED_REPS_SIZE - length,
-          "%s%u",
-          separator,
-          at_exercise->entered_sets[set].reps % 100u
-        )
-      : snprintf(&text[length], WORKOUTS_TEXT_ENTERED_REPS_SIZE - length, "%s-", separator);
-    length += (size_t)written;
-  }
+  char load[WORKOUTS_TEXT_LOAD_SIZE];
+  workouts_text_format_load(load, session, session->exercises[exercise].planned[other_lifter].load);
+  snprintf(text, WORKOUTS_TEXT_MEANWHILE_SIZE, "next, %s", load);
 }
 
 const char *workouts_text_finished_workout_place(const Workouts *workouts, uint8_t lifter) {
   if (workouts_entered_set_count(workouts, lifter) == 0) {
     return "no sets";
   }
-  return workouts->received_by_phone[lifter] ? "on the phone" : "waiting";
+  return workouts->received_by_phone[lifter] ? "on the phone" : "sending";
 }

@@ -36,6 +36,28 @@ void text_line_draw_first_fitting(
   GColor color
 );
 
+// Two texts on one line, the first at its left and the second at its right.
+typedef struct {
+  SetText left;
+  SetText right;
+} SetPair;
+
+// Draws the first of pairs that fits line's width with a gap between its two,
+// on one baseline. When none does it is the last, with the left text cut: what
+// is at the right is always whole.
+void text_line_draw_first_fitting_pair(
+  GContext *ctx,
+  const SetPair pairs[],
+  size_t pair_count,
+  GRect line,
+  GColor left_color,
+  GColor right_color
+);
+
+// The line of area whose capitals start cap_top under its top, within the side
+// margins.
+GRect text_line_in(GRect area, int cap_top);
+
 // How wide text is on one line, however long.
 int text_line_width(const char *text, const char *font_key);
 

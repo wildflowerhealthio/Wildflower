@@ -2,12 +2,12 @@
 
 #include <pebble.h>
 
-#include "../timeline-view.h"
-#include "../timeline.h"
+#include "../log-layout.h"
+#include "../log-view.h"
 
-// Draws the bar beside the timeline, in the colour of the stop on the card:
-// a notch pointing at the card, and level with Select an icon of what Select
-// does, or none where it does nothing. While something is asked the notch goes,
-// the icon is a tick, once there is an answer to give, and an arrow by Up and
-// by Down says each changes the answer.
-void side_bar_draw(GContext *ctx, const Timeline *timeline, const TimelineView *view, GRect bar);
+// Draws the bar beside the log: yellow back in it, green at its end, and grey
+// there while the lifters only wait for the phone. Level with what the cursor is on is an
+// icon of what Select does, or none where it does nothing: an arrow starts
+// something, a tick takes a choice or gives an answer, three dots change
+// something. An arrow head by Up and by Down says each does something.
+void side_bar_draw(GContext *ctx, const LogView *view, const LogLayout *layout, GRect bar);

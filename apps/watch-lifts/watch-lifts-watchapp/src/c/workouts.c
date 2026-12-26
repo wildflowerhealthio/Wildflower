@@ -26,54 +26,29 @@ bool workouts_wearer(const Session *session, const Workouts *workouts, uint8_t *
   return workouts->has_wearer;
 }
 
-// passed's turns count as entered, which is how workouts_next_turn looks past
-// a turn without entering it.
-static uint8_t prv_entered_set_count(
-  const Workouts *workouts,
-  uint8_t exercise,
-  uint8_t lifter,
-  const TurnsPassed *passed
-) {
-  return (uint8_t)(workouts->workouts[lifter].exercises[exercise].entered_set_count +
-                   passed->turn_counts[lifter][exercise]);
-}
-
-static LifterStanding prv_lifter_standing(
-  const Session *session,
-  const Workouts *workouts,
-  uint8_t exercise,
-  uint8_t lifter,
-  const TurnsPassed *passed
-) {
-  uint8_t sets_asked_for = session->exercises[exercise].planned[lifter].sets;
-  if (sets_asked_for == 0) {
-    return LifterNotAsked;
-  }
-  if (workouts->workouts[lifter].exercises[exercise].sat_out) {
-    return LifterSatOut;
-  }
-  return prv_entered_set_count(workouts, exercise, lifter, passed) < sets_asked_for
-    ? LifterHasSetsLeft
-    : LifterEnteredEverySet;
-}
-
 LifterStanding workouts_lifter_standing(
   const Session *session,
   const Workouts *workouts,
   uint8_t exercise,
   uint8_t lifter
 ) {
-  TurnsPassed none_passed = { 0 };
-  return prv_lifter_standing(session, workouts, exercise, lifter, &none_passed);
+  uint8_t sets_asked_for = session->exercises[exercise].planned[lifter].sets;
+  const WorkoutExercise *at_exercise = &workouts->workouts[lifter].exercises[exercise];
+  if (sets_asked_for == 0) {
+    return LifterNotAsked;
+  }
+  if (at_exercise->sat_out) {
+    return LifterSatOut;
+  }
+  return at_exercise->entered_set_count < sets_asked_for ? LifterHasSetsLeft
+                                                         : LifterEnteredEverySet;
 }
 
-// Whoever entered the first set at exercise, or took the first of the turns
-// passed there. Returns false when nobody has.
+// Whoever entered the first set at exercise. Returns false when nobody has.
 static bool prv_lifter_who_went_first(
   const Session *session,
   const Workouts *workouts,
   uint8_t exercise,
-  const TurnsPassed *passed,
   uint8_t *lifter
 ) {
   bool found = false;
@@ -90,25 +65,15 @@ static bool prv_lifter_who_went_first(
       *lifter = other;
     }
   }
-  if (!found && passed->first_lifters[exercise] > 0) {
-    found = true;
-    *lifter = (uint8_t)(passed->first_lifters[exercise] - 1);
-  }
   return found;
 }
 
-// The exercise of the last turn passed, or when none is, of the last set
-// entered. Returns false when there is neither.
+// The exercise of the last set entered. Returns false when none is.
 static bool prv_exercise_done_last(
   const Session *session,
   const Workouts *workouts,
-  const TurnsPassed *passed,
   uint8_t *exercise
 ) {
-  if (passed->last_exercise > 0) {
-    *exercise = (uint8_t)(passed->last_exercise - 1);
-    return true;
-  }
   bool found = false;
   uint16_t last_entered_after_seconds = 0;
   for (uint8_t other = 0; other < session->exercise_count; other++) {
@@ -134,17 +99,16 @@ static bool prv_exercise_done_last(
 static uint8_t prv_lifter_on_a_tie(
   const Session *session,
   const Workouts *workouts,
-  uint8_t exercise,
-  const TurnsPassed *passed
+  uint8_t exercise
 ) {
   uint8_t lifter;
-  if (prv_lifter_who_went_first(session, workouts, exercise, passed, &lifter)) {
+  if (prv_lifter_who_went_first(session, workouts, exercise, &lifter)) {
     return lifter;
   }
   uint8_t exercise_before;
   if (
-    prv_exercise_done_last(session, workouts, passed, &exercise_before) &&
-    prv_lifter_who_went_first(session, workouts, exercise_before, passed, &lifter)
+    prv_exercise_done_last(session, workouts, &exercise_before) &&
+    prv_lifter_who_went_first(session, workouts, exercise_before, &lifter)
   ) {
     return lifter;
   }
@@ -157,16 +121,15 @@ static bool prv_turn_at_exercise(
   const Session *session,
   const Workouts *workouts,
   uint8_t exercise,
-  const TurnsPassed *passed,
   Turn *turn
 ) {
   bool some_lifter_has_sets_left = false;
-  uint8_t lifter_on_a_tie = prv_lifter_on_a_tie(session, workouts, exercise, passed);
+  uint8_t lifter_on_a_tie = prv_lifter_on_a_tie(session, workouts, exercise);
   for (uint8_t lifter = 0; lifter < session->lifter_count; lifter++) {
-    if (prv_lifter_standing(session, workouts, exercise, lifter, passed) != LifterHasSetsLeft) {
+    if (workouts_lifter_standing(session, workouts, exercise, lifter) != LifterHasSetsLeft) {
       continue;
     }
-    uint8_t entered = prv_entered_set_count(workouts, exercise, lifter, passed);
+    uint8_t entered = workouts->workouts[lifter].exercises[exercise].entered_set_count;
     if (
       !some_lifter_has_sets_left || entered < turn->set ||
       (entered == turn->set && lifter == lifter_on_a_tie)
@@ -179,53 +142,28 @@ static bool prv_turn_at_exercise(
 }
 
 // The turn by who has entered what, whatever set is under way.
-static bool prv_turn_by_entries(
-  const Session *session,
-  const Workouts *workouts,
-  const TurnsPassed *passed,
-  Turn *turn
-) {
+static bool prv_turn_by_entries(const Session *session, const Workouts *workouts, Turn *turn) {
   if (
     workouts->has_chosen_exercise &&
-    prv_turn_at_exercise(session, workouts, workouts->chosen_exercise, passed, turn)
+    prv_turn_at_exercise(session, workouts, workouts->chosen_exercise, turn)
   ) {
     return true;
   }
   for (uint8_t exercise = 0; exercise < session->exercise_count; exercise++) {
-    if (prv_turn_at_exercise(session, workouts, exercise, passed, turn)) {
+    if (prv_turn_at_exercise(session, workouts, exercise, turn)) {
       return true;
     }
   }
   return false;
 }
 
-bool workouts_next_turn(
-  const Session *session,
-  const Workouts *workouts,
-  TurnsPassed *passed,
-  Turn *turn
-) {
-  StartedSet started_set;
-  if (workouts->phase == WorkoutsFinished) {
-    return false;
-  }
-  if (passed->last_exercise == 0 && workouts_started_set(session, workouts, &started_set)) {
-    *turn = started_set.turn;
-  } else if (!prv_turn_by_entries(session, workouts, passed, turn)) {
-    return false;
-  }
-  passed->turn_counts[turn->lifter][turn->exercise]++;
-  passed->last_exercise = (uint8_t)(1 + turn->exercise);
-  if (passed->first_lifters[turn->exercise] == 0) {
-    passed->first_lifters[turn->exercise] = (uint8_t)(1 + turn->lifter);
-  }
-  return true;
-}
-
 bool workouts_turn(const Session *session, const Workouts *workouts, Turn *turn) {
-  TurnsPassed passed = { 0 };
-  return workouts->phase == WorkoutsUnderway &&
-    workouts_next_turn(session, workouts, &passed, turn);
+  StartedSet started_set;
+  if (workouts_started_set(session, workouts, &started_set)) {
+    *turn = started_set.turn;
+    return true;
+  }
+  return workouts->phase == WorkoutsUnderway && prv_turn_by_entries(session, workouts, turn);
 }
 
 bool workouts_turn_of_lifter(
@@ -234,11 +172,10 @@ bool workouts_turn_of_lifter(
   uint8_t lifter,
   Turn *turn
 ) {
-  TurnsPassed none_passed = { 0 };
   Turn turn_by_entries;
   if (
     workouts->phase != WorkoutsUnderway || lifter >= session->lifter_count ||
-    !prv_turn_by_entries(session, workouts, &none_passed, &turn_by_entries) ||
+    !prv_turn_by_entries(session, workouts, &turn_by_entries) ||
     workouts_lifter_standing(session, workouts, turn_by_entries.exercise, lifter) !=
       LifterHasSetsLeft
   ) {
@@ -538,11 +475,10 @@ bool workouts_choose_exercise(
   uint8_t exercise,
   uint32_t now
 ) {
-  TurnsPassed none_passed = { 0 };
   Turn turn;
   if (
     !prv_takes_changes(session, workouts, now) || exercise >= session->exercise_count ||
-    !prv_turn_at_exercise(session, workouts, exercise, &none_passed, &turn)
+    !prv_turn_at_exercise(session, workouts, exercise, &turn)
   ) {
     return false;
   }
@@ -613,17 +549,22 @@ bool workouts_take_back_entry(
   // Were a start left over for the set taken back, that set would be under way
   // again.
   prv_forget_started_set(workouts);
-  Turn turn;
   // No two entries have the same time.
   bool is_last_entry = entry->entered_after_seconds == last_entry.entered_after_seconds;
-  bool leaves_exercise_under_way = workouts_turn(session, workouts, &turn) && !is_last_entry;
-  uint8_t exercise_under_way = leaves_exercise_under_way ? turn.exercise : entry->exercise;
+  uint8_t exercise_under_way;
+  if (is_last_entry || !workouts_exercise_under_way(session, workouts, &exercise_under_way)) {
+    exercise_under_way = entry->exercise;
+  }
   prv_remove_entry(&workouts->workouts[entry->lifter].exercises[entry->exercise], entry);
-  // The set given back can put another exercise under way: an earlier one in
+  // The set given back can put none under way, or another: an earlier one in
   // the session's order, or the chosen one, done until now. Choosing the
   // exercise only then leaves the choice as it was wherever the rule already
   // gives it.
-  if (workouts_turn(session, workouts, &turn) && turn.exercise != exercise_under_way) {
+  uint8_t exercise_by_rule;
+  if (
+    !workouts_exercise_under_way(session, workouts, &exercise_by_rule) ||
+    exercise_by_rule != exercise_under_way
+  ) {
     prv_choose_exercise(workouts, exercise_under_way);
   }
   return true;

@@ -1,32 +1,17 @@
 #include <pebble.h>
 
 #include "side-bar.h"
-#include "timeline-layout.h"
-#include "../state.h"
+#include "../ui-constants.h"
 
-#define NOTCH_MIDDLE (TIMELINE_CARD_TOP + 15)
-#define NOTCH_HALF_HEIGHT 11
-#define ICON_STROKE_WIDTH 4
-// How far above and below Select the buttons Up and Down are.
-#define UP_AND_DOWN_FROM_SELECT 62
-
-static void prv_draw_notch(GContext *ctx, GRect bar) {
-  for (int row = -NOTCH_HALF_HEIGHT; row <= NOTCH_HALF_HEIGHT; row++) {
-    int width = NOTCH_WIDTH - abs(row) * NOTCH_WIDTH / NOTCH_HALF_HEIGHT;
-    graphics_fill_rect(
-      ctx,
-      GRect(bar.origin.x - width, NOTCH_MIDDLE + row, width, 1),
-      0,
-      GCornerNone
-    );
-  }
-}
+#define ICON_STROKE_WIDTH 3
+// How far the arrow heads are from the top and the bottom.
+#define ARROW_FROM_EDGE 14
 
 static void prv_draw_play(GContext *ctx, GPoint middle) {
-  for (int row = -9; row <= 9; row++) {
+  for (int column = 0; column < 9; column++) {
     graphics_fill_rect(
       ctx,
-      GRect(middle.x - 5, middle.y + row, 13 - abs(row) * 13 / 9, 1),
+      GRect(middle.x - 5 + column, middle.y - 8 + column, 1, 17 - 2 * column),
       0,
       GCornerNone
     );
@@ -35,72 +20,69 @@ static void prv_draw_play(GContext *ctx, GPoint middle) {
 
 static void prv_draw_dots(GContext *ctx, GPoint middle) {
   for (int dot = -1; dot <= 1; dot++) {
-    graphics_fill_circle(ctx, GPoint(middle.x + dot * 8, middle.y), 2);
+    graphics_fill_circle(ctx, GPoint(middle.x + dot * 7, middle.y), 2);
   }
 }
 
 static void prv_draw_tick(GContext *ctx, GPoint middle) {
-  GPoint corner = GPoint(middle.x - 2, middle.y + 6);
-  graphics_draw_line(ctx, GPoint(middle.x - 8, middle.y), corner);
-  graphics_draw_line(ctx, corner, GPoint(middle.x + 8, middle.y - 7));
+  GPoint corner = GPoint(middle.x - 2, middle.y + 5);
+  graphics_draw_line(ctx, GPoint(middle.x - 6, middle.y), corner);
+  graphics_draw_line(ctx, corner, GPoint(middle.x + 6, middle.y - 5));
 }
 
 // An arrow head whose tip is direction, -1 up or 1 down, from its middle.
 static void prv_draw_arrow(GContext *ctx, GPoint middle, int direction) {
   GPoint tip = GPoint(middle.x, middle.y + direction * 3);
-  int base = middle.y - direction * 4;
-  graphics_draw_line(ctx, GPoint(middle.x - 7, base), tip);
-  graphics_draw_line(ctx, tip, GPoint(middle.x + 7, base));
+  int base = middle.y - direction * 3;
+  graphics_draw_line(ctx, GPoint(middle.x - 6, base), tip);
+  graphics_draw_line(ctx, tip, GPoint(middle.x + 6, base));
 }
 
-static void prv_draw_select_icon(GContext *ctx, GPoint middle, TimelineSelect select) {
+static void prv_draw_select_icon(GContext *ctx, GPoint middle, LogSelect select) {
   switch (select) {
     case SelectDoesNothing:
       break;
-    case SelectStartsWorkouts:
-    case SelectStartsSet:
-    case SelectChoosesExercise:
+    case SelectStarts:
       prv_draw_play(ctx, middle);
       break;
-    case SelectChangesWearer:
-    case SelectChangesEntry:
+    case SelectAnswers:
+      prv_draw_tick(ctx, middle);
+      break;
+    case SelectChanges:
       prv_draw_dots(ctx, middle);
       break;
-    case SelectFinishes:
-      graphics_fill_rect(ctx, GRect(middle.x - 7, middle.y - 7, 14, 14), 0, GCornerNone);
-      break;
   }
 }
 
-// Whether Up and Down change the answer to question.
-static bool prv_has_several_answers(TimelineQuestion question) {
-  return question == QuestionRepsOfStartedSet || question == QuestionRepsOfEnteredSet ||
-    question == QuestionWearer;
+static GColor prv_color(const LogView *view, bool is_in_lines) {
+  if (is_in_lines) {
+    return CHANGED_COLOR;
+  }
+  bool waits_for_phone = view->log.end == EndWaitsForPlan || view->log.end == EndIsSending ||
+    view->log.end == EndIsOnPhone;
+  bool is_at_choice = log_view_stop(view).kind == StopChoice;
+  return waits_for_phone && !is_at_choice ? GColorLightGray : UNDER_WAY_COLOR;
 }
 
-void side_bar_draw(GContext *ctx, const Timeline *timeline, const TimelineView *view, GRect bar) {
-  StopPlace place = timeline_stop_place(timeline, view->cursor);
-  graphics_context_set_fill_color(ctx, timeline_place_color(place));
+void side_bar_draw(GContext *ctx, const LogView *view, const LogLayout *layout, GRect bar) {
+  bool is_in_lines = log_view_stop(view).kind == StopLine;
+  graphics_context_set_fill_color(ctx, prv_color(view, is_in_lines));
   graphics_fill_rect(ctx, bar, 0, GCornerNone);
-  GColor icon_color = place == PastStop ? GColorBlack : GColorWhite;
+  GColor icon_color = is_in_lines ? GColorBlack : GColorWhite;
+  graphics_context_set_fill_color(ctx, icon_color);
   graphics_context_set_stroke_color(ctx, icon_color);
   graphics_context_set_stroke_width(ctx, ICON_STROKE_WIDTH);
-  GPoint middle = grect_center_point(&bar);
-  if (view->question == QuestionNone) {
-    prv_draw_notch(ctx, bar);
-    graphics_context_set_fill_color(ctx, icon_color);
-    prv_draw_select_icon(
-      ctx,
-      middle,
-      timeline_view_select(&s_session, &s_workouts, timeline, view)
-    );
-    return;
+  int center = bar.origin.x + bar.size.w / 2;
+  prv_draw_select_icon(
+    ctx,
+    GPoint(center, log_layout_select_middle(view, layout)),
+    log_view_select(view)
+  );
+  bool changes_answer = log_view_changes_answer(view);
+  if (changes_answer || view->cursor > 0) {
+    prv_draw_arrow(ctx, GPoint(center, bar.origin.y + ARROW_FROM_EDGE), -1);
   }
-  if (timeline_view_has_answer(view)) {
-    prv_draw_tick(ctx, middle);
-  }
-  if (prv_has_several_answers(view->question)) {
-    prv_draw_arrow(ctx, GPoint(middle.x, middle.y - UP_AND_DOWN_FROM_SELECT), -1);
-    prv_draw_arrow(ctx, GPoint(middle.x, middle.y + UP_AND_DOWN_FROM_SELECT), 1);
+  if (changes_answer || view->cursor + 1 < workout_log_stop_count(&view->log)) {
+    prv_draw_arrow(ctx, GPoint(center, bar.origin.y + bar.size.h - ARROW_FROM_EDGE), 1);
   }
 }

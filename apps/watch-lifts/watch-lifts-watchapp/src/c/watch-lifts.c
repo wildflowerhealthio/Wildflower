@@ -7,9 +7,7 @@
 #include "state.h"
 #include "ticks.h"
 #include "views/top-line.h"
-#include "windows/finished-window.h"
-#include "windows/new-session-window.h"
-#include "windows/phase-window.h"
+#include "windows/log-window.h"
 
 // PebbleKit JS answers a FinishedWorkout message once it keeps the workout:
 // the FinishedWorkoutReceived key, laid out in finished-workout-wire.h. An
@@ -30,7 +28,7 @@ static void prv_finished_workout_received(const Tuple *received_tuple) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "The phone's answer is for no finished workout held; ignoring it");
     return;
   }
-  finished_window_refresh();
+  log_window_refresh();
 }
 
 // PebbleKit JS sends the session when the settings page saves and whenever
@@ -54,24 +52,20 @@ static void prv_inbox_received(DictionaryIterator *iterator, void *context) {
   }
   // Workouts that have timed out are finished, not under way, when it comes
   // to what the session does.
-  phase_window_show_if_timed_out();
+  log_window_finish_if_timed_out();
   // A session that decodes is proof the phone's side is listening: finished
   // workouts it has not confirmed are sent again now, not at the next start.
   finished_workout_sender_send_unconfirmed();
-  switch (state_session_arrived(&session)) {
+  switch (state_session_arrived(&session, (uint32_t)time(NULL))) {
     case SessionTaken:
-      phase_window_show();
+      log_window_open_log();
       break;
     case SessionAlreadyHeld:
-      // The question was about a session that is no longer the phone's.
-      // The timeline stays as it is, with the reps a lifter has counted down
-      // for a short set.
-      new_session_window_hide();
-      break;
     case SessionAsksToReplaceWorkouts:
-      new_session_window_show();
-      break;
     case SessionWaits:
+      // The lifters stay where they are, with the reps counted for a set.
+      log_window_refresh();
+      break;
     case SessionLeftForUnconfirmedWorkouts:
       break;
   }
@@ -116,7 +110,7 @@ int main(void) {
   uint32_t now = (uint32_t)time(NULL);
   state_finish_timed_out_workouts(now);
   rest_vibration_at_launch(&s_session, &s_workouts, now);
-  phase_window_show();
+  log_window_push();
 
   app_message_register_inbox_received(prv_inbox_received);
   app_message_register_inbox_dropped(prv_inbox_dropped);

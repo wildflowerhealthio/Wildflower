@@ -5,7 +5,7 @@
 
 #include "heart-rate-trace.h"
 #include "session.h"
-#include "timeline-view.h"
+#include "log-view.h"
 #include "workouts.h"
 
 // A persist key beside state.c's, which lists them all.
@@ -23,6 +23,9 @@ extern bool s_has_session;
 // through state_session_arrived and state_take_waiting_session, which persist
 // it.
 extern Session s_session;
+// When s_session arrived from the phone, in seconds since the epoch; 0 for one
+// an earlier build kept, which did not say.
+extern uint32_t s_session_arrived_at;
 // The workouts entered in s_session; only meaningful when s_has_session.
 // Filled by state_load; change it only through the state_* functions below,
 // which persist what they change.
@@ -32,7 +35,7 @@ extern HeartRateTrace s_heart_rate_trace;
 
 // Whether another session than the one held has arrived since its workouts
 // were started, and is waiting on them: it replaces nothing until the lifter
-// says so with a press (state_take_waiting_session). Not persisted: the phone
+// says so (state_take_waiting_session). Not persisted: the phone
 // sends its session again at every start of the watchapp.
 extern bool s_has_waiting_session;
 // Only meaningful when s_has_waiting_session.
@@ -57,10 +60,10 @@ typedef enum {
   // one held, so no session is waiting any more. Nothing else changes.
   SessionAlreadyHeld = 1,
   // Workouts are under way in the session held: it is now the waiting
-  // session, and the lifter is to be asked whether to keep entering them.
+  // session, and the lifter is to be told.
   SessionAsksToReplaceWorkouts = 2,
-  // It is now the waiting session, and nothing is asked: the workouts are
-  // under way and the lifter has already refused this session.
+  // It is now the waiting session, and the lifter is told nothing: the
+  // workouts are under way and the lifter has already refused this session.
   SessionWaits = 3,
   // Finished workouts wait for the phone to confirm them: nothing changes,
   // and no press takes this session but discarding them
@@ -70,7 +73,14 @@ typedef enum {
   SessionLeftForUnconfirmedWorkouts = 4,
 } SessionArrival;
 
-SessionArrival state_session_arrived(const Session *session);
+SessionArrival state_session_arrived(const Session *session, uint32_t now);
+
+// Whether a session is waiting on workouts under way that the lifter has not
+// refused.
+bool state_has_unanswered_session(void);
+
+// What the log is read from (workout-log.h).
+HeldWorkouts state_held_workouts(void);
 
 // Takes the waiting session, discarding the workouts under way in the one
 // held. Does nothing when none is waiting, and once the workouts are
@@ -78,8 +88,9 @@ SessionArrival state_session_arrived(const Session *session);
 void state_take_waiting_session(void);
 
 // The lifter keeps entering the workouts under way: the waiting session
-// stays waiting, and its id is persisted, so it arriving again asks nothing
-// until the workouts are discarded.
+// stays waiting, and its id is persisted, so neither it nor its arriving again
+// is unanswered (state_has_unanswered_session) until the workouts are
+// discarded.
 void state_refuse_waiting_session(void);
 
 // Each of these does to s_workouts what the workouts_* function it is named
@@ -118,8 +129,10 @@ bool state_take_back_entry(const Entry *entry, uint32_t now);
 void state_finish_workouts(void);
 
 // Does act through the functions above, in the workouts it was made for.
-// ActLeaveApp is not one of the state's, and does nothing.
-void state_do(const TimelineAct *act, uint32_t now);
+// ActNone and ActLeaveApp do nothing. Returns false once the workouts have timed
+// out: it then finishes and keeps them instead, whatever the act, so nothing is
+// entered in them and none are dropped.
+bool state_do(const LogAct *act, uint32_t now);
 
 // Who to offer when asking who has the watch on: the one who has it, or when
 // nobody has said, the lifter named as the last wearer in any session. Nobody

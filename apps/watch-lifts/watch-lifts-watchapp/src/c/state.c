@@ -32,10 +32,17 @@ enum {
   // this key for the first, and the HEART_RATE_TRACE_PARTS - 1 after it. A part
   // is absent until there is a reading in it.
   PersistKeyHeartRateFirstPart = 9,
+  // s_session_arrived_at. Absent for a session an earlier build kept.
+  PersistKeySessionArrivedAt = 17,
 };
+_Static_assert(
+  PersistKeySessionArrivedAt >= PersistKeyHeartRateFirstPart + HEART_RATE_TRACE_PARTS,
+  "a part of the heart rate trace has the key of when the session arrived"
+);
 
 bool s_has_session;
 Session s_session;
+uint32_t s_session_arrived_at;
 Workouts s_workouts;
 HeartRateTrace s_heart_rate_trace;
 bool s_has_waiting_session;
@@ -44,6 +51,9 @@ Session s_waiting_session;
 // The session the lifter refused for the workouts held, by its id.
 static bool s_has_refused_session_id;
 static uint8_t s_refused_session_id[SESSION_ID_SIZE];
+
+// Only meaningful when s_has_waiting_session.
+static uint32_t s_waiting_session_arrived_at;
 
 // Whether a set's start was cancelled and what is persisted still has it.
 static bool s_has_cancel_to_confirm;
@@ -127,6 +137,16 @@ void state_load(void) {
   s_has_session = persist_get_size(PersistKeySession) == SESSION_WIRE_SIZE &&
     persist_read_data(PersistKeySession, bytes, sizeof(bytes)) == SESSION_WIRE_SIZE &&
     session_wire_decode(bytes, sizeof(bytes), &s_session);
+  if (
+    !s_has_session ||
+    persist_read_data(
+      PersistKeySessionArrivedAt,
+      &s_session_arrived_at,
+      sizeof(s_session_arrived_at)
+    ) != sizeof(s_session_arrived_at)
+  ) {
+    s_session_arrived_at = 0;
+  }
   workouts_reset(&s_workouts);
   if (s_has_session && !prv_load_workouts()) {
     workouts_reset(&s_workouts);
@@ -174,21 +194,27 @@ static void prv_reset_workouts(void) {
   }
 }
 
-// Takes session whatever is held, discarding its workouts. session may be
-// s_waiting_session.
-static void prv_replace_session(const Session *session) {
+// Takes session, which arrived at arrived_at, whatever is held, discarding its
+// workouts. session may be s_waiting_session.
+static void prv_replace_session(const Session *session, uint32_t arrived_at) {
   // The workouts go first: a restart between the two finds the session held
   // with workouts not started, never another session's workouts.
   prv_reset_workouts();
   s_session = *session;
+  s_session_arrived_at = arrived_at;
   s_has_session = true;
   s_has_waiting_session = false;
+  prv_persist(
+    PersistKeySessionArrivedAt,
+    (const uint8_t *)&s_session_arrived_at,
+    sizeof(s_session_arrived_at)
+  );
   uint8_t bytes[SESSION_WIRE_SIZE];
   session_wire_encode(&s_session, bytes);
   prv_persist(PersistKeySession, bytes, sizeof(bytes));
 }
 
-SessionArrival state_session_arrived(const Session *session) {
+SessionArrival state_session_arrived(const Session *session, uint32_t now) {
   if (s_has_session && session_has_id(&s_session, session->id)) {
     s_has_waiting_session = false;
     return SessionAlreadyHeld;
@@ -197,21 +223,44 @@ SessionArrival state_session_arrived(const Session *session) {
     !s_has_session || s_workouts.phase == WorkoutsNotStarted ||
     workouts_all_received_by_phone(&s_workouts)
   ) {
-    prv_replace_session(session);
+    prv_replace_session(session, now);
     return SessionTaken;
   }
   if (s_workouts.phase == WorkoutsFinished) {
     return SessionLeftForUnconfirmedWorkouts;
   }
   s_waiting_session = *session;
+  s_waiting_session_arrived_at = now;
   s_has_waiting_session = true;
-  bool is_refused = s_has_refused_session_id && session_has_id(session, s_refused_session_id);
-  return is_refused ? SessionWaits : SessionAsksToReplaceWorkouts;
+  return state_has_unanswered_session() ? SessionAsksToReplaceWorkouts : SessionWaits;
+}
+
+bool state_has_unanswered_session(void) {
+  bool is_refused =
+    s_has_refused_session_id && session_has_id(&s_waiting_session, s_refused_session_id);
+  return s_has_waiting_session && s_workouts.phase == WorkoutsUnderway && !is_refused;
+}
+
+HeldWorkouts state_held_workouts(void) {
+  if (!s_has_session) {
+    return (HeldWorkouts){ .session = NULL };
+  }
+  return (HeldWorkouts){
+    .session = &s_session,
+    .workouts = &s_workouts,
+    .waiting_session = s_has_waiting_session ? &s_waiting_session : NULL,
+    .wearer_offered = state_wearer_to_offer(),
+  };
+}
+
+// The waiting session, in place of the one held.
+static void prv_replace_with_waiting_session(void) {
+  prv_replace_session(&s_waiting_session, s_waiting_session_arrived_at);
 }
 
 void state_take_waiting_session(void) {
   if (s_has_waiting_session && s_workouts.phase == WorkoutsUnderway) {
-    prv_replace_session(&s_waiting_session);
+    prv_replace_with_waiting_session();
   }
 }
 
@@ -407,22 +456,22 @@ void state_finish_workouts(void) {
     prv_persist_progress();
     rest_vibration_cancel();
   } else if (s_has_waiting_session) {
-    prv_replace_session(&s_waiting_session);
+    prv_replace_with_waiting_session();
   } else {
     prv_reset_workouts();
   }
 }
 
-void state_do(const TimelineAct *act, uint32_t now) {
+bool state_do(const LogAct *act, uint32_t now) {
+  if (state_finish_timed_out_workouts(now)) {
+    return false;
+  }
   switch (act->kind) {
     case ActNone:
     case ActLeaveApp:
       break;
     case ActStartWorkouts:
       state_start_workouts(act->wearer, now);
-      if (act->has_exercise) {
-        state_choose_exercise(act->exercise, now);
-      }
       break;
     case ActChangeWearer:
       state_change_wearer(act->wearer, now);
@@ -451,7 +500,17 @@ void state_do(const TimelineAct *act, uint32_t now) {
     case ActFinishWorkouts:
       state_finish_workouts();
       break;
+    case ActRefuseWaitingSession:
+      state_refuse_waiting_session();
+      break;
+    case ActTakeWaitingSession:
+      state_take_waiting_session();
+      break;
+    case ActDiscardFinishedWorkouts:
+      state_discard_finished_workouts();
+      break;
   }
+  return true;
 }
 
 bool state_finish_timed_out_workouts(uint32_t now) {
@@ -475,11 +534,12 @@ void state_discard_finished_workouts(void) {
     return;
   }
   if (s_has_waiting_session) {
-    prv_replace_session(&s_waiting_session);
+    prv_replace_with_waiting_session();
     return;
   }
   // The workouts go first, as when a session is replaced.
   prv_reset_workouts();
   s_has_session = false;
   persist_delete(PersistKeySession);
+  persist_delete(PersistKeySessionArrivedAt);
 }

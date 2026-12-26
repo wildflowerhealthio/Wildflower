@@ -1,6 +1,6 @@
-// Host-side driver for workouts.c, workouts-persisted.c, timeline.c, rest.c,
+// Host-side driver for workouts.c, workouts-persisted.c, rest.c,
 // finished-workout-wire.c and workouts-text.c, built and run by
-// workouts.test.ts, timeline.test.ts, rest.test.ts,
+// workouts.test.ts, rest.test.ts,
 // finished-workout-wire.test.ts and workouts-text.test.ts. One command line is one scenario: a session's wire bytes,
 // which must decode, then '|', then steps separated by ';', run in order on
 // workouts that begin reset, each printing one result, joined by "; ":
@@ -20,6 +20,9 @@
 //   facts <exercise> <lifter> <set>  ->  of a set entered: its took_seconds,
 //                               then its wearer, "not-known", "its-lifter" or
 //                               "the-other"
+//   entered-reps <exercise> <lifter>  ->  the reps of each set entered and a
+//                               dash for each left, "5 5 4 - -", "sat out" with
+//                               none and "not in workout" where not asked
 //   turn                    ->  workouts_turn: "<exercise> <lifter> <set>", or
 //                               "none"
 //   exercise-under-way      ->  workouts_exercise_under_way: the exercise, or
@@ -46,12 +49,6 @@
 //                               the same, of that sit-out
 //   choose <exercise> <now>  ->  workouts_choose_exercise: "chosen" or
 //                               "refused"
-//   timeline                ->  timeline_make: "now <index> | " and each stop,
-//                               joined by ", ": "start", "exercise
-//                               <exercise>", "set <exercise> <lifter> <set>
-//                               <reps> <entered_after_seconds>", "sit-out
-//                               <exercise> <lifter> <entered_after_seconds>",
-//                               "turn <exercise> <lifter> <set>" or "finish"
 //   finish                  ->  workouts_finish, then the phase as phase
 //                               prints it
 //   last-entered-at         ->  workouts_last_entered_at, or "none"
@@ -67,7 +64,6 @@
 //   vibration-at            ->  rest_vibration_at, or "none"
 //   phase                   ->  "not-started", "underway" or "finished"
 //   ended-at                ->  workouts_ended_at
-//   set-count               ->  session_set_count
 //   entered-set-count <lifter>      ->  workouts_entered_set_count
 //   standing <exercise> <lifter>    ->  workouts_lifter_standing:
 //                               "has-sets-left", "entered-every-set",
@@ -114,11 +110,15 @@
 //     reps-of-asked-for <reps> <asked>   workouts_text_format_reps_of_asked_for
 //     duration <seconds>                 workouts_text_format_duration
 //     took <seconds>                     workouts_text_format_took
-//     left <exercise> <lifter>           workouts_text_format_left_at_exercise
-//     sets-of-session                    workouts_text_format_sets_of_session
+//     reps-of <reps> <asked>             workouts_text_format_reps_of
+//     sets-and-reps <exercise>           workouts_text_format_sets_and_reps
+//     meanwhile <lifter> <now>           workouts_text_format_meanwhile, of
+//                                        that lifter while the set under way is
+//                                        the other's
 //     rest <now>                         workouts_text_format_rest, of
 //                                        rest_before_turn's rest
-//     entered-reps <exercise> <lifter>   workouts_text_format_entered_reps
+//     rest-in-short <now>                the same rest, by
+//                                        workouts_text_format_rest_in_short
 //     finished-workout-place <lifter>    workouts_text_finished_workout_place
 // Every buffer of persisted bytes or of text is malloc'd at exactly its size,
 // so the tests' AddressSanitizer build fails on any read or write past it.
@@ -130,7 +130,6 @@
 #include "../src/c/finished-workout-wire.h"
 #include "../src/c/rest.h"
 #include "../src/c/session-wire.h"
-#include "../src/c/timeline.h"
 #include "../src/c/workouts-persisted.h"
 #include "../src/c/workouts-text.h"
 #include "../src/c/workouts.h"
@@ -215,51 +214,6 @@ static void prv_change_reps(EntryKind kind, char *args) {
   uint32_t now = prv_take_number(&args);
   bool changed = workouts_change_reps(&s_session, &s_workouts, &entry, reps, now);
   printf(changed ? "changed" : "refused");
-}
-
-static void prv_print_stop(const Stop *stop) {
-  const Entry *entry = &stop->entry;
-  switch (stop->kind) {
-    case StopStart:
-      printf("start");
-      break;
-    case StopExercise:
-      printf("exercise %u", stop->exercise);
-      break;
-    case StopEntry:
-      if (entry->kind == EntrySitOut) {
-        printf("sit-out %u %u %u", entry->exercise, entry->lifter, entry->entered_after_seconds);
-      } else {
-        printf(
-          "set %u %u %u %u %u",
-          entry->exercise,
-          entry->lifter,
-          entry->set,
-          entry->reps,
-          entry->entered_after_seconds
-        );
-      }
-      break;
-    case StopTurn:
-      printf("turn %u %u %u", stop->turn.exercise, stop->turn.lifter, stop->turn.set);
-      break;
-    case StopFinish:
-      printf("finish");
-      break;
-  }
-}
-
-static void prv_print_timeline(void) {
-  Timeline *timeline = malloc(sizeof(Timeline));
-  timeline_make(&s_session, &s_workouts, timeline);
-  printf("now %u | ", timeline->now);
-  for (uint16_t i = 0; i < timeline->stop_count; i++) {
-    if (i > 0) {
-      printf(", ");
-    }
-    prv_print_stop(&timeline->stops[i]);
-  }
-  free(timeline);
 }
 
 static void prv_print_standing(char *args) {
@@ -364,6 +318,26 @@ static void prv_print_started_set(void) {
 static void prv_start_set(uint8_t lifter, uint32_t now) {
   bool started = workouts_start_set(&s_session, &s_workouts, lifter, now);
   printf(started ? "set-started" : "refused");
+}
+
+static void prv_print_entered_reps(char *args) {
+  uint8_t exercise = (uint8_t)prv_take_number(&args);
+  uint8_t lifter = (uint8_t)prv_take_number(&args);
+  const WorkoutExercise *at_exercise = &s_workouts.workouts[lifter].exercises[exercise];
+  uint8_t sets = s_session.exercises[exercise].planned[lifter].sets;
+  if (sets == 0) {
+    printf("not in workout");
+  } else if (at_exercise->sat_out && at_exercise->entered_set_count == 0) {
+    printf("sat out");
+  }
+  bool has_reps = sets > 0 && !(at_exercise->sat_out && at_exercise->entered_set_count == 0);
+  for (uint8_t set = 0; has_reps && set < sets; set++) {
+    if (set < at_exercise->entered_set_count) {
+      printf("%s%u", set == 0 ? "" : " ", at_exercise->entered_sets[set].reps);
+    } else {
+      printf("%s-", set == 0 ? "" : " ");
+    }
+  }
 }
 
 static void prv_print_facts(char *args) {
@@ -503,36 +477,41 @@ static void prv_text(char *words) {
     char *text = malloc(WORKOUTS_TEXT_TOOK_SIZE);
     workouts_text_format_took(text, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
-  } else if (prv_is_command(words, "left", &args)) {
-    uint8_t exercise = (uint8_t)prv_take_number(&args);
-    char *text = malloc(WORKOUTS_TEXT_LEFT_AT_EXERCISE_SIZE);
-    workouts_text_format_left_at_exercise(
+  } else if (prv_is_command(words, "reps-of", &args)) {
+    uint8_t reps = (uint8_t)prv_take_number(&args);
+    char *text = malloc(WORKOUTS_TEXT_REPS_OF_SIZE);
+    workouts_text_format_reps_of(text, reps, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "sets-and-reps", &args)) {
+    char *text = malloc(WORKOUTS_TEXT_SETS_AND_REPS_SIZE);
+    workouts_text_format_sets_and_reps(text, &s_session, (uint8_t)prv_take_number(&args));
+    prv_print_and_free(text);
+  } else if (prv_is_command(words, "meanwhile", &args)) {
+    uint8_t lifter = (uint8_t)prv_take_number(&args);
+    StartedSet started_set;
+    if (!workouts_started_set(&s_session, &s_workouts, &started_set)) {
+      fprintf(stderr, "no set under way\n");
+      exit(1);
+    }
+    char *text = malloc(WORKOUTS_TEXT_MEANWHILE_SIZE);
+    workouts_text_format_meanwhile(
       text,
       &s_session,
       &s_workouts,
-      exercise,
-      (uint8_t)prv_take_number(&args)
+      &started_set.turn,
+      lifter,
+      prv_take_number(&args)
     );
-    prv_print_and_free(text);
-  } else if (prv_is_command(words, "sets-of-session", &args)) {
-    char *text = malloc(WORKOUTS_TEXT_SETS_OF_SESSION_SIZE);
-    workouts_text_format_sets_of_session(text, &s_session, &s_workouts);
     prv_print_and_free(text);
   } else if (prv_is_command(words, "rest", &args)) {
     Rest rest = prv_take_rest();
     char *text = malloc(WORKOUTS_TEXT_REST_SIZE);
     workouts_text_format_rest(text, &rest, prv_take_number(&args));
     prv_print_and_free(text);
-  } else if (prv_is_command(words, "entered-reps", &args)) {
-    uint8_t exercise = (uint8_t)prv_take_number(&args);
-    char *text = malloc(WORKOUTS_TEXT_ENTERED_REPS_SIZE);
-    workouts_text_format_entered_reps(
-      text,
-      &s_session,
-      &s_workouts,
-      exercise,
-      (uint8_t)prv_take_number(&args)
-    );
+  } else if (prv_is_command(words, "rest-in-short", &args)) {
+    Rest rest = prv_take_rest();
+    char *text = malloc(WORKOUTS_TEXT_REST_SIZE);
+    workouts_text_format_rest_in_short(text, &rest, prv_take_number(&args));
     prv_print_and_free(text);
   } else if (prv_is_command(words, "finished-workout-place", &args)) {
     uint8_t lifter = (uint8_t)prv_take_number(&args);
@@ -584,6 +563,8 @@ static void prv_step(char *step) {
     prv_print_started_set();
   } else if (prv_is_command(step, "facts", &args)) {
     prv_print_facts(args);
+  } else if (prv_is_command(step, "entered-reps", &args)) {
+    prv_print_entered_reps(args);
   } else if (prv_is_command(step, "turn", &args)) {
     bool has_turn = workouts_turn(&s_session, &s_workouts, &turn);
     prv_print_turn(has_turn, turn);
@@ -618,8 +599,6 @@ static void prv_step(char *step) {
     uint32_t now = prv_take_number(&args);
     bool chosen = workouts_choose_exercise(&s_session, &s_workouts, exercise, now);
     printf(chosen ? "chosen" : "refused");
-  } else if (prv_is_command(step, "timeline", &args)) {
-    prv_print_timeline();
   } else if (prv_is_command(step, "finish", &args)) {
     workouts_finish(&s_workouts);
     prv_print_phase();
@@ -650,8 +629,6 @@ static void prv_step(char *step) {
     prv_print_phase();
   } else if (prv_is_command(step, "ended-at", &args)) {
     printf("%lu", (unsigned long)workouts_ended_at(&s_workouts));
-  } else if (prv_is_command(step, "set-count", &args)) {
-    printf("%u", session_set_count(&s_session));
   } else if (prv_is_command(step, "entered-set-count", &args)) {
     printf("%u", workouts_entered_set_count(&s_workouts, (uint8_t)prv_take_number(&args)));
   } else if (prv_is_command(step, "standing", &args)) {

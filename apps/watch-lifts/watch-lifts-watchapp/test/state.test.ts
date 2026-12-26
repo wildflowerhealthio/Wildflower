@@ -29,8 +29,10 @@ beforeAll(() => {
       join(packageDir, 'src/c/state.c'),
       join(packageDir, 'src/c/rest-vibration.c'),
       join(packageDir, 'src/c/rest.c'),
-      join(packageDir, 'src/c/timeline.c'),
-      join(packageDir, 'src/c/timeline-view.c'),
+      join(packageDir, 'src/c/workout-log.c'),
+      join(packageDir, 'src/c/log-view.c'),
+      join(packageDir, 'src/c/log-layout.c'),
+      join(packageDir, 'src/c/windows/appear-guard.c'),
       join(packageDir, 'src/c/heart-rate-trace.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
@@ -65,6 +67,10 @@ const PERSIST_KEY_REFUSED_SESSION_ID = 7
 const PERSIST_KEY_LAST_WEARER_NAME = 8
 /** state.c's key for the first part of the heart rate trace. */
 const PERSIST_KEY_HEART_RATE = 9
+/** state.c's key for when the session arrived. */
+const PERSIST_KEY_SESSION_ARRIVED_AT = 17
+/** What taking a session writes. */
+const SESSION_KEYS = `${PERSIST_KEY_SESSION_ARRIVED_AT} ${PERSIST_KEY_SESSION}`
 /** The key an earlier build kept its table of weights under, as 40 bytes. */
 const PERSIST_KEY_OF_EARLIER_WEIGHTS = 1
 const EARLIER_WEIGHTS_BYTES = 40
@@ -172,7 +178,7 @@ describe('state_load', () => {
       'taken',
       held(SESSION),
       earlierWeights,
-      `${PERSIST_KEY_OF_EARLIER_WEIGHTS} ${PERSIST_KEY_SESSION}`,
+      `${PERSIST_KEY_OF_EARLIER_WEIGHTS} ${SESSION_KEYS}`,
     ])
   })
 })
@@ -192,7 +198,7 @@ describe('state_session_arrived', () => {
     )
   })
 
-  it('should persist the session as its wire bytes, under key 2 alone', () => {
+  it('should persist the session as its wire bytes, and beside it when it arrived', () => {
     expect(
       runScenario([
         'load',
@@ -200,7 +206,43 @@ describe('state_session_arrived', () => {
         'keys',
         `persisted ${PERSIST_KEY_SESSION}`,
       ])
-    ).toEqual(['none', 'taken', String(PERSIST_KEY_SESSION), wireText(SESSION)])
+    ).toEqual(['none', 'taken', SESSION_KEYS, wireText(SESSION)])
+  })
+
+  it('should know when the session held arrived, across a restart too, the waiting one keeping its own', () => {
+    const results = runScenario([
+      `arrive-at ${STARTED_AT - 600} ${wireText(SESSION)}`,
+      `arrive-at ${STARTED_AT - 60} ${wireText(SESSION)}`,
+      'arrived-at',
+      'restart',
+      'arrived-at',
+      ...startAndEnter(1),
+      `arrive-at ${STARTED_AT + 90} ${wireText(OTHER_SESSION)}`,
+      'arrived-at',
+      'take-waiting',
+      'arrived-at',
+      'restart',
+      'arrived-at',
+    ])
+
+    const [before, after] = [String(STARTED_AT - 600), String(STARTED_AT + 90)]
+    expect(results.filter((result) => /^\d+$/.test(result))).toEqual([
+      before,
+      before,
+      before,
+      after,
+      after,
+    ])
+  })
+
+  it('should not know when a session an earlier build kept arrived', () => {
+    expect(
+      runScenario([
+        `persist-bytes ${PERSIST_KEY_SESSION} ${wireText(SESSION)}`,
+        'restart',
+        'arrived-at',
+      ])
+    ).toEqual(['persisted', held(SESSION), '0'])
   })
 
   // The phone sends its session at every start of the watchapp.
@@ -275,7 +317,7 @@ describe('the workouts', () => {
 
     expect(results).toEqual([
       'taken',
-      String(PERSIST_KEY_SESSION),
+      SESSION_KEYS,
       expect.stringMatching(/^not-started 0 /),
       'started',
       `${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} ${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${PERSIST_KEY_WORKOUTS_PROGRESS} ${PERSIST_KEY_LAST_WEARER_NAME}`,
@@ -679,13 +721,44 @@ describe('the workouts', () => {
 
     expect(results.slice(7)).toEqual([
       'taken',
-      `-${PERSIST_KEY_REST_WAKEUP} -${PERSIST_KEY_WORKOUTS_PROGRESS} -${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} -${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${PERSIST_KEY_SESSION}`,
+      `-${PERSIST_KEY_REST_WAKEUP} -${PERSIST_KEY_WORKOUTS_PROGRESS} -${PERSIST_KEY_WORKOUT_OF_FIRST_LIFTER} -${PERSIST_KEY_WORKOUT_OF_SECOND_LIFTER} ${SESSION_KEYS}`,
       expect.stringMatching(/^not-started 0 /),
       'none',
       'none',
-      `${PERSIST_KEY_SESSION} ${PERSIST_KEY_LAST_WEARER_NAME}`,
+      `${SESSION_KEYS} ${PERSIST_KEY_LAST_WEARER_NAME}`,
       held(OTHER_SESSION),
       expect.stringMatching(/^not-started 0 /),
+    ])
+  })
+
+  it('should have a waiting session unanswered until the lifter refuses it, and any other after it', () => {
+    const results = runScenario([
+      `arrive ${wireText(SESSION)}`,
+      'unanswered',
+      ...startAndEnter(1),
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'unanswered',
+      'refuse',
+      'unanswered',
+      `arrive ${wireText(OTHER_SESSION)}`,
+      'unanswered',
+      `arrive ${wireText(THIRD_SESSION)}`,
+      'unanswered',
+      `arrive ${wireText(SESSION)}`,
+      'unanswered',
+      `arrive ${wireText(THIRD_SESSION)}`,
+      'finish',
+      'unanswered',
+    ])
+
+    expect(results.filter((result) => /^(yes|no)$/.test(result))).toEqual([
+      'no',
+      'yes',
+      'no',
+      'no',
+      'yes',
+      'no',
+      'no',
     ])
   })
 
@@ -740,7 +813,7 @@ describe('the workouts', () => {
       'refused',
       'asks',
       'taken',
-      `${PERSIST_KEY_SESSION} ${PERSIST_KEY_LAST_WEARER_NAME}`,
+      `${SESSION_KEYS} ${PERSIST_KEY_LAST_WEARER_NAME}`,
       'started',
       'entered',
       'asks',
@@ -891,7 +964,7 @@ describe('the workouts', () => {
       'finished',
       held(OTHER_SESSION),
       expect.stringMatching(/^not-started 0 /),
-      `${PERSIST_KEY_SESSION} ${PERSIST_KEY_LAST_WEARER_NAME}`,
+      `${SESSION_KEYS} ${PERSIST_KEY_LAST_WEARER_NAME}`,
     ])
   })
 
@@ -912,7 +985,7 @@ describe('the workouts', () => {
     expect(results.slice(3)).toEqual([
       'finished',
       expect.stringMatching(/^not-started 0 /),
-      `${PERSIST_KEY_SESSION} ${PERSIST_KEY_LAST_WEARER_NAME}`,
+      `${SESSION_KEYS} ${PERSIST_KEY_LAST_WEARER_NAME}`,
       held(SESSION),
       expect.stringMatching(/^not-started 0 /),
       'started',

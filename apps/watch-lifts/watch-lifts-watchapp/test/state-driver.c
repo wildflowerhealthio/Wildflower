@@ -1,8 +1,10 @@
-// Host-side driver for state.c and rest-vibration.c, built and run by
-// state.test.ts against the pebble.h stand-in in pebble-stand-in/. Persist
-// storage, the wakeup and the timer live in memory for the process, so one
-// command line is one scenario: steps separated by ';',
-// run in order, each printing one result, joined by "; ":
+// Host-side driver for state.c, rest-vibration.c, and the log with its guard
+// (workout-log.c, log-view.c, log-layout.c and windows/appear-guard.c), built
+// against the pebble.h stand-in in pebble-stand-in/ and run by state.test.ts,
+// workout-log.test.ts, log-view.test.ts and log-layout.test.ts. Persist storage,
+// the wakeup and the timers live in memory for the process, so one command line
+// is one scenario: steps separated by ';', run in order, each printing one
+// result, joined by "; ":
 //   load               ->  state_load, then what the watch holds: "none", or
 //                          "held" and s_session as its wire bytes
 //   restart            ->  s_has_session, s_session, s_workouts and the
@@ -21,7 +23,8 @@
 //                          "refusing"
 //   arrive <bytes>     ->  state_session_arrived with the session the wire
 //                          bytes decode to: "taken", "already-held", "asks",
-//                          "waits" or "left"
+//                          "waits" or "left". It is SESSION_ARRIVES_AT
+//   arrive-at <now> <bytes>  ->  the same, at now
 //   waiting            ->  the waiting session: "none", or "waiting" and its
 //                          wire bytes
 //   refuse             ->  state_refuse_waiting_session: "refused"
@@ -51,18 +54,34 @@
 //   wearer-to-offer    ->  state_wearer_to_offer: a lifter, or "nobody"
 //   started-set        ->  workouts_started_set: "<exercise> <lifter> <set>
 //                          <started_at>", or "none"
-//   open               ->  the timeline and the view made, as the window that
-//                          shows them does when it is pushed: "opened"
-//   press <button> <now>  ->  timeline_view_press of select, up, down, back,
-//                          hold-up or hold-down, what it does done by state_do,
-//                          and the timeline and the view made again after that:
-//                          "stay", "leave" or "done"
+//   open               ->  log_view_open, as the window does when it is pushed,
+//                          after every act and for a session taken: "opened"
+//   refresh            ->  log_view_refresh, as the window does for what changes
+//                          without a press: "refreshed"
+//   press <button> <now>  ->  log_view_press of select, up, down, back, hold-up
+//                          or hold-down, what it does done by state_do, and the
+//                          view opened again after that: "stay", "leave",
+//                          "done", or "timed-out" where that finished the
+//                          workouts instead
 //   pass <ms>          ->  that long without a press; the second for which the
-//                          view ignores Select runs down, as the window's
-//                          timer does: "passed"
-//   view               ->  the stop on the card, as the timeline step of
-//                          workouts-driver.c prints one, " | " what is asked
-//                          with the answer so far, " | " what Select does
+//                          view ignores Select runs down, on the window's own
+//                          guard: "passed"
+//   ignoring           ->  whether a Select now would be ignored: "yes" or "no"
+//   view               ->  the end of the log, " | " the stop the cursor is at,
+//                          " | " what is changed there with the answer so far,
+//                          " | " what Select does
+//   log                ->  the lines, " | " the end, with "who-goes-first" after
+//                          it when that is asked, " | " the choices, each list
+//                          joined by ", "
+//   layout             ->  log_layout_make: "<offset> <highlight_top>
+//                          <highlight_height> <select_middle> <pinned exercise
+//                          or none> |" and each item's height
+//   mark-layout        ->  the layout now is the one the way step goes from:
+//                          "marked"
+//   way <ms>           ->  log_layout_on_the_way from the layout marked to the
+//                          one now, as layout prints one
+//   unanswered         ->  state_has_unanswered_session: "yes" or "no"
+//   arrived-at         ->  s_session_arrived_at
 //   enter <reps> <now>      ->  state_enter_set: "entered" or "refused"
 //   sit-out <lifter> <now>  ->  state_sit_out: "sat-out" or "refused"
 //   take-back <now>    ->  state_take_back_entry of workouts_last_entry:
@@ -70,6 +89,8 @@
 //   take-back-set <exercise> <lifter> <set> <entered_after_seconds> <now>  ->
 //                          state_take_back_entry of that set: "taken-back"
 //                          or "refused"
+//   take-back-sit-out <exercise> <lifter> <entered_after_seconds> <now>  ->
+//                          the same, of that sit-out
 //   change-reps <exercise> <lifter> <set> <entered_after_seconds> <reps> <now>  ->
 //                          state_change_reps: "changed" or "refused"
 //   choose <exercise> <now>  ->  state_choose_exercise: "chosen" or "refused"
@@ -94,12 +115,13 @@
 
 #include "driver-bytes.h"
 #include "driver-progress-versions.h"
+#include "../src/c/log-layout.h"
+#include "../src/c/log-view.h"
 #include "../src/c/rest-vibration.h"
 #include "../src/c/rest.h"
 #include "../src/c/session-wire.h"
 #include "../src/c/state.h"
-#include "../src/c/timeline-view.h"
-#include "../src/c/timeline.h"
+#include "../src/c/windows/appear-guard.h"
 #include "../src/c/workouts-persisted.h"
 
 #define MAX_PERSISTED 32
@@ -117,7 +139,7 @@ static PersistedValue s_persisted[MAX_PERSISTED];
 static int s_persisted_count;
 
 // What the changed step prints: each key written or deleted since the last.
-#define MAX_CHANGES 512
+#define MAX_CHANGES 1024
 typedef struct {
   uint32_t key;
   bool deleted;
@@ -225,34 +247,42 @@ AppLaunchReason launch_reason(void) {
   return s_launch_reason;
 }
 
-// The timer stand-in: one at a time, never run by a clock; the fire-timer
-// step calls it.
+// The timer stand-in, never run by a clock. The app registers two here, each
+// one at a time: the rest vibration's, with no context, which the fire-timer
+// step calls, and the guard's (windows/appear-guard.c), which the pass step does.
 struct AppTimer {
+  bool is_running;
   uint32_t timeout_ms;
   AppTimerCallback callback;
   void *callback_data;
 };
 
-static AppTimer s_timer;
-static bool s_has_timer;
+static AppTimer s_rest_timer;
+static AppTimer s_guard_timer;
 
 AppTimer *app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void *callback_data) {
-  if (s_has_timer) {
+  AppTimer *timer = callback_data == NULL ? &s_rest_timer : &s_guard_timer;
+  if (timer->is_running) {
     fprintf(stderr, "a second timer registered before the first was cancelled\n");
     exit(1);
   }
-  s_timer = (AppTimer){
+  *timer = (AppTimer){
+    .is_running = true,
     .timeout_ms = timeout_ms,
     .callback = callback,
     .callback_data = callback_data,
   };
-  s_has_timer = true;
-  return &s_timer;
+  return timer;
 }
 
 void app_timer_cancel(AppTimer *timer_handle) {
-  (void)timer_handle;
-  s_has_timer = false;
+  timer_handle->is_running = false;
+}
+
+// Calls timer's callback: Pebble forgets a timer as it does.
+static void prv_run_timer(AppTimer *timer) {
+  timer->is_running = false;
+  timer->callback(timer->callback_data);
 }
 
 static int s_vibration_count;
@@ -275,25 +305,23 @@ static void prv_launch(char *args) {
 }
 
 static void prv_fire_timer(void) {
-  if (!s_has_timer) {
+  if (!s_rest_timer.is_running) {
     fprintf(stderr, "no timer to fire\n");
     exit(1);
   }
-  // Pebble forgets a timer as it calls it.
-  s_has_timer = false;
   int vibration_count_before = s_vibration_count;
-  s_timer.callback(s_timer.callback_data);
+  prv_run_timer(&s_rest_timer);
   prv_print_whether_vibrated(vibration_count_before);
 }
 
 static void prv_print_rest_vibration(void) {
-  if (s_has_timer) {
-    printf("timer %lu", (unsigned long)s_timer.timeout_ms);
+  if (s_rest_timer.is_running) {
+    printf("timer %lu", (unsigned long)s_rest_timer.timeout_ms);
   }
   if (s_has_wakeup) {
-    printf("%swakeup %lu", s_has_timer ? " " : "", (unsigned long)s_wakeup_at);
+    printf("%swakeup %lu", s_rest_timer.is_running ? " " : "", (unsigned long)s_wakeup_at);
   }
-  if (!s_has_timer && !s_has_wakeup) {
+  if (!s_rest_timer.is_running && !s_has_wakeup) {
     printf("none");
   }
 }
@@ -321,10 +349,13 @@ static Session prv_take_session(char *args) {
   return session;
 }
 
-static void prv_arrive(char *args) {
+// When a session arrives whose step doesn't say.
+#define SESSION_ARRIVES_AT 1799999000u
+
+static void prv_arrive(char *args, uint32_t now) {
   static const char *const arrivals[] = { "taken", "already-held", "asks", "waits", "left" };
   Session session = prv_take_session(args);
-  printf("%s", arrivals[state_session_arrived(&session)]);
+  printf("%s", arrivals[state_session_arrived(&session, now)]);
 }
 
 static void prv_print_workouts(void) {
@@ -391,6 +422,14 @@ static void prv_take_back_set(char *args) {
   printf(state_take_back_entry(&entry, prv_take_number(&args)) ? "taken-back" : "refused");
 }
 
+static void prv_take_back_sit_out(char *args) {
+  Entry entry = { .kind = EntrySitOut };
+  entry.exercise = (uint8_t)prv_take_number(&args);
+  entry.lifter = (uint8_t)prv_take_number(&args);
+  entry.entered_after_seconds = (uint16_t)prv_take_number(&args);
+  printf(state_take_back_entry(&entry, prv_take_number(&args)) ? "taken-back" : "refused");
+}
+
 static void prv_print_turn(void) {
   Turn turn;
   if (workouts_turn(&s_session, &s_workouts, &turn)) {
@@ -422,20 +461,24 @@ static void prv_take_back_last_entry(uint32_t now) {
   printf(taken_back ? "taken-back" : "refused");
 }
 
-static Timeline s_timeline;
-static TimelineView s_view;
-// How long the view goes on ignoring Select, meaningful only while it does.
-static int s_ignore_select_ms_left;
+static LogView s_view;
+static AppearGuard s_select_guard;
 
 static void prv_guard_select(void) {
   if (s_view.starts_ignoring_select) {
-    s_ignore_select_ms_left = 1000;
+    appear_guard_start(&s_select_guard);
   }
 }
 
 static void prv_open(void) {
-  timeline_make(&s_session, &s_workouts, &s_timeline);
-  s_view = timeline_view_make(&s_session, &s_workouts, &s_timeline);
+  HeldWorkouts held = state_held_workouts();
+  log_view_open(&held, &s_view);
+  prv_guard_select();
+}
+
+static void prv_refresh(void) {
+  HeldWorkouts held = state_held_workouts();
+  log_view_refresh(&held, &s_view);
   prv_guard_select();
 }
 
@@ -443,52 +486,87 @@ static void prv_press(char *args) {
   static const char *const presses[] = { "select", "up", "down", "back", "hold-up", "hold-down" };
   char *now_text = strchr(args, ' ');
   *now_text++ = '\0';
-  state_confirm_set_start_cancelled((uint32_t)strtoul(now_text, NULL, 10));
+  uint32_t now = (uint32_t)strtoul(now_text, NULL, 10);
+  state_confirm_set_start_cancelled(now);
   int press = 0;
   while (strcmp(presses[press], args) != 0) {
     press++;
   }
-  TimelineAct act = timeline_view_press(
-    &s_session,
-    &s_workouts,
-    &s_timeline,
-    state_wearer_to_offer(),
-    (TimelinePress)press,
-    &s_view
-  );
-  prv_guard_select();
-  if (act.kind == ActNone || act.kind == ActLeaveApp) {
-    printf(act.kind == ActNone ? "stay" : "leave");
-    return;
+  if (!appear_guard_ignores_press(&s_select_guard)) {
+    s_view.ignores_select = false;
   }
-  state_do(&act, (uint32_t)strtoul(now_text, NULL, 10));
-  prv_open();
-  printf("done");
+  HeldWorkouts held = state_held_workouts();
+  LogAct act = log_view_press(&held, (LogPress)press, &s_view);
+  prv_guard_select();
+  if (act.kind == ActLeaveApp) {
+    printf("leave");
+  } else if (!state_do(&act, now)) {
+    prv_open();
+    printf("timed-out");
+  } else if (act.kind == ActNone) {
+    printf("stay");
+  } else {
+    prv_open();
+    printf("done");
+  }
 }
 
-static void prv_print_stop(const Stop *stop) {
-  const Entry *entry = &stop->entry;
-  switch (stop->kind) {
-    case StopStart:
-      printf("start");
+static void prv_pass(uint32_t passed_ms) {
+  if (!s_guard_timer.is_running) {
+    return;
+  }
+  if (passed_ms >= s_guard_timer.timeout_ms) {
+    prv_run_timer(&s_guard_timer);
+  } else {
+    s_guard_timer.timeout_ms -= passed_ms;
+  }
+}
+
+static void prv_print_line(const LogLine *line) {
+  const Entry *entry = &line->entry;
+  switch (line->kind) {
+    case LinePlan:
+      printf("plan");
       break;
-    case StopExercise:
-      printf("exercise %u", stop->exercise);
+    case LineWearer:
+      printf("wearer");
       break;
-    case StopEntry:
+    case LineExercise:
+      printf("exercise %u", line->exercise);
+      break;
+    case LineEntry:
       if (entry->kind == EntrySitOut) {
         printf("sit-out %u %u", entry->exercise, entry->lifter);
       } else {
         printf("set %u %u %u %u", entry->exercise, entry->lifter, entry->set, entry->reps);
       }
       break;
-    case StopTurn:
-      printf("turn %u %u %u", stop->turn.exercise, stop->turn.lifter, stop->turn.set);
-      break;
-    case StopFinish:
-      printf("finish");
+    case LineFinished:
+      printf("finished");
       break;
   }
+}
+
+static void prv_print_choice(const LogChoice *choice) {
+  static const char *const kinds[] = {
+    "start",    "wearer",       "exercise",      "set-of",  "finish-early",  "finish",
+    "new-plan", "keep-lifting", "take-new-plan", "discard", "keep-workouts", "discard-for-good",
+  };
+  printf("%s", kinds[choice->kind]);
+  if (choice->kind == ChoiceWearer || choice->kind == ChoiceSet) {
+    printf(" %u", choice->lifter);
+  } else if (choice->kind == ChoiceExercise) {
+    printf(" %u", choice->exercise);
+  }
+}
+
+static void prv_print_end(void) {
+  static const char *const ends[] = {
+    "waits-for-plan",  "shows-plan", "asks-wearer",    "asks-exercise",         "offers-set",
+    "set-under-way",   "all-done",   "asks-to-finish", "asks-to-take-new-plan", "sending",
+    "asks-to-discard", "on-phone",
+  };
+  printf("%s", ends[s_view.log.end]);
 }
 
 static void prv_print_wearer(WearerAnswer wearer) {
@@ -499,31 +577,96 @@ static void prv_print_wearer(WearerAnswer wearer) {
   }
 }
 
-static void prv_print_view(void) {
-  static const char *const questions[] = {
-    "nothing", "reps-of-started-set", "reps-of-entered-set", "take-back-sit-out", "wearer",
-    "finish",
-  };
-  static const char *const selects[] = {
-    "nothing",          "starts-workouts", "changes-wearer", "starts-set",
-    "chooses-exercise", "changes-entry",   "finishes",
-  };
-  prv_print_stop(&s_timeline.stops[s_view.cursor]);
-  printf(" | %s", questions[s_view.question]);
-  if (s_view.question == QuestionWearer) {
-    printf(" ");
-    prv_print_wearer(s_view.wearer);
-  } else if (
-    s_view.question == QuestionRepsOfStartedSet || s_view.question == QuestionRepsOfEnteredSet
-  ) {
+static void prv_print_changed(void) {
+  if (s_view.log.end == EndHasSetUnderWay || s_view.edit == EditReps) {
     if (s_view.answers_other_than_reps) {
-      printf(" other");
+      printf("reps other");
     } else {
-      printf(" %u", s_view.reps);
+      printf("reps %u", s_view.reps);
     }
+  } else if (s_view.edit == EditWearer) {
+    printf("wearer ");
+    prv_print_wearer(s_view.wearer);
+  } else {
+    printf(s_view.edit == EditSitOut ? "take-back" : "nothing");
   }
-  TimelineSelect select = timeline_view_select(&s_session, &s_workouts, &s_timeline, &s_view);
-  printf(" | %s", selects[select]);
+}
+
+static void prv_print_view(void) {
+  static const char *const selects[] = { "nothing", "starts", "answers", "changes" };
+  LogStop stop = log_view_stop(&s_view);
+  prv_print_end();
+  printf(" | ");
+  switch (stop.kind) {
+    case StopLine:
+      prv_print_line(&s_view.log.lines[stop.index]);
+      break;
+    case StopEnd:
+      printf("end");
+      break;
+    case StopChoice:
+      prv_print_choice(&s_view.log.choices[stop.index]);
+      break;
+  }
+  if (stop.plan_exercise > 0) {
+    printf(" from %u", stop.plan_exercise);
+  }
+  printf(" | ");
+  prv_print_changed();
+  printf(" | %s", selects[log_view_select(&s_view)]);
+}
+
+static void prv_print_log(void) {
+  for (uint16_t line = 0; line < s_view.log.line_count; line++) {
+    printf(line == 0 ? "" : ", ");
+    prv_print_line(&s_view.log.lines[line]);
+  }
+  printf(" | ");
+  prv_print_end();
+  printf(s_view.log.asks_who_goes_first ? " who-goes-first | " : " | ");
+  for (uint8_t choice = 0; choice < s_view.log.choice_count; choice++) {
+    printf(choice == 0 ? "" : ", ");
+    prv_print_choice(&s_view.log.choices[choice]);
+  }
+}
+
+static LogLayout s_marked_layout;
+
+static LogLayout *prv_make_layout(void) {
+  LogLayout *layout = malloc(sizeof(LogLayout));
+  log_layout_make(&s_session, &s_view, layout);
+  return layout;
+}
+
+static void prv_print_and_free_layout(LogLayout *layout) {
+  printf(
+    "%d %d %d %d ",
+    layout->offset,
+    layout->highlight_top,
+    layout->highlight_height,
+    log_layout_select_middle(&s_view, layout)
+  );
+  uint8_t exercise;
+  if (log_layout_pinned_exercise(&s_view, layout, &exercise)) {
+    printf("%u |", exercise);
+  } else {
+    printf("none |");
+  }
+  for (uint16_t item = 0; item < layout->item_count; item++) {
+    printf(" %d", layout->heights[item]);
+  }
+  free(layout);
+}
+
+static void prv_print_way(uint32_t elapsed_ms) {
+  LogLayout *to = prv_make_layout();
+  if (s_marked_layout.item_count != to->item_count) {
+    log_layout_below(to, &s_marked_layout);
+  }
+  LogLayout *shown = malloc(sizeof(LogLayout));
+  log_layout_on_the_way(&s_marked_layout, to, elapsed_ms, shown);
+  free(to);
+  prv_print_and_free_layout(shown);
 }
 
 static void prv_persisted(const char *args) {
@@ -556,13 +699,23 @@ static void prv_step(char *step) {
     memset(&s_workouts, 0x55, sizeof(s_workouts));
     memset(&s_heart_rate_trace, 0x55, sizeof(s_heart_rate_trace));
     memset(&s_waiting_session, 0x55, sizeof(s_waiting_session));
+    s_session_arrived_at = 0x55555555;
     s_has_waiting_session = true;
     s_has_session = true;
-    s_has_timer = false;
+    s_rest_timer.is_running = false;
+    s_guard_timer.is_running = false;
     state_load();
     prv_print_session();
   } else if (strncmp(step, "arrive ", 7) == 0) {
-    prv_arrive(step + 7);
+    prv_arrive(step + 7, SESSION_ARRIVES_AT);
+  } else if (strncmp(step, "arrive-at ", 10) == 0) {
+    char *args = step + 10;
+    uint32_t now = prv_take_number(&args);
+    prv_arrive(args, now);
+  } else if (strcmp(step, "arrived-at") == 0) {
+    printf("%lu", (unsigned long)s_session_arrived_at);
+  } else if (strcmp(step, "unanswered") == 0) {
+    printf(state_has_unanswered_session() ? "yes" : "no");
   } else if (strcmp(step, "session") == 0) {
     prv_print_session();
   } else if (strcmp(step, "keys") == 0) {
@@ -624,16 +777,28 @@ static void prv_step(char *step) {
   } else if (strcmp(step, "wearer-to-offer") == 0) {
     prv_print_wearer(state_wearer_to_offer());
   } else if (strncmp(step, "pass ", 5) == 0) {
-    s_ignore_select_ms_left -= atoi(step + 5);
-    if (s_ignore_select_ms_left <= 0) {
-      s_view.ignores_select = false;
-    }
+    prv_pass((uint32_t)strtoul(step + 5, NULL, 10));
     printf("passed");
   } else if (strcmp(step, "started-set") == 0) {
     prv_print_started_set();
   } else if (strcmp(step, "open") == 0) {
     prv_open();
     printf("opened");
+  } else if (strcmp(step, "ignoring") == 0) {
+    bool ignores = s_view.ignores_select && appear_guard_ignores_press(&s_select_guard);
+    printf(ignores ? "yes" : "no");
+  } else if (strcmp(step, "refresh") == 0) {
+    prv_refresh();
+    printf("refreshed");
+  } else if (strcmp(step, "log") == 0) {
+    prv_print_log();
+  } else if (strcmp(step, "layout") == 0) {
+    prv_print_and_free_layout(prv_make_layout());
+  } else if (strcmp(step, "mark-layout") == 0) {
+    log_layout_make(&s_session, &s_view, &s_marked_layout);
+    printf("marked");
+  } else if (strncmp(step, "way ", 4) == 0) {
+    prv_print_way((uint32_t)strtoul(step + 4, NULL, 10));
   } else if (strncmp(step, "press ", 6) == 0) {
     prv_press(step + 6);
   } else if (strcmp(step, "view") == 0) {
@@ -644,6 +809,8 @@ static void prv_step(char *step) {
     prv_sit_out(step + 8);
   } else if (strncmp(step, "take-back ", 10) == 0) {
     prv_take_back_last_entry((uint32_t)strtoul(step + 10, NULL, 10));
+  } else if (strncmp(step, "take-back-sit-out ", 18) == 0) {
+    prv_take_back_sit_out(step + 18);
   } else if (strncmp(step, "take-back-set ", 14) == 0) {
     prv_take_back_set(step + 14);
   } else if (strncmp(step, "change-reps ", 12) == 0) {

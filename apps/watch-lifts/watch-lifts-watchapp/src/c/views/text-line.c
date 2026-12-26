@@ -1,6 +1,10 @@
 #include <pebble.h>
 
 #include "text-line.h"
+#include "../ui-constants.h"
+
+// The least there is between two texts on one line.
+#define GAP_BETWEEN_PAIR 4
 
 typedef struct {
   const char *font_key;
@@ -73,6 +77,55 @@ void text_line_draw_first_fitting(
   line.origin.y +=
     text_line_cap_height(settings[0].font_key) - text_line_cap_height(setting->font_key);
   text_line_draw(ctx, setting->text, setting->font_key, line, alignment, color);
+}
+
+void text_line_draw_first_fitting_pair(
+  GContext *ctx,
+  const SetPair pairs[],
+  size_t pair_count,
+  GRect line,
+  GColor left_color,
+  GColor right_color
+) {
+  const SetPair *pair = pairs;
+  int right_width = text_line_width(pair->right.text, pair->right.font_key);
+  while (pair < &pairs[pair_count - 1] &&
+         text_line_width(pair->left.text, pair->left.font_key) + GAP_BETWEEN_PAIR + right_width >
+           line.size.w) {
+    pair++;
+    right_width = text_line_width(pair->right.text, pair->right.font_key);
+  }
+  int baseline = line.origin.y + text_line_cap_height(pairs[0].left.font_key);
+  GRect right_line = line;
+  right_line.origin.y = baseline - text_line_cap_height(pair->right.font_key);
+  text_line_draw(
+    ctx,
+    pair->right.text,
+    pair->right.font_key,
+    right_line,
+    GTextAlignmentRight,
+    right_color
+  );
+  GRect left_line = line;
+  left_line.origin.y = baseline - text_line_cap_height(pair->left.font_key);
+  left_line.size.w -= right_width + GAP_BETWEEN_PAIR;
+  text_line_draw(
+    ctx,
+    pair->left.text,
+    pair->left.font_key,
+    left_line,
+    GTextAlignmentLeft,
+    left_color
+  );
+}
+
+GRect text_line_in(GRect area, int cap_top) {
+  return GRect(
+    area.origin.x + SIDE_MARGIN,
+    area.origin.y + cap_top,
+    area.size.w - 2 * SIDE_MARGIN,
+    0
+  );
 }
 
 int text_line_width(const char *text, const char *font_key) {

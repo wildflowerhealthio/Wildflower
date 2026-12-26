@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
 import { sessionArbitrary, wireText } from './session-arbitrary.ts'
 import {
   entryPressesArbitrary,
+  exerciseUnderWay,
   hasSetsLeft,
   lastWorkoutsOf,
   type ModelEntry,
@@ -43,7 +44,6 @@ beforeAll(() => {
     sources: [
       join(packageDir, 'test/workouts-driver.c'),
       join(packageDir, 'src/c/bar-loading.c'),
-      join(packageDir, 'src/c/timeline.c'),
       join(packageDir, 'src/c/heart-rate-trace.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
@@ -1087,7 +1087,7 @@ describe('workouts_change_reps', () => {
       `change-reps 1 0 0 300 4 ${STARTED_AT + 400}`,
       `change-reps 0 1 1 180 100 ${STARTED_AT + 400}`,
       `change-reps 0 1 0 120 12 ${STARTED_AT + 400}`,
-      'text entered-reps 0 1',
+      'entered-reps 0 1',
       'last-entry',
       'turn',
     ])
@@ -1123,9 +1123,9 @@ describe('workouts_change_reps', () => {
       ...FIVE_FOUR_AND_THREE_REPS,
       `take-back-set 0 0 0 60 ${STARTED_AT + 240}`,
       `change-reps 0 0 0 60 1 ${STARTED_AT + 250}`,
-      'text entered-reps 0 0',
+      'entered-reps 0 0',
       `change-reps 0 0 0 120 1 ${STARTED_AT + 260}`,
-      'text entered-reps 0 0',
+      'entered-reps 0 0',
     ])
 
     expect(results.slice(4)).toEqual(['taken-back', 'refused', '4 3 - - -', 'changed', '1 3 - - -'])
@@ -1155,15 +1155,12 @@ describe('workouts_take_back_entry, of any entry', () => {
       `take-back-set 0 1 1 180 ${STARTED_AT + 400}`,
       'turn',
       'last-entry',
-      'timeline',
+      'entered-reps 0 1',
     ])
 
-    // Chloe's third deadlift set, 4 reps at 240 seconds, is now her second,
-    // and the set she has left comes back after the squats under way.
+    // Chloe's third deadlift set, 4 reps at 240 seconds, is now her second.
     expect(results.slice(6, 9)).toEqual(['taken-back', '1 1 0', 'set 1 0 0 5'])
-    expect(results[9]).toMatch(
-      /exercise 0, set 0 0 0 5 60, set 0 1 0 5 120, set 0 1 1 4 240, exercise 1, set 1 0 0 5 300, turn 1 1 0,.*, exercise 0, turn 0 1 2, finish$/
-    )
+    expect(results[9]).toBe('5 4 -')
   })
 
   it('should put the exercise of the latest entry under way, in place of the one chosen since', () => {
@@ -1213,7 +1210,7 @@ describe('workouts_take_back_entry, of any entry', () => {
       ...FIVE_FOUR_AND_THREE_REPS,
       `take-back-set 0 0 0 60 ${STARTED_AT + 240}`,
       `take-back-set 0 0 0 60 ${STARTED_AT + 250}`,
-      'text entered-reps 0 0',
+      'entered-reps 0 0',
     ])
 
     expect(results.slice(4)).toEqual(['taken-back', 'refused', '4 3 - - -'])
@@ -1272,26 +1269,28 @@ describe('workouts_take_back_entry, of any entry', () => {
     )
   })
 
-  it('should leave the exercise under way for an earlier entry, and return to the exercise of the latest', () => {
+  it('should leave the exercise under way for an earlier entry, and return to the exercise of the latest, or of any while none is under way', () => {
     fc.assert(
       fc.property(enteredArbitrary, ({ session, played, workouts, index }) => {
         const { entries } = workouts
         const results = runAfter(session, played, [
-          'turn',
           takeBackStep(entries, index, STARTED_AT),
           'turn',
         ])
 
-        const [turnBefore = '', answer, turnAfter = ''] = results
+        const [answer, turnAfter = ''] = results
         const isLatest = index === entries.length - 1
         const expectedExercise =
-          isLatest || turnBefore === 'none'
-            ? String(entries[index]?.exercise)
-            : turnBefore.split(' ')[0]
+          (isLatest ? null : exerciseUnderWay(session, workouts)) ?? entries[index]?.exercise
         expect(answer).toBe('taken-back')
         // A set of a lifter who then sat out gives nobody a set back.
-        fc.pre(turnAfter !== 'none')
-        expect(turnAfter.split(' ')[0]).toBe(expectedExercise)
+        fc.pre(
+          expectedExercise !== undefined &&
+            session.lifters.some((_, lifter) =>
+              hasSetsLeft(session, entries.toSpliced(index, 1), expectedExercise, lifter)
+            )
+        )
+        expect(turnAfter.split(' ')[0]).toBe(String(expectedExercise))
       }),
       { numRuns: numRunsFor({ base: 60 }) }
     )

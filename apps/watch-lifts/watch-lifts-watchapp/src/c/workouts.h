@@ -211,29 +211,6 @@ bool workouts_turn_of_lifter(
   Turn *turn
 );
 
-// How far a walk of the turns has come (workouts_next_turn).
-typedef struct {
-  // By lifter and exercise index, how many turns it has passed.
-  uint8_t turn_counts[SESSION_MAX_LIFTERS][SESSION_MAX_EXERCISES];
-  // By exercise index, 1 + the lifter of the first turn it passed there, and 0
-  // before one.
-  uint8_t first_lifters[SESSION_MAX_EXERCISES];
-  // 1 + the exercise of the last turn it passed, and 0 before one.
-  uint8_t last_exercise;
-} TurnsPassed;
-
-// Walks the turns the turn rule gives if every set is entered and nothing else
-// is done: the current turn first, from a passed of { 0 }, and the one after
-// on each call. Before the workouts start they are the turns a start gives.
-// Returns false once every set has had its turn, and when workouts are
-// finished.
-bool workouts_next_turn(
-  const Session *session,
-  const Workouts *workouts,
-  TurnsPassed *passed,
-  Turn *turn
-);
-
 // The exercise the lifters are doing: that of the set under way, and otherwise
 // the turn's, when they chose it or did the last thing entered there. Returns
 // false where workouts_turn does, and once an exercise is done, until they
@@ -334,9 +311,10 @@ bool workouts_change_reps(
 // workouts_change_reps matches a set, so an Entry already taken back is
 // refused. The lifter's sets after it at the exercise move up one, keeping
 // their times. Taking back workouts_last_entry makes its exercise the one
-// under way; taking back an earlier entry leaves the exercise under way as it
-// is. Returns false, changing nothing, for something not entered, while a set
-// is under way, unless workouts are under way, and once workouts_timed_out.
+// under way, and so does taking back an earlier one while none is; otherwise the
+// exercise under way stays (workouts_exercise_under_way). Returns false,
+// changing nothing, for something not entered, while a set is under way, unless
+// workouts are under way, and once workouts_timed_out.
 bool workouts_take_back_entry(
   const Session *session,
   Workouts *workouts,

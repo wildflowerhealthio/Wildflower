@@ -2,7 +2,7 @@
 
 // The app's one subscription to the tick service, which holds one handler
 // for an app: every minute for the clock in the top line, and every second
-// only while a window watches the seconds, so the watch is not woken each
+// only while the window watches the seconds, so the watch is not woken each
 // second for a screen that shows none.
 
 typedef void (*TicksSecondHandler)(void *context);

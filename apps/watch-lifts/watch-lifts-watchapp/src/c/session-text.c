@@ -11,21 +11,6 @@ void session_text_format_quarters(char text[SESSION_TEXT_QUARTERS_SIZE], uint16_
   snprintf(text, SESSION_TEXT_QUARTERS_SIZE, "%u%s", quarters / 4u, fractions[quarters % 4]);
 }
 
-void session_text_format_unit_and_bar(
-  char text[SESSION_TEXT_UNIT_AND_BAR_SIZE],
-  const Session *session
-) {
-  char bar[SESSION_TEXT_LOAD_SIZE];
-  session_text_format_load(bar, session->bar);
-  snprintf(
-    text,
-    SESSION_TEXT_UNIT_AND_BAR_SIZE,
-    "%s, %s bar",
-    session->unit == LoadUnitKilogram ? "kg" : "lb",
-    bar
-  );
-}
-
 void session_text_format_per_side(
   char text[SESSION_TEXT_PER_SIDE_SIZE],
   const Session *session,
