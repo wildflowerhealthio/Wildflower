@@ -160,7 +160,7 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     })
 
     // Act — the load cannot be put back to 95 between the attempts; the retry
-    expect(screen.getByText(/its loads can’t be changed/)).toBeDefined()
+    expect(screen.getByText(/Its loads can’t be changed/)).toBeDefined()
     const fixedDeadliftLoad = screen.getByLabelText('Deadlift (lb)')
     expect(fixedDeadliftLoad).toHaveProperty('value', '105')
     expect(fixedDeadliftLoad.matches(':disabled')).toBe(true)
@@ -518,10 +518,14 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findAllByText(/The server gave no answer/)).not.toHaveLength(0)
     expect(screen.getByText('My 5×5')).toBeDefined()
 
+    // Assert — but not over a record that may have changed
+    expect(screen.getByRole('button', { name: 'Save program' }).matches(':disabled')).toBe(true)
+
     // Act — the server is back
     server.failSearches(() => false)
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Save program' })).toHaveProperty('disabled', false)
+      expect(screen.getByRole('button', { name: 'Save program' }).matches(':disabled')).toBe(false)
     })
     await user.click(screen.getByRole('button', { name: 'Save program' }))
 

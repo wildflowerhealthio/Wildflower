@@ -74,8 +74,7 @@ const START_WORDING = {
   heading: 'Start a program',
   loads: 'Starting loads',
   unsaved: 'Your program isn’t saved yet: it is saved when you start it.',
-  fixed:
-    'This start may already be saved, so its loads can’t be changed. Start the program again to be sure.',
+  fixed: 'Start the program again to finish saving it. Its loads can’t be changed until then.',
   action: 'Start program',
   pending: 'Starting…',
 }
@@ -85,7 +84,7 @@ const EDIT_WORDING: typeof START_WORDING = {
   heading: 'Save your program',
   loads: 'Loads',
   unsaved: 'Your changes aren’t saved yet. Check the load of each lift, then save.',
-  fixed: 'This may already be saved, so its loads can’t be changed. Save it again to be sure.',
+  fixed: 'Save it again to finish. Its loads can’t be changed until then.',
   action: 'Save program',
   pending: 'Saving…',
 }

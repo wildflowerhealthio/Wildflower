@@ -80,8 +80,8 @@ type PlannedWorkoutDue = Either.Either<
  * refetch would plan after a write that landed and lost its answer — with its
  * sets fixed, and a retry submits it again under the same ids, overwriting
  * what landed. A refusal wrote nothing, so it lets the attempt go and the sets
- * open again, unless an earlier write of it went unanswered. A reload,
- * leaving Today or a read that fails forgets the attempt: the record then holds the whole workout, and plans the next, or
+ * open again, unless an earlier write of it went unanswered. A reload or
+ * leaving Today forgets the attempt: the record then holds the whole workout, and plans the next, or
  * none of it, and the draft is resumed. An
  * attempt is fixed once its write starts, so a submission
  * `PlannedWorkout.submit` refuses leaves the sets open to change.
@@ -100,9 +100,9 @@ type PlannedWorkoutDue = Either.Either<
  * When the program has an exercise of the day due with no active
  * `ExerciseRequest`, or several, the refusal is shown above a restart of the
  * program at the lifter's current loads. With no current program it shows
- * `noProgram` — but only once no attempt holds a workout shown: a partly
- * landed change of weight can leave a one-exercise program with no active request, and
- * its retry is still what the lifter is offered. So `WorkoutDue` stays
+ * `noProgram` — but only once no attempt holds a workout shown: the
+ * program may have ended elsewhere meanwhile, and the retry is still what the
+ * lifter is offered. So `WorkoutDue` stays
  * mounted across the record's reads, holding its attempts.
  */
 const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JSX.Element => {

@@ -147,20 +147,18 @@ requests it issued become.
   tapped is not entered, and a line above the workout says so, over a "Clear
   sets" button that starts it again. While Today stays open it can still be
   submitted, ended when a set was last entered or put right; once Today
-  closes, by leaving it, a reload or a read of the record that fails, those
-  sets are gone.
+  closes, by leaving it or a reload, those sets are gone.
   "Change weight" on an exercise runs
   `ExerciseRequest.changeLoad` with the load saved (`-use-load-change.ts`)
   and writes the closed request and the one issued in its place in one
-  batch; the sets entered for the other exercises stay, and the changed
+  transaction; the sets entered for the other exercises stay, and the changed
   exercise, now at another request, has none. A written change keeps its
   workout shown until the record read after it arrives, then shows whatever
   that record plans, a refusal included. With no program, and no unwritten
-  workout or change of weight holding one shown (a one-lift program whose
-  change half landed reads as none), `StartProgram`
+  workout or change of weight holding one shown, `StartProgram`
   (`src/start-program/start-program.tsx`) offers StrongLifts 5×5 at
   `StrongLifts5x5.STARTING_LOADS`, and writes the template's
-  `PlanDefinition` with its requests in one batch. When the day due has an
+  `PlanDefinition` with its requests in one transaction. When the day due has an
   exercise with no active request or several, the refusal is shown above a
   restart of the program at the current loads, which keeps one request per
   lift that has one at that load, revokes any other and starts the missing.
@@ -195,11 +193,9 @@ requests it issued become.
   elsewhere, an unedited form seeds itself again from it, and an edited one
   refuses to save, saying so above the buttons, and offers to load the changed
   program in place of the edit. Once saved, the start stays on screen while
-  the record holds the program saved over or the one started, or — once its
-  write was sent — no program at all, as a start whose revokes landed and
-  whose new requests did not leaves it; any other gives the tab back to the
+  the record holds the program saved over or the one started; any other gives the tab back to the
   editor over the program as it is now, saying the edit was not saved, or,
-  once a write was sent, that part of it may be. A write carries no
+  once a write was sent, that it may or may not have been. A write carries no
   `If-Match`, so the check is only as fresh as the last read.
 
 - **Workouts** (`src/routes/patients/$patientId/workouts/`).
@@ -241,7 +237,9 @@ again, and every screen's controls stay disabled until that lands
 (`src/session/use-strength-write.ts`).
 
 A read that then fails, as when the server has stopped, is said above the tab,
-which stays over the record last read with what was entered in it.
+which stays over the record last read with what was entered in it, disabled
+until "Try again" reads the record: a write may have landed and only the read
+after it failed.
 
 A transaction may have landed and lost its answer, so the first
 attempt fixes what it writes from — the planned workout, the
@@ -257,31 +255,19 @@ attempt is unwritten its starting loads are disabled, so the retry keeps,
 revokes and starts the same requests. While a change of load is unwritten its
 editor stays open on that load, which can be saved again but not edited or
 cancelled, and no workout is submitted: the workout shown is the one the
-change was made on, whatever the half-written record would plan. The Plan tab
+change was made on. The Plan tab
 stays on a failed start when the record is read again, so a retry of an edit
-writes the edited `PlanDefinition` and its requests again, whichever of them
-landed; only that retry converges. A lifter who leaves the tab first leaves
-the record as the entries that landed made it, and Today shows it as it is:
-the day due by whichever program is stored, and each lift at its own
-request's load and sets × reps. So with the edited `PlanDefinition` stored and
-a request it changes not, the lift shows its old sets × reps; with the
-requests stored and the `PlanDefinition` not, a lift shows the edit's sets ×
-reps under a program that says otherwise; an exercise with no active request
-or several shows as the refusal above a restart at the current loads, which
-restarts the program as stored; and the request of a removed exercise whose
-revoke failed stays active, unshown, since no day runs it. Editing the
-program again and starting it puts each of these right.
+writes the same `PlanDefinition` and requests again, whether or not they landed.
 
-Submitting a workout, and correcting or removing the latest one, is a
-`transaction` `Bundle` (`useStrengthTransactionWrite`, through
-`persistTransactionBundle`): the server applies every entry or none, so the
+The `transaction` `Bundle` (`useStrengthTransactionWrite`, through
+`persistTransactionBundle`) is applied every entry or none, so the
 record never holds a workout with some of its sets, one withdrawn with its
 loads still moved, or two active requests at one lift. It needs a server that accepts a FHIR
 transaction of `PUT` entries; one that refuses it writes nothing, and the
 page says so above the actions ("The server refused this (…), so
 this attempt saved nothing…"). When no readable answer came back, or only a
 gateway's `502` or `504`, the server may have applied it, and the page says
-the workout may or may not have been saved (`TransactionNotAccepted`). The
+it may or may not have been saved (`TransactionNotAccepted`). The
 Wildflower server authorizes a transaction entry by entry, a `PUT` as an
 update of its resource type, so the scopes below cover it.
 
@@ -307,7 +293,7 @@ lands, so what is shown and confirmed is current.
 
 A transaction the server is still applying when its answer is lost can land
 after the record is read again. Today keeps the attempt and its ids while it stays
-open, but a reload, leaving the tab or a read that fails forgets them; if the
+open, but a reload or leaving the tab forgets them; if the
 record is then read before the transaction lands, the draft is resumed, and
 submitting it writes the workout a second time. The workout is then in the
 history twice, and counts twice: a lift met in it has two active requests, so

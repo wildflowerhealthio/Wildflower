@@ -3,7 +3,7 @@ import type { ExerciseRequest, TrainingPlanDefinition } from '@wildflowerhealthi
 import { Option } from 'effect'
 
 /**
- * Everything starting a training plan definition writes, in one batch: the
+ * Everything starting a training plan definition writes, in one transaction: the
  * training plan definition itself when it is not stored as it is (a template,
  * or an edit of the one followed),
  * every `ExerciseRequest` it revokes and every one it starts — none for an

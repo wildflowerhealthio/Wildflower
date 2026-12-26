@@ -18,7 +18,7 @@ function TodayTab(): JSX.Element {
   return (
     <LifterTab>
       {({ session, trainingRecord }) => (
-        // Shown with or without a current program: it holds the attempts a partly landed write leaves.
+        // Shown with or without a current program: it holds the attempts not yet written.
         <WorkoutDue
           session={session}
           trainingRecord={trainingRecord}

@@ -22,7 +22,7 @@ interface PlanEditorProps {
 /** What a save hands {@link StartProgram}: the training plan definition to start, and whether the start writes it. */
 interface ProgramToStart {
   readonly trainingPlanDefinition: TrainingPlanDefinition.Type
-  /** Whether the save changed the program, so the start writes the training plan definition in its batch. */
+  /** Whether the save changed the program, so the start writes the training plan definition too. */
   readonly storesTrainingPlanDefinition: boolean
   /** The program the lifter followed when the form was saved; `None` with none followed. */
   readonly savedOver: Option.Option<TrainingPlanDefinition.Type>

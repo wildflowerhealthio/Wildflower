@@ -824,6 +824,65 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findByText('60 lb')).toBeDefined()
   })
 
+  it('should offer no next workout after one is written until the record is read again, so it is not written twice', async () => {
+    // Arrange — the workout lands, and the read after it fails
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+    server.failSearchesAfterNextWrite()
+    await submitWorkoutWithSetsNotEntered(user)
+    expect(await screen.findByText(/^Could not load your training: /)).toBeDefined()
+
+    // Assert
+    const nextWorkout = await screen.findByRole('button', { name: 'Next workout' })
+    expect(nextWorkout.matches(':disabled')).toBe(true)
+
+    // Act — the server is back
+    server.failSearches(() => false)
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => {
+      expect(nextWorkout.matches(':disabled')).toBe(false)
+    })
+    await user.click(nextWorkout)
+
+    // Assert — the workout after it, and one on the record
+    expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
+    expect(server.storedIds('Procedure')).toHaveLength(1)
+  })
+
+  it('should let nothing be written after a change of weight until the record is read again', async () => {
+    // Arrange — the change lands, and the read after it fails
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    server.failSearchesAfterNextWrite()
+
+    // Act
+    await changeWeight(user, 'Squat', '60')
+
+    // Assert — the workout shown is from before the change
+    expect(await screen.findByText(/^Could not load your training: /)).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Submit workout' }).matches(':disabled')).toBe(true)
+    expect(
+      screen.getByRole('button', { name: 'Change Bench Press weight' }).matches(':disabled')
+    ).toBe(true)
+
+    // Act — the server is back
+    server.failSearches(() => false)
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    // Assert
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Change Bench Press weight' }).matches(':disabled')
+      ).toBe(false)
+    })
+    expect(screen.getByText('60 lb')).toBeDefined()
+  })
+
   it('should show the refusal and its restart once a written change of weight is read back as two requests for the lift', async () => {
     // Arrange — Today open here, then another device changes the squat to 50 lb
     const user = userEvent.setup()

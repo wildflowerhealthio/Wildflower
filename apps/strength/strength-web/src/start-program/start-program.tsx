@@ -33,7 +33,7 @@ interface StartProgramProps {
   /**
    * Whether the training plan definitions are not stored as they are — a
    * template minted here, or the one followed as the Plan tab edited it — so
-   * the start writes the one chosen in the same batch.
+   * the start writes the one chosen in the same transaction.
    */
   readonly storesTrainingPlanDefinition: boolean
   /**
@@ -49,7 +49,7 @@ interface StartProgramProps {
   readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
   /** Called once the start has landed and the record has been read again. */
   readonly onStarted?: () => void
-  /** Called as a start's write is sent, its attempt fixed: from then on part of it may land. */
+  /** Called as a start's write is sent, its attempt fixed: from then on it may land. */
   readonly onWriteSent?: () => void
 }
 

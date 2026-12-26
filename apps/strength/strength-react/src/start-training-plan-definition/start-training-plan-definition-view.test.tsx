@@ -128,7 +128,7 @@ describe('StartTrainingPlanDefinitionView', () => {
     expect(fields).toHaveLength(5)
     for (const field of fields) expect(field.matches(':disabled')).toBe(true)
     expect(startButton().matches(':disabled')).toBe(false)
-    expect(screen.getByText(/its loads can’t be changed/)).toBeDefined()
+    expect(screen.getByText(/Its loads can’t be changed/)).toBeDefined()
   })
 
   it("should start any training plan definition at its rules' minimum loads as makeForEachExercise accepts", async () => {
