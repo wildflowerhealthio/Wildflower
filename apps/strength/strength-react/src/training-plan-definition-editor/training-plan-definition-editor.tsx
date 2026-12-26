@@ -3,9 +3,10 @@ import { TextField } from '@wildflowerhealthio/react-tundraish'
 import { StrongLifts5x5, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { Either } from 'effect'
 import type { JSX, SubmitEvent } from 'react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { problemDescription } from '../form/problem-description.tsx'
+import { PROBLEM_LINE_ATTRIBUTE } from '../form/problem-line.tsx'
 import { useFormState } from '../form/use-form-state.ts'
 import { DayRow } from './day-row.tsx'
 import { DraftPath, type DraftProblems } from './draft-problems.ts'
@@ -15,6 +16,7 @@ import {
   newDayDraft,
   newExerciseDraft,
   withExerciseChanged,
+  withNamedExerciseDefinedAlike,
   type DayDraft,
   type TrainingPlanDefinitionDraft,
 } from './training-plan-definition-draft.ts'
@@ -89,13 +91,15 @@ const dayNameOf = (dayDraft: DayDraft, index: number): string =>
  * `trainingPlanDefinitionFromDraft`): each exercise row, each day, then the
  * whole. The first save that finds a problem shows each one under the field
  * its make's issue path names, with a `role="alert"` line counting them, and
+ * each such save moves focus to the first, which scrolls it into view;
  * from then on the problems track the form as it is corrected; `onSave` only
  * ever receives a made `TrainingPlanDefinition.Type`.
  *
  * An exercise on several days is a row on each, and is defined alike on each:
  * a change to one row is made to the others (`withExerciseChanged`). A new row
- * named like an exercise and defined otherwise is refused, under the later row
- * (`TrainingPlanDefinition.make`). An
+ * named like an exercise takes its definition once the name is entered
+ * (`withNamedExerciseDefinedAlike`); one already defined otherwise is refused,
+ * under the later row (`TrainingPlanDefinition.make`). An
  * exercise keeps its id when renamed; a new row's id is its name's slug, so a
  * new row named like an existing exercise is that exercise.
  *
@@ -123,6 +127,13 @@ const TrainingPlanDefinitionEditor = ({
   const [seed, setSeed] = useState(() => seedOf(current))
   const form = useFormState<TrainingPlanDefinitionDraft>(() => seed.draft)
   const [saveAttempted, setSaveAttempted] = useState(false)
+  const [refusedSaves, setRefusedSaves] = useState(0)
+  const formRef = useRef<HTMLFormElement>(null)
+  // Once the problems of a refused save are on the page.
+  useEffect(() => {
+    if (refusedSaves === 0) return
+    formRef.current?.querySelector<HTMLElement>(`[${PROBLEM_LINE_ATTRIBUTE}]`)?.focus()
+  }, [refusedSaves])
   const edited = form.value !== seed.draft
   const seedOutdated = !isSeedOf(seed, current)
   const seedAgain = (): void => {
@@ -143,11 +154,21 @@ const TrainingPlanDefinitionEditor = ({
     event.preventDefault()
     if (seedOutdated) return
     setSaveAttempted(true)
-    Either.match(made, { onLeft: () => undefined, onRight: onSave })
+    Either.match(made, {
+      onLeft: () => {
+        setRefusedSaves((earlierRefusedSaves) => earlierRefusedSaves + 1)
+      },
+      onRight: onSave,
+    })
   }
 
   return (
-    <form className={styles['training-plan-definition-editor']} noValidate onSubmit={save}>
+    <form
+      ref={formRef}
+      className={styles['training-plan-definition-editor']}
+      noValidate
+      onSubmit={save}
+    >
       <fieldset className={styles['training-plan-definition-editor__body']} disabled={pending}>
         <div className={styles['training-plan-definition-editor__title-row']}>
           <TextField
@@ -195,6 +216,9 @@ const TrainingPlanDefinitionEditor = ({
               problems={shownProblems}
               onChangeExercise={(exerciseKey, change) => {
                 form.update((draft) => withExerciseChanged(draft, { exerciseKey, change }))
+              }}
+              onExerciseFieldLeft={(exerciseKey) => {
+                form.update((draft) => withNamedExerciseDefinedAlike(draft, exerciseKey))
               }}
               onAddExercise={() => {
                 day.list('exercises').add(newExerciseDraft(form.value))

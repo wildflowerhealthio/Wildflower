@@ -20,6 +20,7 @@ const DayRow = ({
   dayName,
   problems,
   onChangeExercise,
+  onExerciseFieldLeft,
   onAddExercise,
   onRemove,
 }: {
@@ -31,6 +32,8 @@ const DayRow = ({
   readonly problems: DraftProblems
   /** Changes the exercise row under a key, wherever else the exercise is done too. */
   readonly onChangeExercise: (exerciseKey: string, change: ExerciseChange) => void
+  /** Called when a field of the exercise row under a key loses focus. */
+  readonly onExerciseFieldLeft: (exerciseKey: string) => void
   /** Appends a blank exercise row, keyed apart from every row of the form. */
   readonly onAddExercise: () => void
   readonly onRemove: () => void
@@ -60,6 +63,9 @@ const DayRow = ({
           problems={problems}
           onChange={(change) => {
             onChangeExercise(exercise.value.key, change)
+          }}
+          onFieldLeft={() => {
+            onExerciseFieldLeft(exercise.value.key)
           }}
           onMove={(offset) => {
             exercises.move(index, offset)

@@ -42,6 +42,7 @@ const ExerciseRow = ({
   isLast,
   problems,
   onChange,
+  onFieldLeft,
   onMove,
   onRemove,
 }: {
@@ -54,6 +55,8 @@ const ExerciseRow = ({
   readonly problems: DraftProblems
   /** Called with the fields changed, which the exercise's rows on other days follow. */
   readonly onChange: (change: ExerciseChange) => void
+  /** Called when one of the row's fields loses focus, so its name is no longer being typed. */
+  readonly onFieldLeft: () => void
   readonly onMove: (offset: -1 | 1) => void
   readonly onRemove: () => void
 }): JSX.Element => {
@@ -62,7 +65,7 @@ const ExerciseRow = ({
     problemDescription(problems.get(DraftPath.exerciseField(exerciseDraft.key, field)))
   const unit = formatUnit(exerciseDraft.unit)
   return (
-    <fieldset className={styles['exercise-row']}>
+    <fieldset className={styles['exercise-row']} onBlur={onFieldLeft}>
       <legend className={cn('text-label-3', styles['exercise-row__legend'])}>{legend}</legend>
       <div className={styles['exercise-row__fields']}>
         <TextField

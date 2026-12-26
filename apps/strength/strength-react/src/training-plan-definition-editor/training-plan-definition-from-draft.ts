@@ -4,11 +4,12 @@ import { Array as Arr, Either, Option, type ParseResult, pipe } from 'effect'
 import { enteredNumber } from '../form/entered-number.ts'
 import { type ParseIssue, parseIssuesOf } from '../form/parse-issues.ts'
 import { DraftPath, type DraftProblems } from './draft-problems.ts'
-import type {
-  DayDraft,
-  ExerciseDraft,
-  ExerciseTextField,
-  TrainingPlanDefinitionDraft,
+import {
+  type DayDraft,
+  type ExerciseDraft,
+  exerciseIdOf,
+  type ExerciseTextField,
+  type TrainingPlanDefinitionDraft,
 } from './training-plan-definition-draft.ts'
 
 /** A problem found at a {@link DraftPath}. */
@@ -86,12 +87,6 @@ const numberAt = ({
   Either.mapLeft(enteredNumber(exerciseDraft[field]), (message): readonly DraftProblem[] => [
     [DraftPath.exerciseField(exerciseDraft.key, field), message],
   ])
-
-/** The exercise id a row has, or takes from its name. */
-const exerciseIdOf = (exerciseDraft: ExerciseDraft): string =>
-  Option.getOrElse(exerciseDraft.existingExerciseId, () =>
-    ExerciseConcept.idFromName(exerciseDraft.name.trim())
-  )
 
 /** A row's exercise, made by `ExerciseConcept.make`; every problem sits under its name. */
 const exerciseConceptFromDraft = (exerciseDraft: ExerciseDraft): Made<ExerciseConcept.Type> => {

@@ -3,7 +3,7 @@ import {
   type Load,
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
-import { Array as Arr, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, Option, pipe } from 'effect'
 
 import { numberText } from '../form/entered-number.ts'
 
@@ -188,47 +188,123 @@ const newExerciseDraft = (draft: TrainingPlanDefinitionDraft): ExerciseDraft =>
 /** What the lifter can change of an exercise row: all but what it is known by. */
 type ExerciseChange = Partial<Omit<ExerciseDraft, 'key' | 'existingExerciseId'>>
 
+/** The exercise id a row has, or takes from its name. */
+const exerciseIdOf = ({ existingExerciseId, name }: ExerciseDraft): string =>
+  Option.getOrElse(existingExerciseId, () => ExerciseConcept.idFromName(name.trim()))
+
+/**
+ * Whether two rows are one exercise by their names: a save gives both one
+ * exercise id, and both are named for it now. An exercise renamed from
+ * "Squat" keeps its id, so a new row named "Squat" beside it is not one with
+ * it, though a save refuses the two.
+ */
+const isNamedAlike = (exerciseDraft: ExerciseDraft, otherExerciseDraft: ExerciseDraft): boolean =>
+  exerciseDraft.name.trim() !== '' &&
+  exerciseIdOf(exerciseDraft) === exerciseIdOf(otherExerciseDraft) &&
+  ExerciseConcept.idFromName(exerciseDraft.name) ===
+    ExerciseConcept.idFromName(otherExerciseDraft.name)
+
+/** Whether two rows both have one exercise id already, whatever they are named. */
+const haveSameExistingId = (
+  exerciseDraft: ExerciseDraft,
+  otherExerciseDraft: ExerciseDraft
+): boolean =>
+  Option.exists(exerciseDraft.existingExerciseId, (exerciseId) =>
+    Option.contains(otherExerciseDraft.existingExerciseId, exerciseId)
+  )
+
+/** `draft` with every exercise row changed by `edit`. */
+const mapExercises = (
+  draft: TrainingPlanDefinitionDraft,
+  edit: (exerciseDraft: ExerciseDraft) => ExerciseDraft
+): TrainingPlanDefinitionDraft => ({
+  ...draft,
+  days: draft.days.map((dayDraft) => ({ ...dayDraft, exercises: dayDraft.exercises.map(edit) })),
+})
+
+/** The exercise row under `exerciseKey`; `None` when `draft` has none. */
+const exerciseDraftAt = (
+  draft: TrainingPlanDefinitionDraft,
+  exerciseKey: string
+): Option.Option<ExerciseDraft> =>
+  Arr.findFirst(
+    draft.days.flatMap(({ exercises }) => exercises),
+    ({ key }) => key === exerciseKey
+  )
+
 /**
  * `draft` with `change` made to the exercise row under `exerciseKey`, and to
  * every other row of the same exercise: an exercise done on several days is
  * defined alike on each, so it is one change wherever it is made.
  *
  * @remarks
- * Only rows with an exercise id already follow. A new row is known by the name
- * being typed into it, and following that would take it through every exercise
- * whose name it passes.
+ * A new row is known by its name, so it follows every change but one of the
+ * name itself: following that as it is typed would take it through every
+ * exercise whose name it passes.
  */
 const withExerciseChanged = (
   draft: TrainingPlanDefinitionDraft,
   { exerciseKey, change }: { readonly exerciseKey: string; readonly change: ExerciseChange }
 ): TrainingPlanDefinitionDraft => {
-  const changedExerciseId = pipe(
-    draft.days.flatMap(({ exercises }) => exercises),
-    Arr.findFirst(({ key }) => key === exerciseKey),
-    Option.flatMap(({ existingExerciseId }) => existingExerciseId)
-  )
-  const isChanged = ({ key, existingExerciseId }: ExerciseDraft): boolean =>
-    key === exerciseKey ||
-    Option.exists(changedExerciseId, (exerciseId) =>
-      Option.contains(existingExerciseId, exerciseId)
-    )
-  return {
-    ...draft,
-    days: draft.days.map((dayDraft) => ({
-      ...dayDraft,
-      exercises: dayDraft.exercises.map((exerciseDraft) =>
-        isChanged(exerciseDraft) ? { ...exerciseDraft, ...change } : exerciseDraft
+  const isNameChanged = change.name !== undefined
+  return Option.match(exerciseDraftAt(draft, exerciseKey), {
+    onNone: () => draft,
+    onSome: (changedDraft) =>
+      mapExercises(draft, (exerciseDraft) =>
+        exerciseDraft.key === exerciseKey ||
+        haveSameExistingId(changedDraft, exerciseDraft) ||
+        (!isNameChanged && isNamedAlike(changedDraft, exerciseDraft))
+          ? { ...exerciseDraft, ...change }
+          : exerciseDraft
       ),
-    })),
-  }
+  })
 }
+
+/** Whether a row is as "Add exercise" appended it, but for its name. */
+const isBlankButForName = (exerciseDraft: ExerciseDraft): boolean =>
+  Equal.equals(
+    Data.struct(exerciseDraft),
+    Data.struct({ ...blankExerciseDraft(exerciseDraft.key), name: exerciseDraft.name })
+  )
+
+/**
+ * `draft` with the new exercise row under `exerciseKey`, once it is named like
+ * another row, defined as that row is, under the name as written there.
+ *
+ * @remarks
+ * Only a row nothing but a name was entered in takes the other's definition:
+ * one entered otherwise is left as it is, for a save to say the two differ.
+ */
+const withNamedExerciseDefinedAlike = (
+  draft: TrainingPlanDefinitionDraft,
+  exerciseKey: string
+): TrainingPlanDefinitionDraft =>
+  pipe(
+    exerciseDraftAt(draft, exerciseKey),
+    Option.filter(isBlankButForName),
+    Option.flatMap((namedDraft) =>
+      Arr.findFirst(
+        draft.days.flatMap(({ exercises }) => exercises),
+        (exerciseDraft) =>
+          exerciseDraft.key !== exerciseKey && isNamedAlike(namedDraft, exerciseDraft)
+      )
+    ),
+    Option.map(({ key: _key, existingExerciseId: _existingExerciseId, ...definition }) =>
+      mapExercises(draft, (exerciseDraft) =>
+        exerciseDraft.key === exerciseKey ? { ...exerciseDraft, ...definition } : exerciseDraft
+      )
+    ),
+    Option.getOrElse(() => draft)
+  )
 
 export {
   draftFromTrainingPlanDefinition,
   emptyDraft,
+  exerciseIdOf,
   newDayDraft,
   newExerciseDraft,
   withExerciseChanged,
+  withNamedExerciseDefinedAlike,
 }
 export type {
   DayDraft,

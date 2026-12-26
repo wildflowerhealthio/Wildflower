@@ -268,7 +268,7 @@ template rather than a special case.
   - `TrainingPlanDefinitionEditor` — a draft of title, days and exercise
     rows (name, sets, reps, unit and rule), made level by level through each
     `make`, every refusal shown under the field its issue path names, with a
-    `role="alert"` count; hands back the made `TrainingPlanDefinition.Type`,
+    `role="alert"` count and focus moved to the first; hands back the made `TrainingPlanDefinition.Type`,
     under `current`'s id for an edit and `newPlanDefinitionId` for one
     created. It is seeded from `current` and keeps checking it: when
     `current` is no longer the stored program it was seeded from, an
@@ -386,8 +386,9 @@ template rather than a special case.
   an editor shows each row's problems where it makes the row, and the
   training plan definition's own (two days with one label, one exercise
   defined two ways) when it makes the training plan definition. An exercise
-  changed on one day is changed on every day it is on, so only a new row, named
-  like an exercise and defined otherwise, can make the second.
+  changed on one day is changed on every day it is on, and a new row takes the
+  definition of the exercise it is named like, so only a new row defined
+  otherwise before it is named can make the second.
 - **Each `Schema` decodes the decoded `fhir-r4` type.** Its encoded side is
   the `fhir-r4` type it narrows (`ServiceRequest.Type`, `Procedure.Type`,
   `Observation.Type`, `PlanDefinition.Type`, …), so a value from the

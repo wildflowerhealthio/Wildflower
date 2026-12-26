@@ -132,7 +132,64 @@ describe('TrainingPlanDefinitionEditor', () => {
     ])
   })
 
-  it('should put a new row named like an exercise and defined otherwise under the later row', async () => {
+  it('should define a new exercise alike on both days it is added to, whichever day it is changed on', async () => {
+    // Arrange — curls added to day A, three sets of them
+    const user = userEvent.setup()
+    const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
+    render(
+      <TrainingPlanDefinitionEditor
+        current={strongLifts}
+        newPlanDefinitionId="plan-1"
+        onSave={onSave}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: 'Add exercise to day A' }))
+    const curlOnDayA = exerciseGroup('Day 1', 4)
+    await user.type(within(curlOnDayA).getByLabelText('Name'), 'Curl')
+    await replaceText(user, within(curlOnDayA).getByLabelText('Sets'), '3')
+
+    // Act — and to day B, where the reps are changed
+    await user.click(screen.getByRole('button', { name: 'Add exercise to day B' }))
+    const curlOnDayB = exerciseGroup('Day 2', 4)
+    await user.type(within(curlOnDayB).getByLabelText('Name'), 'curl')
+    await replaceText(user, within(curlOnDayB).getByLabelText('Reps'), '10')
+    await user.click(saveButton())
+
+    // Assert
+    expect(
+      TrainingPlanDefinition.daysOf(savedBy(onSave)).map((day) =>
+        TrainingPlanDefinition.Day.exercisesOf(day).slice(3).map(describeExercise)
+      )
+    ).toEqual([
+      [expect.objectContaining({ exerciseId: 'curl', name: 'Curl', setsByReps: '3×10' })],
+      [expect.objectContaining({ exerciseId: 'curl', name: 'Curl', setsByReps: '3×10' })],
+    ])
+  })
+
+  it('should leave a new row alone while its name only passes through the name of an exercise', async () => {
+    // Arrange — the squat at three sets
+    const user = userEvent.setup()
+    render(
+      <TrainingPlanDefinitionEditor
+        current={strongLifts}
+        newPlanDefinitionId="plan-1"
+        onSave={() => undefined}
+      />
+    )
+    await replaceText(user, within(exerciseGroup('Day 1', 1)).getByLabelText('Sets'), '3')
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Add exercise to day B' }))
+    const newRow = exerciseGroup('Day 2', 4)
+    await user.type(within(newRow).getByLabelText('Name'), 'Squat Jump')
+    await replaceText(user, within(newRow).getByLabelText('Reps'), '8')
+
+    // Assert — a row of its own, and the squat as it was
+    expect(within(newRow).getByLabelText('Sets')).toHaveProperty('value', '5')
+    expect(within(exerciseGroup('Day 1', 1)).getByLabelText('Reps')).toHaveProperty('value', '5')
+  })
+
+  it('should put a new row defined otherwise, then named like an exercise, under the later row, and move there', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
     render(
@@ -145,16 +202,21 @@ describe('TrainingPlanDefinitionEditor', () => {
     // Bench press is on day A alone, 5×5.
     await user.click(screen.getByRole('button', { name: 'Add exercise to day B' }))
     const newRow = exerciseGroup('Day 2', 4)
+    await replaceText(user, within(newRow).getByLabelText('Sets'), '3')
     await user.type(within(newRow).getByLabelText('Name'), 'Bench Press')
-    await user.clear(within(newRow).getByLabelText('Sets'))
-    await user.type(within(newRow).getByLabelText('Sets'), '3')
 
     await user.click(saveButton())
 
     expect(onSave).not.toHaveBeenCalled()
-    expect(exerciseGroup('Day 2', 4).textContent).toContain(
+    const problem = within(newRow).getByText(
       'expected "bench-press" defined as on the first day that runs it'
     )
+    expect(document.activeElement).toBe(problem)
+
+    // The sets changed on either row settle it for both.
+    await replaceText(user, within(newRow).getByLabelText('Sets'), '4')
+    await user.click(saveButton())
+    expect(onSave).toHaveBeenCalledOnce()
   })
 
   it('should change an exercise on every day it is done, and on no other, when it is changed on one', async () => {
@@ -324,6 +386,16 @@ const strongLiftsRetitled = made(
     trainingPlanDefinitionDays: TrainingPlanDefinition.daysOf(strongLifts),
   })
 )
+
+/** Replaces what `field` holds with `text`, as a person would. */
+const replaceText = async (
+  user: ReturnType<typeof userEvent.setup>,
+  field: HTMLElement,
+  text: string
+): Promise<void> => {
+  await user.clear(field)
+  await user.type(field, text)
+}
 
 /** The save action. */
 const saveButton = (): HTMLElement => screen.getByRole('button', { name: 'Save' })
