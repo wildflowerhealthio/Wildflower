@@ -558,8 +558,10 @@ template rather than a special case.
   the set's isn't known) and `valueInteger` the reps. A heart rate
   `Observation` is `final`, `entered-in-error` once its workout is removed and
   untouched by a correction, in the `vital-signs` category as FHIR Sync for
-  Pebble files the watch's, with `code.text` saying whether it is during a set
-  or between sets, `partOf` its workout's `Procedure` and never `basedOn` a
+  Pebble files the watch's, with the exercise as its one `component`: LOINC's
+  `73985-4`, Exercise activity, for the set of it, and `rest-after`
+  (`WildflowerCodeSystem.ExerciseRelation`) for the rest that followed one, with
+  the same said in words in `note`, `partOf` its workout's `Procedure` and never `basedOn` a
   `ServiceRequest`, `effectivePeriod` from its first sample to the end of the
   set or rest, and `valueSampledData` the readings, `E` where there is none.
   An exercise parameter concept carries its value in an

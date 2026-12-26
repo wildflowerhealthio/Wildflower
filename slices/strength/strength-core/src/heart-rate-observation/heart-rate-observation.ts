@@ -1,14 +1,17 @@
 import {
+  Annotation,
   CodeableConcept,
   Coding,
   IdentifierAndReference,
   narrowFields,
   SampledData,
+  WildflowerCodeSystem,
   type WithMandatoryId,
   withMandatoryId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  Array as Arr,
   type Brand,
   type DateTime,
   Duration,
@@ -22,6 +25,7 @@ import {
 import * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'
 import * as ExerciseConcept from '../exercise/exercise-concept.ts'
 import type * as HeartRateTrace from '../heart-rate-trace/heart-rate-trace.ts'
+import { guaranteed } from '../internal/guaranteed.ts'
 import { narrowedFrom } from '../internal/narrowed-from.ts'
 import type * as WorkoutProcedure from '../workout-procedure/workout-procedure.ts'
 
@@ -47,8 +51,8 @@ const VITAL_SIGNS_CATEGORY: CodeableConcept.Type = CodeableConcept.make({
 type During =
   /** A set of `exercise`. */
   | { readonly kind: 'set'; readonly exercise: ExerciseConcept.Type }
-  /** The rest just before a set of `nextExercise`. */
-  | { readonly kind: 'rest'; readonly nextExercise: ExerciseConcept.Type }
+  /** The rest just after a set of `previousExercise`, whatever came next. */
+  | { readonly kind: 'rest'; readonly previousExercise: ExerciseConcept.Type }
 
 /** `data` as FHIR writes one dimension of samples: decimals and `E`, `U` or `L`, one space between. */
 const SampledTextSchema = Schema.String.pipe(
@@ -77,6 +81,12 @@ const SampledHeartRateSchema = narrowFields(Schema.typeSchema(SampledData.Schema
  * (`SubmittedWorkout.correct`), so a link to it would come to name another
  * set. When it was measured says which set or rest it was, and that never
  * changes.
+ *
+ * Its one `component` is the exercise, as sets and `ExerciseRequest`s code it:
+ * the one being done (LOINC's Exercise activity) or, over a rest, the one
+ * rested from, since a recovery follows from what was just lifted. The `code`
+ * is a heart rate's alone, so a viewer draws it with every other. The sentence
+ * for a person is its `note`.
  *
  * It is not `basedOn` the exercise's `ServiceRequest` either: nobody asked for
  * it, and what is based on that is a set.
@@ -114,20 +124,48 @@ const HeartRateObservationSchema: Schema.Schema<Type, Observation.Type> =
     )
   )
 
-/** What was measured and when in the workout, for a person reading the record. */
+/** What the lifter was doing, for a person reading the record. */
 const textOf = (during: During): string =>
   Match.value(during).pipe(
     Match.when(
       { kind: 'set' },
-      ({ exercise }) => `Heart rate during a set of ${ExerciseConcept.nameOf(exercise)}`
+      ({ exercise }) => `During a set of ${ExerciseConcept.nameOf(exercise)}`
     ),
     Match.when(
       { kind: 'rest' },
-      ({ nextExercise }) =>
-        `Heart rate between sets, before a set of ${ExerciseConcept.nameOf(nextExercise)}`
+      ({ previousExercise }) => `Resting after a set of ${ExerciseConcept.nameOf(previousExercise)}`
     ),
     Match.exhaustive
   )
+
+/** LOINC's Exercise activity: the exercise being done. */
+const DURING_EXERCISE: CodeableConcept.Type = CodeableConcept.make({
+  system: LOINC_SYSTEM,
+  code: '73985-4',
+  display: 'Exercise activity',
+  text: 'Exercise activity',
+})
+
+/** The exercise being rested from. */
+const REST_AFTER_EXERCISE: CodeableConcept.Type = CodeableConcept.make({
+  system: WildflowerCodeSystem.ExerciseRelation,
+  code: 'rest-after',
+  display: 'Rest after exercise',
+  text: 'Rest after exercise',
+})
+
+/** The exercise, coded, under what the lifter was doing about it. */
+const componentOf = (during: During): Observation.Type['component'][number] => {
+  const { code, exercise } = Match.value(during).pipe(
+    Match.when({ kind: 'set' }, (set) => ({ code: DURING_EXERCISE, exercise: set.exercise })),
+    Match.when({ kind: 'rest' }, ({ previousExercise }) => ({
+      code: REST_AFTER_EXERCISE,
+      exercise: previousExercise,
+    })),
+    Match.exhaustive
+  )
+  return { ...emptyComponent, code, valueCodeableConcept: exercise }
+}
 
 /** A decoded `Observation` with every optional slot empty, for a heart rate to be spread onto. */
 const emptyObservation: Observation.Type = Schema.decodeUnknownSync(Observation.Schema)({
@@ -135,6 +173,17 @@ const emptyObservation: Observation.Type = Schema.decodeUnknownSync(Observation.
   status: 'final',
   code: {},
 })
+
+const emptyComponent: Observation.Type['component'][number] = guaranteed(
+  Arr.head(
+    Schema.decodeUnknownSync(Observation.Schema)({
+      resourceType: 'Observation',
+      status: 'final',
+      code: {},
+      component: [{ code: {} }],
+    }).component
+  )
+)
 
 const sampledDataOf = ({ period, samples }: HeartRateTrace.Type): typeof SampledData.Schema.Type =>
   Schema.decodeSync(SampledData.Schema)({
@@ -174,8 +223,10 @@ const make = ({
       system: LOINC_SYSTEM,
       code: HEART_RATE_CODE,
       display: 'Heart rate',
-      text: textOf(during),
+      text: 'Heart rate',
     }),
+    component: [componentOf(during)],
+    note: [Schema.decodeSync(Annotation.Schema)({ text: textOf(during) })],
     subject: workoutProcedure.subject,
     partOf: [
       IdentifierAndReference.referenceTo({ resourceType: 'Procedure', id: workoutProcedure.id }),

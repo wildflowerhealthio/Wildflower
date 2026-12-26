@@ -154,6 +154,12 @@ generic over the settings.
   workout's JSON goes beside the fields already there
   (`setTimesByExerciseIndex` beside `setRepsByExerciseIndex`), so a page or a
   phone from before it still reads the reps.
+- **A heart rate never costs a set.** What can't be read of one is no heart
+  rate (`heartRate` is `null`), and the reps beside it stand. It is kept as one
+  text of hex, two digits a sample, since the page is handed it in its URL.
+- **The heart rate goes on the record cut into sets and rests,** an Observation
+  for each, by `strength-core`'s `WorkoutHeartRate`: the phone and the page pass
+  the whole trace on and decide nothing about it.
 - **Persist keys are never renumbered,** and every entry is persisted as it is
   made (`state.c`): the workouts change only through its `state_*` functions.
 - **`localStorage` outlives a build.** `PhoneSettings.decodeStored` returns

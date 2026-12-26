@@ -22,6 +22,8 @@ The [watchapp's README](../watch-lifts-watchapp/README.md) and the [page's AGENT
 
 **A set goes on the record over its own span, when that is known.** One whose time isn't known goes over the whole workout, as every set Strength's own form writes does: it was done somewhere within it, and the record claims no more. So does one whose times put it outside its workout (`WorkoutSubmission.fromWaiting`), which only sets an earlier build kept, with the watch's clock set back, can have. Changing a set's reps on the watch leaves its time, and taking a set back leaves the times of the others. The sets of an exercise are still read in the order done: see `ExerciseSetObservation.performedIn` in [apps/strength](../../strength/AGENTS.md).
 
+**The heart rate is the wearer's.** It comes with a finished workout as one trace from the workout's start, a sample every few seconds, and only in the workout of the lifter who had the watch on: where the other had it, there is no reading. The watch says nothing of which set a sample was in. The record has it cut by the times of the sets, one `Observation` for each set and one for each rest between two (`WorkoutHeartRate` in [apps/strength](../../strength/AGENTS.md)), so a set whose time isn't known has none, and nor do the rests beside it.
+
 **The watch works out the plates.** The session already carries the unit, the bar and each load, so which plates go on each side needs no more of the message. The rule is Strength's (`strength-core`'s `BarLoading`), written a second time in C, and a test compares the two at every load a session can carry.
 
 ## Not in the first version

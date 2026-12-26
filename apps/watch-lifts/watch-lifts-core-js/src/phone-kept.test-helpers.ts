@@ -22,6 +22,16 @@ const setTimeArbitrary: fc.Arbitrary<FinishedWorkout.SetTime | null> = fc.option
   })
 )
 
+/** A heart rate the watch sent, some samples without a reading, or none. */
+const heartRateArbitrary: fc.Arbitrary<FinishedWorkout.HeartRate | null> = fc.option(
+  fc.record({
+    everySeconds: fc.integer({ min: 1, max: 255 }),
+    samplesHex: fc
+      .array(fc.nat({ max: 255 }), { minLength: 1, maxLength: 20 })
+      .map((samples) => samples.map((sample) => sample.toString(16).padStart(2, '0')).join('')),
+  })
+)
+
 const plannedArbitrary = (ofRecords: boolean): fc.Arbitrary<Session.PlannedExercise> =>
   fc
     .record({
@@ -92,6 +102,7 @@ const waitingArbitrary: fc.Arbitrary<FinishedWorkout.Waiting> = sessionArbitrary
         endedAt: fc.nat({ max: 0xffffffff }),
         setRepsByExerciseIndex: fc.constant([]),
         setTimesByExerciseIndex: fc.constant([]),
+        heartRate: heartRateArbitrary,
       }),
     })
   )

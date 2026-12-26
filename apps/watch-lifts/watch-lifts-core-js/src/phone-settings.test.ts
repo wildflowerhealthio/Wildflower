@@ -220,6 +220,7 @@ const WAITING_OF_RECORDS: FinishedWorkout.Waiting = {
     setTimesByExerciseIndex: SESSION_OF_RECORDS.exercises.map(() => [
       { enteredAt: 1_800_000_060, tookSeconds: 40 },
     ]),
+    heartRate: { everySeconds: 5, samplesHex: '5a5f00' },
   },
 }
 

@@ -215,6 +215,7 @@ describe('workouts waiting on the phone', () => {
         endedAt: 1_800_002_940,
         setRepsByExerciseIndex: [[5, 5, 5, 5, 5]],
         setTimesByExerciseIndex: [Array.from({ length: 5 }, () => null)],
+        heartRate: null,
       },
     },
   ]
@@ -450,6 +451,7 @@ const waitingOf = (
     endedAt: ENDED_AT,
     setRepsByExerciseIndex: [squatReps, [], [], [], []],
     setTimesByExerciseIndex: [squatReps.map(() => null), [], [], [], []],
+    heartRate: null,
   },
 })
 
@@ -500,6 +502,7 @@ describe('a session sent', () => {
             endedAt: ENDED_AT,
             setRepsByExerciseIndex: [[5, 5, 5, 5, 4]],
             setTimesByExerciseIndex: [[null, null, null, null, null]],
+            heartRate: null,
           },
         },
       ],
