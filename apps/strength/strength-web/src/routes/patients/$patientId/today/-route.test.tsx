@@ -225,6 +225,9 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await submitWorkoutWithSetsNotEntered(user)
     expect(await screen.findAllByText(/so this attempt saved nothing/)).not.toHaveLength(0)
     expect(screen.queryByText(/may already be saved/)).toBeNull()
+    expect(screen.getByRole('alert').nextElementSibling).toBe(
+      screen.getByRole('button', { name: 'Submit workout' })
+    )
 
     // Act — a rep off the last set, then submitted again
     const lastSquatSet = screen.getByRole('button', { name: 'Squat set 5: 5 of 5 reps' })
@@ -288,7 +291,12 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       expect(submitButton).toHaveProperty('disabled', false)
     })
 
-    expect(screen.getByText(/its sets can’t be changed/)).toBeDefined()
+    // Why, and what to do about it, together at the button that does it.
+    const setsFixedLine = screen.getByText(/its sets can’t be changed/)
+    expect(setsFixedLine.previousElementSibling).toBe(screen.getByRole('alert'))
+    expect(setsFixedLine.nextElementSibling).toBe(
+      screen.getByRole('button', { name: 'Submit workout' })
+    )
 
     // Act — a minute later, a tap that would take a rep off the last set, then the retry
     vi.setSystemTime(

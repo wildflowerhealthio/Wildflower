@@ -53,8 +53,8 @@ interface PlannedWorkoutFormProps {
   readonly submitting?: boolean
   /**
    * The sets entered are fixed — a write of them got no answer, and its retry
-   * writes them again — so the set buttons are disabled, a line above them says why, and "Submit
-   * workout" stays enabled.
+   * writes them again — so the set buttons are disabled, a line above "Submit
+   * workout" says why, and that button stays enabled.
    */
   readonly setsFixed?: boolean
   /**
@@ -69,10 +69,13 @@ interface PlannedWorkoutFormProps {
     readonly load: Load.Type
   }>
   /**
-   * Why the last write failed — e.g. a mutation's `error`, passed straight
-   * through — shown in an `ErrorBanner`; `null` or absent when it didn't.
+   * Why the workout last submitted was refused or its write failed — e.g. a
+   * mutation's `error`, passed straight through — shown in an `ErrorBanner`
+   * above "Submit workout"; `null` or absent when it wasn't.
    */
-  readonly error?: unknown
+  readonly submitError?: unknown
+  /** Why the last change of weight failed, shown above the exercises; `null` or absent when it didn't. */
+  readonly loadChangeError?: unknown
   /** The form's element, which takes focus only from a script. */
   readonly ref?: Ref<HTMLFormElement>
 }
@@ -98,7 +101,8 @@ const PlannedWorkoutForm = ({
   submitting = false,
   setsFixed = false,
   unwrittenLoadChange = Option.none(),
-  error,
+  submitError,
+  loadChangeError,
   ref,
 }: PlannedWorkoutFormProps): JSX.Element => {
   const headingId = useId()
@@ -231,13 +235,7 @@ const PlannedWorkoutForm = ({
       <h2 id={headingId} className={cn('text-heading-3', styles['planned-workout-form__heading'])}>
         Workout {dayLabel}
       </h2>
-      <ErrorBanner error={error} />
-      {setsFixed && (
-        <p className={cn('text-body-2', styles['planned-workout-form__sets-fixed'])}>
-          This workout may already be saved, so its sets can’t be changed. Submit it again to make
-          sure.
-        </p>
-      )}
+      <ErrorBanner error={loadChangeError} />
       <ol className={styles['planned-workout-form__exercises']}>
         {plannedWorkout.plannedWorkoutExercises.map((plannedWorkoutExercise) => (
           <PlannedWorkoutExercise
@@ -272,6 +270,13 @@ const PlannedWorkoutForm = ({
         ))}
       </ol>
       <div className={styles['planned-workout-form__actions']}>
+        <ErrorBanner error={submitError} />
+        {setsFixed && (
+          <p className={cn('text-body-2', styles['planned-workout-form__sets-fixed'])}>
+            This workout may already be saved, so its sets can’t be changed. Submit it again to make
+            sure.
+          </p>
+        )}
         <button
           type="submit"
           className={cn('button-4 filled', styles['planned-workout-form__submit'])}

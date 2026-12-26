@@ -551,10 +551,24 @@ describe('PlannedWorkoutView', () => {
     expect(openChoicesLabels()).toEqual([])
   })
 
-  it('should show a failed write in an alert', () => {
-    render(<EnteredWorkoutView {...plannedWorkoutProps({ error: 'The server is unreachable' })} />)
+  it('should show why a workout was refused between the last exercise and "Submit workout"', () => {
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ submitError: 'The server refused' })} />)
 
-    expect(screen.getByRole('alert').textContent).toContain('The server is unreachable')
+    const refusal = screen.getByRole('alert')
+    expect(refusal.textContent).toContain('The server refused')
+    expect(refusal.nextElementSibling).toBe(screen.getByRole('button', { name: 'Submit workout' }))
+  })
+
+  it('should show why a change of weight failed above the exercises', () => {
+    render(
+      <EnteredWorkoutView
+        {...plannedWorkoutProps({ loadChangeError: 'The server is unreachable' })}
+      />
+    )
+
+    const failure = screen.getByRole('alert')
+    expect(failure.textContent).toContain('The server is unreachable')
+    expect(failure.nextElementSibling?.tagName).toBe('OL')
   })
 
   it('should start over with nothing entered once another workout is planned', async () => {

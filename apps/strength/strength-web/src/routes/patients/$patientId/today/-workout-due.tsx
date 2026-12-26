@@ -262,7 +262,8 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
       submitting={workoutWrite.isPending}
       setsFixed={Option.isSome(workoutAttempt) && !writing}
       unwrittenLoadChange={Option.filter(loadChange.unwritten, () => !writing)}
-      error={submitRefusal ?? submitWriteError ?? loadChange.error}
+      submitError={submitRefusal ?? submitWriteError}
+      loadChangeError={loadChange.error}
     />
   )
 }
