@@ -3,7 +3,7 @@
 WatchLifts, a Pebble watchapp for a barbell program: the phone sends it a
 session, the one or two lifters sharing a bar and, at each exercise, the load
 and the sets and reps each is asked for, and the lifters enter their sets on
-the wrist, alternating set by set. It is C for the watch and PebbleKit JS for
+the wrist, going in the order they choose. It is C for the watch and PebbleKit JS for
 the phone, which opens the settings page and sends the watch the session it
 saves. The watch counts each lifter's rest and vibrates when it has been long
 enough, and sends each finished workout to the phone, which keeps it until the
@@ -29,98 +29,131 @@ on the `PATH`. To build the bundle alone, `vp run -F @wildflowerhealthio/watch-l
 
 ## On the watch
 
-One window, the timeline (`windows/timeline-window.c`), is up from the
-session's arrival until the workouts are finished: the workouts as one line of
-stops. Up goes back through them and Down on, and each set of both lifters is a
-stop, in the order they lift. Every window has the same line at the top,
-the time and the heart rate. The screens are for emery's 200 x 228.
+One window (`windows/log-window.c`) shows the workouts as a log that unfolds: a
+line for each thing that has happened, and at its end what can be chosen now. A
+choice is the log's next stop: Up and Down move through them, Select takes one,
+it becomes a line of the log, and what follows unfolds. No set to come is listed
+but the next. The line at the top has the time and the heart rate. The screen
+is emery's 200 x 228.
 
-| Word               | What it is                                                                                                   | What it is not                                                                 |
-| ------------------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| session            | The planned workouts of the one or two lifters sharing a bar, as the phone sends them: one list of exercises | A workout: nothing in it is performed                                          |
-| workout            | One lifter's sets as entered                                                                                 | Shared: two lifters, two workouts                                              |
-| enter, entered set | Putting a set on the watch, and the set once there. Strength's word ("the reps entered")                     | "Record", which here is a person's FHIR record. "Log", which in C is `APP_LOG` |
-| turn               | The set to enter next: exercise, lifter, set number                                                          | Stored                                                                         |
-| stop               | One place on the timeline: the start, an exercise's heading, an entry, a turn or the finish                  | Stored                                                                         |
-| now                | The stop the workouts are at: the start before they are started, then the turn, then the finish              | The stop on the card, which Up and Down change                                 |
-| set under way      | The turn's set once its lifter has started it, until it is ended, sat out or cancelled                       | A state apart from the turn                                                    |
-| take back          | Remove an entry, as if it had not been entered                                                               | Changing the reps of a set                                                     |
-| sit out            | A lifter takes no more turns at the exercise under way                                                       | Skipping the exercise for both                                                 |
-| rest               | How long since a lifter's own last set ended, against how long is enough                                     | A countdown, or a state the watch is in                                        |
-| wearer             | The lifter who has the watch on                                                                              | The lifter whose turn it is                                                    |
+| Word               | What it is                                                                                                   | What it is not                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| session            | The planned workouts of the one or two lifters sharing a bar, as the phone sends them: one list of exercises | A workout: nothing in it is performed                                        |
+| workout            | One lifter's sets as entered                                                                                 | Shared: two lifters, two workouts                                            |
+| enter, entered set | Putting a set on the watch, and the set once there. Strength's word ("the reps entered")                     | "Record", which here is a person's FHIR record. "Log", which is the screen's |
+| turn               | Whose set is offered next, at which exercise and which of theirs                                             | Stored, or the only set that can be started                                  |
+| plan               | The session as the watch shows it before the start, and on the log's first line                              | The workouts                                                                 |
+| log                | What has happened in the workouts, a line each, with what can be chosen at its end (`workout-log.h`)         | Stored. `APP_LOG`, the developer's                                           |
+| choice             | One thing Select can do at the end of the log                                                                | A line, until it is taken                                                    |
+| stop               | One place Up and Down go to: a line, a choice, or a part of a long plan                                      | Stored                                                                       |
+| set under way      | The set its lifter has started, in turn or not, until it is ended, sat out or cancelled                      | A state apart from the turn                                                  |
+| take back          | Remove an entry, as if it had not been entered                                                               | Changing the reps of a set                                                   |
+| sit out            | A lifter takes no more turns at the exercise under way                                                       | Skipping the exercise for both                                               |
+| rest               | How long since a lifter's own last set ended, against how long is enough                                     | A countdown, or a state the watch is in                                      |
+| wearer             | The lifter who has the watch on                                                                              | The lifter whose turn it is                                                  |
 
-### The timeline
+### The log
 
-The stop the lifters are at is on a card, with one row of the stop before it
-above and the next ones below. Beside them is a bar in the colour of where the
-stop is, yellow for past, green for now and blue for to come, with a notch
-pointing at the card. Level with the Select button is an icon of what Select
-does there: an arrow starts something, three dots change something, a square
-finishes, a tick gives the answer to what is asked. Without an icon, Select does
-nothing.
+Beside the log is a bar: green at the end of the log, yellow back in it, grey
+while the lifters only wait for the phone. Level with where they are is an icon
+of what Select does there: an arrow starts something, a tick takes a choice or
+gives an answer, three dots change something. An arrow head by Up and by Down
+says each does something. Pale green is a choice, solid green a set under way and
+yellow the past.
 
-- **Up, Down** go a stop back and on. **Held**, they jump to the next
-  exercise's heading, now, the start or the finish.
-- **Back** returns to now. At now it leaves the app, and nothing is lost by
+- **Up, Down** go a stop back and on. **Held**, Up goes to the heading before and
+  Down to the end of the log.
+- **Back** goes to the end of the log, then away from what is asked there, then
+  to the first choice. From there it leaves the app, and nothing is lost by
   leaving.
-- Away from now, the rest of the lifter whose turn it is takes the clock's
-  place in the top line. The heart rate is always there.
+- A press held where there is nothing to jump to counts as one.
 
-Whatever the watch asks, it asks on the card itself, which fills with the bar's
-colour: Up and Down change the answer, Select gives it and Back asks no more.
-No window opens, and a press while the stops slide counts, so two quick presses
-on a set are always two.
+The heading of the exercise stays under the top line while its sets slide past.
+Back in the log, the rest of whoever is offered next takes the time's place in
+the top line ("rest 1:42") while there is one.
+Sizes, places and the highlight move together, there in about 115 ms, 4 px past
+it, and still at 231. A press while they move goes on from where they were going,
+and counts, so two quick presses on a set are always two.
 
-Four times Select does nothing until a second has passed without it, since one
-press too many would do what can't be undone or is easily missed: when the
-finish becomes now, when "Finish?" is asked, when who has the watch on is asked
-with a lifter already chosen, and when the answer becomes "sit out" or "take
-back". A run of presses with no pause goes no further there, however long it is.
+**What is at its end** (`LogEnd`), in the order a workout goes:
 
-**The start.** Before the workouts start it is now, with the lifters, the unit
-and the bar ("lb, 45 bar"). Select asks "Who has the watch on?" by name. The
-last wearer is already chosen when one of the lifters is them; otherwise nobody
-is, the card says "Up or Down to choose", and Select does nothing until then.
-Select with a lifter chosen starts the workouts; that moment is each workout's
-start. A lifter alone is not asked, and is the wearer. Select on an exercise or
-any of its sets asks the same and starts with that exercise. Once under way the
-start is the first stop, and Select there changes who has the watch on, for the
-sets started from then on, asking the same with the wearer chosen.
+1. **"Waiting for today's plan"** while the watch holds no session. It goes on by
+   itself when one arrives.
+2. **The plan:** every exercise with its sets and reps ("3x5", or "1x5, 3x5"
+   where the lifters are asked for different ones) and both loads, over "Start".
+   Nothing has started: this is for checking the weights. A plan of more than 3
+   exercises goes up one at a time with Down before Start is reached.
+3. **"Who has the watch on?"** over both lifters. The last wearer is chosen, by
+   name, each time the lifters come to it. Where neither is them nobody is, and
+   Select does nothing until Down goes to the first. The answer starts the
+   workouts; that moment is each workout's start. A lifter alone is not asked, is the wearer,
+   and starts the workouts at "Start".
+4. **"Start with":** every exercise with its loads.
+5. **"Who goes first?"** Both lifters' sets, the one the turn is offered to open
+   as a card. Starting a set is the answer.
+6. **The next set:** the card of whoever's turn it is, then the other lifter with
+   their rest, then each other exercise with sets left ("switch to Bench Press"),
+   then "Finish early". Either lifter's set can be started: the card opens for
+   the one Up and Down are at. A card has the lifter and their rest running, the
+   load and reps as the largest type, the plates that go on each side of the bar
+   ("45+5 a side") and which set of how many.
+7. **A set under way:** the lifter, the load, the reps, the time, and what the
+   other lifter does meanwhile: "resting 0:40", "next, 105 lb", "done here".
+8. **"Next exercise"** once one is done, with "Finish early".
+9. **"Every set is done"** over "Finish".
+10. **Finished,** and where each lifter's workout is: "sending" until the phone
+    has confirmed it keeps it, then "on the phone"; a lifter who entered no set
+    has "no sets" and no workout.
 
-**The next set.** The exercise and the rest running at the top, then the lifter
-and which set of how many, the load and reps as the largest type, and the plates
-that go on each side of the bar ("45+5 a side"). Under the card is the other
-lifter's next set with their own rest running, or the exercise beside it when
-that set is at another one. A rest that has been long enough is called "rested"
-and counts on.
+**During a set** Up and Down count the reps one at a time, from those asked for:
+up past them, to 99, and down to 0, a set attempted with no rep made. One Down
+below 0 is "sit out". **Down held** goes straight there, and **Up held** from
+there back to the reps asked for. Select ends the set and enters the reps, so two
+quick presses enter a set done as asked, after the fact. Back cancels the start.
+Leaving the app keeps it: the set is still under way when the lifters come back,
+its time running on.
 
-- **Select** starts the set. The card fills green, with a timer and the reps at
-  those asked for.
-- **Up, Down** count the reps one at a time: up past those asked for, to 99, and
-  down to 0, a set attempted with no rep made. One Down below 0 is "sit out".
-  **Down held** goes straight there, and **Up held** from there back to the
-  reps the question started at. Any other press held counts as one.
-- **Select** ends the set and enters the reps, and the next turn slides in. So
-  two quick presses enter a set done as asked, after the fact.
-- **Back** cancels the start. Leaving the app keeps it: the set is still under
-  way when the lifter comes back, its time running on.
+**Back in the log,** the line Up and Down are at opens:
 
-**A set entered.** The rest before it, the reps against those asked for, in red
-when they fell short, and how long it took, or "not timed". Select asks the reps
-the same way, from the ones entered, and one Down below 0 is "take back". A
-lifter's sit-out is a stop too, and can only be taken back.
+- **A set** has the reps against those asked for, in red when they fell short,
+  how long it took, or "not timed", and the rest before it. Select changes the
+  reps, from the ones entered, and one Down below 0 is "take back".
+- **A sit-out** can only be taken back.
+- **Who wears the watch** is asked again by Select, with the wearer chosen, or
+  nobody where that is not known, for the sets started from then on.
+- **The plan** is all of it again.
 
-**A stop to come.** An exercise's heading has what each lifter has left there
-("60 lb 5x5"; "60 lb, 3 left"). Select there or on any of its sets makes it the
-exercise under way ("do this now"). Later sets of the exercise under way are
-only to look at. The heading of an exercise already begun has the reps entered
-there, set by set, with a dash for each set left ("5 5 4 - -").
+Nothing in the log changes once the workouts are finished.
 
-**The finish.** Select asks "Finish?" over how many of the session's sets are
-entered; Select again finishes, and nothing is entered or taken back after it.
-Back keeps lifting. When no set is left the finish is now.
+**Asked first.** "Finish early" asks "Finish with sets left?", "Discard them"
+asks "Discard for good?" and a new plan "Drop this workout?". Each starts on the
+answer that keeps the workouts.
 
-The plates are heaviest first, with how many of a weight there are when more
+**No run of Selects, however long, finishes, drops or discards anything.** Select
+does nothing until a second has passed without it: when Finish becomes the choice
+with every set done, when anything is asked, when the lifter offered as the
+wearer becomes the choice, when a sit-out is asked about, when a question closes
+without a press, and when the answer becomes "sit out" or "take back". Each press
+ignored starts the second again (`LogView`'s `ignores_select`). Up or Down to
+another answer ends it.
+
+**While finished workouts wait for the phone,** "Discard them" is under "Kept here
+until the phone has them", for a phone that is never coming back; the watch is
+the only place they are known to be. The lifters are not put on it. Discarding
+leaves the watch waiting for a plan, unless a session arrived while the workouts
+were under way, which is taken. Once every workout is on the phone nothing is
+left to choose: the log says to save them to the records from there, and the next
+session the phone sends replaces them.
+
+**A new plan during a workout** takes over nothing. A blue mark after the time
+says it is there, and "New plan arrived" is the last choice, below what the
+lifters are at, which does not move. It asks "Drop this workout?". "Keep
+lifting", or Back there, refuses it: the mark goes, and its choice stays. If yet
+another arrives while that is asked, the question closes. If the
+workouts have timed out by the time "Take the new plan" is pressed, they are
+finished and kept instead.
+
+**The plates** are heaviest first, with how many of a weight there are when more
 than one: "2x45+25+5 a side".
 
 - The bare bar reads "empty bar", and a load lighter than the bar "less than
@@ -133,41 +166,10 @@ than one: "2x45+25+5 a side".
   fits, the line has the whole weight a side instead, "123.75/side": the plates
   are never cut short.
 
-### No session yet (`windows/no-session-window.c`)
-
-While the watch holds no session: "Open WatchLifts' settings on the phone and
-send today's session." No button but Back does anything.
-
-### Workout finished (`windows/finished-window.c`)
-
-When the workouts started and ended ("17:02 to 17:51"), and for each lifter
-where their finished workout is: "waiting" until the phone has confirmed it
-keeps it, then "on the phone"; a lifter who entered no set has "no sets" and
-no workout.
-
-- While a workout waits: "Waiting for the phone. Kept here until it has them.
-  Hold Select to discard." The watch is the only place it is known to be.
-  **Select, held** asks "Discard these workouts? The phone has not confirmed
-  them.", and only **Select, held** again discards them, for a phone that is
-  never coming back; Select keeps them. The screen then reads "No session
-  yet", unless a session was refused while the workouts were under way, which
-  is taken. As on the question below, Select does nothing, pressed or held,
-  for a second after the screen appears and after it asks.
-- Once every workout is on the phone: "Open WatchLifts' settings on the phone
-  to save them to your records." Nothing but Back does anything, and the next
-  session the phone sends replaces them.
-
-### A new session while workouts are under way (`windows/new-session-window.c`)
-
-"New session from the phone. Keep entering this one?" **Select**, or Back,
-keeps the session held and its workouts, and that session does not ask again.
-**Select, held** asks once more, "Discard these workouts?", and only **Select,
-held** again discards them and takes the new session; Select or Back there
-keeps them. The question appears when the phone's message arrives, not when
-the lifter asks, so for a second after either question appears Select does
-nothing, pressed or held: a press meant for the screen under it discards
-nothing. If the workouts have timed out by the second hold, they are
-finished and kept instead.
+What the log's lines and choices are is decided in `workout-log.c`, what each
+press does in `log-view.c`, and where everything is, still and moving, in
+`log-layout.c`. None of them includes `pebble.h`, and the host tests drive them.
+`views/` draws, and `state_do` does what a press asks for.
 
 ### The rules
 
@@ -196,16 +198,18 @@ before any set, the first lifter. That order is read from the entries like the
 rest, so it is the lifters' to choose by who starts. Everything else follows:
 
 - Two lifters alternate from set 1, in the order they began.
+- A lifter who goes twice running is waited for until the other has as many.
 - A lifter alone takes every turn.
 - A lifter with more sets than the other finishes them alone. Deadlift at 1x5
   for one and 3x5 for the other goes Ruth, Chloe, Chloe, Chloe.
 - At an exercise one lifter's planned workout lacks, the other lifts alone.
-- When nobody has a set left at the exercise, the next one is under way.
+- When nobody has a set left at the exercise, the turn is at the next one, and
+  the lifters are asked which to do.
 - An exercise left part-done for a chosen one keeps its sets, and is under way
   again when the chosen one is done and no earlier one has sets left.
 
-A pair's workout of 30 sets is 64 presses: two to start, two for each set and
-two to finish. Where the wearer has to be chosen, an Up or a Down comes too.
+A pair's workout of 5 sets each at 3 exercises is 66 presses at least: two to
+start, one for each exercise, two for each set and one to finish.
 
 **A set's start and end** (`workouts_start_set`). The set under way is the one
 started, while it is still its lifter's next at the exercise under way. Either
@@ -228,8 +232,8 @@ earlier build until somebody says who has it on.
 anybody unasked but a lifter alone, since what the watch measures is the
 wearer's. The question starts there, or before the workouts start, at the last
 wearer's name in any session (`state_wearer_to_offer`), and at nobody when no
-lifter has that name. A set can be kept as worn by its lifter with its time not
-known: what was measured during it is theirs only where both are known.
+lifter has that name. A set can be kept as worn by its lifter with its
+time not known: what was measured during it is theirs only where both are known.
 
 **The rest** (`rest.c`). A lifter's rest runs from the end of their own last
 set, at whichever exercise, to the start of their next; the other lifter's set
@@ -246,8 +250,7 @@ that arrives with the rest already over gets none: someone has just pressed
 Select. Nothing vibrates while a set is under way or before a lifter's first
 set, and there is no setting to turn it off.
 
-- While the app is open the vibration comes from a timer, whichever screen is
-  on top.
+- While the app is open the vibration comes from a timer.
 - When the app was left, a vibration at least 30 seconds ahead (Pebble's floor
   for a wakeup) is also a wakeup: it starts the app again on the turn and
   vibrates. Nearer than that, it comes only if the app is open.
@@ -265,23 +268,24 @@ set, and there is no setting to turn it off.
 start, and always later than every entry standing: one made in the same second
 as the latest (a double press), or after the watch's clock was set back, is a
 second after that one. The entries then have one order across exercises, the
-one they were made in (`workouts_next_entry`), which is the timeline's.
+one they were made in (`workouts_next_entry`), which is the log's.
 
 **Changing what was entered.** Until the workouts finish, the reps of any set
 can be changed (`workouts_change_reps`), its times staying, and any entry taken
 back (`workouts_take_back_entry`): the lifter's sets after it at the exercise
 move up one, keeping their times. An entry is known by its time as well as its
 place, so one already taken back is refused. Taking back the latest entry makes
-its exercise the one under way. Taking back an earlier one leaves the exercise
-under way as it is, though an exercise before it then has a set left. In both
-the exercise is chosen when the turn rule would give another.
+its exercise the one under way, and so does taking back an earlier one while the
+next exercise is not chosen yet. Otherwise the exercise under way stays, though
+one before it then has a set left. In each the exercise is chosen when the turn
+rule would give another.
 
-**The timeline** (`timeline.c`). The start, the entries as made, the turn now,
-the turns to come in the order the turn rule gives them if every set is entered,
-and the finish, with a heading wherever the exercise changes. It is made from
-the session and the workouts again after every change and never stored. What
-each press does to it is `timeline-view.c`'s, and what a press changes in the
-workouts `state_do`'s.
+**The log** (`workout-log.c`). The plan, the wearer, the entries as made with a
+heading wherever the exercise changes, and the finish. It is made from the
+session and the workouts again after every change and never stored; what is asked
+at its end is all the view adds. The lifters are at an exercise
+(`workouts_exercise_under_way`) while a set is under way there, or the turn is at
+the one they chose or did the last thing at. Once that one is done they choose the next.
 
 **Leaving during a set.** Holding Back leaves the app, but its press comes
 first, and cancels the start. So a start cancelled is persisted, and the wakeup
@@ -291,7 +295,7 @@ still under way. The vibration while the app stays open is scheduled at once.
 
 **Finishing.** Each workout runs from the Start press to the last set entered,
 whenever Finish is pressed. Finish with no set entered by anyone keeps
-nothing and goes back to the start. More than twelve hours after
+nothing and goes back to the plan. More than twelve hours after
 Start, workouts still under way finish themselves the same way, at the app's
 start or at the next press, ending at the last set entered: a set is never
 entered the next day against yesterday's start.
@@ -303,15 +307,14 @@ copy of are never replaced without a press**: another session replaces the
 one held freely only while nobody has pressed start, or once every finished
 workout is on the phone.
 
-- While workouts are under way the watch asks, as above, and the session
-  waits (`s_waiting_session`). A session the lifter refused is remembered by
-  its id, so the phone sending it again at every start asks nothing; a session
-  with another id asks.
+- While workouts are under way the session waits (`s_waiting_session`), and the
+  watch says so, as above. A session the lifter refused is remembered by its id,
+  so the phone sending it again at every start puts up no mark; a session with
+  another id does.
 - While finished workouts wait for the phone, another session changes nothing
   and is not kept waiting: the phone sends it again at the next start. No
-  press takes it but discarding the workouts on the finished screen. A discard
-  takes the session that was refused while they were under way, when there is
-  one. Otherwise the watch holds no session afterwards: the phone may have the
+  press takes it but discarding the workouts. A discard takes the session that
+  arrived while they were under way, when there is one. Otherwise the watch holds no session afterwards: the phone may have the
   workouts with only its answer lost, and the same session started again would
   be finished under the same workouts' ids, so the phone decides, and sends
   the session again only while it holds no finished workout of it.
@@ -346,11 +349,11 @@ watch goes on holding the session once its workouts are on the phone, until
 another replaces it, so the same session sent again is never mistaken for a
 new one.
 
-The words are `src/c/session-text.c`'s and `src/c/workouts-text.c`'s. Text too
-wide for its line is set smaller or worded shorter, never below Gothic 18 but
-for the plates and an exercise's 8 sets of reps: a load keeps its number large
-and takes its unit and reps smaller, and a row drops the unit, which the card
-has. Only a name is ever cut, in a row beside the heaviest loads.
+The words are `src/c/session-text.c`'s, `src/c/workouts-text.c`'s and the
+views'. Text too wide for its line is set smaller or worded shorter, never below
+Gothic 18 but for the plates: a load keeps its number large and takes its unit
+and reps smaller, and a line with both lifters' loads drops the unit, which the
+card has. Only a name is ever cut, beside loads or a rest.
 
 ## Settings
 
@@ -441,8 +444,8 @@ What it does with a `FinishedWorkout` message (`FinishedWorkout.receive`):
 - The page has already written it (the answer was lost, and the watch sent it
   again): the phone answers and keeps nothing.
 - The phone has no such session (its storage was cleared): it does not answer.
-  The watch keeps the workout and says "waiting"; discarding it on the
-  finished screen is the way out.
+  The watch keeps the workout and says "sending"; discarding it there is the
+  way out.
 - It is not a workout of the session the phone has under its id
   (`FinishedWorkout.isOfSession`): a lifter the session lacks, more sets at an
   exercise than the lifter was asked for, a set of more than 99 reps, or a set
@@ -612,21 +615,18 @@ lifters' records, and the settings page says each refusal in plain words.
 - **Fonts sit at different heights in their boxes.** `views/text-line.c` places
   a line by the top of its capitals, from offsets measured on emery's own fonts;
   a font not in its table is drawn in the wrong place.
-- **A `Timeline` is over 2 KB,** more than the stack has to spare: the window
-  keeps it on the heap.
+- **A `LogView` is over 2 KB,** more than the stack has to spare: the window
+  keeps it, and the three `LogLayout`s, on the heap.
 - **The watch's milliseconds are not in step with its seconds.** Two
   `time_ms` readings a moment apart can differ by a second either way, so the
-  second for which a window that has just appeared ignores Select
+  second for which Select is ignored
   (`windows/appear-guard.c`) runs on an `AppTimer`, not on the clock.
 - **The tick service holds one handler for an app.** `ticks.c` is the only
   subscriber: a tick a minute for the clock, and a tick a second only while
-  the timeline is on top. A window that subscribed
-  on its own would stop the clock.
+  something on the screen counts seconds. Another subscriber would stop the
+  clock.
 - **A wakeup that comes due while the app is open starts nothing.** The app
   subscribes to no wakeup handler, so the timer is the one vibration then.
-- **One window is at the bottom of the stack at a time** (`phase_window_show`):
-  the no-session, the timeline or the finished window, each replacing the
-  others, so Back from any of them, at now on the timeline, leaves the app.
 
 ## Tests and formatting
 
@@ -658,7 +658,7 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   cancelling it, who has the watch on, choosing an exercise, sitting out,
   changing reps, taking back, finishing and the time-out; and
   properties over generated sessions and presses, against the rule written
-  again in TypeScript (`workouts-model.ts`, which the timeline's, the rest's
+  again in TypeScript (`workouts-model.ts`, which the log's, the rest's
   and the finished workout's tests share). The turn is the rule's after any
   presses, the session order's while no exercise is chosen, and never a
   lifter's with no set left; what is held is the entries standing and nothing
@@ -666,35 +666,33 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   and the turn before it, whatever the clock said; and the persisted workouts
   come back from their bytes as they were, each within one persist value, the
   progress of earlier versions among them.
-- `timeline.test.ts` drives `timeline.c` through the same driver: over
-  generated sessions and presses, the entries as made behind the stop that is
-  now, the turns then taken when every set is entered ahead of it, and a
-  heading for each run of stops at one exercise; and that the largest session,
-  its exercises taken in turns, fits.
-- `timeline-view.test.ts` presses the buttons: `timeline-view.c` with `state.c`
-  behind it, through `state-driver.c`, an example for each thing a press does,
-  that no number of fast presses after the last set finishes the workouts, that
-  nobody is the wearer until chosen, and over generated sessions and presses,
-  that opening the app again shows the same stop and set under way, and that two
-  presses a set enter them all.
+- `workout-log.test.ts` drives `workout-log.c` through `state-driver.c`: what is at
+  the end of the log at each point of a workout; over generated sessions and
+  presses, every entry as made under its heading and then only what can be done;
+  that a session waiting adds the last choice and nothing else; and that the
+  largest session, its exercises taken in turns, fits.
+- `log-view.test.ts` presses the buttons, with `state.c` behind them: an example
+  for each thing a press does, and over generated sessions and presses, that no
+  run of Selects finishes, drops or discards the workouts, that a session
+  arriving leaves the lifters where they are, that opening the app again shows
+  the same end of the log and set under way, and that one run of Selects enters
+  every set.
+- `log-layout.test.ts` measures the screen: that what the cursor is on is in
+  sight after any presses, that a session arriving moves nothing, and that the
+  way to a new place is there, past it by 4 px and still when it should be.
 - `rest.test.ts` drives the rest (`rest.c`) through the same driver: an
   example for each sentence of the rule, and over generated sessions and
   presses, the rest and the moment of the vibration against the entries the
   watch took, and both back as they were once an entry is taken back.
-- `workouts-text.test.ts` drives the words of the timeline, the plates' and the
-  rest's among them, and of the finished screen (`workouts-text.c`) through the
+- `workouts-text.test.ts` drives the words of the log, the plates' and the
+  rest's among them (`workouts-text.c`), through the
   same driver.
-- `discard-confirmation.test.ts` drives `windows/discard-confirmation.c`, which
-  the new-session question and the finished screen share, through
-  `discard-confirmation-driver.c` and a timer stand-in: a hold in the second
-  after the offer appears is ignored, the first hold that counts only asks,
-  and nothing discards but a second hold a second after that.
 - `state.test.ts` runs `state.c` through `state-driver.c`: the session kept
   across a restart under persist key 2, the same session arriving again, key 1
   left alone; each entry persisted as it is made, under the one key it
   changes; the same turn after a restart; and what another session does:
-  taken before the start, asked about while workouts are under way, not asked
-  about again once refused, and never replacing finished or timed-out
+  taken before the start, waiting while workouts are under way, answered once
+  refused, and never replacing finished or timed-out
   workouts the phone has not confirmed. It builds `rest-vibration.c` too: the
   timer and the wakeup scheduled after each change, the wakeup only from 30
   seconds ahead, none left after finish, a time-out or a discard, the wakeup
@@ -707,7 +705,7 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   `state.c` and `rest-vibration.c` include `pebble.h`, so the build puts
   `test/pebble-stand-in/` on the include path: its `pebble.h` declares the
   persist, wakeup, timer and vibration calls, and the driver keeps them in
-  memory; `discard-confirmation.c` runs on the same timers.
+  memory. `log-driver.ts` builds it for the three tests of the log.
 
 The drivers take a session as its wire bytes; `session-arbitrary.ts` generates
 them.

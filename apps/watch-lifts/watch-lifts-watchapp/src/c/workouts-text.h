@@ -60,7 +60,15 @@ void workouts_text_format_bar_loading(
   BarLoadingLength length
 );
 
-// The reps of a set entered, against the reps asked for: "4 of 5 reps".
+// The reps of a set entered, against the reps asked for: "4 of 5".
+#define WORKOUTS_TEXT_REPS_OF_SIZE sizeof("99 of 99")
+void workouts_text_format_reps_of(
+  char text[WORKOUTS_TEXT_REPS_OF_SIZE],
+  uint8_t reps,
+  uint8_t reps_asked_for
+);
+
+// The same in full: "4 of 5 reps".
 #define WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE sizeof("99 of 99 reps")
 void workouts_text_format_reps_of_asked_for(
   char text[WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE],
@@ -72,54 +80,50 @@ void workouts_text_format_reps_of_asked_for(
 #define WORKOUTS_TEXT_DURATION_SIZE sizeof("999:59")
 void workouts_text_format_duration(char text[WORKOUTS_TEXT_DURATION_SIZE], uint32_t seconds);
 
-// What a rest is called at now: "rest", and "rested" once it is long enough.
+// What a rest is called beside its time at now: "rest", and "rested" once it is long enough.
 const char *workouts_text_rest_word(const Rest *rest, uint32_t now);
 
-// How long a lifter has rested at now, counting on once rested enough: "rest
-// 1:42", "rested 3:00".
-#define WORKOUTS_TEXT_REST_SIZE (sizeof("rested ") - 1 + WORKOUTS_TEXT_DURATION_SIZE)
+// How long a lifter has rested at now, counting on once rested enough:
+// "resting 1:42", "rested 3:00".
+#define WORKOUTS_TEXT_REST_SIZE (sizeof("resting ") - 1 + WORKOUTS_TEXT_DURATION_SIZE)
 void workouts_text_format_rest(char text[WORKOUTS_TEXT_REST_SIZE], const Rest *rest, uint32_t now);
+
+// The same as short as it is beside a lifter's name: "rest 1:42", "rested 3:00".
+void workouts_text_format_rest_in_short(
+  char text[WORKOUTS_TEXT_REST_SIZE],
+  const Rest *rest,
+  uint32_t now
+);
 
 // How long a set entered took: "took 0:44", and "not timed" when it is not
 // known.
 #define WORKOUTS_TEXT_TOOK_SIZE sizeof("took 4:15")
 void workouts_text_format_took(char text[WORKOUTS_TEXT_TOOK_SIZE], uint8_t took_seconds);
 
-// What lifter has left at exercise: "50 lb 5x5" before any set there, "50 lb,
-// 3 left" after some, "done", "sat out", and "not in workout" where the
-// lifter's planned workout lacks the exercise.
-#define WORKOUTS_TEXT_LEFT_AT_EXERCISE_SIZE (WORKOUTS_TEXT_LOAD_SIZE + sizeof(", 8 left") - 1)
-void workouts_text_format_left_at_exercise(
-  char text[WORKOUTS_TEXT_LEFT_AT_EXERCISE_SIZE],
+// The sets and reps exercise asks for: "3x5", or where the lifters are asked for
+// different ones, each lifter's in turn: "1x5, 3x5".
+#define WORKOUTS_TEXT_SETS_AND_REPS_SIZE sizeof("8x99, 8x99")
+void workouts_text_format_sets_and_reps(
+  char text[WORKOUTS_TEXT_SETS_AND_REPS_SIZE],
+  const Session *session,
+  uint8_t exercise
+);
+
+// What the other lifter does while lifter's set is under way: their rest
+// (workouts_text_format_rest), "next, 105 lb" before their first set, and
+// "done here" or "sat out" with no set left at the exercise. Empty for a
+// lifter whose planned workout lacks it.
+#define WORKOUTS_TEXT_MEANWHILE_SIZE (sizeof("next, ") - 1 + WORKOUTS_TEXT_LOAD_SIZE)
+void workouts_text_format_meanwhile(
+  char text[WORKOUTS_TEXT_MEANWHILE_SIZE],
   const Session *session,
   const Workouts *workouts,
-  uint8_t exercise,
-  uint8_t lifter
+  const Turn *turn_under_way,
+  uint8_t other_lifter,
+  uint32_t now
 );
 
-// How many of the session's sets are entered, both lifters' together: "5 of
-// 30 sets".
-#define WORKOUTS_TEXT_SETS_OF_SESSION_SIZE sizeof("255 of 255 sets")
-void workouts_text_format_sets_of_session(
-  char text[WORKOUTS_TEXT_SETS_OF_SESSION_SIZE],
-  const Session *session,
-  const Workouts *workouts
-);
-
-// What lifter entered at exercise, as the exercise's past heading shows it:
-// the reps of each set, and a dash for each set asked for and not entered,
-// "5 5 4 - -"; "sat out" for a lifter who sat out with no set entered; and
-// "not in workout" where the lifter's planned workout lacks the exercise.
-#define WORKOUTS_TEXT_ENTERED_REPS_SIZE (SESSION_MAX_SETS * sizeof("99"))
-void workouts_text_format_entered_reps(
-  char text[WORKOUTS_TEXT_ENTERED_REPS_SIZE],
-  const Session *session,
-  const Workouts *workouts,
-  uint8_t exercise,
-  uint8_t lifter
-);
-
-// Where a lifter's finished workout is: "waiting" until the phone has
+// Where a lifter's finished workout is: "sending" until the phone has
 // confirmed it keeps it, then "on the phone"; "no sets" for a lifter with no
 // workout.
 const char *workouts_text_finished_workout_place(const Workouts *workouts, uint8_t lifter);

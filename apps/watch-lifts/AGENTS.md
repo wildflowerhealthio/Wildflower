@@ -7,7 +7,7 @@ is [`watch-lifts-web`](./watch-lifts-web/AGENTS.md). The package beside them,
 `watch-lifts-core-js`, holds the session the watch is sent and the two ways
 the page makes one: from each chosen lifter's Strength record, once signed in,
 or from the lifters' names and weights typed into its table. The lifters enter
-their sets on the watch, alternating set by set, starting and ending each one,
+their sets on the watch, in the order they choose, starting and ending each one,
 the watch counts each one's rest and vibrates when it has been long enough, and
 the finished workouts go
 to the phone, which keeps them until the page has written them to the lifters'
@@ -97,22 +97,28 @@ generic over the settings.
   (`watch-lifts-watchapp/src/c/workouts.c`), so nothing stores a turn or
   advances one. Either lifter can start their set, in turn or not, so the start
   is stored with whose it is, and the order they go in is read from who entered
-  first. The turn rule is written once, in `workouts.c`: what looks
-  ahead, as the timeline of the workouts (`timeline.c`) does, walks
-  `workouts_next_turn`.
-- **What a press does is decided without `pebble.h`,** in `timeline-view.c`, and
-  done by `state_do`; the window only draws and passes presses on. Those files,
-  `workouts.c`, `rest.c`, `timeline.c` and the words (`workouts-text.c`) are
-  what the host tests drive. The timeline and its view are made again after
-  every act: an `Entry` from before a change is refused.
+  first. The turn rule is written once, in `workouts.c`.
+- **What the screen says and does is decided without `pebble.h`:** the log's lines
+  and choices in `workout-log.c`, what a press does in `log-view.c`, where
+  everything is and how it moves in `log-layout.c`. Those, `workouts.c`, `rest.c`
+  and the words (`workouts-text.c`) are what the host tests drive. `state_do` does
+  what a press asks for; `windows/log-window.c`, the one window, and `views/` only
+  draw and pass presses on. The log is made again after every act: an `Entry`
+  from before a change is refused.
 - **Nobody is the wearer unasked** but a lifter alone: heart rate read during a
   set is written to the wearer's record. The question chooses nobody it has no
-  remembered name for, and passes over a Select in the second after it appears
-  with somebody chosen.
-- **No run of fast presses finishes the workouts.** Select is passed over when
-  the finish becomes now and again when "Finish?" appears, until a second has
-  passed without one (`TimelineView`'s `ignores_select`). "Sit out" and "take
-  back" are guarded the same way, since a Down held too long lands on them.
+  remembered name for: the cursor is then on no choice. A lifter it offers is
+  chosen, so it passes over a Select in the second after the cursor comes to
+  them.
+- **No run of fast presses finishes, drops or discards the workouts.** Select is
+  passed over when finishing becomes the one thing left to choose and when
+  anything is asked, until a second has passed without one (`LogView`'s
+  `ignores_select`), and what is asked starts on the answer that keeps the
+  workouts. "Sit out" and "take back" are guarded the same way, since a Down held
+  too long lands on them.
+- **What arrives moves nothing.** A session that comes during a workout adds the
+  last choice and a mark in the top line, and leaves the cursor, the offset and
+  the heights as they were (`log-layout.test.ts`).
 - **A set can be of more reps than asked for,** up to `SESSION_MAX_REPS`, 99, on
   the watch, on the phone (`FinishedWorkout.isOfSession`) and on the record;
   Strength counts it as met. More sets than asked for is refused at every step.
@@ -132,7 +138,7 @@ generic over the settings.
   a wakeup for when it was left. Nothing stores a rest or starts one.
 - **The watch never gives up the only copy of a workout without a press.**
   Workouts under way and finished workouts the phone has not confirmed are
-  replaced only by a confirmed, guarded hold (`windows/discard-confirmation.c`);
+  replaced only by a choice that asks first, on the answer that keeps them;
   finished workouts that are all on the phone go when the next session
   arrives (`state_session_arrived`).
 - **A discard on the watch forgets the session too** (`state_discard_finished_workouts`),

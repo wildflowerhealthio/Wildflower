@@ -52,7 +52,6 @@ beforeAll(() => {
       join(packageDir, 'src/c/bar-loading.c'),
       join(packageDir, 'src/c/finished-workout-wire.c'),
       join(packageDir, 'src/c/rest.c'),
-      join(packageDir, 'src/c/timeline.c'),
       join(packageDir, 'src/c/heart-rate-trace.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
@@ -145,7 +144,7 @@ const SESSION_ENTERED: ReadonlyArray<string> = [
   'finish',
 ]
 
-/** The reps the driver's `text entered-reps` step words: each number, with nothing for a dash, "sat out" or "not in workout". */
+/** The reps the driver's `entered-reps` step words: each number, with nothing for a dash, "sat out" or "not in workout". */
 const setRepsOfEnteredRepsText = (text: string): ReadonlyArray<number> =>
   text
     .split(' ')
@@ -299,7 +298,7 @@ describe('finished_workout_wire_encode', () => {
             'finish',
             'ended-at',
             ...exerciseIndexes.map(
-              (exerciseIndex) => `text entered-reps ${exerciseIndex} ${lifterIndex}`
+              (exerciseIndex) => `entered-reps ${exerciseIndex} ${lifterIndex}`
             ),
             `finished-workout ${lifterIndex}`,
           ])

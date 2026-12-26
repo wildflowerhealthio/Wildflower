@@ -12,16 +12,6 @@ LoadPerSide session_load_per_side(const Session *session, Load load) {
                         .quarters = (uint16_t)(load.halves - session->bar.halves) };
 }
 
-uint8_t session_set_count(const Session *session) {
-  uint8_t count = 0;
-  for (uint8_t exercise = 0; exercise < session->exercise_count; exercise++) {
-    for (uint8_t lifter = 0; lifter < session->lifter_count; lifter++) {
-      count += session->exercises[exercise].planned[lifter].sets;
-    }
-  }
-  return count;
-}
-
 bool session_lifter_named(
   const Session *session,
   const char name[SESSION_LIFTER_NAME_SIZE],

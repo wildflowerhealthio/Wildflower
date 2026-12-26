@@ -4,7 +4,6 @@
 // which must decode:
 //   load <halves>                     ->  session_text_format_load
 //   quarters <quarters>               ->  session_text_format_quarters
-//   unit-and-bar <bytes>              ->  session_text_format_unit_and_bar
 //   per-side <halves> <bytes>         ->  session_text_format_per_side
 // Each text buffer is malloc'd at exactly its documented size, so the tests'
 // AddressSanitizer build fails on any write past it.
@@ -52,11 +51,6 @@ int main(void) {
     } else if (strcmp(line, "quarters") == 0) {
       char *text = malloc(SESSION_TEXT_QUARTERS_SIZE);
       session_text_format_quarters(text, (uint16_t)prv_take_number(&args));
-      prv_print_and_free(text);
-    } else if (strcmp(line, "unit-and-bar") == 0) {
-      Session session = prv_take_session(args);
-      char *text = malloc(SESSION_TEXT_UNIT_AND_BAR_SIZE);
-      session_text_format_unit_and_bar(text, &session);
       prv_print_and_free(text);
     } else if (strcmp(line, "per-side") == 0) {
       Load load = { .halves = (uint16_t)prv_take_number(&args) };

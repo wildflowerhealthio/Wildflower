@@ -1,10 +1,9 @@
 // A host stand-in for the part of the Pebble SDK's pebble.h that the C under
 // test uses, so the host tests can build it: the standard headers pebble.h
 // brings in, and declarations of the calls it makes, which each driver
-// defines: persist storage, wakeups, timers and the vibration motor for
-// state.c and rest-vibration.c (state-driver.c keeps them in memory), and
-// timers for the windows' discard-confirmation.c
-// (discard-confirmation-driver.c fires them when told a second has passed).
+// defines: persist storage, wakeups, timers and the vibration motor for state.c,
+// rest-vibration.c and windows/appear-guard.c (state-driver.c keeps them in
+// memory).
 // The tests put this directory on the include path.
 
 #pragma once

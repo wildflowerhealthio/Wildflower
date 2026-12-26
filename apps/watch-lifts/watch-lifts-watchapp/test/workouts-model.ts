@@ -1,7 +1,7 @@
 import { Session } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
 import * as fc from 'fast-check'
 
-// The model the properties hold workouts.c and timeline.c to: the entries in
+// The model the properties hold workouts.c and workout-log.c to: the entries in
 // the order made, the exercise chosen, who has the watch on and the set under
 // way, the turn rule over them, written from the README's wording, and what
 // each press changes.
@@ -135,6 +135,14 @@ const modelTurn = (
       }
 }
 
+/** The exercise the lifters are doing: the turn's, when it is the chosen one or the last entry's. */
+const exerciseUnderWay = (session: Session.Type, workouts: ModelWorkouts): number | null => {
+  const exercise = modelTurn(session, workouts)?.exercise ?? null
+  return exercise === workouts.chosenExercise || exercise === workouts.entries.at(-1)?.exercise
+    ? exercise
+    : null
+}
+
 /** Which of its lifter's sets at the exercise the entry at `index` is, from 0. */
 const setNumberOf = (entries: ReadonlyArray<ModelEntry>, index: number): number => {
   const entry = entries[index]
@@ -266,18 +274,18 @@ const takeBackStep = (entries: ReadonlyArray<ModelEntry>, index: number, now: nu
     : `take-back-set ${entry.exercise} ${entry.lifter} ${setNumberOf(entries, index)} ${entry.enteredAfterSeconds} ${now}`
 }
 
-/** `workouts` without the entry at `index`: the latest gives its exercise back the turn, and an earlier one leaves the exercise under way. */
+/** `workouts` without the entry at `index`: the latest gives its exercise back the turn, as does any while no exercise is under way, and an earlier one leaves the exercise under way. */
 const withoutEntry = (
   session: Session.Type,
   workouts: ModelWorkouts,
   index: number
 ): ModelWorkouts => {
   const isLatest = index === workouts.entries.length - 1
-  const exerciseUnderWay = modelTurn(session, workouts)?.exercise ?? null
+  const exercise = workouts.entries[index]?.exercise ?? null
   return {
     ...workouts,
     entries: workouts.entries.toSpliced(index, 1),
-    chosenExercise: isLatest ? (workouts.entries[index]?.exercise ?? null) : exerciseUnderWay,
+    chosenExercise: isLatest ? exercise : (exerciseUnderWay(session, workouts) ?? exercise),
   }
 }
 
@@ -499,6 +507,7 @@ const lastWorkoutsOf = (played: ReadonlyArray<PlayedPress>): ModelWorkouts =>
   played.at(-1)?.workouts ?? NOTHING_ENTERED
 
 export {
+  exerciseUnderWay,
   entryPressesArbitrary,
   hasSetsLeft,
   lastWorkoutsOf,

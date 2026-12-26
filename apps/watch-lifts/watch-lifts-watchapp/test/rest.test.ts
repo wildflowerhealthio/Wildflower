@@ -35,7 +35,6 @@ beforeAll(() => {
       join(packageDir, 'test/workouts-driver.c'),
       join(packageDir, 'src/c/bar-loading.c'),
       join(packageDir, 'src/c/rest.c'),
-      join(packageDir, 'src/c/timeline.c'),
       join(packageDir, 'src/c/heart-rate-trace.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),

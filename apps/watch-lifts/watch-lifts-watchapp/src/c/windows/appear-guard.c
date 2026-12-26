@@ -2,8 +2,7 @@
 
 #include "appear-guard.h"
 
-// Long enough for a double press, and for a hold begun as the window appears
-// to be recognised as one.
+// Long enough for a double press.
 #define APPEAR_GUARD_MS 1000
 
 static void prv_on_timer(void *context) {

@@ -88,16 +88,6 @@ describe('session_text_format_quarters', () => {
   })
 })
 
-describe('session_text_format_unit_and_bar', () => {
-  it.each([
-    ['pounds on a 45 lb bar', onBar(45), 'lb, 45 bar'],
-    ['kilograms on a 20 kg bar', onBar(20, 'kg'), 'kg, 20 bar'],
-    ['the heaviest bar', onBar(Session.MAX_LOAD, 'kg'), 'kg, 999.5 bar'],
-  ])('should word %s', (_, session, text) => {
-    expect(driver.run(`unit-and-bar ${wireText(session)}`)).toBe(text)
-  })
-})
-
 describe('session_text_format_per_side', () => {
   it.each([
     ['a load over the bar', 45, 60, '7.5/side'],
