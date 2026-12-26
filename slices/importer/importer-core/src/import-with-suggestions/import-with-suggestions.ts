@@ -34,8 +34,9 @@ interface UndecidedRecord {
 
 /**
  * The run's plan left records with no choice: their suggestions need a
- * reviewer (several identity matches, or several fuzzy matches
- * on a record other records reference), so nothing can be written.
+ * reviewer (several identity matches, one that is another patient's or born
+ * another day, or several fuzzy matches on a record other records
+ * reference), so nothing can be written.
  */
 class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{
   readonly records: readonly UndecidedRecord[]

@@ -14,7 +14,7 @@ import {
 import { Array as Arr, Data, Equal, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
-import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
+import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as FileSetMember from '../records/file-set-member.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
 import * as RecordDesignation from '../records/record-designation.ts'
@@ -209,21 +209,28 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
   )
 
 /**
- * The existing records `searchResult` found, each at the grade the search
- * gave it (`ResourceMatch.gradedMatchesOf`), in the search's order.
+ * The existing records `entry`'s search found, in the search's order, each
+ * at its grade: an exact match at its grade among the record's identity
+ * matches (`RecordWithCandidates.gradedIdentityMatchesOf`), a fuzzy match at
+ * the grade the search gave it.
  */
-const existingRecordsFoundBy = (
-  searchResult: ResourceMatch.SearchResult
-): readonly ExistingRecord.Type[] =>
-  ResourceMatch.gradedMatchesOf(searchResult).map(({ resource, grade }): ExistingRecord.Type => ({
+const existingRecordsFoundBySearchOf = (entry: Type): readonly ExistingRecord.Type[] => {
+  const foundExactly = RecordWithCandidates.resourcesFoundExactlyByIdentifier(entry)
+  return [
+    ...RecordWithCandidates.gradedIdentityMatchesOf(entry).filter(({ resource }) =>
+      foundExactly.includes(resource)
+    ),
+    ...ResourceMatch.fuzzyMatchesOf(entry.searchResult),
+  ].map(({ resource, grade }): ExistingRecord.Type => ({
     resource,
     knownBy: ExistingRecord.FoundBySearch({ grade }),
   }))
+}
 
 /**
  * Every existing record `entry`'s record could merge into, each stored resource once
  * (`sameStoredResource`, the first one listed): what its search found
- * ({@link existingRecordsFoundBy}), `possible` fuzzy matches included; then the record
+ * ({@link existingRecordsFoundBySearchOf}), `possible` matches included; then the record
  * stored under its derived id, when the search did not find that stored resource;
  * then the existing record the reviewer's own choice merges into, when
  * none of those is it.
@@ -235,7 +242,7 @@ const existingRecordsFoundBy = (
 const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
   Arr.dedupeWith(
     [
-      ...existingRecordsFoundBy(entry.searchResult),
+      ...existingRecordsFoundBySearchOf(entry),
       ...Option.toArray(entry.serverRecordUnderDerivedId).map((resource): ExistingRecord.Type => ({
         resource,
         knownBy: ExistingRecord.FoundUnderDerivedId(),

@@ -264,6 +264,21 @@ describe('decisionMetaLine', () => {
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
 
+  it('says an identity match is about another patient, or has another birth date', () => {
+    expect(
+      (['patient', 'birth date'] as const).map((toldApartBy) =>
+        decisionMetaLine({
+          isOpen: true,
+          reason: DecisionReason.IdentityMatchToldApart({ toldApartBy }),
+          referrers: 1,
+        })
+      )
+    ).toEqual([
+      'Not selected · identifier match, but another patient · referenced by 1 record',
+      'Not selected · identifier match, but another birth date · referenced by 1 record',
+    ])
+  })
+
   it('says a name match is not selected, its matches, its referrers and the fields they agree on', () => {
     expect(
       decisionMetaLine({
@@ -309,26 +324,39 @@ describe('decisionMetaLine', () => {
 })
 
 describe('existingKicker', () => {
-  it('gives the parts that say when the record was updated and how well it matches, each when known', () => {
+  it('gives the parts that say when the record was updated and how well it matches, each when known, or that it is another patient’s', () => {
     expect([
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
         knownBy: ExistingRecord.FoundBySearch({ grade: 'probable' }),
+        isOfAnotherPatient: false,
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.FoundBySearch({ grade: 'possible' }),
+        isOfAnotherPatient: false,
       }),
       existingKicker({
         updatedOn: Option.some('2025-02-11'),
         knownBy: ExistingRecord.FoundUnderDerivedId(),
+        isOfAnotherPatient: false,
       }),
-      existingKicker({ updatedOn: Option.none(), knownBy: ExistingRecord.ChosenByReviewer() }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.ChosenByReviewer(),
+        isOfAnotherPatient: false,
+      }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.FoundBySearch({ grade: 'certain' }),
+        isOfAnotherPatient: true,
+      }),
     ]).toEqual([
       ['Existing', 'updated 2026-06-02', 'probable match'],
       ['Existing', 'possible match'],
       ['Existing', 'updated 2025-02-11'],
       ['Existing'],
+      ['Existing', 'another patient'],
     ])
   })
 })

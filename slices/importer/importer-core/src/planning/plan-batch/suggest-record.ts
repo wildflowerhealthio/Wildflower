@@ -1,5 +1,5 @@
 /**
- * Suggest a record: the six rules that choose the suggestion one record of
+ * Suggest a record: the eight rules that choose the suggestion one record of
  * an import plan defaults to.
  *
  * @packageDocumentation
@@ -26,6 +26,8 @@ import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 interface SuggestionFacts {
   /** The record beside what the server holds of it. */
   readonly recordWithCandidates: RecordWithCandidates.Type
+  /** Its identity matches that are filed under another patient (`identityMatchesOfAnotherPatient`). */
+  readonly identityMatchesOfAnotherPatient: readonly FhirResourceWithId[]
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
   /** What has accumulated into existing when this record's turn comes. */
@@ -114,6 +116,10 @@ const suggestNameMatchReferenced = (
     Suggestion.NameMatchReferenced()
   )
 
+/** Needs a decision for `reason`, with nothing pre-selected. */
+const leaveUndecided = (reason: Suggestion.Reason): Suggestion.Type =>
+  Suggestion.make(Option.none(), reason)
+
 /** Save the record as a new one, for `reason`. */
 const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), reason)
@@ -124,34 +130,53 @@ const saveAsNew = (reason: Suggestion.Reason): Suggestion.Type =>
  *
  * 1. Several identity matches: Needs a decision, undecided, whether or not
  *    anything references it. That is several server records found by
- *    identifier, or one found by identifier and another under the id Place derived for it.
- * 2. One identity match: merge into it, taking the fields that fill a gap (none
- *    when no difference fills one), the reason holding what the merge changes.
- * 3. A record missing its patient (`isMissingPatient`): Needs a decision,
+ *    identifier, or one found by identifier and another under the id Place
+ *    derived for it.
+ * 2. One identity match, filed under another patient: Needs a decision,
+ *    undecided.
+ * 3. One identity match the matcher grades `certain`
+ *    (`RecordWithCandidates.certainIdentityMatchOf`): merge into it, taking
+ *    the fields that fill a gap (none when no difference fills one), the
+ *    reason holding what the merge changes.
+ * 4. Any other identity match, a Patient's born another day, the one thing
+ *    the matcher grades a lone exact match lower for: Needs a decision,
+ *    undecided.
+ * 5. A record missing its patient (`isMissingPatient`): Needs a decision,
  *    Don't add pre-selected. A type that is never one patient's record
  *    is never missing one, and a source file (`isSourceFile`) is not asked
  *    about.
- * 4. No fuzzy match that may not need more review: save as new (no match).
+ * 6. No fuzzy match that may not need more review: save as new (no match).
  *    Only `possible` matches count as none.
- * 5. Fuzzy matches, and another incoming record references it: Needs a
+ * 7. Fuzzy matches, and another incoming record references it: Needs a
  *    decision, the one match pre-selected, undecided when there are several.
- * 6. Fuzzy matches, and nothing references it: save as new (fuzzy match not
+ * 8. Fuzzy matches, and nothing references it: save as new (fuzzy match not
  *    referenced).
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
-  const identityMatches = RecordWithCandidates.identityMatchesOf(facts.recordWithCandidates)
+  const { recordWithCandidates, identityMatchesOfAnotherPatient } = facts
+  const identityMatches = RecordWithCandidates.identityMatchesOf(recordWithCandidates)
   if (identityMatches.length > 1) {
-    return Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches())
+    return leaveUndecided(
+      Suggestion.SeveralIdentityMatches({ ofAnotherPatient: identityMatchesOfAnotherPatient })
+    )
   }
-  const identityMatch = onlyElement(identityMatches)
-  if (Option.isSome(identityMatch)) return suggestIdentityMatch(facts, identityMatch.value)
-  const resource = IncomingResource.resourceOf(facts.recordWithCandidates.record)
+  const [matchOfAnotherPatient] = identityMatchesOfAnotherPatient
+  if (matchOfAnotherPatient !== undefined) {
+    return leaveUndecided(
+      Suggestion.IdentityMatchOfAnotherPatient({ identityMatch: matchOfAnotherPatient })
+    )
+  }
+  const certainIdentityMatch = RecordWithCandidates.certainIdentityMatchOf(recordWithCandidates)
+  if (Option.isSome(certainIdentityMatch)) {
+    return suggestIdentityMatch(facts, certainIdentityMatch.value)
+  }
+  if (identityMatches.length > 0) return leaveUndecided(Suggestion.IdentityMatchBornAnotherDay())
+
+  const resource = IncomingResource.resourceOf(recordWithCandidates.record)
   // A source file is a DocumentReference holding the import's own copy of a
   // picked file: its type can be a patient's record, but it is no one's.
   if (isMissingPatient(resource) && !isSourceFile(resource)) return suggestNamesNoPatient()
-  const probableFuzzyMatches = RecordWithCandidates.probableFuzzyMatchesOf(
-    facts.recordWithCandidates
-  )
+  const probableFuzzyMatches = RecordWithCandidates.probableFuzzyMatchesOf(recordWithCandidates)
   if (probableFuzzyMatches.length === 0) return saveAsNew(Suggestion.NoMatch())
   return facts.isReferenced
     ? suggestNameMatchReferenced(facts, probableFuzzyMatches)

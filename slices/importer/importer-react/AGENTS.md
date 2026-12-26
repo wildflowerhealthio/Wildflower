@@ -745,7 +745,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     a row's text does (`useOpenRecordAction`, `OpenRecordChevron` at its
     end), a meta line ("Not
     selected" while nothing is chosen; "N identifier matches" for a record
-    with several identity matches, "names no Patient record" for a clinical
+    with several identity matches, "identifier match, but another patient"
+    or "identifier match, but another birth date" for one whose one identity
+    match is, "names no Patient record" for a clinical
     record that names no patient, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one
@@ -753,7 +755,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     record's dashed option (`SaveAsNewOptionCard`, Save as a new record), one
     raised option per possible merge (`MergeIntoThisExistingOptionCard`, Use this existing
     record: its kicker's parts, each kept whole, its last-updated date and
-    grade, each identifier the merge adds, and a `DifferencesTray` when it
+    its grade, or "another patient" in the grade's place, each identifier the merge adds, and a `DifferencesTray` when it
     has differences), then a full-width Don't add line (`DontAddOptionRow`).
     Each option is its own file beside the card (`save-as-new-option-card.tsx`,
     `merge-into-this-existing-option-card.tsx`, `dont-add-option-row.tsx`, each with its own CSS
@@ -1814,7 +1816,18 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   waiting, and only the one saved as new written; one given the import's
   Patient as its `subject` in the editor of the sheet its card opens, its
   reference followed to that Patient's sheet, focus back on the card, still
-  not added until it is saved as new, then written on that Patient), the Decided
+  not added until it is saved as new, then written on that Patient; two results
+  whose number a stranger's stored result carries, and a Patient whose chart
+  number a stored Patient with another birth date carries, each on a card
+  saying so, nothing chosen and Import waiting, the stranger's records not
+  written over; a stranger's Patient and results asked about together when both
+  share a number; a twin's results asked about while her
+  Patient is saved as new; and the Patient and order of a second person whose study
+  states the first's chart and order numbers), a person's capture, and results
+  two sources number alike or a study stored with a literal subject alone,
+  imported again once her Patient is merged into a stored one asking nothing
+  (`plan-again-on-server.test.ts` plans a LifeLabs report again under another
+  health card province: only its Patient is asked about), the Decided
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its

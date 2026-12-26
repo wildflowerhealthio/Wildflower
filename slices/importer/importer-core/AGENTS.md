@@ -556,8 +556,13 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   It and the two below take only the fields they read, so a plan entry,
   which holds them, is read the same way.
   **`identityMatchesOf`** is the one answer to which server records
-  are taken to be about the same entity as the record: its exact matches and the one under its derived
-  id, each once by literal reference. **`probableFuzzyMatchesOf`** is the
+  say they are of the same entity as the record: its exact matches and the one under its derived
+  id, each once by literal reference. **`gradedIdentityMatchesOf`** gives
+  each at the grade the matcher gives it (`ResourceMatch.gradeExactMatches`),
+  **`certainIdentityMatchOf`** the only one when it is graded `certain`, and
+  **`gradedMatchesOf`** every server record matched to the record at its
+  grade, identity matches then fuzzy matches.
+  **`probableFuzzyMatchesOf`** is the
   fuzzy matches `suggestRecord` counts: those graded
   `MatchGrade.mayNotNeedAdditionalReview`; a `possible` match is not
   one.
@@ -567,13 +572,14 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   order; an **`Entry`** is `[externalReference,
   resourcesFoundExactlyByIdentifier]`. A logical reference carries no
   resource to grade, so its target is never a fuzzy match.
-  **`fromEntries(entries)`**.
+  **`fromEntries(entries)`**, and **`exactMatchesOf`**, those of one
+  external reference.
 - **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
   into: **`Type`** `{ resource, knownBy }`, its server resource and how the
   plan knows of it, a **`KnownBy`**: **`FoundBySearch`**
-  `{ grade }` (the grade the search gave it, `ResourceMatch.gradedMatchesOf`:
-  for an exact match, certain for one and probable for each of several; a
-  fuzzy match's own),
+  `{ grade }` (for an exact match, the grade the entry holds for it as an
+  identity match, `RecordWithCandidates.gradedIdentityMatchesOf`; a fuzzy
+  match's own),
   **`FoundUnderDerivedId`** (the server holds it under the id Place derived
   for the record; no search found it) or **`ChosenByReviewer`** (nothing
   the plan read from the server offered it).
@@ -627,7 +633,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   alone when it names no one record. `EquivalentLiteralReferences` is not
   exported from the folder.
 - **`DifferencesMemo`** (`differences-memo.ts`) —
-  **`Type`** `{ equivalentLiteralReferences, differencesFound }`: the equivalent
+  **`Type`** `{ equivalentLiteralReferences, differencesFound,
+  differencesFoundFromAnotherPatient }`: the equivalent
   literal references of an import's records, beside the differences found under
   them. `differencesFound` is a kitchen-sink `WeakTupleMap` from
   `ComparedResources`, `[incoming, existing]`, to differences, each
@@ -639,7 +646,11 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   (`differencesOf`) and holds them. The memo is one of the two mutable
   values a plan holds, with `ContributionsMemo`, and that is sound. A
   key's resources are never changed once made, and the same key always
-  gives the same differences. The index exports it for `planning/` and
+  gives the same differences. **`differencesFromAnotherPatient`** is the
+  same for a record filed under another patient, held apart
+  (`differencesFoundFromAnotherPatient`): the field the two name their
+  patient in is always among them, though two people named by one number
+  read alike. The index exports it for `planning/` and
   `review/`.
 
 #### `plan/` — the import plan and the batch it plans
@@ -659,9 +670,12 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 - **`Suggestion`** (`suggestion.ts`) — **`Type`** `{ choice, reason }`, the choice `None`
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
-  (`SeveralIdentityMatches`, `OneIdentityMatch`, `NamesNoPatient`,
+  (`SeveralIdentityMatches`, `IdentityMatchOfAnotherPatient`,
+  `OneIdentityMatch`, `IdentityMatchBornAnotherDay`, `NamesNoPatient`,
   `NoMatch`, `NameMatchReferenced`, `NameMatchNotReferenced`), with its constructors.
-  Only `OneIdentityMatch` has a payload: what the merge it suggests changes
+  The first two hold the identity matches filed under another patient, which
+  **`holdsAsOfAnotherPatient(reason, existing)`** asks of one server record.
+  `OneIdentityMatch` holds what the merge it suggests changes
   of the server record, found as the record is suggested, its
   `differences` and the `identifiersAdded` the server record lacks, each
   against the server record with what has accumulated into it applied. A
@@ -669,8 +683,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   record under the id Place derived for the record counts for the
   identity-match reasons too. **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
   whether the reviewer is asked about a record suggested for the reason,
-  which lists it under Needs a decision (`SeveralIdentityMatches`,
-  `NamesNoPatient` and `NameMatchReferenced`).
+  which lists it under Needs a decision.
 - **`RecordReviewed`** (`record-reviewed.ts`) — the trait of a value that
   holds one record as reviewed. Its **`Type`** extends
   `IncomingResource.Type`, and a method under **`symbol`** answers with the
@@ -1357,15 +1370,19 @@ Both:
 Suggest:
 
 - **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
-  Its **`SuggestionFacts`** are the record with candidates, whether it is
-  referenced, what has accumulated into existing when its turn comes
+  Its **`SuggestionFacts`** are the record with candidates, which of its
+  identity matches are filed under another patient
+  (`identityMatchesOfAnotherPatient`), whether it is referenced, what has accumulated into existing when its turn comes
   (`accumulatedIntoExisting`), the differences memo, and the contributions
   memo it is applied through (`contributionsMemo`). Several identity
-  matches leave the record undecided (`SeveralIdentityMatches`). One
-  identity match is merged into, taking the fields whose difference fills a
+  matches leave the record undecided (`SeveralIdentityMatches`), and so does
+  one of another patient (`IdentityMatchOfAnotherPatient`). One the matcher
+  grades `certain` (`RecordWithCandidates.certainIdentityMatchOf`) is merged
+  into, taking the fields whose difference fills a
   gap (`RecordChoice.mergeFillingGaps`), for a `OneIdentityMatch` holding
   the merge's differences and the identifiers it adds
-  (`IdentifierUnion.missingFrom`). A record with no identity match that is
+  (`IdentifierUnion.missingFrom`). Any other is a Patient born another day,
+  and leaves the record undecided (`IdentityMatchBornAnotherDay`). A record with no identity match that is
   missing its patient (`fhir-r4`'s `isMissingPatient`) is suggested not to
   be added (`NamesNoPatient`), and the reviewer is asked. Two kinds of
   record that name no patient are not asked about: one whose type is never
@@ -1379,6 +1396,20 @@ Suggest:
   provisional literal, its source URL or a logical reference) pre-selects
   its one fuzzy match, or is left undecided with several. A record nothing
   references is saved as new whatever its fuzzy matches.
+- **`identityMatchesOfAnotherPatient(importWithCandidates,
+  recordWithCandidates)`** (`identity-matches-of-another-patient.ts`) is
+  which of a record's identity matches are filed under another patient than
+  it. The server Patients matched to the patient the record names decide:
+  those of that Patient of the import, or, when the import holds none, the
+  external reference exact matches of the identifier it is named by. The
+  server record names some of them by a relative literal, a version it pins
+  not read (`LiteralReference.parse`), or by an identifier alone, which
+  names every one that carries it. It is the record's own patient's when
+  every match it names is `certain` or `probable`, and another's when one is
+  `possible`: a twin, or a Patient under the same number born another day.
+  When it names none of them, it is another patient's when the patient field
+  is one of the differences. None for a source file (`isSourceFile`). It
+  reads no suggestion, so no order of the records changes it.
 - **`suggestPlan(recordsWithCandidates, externalReferenceExactMatches,
   recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
   `recordsWithCandidates` is what Find candidates gives
@@ -1568,9 +1599,11 @@ Beside it:
   writes something.
 - `possible-merges.ts` — the existing records each entry could merge
   into, and what merging into each would change. A **`PossibleMerge`**
-  `{ existing, knownBy, existingWithContributionsApplied, differences }`
-  holds the server record as the server holds it, which is what a choice
-  names, and how the plan knows of it. It holds that record with what has
+  `{ existing, knownBy, isOfAnotherPatient, existingWithContributionsApplied,
+  differences }` holds the server record as the server holds it, which is what a choice
+  names, how the plan knows of it, and whether it is filed under another
+  patient (`Suggestion.holdsAsOfAnotherPatient`), when the patient is always
+  one of the differences but for an edit. It holds that record with what has
   accumulated into it when the entry's record's turn comes applied. Each
   record before it in merge order contributes by its entry's effective
   choice and brings that entry's reviewed resource. The record itself and

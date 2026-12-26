@@ -50,6 +50,7 @@
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-core": "workspace:*",
     "@wildflowerhealthio/lifelabs-pdf-importer-react": "workspace:*",
+    "@wildflowerhealthio/positioned-text": "workspace:*",
     "@wildflowerhealthio/positioned-text-web": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",

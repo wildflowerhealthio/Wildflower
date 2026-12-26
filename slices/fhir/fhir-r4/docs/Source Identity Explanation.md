@@ -513,7 +513,11 @@ incoming record on it; a merge that takes no field links to the existing
 record. Each record's suggestion comes from what the server holds of it:
 
 - several identity matches: it needs a decision, with nothing chosen;
-- one identity match: merge into it, taking the fields that fill a gap;
+- one identity match: merge into it, taking the fields that fill a gap.
+  Sources reuse numbers, so one shared identifier can match a stranger's
+  record. The record needs a decision instead, with nothing chosen, when the
+  match is filed under another patient, or is a Patient born another day. A
+  source file is merged whoever it is filed under;
 - no identity match, for a clinical record that names no patient (no
   `subject` or `patient`, or one that is neither a literal reference nor a
   logical one): it needs a decision, don't add chosen;

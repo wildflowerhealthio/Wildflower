@@ -5,13 +5,13 @@
  *
  * @packageDocumentation
  */
-import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchGrade, MatchQuery, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
   literalReferenceOf,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
+import { dedupeInOrderBy, onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Option } from 'effect'
 
 import * as FileSetMember from '../records/file-set-member.ts'
@@ -117,10 +117,11 @@ const resourcesFoundExactlyByIdentifier = (
   ResourceMatch.resourcesFoundExactlyByIdentifierOf(recordWithCandidates.searchResult)
 
 /**
- * The record's identity matches, the server records taken to be about the same
- * entity as it: the resources
- * found exactly by identifier and the one under its derived id, each once by
- * literal reference.
+ * The record's identity matches, the server records that say they are of the
+ * same entity as it, by an identifier in common or by its derived id: the
+ * resources found exactly by identifier and the one under its derived id,
+ * each once by literal reference. Sources reuse numbers, so one can be a
+ * stranger's.
  */
 const identityMatchesOf = (
   recordWithCandidates: Pick<Parts, 'searchResult' | 'serverRecordUnderDerivedId'>
@@ -132,6 +133,39 @@ const identityMatchesOf = (
     ],
     literalReferenceOf
   )
+
+/** What a record's matches are graded from: its resource and what was found for it. */
+type Graded = Pick<Parts, 'record' | 'searchResult' | 'serverRecordUnderDerivedId'>
+
+/**
+ * The record's identity matches ({@link identityMatchesOf}), each at the
+ * grade the matcher gives it as an exact match
+ * (`ResourceMatch.gradeExactMatches`).
+ */
+const gradedIdentityMatchesOf = (
+  recordWithCandidates: Graded
+): readonly ResourceMatch.GradedMatch[] =>
+  ResourceMatch.gradeExactMatches(
+    MatchQuery.fromResource(IncomingResource.resourceOf(recordWithCandidates.record)),
+    identityMatchesOf(recordWithCandidates)
+  )
+
+/** The record's only identity match, when it is graded `certain` ({@link gradedIdentityMatchesOf}). */
+const certainIdentityMatchOf = (recordWithCandidates: Graded): Option.Option<FhirResourceWithId> =>
+  onlyElement(gradedIdentityMatchesOf(recordWithCandidates)).pipe(
+    Option.filter(({ grade }) => grade === 'certain'),
+    Option.map(({ resource }) => resource)
+  )
+
+/**
+ * Every server record matched to the record, each at its grade: its
+ * identity matches ({@link gradedIdentityMatchesOf}), then its fuzzy matches
+ * at the grade the search gave them, best grade first.
+ */
+const gradedMatchesOf = (recordWithCandidates: Graded): readonly ResourceMatch.GradedMatch[] => [
+  ...gradedIdentityMatchesOf(recordWithCandidates),
+  ...ResourceMatch.fuzzyMatchesOf(recordWithCandidates.searchResult),
+]
 
 /**
  * The fuzzy matches a suggestion counts: those graded so they may not need
@@ -146,6 +180,9 @@ const probableFuzzyMatchesOf = (
     .map(({ resource }) => resource)
 
 export {
+  certainIdentityMatchOf,
+  gradedIdentityMatchesOf,
+  gradedMatchesOf,
   resourcesFoundExactlyByIdentifier,
   make,
   probableFuzzyMatchesOf,

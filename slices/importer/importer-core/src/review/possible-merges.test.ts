@@ -19,6 +19,7 @@ import {
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
+  Suggestion,
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
@@ -31,6 +32,7 @@ import {
   prescriptionWire,
   SOURCE,
   stored,
+  tyraA,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
@@ -111,6 +113,7 @@ describe('possibleMergeIntoPicked', () => {
     expect(possibleMerge).toEqual({
       existing: storedTyra,
       knownBy: ExistingRecord.ChosenByReviewer(),
+      isOfAnotherPatient: false,
       existingWithContributionsApplied: storedTyra,
       differences: [
         Difference.Overwrites({ field: 'birthDate' }),
@@ -370,6 +373,7 @@ const possibleMergeBuiltWhole = (
   return {
     existing,
     knownBy,
+    isOfAnotherPatient: Suggestion.holdsAsOfAnotherPatient(entry.suggestion.reason, existing),
     existingWithContributionsApplied,
     differences: differencesOf(
       incoming,
@@ -380,6 +384,91 @@ const possibleMergeBuiltWhole = (
 }
 
 describe('possibleMergesOf', () => {
+  /** The import's Tyra, matched by her number to a stored Patient born another day, and a weight of hers, matched by its number to a stored weight whose subject is `storedSubject`. */
+  const planOfWeight = (storedSubject: object): ImportPlan.Type => {
+    const weightWire = {
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value: 'weight' }],
+      status: 'final',
+      code: { text: 'Weight' },
+    }
+    const weight = fileSetRecordOf(
+      detached({ ...weightWire, subject: TYRA_BY_IDENTIFIER }),
+      'weight'
+    )
+    return planOf(
+      [tyraA, weight],
+      serverHolding([
+        [RecordKeyed.keyOf(tyraA), exactMatches(tyraBornAnotherDay)],
+        [
+          RecordKeyed.keyOf(weight),
+          exactMatches(stored({ ...weightWire, id: 'o-1', subject: storedSubject })),
+        ],
+      ])
+    )
+  }
+  const TYRA_BY_IDENTIFIER = { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } }
+  const tyraBornAnotherDay = stored({ ...tyraWire('tyra', { birthDate: '1950-06-07' }), id: 'p-1' })
+
+  it.each([
+    ['the identifier both share', TYRA_BY_IDENTIFIER],
+    [
+      'a literal beside the identifier both share',
+      { ...TYRA_BY_IDENTIFIER, reference: 'Patient/p-1' },
+    ],
+    ['a literal', { reference: 'Patient/p-1' }],
+  ])(
+    'should have the subject among the differences from a record of another patient, however alike the two references read: %s',
+    (_, storedSubject) => {
+      // Arrange
+      const plan = planOfWeight(storedSubject)
+      const [, weight] = plan.entries
+      if (weight === undefined) throw new Error('Tyra and her weight')
+
+      // Act
+      const possibleMerges = HashMap.get(possibleMergesOf(plan), RecordKeyed.keyOf(weight))
+
+      // Assert
+      expect({
+        reason: weight.suggestion.reason._tag,
+        differences: Option.map(possibleMerges, (merges) =>
+          merges.map(({ differences }) => differences)
+        ),
+      }).toEqual({
+        reason: 'IdentityMatchOfAnotherPatient',
+        differences: Option.some([[Difference.Overwrites({ field: 'subject' })]]),
+      })
+    }
+  )
+
+  it('should measure an edit of a merge into another patient’s record by what the edit says', () => {
+    // Arrange — the merge chosen, then its status edited
+    const plan = planOfWeight(TYRA_BY_IDENTIFIER)
+    const [, weight] = plan.entries
+    const [merge] = weight === undefined ? [] : PlanEntry.existingRecordsOf(weight)
+    if (weight === undefined || merge === undefined) throw new Error('A weight, and its match')
+    const key = RecordKeyed.keyOf(weight)
+    const merged = ImportPlan.choose(plan, [key], RecordChoice.mergeTakingNoField(merge.resource))
+    const edit = stored({
+      resourceType: 'Observation',
+      id: 'o-1',
+      status: 'amended',
+      code: { text: 'Weight' },
+      subject: TYRA_BY_IDENTIFIER,
+    })
+
+    // Act
+    const possibleMerges = HashMap.get(
+      possibleMergesOf(ImportPlan.setEdit(merged, key, Option.some(edit))),
+      key
+    )
+
+    // Assert
+    expect(
+      Option.map(possibleMerges, (merges) => merges.map(({ differences }) => differences))
+    ).toEqual(Option.some([[Difference.Overwrites({ field: 'status' })]]))
+  })
+
   it('should give every entry and existing record its possible merge with what has accumulated into the existing record at its turn applied, and nothing for an entry with no existing record', () => {
     fc.assert(
       fc.property(reviewedPlanArbitrary, (plan) => {

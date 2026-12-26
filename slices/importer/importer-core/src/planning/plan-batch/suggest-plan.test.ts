@@ -178,9 +178,9 @@ describe('suggestPlan', () => {
   })
 
   it('should suggest a merge that takes exactly the fields whose difference fills a gap in the existing record', () => {
-    // Arrange — Tyra states a gender her server record lacks and another birth date
+    // Arrange — Tyra states a gender her server record lacks and another name
     const tyra = fileSetRecordOf(
-      detached(tyraWire('tyra', { gender: 'female', birthDate: '1990-01-03' })),
+      detached(tyraWire('tyra', { gender: 'female', name: [{ family: 'Ashford' }] })),
       'tyra'
     )
     const key = RecordKeyed.keyOf(tyra)
@@ -206,8 +206,8 @@ describe('suggestPlan', () => {
         differences.filter(Difference.is('FillsGap')).map(({ field }) => field)
       ),
       differences: [
-        Difference.Overwrites({ field: 'birthDate' }),
         Difference.FillsGap({ field: 'gender' }),
+        Difference.Overwrites({ field: 'name' }),
       ],
     })
   })
@@ -303,6 +303,115 @@ describe('suggestPlan', () => {
       },
     ])
   })
+
+  it.each([
+    {
+      when: 'the server’s names the Patient its own Patient matches',
+      tyraBirthDate: '1990-01-02',
+      storedSubject: 'Patient/p-1',
+      reasons: ['OneIdentityMatch', 'OneIdentityMatch'],
+    },
+    {
+      when: 'the server’s names a Patient its own Patient does not match',
+      tyraBirthDate: '1990-01-02',
+      storedSubject: 'Patient/p-2',
+      reasons: ['OneIdentityMatch', 'IdentityMatchOfAnotherPatient'],
+    },
+    {
+      when: 'its own Patient is born another day than the one the two share a number with',
+      tyraBirthDate: '1950-06-07',
+      storedSubject: 'Patient/p-1',
+      reasons: ['IdentityMatchBornAnotherDay', 'IdentityMatchOfAnotherPatient'],
+    },
+  ])(
+    'should suggest a Patient and a record that names it by identifier, the record’s identity match read against the Patient’s, when $when',
+    ({ tyraBirthDate, storedSubject, reasons }) => {
+      // Arrange
+      const weightWire = {
+        resourceType: 'Observation',
+        identifier: [{ system: SOURCE, value: 'weight' }],
+        status: 'final',
+        code: { text: 'Weight' },
+      }
+      const tyra = fileSetRecordOf(detached(tyraWire('tyra', { birthDate: tyraBirthDate })), 'tyra')
+      const weight = fileSetRecordOf(
+        detached({
+          ...weightWire,
+          subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+        }),
+        'weight'
+      )
+      const storedWeight = stored({
+        ...weightWire,
+        id: 'o-1',
+        subject: { reference: storedSubject },
+      })
+
+      // Act
+      const plan = planOf(
+        [tyra, weight],
+        serverHolding([
+          [RecordKeyed.keyOf(tyra), exactMatches(storedTyra)],
+          [RecordKeyed.keyOf(weight), exactMatches(storedWeight)],
+        ])
+      )
+
+      // Assert
+      expect(plan.entries.map(({ suggestion }) => suggestion.reason._tag)).toEqual(reasons)
+    }
+  )
+
+  it.each([
+    { storedSubject: { reference: 'Patient/p-1' }, reason: 'OneIdentityMatch' },
+    {
+      storedSubject: {
+        type: 'Patient',
+        identifier: { system: OTHER_SOURCE, value: 'tyra-at-other' },
+      },
+      reason: 'OneIdentityMatch',
+    },
+    { storedSubject: { reference: 'Patient/p-2' }, reason: 'IdentityMatchOfAnotherPatient' },
+  ])(
+    'should tell by the stored Patient carrying the identifier a record names its patient by, when the import holds no such Patient, whose record the server’s is, its subject $storedSubject',
+    ({ storedSubject, reason }) => {
+      // Arrange
+      const weightWire = {
+        resourceType: 'Observation',
+        identifier: [{ system: SOURCE, value: 'weight' }],
+        status: 'final',
+        code: { text: 'Weight' },
+      }
+      const weight = fileSetRecordOf(
+        detached({
+          ...weightWire,
+          subject: { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } },
+        }),
+        'weight'
+      )
+      const tyraOfBothSources = stored({
+        ...tyraWire('tyra'),
+        id: 'p-1',
+        identifier: [
+          { system: SOURCE, value: 'tyra' },
+          { system: OTHER_SOURCE, value: 'tyra-at-other' },
+        ],
+      })
+      const storedWeight = stored({ ...weightWire, id: 'o-1', subject: storedSubject })
+
+      // Act
+      const plan = planOf(
+        [weight],
+        serverHolding([[RecordKeyed.keyOf(weight), exactMatches(storedWeight)]]),
+        (external) =>
+          ExternalReferenceExactMatches.fromEntries(
+            external.map((externalReference) => [externalReference, [tyraOfBothSources]])
+          )
+      )
+
+      // Assert
+      expect(plan.entries.map(({ suggestion }) => suggestion.reason._tag)).toEqual([reason])
+    }
+  )
 
   it('should keep the exact matches of each reference no record of the import resolves', () => {
     // Arrange — the implied Dr. Brown resolves the prescription's requester; nothing resolves its subject, Tyra

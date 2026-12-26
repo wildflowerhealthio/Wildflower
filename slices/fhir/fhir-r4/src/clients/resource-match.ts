@@ -34,7 +34,7 @@ import type {
 /**
  * A stored resource a search found, and its grade as a match of the query's
  * resource: a fuzzy match's from its type's rule, an exact match's from
- * {@link exactMatchGradeOf}.
+ * {@link gradeExactMatches}.
  */
 interface GradedMatch {
   readonly resource: FhirResourceWithId
@@ -255,14 +255,51 @@ const indexByIdentifier = (stored: readonly FhirResourceWithId[]): IdentifierInd
     Record.map(Array.map(([, resource]) => resource))
   )
 
+/** Whether `query` carries its resource, and it and `stored` are Patients born on different days (`MatchGrade.arePatientsBornOnDifferentDays`). */
+const isBornAnotherDayThan = (query: MatchQuery.Type, stored: FhirResourceWithId): boolean =>
+  Option.exists(query.resource, (queryResource) =>
+    MatchGrade.arePatientsBornOnDifferentDays(queryResource, stored)
+  )
+
 /**
- * The grade each of `exactMatches` takes as a match: `certain` when it is the
- * only one, `probable` when there are several, since an entity has one
- * record on the server and the store cannot say which of them it is.
+ * The grade `exactMatch`, a stored resource carrying an identifier of
+ * `query`, takes as a match of it:
+ *
+ * - `possible` for a Patient born another day than the query's
+ *   ({@link isBornAnotherDayThan}): sources reuse numbers, so an identifier
+ *   in common does not make two people one.
+ * - else `probable` when other stored resources carry the query's
+ *   identifiers too, since an entity has one record on the server and the
+ *   store cannot say which of them it is.
+ * - else `certain`.
  */
-const exactMatchGradeOf = (
-  exactMatches: Array.NonEmptyReadonlyArray<FhirResourceWithId>
-): MatchGrade.Type => (exactMatches.length > 1 ? 'probable' : 'certain')
+const exactMatchGradeOf = ({
+  query,
+  exactMatch,
+  isOnlyExactMatch,
+}: {
+  readonly query: MatchQuery.Type
+  readonly exactMatch: FhirResourceWithId
+  readonly isOnlyExactMatch: boolean
+}): MatchGrade.Type => {
+  if (isBornAnotherDayThan(query, exactMatch)) return 'possible'
+  if (!isOnlyExactMatch) return 'probable'
+  return 'certain'
+}
+
+/** Each of `exactMatches` at the grade it takes as a match of `query` ({@link exactMatchGradeOf}), in the order given. */
+const gradeExactMatches = (
+  query: MatchQuery.Type,
+  exactMatches: readonly FhirResourceWithId[]
+): readonly GradedMatch[] =>
+  exactMatches.map((exactMatch) => ({
+    resource: exactMatch,
+    grade: exactMatchGradeOf({
+      query,
+      exactMatch,
+      isOnlyExactMatch: exactMatches.length === 1,
+    }),
+  }))
 
 /** The stored resources of `index` carrying any of `query`'s identifiers, each once. */
 const exactMatchesOf = (
@@ -441,8 +478,9 @@ const searchExactly = (
  * The identifier stage ({@link searchExactly}) takes one `searchByIdentifiers` per resource type for
  * the whole batch, every qualified identifier of every query of the type in
  * it. A stored resource carrying any of a query's identifiers is one of its
- * exact matches; one exact match is `certain`, each of several is `probable`
- * ({@link exactMatchGradeOf}). A query with no qualified identifier, and a
+ * exact matches, whatever grade it then takes ({@link gradeExactMatches}):
+ * one exact match is `certain`, each of several is `probable`, and a Patient
+ * born another day than the query's is `possible`. A query with no qualified identifier, and a
  * type with no identifier search (`Binary`, `Provenance`), has no exact
  * match and sends nothing.
  *
@@ -499,22 +537,6 @@ const resourcesFoundExactlyByIdentifierOf = (
     NothingFound: () => [],
   })
 
-/**
- * Every stored resource `searchResult` found, each with its grade: its exact
- * matches in the search's order, each at the grade exact matches take
- * ({@link exactMatchGradeOf}), or its fuzzy matches, best grade first; none
- * for nothing found.
- */
-const gradedMatchesOf = (searchResult: SearchResult): readonly GradedMatch[] =>
-  $match(searchResult, {
-    ExactMatches: ({ resources }) => {
-      const grade = exactMatchGradeOf(resources)
-      return resources.map((resource) => ({ resource, grade }))
-    },
-    FuzzyMatches: ({ matches }) => matches,
-    NothingFound: () => [],
-  })
-
 /** The fuzzy matches of `searchResult`, best grade first; none when it found exact matches or nothing. */
 const fuzzyMatchesOf = (searchResult: SearchResult): readonly GradedMatch[] =>
   $match(searchResult, {
@@ -527,7 +549,7 @@ export {
   ExactMatches,
   FuzzyMatches,
   fuzzyMatchesOf,
-  gradedMatchesOf,
+  gradeExactMatches,
   search,
   searchExactly,
   NothingFound,

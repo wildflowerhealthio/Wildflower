@@ -4927,6 +4927,9 @@ importers:
       '@wildflowerhealthio/lifelabs-pdf-importer-react':
         specifier: workspace:*
         version: link:../lifelabs-pdf-importer-react
+      '@wildflowerhealthio/positioned-text':
+        specifier: workspace:*
+        version: link:../../file-formats/positioned-text
       '@wildflowerhealthio/positioned-text-web':
         specifier: workspace:*
         version: link:../../file-formats/positioned-text-web

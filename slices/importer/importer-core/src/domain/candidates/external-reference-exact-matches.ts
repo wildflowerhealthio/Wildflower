@@ -10,8 +10,8 @@
  *
  * @packageDocumentation
  */
-import type { FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr } from 'effect'
+import { type FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, Option } from 'effect'
 
 /** One external reference beside the server resources found exactly for its target, by identifier. */
 type Entry = readonly [
@@ -25,5 +25,17 @@ type Type = readonly Entry[]
 /** The external reference exact matches of `entries`: each external reference beside its exact matches. */
 const fromEntries = (entries: Iterable<Entry>): Type => Arr.fromIterable(entries)
 
-export { fromEntries }
+/** The exact matches of `externalReference`; none when the import holds no such external reference. */
+const exactMatchesOf = (
+  externalReferenceExactMatches: Type,
+  externalReference: LogicalReference.Type
+): readonly FhirResourceWithId[] =>
+  Arr.findFirst(externalReferenceExactMatches, ([held]) =>
+    LogicalReference.equivalence(held, externalReference)
+  ).pipe(
+    Option.map(([, resourcesFoundExactlyByIdentifier]) => resourcesFoundExactlyByIdentifier),
+    Option.getOrElse(() => [])
+  )
+
+export { exactMatchesOf, fromEntries }
 export type { Entry, Type }

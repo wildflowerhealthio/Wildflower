@@ -100,7 +100,9 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc
     isImplied: fc.boolean(),
     reason: fc.constantFrom<RecordShape['reason']>(
       'SeveralIdentityMatches',
+      'IdentityMatchOfAnotherPatient',
       'OneIdentityMatch',
+      'IdentityMatchBornAnotherDay',
       'NamesNoPatient',
       'NoMatch',
       'NameMatchReferenced',
@@ -182,7 +184,21 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
   const { searchResult, suggestion } = {
     SeveralIdentityMatches: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing, other] }),
-      suggestion: Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches()),
+      suggestion: Suggestion.make(
+        Option.none(),
+        Suggestion.SeveralIdentityMatches({ ofAnotherPatient: [] })
+      ),
+    },
+    IdentityMatchOfAnotherPatient: {
+      searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
+      suggestion: Suggestion.make(
+        Option.none(),
+        Suggestion.IdentityMatchOfAnotherPatient({ identityMatch: existing })
+      ),
+    },
+    IdentityMatchBornAnotherDay: {
+      searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
+      suggestion: Suggestion.make(Option.none(), Suggestion.IdentityMatchBornAnotherDay()),
     },
     OneIdentityMatch: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),

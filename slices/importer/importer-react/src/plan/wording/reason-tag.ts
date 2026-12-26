@@ -34,7 +34,14 @@ import * as RecordText from './record-text.ts'
  */
 type DecidedAutomaticallyReason = Exclude<
   Suggestion.Reason,
-  { readonly _tag: 'SeveralIdentityMatches' | 'NamesNoPatient' | 'NameMatchReferenced' }
+  {
+    readonly _tag:
+      | 'SeveralIdentityMatches'
+      | 'IdentityMatchOfAnotherPatient'
+      | 'IdentityMatchBornAnotherDay'
+      | 'NamesNoPatient'
+      | 'NameMatchReferenced'
+  }
 >
 
 /**
@@ -117,7 +124,8 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
 /**
  * Why `entry` needs a decision, for its card's meta line: how many identity
  * matches it has (`RecordWithCandidates.identityMatchesOf`) when there are
- * several; that it names no patient; or, when it matches by name, how many
+ * several; what tells its one identity match apart from it; that it names no
+ * patient; or, when it matches by name, how many
  * fuzzy matches it has and the identity fields none of `possibleMerges`
  * differs on.
  */
@@ -131,6 +139,10 @@ const decisionReasonOf = (
         DecisionReason.IdentityMatches({
           count: RecordWithCandidates.identityMatchesOf(entry).length,
         }),
+      IdentityMatchOfAnotherPatient: () =>
+        DecisionReason.IdentityMatchToldApart({ toldApartBy: 'patient' }),
+      IdentityMatchBornAnotherDay: () =>
+        DecisionReason.IdentityMatchToldApart({ toldApartBy: 'birth date' }),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
       NameMatchReferenced: () =>
         DecisionReason.NameMatches({

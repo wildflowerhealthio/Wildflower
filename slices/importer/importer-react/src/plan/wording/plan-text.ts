@@ -183,21 +183,24 @@ const needsADecisionLabel = (undecided: number): string =>
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
-  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, or named no Patient record.'
+  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient or a Patient with another birth date, or named no Patient record.'
 
 /** Why a clinical record that names no patient needs a decision, on its card and in its sheet. */
 const NAMES_NO_PATIENT = 'names no Patient record'
 
 /**
  * Why a record needs a decision, as its card's meta line says it: it has
- * several identity matches (`IdentityMatches`), it is a clinical record that
- * names no patient (`NoPatientNamed`), or existing
+ * several identity matches (`IdentityMatches`), its one identity match is
+ * told apart from it (`IdentityMatchToldApart`, by the patient named or by
+ * a Patient's birth date), it is a
+ * clinical record that names no patient (`NoPatientNamed`), or existing
  * records match it by name and other records reference it (`NameMatches`,
  * with the identity fields the incoming record states that no match
  * differs on).
  */
 type DecisionReason = Data.TaggedEnum<{
   IdentityMatches: { readonly count: number }
+  IdentityMatchToldApart: { readonly toldApartBy: 'patient' | 'birth date' }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
@@ -209,7 +212,9 @@ const DecisionReason = Data.taggedEnum<DecisionReason>()
  * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
  * referenced by 22 records · same name, birthDate". "Not selected" only
  * while nothing is chosen; "N identifier matches" for a record with several
- * identity matches, "names no Patient record" for one that names no patient,
+ * identity matches, "identifier match, but another patient" or "identifier
+ * match, but another birth date" for one whose identity match is told
+ * apart from it, "names no Patient record" for one that names no patient,
  * "N possible matches" and the fields they agree on, when any, for a name
  * match; the referrers only when a record references it.
  */
@@ -228,6 +233,10 @@ const decisionMetaLine = ({
     ...DecisionReason.$match(reason, {
       IdentityMatches: ({ count }) => [
         countOf(count, 'identifier match', 'identifier matches'),
+        referredText(referrers),
+      ],
+      IdentityMatchToldApart: ({ toldApartBy }) => [
+        `identifier match, but another ${toldApartBy}`,
         referredText(referrers),
       ],
       NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],
@@ -255,23 +264,29 @@ const updatedOnText = (date: string): string => `updated ${date}`
  * The parts of an existing record's option's kicker, shown joined by " · "
  * and never broken inside one: "Existing", "updated 2026-06-02", "probable
  * match", the date only when the record says when it was last updated, the
- * grade only when a search matched it.
+ * grade only when a search matched it. A record filed under another patient
+ * says that in the grade's place, however it was found.
  */
 const existingKicker = ({
   updatedOn,
   knownBy,
+  isOfAnotherPatient,
 }: {
   /** The date it was last updated, `YYYY-MM-DD`. */
   readonly updatedOn: Option.Option<string>
   readonly knownBy: ExistingRecord.KnownBy
+  /** Whether it is filed under another patient than the incoming record. */
+  readonly isOfAnotherPatient: boolean
 }): readonly string[] => [
   'Existing',
   ...Option.toArray(Option.map(updatedOn, updatedOnText)),
-  ...Match.value(knownBy).pipe(
-    Match.tag('FoundBySearch', ({ grade }) => [`${grade} match`]),
-    Match.tag('FoundUnderDerivedId', 'ChosenByReviewer', (): readonly string[] => []),
-    Match.exhaustive
-  ),
+  ...(isOfAnotherPatient
+    ? ['another patient']
+    : Match.value(knownBy).pipe(
+        Match.tag('FoundBySearch', ({ grade }) => [`${grade} match`]),
+        Match.tag('FoundUnderDerivedId', 'ChosenByReviewer', (): readonly string[] => []),
+        Match.exhaustive
+      )),
 ]
 
 /** Between the parts of an option's kicker: no break before the dot, so it ends a line rather than starting one. */
