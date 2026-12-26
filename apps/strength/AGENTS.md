@@ -326,7 +326,8 @@ template rather than a special case.
     for want of its `ExerciseRequest` is said above the rows. Charts are inline SVG.
 
   Writing screens take `pending` (controls disabled) and `error` (an
-  `ErrorBanner`). Nothing here fetches, mints an id or reads a clock it was
+  `ErrorBanner`; `PlannedWorkoutView`, which makes two writes, takes
+  `submitError` and `loadChangeError`). Nothing here fetches, mints an id or reads a clock it was
   not passed.
 
   Each screen is a folder of `src/` — `planned-workout/`,
