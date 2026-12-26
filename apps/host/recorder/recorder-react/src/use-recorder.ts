@@ -1,5 +1,5 @@
 import type { MessageHandler } from '@wildflowerhealthio/effect-messaging-core'
-import { harToJson } from '@wildflowerhealthio/http-archive'
+import { harToJson, type Har } from '@wildflowerhealthio/http-archive'
 import {
   type RecorderBridge,
   Recording,
@@ -32,7 +32,9 @@ type RecorderHandlers = MessageHandler.HandlersFor<RecorderBridge['HostToWeb']>
  *
  * @remarks
  * `Saved` and `Failed` are terminal for *that* recording, not for the hook: a
- * new {@link Recorder.start} from either lands back in `Recording`.
+ * new {@link Recorder.start} from either lands back in `Recording`. From
+ * `SaveFailed`, {@link Recorder.saveAgain} goes back to `Saving`, and a new
+ * `start` discards the unsaved archive.
  */
 type RecorderState =
   | { readonly _tag: 'Idle' }
@@ -47,7 +49,9 @@ type RecorderState =
   | { readonly _tag: 'Saving'; readonly fileName: string }
   /** The host wrote the file at `path`. */
   | { readonly _tag: 'Saved'; readonly path: string }
-  /** Nothing was written, and `message` says why. */
+  /** Nothing was written, and `message` says why; the archive is kept to save again. */
+  | { readonly _tag: 'SaveFailed'; readonly message: string }
+  /** The sniffer window couldn't be opened, and `message` says why. */
   | { readonly _tag: 'Failed'; readonly message: string }
 
 /** The imperative surface the recorder page drives. */
@@ -58,6 +62,8 @@ interface Recorder {
   readonly start: (url: string) => void
   /** Stop, emit the archive, and ask the host to write it. Idempotent. */
   readonly stop: () => void
+  /** Ask the host again to write the archive it couldn't. Nothing when there is none. */
+  readonly saveAgain: () => void
 }
 
 /** {@link RecorderState} without the live `count`, which is held apart. */
@@ -66,6 +72,7 @@ type Phase =
   | { readonly _tag: 'Recording'; readonly startUrl: string; readonly startedAt: DateTime.Utc }
   | { readonly _tag: 'Saving'; readonly fileName: string }
   | { readonly _tag: 'Saved'; readonly path: string }
+  | { readonly _tag: 'SaveFailed'; readonly message: string }
   | { readonly _tag: 'Failed'; readonly message: string }
 
 /** The in-flight recording plus what emitting its archive needs. */
@@ -73,6 +80,12 @@ interface ActiveRecording {
   readonly recording: Recording
   readonly startUrl: string
   readonly startedAt: DateTime.Utc
+}
+
+/** A stopped recording's archive, and the file name it is saved under. */
+interface UnsavedArchive {
+  readonly fileName: string
+  readonly har: Har
 }
 
 /** An `Error`'s message, or a best-effort string for anything else thrown. */
@@ -83,7 +96,7 @@ const messageOf = (error: unknown): string =>
  * Drives one recording at a time.
  *
  * @returns The {@link Recorder}: the current {@link RecorderState} plus
- *   `start(url)` and `stop()`
+ *   `start(url)`, `stop()` and `saveAgain()`
  *
  * @remarks
  * **Handlers live as long as the hook.** The `RecorderBridge` record is
@@ -96,7 +109,9 @@ const messageOf = (error: unknown): string =>
  * [Design Explanation](../../docs/Design%20Explanation.md) says why.
  *
  * `stop` is idempotent and a dismissed sniffer window runs it too, so the
- * recording — which exists only in this hook — is never lost silently. A
+ * recording — which exists only in this hook — is never lost silently. Its
+ * archive is kept until the host says it is written, so a failed save can be
+ * tried again; a new recording or an unmount drops it. A
  * `HarSaved` / `HarSaveFailed` for a file name other than the pending one is
  * ignored, so a late answer cannot overwrite the current result. `count` is
  * bumped only on `ResponseFinished`, and the {@link Recording} is a ref rather
@@ -111,6 +126,8 @@ const useRecorder = (): Recorder => {
 
   /** The in-flight recording; `null` whenever there is nothing to stop. */
   const activeRef = useRef<ActiveRecording | null>(null)
+  /** The stopped recording the host hasn't written; `null` once it has. */
+  const unsavedArchiveRef = useRef<UnsavedArchive | null>(null)
   /** The file name the host's next answer must carry to be ours. */
   const pendingFileNameRef = useRef<string | null>(null)
   /** Lets the `UserDismissed` handler, built once below, call the latest `stop`. */
@@ -163,13 +180,14 @@ const useRecorder = (): Recorder => {
         Effect.sync(() => {
           if (!isPending(fileName)) return
           pendingFileNameRef.current = null
+          unsavedArchiveRef.current = null
           setPhase({ _tag: 'Saved', path })
         }),
       HarSaveFailed: ({ fileName, message }) =>
         Effect.sync(() => {
           if (!isPending(fileName)) return
           pendingFileNameRef.current = null
-          setPhase({ _tag: 'Failed', message })
+          setPhase({ _tag: 'SaveFailed', message })
         }),
     }
   })
@@ -181,6 +199,7 @@ const useRecorder = (): Recorder => {
       const startedAt = DateTime.unsafeNow()
       activeRef.current = { recording: Recording.empty(), startUrl: url, startedAt }
       pendingFileNameRef.current = null
+      unsavedArchiveRef.current = null
       setCount(0)
       setPhase({ _tag: 'Recording', startUrl: url, startedAt })
       Effect.runPromise(send({ _tag: 'Open', source: { _tag: 'Uri', uri: url } })).catch(
@@ -193,6 +212,25 @@ const useRecorder = (): Recorder => {
     [phase, send]
   )
 
+  /** Ask the host to write `archive`; a send that fails ends as `SaveFailed`. */
+  const save = useCallback(
+    ({ fileName, har }: UnsavedArchive): Effect.Effect<void> =>
+      Effect.suspend(() => {
+        pendingFileNameRef.current = fileName
+        setPhase({ _tag: 'Saving', fileName })
+        return harToJson(har).pipe(
+          Effect.flatMap((text) => send({ _tag: 'SaveHar', fileName, text })),
+          Effect.catchAll((error) =>
+            Effect.sync(() => {
+              pendingFileNameRef.current = null
+              setPhase({ _tag: 'SaveFailed', message: messageOf(error) })
+            })
+          )
+        )
+      }),
+    [send]
+  )
+
   const stop = useCallback((): void => {
     const active = activeRef.current
     if (active === null) return
@@ -201,22 +239,15 @@ const useRecorder = (): Recorder => {
     activeRef.current = null
 
     const { recording, startUrl, startedAt } = active
-    const fileName = recordingFileName(startedAt, startUrl)
-    pendingFileNameRef.current = fileName
-    setPhase({ _tag: 'Saving', fileName })
-
-    const har = toHar(recording, { startUrl, startedAt, stoppedAt: DateTime.unsafeNow() })
+    const unsavedArchive: UnsavedArchive = {
+      fileName: recordingFileName(startedAt, startUrl),
+      har: toHar(recording, { startUrl, startedAt, stoppedAt: DateTime.unsafeNow() }),
+    }
+    unsavedArchiveRef.current = unsavedArchive
     Effect.runFork(
-      harToJson(har).pipe(
-        Effect.flatMap((text) => send({ _tag: 'SaveHar', fileName, text })),
-        // Caught rather than thrown so the `SniffingComplete` below still
-        // runs; otherwise a failed encode leaves an unclosable sniffer window.
-        Effect.catchAll((error) =>
-          Effect.sync(() => {
-            pendingFileNameRef.current = null
-            setPhase({ _tag: 'Failed', message: messageOf(error) })
-          })
-        ),
+      // `save` never fails, so the `SniffingComplete` below always runs;
+      // otherwise a failed encode leaves an unclosable sniffer window.
+      save(unsavedArchive).pipe(
         Effect.andThen(
           send({ _tag: 'SniffingComplete' }).pipe(
             Effect.catchAll((error) =>
@@ -226,7 +257,14 @@ const useRecorder = (): Recorder => {
         )
       )
     )
-  }, [send])
+  }, [save, send])
+
+  const saveAgain = useCallback((): void => {
+    const unsavedArchive = unsavedArchiveRef.current
+    // A pending file name means the host already has this archive to write.
+    if (unsavedArchive === null || pendingFileNameRef.current !== null) return
+    Effect.runFork(save(unsavedArchive))
+  }, [save])
 
   // Mirror-written after every render (no deps) so the unmount teardown below
   // reaches the current sender without depending on it — a dependency change
@@ -272,7 +310,7 @@ const useRecorder = (): Recorder => {
     [count, phase]
   )
 
-  return { state, start, stop }
+  return { state, start, stop, saveAgain }
 }
 
 export { useRecorder }

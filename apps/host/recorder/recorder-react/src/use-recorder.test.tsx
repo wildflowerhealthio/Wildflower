@@ -257,9 +257,48 @@ describe('useRecorder', () => {
 
     // Assert
     expect(result.current.state).toEqual({
-      _tag: 'Failed',
+      _tag: 'SaveFailed',
       message: 'the recordings folder is not writable',
     })
+  })
+
+  it('should send the same archive again after a failed save, and once only until answered', async () => {
+    // Arrange
+    const harness = makeHarness()
+    const { result } = renderRecorder(harness)
+    await act(async () => {
+      result.current.start(START_URL)
+    })
+    await deliver(harness, responseStart('r1'))
+    await deliver(harness, responseData('r1', '{"resourceType":"Patient"}'))
+    await deliver(harness, { _tag: 'ResponseFinished', id: 'r1' })
+    await act(async () => {
+      result.current.stop()
+    })
+    const [firstSave] = savedArchives(harness)
+    const fileName = firstSave?.fileName ?? ''
+    await deliver(harness, { _tag: 'HarSaveFailed', fileName, message: 'the disk is full' })
+
+    // Act
+    await act(async () => {
+      result.current.saveAgain()
+      result.current.saveAgain()
+    })
+
+    // Assert
+    expect(result.current.state).toEqual({ _tag: 'Saving', fileName })
+    expect(savedArchives(harness)).toEqual([firstSave, firstSave])
+
+    // Act
+    const path = `/home/user/Documents/Wildflower Recordings/${fileName}`
+    await deliver(harness, { _tag: 'HarSaved', fileName, path })
+    await act(async () => {
+      result.current.saveAgain()
+    })
+
+    // Assert
+    expect(result.current.state).toEqual({ _tag: 'Saved', path })
+    expect(savedArchives(harness)).toHaveLength(2)
   })
 
   it('should ignore a second start while already recording', async () => {
@@ -300,9 +339,14 @@ describe('useRecorder', () => {
     })
 
     expect(result.current.state).toEqual({
-      _tag: 'Failed',
+      _tag: 'SaveFailed',
       message: 'encode boom',
     })
+
+    await act(async () => {
+      result.current.saveAgain()
+    })
+    expect(savedArchives(harness)).toHaveLength(1)
   })
 
   it('should fail the recording when the window cannot be opened', async () => {

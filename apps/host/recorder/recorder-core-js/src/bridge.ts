@@ -122,8 +122,8 @@ type HarSaved = Schema.Schema.Type<typeof HarSaved>
  * Host → Web: nothing was written, and `message` says why.
  *
  * @remarks
- * Covers both a rejected `fileName` and a failed write. The bytes are gone with
- * the page state either way, so the page surfaces this rather than retrying.
+ * Covers both a rejected `fileName` and a failed write. The page keeps the
+ * archive, and can send it in another `SaveHar` under the same `fileName`.
  *
  * Wire: `{"_tag":"HarSaveFailed","fileName":"…","message":"…"}`
  */
