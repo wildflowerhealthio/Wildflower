@@ -22,7 +22,11 @@
  * progression that followed again. {@link LiftProgress} is
  * a lift's attempts over the completed workouts, each at the load it was
  * judged against, and a {@link PerformedWorkout} one completed workout with how
- * long its sets took and the rest between them, both also derived.
+ * long its sets took and the rest between them, both also derived. A
+ * {@link HeartRateTrace} is a lifter's heart rate over a workout as a watch
+ * measures it; {@link WorkoutHeartRate} cuts it into the
+ * {@link HeartRateObservation}s that store it, one `Observation` for each set
+ * and one for each rest, `partOf` the workout.
  * {@link StrongLifts5x5} is a template; {@link ExerciseParameter} and {@link StrengthFeature} hold
  * the lifting codes. {@link BarLoading} says which plates load a bar to a
  * load, {@link WarmUpSet} the warm-up sets before a work load, and
@@ -39,6 +43,8 @@ export { BarLoading } from './bar-loading/index.ts'
 export { BarbellLift } from './barbell-lift/index.ts'
 export { ExerciseConcept } from './exercise/index.ts'
 export { ExerciseRequest } from './exercise-request/index.ts'
+export { HeartRateObservation } from './heart-rate-observation/index.ts'
+export { HeartRateTrace } from './heart-rate-trace/index.ts'
 export { ExerciseSetObservation } from './exercise-set-observation/index.ts'
 export { StrengthFeature } from './strength-feature/index.ts'
 export { ExerciseParameter } from './exercise-parameter/index.ts'
@@ -50,4 +56,5 @@ export { StrongLifts5x5 } from './plans/index.ts'
 export { SubmittedWorkout } from './submitted-workout/index.ts'
 export { TrainingPlanDefinition } from './training-plan-definition/index.ts'
 export { WarmUpSet } from './warm-up-set/index.ts'
+export { WorkoutHeartRate } from './workout-heart-rate/index.ts'
 export { WorkoutProcedure } from './workout-procedure/index.ts'

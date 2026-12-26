@@ -108,6 +108,18 @@ template rather than a special case.
     known; `performedIn` picks out the sets of one exercise in one workout, in
     the order done; `correct` puts a set's reps and span right (`corrected`)
     and `withdraw` takes it off the record (`entered-in-error`).
+  - `HeartRateObservation` — an `Observation` of LOINC's heart rate, `8867-4`,
+    over one set of a workout or one rest between two: a `SampledData` in
+    `valueSampledData`, `partOf` the workout's `Procedure`. It names no set,
+    since a set's id is its place and a correction moves the sets after it;
+    its `effectivePeriod` says which set or rest it was. `traceOf` reads the
+    readings back, and `isOfHeartRate` tells one from a set.
+  - `HeartRateTrace` and `WorkoutHeartRate` — a lifter's heart rate over a
+    whole workout as a watch measures it, and what cuts it into a
+    `HeartRateObservation` for each set and each rest `PerformedWorkout`
+    knows. Nothing is stored for a set that isn't timed, a rest that isn't
+    known, or where there is no reading. `PlannedWorkout.submit` takes one as
+    `heartRate`.
   - `PlannedWorkout` — the workout due next, derived and never stored: `make`
     takes a training plan definition, the lifter's `ExerciseRequest`s and
     their workouts and sets, and returns the `nextDay`, the latest completed
@@ -122,8 +134,8 @@ template rather than a special case.
     (`ExerciseNotRequestedOnce`). `submit` turns it and the sets performed
     (`SetsByExerciseId`: each set's reps, and its span when known;
     `untimedSetsOf` makes them from reps alone) into everything to write: the
-    completed `WorkoutProcedure`, an `ExerciseSetObservation` per set, and
-    each `ExerciseRequest.Progress`.
+    completed `WorkoutProcedure`, an `ExerciseSetObservation` per set, the
+    `HeartRateObservation`s of a heart rate it is handed, and each `ExerciseRequest.Progress`.
   - `SubmittedWorkout` — the latest completed workout read back from the
     record with everything submitting it wrote, derived and never stored:
     `latest` takes a training plan definition, the lifter's
@@ -503,7 +515,9 @@ template rather than a special case.
   a retracted `Observation`, a `Procedure` in
   `WorkoutProcedure.WITHDRAWN_STATUS` and a `ServiceRequest` in
   `ExerciseRequest.WITHDRAWN_STATUS` (both `entered-in-error`) — so it is in
-  no list and is not counted unreadable. Each lifting
+  no list and is not counted unreadable. A heart rate `partOf` a workout is
+  told from a set by its code before either is decoded, so it is never counted
+  as a set that can't be read. Each lifting
   resource is found by the search parameter its wire shape fills: a
   training plan definition by `topic` (`StrengthFeature.TOKEN`), an
   `ExerciseRequest` or a workout by `category` (the same token) and by
@@ -539,7 +553,13 @@ template rather than a special case.
   exercise) with the exercise name as `code.text` so a generic viewer can
   label it, `basedOn` its `ServiceRequest`, `partOf` its workout's
   `Procedure`, `effectivePeriod` the set's span (the workout's when
-  the set's isn't known) and `valueInteger` the reps.
+  the set's isn't known) and `valueInteger` the reps. A heart rate
+  `Observation` is `final`, `entered-in-error` once its workout is removed and
+  untouched by a correction, in the `vital-signs` category as FHIR Sync for
+  Pebble files the watch's, with `code.text` saying whether it is during a set
+  or between sets, `partOf` its workout's `Procedure` and never `basedOn` a
+  `ServiceRequest`, `effectivePeriod` from its first sample to the end of the
+  set or rest, and `valueSampledData` the readings, `E` where there is none.
   An exercise parameter concept carries its value in an
   `ExerciseParameterValue` extension — `valueQuantity` for a load, `valueInteger` for a count.
 - **Instants are UTC.** Every `performedPeriod` and `effectivePeriod` bound

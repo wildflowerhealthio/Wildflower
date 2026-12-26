@@ -363,6 +363,45 @@ describe('WorkoutsTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.queryByText(/could not be read/)).toBeNull()
   })
 
+  it('should count a heart rate measured in a workout as no unreadable set, and take it off the record with the workout', async () => {
+    // Arrange — a heart rate as WatchLifts stores one, part of workout A
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    seedWorkout(server, { squat: [5, 5, 5, 5, 5] })
+    server.seedWire({
+      resourceType: 'Observation',
+      id: 'wl-0123456789abcdef-0-hr-000',
+      status: 'final',
+      code: { coding: [{ system: 'http://loinc.org', code: '8867-4', display: 'Heart rate' }] },
+      subject: SUBJECT,
+      partOf: [{ reference: 'Procedure/workout-0' }],
+      effectivePeriod: { start: '2026-09-02T17:32:00Z', end: '2026-09-02T17:32:30Z' },
+      valueSampledData: {
+        origin: {
+          value: 0,
+          unit: 'beats/minute',
+          system: 'http://unitsofmeasure.org',
+          code: '/min',
+        },
+        period: 5000,
+        dimensions: 1,
+        data: '96 104 E 118 127 131',
+      },
+    })
+    await openWorkoutsTab(user, 'B')
+    expect(screen.queryByText(/could not be read/)).toBeNull()
+
+    // Act
+    const dialog = await openRemoveDialog(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Remove workout' }))
+
+    // Assert
+    expect(await screen.findByText(/No workouts yet/)).toBeDefined()
+    expect(statusesOf('Observation')).toMatchObject({
+      'wl-0123456789abcdef-0-hr-000': 'entered-in-error',
+    })
+  })
+
   it('should correct a set of the latest workout, showing the decision it changes before saving', async () => {
     // Arrange — workout A done, the squat met and moved up to 50 lb
     const user = userEvent.setup()

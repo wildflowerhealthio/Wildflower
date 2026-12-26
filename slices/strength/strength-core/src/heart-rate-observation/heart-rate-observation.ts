@@ -1,0 +1,219 @@
+import {
+  CodeableConcept,
+  Coding,
+  IdentifierAndReference,
+  narrowFields,
+  SampledData,
+  type WithMandatoryId,
+  withMandatoryId,
+} from '@wildflowerhealthio/fhir-r4/data-types'
+import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type Brand,
+  type DateTime,
+  Duration,
+  type Either,
+  Match,
+  Option,
+  type ParseResult,
+  Schema,
+} from 'effect'
+
+import * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'
+import * as ExerciseConcept from '../exercise/exercise-concept.ts'
+import type * as HeartRateTrace from '../heart-rate-trace/heart-rate-trace.ts'
+import { narrowedFrom } from '../internal/narrowed-from.ts'
+import type * as WorkoutProcedure from '../workout-procedure/workout-procedure.ts'
+
+const LOINC_SYSTEM = 'http://loinc.org'
+/** LOINC's system as a decoded `Coding.system`, a `URL`, writes it: with a slash. */
+const LOINC_HREF = new URL(LOINC_SYSTEM).href
+const HEART_RATE_CODE = '8867-4'
+
+const UCUM_SYSTEM = 'http://unitsofmeasure.org'
+const PER_MINUTE = '/min'
+
+/** What a `SampledData` holds in place of a sample there is none of. */
+const NO_SAMPLE = 'E'
+
+const VITAL_SIGNS_CATEGORY: CodeableConcept.Type = CodeableConcept.make({
+  system: Observation.CATEGORY_SYSTEM,
+  code: 'vital-signs',
+  display: 'Vital Signs',
+  text: null,
+})
+
+/** What the lifter was doing while their heart rate was measured. */
+type During =
+  /** A set of `exercise`. */
+  | { readonly kind: 'set'; readonly exercise: ExerciseConcept.Type }
+  /** The rest just before a set of `nextExercise`. */
+  | { readonly kind: 'rest'; readonly nextExercise: ExerciseConcept.Type }
+
+/** `data` as FHIR writes one dimension of samples: decimals and `E`, `U` or `L`, one space between. */
+const SampledTextSchema = Schema.String.pipe(
+  Schema.pattern(/^(?:-?\d+(?:\.\d+)?|[EUL])(?: (?:-?\d+(?:\.\d+)?|[EUL]))*$/)
+)
+
+const SampledHeartRateSchema = narrowFields(Schema.typeSchema(SampledData.Schema), {
+  period: Schema.Finite.pipe(Schema.positive()),
+  dimensions: Schema.Literal(1),
+  data: SampledTextSchema,
+}).pipe(
+  Schema.filter(({ origin }) => origin.code === PER_MINUTE && origin.value !== null, {
+    message: () => 'expected an origin per minute',
+  })
+)
+
+/**
+ * A lifter's heart rate over one set of a workout, or over one rest between
+ * two, as FHIR records a sequence of readings: an `Observation` of LOINC's
+ * heart rate whose value is a `SampledData`, `partOf` the workout's
+ * `Procedure`.
+ *
+ * @remarks
+ * It names no set. A set's `Observation` id is its place in the workout, and
+ * a correction moves the sets after one left out up a place
+ * (`SubmittedWorkout.correct`), so a link to it would come to name another
+ * set. When it was measured says which set or rest it was, and that never
+ * changes.
+ *
+ * It is not `basedOn` the exercise's `ServiceRequest` either: nobody asked for
+ * it, and what is based on that is a set.
+ */
+interface Type
+  extends
+    Omit<Observation.Type, 'id' | 'status' | 'effectivePeriod' | 'valueSampledData'>,
+    Brand.Brand<'HeartRateObservation'> {
+  /** The id the observation is stored under. */
+  readonly id: string
+  /** Any status but `cancelled` or `entered-in-error`. */
+  readonly status: typeof ExerciseSetObservation.PerformedStatusSchema.Type
+  /** From the first sample to the end of the set or the rest. */
+  readonly effectivePeriod: typeof ExerciseSetObservation.SpanSchema.Type
+  readonly valueSampledData: typeof SampledHeartRateSchema.Type
+}
+
+/** Whether `observation` is of a heart rate, whoever wrote it: never a set, though it be `partOf` a workout. */
+const isOfHeartRate = (observation: Pick<Observation.Type, 'code'>): boolean =>
+  observation.code.coding
+    .filter(Coding.isInSystem(LOINC_HREF))
+    .some(({ code }) => code === HEART_RATE_CODE)
+
+/** Decodes an `Observation` into a {@link Type}; fails on one that is not a sequence of heart rates measured in a workout. */
+const HeartRateObservationSchema: Schema.Schema<Type, Observation.Type> =
+  narrowedFrom<Observation.Type>()(
+    narrowFields(Schema.typeSchema(withMandatoryId(Observation.Schema)), {
+      status: ExerciseSetObservation.PerformedStatusSchema,
+      effectivePeriod: ExerciseSetObservation.SpanSchema,
+      valueSampledData: SampledHeartRateSchema,
+      partOf: ExerciseSetObservation.PartOfOneProcedureSchema,
+    }).pipe(
+      Schema.filter(isOfHeartRate, { message: () => 'expected a heart rate' }),
+      Schema.brand('HeartRateObservation')
+    )
+  )
+
+/** What was measured and when in the workout, for a person reading the record. */
+const textOf = (during: During): string =>
+  Match.value(during).pipe(
+    Match.when(
+      { kind: 'set' },
+      ({ exercise }) => `Heart rate during a set of ${ExerciseConcept.nameOf(exercise)}`
+    ),
+    Match.when(
+      { kind: 'rest' },
+      ({ nextExercise }) =>
+        `Heart rate between sets, before a set of ${ExerciseConcept.nameOf(nextExercise)}`
+    ),
+    Match.exhaustive
+  )
+
+/** A decoded `Observation` with every optional slot empty, for a heart rate to be spread onto. */
+const emptyObservation: Observation.Type = Schema.decodeUnknownSync(Observation.Schema)({
+  resourceType: 'Observation',
+  status: 'final',
+  code: {},
+})
+
+const sampledDataOf = ({ period, samples }: HeartRateTrace.Type): typeof SampledData.Schema.Type =>
+  Schema.decodeSync(SampledData.Schema)({
+    origin: { value: 0, unit: 'beats/minute', system: UCUM_SYSTEM, code: PER_MINUTE },
+    period: Duration.toMillis(period),
+    dimensions: 1,
+    data: samples.map(Option.match({ onNone: () => NO_SAMPLE, onSome: String })).join(' '),
+  })
+
+/**
+ * The heart rate `trace` measured over one set or rest of `workoutProcedure`
+ * that ended at `end`: `final`, a vital sign as FHIR Sync for Pebble files the
+ * watch's, of the workout's subject.
+ *
+ * @returns The observation, stored under `observationId`; or a `ParseError`
+ *   when `trace` has no sample or starts after `end`
+ */
+const make = ({
+  observationId,
+  workoutProcedure,
+  during,
+  trace,
+  end,
+}: {
+  readonly observationId: string
+  readonly workoutProcedure: WorkoutProcedure.Type
+  readonly during: During
+  readonly trace: HeartRateTrace.Type
+  readonly end: DateTime.Utc
+}): Either.Either<Type, ParseResult.ParseError> =>
+  Schema.decodeEither(HeartRateObservationSchema, { errors: 'all' })({
+    ...emptyObservation,
+    id: observationId,
+    status: 'final',
+    category: [VITAL_SIGNS_CATEGORY],
+    code: CodeableConcept.make({
+      system: LOINC_SYSTEM,
+      code: HEART_RATE_CODE,
+      display: 'Heart rate',
+      text: textOf(during),
+    }),
+    subject: workoutProcedure.subject,
+    partOf: [
+      IdentifierAndReference.referenceTo({ resourceType: 'Procedure', id: workoutProcedure.id }),
+    ],
+    effectivePeriod: { id: null, extension: [], start: trace.start, end },
+    valueSampledData: sampledDataOf(trace),
+  })
+
+/** The observation taken off the record: `entered-in-error`, otherwise as it was. */
+const withdraw = (heartRateObservation: Type): WithMandatoryId<Observation.Type> => ({
+  ...heartRateObservation,
+  status: 'entered-in-error',
+})
+
+/** The id of the workout `Procedure` it was measured in: its one `partOf`. */
+const procedureIdOf = (heartRateObservation: Type): string =>
+  ExerciseSetObservation.partOfProcedureIdOf(heartRateObservation)
+
+/** What was measured: {@link make}'s trace. */
+const traceOf = ({ effectivePeriod, valueSampledData }: Type): HeartRateTrace.Type => ({
+  start: effectivePeriod.start,
+  period: Duration.millis(valueSampledData.period),
+  samples: valueSampledData.data
+    .split(' ')
+    .map((sample) =>
+      Option.map(
+        Option.liftPredicate(Number(sample), Number.isFinite),
+        (scaled) => (valueSampledData.origin.value ?? 0) + scaled * (valueSampledData.factor ?? 1)
+      )
+    ),
+})
+
+export {
+  HeartRateObservationSchema as Schema,
+  isOfHeartRate,
+  make,
+  procedureIdOf,
+  traceOf,
+  withdraw,
+}
+export type { During, Type }

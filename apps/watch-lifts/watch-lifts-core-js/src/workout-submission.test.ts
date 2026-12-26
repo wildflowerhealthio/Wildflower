@@ -396,6 +396,7 @@ describe('a workout written from the watch, in Strength', () => {
     exerciseRequests: [...untouched, ...progressed],
     workoutProcedures: [written.workoutProcedure],
     exerciseSetObservations: written.exerciseSetObservations,
+    heartRateObservations: written.heartRateObservations,
   }
   const submittedWorkout = Option.getOrThrow(made(SubmittedWorkout.latest(record)))
 

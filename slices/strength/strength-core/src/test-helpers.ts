@@ -19,6 +19,7 @@ import {
 import * as ExerciseRequest from './exercise-request/exercise-request.ts'
 import * as ExerciseSetObservation from './exercise-set-observation/exercise-set-observation.ts'
 import * as ExerciseConcept from './exercise/exercise-concept.ts'
+import type * as HeartRateObservation from './heart-rate-observation/heart-rate-observation.ts'
 import * as Load from './load/load.ts'
 import * as PlannedWorkout from './planned-workout/planned-workout.ts'
 import * as StrongLifts5x5 from './plans/strong-lifts.ts'
@@ -665,6 +666,7 @@ interface LifterRecord {
   readonly exerciseRequests: readonly ExerciseRequest.Type[]
   readonly workoutProcedures: readonly WorkoutProcedure.Type[]
   readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
+  readonly heartRateObservations: readonly HeartRateObservation.Type[]
 }
 
 /** When the `index`th workout of a {@link LifterRecord} starts: 17:30 UTC, a day apart from Monday 21 September 2026. */
@@ -695,6 +697,7 @@ const startedLifterRecord = ({
   ),
   workoutProcedures: [],
   exerciseSetObservations: [],
+  heartRateObservations: [],
 })
 
 /** The workout due next for the lifter. */
@@ -796,6 +799,10 @@ const withSubmitted = ({
     exerciseSetObservations: [
       ...lifterRecord.exerciseSetObservations,
       ...submitted.exerciseSetObservations,
+    ],
+    heartRateObservations: [
+      ...lifterRecord.heartRateObservations,
+      ...submitted.heartRateObservations,
     ],
   }
 }
@@ -924,6 +931,10 @@ const withRemoved = ({
   workoutProcedures: withoutWithdrawn(lifterRecord.workoutProcedures, [removed.withdrawnProcedure]),
   exerciseSetObservations: withoutWithdrawn(
     lifterRecord.exerciseSetObservations,
+    removed.withdrawnObservations
+  ),
+  heartRateObservations: withoutWithdrawn(
+    lifterRecord.heartRateObservations,
     removed.withdrawnObservations
   ),
 })
@@ -1164,6 +1175,7 @@ export {
   amountArb,
   editedInPlace,
   latestSubmittedWorkoutOf,
+  lifterWorkoutStartAt,
   AUTHORED_ON,
   deloadCaseArb,
   exerciseConceptArb,
