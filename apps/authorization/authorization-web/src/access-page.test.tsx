@@ -439,6 +439,33 @@ describe('the access page', () => {
     expect(screen.queryByRole('heading', { name: 'Session lifetime' })).toBeNull()
   })
 
+  it('says a grant’s app’s session lifetime can’t be read, and shows it once a retry can', async () => {
+    // Arrange
+    let answerClients = (): Response => new Response(null, { status: 500 })
+    const server = stubServer(undefined, undefined, undefined, () => answerClients())
+    const { router } = mountAccessPages(server)
+    await sectionTitled('Approved Apps')
+
+    // Act
+    await router.navigate({
+      to: '/approved/$id',
+      params: { id: medicationsGrant.id },
+      search: { iss: SERVER_URL },
+    })
+
+    // Assert — the grant is still shown, by its client's id.
+    expect(await screen.findByText('Error Loading Session Lifetime')).toBeTruthy()
+    expect(screen.getByText(medicationsGrant.redirectUri)).toBeTruthy()
+
+    // Act
+    answerClients = () => Response.json([hostClient, medicationsClient])
+    fireEvent.click(screen.getByRole('button', { name: /retry|try again/i }))
+
+    // Assert
+    expect(await sectionTitled('Session lifetime')).toBeTruthy()
+    expect(screen.queryByText('Error Loading Session Lifetime')).toBeNull()
+  })
+
   it('shows a session lifetime changed elsewhere until the Owner edits it', async () => {
     // Arrange — stored with an idle limit no preset has, then changed elsewhere.
     let storedIdleTtlSeconds = 2700
