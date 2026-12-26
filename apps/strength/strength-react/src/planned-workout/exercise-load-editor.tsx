@@ -82,7 +82,7 @@ const ExerciseLoadEditor = ({
   readonly plannedWorkoutExercise: PlannedWorkout.Exercise
   /** Whether a set is entered for the exercise: saving another load clears them. */
   readonly hasEnteredSets: boolean
-  /** The load a change of the exercise's that failed to write was to; `None` with none. */
+  /** The load of a change of the exercise's whose write got no answer; `None` with none. */
   readonly unwrittenLoad: Option.Option<Load.Type>
   /** A write is under way: the field and both buttons are disabled. */
   readonly disabled: boolean

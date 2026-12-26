@@ -76,7 +76,7 @@ const PlannedWorkoutExercise = ({
     readonly setIndex: number
     readonly setReps: Option.Option<number>
   }) => void
-  /** The load a change of the exercise's that failed to write was to; `None` with none. */
+  /** The load of a change of the exercise's whose write got no answer; `None` with none. */
   readonly unwrittenLoad?: Option.Option<Load.Type>
   /** "Change weight" and its editor are disabled: a write is under way, or another change comes first. */
   readonly loadChangeDisabled?: boolean

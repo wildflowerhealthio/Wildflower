@@ -93,9 +93,9 @@ type PlannedWorkoutDue = Either.Either<
  *
  * "Change weight" on an exercise goes through {@link useLoadChange}. A change
  * pins the planned workout shown the same way until a record read after its
- * write has arrived, whatever that record plans, and one whose write failed has its editor held
- * open on the load attempted, with no workout submitted, until a retry has
- * written it.
+ * write has arrived, whatever that record plans, and one whose write got no answer has its
+ * editor held open on the load attempted, with no workout submitted, until a
+ * retry has written it. A refused one is let go.
  *
  * When the program has an exercise of the day due with no active
  * `ExerciseRequest`, or several, the refusal is shown above a restart of the
@@ -237,6 +237,8 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
       plannedWorkout={shownPlannedWorkoutDue.right}
       now={now}
       onSubmit={(workoutSubmission) => {
+        // A refused change of weight said nothing about the workout, nor of the next one.
+        loadChange.forgetError()
         submit(
           Option.getOrElse(workoutAttempt, (): WorkoutAttempt => ({
             plannedWorkout: shownPlannedWorkoutDue.right,

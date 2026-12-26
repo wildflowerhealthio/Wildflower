@@ -950,6 +950,31 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(loadsByExerciseId(activeExerciseRequests())).toStrictEqual({ squat: 25 })
   })
 
+  it('should say nothing of a refused change of weight, once cancelled, over the workout submitted after it or the next', async () => {
+    // Arrange — a change the server refuses, then cancelled
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    server.rejectOnce('ServiceRequest')
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await changeWeight(user, 'Squat', '60')
+    expect(await screen.findAllByText(/The server refused this/)).not.toHaveLength(0)
+    const cancelButton = screen.getByRole('button', { name: 'Cancel' })
+    await waitFor(() => {
+      expect(cancelButton.matches(':disabled')).toBe(false)
+    })
+    await user.click(cancelButton)
+
+    // Act
+    await tapEverySet(user, 'Bench Press', 5)
+    await submitWorkoutWithSetsNotEntered(user)
+    await user.click(await screen.findByRole('button', { name: 'Next workout' }))
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
+    expect(screen.queryByText(/The server refused this/)).toBeNull()
+  })
+
   it('should say why a changed weight failed, not why the workout refused before it did', async () => {
     // Arrange
     const user = userEvent.setup()

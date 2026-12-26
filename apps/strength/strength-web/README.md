@@ -248,11 +248,10 @@ starting loads of a start, the requests it keeps or revokes, its
 `mintServiceRequestId` and its `authoredOn`; or the exercise whose load
 changes, the load, the next request's id and its `authoredOn` — and a retry
 writes from the same, overwriting what landed under the same ids rather than
-writing beside it. While a workout's attempt is unwritten its set buttons are
-disabled, so the sets shown are the sets a retry writes; a refusal writes
-nothing, so it opens them again; while a start's
-attempt is unwritten its starting loads are disabled, so the retry keeps,
-revokes and starts the same requests. While a change of load is unwritten its
+writing beside it. A refusal writes nothing, so it lets the attempt go, to be
+changed or cancelled. Once a write went unanswered, a workout's set buttons are
+disabled, so the sets shown are the sets a retry writes; a start's starting loads are disabled, so the retry keeps,
+revokes and starts the same requests. A change of load's
 editor stays open on that load, which can be saved again but not edited or
 cancelled, and no workout is submitted: the workout shown is the one the
 change was made on. The Plan tab

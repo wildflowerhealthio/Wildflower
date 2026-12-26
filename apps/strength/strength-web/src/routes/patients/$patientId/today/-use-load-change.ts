@@ -53,6 +53,8 @@ interface LoadChangeWrite {
   readonly pinnedPlannedWorkout: Option.Option<PlannedWorkout.Type>
   /** Why the last change was refused or its write failed; `null` when it was not. */
   readonly error: unknown
+  /** Forgets why the last change failed, once the lifter has gone on to something else. */
+  readonly forgetError: () => void
 }
 
 /**
@@ -148,6 +150,10 @@ const useLoadChange = ({
     unwritten,
     pinnedPlannedWorkout: Option.map(loadChangeAttempt, (attempt) => attempt.plannedWorkout),
     error: loadChangeRefusal ?? loadChangeWrite.error,
+    forgetError: () => {
+      setLoadChangeRefusal(null)
+      loadChangeWrite.reset()
+    },
   }
 }
 

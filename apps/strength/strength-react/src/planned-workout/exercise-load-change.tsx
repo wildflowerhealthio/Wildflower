@@ -13,7 +13,7 @@ import styles from './exercise-load-change.module.css'
  *
  * @remarks
  * A saved load stays in the open editor while it is written, and a change
- * whose write failed (`unwrittenLoad`) holds the editor open on that load
+ * whose write got no answer (`unwrittenLoad`) holds the editor open on that load
  * until it is written. Key this by the exercise's `ExerciseRequest`: the
  * written change issues another one, which closes the editor. Closing it with
  * nothing saved puts focus back on "Change weight", as the reps choices put it
@@ -31,7 +31,7 @@ const ExerciseLoadChange = ({
   readonly plannedWorkoutExercise: PlannedWorkout.Exercise
   /** Whether a set is entered for the exercise: saving another load clears them. */
   readonly hasEnteredSets: boolean
-  /** The load a change of the exercise's that failed to write was to; `None` with none. */
+  /** The load of a change of the exercise's whose write got no answer; `None` with none. */
   readonly unwrittenLoad: Option.Option<Load.Type>
   /** A write is under way, or another change comes first: the button, or the editor's controls, are disabled. */
   readonly disabled: boolean
