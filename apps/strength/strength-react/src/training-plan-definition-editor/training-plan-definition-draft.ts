@@ -196,10 +196,11 @@ const exerciseIdOf = ({ existingExerciseId, name }: ExerciseDraft): string =>
  * Whether two rows are one exercise by their names: a save gives both one
  * exercise id, and both are named for it now. An exercise renamed from
  * "Squat" keeps its id, so a new row named "Squat" beside it is not one with
- * it, though a save refuses the two.
+ * it, though a save refuses the two. A name that makes no id, blank or with
+ * no letter one is made of, is like no other.
  */
 const isNamedAlike = (exerciseDraft: ExerciseDraft, otherExerciseDraft: ExerciseDraft): boolean =>
-  exerciseDraft.name.trim() !== '' &&
+  ExerciseConcept.idFromName(exerciseDraft.name) !== '' &&
   exerciseIdOf(exerciseDraft) === exerciseIdOf(otherExerciseDraft) &&
   ExerciseConcept.idFromName(exerciseDraft.name) ===
     ExerciseConcept.idFromName(otherExerciseDraft.name)
@@ -317,8 +318,8 @@ const definitionJoined = (
  * A row that was already one exercise with others was renamed, in its
  * capitals or accents, say: the others take the name as typed. A row newly
  * named like another joins it: it takes that row's definition
- * ({@link definitionJoined}), but for numbers entered before the name, which
- * it keeps for a save to say the two differ.
+ * ({@link definitionJoined}), but for numbers it already has, entered or
+ * taken under an earlier name, which it keeps for a save to say the two differ.
  */
 const withNameEntered = (
   draft: TrainingPlanDefinitionDraft,

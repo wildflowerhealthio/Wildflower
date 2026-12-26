@@ -253,6 +253,25 @@ describe('TrainingPlanDefinitionEditor', () => {
     expect(curlOnDayB.textContent).toContain('expected "curl" defined as on the first day')
   })
 
+  it('should leave two new rows apart when neither name makes an exercise id', async () => {
+    // Arrange — names with no letter an id is made of, the first at three sets
+    const { user } = renderStrongLiftsEditor()
+    await user.click(screen.getByRole('button', { name: 'Add exercise to day A' }))
+    const rowOnDayA = exerciseGroup('Day 1', 4)
+    await user.type(within(rowOnDayA).getByLabelText('Name'), '深蹲')
+    await replaceText(user, within(rowOnDayA).getByLabelText('Sets'), '3')
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Add exercise to day B' }))
+    const rowOnDayB = exerciseGroup('Day 2', 4)
+    await user.type(within(rowOnDayB).getByLabelText('Name'), '卧推')
+    await user.tab()
+
+    // Assert
+    expect(within(rowOnDayB).getByLabelText('Name')).toHaveProperty('value', '卧推')
+    expect(within(rowOnDayB).getByLabelText('Sets')).toHaveProperty('value', '5')
+  })
+
   it('should leave a new row alone while its name only passes through the name of an exercise', async () => {
     // Arrange — the squat at three sets
     const user = userEvent.setup()
