@@ -134,7 +134,11 @@ export {
   SEARCH_RECORDS,
   UPDATE_RECORD,
 } from './tool-names.ts'
-export { ACCEPTED_UNREADABLE_OPENING, STALE_RECORD_TEXT } from './tool-result.ts'
+export {
+  ACCEPTED_UNREADABLE_OPENING,
+  MAY_HAVE_BEEN_SAVED_OPENING,
+  STALE_RECORD_TEXT,
+} from './tool-result.ts'
 export { carryOut, DECLINED_TEXT, isWriteCall, propose } from './write-proposals.ts'
 export { WriteRecordInput, WriteRecordResult } from './write-record.ts'
 export { make, run }

@@ -154,6 +154,11 @@ describe('ToolCall for the write tools', () => {
       resultOf(`${Tools.ACCEPTED_UNREADABLE_OPENING} (201) but…`, true),
       "Failed: probably saved, but the server's answer couldn't be read",
     ],
+    [
+      'create_record',
+      resultOf(`${Tools.MAY_HAVE_BEEN_SAVED_OPENING}: no answer came`, true),
+      "Failed: may have been saved, but the server didn't confirm it",
+    ],
   ] as const)('should sum up a %s result as %s', (name, result, line) => {
     expect(ToolCall.resultSummaryOf(name, result)).toBe(line)
   })
