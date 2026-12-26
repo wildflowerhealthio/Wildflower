@@ -2,7 +2,7 @@
   "name": "@wildflowerhealthio/plots-figures-react",
   "version": "0.0.0",
   "private": true,
-  "description": "Figures over plots-fundamentals' vocabulary that more than one app draws, in React with Observable Plot: ElapsedCurvesChart (the takes of one measurement laid over one another by elapsed time) and the usePlot hooks that mount a figure at its container's width.",
+  "description": "Figures over plots-fundamentals' vocabulary that more than one app draws, in React with Observable Plot: RelativeTimeChart (series laid over one another by the time since each one's zero), SeriesLegend (which line is which) and the usePlot hooks that mount a figure at its container's width.",
   "type": "module",
   "exports": {
     ".": {

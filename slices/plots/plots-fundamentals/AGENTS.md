@@ -54,13 +54,15 @@ functions read in the namespace's context (`ValueAxis.assign`, not
   `boundariesOf` (level starts and stated ends; span starts and ends),
   `extentOf`, `extentOfAll` (the span of several series together) and `sizeOf`
   take any series.
-- **`ElapsedCurves`** (`src/elapsed-curves.ts`) — one measurement taken over
-  again, its takes laid over one another by the time since each began: ordered
-  `members`, and `panels` each with its own zero (`pointsFrom`), all on one value
-  domain (`valueDomainOf`). A `null` value is a gap. `ticksUpTo` and
-  `formatElapsed` tick and read the time as a clock does, and `orderFractionOf`
-  says how far along the order a member is, which is what its colour says. Not a
+- **`RelativeTimeSeries`** (`src/relative-time-series.ts`) — a line of readings
+  placed by the time since a zero of its own (`pointsSince`), so several can be
+  laid over one another. A `null` value is a gap, and a series of nothing
+  measured has no points. `valueExtentOf` and `longestElapsedOf` read several together,
+  which is how charts drawn beside each other share a value scale. Not a
   `Series`: it has no place on a date axis.
+- **`RelativeTimeAxis`** (`src/relative-time-axis.ts`) — the axis they are read
+  against: `ticksUpTo` ticks it at the steps a clock is read at, and `format`
+  writes a time since zero as a clock does (`"3:05"`).
 - **`ValueAxis`** (`src/value-axis.ts`) — value axes, each holding one or
   more `series`: `assign` puts each series, in selection order, on the first
   axis it can share or a new one, and sides alternate in axis order (`CAP` =
