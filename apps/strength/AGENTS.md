@@ -387,8 +387,9 @@ template rather than a special case.
   training plan definition's own (two days with one label, one exercise
   defined two ways) when it makes the training plan definition. An exercise
   changed on one day is changed on every day it is on, and a new row takes the
-  definition of the exercise it is named like, so only a new row defined
-  otherwise before it is named can make the second.
+  definition of the exercise it is named like once that name is entered. A new
+  row still makes the second when its numbers were entered before its name, or
+  when the stored exercise it is named like is renamed from under it.
 - **Each `Schema` decodes the decoded `fhir-r4` type.** Its encoded side is
   the `fhir-r4` type it narrows (`ServiceRequest.Type`, `Procedure.Type`,
   `Observation.Type`, `PlanDefinition.Type`, …), so a value from the

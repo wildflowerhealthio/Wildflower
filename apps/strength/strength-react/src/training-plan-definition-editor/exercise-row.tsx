@@ -55,7 +55,7 @@ const ExerciseRow = ({
   readonly problems: DraftProblems
   /** Called with the fields changed, which the exercise's rows on other days follow. */
   readonly onChange: (change: ExerciseChange) => void
-  /** Called when one of the row's fields loses focus, so its name is no longer being typed. */
+  /** Called when one of the row's fields loses focus: a name typed into it is then entered. */
   readonly onFieldLeft: () => void
   readonly onMove: (offset: -1 | 1) => void
   readonly onRemove: () => void

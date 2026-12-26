@@ -6,7 +6,7 @@ import {
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
 import { made, someOrFail } from '@wildflowerhealthio/strength-core/test-helpers'
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, describe, expect, it, type Mock, vi } from 'vite-plus/test'
 
 import { TrainingPlanDefinitionEditor } from './training-plan-definition-editor.tsx'
 
@@ -164,6 +164,93 @@ describe('TrainingPlanDefinitionEditor', () => {
       [expect.objectContaining({ exerciseId: 'curl', name: 'Curl', setsByReps: '3×10' })],
       [expect.objectContaining({ exerciseId: 'curl', name: 'Curl', setsByReps: '3×10' })],
     ])
+  })
+
+  it('should save a new row named like an exercise with its definition when Enter is pressed in its name', async () => {
+    const { user, onSave } = renderStrongLiftsEditor()
+    await user.click(screen.getByRole('button', { name: 'Add exercise to day A' }))
+
+    // The deadlift is on day B alone, 1×5.
+    await user.type(within(exerciseGroup('Day 1', 4)).getByLabelText('Name'), 'Deadlift{Enter}')
+
+    expect(
+      TrainingPlanDefinition.daysOf(savedBy(onSave)).map((day) =>
+        TrainingPlanDefinition.Day.exercisesOf(day).map(TrainingPlanDefinition.Exercise.setsOf)
+      )
+    ).toEqual([
+      [5, 5, 5, 1],
+      [5, 5, 1],
+    ])
+  })
+
+  it('should keep the problem on the page when Enter in the name of a row defined otherwise is refused', async () => {
+    const { user, onSave } = renderStrongLiftsEditor()
+    await user.click(screen.getByRole('button', { name: 'Add exercise to day A' }))
+    const newRow = exerciseGroup('Day 1', 4)
+    await replaceText(user, within(newRow).getByLabelText('Sets'), '3')
+
+    await user.type(within(newRow).getByLabelText('Name'), 'Deadlift{Enter}')
+
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toContain('1 problem to fix')
+    expect(document.activeElement?.textContent).toBe(
+      'expected "deadlift" defined as on the first day that runs it'
+    )
+  })
+
+  it.each([
+    { retypedOn: 'the first day', retypedDay: 'Day 1' },
+    { retypedOn: 'the later day', retypedDay: 'Day 2' },
+  ])(
+    'should name a new exercise on both days as last typed on $retypedOn',
+    async ({ retypedDay }) => {
+      // Arrange — curls on both days, as "Add exercise" defines them
+      const { user, onSave } = renderStrongLiftsEditor()
+      for (const day of ['A', 'B']) {
+        // oxlint-disable-next-line no-await-in-loop -- one day after the other
+        await user.click(screen.getByRole('button', { name: `Add exercise to day ${day}` }))
+        // oxlint-disable-next-line no-await-in-loop -- one day after the other
+        await user.type(
+          within(exerciseGroup(day === 'A' ? 'Day 1' : 'Day 2', 4)).getByLabelText('Name'),
+          'curl'
+        )
+        // oxlint-disable-next-line no-await-in-loop -- one day after the other
+        await user.tab()
+      }
+
+      // Act
+      await replaceText(user, within(exerciseGroup(retypedDay, 4)).getByLabelText('Name'), 'Curl')
+      await user.tab()
+
+      // Assert
+      for (const day of ['Day 1', 'Day 2'])
+        expect(within(exerciseGroup(day, 4)).getByLabelText('Name')).toHaveProperty('value', 'Curl')
+      await user.click(saveButton())
+      expect(onSave).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('should leave a row as it is when a field of it is only passed through, though another is named like it', async () => {
+    // Arrange — curls on day A as "Add exercise" defines them, and on day B at three sets, then named
+    const { user, onSave } = renderStrongLiftsEditor()
+    await user.click(screen.getByRole('button', { name: 'Add exercise to day A' }))
+    const curlOnDayA = exerciseGroup('Day 1', 4)
+    await user.type(within(curlOnDayA).getByLabelText('Name'), 'Curl')
+    await user.click(screen.getByRole('button', { name: 'Add exercise to day B' }))
+    const curlOnDayB = exerciseGroup('Day 2', 4)
+    await replaceText(user, within(curlOnDayB).getByLabelText('Sets'), '3')
+    await user.type(within(curlOnDayB).getByLabelText('Name'), 'Curl')
+
+    // Act
+    await user.click(within(curlOnDayA).getByLabelText('Reps'))
+    await user.tab()
+    await user.click(saveButton())
+
+    // Assert — each as entered, and the save says the two differ
+    expect(within(curlOnDayA).getByLabelText('Sets')).toHaveProperty('value', '5')
+    expect(within(curlOnDayB).getByLabelText('Sets')).toHaveProperty('value', '3')
+    expect(onSave).not.toHaveBeenCalled()
+    expect(curlOnDayB.textContent).toContain('expected "curl" defined as on the first day')
   })
 
   it('should leave a new row alone while its name only passes through the name of an exercise', async () => {
@@ -386,6 +473,23 @@ const strongLiftsRetitled = made(
     trainingPlanDefinitionDays: TrainingPlanDefinition.daysOf(strongLifts),
   })
 )
+
+/** The editor over StrongLifts, with who uses it and what it saves to. */
+const renderStrongLiftsEditor = (): {
+  readonly user: ReturnType<typeof userEvent.setup>
+  readonly onSave: Mock<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>
+} => {
+  const user = userEvent.setup()
+  const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
+  render(
+    <TrainingPlanDefinitionEditor
+      current={strongLifts}
+      newPlanDefinitionId="plan-1"
+      onSave={onSave}
+    />
+  )
+  return { user, onSave }
+}
 
 /** Replaces what `field` holds with `text`, as a person would. */
 const replaceText = async (

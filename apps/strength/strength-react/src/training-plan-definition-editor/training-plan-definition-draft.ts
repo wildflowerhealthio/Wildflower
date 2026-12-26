@@ -240,7 +240,8 @@ const exerciseDraftAt = (
  * @remarks
  * A new row is known by its name, so it follows every change but one of the
  * name itself: following that as it is typed would take it through every
- * exercise whose name it passes.
+ * exercise whose name it passes. {@link withNameEntered} follows it once it is
+ * entered.
  */
 const withExerciseChanged = (
   draft: TrainingPlanDefinitionDraft,
@@ -267,35 +268,92 @@ const isBlankButForName = (exerciseDraft: ExerciseDraft): boolean =>
     Data.struct({ ...blankExerciseDraft(exerciseDraft.key), name: exerciseDraft.name })
   )
 
+/** A row whose name is being typed. */
+interface NameBeingTyped {
+  readonly exerciseKey: string
+  /** The row's name before the typing began. */
+  readonly nameBefore: string
+}
+
 /**
- * `draft` with the new exercise row under `exerciseKey`, once it is named like
- * another row, defined as that row is, under the name as written there.
+ * The name being typed once the row under `exerciseKey` has a new one typed
+ * into it: the one already being typed there, or one begun now, from the name
+ * the row has in `draft`.
+ */
+const typingNameOf = ({
+  nameBeingTyped,
+  draft,
+  exerciseKey,
+}: {
+  readonly nameBeingTyped: Option.Option<NameBeingTyped>
+  readonly draft: TrainingPlanDefinitionDraft
+  readonly exerciseKey: string
+}): Option.Option<NameBeingTyped> =>
+  pipe(
+    nameBeingTyped,
+    Option.filter((typed) => typed.exerciseKey === exerciseKey),
+    Option.orElse(() =>
+      Option.map(exerciseDraftAt(draft, exerciseKey), ({ name }) => ({
+        exerciseKey,
+        nameBefore: name,
+      }))
+    )
+  )
+
+/**
+ * What `joiningDraft`, newly named like the second row, takes of it: its name
+ * as written there, and its numbers when `joiningDraft` had none entered.
+ */
+const definitionJoined = (
+  joiningDraft: ExerciseDraft,
+  { key: _key, existingExerciseId: _existingExerciseId, ...definition }: ExerciseDraft
+): ExerciseChange => (isBlankButForName(joiningDraft) ? definition : { name: definition.name })
+
+/**
+ * `draft` once the name being typed is entered, so that rows it makes one
+ * exercise are defined alike.
  *
  * @remarks
- * Only a row nothing but a name was entered in takes the other's definition:
- * one entered otherwise is left as it is, for a save to say the two differ.
+ * A row that was already one exercise with others was renamed, in its
+ * capitals or accents, say: the others take the name as typed. A row newly
+ * named like another joins it: it takes that row's definition
+ * ({@link definitionJoined}), but for numbers entered before the name, which
+ * it keeps for a save to say the two differ.
  */
-const withNamedExerciseDefinedAlike = (
+const withNameEntered = (
   draft: TrainingPlanDefinitionDraft,
-  exerciseKey: string
+  { exerciseKey, nameBefore }: NameBeingTyped
 ): TrainingPlanDefinitionDraft =>
-  pipe(
-    exerciseDraftAt(draft, exerciseKey),
-    Option.filter(isBlankButForName),
-    Option.flatMap((namedDraft) =>
-      Arr.findFirst(
-        draft.days.flatMap(({ exercises }) => exercises),
-        (exerciseDraft) =>
-          exerciseDraft.key !== exerciseKey && isNamedAlike(namedDraft, exerciseDraft)
-      )
-    ),
-    Option.map(({ key: _key, existingExerciseId: _existingExerciseId, ...definition }) =>
-      mapExercises(draft, (exerciseDraft) =>
-        exerciseDraft.key === exerciseKey ? { ...exerciseDraft, ...definition } : exerciseDraft
-      )
-    ),
-    Option.getOrElse(() => draft)
-  )
+  Option.match(exerciseDraftAt(draft, exerciseKey), {
+    onNone: () => draft,
+    onSome: (namedDraft) => {
+      if (namedDraft.name === nameBefore) return draft
+      const namedLikeDrafts = draft.days
+        .flatMap(({ exercises }) => exercises)
+        .filter(
+          (exerciseDraft) =>
+            exerciseDraft.key !== exerciseKey && isNamedAlike(namedDraft, exerciseDraft)
+        )
+      const wasOneExerciseWith = (exerciseDraft: ExerciseDraft): boolean =>
+        haveSameExistingId(namedDraft, exerciseDraft) ||
+        isNamedAlike({ ...namedDraft, name: nameBefore }, exerciseDraft)
+      return Arr.match(namedLikeDrafts, {
+        onEmpty: () => draft,
+        onNonEmpty: ([firstNamedLikeDraft]) =>
+          namedLikeDrafts.some(wasOneExerciseWith)
+            ? mapExercises(draft, (exerciseDraft) =>
+                isNamedAlike(namedDraft, exerciseDraft)
+                  ? { ...exerciseDraft, name: namedDraft.name }
+                  : exerciseDraft
+              )
+            : mapExercises(draft, (exerciseDraft) =>
+                exerciseDraft.key === exerciseKey
+                  ? { ...exerciseDraft, ...definitionJoined(namedDraft, firstNamedLikeDraft) }
+                  : exerciseDraft
+              ),
+      })
+    },
+  })
 
 export {
   draftFromTrainingPlanDefinition,
@@ -303,13 +361,15 @@ export {
   exerciseIdOf,
   newDayDraft,
   newExerciseDraft,
+  typingNameOf,
   withExerciseChanged,
-  withNamedExerciseDefinedAlike,
+  withNameEntered,
 }
 export type {
   DayDraft,
   ExerciseChange,
   ExerciseDraft,
   ExerciseTextField,
+  NameBeingTyped,
   TrainingPlanDefinitionDraft,
 }
