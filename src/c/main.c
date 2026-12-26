@@ -361,15 +361,22 @@ static void update(Layer *layer, GContext *c) {
 
 // ---- pressing
 // Sizes, places and the highlight all go from where they are on the screen now
-// to where they belong, on one curve and in the time Pebble's menus settle in.
-#define MOVE_MS 250
+// to where they belong in about 115 ms, a little past it, then back. The watch's
+// own lists have the highlight on the next row after 100 ms and settle it after
+// (PebbleOS menu_layer.c); 7 frames is their time on a round watch.
+#define MOVE_MS (7 * 33)
+#define PAST_BY 4
 static int between(int a, int b, int p) { return a + (b - a) * p / 1024; }
+static int sign(int n) { return (n > 0) - (n < 0); }
 static void on_move(Animation *a, const AnimationProgress progress) {
-  int p = (int)(progress * 16 / (ANIMATION_NORMALIZED_MAX / 64));
+  int t = (int)(progress * 16 / (ANIMATION_NORMALIZED_MAX / 64));
+  int left = t < 512 ? 1024 - 2 * t : 0, p = 1024 - left * left / 1024;
+  int over = t < 512 ? PAST_BY * p / 1024 : PAST_BY * (1024 - t) / 512;
+  int scrolls = over * sign(s_to.offset - s_from.offset);
   s_shown.n = s_to.n;
   for (int i = 0; i < s_to.n; i++) s_shown.h[i] = between(s_from.h[i], s_to.h[i], p);
-  s_shown.offset = between(s_from.offset, s_to.offset, p);
-  s_shown.hl_top = between(s_from.hl_top, s_to.hl_top, p);
+  s_shown.offset = between(s_from.offset, s_to.offset, p) + scrolls;
+  s_shown.hl_top = between(s_from.hl_top, s_to.hl_top, p) + (scrolls ? scrolls : over * sign(s_to.hl_top - s_from.hl_top));
   s_shown.hl_h = between(s_from.hl_h, s_to.hl_h, p);
   layer_mark_dirty(s_layer);
 }
@@ -383,16 +390,18 @@ static void stop_moving(void) {
 }
 // 40: something new is under the log, and rises to its place.
 static void slide(int how) {
-  Layout *shown = &s_shown;
+  // A press while it still moves goes on from where it was going, so a run of
+  // them never lags behind the thumb.
+  if (s_moving) s_shown = s_to;
   stop_moving();
   lay_out(&s_to);
-  s_from = *shown;
+  s_from = s_shown;
   if (how == 40 || s_from.n != s_to.n) { s_from = s_to; s_from.offset += 40; s_from.hl_top += 40; }
   s_shown = s_from;
   s_moving = true;
   s_anim = animation_create();
   animation_set_duration(s_anim, MOVE_MS);
-  animation_set_curve(s_anim, AnimationCurveEaseOut);
+  animation_set_curve(s_anim, AnimationCurveLinear);
   animation_set_implementation(s_anim, &MOVE);
   animation_set_handlers(s_anim, (AnimationHandlers){.stopped = move_end}, NULL);
   animation_schedule(s_anim);
