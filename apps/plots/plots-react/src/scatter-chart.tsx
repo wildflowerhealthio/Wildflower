@@ -2,6 +2,7 @@ import * as Plot from '@observablehq/plot'
 import type { JSX } from 'react'
 import { useMemo } from 'react'
 
+import { usePlot, usePlotContainer } from '@wildflowerhealthio/plots-figures-react'
 import {
   type ColourSlots,
   Scatter,
@@ -11,7 +12,6 @@ import {
 } from '@wildflowerhealthio/plots-fundamentals'
 
 import { colourSlotOf, seriesColors } from './series-colors.ts'
-import { usePlot, usePlotContainer } from './use-plot.ts'
 import { formatDateTime, labelWithUnit, readingWithUnit, valueTickFormat } from './value-format.ts'
 import styles from './scatter-chart.module.css'
 

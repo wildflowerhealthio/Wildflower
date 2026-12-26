@@ -28,6 +28,7 @@
     "@types/react-dom": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/plots-core-js": "workspace:*",
+    "@wildflowerhealthio/plots-figures-react": "workspace:*",
     "@wildflowerhealthio/plots-fundamentals": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
@@ -43,6 +44,7 @@
   "peerDependencies": {
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/plots-core-js": "workspace:*",
+    "@wildflowerhealthio/plots-figures-react": "workspace:*",
     "@wildflowerhealthio/plots-fundamentals": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",

@@ -1,4 +1,4 @@
-# AGENTS.md — apps/plots/plots-fundamentals
+# AGENTS.md — slices/plots/plots-fundamentals
 
 Plots' plot vocabulary, free of any medical domain: what a chart
 draws (readings and held values), how its value axes are fitted, where its
@@ -54,6 +54,15 @@ functions read in the namespace's context (`ValueAxis.assign`, not
   `boundariesOf` (level starts and stated ends; span starts and ends),
   `extentOf`, `extentOfAll` (the span of several series together) and `sizeOf`
   take any series.
+- **`RelativeTimeSeries`** (`src/relative-time-series.ts`) — a line of readings
+  placed by the time since a zero of its own (`pointsSince`), so several can be
+  laid over one another. A `null` value is a gap, and a series of nothing
+  measured has no points. `valueExtentOf` and `longestElapsedOf` read several together,
+  which is how charts drawn beside each other share a value scale. Not a
+  `Series`: it has no place on a date axis.
+- **`RelativeTimeAxis`** (`src/relative-time-axis.ts`) — the axis they are read
+  against: `ticksUpTo` ticks it at the steps a clock is read at, and `format`
+  writes a time since zero as a clock does (`"3:05"`).
 - **`ValueAxis`** (`src/value-axis.ts`) — value axes, each holding one or
   more `series`: `assign` puts each series, in selection order, on the first
   axis it can share or a new one, and sides alternate in axis order (`CAP` =
@@ -150,8 +159,9 @@ the parser a URL goes through come from the same value.
 
 ## References
 
-- [apps/plots/AGENTS.md](../AGENTS.md) — the slice and its packages.
-- [http-extraction-fundamentals AGENTS.md](../../../slices/http-extraction/http-extraction-fundamentals/AGENTS.md)
+- [slices/plots/AGENTS.md](../AGENTS.md) — what else is shared.
+- [apps/plots/AGENTS.md](../../../apps/plots/AGENTS.md) — the Plots app and its packages.
+- [http-extraction-fundamentals AGENTS.md](../../http-extraction/http-extraction-fundamentals/AGENTS.md)
   — the structure this package mirrors.
 - [Property Testing Reference](../../../docs/Testing/Property%20Testing%20Reference.md)
   — property tests are the default here.

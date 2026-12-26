@@ -2,6 +2,7 @@ import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { DateTime } from 'effect'
 import { type JSX, type PointerEvent, useCallback, useEffect, useMemo, useState } from 'react'
 
+import { usePlot, usePlotContainer } from '@wildflowerhealthio/plots-figures-react'
 import {
   Buckets,
   type ColourSlots,
@@ -15,7 +16,6 @@ import {
 import { MARGIN_TOP, bucketCountFor, chartOptions, crosshairHeightFor } from './chart-marks.ts'
 import { CrosshairTooltip } from './crosshair-tooltip.tsx'
 import { Legend } from './legend.tsx'
-import { usePlot, usePlotContainer } from './use-plot.ts'
 import { PlotsWalkthroughAnchor } from './walkthrough-anchors.ts'
 import styles from './multi-axis-chart.module.css'
 

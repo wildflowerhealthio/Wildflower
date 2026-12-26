@@ -58,6 +58,6 @@ lives in each domain package.
 ## References
 
 - [apps/plots/AGENTS.md](../AGENTS.md) — the slice and its packages.
-- [plots-fundamentals AGENTS.md](../plots-fundamentals/AGENTS.md)
+- [plots-fundamentals AGENTS.md](../../../slices/plots/plots-fundamentals/AGENTS.md)
 - [plots-observations AGENTS.md](../plots-observations/AGENTS.md)
 - [plots-medications AGENTS.md](../plots-medications/AGENTS.md)
