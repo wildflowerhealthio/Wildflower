@@ -60,9 +60,9 @@ const FAILED_HEADING = 'Nothing was imported'
 /** Heading when nothing says the batch wrote, and an attempt at it went unanswered. */
 const UNANSWERED_HEADING = 'This import may have been written'
 
-/** What to do about an attempt that went unanswered: a second import from the review writes the same ids. */
+/** What to do about an attempt that went unanswered: a second import from the review as it is writes the same ids. */
 const UNANSWERED_MESSAGE =
-  'The server gave no clear answer to this import, so its records may or may not have been written. To make sure, go back to the review and import again: the same records are written over, not added twice. Choosing the files again instead can add some records twice.'
+  'The server gave no clear answer to this import, so its records may or may not have been written. To make sure, go back to the review and import again without changing anything: the same records are written over, not added twice. Changing the settings first, or choosing the files again, can add some records twice.'
 
 /** The action that returns to the review of a batch that wrote nothing. */
 const BACK_TO_REVIEW_LABEL = 'Back to the review'
