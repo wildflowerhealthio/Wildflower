@@ -25,9 +25,12 @@ const AppEditForm = ({ app }: { readonly app: AppRegistration }): JSX.Element =>
     subtitle: app.subtitle ?? '',
     url: app.url,
   })
+  // Whether the last press was stopped by a blank field.
+  const [showsFieldErrors, setShowsFieldErrors] = useState(false)
 
   const save = (): void => {
     const payload = appBodyFrom(fields)
+    setShowsFieldErrors(payload === undefined)
     if (payload === undefined) return
     replaceMutation.mutate({ id: app.id, payload })
   }
@@ -43,6 +46,7 @@ const AppEditForm = ({ app }: { readonly app: AppRegistration }): JSX.Element =>
       <ErrorBanner error={replaceMutation.error} />
       <AppFieldInputs
         fields={fields}
+        showsFieldErrors={showsFieldErrors}
         disabled={replaceMutation.isPending}
         onChange={(next) => {
           if (replaceMutation.error !== null) replaceMutation.reset()
