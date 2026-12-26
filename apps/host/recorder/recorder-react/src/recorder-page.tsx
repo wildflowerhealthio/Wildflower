@@ -274,10 +274,10 @@ const unbookmarkedUrlOf = (url: string, bookmarks: Bookmarks): Option.Option<str
  * The Recorder page: type a URL or pick a bookmark, record the responses the
  * sniffer webview reports, and save them as a `.har` file in the recordings
  * folder, which the page shows. After a save it offers Show file where the
- * platform's file manager can reveal one; after a failed one, Save again. Its bookmarks, most recently
- * recorded first, say when each was last recorded; a startable URL that isn't
- * bookmarked can be, and starting a recording stamps the bookmark at exactly
- * that URL.
+ * platform's file manager can reveal one; after a failed one, Retry save. Its
+ * bookmarks, most recently recorded first, say when each was last recorded; a
+ * startable URL that isn't bookmarked can be, and starting a recording stamps
+ * the bookmark at exactly that URL.
  *
  * @remarks
  * Needs a `RecorderProvider` above it. The page is only the state machine's
@@ -286,7 +286,7 @@ const unbookmarkedUrlOf = (url: string, bookmarks: Bookmarks): Option.Option<str
  * shows the URL being recorded.
  */
 function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
-  const { state, start, stop, saveAgain } = useProvidedRecorder()
+  const { state, start, stop, retrySave } = useProvidedRecorder()
   const [url, setUrl] = useState(state._tag === 'Recording' ? state.startUrl : '')
   const saveFolder = useSaveFolder(invoke)
   const bookmarks = useBookmarks(invoke)
@@ -374,7 +374,8 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
         )),
         Match.when({ _tag: 'SaveFailed' }, () => (
           <p className={styles['recorder-page__status']} role="status">
-            The recording isn&apos;t saved yet. Save it again, or start a new one to discard it.
+            The recording isn&apos;t saved yet. Retry the save, or start a new recording to discard
+            this one.
           </p>
         )),
         Match.orElse(() => null)
@@ -405,8 +406,8 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
           </button>
         ) : null}
         {state._tag === 'SaveFailed' ? (
-          <button type="button" className="button-2" onClick={saveAgain}>
-            Save again
+          <button type="button" className="button-2" onClick={retrySave}>
+            Retry save
           </button>
         ) : null}
         {state._tag === 'Saved' && revealsFiles ? (

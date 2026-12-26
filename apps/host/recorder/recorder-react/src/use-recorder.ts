@@ -33,7 +33,7 @@ type RecorderHandlers = MessageHandler.HandlersFor<RecorderBridge['HostToWeb']>
  * @remarks
  * `Saved` and `Failed` are terminal for *that* recording, not for the hook: a
  * new {@link Recorder.start} from either lands back in `Recording`. From
- * `SaveFailed`, {@link Recorder.saveAgain} goes back to `Saving`, and a new
+ * `SaveFailed`, {@link Recorder.retrySave} goes back to `Saving`, and a new
  * `start` discards the unsaved archive.
  */
 type RecorderState =
@@ -49,7 +49,7 @@ type RecorderState =
   | { readonly _tag: 'Saving'; readonly fileName: string }
   /** The host wrote the file at `path`. */
   | { readonly _tag: 'Saved'; readonly path: string }
-  /** Nothing was written, and `message` says why; the archive is kept to save again. */
+  /** Nothing was written, and `message` says why; the archive is kept for a retry. */
   | { readonly _tag: 'SaveFailed'; readonly message: string }
   /** The sniffer window couldn't be opened, and `message` says why. */
   | { readonly _tag: 'Failed'; readonly message: string }
@@ -62,8 +62,8 @@ interface Recorder {
   readonly start: (url: string) => void
   /** Stop, emit the archive, and ask the host to write it. Idempotent. */
   readonly stop: () => void
-  /** Ask the host again to write the archive it couldn't. Nothing when there is none. */
-  readonly saveAgain: () => void
+  /** Ask the host once more to write the archive it couldn't. Nothing when there is none. */
+  readonly retrySave: () => void
 }
 
 /** {@link RecorderState} without the live `count`, which is held apart. */
@@ -96,7 +96,7 @@ const messageOf = (error: unknown): string =>
  * Drives one recording at a time.
  *
  * @returns The {@link Recorder}: the current {@link RecorderState} plus
- *   `start(url)`, `stop()` and `saveAgain()`
+ *   `start(url)`, `stop()` and `retrySave()`
  *
  * @remarks
  * **Handlers live as long as the hook.** The `RecorderBridge` record is
@@ -259,7 +259,7 @@ const useRecorder = (): Recorder => {
     )
   }, [save, send])
 
-  const saveAgain = useCallback((): void => {
+  const retrySave = useCallback((): void => {
     const unsavedArchive = unsavedArchiveRef.current
     // A pending file name means the host already has this archive to write.
     if (unsavedArchive === null || pendingFileNameRef.current !== null) return
@@ -310,7 +310,7 @@ const useRecorder = (): Recorder => {
     [count, phase]
   )
 
-  return { state, start, stop, saveAgain }
+  return { state, start, stop, retrySave }
 }
 
 export { useRecorder }

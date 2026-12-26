@@ -130,7 +130,7 @@ describe('RecorderPage', () => {
     expect(screen.getByLabelText('URL').hasAttribute('disabled')).toBe(true)
   })
 
-  it('should show the error banner when the host refuses to write, and offer to save again', async () => {
+  it('should show the error banner when the host refuses to write, and offer to retry the save', async () => {
     // Arrange
     const harness = renderPage()
     await harness.user.type(screen.getByLabelText('URL'), 'https://example.com')
@@ -152,15 +152,15 @@ describe('RecorderPage', () => {
     // Assert
     expect(screen.getByRole('alert').textContent).toContain('the recordings folder is not writable')
     expect(screen.getByRole('status').textContent).toBe(
-      "The recording isn't saved yet. Save it again, or start a new one to discard it."
+      "The recording isn't saved yet. Retry the save, or start a new recording to discard this one."
     )
 
     // Act
-    await harness.user.click(screen.getByRole('button', { name: 'Save again' }))
+    await harness.user.click(screen.getByRole('button', { name: 'Retry save' }))
 
     // Assert
     expect(harness.savedFileNames).toEqual([fileName, fileName])
-    expect(screen.queryByRole('button', { name: 'Save again' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retry save' })).toBeNull()
   })
 
   it('should show where the host wrote the recording', async () => {

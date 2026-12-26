@@ -8,11 +8,11 @@ shell that drives it over `RecorderBridge`.
 ## Shape
 
 - `src/use-recorder.ts` — **`useRecorder()`** →
-  `{ state, start(url), stop(), saveAgain() }`.
+  `{ state, start(url), stop(), retrySave() }`.
   `state` is `Idle` → `Recording(count, startUrl, startedAt)` → `Saving(fileName)`
   → `Saved(path)` | `SaveFailed(message)`, or `Failed(message)` when the window
   can't be opened. The archive is kept until the host has written it:
-  `saveAgain()` sends it again from `SaveFailed`, and a new `start` discards it.
+  `retrySave()` sends it from `SaveFailed`, and a new `start` discards it.
 - `src/use-recorder-register.ts` — `makeUseSliceRegister(RecorderBridge)`: the
   coordinator accessor for the recorder's bridge.
 - `src/recorder-sender-context.ts` / `-provider.tsx` / `src/use-recorder-sender.ts`
@@ -35,7 +35,7 @@ shell that drives it over `RecorderBridge`.
   route, taking `invoke` (Tauri's) and `revealFile` (`tauri-plugin-opener`'s
   `revealItemInDir`). It shows the recordings folder, and after a save offers
   Show file where the folder's `revealsFiles` says the platform can; after a
-  failed save, Save again. Under the
+  failed save, Retry save. Under the
   URL field it lists the bookmarks `byRecency` in a `react-tundraish`
   `ItemList`: each row is a name that fills the URL field, its URL, when it
   was last recorded (`kitchen-sink`'s `formatRelativeTime`), and a `Menu`
@@ -72,8 +72,8 @@ shell that drives it over `RecorderBridge`.
 - `src/use-recorder.test.tsx` — the state machine against a fake coordinator
   and a fake sender: register-on-mount, the counter, events outside a
   recording dropped, the `SaveHar` → `SniffingComplete` order, `UserDismissed`,
-  answer matching by file name, `stop()` idempotence, a failed save sent
-  again, and unmount while
+  answer matching by file name, `stop()` idempotence, a failed save
+  retried, and unmount while
   recording or idle.
 - `src/recorder-page.test.tsx` — the page's affordances: Start enablement
   follows the URL's validity, Stop shows only while recording, the folder and

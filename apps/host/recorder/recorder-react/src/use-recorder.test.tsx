@@ -262,7 +262,7 @@ describe('useRecorder', () => {
     })
   })
 
-  it('should send the same archive again after a failed save, and once only until answered', async () => {
+  it('should send the same archive when a failed save is retried, and once only until answered', async () => {
     // Arrange
     const harness = makeHarness()
     const { result } = renderRecorder(harness)
@@ -281,8 +281,8 @@ describe('useRecorder', () => {
 
     // Act
     await act(async () => {
-      result.current.saveAgain()
-      result.current.saveAgain()
+      result.current.retrySave()
+      result.current.retrySave()
     })
 
     // Assert
@@ -293,7 +293,7 @@ describe('useRecorder', () => {
     const path = `/home/user/Documents/Wildflower Recordings/${fileName}`
     await deliver(harness, { _tag: 'HarSaved', fileName, path })
     await act(async () => {
-      result.current.saveAgain()
+      result.current.retrySave()
     })
 
     // Assert
@@ -344,7 +344,7 @@ describe('useRecorder', () => {
     })
 
     await act(async () => {
-      result.current.saveAgain()
+      result.current.retrySave()
     })
     expect(savedArchives(harness)).toHaveLength(1)
   })
