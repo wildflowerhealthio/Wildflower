@@ -15,6 +15,8 @@ import {
   RecordWithCandidates,
 } from '../domain/index.ts'
 import {
+  mergeTakingEveryField,
+  mergeTakingNoField,
   exactMatches,
   fuzzyMatches,
   fileSetRecordOf,
@@ -237,8 +239,8 @@ const choiceOfPick = (
     SaveAsNew: Option.some(RecordChoice.SaveAsNewRecord()),
     DontAdd: Option.some(RecordChoice.DontAdd()),
     FillGaps: Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
-    TakeEvery: Option.some(RecordChoice.mergeTakingEveryField(existing, differences)),
-    TakeNone: Option.some(RecordChoice.mergeTakingNoField(existing)),
+    TakeEvery: Option.some(mergeTakingEveryField(existing, differences)),
+    TakeNone: Option.some(mergeTakingNoField(existing)),
   }
   return choices[pick]
 }

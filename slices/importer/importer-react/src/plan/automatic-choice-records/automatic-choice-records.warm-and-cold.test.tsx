@@ -12,10 +12,12 @@ import {
   RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
+  newRecordsToMergeInto,
   possibleMergesOfRecord,
   type Review,
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, FastCheck as fc, Option, Schema } from 'effect'
 import type { JSX } from 'react'
@@ -51,7 +53,7 @@ const PRESCRIPTIONS = 6
  * merge taking no field, or one filling its gaps), its choice reset, an
  * existing record the reviewer picked for it (the `existing`th any record
  * is matched to, or a copy of it: another object of the same server
- * record), an edit of it (a person renamed `family`, any other record as it
+ * record), the `pick`th merge of one record of the import into another, an edit of it (a person renamed `family`, any other record as it
  * came) or its edit removed, or a read again under another name suffix.
  */
 type Step =
@@ -63,6 +65,7 @@ type Step =
       readonly existing: number
       readonly isCopy: boolean
     }
+  | { readonly _tag: 'IncomingPicked'; readonly entry: number; readonly pick: number }
   | { readonly _tag: 'Edited'; readonly entry: number; readonly family: Option.Option<string> }
   | { readonly _tag: 'ReadAgain'; readonly nameSuffix: string }
 
@@ -74,6 +77,11 @@ const stepArbitrary: fc.Arbitrary<Step> = fc.oneof(
     entry: fc.nat(),
     existing: fc.nat(),
     isCopy: fc.boolean(),
+  }),
+  fc.record({
+    _tag: fc.constant('IncomingPicked' as const),
+    entry: fc.nat(),
+    pick: fc.nat(),
   }),
   fc.record({
     _tag: fc.constant('Edited' as const),
@@ -121,6 +129,18 @@ const afterStep = (review: Review, step: Step): Review => {
           : found,
       })
     }
+    if (step._tag === 'IncomingPicked') {
+      const picks = entries.flatMap((merging) =>
+        newRecordsToMergeInto(review.plan, merging).flatMap(({ knownBy }) =>
+          knownBy._tag === 'SavedAsNewByThisImport' ? [{ merging, into: knownBy.savedAsNew }] : []
+        )
+      )
+      const { merging, into } = picks[step.pick % picks.length] ?? { merging: entry, into: entry }
+      return ReviewMachine.Event.IncomingRecordPicked({
+        key: RecordKeyed.keyOf(merging),
+        into: RecordKeyed.keyOf(into),
+      })
+    }
     if (step._tag === 'Edited')
       return ReviewMachine.Event.RecordEditSet({
         key: RecordKeyed.keyOf(entry),
@@ -133,13 +153,13 @@ const afterStep = (review: Review, step: Step): Review => {
       RecordChoice.DontAdd(),
       ...Option.toArray(
         Option.map(Arr.head(resourcesFoundBy(entry.searchResult)), (resource) =>
-          RecordChoice.mergeTakingNoField(resource)
+          mergeTakingNoField(resource)
         )
       ),
       ...Option.toArray(
         Option.map(
           Arr.head(possibleMergesOfRecord(review.possibleMerges, RecordKeyed.keyOf(entry))),
-          ({ existing, differences }) => RecordChoice.mergeFillingGaps(existing, differences)
+          ({ into: existing, differences }) => RecordChoice.mergeFillingGaps(existing, differences)
         )
       ),
     ]

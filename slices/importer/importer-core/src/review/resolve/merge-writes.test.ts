@@ -18,8 +18,8 @@ import {
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
-import * as ExistingWrites from './existing-writes.ts'
 import { landReferences } from './land-references.ts'
+import * as MergeWrites from './merge-writes.ts'
 import type * as ReferenceTable from './reference-table.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
 
@@ -33,20 +33,20 @@ const contributionTo = (
   existing: FhirResourceWithId,
   incomingResource: FhirResource,
   fieldsTaken: HashSet.HashSet<string>
-): Contribution.Type => Contribution.TakenFields({ existing, incomingResource, fieldsTaken })
+): Contribution.Type => Contribution.TakenFields({ into: existing, incomingResource, fieldsTaken })
 
 /** The table `plan` lands. */
 const tableOf = (plan: ImportPlan.Type): ReferenceTable.Type =>
   landReferences(
     ResolutionMemo.of(DateTime.unsafeMake('2026-01-01T00:00:00Z'), plan),
-    plan.externalReferenceExactMatches,
+    plan,
     OnePerRecord.fromValues(plan.entries)
   )
 
 /** A reference table of a plan with no records, so no reference gains a link. */
 const NO_LINKS = tableOf(planWith([]))
 
-describe('ExistingWrites.writeOfOneExisting', () => {
+describe('MergeWrites.writeOfRecordMergedInto', () => {
   it.each([
     {
       name: 'a contribution takes nothing and adds no identifier',
@@ -74,7 +74,7 @@ describe('ExistingWrites.writeOfOneExisting', () => {
     {
       name: 'the reviewer edits it',
       contribution: Contribution.Rewrite({
-        existing: storedTyra,
+        into: storedTyra,
         edit: detached(tyraWire('tyra')),
       }),
       written: true,
@@ -84,7 +84,7 @@ describe('ExistingWrites.writeOfOneExisting', () => {
     ({ contribution, written }) => {
       // Act
       const writtenForm = Option.map(
-        ExistingWrites.writeOfOneExisting(NO_LINKS, [contribution]),
+        MergeWrites.writeOfRecordMergedInto(NO_LINKS, [contribution]),
         (write) => write.written
       )
 
@@ -96,7 +96,7 @@ describe('ExistingWrites.writeOfOneExisting', () => {
   )
 })
 
-describe('ExistingWrites.writeOfOneExisting, an unlinked reference of the existing record', () => {
+describe('MergeWrites.writeOfRecordMergedInto, an unlinked reference of the existing record', () => {
   /** Tyra as the server holds her, her general practitioner named by identifier alone. */
   const storedWithUnlinked = stored({
     ...tyraWire('tyra'),
@@ -132,7 +132,7 @@ describe('ExistingWrites.writeOfOneExisting, an unlinked reference of the existi
 
     // Act
     const written = Option.map(
-      ExistingWrites.writeOfOneExisting(table, takingNothing),
+      MergeWrites.writeOfRecordMergedInto(table, takingNothing),
       (write) => write.written
     )
 
@@ -164,7 +164,7 @@ describe('ExistingWrites.writeOfOneExisting, an unlinked reference of the existi
 
     // Act
     const written = Option.map(
-      ExistingWrites.writeOfOneExisting(table, takingNothing),
+      MergeWrites.writeOfRecordMergedInto(table, takingNothing),
       (write) => write.written
     )
 

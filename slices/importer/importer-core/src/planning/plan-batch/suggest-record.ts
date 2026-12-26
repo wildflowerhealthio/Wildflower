@@ -20,7 +20,7 @@ import {
   IncomingResource,
 } from '../../domain/index.ts'
 import { isSourceFile } from '../../formats/index.ts'
-import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
+import { MergeSequencesByRecordMergedInto } from '../../merging/index.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
@@ -28,18 +28,18 @@ interface SuggestionFacts {
   readonly recordWithCandidates: RecordWithCandidates.Type
   /** Whether another incoming record references it. */
   readonly isReferenced: boolean
-  /** What has accumulated into existing when this record's turn comes. */
-  readonly accumulatedIntoExisting: MergeSequencesByExistingRecord.Type
+  /** What has accumulated into records when this record's turn comes. */
+  readonly accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type
   /** How the references of the import and the server records compare, and the differences found with references compared that way. */
   readonly differencesMemo: DifferencesMemo.Type
-  /** The memo what has accumulated into existing is applied through. */
+  /** The memo what has accumulated into records is applied through. */
   readonly contributionsMemo: ContributionsMemo.Type
 }
 
 /**
  * The differences of the record's resource (`IncomingResource.resourceOf`)
  * from `existing` with what has accumulated into it applied
- * (`MergeSequencesByExistingRecord.applyTo`).
+ * (`MergeSequencesByRecordMergedInto.applyTo`).
  */
 const differencesFor = (
   facts: SuggestionFacts,
@@ -48,9 +48,9 @@ const differencesFor = (
   DifferencesMemo.differencesOf(
     facts.differencesMemo,
     IncomingResource.resourceOf(facts.recordWithCandidates.record),
-    MergeSequencesByExistingRecord.applyTo(
+    MergeSequencesByRecordMergedInto.applyTo(
       facts.contributionsMemo,
-      facts.accumulatedIntoExisting,
+      facts.accumulatedIntoRecords,
       existing
     )
   )
@@ -65,9 +65,9 @@ const identifiersAddedTo = (
 ): readonly IdentifierAndReference.QualifiedIdentifierType[] =>
   IdentifierUnion.missingFrom(
     MatchQuery.qualifiedIdentifiersOf(
-      MergeSequencesByExistingRecord.applyTo(
+      MergeSequencesByRecordMergedInto.applyTo(
         facts.contributionsMemo,
-        facts.accumulatedIntoExisting,
+        facts.accumulatedIntoRecords,
         existing
       )
     ),

@@ -18,6 +18,7 @@ import { Array as Arr, Either, FastCheck as fc, HashSet, Option, Schema } from '
 
 import {
   ContributionsMemo,
+  type Difference,
   DifferencesMemo,
   ExternalReferenceExactMatches,
   FileSetRecord,
@@ -449,6 +450,20 @@ const afterStep = (plan: ImportPlan.Type, { index, choice }: ReviewerStep): Impo
 const afterSteps = (plan: ImportPlan.Type, steps: readonly ReviewerStep[]): ImportPlan.Type =>
   steps.reduce(afterStep, plan)
 
+/** Merge into `existing`, taking none of the import's fields. */
+const mergeTakingNoField = (existing: FhirResourceWithId): RecordChoice.Type =>
+  RecordChoice.MergeIntoExistingRecord({ existing, fieldsTaken: HashSet.empty() })
+
+/** Merge into `existing`, taking the field of every one of `differences`. */
+const mergeTakingEveryField = (
+  existing: FhirResourceWithId,
+  differences: readonly Difference.Type[]
+): RecordChoice.Type =>
+  RecordChoice.MergeIntoExistingRecord({
+    existing,
+    fieldsTaken: RecordChoice.fieldsOf(differences),
+  })
+
 export {
   afterSteps,
   countingMinter,
@@ -465,6 +480,8 @@ export {
   incomingRecordOfFileSetRecords,
   keyByBatchScopedKey,
   laterIntoSharedTyra,
+  mergeTakingEveryField,
+  mergeTakingNoField,
   NAMES,
   noExternalReferenceTargets,
   observationWire,

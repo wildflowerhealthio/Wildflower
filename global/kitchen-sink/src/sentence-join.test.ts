@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import { sentenceJoin } from './sentence-join.ts'
+import { sentenceJoin, sentencePiecesOf } from './sentence-join.ts'
 
 describe('sentenceJoin', () => {
   test('empty list renders empty', () => {
@@ -17,5 +17,17 @@ describe('sentenceJoin', () => {
 
   test('three or more parts use the Oxford comma', () => {
     expect(sentenceJoin(['create', 'read', 'update'])).toBe('create, read, and update')
+  })
+})
+
+describe('sentencePiecesOf', () => {
+  test('sets each part apart from the text between two', () => {
+    expect(sentencePiecesOf(['a', 'b', 'c'])).toEqual([
+      { type: 'element', value: 'a' },
+      { type: 'literal', value: ', ' },
+      { type: 'element', value: 'b' },
+      { type: 'literal', value: ', and ' },
+      { type: 'element', value: 'c' },
+    ])
   })
 })

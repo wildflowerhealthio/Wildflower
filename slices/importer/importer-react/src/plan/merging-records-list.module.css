@@ -1,0 +1,10 @@
+/* The records merged into one record, one to a line. */
+.merging-records-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

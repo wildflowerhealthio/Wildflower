@@ -15,7 +15,7 @@ type KnownBy = Data.TaggedEnum<{
   /** The server holds it under the id Place derived for the record; no search found it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   FoundUnderDerivedId: Record<never, never>
-  /** The reviewer chose it; nothing the plan read from the server offered it. */
+  /** The reviewer chose it, for this record or for one this record was to merge into; nothing the plan read from the server offered it. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   ChosenByReviewer: Record<never, never>
 }>

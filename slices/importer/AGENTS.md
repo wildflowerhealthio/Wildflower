@@ -62,20 +62,21 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Plan entry**: the import plan's entry for one incoming record
   (`PlanEntry`). It holds the record as Find candidates found it, the suggested
   choice, and the reviewer's choice and edit.
-- **Incoming / existing**: the two sides of a merge, always this pair. The
-  incoming record is the one merged in; the existing record is the server
-  record it goes into.
-- **Contribution**: what one incoming record brings to the existing record
-  it merges into (`Contribution`). A merge that takes no field still
+- **Incoming / existing**: an incoming record is one the import brings; an
+  existing record is one on the server. A merge puts an incoming record into
+  an existing one, or into another incoming one the import saves as new. Of
+  either, the code says the record merged into (`into`).
+- **Contribution**: what one incoming record brings to the record it
+  merges into (`Contribution`). A merge that takes no field still
   contributes the record's identifiers.
-- **Accumulated into existing**: records merge one at a time, in merge
-  order (`IncomingRecord.mergeOrder`). What has accumulated into existing
-  when a record's turn comes is, for each existing record, the merge
+- **Accumulated into records**: records merge one at a time, in merge
+  order (`IncomingRecord.mergeOrder`). What has accumulated into records
+  when a record's turn comes is, for each record merged into, the merge
   sequence of the records that merged into it first
-  (`accumulatedIntoExisting`). The record's own contribution is in none of
+  (`accumulatedIntoRecords`). The record's own contribution is in none of
   them.
-- **Possible merge**: an existing record an entry's record could merge into,
-  how the plan knows of it, the existing record with what has accumulated
+- **Possible merge**: a record an entry's record could merge into, existing
+  or saved as new by this import, how the plan knows of it, that record with what has accumulated
   into it applied, and the differences of the entry's resource from it
   (`PossibleMerge`).
   A search's candidates are something else: the server records Find candidates found.

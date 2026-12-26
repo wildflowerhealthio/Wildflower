@@ -34,6 +34,7 @@ const RecordChoiceSection = ({
     <RecordSheetSection heading={ON_IMPORT_HEADING}>
       <RecordChoiceRadioGroup
         now={review.readAt}
+        fileSets={review.fileSets}
         recordReview={recordReviewOf(review, resolved)}
         openExistingRecordPicker={openExistingRecordPicker}
       />

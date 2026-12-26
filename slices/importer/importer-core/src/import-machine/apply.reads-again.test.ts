@@ -16,6 +16,7 @@ import { possibleMergeIntoPicked, ReviewMachine, type Review } from '../review/i
 import { keepChoices } from '../review/keep-choices.ts'
 import { reviewOf } from '../review/review.ts'
 import {
+  mergeTakingNoField,
   fileSetRecordOf,
   detached,
   OTHER_SOURCE,
@@ -94,7 +95,7 @@ const reviewerEventArbitrary: fc.Arbitrary<ReviewerEvent> = fc.oneof(
       choice: fc.oneof(
         fc.constant(RecordChoice.SaveAsNewRecord()),
         fc.constant(RecordChoice.DontAdd()),
-        existingArbitrary.map(RecordChoice.mergeTakingNoField)
+        existingArbitrary.map(mergeTakingNoField)
       ),
     })
     .map(({ indexes, choice }): ReviewerEvent => (keyAt) => {

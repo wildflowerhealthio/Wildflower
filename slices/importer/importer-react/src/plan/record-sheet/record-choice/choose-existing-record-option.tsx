@@ -2,14 +2,14 @@ import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import {
-  CHOOSE_AN_EXISTING_LABEL,
+  CHOOSE_A_RECORD_LINK_LABEL,
   existingRecordConsequence,
-  USE_EXISTING_LABEL,
+  USE_ANOTHER_RECORD_LABEL,
 } from '../../wording/plan-text.ts'
 import { ChoiceOption } from './choice-option.tsx'
 
 /**
- * "Use this existing record" while the record has no existing record: its
+ * "Use another record" while the record has none to merge into: its
  * radio disabled over a button that opens the existing-record picker.
  * Nothing is chosen until a record is picked there.
  */
@@ -30,14 +30,14 @@ const ChooseExistingRecordOption = ({
   <ChoiceOption
     name={name}
     value="MergeIntoExistingRecord"
-    label={USE_EXISTING_LABEL}
+    label={USE_ANOTHER_RECORD_LABEL}
     consequence={existingRecordConsequence({ hasExisting: false, referrers, isUnneeded })}
     checked={false}
     disabled
     suggestionReason={Option.none()}
   >
     <button type="button" className="button-2 outline" onClick={onOpenExistingRecordPicker}>
-      {CHOOSE_AN_EXISTING_LABEL}
+      {CHOOSE_A_RECORD_LINK_LABEL}
     </button>
   </ChoiceOption>
 )

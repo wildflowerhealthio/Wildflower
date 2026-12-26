@@ -11,7 +11,10 @@ import {
   OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
-import { recordReviewWithReferrers } from '@wildflowerhealthio/importer-core/testing'
+import {
+  mergeTakingEveryField,
+  recordReviewWithReferrers,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -111,7 +114,7 @@ const renderEntry = (
     ),
     now: READ_AT,
     fileTitle: RecordText.fileTitleOf(batchOf(plan), entry),
-    domId: 'import-plan-record-0',
+    fileSets: batchOf(plan).fileSets,
     openExistingRecordPicker: vi.fn(),
   }
   const { rerender } = renderInPlanContexts(<ManualInspectionRecordCard {...props} />, {
@@ -176,19 +179,14 @@ describe('ManualInspectionRecordCard', () => {
 
     // Assert
     expect(makeChoice.mock.calls).toEqual([
-      [
-        [tyra.key],
-        RecordChoice.mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })]),
-      ],
+      [[tyra.key], mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })])],
     ])
   })
 
   it('shows the update checkbox and the outcome of the existing record selected', () => {
     // Act
     renderCard(
-      Option.some(
-        RecordChoice.mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })])
-      )
+      Option.some(mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })]))
     )
 
     // Assert

@@ -64,11 +64,7 @@ const sourceFile = stagedFileSetRecordOf('file', sourceFileWire)
 
 /** The table `plan` lands. */
 const tableOf = (plan: ImportPlan.Type): ReferenceTable.Type =>
-  landReferences(
-    ResolutionMemo.of(NOW, plan),
-    plan.externalReferenceExactMatches,
-    OnePerRecord.fromValues(plan.entries)
-  )
+  landReferences(ResolutionMemo.of(NOW, plan), plan, OnePerRecord.fromValues(plan.entries))
 
 /** `fileSetRecord`'s record merged, taking nothing, into a server record of it stored under `id`. */
 const mergedUnder = (

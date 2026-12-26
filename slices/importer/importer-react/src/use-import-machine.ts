@@ -46,14 +46,14 @@ import { formatRegistry } from './registry.ts'
  */
 type ChoiceChangeOutcome = 'Changed' | 'Cancelled'
 
-/** A Review machine event that changes choices: a choice made, choices reset, or an existing record picked. */
+/** A Review machine event that changes choices: a choice made, choices reset, or a record picked to merge into. */
 type ChoiceChangeEvent = Data.TaggedEnum.Value<
   ReviewMachine.Event,
-  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked'
+  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked' | 'IncomingRecordPicked'
 >
 
 /**
- * The screen's actions. Each delivers one event to the import; the three
+ * The screen's actions. Each delivers one event to the import; the four
  * choice actions deliver theirs through `changeChoices`.
  */
 interface ImportActions {
@@ -83,13 +83,27 @@ interface ImportActions {
     existing: FhirResourceWithId
   ) => Promise<ChoiceChangeOutcome>
   /**
+   * Deliver the Review machine's `IncomingRecordPicked`: merge the record
+   * under `key` into the incoming record under `into`, which this import
+   * saves as new, taking the fields that fill a gap in it. It is a choice,
+   * as `makeChoice` makes one. Taken only at Reviewing, and only when the
+   * record can merge into it.
+   */
+  readonly pickIncomingRecord: (
+    key: RecordKey.Type,
+    into: RecordKey.Type
+  ) => Promise<ChoiceChangeOutcome>
+  /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
    * edit away with `None`. Taken only at Reviewing, and only when the plan
    * under review holds a record under `key`. A read again keeps no edit;
    * the page shows how many were not kept.
    */
-  readonly setRecordEdit: (key: RecordKey.Type, edit: Option.Option<FhirResource>) => void
+  readonly setRecordEdit: (
+    key: RecordKey.Type,
+    edit: Option.Option<FhirResource>
+  ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `ChoicesReset`: clear the reviewer's
    * choice for every record under one of `keys`, back to its suggestion.
@@ -98,7 +112,8 @@ interface ImportActions {
   readonly resetChoices: (keys: Iterable<RecordKey.Type>) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver `change`, one of the Review machine's choice events:
-   * `makeChoice`, `pickExistingRecord` and `resetChoices` each build theirs
+   * `makeChoice`, `pickExistingRecord`, `pickIncomingRecord` and
+   * `resetChoices` each build theirs
    * ({@link choiceActionsOf}) and deliver it through this one. Taken only
    * at Reviewing.
    */
@@ -245,16 +260,21 @@ const handleSideEffectThroughAuthedRunner = (
  */
 const choiceActionsOf = (
   changeChoices: ImportActions['changeChoices']
-): Pick<ImportActions, 'makeChoice' | 'pickExistingRecord' | 'resetChoices'> => ({
+): Pick<
+  ImportActions,
+  'makeChoice' | 'pickExistingRecord' | 'pickIncomingRecord' | 'resetChoices'
+> => ({
   makeChoice: (keys, choice) =>
     changeChoices(ReviewMachine.Event.ChoiceMade({ keys: Arr.fromIterable(keys), choice })),
   pickExistingRecord: (key, existing) =>
     changeChoices(ReviewMachine.Event.ExistingRecordPicked({ key, existing })),
+  pickIncomingRecord: (key, into) =>
+    changeChoices(ReviewMachine.Event.IncomingRecordPicked({ key, into })),
   resetChoices: (keys) =>
     changeChoices(ReviewMachine.Event.ChoicesReset({ keys: Arr.fromIterable(keys) })),
 })
 
-/** A choice action's outcome once its event is delivered: the screen asks nothing, so every choice change is made. */
+/** A choice action's outcome once its event is delivered: the screen asks nothing, so every change is made. */
 const CHANGED: Promise<ChoiceChangeOutcome> = Promise.resolve('Changed')
 
 /**
@@ -301,6 +321,7 @@ const actionsOf = (
     changeChoices,
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
+      return CHANGED
     },
     changeSettings: (format, fileSetIds, formatSettings) => {
       deliver(ImportMachine.Event.SettingsChanged({ format, fileSetIds, formatSettings }))

@@ -5,10 +5,7 @@ import { type JSX, useRef } from 'react'
 
 import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
 import { useExistingRecordPicking } from '../existing-picker/use-existing-record-picking.ts'
-import {
-  manualInspectionRecordCardDomId,
-  recordKeyText,
-} from '../manual-inspection-record-card-ids.ts'
+import { recordKeyText } from '../record-dom-id.ts'
 import { NEEDS_A_DECISION_HEADING, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
 import * as ReasonTag from '../wording/reason-tag.ts'
 import * as RecordText from '../wording/record-text.ts'
@@ -50,7 +47,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
         </h2>
         <p className={styles['manual-inspection-records__line']}>{NEEDS_A_DECISION_LINE}</p>
       </div>
-      {OnePerRecord.inOrder(review.resolution).map((resolved, index) => {
+      {OnePerRecord.inOrder(review.resolution).map((resolved) => {
         const recordReview = recordReviewOf(review, resolved)
         return ReasonTag.isAskedRecordReview(recordReview) ? (
           <ManualInspectionRecordCard
@@ -58,7 +55,7 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
             recordReview={recordReview}
             now={review.readAt}
             fileTitle={RecordText.fileTitleOf(review, resolved)}
-            domId={manualInspectionRecordCardDomId(index)}
+            fileSets={review.fileSets}
             openExistingRecordPicker={openExistingRecordPicker}
           />
         ) : null

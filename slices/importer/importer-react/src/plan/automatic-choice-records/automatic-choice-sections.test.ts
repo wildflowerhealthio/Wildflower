@@ -15,13 +15,13 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Equal, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { formatRegistry } from '../../registry.ts'
-import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
 import {
   automaticChoiceSectionsOf,
   countingMinter,
@@ -36,6 +36,7 @@ import {
   storedOf,
   suggestedPlanOf,
 } from '../plan.test-helpers.ts'
+import { recordKeyText } from '../record-dom-id.ts'
 import type * as AutomaticChoiceRecordRows from './automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-sections.ts'
 import * as ResourceTypeRows from './resource-type-group/resource-type-rows.ts'
@@ -177,7 +178,7 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
   const fuzzyMatch = ResourceMatch.FuzzyMatches({
     matches: [{ resource: existing, grade: 'probable' }],
   })
-  const linkExisting = RecordChoice.mergeTakingNoField(existing)
+  const linkExisting = mergeTakingNoField(existing)
   const differences = shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
   const { searchResult, suggestion } = {
     SeveralIdentityMatches: {

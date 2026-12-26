@@ -1,24 +1,23 @@
 /**
- * The rule for an existing record the reviewer picks for an incoming record.
+ * The rules for the record the reviewer picks for an incoming record to
+ * merge into: a server record, or another incoming record.
  *
  * @packageDocumentation
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option } from 'effect'
 
+import { ImportPlan, IncomingResource, PlanEntry, type RecordKey } from '../domain/index.ts'
 import {
-  ImportPlan,
-  IncomingResource,
-  PlanEntry,
-  RecordChoice,
-  type RecordKey,
-} from '../domain/index.ts'
-import { possibleMergeIntoPicked } from './possible-merges.ts'
+  mergeFillingGaps,
+  possibleMergeIntoPicked,
+  possibleMergeIntoPickedIncoming,
+} from './possible-merges.ts'
 
 /**
  * `plan` with the record under `key` merged into `existing`, a server
  * record the reviewer picks. The merge takes the fields that fill a gap in
- * `existing` (`RecordChoice.mergeFillingGaps`).
+ * `existing` (`mergeFillingGaps`).
  *
  * @param mintId - Draws an id for each record `existing` sits under the id
  *   if saved as new of; `ProvisionalId.randomResourceId` outside tests
@@ -41,12 +40,8 @@ const chooseExisting = (
   key: RecordKey.Type,
   existing: FhirResourceWithId
 ): Option.Option<ImportPlan.Type> =>
-  Option.map(possibleMergeIntoPicked(plan, key, existing), ({ differences }) => {
-    const chosen = ImportPlan.choose(
-      plan,
-      [key],
-      RecordChoice.mergeFillingGaps(existing, differences)
-    )
+  Option.map(possibleMergeIntoPicked(plan, key, existing), (possibleMerge) => {
+    const chosen = ImportPlan.choose(plan, [key], mergeFillingGaps(possibleMerge))
     return ImportPlan.withEntries(
       chosen,
       chosen.entries.map((entry) => {
@@ -61,4 +56,23 @@ const chooseExisting = (
     )
   })
 
-export { chooseExisting }
+/**
+ * `plan` with the record under `key` merged into the incoming record under
+ * `into`, which the reviewer picks, taking the fields that fill a gap in it
+ * (`mergeFillingGaps`), as {@link chooseExisting} does for a server record.
+ *
+ * @returns `None` when `into` is not one the record could merge into
+ *   (`possibleMergeIntoPickedIncoming`): the two are one record or of two
+ *   types, `into` is not saved as new, or the record under `key` has an
+ *   identity match on the server, which is where it goes.
+ */
+const chooseIncoming = (
+  plan: ImportPlan.Type,
+  key: RecordKey.Type,
+  into: RecordKey.Type
+): Option.Option<ImportPlan.Type> =>
+  Option.map(possibleMergeIntoPickedIncoming(plan, key, into), (possibleMerge) =>
+    ImportPlan.choose(plan, [key], mergeFillingGaps(possibleMerge))
+  )
+
+export { chooseExisting, chooseIncoming }

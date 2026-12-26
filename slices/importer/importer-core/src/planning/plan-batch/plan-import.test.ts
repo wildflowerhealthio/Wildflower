@@ -10,6 +10,7 @@ import { Array as Arr, Cause, Effect, Exit, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  RecordChoice,
   type ImportPlan,
   IncomingRecord,
   FileSetMember,
@@ -59,8 +60,8 @@ const reasonsAndDifferencesOf = (plan: ImportPlan.Type): readonly unknown[] =>
   plan.entries.map((entry) => ({
     reason: entry.suggestion.reason._tag,
     differences: Option.map(
-      RecordReviewed.effectiveChoiceIfMerge(entry),
-      ({ existing }) =>
+      Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.existingIfMerge),
+      (existing) =>
         Option.getOrThrow(possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), existing))
           .differences
     ),

@@ -1,4 +1,5 @@
 import {
+  type BatchAsRead,
   RecordChoice,
   RecordReviewed,
   type RecordKey,
@@ -19,16 +20,19 @@ import {
   saveAsNewConsequence,
 } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
+import * as RecordText from '../../wording/record-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { ChoiceOption } from './choice-option.tsx'
 import { ChooseExistingRecordOption } from './choose-existing-record-option.tsx'
-import { MergeIntoThisExistingOption } from './merge-into-this-existing-option.tsx'
+import { MergeIntoThisRecordOption } from './merge-into-this-record-option.tsx'
 import styles from './record-choice-radio-group.module.css'
 
 /** What {@link RecordChoiceRadioGroup} shows and does. */
 interface RecordChoiceRadioGroupProps {
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.Zoned
+  /** The file sets of the batch, whose titles say which files a record of the import is from. */
+  readonly fileSets: BatchAsRead['fileSets']
   /** What the review says of the record chosen for (`recordReviewOf`). */
   readonly recordReview: RecordReview
   /** Called with the record's own key: opens the existing-record picker the sheet shows. */
@@ -46,12 +50,14 @@ type ChoiceTag = RecordChoice.Type['_tag']
  *
  * @remarks
  * "Use this existing record" is offered when the record has an existing
- * record (`MergeIntoThisExistingOption`), or is of a type an existing-record
+ * record (`MergeIntoThisRecordOption`), or is of a type an existing-record
  * query can be made for (`ExistingRecordQuery.queriableResourceTypeOf`),
  * which alone decides whether the choice links into the picker
- * (`ChooseExistingRecordOption` while it has none). The existing record it
- * uses is the one the record's choice merges into, else the one its
- * suggestion merges into, else the first of its possible merges. It
+ * (`ChooseExistingRecordOption` while it has none). The record it
+ * uses is the one the record's choice merges into, else the one that took in
+ * the record it was to merge into (`insteadOf`), else the one its
+ * suggestion merges into, else the first of its possible merges. For
+ * another record of the import it reads "Merge into this imported record". It
  * carries the Suggested chip only while that record is the suggestion's.
  *
  * For a type no existing-record query can be made for, the choice shows
@@ -59,6 +65,7 @@ type ChoiceTag = RecordChoice.Type['_tag']
  */
 const RecordChoiceRadioGroup = ({
   now,
+  fileSets,
   recordReview,
   openExistingRecordPicker,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
@@ -80,7 +87,8 @@ const RecordChoiceRadioGroup = ({
     possibleMerges,
     RecordReviewed.suggestedChoiceOf(recordReview)
   )
-  const existingToUse = MergeDifferences.possibleMergeChosenBy(possibleMerges, choice).pipe(
+  const mergeToOffer = MergeDifferences.possibleMergeChosenBy(possibleMerges, choice).pipe(
+    Option.orElse(() => Arr.findFirst(possibleMerges, ({ insteadOf }) => Option.isSome(insteadOf))),
     Option.orElse(() => suggestedMerge),
     Option.orElse(() => Arr.head(possibleMerges))
   )
@@ -97,13 +105,15 @@ const RecordChoiceRadioGroup = ({
         aria-label={ON_IMPORT_HEADING}
         className={styles['record-choice-radio-group__options']}
       >
-        {existingToUse.pipe(
+        {mergeToOffer.pipe(
           Option.map((possibleMerge) => (
-            <MergeIntoThisExistingOption
+            <MergeIntoThisRecordOption
               key="use-existing"
               name={radioName}
               now={now}
+              fileSets={fileSets}
               possibleMerge={possibleMerge}
+              fileTitle={RecordText.fileTitleOf({ fileSets }, recordReview)}
               choice={choice}
               referrers={referrers}
               isUnneeded={isUnneeded}

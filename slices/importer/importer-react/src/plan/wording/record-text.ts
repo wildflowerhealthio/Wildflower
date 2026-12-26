@@ -12,7 +12,7 @@ import {
   FileSetMember,
 } from '@wildflowerhealthio/importer-core/domain'
 import { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
-import { DateTime, Option, Record } from 'effect'
+import { Array as Arr, DateTime, Option, Record } from 'effect'
 
 import * as FieldValueText from './field-value-text.ts'
 
@@ -30,6 +30,12 @@ const updatedOnOf = (resource: FhirResource): Option.Option<string> =>
  */
 const fileTitleOf = (batch: Pick<BatchAsRead, 'fileSets'>, holder: FileSetMember.Type): string =>
   FormatDecode.titleOf(fileSetWithId(batch, FileSetMember.takenFrom(holder)).pickedFiles)
+
+/** The titles of the file sets {@link fileTitleOf} lists `holders`' records under, each once, in order. */
+const fileTitlesOf = (
+  batch: Pick<BatchAsRead, 'fileSets'>,
+  holders: readonly FileSetMember.Type[]
+): readonly string[] => Arr.dedupe(holders.map((holder) => fileTitleOf(batch, holder)))
 
 /**
  * The fields that say who a resource of each type is, in the order a reader
@@ -50,4 +56,4 @@ const statedIdentityFieldsOf = (resource: FhirResource): readonly string[] =>
     (fields) => fields.filter((field) => Option.isSome(FieldValueText.valueOf(resource, field)))
   )
 
-export { fileTitleOf, statedIdentityFieldsOf, updatedOnOf }
+export { fileTitleOf, fileTitlesOf, statedIdentityFieldsOf, updatedOnOf }

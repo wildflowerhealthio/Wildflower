@@ -21,7 +21,7 @@ import {
   storedTyra,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-record.ts'
+import * as MergeSequencesByRecordMergedInto from './merge-sequences-by-record-merged-into.ts'
 
 /**
  * Covers the contributions of an import: one entry's choice at a time, the
@@ -34,23 +34,39 @@ const entrySuggesting = (
   choice: Option.Option<RecordChoice.Type>
 ): PlanEntry.Type => entryOf([fileSetRecord], Suggestion.make(choice, Suggestion.NoMatch()))
 
-/** `mergeSequencesByExistingRecord` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
+/** What `entry`'s record contributes to the existing record it merges into, bringing the entry's resource as reviewed; `None` when it merges into none. */
+const contributionOfReviewed = (entry: PlanEntry.Type): Option.Option<Contribution.Type> =>
+  Option.map(
+    Option.filter(
+      RecordReviewed.effectiveChoiceOf(entry),
+      RecordChoice.is('MergeIntoExistingRecord')
+    ),
+    (merge) =>
+      Contribution.fromMerge(entry, merge, merge.existing, RecordReviewed.reviewedResourceOf(entry))
+  )
+
+/** `mergeSequencesByRecordMergedInto` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (
-  mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type,
+  mergeSequencesByRecordMergedInto: MergeSequencesByRecordMergedInto.Type,
   entry: PlanEntry.Type
-): MergeSequencesByExistingRecord.Type =>
-  Option.match(Contribution.fromEntryIfMerge(entry, RecordReviewed.reviewedResourceOf(entry)), {
-    onNone: () => mergeSequencesByExistingRecord,
+): MergeSequencesByRecordMergedInto.Type =>
+  Option.match(contributionOfReviewed(entry), {
+    onNone: () => mergeSequencesByRecordMergedInto,
     onSome: (contribution) =>
-      MergeSequencesByExistingRecord.withContribution(mergeSequencesByExistingRecord, contribution),
+      MergeSequencesByRecordMergedInto.withContribution(
+        mergeSequencesByRecordMergedInto,
+        contribution
+      ),
   })
 
 /**
  * What the records of `entries` contribute, added in the order given, each
  * bringing its entry's resource as reviewed.
  */
-const contributionsOf = (entries: readonly PlanEntry.Type[]): MergeSequencesByExistingRecord.Type =>
-  Arr.reduce(entries, MergeSequencesByExistingRecord.empty, withContributionOfReviewed)
+const contributionsOf = (
+  entries: readonly PlanEntry.Type[]
+): MergeSequencesByRecordMergedInto.Type =>
+  Arr.reduce(entries, MergeSequencesByRecordMergedInto.empty, withContributionOfReviewed)
 
 /** A file-set record of Tyra keyed by `value`, stating `gender`. */
 const tyraStating = (
@@ -70,20 +86,20 @@ const takingGender = Option.some(
 const genderOf = (resource: FhirResource): unknown =>
   resource.resourceType === 'Patient' ? resource.gender : null
 
-/** Every merge sequence `mergeSequencesByExistingRecord` holds, one per existing record. */
+/** Every merge sequence `mergeSequencesByRecordMergedInto` holds, one per existing record. */
 const mergeSequencesOf = (
-  mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type
-): readonly MergeSequence.Type[] => TextKeyedMap.toValues(mergeSequencesByExistingRecord)
+  mergeSequencesByRecordMergedInto: MergeSequencesByRecordMergedInto.Type
+): readonly MergeSequence.Type[] => TextKeyedMap.toValues(mergeSequencesByRecordMergedInto)
 
-/** Every merge sequence `mergeSequencesByExistingRecord` holds, ordered by its existing record's id. */
+/** Every merge sequence `mergeSequencesByRecordMergedInto` holds, ordered by its existing record's id. */
 const sequencesByExistingId = (
-  mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type
+  mergeSequencesByRecordMergedInto: MergeSequencesByRecordMergedInto.Type
 ): readonly MergeSequence.Type[] =>
-  mergeSequencesOf(mergeSequencesByExistingRecord).toSorted((a, b) =>
-    MergeSequence.existingOf(a).id.localeCompare(MergeSequence.existingOf(b).id)
+  mergeSequencesOf(mergeSequencesByRecordMergedInto).toSorted((a, b) =>
+    MergeSequence.intoOf(a).id.localeCompare(MergeSequence.intoOf(b).id)
   )
 
-describe('MergeSequencesByExistingRecord.withContribution, a plan’s entries one after another', () => {
+describe('MergeSequencesByRecordMergedInto.withContribution, a plan’s entries one after another', () => {
   it('should make each choice that merges into a server record a contribution to it, in order, and none for any other choice', () => {
     // Arrange
     const entries = [
@@ -94,23 +110,23 @@ describe('MergeSequencesByExistingRecord.withContribution, a plan’s entries on
     ]
 
     // Act
-    const mergeSequencesByExistingRecord = contributionsOf(entries)
+    const mergeSequencesByRecordMergedInto = contributionsOf(entries)
 
     // Assert
     expect({
-      contributedTo: mergeSequencesOf(mergeSequencesByExistingRecord).map((mergeSequence) =>
-        literalReferenceOf(MergeSequence.existingOf(mergeSequence))
+      contributedTo: mergeSequencesOf(mergeSequencesByRecordMergedInto).map((mergeSequence) =>
+        literalReferenceOf(MergeSequence.intoOf(mergeSequence))
       ),
       gender: genderOf(
-        MergeSequencesByExistingRecord.applyTo(
+        MergeSequencesByRecordMergedInto.applyTo(
           ContributionsMemo.make(),
-          mergeSequencesByExistingRecord,
+          mergeSequencesByRecordMergedInto,
           storedTyra
         )
       ),
-      untouched: MergeSequencesByExistingRecord.applyTo(
+      untouched: MergeSequencesByRecordMergedInto.applyTo(
         ContributionsMemo.make(),
-        mergeSequencesByExistingRecord,
+        mergeSequencesByRecordMergedInto,
         stored({ ...tyraWire('tyra'), id: 'p-2' })
       ).id,
     }).toEqual({
@@ -126,21 +142,21 @@ describe('MergeSequencesByExistingRecord.withContribution, a plan’s entries on
     const intoOtherTyra = Option.some(
       RecordChoice.MergeIntoExistingRecord({ existing: otherTyra, fieldsTaken: HashSet.empty() })
     )
-    const mergeSequencesByExistingRecord = contributionsOf([
+    const mergeSequencesByRecordMergedInto = contributionsOf([
       entrySuggesting(tyraStating('tyra', 'male'), takingGender),
       entrySuggesting(tyraStating('tyra-other', 'other'), intoOtherTyra),
       entrySuggesting(tyraStating('tyra-again', 'female'), takingGender),
     ])
 
     // Act
-    const toEach = mergeSequencesOf(mergeSequencesByExistingRecord)
+    const toEach = mergeSequencesOf(mergeSequencesByRecordMergedInto)
 
     // Assert
     expect(
       toEach
         .map((mergeSequence) =>
           mergeSequence.map((contribution) => ({
-            existing: contribution.existing.id,
+            existing: contribution.into.id,
             gender: genderOf(Contribution.resourceOf(contribution)),
           }))
         )
@@ -155,12 +171,12 @@ describe('MergeSequencesByExistingRecord.withContribution, a plan’s entries on
   })
 })
 
-describe('MergeSequencesByExistingRecord.applyTo', () => {
+describe('MergeSequencesByRecordMergedInto.applyTo', () => {
   it('should be the existing record itself while nothing contributes to it', () => {
     // Act
-    const applied = MergeSequencesByExistingRecord.applyTo(
+    const applied = MergeSequencesByRecordMergedInto.applyTo(
       ContributionsMemo.make(),
-      MergeSequencesByExistingRecord.empty,
+      MergeSequencesByRecordMergedInto.empty,
       storedTyra
     )
 
@@ -173,15 +189,15 @@ describe('MergeSequencesByExistingRecord.applyTo', () => {
     const linking = Option.some(
       RecordChoice.MergeIntoExistingRecord({ existing: storedTyra, fieldsTaken: HashSet.empty() })
     )
-    const mergeSequencesByExistingRecord = contributionsOf([
+    const mergeSequencesByRecordMergedInto = contributionsOf([
       entrySuggesting(tyraStating('tyra', 'female'), linking),
     ])
     const otherInstance = stored({ ...tyraWire('tyra'), id: 'p-1' })
 
     // Act
-    const applied = MergeSequencesByExistingRecord.applyTo(
+    const applied = MergeSequencesByRecordMergedInto.applyTo(
       ContributionsMemo.make(),
-      mergeSequencesByExistingRecord,
+      mergeSequencesByRecordMergedInto,
       otherInstance
     )
 
@@ -196,7 +212,7 @@ describe('MergeSequencesByExistingRecord.applyTo', () => {
   })
 })
 
-describe('MergeSequencesByExistingRecord.withContribution', () => {
+describe('MergeSequencesByRecordMergedInto.withContribution', () => {
   it('should add a record’s contribution after those already in them, and leave the contributions as they are for a record that contributes nothing', () => {
     // Arrange
     const first = entrySuggesting(tyraStating('tyra', 'male'), takingGender)
@@ -207,18 +223,18 @@ describe('MergeSequencesByExistingRecord.withContribution', () => {
     const second = entrySuggesting(tyraStating('tyra-again', 'female'), takingGender)
 
     // Act
-    const afterFirst = withContributionOfReviewed(MergeSequencesByExistingRecord.empty, first)
+    const afterFirst = withContributionOfReviewed(MergeSequencesByRecordMergedInto.empty, first)
     const afterNotMerging = withContributionOfReviewed(afterFirst, notMerging)
     const afterSecond = withContributionOfReviewed(afterNotMerging, second)
 
     // Assert
     expect({
       afterFirst: genderOf(
-        MergeSequencesByExistingRecord.applyTo(ContributionsMemo.make(), afterFirst, storedTyra)
+        MergeSequencesByRecordMergedInto.applyTo(ContributionsMemo.make(), afterFirst, storedTyra)
       ),
       unchanged: afterNotMerging === afterFirst,
       afterSecond: genderOf(
-        MergeSequencesByExistingRecord.applyTo(ContributionsMemo.make(), afterSecond, storedTyra)
+        MergeSequencesByRecordMergedInto.applyTo(ContributionsMemo.make(), afterSecond, storedTyra)
       ),
       sameAsBuiltWhole: mergeSequencesOf(afterSecond),
     }).toEqual({
@@ -230,7 +246,7 @@ describe('MergeSequencesByExistingRecord.withContribution', () => {
   })
 })
 
-describe('MergeSequencesByExistingRecord.fromContributions', () => {
+describe('MergeSequencesByRecordMergedInto.fromContributions', () => {
   it('should give the merge sequences that adding each contribution in order gives', () => {
     // Arrange
     const otherTyra = stored({ ...tyraWire('tyra'), id: 'p-2' })
@@ -243,16 +259,16 @@ describe('MergeSequencesByExistingRecord.fromContributions', () => {
         entrySuggesting(tyraStating('tyra-other', 'other'), intoOtherTyra),
         entrySuggesting(tyraStating('tyra-again', 'female'), takingGender),
       ],
-      (entry) => Contribution.fromEntryIfMerge(entry, RecordReviewed.reviewedResourceOf(entry))
+      contributionOfReviewed
     )
     const addedOneByOne = Arr.reduce(
       contributions,
-      MergeSequencesByExistingRecord.empty,
-      MergeSequencesByExistingRecord.withContribution
+      MergeSequencesByRecordMergedInto.empty,
+      MergeSequencesByRecordMergedInto.withContribution
     )
 
     // Act
-    const madeWhole = MergeSequencesByExistingRecord.fromContributions(contributions)
+    const madeWhole = MergeSequencesByRecordMergedInto.fromContributions(contributions)
 
     // Assert
     expect({
@@ -263,7 +279,7 @@ describe('MergeSequencesByExistingRecord.fromContributions', () => {
 
   it('should hold no merge sequence when there are no contributions', () => {
     // Act
-    const madeWhole = MergeSequencesByExistingRecord.fromContributions([])
+    const madeWhole = MergeSequencesByRecordMergedInto.fromContributions([])
 
     // Assert
     expect(mergeSequencesOf(madeWhole)).toEqual([])

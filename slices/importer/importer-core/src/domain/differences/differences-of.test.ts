@@ -35,8 +35,8 @@ const appliedAfter = (
   earlier: FhirResource,
   fieldsTaken: HashSet.HashSet<string>
 ): FhirResourceWithId =>
-  MergeSequence.existingWithContributionsApplied([
-    Contribution.TakenFields({ existing, incomingResource: earlier, fieldsTaken }),
+  MergeSequence.intoWithContributionsApplied([
+    Contribution.TakenFields({ into: existing, incomingResource: earlier, fieldsTaken }),
   ])
 
 /** No record of an import to compare references by: each compared as it is, or by its identifier. */

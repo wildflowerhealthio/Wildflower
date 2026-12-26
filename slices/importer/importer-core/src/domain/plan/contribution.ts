@@ -1,39 +1,39 @@
 /**
- * A contribution: what one incoming record brings to the existing record it
- * merges into.
+ * A contribution: what one incoming record brings to the record it merges
+ * into.
  *
  * @packageDocumentation
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, type HashSet, Option } from 'effect'
+import { Data, HashSet } from 'effect'
 
 import type * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 
 /**
- * What one incoming record brings to `existing`, the existing record it
- * merges into, by what decides the content written:
+ * What one incoming record brings to `into`, the record merged into, by what
+ * decides the content written:
  *
  * - `TakenFields`: the merge takes `fieldsTaken`, top-level fields of
- *   `incomingResource`, the record's resource, over the existing record's.
+ *   `incomingResource`, the record's resource, over those of `into`.
  * - `Rewrite`: `edit`, the reviewer's edit of the record, replaces the
- *   existing record's content whole. The fields the choice takes are kept
+ *   content of `into` whole. The fields the choice takes are kept
  *   on the choice, and take nothing while the edit stands.
  *
  * @remarks
- * The existing record keeps its id and gains the identifiers of the
+ * `into` keeps its id and gains the identifiers of the
  * resource brought ({@link resourceOf}) whatever is taken, so a merge that
  * takes no field still contributes. Its content changes only by the fields
  * taken, or by a rewrite.
  */
 type Type = Data.TaggedEnum<{
   TakenFields: {
-    readonly existing: FhirResourceWithId
+    readonly into: FhirResourceWithId
     readonly incomingResource: FhirResource
     readonly fieldsTaken: HashSet.HashSet<string>
   }
   Rewrite: {
-    readonly existing: FhirResourceWithId
+    readonly into: FhirResourceWithId
     readonly edit: FhirResource
   }
 }>
@@ -47,43 +47,37 @@ const resourceOf = (contribution: Type): FhirResource =>
     Rewrite: ({ edit }) => edit,
   })
 
-/** A choice that merges a record into an existing record. */
-type MergeChoice = Data.TaggedEnum.Value<RecordChoice.Type, 'MergeIntoExistingRecord'>
+/**
+ * `merge`, a merge into the incoming record of `mergedInto`, as it counts:
+ * it takes no field while the reviewer's edit of that one stands, since the
+ * edit decides its content whole. It still brings its identifiers, and the
+ * fields it takes stay on the choice, to count again once the edit is
+ * removed.
+ */
+const mergeAsCounted = (
+  merge: RecordChoice.Merge,
+  mergedInto: RecordReviewed.Type
+): RecordChoice.Merge =>
+  RecordReviewed.isEdited(mergedInto) ? { ...merge, fieldsTaken: HashSet.empty() } : merge
 
 /**
- * What `entry`'s record contributes by `merge`, bringing
+ * What `entry`'s record contributes to `into` by `merge`, bringing
  * `incomingResource`: for a caller that has already read that the entry's
- * effective choice is `merge`. The contribution goes to the existing record
- * `merge` names. When `entry` is edited it is a `Rewrite` by
- * `incomingResource`, the edit; else it takes the fields `merge` takes.
+ * effective choice is `merge`, which record it goes into
+ * (`ImportPlan.recordMergedIntoOf`), and how it counts there
+ * ({@link mergeAsCounted}). When `entry` is edited it is a
+ * `Rewrite` by `incomingResource`, the edit; else it takes the fields
+ * `merge` takes.
  */
 const fromMerge = (
   entry: RecordReviewed.Type,
-  merge: MergeChoice,
+  merge: RecordChoice.Merge,
+  into: FhirResourceWithId,
   incomingResource: FhirResource
 ): Type =>
   RecordReviewed.isEdited(entry)
-    ? Rewrite({ existing: merge.existing, edit: incomingResource })
-    : TakenFields({
-        existing: merge.existing,
-        incomingResource,
-        fieldsTaken: merge.fieldsTaken,
-      })
+    ? Rewrite({ into, edit: incomingResource })
+    : TakenFields({ into, incomingResource, fieldsTaken: merge.fieldsTaken })
 
-/**
- * What `entry`'s record contributes, bringing `incomingResource`
- * ({@link fromMerge}). It contributes only when the entry's effective
- * choice merges it into an existing record
- * (`RecordReviewed.effectiveChoiceIfMerge`). `None` when the choice is not a
- * merge, or there is no choice.
- */
-const fromEntryIfMerge = (
-  entry: RecordReviewed.Type,
-  incomingResource: FhirResource
-): Option.Option<Type> =>
-  Option.map(RecordReviewed.effectiveChoiceIfMerge(entry), (merge) =>
-    fromMerge(entry, merge, incomingResource)
-  )
-
-export { fromEntryIfMerge, fromMerge, is, match, resourceOf, Rewrite, TakenFields }
-export type { MergeChoice, Type }
+export { fromMerge, is, match, mergeAsCounted, resourceOf, Rewrite, TakenFields }
+export type { Type }

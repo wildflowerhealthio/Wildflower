@@ -9,8 +9,10 @@ import type { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, type DateTime, Equal, type Equivalence, Option } from 'effect'
 
 import {
+  ImportPlan,
   IncomingResource,
-  PlanEntry,
+  type PlanEntry,
+  RecordChoice,
   RecordDesignation,
   RecordReviewed,
 } from '../../domain/index.ts'
@@ -22,8 +24,9 @@ import {
  * - `Stub`: the record is not added, so the reference names it without a
  *   literal: its `type`, `identifier` and `display`, the `display` shown
  *   when there is one and the reference has none of its own.
- * - `Literal`: the record's choice adds it (save as new, merge into
- *   existing), so the reference is a literal to the record under its id.
+ * - `Literal`: the record's choice adds it (save as new, a merge), so the
+ *   reference is a literal to the record under its id, for a merge the id of
+ *   the record merged into.
  *
  * @remarks
  * A target is all of a record's choice that resolving another record
@@ -110,22 +113,23 @@ const stubOf = (
   })
 
 /**
- * The target of `entry`'s record, by the entry's effective choice: as it
- * is when it has none (`RecordReviewed.isUndecided`), a literal to the
- * record under the id its choice adds it under (`PlanEntry.idIfAdded`),
+ * The target of `entry`'s record, by the entry's choice in `plan`: as it
+ * is when it has none in force (`ImportPlan.isUndecided`), a literal to the
+ * record under the id its choice adds it under (`ImportPlan.idIfAdded`),
  * a stub when its choice does not add it.
  *
  * @param now - The instant the name a stub shows a person by is judged at
  *
  * @remarks
- * A function of `now` and `entry` alone. A stub is made from the entry's
+ * A function of `now`, `entry` and the entry it merges into
+ * (`ImportPlan.entryMergedIntoOf`), and nothing else of `plan`. A stub is made from the entry's
  * record and `now`, never from its edit or its choice, so at one instant a
  * record has one stub.
  */
-const of = (now: DateTime.DateTime, entry: PlanEntry.Type): Type =>
-  RecordReviewed.isUndecided(entry)
+const of = (now: DateTime.DateTime, plan: ImportPlan.Type, entry: PlanEntry.Type): Type =>
+  ImportPlan.isUndecided(plan, entry)
     ? AsIs()
-    : PlanEntry.idIfAdded(entry).pipe(
+    : ImportPlan.idIfAdded(plan, entry).pipe(
         Option.match({
           onSome: (id) =>
             Literal({ literalReference: IncomingResource.literalReferenceUnder(entry, id) }),
@@ -147,8 +151,14 @@ const equivalence: Equivalence.Equivalence<Type> = (left, right) =>
     ? left.literalReference === right.literalReference
     : Equal.equals(left, right)
 
+/** A record's entry in one plan, which its target is read from. */
+interface EntryInPlan {
+  readonly plan: ImportPlan.Type
+  readonly entry: PlanEntry.Type
+}
+
 /**
- * Whether a reference to a record lands elsewhere once its entry changes
+ * Whether a reference to a record lands elsewhere once its plan changes
  * from `before` to `after`: the record's target after is another than
  * before ({@link equivalence}).
  *
@@ -158,7 +168,9 @@ const equivalence: Equivalence.Equivalence<Type> = (left, right) =>
  * A choice into, out of or between Don't add, Save as new, a merge and no
  * choice lands it elsewhere, and so does a merge into another existing
  * record. The same choice again, a merge into the same existing record
- * taking other fields, and an edit leave it where it lands.
+ * taking other fields, and an edit leave it where it lands. A record merged
+ * into an incoming one lands elsewhere when that one does, its own entry the
+ * same object, so its target is compared though its entry is not replaced.
  */
 const landsElsewhere = ({
   now,
@@ -166,9 +178,18 @@ const landsElsewhere = ({
   after,
 }: {
   readonly now: DateTime.DateTime
-  readonly before: PlanEntry.Type
-  readonly after: PlanEntry.Type
-}): boolean => before !== after && !equivalence(of(now, before), of(now, after))
+  readonly before: EntryInPlan
+  readonly after: EntryInPlan
+}): boolean => {
+  const mergesIntoIncoming = Option.exists(
+    RecordReviewed.effectiveChoiceOf(after.entry),
+    RecordChoice.is('MergeIntoIncomingRecord')
+  )
+  return (
+    (before.entry !== after.entry || mergesIntoIncoming) &&
+    !equivalence(of(now, before.plan, before.entry), of(now, after.plan, after.entry))
+  )
+}
 
 /** Whether a reference landing on `target` is changed: every case but `AsIs`. */
 const changesReference = (target: Type): boolean => target._tag !== 'AsIs'

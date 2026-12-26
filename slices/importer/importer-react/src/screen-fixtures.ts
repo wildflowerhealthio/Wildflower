@@ -96,6 +96,12 @@ const SERVER_B: CapturedServer = {
   patientId: 'tb-42',
 }
 
+/** A third server, serving the same person under yet another id. */
+const SERVER_C: CapturedServer = {
+  baseUrl: 'https://fhir.walk-in.example/r4',
+  patientId: 'wi-9',
+}
+
 /**
  * A HAR the `fhir-r4` importer recognizes: a Patient read and an Observation
  * searchset off one server, built through `web-trace-core`'s own `emitHar` so it
@@ -261,6 +267,7 @@ export {
   RECOGNIZED_HAR,
   SERVER_A,
   SERVER_B,
+  SERVER_C,
   storedSourceFile,
   storedSourceFileWithNoHash,
   tyraBanksHar,

@@ -25,7 +25,7 @@ import {
   type RecordKey,
   RecordReferences,
 } from '../domain/index.ts'
-import { chooseExisting } from './choose-existing.ts'
+import { chooseExisting, chooseIncoming } from './choose-existing.ts'
 import { keepChoices } from './keep-choices.ts'
 import * as ReferenceTarget from './resolve/reference-target.ts'
 import { type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
@@ -37,6 +37,8 @@ import { type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.t
  * - `ChoicesReset`: the records under `keys` back to their suggestions.
  * - `ExistingRecordPicked`: `existing`, a server record, picked for the
  *   record under `key` to merge into.
+ * - `IncomingRecordPicked`: the incoming record under `into` picked for the
+ *   record under `key` to merge into.
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
  * - `WriteAsked`: Write asked.
@@ -45,6 +47,7 @@ type Event = Data.TaggedEnum<{
   ChoiceMade: { readonly keys: readonly RecordKey.Type[]; readonly choice: RecordChoice.Type }
   ChoicesReset: { readonly keys: readonly RecordKey.Type[] }
   ExistingRecordPicked: { readonly key: RecordKey.Type; readonly existing: FhirResourceWithId }
+  IncomingRecordPicked: { readonly key: RecordKey.Type; readonly into: RecordKey.Type }
   RecordEditSet: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   WriteAsked: Record<never, never>
@@ -170,12 +173,14 @@ const applyPlanChanged = ({
  * - `ChoicesReset`: the plan with the reset (`ImportPlan.reset`).
  * - `ExistingRecordPicked`: the plan with the record merged into the
  *   existing record picked (`chooseExisting`).
+ * - `IncomingRecordPicked`: the plan with the record merged into the
+ *   incoming record picked (`chooseIncoming`).
  * - `RecordEditSet`: the plan with the record edited, or its edit removed
  *   (`ImportPlan.setEdit`).
  *
- * @returns `None` when `event` changes no plan: Write asked, and an
- *   existing record picked or an edit for a record the plan holds no entry
- *   for.
+ * @returns `None` when `event` changes no plan: Write asked, an existing
+ *   record picked or an edit for a record the plan holds no entry for, and
+ *   an incoming record picked that the record cannot merge into.
  */
 const planChangedBy = ({
   state: {
@@ -191,6 +196,7 @@ const planChangedBy = ({
     ChoicesReset: ({ keys }) => Option.some(ImportPlan.reset(plan, keys)),
     ExistingRecordPicked: ({ key, existing }) =>
       chooseExisting(ProvisionalId.randomResourceId, plan, key, existing),
+    IncomingRecordPicked: ({ key, into }) => chooseIncoming(plan, key, into),
     RecordEditSet: ({ key, edit }) =>
       ImportPlan.has(plan, key) ? Option.some(ImportPlan.setEdit(plan, key, edit)) : Option.none(),
     WriteAsked: () => Option.none(),
@@ -216,7 +222,7 @@ const applyWriteAsked = ({
 /**
  * `state` after `event`.
  *
- * - A choice, a reset, an existing record picked or a record edited: the
+ * - A choice, a reset, a record picked to merge into or a record edited: the
  *   plan it changes to ({@link planChangedBy}), the choices and edits not
  *   kept cleared ({@link applyPlanChanged}). One that changes no plan
  *   changes nothing.
@@ -239,7 +245,9 @@ const apply = ({ state, event }: { readonly state: State; readonly event: Event 
  *
  * @remarks
  * A choice removes an edit when it moves where the edit starts: its own
- * record's, or a later record's into the same existing record.
+ * record's, a later record's into the same record, or that of a record
+ * merged into its own. An edit removes those of the records merged into its
+ * own.
  */
 const editsRemovedBy = ({
   state,
@@ -288,7 +296,11 @@ const referrersRetargetedBy = ({
         pipe(
           Arr.zip(before.entries, after.entries),
           Arr.filter(([entryBefore, entryAfter]) =>
-            ReferenceTarget.landsElsewhere({ now: readAt, before: entryBefore, after: entryAfter })
+            ReferenceTarget.landsElsewhere({
+              now: readAt,
+              before: { plan: before, entry: entryBefore },
+              after: { plan: after, entry: entryAfter },
+            })
           ),
           Arr.flatMap(([entryBefore]) =>
             RecordReferences.referrersOf(before.recordReferences, RecordKeyed.keyOf(entryBefore))

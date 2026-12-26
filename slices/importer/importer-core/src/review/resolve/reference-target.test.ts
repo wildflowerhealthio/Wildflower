@@ -25,7 +25,11 @@ const NOW = DateTime.unsafeMake('2026-01-01T00:00:00Z')
 
 /** The target of `fileSetRecord`'s record in `plan`, at {@link NOW}. */
 const targetIn = (plan: ImportPlan.Type, fileSetRecord: FileSetRecord.Type): ReferenceTarget.Type =>
-  ReferenceTarget.of(NOW, Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(fileSetRecord))))
+  ReferenceTarget.of(
+    NOW,
+    plan,
+    Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(fileSetRecord)))
+  )
 
 describe('ReferenceTarget.of', () => {
   it('should be a literal to the record under its own id when it is saved as new', () => {

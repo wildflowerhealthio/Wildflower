@@ -3,7 +3,7 @@ import { Notice } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
+import { recordKeyText } from '../../record-dom-id.ts'
 import {
   andMoreLine,
   noLinkedPatientWarning,

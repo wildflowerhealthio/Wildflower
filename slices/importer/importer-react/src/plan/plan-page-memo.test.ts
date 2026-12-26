@@ -1,3 +1,4 @@
+import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   IncomingResource,
   RecordChoice,
@@ -9,7 +10,8 @@ import {
   type Review,
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
-import { Array as Arr, Equal, Option } from 'effect'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
+import { Array as Arr, Equal, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import type { Row } from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
@@ -87,11 +89,11 @@ describe('PlanPageMemo.rowOf', () => {
     const mergedIntoAgain = resolvedAfter.filter((resolved) => {
       const key = RecordKeyed.keyOf(resolved)
       const appliedAsRead = possibleMergesOfRecord(reviewAsRead.possibleMerges, key).map(
-        ({ existingWithContributionsApplied }) => existingWithContributionsApplied
+        ({ intoWithContributionsApplied }) => intoWithContributionsApplied
       )
       return possibleMergesOfRecord(reviewAfter.possibleMerges, key).some(
-        ({ existingWithContributionsApplied }, index) =>
-          existingWithContributionsApplied !== appliedAsRead[index]
+        ({ intoWithContributionsApplied }, index) =>
+          intoWithContributionsApplied !== appliedAsRead[index]
       )
     })
     const rowsMadeAnew = rowsOf(PlanPageMemo.emptyWithReadAt(reviewAfter.readAt), reviewAfter)
@@ -117,12 +119,12 @@ describe('PlanPageMemo.rowOf', () => {
     const tyraRow = Option.getOrThrow(
       Arr.findFirst(rowsAsRead, (row) => IncomingResource.resourceTypeOf(row) === 'Patient')
     )
-    const { existing } = Option.getOrThrow(Arr.head(tyraRow.possibleMerges)).possibleMerge
+    const { into: existing } = Option.getOrThrow(Arr.head(tyraRow.possibleMerges)).possibleMerge
     const reviewAfter = afterEvent(
       reviewAsRead,
       ReviewMachine.Event.ChoiceMade({
         keys: [RecordKeyed.keyOf(tyraRow)],
-        choice: RecordChoice.mergeTakingNoField(existing),
+        choice: mergeTakingNoField(existing),
       })
     )
 
@@ -147,5 +149,79 @@ describe('PlanPageMemo.rowOf', () => {
       tyraCounted: ['Update', 'LinkToExisting'],
       remadeNamingTyra: [],
     })
+  })
+
+  it('makes again the row of a record merged into another of the import once a third merges there too, which the row’s possible merge holds', () => {
+    // Arrange — three new Practitioners, the second merged into the first, its row held by the memo
+    const asRead = ReviewMachine.startReviewing(generatedBatchOf(1, '', [], 3)).review
+    const planPageMemo = PlanPageMemo.emptyWithReadAt(asRead.readAt)
+    const [first, second, third] = rowsOf(planPageMemo, asRead).filter(({ title }) =>
+      title.includes('Other')
+    )
+    if (first === undefined || second === undefined || third === undefined)
+      throw new Error('The batch brings three more Practitioners')
+    const withMergedIntoFirst = (review: Review, row: Row): Review =>
+      afterEvent(
+        review,
+        ReviewMachine.Event.IncomingRecordPicked({
+          key: RecordKeyed.keyOf(row),
+          into: RecordKeyed.keyOf(first),
+        })
+      )
+    const secondMerged = withMergedIntoFirst(asRead, second)
+    rowsOf(planPageMemo, secondMerged)
+    const bothMerged = withMergedIntoFirst(secondMerged, third)
+
+    // Act
+    const rows = rowsOf(planPageMemo, bothMerged)
+
+    // Assert
+    const rowsMadeAnew = rowsOf(PlanPageMemo.emptyWithReadAt(bothMerged.readAt), bothMerged)
+    expect(rows).toHaveLength(rowsMadeAnew.length)
+    expect(
+      Arr.zip(rows, rowsMadeAnew).every(([held, madeAnew]) => Equal.equals(held, madeAnew))
+    ).toBe(true)
+  })
+
+  it('makes again the row of a record merged into one no longer saved as new once that one, which it names, is renamed', () => {
+    // Arrange — two new Practitioners, the second merged into the first, which is then not added
+    const asRead = ReviewMachine.startReviewing(generatedBatchOf(1, '', [], 2)).review
+    const planPageMemo = PlanPageMemo.emptyWithReadAt(asRead.readAt)
+    const [first, second] = rowsOf(planPageMemo, asRead).filter(({ title }) =>
+      title.includes('Other')
+    )
+    if (first === undefined || second === undefined)
+      throw new Error('The batch brings two more Practitioners')
+    const key = RecordKeyed.keyOf(first)
+    const notInForce = withDontAddFor(
+      afterEvent(
+        asRead,
+        ReviewMachine.Event.IncomingRecordPicked({ key: RecordKeyed.keyOf(second), into: key })
+      ),
+      first
+    )
+    const reasonLineOfSecond = (review: Review): string | undefined =>
+      rowsOf(planPageMemo, review).find((row) => RecordKeyed.sameKey(row, second))?.reasonLine
+
+    // Act
+    const before = reasonLineOfSecond(notInForce)
+    const after = reasonLineOfSecond(
+      afterEvent(
+        notInForce,
+        ReviewMachine.Event.RecordEditSet({
+          key,
+          edit: Option.some(
+            Schema.decodeUnknownSync(FhirResourceSchema)({
+              resourceType: 'Practitioner',
+              name: [{ text: 'Dr. Renamed' }],
+            })
+          ),
+        })
+      )
+    )
+
+    // Assert
+    expect(before).toContain(`Was merged into ${first.title}, which is no longer saved as new`)
+    expect(after).toContain('Was merged into Dr. Renamed, which is no longer saved as new')
   })
 })

@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the test builds a plan of importer-core values, each sub-path its own module, to render the provider
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
@@ -12,7 +13,8 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import { Option } from 'effect'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
+import { HashSet, Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -86,7 +88,7 @@ const laterEditedIntoSharedPlan = (): {
         serverRecordUnderDerivedId: Option.none(),
       }),
       Suggestion.make(
-        Option.some(RecordChoice.mergeTakingNoField(shared)),
+        Option.some(mergeTakingNoField(shared)),
         Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
       )
     )
@@ -98,6 +100,31 @@ const laterEditedIntoSharedPlan = (): {
     Option.some(IncomingResource.resourceOf(laterEntry))
   )
   return { plan, earlierEntry }
+}
+
+/** A plan of two new Observations, `merged` merging into `into` and edited. */
+const editedIntoNewPlan = (): {
+  readonly plan: ImportPlan.Type
+  readonly into: PlanEntry.Type
+  readonly merged: PlanEntry.Type
+} => {
+  const suggested = observationPlanOf(2, 0)
+  const [into, merged] = suggested.entries
+  if (into === undefined || merged === undefined) throw new Error('The plan holds two new records')
+  const mergedKey = RecordKeyed.keyOf(merged)
+  const plan = ImportPlan.setEdit(
+    ImportPlan.choose(
+      suggested,
+      [mergedKey],
+      RecordChoice.MergeIntoIncomingRecord({
+        into: RecordKeyed.keyOf(into),
+        fieldsTaken: HashSet.empty(),
+      })
+    ),
+    mergedKey,
+    Option.some(IncomingResource.resourceOf(merged.record))
+  )
+  return { plan, into, merged }
 }
 
 /** The Review machine started reviewing `plan`, read from the batch {@link batchOf} gives at {@link READ_AT}. */
@@ -258,7 +285,7 @@ describe('ImportActionsProvider', () => {
 
     // Assert
     expect(within(confirm).getByText(/^Your edits were made/u).textContent).toBe(
-      'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.'
+      'Your edits were made for the current choices of their records and of the records merged with them, so this change removes them. What you typed will be lost.'
     )
   })
 
@@ -303,6 +330,46 @@ describe('ImportActionsProvider', () => {
       outcomes: [await reset, await pick],
       changes: changeChoices.mock.calls.length,
     }).toEqual({ outcomes: ['Cancelled', 'Cancelled'], changes: 0 })
+  })
+
+  it('asks before an edit removes the edit of another record, delivers it on yes only, and asks nothing about the record’s own', async () => {
+    // Arrange — the second new record is merged into the first and edited, so an edit of the first removes its edit
+    const { plan, into, merged } = editedIntoNewPlan()
+    const setRecordEdit = vi.fn<ImportActions['setRecordEdit']>(() => Promise.resolve('Changed'))
+    const { providedActions } = renderHost(plan, importActionsOf({ setRecordEdit }))
+    const key = RecordKeyed.keyOf(into)
+    const edit = Option.some(IncomingResource.resourceOf(merged.record))
+    const answer = async (label: string): Promise<ChoiceChangeOutcome> => {
+      let outcome: Promise<ChoiceChangeOutcome> = Promise.resolve('Changed')
+      act(() => {
+        outcome = providedActions().setRecordEdit(key, edit)
+      })
+      await userEvent.click(
+        within(
+          screen.getByRole('dialog', { name: 'Remove your edits to 1 other record?' })
+        ).getByRole('button', { name: label })
+      )
+      return outcome
+    }
+
+    // Act
+    const onCancel = await answer('Cancel')
+    const deliveredOnCancel = setRecordEdit.mock.calls.length
+    const onYes = await answer('Keep edit and remove the others')
+    const deliveredOnYes = setRecordEdit.mock.calls.length
+    const ownRemoved = await providedActions().setRecordEdit(
+      RecordKeyed.keyOf(merged),
+      Option.none()
+    )
+
+    // Assert
+    expect({ onCancel, deliveredOnCancel, onYes, deliveredOnYes, ownRemoved }).toEqual({
+      onCancel: 'Cancelled',
+      deliveredOnCancel: 0,
+      onYes: 'Changed',
+      deliveredOnYes: 1,
+      ownRemoved: 'Changed',
+    })
   })
 
   it('provides one actions object while the screen’s stay the same, reading the plan as it is when called', () => {
@@ -415,7 +482,7 @@ describe('ImportActionsProvider: a change that lands many records’ references 
       tyra,
       Option.some(storedOf({ ...tyraWire(), id: 'edited' }))
     )
-    const merge = RecordChoice.mergeTakingNoField(storedOf({ ...tyraWire(), id: 'p-1' }))
+    const merge = mergeTakingNoField(storedOf({ ...tyraWire(), id: 'p-1' }))
     const changeChoices = changeChoicesChanging()
     const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
     const confirmButton = (name: string): HTMLElement =>

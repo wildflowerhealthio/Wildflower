@@ -2,6 +2,7 @@ import { act, cleanup } from '@testing-library/react'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { RecordChoice, RecordReviewed, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
 import type * as ReactTundraish from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Option } from 'effect'
 import type { JSX } from 'react'
@@ -184,10 +185,7 @@ describe('the plan page after one step', () => {
     ).resource
 
     // Act
-    const names = renderedAgain(
-      before,
-      withChoice(before, 'U0', RecordChoice.mergeTakingNoField(sharedPatient))
-    )
+    const names = renderedAgain(before, withChoice(before, 'U0', mergeTakingNoField(sharedPatient)))
 
     // Assert
     expect(names).toEqual([

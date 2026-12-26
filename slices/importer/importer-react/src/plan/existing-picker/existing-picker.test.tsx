@@ -27,11 +27,11 @@ import {
   EXISTING_NEXT_PAGE_FAILED_MESSAGE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   EXISTING_RECORDS_CUT_OFF_LINE,
-  noExistingRecords,
+  noOtherRecords,
   noRecordsMatch,
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
-  EXISTING_RECORDS_TITLE,
+  OTHER_RECORDS_TITLE,
   TRY_AGAIN_LABEL,
   USE_THIS_RECORD_LABEL,
 } from '../wording/plan-text.ts'
@@ -92,6 +92,7 @@ const renderPicker = (
       paging={SHORT_PAGING}
       now={READ_AT}
       plan={planOfEntries([entry])}
+      fileSets={batchOf(planOfEntries([entry])).fileSets}
       entry={entry}
       fileTitle={RecordText.fileTitleOf(batchOf(planOfEntries([entry])), entry)}
       resourceType={resourceType}
@@ -150,7 +151,7 @@ describe('ExistingPicker', () => {
 
     renderPicker()
 
-    expect(await screen.findByText(noExistingRecords('Patient'))).toBeDefined()
+    expect(await screen.findByText(noOtherRecords('Patient'))).toBeDefined()
     expect(screen.queryByRole('radio')).toBeNull()
   })
 
@@ -162,7 +163,7 @@ describe('ExistingPicker', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       `⚠Error: ${EXISTING_SEARCH_FAILED_MESSAGE}`
     )
-    expect(screen.queryByText(noExistingRecords('Patient'))).toBeNull()
+    expect(screen.queryByText(noOtherRecords('Patient'))).toBeNull()
   })
 
   it('says a new search could not be read, rather than keep the last one’s records', async () => {
@@ -393,7 +394,7 @@ describe('ExistingPicker', () => {
     renderPicker(onPick)
     await userEvent.click(await screen.findByRole('radio', { name: /Tyra Banks/u }))
     const isOpen = (): boolean =>
-      screen.queryByRole('dialog', { name: EXISTING_RECORDS_TITLE })?.hasAttribute('open') ?? false
+      screen.queryByRole('dialog', { name: OTHER_RECORDS_TITLE })?.hasAttribute('open') ?? false
 
     // Act
     await userEvent.click(screen.getByRole('button', { name: USE_THIS_RECORD_LABEL }))

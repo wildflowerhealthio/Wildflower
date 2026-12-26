@@ -87,7 +87,7 @@ describe('recordReviewOf', () => {
         isTyraEntry: tyraReview.entry === resolvedTyra.entry,
         label: tyraReview.label,
         referrers: tyraReview.referrers,
-        possibleMerges: tyraReview.possibleMerges.map(({ existing }) => existing),
+        possibleMerges: tyraReview.possibleMerges.map(({ into: existing }) => existing),
       },
       {
         label: prescriptionReview.label,

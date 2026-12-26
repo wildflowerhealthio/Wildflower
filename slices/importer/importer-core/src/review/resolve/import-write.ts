@@ -8,12 +8,12 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { dedupeInOrderBy } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data } from 'effect'
 
-import { OnePerRecord, type RecordKey, RecordReviewed, RecordKeyed } from '../../domain/index.ts'
+import { OnePerRecord, type RecordKey, RecordKeyed } from '../../domain/index.ts'
 import * as PlanResolution from './plan-resolution.ts'
 
 /**
  * `Ready` with the resources of one transaction, each once, in plan order,
- * or `Blocked` by the records that have no choice, in plan order.
+ * or `Blocked` by the records that have no choice in force, in plan order.
  */
 type Type = Data.TaggedEnum<{
   Ready: { readonly resources: readonly FhirResourceWithId[] }
@@ -58,7 +58,9 @@ const deduplicateThrowingOnReferenceCollision = (
  */
 const of = (resolution: PlanResolution.Type): Type => {
   const resolvedInPlanOrder = OnePerRecord.inOrder(resolution)
-  const undecided = resolvedInPlanOrder.filter(RecordReviewed.isUndecided).map(RecordKeyed.keyOf)
+  const undecided = resolvedInPlanOrder
+    .filter((resolved) => PlanResolution.labelOf(resolved) === 'Open')
+    .map(RecordKeyed.keyOf)
   return Arr.isNonEmptyReadonlyArray(undecided)
     ? Blocked({ undecided })
     : Ready({

@@ -10,7 +10,7 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashSet, Option, pipe } from 'effect'
 
 import type * as ExternalReferenceExactMatches from '../candidates/external-reference-exact-matches.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
@@ -18,6 +18,7 @@ import * as IncomingRecord from '../records/incoming-record.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import type * as RecordReferences from '../records/record-references.ts'
+import type * as Contribution from './contribution.ts'
 import * as ContributionsMemo from './contributions-memo.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
@@ -118,35 +119,146 @@ const modifyEntries = ({
   }
 }
 
-/** The existing record `entry`'s effective choice merges it into; `None` for any other choice and for no choice. */
-const existingResourceIfMergeChosen = (entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>
-  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.existingIfMerge)
-
-/**
- * Whether `entry`'s effective choice merges it into one of
- * `existingRecords`, each compared as one server record (`sameStoredResource`).
- */
-const mergesIntoOneOf = ({
-  entry,
-  existingRecords,
-}: {
-  readonly entry: PlanEntry.Type
-  readonly existingRecords: readonly FhirResourceWithId[]
-}): boolean =>
-  Option.exists(existingResourceIfMergeChosen(entry), (existing) =>
-    existingRecords.some((existingRecord) => sameStoredResource(existingRecord, existing))
+/** The entry `entry`'s choice merges its record into, saved as new or not; `None` for every choice but a merge into an incoming record. */
+const entryChosenToMergeIntoOf = (
+  plan: Type,
+  entry: PlanEntry.Type
+): Option.Option<PlanEntry.Type> =>
+  pipe(
+    RecordReviewed.effectiveChoiceOf(entry),
+    Option.flatMap(RecordChoice.incomingKeyIfMerge),
+    Option.flatMap((into) => get(plan, into))
   )
 
-/** Whether `left` and `right`, two entries of one record, contribute the same to the existing record they merge into (`ContributionsMemo.contributionIfMergeOf`, through `contributionsMemo`). */
-const haveSameContribution = (
-  contributionsMemo: ContributionsMemo.Type,
-  left: PlanEntry.Type,
-  right: PlanEntry.Type
-): boolean =>
-  left === right ||
-  Equal.equals(
-    ContributionsMemo.contributionIfMergeOf(contributionsMemo, left),
-    ContributionsMemo.contributionIfMergeOf(contributionsMemo, right)
+/**
+ * The entry of the record saved as new that `entry`'s record merges into:
+ * the one under its choice's `into`, while that one is saved as new. `None`
+ * when that one is not, and for every choice but a merge into an incoming
+ * record.
+ *
+ * @remarks
+ * The one definition of whether a merge into an incoming record is in force.
+ * It is read from the plan and never stored: once the other record is saved
+ * as new again, the merge is back as it was. So a merge never goes into a
+ * record that is itself merged, and no order of choices leaves a stale one.
+ */
+const entryMergedIntoOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanEntry.Type> =>
+  Option.filter(entryChosenToMergeIntoOf(plan, entry), RecordReviewed.isSavedAsNew)
+
+/**
+ * The entry `entry`'s choice merges its record into, while that one is not
+ * saved as new: the merge is not in force ({@link entryMergedIntoOf}), and
+ * this is why nothing is decided for the record. `None` for a merge in
+ * force, and for every other choice.
+ */
+const entryMergedIntoIfNotSavedAsNew = (
+  plan: Type,
+  entry: PlanEntry.Type
+): Option.Option<PlanEntry.Type> =>
+  Option.filter(
+    entryChosenToMergeIntoOf(plan, entry),
+    (mergedInto) => !RecordReviewed.isSavedAsNew(mergedInto)
+  )
+
+/** The record `entry` merges into in force ({@link entryMergedIntoOf}), as reviewed under its id if saved as new (`ContributionsMemo.newRecordOf`). */
+const newRecordMergedIntoOf = (
+  plan: Type,
+  entry: PlanEntry.Type
+): Option.Option<FhirResourceWithId> =>
+  Option.map(entryMergedIntoOf(plan, entry), (mergedInto) =>
+    ContributionsMemo.newRecordOf(plan.contributionsMemo, mergedInto)
+  )
+
+/**
+ * The record `entry`'s effective choice merges it into: the server record of
+ * a merge into an existing record, or the new record of one into an incoming
+ * record in force ({@link newRecordMergedIntoOf}). `None` for every other
+ * choice, and for a merge no longer in force.
+ */
+const recordMergedIntoOf = (plan: Type, entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>
+  pipe(
+    RecordReviewed.effectiveChoiceOf(entry),
+    Option.flatMap(RecordChoice.existingIfMerge),
+    Option.orElse(() => newRecordMergedIntoOf(plan, entry))
+  )
+
+/**
+ * `entry`'s effective choice (`RecordReviewed.effectiveChoiceOf`) while it is
+ * in force: every choice is, but a merge into an incoming record no longer
+ * saved as new ({@link entryMergedIntoOf}).
+ */
+const choiceInForceOf = (plan: Type, entry: PlanEntry.Type): Option.Option<RecordChoice.Type> =>
+  Option.filter(
+    RecordReviewed.effectiveChoiceOf(entry),
+    (choice) =>
+      !RecordChoice.is('MergeIntoIncomingRecord')(choice) ||
+      Option.isSome(entryMergedIntoOf(plan, entry))
+  )
+
+/** Whether `entry`'s record has no choice in force ({@link choiceInForceOf}), which blocks the write. */
+const isUndecided = (plan: Type, entry: PlanEntry.Type): boolean =>
+  Option.isNone(choiceInForceOf(plan, entry))
+
+/**
+ * The id `entry`'s choice adds its record under: the one of the record it
+ * merges into ({@link recordMergedIntoOf}), or its `idIfSavedAsNew` for save
+ * as new. `None` for don't add, and for no choice in force.
+ *
+ * @remarks
+ * Read off the plan's choices alone, so every record's id is known before
+ * any record lands, and a landed record's choice writes or links under the
+ * same id. A record left out as unneeded keeps this id, though it is
+ * neither written nor linked.
+ */
+const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
+  RecordReviewed.isSavedAsNew(entry)
+    ? Option.some(entry.idIfSavedAsNew)
+    : Option.map(recordMergedIntoOf(plan, entry), ({ id }) => id)
+
+/** What `entry`'s record contributes to the record it merges into, through the memo `plan` holds (`ContributionsMemo.contributionIfMergeOf`, {@link entryMergedIntoOf}). */
+const contributionIfMergeOf = (
+  plan: Type,
+  entry: PlanEntry.Type
+): Option.Option<Contribution.Type> =>
+  ContributionsMemo.contributionIfMergeOf(
+    plan.contributionsMemo,
+    entry,
+    entryMergedIntoOf(plan, entry)
+  )
+
+/** A plan before a change of the reviewer's and after it: the same records, in the same order. */
+interface PlanChange {
+  readonly before: Type
+  readonly after: Type
+}
+
+/** One record's entry in the plan before a change and in the plan after it. */
+interface EntryChange {
+  readonly entryBefore: PlanEntry.Type
+  readonly entryAfter: PlanEntry.Type
+}
+
+/** Every record's entry before and after `change`, in plan order. */
+const entryChangesOf = ({ before, after }: PlanChange): readonly EntryChange[] =>
+  Arr.zipWith(before.entries, after.entries, (entryBefore, entryAfter) => ({
+    entryBefore,
+    entryAfter,
+  }))
+
+/**
+ * The records whose choice or edit, or that of the record they merge into,
+ * `change` may change: every one whose entry it replaces, and every one whose
+ * choice merges it into an incoming record, whose entry stays the same
+ * object when the other's changes.
+ */
+const entryChangesToCompareOf = (change: PlanChange): readonly EntryChange[] =>
+  entryChangesOf(change).filter(
+    ({ entryBefore, entryAfter }) =>
+      entryBefore !== entryAfter ||
+      Option.exists(
+        RecordReviewed.effectiveChoiceOf(entryAfter),
+        RecordChoice.is('MergeIntoIncomingRecord')
+      )
   )
 
 /** The entries of `among` after `than` in merge order (`IncomingRecord.inMergeOrder`). */
@@ -164,86 +276,191 @@ const laterInMergeOrder = ({
   )
 
 /**
- * The keys of the records edited in `after` whose edit no longer starts
- * where it was made: each record later in merge order than a record whose
- * contribution changed from `before` to `after`, into an existing record
- * that record merged into before or merges into after.
+ * The keys of the records edited after `change` whose edit no longer starts
+ * where it was made since what a record ahead of it contributes changed:
+ * each record later in merge order than one whose contribution changed,
+ * into a record that one merged into before or merges into after.
  *
  * @remarks
- * An edit of a merge starts from the existing record with the records
+ * An edit of a merge starts from the record merged into with the records
  * ahead of it applied (`resourceEditStartsFrom`), so a change to what one
  * of those contributes moves where the edit starts.
  */
-const keysWithEditStartMoved = ({
-  before,
-  after,
-}: {
-  readonly before: Type
-  readonly after: Type
-}): readonly RecordKey.Type[] =>
-  Arr.flatMap(
-    Arr.zip(before.entries, after.entries),
-    ([entryBefore, entryAfter]: readonly [PlanEntry.Type, PlanEntry.Type]) => {
-      if (haveSameContribution(before.contributionsMemo, entryBefore, entryAfter)) return []
-      const existingBeforeAndAfter = [entryBefore, entryAfter].flatMap((entry) =>
-        Option.toArray(existingResourceIfMergeChosen(entry))
-      )
-      return pipe(
-        laterInMergeOrder({ than: entryAfter, among: after.entries }),
-        Arr.filter(
-          (later) =>
-            RecordReviewed.isEdited(later) &&
-            mergesIntoOneOf({ entry: later, existingRecords: existingBeforeAndAfter })
-        ),
-        Arr.map(RecordKeyed.keyOf)
-      )
-    }
+const keysWithRecordAheadChanged = (change: PlanChange): readonly RecordKey.Type[] =>
+  Arr.flatMap(entryChangesToCompareOf(change), ({ entryBefore, entryAfter }) => {
+    const { before, after } = change
+    const contributesTheSame = Equal.equals(
+      contributionIfMergeOf(before, entryBefore),
+      contributionIfMergeOf(after, entryAfter)
+    )
+    if (contributesTheSame) return []
+    const mergedIntoBeforeOrAfter = [
+      ...Option.toArray(recordMergedIntoOf(before, entryBefore)),
+      ...Option.toArray(recordMergedIntoOf(after, entryAfter)),
+    ]
+    return pipe(
+      laterInMergeOrder({ than: entryAfter, among: after.entries }),
+      Arr.filter(
+        (later) =>
+          RecordReviewed.isEdited(later) &&
+          Option.exists(recordMergedIntoOf(after, later), (into) =>
+            mergedIntoBeforeOrAfter.some((record) => sameStoredResource(record, into))
+          )
+      ),
+      Arr.map(RecordKeyed.keyOf)
+    )
+  })
+
+/**
+ * The keys of the records edited after `change` whose edit no longer starts
+ * where it was made since the incoming record they merge into changed: it is
+ * edited, or its merge is in force before or after and not both.
+ */
+const keysWithRecordMergedIntoChanged = (change: PlanChange): readonly RecordKey.Type[] =>
+  pipe(
+    entryChangesToCompareOf(change),
+    Arr.filter(
+      ({ entryBefore, entryAfter }) =>
+        RecordReviewed.isEdited(entryAfter) &&
+        !Equal.equals(
+          newRecordMergedIntoOf(change.before, entryBefore),
+          newRecordMergedIntoOf(change.after, entryAfter)
+        )
+    ),
+    Arr.map(({ entryAfter }) => RecordKeyed.keyOf(entryAfter))
   )
+
+/**
+ * What `entry`'s record is merged into in force ({@link entryMergedIntoOf})
+ * and what the reviewer made of the merge: its choice, the fields it takes
+ * included though they count for nothing while the other is edited
+ * (`Contribution.mergeAsCounted`), and the record's own edit.
+ */
+const mergeIntoIncomingAsReviewed = (plan: Type, entry: PlanEntry.Type): Option.Option<object> =>
+  Option.map(entryMergedIntoOf(plan, entry), () =>
+    Data.struct({
+      choice: RecordReviewed.effectiveChoiceOf(entry),
+      edit: RecordReviewed.editIfAny(entry),
+    })
+  )
+
+/**
+ * The keys of the records edited after `change` whose edit no longer starts
+ * where it was made since a record merged into them changed: it merges in or
+ * no longer does, it takes other fields, or its own edit changed
+ * ({@link mergeIntoIncomingAsReviewed}).
+ *
+ * @remarks
+ * An edit of a new record starts from it with the records merged into it
+ * applied (`resourceEditStartsFrom`).
+ */
+const keysWithRecordMergedInChanged = (change: PlanChange): readonly RecordKey.Type[] =>
+  Arr.flatMap(entryChangesToCompareOf(change), ({ entryBefore, entryAfter }) => {
+    const { before, after } = change
+    const mergesTheSame = Equal.equals(
+      mergeIntoIncomingAsReviewed(before, entryBefore),
+      mergeIntoIncomingAsReviewed(after, entryAfter)
+    )
+    if (mergesTheSame) return []
+    return [entryMergedIntoOf(before, entryBefore), entryMergedIntoOf(after, entryAfter)].flatMap(
+      (mergedInto) => Option.toArray(mergedInto).map(RecordKeyed.keyOf)
+    )
+  })
+
+/** `plan` with the edit of each record under one of `keys` removed. */
+const withEditsRemoved = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
+  modifyEntries({ plan, keys, modify: (entry) => PlanEntry.withEdit(entry, Option.none()) })
+
+/** The plan after `change`, a change of choices, with the edit of every other record whose start it moves removed. */
+const withMovedEditsRemoved = (change: PlanChange): Type =>
+  withEditsRemoved(change.after, [
+    ...keysWithRecordAheadChanged(change),
+    ...keysWithRecordMergedIntoChanged(change),
+    ...keysWithRecordMergedInChanged(change),
+  ])
+
+/**
+ * `after`, what a choice makes of `before`, an entry of `plan`, with its edit
+ * put back when nothing was decided for its record and the choice does not
+ * merge it.
+ *
+ * @remarks
+ * `PlanEntry.withChoice` measures the edit against the merge chosen. One
+ * into a record no longer saved as new is not in force, and the edit made
+ * meanwhile starts from the record itself, where saving it as new or not
+ * adding it leaves it.
+ */
+const withEditKeptIfUndecided = (
+  plan: Type,
+  before: PlanEntry.Type,
+  after: PlanEntry.Type
+): PlanEntry.Type =>
+  RecordReviewed.isEdited(before) &&
+  isUndecided(plan, before) &&
+  Option.isNone(RecordReviewed.effectiveChoiceIfMerge(after))
+    ? PlanEntry.withEdit(after, RecordReviewed.editIfAny(before))
+    : after
 
 /**
  * `plan` with the reviewer's `choice` for every record under one of `keys`,
  * each edit removed whose start that moves: the record's own
- * (`PlanEntry.withChoice`), and each later record's into the same existing
- * record ({@link keysWithEditStartMoved}).
+ * (`PlanEntry.withChoice`, {@link withEditKeptIfUndecided}), each later record's into the same record
+ * ({@link keysWithRecordAheadChanged}), each of a record merged into it
+ * ({@link keysWithRecordMergedIntoChanged}), and that of the incoming record
+ * it merges into ({@link keysWithRecordMergedInChanged}).
  */
-const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type): Type => {
-  const chosen = modifyEntries({
-    plan,
-    keys,
-    modify: (entry) => PlanEntry.withChoice(entry, choice),
+const choose = (plan: Type, keys: Iterable<RecordKey.Type>, choice: RecordChoice.Type): Type =>
+  withMovedEditsRemoved({
+    before: plan,
+    after: modifyEntries({
+      plan,
+      keys,
+      modify: (entry) => withEditKeptIfUndecided(plan, entry, PlanEntry.withChoice(entry, choice)),
+    }),
   })
-  return modifyEntries({
-    plan: chosen,
-    keys: keysWithEditStartMoved({ before: plan, after: chosen }),
-    modify: (entry) => PlanEntry.withEdit(entry, Option.none()),
-  })
-}
 
 /**
  * `plan` with the reviewer's choice cleared for every record under one of
- * `keys`, back to its suggestion, each edit removed whose start that
- * moves: the record's own (`PlanEntry.withChoiceCleared`), and each later
- * record's into the same existing record ({@link keysWithEditStartMoved}).
+ * `keys`, back to its suggestion, each edit removed whose start that moves:
+ * the record's own (`PlanEntry.withChoiceCleared`), and the others'
+ * {@link choose} removes.
  */
-const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type => {
-  const cleared = modifyEntries({ plan, keys, modify: PlanEntry.withChoiceCleared })
-  return modifyEntries({
-    plan: cleared,
-    keys: keysWithEditStartMoved({ before: plan, after: cleared }),
-    modify: (entry) => PlanEntry.withEdit(entry, Option.none()),
+const reset = (plan: Type, keys: Iterable<RecordKey.Type>): Type =>
+  withMovedEditsRemoved({
+    before: plan,
+    after: modifyEntries({
+      plan,
+      keys,
+      modify: (entry) => withEditKeptIfUndecided(plan, entry, PlanEntry.withChoiceCleared(entry)),
+    }),
   })
-}
 
-/** `plan` with the entry of the record under `key` edited to `edit`, or its edit cleared by `None`. */
-const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type =>
-  modifyEntries({ plan, keys: [key], modify: (entry) => PlanEntry.withEdit(entry, edit) })
+/**
+ * `plan` with the entry of the record under `key` edited to `edit`, or its
+ * edit cleared by `None`. The records merged into it stay merged, and the
+ * edit of each is removed: it started from this record as it was
+ * ({@link keysWithRecordMergedIntoChanged}). So is the edit of the incoming
+ * record it merges into, which started from what this one brought
+ * ({@link keysWithRecordMergedInChanged}). So of a new record and those
+ * merged into it, either it is edited or they are.
+ */
+const setEdit = (plan: Type, key: RecordKey.Type, edit: Option.Option<FhirResource>): Type => {
+  const edited = modifyEntries({
+    plan,
+    keys: [key],
+    modify: (entry) => PlanEntry.withEdit(entry, edit),
+  })
+  const change = { before: plan, after: edited }
+  return withEditsRemoved(edited, [
+    ...keysWithRecordMergedIntoChanged(change),
+    ...keysWithRecordMergedInChanged(change),
+  ])
+}
 
 /**
  * The keys of the records edited in `before` whose edit `after`, the plan
  * after a change, no longer holds: the edits the change removes. A choice
- * removes an edit when it moves where the edit starts: the record's own
- * choice (`PlanEntry.withChoice`), or what a record ahead of it contributes
- * to the existing record it merges into (`choose`).
+ * removes an edit when it moves where the edit starts (`choose`).
  */
 const keysWithEditRemoved = ({
   before,
@@ -260,5 +477,21 @@ const keysWithEditRemoved = ({
       : Option.none()
   })
 
-export { choose, get, has, keysWithEditRemoved, make, reset, setEdit, withEntries }
+export {
+  choiceInForceOf,
+  choose,
+  contributionIfMergeOf,
+  entryMergedIntoIfNotSavedAsNew,
+  entryMergedIntoOf,
+  get,
+  has,
+  idIfAdded,
+  isUndecided,
+  keysWithEditRemoved,
+  make,
+  recordMergedIntoOf,
+  reset,
+  setEdit,
+  withEntries,
+}
 export type { Type }

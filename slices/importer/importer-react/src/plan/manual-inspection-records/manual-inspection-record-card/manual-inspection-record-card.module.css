@@ -97,6 +97,18 @@
   margin-top: var(--space-5);
 }
 
+/* The records merged into this one, under the options. */
+.manual-inspection-record-card__merging-records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.manual-inspection-record-card__merging-title {
+  margin: 0;
+  color: var(--color-neutral-3);
+}
+
 .manual-inspection-record-card__meta {
   margin: 0;
   font-size: var(--font-size-2);

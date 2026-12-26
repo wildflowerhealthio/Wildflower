@@ -1,9 +1,8 @@
 /**
- * A merge sequence: what each incoming record merging into one existing
- * record contributes, in merge order. And applying one: the existing record
- * with its contributions applied
- * ({@link existingWithContributionsApplied}), or rebuilt with them applied
- * when they change it ({@link rebuiltIfChanged}). The contributions are
+ * A merge sequence: what each incoming record merging into one record
+ * contributes, in merge order. And applying one: the record merged into with
+ * its contributions applied ({@link intoWithContributionsApplied}), or
+ * rebuilt with them applied when they change it ({@link rebuiltIfChanged}). The contributions are
  * applied one at a time ({@link Applied}), so a caller that holds what the
  * contributions ahead gave applies only the next one.
  *
@@ -23,11 +22,11 @@ import { Array as Arr, HashSet, Option, Record, Schema } from 'effect'
 import * as Contribution from './contribution.ts'
 
 /**
- * The contributions to one existing record, in merge order
+ * The contributions to one record merged into, in merge order
  * (`IncomingRecord.mergeOrder`): one per incoming record that merges into
  * it, and never none. A later contribution's taken fields win over an
- * earlier one's. The first one's `existing` is the record they are applied
- * to ({@link existingOf}), and the others name the same record.
+ * earlier one's. The first one's `into` is the record they are applied
+ * to ({@link intoOf}), and the others name the same record.
  */
 type Type = Arr.NonEmptyReadonlyArray<Contribution.Type>
 
@@ -35,12 +34,12 @@ type Type = Arr.NonEmptyReadonlyArray<Contribution.Type>
 type FieldsReader = (resource: FhirResource) => Record.ReadonlyRecord<string, unknown>
 
 /**
- * The existing record with the contributions so far applied, not yet
+ * The record merged into with the contributions so far applied, not yet
  * rebuilt.
  *
- * - `existing`: the record they go to.
+ * - `into`: the record merged into.
  * - `base`: the resource its fields start from, the last `Rewrite`'s edit,
- *   else `existing` itself.
+ *   else `into` itself.
  * - `takenFields`: the fields each `TakenFields` contribution after `base`
  *   takes, laid over each other in order, later ones winning.
  * - `identifiers`: its own, then each qualified identifier a contribution's
@@ -49,7 +48,7 @@ type FieldsReader = (resource: FhirResource) => Record.ReadonlyRecord<string, un
  *   field.
  */
 interface Applied {
-  readonly existing: FhirResourceWithId
+  readonly into: FhirResourceWithId
   readonly base: FhirResource
   readonly takenFields: Record.ReadonlyRecord<string, unknown>
   readonly identifiers: readonly IdentifierAndReference.IdentifierType[]
@@ -69,19 +68,18 @@ const fieldsOf = (resource: FhirResource): Record.ReadonlyRecord<string, unknown
   )
 
 /**
- * The existing record `mergeSequence`'s contributions go to: the first
- * one's `existing`. The others name the same record, maybe through another
+ * The record `mergeSequence`'s contributions go to: the first one's
+ * `into`. The others name the same record, maybe through another
  * instance of its resource.
  */
-const existingOf = (mergeSequence: Type): FhirResourceWithId =>
-  Arr.headNonEmpty(mergeSequence).existing
+const intoOf = (mergeSequence: Type): FhirResourceWithId => Arr.headNonEmpty(mergeSequence).into
 
-/** `existing` with no contribution applied yet. */
-const nothingAppliedTo = (existing: FhirResourceWithId): Applied => ({
-  existing,
-  base: existing,
+/** `into` with no contribution applied yet. */
+const nothingAppliedTo = (into: FhirResourceWithId): Applied => ({
+  into,
+  base: into,
   takenFields: {},
-  identifiers: identifiersOf(existing),
+  identifiers: identifiersOf(into),
   isContentChanged: false,
 })
 
@@ -103,7 +101,7 @@ const withContributionApplied = (
   ])
   return Contribution.match(contribution, {
     Rewrite: ({ edit }) => ({
-      existing: applied.existing,
+      into: applied.into,
       base: edit,
       takenFields: {},
       identifiers,
@@ -113,7 +111,7 @@ const withContributionApplied = (
       HashSet.size(fieldsTaken) === 0
         ? { ...applied, identifiers }
         : {
-            existing: applied.existing,
+            into: applied.into,
             base: applied.base,
             takenFields: {
               ...applied.takenFields,
@@ -127,9 +125,9 @@ const withContributionApplied = (
   })
 }
 
-/** `mergeSequence`'s contributions applied to its existing record in order ({@link withContributionApplied}). */
+/** `mergeSequence`'s contributions applied to the record merged into in order ({@link withContributionApplied}). */
 const appliedOf = (readFields: FieldsReader, mergeSequence: Type): Applied =>
-  Arr.reduce(mergeSequence, nothingAppliedTo(existingOf(mergeSequence)), (applied, contribution) =>
+  Arr.reduce(mergeSequence, nothingAppliedTo(intoOf(mergeSequence)), (applied, contribution) =>
     withContributionApplied(readFields, applied, contribution)
   )
 
@@ -137,7 +135,7 @@ const encodeIdentifier = Schema.encodeSync(IdentifierAndReference.IdentifierSche
 const decodeStored = Schema.decodeUnknownSync(StoredResourceSchema)
 
 /**
- * The existing record rebuilt from `applied`, when the contributions change
+ * The record merged into, rebuilt from `applied`, when the contributions change
  * it: one is a `Rewrite`, one takes a field, or they add an identifier.
  * Under its own id, its fields are its base's, as `readFields` reads them,
  * with the taken fields laid over them, and it carries the identifiers with
@@ -149,34 +147,34 @@ const decodeStored = Schema.decodeUnknownSync(StoredResourceSchema)
  */
 const rebuiltIfChangedFrom = (
   readFields: FieldsReader,
-  { existing, base, takenFields, identifiers, isContentChanged }: Applied
+  { into, base, takenFields, identifiers, isContentChanged }: Applied
 ): Option.Option<FhirResourceWithId> =>
-  isContentChanged || identifiers.length > identifiersOf(existing).length
+  isContentChanged || identifiers.length > identifiersOf(into).length
     ? Option.some(
         decodeStored({
           ...readFields(base),
           ...takenFields,
-          ...(hasIdentifier(existing)
+          ...(hasIdentifier(into)
             ? { identifier: identifiers.map((identifier) => encodeIdentifier(identifier)) }
             : {}),
-          id: existing.id,
+          id: into.id,
         })
       )
     : Option.none()
 
 /**
- * The existing record rebuilt from `applied` ({@link rebuiltIfChangedFrom}),
- * else the existing record itself, the same object, when the contributions
- * do not change it.
+ * The record merged into, rebuilt from `applied` ({@link rebuiltIfChangedFrom}),
+ * else the record itself, the same object, when the contributions do not
+ * change it.
  */
-const existingWithContributionsAppliedFrom = (
+const intoWithContributionsAppliedFrom = (
   readFields: FieldsReader,
   applied: Applied
 ): FhirResourceWithId =>
-  Option.getOrElse(rebuiltIfChangedFrom(readFields, applied), () => applied.existing)
+  Option.getOrElse(rebuiltIfChangedFrom(readFields, applied), () => applied.into)
 
 /**
- * The existing record rebuilt with its contributions applied, when they
+ * The record merged into, rebuilt with its contributions applied, when they
  * change it ({@link appliedOf}, {@link rebuiltIfChangedFrom}). Its fields
  * are the last `Rewrite`'s edit, else its own, with each later
  * contribution's taken fields laid over them, later ones winning. Its
@@ -191,17 +189,17 @@ const rebuiltIfChanged = (mergeSequence: Type): Option.Option<FhirResourceWithId
   rebuiltIfChangedFrom(fieldsOf, appliedOf(fieldsOf, mergeSequence))
 
 /**
- * The existing record `mergeSequence`'s contributions go to, with them
- * applied ({@link rebuiltIfChanged}). It is the existing record itself, the
+ * The record `mergeSequence`'s contributions go to, with them applied
+ * ({@link rebuiltIfChanged}). It is the record merged into itself, the
  * same object, when they do not change it.
  */
-const existingWithContributionsApplied = (mergeSequence: Type): FhirResourceWithId =>
-  existingWithContributionsAppliedFrom(fieldsOf, appliedOf(fieldsOf, mergeSequence))
+const intoWithContributionsApplied = (mergeSequence: Type): FhirResourceWithId =>
+  intoWithContributionsAppliedFrom(fieldsOf, appliedOf(fieldsOf, mergeSequence))
 
 export {
-  existingOf,
-  existingWithContributionsApplied,
-  existingWithContributionsAppliedFrom,
+  intoOf,
+  intoWithContributionsApplied,
+  intoWithContributionsAppliedFrom,
   fieldsOf,
   nothingAppliedTo,
   rebuiltIfChanged,

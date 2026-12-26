@@ -12,6 +12,7 @@ import {
   PlanTotals,
   ReferenceTarget,
 } from '@wildflowerhealthio/importer-core/review'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
@@ -21,21 +22,21 @@ import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 import type { FileSetTitle } from '../file-set-title.ts'
 import { incomingRecordOf, READ_AT, storedOf, tyraWire } from '../plan.test-helpers.ts'
 import {
-  CHOOSE_ANOTHER_EXISTING_LABEL,
+  CHOOSE_ANOTHER_RECORD_LABEL,
   editConsequenceOf,
-  chooseExistingForLine,
-  chooseExistingHeading,
+  chooseRecordForLine,
+  chooseRecordHeading,
   EXISTING_RECORDS_CUT_OFF_LINE,
   GRADE_LABELS,
   GRADED_ON_LINES,
   isCountedOnSummaryCard,
   LABEL_WORDING,
   NO_FIELDS_DIFFER,
-  noExistingRecords,
+  noOtherRecords,
   noRecordsMatch,
   SEARCH_PLACEHOLDERS,
   updatedOnText,
-  USE_EXISTING_LINK_LABEL,
+  USE_ANOTHER_RECORD_LINK_LABEL,
   applySettingsToAllLabel,
   dicomSettingsLine,
   lifeLabsSettingsLine,
@@ -46,6 +47,7 @@ import {
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
   choiceChangeConfirmWording,
+  editRemovesEditsConfirmWording,
   settingsNotAppliedMessage,
   TRY_AGAIN_LABEL,
   READING_AGAIN_MESSAGE,
@@ -78,6 +80,7 @@ import {
   completeLine,
   DecisionReason,
   decisionMetaLine,
+  wasMergedIntoTag,
   dontAddConsequence,
   dontAddOutcome,
   existingKicker,
@@ -95,7 +98,7 @@ import {
   selectRecordTitle,
   summaryHeadingOf,
   summaryTitle,
-  updateWithImportLabel,
+  takenCountText,
   writeFailureMessage,
   andMoreLine,
   changedFieldsHeadline,
@@ -117,6 +120,7 @@ const countsOf = (
 const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
   ['Create', 'new'],
   ['Update', 'updated'],
+  ['MergedIntoNewRecord', 'merged'],
   ['LinkToExisting', 'linked'],
   ['DontAdd', 'not added'],
   ['Unneeded', 'not needed'],
@@ -259,7 +263,12 @@ describe('decisionMetaLine', () => {
   it('says a record names no Patient record, and how many records reference it', () => {
     expect(
       [0, 2].map((referrers) =>
-        decisionMetaLine({ isOpen: false, reason: DecisionReason.NoPatientNamed(), referrers })
+        decisionMetaLine({
+          isOpen: false,
+          mergedInto: Option.none(),
+          reason: DecisionReason.NoPatientNamed(),
+          referrers,
+        })
       )
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
@@ -268,21 +277,39 @@ describe('decisionMetaLine', () => {
     expect(
       decisionMetaLine({
         isOpen: true,
+        mergedInto: Option.none(),
         reason: DecisionReason.NameMatches({ count: 2, sameFields: ['name', 'birthDate'] }),
         referrers: 22,
       })
     ).toBe('Not selected · 2 possible matches · referenced by 22 records · same name, birthDate')
   })
 
+  it('says the record it was merged into is no longer saved as new, naming it', () => {
+    expect([
+      decisionMetaLine({
+        isOpen: true,
+        mergedInto: Option.some('Tyra Banks'),
+        reason: DecisionReason.NameMatches({ count: 1, sameFields: [] }),
+        referrers: 0,
+      }),
+      wasMergedIntoTag('Tyra Banks'),
+    ]).toEqual([
+      'Not selected · was merged into Tyra Banks, which is no longer saved as new · 1 possible match',
+      'Was merged into Tyra Banks, which is no longer saved as new',
+    ])
+  })
+
   it('counts identity matches, with no fields agreed on', () => {
     expect([
       decisionMetaLine({
         isOpen: true,
+        mergedInto: Option.none(),
         reason: DecisionReason.IdentityMatches({ count: 2 }),
         referrers: 0,
       }),
       decisionMetaLine({
         isOpen: false,
+        mergedInto: Option.none(),
         reason: DecisionReason.IdentityMatches({ count: 3 }),
         referrers: 1,
       }),
@@ -296,11 +323,13 @@ describe('decisionMetaLine', () => {
     expect([
       decisionMetaLine({
         isOpen: false,
+        mergedInto: Option.none(),
         reason: DecisionReason.NameMatches({ count: 1, sameFields: [] }),
         referrers: 1,
       }),
       decisionMetaLine({
         isOpen: false,
+        mergedInto: Option.none(),
         reason: DecisionReason.NameMatches({ count: 3, sameFields: ['name'] }),
         referrers: 0,
       }),
@@ -437,9 +466,9 @@ describe('existingRecordConsequence', () => {
       '1 record will reference it instead.',
       'Linked to it.',
       'Not written: no record written references it.',
-      'Select an existing record.',
-      'Select an existing record.',
-      'Select an existing record.',
+      'Select a record.',
+      'Select a record.',
+      'Select a record.',
     ])
   })
 })
@@ -478,9 +507,7 @@ describe('editConsequenceOf', () => {
   it('says what an edit is written over, for each choice and for none', () => {
     expect([
       editConsequenceOf(
-        Option.some(
-          RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' }))
-        )
+        Option.some(mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' })))
       ),
       editConsequenceOf(Option.some(RecordChoice.SaveAsNewRecord())),
       editConsequenceOf(Option.some(RecordChoice.DontAdd())),
@@ -500,17 +527,13 @@ describe('existingRecordLabel', () => {
   })
 })
 
-describe('updateWithImportLabel', () => {
+describe('takenCountText', () => {
   it('counts the fields taken of those that differ, when more than one differs', () => {
     expect([
-      updateWithImportLabel({ taken: 1, differing: 2 }),
-      updateWithImportLabel({ taken: 0, differing: 3 }),
-      updateWithImportLabel({ taken: 1, differing: 1 }),
-    ]).toEqual([
-      'Update with import details · 1 of 2',
-      'Update with import details · 0 of 3',
-      'Update with import details',
-    ])
+      takenCountText({ taken: 1, differing: 2 }),
+      takenCountText({ taken: 0, differing: 3 }),
+      takenCountText({ taken: 1, differing: 1 }),
+    ]).toEqual([' · 1 of 2', ' · 0 of 3', ''])
   })
 })
 
@@ -820,9 +843,22 @@ describe('the confirm before a choice change removes edits', () => {
       },
       {
         title: 'Remove your edits to 1 record?',
-        line: 'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.',
+        line: 'Your edits were made for the current choices of their records and of the records merged with them, so this change removes them. What you typed will be lost.',
         confirmLabel: 'Change and remove edits',
       },
+    ])
+  })
+})
+
+describe('the confirm before keeping an edit removes others', () => {
+  it('counts the other records whose edits go, singular for one', () => {
+    expect([editRemovesEditsConfirmWording(1), editRemovesEditsConfirmWording(2).title]).toEqual([
+      {
+        title: 'Remove your edits to 1 other record?',
+        line: 'They were made from this record as it was, so keeping this edit removes them. What you typed in them will be lost.',
+        confirmLabel: 'Keep edit and remove the others',
+      },
+      'Remove your edits to 2 other records?',
     ])
   })
 })
@@ -830,9 +866,9 @@ describe('the confirm before a choice change removes edits', () => {
 describe('the existing-record picker’s text', () => {
   it('heads the picker with the type and the record it picks for', () => {
     expect([
-      chooseExistingHeading('Patient'),
-      chooseExistingForLine({ title: 'Tyra Banks', fileTitle: 'lifelabs-2026-09-14.pdf' }),
-    ]).toEqual(['Choose an existing Patient record', 'For Tyra Banks from lifelabs-2026-09-14.pdf'])
+      chooseRecordHeading('Patient'),
+      chooseRecordForLine({ title: 'Tyra Banks', fileTitle: 'lifelabs-2026-09-14.pdf' }),
+    ]).toEqual(['Choose a Patient record', 'For Tyra Banks from lifelabs-2026-09-14.pdf'])
   })
 
   it('says what a search looks at and what a grade is read off, by type', () => {
@@ -854,13 +890,13 @@ describe('the existing-record picker’s text', () => {
   it('says when nothing matches, nothing is stored, the list is cut off, when a record was updated, and when a merge changes no field', () => {
     expect([
       noRecordsMatch(' Tyra '),
-      noExistingRecords('Practitioner'),
+      noOtherRecords('Practitioner'),
       EXISTING_RECORDS_CUT_OFF_LINE,
       updatedOnText('2026-06-02'),
       NO_FIELDS_DIFFER,
     ]).toEqual([
       'No records match “Tyra”.',
-      'There are no existing Practitioner records.',
+      'There are no other Practitioner records.',
       'The server found more records than are listed here.',
       'updated 2026-06-02',
       'No fields differ',
@@ -868,9 +904,9 @@ describe('the existing-record picker’s text', () => {
   })
 
   it('names the links into the picker by whether the record has an existing record', () => {
-    expect([USE_EXISTING_LINK_LABEL, CHOOSE_ANOTHER_EXISTING_LABEL]).toEqual([
-      'Use existing…',
-      'Choose another existing record…',
+    expect([USE_ANOTHER_RECORD_LINK_LABEL, CHOOSE_ANOTHER_RECORD_LABEL]).toEqual([
+      'Use another record…',
+      'Choose another record…',
     ])
   })
 })
@@ -878,17 +914,19 @@ describe('the existing-record picker’s text', () => {
 describe('changedFieldsHeadline', () => {
   it('says how many of the differing fields are taken, the one field when one differs, and that none is', () => {
     expect([
-      changedFieldsHeadline({ taken: 1, differing: 2 }),
-      changedFieldsHeadline({ taken: 2, differing: 2 }),
-      changedFieldsHeadline({ taken: 1, differing: 1 }),
-      changedFieldsHeadline({ taken: 0, differing: 1 }),
-      changedFieldsHeadline({ taken: 0, differing: 2 }),
+      changedFieldsHeadline({ taken: 1, differing: 2, isIntoImported: false, fileTitle: 'b.har' }),
+      changedFieldsHeadline({ taken: 2, differing: 2, isIntoImported: false, fileTitle: 'b.har' }),
+      changedFieldsHeadline({ taken: 1, differing: 1, isIntoImported: false, fileTitle: 'b.har' }),
+      changedFieldsHeadline({ taken: 0, differing: 1, isIntoImported: false, fileTitle: 'b.har' }),
+      changedFieldsHeadline({ taken: 0, differing: 2, isIntoImported: false, fileTitle: 'b.har' }),
+      changedFieldsHeadline({ taken: 1, differing: 2, isIntoImported: true, fileTitle: 'b.har' }),
     ]).toEqual([
       'Takes 1 of 2 fields from the import.',
       'Takes 2 of 2 fields from the import.',
       'Takes 1 field from the import.',
       'No fields taken from the import.',
       'No fields taken from the import.',
+      'Takes 1 of 2 fields from b.har.',
     ])
   })
 })
@@ -937,6 +975,7 @@ describe('a record’s sheet on the references it makes', () => {
     }).toEqual({
       Create: 'New',
       Update: 'Updated',
+      MergedIntoNewRecord: 'Merged',
       LinkToExisting: 'Linked',
       DontAdd: 'Not added',
       Unneeded: 'Not needed',

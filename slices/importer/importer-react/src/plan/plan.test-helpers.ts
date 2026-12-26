@@ -27,7 +27,11 @@ import {
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import { incomingRecordOfFileSetRecords, planOf } from '@wildflowerhealthio/importer-core/testing'
+import {
+  mergeTakingNoField,
+  incomingRecordOfFileSetRecords,
+  planOf,
+} from '@wildflowerhealthio/importer-core/testing'
 import {
   type FileSetNote,
   type PickedFile,
@@ -333,7 +337,7 @@ const storedObservationOf = (index: number): PlanEntry.Type => {
       serverRecordUnderDerivedId: Option.none(),
     }),
     Suggestion.make(
-      Option.some(RecordChoice.mergeTakingNoField(stored)),
+      Option.some(mergeTakingNoField(stored)),
       Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
     )
   )

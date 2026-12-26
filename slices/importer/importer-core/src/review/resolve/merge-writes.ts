@@ -1,7 +1,7 @@
 /**
- * Existing writes: what is written for the existing records an import
- * contributes to, each with its contributions applied and its links landed
- * by the plan's reference table.
+ * Merge writes: what is written for the records an import's records merge
+ * into, each with its contributions applied and its links landed by the
+ * plan's reference table.
  *
  * @packageDocumentation
  */
@@ -15,22 +15,22 @@ import { TextKeyedMap } from '@wildflowerhealthio/kitchen-sink'
 import { Option, pipe } from 'effect'
 
 import { MergeSequence } from '../../domain/index.ts'
-import { type MergeSequencesByExistingRecord } from '../../merging/index.ts'
+import { type MergeSequencesByRecordMergedInto } from '../../merging/index.ts'
 import * as ReferenceTable from './reference-table.ts'
 
-/** What is written for one existing record, beside the references it holds. */
+/** What is written for one record merged into, beside the references it holds. */
 interface Write {
   readonly written: FhirResourceWithId
   readonly references: readonly ResourceReferences.ReferenceAt[]
 }
 
 /**
- * What is written for each existing record that is written. An existing
- * record nothing is written for is absent.
+ * What is written for each record merged into that is written. One nothing
+ * is written for is absent.
  *
  * @remarks
- * A `TextKeyedMap` keyed by the existing record as
- * `MergeSequencesByExistingRecord.Type` is, from which it is made
+ * A `TextKeyedMap` keyed by the record merged into as
+ * `MergeSequencesByRecordMergedInto.Type` is, from which it is made
  * ({@link fromMergeSequences}).
  */
 type Type = TextKeyedMap.Type<FhirResourceWithId, Write>
@@ -72,58 +72,55 @@ const withLinksLanded = (
   )
 
 /**
- * What is written for the existing record `mergeSequence` goes to, beside
- * the references it holds. When its contributions change that record, it is
- * the record rebuilt with them applied (`MergeSequence.rebuiltIfChanged`).
- * Otherwise it is the existing record itself, when one of its references
+ * What is written for the record `mergeSequence` goes to, beside the
+ * references it holds. When its contributions change that record, it is the
+ * record rebuilt with them applied (`MergeSequence.rebuiltIfChanged`).
+ * Otherwise it is the record itself, when one of its references
  * gains its link ({@link gainsLink}). Either way its links are landed by
  * `table` ({@link withLinksLanded}). `None` when the contributions do not
  * change it and no reference gains its link.
  *
  * @param table - Where each reference lands
- * @param mergeSequence - The contributions to one existing record, in
- *   merge order
+ * @param mergeSequence - The contributions to one record, in merge order
  *
  * @remarks
  * Links are always added, as identifiers are. Whatever fields its
- * contributions take, an existing record is linked to the records and
+ * contributions take, the record is linked to the records and
  * server records its unlinked references land on. A display alone writes
  * nothing.
  */
-const writeOfOneExisting = (
+const writeOfRecordMergedInto = (
   table: ReferenceTable.Type,
   mergeSequence: MergeSequence.Type
 ): Option.Option<Write> =>
   pipe(
     MergeSequence.rebuiltIfChanged(mergeSequence),
     Option.orElse(() =>
-      Option.liftPredicate(MergeSequence.existingOf(mergeSequence), (existing) =>
-        gainsLink(table, existing)
-      )
+      Option.liftPredicate(MergeSequence.intoOf(mergeSequence), (into) => gainsLink(table, into))
     ),
     Option.map((toWrite) => withLinksLanded(table, toWrite)),
     Option.map((written) => ({ written, references: ResourceReferences.collect(written) }))
   )
 
 /**
- * The writes of `mergeSequencesByExistingRecord`: under each existing
- * record, what `writeOf` gives of its merge sequence. An existing record
- * `writeOf` gives `None` for is absent.
+ * The writes of `mergeSequencesByRecordMergedInto`: under each record
+ * merged into, what `writeOf` gives of its merge sequence. One `writeOf`
+ * gives `None` for is absent.
  */
 const fromMergeSequences = (
-  mergeSequencesByExistingRecord: MergeSequencesByExistingRecord.Type,
+  mergeSequencesByRecordMergedInto: MergeSequencesByRecordMergedInto.Type,
   writeOf: (mergeSequence: MergeSequence.Type) => Option.Option<Write>
-): Type => TextKeyedMap.filterMap(mergeSequencesByExistingRecord, writeOf)
+): Type => TextKeyedMap.filterMap(mergeSequencesByRecordMergedInto, writeOf)
 
-/** What is written for each existing record `writes` hold a write for. */
+/** What is written for each record `writes` hold a write for. */
 const toValues = (writes: Type): readonly Write[] => TextKeyedMap.toValues(writes)
 
-/** The resource `writes` holds as written for `existing`; `None` when nothing is written for it. */
+/** The resource `writes` holds as written for `into`; `None` when nothing is written for it. */
 const writtenResourceFor = (
   writes: Type,
-  existing: FhirResourceWithId
+  into: FhirResourceWithId
 ): Option.Option<FhirResourceWithId> =>
-  Option.map(TextKeyedMap.get(writes, existing), ({ written }) => written)
+  Option.map(TextKeyedMap.get(writes, into), ({ written }) => written)
 
-export { fromMergeSequences, toValues, writeOfOneExisting, writtenResourceFor }
+export { fromMergeSequences, toValues, writeOfRecordMergedInto, writtenResourceFor }
 export type { Type, Write }

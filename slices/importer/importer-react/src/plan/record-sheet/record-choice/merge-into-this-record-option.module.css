@@ -1,0 +1,20 @@
+/* The record the option merges into, and its Change link. */
+.merge-into-this-record-option__existing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.merge-into-this-record-option__existing-label {
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-3);
+  overflow-wrap: anywhere;
+}
+
+/* Which record went into it, that this one was to merge into. */
+.merge-into-this-record-option__note {
+  margin: 0;
+  color: var(--color-neutral-4);
+  font-size: var(--font-size-2);
+}

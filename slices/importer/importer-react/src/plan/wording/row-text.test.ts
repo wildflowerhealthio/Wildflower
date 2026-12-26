@@ -40,6 +40,7 @@ const resolvedOf = (
   PlanResolution.makeResolvedRecord(
     PlanResolution.makeLandedRecord(
       entry,
+      Option.none(),
       HashMap.fromIterable(
         Object.entries(namedEntries).map(([path, named]) => [path, RecordKeyed.keyOf(named)])
       ),

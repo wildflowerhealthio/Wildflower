@@ -6,6 +6,10 @@ import {
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import { possibleMergesOfRecord } from '@wildflowerhealthio/importer-core/review'
+import {
+  mergeTakingEveryField,
+  mergeTakingNoField,
+} from '@wildflowerhealthio/importer-core/testing'
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -69,15 +73,20 @@ describe('MergeDifferences.sameIdentityFieldsOf', () => {
 
 describe('MergeDifferences.fieldsTakenInto', () => {
   it('is the fields a merge into the server record takes, and nothing for any other choice', () => {
-    const fillingGaps = RecordChoice.mergeTakingEveryField(withPhone, [
-      Difference.FillsGap({ field: 'gender' }),
-    ])
+    const plan = planOf(needingDecision(tyra, [probableMatch(withPhone), probableMatch(bare)]))
+    const [intoWithPhone, intoBare] = possibleMergesOfRecord(
+      reviewedPlanOf(plan).possibleMerges,
+      tyra.key
+    )
+    if (intoWithPhone === undefined || intoBare === undefined)
+      throw new Error('Tyra has two possible merges')
+    const fillingGaps = mergeTakingEveryField(withPhone, [Difference.FillsGap({ field: 'gender' })])
 
     expect([
-      MergeDifferences.fieldsTakenInto(Option.some(fillingGaps), withPhone),
-      MergeDifferences.fieldsTakenInto(Option.some(fillingGaps), bare),
-      MergeDifferences.fieldsTakenInto(Option.some(RecordChoice.DontAdd()), withPhone),
-      MergeDifferences.fieldsTakenInto(Option.none(), withPhone),
+      MergeDifferences.fieldsTakenInto(Option.some(fillingGaps), intoWithPhone),
+      MergeDifferences.fieldsTakenInto(Option.some(fillingGaps), intoBare),
+      MergeDifferences.fieldsTakenInto(Option.some(RecordChoice.DontAdd()), intoWithPhone),
+      MergeDifferences.fieldsTakenInto(Option.none(), intoWithPhone),
     ]).toEqual([Option.some(HashSet.make('gender')), Option.none(), Option.none(), Option.none()])
   })
 })
@@ -90,13 +99,13 @@ describe('MergeDifferences.possibleMergeChosenBy', () => {
       Option.getOrNull(
         Option.map(
           MergeDifferences.possibleMergeChosenBy(possibleMerges, choice),
-          ({ existing }) => existing.id
+          ({ into: existing }) => existing.id
         )
       )
 
     expect([
-      existingChosenBy(Option.some(RecordChoice.mergeTakingNoField(withPhone))),
-      existingChosenBy(Option.some(RecordChoice.mergeTakingNoField(bare))),
+      existingChosenBy(Option.some(mergeTakingNoField(withPhone))),
+      existingChosenBy(Option.some(mergeTakingNoField(bare))),
       existingChosenBy(Option.some(RecordChoice.SaveAsNewRecord())),
       existingChosenBy(Option.none()),
     ]).toEqual(['s-1', null, null, null])
@@ -122,7 +131,7 @@ describe('MergeDifferences.chosenMergeWithDifferencesOf', () => {
         Option.map(
           MergeDifferences.chosenMergeWithDifferencesOf(possibleMerges, choice),
           ({ possibleMerge, fieldsTaken, differences }) => ({
-            existing: possibleMerge.existing.id,
+            existing: possibleMerge.into.id,
             fieldsTaken: [...fieldsTaken],
             differences: differences.map(({ field }) => field),
           })
@@ -138,8 +147,8 @@ describe('MergeDifferences.chosenMergeWithDifferencesOf', () => {
           })
         )
       ),
-      chosenBy(Option.some(RecordChoice.mergeTakingNoField(alike))),
-      chosenBy(Option.some(RecordChoice.mergeTakingNoField(bare))),
+      chosenBy(Option.some(mergeTakingNoField(alike))),
+      chosenBy(Option.some(mergeTakingNoField(bare))),
       chosenBy(Option.some(RecordChoice.SaveAsNewRecord())),
       chosenBy(Option.none()),
     ]).toEqual([

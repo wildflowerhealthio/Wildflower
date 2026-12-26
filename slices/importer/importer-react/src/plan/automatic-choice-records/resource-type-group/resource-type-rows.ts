@@ -12,7 +12,7 @@ import {
   RecordKeyed,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { PlanTotals } from '@wildflowerhealthio/importer-core/review'
+import { type PlanResolution, PlanTotals } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Order } from 'effect'
 
 import * as ReasonTag from '../../wording/reason-tag.ts'
@@ -61,13 +61,19 @@ const isChangedOrEdited = (row: Row): boolean =>
 const isFolded = (row: Row): boolean =>
   ReasonTag.isSameAsExisting(AutomaticChoiceRecordRows.reasonOf(row)) && !isChangedOrEdited(row)
 
-/** Where a label sorts among the listed rows: Update, Create, then not added or needed, then linked. */
-const LABEL_RANK: { readonly [Label in AutomaticChoiceRecordRows.RowLabel]: number } = {
+/**
+ * Where a label sorts among the listed rows: Update, Create, then not added
+ * or needed, then linked, merged or open. Merged and open rank alike, so a
+ * record whose merge is no longer in force keeps its place.
+ */
+const LABEL_RANK: { readonly [Label in PlanResolution.Label]: number } = {
   Update: 1,
   Create: 2,
   DontAdd: 3,
   Unneeded: 3,
   LinkToExisting: 4,
+  MergedIntoNewRecord: 4,
+  Open: 4,
 }
 
 /**
@@ -110,11 +116,22 @@ interface Page {
   readonly moreCount: number
 }
 
-/** The first `shownCount` of `rows`, and how many more the next page adds (`paging`'s page size at most). */
-const pageOf = (paging: Paging, rows: readonly Row[], shownCount: number): Page => ({
-  shownRows: rows.slice(0, shownCount),
-  moreCount: Math.min(paging.pageSize, Math.max(0, rows.length - shownCount)),
-})
+/**
+ * The first `shownCount` of `rows`, with every `Open` one after them, and
+ * how many more the next page adds (`paging`'s page size at most).
+ *
+ * @remarks
+ * An `Open` row keeps Import waiting, so no page hides it: the write bar goes
+ * to it (`goToRecord`). It is never folded either, since the reviewer chose
+ * for it ({@link isFolded}).
+ */
+const pageOf = (paging: Paging, rows: readonly Row[], shownCount: number): Page => {
+  const shownRows = rows.filter((row, index) => index < shownCount || row.label === 'Open')
+  return {
+    shownRows,
+    moreCount: Math.min(paging.pageSize, rows.length - shownRows.length),
+  }
+}
 
 export {
   entriesOf,

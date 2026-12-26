@@ -2,6 +2,7 @@ import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  mergeTakingNoField,
   drBrown,
   entryOf,
   prescription,
@@ -69,40 +70,18 @@ describe('PlanEntry.withChoice, withChoiceCleared and withEdit', () => {
     // Arrange
     const chosen = PlanEntry.withChoice(
       entryUnder(samplePlan(), RecordKeyed.keyOf(tyraA)),
-      RecordChoice.mergeTakingNoField(storedTyra)
+      mergeTakingNoField(storedTyra)
     )
 
     // Act
     const chosenAgain = [
-      PlanEntry.withChoice(chosen, RecordChoice.mergeTakingNoField(storedTyra)),
-      PlanEntry.withChoice(chosen, RecordChoice.mergeTakingNoField({ ...storedTyra })),
+      PlanEntry.withChoice(chosen, mergeTakingNoField(storedTyra)),
+      PlanEntry.withChoice(chosen, mergeTakingNoField({ ...storedTyra })),
       PlanEntry.withChoice(chosen, RecordChoice.DontAdd()),
     ]
 
     // Assert
     expect(chosenAgain.map((entry) => entry === chosen)).toEqual([true, false, false])
-  })
-})
-
-describe('PlanEntry.idIfAdded', () => {
-  it('should give the existing record’s id for a merge, the id if saved as new for a record saved as new, and none for one not added', () => {
-    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges, and Tyra again, not added
-    const { entries } = samplePlan()
-    const [tyra, prescriptionEntry] = entries
-    if (tyra === undefined || prescriptionEntry === undefined)
-      throw new Error('The sample plan has three records')
-    const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
-
-    // Act
-    const ids = [...entries, notAdded].map(PlanEntry.idIfAdded)
-
-    // Assert
-    expect(ids).toEqual([
-      Option.some('p-1'),
-      Option.some(prescriptionEntry.idIfSavedAsNew),
-      Option.some('pr-1'),
-      Option.none(),
-    ])
   })
 })
 
@@ -117,7 +96,7 @@ describe('PlanEntry.keepsEdit', () => {
       [Option.none(), 'no merge'],
       [Option.some(RecordChoice.SaveAsNewRecord()), 'no merge'],
       [Option.some(RecordChoice.DontAdd()), 'no merge'],
-      [Option.some(RecordChoice.mergeTakingNoField(storedBrown)), 'Dr. Brown merged'],
+      [Option.some(mergeTakingNoField(storedBrown)), 'Dr. Brown merged'],
       [
         Option.some(
           RecordChoice.MergeIntoExistingRecord({
@@ -127,7 +106,7 @@ describe('PlanEntry.keepsEdit', () => {
         ),
         'Dr. Brown merged',
       ],
-      [Option.some(RecordChoice.mergeTakingNoField(storedTyra)), 'Tyra merged'],
+      [Option.some(mergeTakingNoField(storedTyra)), 'Tyra merged'],
     ]
     const entries = choices.map(([chosen]) =>
       Option.match(chosen, {
@@ -183,9 +162,9 @@ describe('PlanEntry, an edit when the choice changes', () => {
 
     // Act
     const changes = [
-      PlanEntry.withChoice(editedPrescription, RecordChoice.mergeTakingNoField(storedBrown)),
+      PlanEntry.withChoice(editedPrescription, mergeTakingNoField(storedBrown)),
       PlanEntry.withChoice(editedBrown, RecordChoice.DontAdd()),
-      PlanEntry.withChoice(editedBrown, RecordChoice.mergeTakingNoField(storedTyra)),
+      PlanEntry.withChoice(editedBrown, mergeTakingNoField(storedTyra)),
     ]
 
     // Assert
@@ -195,10 +174,7 @@ describe('PlanEntry, an edit when the choice changes', () => {
   it('should keep the edit of a merge when the choice merges into the same existing record, whatever fields it takes', () => {
     // Arrange — Dr. Brown merged into his stored record, taking no field, then edited
     const chosenThenEdited = PlanEntry.withEdit(
-      PlanEntry.withChoice(
-        entryUnder(samplePlan(), drBrownKey),
-        RecordChoice.mergeTakingNoField(storedBrown)
-      ),
+      PlanEntry.withChoice(entryUnder(samplePlan(), drBrownKey), mergeTakingNoField(storedBrown)),
       Option.some(drBrown.resource)
     )
 
@@ -241,8 +217,8 @@ describe('PlanEntry.reviewedResourceIfChosen', () => {
 
     // Act
     const brought = [
-      PlanEntry.reviewedResourceIfChosen(edited, RecordChoice.mergeTakingNoField(storedBrown)),
-      PlanEntry.reviewedResourceIfChosen(edited, RecordChoice.mergeTakingNoField(storedTyra)),
+      PlanEntry.reviewedResourceIfChosen(edited, mergeTakingNoField(storedBrown)),
+      PlanEntry.reviewedResourceIfChosen(edited, mergeTakingNoField(storedTyra)),
       PlanEntry.reviewedResourceIfChosen(edited, RecordChoice.SaveAsNewRecord()),
     ]
 

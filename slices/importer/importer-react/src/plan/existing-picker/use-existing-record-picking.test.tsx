@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
+  ExistingRecord,
   type PlanEntry,
   RecordChoice,
   RecordKeyed,
@@ -96,6 +97,7 @@ const renderPage = (initial: Review): ((step: (review: Review) => Review) => voi
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.RecordEditSet({ key, edit }))
           )
+          return Promise.resolve('Changed' as const)
         },
       })
     )
@@ -154,7 +156,7 @@ describe('the existing-record picker a list holds', () => {
       )
     )
     await userEvent.click(
-      within(rowOf('Ann Ames')).getByRole('button', { name: 'Choose another existing record…' })
+      within(rowOf('Ann Ames')).getByRole('button', { name: 'Choose another record…' })
     )
     const dialog = screen.getByRole('dialog')
     const [firstRecord] = within(dialog).getAllByRole('radio')
@@ -189,7 +191,7 @@ describe('the existing-record picker a list holds', () => {
       )
     )
     await userEvent.click(
-      within(rowOf('Ann Ames')).getByRole('button', { name: 'Choose another existing record…' })
+      within(rowOf('Ann Ames')).getByRole('button', { name: 'Choose another record…' })
     )
     const dialog = screen.getByRole('dialog')
     const [firstRecord] = within(dialog).getAllByRole('radio')
@@ -210,7 +212,7 @@ describe('the existing-record picker a list holds', () => {
   it('puts focus back on the link that opened it when it closes with the row still shown', async () => {
     // Arrange — the picker open for Dr Bell
     renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
-    const link = within(rowOf('Bo Bell')).getByRole('button', { name: 'Use existing…' })
+    const link = within(rowOf('Bo Bell')).getByRole('button', { name: 'Use another record…' })
     await userEvent.click(link)
 
     // Act
@@ -228,7 +230,7 @@ describe('the existing-record picker a list holds', () => {
     const stepPage = renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
     const [cardLink] = within(
       screen.getByRole('region', { name: 'Needs a decision' })
-    ).getAllByRole('button', { name: 'Choose another existing record…' })
+    ).getAllByRole('button', { name: 'Choose another record…' })
     if (cardLink === undefined) throw new Error('A Patient needs a decision')
     await userEvent.click(cardLink)
     const openBefore = screen.queryAllByRole('dialog').length
@@ -263,7 +265,9 @@ describe('the existing-record picker a list holds', () => {
     const stepPage = renderPage(
       ReviewMachine.startReviewing(generatedBatchOf(6, '', WEIGHTS)).review
     )
-    await userEvent.click(within(rowOf('U0 Other')).getByRole('button', { name: /existing/u }))
+    await userEvent.click(
+      within(rowOf('U0 Other')).getByRole('button', { name: /another record…/u })
+    )
     const openBefore = screen.queryAllByRole('dialog').length
 
     // Act — a read again brings the observations, so the Patient needs a decision and leaves its group
@@ -280,7 +284,9 @@ describe('the existing-record picker a list holds', () => {
   it('does not open again for a record a read again dropped while it was open, once a later one brings it back', async () => {
     // Arrange — the picker open for Dr Bell
     const stepPage = renderPage(ReviewMachine.startReviewing(generatedBatchOf(6)).review)
-    await userEvent.click(within(rowOf('Bo Bell')).getByRole('button', { name: 'Use existing…' }))
+    await userEvent.click(
+      within(rowOf('Bo Bell')).getByRole('button', { name: 'Use another record…' })
+    )
     const openBefore = screen.queryAllByRole('dialog').length
 
     // Act — a read again drops him, and the next brings him back
@@ -325,7 +331,7 @@ describe('the existing-record picker a list holds', () => {
       )
     )
     await userEvent.click(
-      within(rowOf('Cole Cole')).getByRole('button', { name: 'Choose another existing record…' })
+      within(rowOf('Cole Cole')).getByRole('button', { name: 'Choose another record…' })
     )
     const dialog = screen.getByRole('dialog')
     const [storedCole] = within(dialog).getAllByRole('radio')
@@ -364,7 +370,8 @@ describe('useExistingRecordPicking, the picker it gives', () => {
     const patient = entryOfType('Patient')
     const observation = entryOfType('Observation')
     const pickExistingRecord = vi.fn()
-    const actions = importActionsOf({ pickExistingRecord })
+    const pickIncomingRecord = vi.fn()
+    const actions = importActionsOf({ pickExistingRecord, pickIncomingRecord })
     const { result } = renderHook(
       () => useExistingRecordPicking(createRef(), readAt, review, plan, [patient, observation]),
       {
@@ -384,19 +391,31 @@ describe('useExistingRecordPicking, the picker it gives', () => {
       result.current.openExistingRecordPicker(RecordKeyed.keyOf(patient))
     })
     const forPatient = Option.getOrThrow(result.current.existingRecordPicker)
-    void forPatient.onPick({ ...IncomingResource.resourceOf(patient.record), id: 's-1' })
+    const existing = { ...IncomingResource.resourceOf(patient.record), id: 's-1' }
+    void forPatient.onPick({
+      into: existing,
+      knownBy: ExistingRecord.ChosenByReviewer(),
+      insteadOf: Option.none(),
+    })
+    void forPatient.onPick({
+      into: existing,
+      knownBy: { _tag: 'SavedAsNewByThisImport', savedAsNew: observation, alsoMergedInto: [] },
+      insteadOf: Option.none(),
+    })
 
     // Assert
     expect({
       whenClosed: Option.isSome(whenClosed),
       forObservation: Option.isSome(forObservation),
       forPatient: { entry: forPatient.entry, resourceType: forPatient.resourceType },
-      picked: pickExistingRecord.mock.calls.map(([key]) => key),
+      pickedExisting: pickExistingRecord.mock.calls,
+      pickedIncoming: pickIncomingRecord.mock.calls,
     }).toEqual({
       whenClosed: false,
       forObservation: false,
       forPatient: { entry: patient, resourceType: 'Patient' },
-      picked: [RecordKeyed.keyOf(patient)],
+      pickedExisting: [[RecordKeyed.keyOf(patient), existing]],
+      pickedIncoming: [[RecordKeyed.keyOf(patient), RecordKeyed.keyOf(observation)]],
     })
   })
 })

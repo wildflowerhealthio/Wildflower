@@ -14,8 +14,6 @@ import {
 import { Array as Arr, HashMap, HashSet, Match, Option, pipe } from 'effect'
 
 import {
-  type ContributionsMemo,
-  type DifferencesMemo,
   ExistingRecord,
   ImportPlan,
   IncomingResource,
@@ -26,8 +24,11 @@ import {
   RecordReviewed,
   RecordWithCandidates,
 } from '../domain/index.ts'
-import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
-import { possibleMergeOf } from './possible-merges.ts'
+import {
+  type MergeSequencesByRecordMergedInto,
+  decideEntriesInMergeOrder,
+} from '../merging/index.ts'
+import { existingToMergeInto, possibleMergeOf } from './possible-merges.ts'
 
 /**
  * The reviewer's choices kept on a plan read again. `plan` is that plan
@@ -86,8 +87,8 @@ const existingRecordAsReadAgain = (
 /**
  * `reviewerChoice`, made on `earlierEntry`, as it is kept on
  * `entryReadAgain`, the entry of the plan read again for the same record.
- * `mergeSequencesBeforeEntry` is what has accumulated into existing when
- * the record's turn comes.
+ * `readAgain` is that plan as suggested, and `mergeSequencesBeforeEntry` is
+ * what has accumulated into records when the record's turn comes.
  *
  * - A merge is kept, adjusted. It goes into its server record as the plan
  *   read again found it ({@link existingRecordAsReadAgain}). Of its fields taken, it
@@ -98,12 +99,18 @@ const existingRecordAsReadAgain = (
  *   would be a second copy of that server record, so the reviewer decides
  *   again and it is `None`. It is `None` too for a record only its edit,
  *   which is not kept, names a patient of ({@link onlyEditNamesPatient}).
+ * - A merge into an incoming record is kept as it is, unless the record
+ *   read again has an identity match on the server, which is where it goes,
+ *   or the plan read again holds no record under its key. It is kept though
+ *   the other record is no longer saved as new: the merge is not in force
+ *   then (`ImportPlan.entryMergedIntoOf`), and the reviewer decides again.
+ *   Its fields taken are kept too: the new record is written either way, so
+ *   one that is now the same in both changes nothing.
  * - Don't add is kept as it is.
  */
 const keptChoiceOf = (
-  differencesMemo: DifferencesMemo.Type,
-  contributionsMemo: ContributionsMemo.Type,
-  mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
+  readAgain: ImportPlan.Type,
+  mergeSequencesBeforeEntry: MergeSequencesByRecordMergedInto.Type,
   earlierEntry: PlanEntry.Type,
   entryReadAgain: PlanEntry.Type,
   reviewerChoice: RecordChoice.Type
@@ -112,11 +119,11 @@ const keptChoiceOf = (
     Match.tag('MergeIntoExistingRecord', ({ existing, fieldsTaken }) => {
       const existingAsReadAgain = existingRecordAsReadAgain(entryReadAgain, existing)
       const { differences } = possibleMergeOf(
-        differencesMemo,
-        contributionsMemo,
+        readAgain.differencesMemo,
+        readAgain.contributionsMemo,
         mergeSequencesBeforeEntry,
         entryReadAgain,
-        existingAsReadAgain
+        existingToMergeInto(existingAsReadAgain)
       )
       const fieldsStillDiffering = HashSet.fromIterable(differences.map(({ field }) => field))
       return Option.some(
@@ -125,6 +132,12 @@ const keptChoiceOf = (
           fieldsTaken: HashSet.intersection(fieldsTaken, fieldsStillDiffering),
         })
       )
+    }),
+    Match.tag('MergeIntoIncomingRecord', ({ into }) => {
+      const hasIdentityMatch = RecordWithCandidates.identityMatchesOf(entryReadAgain).length > 0
+      return hasIdentityMatch || !ImportPlan.has(readAgain, into)
+        ? Option.none()
+        : Option.some(reviewerChoice)
     }),
     Match.tag('SaveAsNewRecord', () => {
       const mayAlreadyBeOnServer = hasNewIdentityMatch(earlierEntry, entryReadAgain)
@@ -193,7 +206,10 @@ const onlyEditNamesPatient = ({
  * another record: a health card province changing a Patient's identifier,
  * for example.
  *
- * Don't add is kept as it is, and so is Save as new, but for two records.
+ * A merge into an incoming record is kept, unless its own record is read
+ * again with an identity match, or the other record is no longer in the
+ * plan. Don't add is kept as it is, and so is Save as new, but for two
+ * records.
  * One is read again with an identity match it lacked: a write that got no
  * answer may have landed it, so saving it as new could write a second copy.
  * The other names a patient only in the reviewer's edit, which is not kept:
@@ -206,7 +222,7 @@ const onlyEditNamesPatient = ({
  * server record in the plan returned. So a field that is the same in both
  * never turns a link into an update.
  *
- * A record's differences depend on what has accumulated into existing when
+ * A record's differences depend on what has accumulated into records when
  * its turn comes (`possibleMergeOf`). So the choices are kept in merge order
  * (`decideEntriesInMergeOrder`). When an entry's choice is kept, every entry
  * before it in merge order holds its final choice, and the entries after it
@@ -227,20 +243,13 @@ const keepChoices = ({
   const reviewerChoices = reviewerChoicesOf(from)
   /** `entryReadAgain` with the reviewer's choice for its record, when they made one and it is kept. */
   const keepNext = (
-    mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
+    mergeSequencesBeforeEntry: MergeSequencesByRecordMergedInto.Type,
     entryReadAgain: PlanEntry.Type
   ): PlanEntry.Type =>
     pipe(
       HashMap.get(reviewerChoices, RecordKeyed.keyOf(entryReadAgain)),
       Option.flatMap(({ earlierEntry, reviewerChoice }) =>
-        keptChoiceOf(
-          onto.differencesMemo,
-          onto.contributionsMemo,
-          mergeSequencesBeforeEntry,
-          earlierEntry,
-          entryReadAgain,
-          reviewerChoice
-        )
+        keptChoiceOf(onto, mergeSequencesBeforeEntry, earlierEntry, entryReadAgain, reviewerChoice)
       ),
       Option.map((keptChoice) => PlanEntry.withChoice(entryReadAgain, keptChoice)),
       Option.getOrElse(() => entryReadAgain)

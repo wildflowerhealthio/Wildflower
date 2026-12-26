@@ -45,7 +45,10 @@ const actionsOf = (show: (state: ReviewMachine.State) => void): ImportActions =>
     pickFiles: notInHarness('pickFiles'),
     ...choiceActionsOf(changeChoices),
     changeChoices,
-    setRecordEdit: (key, edit) => step(ReviewMachine.Event.RecordEditSet({ key, edit })),
+    setRecordEdit: (key, edit) => {
+      step(ReviewMachine.Event.RecordEditSet({ key, edit }))
+      return Promise.resolve('Changed')
+    },
     changeSettings: notInHarness('changeSettings'),
     askToReadAgain: notInHarness('askToReadAgain'),
     askToWrite: notInHarness('askToWrite'),

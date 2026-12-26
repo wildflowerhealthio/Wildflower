@@ -11,6 +11,10 @@ import {
   type PossibleMerge,
   possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core/review'
+import {
+  mergeTakingEveryField,
+  mergeTakingNoField,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -56,7 +60,7 @@ const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntr
       serverRecordUnderDerivedId: Option.none(),
     }),
     Suggestion.make(
-      Option.some(RecordChoice.mergeTakingNoField(same)),
+      Option.some(mergeTakingNoField(same)),
       Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
     )
   )
@@ -78,7 +82,7 @@ describe('RowChoices.selectedIndexOf', () => {
   it('finds the choice of every effective choice, and none for a merge into no possible merge', () => {
     const effectiveChoices: readonly Option.Option<RecordChoice.Type>[] = [
       Option.none(),
-      Option.some(RecordChoice.mergeTakingEveryField(withPhone, [])),
+      Option.some(mergeTakingEveryField(withPhone, [])),
       Option.some(RecordChoice.SaveAsNewRecord()),
       Option.some(RecordChoice.DontAdd()),
     ]
@@ -94,7 +98,7 @@ describe('RowChoices.selectedIndexOf', () => {
       Option.some(mergeCount),
       Option.some(mergeCount + 1),
     ])
-    const toElsewhere = tyraEntryWithChosen(Option.some(RecordChoice.mergeTakingNoField(elsewhere)))
+    const toElsewhere = tyraEntryWithChosen(Option.some(mergeTakingNoField(elsewhere)))
     const choicesWithoutElsewhere = RowChoices.choicesOf(rowOf(toElsewhere)).filter(
       ({ choice }) =>
         !(
@@ -135,10 +139,7 @@ describe('RowChoices.choicesOf', () => {
     ])
     // Merged into `withPhone` taking no field: its choice says so though a field would fill a gap
     expect(
-      choicesReadOf(
-        tyraEntryWithChosen(Option.some(RecordChoice.mergeTakingNoField(withPhone))),
-        withPhone
-      )
+      choicesReadOf(tyraEntryWithChosen(Option.some(mergeTakingNoField(withPhone))), withPhone)
         .slice(0, 1)
         .map(({ label, tone }) => [label, tone])
     ).toEqual([['Use Tyra Banks', 'neutral']])
@@ -147,9 +148,7 @@ describe('RowChoices.choicesOf', () => {
       choicesReadOf(
         tyraEntryWithChosen(
           Option.some(
-            RecordChoice.mergeTakingEveryField(withPhone, [
-              Difference.Overwrites({ field: 'telecom' }),
-            ])
+            mergeTakingEveryField(withPhone, [Difference.Overwrites({ field: 'telecom' })])
           )
         ),
         withPhone

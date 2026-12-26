@@ -11,11 +11,19 @@ export * as ImportWrite from './resolve/import-write.ts'
 export * as ReferenceTarget from './resolve/reference-target.ts'
 export { resolvePlan } from './resolve/resolve-plan.ts'
 export {
+  existingToMergeInto,
+  isMergeInto,
+  mergeFillingGaps,
+  mergeTaking,
+  mergeTakingEveryField,
+  mergeTakingNoField,
+  newRecordsToMergeInto,
   possibleMergeIntoPicked,
+  possibleMergeIntoPickedIncoming,
   possibleMergesOfRecord,
   resourceEditStartsFrom,
 } from './possible-merges.ts'
-export type { PossibleMerge } from './possible-merges.ts'
+export type { PossibleMerge, RecordToMergeInto } from './possible-merges.ts'
 export { recordReviewOf, type RecordReview } from './record-review.ts'
 export type { Review } from './review.ts'
 export * as ReviewMachine from './review-machine.ts'

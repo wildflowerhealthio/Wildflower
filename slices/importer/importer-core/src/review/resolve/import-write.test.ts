@@ -41,7 +41,12 @@ const resolutionOf = (
   OnePerRecord.fromValues(
     entries.map((entry, index) =>
       PlanResolution.makeResolvedRecord(
-        PlanResolution.makeLandedRecord(entry, HashMap.empty(), IncomingResource.resourceOf(entry)),
+        PlanResolution.makeLandedRecord(
+          entry,
+          Option.none(),
+          HashMap.empty(),
+          IncomingResource.resourceOf(entry)
+        ),
         Option.fromNullable(writes[index])
       )
     )

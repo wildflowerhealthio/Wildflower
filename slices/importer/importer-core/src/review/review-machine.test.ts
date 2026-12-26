@@ -12,6 +12,8 @@ import {
   OnePerRecord,
 } from '../domain/index.ts'
 import {
+  mergeTakingEveryField,
+  mergeTakingNoField,
   countingMinter,
   detached,
   earlierIntoSharedTyra,
@@ -235,7 +237,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
     const before = ReviewMachine.startReviewing(
       plannedBatchOf(ImportPlan.setEdit(samplePlan(), key, Option.some(edit)))
     )
-    const takingEveryField = RecordChoice.mergeTakingEveryField(storedTyra, [
+    const takingEveryField = mergeTakingEveryField(storedTyra, [
       Difference.Overwrites({ field: 'gender' }),
     ])
 
@@ -381,9 +383,9 @@ describe('ReviewMachine.editsRemovedBy', () => {
     const events = [
       Event.ChoiceMade({
         keys: [tyra],
-        choice: RecordChoice.mergeTakingNoField(storedTyraUnder('p-9')),
+        choice: mergeTakingNoField(storedTyraUnder('p-9')),
       }),
-      Event.ChoiceMade({ keys: [tyra], choice: RecordChoice.mergeTakingNoField(storedTyra) }),
+      Event.ChoiceMade({ keys: [tyra], choice: mergeTakingNoField(storedTyra) }),
       Event.ChoiceMade({ keys: [keyOf(prescription)], choice: RecordChoice.DontAdd() }),
       Event.ChoiceMade({ keys: [tyra, keyOf(prescription)], choice: RecordChoice.DontAdd() }),
     ]
@@ -449,7 +451,7 @@ describe('ReviewMachine.editsRemovedBy', () => {
       )
     )
     const events = [
-      Event.ChoiceMade({ keys: [earlier], choice: RecordChoice.mergeTakingNoField(sharedTyra) }),
+      Event.ChoiceMade({ keys: [earlier], choice: mergeTakingNoField(sharedTyra) }),
       Event.ChoicesReset({ keys: [earlier] }),
       Event.ExistingRecordPicked({ key: earlier, existing: sharedTyra }),
       Event.ChoiceMade({ keys: [earlier], choice: RecordChoice.SaveAsNewRecord() }),
@@ -491,10 +493,10 @@ describe('ReviewMachine.referrersRetargetedBy', () => {
       Event.ChoiceMade({ keys: [tyra], choice: RecordChoice.SaveAsNewRecord() }),
       Event.ChoiceMade({
         keys: [tyra],
-        choice: RecordChoice.mergeTakingNoField(storedTyraUnder('p-9')),
+        choice: mergeTakingNoField(storedTyraUnder('p-9')),
       }),
       Event.ExistingRecordPicked({ key: tyra, existing: storedTyraUnder('p-9') }),
-      Event.ChoiceMade({ keys: [tyra], choice: RecordChoice.mergeTakingNoField(storedTyra) }),
+      Event.ChoiceMade({ keys: [tyra], choice: mergeTakingNoField(storedTyra) }),
       Event.ExistingRecordPicked({ key: tyra, existing: storedTyra }),
       Event.ChoicesReset({ keys: [tyra] }),
       Event.RecordEditSet({ key: tyra, edit: Option.some(tyraEdited) }),

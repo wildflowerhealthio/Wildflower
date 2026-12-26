@@ -17,6 +17,10 @@ import {
   OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import {
+  mergeTakingEveryField,
+  mergeTakingNoField,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -125,6 +129,7 @@ const renderSheet = (initial: Review, title: string, isReadingAgain = false): Re
           setReview((current) =>
             afterEvent(current, ReviewMachine.Event.RecordEditSet({ key: editedKey, edit }))
           )
+          return Promise.resolve('Changed' as const)
         },
       })
     )
@@ -285,10 +290,10 @@ describe('RecordSheet', () => {
       hasFile: true,
       options: [
         {
-          name: 'Use this existing record',
+          name: 'Use another record',
           checked: false,
           disabled: true,
-          description: ['Select an existing record.'],
+          description: ['Select a record.'],
         },
         {
           name: 'Save as a new record',
@@ -343,10 +348,10 @@ describe('RecordSheet', () => {
     }).toEqual({
       options: [
         {
-          name: 'Use this existing record',
+          name: 'Use another record',
           checked: false,
           disabled: true,
-          description: ['Select an existing record.'],
+          description: ['Select a record.'],
         },
         {
           name: 'Save as a new record',
@@ -448,11 +453,11 @@ describe('RecordSheet', () => {
         indeterminate: false,
       },
       choicesMade: [
-        RecordChoice.mergeTakingEveryField(storedTyra, [
+        mergeTakingEveryField(storedTyra, [
           Difference.FillsGap({ field: 'gender' }),
           Difference.Overwrites({ field: 'birthDate' }),
         ]),
-        RecordChoice.mergeTakingNoField(storedTyra),
+        mergeTakingNoField(storedTyra),
       ],
       details: 'DetailsPatient/s-1',
     })
@@ -571,10 +576,7 @@ describe('RecordSheet', () => {
   })
 
   it('does not mark an existing record Suggested when the suggestion merges into another', () => {
-    renderSheet(
-      reviewOfTyraUnderDerivedId(Option.some(RecordChoice.mergeTakingNoField(fuzzyMatchTyra))),
-      'Tyra'
-    )
+    renderSheet(reviewOfTyraUnderDerivedId(Option.some(mergeTakingNoField(fuzzyMatchTyra))), 'Tyra')
 
     expect(optionsShown().map(({ checked, description }) => [checked, description[0]])).toEqual([
       [true, 'Linked to it.'],
@@ -624,9 +626,7 @@ describe('RecordSheet', () => {
       .map((dialog) => within(dialog).getAllByRole('heading', { level: 2 })[0]?.textContent)
     cleanup()
     renderSheet(asRead(), 'Dr Bell')
-    await userEvent.click(
-      within(sheet()).getByRole('button', { name: 'Choose an existing record…' })
-    )
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Choose a record…' }))
 
     // Assert
     expect({
@@ -634,7 +634,7 @@ describe('RecordSheet', () => {
       dialogsFromButton: screen.getAllByRole('dialog').length,
       chosenStill: option('Save as a new record').checked,
     }).toEqual({
-      dialogsFromChange: ['Patient', 'Existing records'],
+      dialogsFromChange: ['Patient', 'Other records'],
       dialogsFromButton: 2,
       chosenStill: true,
     })
@@ -646,7 +646,7 @@ describe('RecordSheet', () => {
         weight,
         storedWeight,
         Suggestion.make(
-          Option.some(RecordChoice.mergeTakingNoField(storedWeight)),
+          Option.some(mergeTakingNoField(storedWeight)),
           Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
         )
       ),
@@ -883,7 +883,7 @@ describe('RecordSheet referrers', () => {
       referencedBy: itemsOf('Referenced by'),
     }).toEqual({
       onImport: [
-        ['Use this existing record', 'Select an existing record.'],
+        ['Use another record', 'Select a record.'],
         ['Save as a new record', '1 record will reference the new record.'],
         ["Don't add", 'Not written. 1 record keeps the display “Pat Park” with no reference.'],
       ],
@@ -1151,6 +1151,26 @@ describe('RecordSheet edit', () => {
     ).not.toBeNull()
   })
 
+  it('says an edit of a record that another merges into is saved as is', async () => {
+    const review = asRead()
+    const merged = afterEvent(
+      review,
+      ReviewMachine.Event.IncomingRecordPicked({
+        key: keyOf(review, 'Dr Unnamed'),
+        into: keyOf(review, 'Dr Bell'),
+      })
+    )
+    renderSheet(merged, 'Dr Bell')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit JSON' }))
+
+    expect(
+      within(editor()).queryByText(
+        "Saved as is, in place of the record read from the file. Its resourceType and identifiers can't be changed."
+      )
+    ).not.toBeNull()
+  })
+
   it('disables Edit JSON while the files are read again', () => {
     renderSheet(asRead(), 'Dr Bell', true)
 
@@ -1265,7 +1285,7 @@ describe('RecordSheet edit', () => {
         tyra,
         storedAsRead,
         Suggestion.make(
-          Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
+          Option.some(mergeTakingNoField(storedAsRead)),
           Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
         )
       ),

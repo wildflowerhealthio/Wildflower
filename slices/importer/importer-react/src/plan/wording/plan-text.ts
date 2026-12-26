@@ -16,6 +16,7 @@ import {
   type ReferenceTarget,
 } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
+import { sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
 import { Array as Arr, Data, Match, Option, String as Str, Struct } from 'effect'
 
@@ -206,25 +207,41 @@ type DecisionReason = Data.TaggedEnum<{
 const DecisionReason = Data.taggedEnum<DecisionReason>()
 
 /**
+ * Why a record merged into the record titled `title` has nothing decided
+ * for it now, within a card's meta line: "was merged into Tyra Banks, which
+ * is no longer saved as new".
+ */
+const wasMergedIntoText = (title: string): string =>
+  `was merged into ${title}, which is no longer saved as new`
+
+/** {@link wasMergedIntoText} as a row's reason tag, with its capital. */
+const wasMergedIntoTag = (title: string): string => Str.capitalize(wasMergedIntoText(title))
+
+/**
  * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
  * referenced by 22 records · same name, birthDate". "Not selected" only
- * while nothing is chosen; "N identifier matches" for a record with several
+ * while nothing is decided, followed by {@link wasMergedIntoText} when that
+ * is why; "N identifier matches" for a record with several
  * identity matches, "names no Patient record" for one that names no patient,
  * "N possible matches" and the fields they agree on, when any, for a name
  * match; the referrers only when a record references it.
  */
 const decisionMetaLine = ({
   isOpen,
+  mergedInto,
   reason,
   referrers,
 }: {
   /** Whether nothing is chosen for the record. */
   readonly isOpen: boolean
+  /** The title of the record it was merged into, once that one is no longer saved as new. */
+  readonly mergedInto: Option.Option<string>
   readonly reason: DecisionReason
   readonly referrers: number
 }): string =>
   [
     isOpen ? 'Not selected' : null,
+    ...Option.toArray(Option.map(mergedInto, wasMergedIntoText)),
     ...DecisionReason.$match(reason, {
       IdentityMatches: ({ count }) => [
         countOf(count, 'identifier match', 'identifier matches'),
@@ -282,6 +299,48 @@ const SAVE_AS_NEW_LABEL = 'Save as a new record'
 
 /** The radio label of an existing record's option. */
 const USE_EXISTING_LABEL = 'Use this existing record'
+
+/** The radio label of the option of another record of the import, which this import saves as new. */
+const MERGE_INTO_IMPORTED_LABEL = 'Merge into this imported record'
+
+/** A record of the import as a sentence names it: "Tyra Ashford from lifelabs.pdf". */
+const recordFromFileText = ({ title, fileTitle }: Omit<RecordToSelect, 'resourceType'>): string =>
+  `${title} from ${fileTitle}`
+
+/**
+ * On the option of a record that a record this one was to merge into went
+ * into instead: "Tyra Ashford from lifelabs.pdf was merged into this".
+ */
+const mergedIntoThisLine = (record: Omit<RecordToSelect, 'resourceType'>): string =>
+  `${recordFromFileText(record)} was merged into this`
+
+/**
+ * On the option of a record of the import the reviewer edited, in place of
+ * the fields a merge into it would take: "Your edit decides what is written
+ * for Tyra Ashford. This record adds only its identifiers."
+ */
+const editDecidesMergeLine = (title: string): string =>
+  `Your edit decides what is written for ${title}. This record adds only its identifiers.`
+
+/**
+ * The heading over the records merged into a record of the import, on its
+ * card and in its sheet: "Merged into this record"; once the record is no
+ * longer saved as new, "1 record that was merged into this one needs a
+ * decision".
+ */
+const mergingRecordsHeading = ({
+  isInForce,
+  records,
+}: {
+  /** Whether the merges are in force: the record is saved as new. */
+  readonly isInForce: boolean
+  readonly records: number
+}): string => {
+  if (isInForce) return 'Merged into this record'
+  return records === 1
+    ? '1 record that was merged into this one needs a decision'
+    : `${records} records that were merged into this one need a decision`
+}
 
 /** The radio label of the line that leaves the record out. */
 const DONT_ADD_LABEL = "Don't add"
@@ -371,23 +430,33 @@ const dontAddOutcome = ({
       )
 }
 
+/** The label of the checkbox that takes the import's fields into an existing record, before {@link takenCountText}. */
+const UPDATE_WITH_IMPORT_LABEL = 'Update with import details'
+
 /**
- * The checkbox that takes the import's fields into an existing record:
- * "Update with import details", then " · 1 of 2" when more than one field
- * differs.
+ * The label of the checkbox that takes the record's fields into another
+ * record of the import, before the file they are from and
+ * {@link takenCountText}: "Update with details from b.har · 1 of 2". Both
+ * records' details are the import's, so it says whose.
+ */
+const UPDATE_WITH_DETAILS_FROM_LEAD = 'Update with details from'
+
+/**
+ * At the end of either label, how many of the fields that differ are taken:
+ * " · 1 of 2", when more than one field differs, else nothing.
  *
  * @remarks
  * With one differing field the checkbox's own state says all a count
  * would ("1 of 1" or "0 of 1"), so, as in the design's prototype, the count
  * is shown only when there is more than one.
  */
-const updateWithImportLabel = ({
+const takenCountText = ({
   taken,
   differing,
 }: {
   readonly taken: number
   readonly differing: number
-}): string => `Update with import details${differing > 1 ? ` · ${taken} of ${differing}` : ''}`
+}): string => (differing > 1 ? ` · ${taken} of ${differing}` : '')
 
 /** The kicker over Decided automatically: nothing in it needs the reviewer. */
 const DECIDED_AUTOMATICALLY_KICKER = 'Optional'
@@ -454,8 +523,8 @@ const RESET_LABEL = 'Reset'
 
 /**
  * What a row's choice (`RowChoiceSelect`) is filled with while nothing is
- * chosen; never shown on a row, since a record decided automatically always
- * has a choice.
+ * chosen: a record merged into another of the import that is no longer saved
+ * as new.
  */
 const SELECT_PLACEHOLDER = 'Select…'
 
@@ -473,6 +542,11 @@ interface LabelWording {
 const LABEL_WORDING = {
   Create: { countWord: 'new', isCountedOnSummaryCard: true, referencedState: 'New' },
   Update: { countWord: 'updated', isCountedOnSummaryCard: true, referencedState: 'Updated' },
+  MergedIntoNewRecord: {
+    countWord: 'merged',
+    isCountedOnSummaryCard: false,
+    referencedState: 'Merged',
+  },
   LinkToExisting: { countWord: 'linked', isCountedOnSummaryCard: true, referencedState: 'Linked' },
   DontAdd: { countWord: 'not added', isCountedOnSummaryCard: false, referencedState: 'Not added' },
   Unneeded: {
@@ -510,6 +584,9 @@ const useRecordLabel = ({
   readonly title: string
   readonly updates: boolean
 }): string => `Use ${title}${updates ? ', updated' : ''}`
+
+/** A row's option that merges into another record of the import: "Merge into Tyra Banks". */
+const mergeIntoImportedOptionLabel = (title: string): string => `Merge into ${title}`
 
 /** The name of a row's choice: "On import: Tyra Banks". */
 const onImportLabel = (title: string): string => `On import: ${title}`
@@ -631,14 +708,17 @@ const referencesDetail = ({
   return shownParts.length === 0 ? NO_REFERENCES : shownParts.join(' · ')
 }
 
-/** A row's link that opens the existing-record picker, for a person with no existing record. */
-const USE_EXISTING_LINK_LABEL = 'Use existing…'
+/** The radio label of a record's sheet's option to use another record, while none is chosen to use. */
+const USE_ANOTHER_RECORD_LABEL = 'Use another record'
+
+/** A row's link that opens the existing-record picker, for a person with no record to merge into. */
+const USE_ANOTHER_RECORD_LINK_LABEL = 'Use another record…'
 
 /**
  * The link that opens the existing-record picker, for a person with an
  * existing record: a row's, and a card's under its options.
  */
-const CHOOSE_ANOTHER_EXISTING_LABEL = 'Choose another existing record…'
+const CHOOSE_ANOTHER_RECORD_LABEL = 'Choose another record…'
 
 /** The heading over a record's choice in its sheet, which names the choice's radio group. */
 const ON_IMPORT_HEADING = 'On import'
@@ -649,8 +729,9 @@ const SUGGESTED_CHIP = 'Suggested'
 /**
  * Said under "Use this existing record" in a record's sheet: "22 records
  * will reference it instead."; "Linked to it." when no record references
- * the record; {@link UNNEEDED_LINE} for a record that is not needed;
- * "Select an existing record." while there is none to use.
+ * the record; {@link UNNEEDED_LINE} for a record that is not needed; and
+ * "Select a record." under {@link USE_ANOTHER_RECORD_LABEL}, while there is
+ * none to use.
  */
 const existingRecordConsequence = ({
   hasExisting,
@@ -664,7 +745,7 @@ const existingRecordConsequence = ({
   readonly isUnneeded: boolean
 }): string =>
   Match.value({ hasExisting, isUnneeded, isReferenced: referrers > 0 }).pipe(
-    Match.when({ hasExisting: false }, () => 'Select an existing record.'),
+    Match.when({ hasExisting: false }, () => 'Select a record.'),
     Match.when({ isUnneeded: true }, () => `${UNNEEDED_LINE}.`),
     Match.when(
       { isReferenced: true },
@@ -714,6 +795,34 @@ const dontAddConsequence = ({
         ...Option.toArray(dontAddOutcome({ referrers, stub })).map((outcome) => `${outcome}.`),
       ].join(' ')
 
+/**
+ * Said under "Merge into this imported record" in a record's sheet: "22
+ * records will reference it instead."; "Merged into it." when no record
+ * references the record; {@link UNNEEDED_LINE} for a record that is not
+ * needed.
+ */
+const mergeIntoImportedConsequence = ({
+  referrers,
+  isUnneeded,
+}: {
+  readonly referrers: number
+  /** Whether the record is not needed: no record written references it, so nothing is written for it. */
+  readonly isUnneeded: boolean
+}): string => {
+  if (isUnneeded) return `${UNNEEDED_LINE}.`
+  return referrers > 0
+    ? `${countOf(referrers, 'record')} will reference it instead.`
+    : 'Merged into it.'
+}
+
+/** The record of the import a record's sheet says its choice merges into: "Tyra Banks · imported from a.pdf and b.har". */
+const importedRecordLabel = (title: string, fileTitles: readonly string[]): string =>
+  `${title} · ${importedFromText(fileTitles)}`
+
+/** Which files a record of the import comes from, its own and those merged into it: "imported from a.pdf and b.har". */
+const importedFromText = (fileTitles: readonly string[]): string =>
+  `imported from ${sentenceJoin(fileTitles)}`
+
 /** The existing record a record's sheet says its choice uses: "Tyra Banks · existing record". */
 const existingRecordLabel = (title: string): string => `${title} · existing record`
 
@@ -721,7 +830,7 @@ const existingRecordLabel = (title: string): string => `${title} · existing rec
 const CHANGE_EXISTING_LABEL = 'Change'
 
 /** The button of a record's sheet that opens the existing-record picker while the record has no existing record. */
-const CHOOSE_AN_EXISTING_LABEL = 'Choose an existing record…'
+const CHOOSE_A_RECORD_LINK_LABEL = 'Choose a record…'
 
 /** The summary of a record's sheet's Details. */
 const DETAILS_LABEL = 'Details'
@@ -736,20 +845,29 @@ const CHANGED_FIELDS_HEADING = 'Changed fields'
  * Over a record's changed fields in its sheet, how many the merge takes:
  * "Takes 1 of 2 fields from the import.", "Takes 1 field from the import."
  * when one differs, and "No fields taken from the import." when it takes
- * none.
+ * none. "from b.har", the record's file, for a merge into another record of
+ * the import.
  */
 const changedFieldsHeadline = ({
   taken,
   differing,
+  isIntoImported,
+  fileTitle,
 }: {
   readonly taken: number
   readonly differing: number
-}): string =>
-  Match.value({ taken, differing }).pipe(
-    Match.when({ taken: 0 }, () => 'No fields taken from the import.'),
-    Match.when({ differing: 1 }, () => 'Takes 1 field from the import.'),
-    Match.orElse(() => `Takes ${taken} of ${differing} fields from the import.`)
+  /** Whether the record merged into is one this import saves as new. */
+  readonly isIntoImported: boolean
+  /** The title of the file the record merged is from. */
+  readonly fileTitle: string
+}): string => {
+  const source = isIntoImported ? fileTitle : 'the import'
+  return Match.value({ taken, differing }).pipe(
+    Match.when({ taken: 0 }, () => `No fields taken from ${source}.`),
+    Match.when({ differing: 1 }, () => `Takes 1 field from ${source}.`),
+    Match.orElse(() => `Takes ${taken} of ${differing} fields from ${source}.`)
   )
+}
 
 /** The label of a changed field's checkbox in a record's sheet. */
 const TAKE_LABEL = 'Take'
@@ -762,6 +880,12 @@ const EXISTING_VALUE_LABEL = 'Existing'
 
 /** Over a changed field's value in the import. */
 const IMPORTED_VALUE_LABEL = 'Imported'
+
+/** Over a changed field's value in the record of the import a record merges into. */
+const MERGED_INTO_VALUE_LABEL = 'Merged into'
+
+/** Over a changed field's value in a record that merges into another of the import. */
+const THIS_RECORD_VALUE_LABEL = 'This record'
 
 /** Over the existing record's value of a field the reviewer's edit removes. */
 const REMOVED_VALUE_LABEL = 'Removed'
@@ -828,17 +952,14 @@ const referenceFieldLabel = ({
 const DISPLAY_ONLY_STATE = 'Display only'
 
 /** The existing-record picker's dialog title. */
-const EXISTING_RECORDS_TITLE = 'Existing records'
+const OTHER_RECORDS_TITLE = 'Other records'
 
-/** The existing-record picker's heading: "Choose an existing Patient record". */
-const chooseExistingHeading = (resourceType: string): string =>
-  `Choose an existing ${resourceType} record`
+/** The existing-record picker's heading: "Choose a Patient record". */
+const chooseRecordHeading = (resourceType: string): string => `Choose a ${resourceType} record`
 
 /** Under the picker's heading, the record it chooses for: "For Tyra Banks from a.har". */
-const chooseExistingForLine = ({
-  title,
-  fileTitle,
-}: Omit<RecordToSelect, 'resourceType'>): string => `For ${title} from ${fileTitle}`
+const chooseRecordForLine = ({ title, fileTitle }: Omit<RecordToSelect, 'resourceType'>): string =>
+  `For ${title} from ${fileTitle}`
 
 /** The picker's search field's label. */
 const SEARCH_LABEL = 'Search'
@@ -855,6 +976,9 @@ const SEARCH_PLACEHOLDERS: Readonly<Record<ExistingRecordQuery.QueriableResource
 
 /** The picker's group of the existing records the plan already knows of for the record. */
 const SIMILAR_RECORDS_HEADING = 'Similar records'
+
+/** The picker's group of the other records of the import that are saved as new. */
+const OTHER_IMPORTED_RECORDS_HEADING = 'Other imported records'
 
 /** The picker's group of the other server records of the type. */
 const OTHER_EXISTING_RECORDS_HEADING = 'Other existing records'
@@ -876,9 +1000,9 @@ const GRADED_ON_LINES: Readonly<Record<ExistingRecordQuery.QueriableResourceType
 /** Said when a search finds no record: "No records match “Tyra”.". */
 const noRecordsMatch = (text: string): string => `No records match “${text.trim()}”.`
 
-/** Said when the server holds no record of the type: "There are no existing Patient records.". */
-const noExistingRecords = (resourceType: string): string =>
-  `There are no existing ${resourceType} records.`
+/** Said when the server holds no record of the type: "There are no other Patient records.". */
+const noOtherRecords = (resourceType: string): string =>
+  `There are no other ${resourceType} records.`
 
 /** Said while the picker's records are read. */
 const SEARCHING_EXISTING_MESSAGE = 'Searching the existing records…'
@@ -1045,10 +1169,11 @@ interface ChoiceChangeConfirmWording {
  * lost."; for 1, "Remove your edits to 1 record?" and "1 of these records has
  * edits made for its current choice, so changing it removes them. What
  * you typed in it will be lost." For a change that removes edits of later
- * records into the same existing record, however many records it changes,
+ * records into the same record, or of records merged into one it changes,
+ * however many records it changes,
  * "Remove your edits to 2 records?" and "Your edits were made for the
- * current choices of their records and of the records before them that
- * update the same existing record, so this change removes them. What you
+ * current choices of their records and of the records merged with them, so
+ * this change removes them. What you
  * typed will be lost."
  */
 const choiceChangeConfirmWording = (
@@ -1071,11 +1196,22 @@ const choiceChangeConfirmWording = (
     })),
     Match.when('RecordsAndLaterRecords', () => ({
       title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
-      line: 'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.',
+      line: 'Your edits were made for the current choices of their records and of the records merged with them, so this change removes them. What you typed will be lost.',
       confirmLabel: 'Change and remove edits',
     })),
     Match.exhaustive
   )
+
+/**
+ * What the confirm says before keeping an edit of one record removes the
+ * edits of `editsRemoved` records merged with it: "Remove your edits to 1
+ * other record?", over what keeping this one does to them.
+ */
+const editRemovesEditsConfirmWording = (editsRemoved: number): ChoiceChangeConfirmWording => ({
+  title: `Remove your edits to ${countOf(editsRemoved, 'other record')}?`,
+  line: 'They were made from this record as it was, so keeping this edit removes them. What you typed in them will be lost.',
+  confirmLabel: 'Keep edit and remove the others',
+})
 
 /** The title of the editor's dialog. */
 const EDIT_TITLE = 'Edit JSON'
@@ -1087,6 +1223,10 @@ const EDIT_TITLE = 'Edit JSON'
  */
 const MERGE_EDIT_CONSEQUENCE =
   "Written as is over the existing record. Its resourceType, id and identifiers can't be changed."
+
+/** {@link MERGE_EDIT_CONSEQUENCE}, of a record that merges into another record of the import. */
+const MERGE_INTO_INCOMING_EDIT_CONSEQUENCE =
+  "Written as is over the imported record it is merged into. Its resourceType, id and identifiers can't be changed."
 
 /**
  * Said under the record's title in the editor of a record saved as new:
@@ -1103,12 +1243,13 @@ const NEW_RECORD_EDIT_CONSEQUENCE =
 const NOT_ADDED_EDIT_CONSEQUENCE =
   "Used in place of the record read from the file if you save it. Its resourceType and identifiers can't be changed."
 
-/** What keeping an edit does to the record, said under its title in its editor, by its effective choice (`RecordReviewed.effectiveChoiceOf`). */
+/** What keeping an edit does to the record, said under its title in its editor, by its choice in force (`ImportPlan.choiceInForceOf`). */
 const editConsequenceOf = (choice: Option.Option<RecordChoice.Type>): string =>
   Option.match(choice, {
     onNone: () => NOT_ADDED_EDIT_CONSEQUENCE,
     onSome: RecordChoice.match({
       MergeIntoExistingRecord: () => MERGE_EDIT_CONSEQUENCE,
+      MergeIntoIncomingRecord: () => MERGE_INTO_INCOMING_EDIT_CONSEQUENCE,
       SaveAsNewRecord: () => NEW_RECORD_EDIT_CONSEQUENCE,
       DontAdd: () => NOT_ADDED_EDIT_CONSEQUENCE,
     }),
@@ -1209,6 +1350,18 @@ const refusalMessagesOf = (outcomes: readonly EntryOutcome.Type[]): readonly str
   )
 
 export {
+  editDecidesMergeLine,
+  importedFromText,
+  importedRecordLabel,
+  MERGE_INTO_IMPORTED_LABEL,
+  mergeIntoImportedConsequence,
+  mergeIntoImportedOptionLabel,
+  MERGED_INTO_VALUE_LABEL,
+  mergedIntoThisLine,
+  mergingRecordsHeading,
+  OTHER_IMPORTED_RECORDS_HEADING,
+  recordFromFileText,
+  THIS_RECORD_VALUE_LABEL,
   ADDS_IDENTIFIER_LEAD,
   applySettingsToAllLabel,
   CANCEL_IMPORT_LABEL,
@@ -1216,10 +1369,10 @@ export {
   CHANGE_EXISTING_LABEL,
   CHANGED_CHIP,
   CHOOSE_A_RECORD_LABEL,
-  CHOOSE_AN_EXISTING_LABEL,
-  CHOOSE_ANOTHER_EXISTING_LABEL,
-  chooseExistingForLine,
-  chooseExistingHeading,
+  CHOOSE_A_RECORD_LINK_LABEL,
+  CHOOSE_ANOTHER_RECORD_LABEL,
+  chooseRecordForLine,
+  chooseRecordHeading,
   choicesNotKeptLine,
   EDITED_CHIP,
   EDIT_JSON_LABEL,
@@ -1228,6 +1381,7 @@ export {
   REMOVE_EDIT_QUESTION,
   REMOVE_EDIT_LOSS_LINE,
   choiceChangeConfirmWording,
+  editRemovesEditsConfirmWording,
   EDIT_DECIDES_LINE,
   EDIT_TITLE,
   NEW_RECORD_EDIT_CONSEQUENCE,
@@ -1258,7 +1412,7 @@ export {
   dontAddConsequence,
   dontAddOutcome,
   EXISTING_NEXT_PAGE_FAILED_MESSAGE,
-  EXISTING_RECORDS_TITLE,
+  OTHER_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
   existingKicker,
   existingRecordConsequence,
@@ -1291,7 +1445,7 @@ export {
   NO_RECORDS_READ_SENTENCE,
   NONE_NEW_OR_UPDATED_SENTENCE,
   NO_REFERENCE_LINE,
-  noExistingRecords,
+  noOtherRecords,
   noRecordsMatch,
   NOT_RECOGNISED_LINE,
   NOT_RECORDED,
@@ -1314,6 +1468,7 @@ export {
   REFUSED_MESSAGE,
   READING_AGAIN_MESSAGE,
   updatingReferencesMessage,
+  wasMergedIntoTag,
   refusalMessagesOf,
   RESET_LABEL,
   RESET_TO_SUGGESTED_LABEL,
@@ -1343,9 +1498,12 @@ export {
   needsADecisionLabel,
   UNREADABLE_LINE,
   updatedOnText,
-  updateWithImportLabel,
+  takenCountText,
+  UPDATE_WITH_DETAILS_FROM_LEAD,
+  UPDATE_WITH_IMPORT_LABEL,
   USE_EXISTING_LABEL,
-  USE_EXISTING_LINK_LABEL,
+  USE_ANOTHER_RECORD_LABEL,
+  USE_ANOTHER_RECORD_LINK_LABEL,
   USE_THIS_RECORD_LABEL,
   useRecordLabel,
   existingRecordOutcome,

@@ -34,9 +34,9 @@ const contributionTo = (
   existing: FhirResourceWithId,
   incomingResource: FhirResource,
   fieldsTaken: HashSet.HashSet<string>
-): Contribution.Type => Contribution.TakenFields({ existing, incomingResource, fieldsTaken })
+): Contribution.Type => Contribution.TakenFields({ into: existing, incomingResource, fieldsTaken })
 
-describe('MergeSequence.existingWithContributionsApplied', () => {
+describe('MergeSequence.intoWithContributionsApplied', () => {
   it('should be the existing record itself when no contribution is an edit, takes a field or adds an identifier', () => {
     // Arrange — two links, one from a record saying more than the server record does
     const contributionsToTyra = [
@@ -45,7 +45,7 @@ describe('MergeSequence.existingWithContributionsApplied', () => {
     ] as const
 
     // Act
-    const applied = MergeSequence.existingWithContributionsApplied(contributionsToTyra)
+    const applied = MergeSequence.intoWithContributionsApplied(contributionsToTyra)
 
     // Assert
     expect(applied).toBe(storedTyra)
@@ -70,7 +70,7 @@ describe('MergeSequence.existingWithContributionsApplied', () => {
     ] as const
 
     // Act
-    const applied = MergeSequence.existingWithContributionsApplied(contributionsToTyra)
+    const applied = MergeSequence.intoWithContributionsApplied(contributionsToTyra)
 
     // Assert
     expect(
@@ -102,7 +102,7 @@ const demographicsOf = (resource: FhirResourceWithId): unknown =>
       }
     : null
 
-describe('MergeSequence.existingWithContributionsApplied, an edit among the contributions', () => {
+describe('MergeSequence.intoWithContributionsApplied, an edit among the contributions', () => {
   it('should replace the existing record’s content with the last edit, lay later taken fields over it, and keep every identifier', () => {
     // Arrange
     const storedWithOther = stored({
@@ -116,12 +116,12 @@ describe('MergeSequence.existingWithContributionsApplied, an edit among the cont
     const edit = detached(tyraWire('tyra', { gender: 'other', birthDate: '1991-01-01' }))
     const later = detached(tyraWire('tyra', { gender: 'female' }))
     const contributionsToTyra = [
-      Contribution.Rewrite({ existing: storedWithOther, edit }),
+      Contribution.Rewrite({ into: storedWithOther, edit }),
       contributionTo(storedWithOther, later, HashSet.make('gender')),
     ] as const
 
     // Act
-    const applied = MergeSequence.existingWithContributionsApplied(contributionsToTyra)
+    const applied = MergeSequence.intoWithContributionsApplied(contributionsToTyra)
 
     // Assert
     expect(demographicsOf(applied)).toEqual({
@@ -148,7 +148,7 @@ const decodeStored = Schema.decodeUnknownSync(StoredResourceSchema)
  * contribution is an edit, takes a field or adds an identifier.
  */
 const appliedWhole = (mergeSequence: MergeSequence.Type): FhirResourceWithId => {
-  const existing = MergeSequence.existingOf(mergeSequence)
+  const existing = MergeSequence.intoOf(mergeSequence)
   const lastRewrite = Arr.findLastIndex(mergeSequence, Contribution.is('Rewrite'))
   const base = Option.match(lastRewrite, {
     onNone: () => existing,
@@ -219,7 +219,7 @@ const contributionArbitrary: fc.Arbitrary<Contribution.Type> = fc.oneof(
     ),
   fc
     .record({
-      existing: fc.constantFrom(...storedTyras),
+      into: fc.constantFrom(...storedTyras),
       edit: fc.constantFrom(...incomingTyras),
     })
     .map((rewrite) => Contribution.Rewrite(rewrite))
@@ -248,18 +248,18 @@ describe('MergeSequence applied one contribution at a time', () => {
             applied: FhirResourceWithId
           ): { readonly fields: unknown; readonly isExisting: boolean } => ({
             fields: encodedOf(applied),
-            isExisting: applied === MergeSequence.existingOf(mergeSequence),
+            isExisting: applied === MergeSequence.intoOf(mergeSequence),
           })
 
           // Act
           const appliedEach = mergeSequences.map((mergeSequence) => ({
             alone: shownOf(
               mergeSequence,
-              MergeSequence.existingWithContributionsApplied(mergeSequence)
+              MergeSequence.intoWithContributionsApplied(mergeSequence)
             ),
             throughMemo: shownOf(
               mergeSequence,
-              ContributionsMemo.existingWithContributionsApplied(memo, mergeSequence)
+              ContributionsMemo.intoWithContributionsApplied(memo, mergeSequence)
             ),
           }))
 

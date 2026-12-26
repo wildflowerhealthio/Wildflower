@@ -19,7 +19,8 @@ import type * as PlanResolution from './plan-resolution.ts'
  * are those with no choice yet, and a record nothing is written for though
  * its choice would write it counts under `Unneeded`, never `Create` or
  * `Update`. `needsDecision` counts the records listed under Needs a decision,
- * whatever their label; every `Open` record is one of them.
+ * whatever their label, and every other `Open` record: one the reviewer
+ * merged into another incoming record that is no longer saved as new.
  */
 interface Counts {
   readonly byLabel: Record.ReadonlyRecord<PlanResolution.Label, number>
@@ -50,6 +51,7 @@ const makeCounts = (
   byLabel: {
     Create: recordsLabelled('Create'),
     Update: recordsLabelled('Update'),
+    MergedIntoNewRecord: recordsLabelled('MergedIntoNewRecord'),
     LinkToExisting: recordsLabelled('LinkToExisting'),
     DontAdd: recordsLabelled('DontAdd'),
     Open: recordsLabelled('Open'),

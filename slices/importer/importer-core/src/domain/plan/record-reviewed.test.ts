@@ -2,6 +2,7 @@ import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  mergeTakingNoField,
   detached,
   drBrown,
   drBrownWire,
@@ -52,19 +53,20 @@ describe('RecordReviewed.suggestedChoiceOf', () => {
     expect(suggested).toEqual([
       Option.some(tyraMerge),
       Option.some(RecordChoice.SaveAsNewRecord()),
-      Option.some(RecordChoice.mergeTakingNoField(storedBrown)),
+      Option.some(mergeTakingNoField(storedBrown)),
     ])
   })
 })
 
-describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMerge and isUndecided', () => {
+describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMerge and isSavedAsNew', () => {
   it('should take the reviewer’s choice over the suggestion’s, and leave a record neither chose for undecided', () => {
-    // Arrange — suggested a merge, the same then chosen not to add, and a record left undecided
+    // Arrange — suggested a merge, the same then chosen not to add, then saved as new, and a record left undecided
     const [suggestedMerge] = samplePlan().entries
     if (suggestedMerge === undefined) throw new Error('The sample plan has three records')
     const entries = [
       suggestedMerge,
       PlanEntry.withChoice(suggestedMerge, RecordChoice.DontAdd()),
+      PlanEntry.withChoice(suggestedMerge, RecordChoice.SaveAsNewRecord()),
       entryOf([drBrown], Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())),
     ]
 
@@ -72,7 +74,7 @@ describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMerge and isUndecid
     const decided = entries.map((entry) => ({
       effectiveChoice: RecordReviewed.effectiveChoiceOf(entry),
       effectiveChoiceIfMerge: RecordReviewed.effectiveChoiceIfMerge(entry),
-      isUndecided: RecordReviewed.isUndecided(entry),
+      isSavedAsNew: RecordReviewed.isSavedAsNew(entry),
     }))
 
     // Assert
@@ -80,17 +82,22 @@ describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMerge and isUndecid
       {
         effectiveChoice: Option.some(tyraMerge),
         effectiveChoiceIfMerge: Option.some(tyraMerge),
-        isUndecided: false,
+        isSavedAsNew: false,
       },
       {
         effectiveChoice: Option.some(RecordChoice.DontAdd()),
         effectiveChoiceIfMerge: Option.none(),
-        isUndecided: false,
+        isSavedAsNew: false,
+      },
+      {
+        effectiveChoice: Option.some(RecordChoice.SaveAsNewRecord()),
+        effectiveChoiceIfMerge: Option.none(),
+        isSavedAsNew: true,
       },
       {
         effectiveChoice: Option.none(),
         effectiveChoiceIfMerge: Option.none(),
-        isUndecided: true,
+        isSavedAsNew: false,
       },
     ])
   })

@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the test builds a plan of importer-core values, each sub-path its own module, to render one select
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
@@ -11,6 +12,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { mergeTakingNoField } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Data, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -170,7 +172,7 @@ describe('RowChoiceSelect', () => {
       reasonLine: row.reasonLine,
       entry: Option.getOrThrow(
         Option.liftPredicate(
-          PlanEntry.withChoice(row.entry, RecordChoice.mergeTakingNoField(elsewhere)),
+          PlanEntry.withChoice(row.entry, mergeTakingNoField(elsewhere)),
           ReasonTag.isDecidedEntry
         )
       ),

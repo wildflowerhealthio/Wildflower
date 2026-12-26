@@ -4,9 +4,9 @@ import { RecordChoice, RecordKeyed } from '@wildflowerhealthio/importer-core/dom
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ImportActions } from '../../../use-import-machine.ts'
-import { recordKeyText } from '../../manual-inspection-record-card-ids.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import { observationPlanOf, observationRowsOf } from '../../plan.test-helpers.ts'
+import { recordKeyText } from '../../record-dom-id.ts'
 import {
   createAllLabel,
   DONT_ADD_ANY_LABEL,

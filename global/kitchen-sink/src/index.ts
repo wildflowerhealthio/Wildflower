@@ -9,7 +9,7 @@ export type { Group } from './group-in-order.ts'
 export { onlyElement } from './only-element.ts'
 export { pad2 } from './pad2.ts'
 export { partitionPoint } from './partition-point.ts'
-export { sentenceJoin } from './sentence-join.ts'
+export { sentenceJoin, sentencePiecesOf, type SentencePiece } from './sentence-join.ts'
 export {
   getStorageItem,
   removeStorageItem,
