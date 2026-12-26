@@ -21,8 +21,10 @@ interface NewAppBodyProps {
 const NewAppBody = ({ onCreated }: NewAppBodyProps): JSX.Element => {
   const createMutation = useAppCreateMutation()
   const [fields, setFields] = useState<AppFields>(EMPTY_FIELDS)
+  const [submitted, setSubmitted] = useState(false)
 
   const submit = (): void => {
+    setSubmitted(true)
     const body = appBodyFrom(fields)
     if (body === undefined) return
     createMutation.mutate(body, { onSuccess: onCreated })
@@ -39,7 +41,12 @@ const NewAppBody = ({ onCreated }: NewAppBodyProps): JSX.Element => {
         }}
       >
         <ErrorBanner error={createMutation.error} />
-        <AppFieldInputs fields={fields} onChange={setFields} disabled={createMutation.isPending} />
+        <AppFieldInputs
+          fields={fields}
+          onChange={setFields}
+          submitted={submitted}
+          disabled={createMutation.isPending}
+        />
         <div className={formStyles['actions']}>
           <button
             type="submit"

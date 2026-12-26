@@ -97,6 +97,20 @@ describe('<AppDetailPage>', () => {
     })
   })
 
+  test('saving with the name and URL blanked says both are needed, and PUTs nothing', () => {
+    render(<AppDetailPage app={APP} onRemoved={noop} />)
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' ' } })
+    fireEvent.change(screen.getByLabelText('URL'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(replaceStub.mutate).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('alert').map((line) => line.textContent)).toEqual([
+      'Enter a name.',
+      'Enter a URL.',
+    ])
+  })
+
   test('the app can be deleted by id', () => {
     render(<AppDetailPage app={APP} onRemoved={noop} />)
 

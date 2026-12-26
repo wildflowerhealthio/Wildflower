@@ -25,8 +25,10 @@ const AppEditForm = ({ app }: { readonly app: AppRegistration }): JSX.Element =>
     subtitle: app.subtitle ?? '',
     url: app.url,
   })
+  const [submitted, setSubmitted] = useState(false)
 
   const save = (): void => {
+    setSubmitted(true)
     const payload = appBodyFrom(fields)
     if (payload === undefined) return
     replaceMutation.mutate({ id: app.id, payload })
@@ -43,6 +45,7 @@ const AppEditForm = ({ app }: { readonly app: AppRegistration }): JSX.Element =>
       <ErrorBanner error={replaceMutation.error} />
       <AppFieldInputs
         fields={fields}
+        submitted={submitted}
         disabled={replaceMutation.isPending}
         onChange={(next) => {
           if (replaceMutation.error !== null) replaceMutation.reset()

@@ -1,4 +1,5 @@
-import { TextField } from '@wildflowerhealthio/react-tundraish'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
+import { pageLayoutStyles, TextField } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
 import type { AppBody } from '../../../queries.ts'
@@ -19,17 +20,35 @@ interface AppFields {
 interface AppFieldInputsProps {
   readonly fields: AppFields
   readonly onChange: (fields: AppFields) => void
+  /** Whether the form was submitted, so a required field left blank says it is needed. */
+  readonly submitted: boolean
   readonly disabled?: boolean
 }
 
+/** Whether a required field holds nothing the server would keep. */
+const isBlank = (value: string): boolean => value.trim() === ''
+
+/** Why the form wasn't sent, under the field that is blank. */
+const FieldNeededLine = ({ children }: { readonly children: string }): JSX.Element => (
+  <p className={cn(pageLayoutStyles['error'], 'text-body-3')} role="alert">
+    {children}
+  </p>
+)
+
 /**
  * The three controlled inputs an app carries (name / subtitle / launch URL),
- * used by both the create page and the per-app edit page. The
+ * used by both the create page and the per-app edit page. Once the form was
+ * submitted, a blank name or URL says under its field that it is needed. The
  * URL description spells out the `{origin}` / `{launch}` tokens the server
  * substitutes at launch (matching `apps-core-js/http-api-definition`'s
  * `Schemas.AppUrlSchema`).
  */
-const AppFieldInputs = ({ fields, onChange, disabled }: AppFieldInputsProps): JSX.Element => (
+const AppFieldInputs = ({
+  fields,
+  onChange,
+  submitted,
+  disabled,
+}: AppFieldInputsProps): JSX.Element => (
   <>
     <TextField
       label="Name"
@@ -39,6 +58,7 @@ const AppFieldInputs = ({ fields, onChange, disabled }: AppFieldInputsProps): JS
         onChange({ ...fields, name })
       }}
     />
+    {submitted && isBlank(fields.name) ? <FieldNeededLine>Enter a name.</FieldNeededLine> : null}
     <TextField
       label="Subtitle"
       value={fields.subtitle}
@@ -59,6 +79,7 @@ const AppFieldInputs = ({ fields, onChange, disabled }: AppFieldInputsProps): JS
         onChange({ ...fields, url })
       }}
     />
+    {submitted && isBlank(fields.url) ? <FieldNeededLine>Enter a URL.</FieldNeededLine> : null}
   </>
 )
 
@@ -68,13 +89,11 @@ const AppFieldInputs = ({ fields, onChange, disabled }: AppFieldInputsProps): JS
  * trimmed, and an empty subtitle is omitted so the server stores "no subtitle".
  */
 const appBodyFrom = (fields: AppFields): AppBody | undefined => {
-  const name = fields.name.trim()
-  const url = fields.url.trim()
-  if (name === '' || url === '') return undefined
+  if (isBlank(fields.name) || isBlank(fields.url)) return undefined
   const subtitle = fields.subtitle.trim()
   return {
-    name,
-    url,
+    name: fields.name.trim(),
+    url: fields.url.trim(),
     ...(subtitle === '' ? {} : { subtitle }),
   }
 }
