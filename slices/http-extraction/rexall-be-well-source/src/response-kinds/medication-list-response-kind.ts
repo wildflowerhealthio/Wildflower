@@ -13,6 +13,7 @@ import {
 import { Effect, Predicate, RegExp as EffectRegExp, Schema } from 'effect'
 import { promoteMedicationDispense } from '../promote/medication-dispense.ts'
 import { promoteMedicationRequest } from '../promote/medication-request.ts'
+import { ofMedicationListBodies } from '../rexall-diagnostics.ts'
 import {
   REXALL_PHARMACY_LOCATION_URL,
   REXALL_STU3_BASE_URL,
@@ -100,7 +101,7 @@ const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<FhirResource
   HttpResponseKind.make({
     name: 'MedicationListResponseKind',
     tryRecognize: recognizePortal(tunnelGetMatcher(medicationListUrl)),
-    bodyQuestions: [],
+    bodyQuestions: ofMedicationListBodies,
     parse: (response) =>
       Effect.gen(function* () {
         const bundle = yield* decode(extractJson(response.text()))

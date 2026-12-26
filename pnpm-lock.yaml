@@ -4630,6 +4630,9 @@ importers:
       '@wildflowerhealthio/http-extraction-fundamentals':
         specifier: workspace:*
         version: link:../http-extraction-fundamentals
+      '@wildflowerhealthio/import-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/import-diagnostics
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink

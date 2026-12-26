@@ -5,13 +5,14 @@
  *
  * @packageDocumentation
  */
-import { Option, pipe } from 'effect'
+import { Array as Arr, Option, pipe } from 'effect'
 
 import { IdentifierAndReference, type WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   type FhirResourceWithoutId,
   hasIdentifier,
+  identifiersOf,
   ResourceAttachments,
   resourceTypeCannotHoldIdentifiers,
   ResourceReferences,
@@ -342,6 +343,20 @@ const namesByServerKey = (
   reference.identifier.system.href === URL.parse(serverSystemOf(baseUrl, reference.type))?.href
 
 /**
+ * The id a server at `baseUrl` gave `record`, as {@link withServerIdsAsKeys}
+ * keeps it: the value of its identifier in `<baseUrl>/<Type>`, the system
+ * compared as a parsed URL. `None` for a record that holds no such key.
+ */
+const serverIdOf = (baseUrl: string, record: FhirResourceWithoutId): Option.Option<string> => {
+  const keySystem = URL.parse(serverSystemOf(baseUrl, record.resourceType))?.href
+  return Arr.findFirst(identifiersOf(record), ({ system, value }) =>
+    system?.href !== undefined && system.href === keySystem
+      ? Option.fromNullable(value)
+      : Option.none()
+  )
+}
+
+/**
  * Whether `literal` is the server URL {@link detachReference} gives a
  * record of a type that cannot hold identifiers, `<baseUrl>/<Type>/<id>`:
  * the one literal under `baseUrl` that detaching keeps and that names a
@@ -354,6 +369,7 @@ const namesServerRecordByUrl = (baseUrl: string, literal: string): boolean =>
 export {
   namesByServerKey,
   namesServerRecordByUrl,
+  serverIdOf,
   sourceUrlIfTypeCannotHoldIdentifiers,
   withServerIdsAsKeys,
 }

@@ -32,6 +32,7 @@
     "@wildflowerhealthio/fhir-r4-source": "workspace:*",
     "@wildflowerhealthio/fhir-stu3-as-r4": "workspace:*",
     "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
+    "@wildflowerhealthio/import-diagnostics": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:",
     "typescript": "catalog:",
@@ -44,6 +45,7 @@
     "@wildflowerhealthio/fhir-r4-source": "workspace:*",
     "@wildflowerhealthio/fhir-stu3-as-r4": "workspace:*",
     "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
+    "@wildflowerhealthio/import-diagnostics": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:"
   }

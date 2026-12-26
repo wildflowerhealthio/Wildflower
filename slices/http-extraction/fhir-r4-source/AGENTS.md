@@ -70,7 +70,8 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   system compared as a parsed URL), and `namesServerRecordByUrl(baseUrl,
   literal)`, whether a literal under the base URL is the server URL of a
   record that cannot hold identifiers, the one literal there detaching
-  reads.
+  reads. `serverIdOf(baseUrl, record)` reads back the id a record was keyed
+  by, its identifier in `<baseUrl>/<Type>`.
 - `src/server-urls.ts` — the URL each kind claims (`patientUrl`,
   `observationUrl`, `observationListUrl`, `documentReferenceUrl`,
   `binaryUrl`, each a `UrlMatch.UrlMatcher` yielding the server's root),
