@@ -1,4 +1,4 @@
-import { Array as Arr, Option, Schema } from 'effect'
+import { Array as Arr, Option, ParseResult, Schema } from 'effect'
 
 /**
  * Lenient building blocks for the portal's payload schemas: a list whose
@@ -11,10 +11,20 @@ import { Array as Arr, Option, Schema } from 'effect'
  * the portal writes. That side is declared, not checked: the decode that
  * follows checks each entry or field against the inner schema, which is what
  * lets a malformed one be dropped rather than fail the payload.
+ *
+ * That side holds the inner schema as its one type parameter, so a walk of
+ * a payload's encoded side (`unreadFieldsOf`) reads through it to the
+ * entry's or field's own fields.
  */
 
-/** `I` as a schema that accepts any input, for a slot whose decode checks it. */
-const declaredAs = <I>(): Schema.Schema<I> => Schema.declare((_: unknown): _ is I => true)
+/**
+ * `inner`'s encoded side as a schema that accepts any input, for a slot whose
+ * decode checks it, holding `inner` as its one type parameter.
+ */
+const declaredAs = <A, I>(inner: Schema.Schema<A, I>): Schema.Schema<I> => {
+  const acceptsAnyInput = ParseResult.decodeUnknown(Schema.declare((_: unknown): _ is I => true))
+  return Schema.declare([inner], { decode: () => acceptsAnyInput, encode: () => acceptsAnyInput })
+}
 
 /**
  * A list's entries once each has been decoded on its own: those that decoded,
@@ -26,6 +36,9 @@ interface DecodedEntries<A> {
   /** How many entries did not decode, and so are not in {@link decoded}. */
   readonly undecodable: number
 }
+
+/** A list's entries when it has none: what an absent list reads as. */
+const noEntries: DecodedEntries<never> = { decoded: [], undecodable: 0 }
 
 /**
  * A JSON array of `entry`s, decoded entry by entry: one that does not decode
@@ -43,7 +56,7 @@ const DecodableEntries = <A, I>(
   const decodeEntry = Schema.decodeUnknownOption(entry)
   const encodeEntry = Schema.encodeSync(entry)
   return Schema.transform(
-    Schema.Array(declaredAs<I>()),
+    Schema.Array(declaredAs(entry)),
     Schema.Struct({
       decoded: Schema.Array(Schema.typeSchema(entry)),
       undecodable: Schema.Number,
@@ -72,10 +85,10 @@ const MalformedAsAbsent = <A, I>(
 ): Schema.PropertySignature<'?:', A, never, '?:', I | null, false> => {
   const decodeValue = Schema.decodeUnknownOption(schema)
   const encodeValue = Schema.encodeSync(schema)
-  return Schema.optionalToOptional(declaredAs<I | null>(), Schema.typeSchema(schema), {
+  return Schema.optionalToOptional(Schema.NullOr(declaredAs(schema)), Schema.typeSchema(schema), {
     decode: Option.flatMap(decodeValue),
     encode: Option.map(encodeValue),
   })
 }
 
-export { DecodableEntries, type DecodedEntries, MalformedAsAbsent }
+export { DecodableEntries, type DecodedEntries, MalformedAsAbsent, noEntries }

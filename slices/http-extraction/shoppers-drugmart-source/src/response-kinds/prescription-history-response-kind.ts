@@ -9,9 +9,11 @@ import {
   extractJson,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
+import { DiagnosticQuestion, unreadFieldsOf } from '@wildflowerhealthio/import-diagnostics'
 import {
   Array as Arr,
   Effect,
+  Match,
   Option,
   pipe,
   RegExp as EffectRegExp,
@@ -19,8 +21,16 @@ import {
   String as Str,
 } from 'effect'
 
-import { decodesAsDateTime } from '../dates.ts'
-import { DecodableEntries } from '../lenient-schemas.ts'
+import {
+  answerableFromPayload,
+  type BodyQuestion,
+  fieldsNotRead,
+  fillEntriesAnswerOf,
+  fillEntriesDecode,
+  howDatesAreWritten,
+} from '../body-questions.ts'
+import { dateSpellingOf, decodesAsDateTime } from '../dates.ts'
+import { DecodableEntries, noEntries } from '../lenient-schemas.ts'
 import { portalGetMatcher, SHOPPERS_API_BASE_URL } from '../portal-url.ts'
 import {
   ShoppersIdentifierSystem,
@@ -144,6 +154,59 @@ const dispenseWire = (dispense: SourceHistoryDispense): Record<string, unknown> 
   return wire
 }
 
+/** What the history-shape question reads of a body: its `dispenses`, as written. */
+const StatedFills = Schema.Struct({
+  dispenses: Schema.optionalWith(Schema.NullOr(Schema.Array(Schema.Unknown)), { exact: true }),
+})
+
+const decodeStatedFills = Schema.decodeUnknownOption(StatedFills)
+
+/** The word for how a history body states its fills: `a list`, `null`, or `absent`. */
+const fillsStatementWordOf = ({ dispenses }: typeof StatedFills.Type): string =>
+  Match.value(dispenses).pipe(
+    Match.when(undefined, () => 'absent'),
+    Match.when(null, () => 'null'),
+    Match.orElse(() => 'a list')
+  )
+
+// The decode reads an object with no `dispenses`, or a `null` one, as no fills. Any other
+// body fails to parse, which `har/claimed-responses-by-outcome` counts.
+const historyStatesItsFills: BodyQuestion = DiagnosticQuestion.answerable(
+  DiagnosticQuestion.make({
+    id: 'shoppers/history-states-its-fills',
+    asks: 'How does each prescription history response state its fills: a list, null, or absent?',
+    tells:
+      'An object with no list, such as an error body, reads as a history with no fills; whether the portal writes an empty history that way is not known.',
+    expecting: { only: ['a list'] },
+  }),
+  (json) =>
+    DiagnosticQuestion.countByWord(Option.toArray(decodeStatedFills(json)), fillsStatementWordOf)
+)
+
+/** The history payload's fill entries that decoded. */
+const decodedEntriesOf = ({
+  dispenses,
+}: typeof HistoryPayload.Type): readonly SourceHistoryDispense[] => (dispenses ?? noEntries).decoded
+
+/** The prescription-history kind's questions about each body it claims. */
+const historyBodyQuestions: readonly BodyQuestion[] = [
+  historyStatesItsFills,
+  answerableFromPayload(howDatesAreWritten, HistoryPayload, (history) =>
+    DiagnosticQuestion.countByWord(
+      Arr.filterMap(decodedEntriesOf(history), ({ dispenseDate }) =>
+        Option.fromNullable(dispenseDate)
+      ),
+      dateSpellingOf
+    )
+  ),
+  answerableFromPayload(fillEntriesDecode, HistoryPayload, ({ dispenses }) =>
+    fillEntriesAnswerOf(dispenses ?? noEntries)
+  ),
+  DiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+    unreadFieldsOf(HistoryPayload, json, ['prescription-history'])
+  ),
+]
+
 /**
  * The exact prescription-history XHR URL (`prescriptionHistoryUrlOf`), anchored
  * and pinned to {@link SHOPPERS_API_BASE_URL} + full path; the required
@@ -176,11 +239,11 @@ const PrescriptionHistoryResponseKind: HttpResponseKind.HttpResponseKind<FhirRes
   HttpResponseKind.make({
     name: 'PrescriptionHistoryResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(historyUrl)),
-    bodyQuestions: [],
+    bodyQuestions: historyBodyQuestions,
     parse: (response) =>
       Effect.gen(function* () {
         const { dispenses: entries } = yield* decodeHistory(extractJson(response.text()))
-        const { decoded, undecodable } = entries ?? { decoded: [], undecodable: 0 }
+        const { decoded, undecodable } = entries ?? noEntries
 
         const dispenseWires = Arr.filterMap(decoded, (dispense) =>
           Option.fromNullable(dispenseWire(dispense))

@@ -13,21 +13,41 @@ import {
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
+  CopiedName,
+  DiagnosticQuestion,
+  unreadFieldsOf,
+} from '@wildflowerhealthio/import-diagnostics'
+import {
   Array as Arr,
-  DateTime,
-  Duration,
   Effect,
+  Match,
   Option,
   pipe,
+  Predicate,
   RegExp as EffectRegExp,
   Schema,
 } from 'effect'
 
-import { dateTimeOf, decodesAsDateTime, firstDateTime } from '../dates.ts'
-import { DecodableEntries } from '../lenient-schemas.ts'
+import {
+  answerableFromPayload,
+  type BodyQuestion,
+  fieldsNotRead,
+  fillEntriesAnswerOf,
+  fillEntriesDecode,
+  howDatesAreWritten,
+} from '../body-questions.ts'
+import {
+  dateSpellingOf,
+  dateTimeOf,
+  decodesAsDateTime,
+  firstDateTime,
+  wholeDaysBetween,
+} from '../dates.ts'
+import { DecodableEntries, noEntries } from '../lenient-schemas.ts'
 import { portalGetMatcher, SHOPPERS_API_BASE_URL } from '../portal-url.ts'
 import {
   PRESCRIPTION_STATUS_TYPE_SYSTEM,
+  PRESCRIPTION_STATUS_TYPES,
   prescriptionNumberIdentifier,
   ShoppersIdentifierSystem,
   shoppersStoreDisplay,
@@ -125,22 +145,22 @@ const decodePrescription = Schema.decode(Schema.parseJson(SourcePrescription))
 const decodeRequest = Schema.decodeUnknown(withForbiddenId(MedicationRequest.Schema))
 const decodeDispense = Schema.decodeUnknown(withForbiddenId(MedicationDispense.Schema))
 
+/**
+ * The status-feed fill `status` words the decode knows, upper-cased as it
+ * reads them, each with the R4 `MedicationDispense.status` it maps to.
+ */
+const DISPENSE_STATUS_BY_WORD: ReadonlyMap<string, string> = new Map([
+  ['COMPLETE', 'completed'],
+  ['COMPLETED', 'completed'],
+  ['IN_PROGRESS', 'in-progress'],
+  ['IN-PROGRESS', 'in-progress'],
+  ['CANCELLED', 'cancelled'],
+  ['CANCELED', 'cancelled'],
+])
+
 /** Map the portal dispense status onto the FHIR R4 `MedicationDispense.status` value set. */
-const dispenseStatus = (status: string | undefined): string => {
-  switch ((status ?? '').toUpperCase()) {
-    case 'COMPLETE':
-    case 'COMPLETED':
-      return 'completed'
-    case 'IN_PROGRESS':
-    case 'IN-PROGRESS':
-      return 'in-progress'
-    case 'CANCELLED':
-    case 'CANCELED':
-      return 'cancelled'
-    default:
-      return 'unknown'
-  }
-}
+const dispenseStatus = (status: string | undefined): string =>
+  DISPENSE_STATUS_BY_WORD.get((status ?? '').toUpperCase()) ?? 'unknown'
 
 /** The logical reference wire to the managed person keyed by `patientId`. */
 const patientReference = (patientId: string): Record<string, unknown> => ({
@@ -161,10 +181,8 @@ const UCUM_SYSTEM = 'http://unitsofmeasure.org'
 const supplyDaysPerFillOf = (rx: SourcePrescription): number | undefined =>
   pipe(
     Option.all({ lastFill: dateTimeOf(rx.lastFillDate), nextFill: dateTimeOf(rx.nextFillDate) }),
-    Option.map(({ lastFill, nextFill }) =>
-      // `distance` is signed, so a `nextFillDate` before `lastFillDate` stays negative.
-      Math.round(DateTime.distance(lastFill, nextFill) / Duration.toMillis(Duration.days(1)))
-    ),
+    // Signed, so a `nextFillDate` before `lastFillDate` stays negative.
+    Option.map(({ lastFill, nextFill }) => wholeDaysBetween(lastFill, nextFill)),
     Option.filter((supplyDays) => supplyDays > 0),
     Option.getOrUndefined
   )
@@ -356,6 +374,117 @@ const dispenseWire = (
   return wire
 }
 
+/** The word a fill with no `status` is counted under. */
+const NO_STATUS = 'none'
+
+/**
+ * The word a status-feed fill's `status` is counted under: a word the
+ * decode knows ({@link DISPENSE_STATUS_BY_WORD}), upper-cased as it reads it;
+ * `none`; or `CopiedName.OTHER` for any other word, which is never copied.
+ */
+const fillStatusWordOf = ({ status }: SourceDispense): string =>
+  pipe(
+    Option.fromNullable(status),
+    Option.map((word) => word.toUpperCase()),
+    Option.map((upperCased) =>
+      DISPENSE_STATUS_BY_WORD.has(upperCased) ? upperCased : CopiedName.OTHER
+    ),
+    Option.getOrElse(() => NO_STATUS)
+  )
+
+/**
+ * The word a prescription's `status.type` is counted under: one of
+ * {@link PRESCRIPTION_STATUS_TYPES}, `none`, or `CopiedName.OTHER` for any
+ * other word, which is never copied.
+ */
+const statusTypeWordOf = (rx: SourcePrescription): string =>
+  pipe(
+    Option.fromNullable(rx.status?.type),
+    Option.map((type) => (PRESCRIPTION_STATUS_TYPES.includes(type) ? type : CopiedName.OTHER)),
+    Option.getOrElse(() => NO_STATUS)
+  )
+
+/** Which of `expired` and `archived` a prescription sets, in words: `neither`, one, or `expired and archived`. */
+const flagsWordOf = (rx: SourcePrescription): string =>
+  Match.value({ expired: rx.expired === true, archived: rx.archived === true }).pipe(
+    Match.when({ expired: false, archived: false }, () => 'neither'),
+    Match.when({ expired: true, archived: false }, () => 'expired'),
+    Match.when({ expired: false, archived: true }, () => 'archived'),
+    Match.when({ expired: true, archived: true }, () => 'expired and archived'),
+    Match.exhaustive
+  )
+
+/** The dispense entries that become fills: decoded, with a `dispenseId`. */
+const fillEntriesOf = (rx: SourcePrescription): readonly SourceDispense[] =>
+  (rx.dispenses ?? noEntries).decoded.filter(({ dispenseId }) => dispenseId !== undefined)
+
+/** Every date the kind reads: the prescription's three, then each fill's. */
+const datesOf = (rx: SourcePrescription): readonly string[] =>
+  Arr.filter(
+    [
+      rx.expiryDate,
+      rx.lastFillDate,
+      rx.nextFillDate,
+      ...fillEntriesOf(rx).map(({ dispenseDate }) => dispenseDate),
+    ],
+    Predicate.isNotUndefined
+  )
+
+/**
+ * `json` with its `dispenses` flattened as the decode flattens them
+ * ({@link flattenDispenses}), so the fields-not-read walk meets each dispense
+ * and never names a key of a numeric-keyed wrapper; any other body as it is.
+ */
+const withFlattenedDispenses = (json: unknown): unknown =>
+  Predicate.isRecord(json) && Array.isArray(json['dispenses'])
+    ? { ...json, dispenses: flattenDispenses(json['dispenses']) }
+    : json
+
+// `dispenseStatus` maps six words; any other, or none, becomes `unknown`.
+const fillStatusWords: BodyQuestion = answerableFromPayload(
+  DiagnosticQuestion.make({
+    id: 'shoppers/fill-status-words',
+    asks: 'Which status words do status-feed fills carry?',
+    tells:
+      'A fill with any other word, or none, has the status `unknown`. Another word counts under `other`, never shown: an `other` count says the portal writes a word the importer does not know, which the files’ owner can look up in their own capture.',
+    // No note: `content/statuses-are-stated` tells the reviewer of an `unknown` status.
+    expecting: { only: [...DISPENSE_STATUS_BY_WORD.keys()] },
+  }),
+  SourcePrescription,
+  (rx) => DiagnosticQuestion.countByWord(fillEntriesOf(rx), fillStatusWordOf)
+)
+
+// `requestStatus` reads the two flags alone; `status.type` rides `statusReason`.
+const prescriptionStatusWords: BodyQuestion = answerableFromPayload(
+  DiagnosticQuestion.make({
+    id: 'shoppers/prescription-status-words',
+    asks: 'Which `status.type` words do prescriptions carry, beside which of `expired` and `archived`?',
+    tells:
+      'Whether a cancelled or transferred prescription can be told from a current one. The source calls a prescription current unless one of the two flags is set. A word the source does not know counts under `other`, never shown, for the files’ owner to look up in their own capture.',
+  }),
+  SourcePrescription,
+  (rx) =>
+    DiagnosticQuestion.countByWord(
+      [rx],
+      (prescription) => `${statusTypeWordOf(prescription)} beside ${flagsWordOf(prescription)}`
+    )
+)
+
+/** The prescription-status kind's questions about each body it claims. */
+const prescriptionBodyQuestions: readonly BodyQuestion[] = [
+  answerableFromPayload(howDatesAreWritten, SourcePrescription, (rx) =>
+    DiagnosticQuestion.countByWord(datesOf(rx), dateSpellingOf)
+  ),
+  answerableFromPayload(fillEntriesDecode, SourcePrescription, (rx) =>
+    fillEntriesAnswerOf(rx.dispenses ?? noEntries)
+  ),
+  fillStatusWords,
+  prescriptionStatusWords,
+  DiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+    unreadFieldsOf(SourcePrescription, withFlattenedDispenses(json), ['prescription-status'])
+  ),
+]
+
 /**
  * The exact prescription-status XHR URL (`prescriptionStatusUrlOf`), anchored
  * and pinned to {@link SHOPPERS_API_BASE_URL} + full path with an optional
@@ -383,7 +512,7 @@ const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWi
   HttpResponseKind.make({
     name: 'PrescriptionResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(prescriptionStatusUrl)),
-    bodyQuestions: [],
+    bodyQuestions: prescriptionBodyQuestions,
     parse: (response) =>
       Effect.gen(function* () {
         const rx = yield* decodePrescription(extractJson(response.text()))
@@ -391,7 +520,7 @@ const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWi
         const medication = medicationWire(rx)
         const request = yield* decodeRequest(requestWire(rx, medication))
 
-        const { decoded, undecodable } = rx.dispenses ?? { decoded: [], undecodable: 0 }
+        const { decoded, undecodable } = rx.dispenses ?? noEntries
         const dispenseWires = Arr.filterMap(decoded, (dispense) =>
           Option.fromNullable(dispenseWire(dispense, rx, medication))
         )

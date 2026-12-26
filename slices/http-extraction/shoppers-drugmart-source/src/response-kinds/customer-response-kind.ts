@@ -5,9 +5,16 @@ import {
   extractJson,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
+import { DiagnosticQuestion, unreadFieldsOf } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Effect, type ParseResult, RegExp as EffectRegExp, Schema } from 'effect'
 
-import { DecodableEntries, MalformedAsAbsent } from '../lenient-schemas.ts'
+import { answerableFromPayload, type BodyQuestion, fieldsNotRead } from '../body-questions.ts'
+import {
+  DecodableEntries,
+  type DecodedEntries,
+  MalformedAsAbsent,
+  noEntries,
+} from '../lenient-schemas.ts'
 import { portalGetMatcher, SHOPPERS_API_BASE_URL } from '../portal-url.ts'
 import { ShoppersIdentifierSystem } from '../shoppers.ts'
 
@@ -166,6 +173,33 @@ const demographicPatientOf = (
   decodePatient(patientWire(patient, alsoReachedAt))
 
 /**
+ * Whether an account manages exactly one person: its `patients` list holds
+ * one entry, and that entry decoded. Only then are the account's email and
+ * phone surely that person's.
+ */
+const managesOnePerson = ({ decoded, undecodable }: DecodedEntries<SourcePatient>): boolean =>
+  decoded.length === 1 && undecodable === 0
+
+/** The customers kind's questions about each body it claims. */
+const customerBodyQuestions: readonly BodyQuestion[] = [
+  // The account's email and phone join the one person's `telecom`.
+  answerableFromPayload(
+    DiagnosticQuestion.make({
+      id: 'shoppers/accounts-managing-one-person',
+      asks: 'Does each account manage exactly one person?',
+      tells:
+        'How often the account’s email and phone are written on the one person it manages, who may be the account holder’s child.',
+    }),
+    CustomerPayload,
+    ({ customer }) =>
+      DiagnosticQuestion.countYesOrNo([customer.patients ?? noEntries], managesOnePerson)
+  ),
+  DiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+    unreadFieldsOf(CustomerPayload, json, ['customers'])
+  ),
+]
+
+/**
  * The exact customers XHR URL (`customerUrlOf`), anchored and pinned to
  * {@link SHOPPERS_API_BASE_URL} + full path with an optional query;
  * `[^/?#]+(?:\?|$)` keeps the uuid a single segment (so `…/pcid/<uuid>/toasts`
@@ -193,18 +227,16 @@ const CustomerResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithou
   HttpResponseKind.make({
     name: 'CustomerResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(customerUrl)),
-    bodyQuestions: [],
+    bodyQuestions: customerBodyQuestions,
     parse: (response) =>
       Effect.gen(function* () {
         const { customer } = yield* decodeCustomer(extractJson(response.text()))
 
-        const { decoded: sourcePatients, undecodable } = customer.patients ?? {
-          decoded: [],
-          undecodable: 0,
-        }
-        // The account's contact details are surely a person's only when it lists just them.
-        const accountContacts: readonly SourceContact[] =
-          sourcePatients.length === 1 && undecodable === 0 ? [customer] : []
+        const patientEntries = customer.patients ?? noEntries
+        const { decoded: sourcePatients, undecodable } = patientEntries
+        const accountContacts: readonly SourceContact[] = managesOnePerson(patientEntries)
+          ? [customer]
+          : []
         const patients = yield* Effect.forEach(sourcePatients, (patient) =>
           demographicPatientOf(patient, accountContacts)
         )

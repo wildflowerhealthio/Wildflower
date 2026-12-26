@@ -1,4 +1,5 @@
 export { shoppersDrugMartSource } from './source.ts'
+export { mergedResourcesOf } from './merge-resources.ts'
 export { PRESCRIPTION_STATUS_TYPE_SYSTEM, ShoppersIdentifierSystem } from './shoppers.ts'
 export {
   SHOPPERS_API_BASE_URL,
