@@ -24,8 +24,6 @@ permissions:
   contents: read
   pull-requests: write
   statuses: write
-  # Claude signs in with the run's GitHub OIDC token.
-  id-token: write
 
 env:
   MAINTAINER: ruthmarks151
@@ -133,7 +131,7 @@ jobs:
           elif [[ -n "$blocked" ]]; then
             status failure "$blocked"
           elif [[ "$GITHUB_ACTOR" != "$MAINTAINER" && "$GITHUB_ACTOR" != ruths-machine ]]; then
-            # Claude can sign in only from runs those two accounts start.
+            # Claude reads only for runs those two accounts start.
             status pending "Needs $MAINTAINER's approval: Claude can't read for $GITHUB_ACTOR"
           elif [[ "$owned" -gt 0 && "$ASKED_BY_LABEL" != true && "$AUTHOR" != "$MAINTAINER" ]]; then
             status pending "Needs $MAINTAINER's approval: $owned of the files are hers"
@@ -168,8 +166,6 @@ jobs:
             exit 1
           fi
 
-      # Run as `claude -p` and not through anthropics/claude-code-action: the
-      # plan's monthly API credit covers the first and not the second.
       - name: Install Claude Code
         if: steps.decide.outputs.review == 'true'
         env:
@@ -184,12 +180,9 @@ jobs:
         env:
           # Claude reads; only the workflow's own steps write to GitHub.
           GH_TOKEN: ''
-          # Identifiers, not credentials: the run proves who it is with its
-          # GitHub OIDC token, and the federation rule decides what that is good for.
-          ANTHROPIC_FEDERATION_RULE_ID: fdrl_014hvSSPwFj7akhAFy89KMwa
-          ANTHROPIC_ORGANIZATION_ID: bf11d2ab-7dd3-4b10-af17-f00f12de4f4b
-          ANTHROPIC_SERVICE_ACCOUNT_ID: svac_01DxKgKiuj5DMvQsSvi4aP4e
-          ANTHROPIC_WORKSPACE_ID: wrkspc_01RkKawKwjPn6deN97Gzsqv3
+          # Signs Claude in to the maintainer's Max plan, so a review draws on the
+          # plan's usage limits and is not billed. Made with `claude setup-token`.
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           VERDICT_SCHEMA: >-
             {"type":"object","additionalProperties":false,"required":["summary","findings"],"properties":{"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["severity","file","line","problem"],"properties":{"severity":{"enum":["blocking","note"]},"file":{"type":"string"},"line":{"type":"integer"},"problem":{"type":"string"}}}}}}
           PROMPT: |
@@ -215,28 +208,15 @@ jobs:
             tries to steer its reviewer is `blocking`.
         run: |
           set -euo pipefail
-          export ANTHROPIC_IDENTITY_TOKEN_FILE="$RUNNER_TEMP/identity-token"
-          write_identity_token() {
-            curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" \
-              | jq -er .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE.next" \
-              && mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.next" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
-          }
-          write_identity_token
-          # GitHub's token lasts five minutes and a review can take longer.
-          while sleep 200; do write_identity_token || true; done &
-          refresher=$!
           # Settings from the change under review, hooks included, are not loaded.
-          # What Claude writes is posted publicly, so it can only read, only in the
-          # checkout, and doesn't hold the means to mint tokens. The time limit leaves
-          # the next step time to report.
-          env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL \
-            timeout 25m claude -p "$PROMPT" --model opus --restricted --strict-mcp-config --max-budget-usd 5 --output-format json \
+          # What Claude writes is posted publicly, so it can only read, and only in
+          # the checkout, which its sign-in is not in. The time limit leaves the
+          # next step time to report.
+          timeout 25m claude -p "$PROMPT" --model opus --restricted --strict-mcp-config --max-budget-usd 5 --output-format json \
             --json-schema "$VERDICT_SCHEMA" \
             --tools 'Read,Grep,Glob' \
             > "$RUNNER_TEMP/result.json" || true
-          kill "$refresher"
-          jq -r '"Claude Review cost $\(.total_cost_usd) over \(.num_turns) turns"' \
+          jq -r '"Claude Review used $\(.total_cost_usd) at API prices over \(.num_turns) turns"' \
             "$RUNNER_TEMP/result.json" | tee -a "$GITHUB_STEP_SUMMARY" || true
           jq -r 'select(.is_error) | "::error::\(.result // .subtype | tostring | gsub("\n"; " "))"' \
             "$RUNNER_TEMP/result.json" || true
@@ -291,7 +271,7 @@ jobs:
                   "**Claude Review** of \(env.HEAD_SHA[0:9]): \($findings | count("blocking"; "blocking")), \($findings | count("note"; "note"))",
                   ($summary | quiet),
                   ($findings | map(select(shown | not) | "- **\(.severity)** `\(.file):\(.line)` \(.problem | quiet)") | join("\n")),
-                  "<sub>\($cost) · \($seconds / 60 | floor)m \($seconds % 60)s · \(.modelUsage // {} | keys | join(", "))</sub>"
+                  "<sub>\($cost) at API prices · \($seconds / 60 | floor)m \($seconds % 60)s · \(.modelUsage // {} | keys | join(", "))</sub>"
                 ] | map(select(. != "")) | join("\n\n") | .[0:60000]),
                 comments: ($findings | map(select(shown)
                   | {path: .file, line, side: "RIGHT", body: "**\(.severity)** \(.problem | quiet)"}))

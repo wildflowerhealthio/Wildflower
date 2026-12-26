@@ -19,7 +19,7 @@ also reads `ruthmarks151`'s own pull requests, which GitHub won't let her approv
 | Pending, "Needs approval"              | A changed file is `ruthmarks151`'s, even if a labelled review found nothing blocking; or someone other than her or `ruths-machine` opened, pushed to or retargeted the pull request | She reviews it; where no file is hers, the `claude-review` label from either account also works             |
 | Pending, "Claude is reading"           | A review is running, or was cancelled                                                                                                                                               | Wait, or re-run the job if none is running                                                                  |
 | Fails, "Blocking findings"             | Claude named a bug or a weakened test                                                                                                                                               | Fix it and push, or ask `ruthmarks151` to approve; asking again on the same commit and base changes nothing |
-| Fails, "No verdict"                    | The review stopped early: a refused sign-in, the spending limit, a timeout, or a source file git reads as binary                                                                    | Re-run the job, or fix the file its log names                                                               |
+| Fails, "No verdict"                    | The review stopped early: a refused sign-in, a usage or cost limit, a timeout, or a source file git reads as binary                                                                 | Re-run the job, or fix the file its log names                                                               |
 | Fails, "Another open pull request"     | Another open pull request has the same head commit, and a pass would count for both                                                                                                 | Close one, then re-run the job                                                                              |
 | Fails, "The base is no longer"         | The pull request was retargeted, and the run read it against the old base                                                                                                           | Re-run the latest run, not an older one                                                                     |
 | Fails, "asked for changes or withdrew" | `ruthmarks151` requested changes on the head commit, or dismissed a review of it                                                                                                    | Push the change, or she approves                                                                            |
@@ -32,17 +32,18 @@ the head commit, or Claude has found something blocking in it. Where a file is
 hers, a clean labelled review leaves the status pending for her approval.
 
 The findings are posted as a review: inline where the diff shows the line, and
-otherwise in the review's summary, which also says what it cost and how long it
-took and which model read it. Notes never block.
+otherwise in the review's summary, which also says how long it took, which model
+read it and what it would have cost at API prices. Notes never block.
 
 ## Why it is shaped this way
 
 - **It fails closed.** The status is set from Claude's findings, never from the
   job's result. A missing or unreadable verdict fails, and each run starts by
   setting the status to pending, so an earlier pass doesn't outlive a run that breaks.
-- **It runs `claude -p`, not Anthropic's GitHub Action.** The Max plan's
-  [monthly API credit](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)
-  covers `claude -p` and not runs the action starts.
+- **It runs on `ruthmarks151`'s Max plan.** `claude -p`
+  [signed in with a plan](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)
+  draws on the plan's usage limits, the same ones her own sessions use, and is
+  not billed. A review that finds the limit reached stops with no verdict.
 - **The maintainer's approval replaces the review.** A change she has read
   herself doesn't wait for Claude, and a finding she disagrees with doesn't
   block. Only an approval of the head commit counts, given since the base was last
@@ -58,11 +59,12 @@ took and which model read it. Notes never block.
 - **It is a commit status, not the job's own check.** Two events start the
   workflow, and each run would report a check of its own. A status has one
   value per commit, and the latest wins.
-- **Claude reads only what nobody else has to.** A review costs about $0.40, and
-  a pull request with a file of `ruthmarks151`'s waits for her in any case.
+- **Claude reads only what nobody else has to.** A review uses about $0.40 of
+  the plan's limits at API prices, and a pull request with a file of
+  `ruthmarks151`'s waits for her in any case.
 - **Every push to a ready pull request is a new review,** so keep one a draft
   until it is finished, and answer blocking findings in one push. A review that
-  reaches $5 stops with no verdict.
+  reaches $5 at API prices stops with no verdict.
 - **Claude can read the checkout and nothing else.** What it writes is posted
   publicly, so it has no commands and no way to reach other files. It gets the change
   as a file, and the workflow's own steps post the review and the status.
@@ -71,11 +73,11 @@ took and which model read it. Notes never block.
   any commit, so the check relies on everyone who can push workflow files acting
   in good faith. The same goes for a workflow that retargets a pull request with
   its `GITHUB_TOKEN`: GitHub starts no run for that, so an earlier pass stays.
-- **Only the two accounts can start a review.** Claude can't sign in from anyone
-  else's runs, Dependabot's included. Their runs still set the status to pending,
-  Dependabot's aside, so a commit's earlier pass doesn't carry over to a pull
-  request they open or retarget. `ruthmarks151`'s approval passes the check on
-  those.
+- **Only the two accounts can start a review.** The workflow asks Claude for
+  nobody else's runs, and GitHub gives the runs Dependabot starts no secrets.
+  Their runs still set the status to pending, Dependabot's aside, so a commit's
+  earlier pass doesn't carry over to a pull request they open or retarget.
+  `ruthmarks151`'s approval passes the check on those.
 - **A fork's pull request can't pass.** GitHub gives its runs a read-only token,
   so nothing can set the status, not even after an approval. An admin merges it
   with a bypass.
@@ -106,15 +108,18 @@ reads one pull request and costs money, so nothing is read again there. The
 
 ## How it signs in
 
-There is no stored key. The run exchanges its GitHub OIDC token for a
-short-lived Claude token, through a federation rule in the Claude Console
-(Workload identity). The rule names a service account and a workspace that hold
-nothing else, and accepts a run only when all of these hold:
+The repository secret `CLAUDE_CODE_OAUTH_TOKEN` signs Claude in to
+`ruthmarks151`'s Max plan. She makes it with `claude setup-token`, and it lasts a
+year: when reviews start failing with a refused sign-in, she makes a new one and
+replaces the secret. If it leaks, she revokes it and does the same.
 
-- its subject is `repo:wildflowerhealthio/Wildflower:pull_request`;
-- its workflow file is `.github/workflows/claude-review.yml`;
-- `ruthmarks151` or `ruths-machine` started it.
-
-The IDs in the workflow name the rule and are not secret. Renaming the workflow
-file, or adding an account whose pull requests Claude should read, means
-changing the rule too.
+- **Only the `Review with Claude` step holds it,** in its environment. Claude's
+  file tools stop at the checkout, and refuse a link in it that leads outside.
+- **GitHub gives it to any workflow run a branch of this repository starts,**
+  whatever the workflow file or the event, and to none a fork or Dependabot
+  starts. Nothing outside the workflow checks who started a run. So, like the
+  status itself, it relies on everyone who can push workflow files acting in
+  good faith.
+- **Whoever holds it can use the plan's limits until it is revoked.**
+- **It is one person's plan.** It reads this repository's pull requests for her,
+  and is not for other repositories or other people's work.
