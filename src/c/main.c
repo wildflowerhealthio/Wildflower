@@ -41,7 +41,7 @@ static time_t s_lift_at, s_guard_until;
 static Window *s_window;
 static Layer *s_layer;
 static Animation *s_anim;
-static int s_slide, s_slide_from;
+static bool s_moving;
 
 static int done(int ex, int who) {
   int n = 0;
@@ -124,8 +124,6 @@ static void draw_line(GContext *c, int i, int y) {
     return;
   }
   if (l->kind == L_SET && focus) {
-    GColor bg = s_editing ? GColorChromeYellow : GColorWhite;
-    fill(c, GRect(0, y, CW, line_h(i)), bg);
     text(c, NAME[l->who], G24B, X, y - 4, W, 30, LEFT, GColorBlack);
     snprintf(b, sizeof b, "set %d", l->set);
     text(c, b, G24, X, y - 4, W, 30, RIGHT, GColorBlack);
@@ -136,7 +134,6 @@ static void draw_line(GContext *c, int i, int y) {
     if (l->rest >= 0) { clock_text(t, sizeof t, l->rest); snprintf(b, sizeof b, "rest %s", t); text(c, b, G18, X, y + (s_editing ? 62 : 50), W, 24, RIGHT, GColorBlack); }
     return;
   }
-  if (focus) fill(c, GRect(0, y, CW, ROW), GColorPastelYellow);
   switch (l->kind) {
     case L_PLAN: text(c, "Plan from phone", G18, X, y - 1, W, ROW, LEFT, GREY); text(c, t, G18, X, y - 1, W, ROW, RIGHT, GREY); break;
     case L_WEARER: snprintf(b, sizeof b, "%s wears the watch", NAME[l->who]); text(c, b, G18, X, y - 1, W, ROW, LEFT, GREY); break;
@@ -164,22 +161,21 @@ static int title_h(void) { return title() ? 24 : 0; }
 static int opt_h(int i) {
   if (s_opts[i].kind == O_LIFTER && s_cur == i) return 96;
   if (s_opts[i].kind == O_LIFTER) return 28;
-  if (s_opts[i].kind == O_EX && s_cur == i && s_node == N_EXERCISE) return 74;
+  if (s_opts[i].kind == O_EX && s_node == N_EXERCISE) return 49;
   return s_node == N_SET ? 28 : OPT;
 }
-static void draw_opt(GContext *c, int i, int y) {
+// h is its height now, on the way between its row and its card.
+static void draw_opt(GContext *c, int i, int y, int h) {
   Opt o = s_opts[i];
   bool on = s_cur == i;
-  int h = opt_h(i);
   char b[32], t[12];
   GColor fg = GColorBlack;
-  fill(c, GRect(0, y, CW, h), on ? GColorMintGreen : GColorWhite);
   int ty = y + (h - 30) / 2 - 1;
   switch (o.kind) {
     case O_WEARER: text(c, NAME[o.arg], G24B, X, ty, W, 30, LEFT, fg); return;
     case O_LIFTER: {
       int who = o.arg, r = rested(who);
-      if (!on) {
+      if (h < 62) {
         text(c, NAME[who], G18B, X, y + 1, 60, ROW, LEFT, GColorBlack);
         if (r < 0) snprintf(b, sizeof b, "%d lb x %d", LOAD[s_ex][who], REPS);
         else { clock_text(t, sizeof t, r); snprintf(b, sizeof b, "%s %s", r >= REST_LENGTH ? "rested" : "resting", t); }
@@ -202,12 +198,11 @@ static void draw_opt(GContext *c, int i, int y) {
         text(c, b, G18B, X + 58, y + 1, W - 58, ROW, RIGHT, fg);
         return;
       }
-      text(c, EX[o.arg], G24B, X, on ? y - 1 : ty, W, 30, LEFT, fg);
-      if (on) for (int w = 0; w < 2; w++) {
-        text(c, NAME[w], G18, X, y + 26 + 20 * w, W, 24, LEFT, fg);
-        snprintf(b, sizeof b, "%d lb %dx%d", LOAD[o.arg][w], SETS, REPS);
-        text(c, b, G18B, X, y + 26 + 20 * w, W, 24, RIGHT, fg);
-      }
+      text(c, EX[o.arg], G24B, X, y - 2, W, 30, LEFT, fg);
+      snprintf(b, sizeof b, "%s %d", NAME[0], LOAD[o.arg][0]);
+      text(c, b, G18, X, y + 23, W, 24, LEFT, fg);
+      snprintf(b, sizeof b, "%s %d lb", NAME[1], LOAD[o.arg][1]);
+      text(c, b, G18, X, y + 23, W, 24, RIGHT, fg);
       return;
     case O_FINISH: text(c, s_node == N_SET || s_node == N_EXERCISE ? "Finish early" : "Finish", s_node == N_SET ? G18B : G24B, X, s_node == N_SET ? y + 1 : ty, W, 30, LEFT, fg); return;
     case O_KEEP: text(c, "Keep lifting", G24B, X, ty, W, 30, LEFT, fg); return;
@@ -282,50 +277,65 @@ static void chevron(GContext *c, int y, int d) {
   graphics_draw_line(c, GPoint(x - 6, y + 3 * d), GPoint(x, y - 3 * d));
   graphics_draw_line(c, GPoint(x, y - 3 * d), GPoint(x + 6, y + 3 * d));
 }
-static void update(Layer *layer, GContext *c) {
-  fill(c, GRect(0, 0, 200, 228), GColorWhite);
-  // Where everything is, from the top of the log.
-  int y = 0, focus_top = 0, focus_h = 0, node_top;
-  for (int i = 0; i < s_log_n; i++) {
-    if (past() && i == focus_line()) { focus_top = y; focus_h = line_h(i); }
-    y += line_h(i);
-  }
-  node_top = y;
-  if (!past()) {
-    focus_top = node_top + title_h(); focus_h = node_h();
-    for (int i = 0; i < s_cur; i++) focus_top += opt_h(i);
-    if (s_opt_n) focus_h = opt_h(s_cur);
-  }
-  // Two lines of the past over what is asked, one while a set is on; and never
-  // the option chosen under the edge.
+// Where everything is: the height of each line of the log, then of the title
+// and of each option (or of the one block a node without options is), and how
+// far down the log's top is drawn.
+#define ITEMS 80
+typedef struct { int n, offset, hl_top, hl_h, h[ITEMS]; } Layout;
+static Layout s_shown, s_from, s_to;
+static int focus_item(void) { return past() ? focus_line() : s_opt_n ? s_log_n + 1 + s_cur : s_log_n; }
+static void lay_out(Layout *l) {
+  l->n = 0;
+  for (int i = 0; i < s_log_n; i++) l->h[l->n++] = line_h(i);
+  int node_top = 0;
+  for (int i = 0; i < l->n; i++) node_top += l->h[i];
+  if (s_opt_n) { l->h[l->n++] = title_h(); for (int i = 0; i < s_opt_n; i++) l->h[l->n++] = opt_h(i); }
+  else l->h[l->n++] = node_h();
+  int f = focus_item(), top = 0;
+  for (int i = 0; i < f; i++) top += l->h[i];
   int above = s_node == N_SET || s_node == N_LIFTING ? 2 : s_opt_n > 2 ? 1 : 2;
   int view_top = TOP_H + 2;
-  int offset = past() ? view_top + ROW * 2 - focus_top : view_top + ROW * above - node_top;
+  int offset = past() ? view_top + ROW * 2 - top : view_top + ROW * above - node_top;
   if (past() && offset > view_top) offset = view_top;
   if (!past() && s_log_n < above) offset = view_top;
-  int spare = focus_top + focus_h + offset - (228 - (!past() && s_cur + 1 < s_opt_n ? 28 : 0));
+  int spare = top + l->h[f] + offset - (228 - (!past() && s_cur + 1 < s_opt_n ? 28 : 0));
   if (spare > 0) offset -= spare;
-  offset += s_slide;
-  y = offset;
-  for (int i = 0; i < s_log_n; i++) { int h = line_h(i); if (y > -h && y < 228) draw_line(c, i, y); y += h; }
-  graphics_context_set_stroke_width(c, 1);
-  int focus_y = focus_top + offset + focus_h / 2;
-  if (s_node == N_LIFTING) { draw_lifting(c, y); draw_other_rest(c, y + LIFT_H); focus_y = past() ? focus_y : y + LIFT_H / 2; }
-  else if (!s_opt_n) draw_message(c, y);
-  else {
-    if (title()) text(c, title(), G18B, X, y - 1, CW - X, 24, LEFT, GColorBlack);
-    y += title_h();
-    for (int i = 0; i < s_opt_n; i++) {
-      draw_opt(c, i, y);
-      if (i != s_cur && i - 1 != s_cur) { fill(c, GRect(X, y, W, 1), GColorLightGray); }
-      y += opt_h(i);
+  l->offset = offset;
+  l->hl_top = top + offset;
+  l->hl_h = l->h[f];
+}
+static void update(Layer *layer, GContext *c) {
+  if (!s_moving) lay_out(&s_shown);
+  const Layout *l = &s_shown;
+  fill(c, GRect(0, 0, 200, 228), GColorWhite);
+  GColor hl = s_editing ? GColorChromeYellow : past() ? GColorPastelYellow : s_opt_n ? GColorMintGreen : GColorWhite;
+  int y = l->offset;
+  for (int i = 0; i < l->n; i++) {
+    int h = l->h[i];
+    if (y > -h && y < 228) {
+      // Over what the item above has not room for while it shrinks or grows.
+      fill(c, GRect(0, y, CW, 228 - y), GColorWhite);
+      int from = l->hl_top > y ? l->hl_top : y, to = l->hl_top + l->hl_h < y + h ? l->hl_top + l->hl_h : y + h;
+      if (to > from) fill(c, GRect(0, from, CW, to - from), hl);
+      if (i < s_log_n) draw_line(c, i, y);
+      else if (s_node == N_LIFTING) { draw_lifting(c, y); draw_other_rest(c, y + LIFT_H); }
+      else if (!s_opt_n) draw_message(c, y);
+      else if (i == s_log_n) { if (title()) text(c, title(), G18B, X, y - 1, CW - X, 24, LEFT, GColorBlack); }
+      else {
+        int o = i - s_log_n - 1;
+        draw_opt(c, o, y, h);
+        if (o != s_cur && o - 1 != s_cur) fill(c, GRect(X, y, W, 1), GColorLightGray);
+      }
     }
+    y += h;
   }
+  if (y < 228) fill(c, GRect(0, y, CW, 228 - y), GColorWhite);
+  int focus_y = l->hl_top + (!past() && s_node == N_LIFTING ? LIFT_H : l->hl_h) / 2;
   // The exercise stays in sight over its sets.
   int ex = past() ? log_ex(focus_line()) : s_node == N_SET || s_node == N_LIFTING ? s_ex : -1;
   if (ex >= 0) {
-    int hy = offset, heading = -1;
-    for (int i = 0; i < s_log_n; i++) { if (s_log[i].kind == L_EX && s_log[i].ex == ex && i <= (past() ? focus_line() : s_log_n)) heading = hy; hy += line_h(i); }
+    int hy = l->offset, heading = -1;
+    for (int i = 0; i < s_log_n; i++) { if (s_log[i].kind == L_EX && s_log[i].ex == ex && i <= (past() ? focus_line() : s_log_n)) heading = hy; hy += l->h[i]; }
     if (heading < TOP_H) { fill(c, GRect(0, TOP_H, CW, ROW), GColorLightGray); text(c, EX[ex], G18B, X, TOP_H - 1, W, ROW, LEFT, GColorBlack); }
   }
   // The top line.
@@ -350,20 +360,44 @@ static void update(Layer *layer, GContext *c) {
 }
 
 // ---- pressing
-static void on_slide(Animation *a, const AnimationProgress p) { s_slide = s_slide_from - s_slide_from * (int)p / ANIMATION_NORMALIZED_MAX; layer_mark_dirty(s_layer); }
-static void slide_end(Animation *a, bool f, void *x) { s_slide = 0; s_anim = NULL; layer_mark_dirty(s_layer); }
-static const AnimationImplementation SLIDE = {.update = on_slide};
-static void slide(int from) {
-  if (s_anim) animation_unschedule(s_anim);
-  s_slide = s_slide_from = from;
+// Sizes, places and the highlight all go from where they are on the screen now
+// to where they belong, on one curve and in the time Pebble's menus settle in.
+#define MOVE_MS 250
+static int between(int a, int b, int p) { return a + (b - a) * p / 1024; }
+static void on_move(Animation *a, const AnimationProgress progress) {
+  int p = (int)(progress * 16 / (ANIMATION_NORMALIZED_MAX / 64));
+  s_shown.n = s_to.n;
+  for (int i = 0; i < s_to.n; i++) s_shown.h[i] = between(s_from.h[i], s_to.h[i], p);
+  s_shown.offset = between(s_from.offset, s_to.offset, p);
+  s_shown.hl_top = between(s_from.hl_top, s_to.hl_top, p);
+  s_shown.hl_h = between(s_from.hl_h, s_to.hl_h, p);
+  layer_mark_dirty(s_layer);
+}
+static void move_end(Animation *a, bool finished, void *x) { if (a == s_anim) { s_anim = NULL; s_moving = false; } layer_mark_dirty(s_layer); }
+static const AnimationImplementation MOVE = {.update = on_move};
+static void stop_moving(void) {
+  Animation *old = s_anim;
+  s_anim = NULL;
+  s_moving = false;
+  if (old) animation_unschedule(old);
+}
+// 40: something new is under the log, and rises to its place.
+static void slide(int how) {
+  Layout *shown = &s_shown;
+  stop_moving();
+  lay_out(&s_to);
+  s_from = *shown;
+  if (how == 40 || s_from.n != s_to.n) { s_from = s_to; s_from.offset += 40; s_from.hl_top += 40; }
+  s_shown = s_from;
+  s_moving = true;
   s_anim = animation_create();
-  animation_set_duration(s_anim, 200);
+  animation_set_duration(s_anim, MOVE_MS);
   animation_set_curve(s_anim, AnimationCurveEaseOut);
-  animation_set_implementation(s_anim, &SLIDE);
-  animation_set_handlers(s_anim, (AnimationHandlers){.stopped = slide_end}, NULL);
+  animation_set_implementation(s_anim, &MOVE);
+  animation_set_handlers(s_anim, (AnimationHandlers){.stopped = move_end}, NULL);
   animation_schedule(s_anim);
 }
-static void phone_has_them(void *x) { if (s_node == N_SENDING) { unfold(N_SENT); layer_mark_dirty(s_layer); } }
+static void phone_has_them(void *x) { if (s_node == N_SENDING) { stop_moving(); unfold(N_SENT); layer_mark_dirty(s_layer); } }
 static void plan_arrives(void *x) { if (s_node == N_WAIT) { line((Line){.kind = L_PLAN}); unfold(N_WEARER); slide(40); } }
 static void take_back(int i) {
   int who = s_log[i].who, ex = s_log[i].ex;
@@ -380,7 +414,7 @@ static void select(ClickRecognizerRef r, void *x) {
       if (s_reps < 0) take_back(focus_line()); else l->reps = s_reps;
       if (s_node == N_LIFTING) { s_cur = 0; } else unfold_workout();
       slide(40);
-    } else if (l->kind == L_SET) { s_editing = true; s_reps = l->reps; }
+    } else if (l->kind == L_SET) { s_editing = true; s_reps = l->reps; slide(0); return; }
     else if (l->kind == L_WEARER) { l->who = 1 - l->who; }
     layer_mark_dirty(s_layer);
     return;
@@ -402,7 +436,7 @@ static void select(ClickRecognizerRef r, void *x) {
     case O_EX: s_ex = o.arg; if (s_log_n && s_log[s_log_n - 1].kind == L_EX) s_log_n--; line((Line){.kind = L_EX, .ex = s_ex}); unfold(N_SET); break;
     case O_LIFTER:
       if (done(s_ex, 0) + done(s_ex, 1) == 0) s_leader = o.arg;
-      s_who = o.arg; s_reps = REPS; s_lift_at = time(NULL); s_node = N_LIFTING; s_opt_n = 0; s_cur = 0;
+      s_who = o.arg; s_reps = REPS; s_lift_at = time(NULL); s_node = N_LIFTING; s_opt_n = 0; s_cur = 0; stop_moving();
       layer_mark_dirty(s_layer);
       return;
     case O_FINISH:
@@ -437,12 +471,12 @@ static void hold_up(ClickRecognizerRef r, void *x) {
   if (i >= 0) { s_cur = i - s_log_n; slide(-20); }
 }
 // In the sketch, holding Select has the phone send a new plan.
-static void hold_select(ClickRecognizerRef r, void *x) { s_new_plan = true; if (s_node == N_SET || s_node == N_EXERCISE) { int cur = s_cur; unfold(s_node); s_cur = cur; } vibes_short_pulse(); layer_mark_dirty(s_layer); }
+static void hold_select(ClickRecognizerRef r, void *x) { stop_moving(); s_new_plan = true; if (s_node == N_SET || s_node == N_EXERCISE) { int cur = s_cur; unfold(s_node); s_cur = cur; } vibes_short_pulse(); layer_mark_dirty(s_layer); }
 static void back(ClickRecognizerRef r, void *x) {
-  if (s_editing) s_editing = false;
+  if (s_editing) { s_editing = false; slide(0); return; }
   else if (past()) { s_cur = 0; slide(20); return; }
-  else if (s_node == N_LIFTING || s_node == N_SURE || s_node == N_REPLACE) unfold_workout();
-  else if (s_cur > 0) s_cur = 0;
+  else if (s_node == N_LIFTING || s_node == N_SURE || s_node == N_REPLACE) { stop_moving(); unfold_workout(); }
+  else if (s_cur > 0) { s_cur = 0; slide(-20); return; }
   else { window_stack_pop_all(true); return; }
   layer_mark_dirty(s_layer);
 }
