@@ -19,8 +19,9 @@ import type { GradedMatch } from './resource-match.ts'
 
 /**
  * What `patientReference` names its patient by, when that is a type and a
- * qualified identifier, whatever literal it also carries: a literal says
- * where a record is stored, and an incoming record's is not the store's.
+ * qualified identifier, whatever literal it also carries. An identifier
+ * says who the patient is wherever the record is held, so it is compared
+ * before any literal.
  */
 const logicalReferenceIfNamedByIdentifier = (
   patientReference: ReferenceType
@@ -28,11 +29,21 @@ const logicalReferenceIfNamedByIdentifier = (
   LogicalReference.tryFromReference({ ...patientReference, reference: null })
 
 /**
- * Whether two references name their patient differently as written: by
- * different identifiers, one by an identifier and the other by a literal
- * alone, or by different literals.
+ * Whether two patient references differ as written, the first of these
+ * that applies:
+ *
+ * 1. Both give an identifier: they differ when the identifiers do.
+ * 2. One gives an identifier and the other a literal alone: they differ.
+ * 3. Neither gives an identifier: they differ when the literals do.
+ *
+ * @remarks
+ * Two literals are only compared when no identifier is. Equal ones are
+ * then the one sign that the two name one patient: a caller that writes a
+ * Patient under an id derived from her identifier (`localResourceId`)
+ * names her by the same literal each time, so a record it stored earlier
+ * carries the literal its query's resource does.
  */
-const namePatientDifferently = (
+const patientReferencesDifferAsWritten = (
   queryPatientReference: ReferenceType,
   storedPatientReference: ReferenceType
 ): boolean => {
@@ -66,8 +77,9 @@ const namePatientDifferently = (
  *   A `possible` match is not: a twin, born the same day with the same
  *   family name, is one, and so is a Patient under the same number born
  *   another day.
- * - When it names none of them, it is another patient's when the two name
- *   their patient differently as written ({@link namePatientDifferently}).
+ * - When it names none of them, it is another patient's when the two
+ *   patient references differ as written
+ *   ({@link patientReferencesDifferAsWritten}).
  *
  * `false` when either names no patient.
  */
@@ -91,7 +103,7 @@ const areRecordsOfDifferentPatients = (
     )
     return !everyNamedPatientIsPresumedSame
   }
-  return namePatientDifferently(queryPatientReference.value, storedPatientReference.value)
+  return patientReferencesDifferAsWritten(queryPatientReference.value, storedPatientReference.value)
 }
 
 export { areRecordsOfDifferentPatients }
