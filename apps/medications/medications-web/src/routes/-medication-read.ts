@@ -31,6 +31,8 @@ interface MedicationRead {
   readonly pagedQuery: UseInfiniteQueryResult<InfiniteData<MedicationRequestPage>>
   /** Every request landed so far, as a view, in server order. */
   readonly views: readonly MedicationView[]
+  /** How many requests the pages landed so far carried that could not be read, so are in no view. */
+  readonly unreadableCount: number
   /** How many pages have landed. */
   readonly pagesReceived: number
   /** Whether the read has run to its last page. */
@@ -106,6 +108,7 @@ const useMedicationRead = (): MedicationRead => {
 
   const pages = pagedQuery.data?.pages
   const views = pages === undefined ? noViews : viewsOf(pages)
+  const unreadableCount = (pages ?? []).reduce((total, page) => total + page.droppedEntryCount, 0)
   const pagesReceived = pages?.length ?? 0
   const listComplete = pagesReceived > 0 && !hasNextPage
 
@@ -137,6 +140,7 @@ const useMedicationRead = (): MedicationRead => {
   return {
     pagedQuery,
     views,
+    unreadableCount,
     pagesReceived,
     listComplete,
     everyPageRequested,

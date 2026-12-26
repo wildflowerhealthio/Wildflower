@@ -1,6 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { useFetchEveryPage } from '@wildflowerhealthio/react-kitchen-sink'
-import { ChunkBar } from '@wildflowerhealthio/react-tundraish'
+import { ChunkBar, PartialBanner } from '@wildflowerhealthio/react-tundraish'
 import {
   LoadingLine,
   PatientChoiceLine,
@@ -34,6 +35,13 @@ const chunkBarLabels = {
   retry: 'Retry',
 }
 
+/** The chunk bar's copy once a request could not be read: it claims no full list. */
+const chunkBarLabelsWithUnreadable = {
+  ...chunkBarLabels,
+  ariaLocked: 'Your medication list is loaded, except what could not be read',
+  lockedNote: 'That is all of them, except what could not be read.',
+}
+
 /** Props for {@link MedicationsPage}. */
 interface MedicationsPageProps {
   /**
@@ -58,8 +66,9 @@ const useMedicationsPage = (): MedicationRead => {
 /**
  * The medications page, one patient's or every patient's, whichever the
  * path names (`usePathPatientChoice`, as the read): the patient line
- * (whose "Change patient" pushes the picker) and the chunk bar tracking the
- * paged read, over `tabs`, each a child route the strip links to:
+ * (whose "Change patient" pushes the picker), the chunk bar tracking the
+ * paged read, and a banner counting the requests that could not be read, over
+ * `tabs`, each a child route the strip links to:
  * Medications, the list; Calendar, the prescription calendar; Interactions
  * (one patient's page only), the report over the current medications;
  * Savings, the savings-program breakdown. Until the first page lands the
@@ -78,7 +87,7 @@ function MedicationsPage({ tabs }: MedicationsPageProps): JSX.Element {
   const navigate = useNavigate()
   const read = useMedicationsPage()
   const walkthrough = useMedicationsWalkthrough()
-  const { pagedQuery, pagesReceived } = read
+  const { pagedQuery, pagesReceived, unreadableCount } = read
   return (
     <>
       <div className={styles['medications-page__status']}>
@@ -94,8 +103,14 @@ function MedicationsPage({ tabs }: MedicationsPageProps): JSX.Element {
           pagesReceived={pagesReceived}
           loadedCount={read.views.length}
           onLoadAll={read.requestEveryPage}
-          labels={chunkBarLabels}
+          labels={unreadableCount > 0 ? chunkBarLabelsWithUnreadable : chunkBarLabels}
         />
+        {unreadableCount > 0 && (
+          <PartialBanner>
+            {formatCount(unreadableCount, 'medication request')} could not be read and{' '}
+            {unreadableCount === 1 ? 'is' : 'are'} left out of everything below.
+          </PartialBanner>
+        )}
       </div>
       {Match.value({
         firstPageError: pagedQuery.isError && pagesReceived === 0 ? pagedQuery.error : undefined,
