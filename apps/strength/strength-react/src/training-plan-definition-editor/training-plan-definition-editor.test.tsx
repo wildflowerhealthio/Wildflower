@@ -132,7 +132,32 @@ describe('TrainingPlanDefinitionEditor', () => {
     ])
   })
 
-  it('should put an exercise defined two ways under the later row', async () => {
+  it('should put a new row named like an exercise and defined otherwise under the later row', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
+    render(
+      <TrainingPlanDefinitionEditor
+        current={strongLifts}
+        newPlanDefinitionId="plan-1"
+        onSave={onSave}
+      />
+    )
+    // Bench press is on day A alone, 5×5.
+    await user.click(screen.getByRole('button', { name: 'Add exercise to day B' }))
+    const newRow = exerciseGroup('Day 2', 4)
+    await user.type(within(newRow).getByLabelText('Name'), 'Bench Press')
+    await user.clear(within(newRow).getByLabelText('Sets'))
+    await user.type(within(newRow).getByLabelText('Sets'), '3')
+
+    await user.click(saveButton())
+
+    expect(onSave).not.toHaveBeenCalled()
+    expect(exerciseGroup('Day 2', 4).textContent).toContain(
+      'expected "bench-press" defined as on the first day that runs it'
+    )
+  })
+
+  it('should change an exercise on every day it is done, and on no other, when it is changed on one', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn<(trainingPlanDefinition: TrainingPlanDefinition.Type) => void>()
     render(
@@ -148,10 +173,14 @@ describe('TrainingPlanDefinitionEditor', () => {
     await user.type(daySquatSets, '3')
     await user.click(saveButton())
 
-    expect(onSave).not.toHaveBeenCalled()
-    expect(exerciseGroup('Day 2', 1).textContent).toContain(
-      'expected "squat" defined as on the first day that runs it'
-    )
+    expect(
+      TrainingPlanDefinition.daysOf(savedBy(onSave)).map((day) =>
+        TrainingPlanDefinition.Day.exercisesOf(day).map(TrainingPlanDefinition.Exercise.setsOf)
+      )
+    ).toEqual([
+      [3, 5, 5],
+      [3, 5, 1],
+    ])
   })
 
   it("should reorder a day's exercises and remove one", async () => {

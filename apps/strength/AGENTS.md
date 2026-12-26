@@ -385,7 +385,9 @@ template rather than a special case.
   exercise (definition) from an `ExerciseConcept` and a progression rule, so
   an editor shows each row's problems where it makes the row, and the
   training plan definition's own (two days with one label, one exercise
-  defined two ways) when it makes the training plan definition.
+  defined two ways) when it makes the training plan definition. An exercise
+  changed on one day is changed on every day it is on, so only a new row, named
+  like an exercise and defined otherwise, can make the second.
 - **Each `Schema` decodes the decoded `fhir-r4` type.** Its encoded side is
   the `fhir-r4` type it narrows (`ServiceRequest.Type`, `Procedure.Type`,
   `Observation.Type`, `PlanDefinition.Type`, …), so a value from the

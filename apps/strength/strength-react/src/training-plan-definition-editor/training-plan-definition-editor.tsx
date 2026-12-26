@@ -14,6 +14,7 @@ import {
   emptyDraft,
   newDayDraft,
   newExerciseDraft,
+  withExerciseChanged,
   type DayDraft,
   type TrainingPlanDefinitionDraft,
 } from './training-plan-definition-draft.ts'
@@ -91,8 +92,10 @@ const dayNameOf = (dayDraft: DayDraft, index: number): string =>
  * from then on the problems track the form as it is corrected; `onSave` only
  * ever receives a made `TrainingPlanDefinition.Type`.
  *
- * An exercise on several days is a row on each, and must be defined alike on
- * each — `TrainingPlanDefinition.make` says so under the later row. An
+ * An exercise on several days is a row on each, and is defined alike on each:
+ * a change to one row is made to the others (`withExerciseChanged`). A new row
+ * named like an exercise and defined otherwise is refused, under the later row
+ * (`TrainingPlanDefinition.make`). An
  * exercise keeps its id when renamed; a new row's id is its name's slug, so a
  * new row named like an existing exercise is that exercise.
  *
@@ -190,6 +193,9 @@ const TrainingPlanDefinitionEditor = ({
               legend={`Day ${index + 1}`}
               dayName={dayNameOf(day.value, index)}
               problems={shownProblems}
+              onChangeExercise={(exerciseKey, change) => {
+                form.update((draft) => withExerciseChanged(draft, { exerciseKey, change }))
+              }}
               onAddExercise={() => {
                 day.list('exercises').add(newExerciseDraft(form.value))
               }}

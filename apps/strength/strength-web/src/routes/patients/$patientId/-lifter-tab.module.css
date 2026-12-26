@@ -1,0 +1,7 @@
+/* A fieldset only to disable what is in it: it draws nothing of its own. */
+.lifter-tab__record {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

@@ -24,7 +24,8 @@ describe('timeStripLayoutOf', () => {
         for (const [centre, nextCentre] of Arr.zip(centres, centres.slice(1)))
           expect(nextCentre - centre).toBeGreaterThan(8.9)
         expect(centres[0]).toBeGreaterThanOrEqual(4)
-        expect(centres.at(-1)).toBeLessThanOrEqual(width - 4)
+        // To within what adding the same widths in another order rounds to.
+        expect(centres.at(-1)).toBeLessThanOrEqual(width - 4 + 1e-9)
         expect(placedSets.map(({ block }) => Option.isSome(block))).toEqual(
           pacedSets.map(({ isTimed }) => isTimed)
         )

@@ -74,7 +74,7 @@ describe('TransactionNotAccepted', () => {
 
     expect(refused.mayHaveBeenWritten).toBe(false)
     expect(refused.message).toBe(
-      'The server refused this (403 Forbidden: Insufficient scope), so this attempt saved nothing. A workout is written as one FHIR transaction, which this server may not accept.'
+      'The server refused this (403 Forbidden: Insufficient scope), so this attempt saved nothing. It is written as one FHIR transaction, which this server may not accept.'
     )
   })
 
@@ -88,10 +88,10 @@ describe('TransactionNotAccepted', () => {
       )
     ).toEqual([true, true, true])
     expect(messageOf(NO_RESPONSE_STATUS)).toBe(
-      'The server gave no answer, so this workout may or may not have been saved. Your record has been read again.'
+      'The server gave no answer, so this may or may not have been saved.'
     )
     expect(messageOf('504 Gateway Timeout')).toBe(
-      'A gateway answered in the server’s place (504 Gateway Timeout), so this workout may or may not have been saved. Your record has been read again.'
+      'A gateway answered in the server’s place (504 Gateway Timeout), so this may or may not have been saved.'
     )
   })
 })

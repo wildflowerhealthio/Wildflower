@@ -46,7 +46,7 @@ interface StartTrainingPlanDefinitionViewProps {
   /** The start is being written: the whole form is disabled until it settles. */
   readonly pending?: boolean
   /**
-   * The choice and the starting loads are fixed — a failed write's retry
+   * The choice and the starting loads are fixed — an unanswered write's retry
    * writes them again — so they are disabled, a line above the start action
    * says why, and "Start program" stays enabled.
    */
@@ -54,14 +54,40 @@ interface StartTrainingPlanDefinitionViewProps {
   /**
    * The training plan definition is an edit not saved yet: a line above the
    * start action says nothing is saved until the program is started (unless
-   * `startFixed`, whose line says part of it may be).
+   * `startFixed`, whose line says it may be).
    */
   readonly programUnsaved?: boolean
+  /**
+   * This saves an edit of the program the lifter already follows, so it reads
+   * as saving that program at its loads and not as starting another.
+   */
+  readonly isEdit?: boolean
   /**
    * Why the last write failed — e.g. a mutation's `error`, passed straight
    * through — shown in an `ErrorBanner`; `null` or absent when it didn't.
    */
   readonly error?: unknown
+}
+
+/** What the view says when it starts a program. */
+const START_WORDING = {
+  heading: 'Start a program',
+  loads: 'Starting loads',
+  unsaved: 'Your program isn’t saved yet: it is saved when you start it.',
+  fixed:
+    'This may already be saved, so its loads can’t be changed. Start the program again to finish.',
+  action: 'Start program',
+  pending: 'Starting…',
+}
+
+/** What it says when it saves an edit of the program followed. */
+const EDIT_WORDING: typeof START_WORDING = {
+  heading: 'Save your program',
+  loads: 'Loads',
+  unsaved: 'Your changes aren’t saved yet. Check the load of each lift, then save.',
+  fixed: 'This may already be saved, so its loads can’t be changed. Save it again to finish.',
+  action: 'Save program',
+  pending: 'Saving…',
 }
 
 /** The choices of a {@link StartTrainingPlanDefinitionView} as the lifter makes them. */
@@ -95,8 +121,10 @@ const StartTrainingPlanDefinitionView = ({
   pending = false,
   startFixed = false,
   programUnsaved = false,
+  isEdit = false,
   error,
 }: StartTrainingPlanDefinitionViewProps): JSX.Element => {
+  const wording = isEdit ? EDIT_WORDING : START_WORDING
   const headingId = useId()
   const choiceName = useId()
   const form = useFormState<StartForm>(() => ({
@@ -161,7 +189,7 @@ const StartTrainingPlanDefinitionView = ({
           id={headingId}
           className={cn('text-heading-6', styles['start-training-plan-definition-view__heading'])}
         >
-          Start a program
+          {wording.heading}
         </h2>
         <fieldset
           className={styles['start-training-plan-definition-view__choices']}
@@ -186,7 +214,7 @@ const StartTrainingPlanDefinitionView = ({
             </p>
           )}
           <fieldset className={styles['start-training-plan-definition-view__loads']}>
-            <legend className="text-label-2">Starting loads</legend>
+            <legend className="text-label-2">{wording.loads}</legend>
             {rows.map(({ exerciseId, trainingPlanDefinitionExercise, text, startingLoad }) => (
               <StartingLoadField
                 key={exerciseId}
@@ -214,7 +242,7 @@ const StartTrainingPlanDefinitionView = ({
         <ErrorBanner error={error} />
         {programUnsaved && !startFixed && (
           <p className={cn('text-body-2', styles['start-training-plan-definition-view__unsaved'])}>
-            Your changes to the program aren’t saved yet: they are saved when you start it.
+            {wording.unsaved}
           </p>
         )}
         {startFixed && (
@@ -224,13 +252,12 @@ const StartTrainingPlanDefinitionView = ({
               styles['start-training-plan-definition-view__start-fixed']
             )}
           >
-            Part of this start may already be saved, so its loads can’t be changed. Start the
-            program again to finish saving it.
+            {wording.fixed}
           </p>
         )}
         <div className={styles['start-training-plan-definition-view__actions']}>
           <button type="submit" className="button-2 filled">
-            {pending ? 'Starting…' : 'Start program'}
+            {pending ? wording.pending : wording.action}
           </button>
         </div>
       </fieldset>

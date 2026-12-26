@@ -109,14 +109,14 @@ they cover.
   change is a navigation in the same router, and the lifter's page remounts
   per lifter (`remountDeps`).
 - **Every write is to minted ids, and refetches when it settles.** A start or
-  a change of weight is one batch, `useStrengthWrite` through
-  `persistBatchBundleOrFail`; a workout is one transaction (below). Both
-  invalidate the lifter's queries on success and failure alike; `useStrengthWriting`
+  a change of weight is one transaction, as a workout is (below), never a
+  batch: half of one leaves requests closed with none in their place, which
+  reads as no program. Each invalidates the lifter's queries on success and failure alike; `useStrengthWriting`
   disables every screen while any write is pending (`src/session/`). A retry
   reuses what the first attempt fixed (`WorkoutAttempt`, `StartAttempt`), so
-  its ids match: a start's until it is written, its starting loads disabled;
-  a workout's once a write of it went unanswered, its sets disabled. A refused
-  workout wrote nothing, so its sets open and it is submitted as new.
+  its ids match, once a write of it went unanswered: what it writes from, a
+  workout's sets or a start's loads, is then disabled. A refusal wrote nothing,
+  so those open again and the next attempt is a new one.
 - **Submitting, correcting or removing a workout is one transaction.**
   `useStrengthTransactionWrite` writes what `PlannedWorkout.submit`,
   `SubmittedWorkout.correct` or `remove` returns through
@@ -179,7 +179,7 @@ they cover.
   answers searches and reads of one resource (such as the lifter's `Patient`)
   from its store and applies batches to it, under the real `smartRuntimeFor`
   the `fhir-r4-react/smart` readers read through and the real
-  `persistBatchBundleOrFail` writes through
+  `persistTransactionBundle` writes through
   (`fake-fhir-server.test-helpers.ts`), and applies a transaction whole or
   not at all. Seeded records are built through
   `strength-core`'s `make`s and `PlannedWorkout.submit`, and what lands is

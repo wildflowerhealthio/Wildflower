@@ -22,11 +22,11 @@ interface PlanEditorProps {
 /** What a save hands {@link StartProgram}: the training plan definition to start, and whether the start writes it. */
 interface ProgramToStart {
   readonly trainingPlanDefinition: TrainingPlanDefinition.Type
-  /** Whether the save changed the program, so the start writes the training plan definition in its batch. */
+  /** Whether the save changed the program, so the start writes the training plan definition too. */
   readonly storesTrainingPlanDefinition: boolean
   /** The program the lifter followed when the form was saved; `None` with none followed. */
   readonly savedOver: Option.Option<TrainingPlanDefinition.Type>
-  /** Whether a start's write has been sent, so part of it may have landed. */
+  /** Whether a start's write has been sent and not refused, so it may have landed. */
   readonly writeSent: boolean
 }
 
@@ -43,16 +43,14 @@ const isSameStoredProgramIfAny = Option.getEquivalence(
 )
 
 /**
- * Whether the record's program is one the start itself leaves: the one saved
- * over, the one started, or — once its write was sent — none, as a partly
- * landed start leaves it when its revokes land and the requests it starts do
- * not. Anything else was written elsewhere since the save.
+ * Whether the record's program is one the start itself leaves, landing whole or
+ * not at all: the one saved over or the one started. Anything else was written
+ * elsewhere since the save.
  */
 const isProgramOfStart = (
   programToStart: ProgramToStart,
   currentTrainingPlanDefinition: Option.Option<TrainingPlanDefinition.Type>
 ): boolean =>
-  (programToStart.writeSent && Option.isNone(currentTrainingPlanDefinition)) ||
   isSameStoredProgramIfAny(programToStart.savedOver, currentTrainingPlanDefinition) ||
   isSameStoredProgramIfAny(
     Option.some(programToStart.trainingPlanDefinition),
@@ -66,7 +64,7 @@ type StartOvertaken = 'beforeWrite' | 'afterWrite'
  * Edit the program: `TrainingPlanDefinitionEditor` over the current training
  * plan definition (or an empty form, which offers StrongLifts 5×5); "Save"
  * hands the training plan definition it made to {@link StartProgram}, which
- * starts it at the lifter's current loads and writes it in one batch with the
+ * starts it at the lifter's current loads and writes it in one transaction with the
  * `ExerciseRequest`s it revokes and starts.
  *
  * @remarks
@@ -82,9 +80,8 @@ type StartOvertaken = 'beforeWrite' | 'afterWrite'
  * elsewhere since (see `TrainingPlanDefinitionEditor`). Once saved, the start
  * stays on screen while the record's program is the one saved over or the one
  * started — so a failed start's retry, its attempt fixed, writes the same
- * batch whatever of it landed, no program at all included once its write was
- * sent — and gives way to the editor over the program as it is now when it is
- * any other, saying the edit was not saved, or may be partly saved once a
+ * resources whether or not they landed — and gives way to the editor over the program as it is now when it is
+ * any other, saying the edit was not saved, or may have been once a
  * write was sent.
  */
 const PlanEditor = ({
@@ -112,12 +109,18 @@ const PlanEditor = ({
         trainingPlanDefinitions={Arr.of(programToStart.value.trainingPlanDefinition)}
         storesTrainingPlanDefinition={programToStart.value.storesTrainingPlanDefinition}
         programUnsaved={programToStart.value.storesTrainingPlanDefinition}
+        isEdit={Option.isSome(programToStart.value.savedOver)}
         suggestedStartingLoads={ExerciseRequest.currentLoadsOf(activeExerciseRequests)}
         activeExerciseRequests={activeExerciseRequests}
         onStarted={onStarted}
         onWriteSent={() => {
           setProgramToStart((started) =>
             Option.map(started, (sent): ProgramToStart => ({ ...sent, writeSent: true }))
+          )
+        }}
+        onRefused={() => {
+          setProgramToStart((started) =>
+            Option.map(started, (refused): ProgramToStart => ({ ...refused, writeSent: false }))
           )
         }}
       />
@@ -129,8 +132,8 @@ const PlanEditor = ({
         Option.map((overtaken) => (
           <p key="start-overtaken" role="alert" className="text-body-3">
             {overtaken === 'afterWrite'
-              ? 'The program was changed on another device while your edit was being started, so part of your edit may be saved and part not. This is the program as it is now.'
-              : 'The program was changed on another device before your edit was started, so your edit was not saved. This is the program as it is now.'}
+              ? 'The program was changed on another device while your edit was being saved, so your edit may or may not have been saved. This is the program as it is now.'
+              : 'The program was changed on another device before your edit was saved, so your edit was not saved. This is the program as it is now.'}
           </p>
         )),
         Option.getOrNull

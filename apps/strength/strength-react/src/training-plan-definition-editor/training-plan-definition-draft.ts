@@ -3,7 +3,7 @@ import {
   type Load,
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Option, pipe } from 'effect'
 
 import { numberText } from '../form/entered-number.ts'
 
@@ -185,5 +185,55 @@ const newDayDraft = (draft: TrainingPlanDefinitionDraft): DayDraft => {
 const newExerciseDraft = (draft: TrainingPlanDefinitionDraft): ExerciseDraft =>
   blankExerciseDraft(freshDraftKey({ prefix: 'exercise', takenKeys: exerciseKeysOf(draft) }))
 
-export { draftFromTrainingPlanDefinition, emptyDraft, newDayDraft, newExerciseDraft }
-export type { DayDraft, ExerciseDraft, ExerciseTextField, TrainingPlanDefinitionDraft }
+/** What the lifter can change of an exercise row: all but what it is known by. */
+type ExerciseChange = Partial<Omit<ExerciseDraft, 'key' | 'existingExerciseId'>>
+
+/**
+ * `draft` with `change` made to the exercise row under `exerciseKey`, and to
+ * every other row of the same exercise: an exercise done on several days is
+ * defined alike on each, so it is one change wherever it is made.
+ *
+ * @remarks
+ * Only rows with an exercise id already follow. A new row is known by the name
+ * being typed into it, and following that would take it through every exercise
+ * whose name it passes.
+ */
+const withExerciseChanged = (
+  draft: TrainingPlanDefinitionDraft,
+  { exerciseKey, change }: { readonly exerciseKey: string; readonly change: ExerciseChange }
+): TrainingPlanDefinitionDraft => {
+  const changedExerciseId = pipe(
+    draft.days.flatMap(({ exercises }) => exercises),
+    Arr.findFirst(({ key }) => key === exerciseKey),
+    Option.flatMap(({ existingExerciseId }) => existingExerciseId)
+  )
+  const isChanged = ({ key, existingExerciseId }: ExerciseDraft): boolean =>
+    key === exerciseKey ||
+    Option.exists(changedExerciseId, (exerciseId) =>
+      Option.contains(existingExerciseId, exerciseId)
+    )
+  return {
+    ...draft,
+    days: draft.days.map((dayDraft) => ({
+      ...dayDraft,
+      exercises: dayDraft.exercises.map((exerciseDraft) =>
+        isChanged(exerciseDraft) ? { ...exerciseDraft, ...change } : exerciseDraft
+      ),
+    })),
+  }
+}
+
+export {
+  draftFromTrainingPlanDefinition,
+  emptyDraft,
+  newDayDraft,
+  newExerciseDraft,
+  withExerciseChanged,
+}
+export type {
+  DayDraft,
+  ExerciseChange,
+  ExerciseDraft,
+  ExerciseTextField,
+  TrainingPlanDefinitionDraft,
+}

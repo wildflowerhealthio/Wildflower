@@ -885,7 +885,7 @@ describe('PlannedWorkoutView', () => {
     ])
   })
 
-  it('should hold a change whose write failed open on its load, offering only to save it again', async () => {
+  it('should hold a change whose write got no answer open on its load, offering only to save it again', async () => {
     const user = userEvent.setup()
     const onChangeLoad = vi.fn<PlannedWorkoutViewProps['onChangeLoad']>()
     const plannedWorkout = plannedWorkoutOf(strongLifts)
@@ -909,7 +909,7 @@ describe('PlannedWorkoutView', () => {
     const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Squat weight (lb)' })
     expect([field.value, field.disabled]).toEqual(['60', true])
     expect(loadEditor('Squat').textContent).toContain(
-      'Part of this change may already be saved, so it can’t be edited or cancelled.'
+      'This change may already be saved, so it can’t be edited or cancelled.'
     )
     expect(within(loadEditor('Squat')).getByRole('button', { name: 'Cancel' })).toHaveProperty(
       'disabled',

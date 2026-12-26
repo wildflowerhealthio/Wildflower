@@ -6,7 +6,7 @@ import { problemDescription } from '../form/problem-description.tsx'
 import type { FormState } from '../form/use-form-state.ts'
 import { DraftPath, type DraftProblems } from './draft-problems.ts'
 import { ExerciseRow } from './exercise-row.tsx'
-import type { DayDraft, ExerciseDraft } from './training-plan-definition-draft.ts'
+import type { DayDraft, ExerciseChange, ExerciseDraft } from './training-plan-definition-draft.ts'
 import styles from './day-row.module.css'
 
 /** How an exercise row is named in its actions' labels, even before it has a name. */
@@ -19,6 +19,7 @@ const DayRow = ({
   legend,
   dayName,
   problems,
+  onChangeExercise,
   onAddExercise,
   onRemove,
 }: {
@@ -28,6 +29,8 @@ const DayRow = ({
   /** How the day is named in its actions' labels. */
   readonly dayName: string
   readonly problems: DraftProblems
+  /** Changes the exercise row under a key, wherever else the exercise is done too. */
+  readonly onChangeExercise: (exerciseKey: string, change: ExerciseChange) => void
   /** Appends a blank exercise row, keyed apart from every row of the form. */
   readonly onAddExercise: () => void
   readonly onRemove: () => void
@@ -49,12 +52,15 @@ const DayRow = ({
       {exercises.map((exercise, index) => (
         <ExerciseRow
           key={exercise.value.key}
-          exercise={exercise}
+          exerciseDraft={exercise.value}
           legend={`Exercise ${index + 1}`}
           exerciseName={`${exerciseNameOf(exercise.value, index)} in ${dayName}`}
           isFirst={index === 0}
           isLast={index === exercises.items.length - 1}
           problems={problems}
+          onChange={(change) => {
+            onChangeExercise(exercise.value.key, change)
+          }}
           onMove={(offset) => {
             exercises.move(index, offset)
           }}

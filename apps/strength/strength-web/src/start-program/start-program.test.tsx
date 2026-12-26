@@ -17,7 +17,7 @@ import {
 } from '../strength-app.test-helpers.ts'
 
 /**
- * Starting a program: the template and its requests written in one batch,
+ * Starting a program: the template and its requests written in one transaction,
  * driven through the app's router over the in-memory FHIR server (see
  * `strength-app.test-helpers.ts`).
  */
@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(endStrengthTest)
 
 describe('StartProgram', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
-  it('should start StrongLifts 5×5 in one batch that reads back as its first workout', async () => {
+  it('should start StrongLifts 5×5 in one transaction that reads back as its first workout', async () => {
     // Arrange — nothing on the server yet
     const user = userEvent.setup()
     mountStrengthApp(server)

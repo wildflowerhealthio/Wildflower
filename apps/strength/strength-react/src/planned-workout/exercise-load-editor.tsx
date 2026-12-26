@@ -60,7 +60,7 @@ const loadFromText = ({
  * nothing and closes the editor as "Cancel" does. While the exercise has sets
  * entered, a line above the buttons says saving clears them.
  *
- * A change whose write failed may have partly landed, so it can no longer be
+ * A change whose write got no answer may have landed, so it can no longer be
  * edited or cancelled: with an `unwrittenLoad` the field holds that load,
  * disabled, "Cancel" is disabled, a line above the buttons says why, and
  * "Save" hands `onSave` the same load again.
@@ -82,7 +82,7 @@ const ExerciseLoadEditor = ({
   readonly plannedWorkoutExercise: PlannedWorkout.Exercise
   /** Whether a set is entered for the exercise: saving another load clears them. */
   readonly hasEnteredSets: boolean
-  /** The load a change of the exercise's that failed to write was to; `None` with none. */
+  /** The load of a change of the exercise's whose write got no answer; `None` with none. */
   readonly unwrittenLoad: Option.Option<Load.Type>
   /** A write is under way: the field and both buttons are disabled. */
   readonly disabled: boolean
@@ -166,8 +166,8 @@ const ExerciseLoadEditor = ({
       )}
       {fixed ? (
         <p className={cn('text-body-3', styles['exercise-load-editor__message'])}>
-          Part of this change may already be saved, so it can’t be edited or cancelled. Save it
-          again to finish.
+          This change may already be saved, so it can’t be edited or cancelled. Save it again to
+          finish.
         </p>
       ) : null}
       {hasEnteredSets ? (
