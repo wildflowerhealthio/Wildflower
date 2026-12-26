@@ -63,7 +63,9 @@ The native webview is the sniffer's **background runtime**, and visibility, live
 - **`hide`** — a user dismissal (desktop titlebar X, iOS Close/swipe, Android Toolbar/back) removes it from view but keeps it **alive and running**. It emits `NativeWebviewEvent::Hidden`, which `native_webview_bridge::classify_event` re-emits to the SPA as a host-origin `UserDismissed` control message. That is a _signal_, not a terminal: the sniff continues in the background, and the consumer decides what it means — the Recorder saves the recording, as Stop & Save does. `SniffingComplete` stays **SPA-driven**, so a hide never ends the sniff by itself.
 - **`dispose`** — the SPA's `SniffingComplete` is the terminal signal; `sniffing_complete::handle` calls `native_webview().dispose()`, which tears the webview down and frees resources, emitting `NativeWebviewEvent::Disposed`. That is re-emitted to the SPA as a `SnifferDisposed` control message — a **separate tag** from `UserDismissed`, because this teardown path fires on every run and the SPA must be able to tell ordinary shutdown apart from a user closing the window. A teardown backstop also disposes: app teardown on every platform, plus a 5-minute hidden-idle timeout on mobile.
 
-Both tags are host-synthesized, so neither is in the page→host data-plane allowlist: a sniffed page that could forge `UserDismissed` would be able to end a recording early.
+When the webview doesn't open, `open::handle` answers the `Open` with `OpenFailed` and the reason, and the Recorder ends the recording it had begun.
+
+All three tags are host-synthesized, so none is in the page→host data-plane allowlist: a sniffed page that could forge `UserDismissed` would be able to end a recording early.
 
 ## Dispose-then-reopen ("switch demos") race
 

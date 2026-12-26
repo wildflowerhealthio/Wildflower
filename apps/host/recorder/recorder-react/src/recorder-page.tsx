@@ -274,10 +274,10 @@ const unbookmarkedUrlOf = (url: string, bookmarks: Bookmarks): Option.Option<str
  * The Recorder page: type a URL or pick a bookmark, record the responses the
  * sniffer webview reports, and save them as a `.har` file in the recordings
  * folder, which the page shows. After a save it offers Show file where the
- * platform's file manager can reveal one. Its bookmarks, most recently
- * recorded first, say when each was last recorded; a startable URL that isn't
- * bookmarked can be, and starting a recording stamps the bookmark at exactly
- * that URL.
+ * platform's file manager can reveal one; after a failed one, Retry save. Its
+ * bookmarks, most recently recorded first, say when each was last recorded; a
+ * startable URL that isn't bookmarked can be, and starting a recording stamps
+ * the bookmark at exactly that URL.
  *
  * @remarks
  * Needs a `RecorderProvider` above it. The page is only the state machine's
@@ -286,7 +286,7 @@ const unbookmarkedUrlOf = (url: string, bookmarks: Bookmarks): Option.Option<str
  * shows the URL being recorded.
  */
 function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
-  const { state, start, stop } = useProvidedRecorder()
+  const { state, start, stop, retrySave } = useProvidedRecorder()
   const [url, setUrl] = useState(state._tag === 'Recording' ? state.startUrl : '')
   const saveFolder = useSaveFolder(invoke)
   const bookmarks = useBookmarks(invoke)
@@ -300,6 +300,8 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
   // name the host's pending answer is matched on.
   const takesUrl = state._tag !== 'Recording' && state._tag !== 'Saving'
   const canStart = takesUrl && isStartableUrl(url)
+  const canRetrySave =
+    state._tag === 'SaveFailed' || (state._tag === 'OpenFailed' && state.hasUnsavedArchive)
   const unbookmarkedUrl = canStart ? unbookmarkedUrlOf(url, bookmarks) : Option.none()
 
   /** Send a bookmark change, showing its refusal in the banner; whether the host took it. */
@@ -327,7 +329,11 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
 
       <SaveFolderLine saveFolder={saveFolder} />
 
-      <ErrorBanner error={state._tag === 'Failed' ? state.message : revealFailure} />
+      <ErrorBanner
+        error={
+          state._tag === 'OpenFailed' || state._tag === 'SaveFailed' ? state.message : revealFailure
+        }
+      />
       <ErrorBanner error={bookmarkFailure} />
 
       <TextField
@@ -368,6 +374,16 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
             Saved to <span className={styles['recorder-page__path']}>{s.path}</span>
           </p>
         )),
+        Match.whenOr(
+          { _tag: 'SaveFailed' },
+          { _tag: 'OpenFailed', hasUnsavedArchive: true },
+          () => (
+            <p className={styles['recorder-page__status']} role="status">
+              The recording isn&apos;t saved yet. Retry the save, or start a new recording to
+              discard this one.
+            </p>
+          )
+        ),
         Match.orElse(() => null)
       )}
 
@@ -393,6 +409,11 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
         {isRecording ? (
           <button type="button" className="button-2" onClick={stop}>
             Stop &amp; Save
+          </button>
+        ) : null}
+        {canRetrySave ? (
+          <button type="button" className="button-2" onClick={retrySave}>
+            Retry save
           </button>
         ) : null}
         {state._tag === 'Saved' && revealsFiles ? (
