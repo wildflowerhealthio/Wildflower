@@ -27,9 +27,9 @@ typedef struct { LogKind kind; int8_t ex, who, reps, set; time_t at; int took, r
 static Line s_log[64];
 static int s_log_n;
 // What the end of the log asks. Everything it offers is on the log under it.
-typedef enum { N_WAIT, N_WEARER, N_EXERCISE, N_SET, N_LIFTING, N_ALL_DONE, N_SURE, N_SENDING, N_SENT, N_REPLACE } Node;
+typedef enum { N_WAIT, N_PLAN, N_WEARER, N_EXERCISE, N_SET, N_LIFTING, N_ALL_DONE, N_SURE, N_SENDING, N_SENT, N_REPLACE } Node;
 static Node s_node = N_WAIT;
-typedef enum { O_WEARER, O_EX, O_LIFTER, O_FINISH, O_KEEP, O_NEW_PLAN, O_TAKE_NEW, O_NONE } OptKind;
+typedef enum { O_START, O_WEARER, O_EX, O_LIFTER, O_FINISH, O_KEEP, O_NEW_PLAN, O_TAKE_NEW, O_NONE } OptKind;
 typedef struct { OptKind kind; int8_t arg; } Opt;
 static Opt s_opts[10];
 static int s_opt_n;
@@ -63,6 +63,7 @@ static void unfold(Node node) {
   s_cur = 0;
   s_opt_n = 0;
   switch (node) {
+    case N_PLAN: opt(O_START, 0); break;
     case N_WEARER: opt(O_WEARER, 0); opt(O_WEARER, 1); break;
     case N_SET: {
       int a = done(s_ex, 0), b = done(s_ex, 1);
@@ -108,9 +109,25 @@ static int log_ex(int i) { for (; i >= 0; i--) if (s_log[i].kind == L_EX) return
 static bool past(void) { return s_cur < 0; }
 static int focus_line(void) { return s_log_n + s_cur; }
 
+#define PLAN_EX_H 48
+#define PLAN_H (EXES * PLAN_EX_H)
 static int line_h(int i) {
+  if (past() && i == focus_line() && s_log[i].kind == L_PLAN) return ROW + PLAN_H;
   if (past() && i == focus_line() && s_log[i].kind == L_SET) return s_editing ? 92 : 78;
   return ROW;
+}
+// Every exercise of the plan with what each lifter has there.
+static void draw_plan(GContext *c, int y) {
+  char b[24];
+  for (int e = 0; e < EXES; e++, y += PLAN_EX_H) {
+    text(c, EX[e], G24B, X, y - 4, W, 30, LEFT, GColorBlack);
+    snprintf(b, sizeof b, "%dx%d", SETS, REPS);
+    text(c, b, G24, X, y - 4, W, 30, RIGHT, GColorBlack);
+    snprintf(b, sizeof b, "%s %d", NAME[0], LOAD[e][0]);
+    text(c, b, G18, X, y + 21, W, 24, LEFT, GColorBlack);
+    snprintf(b, sizeof b, "%s %d lb", NAME[1], LOAD[e][1]);
+    text(c, b, G18, X, y + 21, W, 24, RIGHT, GColorBlack);
+  }
 }
 static void draw_line(GContext *c, int i, int y) {
   const Line *l = &s_log[i];
@@ -135,7 +152,7 @@ static void draw_line(GContext *c, int i, int y) {
     return;
   }
   switch (l->kind) {
-    case L_PLAN: text(c, "Plan from phone", G18, X, y - 1, W, ROW, LEFT, GREY); text(c, t, G18, X, y - 1, W, ROW, RIGHT, GREY); break;
+    case L_PLAN: text(c, "Plan from phone", G18, X, y - 1, W, ROW, LEFT, GREY); text(c, t, G18, X, y - 1, W, ROW, RIGHT, GREY); if (focus) draw_plan(c, y + ROW); break;
     case L_WEARER: snprintf(b, sizeof b, "%s wears the watch", NAME[l->who]); text(c, b, G18, X, y - 1, W, ROW, LEFT, GREY); break;
     case L_FINISHED: text(c, "Finished", G18B, X, y - 1, W, ROW, LEFT, GColorBlack); text(c, t, G18, X, y - 1, W, ROW, RIGHT, GREY); break;
     case L_OUT: snprintf(b, sizeof b, "%s sat out", NAME[l->who]); text(c, b, G18, X, y - 1, W, ROW, LEFT, GREY); break;
@@ -157,12 +174,12 @@ static const char *title(void) {
     default: return NULL;
   }
 }
-static int title_h(void) { return title() ? 24 : 0; }
+static int title_h(void) { return s_node == N_PLAN ? PLAN_H : title() ? 24 : 0; }
 static int opt_h(int i) {
   if (s_opts[i].kind == O_LIFTER && s_cur == i) return 96;
   if (s_opts[i].kind == O_LIFTER) return 28;
   if (s_opts[i].kind == O_EX && s_node == N_EXERCISE) return 49;
-  return s_node == N_SET ? 28 : OPT;
+  return s_node == N_SET || s_node == N_PLAN ? 28 : OPT;
 }
 // h is its height now, on the way between its row and its card.
 static void draw_opt(GContext *c, int i, int y, int h) {
@@ -172,6 +189,7 @@ static void draw_opt(GContext *c, int i, int y, int h) {
   GColor fg = GColorBlack;
   int ty = y + (h - 30) / 2 - 1;
   switch (o.kind) {
+    case O_START: text(c, "Start", G24B, X, ty, W, 30, LEFT, fg); return;
     case O_WEARER: text(c, NAME[o.arg], G24B, X, ty, W, 30, LEFT, fg); return;
     case O_LIFTER: {
       int who = o.arg, r = rested(who);
@@ -266,7 +284,7 @@ static void icon(GContext *c, int y) {
   graphics_context_set_stroke_width(c, 3);
   if (past() && !s_editing) { if (s_log[focus_line()].kind == L_SET || s_log[focus_line()].kind == L_WEARER) for (int i = -1; i < 2; i++) graphics_fill_circle(c, GPoint(x + 7 * i, y), 2); return; }
   if (s_node == N_WAIT || s_node == N_SENDING || s_node == N_SENT) return;
-  if (s_node == N_SET && s_opts[s_cur].kind == O_LIFTER) { for (int i = 0; i < 9; i++) graphics_fill_rect(c, GRect(x - 5 + i, y - 8 + i, 1, 17 - 2 * i), 0, GCornerNone); return; }
+  if (!past() && s_opt_n && (s_opts[s_cur].kind == O_LIFTER || s_opts[s_cur].kind == O_START)) { for (int i = 0; i < 9; i++) graphics_fill_rect(c, GRect(x - 5 + i, y - 8 + i, 1, 17 - 2 * i), 0, GCornerNone); return; }
   graphics_draw_line(c, GPoint(x - 6, y), GPoint(x - 2, y + 5));
   graphics_draw_line(c, GPoint(x - 2, y + 5), GPoint(x + 6, y - 5));
 }
@@ -320,7 +338,7 @@ static void update(Layer *layer, GContext *c) {
       if (i < s_log_n) draw_line(c, i, y);
       else if (s_node == N_LIFTING) { draw_lifting(c, y); draw_other_rest(c, y + LIFT_H); }
       else if (!s_opt_n) draw_message(c, y);
-      else if (i == s_log_n) { if (title()) text(c, title(), G18B, X, y - 1, CW - X, 24, LEFT, GColorBlack); }
+      else if (i == s_log_n) { if (s_node == N_PLAN) draw_plan(c, y); if (title()) text(c, title(), G18B, X, y - 1, CW - X, 24, LEFT, GColorBlack); }
       else {
         int o = i - s_log_n - 1;
         draw_opt(c, o, y, h);
@@ -407,7 +425,7 @@ static void slide(int how) {
   animation_schedule(s_anim);
 }
 static void phone_has_them(void *x) { if (s_node == N_SENDING) { stop_moving(); unfold(N_SENT); layer_mark_dirty(s_layer); } }
-static void plan_arrives(void *x) { if (s_node == N_WAIT) { line((Line){.kind = L_PLAN}); unfold(N_WEARER); slide(40); } }
+static void plan_arrives(void *x) { if (s_node == N_WAIT) { line((Line){.kind = L_PLAN}); unfold(N_PLAN); slide(40); } }
 static void take_back(int i) {
   int who = s_log[i].who, ex = s_log[i].ex;
   for (; i + 1 < s_log_n; i++) s_log[i] = s_log[i + 1];
@@ -441,6 +459,7 @@ static void select(ClickRecognizerRef r, void *x) {
   if (!s_opt_n) return;
   Opt o = s_opts[s_cur];
   switch (o.kind) {
+    case O_START: unfold(N_WEARER); break;
     case O_WEARER: line((Line){.kind = L_WEARER, .who = o.arg}); unfold(N_EXERCISE); break;
     case O_EX: s_ex = o.arg; if (s_log_n && s_log[s_log_n - 1].kind == L_EX) s_log_n--; line((Line){.kind = L_EX, .ex = s_ex}); unfold(N_SET); break;
     case O_LIFTER:
@@ -454,7 +473,7 @@ static void select(ClickRecognizerRef r, void *x) {
       line((Line){.kind = L_FINISHED}); unfold(N_SENDING); app_timer_register(4000, phone_has_them, NULL); break;
     case O_NEW_PLAN: unfold(N_REPLACE); break;
     case O_KEEP: unfold_workout(); break;
-    case O_TAKE_NEW: s_log_n = 0; s_ex = -1; s_new_plan = false; memset(s_out, 0, sizeof s_out); line((Line){.kind = L_PLAN}); unfold(N_WEARER); break;
+    case O_TAKE_NEW: s_log_n = 0; s_ex = -1; s_new_plan = false; memset(s_out, 0, sizeof s_out); line((Line){.kind = L_PLAN}); unfold(N_PLAN); break;
     default: return;
   }
   slide(40);
