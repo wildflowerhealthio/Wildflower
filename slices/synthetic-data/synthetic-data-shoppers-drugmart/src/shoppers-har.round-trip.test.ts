@@ -12,7 +12,11 @@ import {
   FindCandidates,
   FindExternalReferenceTargets,
 } from '@wildflowerhealthio/importer-core/planning'
-import { FileSetNote, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import {
+  ContentDiagnostics,
+  FileSetNote,
+  PickedFile,
+} from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   dinOf,
@@ -27,7 +31,7 @@ import {
   asOfArbitrary,
   type ExpectedPrescription,
 } from '@wildflowerhealthio/synthetic-data-fundamentals/test-helpers'
-import { DateTime, Effect, FastCheck as fc, Option, Predicate } from 'effect'
+import { Array as Arr, DateTime, Effect, FastCheck as fc, Option, pipe, Predicate } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import * as ShoppersHar from './shoppers-har.ts'
@@ -114,6 +118,18 @@ const importHar = async (har: string): Promise<Imported> => {
     ),
   }
 }
+
+/** The note a file set earns for a period that ends before it starts, as its content question words it. */
+const PERIOD_ENDS_BEFORE_IT_STARTS_NOTE = pipe(
+  Arr.findFirst(
+    ContentDiagnostics.questions,
+    ({ id }) => id === 'content/periods-start-before-they-end'
+  ),
+  Option.flatMap(({ expectation }) => expectation),
+  Option.flatMap(({ reviewerNote }) => reviewerNote),
+  Option.map(FileSetNote.attentionNeeded),
+  Option.getOrThrowWith(() => new Error('The period question states a reviewer’s note'))
+)
 
 /** One generated case: an as-of date and a family account. */
 interface Run {
@@ -250,8 +266,7 @@ describe(
   () => {
     test('property: claims every XHR and no page', async () => {
       await assertRoundTrip((_run, imported) => {
-        expect(imported.unreadableFiles).toEqual([])
-        expect(imported.notes).toEqual([
+        const pagesNoImporterReads = [
           FileSetNote.routine(
             'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/login'
           ),
@@ -264,7 +279,14 @@ describe(
           FileSetNote.routine(
             'Matched no importer: https://mypharmacy.shoppersdrugmart.ca/en/prescription-history'
           ),
-        ])
+        ]
+        expect(imported.unreadableFiles).toEqual([])
+        // A prescription whose expiry falls before its last fill earns the period note:
+        // Shoppers builds `validityPeriod` from `lastFillDate` to `nextFillDate ?? expiryDate`.
+        expect([
+          pagesNoImporterReads,
+          [...pagesNoImporterReads, PERIOD_ENDS_BEFORE_IT_STARTS_NOTE],
+        ]).toContainEqual(imported.notes)
       })
     })
 

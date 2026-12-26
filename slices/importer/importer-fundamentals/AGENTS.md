@@ -143,15 +143,36 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   says its job with `actionRequired`, `attentionNeeded` or `routine`, since
   only the format knows what is normal for its files; the import plan page
   shows a note by its job alone, never by its text or format.
+  **`ofAnsweredQuestion(answered)`** is the note a reviewer reads for an
+  answered diagnostic question: its question's reviewer's note as
+  `AttentionNeeded`, only when the answer is unexpected
+  (`DiagnosticQuestion.hasUnexpectedAnswer`) and the question has one; never
+  `ActionRequired`. `importer-core`'s `notesOf` makes these notes from the
+  answers a file set holds.
+- `src/content-diagnostics.ts` — the **`ContentDiagnostics`** namespace:
+  the content diagnostic questions, about a file set's finished resources,
+  answered the same way whichever format decoded them
+  (**`questions`**, each a **`ContentQuestion`**, a
+  `DiagnosticQuestion.Answerable` from the file set's resources). They are FHIR's own invariants an importer here can
+  break (`per-1`, `mdd-1`, `dom-3`, `qty-3` and `drt-1`, `medication[x]`,
+  `obs-3` and `obs-6`), each a predicate in `fhir-r4` beside its data type
+  or resource, and what the import plan depends on that FHIR does not
+  require (statuses stated, no date before 1900, records naming their patient,
+  the elements whose references name no record of the files, and how many
+  patients a file set is about). Every word they count under is the
+  question's own or an element path; none is a value from a file.
 - `src/decoded-file-set.ts` — the **`DecodedFileSet`** namespace: one file
   set as its format decoded it. **`Type`** is exactly what a format's
   `decodeFileSet` returns: its `pickedFiles` (read together, in the order
   they were picked, never empty), its **`sectionedList`**, a
   `SectionedList.Type` of `DecodedRecord`, its `notes`, each a
-  `FileSetNote`, and its `asOfTimes`, every time its files state that part of
-  what they hold is as of. **`asOf(fileSet)`** is the one time the whole set
-  is as of: the latest of those, else the latest `lastModified` of its picked
-  files, or `None`.
+  `FileSetNote`, its `asOfTimes`, every time its files state that part of
+  what they hold is as of, and its **`answeredQuestions`**, what the decode's
+  diagnostic questions answered about it (`DiagnosticQuestion.Answered`):
+  its format's own, as `decodeFileSet` gives them, then the content
+  questions, which `DecodeFunction.make` appends. **`asOf(fileSet)`** is the
+  one time the whole set is as of: the latest of its `asOfTimes`, else the
+  latest `lastModified` of its picked files, or `None`.
   Each picked file is a **`PickedFileIdentity`**: the file beside
   `identifiedAs`, the FHIR `Identifier` its own content names it by (DICOM's
   SOP Instance UID as `urn:oid:`), or `None` for a format whose files do not
@@ -192,8 +213,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   source names only by a printed name, or a Rexall prescriber carebook names
   as `Practitioner/<id>` and never serves, is a row of its own. A
   record of the set is named by any qualified identifier of a keyed record,
-  its key and every other (`heldLogicalReferencesOf`); a keyless record's
-  identifiers name it nowhere. No reference is resolved: where each lands is
+  its key and every other (**`heldLogicalReferencesOf(resources)`**, which
+  the content question of references naming no record of the files reads
+  too); a keyless record's identifiers name it nowhere. No reference is resolved: where each lands is
   the import plan's Resolve. The format decode tests read a decode through
   it, each record detached beside its provisional id, its references as
   decoded.
@@ -251,7 +273,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   (the picked files of one set in, a `DecodedFileSet.Type` out, as Place
   receives it: its `pickedFiles`, each paired with what it identifies as,
   `DecodedFileSet.unidentified` for a format whose files do not name themselves;
-  its records in sections under their file-set-scoped keys; its notes; and its `asOfTimes`), and —
+  its records in sections under their file-set-scoped keys; its notes; its
+  `asOfTimes`; and what its format's own diagnostic questions answered), and —
   optionally — a `groupBy`. **`groupBy`** is called per file and returns the key
   it shares with its set-mates, or a `Left` that reports it as its own
   `unreadableFiles` row (in the order the files were picked); left out, every file is its own set, keyed by its own id. A
@@ -260,7 +283,10 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   parsed-value passthrough in it. Per set, concurrently across sets, `make` runs
   `decodeFileSet` and keeps a set that fails apart, as one
   `unreadableFileSets` entry: its picked files and the `ParseError`, so the
-  import knows which picks were read together. It returns each set apart, with its picked
+  import knows which picks were read together. To each set it reads it
+  appends the content questions' answers (`ContentDiagnostics.questions`),
+  answered from the
+  set's records' resources, so no format writes or forgets them. It returns each set apart, with its picked
   files and its records under their file-set-scoped keys, because `importer-core`'s Place
   step builds each set's source files and batch-scoped keys and sets its records'
   `meta.source`.
@@ -317,7 +343,9 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 
 ## Layering
 
-Depends on `effect`, `kitchen-sink` (its test helpers alone), and `fhir-r4`
+Depends on `effect`, `kitchen-sink` (its test helpers alone),
+`import-diagnostics` (`DiagnosticQuestion`, the vocabulary a file set's
+answered questions and the content questions are written in), and `fhir-r4`
 (it depends on no importer package): for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
 as, `fhir-r4/resources` for `FhirResourceWithoutId` and `identifiersOf` (a
@@ -327,7 +355,11 @@ as, `fhir-r4/resources` for `FhirResourceWithoutId` and `identifiersOf` (a
 `FhirResourceWithId`, the resource a format's hooks read and return under
 its provisional id (concrete, not generic — every format binds it, so there
 is no `TParsed` left to abstract over), for the `Patient` and `Practitioner` schemas an implied record decodes through, and for
-`ResourceReferences`, its one reference walk,
+`ResourceReferences`, its one reference walk, the walks and predicates
+the content questions ask with (`ResourcePeriods`, `ResourceQuantities`,
+`ResourceDateTimes`, `ContainedResources`, `statusOf`, `isAboutOnePatient`,
+`isMissingPatient`, and those beside `Period`, `Quantity`, `Duration`,
+`MedicationRequest`, `MedicationDispense` and `Observation`),
 `fhir-r4/data-types` for `Meta` (the slot `MetaSource.stamp` writes into),
 `IdentifierAndReference`, and `HumanName`, the parts an
 implied Practitioner's name reads as, `fhir-r4/identity` for the shared id
@@ -351,6 +383,13 @@ an `importer-core`, a `*-importer-react`, or anything of `slices/http-extraction
   (`importer-core`'s `resolvePlan`, `ImportWrite`) — the same objects, each entry's choice
   applied and the edits substituted — with no re-parse. This split is the whole point; do
   not collapse it.
+- **A format's diagnostic questions answer with counts, never values.**
+  A format states its own questions (`DiagnosticQuestion.Answerable` over
+  what its decode still holds) and gives their answers as its file set's
+  `answeredQuestions`; the content questions it never states, since
+  `DecodeFunction.make` answers them. A word copied from a file goes
+  through `CopiedName` (`import-diagnostics`), and only from a field whose
+  values are the portal's or lab's own vocabulary.
 - **Sections and notes are the whole review surface.** A format's per-import
   knobs (the LifeLabs and DICOM time zones) are _settings_, and its decode
   folds everything that yielded no resources into notes — there is no

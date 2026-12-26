@@ -41,7 +41,14 @@ describe('FileSet.read and FileSet.unreadable', () => {
     const settings = formatRegistry.dicom.defaultSettings
 
     // Act
-    const read = FileSet.read({ format: 'dicom', pickedFiles, settings, records: [], notes: [] })
+    const read = FileSet.read({
+      format: 'dicom',
+      pickedFiles,
+      settings,
+      records: [],
+      notes: [],
+      answeredQuestions: [],
+    })
     const unreadable = FileSet.unreadable({
       format: 'dicom',
       pickedFiles,

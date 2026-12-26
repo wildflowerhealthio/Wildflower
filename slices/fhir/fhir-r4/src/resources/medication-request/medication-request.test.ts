@@ -288,3 +288,38 @@ describe('FhirR4MedicationRequest', () => {
     )
   })
 })
+
+describe('MedicationRequest readers', () => {
+  const requestOf = (fields: Record<string, unknown>): MedicationRequest.Type =>
+    Schema.decodeUnknownSync(MedicationRequest.Schema)({
+      resourceType: 'MedicationRequest',
+      status: 'active',
+      intent: 'order',
+      subject: { reference: 'Patient/p-1' },
+      ...fields,
+    })
+
+  test('namesMedication: by a concept or a reference', () => {
+    expect(
+      [{ medicationCodeableConcept: { text: 'Amoxicillin' } }, {}].map((fields) =>
+        MedicationRequest.namesMedication(requestOf(fields))
+      )
+    ).toEqual([true, false])
+  })
+
+  test('durationsOf: the dispense request’s durations it states, in order', () => {
+    expect(
+      [
+        requestOf({
+          dispenseRequest: {
+            initialFill: { duration: { value: 7, code: 'd' } },
+            dispenseInterval: { value: 1, code: 'mo' },
+            expectedSupplyDuration: { value: 30, code: 'd' },
+          },
+        }),
+        requestOf({ dispenseRequest: { expectedSupplyDuration: { value: 30, code: 'd' } } }),
+        requestOf({}),
+      ].map((request) => MedicationRequest.durationsOf(request).map(({ value }) => value))
+    ).toEqual([[7, 1, 30], [30], []])
+  })
+})

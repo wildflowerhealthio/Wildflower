@@ -79,6 +79,7 @@ const plannedBatchOf = (plan: ImportPlan.Type): PlannedBatch => ({
       settings: formatRegistry.har.defaultSettings,
       records: fileSetRecordsOfBatch,
       notes: [],
+      answeredQuestions: [],
     }),
   ],
   unreadableFiles: [],

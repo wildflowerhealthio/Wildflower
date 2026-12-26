@@ -21,7 +21,8 @@
  *
  * @packageDocumentation
  */
-import { Data } from 'effect'
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { Data, Option, pipe } from 'effect'
 
 /** A note, by its job. `text` is the whole sentence the reviewer reads. */
 type Type = Data.TaggedEnum<{
@@ -41,5 +42,23 @@ const attentionNeeded = (text: string): Type => AttentionNeeded({ text })
 /** A note of how the decode ran. */
 const routine = (text: string): Type => Routine({ text })
 
-export { actionRequired, attentionNeeded, is, match, routine }
+/**
+ * The note a reviewer reads for `answered`: its question's reviewer's note,
+ * as `AttentionNeeded`, when the answer counts something the question did
+ * not expect (`DiagnosticQuestion.hasUnexpectedAnswer`); `None` otherwise,
+ * or when its question has no reviewer's note.
+ *
+ * @remarks
+ * Never `ActionRequired`: an unexpected answer says the files are not what
+ * the decode was built for, not that the import writes something wrong.
+ */
+const ofAnsweredQuestion = (answered: DiagnosticQuestion.Answered): Option.Option<Type> =>
+  pipe(
+    Option.liftPredicate(answered, DiagnosticQuestion.hasUnexpectedAnswer),
+    Option.flatMap(({ expectation }) => expectation),
+    Option.flatMap(({ reviewerNote }) => reviewerNote),
+    Option.map(attentionNeeded)
+  )
+
+export { actionRequired, attentionNeeded, is, match, ofAnsweredQuestion, routine }
 export type { Type }

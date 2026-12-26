@@ -74,6 +74,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - A **source file** is the `DocumentReference` Place makes for one picked file. It holds the file, and it is written like any other record.
 - An **unrecognized file** is a pick no format claimed; the batch holds the picked file itself. An **unreadable file** is a pick its format claimed but put in no file set, because its `groupBy` rejected it (`FormatDecode.UnreadableFile`). A pick in a file set that could not be read is in an unreadable file set, not an unreadable file.
 - A **note** says one thing about a file set beside its records, by its job (`FileSetNote`). A file set holds the notes its own decode left. A note about several file sets, such as DICOM's that two file sets state one study, is held by none of them: it is made when asked for, from the batch's file sets as they stand (`notesAcrossFileSets`). `notesOf` gives every note of a file set, its decode's first.
+- A **diagnostic question** asks one thing about the files a decode was given that no format promises, and its **answer** is counts under words (`DiagnosticQuestion`). A question may expect only some words; an answer that counts under another is **unexpected**. A file set holds its **answered questions**. Where an answer is unexpected and its question has a reviewer's note, `notesOf` gives that note, as `AttentionNeeded`, after the decode's own (`FileSetNote.ofAnsweredQuestion`): it is made from the answer, never held. The batch's **import diagnostics** are every file set's answers, by format, each question's summed (`ImportDiagnostics`).
 
 ### Records
 
@@ -188,6 +189,8 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 - **Gives**: the format's decoded file sets, the file sets it rejected, and the picks its `groupBy` put in no file set (`FormatDecode.Decoded`).
 - **Folder**: `planning/read-files/`, `readPickedFiles` and `readFileSetAgain`. Each format writes its own decode in its binding.
 - **Rule**: what a file set decodes to depends on its bytes and its settings alone. Its file sets hold the picks it was given, as given, so each keeps its content hash. A decode never fails: a file set it cannot read is kept apart, with why. In a first read, formats decode concurrently.
+
+Decode also answers the **diagnostic questions** about each file set it reads: its format's own, which its `decodeFileSet` answers from what it still holds, then the content questions about the file set's finished resources, which `DecodeFunction.make` answers for every format (`ContentDiagnostics`). The file set holds the answers (`answeredQuestions`), counts under words and never a value from a file, and Place keeps them on the file set it gives.
 
 ### Place
 
@@ -445,7 +448,7 @@ Whether the plan shown was read under the requested settings is derived, never h
 - **Failed**: the import file picker, a notice above its files, worded by why (`readFailedMessage`): they could not be read, took too long to read on this device, could not be matched against the server, the server did not answer in time, or it found more records than the client can read from it, and Continue to send them again. A stored record the client cannot read is named, so it can be corrected on the server.
 - **Reviewing**, **Writing** and **Done**: the review (`ReviewedPlan`), at one place, so it stays mounted from Reviewing to Done. At Reviewing and Writing it is the plan page (`ImportPlanPage`). At Done it is the totals written, with Import more files.
 
-The plan page shows the review. Its summary reads the totals. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review as `reviewing` at each of the three phases, so the page resolves nothing. At Writing it says no choices or edits not kept, whatever the Review machine's state holds.
+The plan page shows the review. Its summary reads the totals. Below the records decided automatically, a folded card holds the batch's import diagnostics as text (`ImportDiagnosticsText`), with a Copy button, for the files' owner to share with Wildflower's developers; it holds counts and no record contents. Its cards, rows and record sheet read each record's record review. Its write bar reads the write. `ReviewedPlan` takes the phase, which holds the review as `reviewing` at each of the three phases, so the page resolves nothing. At Writing it says no choices or edits not kept, whatever the Review machine's state holds.
 
 Whether the write is in flight is the phase's too: `ReviewedPlan` provides it (`WriteInFlightContext`), and each control that waits for the write reads it (`useWriteInFlight`). It changes only between Reviewing and Writing, so a choice renders nothing again by it.
 

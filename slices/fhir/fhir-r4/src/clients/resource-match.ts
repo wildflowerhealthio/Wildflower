@@ -2,7 +2,7 @@ import { Array, Data, Effect, Equivalence, HashMap, Option, pipe, Record, Schema
 
 import type { IdentifierAndReference } from '../data-types/index.ts'
 import { type FhirResourceWithId, sameStoredResource } from '../resources/fhir-resource-with-id.ts'
-import type { FhirResource } from '../resources/fhir-resource.ts'
+import { type FhirResource, isOfType } from '../resources/fhir-resource.ts'
 import * as LogicalReference from '../resources/logical-reference.ts'
 import type * as ResourceType from '../resources/resource-type.ts'
 import * as DateSearchParam from '../resources/search/date-search-param.ts'
@@ -181,14 +181,6 @@ const isNameRuledResourceType = <TResourceType extends ResourceType.Type>(
   resourceType: TResourceType
 ): resourceType is TResourceType & NameRuledResourceType =>
   Object.hasOwn(nameRulesByType, resourceType)
-
-/** Whether `resource` is of `resourceType`, narrowing it to that type's resource. */
-const isOfType =
-  <TResourceType extends ResourceType.Type>(resourceType: TResourceType) =>
-  <TResource extends FhirResource>(
-    resource: TResource
-  ): resource is Extract<TResource, { readonly resourceType: TResourceType }> =>
-    resource.resourceType === resourceType
 
 /** The key a resource of `resourceType` carrying `identifier` is found under. */
 const identifierKey = (

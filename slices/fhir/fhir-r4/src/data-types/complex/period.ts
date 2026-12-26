@@ -46,4 +46,22 @@ const PeriodSchema: Schema.Schema<typeof PeriodStruct.Type, FhirR4.Period, never
 
 registerDatatypeSchema('Period', PeriodSchema)
 
-export { PeriodSchema as Schema }
+/** A decoded `Period`. */
+type Type = typeof PeriodSchema.Type
+
+/** A period that states both a start and an end. */
+type Bounded = Type & { readonly start: DateTime.Utc; readonly end: DateTime.Utc }
+
+/** Whether `period` states both a start and an end, the periods `per-1` compares. */
+const isBounded = (period: Type): period is Bounded => period.start !== null && period.end !== null
+
+/**
+ * Whether `period` starts on or before it ends, as R4's `per-1` asks;
+ * `true` when it is not {@link isBounded}. Compared as decoded, so a partial
+ * `end` counts to the last instant it covers.
+ */
+const isInOrder = (period: Type): boolean =>
+  !isBounded(period) || DateTime.lessThanOrEqualTo(period.start, period.end)
+
+export { PeriodSchema as Schema, isBounded, isInOrder }
+export type { Bounded, Type }

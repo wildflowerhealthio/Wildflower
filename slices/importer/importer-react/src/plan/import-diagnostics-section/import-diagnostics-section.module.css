@@ -1,0 +1,38 @@
+/* The import diagnostics in one card: the fold line, then what it unfolds. */
+.import-diagnostics-section {
+  overflow: hidden;
+  background: var(--card-color-background);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  box-shadow: var(--card-box-shadow);
+}
+
+/* What the diagnostics are for, the Copy button, then their text. */
+.import-diagnostics-section__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border-top: 1px solid var(--color-divider);
+}
+
+.import-diagnostics-section__purpose {
+  margin: 0;
+  font-size: var(--font-size-2);
+  line-height: var(--line-height-4);
+  color: var(--color-neutral-4);
+}
+
+/* The text as it is copied, its lines wrapped to the card's width. */
+.import-diagnostics-section__text {
+  align-self: stretch;
+  margin: 0;
+  padding: var(--space-4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-1);
+  line-height: var(--line-height-4);
+  background: var(--color-sunken);
+  border-radius: var(--radius-3);
+}

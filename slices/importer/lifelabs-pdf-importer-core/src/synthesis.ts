@@ -66,6 +66,7 @@ const decodedReportsOf = (
     asOfTimes: Arr.filterMap(reports, ({ reportedOn }) =>
       parsePrintedDateTime(reportedOn, options.timeZone)
     ),
+    answeredQuestions: [],
   }))
 
 export { decodedReportsOf, reportSectionTitle }

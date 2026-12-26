@@ -99,6 +99,7 @@ const decodedOfFileSets = async (
         sectionedList: SectionedList.make([Section.make('records', records)]),
         notes: [],
         asOfTimes: [],
+        answeredQuestions: [],
       })
     ),
     unreadableFiles: [],

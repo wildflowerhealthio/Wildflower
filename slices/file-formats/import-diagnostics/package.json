@@ -1,0 +1,42 @@
+{
+  "name": "@wildflowerhealthio/import-diagnostics",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Import diagnostics: a `DiagnosticQuestion` asks one thing about the files a decode was given and is answered with counts, never a value from a file. `CopiedName` bounds a word copied from a file, and `unreadFieldsOf` counts the fields of a JSON body its schema does not read. Below the HTTP sources and the importer. `effect` and `kitchen-sink`.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wildflowerhealthio/Wildflower.git",
+    "directory": "slices/file-formats/import-diagnostics"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "dev": "vp pack --watch",
+    "test": "vp test"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@wildflowerhealthio/kitchen-sink": "workspace:*",
+    "effect": "catalog:",
+    "typescript": "catalog:",
+    "typescript-7": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@wildflowerhealthio/kitchen-sink": "workspace:*",
+    "effect": "catalog:"
+  }
+}

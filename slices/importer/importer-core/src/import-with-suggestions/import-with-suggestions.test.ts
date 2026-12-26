@@ -98,6 +98,7 @@ const decodeHar = DecodeFunction.make({
       ]),
       notes: [],
       asOfTimes: [],
+      answeredQuestions: [],
     }),
 })
 

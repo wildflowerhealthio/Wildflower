@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { DateTime, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -304,5 +304,34 @@ const MedicationDispenseSchema: Schema.Schema<
 /** A decoded `MedicationDispense` — the type {@link MedicationDispenseSchema} produces. */
 type Type = typeof MedicationDispenseSchema.Type
 
-export { MedicationDispenseSchema as Schema, StatusSchema, empty }
-export type { Type }
+/** A dispense that states both when it was prepared and when it was handed over. */
+type TimedBothWays = Type & {
+  readonly whenPrepared: DateTime.Utc
+  readonly whenHandedOver: DateTime.Utc
+}
+
+/** Whether `dispense` states both of the times `mdd-1` compares. */
+const isTimedBothWays = (dispense: Type): dispense is TimedBothWays =>
+  dispense.whenPrepared !== null && dispense.whenHandedOver !== null
+
+/**
+ * Whether `dispense` was prepared before it was handed over, as R4's
+ * `mdd-1` asks; `true` when it is not {@link isTimedBothWays}.
+ */
+const isPreparedBeforeHandedOver = (dispense: Type): boolean =>
+  !isTimedBothWays(dispense) ||
+  DateTime.lessThanOrEqualTo(dispense.whenPrepared, dispense.whenHandedOver)
+
+/** Whether `dispense` names the medication it supplied (`medication[x]`), which R4 requires. */
+const namesMedication = ({ medicationCodeableConcept, medicationReference }: Type): boolean =>
+  medicationCodeableConcept !== null || medicationReference !== null
+
+export {
+  MedicationDispenseSchema as Schema,
+  StatusSchema,
+  empty,
+  isPreparedBeforeHandedOver,
+  isTimedBothWays,
+  namesMedication,
+}
+export type { TimedBothWays, Type }
