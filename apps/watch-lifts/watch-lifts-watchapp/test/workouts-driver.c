@@ -81,8 +81,10 @@
 //   mark-received <lifter>  ->  workouts_mark_received_by_phone: "marked" or
 //                               "refused"
 //   all-received            ->  workouts_all_received_by_phone: "yes" or "no"
-//   finished-workout <lifter>  ->  the bytes finished_workout_wire_encode
-//                               writes for the lifter's workout
+//   finished-workout <lifter> [<samples>]  ->  the bytes
+//                               finished_workout_wire_encode writes for the
+//                               lifter's workout, given room for that many
+//                               heart rate samples, or for all without it
 //   heart-rate <lifter> <beats_per_minute> <now>  ->  heart_rate_trace_add in
 //                               the workouts: "kept" or "refused"
 //   decode-received <bytes>  ->  finished_workout_received_wire_decode: the
