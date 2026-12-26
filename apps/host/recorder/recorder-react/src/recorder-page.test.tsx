@@ -163,6 +163,32 @@ describe('RecorderPage', () => {
     expect(screen.queryByRole('button', { name: 'Retry save' })).toBeNull()
   })
 
+  it('should still offer Retry save when the next recording window does not open', async () => {
+    // Arrange
+    const harness = renderPage()
+    await harness.user.type(screen.getByLabelText('URL'), 'https://example.com')
+    await harness.user.click(startButton())
+    await harness.user.click(screen.getByRole('button', { name: 'Stop & Save' }))
+    const fileName = harness.savedFileNames[0] ?? ''
+    await act(async () => {
+      await Effect.runPromise(
+        harness.deliver({ _tag: 'HarSaveFailed', fileName, message: 'the disk is full' })
+      )
+    })
+    await harness.user.click(startButton())
+    expect(screen.queryByRole('button', { name: 'Retry save' })).toBeNull()
+
+    // Act
+    await act(async () => {
+      await Effect.runPromise(harness.deliver({ _tag: 'OpenFailed', message: 'no window' }))
+    })
+
+    // Assert
+    expect(screen.getByRole('alert').textContent).toContain('no window')
+    await harness.user.click(screen.getByRole('button', { name: 'Retry save' }))
+    expect(harness.savedFileNames).toEqual([fileName, fileName])
+  })
+
   it('should show where the host wrote the recording', async () => {
     // Arrange
     const harness = renderPage()

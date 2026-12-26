@@ -31,10 +31,11 @@ type RecorderHandlers = MessageHandler.HandlersFor<RecorderBridge['HostToWeb']>
  * Where a recording is, as the page renders it.
  *
  * @remarks
- * `Saved` and `Failed` are terminal for *that* recording, not for the hook: a
- * new {@link Recorder.start} from either lands back in `Recording`. From
- * `SaveFailed`, {@link Recorder.retrySave} goes back to `Saving`, and a new
- * `start` discards the unsaved archive.
+ * `Saved` and `OpenFailed` are terminal for *that* recording, not for the hook:
+ * a new {@link Recorder.start} from either lands back in `Recording`. From
+ * `SaveFailed`, {@link Recorder.retrySave} goes back to `Saving`. A new
+ * recording takes the unsaved archive's place when it stops; when its window
+ * doesn't open, the archive is still there to retry (`hasUnsavedArchive`).
  */
 type RecorderState =
   | { readonly _tag: 'Idle' }
@@ -51,8 +52,15 @@ type RecorderState =
   | { readonly _tag: 'Saved'; readonly path: string }
   /** Nothing was written, and `message` says why; the archive is kept for a retry. */
   | { readonly _tag: 'SaveFailed'; readonly message: string }
-  /** The sniffer window couldn't be opened, and `message` says why. */
-  | { readonly _tag: 'Failed'; readonly message: string }
+  /**
+   * The sniffer window couldn't be opened, and `message` says why.
+   * `hasUnsavedArchive` is whether an earlier recording still waits for a retry.
+   */
+  | {
+      readonly _tag: 'OpenFailed'
+      readonly message: string
+      readonly hasUnsavedArchive: boolean
+    }
 
 /** The imperative surface the recorder page drives. */
 interface Recorder {
@@ -73,7 +81,11 @@ type Phase =
   | { readonly _tag: 'Saving'; readonly fileName: string }
   | { readonly _tag: 'Saved'; readonly path: string }
   | { readonly _tag: 'SaveFailed'; readonly message: string }
-  | { readonly _tag: 'Failed'; readonly message: string }
+  | {
+      readonly _tag: 'OpenFailed'
+      readonly message: string
+      readonly hasUnsavedArchive: boolean
+    }
 
 /** The in-flight recording plus what emitting its archive needs. */
 interface ActiveRecording {
@@ -111,7 +123,7 @@ const messageOf = (error: unknown): string =>
  * `stop` is idempotent and a dismissed sniffer window runs it too, so the
  * recording — which exists only in this hook — is never lost silently. Its
  * archive is kept until the host says it is written, so a failed save can be
- * tried again; a new recording or an unmount drops it. A
+ * tried again; the next recording to stop, or an unmount, drops it. A
  * `HarSaved` / `HarSaveFailed` for a file name other than the pending one is
  * ignored, so a late answer cannot overwrite the current result. `count` is
  * bumped only on `ResponseFinished`, and the {@link Recording} is a ref rather
@@ -126,12 +138,23 @@ const useRecorder = (): Recorder => {
 
   /** The in-flight recording; `null` whenever there is nothing to stop. */
   const activeRef = useRef<ActiveRecording | null>(null)
-  /** The stopped recording the host hasn't written; `null` once it has. */
+  /** The latest stopped recording the host hasn't written; `null` once it has. */
   const unsavedArchiveRef = useRef<UnsavedArchive | null>(null)
   /** The file name the host's next answer must carry to be ours. */
   const pendingFileNameRef = useRef<string | null>(null)
   /** Lets the `UserDismissed` handler, built once below, call the latest `stop`. */
   const stopRef = useRef<() => void>(() => {})
+
+  /** End the recording whose window didn't open. Nothing when none is running. */
+  const failOpen = useCallback((message: string): void => {
+    if (activeRef.current === null) return
+    activeRef.current = null
+    setPhase({
+      _tag: 'OpenFailed',
+      message,
+      hasUnsavedArchive: unsavedArchiveRef.current !== null,
+    })
+  }, [])
 
   // One handler record per hook instance, built once: `unregister` is
   // set-if-equal (see `HandlerCoordinator.unregister`), so a freshly-built object each
@@ -176,6 +199,10 @@ const useRecorder = (): Recorder => {
       PageLoaded: () => Effect.void,
       PageRequested: () => Effect.void,
       SnifferDisposed: () => Effect.void,
+      OpenFailed: ({ message }) =>
+        Effect.sync(() => {
+          failOpen(message)
+        }),
       HarSaved: ({ fileName, path }) =>
         Effect.sync(() => {
           if (!isPending(fileName)) return
@@ -199,17 +226,15 @@ const useRecorder = (): Recorder => {
       const startedAt = DateTime.unsafeNow()
       activeRef.current = { recording: Recording.empty(), startUrl: url, startedAt }
       pendingFileNameRef.current = null
-      unsavedArchiveRef.current = null
       setCount(0)
       setPhase({ _tag: 'Recording', startUrl: url, startedAt })
       Effect.runPromise(send({ _tag: 'Open', source: { _tag: 'Uri', uri: url } })).catch(
         (error: unknown) => {
-          activeRef.current = null
-          setPhase({ _tag: 'Failed', message: messageOf(error) })
+          failOpen(messageOf(error))
         }
       )
     },
-    [phase, send]
+    [failOpen, phase, send]
   )
 
   /** Ask the host to write `archive`; a send that fails ends as `SaveFailed`. */
@@ -260,6 +285,7 @@ const useRecorder = (): Recorder => {
   }, [save, send])
 
   const retrySave = useCallback((): void => {
+    if (activeRef.current !== null) return
     const unsavedArchive = unsavedArchiveRef.current
     // A pending file name means the host already has this archive to write.
     if (unsavedArchive === null || pendingFileNameRef.current !== null) return

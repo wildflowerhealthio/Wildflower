@@ -10,9 +10,11 @@ shell that drives it over `RecorderBridge`.
 - `src/use-recorder.ts` — **`useRecorder()`** →
   `{ state, start(url), stop(), retrySave() }`.
   `state` is `Idle` → `Recording(count, startUrl, startedAt)` → `Saving(fileName)`
-  → `Saved(path)` | `SaveFailed(message)`, or `Failed(message)` when the window
-  can't be opened. The archive is kept until the host has written it:
-  `retrySave()` sends it from `SaveFailed`, and a new `start` discards it.
+  → `Saved(path)` | `SaveFailed(message)`, or
+  `OpenFailed(message, hasUnsavedArchive)` when the window can't be opened. The
+  archive is kept until the host has written it or a later recording stops:
+  `retrySave()` sends it from `SaveFailed`, or from `OpenFailed` when there is
+  one.
 - `src/use-recorder-register.ts` — `makeUseSliceRegister(RecorderBridge)`: the
   coordinator accessor for the recorder's bridge.
 - `src/recorder-sender-context.ts` / `-provider.tsx` / `src/use-recorder-sender.ts`
@@ -73,8 +75,8 @@ shell that drives it over `RecorderBridge`.
   and a fake sender: register-on-mount, the counter, events outside a
   recording dropped, the `SaveHar` → `SniffingComplete` order, `UserDismissed`,
   answer matching by file name, `stop()` idempotence, a failed save
-  retried, and unmount while
-  recording or idle.
+  retried, also after a window that didn't open, and unmount while recording or
+  idle.
 - `src/recorder-page.test.tsx` — the page's affordances: Start enablement
   follows the URL's validity, Stop shows only while recording, the folder and
   the saved path are shown, a folder the host can't give says why, and Show

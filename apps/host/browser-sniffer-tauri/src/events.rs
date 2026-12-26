@@ -62,6 +62,14 @@ pub const USER_DISMISSED: &str = "UserDismissed";
 /// the emitted envelope is pinned by `recorder-wire-golden.json`.
 pub const SNIFFER_DISPOSED: &str = "SnifferDisposed";
 
+/// Host→web control tag this crate emits on `BRIDGE_EVENT` when the sniffer
+/// webview didn't open for an [`OPEN`], with the reason as its `message`.
+/// Host-originated like [`USER_DISMISSED`], so it is likewise **excluded** from
+/// [`crate::native_webview_bridge`]'s page→host data-plane allowlist. Mirrors
+/// `recorder-core-js`'s `RecorderBridge` `OpenFailed` message, and the emitted
+/// envelope is pinned by `recorder-wire-golden.json`.
+pub const OPEN_FAILED: &str = "OpenFailed";
+
 /// Window label assigned to the main React SPA webview by
 /// `apps/host/host-app/src-tauri/tauri.conf.json`. Re-exported so
 /// integration tests can drift-guard against a config rename; not

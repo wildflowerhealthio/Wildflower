@@ -300,6 +300,8 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
   // name the host's pending answer is matched on.
   const takesUrl = state._tag !== 'Recording' && state._tag !== 'Saving'
   const canStart = takesUrl && isStartableUrl(url)
+  const canRetrySave =
+    state._tag === 'SaveFailed' || (state._tag === 'OpenFailed' && state.hasUnsavedArchive)
   const unbookmarkedUrl = canStart ? unbookmarkedUrlOf(url, bookmarks) : Option.none()
 
   /** Send a bookmark change, showing its refusal in the banner; whether the host took it. */
@@ -329,7 +331,7 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
 
       <ErrorBanner
         error={
-          state._tag === 'Failed' || state._tag === 'SaveFailed' ? state.message : revealFailure
+          state._tag === 'OpenFailed' || state._tag === 'SaveFailed' ? state.message : revealFailure
         }
       />
       <ErrorBanner error={bookmarkFailure} />
@@ -372,12 +374,16 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
             Saved to <span className={styles['recorder-page__path']}>{s.path}</span>
           </p>
         )),
-        Match.when({ _tag: 'SaveFailed' }, () => (
-          <p className={styles['recorder-page__status']} role="status">
-            The recording isn&apos;t saved yet. Retry the save, or start a new recording to discard
-            this one.
-          </p>
-        )),
+        Match.whenOr(
+          { _tag: 'SaveFailed' },
+          { _tag: 'OpenFailed', hasUnsavedArchive: true },
+          () => (
+            <p className={styles['recorder-page__status']} role="status">
+              The recording isn&apos;t saved yet. Retry the save, or start a new recording to
+              discard this one.
+            </p>
+          )
+        ),
         Match.orElse(() => null)
       )}
 
@@ -405,7 +411,7 @@ function RecorderPage({ invoke, revealFile }: RecorderPageProps): JSX.Element {
             Stop &amp; Save
           </button>
         ) : null}
-        {state._tag === 'SaveFailed' ? (
+        {canRetrySave ? (
           <button type="button" className="button-2" onClick={retrySave}>
             Retry save
           </button>

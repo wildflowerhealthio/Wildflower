@@ -82,6 +82,14 @@ const UserDismissed = Schema.parseJson(Schema.TaggedStruct('UserDismissed', {}))
 const SnifferDisposed = Schema.parseJson(Schema.TaggedStruct('SnifferDisposed', {}))
 
 /**
+ * Host → Web: the sniffer window didn't open for an `Open`, and `message` says why.
+ *
+ * @remarks
+ * Wire: `{"_tag":"OpenFailed","message":"…"}`
+ */
+const OpenFailed = Schema.parseJson(Schema.TaggedStruct('OpenFailed', { message: Schema.String }))
+
+/**
  * Web → Host: write this archive into the recordings folder.
  *
  * @remarks
@@ -147,6 +155,7 @@ type RecorderBridge = Bridge.Bridge<
     PageRequested: typeof PageRequestedMessage
     UserDismissed: typeof UserDismissed
     SnifferDisposed: typeof SnifferDisposed
+    OpenFailed: typeof OpenFailed
     HarSaved: typeof HarSaved
     HarSaveFailed: typeof HarSaveFailed
   },
@@ -162,7 +171,8 @@ type RecorderBridge = Bridge.Bridge<
  *
  * @remarks
  * Host → Web: the sniffer's response events and page notifications, the
- * sniffer window's two lifecycle signals, and the two answers to a save.
+ * sniffer window's two lifecycle signals, its failure to open, and the two
+ * answers to a save.
  * Web → Host: open a page, close the window, save the archive.
  */
 const RecorderBridge: RecorderBridge = Bridge.make({
@@ -177,6 +187,7 @@ const RecorderBridge: RecorderBridge = Bridge.make({
     ['PageRequested', PageRequestedMessage],
     ['UserDismissed', UserDismissed],
     ['SnifferDisposed', SnifferDisposed],
+    ['OpenFailed', OpenFailed],
     ['HarSaved', HarSaved],
     ['HarSaveFailed', HarSaveFailed],
   ] as const,

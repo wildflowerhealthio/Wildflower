@@ -368,7 +368,61 @@ describe('useRecorder', () => {
     })
 
     // Assert
-    expect(result.current.state._tag).toBe('Failed')
+    expect(result.current.state).toEqual({
+      _tag: 'OpenFailed',
+      message: 'bridge down',
+      hasUnsavedArchive: false,
+    })
+  })
+
+  it('should keep an unsaved archive to retry when the next window does not open', async () => {
+    // Arrange — a recording the host could not write, then a second start
+    const harness = makeHarness()
+    const { result } = renderRecorder(harness)
+    await act(async () => {
+      result.current.start(START_URL)
+    })
+    await act(async () => {
+      result.current.stop()
+    })
+    const [firstSave] = savedArchives(harness)
+    const fileName = firstSave?.fileName ?? ''
+    await deliver(harness, { _tag: 'HarSaveFailed', fileName, message: 'the disk is full' })
+    await act(async () => {
+      result.current.start(START_URL)
+      result.current.retrySave()
+    })
+    expect(savedArchives(harness)).toHaveLength(1)
+
+    // Act
+    await deliver(harness, { _tag: 'OpenFailed', message: 'no window' })
+
+    // Assert
+    expect(result.current.state).toEqual({
+      _tag: 'OpenFailed',
+      message: 'no window',
+      hasUnsavedArchive: true,
+    })
+
+    // Act
+    await act(async () => {
+      result.current.retrySave()
+    })
+
+    // Assert
+    expect(savedArchives(harness)).toEqual([firstSave, firstSave])
+  })
+
+  it('should ignore a window that did not open once nothing is recording', async () => {
+    // Arrange
+    const harness = makeHarness()
+    const { result } = renderRecorder(harness)
+
+    // Act
+    await deliver(harness, { _tag: 'OpenFailed', message: 'no window' })
+
+    // Assert
+    expect(result.current.state).toEqual({ _tag: 'Idle' })
   })
 
   it('should allow a new recording after the previous one saved', async () => {
