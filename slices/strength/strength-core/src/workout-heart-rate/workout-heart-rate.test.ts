@@ -109,8 +109,15 @@ describe('WorkoutHeartRate.observationsOf', () => {
         category: [{ coding: [{ code: 'vital-signs' }] }],
         code: {
           coding: [{ code: '8867-4', display: 'Heart rate' }],
-          text: 'Heart rate during a set of Squat',
+          text: 'Heart rate',
         },
+        component: [
+          {
+            code: { coding: [{ code: '73985-4', display: 'Exercise activity' }] },
+            valueCodeableConcept: { coding: [{ code: 'squat', display: 'Squat' }] },
+          },
+        ],
+        note: [{ text: 'During a set of Squat' }],
         partOf: [{ reference: 'Procedure/workout-0' }],
         effectivePeriod: { start: '2026-09-21T17:30:10.000Z', end: '2026-09-21T17:30:20.000Z' },
         valueSampledData: {
@@ -122,12 +129,53 @@ describe('WorkoutHeartRate.observationsOf', () => {
       },
       {
         id: 'hr-1',
-        code: { text: 'Heart rate between sets, before a set of Squat' },
+        code: { text: 'Heart rate' },
+        component: [
+          {
+            code: { coding: [{ code: 'rest-after' }] },
+            valueCodeableConcept: { coding: [{ code: 'squat' }] },
+          },
+        ],
+        note: [{ text: 'Resting after a set of Squat' }],
         effectivePeriod: { start: '2026-09-21T17:30:20.000Z', end: '2026-09-21T17:30:35.000Z' },
         valueSampledData: { data: '121 E 115' },
       },
       { id: 'hr-2', valueSampledData: { data: '120 131' } },
     ])
+  })
+
+  it('should name the lift a rest follows, not the one it comes before', () => {
+    // A squat, 30 seconds' rest, then a bench press.
+    const observations = observationsOf(
+      performedOnce(
+        afterPacedWorkout({
+          lifterRecord: startedStrongLifts(),
+          pacedSetsByExerciseId: { squat: [timedSet(10, 10)], 'bench-press': [timedSet(30, 10)] },
+        })
+      ),
+      traceFromStart(Array.from({ length: 20 }, () => 120))
+    )
+
+    expect(
+      observations.map(({ note, effectivePeriod }) => [
+        note.map(({ text }) => text).join(),
+        DateTime.distance(effectivePeriod.start, effectivePeriod.end) / 1000,
+      ])
+    ).toEqual([
+      ['During a set of Squat', 10],
+      ['Resting after a set of Squat', 30],
+      ['During a set of Bench Press', 10],
+    ])
+  })
+
+  it('should take a sample that is no number of beats for one with no reading, and no time between samples for no heart rate', () => {
+    const performedWorkout = performedOnce(afterSquats([timedSet(10, 10)]))
+    const trace = traceFromStart([90, 91, Number.NaN, 110])
+
+    expect(
+      observationsOf(performedWorkout, trace).map(({ valueSampledData }) => valueSampledData.data)
+    ).toEqual(['E 110'])
+    expect(observationsOf(performedWorkout, { ...trace, period: Duration.zero })).toEqual([])
   })
 
   it('should store nothing for a set that is not timed, nor where there is no reading', () => {

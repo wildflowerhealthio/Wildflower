@@ -36,16 +36,22 @@ const readingsOf = (trace: HeartRateTrace): readonly HeartRateReading[] =>
  * The part of `trace` sampled within `span`, its end left out, so that spans
  * one after another share no sample.
  *
- * @returns `None` when there is no reading within `span`
+ * @returns `None` when there is no reading within `span`, or no time between
+ *   samples. A sample that is no number of beats is one with no reading: a
+ *   heart rate that makes no sense never costs the workout it was measured in
  */
 const within = (
   trace: HeartRateTrace,
   span: ExerciseSetObservation.Span
 ): Option.Option<HeartRateTrace> => {
+  if (!(Duration.toMillis(trace.period) > 0)) return Option.none()
   const isWithin = (at: DateTime.Utc): boolean =>
     DateTime.greaterThanOrEqualTo(at, span.start) && DateTime.lessThan(at, span.end)
   const placedSamples = trace.samples
-    .map((sample, index) => ({ sample, at: sampledAt(trace, index) }))
+    .map((sample, index) => ({
+      sample: Option.filter(sample, (beats) => Number.isFinite(beats) && beats > 0),
+      at: sampledAt(trace, index),
+    }))
     .filter(({ at }) => isWithin(at))
   return Option.filterMap(Arr.head(placedSamples), ({ at }) =>
     placedSamples.some(({ sample }) => Option.isSome(sample))

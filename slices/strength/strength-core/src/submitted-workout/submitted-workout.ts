@@ -338,7 +338,7 @@ class WorkoutStartedSinceSubmitted extends Data.TaggedError('WorkoutStartedSince
 interface Removed {
   /** The workout's `Procedure`, `entered-in-error`. No longer a `WorkoutProcedure`: only live ones decode. */
   readonly withdrawnProcedure: WithMandatoryId<Procedure.Type>
-  /** Every set of the workout and every heart rate measured in it, `entered-in-error` (`Observation.RETRACTED_STATUSES`). */
+  /** Every set of the workout and every heart rate stored of its sets and rests, `entered-in-error` (`Observation.RETRACTED_STATUSES`). */
   readonly withdrawnObservations: readonly WithMandatoryId<Observation.Type>[]
   /** Each `ExerciseRequest` the workout closed, `active` again, otherwise as it was. */
   readonly reopenedExerciseRequests: readonly ExerciseRequest.Type[]

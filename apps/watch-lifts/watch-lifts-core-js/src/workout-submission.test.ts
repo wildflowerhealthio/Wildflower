@@ -289,11 +289,11 @@ describe('submit', () => {
 
     // Assert
     expect(
-      written.map(({ id, code, valueSampledData }) => [id, code.text, valueSampledData.data])
+      written.map(({ id, note, valueSampledData }) => [id, note[0]?.text, valueSampledData.data])
     ).toStrictEqual([
-      [`wl-${SESSION_ID}-0-hr-000`, 'Heart rate during a set of Squat', '103 104'],
-      [`wl-${SESSION_ID}-0-hr-001`, 'Heart rate between sets, before a set of Squat', '105 E'],
-      [`wl-${SESSION_ID}-0-hr-002`, 'Heart rate during a set of Squat', '107 108'],
+      [`wl-${SESSION_ID}-0-hr-000`, 'During a set of Squat', '103 104'],
+      [`wl-${SESSION_ID}-0-hr-001`, 'Resting after a set of Squat', '105 E'],
+      [`wl-${SESSION_ID}-0-hr-002`, 'During a set of Squat', '107 108'],
     ])
     expect(write()).toStrictEqual(written)
   })

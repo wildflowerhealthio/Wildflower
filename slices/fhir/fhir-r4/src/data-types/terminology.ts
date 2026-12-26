@@ -63,6 +63,13 @@ const WildflowerCodeSystem = {
    */
   Exercise: `${WILDFLOWER_CODE_SYSTEM_BASE}/exercise`,
   /**
+   * How a measurement stands to the exercise it names, as an
+   * `Observation.component.code` whose value is an {@link Exercise} concept:
+   * `rest-after` for one taken resting after it. One taken during it is LOINC's
+   * own `73985-4`, Exercise activity; LOINC has none for the rest.
+   */
+  ExerciseRelation: `${WILDFLOWER_CODE_SYSTEM_BASE}/exercise-relation`,
+  /**
    * Which parameter of an exercise a strength-training
    * `ServiceRequest.orderDetail` or `PlanDefinition.action.code` concept
    * gives: the load, the sets, the reps. Each such concept carries its value

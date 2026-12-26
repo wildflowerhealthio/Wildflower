@@ -1,6 +1,7 @@
 import { Array as Arr, Either, Option, type ParseResult } from 'effect'
 
 import type * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'
+import type * as ExerciseConcept from '../exercise/exercise-concept.ts'
 import * as HeartRateObservation from '../heart-rate-observation/heart-rate-observation.ts'
 import * as HeartRateTrace from '../heart-rate-trace/heart-rate-trace.ts'
 import * as PerformedWorkout from '../performed-workout/performed-workout.ts'
@@ -8,7 +9,7 @@ import * as PerformedWorkout from '../performed-workout/performed-workout.ts'
 /** The heart rate measured over a workout, and the id to store each part of it under. */
 interface WorkoutHeartRate {
   readonly trace: HeartRateTrace.Type
-  /** The id of the `index`th observation, from 0 in the order measured: the same on every attempt. */
+  /** The id of the `index`th observation, from 0, lift by lift in the workout's order: the same on every attempt. */
   readonly mintId: (index: number) => string
 }
 
@@ -18,6 +19,27 @@ interface SetOrRest {
   readonly span: ExerciseSetObservation.Span
 }
 
+/**
+ * The rest before a timed set of `exercise`, and the exercise it was after:
+ * the lift's own, or the lift before's; `None` when that isn't known.
+ */
+const restBefore = (
+  setTiming: PerformedWorkout.SetTiming,
+  exercise: ExerciseConcept.Type
+): Option.Option<SetOrRest> =>
+  Option.zipWith(
+    PerformedWorkout.restSpanBefore(setTiming),
+    setTiming.timeBefore,
+    (span, timeBefore) => ({
+      during: {
+        kind: 'rest',
+        previousExercise:
+          timeBefore._tag === 'RestAfterLift' ? timeBefore.previousExercise : exercise,
+      },
+      span,
+    })
+  )
+
 /** Each timed set of the workout and each rest before one, lift by lift. */
 const setsAndRestsOf = ({ performedLifts }: PerformedWorkout.Type): readonly SetOrRest[] =>
   performedLifts.flatMap(({ exercise, performedSets }) =>
@@ -25,12 +47,7 @@ const setsAndRestsOf = ({ performedLifts }: PerformedWorkout.Type): readonly Set
       Option.match(timing, {
         onNone: (): readonly SetOrRest[] => [],
         onSome: (setTiming) => [
-          ...Option.toArray(
-            Option.map(PerformedWorkout.restSpanBefore(setTiming), (span) => ({
-              during: { kind: 'rest' as const, nextExercise: exercise },
-              span,
-            }))
-          ),
+          ...Option.toArray(restBefore(setTiming, exercise)),
           { during: { kind: 'set' as const, exercise }, span: setTiming.span },
         ],
       })
