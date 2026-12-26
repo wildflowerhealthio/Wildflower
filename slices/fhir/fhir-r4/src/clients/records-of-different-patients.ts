@@ -19,15 +19,6 @@ import * as MatchQuery from './match-query.ts'
 import type { GradedMatch } from './resource-match.ts'
 
 /**
- * What is known of the patient a query's resource names, which says whether
- * a stored record is hers too.
- */
-interface PatientOfQuery {
-  /** The stored Patients matched to that patient, each on its basis. */
-  readonly matches: readonly GradedMatch[]
-}
-
-/**
  * The `Type/id` `storedPatientReference` names on the server that holds it:
  * its literal when that is relative, without the version it may pin
  * (`LiteralReference.parse`). `None` when it has no literal, an absolute
@@ -42,8 +33,9 @@ const serverLiteralNamedBy = (storedPatientReference: ReferenceType): Option.Opt
   )
 
 /**
- * The ones of `matchesOfQueryPatient`, the stored Patients matched to the
- * patient of a query, that `storedPatientReference` names:
+ * The ones of `storedPatientsMatchedToPatientOfQuery`, the stored Patients
+ * matched to the patient a query's resource names, each on its basis, that
+ * `storedPatientReference` names:
  *
  * - by a literal: the one stored under it ({@link serverLiteralNamedBy});
  * - by an identifier alone (`LogicalReference.tryFromReference`): every one
@@ -54,18 +46,18 @@ const serverLiteralNamedBy = (storedPatientReference: ReferenceType): Option.Opt
  */
 const matchesNamedBy = (
   storedPatientReference: ReferenceType,
-  matchesOfQueryPatient: readonly GradedMatch[]
+  storedPatientsMatchedToPatientOfQuery: readonly GradedMatch[]
 ): readonly GradedMatch[] => {
   if (storedPatientReference.reference !== null) {
     const serverLiteral = serverLiteralNamedBy(storedPatientReference)
-    return matchesOfQueryPatient.filter(({ resource: storedPatient }) =>
+    return storedPatientsMatchedToPatientOfQuery.filter(({ resource: storedPatient }) =>
       Option.contains(serverLiteral, literalReferenceOf(storedPatient))
     )
   }
   return Option.match(LogicalReference.tryFromReference(storedPatientReference), {
     onNone: () => [],
     onSome: (logicalReference) =>
-      matchesOfQueryPatient.filter(({ resource: storedPatient }) =>
+      storedPatientsMatchedToPatientOfQuery.filter(({ resource: storedPatient }) =>
         MatchQuery.qualifiedIdentifiersOf(storedPatient).some((identifier) =>
           LogicalReference.equivalence(
             logicalReference,
@@ -126,7 +118,7 @@ const namePatientDifferently = (
  * holds a weight numbered W-1 whose patient is `Patient/p-7`. `stored` is
  * the store's weight, and the question is whether `Patient/p-7` is Tyra.
  * Tyra has been matched to stored Patients, each on a basis
- * (`patientOfQuery`'s `matches`):
+ * (`storedPatientsMatchedToPatientOfQuery`):
  *
  * - When `stored` names some of them ({@link matchesNamedBy}), it is hers
  *   when every one it names is taken to be her ({@link isTakenToBeSamePerson}).
@@ -136,7 +128,7 @@ const namePatientDifferently = (
  * `false` when either names no patient.
  */
 const areRecordsOfDifferentPatients = (
-  patientOfQuery: PatientOfQuery,
+  storedPatientsMatchedToPatientOfQuery: readonly GradedMatch[],
   queryResource: FhirResource,
   stored: FhirResourceWithId
 ): boolean => {
@@ -146,7 +138,10 @@ const areRecordsOfDifferentPatients = (
     return false
   }
 
-  const matchesNamedByStored = matchesNamedBy(storedPatientReference.value, patientOfQuery.matches)
+  const matchesNamedByStored = matchesNamedBy(
+    storedPatientReference.value,
+    storedPatientsMatchedToPatientOfQuery
+  )
   if (matchesNamedByStored.length > 0) {
     return !matchesNamedByStored.every(isTakenToBeSamePerson)
   }
@@ -154,4 +149,3 @@ const areRecordsOfDifferentPatients = (
 }
 
 export { areRecordsOfDifferentPatients }
-export type { PatientOfQuery }

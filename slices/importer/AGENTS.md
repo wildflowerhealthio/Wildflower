@@ -324,7 +324,7 @@ sits above `http-extraction` and below every binding.
 ## References
 
 - [Pipeline Explanation](./docs/Pipeline%20Explanation.md) — an import's
-  phases, the machines that run its eight steps, and the values between
+  phases, the machines that run its nine steps, and the values between
   them.
 - [Adding a File-Format Importer How-To](./docs/Adding%20a%20File-Format%20Importer%20How-To.md)
   — the checklist for a new format binding.

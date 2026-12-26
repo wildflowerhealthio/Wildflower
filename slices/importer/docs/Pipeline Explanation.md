@@ -1,6 +1,6 @@
 # Pipeline Explanation
 
-The importer turns files a person picked into FHIR records on the server. An import does that in eight pipeline steps: **Batch**, **Decode**, **Place**, **Group**, **Find on server**, **Suggest**, **Resolve** and **Write**. The steps run inside three machines: the Planning machine, the Review machine and the Writing machine. The import itself is a fourth machine, their parent.
+The importer turns files a person picked into FHIR records on the server. An import does that in nine pipeline steps: **Batch**, **Decode**, **Place**, **Group**, **Find on server**, **Grade**, **Suggest**, **Resolve** and **Write**. The steps run inside three machines: the Planning machine, the Review machine and the Writing machine. The import itself is a fourth machine, their parent.
 
 This page draws how those pieces fit. It names each value the steps hand each other, and says which machine runs each step and which folder holds it. The [importer-core AGENTS.md](../importer-core/AGENTS.md) is the reference for each file and export.
 
@@ -118,7 +118,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 ## Planning
 
-The Planning machine turns picks into a planned batch. It waits twice, so it has two states. In `ReadingFiles` it waits on the files: Batch, Decode and Place. In `PlanningBatch` it waits on the server's searches: Group, Find on server and Suggest.
+The Planning machine turns picks into a planned batch. It waits twice, so it has two states. In `ReadingFiles` it waits on the files: Batch, Decode and Place. In `PlanningBatch` it waits on the server's searches: Group, Find on server, Grade and Suggest.
 
 ```mermaid
 flowchart TB
@@ -140,11 +140,13 @@ flowchart TB
             findCandidates("<b>Find candidates</b>")
             findTargets("<b>Find external reference targets</b>")
         end
+        grade("<b>Grade</b>")
         suggest("<b>Suggest</b>")
         group -- "incoming records" --> findCandidates
         group -- "external references" --> findTargets
-        findCandidates -- "records with candidates, graded into records with matches" --> suggest
-        findTargets -- "external reference target matches" --> suggest
+        findCandidates -- "records with candidates" --> grade
+        findTargets -- "external reference target candidates" --> grade
+        grade -- "records with matches,<br/>external reference target matches" --> suggest
     end
     server{{"the server"}}
     planned["<b>the planned batch</b><br/>the batch as read, and the import plan:<br/>one plan entry per incoming record,<br/>each with its suggestion"]
@@ -162,11 +164,11 @@ flowchart TB
 
 Each state waits on one side effect:
 
-| State           | Side effect      | Runs                              | Answered with        | Or, when it fails     |
-| --------------- | ---------------- | --------------------------------- | -------------------- | --------------------- |
-| `ReadingFiles`  | `ReadFiles`      | Batch, Decode and Place           | `FilesWereRead`      | `ReadingFilesFailed`  |
-| `ReadingFiles`  | `ReadFilesAgain` | Decode and Place                  | `FilesWereReadAgain` | `ReadingFilesFailed`  |
-| `PlanningBatch` | `PlanBatch`      | Group, Find on server and Suggest | `BatchWasPlanned`    | `PlanningBatchFailed` |
+| State           | Side effect      | Runs                                     | Answered with        | Or, when it fails     |
+| --------------- | ---------------- | ---------------------------------------- | -------------------- | --------------------- |
+| `ReadingFiles`  | `ReadFiles`      | Batch, Decode and Place                  | `FilesWereRead`      | `ReadingFilesFailed`  |
+| `ReadingFiles`  | `ReadFilesAgain` | Decode and Place                         | `FilesWereReadAgain` | `ReadingFilesFailed`  |
+| `PlanningBatch` | `PlanBatch`      | Group, Find on server, Grade and Suggest | `BatchWasPlanned`    | `PlanningBatchFailed` |
 
 When the files are read, the machine continues with `PlanBatch` on the batch as read. When the batch is planned, the machine hands on the planned batch. On a failed answer the machine fails with the side effect that failed and why (`PlanningFailure`), which each failed answer carries: `ReadingFilesFailed` is `FilesNotRead` or `ReadingTimedOut`, and `PlanningBatchFailed` is `MatchingFailed`, `MatchingTimedOut`, `MatchesOutOfReach` or `StoredRecordUnreadable`. A handler never fails itself: it logs what went wrong and answers with the failed answer. Each handler reads why from what failed (`PlanningFailure.ofReadFilesCause`, `ofPlanBatchCause`): a run that outlasted its time limit gives `ReadingTimedOut` or `MatchingTimedOut`, a finder that names a stored record the client cannot read gives `StoredRecordUnreadable`, a search with more matches than the client can ask for gives `MatchesOutOfReach`, and anything else `FilesNotRead` or `MatchingFailed`. `PlanningMachine.failedAnswerTo` answers a side effect that never ran, a read as `FilesNotRead` and a plan as `MatchingFailed`. Each run has a time limit, so a server that takes a search and never answers ends the plan as timed out rather than holding it: a read or a read again gives up after `READING_FILES_TIME_LIMIT`, a plan after `PLANNING_BATCH_TIME_LIMIT`, five minutes each. A read runs on this device and a plan waits on the server, so the two time-outs are worded apart.
 
@@ -214,20 +216,32 @@ Two independent finders, one for the records and one for the references that poi
 
 - **Takes**: the incoming records.
 - **Gives**: one record with candidates per incoming record (`RecordWithCandidates`).
-- **Parts**: `buildCandidateQueries` builds the records' queries: a search for each record and a read of each derived provisional id. A `FindCandidates.Type` answers them (`CandidateAnswers`). `FindCandidates.findCandidatesOnServer` sends its searches and its reads at once. `assignCandidateAnswers` assigns each answer to its record. `gradeMatchesOfImport` (`planning/plan-batch/grade-matches.ts`) then grades each record's candidates, once, and gives the records with matches (`RecordWithMatches`). It is a function of what the two finders gave alone.
+- **Parts**: `buildCandidateQueries` builds the records' queries: a search for each record and a read of each derived provisional id. A `FindCandidates.Type` answers them (`CandidateAnswers`). `FindCandidates.findCandidatesOnServer` sends its searches and its reads at once. `assignCandidateAnswers` assigns each answer to its record.
 
 #### Find external reference targets
 
 - **Takes**: the external references.
 - **Gives**: the server resources found for the target of each external reference, by identifier (`ExternalReferenceTargetCandidates`).
 - **Parts**: `buildExternalReferenceTargetQueries` builds each external reference's query: the search for its target. A `FindExternalReferenceTargets.Type` answers them (`ExternalReferenceTargetAnswers`). `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` searches by identifier only (`ResourceMatch.searchExactly`). `assignExternalReferenceTargetAnswers` assigns each answer to its external reference.
-- **Rule**: an external reference carries no resource to grade, so its target is only ever found exactly, by identifier.
+- **Rule**: an external reference carries no resource to compare by name, so its target is only ever found exactly, by identifier.
+
+### Grade
+
+- **Takes**: the records with candidates, the external reference target candidates, and the record key index.
+- **Gives**: one record with matches per incoming record (`RecordWithMatches`), and the matches of each external reference's target (`ExternalReferenceTargetMatches`).
+- **Folder**: `planning/plan-batch/`, `gradeMatchesOfImport` (`grade-matches.ts`).
+- **Rule**: every candidate is graded once, here, and nothing after reads a candidate. Grade asks the server nothing and draws nothing: it is a function of what the two finders gave alone.
+- **Rule**: records are graded in the order one depends on another: a record that names no patient first, then a record that names one, knowing what was found for that patient. An external reference carries no resource and names no patient, so nothing tells a match of it apart.
+
+Every match of a record, an identity match or a fuzzy one, is held with its **basis**, what it is a match on (`RecordWithMatches.Parts`' `matches`, `fhir-r4`'s `MatchBasis`): the one answer to how sure it is that the two are records of one entity, and why. The basis gives the grade (`MatchBasis.gradeOf`). Suggest and the reason read the grade; the plan page words the basis. Every rule that lowers a grade is the matcher's (`gradeExactMatches`), so nothing in the importer knows one.
+
+Whether an identity match is a **record of another patient** takes the rest of the import to tell, so the import hands the matcher the server Patients matched to the patient the incoming record names (`gradeExactMatches`' `storedPatientsMatchedToPatientOfQuery`): those found for that Patient of the import or, when the import holds none, those carrying the identifier the record names it by. When the server record names some of those Patients, its patient is the same when every one it names is `certain` or `probable`, and another when one is `possible`, as a twin or a Patient born on another day is. A server record that names its patient by an identifier alone names every match that carries it. When it names none of them (an identifier none carries, a literal of no match, an absolute URL), its patient is another when the two references differ as written. A source file is no one's. The Patient's choice is not read, so a record can merge into the server record of a person its own Patient is saved apart from, and no order changes the answer.
 
 ### Suggest
 
 - **Takes**: the records with matches, and the record references.
 - **Gives**: the import plan, each entry with its suggestion. The plan holds the differences and contributions memos its suggestions were made with.
-- **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
+- **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server, Grade and Suggest together.
 - **Rule**: the id a record is saved as new under is read off its plan entry (`PlanEntry.idIfSavedAsNew`), never stored or drawn. It is the record's provisional id, unless one of its matches already sits under that id. Then it is the next id derived from it that no match sits under, so saving the record as new never replaces a stored record the plan matched it to.
 - **Rule**: `suggestRecord` gives every record one reason, by what its matches' grades say and nothing else of them.
   - It has matches. Is exactly one of them certain?
@@ -236,10 +250,6 @@ Two independent finders, one for the records and one for the references that poi
   - It has no match. Is it missing its patient (`isMissingPatient`), and not a source file?
     1. Yes: don't add (`NamesNoPatient`).
     2. No: save as new (`NoMatch`).
-
-Every match of a record, an identity match or a fuzzy one, is held with its **basis**, what it is a match on (`RecordWithMatches.Parts`' `matches`, `fhir-r4`'s `MatchBasis`): the one answer to how sure it is that the two are records of one entity, and why. The basis gives the grade (`MatchBasis.gradeOf`). Suggest and the reason read the grade; the plan page words the basis. Every rule that lowers a grade is the matcher's (`gradeExactMatches`), so nothing in the importer knows one.
-
-Whether an identity match is a **record of another patient** takes the rest of the import to tell, so the import hands the matcher what it knows of the patient the incoming record names (`PatientOfQuery`): the server Patients matched to that patient, those found for that Patient of the import or, when the import holds none, those carrying the identifier the record names it by. `gradeMatchesOfImport` grades each record once, in the order one depends on another: a record that names no patient first, then a record that names one, knowing that. When the server record names some of those Patients, its patient is the same when every one it names is `certain` or `probable`, and another when one is `possible`, as a twin or a Patient born on another day is. A server record that names its patient by an identifier alone names every match that carries it. When it names none of them (an identifier none carries, a literal of no match, an absolute URL), its patient is another when the two references differ as written. A source file is no one's. The Patient's choice is not read, so a record can merge into the server record of a person its own Patient is saved apart from, and no order changes the answer.
 
 Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
 

@@ -12,7 +12,6 @@ import {
   gradeExactMatches,
   gradeMatchesFound,
   MatchQuery,
-  type PatientOfQuery,
   type ResourceMatch,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
@@ -57,19 +56,20 @@ interface MatchesGradedFirst {
  * once, best grade first, as the matcher grades what was found for a query
  * (`gradeMatchesFound`).
  *
- * @param patientOfRecord - What is known of the patient the record names,
- *   by which a server record of another patient is told apart; `None` for a
- *   record that names no patient
+ * @param serverPatientsMatchedToPatientOfRecord - The server Patients
+ *   matched to the patient the record names, by which a server record of
+ *   another patient is told apart; `None` for a record that names no
+ *   patient, and for a source file
  */
 const gradeMatches = (
   { record, searchResult, serverRecordUnderDerivedId }: RecordWithCandidates.Type,
-  patientOfRecord: Option.Option<PatientOfQuery>
+  serverPatientsMatchedToPatientOfRecord: Option.Option<readonly ResourceMatch.GradedMatch[]>
 ): readonly ResourceMatch.GradedMatch[] =>
   gradeMatchesFound({
     query: MatchQuery.fromResource(IncomingResource.resourceOf(record)),
     searchResult,
     storedUnderDerivedId: serverRecordUnderDerivedId,
-    patientOfQuery: patientOfRecord,
+    storedPatientsMatchedToPatientOfQuery: serverPatientsMatchedToPatientOfRecord,
   })
 
 /**
@@ -125,7 +125,7 @@ const gradeExternalReferenceTargetMatches = (
             query: MatchQuery.fromLogicalReference(externalReference),
             exactMatches: resourcesFoundByIdentifier,
             storedUnderDerivedId: Option.none(),
-            patientOfQuery: Option.none(),
+            storedPatientsMatchedToPatientOfQuery: Option.none(),
           }),
         ] as const
     )
@@ -148,10 +148,10 @@ const gradeExternalReferenceTargetMatches = (
  * patient is needed to grade ({@link MatchesGradedFirst}): each record that
  * names no patient, by what it and the server records say alone, and each
  * external reference ({@link gradeExternalReferenceTargetMatches}). Then each
- * record that names a patient, knowing what the import knows of that
- * patient (`PatientOfQuery`): the server Patients matched to her
- * ({@link serverPatientsMatchedTo}). It reads what Find gave the record's
- * patient, never a suggestion, so no order of the records changes it.
+ * record that names a patient, knowing the server Patients matched to
+ * that patient ({@link serverPatientsMatchedTo}). It reads what Find gave
+ * the record's patient, never a suggestion, so no order of the records
+ * changes it.
  */
 const gradeMatchesOfImport = ({
   recordsWithCandidates,
@@ -185,9 +185,9 @@ const gradeMatchesOfImport = ({
   ): readonly ResourceMatch.GradedMatch[] =>
     gradeMatches(
       recordWithCandidates,
-      Option.map(patientReferenceIfNamed(recordWithCandidates), (incomingPatientReference) => ({
-        matches: serverPatientsMatchedTo(recordKeyIndex, gradedFirst, incomingPatientReference),
-      }))
+      Option.map(patientReferenceIfNamed(recordWithCandidates), (incomingPatientReference) =>
+        serverPatientsMatchedTo(recordKeyIndex, gradedFirst, incomingPatientReference)
+      )
     )
   return {
     recordsWithMatches: recordsWithCandidates.map((recordWithCandidates) =>

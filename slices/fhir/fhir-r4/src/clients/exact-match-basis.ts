@@ -14,10 +14,7 @@ import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
 import type * as MatchQuery from './match-query.ts'
 import { nameAgreementBetween } from './name-matching-rules.ts'
-import {
-  areRecordsOfDifferentPatients,
-  type PatientOfQuery,
-} from './records-of-different-patients.ts'
+import { areRecordsOfDifferentPatients } from './records-of-different-patients.ts'
 import * as ResourceMatch from './resource-match.ts'
 
 type GradedMatch = ResourceMatch.GradedMatch
@@ -29,17 +26,20 @@ const isBornAnotherDayThan = (query: MatchQuery.Type, stored: FhirResourceWithId
   )
 
 /**
- * Whether `query` carries its resource, something is known of that
- * resource's patient, and `stored` is a record of another patient than it
- * (`areRecordsOfDifferentPatients`).
+ * Whether `query` carries its resource, the caller gave the stored Patients
+ * matched to that resource's patient, and `stored` is a record of another
+ * patient than it (`areRecordsOfDifferentPatients`).
  */
 const isOfAnotherPatientThan = (
   query: MatchQuery.Type,
   stored: FhirResourceWithId,
-  patientOfQuery: Option.Option<PatientOfQuery>
+  storedPatientsMatchedToPatientOfQuery: Option.Option<readonly GradedMatch[]>
 ): boolean =>
-  Option.zipWith(query.resource, patientOfQuery, (queryResource, knownOfPatient) =>
-    areRecordsOfDifferentPatients(knownOfPatient, queryResource, stored)
+  Option.zipWith(
+    query.resource,
+    storedPatientsMatchedToPatientOfQuery,
+    (queryResource, matchedStoredPatients) =>
+      areRecordsOfDifferentPatients(matchedStoredPatients, queryResource, stored)
   ).pipe(Option.getOrElse(() => false))
 
 /**
@@ -51,10 +51,11 @@ const isOfAnotherPatientThan = (
 const whatTellsApart = (
   query: MatchQuery.Type,
   stored: FhirResourceWithId,
-  patientOfQuery: Option.Option<PatientOfQuery>
+  storedPatientsMatchedToPatientOfQuery: Option.Option<readonly GradedMatch[]>
 ): Option.Option<MatchBasis.ToldApartBy> => {
   if (isBornAnotherDayThan(query, stored)) return Option.some('birth date')
-  if (isOfAnotherPatientThan(query, stored, patientOfQuery)) return Option.some('patient')
+  if (isOfAnotherPatientThan(query, stored, storedPatientsMatchedToPatientOfQuery))
+    return Option.some('patient')
   return Option.none()
 }
 
@@ -68,9 +69,10 @@ const whatTellsApart = (
  *
  * @param storedUnderDerivedId - `None` when the caller read nothing under
  *   a derived id, or nothing is stored there
- * @param patientOfQuery - What is known of the patient `query`'s resource
- *   names, by which a record of another patient is told apart; `None` when
- *   no match of `query` is to be told apart by its patient
+ * @param storedPatientsMatchedToPatientOfQuery - The stored Patients
+ *   matched to the patient `query`'s resource names, each on its basis, by
+ *   which a record of another patient is told apart; `None` when no match
+ *   of `query` is to be told apart by its patient
  *
  * @remarks
  * Each basis holds how many stored resources answer, what the names of this
@@ -83,12 +85,12 @@ const gradeExactMatches = ({
   query,
   exactMatches,
   storedUnderDerivedId,
-  patientOfQuery,
+  storedPatientsMatchedToPatientOfQuery,
 }: {
   readonly query: MatchQuery.Type
   readonly exactMatches: readonly FhirResourceWithId[]
   readonly storedUnderDerivedId: Option.Option<FhirResourceWithId>
-  readonly patientOfQuery: Option.Option<PatientOfQuery>
+  readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly GradedMatch[]>
 }): readonly GradedMatch[] => {
   const carrying = Array.dedupeWith(exactMatches, sameStoredResource)
   const underDerivedIdOnly = Option.toArray(storedUnderDerivedId).filter(
@@ -105,7 +107,7 @@ const gradeExactMatches = ({
         nameAgreement: Option.flatMap(query.resource, (queryResource) =>
           nameAgreementBetween(queryResource, stored)
         ),
-        toldApartBy: whatTellsApart(query, stored, patientOfQuery),
+        toldApartBy: whatTellsApart(query, stored, storedPatientsMatchedToPatientOfQuery),
       }),
     })
   return [
@@ -124,18 +126,19 @@ const gradeExactMatches = ({
  *
  * @param searchResult - What `ResourceMatch.search` found for `query`
  * @param storedUnderDerivedId - As {@link gradeExactMatches} takes it
- * @param patientOfQuery - As {@link gradeExactMatches} takes it
+ * @param storedPatientsMatchedToPatientOfQuery - As
+ *   {@link gradeExactMatches} takes it
  */
 const gradeMatchesFound = ({
   query,
   searchResult,
   storedUnderDerivedId,
-  patientOfQuery,
+  storedPatientsMatchedToPatientOfQuery,
 }: {
   readonly query: MatchQuery.Type
   readonly searchResult: ResourceMatch.SearchResult
   readonly storedUnderDerivedId: Option.Option<FhirResourceWithId>
-  readonly patientOfQuery: Option.Option<PatientOfQuery>
+  readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly GradedMatch[]>
 }): readonly GradedMatch[] =>
   pipe(
     [
@@ -143,7 +146,7 @@ const gradeMatchesFound = ({
         query,
         exactMatches: ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
         storedUnderDerivedId,
-        patientOfQuery,
+        storedPatientsMatchedToPatientOfQuery,
       }),
       ...ResourceMatch.fuzzyMatchesOf(searchResult),
     ],

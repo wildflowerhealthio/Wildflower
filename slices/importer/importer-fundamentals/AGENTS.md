@@ -399,7 +399,7 @@ an `importer-core`, a `*-importer-react`, or anything of `slices/http-extraction
 ## References
 
 - [Pipeline Explanation](../docs/Pipeline%20Explanation.md) — an import's
-  eight steps, Decode and Place among them.
+  nine steps, Decode and Place among them.
 - [slices/importer AGENTS.md](../AGENTS.md) — the slice's package roles and
   layering.
 - [har-importer-core AGENTS.md](../har-importer-core/AGENTS.md) — the HAR binding

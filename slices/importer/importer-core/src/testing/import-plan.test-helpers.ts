@@ -1,9 +1,4 @@
-import {
-  MatchBasis,
-  MatchGrade,
-  type PatientOfQuery,
-  ResourceMatch,
-} from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
@@ -118,16 +113,19 @@ const incomingRecordOfFileSetRecords = (
 
 /**
  * The record of `recordWithCandidates` beside its matches, graded as planning
- * grades one record's (`gradeMatches`), knowing `patientOfRecord` of its
- * patient: nothing, unless a test says what.
+ * grades one record's (`gradeMatches`), knowing
+ * `serverPatientsMatchedToPatientOfRecord`: `None`, unless a test says
+ * which.
  */
 const recordWithMatches = (
   recordWithCandidates: RecordWithCandidates.Type,
-  patientOfRecord: Option.Option<PatientOfQuery> = Option.none()
+  serverPatientsMatchedToPatientOfRecord: Option.Option<
+    readonly ResourceMatch.GradedMatch[]
+  > = Option.none()
 ): RecordWithMatches.Type =>
   RecordWithMatches.make(
     recordWithCandidates.record,
-    gradeMatches(recordWithCandidates, patientOfRecord)
+    gradeMatches(recordWithCandidates, serverPatientsMatchedToPatientOfRecord)
   )
 
 /** A search that found `resources` exactly, by identifier, in that order. */
@@ -153,11 +151,11 @@ const fuzzyMatches = (
   })
 
 /**
- * What is known of a patient the server holds no match of: a server record
- * that names another patient than a record of hers, as written, is told
- * apart from it.
+ * The server Patients matched to a patient the server holds no match of:
+ * none. A server record that names another patient than a record of hers,
+ * as written, is told apart from it.
  */
-const PATIENT_MATCHED_TO_NONE: PatientOfQuery = { matches: [] }
+const PATIENT_MATCHED_TO_NONE: readonly ResourceMatch.GradedMatch[] = []
 
 /** Tyra's Patient wire, keyed by `value` under `system`, with `fields` over it. */
 const tyraWire = (value: string, fields: object = {}, system: string = SOURCE): object => ({

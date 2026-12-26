@@ -1,4 +1,4 @@
-import { ResourceMatch, type PatientOfQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
   type FhirResourceWithoutId,
@@ -45,11 +45,13 @@ const factsFor = (
   searchResult: ResourceMatch.SearchResult,
   {
     serverRecordUnderDerivedId = Option.none(),
-    patientOfRecord = Option.none(),
+    serverPatientsMatchedToPatientOfRecord = Option.none(),
     ...overrides
   }: Partial<Omit<SuggestionFacts, 'recordWithMatches'>> & {
     readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
-    readonly patientOfRecord?: Option.Option<PatientOfQuery>
+    readonly serverPatientsMatchedToPatientOfRecord?: Option.Option<
+      readonly ResourceMatch.GradedMatch[]
+    >
   } = {}
 ): SuggestionFacts => {
   const [record] = groupFileSetRecords([fileSetRecordOf(resource, 'record')]).records
@@ -57,7 +59,7 @@ const factsFor = (
   return {
     recordWithMatches: recordWithMatches(
       { record, searchResult, serverRecordUnderDerivedId },
-      patientOfRecord
+      serverPatientsMatchedToPatientOfRecord
     ),
     accumulatedIntoExisting: MergeSequencesByExistingRecord.empty,
     differencesMemo: DifferencesMemo.make([]),
@@ -401,7 +403,7 @@ describe('suggestRecord, an identity match of another patient', () => {
     // Act
     const suggestion = suggestRecord(
       factsFor(weightOfTyra, exactMatches(storedWeightOfStranger), {
-        patientOfRecord: Option.some(PATIENT_MATCHED_TO_NONE),
+        serverPatientsMatchedToPatientOfRecord: Option.some(PATIENT_MATCHED_TO_NONE),
       })
     )
 

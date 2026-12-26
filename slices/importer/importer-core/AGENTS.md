@@ -122,11 +122,11 @@ and apply. The import runs a machine at a phase. A machine runs pipeline
 steps inside it. Those steps are its own business. The page sees the
 phases and the machines, not the steps inside them.
 
-| Machine           | File                           | Run at                               | Waits on                         | Pipeline steps inside it                             | Hands on                                                                            |
-| ----------------- | ------------------------------ | ------------------------------------ | -------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `PlanningMachine` | `planning/planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Find on server, Suggest | a `PlannedBatch`, or fails with the side effect that failed and a `PlanningFailure` |
-| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                 | its write's resources                                                               |
-| `WritingMachine`  | `writing/writing-machine.ts`   | Writing                              | the server's write               | Write                                                | nothing, or fails with a `WriteFailure`                                             |
+| Machine           | File                           | Run at                               | Waits on                         | Pipeline steps inside it                                    | Hands on                                                                            |
+| ----------------- | ------------------------------ | ------------------------------------ | -------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `PlanningMachine` | `planning/planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Find on server, Grade, Suggest | a `PlannedBatch`, or fails with the side effect that failed and a `PlanningFailure` |
+| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                        | its write's resources                                                               |
+| `WritingMachine`  | `writing/writing-machine.ts`   | Writing                              | the server's write               | Write                                                       | nothing, or fails with a `WriteFailure`                                             |
 
 At Picking, Failed and Done the import runs no machine: it waits on a
 person to pick files or start over.
@@ -134,20 +134,21 @@ person to pick files or start over.
 A step's operations are in the folder of the machine that runs them. The
 values it hands on are in `domain/` when another machine knows them:
 
-| Step           | Its operations                                                                                                    | The values it hands on                                                                                                 |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Batch          | `planning/read-files/claim-picks.ts`                                                                              | none of its own                                                                                                        |
-| Decode         | `planning/read-files/read-picked-files.ts`                                                                        | none of its own                                                                                                        |
-| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                                                         | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                                       |
-| Group          | `planning/plan-batch/group-file-set-records.ts`, `settle-medication-dispense-subjects.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                                                  |
-| Find on server | `planning/plan-batch/find-on-server/`, `grade-matches.ts`                                                         | `RecordWithCandidates`, `RecordWithMatches`, `ExternalReferenceTargetMatches`, `ExistingRecord` (`domain/candidates/`) |
-| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`                                                        | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                                               |
-| Resolve        | `review/resolve/`                                                                                                 | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                                      |
-| Write          | the Writing machine's handler (`writing/writing-machine.ts`)                                                      | `WriteFailure` (`writing/`)                                                                                            |
+| Step           | Its operations                                                                                                    | The values it hands on                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Batch          | `planning/read-files/claim-picks.ts`                                                                              | none of its own                                                                                |
+| Decode         | `planning/read-files/read-picked-files.ts`                                                                        | none of its own                                                                                |
+| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                                                         | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                               |
+| Group          | `planning/plan-batch/group-file-set-records.ts`, `settle-medication-dispense-subjects.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                          |
+| Find on server | `planning/plan-batch/find-on-server/`                                                                             | `RecordWithCandidates`, `ExternalReferenceTargetCandidates` (`domain/candidates/`)             |
+| Grade          | `planning/plan-batch/grade-matches.ts`                                                                            | `RecordWithMatches`, `ExternalReferenceTargetMatches`, `ExistingRecord` (`domain/candidates/`) |
+| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`                                                        | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                       |
+| Resolve        | `review/resolve/`                                                                                                 | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                              |
+| Write          | the Writing machine's handler (`writing/writing-machine.ts`)                                                      | `WriteFailure` (`writing/`)                                                                    |
 
 `planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
 into the read of a batch (`BatchAsRead`, `domain/plan/`), and
-`planning/plan-batch/plan-import.ts` composes Group, Find on server and Suggest into
+`planning/plan-batch/plan-import.ts` composes Group, Find on server, Grade and Suggest into
 its plan.
 
 **`Machine`** (kitchen-sink's `machine.ts`) runs a state machine.
@@ -1046,7 +1047,7 @@ file sets of `batch` whose settings in `settings` are not the ones they
 were read under; and `PlanBatch { batch }`: match `batch`'s file-set records against
 the server and plan them. Each `batch` is a
 `BatchAsRead`. `ReadFiles` and `ReadFilesAgain` run Batch, Decode and
-Place. `PlanBatch` runs Group, Find on server and Suggest, so in `PlanningBatch`
+Place. `PlanBatch` runs Group, Find on server, Grade and Suggest, so in `PlanningBatch`
 the machine waits on the server's searches.
 
 Its events:
@@ -1210,14 +1211,15 @@ and Place finishes each file set.
   decode's `unreadableFiles`. It provides `PickedFile.Format` from the
   importer's `sourceFileFormat`, so what it returns requires nothing.
 
-#### `plan-batch/` — Group, Find on server and Suggest
+#### `plan-batch/` — Group, Find on server, Grade and Suggest
 
 The plan of a batch as read, which `PlanBatch` runs. Group takes the
 batch's file-set records and gives its records and the references between
 them. Find on server is two independent finders: Find candidates gives each
 record beside what the server holds of it, and Find external reference
 targets gives each reference that points outside the import beside the
-server resources it names. Suggest gives each record its plan entry.
+server resources it names. Grade gives each record beside its matches,
+each candidate graded once. Suggest gives each record its plan entry.
 
 - `plan-import.ts` — **`planImport(fileSetRecords, findCandidates,
   findExternalReferenceTargets)`** groups the
@@ -1427,20 +1429,20 @@ Suggest:
   (`ExternalReferenceTargetMatches.Type`), the resources found for each external reference's
   target graded with no resource and no patient to tell one apart by. It reads what Find
   candidates found for each record (`recordsWithCandidates`), the record key index
-  and the external reference target candidates. It runs between Find on server
-  and Suggest, in `planImport`. The records are graded in the order one
+  and the external reference target candidates. It is the Grade step,
+  between Find on server and Suggest, in `planImport`. The records are graded in the order one
   depends on another. A record that names no patient, and a source file
   (`isSourceFile`), is graded by what it and the server records say alone.
-  A record that names a patient is graded after those, knowing what the
-  import knows of that patient, which `fhir-r4`'s matcher tells a record of
-  another patient apart by (`gradeExactMatches`, `PatientOfQuery`): the
-  server Patients matched to her, the matches of the record of the import
+  A record that names a patient is graded after those, knowing the server
+  Patients matched to that patient, which `fhir-r4`'s matcher tells a record of
+  another patient apart by (`gradeExactMatches`'
+  `storedPatientsMatchedToPatientOfQuery`): the matches of the record of the import
   the reference names or, when the import holds none, the external
   reference target matches of the identifier she is named by.
   Which record of the import a reference names is known here and nowhere in
   the matcher; the rule itself is `fhir-r4`'s. It reads what Find gave the
   record's patient, never a suggestion, so no order of the records changes
-  it. **`gradeMatches(recordWithCandidates, patientOfRecord)`** is one record's matches,
+  it. **`gradeMatches(recordWithCandidates, serverPatientsMatchedToPatientOfRecord)`** is one record's matches,
   as `fhir-r4`'s matcher grades everything found for a query
   (`gradeMatchesFound`): each server record once, best grade first.
 - **`suggestPlan(recordsWithMatches, externalReferenceTargetMatches,

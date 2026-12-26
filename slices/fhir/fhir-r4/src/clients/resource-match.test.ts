@@ -515,7 +515,7 @@ describe('gradeMatchesFound', () => {
       query,
       searchResult: foundByName(underDerivedId, 'family and given'),
       storedUnderDerivedId: Option.some(underDerivedId),
-      patientOfQuery: Option.none(),
+      storedPatientsMatchedToPatientOfQuery: Option.none(),
     })
 
     // Assert
@@ -532,7 +532,7 @@ describe('gradeMatchesFound', () => {
       query,
       searchResult: foundByName(namesake, 'family and given'),
       storedUnderDerivedId: Option.some(bornAnotherDay),
-      patientOfQuery: Option.none(),
+      storedPatientsMatchedToPatientOfQuery: Option.none(),
     })
 
     // Assert
@@ -685,7 +685,7 @@ const foundRefs = (
       query,
       exactMatches,
       storedUnderDerivedId: Option.none(),
-      patientOfQuery: Option.none(),
+      storedPatientsMatchedToPatientOfQuery: Option.none(),
     }).map(lineOf('exact')),
     ...ResourceMatch.fuzzyMatchesOf(searchResult).map(lineOf('fuzzy')),
   ]
