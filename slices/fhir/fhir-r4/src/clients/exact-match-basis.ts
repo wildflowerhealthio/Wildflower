@@ -47,7 +47,7 @@ const whatTellsApart = (
     const isRecordOfAnotherPatient = Option.exists(
       storedPatientsMatchedToPatientOfQuery,
       (matchedStoredPatients) =>
-        areRecordsOfDifferentPatients(matchedStoredPatients, queryResource, stored)
+        areRecordsOfDifferentPatients(queryResource, matchedStoredPatients, stored)
     )
     if (isRecordOfAnotherPatient) return Option.some('patient')
 

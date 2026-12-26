@@ -12,8 +12,8 @@ describe('areRecordsOfDifferentPatients', () => {
 
     // Act
     const different = areRecordsOfDifferentPatients(
-      tyra,
       stored(weightOf('Patient/tyra')),
+      tyra,
       stored(weightOf('Patient/p-7'))
     )
 
@@ -32,8 +32,8 @@ describe('areRecordsOfDifferentPatients', () => {
 
       // Act
       const different = areRecordsOfDifferentPatients(
-        tyra,
         stored(weightOf('Patient/tyra')),
+        tyra,
         stored(weightOf('Patient/p-7'))
       )
 
@@ -54,11 +54,12 @@ describe('areRecordsOfDifferentPatients', () => {
     // Act
     const different = {
       oneCarriesIt: areRecordsOfDifferentPatients(
-        knownAs([[stored(P_7), byIdentifier({})]]),
         incoming,
+        knownAs([[stored(P_7), byIdentifier({})]]),
         namingByNumber
       ),
       oneOfTwoIsOnlyPossiblyHer: areRecordsOfDifferentPatients(
+        incoming,
         knownAs([
           [
             stored(P_7),
@@ -69,7 +70,6 @@ describe('areRecordsOfDifferentPatients', () => {
           ],
           [p8, byIdentifier({ recordsWithIdentifier: 2, toldApartBy: Option.some('birth date') })],
         ]),
-        incoming,
         namingByNumber
       ),
     }
@@ -85,13 +85,13 @@ describe('areRecordsOfDifferentPatients', () => {
     // Act
     const different = {
       anotherLiteral: areRecordsOfDifferentPatients(
-        tyra,
         stored(weightOf('Patient/tyra')),
+        tyra,
         stored(weightOf('Patient/p-7'))
       ),
       sameLiteral: areRecordsOfDifferentPatients(
-        tyra,
         stored(weightOf('Patient/p-7')),
+        tyra,
         stored(weightOf('Patient/p-7'))
       ),
     }
@@ -110,18 +110,18 @@ describe('areRecordsOfDifferentPatients', () => {
     // Act
     const different = {
       sameIdentifier: areRecordsOfDifferentPatients(
-        tyra,
         weightNaming({ ...byShoppers1, reference: 'Patient/tyra' }),
+        tyra,
         weightNaming({ ...byShoppers1, reference: 'Patient/p-7' })
       ),
       anotherIdentifier: areRecordsOfDifferentPatients(
-        tyra,
         weightNaming(byShoppers1),
+        tyra,
         weightNaming({ type: 'Patient', identifier: { ...SHOPPERS_1, value: 'another' } })
       ),
       identifierAndLiteral: areRecordsOfDifferentPatients(
-        tyra,
         weightNaming(byShoppers1),
+        tyra,
         weightNaming({ reference: 'Patient/p-7' })
       ),
     }
@@ -142,13 +142,13 @@ describe('areRecordsOfDifferentPatients', () => {
     // Act
     const different = {
       queryNamesNone: areRecordsOfDifferentPatients(
-        tyra,
         stored(noPatient),
+        tyra,
         stored(weightOf('Patient/p-7'))
       ),
       storedNamesNone: areRecordsOfDifferentPatients(
-        tyra,
         stored(weightOf('Patient/tyra')),
+        tyra,
         stored(noPatient)
       ),
     }

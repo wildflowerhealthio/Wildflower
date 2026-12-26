@@ -84,8 +84,8 @@ const patientReferencesDifferAsWritten = (
  * `false` when either names no patient.
  */
 const areRecordsOfDifferentPatients = (
-  storedPatientsMatchedToPatientOfQuery: readonly GradedMatch[],
   queryResource: FhirResource,
+  storedPatientsMatchedToPatientOfQuery: readonly GradedMatch[],
   stored: FhirResourceWithId
 ): boolean => {
   const queryPatientReference = patientReferenceOf(queryResource)
