@@ -70,9 +70,10 @@ const declinedResultOf = (
 /**
  * The tool result for `proposal` once the person decided: approved, the
  * write is made (an update with `If-Match` naming the version it was
- * proposed against) and the result is the stored record, or why it wasn't
- * saved; declined, nothing is written and the result says so, with the
- * person's reason. Either way not saved is `is_error: true`.
+ * proposed against) and the result is the stored record, or why it wasn't,
+ * or may not have been, saved; declined, nothing is written and the result
+ * says so, with the person's reason. Any result but the stored record is
+ * `is_error: true`.
  */
 const carryOut = (
   proposal: WriteProposal.Type,
