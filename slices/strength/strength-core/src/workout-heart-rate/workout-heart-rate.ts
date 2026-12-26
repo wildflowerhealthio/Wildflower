@@ -1,4 +1,4 @@
-import { Array as Arr, Either, Option, type ParseResult } from 'effect'
+import { Array as Arr, DateTime, Either, Option, type ParseResult } from 'effect'
 
 import type * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'
 import type * as ExerciseConcept from '../exercise/exercise-concept.ts'
@@ -80,5 +80,101 @@ const observationsOf = (
     )
   )
 
-export { observationsOf }
-export type { WorkoutHeartRate as Type }
+/** The heart rate stored of one set and of the rest after it. */
+interface SetHeartRate {
+  /** When the set started and ended: where its ramp up is measured from, and its recovery. */
+  readonly span: ExerciseSetObservation.Span
+  readonly duringSet: Option.Option<HeartRateTrace.Type>
+  /** Up to the next set; `None` for the workout's last, after which nothing is stored. */
+  readonly restAfter: Option.Option<HeartRateTrace.Type>
+}
+
+/** Whether `heartRateObservation` is over the set or rest that ended at `end`. */
+const endsAt =
+  (end: DateTime.Utc) =>
+  ({ effectivePeriod }: HeartRateObservation.Type): boolean =>
+    DateTime.Equivalence(effectivePeriod.end, end)
+
+/** Whether `heartRateObservation`'s first sample is the first there can be after `instant`. */
+const startsRightAfter =
+  (instant: DateTime.Utc) =>
+  (heartRateObservation: HeartRateObservation.Type): boolean => {
+    const { start, period } = HeartRateObservation.traceOf(heartRateObservation)
+    return (
+      DateTime.greaterThanOrEqualTo(start, instant) &&
+      DateTime.lessThan(start, DateTime.addDuration(instant, period))
+    )
+  }
+
+/**
+ * The heart rate stored of each timed set of a workout, by the id of the set's
+ * `Observation`; no entry for a set with none.
+ *
+ * @param heartRateObservations - Those of any workouts, in any order
+ *
+ * @remarks
+ * Found by when they were measured, whole: a sequence is over one set or one
+ * rest and is never cut or joined. So a set that a correction took off the
+ * record leaves its own sequence unclaimed, and never lends its heart rate to
+ * the rest of the set before.
+ */
+const forEachTimedSet = (
+  { workoutProcedure, performedLifts }: PerformedWorkout.Type,
+  heartRateObservations: readonly HeartRateObservation.Type[]
+): ReadonlyMap<string, SetHeartRate> => {
+  const ownObservations = heartRateObservations.filter(
+    (heartRateObservation) =>
+      HeartRateObservation.procedureIdOf(heartRateObservation) === workoutProcedure.id
+  )
+  const timedSets = performedLifts.flatMap(({ performedSets }) =>
+    Arr.filterMap(performedSets, ({ exerciseSetObservation, timing }) =>
+      Option.map(timing, ({ span }) => ({ id: exerciseSetObservation.id, span }))
+    )
+  )
+  const [betweenSets, duringSets] = Arr.partition(ownObservations, (heartRateObservation) =>
+    timedSets.some(({ span }) => endsAt(span.end)(heartRateObservation))
+  )
+  return new Map(
+    timedSets.flatMap(({ id, span }) => {
+      const setHeartRate: SetHeartRate = {
+        span,
+        duringSet: Option.map(
+          Arr.findFirst(duringSets, endsAt(span.end)),
+          HeartRateObservation.traceOf
+        ),
+        restAfter: Option.map(
+          Arr.findFirst(betweenSets, startsRightAfter(span.end)),
+          HeartRateObservation.traceOf
+        ),
+      }
+      return Option.isSome(setHeartRate.duringSet) || Option.isSome(setHeartRate.restAfter)
+        ? [[id, setHeartRate] as const]
+        : []
+    })
+  )
+}
+
+const beatsOf = (trace: Option.Option<HeartRateTrace.Type>): readonly number[] =>
+  Option.toArray(trace)
+    .flatMap(HeartRateTrace.readingsOf)
+    .map(({ beatsPerMinute }) => beatsPerMinute)
+
+/**
+ * The highest the heart rate got to for a set. Read over the rest after it
+ * too: it goes on rising for some seconds once the set has ended.
+ */
+const highestOf = ({ duringSet, restAfter }: SetHeartRate): Option.Option<number> =>
+  Arr.match([...beatsOf(duringSet), ...beatsOf(restAfter)], {
+    onEmpty: () => Option.none(),
+    onNonEmpty: (beats) => Option.some(Math.max(...beats)),
+  })
+
+/** The lowest it came down to in the rest after the set. */
+const lowestAfterOf = ({ restAfter }: SetHeartRate): Option.Option<number> =>
+  Arr.match(beatsOf(restAfter), {
+    onEmpty: () => Option.none(),
+    onNonEmpty: (beats) => Option.some(Math.min(...beats)),
+  })
+
+export { forEachTimedSet, highestOf, lowestAfterOf, observationsOf }
+export type { SetHeartRate, WorkoutHeartRate as Type }
