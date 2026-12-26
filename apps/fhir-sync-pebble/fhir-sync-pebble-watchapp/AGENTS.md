@@ -241,7 +241,8 @@ answers, a send fails, the phone is quiet too long (see "The sync's messages")
 or the connection changes. A success sets the overall and Health Activity's
 last-sync times to when the sync started, and each checked minute type's to the
 start of that hour. A failure titles the status row "Sync failed" until the next success or
-restart. With nothing checked, Sync Now succeeds without asking the phone.
+restart. With nothing checked, the Sync Now row is greyed out and reads "Nothing
+selected".
 
 ## Tests
 
@@ -257,7 +258,8 @@ includes it):
   `MinuteHistory`, so the two ends of the byte layout are tested together.
 - `state.test.ts` runs `state.c` through `state-driver.c`: the last-sync times
   kept across a sign-in again and reset for another connection, across
-  restarts, and the core's settings message against `state.h`'s sizes and the
+  restarts, what the Sync Now row can do for what is checked, and the core's
+  settings message against `state.h`'s sizes and the
   inbox.
 - `sync.test.ts` runs `sync.c` (with `state.c` and `minute-wire.c`) through
   `sync-driver.c`, which records AppMessages and the timer and scripts

@@ -124,9 +124,21 @@ void state_complete_sync(
   }
 }
 
+static bool prv_any_data_type_enabled(const AppState *state) {
+  for (int i = 0; i < DATA_TYPE_COUNT; i++) {
+    if (state->data_type_enabled[i]) {
+      return true;
+    }
+  }
+  return false;
+}
+
 SyncButtonState state_sync_button_state(const AppState *state) {
   if (!state->connected) {
     return SyncButtonDisabled;
   }
-  return state->syncing ? SyncButtonLoading : SyncButtonReady;
+  if (state->syncing) {
+    return SyncButtonLoading;
+  }
+  return prv_any_data_type_enabled(state) ? SyncButtonReady : SyncButtonNothingSelected;
 }

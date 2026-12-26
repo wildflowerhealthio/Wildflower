@@ -112,6 +112,15 @@ const char *menu_text_data_type_title(DataType data_type) {
 }
 
 const char *menu_text_sync_button_label(SyncButtonState state) {
-  // Disabled keeps the Ready label; the row draws it greyed out.
-  return state == SyncButtonLoading ? "Syncing..." : "Sync Now";
+  switch (state) {
+    case SyncButtonLoading:
+      return "Syncing...";
+    case SyncButtonNothingSelected:
+      return "Nothing selected";
+    // Disabled keeps the Ready label; the row draws it greyed out.
+    case SyncButtonReady:
+    case SyncButtonDisabled:
+      return "Sync Now";
+  }
+  return "";
 }
