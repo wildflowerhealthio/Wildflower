@@ -1,11 +1,12 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { TextField } from '@wildflowerhealthio/react-tundraish'
 import { StrongLifts5x5, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
-import { Either } from 'effect'
+import { Either, Option } from 'effect'
 import type { JSX, SubmitEvent } from 'react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { problemDescription } from '../form/problem-description.tsx'
+import { PROBLEM_LINE_ATTRIBUTE } from '../form/problem-line.tsx'
 import { useFormState } from '../form/use-form-state.ts'
 import { DayRow } from './day-row.tsx'
 import { DraftPath, type DraftProblems } from './draft-problems.ts'
@@ -14,8 +15,12 @@ import {
   emptyDraft,
   newDayDraft,
   newExerciseDraft,
+  typingNameOf,
   withExerciseChanged,
+  withNameEntered,
   type DayDraft,
+  type ExerciseChange,
+  type NameBeingTyped,
   type TrainingPlanDefinitionDraft,
 } from './training-plan-definition-draft.ts'
 import { trainingPlanDefinitionFromDraft } from './training-plan-definition-from-draft.ts'
@@ -89,15 +94,18 @@ const dayNameOf = (dayDraft: DayDraft, index: number): string =>
  * `trainingPlanDefinitionFromDraft`): each exercise row, each day, then the
  * whole. The first save that finds a problem shows each one under the field
  * its make's issue path names, with a `role="alert"` line counting them, and
+ * each such save moves focus to the first, which scrolls it into view;
  * from then on the problems track the form as it is corrected; `onSave` only
  * ever receives a made `TrainingPlanDefinition.Type`.
  *
  * An exercise on several days is a row on each, and is defined alike on each:
  * a change to one row is made to the others (`withExerciseChanged`). A new row
- * named like an exercise and defined otherwise is refused, under the later row
- * (`TrainingPlanDefinition.make`). An
- * exercise keeps its id when renamed; a new row's id is its name's slug, so a
- * new row named like an existing exercise is that exercise.
+ * named like an exercise takes its definition once the name is entered, which
+ * is when focus leaves the row's field or the form is saved
+ * (`withNameEntered`); one already defined otherwise is refused, under the
+ * later row (`TrainingPlanDefinition.make`). An exercise keeps its id when
+ * renamed; a new row's id is its name's slug, so a new row named like an
+ * existing exercise is that exercise.
  *
  * Loads are not set here: they are the lifter's, on their `ExerciseRequest`s.
  * Start (or restart) the saved training plan definition through
@@ -123,6 +131,14 @@ const TrainingPlanDefinitionEditor = ({
   const [seed, setSeed] = useState(() => seedOf(current))
   const form = useFormState<TrainingPlanDefinitionDraft>(() => seed.draft)
   const [saveAttempted, setSaveAttempted] = useState(false)
+  const [refusedSaves, setRefusedSaves] = useState(0)
+  const [nameBeingTyped, setNameBeingTyped] = useState<Option.Option<NameBeingTyped>>(Option.none())
+  const formRef = useRef<HTMLFormElement>(null)
+  // Once the problems of a refused save are on the page.
+  useEffect(() => {
+    if (refusedSaves === 0) return
+    formRef.current?.querySelector<HTMLElement>(`[${PROBLEM_LINE_ATTRIBUTE}]`)?.focus()
+  }, [refusedSaves])
   const edited = form.value !== seed.draft
   const seedOutdated = !isSeedOf(seed, current)
   const seedAgain = (): void => {
@@ -130,6 +146,7 @@ const TrainingPlanDefinitionEditor = ({
     setSeed(nextSeed)
     form.replace(nextSeed.draft)
     setSaveAttempted(false)
+    setNameBeingTyped(Option.none())
   }
   // An untouched form follows the program as it is stored now.
   if (seedOutdated && !edited) seedAgain()
@@ -139,15 +156,47 @@ const TrainingPlanDefinitionEditor = ({
     ? Either.match(made, { onLeft: (problems) => problems, onRight: () => NO_PROBLEMS })
     : NO_PROBLEMS
 
+  const changeExercise = (exerciseKey: string, change: ExerciseChange): void => {
+    if (change.name !== undefined)
+      setNameBeingTyped(typingNameOf({ nameBeingTyped, draft: form.value, exerciseKey }))
+    form.update((draft) => withExerciseChanged(draft, { exerciseKey, change }))
+  }
+  /** `draft` with the name being typed entered, if one is. */
+  const withTypedNameEntered = (draft: TrainingPlanDefinitionDraft): TrainingPlanDefinitionDraft =>
+    Option.match(nameBeingTyped, {
+      onNone: () => draft,
+      onSome: (typed) => withNameEntered(draft, typed),
+    })
+  const enterName = (): void => {
+    form.update(withTypedNameEntered)
+    setNameBeingTyped(Option.none())
+  }
+
   const save = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault()
     if (seedOutdated) return
     setSaveAttempted(true)
-    Either.match(made, { onLeft: () => undefined, onRight: onSave })
+    // Enter saves from inside a name still being typed.
+    enterName()
+    const madeToSave = trainingPlanDefinitionFromDraft({
+      draft: withTypedNameEntered(form.value),
+      planDefinitionId,
+    })
+    Either.match(madeToSave, {
+      onLeft: () => {
+        setRefusedSaves((earlierRefusedSaves) => earlierRefusedSaves + 1)
+      },
+      onRight: onSave,
+    })
   }
 
   return (
-    <form className={styles['training-plan-definition-editor']} noValidate onSubmit={save}>
+    <form
+      ref={formRef}
+      className={styles['training-plan-definition-editor']}
+      noValidate
+      onSubmit={save}
+    >
       <fieldset className={styles['training-plan-definition-editor__body']} disabled={pending}>
         <div className={styles['training-plan-definition-editor__title-row']}>
           <TextField
@@ -193,9 +242,8 @@ const TrainingPlanDefinitionEditor = ({
               legend={`Day ${index + 1}`}
               dayName={dayNameOf(day.value, index)}
               problems={shownProblems}
-              onChangeExercise={(exerciseKey, change) => {
-                form.update((draft) => withExerciseChanged(draft, { exerciseKey, change }))
-              }}
+              onChangeExercise={changeExercise}
+              onExerciseFieldLeft={enterName}
               onAddExercise={() => {
                 day.list('exercises').add(newExerciseDraft(form.value))
               }}
