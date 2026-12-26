@@ -39,7 +39,10 @@
 //                          changed step, in order, a deleted one after '-'
 //   start <now>        ->  state_start_workouts, the watch on the first
 //                          lifter: "started"
-//   start-set <now>    ->  state_start_set: "set-started" or "refused"
+//   start-set <now>    ->  state_start_set by the lifter whose turn it is:
+//                          "set-started" or "refused"
+//   start-set-of <lifter> <now>  ->  state_start_set by that lifter, the same
+//                          way
 //   cancel-set-start <now>  ->  state_cancel_set_start: "cancelled" or
 //                          "refused"
 //   confirm-cancel <now>  ->  state_confirm_set_start_cancelled: "confirmed"
@@ -397,6 +400,10 @@ static void prv_print_turn(void) {
   }
 }
 
+static void prv_start_set(uint8_t lifter, uint32_t now) {
+  printf(state_start_set(lifter, now) ? "set-started" : "refused");
+}
+
 static void prv_print_started_set(void) {
   StartedSet started_set;
   if (workouts_started_set(&s_session, &s_workouts, &started_set)) {
@@ -597,8 +604,13 @@ static void prv_step(char *step) {
     state_start_workouts(0, (uint32_t)strtoul(step + 6, NULL, 10));
     printf("started");
   } else if (strncmp(step, "start-set ", 10) == 0) {
-    uint32_t now = (uint32_t)strtoul(step + 10, NULL, 10);
-    printf(state_start_set(now) ? "set-started" : "refused");
+    Turn turn = { 0 };
+    workouts_turn(&s_session, &s_workouts, &turn);
+    prv_start_set(turn.lifter, (uint32_t)strtoul(step + 10, NULL, 10));
+  } else if (strncmp(step, "start-set-of ", 13) == 0) {
+    char *args = step + 13;
+    uint8_t lifter = (uint8_t)prv_take_number(&args);
+    prv_start_set(lifter, prv_take_number(&args));
   } else if (strncmp(step, "cancel-set-start ", 17) == 0) {
     uint32_t now = (uint32_t)strtoul(step + 17, NULL, 10);
     printf(state_cancel_set_start(now) ? "cancelled" : "refused");

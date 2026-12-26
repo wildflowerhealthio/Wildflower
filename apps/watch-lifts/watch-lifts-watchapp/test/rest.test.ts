@@ -247,6 +247,35 @@ describe('rest_of_lifter', () => {
   })
 })
 
+describe('a set out of turn', () => {
+  it("should leave no rest before the turn and nothing to vibrate for while it is under way, though the other lifter's runs", () => {
+    const results = runScenario(PAIR_AT_SQUAT, [
+      `start ${STARTED_AT}`,
+      `enter 5 ${STARTED_AT + 60}`,
+      `enter 5 ${STARTED_AT + 100}`,
+      `start-set-of 1 ${STARTED_AT + 150}`,
+      'rest',
+      'vibration-at',
+      'rest-of 0',
+      `enter 5 ${STARTED_AT + 180}`,
+      'rest',
+      'vibration-at',
+      'rest-before 0 1 1',
+    ])
+
+    const restOfRuth = restText(0, STARTED_AT + 60, THREE_MINUTES_IN_SECONDS)
+    expect(results.slice(4)).toEqual([
+      'none',
+      'none',
+      restOfRuth,
+      'entered',
+      restOfRuth,
+      String(STARTED_AT + 60 + THREE_MINUTES_IN_SECONDS),
+      '50',
+    ])
+  })
+})
+
 describe('rest_before_entered_set', () => {
   it("should be from the end of the lifter's set before, at whichever exercise, to the start of this one", () => {
     const results = runScenario(PAIR_AT_DEADLIFT_THEN_SQUAT, [
@@ -570,7 +599,7 @@ describe('the rest rule, over any presses', () => {
           .filter((entry) => entry.kind === 'set')
           .findLast(({ lifter }) => lifter === turn?.lifter)
         // The set under way is of the lifter whose turn it is: their rest is over.
-        if (ownLastSet === undefined || workouts.setStartedAt !== null) {
+        if (ownLastSet === undefined || workouts.startedSet !== null) {
           expect(rest).toBe('none')
           return
         }

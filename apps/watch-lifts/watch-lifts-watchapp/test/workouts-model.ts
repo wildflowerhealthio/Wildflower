@@ -32,8 +32,8 @@ interface ModelWorkouts {
   readonly entries: ReadonlyArray<ModelEntry>
   readonly chosenExercise: number | null
   readonly wearer: number
-  /** When the set under way was started; null when none is. */
-  readonly setStartedAt: number | null
+  /** The set under way; null when none is. */
+  readonly startedSet: { readonly lifter: number; readonly at: number } | null
 }
 
 interface ModelTurn {
@@ -47,7 +47,7 @@ const NOTHING_ENTERED: ModelWorkouts = {
   entries: [],
   chosenExercise: null,
   wearer: 0,
-  setStartedAt: null,
+  startedSet: null,
 }
 
 const plannedAt = (
@@ -76,17 +76,35 @@ const hasSetsLeft = (
     (entry) => entry.kind === 'sit-out' && entry.exercise === exercise && entry.lifter === lifter
   )
 
-/** At the first of `exercises` at which some lifter has sets left, the lifter with the fewest entered, the first on a tie. */
+/** Whoever made the first set at `exercise`; null before there is one. */
+const wentFirstAt = (entries: ReadonlyArray<ModelEntry>, exercise: number): number | null =>
+  entries.find((entry) => entry.kind === 'set' && entry.exercise === exercise)?.lifter ?? null
+
+/** Whose turn it is at `exercise` with as many sets entered by each: whoever went first there, else at the exercise done last, else the first lifter. */
+const lifterOnATie = (entries: ReadonlyArray<ModelEntry>, exercise: number): number => {
+  const doneLast = entries.findLast(({ kind }) => kind === 'set')?.exercise
+  return (
+    wentFirstAt(entries, exercise) ??
+    (doneLast === undefined ? null : wentFirstAt(entries, doneLast)) ??
+    0
+  )
+}
+
+/** At the first of `exercises` at which some lifter has sets left, the lifter with the fewest entered, or on a tie `lifterOnATie`. */
 const turnAtFirstOf = (
   exercises: ReadonlyArray<number>,
   session: Session.Type,
   entries: ReadonlyArray<ModelEntry>
 ): ModelTurn | null => {
   for (const exercise of exercises) {
+    const onATie = lifterOnATie(entries, exercise)
     const turns = [...session.lifters.keys()]
       .filter((lifter) => hasSetsLeft(session, entries, exercise, lifter))
       .map((lifter) => ({ exercise, lifter, set: enteredSetCount(entries, exercise, lifter) }))
-      .toSorted((one, other) => one.set - other.set)
+      .toSorted(
+        (one, other) =>
+          one.set - other.set || Number(other.lifter === onATie) - Number(one.lifter === onATie)
+      )
     if (turns[0] !== undefined) {
       return turns[0]
     }
@@ -100,13 +118,22 @@ const turnInSessionOrder = (
   entries: ReadonlyArray<ModelEntry>
 ): ModelTurn | null => turnAtFirstOf([...session.exercises.keys()], session, entries)
 
-/** The turn, at the chosen exercise while some lifter has sets left there. */
+/** The turn: the set under way's, or at the chosen exercise while some lifter has sets left there. */
 const modelTurn = (
   session: Session.Type,
-  { entries, chosenExercise }: ModelWorkouts
-): ModelTurn | null =>
-  (chosenExercise === null ? null : turnAtFirstOf([chosenExercise], session, entries)) ??
-  turnInSessionOrder(session, entries)
+  { entries, chosenExercise, startedSet }: ModelWorkouts
+): ModelTurn | null => {
+  const turn =
+    (chosenExercise === null ? null : turnAtFirstOf([chosenExercise], session, entries)) ??
+    turnInSessionOrder(session, entries)
+  return turn === null || startedSet === null
+    ? turn
+    : {
+        exercise: turn.exercise,
+        lifter: startedSet.lifter,
+        set: enteredSetCount(entries, turn.exercise, startedSet.lifter),
+      }
+}
 
 /** Which of its lifter's sets at the exercise the entry at `index` is, from 0. */
 const setNumberOf = (entries: ReadonlyArray<ModelEntry>, index: number): number => {
@@ -124,7 +151,12 @@ type Press =
   | { readonly kind: 'take-back-entry'; readonly entrySeed: number }
   | { readonly kind: 'change-reps'; readonly entrySeed: number; readonly repsShort: number }
   | { readonly kind: 'choose'; readonly exerciseSeed: number }
-  | { readonly kind: 'start-set'; readonly secondsLater: number }
+  | {
+      readonly kind: 'start-set'
+      /** Whose set, or whoever's turn it is. */
+      readonly lifterSeed: number | null
+      readonly secondsLater: number
+    }
   | { readonly kind: 'cancel-set-start' }
   | { readonly kind: 'change-wearer'; readonly lifterSeed: number }
 
@@ -210,6 +242,7 @@ const pressesWithSetsStartedArbitrary: fc.Arbitrary<ReadonlyArray<Press>> = fc.a
       weight: 10,
       arbitrary: fc.record({
         kind: fc.constant('start-set' as const),
+        lifterSeed: fc.option(fc.nat()),
         secondsLater: secondsLaterArbitrary,
       }),
     },
@@ -264,26 +297,26 @@ interface PlayedPress {
  * before the last set's entry or the workouts' start.
  */
 const tookSecondsOf = (
-  { entries, setStartedAt }: ModelWorkouts,
+  { entries, startedSet }: ModelWorkouts,
   enteredAfterSeconds: number,
   now: number
 ): number => {
-  if (setStartedAt === null || enteredAfterSeconds !== now - STARTED_AT) {
+  if (startedSet === null || enteredAfterSeconds !== now - STARTED_AT) {
     return 0
   }
   const lastSetAfterSeconds =
     entries.findLast(({ kind }) => kind === 'set')?.enteredAfterSeconds ?? 0
-  const seconds = now - setStartedAt
-  return setStartedAt - STARTED_AT >= lastSetAfterSeconds && seconds >= 5 && seconds <= 255
+  const seconds = now - startedSet.at
+  return startedSet.at - STARTED_AT >= lastSetAfterSeconds && seconds >= 5 && seconds <= 255
     ? seconds
     : 0
 }
 
 const wearerOf = (
-  { wearer, setStartedAt }: ModelWorkouts,
+  { wearer, startedSet }: ModelWorkouts,
   lifter: number
 ): 'not-known' | 'its-lifter' | 'the-other' => {
-  if (setStartedAt === null) {
+  if (startedSet === null) {
     return 'not-known'
   }
   return wearer === lifter ? 'its-lifter' : 'the-other'
@@ -306,7 +339,7 @@ const playPress = (
   now: number
 ): PlayedPress => {
   const played = playPressWithNoSetUnderWay(session, workouts, press, now)
-  return workouts.setStartedAt !== null && KINDS_REFUSED_DURING_A_SET.includes(press.kind)
+  return workouts.startedSet !== null && KINDS_REFUSED_DURING_A_SET.includes(press.kind)
     ? { step: played.step, answer: 'refused', workouts }
     : played
 }
@@ -347,7 +380,7 @@ const playPressWithNoSetUnderWay = (
       return {
         step,
         answer: 'entered',
-        workouts: { ...workouts, entries: [...entries, entered], setStartedAt: null },
+        workouts: { ...workouts, entries: [...entries, entered], startedSet: null },
       }
     }
     case 'sit-out': {
@@ -358,11 +391,11 @@ const playPressWithNoSetUnderWay = (
       }
       const { exercise } = turn
       const satOut: ModelEntry = { kind: 'sit-out', exercise, lifter, enteredAfterSeconds }
-      const setStartedAt = lifter === turn.lifter ? null : workouts.setStartedAt
+      const startedSet = lifter === turn.lifter ? null : workouts.startedSet
       return {
         step,
         answer: 'sat-out',
-        workouts: { ...workouts, entries: [...entries, satOut], setStartedAt },
+        workouts: { ...workouts, entries: [...entries, satOut], startedSet },
       }
     }
     case 'take-back':
@@ -405,16 +438,24 @@ const playPressWithNoSetUnderWay = (
       }
     }
     case 'start-set': {
-      const step = `start-set ${now}`
-      return turn === null || workouts.setStartedAt !== null
+      const lifter =
+        press.lifterSeed === null ? (turn?.lifter ?? 0) : press.lifterSeed % session.lifters.length
+      const step = press.lifterSeed === null ? `start-set ${now}` : `start-set-of ${lifter} ${now}`
+      return turn === null ||
+        workouts.startedSet !== null ||
+        !hasSetsLeft(session, entries, turn.exercise, lifter)
         ? { step, answer: 'refused', workouts }
-        : { step, answer: 'set-started', workouts: { ...workouts, setStartedAt: now } }
+        : {
+            step,
+            answer: 'set-started',
+            workouts: { ...workouts, startedSet: { lifter, at: now } },
+          }
     }
     case 'cancel-set-start':
       return {
         step: 'cancel-set-start',
-        answer: workouts.setStartedAt === null ? 'refused' : 'cancelled',
-        workouts: { ...workouts, setStartedAt: null },
+        answer: workouts.startedSet === null ? 'refused' : 'cancelled',
+        workouts: { ...workouts, startedSet: null },
       }
     case 'change-wearer': {
       const wearer = press.lifterSeed % session.lifters.length

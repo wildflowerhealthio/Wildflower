@@ -95,7 +95,9 @@ generic over the settings.
   chosen, who has the watch on and the start of the set under way. Whose turn it
   is, the exercise under way and the end are read from them every time
   (`watch-lifts-watchapp/src/c/workouts.c`), so nothing stores a turn or
-  advances one. The turn rule is written once, in `workouts.c`: what looks
+  advances one. Either lifter can start their set, in turn or not, so the start
+  is stored with whose it is, and the order they go in is read from who entered
+  first. The turn rule is written once, in `workouts.c`: what looks
   ahead, as the timeline of the workouts (`timeline.c`) does, walks
   `workouts_next_turn`.
 - **What a press does is decided without `pebble.h`,** in `timeline-view.c`, and

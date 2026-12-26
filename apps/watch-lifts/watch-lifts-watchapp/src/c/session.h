@@ -61,7 +61,7 @@ typedef struct {
   LoadUnit unit;
   // The weight of the empty bar.
   Load bar;
-  // 1 or 2. The first lifter goes first at every exercise.
+  // 1 or 2.
   uint8_t lifter_count;
   char lifter_names[SESSION_MAX_LIFTERS][SESSION_LIFTER_NAME_SIZE];
   // 1 to SESSION_MAX_EXERCISES, in the order performed.

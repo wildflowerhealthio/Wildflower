@@ -69,7 +69,8 @@ bool workout_persisted_decode(
 //             is not known
 //   [18]      1 when a set has been started and neither ended nor cancelled,
 //             else 0, and then [19..25] are 0
-//   [19..21]  that set's exercise, lifter and set, as Turn's
+//   [19..21]  that set's exercise, whose it is and which of theirs, as
+//             Turn's: either lifter's, whoever's turn it was
 //   [22..25]  when it was started, seconds since the epoch, low byte first
 // Workouts not started are not persisted. An earlier build's version ends
 // sooner and is read as nothing where it ends, so an update loses nothing

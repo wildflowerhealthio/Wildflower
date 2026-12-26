@@ -90,7 +90,7 @@ void state_refuse_waiting_session(void);
 // (rest-vibration.h), as every other change to s_workouts here does.
 void state_start_workouts(uint8_t wearer, uint32_t now);
 bool state_change_wearer(uint8_t wearer, uint32_t now);
-bool state_start_set(uint32_t now);
+bool state_start_set(uint8_t lifter, uint32_t now);
 // Not persisted until state_confirm_set_start_cancelled, or the next change to
 // the workouts: holding Back to leave the app is first a press of Back, which
 // cancels the start, and the app is then closed before it is confirmed. The
