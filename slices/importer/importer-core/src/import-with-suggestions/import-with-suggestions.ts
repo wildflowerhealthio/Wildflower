@@ -16,6 +16,7 @@ import {
   type FileSetRecord,
   RecordDesignation,
   type RecordKey,
+  RecordKeyed,
 } from '../domain/index.ts'
 import {
   type FindCandidates,
@@ -26,17 +27,17 @@ import {
 } from '../planning/index.ts'
 import { ImportWrite, type PlanResolution, resolvePlan } from '../review/index.ts'
 
-/** One record with no choice, as a failure names it: its key and its designation. */
+/** One record only a reviewer can decide, as a failure names it: its key and its designation. */
 interface UndecidedRecord {
   readonly key: RecordKey.Type
   readonly designation: string
 }
 
 /**
- * The run's plan left records with no choice: their suggestions need a
- * reviewer (several identity matches, one that is another patient's or born
- * another day, or several fuzzy matches on a record other records
- * reference), so nothing can be written.
+ * The run's plan holds records only a reviewer can decide: each has
+ * matches and none is certain (`Suggestion.MatchNotCertain`), so nothing
+ * can be written. A match pre-selected for such a record is pre-selected
+ * for a reviewer to see, and with no reviewer nobody sees it.
  */
 class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{
   readonly records: readonly UndecidedRecord[]
@@ -105,6 +106,14 @@ const importFileSetRecordsWithSuggestions = <E, R>(
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
     const plan = yield* planImport(fileSetRecords, findCandidates, findExternalReferenceTargets)
+    const keysOfRecordsWithNoCertainMatch = plan.entries
+      .filter(({ suggestion }) => suggestion.reason._tag === 'MatchNotCertain')
+      .map(RecordKeyed.keyOf)
+    if (keysOfRecordsWithNoCertainMatch.length > 0) {
+      return yield* new UndecidedRecords({
+        records: undecidedRecordsOf(plan, keysOfRecordsWithNoCertainMatch),
+      })
+    }
     const now = yield* DateTime.now
     const resolution = resolvePlan(now, plan)
     const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {

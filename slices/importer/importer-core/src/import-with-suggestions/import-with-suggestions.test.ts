@@ -119,16 +119,35 @@ const pick = (fileName: string): PickedFile.NamedBytes => ({
   lastModified: Option.none(),
 })
 
-/** A stored Patient that matches Tyra by name, under `id`. */
-const namesake = (id: string): ResourceMatch.Type => ({
+/** A stored Patient that matches Tyra by name, under `id`, its names agreeing with hers on `nameAgreement`. */
+const namesake = (
+  id: string,
+  nameAgreement: MatchBasis.NameAgreement = 'family and given'
+): ResourceMatch.Type => ({
   resource: Schema.decodeUnknownSync(StoredResourceSchema)({
     resourceType: 'Patient',
     id,
     name: [{ family: 'Ashford', given: ['Tyra'] }],
     birthDate: '1990-01-02',
   }),
-  basis: MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }),
+  basis: MatchBasis.ByNameOnly({ nameAgreement }),
 })
+
+/** A server in which `match` alone matches every Patient of the import, by name, and nothing else matches. */
+const oneNamesake =
+  (match: ResourceMatch.Type): FindCandidates.Type<never, never> =>
+  (candidateQueries) =>
+    Effect.succeed(
+      candidateQueries.map(({ record }) =>
+        CandidateAnswers.makeRecordAnswer({
+          searchResult:
+            IncomingResource.resourceTypeOf(record) === 'Patient'
+              ? ResourceMatch.FuzzyMatches({ matches: [match] })
+              : ResourceMatch.NothingFound(),
+          serverRecordUnderDerivedId: Option.none(),
+        })
+      )
+    )
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
 const twoNamesakes: FindCandidates.Type<never, never> = (candidateQueries) =>
@@ -226,6 +245,27 @@ describe('importWithSuggestions', () => {
     // Assert
     expect(undecidedDesignationsOf(exit)).toEqual([expect.stringMatching(/^Patient\//u)])
   })
+
+  it.each([
+    { nameAgreement: 'family only', grade: 'possible', preSelected: 'nothing' },
+    { nameAgreement: 'family and given', grade: 'probable', preSelected: 'that match' },
+  ] as const)(
+    'should fail naming a record one stored namesake matches by name ($grade, $preSelected pre-selected), with nobody to see it',
+    async ({ nameAgreement }) => {
+      // Arrange / Act
+      const exit = await Effect.runPromiseExit(
+        importWithSuggestions(
+          registry,
+          [pick('a.har')],
+          oneNamesake(namesake('p-1', nameAgreement)),
+          FindExternalReferenceTargets.nothingFound
+        )
+      )
+
+      // Assert
+      expect(undecidedDesignationsOf(exit)).toEqual([expect.stringMatching(/^Patient\//u)])
+    }
+  )
 
   it('should read a file set Place cannot finish as unreadable, the other sets written', async () => {
     // Arrange / Act

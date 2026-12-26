@@ -2296,7 +2296,8 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   file-set records the plan was built from, the same resources the resolution's
   records hold; the
   caller persists the resources. A plan with records only a reviewer can
-  decide fails either with **`UndecidedRecords`**, naming each
+  decide, those with matches and none certain (`MatchNotCertain`), a match
+  pre-selected or not, fails either with **`UndecidedRecords`**, naming each
   **`UndecidedRecord`** by its key and designation. A second run against a server holding the first run's writes
   has nothing to import, but for a `Binary`, which has no key identifier
   and is new on every import; its tests pin that the second run's every

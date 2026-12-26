@@ -481,7 +481,7 @@ The [importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout) lists 
 
 ## With no reviewer
 
-`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch as read, the plan's resolution and the resources of one transaction, and sends nothing. `importFileSetRecordsWithSuggestions` does the same for file-set records placed already. Both fail, naming the records, when a record has no choice (`UndecidedRecords`). A record suggested not to be added (`NamesNoPatient`) has a choice, so neither fails for it: the resolution lists it as `DontAdd`, and it is not among the resources.
+`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch as read, the plan's resolution and the resources of one transaction, and sends nothing. `importFileSetRecordsWithSuggestions` does the same for file-set records placed already. Both fail, naming the records, when a record has matches and none is certain (`MatchNotCertain`, `UndecidedRecords`), whether or not a match is pre-selected for it: a pre-selection is for a reviewer to see, and here nobody does. So with no reviewer a record merges only into its one certain match. A record suggested not to be added (`NamesNoPatient`) writes nothing, so neither fails for it: the resolution lists it as `DontAdd`, and it is not among the resources.
 
 ## Where the code lives
 
