@@ -38,7 +38,7 @@ import {
  * The app's own wiring, end to end, over an in-memory FHIR server
  * (`fake-fhir-server.test-helpers.ts`): reads go through the real
  * `fhir-r4-react/smart` page readers and writes through the real
- * `persistBatchBundleOrFail`, both on the real `smartRuntimeFor`, and every decision
+ * `persistTransactionBundle`, both on the real `smartRuntimeFor`, and every decision
  * through the real `strength-core`. Only the SMART handshake (which needs a
  * browser redirect) and `useRedirectToRootOnFailure` (which would navigate away)
  * are stubbed, in `app.test.tsx`.

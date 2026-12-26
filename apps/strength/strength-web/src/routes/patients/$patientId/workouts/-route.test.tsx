@@ -174,8 +174,7 @@ const openCorrection = async (user: ReturnType<typeof userEvent.setup>): Promise
 const RECORD_NOT_READ =
   'Nothing was changed: your record could not be read from the server just now, and a workout is only changed over the record as it stands. Try again.'
 
-const NO_ANSWER =
-  'The server gave no answer, so this may or may not have been saved. Your record has been read again.'
+const NO_ANSWER = 'The server gave no answer, so this may or may not have been saved.'
 
 const HISTORY_NOT_WHOLLY_READ =
   'Part of your workout history could not be read, so the latest workout can’t be corrected or removed: a later workout, or one of its sets, may be among what is left out.'

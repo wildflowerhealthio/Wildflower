@@ -58,7 +58,7 @@ interface PlannedWorkoutFormProps {
    */
   readonly setsFixed?: boolean
   /**
-   * A change of one exercise's load whose write failed, so part of it may
+   * A change of one exercise's load whose write got no answer, so it may
    * already be saved: that exercise's editor stays open on the load, offering
    * only to save it again, and until it is written no other exercise offers
    * "Change weight" and "Submit workout" is disabled. `None` or absent with

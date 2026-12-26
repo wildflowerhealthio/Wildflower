@@ -11,7 +11,7 @@ import type { TrainingRecord } from '@wildflowerhealthio/strength-record'
 import { now } from '../../../../clock.ts'
 import { mintResourceId } from '../../../../ids/mint-resource-id.ts'
 import type { StrengthSession } from '../../../../session/strength-session.ts'
-import { useStrengthWrite } from '../../../../session/use-strength-write.ts'
+import { mayHaveBeenWritten, useStrengthWrite } from '../../../../session/use-strength-write.ts'
 
 /**
  * What one change of an exercise's load writes from, fixed once its write
@@ -27,6 +27,8 @@ interface LoadChangeAttempt {
   readonly authoredOn: DateTime.Utc
   /** Whether its write has succeeded: it then only waits for the record read again. */
   readonly isWritten: boolean
+  /** Whether a write of it went unanswered, so it may be on the record already. */
+  readonly mayAlreadyBeSaved: boolean
   /** The record as read when its latest write started: one read after that write is another. */
   readonly writtenOver: TrainingRecord
 }
@@ -41,7 +43,7 @@ interface LoadChangeWrite {
   readonly changeLoad: (
     loadChange: Pick<LoadChangeAttempt, 'plannedWorkout' | 'plannedWorkoutExercise' | 'load'>
   ) => void
-  /** The change whose write has started and not succeeded; `None` with none. */
+  /** The change being written, or whose write went unanswered; `None` with none. */
   readonly unwritten: Option.Option<LoadChangeAttempt>
   /**
    * The planned workout to keep showing: the one a change was made on, until
@@ -59,8 +61,8 @@ interface LoadChangeWrite {
  * place, and both are written in one transaction, so the exercise always has one.
  *
  * @remarks
- * A write with no answer may have landed, so the change can no longer be taken
- * back. The attempt is fixed once its write starts
+ * A refusal wrote nothing, so it lets the change go, to be edited or cancelled.
+ * A write with no answer may have landed, so then it can't be. The attempt is fixed once its write starts
  * ({@link LoadChangeAttempt}): until it is written the caller keeps showing
  * its planned workout and offers nothing but the same change again, which
  * writes the same load under the same ids, overwriting what landed. A change
@@ -105,6 +107,7 @@ const useLoadChange = ({
         nextServiceRequestId: mintResourceId(),
         authoredOn: now(),
         isWritten: false,
+        mayAlreadyBeSaved: false,
       })),
       writtenOver: trainingRecord,
     }
@@ -126,6 +129,13 @@ const useLoadChange = ({
           loadChangeWrite.mutate([current, next], {
             onSuccess: () => {
               setLoadChangeAttempt(Option.some({ ...attempt, isWritten: true }))
+            },
+            onError: (writeError) => {
+              setLoadChangeAttempt(
+                attempt.mayAlreadyBeSaved || mayHaveBeenWritten(writeError)
+                  ? Option.some({ ...attempt, mayAlreadyBeSaved: true })
+                  : Option.none()
+              )
             },
           })
         },

@@ -302,7 +302,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.click(lastSquatSet)
     await user.click(submitButton)
 
-    // Assert — the retry wrote the first batch again, resource for resource
+    // Assert — the retry wrote the first transaction again, resource for resource
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
     expect(server.writes).toHaveLength(2)
     expect(server.writes[1]).toEqual(server.writes[0])
@@ -719,7 +719,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(window.localStorage.getItem(nextDraftKey)).toBe('entered there')
   })
 
-  it('should write a changed weight as one batch — the request closed and the one in its place — and keep the other lifts’ sets', async () => {
+  it('should write a changed weight as one transaction — the request closed and the one in its place — and keep the other lifts’ sets', async () => {
     // Arrange — sets entered for two lifts
     const user = userEvent.setup()
     seedStartedLifter(server)
@@ -731,7 +731,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Act
     await changeWeight(user, 'Squat', '60')
 
-    // Assert — one batch of two requests, read back as the squat's load
+    // Assert — one transaction of two requests, read back as the squat's load
     expect(await screen.findByText('60 lb')).toBeDefined()
     expect(server.writes).toHaveLength(1)
     const [batch] = server.writes
@@ -903,7 +903,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.queryByRole('button', { name: 'Submit workout' })).toBeNull()
   })
 
-  it('should keep a one-lift program when the server refuses half a change of weight, and hold the change open for its retry', async () => {
+  it('should keep a one-lift program when the server refuses half a change of weight, and let the change be saved again or cancelled', async () => {
     // Arrange — a program of one lift; the server refuses the request issued
     const user = userEvent.setup()
     server.seedResource(squatInKilograms)
@@ -934,18 +934,19 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(loadsByExerciseId(activeExerciseRequests())).toStrictEqual({ squat: 20 })
     expect(screen.queryByRole('button', { name: 'Start program' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'Workout A' })).toBeDefined()
-    expect(editor.textContent).toContain('Save it again to finish')
+    expect(editor.textContent).not.toContain('may already be saved')
     const saveButton = within(editor).getByRole('button', { name: 'Save' })
     await waitFor(() => {
       expect(saveButton).toHaveProperty('disabled', false)
     })
 
-    // Act — the retry
+    expect(within(editor).getByRole('button', { name: 'Cancel' })).toHaveProperty('disabled', false)
+
+    // Act — saved again
     await user.click(saveButton)
 
-    // Assert — the same batch again, and the program back at 25 kg
+    // Assert
     expect(await screen.findByText('25 kg')).toBeDefined()
-    expect(server.writes[1]).toEqual(server.writes[0])
     expect(loadsByExerciseId(activeExerciseRequests())).toStrictEqual({ squat: 25 })
   })
 
@@ -975,16 +976,16 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.queryByText(/so this attempt saved nothing/)).toBeNull()
   })
 
-  it('should fix a changed weight whose write failed, so its retry writes the same two requests', async () => {
-    // Arrange — the batch's first request, the one closed, is refused: the one issued lands
+  it('should fix a changed weight whose write got no answer, so its retry writes the same two requests', async () => {
+    // Arrange — the change lands and its answer is lost
     const user = userEvent.setup()
     seedStartedLifter(server)
-    server.rejectOnce('ServiceRequest')
+    server.loseNextResponse()
     mountStrengthApp(server)
     await screen.findByRole('heading', { name: 'Workout A' })
     await user.click(screen.getByRole('button', { name: 'Bench Press set 1: not done' }))
     await changeWeight(user, 'Squat', '60')
-    expect(await screen.findAllByText(/The server refused this/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/The server gave no answer/)).not.toHaveLength(0)
     const editor = screen.getByRole('group', { name: 'Change Squat weight' })
     const saveButton = within(editor).getByRole('button', { name: 'Save' })
     await waitFor(() => {
@@ -994,7 +995,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Assert — the workout it was made on is still shown, the change neither editable nor cancellable
     expect(screen.getByRole('button', { name: 'Bench Press set 1: 5 of 5 reps' })).toBeDefined()
     expect(screen.getAllByText('45 lb')).toHaveLength(2)
-    expect(editor.textContent).toContain('Part of this change may already be saved')
+    expect(editor.textContent).toContain('This change may already be saved')
     expect(screen.getByRole('textbox', { name: 'Squat weight (lb)' })).toHaveProperty(
       'disabled',
       true
@@ -1005,7 +1006,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Act
     await user.click(saveButton)
 
-    // Assert — the same batch again, leaving one active squat request, at 60 lb
+    // Assert — the same transaction again, leaving one active squat request, at 60 lb
     expect(await screen.findByText('60 lb')).toBeDefined()
     expect(server.writes).toHaveLength(2)
     expect(server.writes[1]).toEqual(server.writes[0])

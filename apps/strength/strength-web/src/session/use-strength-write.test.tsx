@@ -88,10 +88,10 @@ describe('TransactionNotAccepted', () => {
       )
     ).toEqual([true, true, true])
     expect(messageOf(NO_RESPONSE_STATUS)).toBe(
-      'The server gave no answer, so this may or may not have been saved. Your record has been read again.'
+      'The server gave no answer, so this may or may not have been saved.'
     )
     expect(messageOf('504 Gateway Timeout')).toBe(
-      'A gateway answered in the server’s place (504 Gateway Timeout), so this may or may not have been saved. Your record has been read again.'
+      'A gateway answered in the server’s place (504 Gateway Timeout), so this may or may not have been saved.'
     )
   })
 })

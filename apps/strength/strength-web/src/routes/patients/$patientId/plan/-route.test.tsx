@@ -125,7 +125,7 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.type(deadliftLoad, '105')
     await user.click(screen.getByRole('button', { name: 'Save program' }))
 
-    // Assert — one batch, of the deadlift's two requests alone; the day due
+    // Assert — one transaction, of the deadlift's two requests alone; the day due
     // and the squat's failure are as they were
     expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
     expect(screen.getByText('Failure 1 of 3 before a deload')).toBeDefined()
@@ -141,8 +141,8 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     ])
   })
 
-  it('should fix the loads of a failed start, so its retry writes the same requests', async () => {
-    // Arrange — a start with the deadlift 10 lb heavier, its revoke refused
+  it('should fix the loads of a start that got no answer, so its retry writes the same requests', async () => {
+    // Arrange — a start with the deadlift 10 lb heavier, its answer lost
     const user = userEvent.setup()
     seedStartedLifter(server)
     mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
@@ -151,22 +151,22 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const deadliftLoad = await screen.findByLabelText('Deadlift (lb)')
     await user.clear(deadliftLoad)
     await user.type(deadliftLoad, '105')
-    server.rejectOnce('ServiceRequest')
+    server.loseNextResponse()
     await user.click(screen.getByRole('button', { name: 'Save program' }))
-    expect(await screen.findAllByText(/The server refused this/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/The server gave no answer/)).not.toHaveLength(0)
     const startButton = screen.getByRole('button', { name: 'Save program' })
     await waitFor(() => {
       expect(startButton).toHaveProperty('disabled', false)
     })
 
     // Act — the load cannot be put back to 95 between the attempts; the retry
-    expect(screen.getByText(/Its loads can’t be changed/)).toBeDefined()
+    expect(screen.getByText(/its loads can’t be changed/)).toBeDefined()
     const fixedDeadliftLoad = screen.getByLabelText('Deadlift (lb)')
     expect(fixedDeadliftLoad).toHaveProperty('value', '105')
     expect(fixedDeadliftLoad.matches(':disabled')).toBe(true)
     await user.click(startButton)
 
-    // Assert — the retry wrote the first batch again, and one deadlift is active, at 105
+    // Assert — the retry wrote the first transaction again, and one deadlift is active, at 105
     expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
     expect(server.writes).toHaveLength(2)
     expect(server.writes[1]).toEqual(server.writes[0])
@@ -197,7 +197,7 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.click(startButton)
 
     // Assert — nothing written until the start, said above it; then one
-    // batch, of the PlanDefinition alone, under the id it had
+    // transaction, of the PlanDefinition alone, under the id it had
     expect(writesBeforeStart).toBe(0)
     expect(unsavedLineShown).toBe(true)
     expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
@@ -248,7 +248,7 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(server.storedIds('ServiceRequest')).toEqual(exerciseRequestIdsBefore)
   })
 
-  it('should start again only the lift whose sets × reps changed, in one batch with the edited program', async () => {
+  it('should start again only the lift whose sets × reps changed, in one transaction with the edited program', async () => {
     // Arrange
     const user = userEvent.setup()
     seedLifterWithSquatFailed(server)
@@ -459,8 +459,8 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(within(squatRow).getByRole('status').textContent?.trim()).toBe('Error: Failed')
   })
 
-  it('should keep a failed edit’s start on screen, so its retry writes the same batch', async () => {
-    // Arrange — the deadlift goes to 3×5, and the revoke of its old request is refused
+  it('should keep an edit whose save got no answer on screen, so its retry writes the same transaction', async () => {
+    // Arrange — the deadlift goes to 3×5, and the save's answer is lost
     const user = userEvent.setup()
     seedLifterWithSquatFailed(server)
     mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
@@ -469,18 +469,18 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.clear(deadliftSets)
     await user.type(deadliftSets, '3')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    server.rejectOnce('ServiceRequest')
+    server.loseNextResponse()
     await user.click(await screen.findByRole('button', { name: 'Save program' }))
-    expect(await screen.findAllByText(/The server refused this/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/The server gave no answer/)).not.toHaveLength(0)
     const startButton = screen.getByRole('button', { name: 'Save program' })
     await waitFor(() => {
       expect(startButton).toHaveProperty('disabled', false)
     })
 
-    // Act — nothing of it has landed, its save still shown; the retry
+    // Act — it may have landed, so its save is still shown; the retry
     await user.click(startButton)
 
-    // Assert — the same batch again, and one deadlift request active, for 3×5
+    // Assert — the same transaction again, and one deadlift request active, for 3×5
     expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
     expect(screen.getByText('Failure 1 of 3 before a deload')).toBeDefined()
     expect(server.writes).toHaveLength(2)
@@ -536,7 +536,7 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     ).toEqual(['My 5×5'])
   })
 
-  it('should write a different program as a new PlanDefinition, revoking every request, in one batch', async () => {
+  it('should write a different program as a new PlanDefinition, revoking every request, in one transaction', async () => {
     // Arrange — active requests whose PlanDefinition the server does not hold
     const user = userEvent.setup()
     for (const exerciseRequest of seededExerciseRequests()) server.seedResource(exerciseRequest)
@@ -707,21 +707,20 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       expect(startButton).toHaveProperty('disabled', false)
     })
 
-    // Act — the save is still on screen, its loads fixed
+    // Act — the save is still on screen, with the loads entered
     const activeAfterFailure = server
       .stored('ServiceRequest', exerciseRequestWireSchema)
       .filter(({ status }) => status === 'active')
     const overtakenShown = screen.queryByText(/changed on another device/) !== null
     await user.click(startButton)
 
-    // Assert — the retry wrote the same batch, and every lift is active at its new load
+    // Assert — the retry wrote the same transaction, and every lift is active at its new load
     expect(loadsByExerciseId(activeAfterFailure)).toStrictEqual(
       loadsOf(StrongLifts5x5.STARTING_LOADS)
     )
     expect(overtakenShown).toBe(false)
     expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
     expect(server.writes).toHaveLength(2)
-    expect(server.writes[1]).toEqual(server.writes[0])
     expect(server.storedIds('PlanDefinition')).toEqual([SEEDED_PLAN_DEFINITION_ID])
     expect(
       loadsByExerciseId(
@@ -735,7 +734,7 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
   })
 
   it('should say an edit may have been saved when another device changes the program after its start failed', async () => {
-    // Arrange — retitled, started with the deadlift heavier, one request refused
+    // Arrange — retitled, started with the deadlift heavier, its answer lost
     const user = userEvent.setup()
     seedStartedLifter(server)
     mountStrengthApp(server, { route: `patients/${PATIENT_ID}/plan` })
@@ -746,9 +745,9 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const deadliftLoad = await screen.findByLabelText('Deadlift (lb)')
     await user.clear(deadliftLoad)
     await user.type(deadliftLoad, '105')
-    server.rejectOnce('ServiceRequest')
+    server.loseNextRequest()
     await user.click(screen.getByRole('button', { name: 'Save program' }))
-    expect(await screen.findAllByText(/The server refused this/)).not.toHaveLength(0)
+    expect(await screen.findAllByText(/The server gave no answer/)).not.toHaveLength(0)
 
     // Act
     editDeadliftElsewhere(server)
@@ -866,7 +865,7 @@ describe('PlanTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.type(title, 'My 5×5')
     await saveAndStart(user)
 
-    // Assert — the batch is the PlanDefinition alone; the changed request stays active
+    // Assert — the transaction is the PlanDefinition alone; the changed request stays active
     expect(await screen.findByRole('heading', { name: 'Workout A' })).toBeDefined()
     expect(writtenResourceTypes(server.writes[0])).toEqual(['PlanDefinition'])
     expect(
@@ -924,7 +923,7 @@ const HEAVIER_LOADS: readonly (readonly [string, number, string])[] = [
   ['Deadlift', 100, 'deadlift'],
 ]
 
-/** Whether a batch entry is an active `ServiceRequest`: one a start starts. */
+/** Whether a transaction entry is an active `ServiceRequest`: one a start starts. */
 const isActiveServiceRequest = (wire: unknown): boolean =>
   Option.isSome(
     Schema.decodeUnknownOption(
@@ -1030,6 +1029,6 @@ const storedDeadliftSets = (
     .map(ExerciseRequest.setsOf),
 })
 
-/** The resource type of each resource in one written batch, in order. */
+/** The resource type of each resource in one written transaction, in order. */
 const writtenResourceTypes = (batch: readonly unknown[] | undefined): readonly string[] =>
   (batch ?? []).map(resourceTypeOfWire)

@@ -26,7 +26,7 @@ interface ProgramToStart {
   readonly storesTrainingPlanDefinition: boolean
   /** The program the lifter followed when the form was saved; `None` with none followed. */
   readonly savedOver: Option.Option<TrainingPlanDefinition.Type>
-  /** Whether a start's write has been sent, so it may have landed. */
+  /** Whether a start's write has been sent and not refused, so it may have landed. */
   readonly writeSent: boolean
 }
 
@@ -116,6 +116,11 @@ const PlanEditor = ({
         onWriteSent={() => {
           setProgramToStart((started) =>
             Option.map(started, (sent): ProgramToStart => ({ ...sent, writeSent: true }))
+          )
+        }}
+        onRefused={() => {
+          setProgramToStart((started) =>
+            Option.map(started, (refused): ProgramToStart => ({ ...refused, writeSent: false }))
           )
         }}
       />

@@ -9,7 +9,11 @@ import { type JSX, useState } from 'react'
 import { now } from '../clock.ts'
 import { serviceRequestIdMinter } from '../ids/service-request-id-minter.ts'
 import { type StrengthSession, subjectOf } from '../session/strength-session.ts'
-import { useStrengthWrite, useStrengthWriting } from '../session/use-strength-write.ts'
+import {
+  mayHaveBeenWritten,
+  useStrengthWrite,
+  useStrengthWriting,
+} from '../session/use-strength-write.ts'
 import { trainingPlanDefinitionChangeResources } from './training-plan-definition-change-resources.ts'
 
 /**
@@ -23,6 +27,8 @@ interface StartAttempt {
   readonly activeExerciseRequests: readonly ExerciseRequest.Type[]
   readonly mintServiceRequestId: (exerciseId: string) => string
   readonly authoredOn: DateTime.Utc
+  /** Whether a write of it went unanswered, so it may be on the record already. */
+  readonly mayAlreadyBeSaved: boolean
 }
 
 /** Props for {@link StartProgram}. */
@@ -51,6 +57,8 @@ interface StartProgramProps {
   readonly onStarted?: () => void
   /** Called as a start's write is sent, its attempt fixed: from then on it may land. */
   readonly onWriteSent?: () => void
+  /** Called when the server refused it and no write of it went unanswered: nothing of it is saved. */
+  readonly onRefused?: () => void
 }
 
 /**
@@ -64,12 +72,11 @@ interface StartProgramProps {
  *
  * @remarks
  * The first attempt fixes what the start writes from ({@link StartAttempt}),
- * and a retry after a failed write reuses it: the same loads, so the same
- * requests kept and revoked, and the same ids started. What already landed
- * is overwritten rather than duplicated, and a request the failed write
- * started is not revoked by the retry. While an attempt is unwritten the view
- * shows its loads, fixed: a load changed between attempts would be judged
- * against requests the first attempt may already have revoked. An attempt is
+ * and a retry after a write with no answer reuses it: the same loads, so the
+ * same requests kept and revoked, and the same ids started, overwriting it if
+ * it landed. Until then the view shows its loads, fixed: a load changed between
+ * attempts would be judged against requests the first may already have revoked.
+ * A refusal wrote nothing, so it lets the attempt go and the loads open again. An attempt is
  * fixed once its write starts, so a start
  * `ExerciseRequest.changeTrainingPlanDefinition` refuses leaves the loads
  * open to change.
@@ -84,6 +91,7 @@ const StartProgram = ({
   activeExerciseRequests,
   onStarted,
   onWriteSent,
+  onRefused,
 }: StartProgramProps): JSX.Element => {
   const startWrite = useStrengthWrite(session, 'start')
   const writing = useStrengthWriting(session)
@@ -121,6 +129,14 @@ const StartProgram = ({
                 setStartAttempt(Option.none())
                 onStarted?.()
               },
+              onError: (writeError) => {
+                if (attempt.mayAlreadyBeSaved || mayHaveBeenWritten(writeError)) {
+                  setStartAttempt(Option.some({ ...attempt, mayAlreadyBeSaved: true }))
+                  return
+                }
+                setStartAttempt(Option.none())
+                onRefused?.()
+              },
             }
           )
         },
@@ -142,6 +158,7 @@ const StartProgram = ({
             activeExerciseRequests,
             mintServiceRequestId: serviceRequestIdMinter(),
             authoredOn: now(),
+            mayAlreadyBeSaved: false,
           }))
         )
       }}

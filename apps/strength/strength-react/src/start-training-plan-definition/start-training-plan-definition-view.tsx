@@ -46,7 +46,7 @@ interface StartTrainingPlanDefinitionViewProps {
   /** The start is being written: the whole form is disabled until it settles. */
   readonly pending?: boolean
   /**
-   * The choice and the starting loads are fixed — a failed write's retry
+   * The choice and the starting loads are fixed — an unanswered write's retry
    * writes them again — so they are disabled, a line above the start action
    * says why, and "Start program" stays enabled.
    */
@@ -54,7 +54,7 @@ interface StartTrainingPlanDefinitionViewProps {
   /**
    * The training plan definition is an edit not saved yet: a line above the
    * start action says nothing is saved until the program is started (unless
-   * `startFixed`, whose line says part of it may be).
+   * `startFixed`, whose line says it may be).
    */
   readonly programUnsaved?: boolean
   /**
@@ -74,7 +74,8 @@ const START_WORDING = {
   heading: 'Start a program',
   loads: 'Starting loads',
   unsaved: 'Your program isn’t saved yet: it is saved when you start it.',
-  fixed: 'Start the program again to finish saving it. Its loads can’t be changed until then.',
+  fixed:
+    'This may already be saved, so its loads can’t be changed. Start the program again to finish.',
   action: 'Start program',
   pending: 'Starting…',
 }
@@ -84,7 +85,7 @@ const EDIT_WORDING: typeof START_WORDING = {
   heading: 'Save your program',
   loads: 'Loads',
   unsaved: 'Your changes aren’t saved yet. Check the load of each lift, then save.',
-  fixed: 'Save it again to finish. Its loads can’t be changed until then.',
+  fixed: 'This may already be saved, so its loads can’t be changed. Save it again to finish.',
   action: 'Save program',
   pending: 'Saving…',
 }
