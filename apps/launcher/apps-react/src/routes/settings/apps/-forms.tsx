@@ -20,8 +20,8 @@ interface AppFields {
 interface AppFieldInputsProps {
   readonly fields: AppFields
   readonly onChange: (fields: AppFields) => void
-  /** Whether the form was submitted, so a required field left blank says it is needed. */
-  readonly submitted: boolean
+  /** Whether a required field that is blank says it is needed. */
+  readonly showsMissing: boolean
   readonly disabled?: boolean
 }
 
@@ -37,8 +37,8 @@ const FieldNeededLine = ({ children }: { readonly children: string }): JSX.Eleme
 
 /**
  * The three controlled inputs an app carries (name / subtitle / launch URL),
- * used by both the create page and the per-app edit page. Once the form was
- * submitted, a blank name or URL says under its field that it is needed. The
+ * used by both the create page and the per-app edit page. With
+ * `showsMissing`, a blank name or URL says under its field that it is needed. The
  * URL description spells out the `{origin}` / `{launch}` tokens the server
  * substitutes at launch (matching `apps-core-js/http-api-definition`'s
  * `Schemas.AppUrlSchema`).
@@ -46,7 +46,7 @@ const FieldNeededLine = ({ children }: { readonly children: string }): JSX.Eleme
 const AppFieldInputs = ({
   fields,
   onChange,
-  submitted,
+  showsMissing,
   disabled,
 }: AppFieldInputsProps): JSX.Element => (
   <>
@@ -58,7 +58,7 @@ const AppFieldInputs = ({
         onChange({ ...fields, name })
       }}
     />
-    {submitted && isBlank(fields.name) ? <FieldNeededLine>Enter a name.</FieldNeededLine> : null}
+    {showsMissing && isBlank(fields.name) ? <FieldNeededLine>Enter a name.</FieldNeededLine> : null}
     <TextField
       label="Subtitle"
       value={fields.subtitle}
@@ -79,7 +79,7 @@ const AppFieldInputs = ({
         onChange({ ...fields, url })
       }}
     />
-    {submitted && isBlank(fields.url) ? <FieldNeededLine>Enter a URL.</FieldNeededLine> : null}
+    {showsMissing && isBlank(fields.url) ? <FieldNeededLine>Enter a URL.</FieldNeededLine> : null}
   </>
 )
 

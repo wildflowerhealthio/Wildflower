@@ -21,11 +21,12 @@ interface NewAppBodyProps {
 const NewAppBody = ({ onCreated }: NewAppBodyProps): JSX.Element => {
   const createMutation = useAppCreateMutation()
   const [fields, setFields] = useState<AppFields>(EMPTY_FIELDS)
-  const [submitted, setSubmitted] = useState(false)
+  // Whether the last press was stopped by a blank field.
+  const [showsMissing, setShowsMissing] = useState(false)
 
   const submit = (): void => {
-    setSubmitted(true)
     const body = appBodyFrom(fields)
+    setShowsMissing(body === undefined)
     if (body === undefined) return
     createMutation.mutate(body, { onSuccess: onCreated })
   }
@@ -44,7 +45,7 @@ const NewAppBody = ({ onCreated }: NewAppBodyProps): JSX.Element => {
         <AppFieldInputs
           fields={fields}
           onChange={setFields}
-          submitted={submitted}
+          showsMissing={showsMissing}
           disabled={createMutation.isPending}
         />
         <div className={formStyles['actions']}>

@@ -111,6 +111,18 @@ describe('<AppDetailPage>', () => {
     ])
   })
 
+  test('a field blanked after a save went through says nothing until Save is pressed again', () => {
+    render(<AppDetailPage app={APP} onRemoved={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(replaceStub.mutate).toHaveBeenCalledOnce()
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: '' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('alert').textContent).toBe('Enter a name.')
+  })
+
   test('the app can be deleted by id', () => {
     render(<AppDetailPage app={APP} onRemoved={noop} />)
 
