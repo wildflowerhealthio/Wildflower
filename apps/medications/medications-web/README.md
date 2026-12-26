@@ -89,7 +89,8 @@ Once the handshake completes, `<App />` hands the page to a TanStack router
 `src/routeTree.gen.ts` by the router plugin in `vite.config.ts`). One
 patient's page and every patient's are the same component
 (`routes/-medications-page.tsx`, which reads whose medications from the
-path, as the read does): the patient line and the chunk bar over
+path, as the read does): the patient line, the chunk bar and, when any
+request could not be read, a banner counting them, over
 `react-tundraish`'s `RouteTabs`, its links under the page's own path, each
 tab a child route over the same loaded `MedicationRequest`s. Each tab's
 component lives in `routes/-tabs/<tab>/` with the files only it uses, and
