@@ -17,7 +17,12 @@ import { DateTime, Effect, Either, FastCheck as fc, Layer, Schema } from 'effect
 import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { COMPLETE_HEADING, PARTIAL_HEADING } from './load-results.tsx'
+import {
+  COMPLETE_HEADING,
+  FAILED_HEADING,
+  PARTIAL_HEADING,
+  UNANSWERED_HEADING,
+} from './load-results.tsx'
 import { SyntheticDataScreen } from './synthetic-data-screen.tsx'
 
 /**
@@ -259,6 +264,33 @@ describe('SyntheticDataScreen', () => {
     TEST_TIMEOUT_MILLIS
   )
 
+  it.each([
+    {
+      answer: 'refuses every resource',
+      status: 403,
+      heading: FAILED_HEADING,
+      says: /^Wrote 0 of /,
+    },
+    {
+      answer: 'cannot be reached through its gateway',
+      status: 504,
+      heading: UNANSWERED_HEADING,
+      says: /may or may not have been written/,
+    },
+  ])(
+    'says "$heading" when the server $answer',
+    async ({ status, heading, says }) => {
+      currentRunAuthed = recordingServer({ answersEveryBundleWith: status })
+      render(<SyntheticDataScreen initialSnapshotAddress={ROOT} />, { wrapper: withQueryClient })
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Load 2 people' }))
+
+      await screen.findByRole('heading', { name: heading }, { timeout: LOAD_TIMEOUT_MILLIS })
+      expect(screen.getByRole('status').textContent).toMatch(says)
+    },
+    TEST_TIMEOUT_MILLIS
+  )
+
   it('names what is wrong with an address instead of reading it', async () => {
     render(<SyntheticDataScreen initialSnapshotAddress={ROOT} />, { wrapper: withQueryClient })
     await screen.findByRole('group', { name: 'People to load' })
@@ -354,9 +386,13 @@ const referencesIn = (json: unknown, found = new Set<string>()): Set<string> => 
 /**
  * An authed runner over a stub FHIR server that records every batch bundle
  * and answers each entry `201 Created`, or `422` with an OperationOutcome for
- * the entries `rejects` names.
+ * the entries `rejects` names, or every whole bundle with the status
+ * `answersEveryBundleWith`.
  */
-const recordingServer = (config: { readonly rejects?: (label: string) => boolean }): RunAuthed => {
+const recordingServer = (config: {
+  readonly rejects?: (label: string) => boolean
+  readonly answersEveryBundleWith?: number
+}): RunAuthed => {
   const httpLayer = Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make((request) => {
@@ -378,6 +414,14 @@ const recordingServer = (config: { readonly rejects?: (label: string) => boolean
           }
         })
       )
+      if (config.answersEveryBundleWith !== undefined) {
+        return Effect.succeed(
+          HttpClientResponse.fromWeb(
+            request,
+            new Response('', { status: config.answersEveryBundleWith })
+          )
+        )
+      }
       const response = {
         resourceType: 'Bundle',
         type: 'batch-response',

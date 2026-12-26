@@ -11,8 +11,27 @@ import styles from './load-results.module.css'
 /** Heading when every resource wrote. */
 const COMPLETE_HEADING = 'Snapshot loaded'
 
-/** Heading when at least one resource did not. */
+/** Heading when some resources wrote and some did not. */
 const PARTIAL_HEADING = 'Loaded with some failures'
+
+/** Heading when the server refused every resource. */
+const FAILED_HEADING = 'Nothing was loaded'
+
+/** Heading when no resource is known to have written, and not every one was refused. */
+const UNANSWERED_HEADING = 'The snapshot may not have loaded'
+
+/** What to do about it: a snapshot's resources keep their ids, so a second load writes the same ones. */
+const UNANSWERED_MESSAGE =
+  'The server gave no clear answer, so these resources may or may not have been written. Load them again to make sure: the same resources are written over, not added twice.'
+
+/**
+ * Whether the server refused the resource: a `4xx`. A gateway answers a `5xx`
+ * for a server that may have written it all the same.
+ */
+const isRefused = ({ status }: BatchEntryOutcome): boolean => {
+  const code = Number.parseInt(status, 10)
+  return code >= 400 && code < 500
+}
 
 /** One resource's `Type/id`, as the server addressed it. */
 const targetLabel = (outcome: BatchEntryOutcome): string =>
@@ -68,19 +87,26 @@ interface LoadResultsProps {
 }
 
 /**
- * What a load wrote: how many resources the server accepted, and every
- * resource grouped by the status it answered, failures first with the
- * server's own messages.
+ * What a load wrote: how many resources the server accepted, or that it did
+ * not say, and every resource grouped by the status it answered, failures
+ * first with the server's own messages.
  */
 const LoadResults = ({ outcomes, onDone }: LoadResultsProps): JSX.Element => {
   const written = outcomes.filter((outcome) => outcome.ok).length
+  const wroteNothing = written === 0 && outcomes.length > 0
+  const isUnanswered = wroteNothing && !outcomes.every(isRefused)
+  const heading = ((): string => {
+    if (isUnanswered) return UNANSWERED_HEADING
+    if (wroteNothing) return FAILED_HEADING
+    return written === outcomes.length ? COMPLETE_HEADING : PARTIAL_HEADING
+  })()
   return (
     <section aria-label="Load results" className={styles['load-results']}>
-      <h2 className="text-heading-5">
-        {written === outcomes.length ? COMPLETE_HEADING : PARTIAL_HEADING}
-      </h2>
+      <h2 className="text-heading-5">{heading}</h2>
       <p role="status">
-        Wrote {written} of {formatCount(outcomes.length, 'resource')}.
+        {isUnanswered
+          ? UNANSWERED_MESSAGE
+          : `Wrote ${written} of ${formatCount(outcomes.length, 'resource')}.`}
       </p>
       <div className={styles['load-results__groups']}>
         {groupByStatus(outcomes).map((group) => (
@@ -96,4 +122,11 @@ const LoadResults = ({ outcomes, onDone }: LoadResultsProps): JSX.Element => {
   )
 }
 
-export { COMPLETE_HEADING, LoadResults, type LoadResultsProps, PARTIAL_HEADING }
+export {
+  COMPLETE_HEADING,
+  FAILED_HEADING,
+  LoadResults,
+  type LoadResultsProps,
+  PARTIAL_HEADING,
+  UNANSWERED_HEADING,
+}
