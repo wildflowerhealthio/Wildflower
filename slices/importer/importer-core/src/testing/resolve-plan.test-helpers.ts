@@ -6,12 +6,14 @@ import type * as FileSetRecord from '../domain/records/file-set-record.ts'
 import * as OnePerRecord from '../domain/records/one-per-record.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
 import * as RecordsWithCandidates from '../planning/plan-batch/find-on-server/records-with-candidates.ts'
+import { gradeMatchesOfImport } from '../planning/plan-batch/grade-matches.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 import { suggestPlan } from '../planning/plan-batch/suggest-plan.ts'
 import type * as PlanResolution from '../review/resolve/plan-resolution.ts'
 import { resolvePlan } from '../review/resolve/resolve-plan.ts'
 import {
   type CandidatesBy,
+  countingMinter,
   type ExternalReferenceTargetsBy,
   noExternalReferenceTargets,
 } from './import-plan.test-helpers.ts'
@@ -28,8 +30,9 @@ const NOW = DateTime.unsafeMake('2026-11-28T12:00:00Z')
 /**
  * The plan of `fileSetRecords`, grouped into records as `planImport` groups them,
  * given candidates by `candidatesBy` and external reference targets by
- * `externalReferenceTargetsBy` (nothing found by default) and suggested
- * (`suggestPlan`).
+ * `externalReferenceTargetsBy` (nothing found by default), their matches
+ * graded (`gradeMatchesOfImport`, an id drawn from a `countingMinter`) and
+ * suggested (`suggestPlan`).
  */
 const planOf = (
   fileSetRecords: readonly FileSetRecord.Type[],
@@ -37,11 +40,15 @@ const planOf = (
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type => {
   const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
-  return suggestPlan(
-    candidatesBy(records),
-    externalReferenceTargetsBy(recordReferences.external),
-    recordReferences
+  const { recordsWithCandidates, externalReferenceTargetMatches } = gradeMatchesOfImport(
+    countingMinter(),
+    {
+      recordsFound: candidatesBy(records),
+      recordKeyIndex: recordReferences.recordKeyIndex,
+      externalReferenceTargetsFound: externalReferenceTargetsBy(recordReferences.external),
+    }
   )
+  return suggestPlan(recordsWithCandidates, externalReferenceTargetMatches, recordReferences)
 }
 
 /** `plan` with the record of `fileSetRecord` given `choice`. */

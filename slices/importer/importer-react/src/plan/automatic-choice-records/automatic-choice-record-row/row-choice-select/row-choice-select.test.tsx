@@ -7,7 +7,6 @@ import {
   PlanEntry,
   RecordChoice,
   RecordKeyed,
-  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
@@ -27,6 +26,7 @@ import {
   newObservationOf,
   planOfEntries,
   READ_AT,
+  recordFoundBySearch,
   reviewedPlanOf,
   storedOf,
   tyraWire,
@@ -64,16 +64,16 @@ const shownChoice = (
 const editedMergePlan = (): ImportPlan.Type => {
   const stored = storedOf({ ...tyraWire(), id: 's-1' })
   const entry = PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
-      record: incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7'),
-      searchResult: exactMatches(stored),
-      serverRecordUnderDerivedId: Option.none(),
-    }),
+    recordFoundBySearch(
+      countingMinter(),
+      incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7'),
+      exactMatches(stored)
+    ),
     Suggestion.make(
       Option.some(
         RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.IdentityMatchCertain({
+      Suggestion.MatchCertain({
         differences: [Difference.FillsGap({ field: 'gender' })],
         identifiersAdded: [],
       })

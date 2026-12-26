@@ -21,7 +21,7 @@ import {
   fileSetRecordsOf,
   ContributionsMemo,
   DifferencesMemo,
-  ExternalReferenceExactMatches,
+  ExternalReferenceTargetMatches,
   FileSet,
   ImportPlan,
   RecordReviewed,
@@ -175,7 +175,7 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
     differencesMemo: DifferencesMemo.make(entries),
     contributionsMemo: ContributionsMemo.make(),
     recordReferences,
-    externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
+    externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })
@@ -342,7 +342,7 @@ describe('importWithSuggestions', () => {
       nothingToWrite: true,
       written: [],
       records: OnePerRecord.inOrder(first.resolution).map(() => ({
-        reason: 'IdentityMatchCertain',
+        reason: 'MatchCertain',
         differences: Option.some([]),
       })),
     })

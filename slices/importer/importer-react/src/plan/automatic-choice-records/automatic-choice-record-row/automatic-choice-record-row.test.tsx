@@ -6,10 +6,10 @@ import {
   PlanEntry,
   RecordChoice,
   type RecordKey,
-  RecordWithCandidates,
   Suggestion,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
+import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
 import { createRef } from 'react'
@@ -46,7 +46,7 @@ const stored = storedOf({ ...tyraWire(), id: 's-1' })
 /** Tyra suggested `suggestion`, found by identifier as `stored` when `isFound`. */
 const entryOf = (suggestion: Suggestion.Type, isFound: boolean): PlanEntry.Type =>
   PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
+    recordWithCandidatesGraded(countingMinter(), {
       record: tyra,
       searchResult: isFound
         ? ResourceMatch.ExactMatches({ resources: [stored] })
@@ -136,7 +136,7 @@ describe('AutomaticChoiceRecordRow', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
           ),
-          Suggestion.IdentityMatchCertain({
+          Suggestion.MatchCertain({
             differences: [Difference.FillsGap({ field: 'gender' })],
             identifiersAdded: [],
           })

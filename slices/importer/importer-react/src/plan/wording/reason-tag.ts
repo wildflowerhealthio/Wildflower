@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type PlanEntry,
   Suggestion,
@@ -23,7 +23,6 @@ import {
   IDENTITY_MATCH_ADDS_TAG,
   identityMatchTag,
   NO_MATCH_TAG,
-  NOT_REFERENCED_TAG,
 } from './plan-text.ts'
 import * as RecordText from './record-text.ts'
 
@@ -34,7 +33,7 @@ import * as RecordText from './record-text.ts'
  */
 type DecidedAutomaticallyReason = Exclude<
   Suggestion.Reason,
-  { readonly _tag: 'IdentityMatchNotCertain' | 'NamesNoPatient' | 'NameMatchReferenced' }
+  { readonly _tag: 'MatchNotCertain' | 'NamesNoPatient' }
 >
 
 /**
@@ -62,7 +61,7 @@ const isDecidedEntry = (entry: PlanEntry.Type): entry is DecidedEntry =>
  * and no identifier is added. Its tag says "same as existing".
  */
 const isSameAsExisting = (reason: Suggestion.Reason): boolean =>
-  reason._tag === 'IdentityMatchCertain' &&
+  reason._tag === 'MatchCertain' &&
   reason.differences.length === 0 &&
   reason.identifiersAdded.length === 0
 
@@ -95,7 +94,7 @@ const isAskedRecordReview = (recordReview: RecordReview): recordReview is AskedR
  * The tag of a record suggested for `reason`: "Identifier match · same as
  * existing", "Identifier match · 2 fields differ", or, when no field differs
  * but the merge adds an identifier the existing record lacks, "Identifier
- * match · adds an identifier"; "New · no match"; or "New · not referenced".
+ * match · adds an identifier"; or "New · no match".
  *
  * @remarks
  * The tag is the suggestion's: it reads what the suggested merge changes as
@@ -105,36 +104,52 @@ const isAskedRecordReview = (recordReview: RecordReview): recordReview is AskedR
 const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
   Match.value(reason).pipe(
     Match.tagsExhaustive({
-      IdentityMatchCertain: ({ differences, identifiersAdded }) =>
+      MatchCertain: ({ differences, identifiersAdded }) =>
         differences.length === 0 && identifiersAdded.length > 0
           ? IDENTITY_MATCH_ADDS_TAG
           : identityMatchTag(differences.length),
       NoMatch: () => NO_MATCH_TAG,
-      NameMatchNotReferenced: () => NOT_REFERENCED_TAG,
     })
   )
 
 /**
- * Why `entry`, none of whose identity matches is certain, needs a decision:
- * how many it has when there are several; else what its one is a match on
- * (`RecordWithCandidates.Parts`' `gradedIdentityMatches`), which says what
- * tells the two apart.
+ * Why `entry`, which has matches and none certain, needs a decision, worded
+ * by what its matches are matches on (`RecordWithCandidates.Parts`'
+ * `matches`):
+ *
+ * - none answers to an identifier of it: how many match it by name, and the
+ *   identity fields none of `possibleMerges` differs on;
+ * - one does: what that one is a match on, which says what tells the two
+ *   apart;
+ * - several do: how many.
  */
-const identityMatchesReasonOf = ({ gradedIdentityMatches }: AskedEntry): DecisionReason =>
-  onlyElement(gradedIdentityMatches).pipe(
+const matchNotCertainReasonOf = (
+  entry: AskedEntry,
+  possibleMerges: readonly PossibleMerge[]
+): DecisionReason => {
+  const basesByIdentifier = entry.matches
+    .map(({ basis }) => basis)
+    .filter(MatchBasis.$is('ByIdentifier'))
+  if (basesByIdentifier.length === 0) {
+    return DecisionReason.NameMatches({
+      count: entry.matches.length,
+      sameFields: MergeDifferences.sameIdentityFieldsOf(
+        RecordText.statedIdentityFieldsOf(RecordReviewed.reviewedResourceOf(entry)),
+        possibleMerges
+      ),
+    })
+  }
+  return onlyElement(basesByIdentifier).pipe(
     Option.match({
-      onNone: () => DecisionReason.IdentityMatches({ count: gradedIdentityMatches.length }),
-      onSome: ({ basis }) => DecisionReason.IdentityMatchToldApart({ basis }),
+      onNone: () => DecisionReason.IdentityMatches({ count: basesByIdentifier.length }),
+      onSome: (basis) => DecisionReason.IdentityMatchToldApart({ basis }),
     })
   )
+}
 
 /**
- * Why `entry` needs a decision, for its card's meta line: how many identity
- * matches it has (`RecordWithCandidates.identityMatchesOf`) when there are
- * several; what tells its one identity match apart from it; that it names no
- * patient; or, when it matches by name, how many
- * fuzzy matches it has and the identity fields none of `possibleMerges`
- * differs on.
+ * Why `entry` needs a decision, for its card's meta line: what its matches
+ * say ({@link matchNotCertainReasonOf}), or that it names no patient.
  */
 const decisionReasonOf = (
   entry: AskedEntry,
@@ -142,16 +157,8 @@ const decisionReasonOf = (
 ): DecisionReason =>
   Match.value(entry.suggestion.reason).pipe(
     Match.tagsExhaustive({
-      IdentityMatchNotCertain: () => identityMatchesReasonOf(entry),
+      MatchNotCertain: () => matchNotCertainReasonOf(entry, possibleMerges),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
-      NameMatchReferenced: () =>
-        DecisionReason.NameMatches({
-          count: ResourceMatch.fuzzyMatchesOf(entry.searchResult).length,
-          sameFields: MergeDifferences.sameIdentityFieldsOf(
-            RecordText.statedIdentityFieldsOf(RecordReviewed.reviewedResourceOf(entry)),
-            possibleMerges
-          ),
-        }),
     })
   )
 

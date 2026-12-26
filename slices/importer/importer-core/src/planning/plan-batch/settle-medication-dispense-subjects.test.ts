@@ -5,7 +5,7 @@ import { DateTime, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  ExternalReferenceExactMatches,
+  ExternalReferenceTargetsFound,
   type FileSetRecord,
   RecordReferences,
 } from '../../domain/index.ts'
@@ -506,7 +506,7 @@ describe('groupFileSetRecords, who a fill is for', () => {
       [prescription('rx-1', TYRA, 'status.har'), history],
       RecordsWithCandidates.nothingFound,
       (externalReferences) =>
-        ExternalReferenceExactMatches.fromEntries(
+        ExternalReferenceTargetsFound.fromEntries(
           externalReferences.map((externalReference) => [
             externalReference,
             externalReference.resourceType === 'Patient'

@@ -2,13 +2,13 @@ import { renderHook } from '@testing-library/react'
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type IncomingRecord,
-  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   RecordReferences,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -47,7 +47,7 @@ const shownReferrersOf = (review: Review, title: string): readonly unknown[] =>
 /** A plan entry of `record`, its suggested choice `choice`. */
 const entryOf = (record: IncomingRecord.Type, choice: RecordChoice.Type): PlanEntry.Type =>
   PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
+    recordWithCandidatesGraded(countingMinter(), {
       record,
       searchResult: ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),

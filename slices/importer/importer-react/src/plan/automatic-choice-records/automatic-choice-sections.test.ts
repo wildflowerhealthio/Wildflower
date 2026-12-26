@@ -1,4 +1,4 @@
-import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Difference,
@@ -15,6 +15,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
+import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Equal, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
@@ -99,12 +100,10 @@ const arbitraryShape: fc.Arbitrary<RecordShape> = fc
     files: arbitraryFiles,
     isImplied: fc.boolean(),
     reason: fc.constantFrom<RecordShape['reason']>(
-      'IdentityMatchNotCertain',
-      'IdentityMatchCertain',
+      'MatchNotCertain',
+      'MatchCertain',
       'NamesNoPatient',
-      'NoMatch',
-      'NameMatchReferenced',
-      'NameMatchNotReferenced'
+      'NoMatch'
     ),
     differs: fc.boolean(),
     chosen: fc.constantFrom<RecordShape['chosen']>(
@@ -174,23 +173,18 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     `stage-${index}`,
     shape
   )
-  const fuzzyMatch = ResourceMatch.FuzzyMatches({
-    matches: [
-      { resource: existing, basis: MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }) },
-    ],
-  })
   const linkExisting = RecordChoice.mergeTakingNoField(existing)
   const differences = shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
   const { searchResult, suggestion } = {
-    IdentityMatchNotCertain: {
+    MatchNotCertain: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing, other] }),
-      suggestion: Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain()),
+      suggestion: Suggestion.make(Option.none(), Suggestion.MatchNotCertain()),
     },
-    IdentityMatchCertain: {
+    MatchCertain: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
       suggestion: Suggestion.make(
         Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
-        Suggestion.IdentityMatchCertain({ differences, identifiersAdded: [] })
+        Suggestion.MatchCertain({ differences, identifiersAdded: [] })
       ),
     },
     NamesNoPatient: {
@@ -204,20 +198,9 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
         Suggestion.NoMatch()
       ),
     },
-    NameMatchReferenced: {
-      searchResult: fuzzyMatch,
-      suggestion: Suggestion.make(Option.some(linkExisting), Suggestion.NameMatchReferenced()),
-    },
-    NameMatchNotReferenced: {
-      searchResult: fuzzyMatch,
-      suggestion: Suggestion.make(
-        Option.some(RecordChoice.SaveAsNewRecord()),
-        Suggestion.NameMatchNotReferenced()
-      ),
-    },
   }[shape.reason]
   const entry = PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
+    recordWithCandidatesGraded(countingMinter(), {
       record: record,
       searchResult,
       serverRecordUnderDerivedId: Option.none(),
@@ -310,7 +293,7 @@ describe('automaticChoiceSectionsOf', () => {
         const shapeOf = (row: AutomaticChoiceRecordRows.Row): RecordShape | undefined =>
           shapes[Number(keyTextOf(row).split('stage-')[1])]
         const isFoldedShape = (shape: RecordShape | undefined): boolean =>
-          shape?.reason === 'IdentityMatchCertain' &&
+          shape?.reason === 'MatchCertain' &&
           !shape.differs &&
           (shape.chosen === 'None' || shape.chosen === 'MergeIntoExisting')
         expect(
@@ -346,12 +329,12 @@ describe('automaticChoiceSectionsOf', () => {
       chosen,
     })
     const plan = planOf([
-      shape('IdentityMatchCertain', 'None', true),
+      shape('MatchCertain', 'None', true),
       shape('NoMatch', 'None'),
-      shape('NameMatchNotReferenced', 'None'),
+      shape('NoMatch', 'None'),
       shape('NoMatch', 'DontAdd'),
       shape('NoMatch', 'None'),
-      shape('IdentityMatchCertain', 'MergeIntoExisting', true),
+      shape('MatchCertain', 'MergeIntoExisting', true),
     ])
 
     // Act
@@ -385,7 +368,7 @@ describe('automaticChoiceSectionsOf, a record the reviewer edited', () => {
     fileName: 'a.har',
     alsoIn: Option.none(),
     isImplied: false,
-    reason: 'IdentityMatchCertain',
+    reason: 'MatchCertain',
     differs: false,
     chosen: 'None',
   }
@@ -522,7 +505,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
   const observationOf = (
     format: FormatKind,
     file: PickedFile.WithContentHash,
-    reason: 'NameMatchReferenced' | 'NoMatch'
+    reason: 'MatchNotCertain' | 'NoMatch'
   ): PlanEntry.Type => {
     const fileSetRecord = FileSetRecord.fromParts({
       fileSetId: fileSetIdOf(format, [file]),
@@ -544,7 +527,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       RecordWithCandidates.nothingFound(recordOfFileSetRecords([fileSetRecord])),
       reason === 'NoMatch'
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
-        : Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
+        : Suggestion.make(Option.none(), Suggestion.MatchNotCertain())
     )
   }
 
@@ -568,10 +551,10 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
   const review = (): AutomaticChoiceRecordRows.ReviewForRows => {
     const plan = planOfEntries([
       observationOf('har', withRow, 'NoMatch'),
-      observationOf('har', withNotes, 'NameMatchReferenced'),
-      observationOf('har', withNothing, 'NameMatchReferenced'),
-      observationOf('har', withActionOnly, 'NameMatchReferenced'),
-      observationOf('lifelabs-pdf', report, 'NameMatchReferenced'),
+      observationOf('har', withNotes, 'MatchNotCertain'),
+      observationOf('har', withNothing, 'MatchNotCertain'),
+      observationOf('har', withActionOnly, 'MatchNotCertain'),
+      observationOf('lifelabs-pdf', report, 'MatchNotCertain'),
     ])
     const reviewed = reviewedPlanOf(plan)
     const [withRowSet, withNotesSet, withNothingSet, withActionOnlySet, reportSet] =

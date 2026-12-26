@@ -24,7 +24,6 @@ import {
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
-  RecordWithCandidates,
 } from '../domain/index.ts'
 import { type MergeSequencesByExistingRecord, decideEntriesInMergeOrder } from '../merging/index.ts'
 import { possibleMergeOf } from './possible-merges.ts'
@@ -66,7 +65,7 @@ const reviewerChoicesOf = (
 /**
  * `existing`, the server record a reviewer's merge names, as the plan read
  * again knows it. That is the existing record `entryReadAgain` lists for
- * the same server record (`PlanEntry.existingRecordsOf`: its candidates and
+ * the same server record (`PlanEntry.existingRecordsToMergeInto`: its candidates and
  * the record under its derived id). When `entryReadAgain` lists none, it is
  * `existing` itself, the reviewer's own (`ChosenByReviewer`).
  */
@@ -74,7 +73,7 @@ const existingRecordAsReadAgain = (
   entryReadAgain: PlanEntry.Type,
   existing: FhirResourceWithId
 ): ExistingRecord.Type =>
-  Arr.findFirst(PlanEntry.existingRecordsOf(entryReadAgain), ({ resource }) =>
+  Arr.findFirst(PlanEntry.existingRecordsToMergeInto(entryReadAgain), ({ resource }) =>
     sameStoredResource(resource, existing)
   ).pipe(
     Option.getOrElse((): ExistingRecord.Type => ({
@@ -93,8 +92,8 @@ const existingRecordAsReadAgain = (
  *   read again found it ({@link existingRecordAsReadAgain}). Of its fields taken, it
  *   keeps only those that differ from that record with what has accumulated
  *   into it applied (`possibleMergeOf`).
- * - Save as new is kept as it is, unless the record read again has an
- *   identity match it lacked ({@link hasNewIdentityMatch}): saved as new, it
+ * - Save as new is kept as it is, unless the record read again has a
+ *   match it lacked ({@link hasNewMatch}): saved as new, it
  *   would be a second copy of that server record, so the reviewer decides
  *   again and it is `None`. It is `None` too for a record only its edit,
  *   which is not kept, names a patient of ({@link onlyEditNamesPatient}).
@@ -127,7 +126,7 @@ const keptChoiceOf = (
       )
     }),
     Match.tag('SaveAsNewRecord', () => {
-      const mayAlreadyBeOnServer = hasNewIdentityMatch(earlierEntry, entryReadAgain)
+      const mayAlreadyBeOnServer = hasNewMatch(earlierEntry, entryReadAgain)
       if (mayAlreadyBeOnServer) return Option.none()
 
       const editNotKept = RecordReviewed.editIfAny(earlierEntry)
@@ -144,20 +143,17 @@ const keptChoiceOf = (
   )
 
 /**
- * Whether `entryReadAgain`'s record has an identity match `earlierEntry`'s
- * lacked (`RecordWithCandidates.identityMatchesOf`): a server record the
- * earlier read did not find, as a write that got no answer but landed
- * leaves.
+ * Whether `entryReadAgain`'s record has a match `earlierEntry`'s lacked
+ * (`RecordWithCandidates.Parts`' `matches`), whatever its grade: a server
+ * record the earlier read did not match it to, as a write that got no
+ * answer but landed leaves.
  */
-const hasNewIdentityMatch = (
-  earlierEntry: PlanEntry.Type,
-  entryReadAgain: PlanEntry.Type
-): boolean => {
+const hasNewMatch = (earlierEntry: PlanEntry.Type, entryReadAgain: PlanEntry.Type): boolean => {
   const earlierMatches = new Set(
-    RecordWithCandidates.identityMatchesOf(earlierEntry).map(literalReferenceOf)
+    earlierEntry.matches.map(({ resource }) => literalReferenceOf(resource))
   )
-  return RecordWithCandidates.identityMatchesOf(entryReadAgain).some(
-    (match) => !earlierMatches.has(literalReferenceOf(match))
+  return entryReadAgain.matches.some(
+    ({ resource }) => !earlierMatches.has(literalReferenceOf(resource))
   )
 }
 
@@ -194,7 +190,7 @@ const onlyEditNamesPatient = ({
  * for example.
  *
  * Don't add is kept as it is, and so is Save as new, but for two records.
- * One is read again with an identity match it lacked: a write that got no
+ * One is read again with a match it lacked: a write that got no
  * answer may have landed it, so saving it as new could write a second copy.
  * The other names a patient only in the reviewer's edit, which is not kept:
  * saving it as new would write it on no patient. That choice is not kept,

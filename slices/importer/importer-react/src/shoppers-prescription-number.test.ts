@@ -262,7 +262,7 @@ describe('a Shoppers import and a prescription number two people share', () => {
 
     // Assert
     expect({ reasons, ...medicationsOn(server) }).toEqual({
-      reasons: [['IdentityMatchCertain'], ['IdentityMatchCertain']],
+      reasons: [['MatchCertain'], ['MatchCertain']],
       prescriptions: [GRACES_PRESCRIPTION],
       fills: [GRACES_FILL, GRACES_FILL],
     })

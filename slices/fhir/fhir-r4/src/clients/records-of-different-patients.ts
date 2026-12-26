@@ -5,20 +5,17 @@
  *
  * @packageDocumentation
  */
-import { Option, type Record } from 'effect'
+import { Option } from 'effect'
 import type { ReferenceType } from '../data-types/complex/identifier-and-reference.ts'
-import * as EquivalentLiteralReferences from '../resources/equivalent-literal-references.ts'
 import { type FhirResourceWithId, literalReferenceOf } from '../resources/fhir-resource-with-id.ts'
 import type { FhirResource } from '../resources/fhir-resource.ts'
 import * as LiteralReference from '../resources/literal-reference.ts'
 import * as LogicalReference from '../resources/logical-reference.ts'
-import { patientFieldOf, patientReferenceOf } from '../resources/patient-reference.ts'
+import { patientReferenceOf } from '../resources/patient-reference.ts'
 
-import { diffJson } from './field-diff.ts'
 import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
 import * as MatchQuery from './match-query.ts'
-import { normalizedFieldsOf } from './normalized-encode.ts'
 import type { GradedMatch } from './resource-match.ts'
 
 /**
@@ -28,11 +25,6 @@ import type { GradedMatch } from './resource-match.ts'
 interface PatientOfQuery {
   /** The stored Patients matched to that patient, each on its basis. */
   readonly matches: readonly GradedMatch[]
-  /**
-   * The literal references that name one thing, where the query's resource
-   * and the store spell a reference to it differently.
-   */
-  readonly equivalentLiteralReferences: EquivalentLiteralReferences.Type
 }
 
 /**
@@ -91,42 +83,39 @@ const matchesNamedBy = (
  * born another day.
  */
 const isTakenToBeSamePerson = ({ basis }: GradedMatch): boolean =>
-  MatchGrade.mayNotNeedAdditionalReview(MatchBasis.gradeOf(basis))
+  MatchGrade.isPresumedMatch(MatchBasis.gradeOf(basis))
 
 /**
- * `resource`'s top-level fields as its schema encodes them, the spelling of
- * every reference it holds unified
- * (`EquivalentLiteralReferences.withReferenceSpellingsUnified`); `None` when
- * it does not encode to an object.
+ * What `patientReference` names its patient by, when that is a type and a
+ * qualified identifier, whatever literal it also carries: a literal says
+ * where a record is stored, and an incoming record's is not the store's.
  */
-const fieldsWithSpellingsUnifiedOf = (
-  equivalentLiteralReferences: EquivalentLiteralReferences.Type,
-  resource: FhirResource
-): Option.Option<Record.ReadonlyRecord<string, unknown>> =>
-  normalizedFieldsOf(
-    EquivalentLiteralReferences.withReferenceSpellingsUnified(equivalentLiteralReferences, resource)
-  )
+const logicalReferenceIfNamedByIdentifier = (
+  patientReference: ReferenceType
+): Option.Option<LogicalReference.Type> =>
+  LogicalReference.tryFromReference({ ...patientReference, reference: null })
 
 /**
- * Whether `queryResource` and `stored` name their patient differently as
- * written: the field both name their patient in differs between them, their
- * references compared by what they name
- * (`EquivalentLiteralReferences.withReferenceSpellingsUnified`).
+ * Whether two references name their patient differently as written: by
+ * different identifiers, one by an identifier and the other by a literal
+ * alone, or by different literals.
  */
 const namePatientDifferently = (
-  equivalentLiteralReferences: EquivalentLiteralReferences.Type,
-  queryResource: FhirResource,
-  stored: FhirResource
+  queryPatientReference: ReferenceType,
+  storedPatientReference: ReferenceType
 ): boolean => {
-  const patientField = patientFieldOf(queryResource)
-  return Option.zipWith(
-    fieldsWithSpellingsUnifiedOf(equivalentLiteralReferences, stored),
-    fieldsWithSpellingsUnifiedOf(equivalentLiteralReferences, queryResource),
-    (storedFields, queryFields) =>
-      diffJson(storedFields, queryFields).some(({ path: [field] }) =>
-        Option.contains(patientField, field)
-      )
-  ).pipe(Option.getOrElse(() => false))
+  const queryPatientIdentifier = logicalReferenceIfNamedByIdentifier(queryPatientReference)
+  const storedPatientIdentifier = logicalReferenceIfNamedByIdentifier(storedPatientReference)
+  if (Option.isSome(queryPatientIdentifier) && Option.isSome(storedPatientIdentifier)) {
+    return !LogicalReference.equivalence(
+      queryPatientIdentifier.value,
+      storedPatientIdentifier.value
+    )
+  }
+  if (Option.isSome(queryPatientIdentifier) || Option.isSome(storedPatientIdentifier)) {
+    return true
+  }
+  return queryPatientReference.reference !== storedPatientReference.reference
 }
 
 /**
@@ -161,7 +150,7 @@ const areRecordsOfDifferentPatients = (
   if (matchesNamedByStored.length > 0) {
     return !matchesNamedByStored.every(isTakenToBeSamePerson)
   }
-  return namePatientDifferently(patientOfQuery.equivalentLiteralReferences, queryResource, stored)
+  return namePatientDifferently(queryPatientReference.value, storedPatientReference.value)
 }
 
 export { areRecordsOfDifferentPatients }

@@ -1,4 +1,3 @@
-// oxlint-disable import/max-dependencies -- a sheet's tests need the plan's contexts and helpers, a stubbed server and the native dialog stub, each its own module
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
@@ -18,6 +17,8 @@ import {
   OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+// oxlint-disable import/max-dependencies -- a sheet's tests need the plan's contexts and helpers, a stubbed server and the native dialog stub, each its own module
+import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -228,7 +229,7 @@ const reviewOfMatch = (
   reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        RecordWithCandidates.make(countingMinter(), {
+        recordWithCandidatesGraded(countingMinter(), {
           record,
           searchResult: exactMatches(stored),
           serverRecordUnderDerivedId: Option.none(),
@@ -248,7 +249,7 @@ const fuzzyMatchTyra = storedOf({ ...tyraWire({ birthDate: '1985-05-06' }), id: 
  */
 const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): Review => {
   const suggested = PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
+    recordWithCandidatesGraded(countingMinter(), {
       record: tyra,
       searchResult: fuzzyMatches({
         resource: fuzzyMatchTyra,
@@ -260,7 +261,7 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+      Suggestion.MatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
     )
   )
   return reviewedPlanOf(
@@ -390,7 +391,7 @@ describe('RecordSheet', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
           ),
-          Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+          Suggestion.MatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
         )
       ),
       'Tyra'
@@ -486,21 +487,24 @@ describe('RecordSheet', () => {
     })
   })
 
-  it('names the existing record of a record suggested new while it is saved as new, with no Change link until it is used', async () => {
-    // Arrange — Tyra, matched by name and not referenced, so suggested new
+  it('names the existing record of a record the reviewer saves as new, with no Change link until it is used', async () => {
+    // Arrange — Tyra, matched by name so suggested a merge into that match, and saved as new by the reviewer
     renderSheet(
       reviewedPlanOf(
         planOfEntries([
-          PlanEntry.make(
-            RecordWithCandidates.make(countingMinter(), {
-              record: tyra,
-              searchResult: fuzzyMatches(probableMatch(storedTyra)),
-              serverRecordUnderDerivedId: Option.none(),
-            }),
-            Suggestion.make(
-              Option.some(RecordChoice.SaveAsNewRecord()),
-              Suggestion.NameMatchNotReferenced()
-            )
+          PlanEntry.withChoice(
+            PlanEntry.make(
+              recordWithCandidatesGraded(countingMinter(), {
+                record: tyra,
+                searchResult: fuzzyMatches(probableMatch(storedTyra)),
+                serverRecordUnderDerivedId: Option.none(),
+              }),
+              Suggestion.make(
+                Option.some(RecordChoice.mergeTakingNoField(storedTyra)),
+                Suggestion.MatchNotCertain()
+              )
+            ),
+            RecordChoice.SaveAsNewRecord()
           ),
         ])
       ),
@@ -525,13 +529,18 @@ describe('RecordSheet', () => {
             name: 'Use this existing record',
             checked: false,
             disabled: false,
-            description: ['Linked to it.', 'Tyra Banks · existing record'],
+            description: [
+              'Suggested',
+              '1 possible match · same name',
+              'Linked to it.',
+              'Tyra Banks · existing record',
+            ],
           },
           {
             name: 'Save as a new record',
             checked: true,
             disabled: false,
-            description: ['Suggested', 'New · not referenced', 'Written as a new record.'],
+            description: ['Written as a new record.'],
           },
         ],
         buttons: ['Close', 'Edit JSON'],
@@ -542,13 +551,18 @@ describe('RecordSheet', () => {
             name: 'Use this existing record',
             checked: true,
             disabled: false,
-            description: ['Linked to it.', 'Tyra Banks · existing record'],
+            description: [
+              'Suggested',
+              '1 possible match · same name',
+              'Linked to it.',
+              'Tyra Banks · existing record',
+            ],
           },
           {
             name: 'Save as a new record',
             checked: false,
             disabled: false,
-            description: ['Suggested', 'New · not referenced', 'Written as a new record.'],
+            description: ['Written as a new record.'],
           },
         ],
         buttons: ['Close', 'Change', 'Edit JSON'],
@@ -651,7 +665,7 @@ describe('RecordSheet', () => {
         storedWeight,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedWeight)),
-          Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
+          Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
         )
       ),
       'Weight'
@@ -718,7 +732,7 @@ const reviewOfTyraFillingGaps = (): Review =>
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+      Suggestion.MatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
     )
   )
 
@@ -1095,7 +1109,7 @@ describe('RecordSheet edit', () => {
             Difference.FillsGap({ field: 'gender' }),
           ])
         ),
-        Suggestion.IdentityMatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+        Suggestion.MatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
       )
     )
 
@@ -1270,7 +1284,7 @@ describe('RecordSheet edit', () => {
         storedAsRead,
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
-          Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
+          Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
         )
       ),
       'Tyra'

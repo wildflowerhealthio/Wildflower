@@ -65,7 +65,7 @@ describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMerge and isUndecid
     const entries = [
       suggestedMerge,
       PlanEntry.withChoice(suggestedMerge, RecordChoice.DontAdd()),
-      entryOf([drBrown], Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())),
+      entryOf([drBrown], Suggestion.make(Option.none(), Suggestion.MatchNotCertain())),
     ]
 
     // Act

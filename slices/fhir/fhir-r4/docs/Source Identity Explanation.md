@@ -512,20 +512,20 @@ the incoming record's identifiers to it and lands every reference to the
 incoming record on it; a merge that takes no field links to the existing
 record. Each record's suggestion comes from what the server holds of it:
 
-- several identity matches: it needs a decision, with nothing chosen;
-- one identity match: merge into it, taking the fields that fill a gap.
-  Sources reuse numbers, so one shared identifier can match a stranger's
-  record. The record needs a decision instead, with nothing chosen, when the
-  match is not graded `certain`: it is a record of another patient, or is a
-  Patient born on another day. A
-  source file is merged whoever it is filed under;
-- no identity match, for a clinical record that names no patient (no
-  `subject` or `patient`, or one that is neither a literal reference nor a
-  logical one): it needs a decision, don't add chosen;
-- no fuzzy match: save as new;
-- fuzzy matches, and another incoming record references it: it needs a
-  decision, the one fuzzy match chosen, nothing when there are several;
-- fuzzy matches, and nothing references it: save as new.
+- exactly one match graded `certain`, the only server record that answers
+  to its identifiers with nothing telling the two apart: merge into it,
+  taking the fields that fill a gap. A source file is merged whoever it is
+  filed under;
+- matches, and none certain: it needs a decision. Sources reuse numbers, so
+  one shared identifier can match a stranger's record: several server
+  records answer to its identifiers, its one is a record of another patient
+  or a Patient born on another day, or it is matched by name only. Its only
+  match graded `certain` or `probable` is chosen, nothing when there are
+  several or only `possible` ones;
+- no match, for a clinical record that names no patient (no `subject` or
+  `patient`, or one that is neither a literal reference nor a logical one):
+  it needs a decision, don't add chosen;
+- no match otherwise: save as new.
 
 Resolving the plan (`resolvePlan`) gives every record the id it is written
 under and lands every reference to it where its choice puts it: on the

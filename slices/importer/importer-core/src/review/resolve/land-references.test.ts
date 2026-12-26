@@ -8,7 +8,7 @@ import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  ExternalReferenceExactMatches,
+  ExternalReferenceTargetsFound,
   type ImportPlan,
   OnePerRecord,
   RecordChoice,
@@ -51,7 +51,7 @@ const resolvedBy = <TResource extends FhirResourceWithoutId>(
   ReferenceTable.resolve(
     landReferences(
       ResolutionMemo.of(NOW, plan),
-      plan.externalReferenceExactMatches,
+      plan.externalReferenceTargetMatches,
       OnePerRecord.fromValues(plan.entries)
     ),
     resource
@@ -269,7 +269,7 @@ describe('landReferences, a logical reference naming no record of the import', (
       count
     )
     const plan = planWith([prescription], [], RecordsWithCandidates.nothingFound, () =>
-      ExternalReferenceExactMatches.fromEntries([
+      ExternalReferenceTargetsFound.fromEntries([
         [tyraReference, resourcesFoundExactlyByIdentifier],
       ])
     )

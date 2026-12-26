@@ -6,6 +6,7 @@ import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server
 import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-records.ts'
 import {
   exactMatches,
+  fuzzyMatches,
   fileSetRecordOf,
   countingMinter,
   detached,
@@ -15,8 +16,8 @@ import {
   SOURCE,
   stored,
   tyraWire,
+  recordWithCandidatesGraded,
 } from '../../testing/import-plan.test-helpers.ts'
-import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as Contribution from '../plan/contribution.ts'
 import * as MergeSequence from '../plan/merge-sequence.ts'
 import * as Difference from './difference.ts'
@@ -275,7 +276,7 @@ describe('differencesOf', () => {
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const namingTyraAsHerIdentityMatch = EquivalentLiteralReferences.make(
       groupFileSetRecords([tyra]).records.map((record) =>
-        RecordWithCandidates.make(countingMinter(), {
+        recordWithCandidatesGraded(countingMinter(), {
           record,
           searchResult: exactMatches(storedTyra),
           serverRecordUnderDerivedId: Option.none(),
@@ -306,6 +307,54 @@ describe('differencesOf', () => {
       { gapFilling: [], overwriting: [] },
       { gapFilling: [], overwriting: ['subject'] },
     ])
+  })
+
+  it('should find a server literal to a match of a record the same as a reference to the record when the match is graded probable, and a difference when it is only possible', () => {
+    // Arrange — an Observation naming Tyra by her provisional literal, stored under the server literal of her one match by name
+    const tyra = fileSetRecordOf(detached(tyraWire('tyra')), 'tyra', 'a.har', {
+      provisionalId: { _tag: 'Derived', id: 'p-derived' },
+    })
+    const namesake = stored({ ...tyraWire('tyra-at-other', {}, OTHER_SOURCE), id: 'p-1' })
+    const namingTyraAsHerMatchGraded = (
+      grade: 'probable' | 'possible'
+    ): EquivalentLiteralReferences.Type =>
+      EquivalentLiteralReferences.make(
+        groupFileSetRecords([tyra]).records.map((record) =>
+          recordWithCandidatesGraded(countingMinter(), {
+            record,
+            searchResult: fuzzyMatches([namesake, grade]),
+            serverRecordUnderDerivedId: Option.none(),
+          })
+        )
+      )
+    const observationWire = {
+      resourceType: 'Observation',
+      identifier: [{ system: SOURCE, value: 'a1c-1' }],
+      status: 'final',
+      code: { text: 'A1c' },
+    }
+    const incoming = detached({ ...observationWire, subject: { reference: 'Patient/p-derived' } })
+    const existing = stored({
+      ...observationWire,
+      id: 'o-1',
+      subject: { reference: 'Patient/p-1' },
+    })
+
+    // Act
+    const differences = {
+      probable: summaryOf(
+        differencesOf(incoming, existing, namingTyraAsHerMatchGraded('probable'))
+      ),
+      possible: summaryOf(
+        differencesOf(incoming, existing, namingTyraAsHerMatchGraded('possible'))
+      ),
+    }
+
+    // Assert
+    expect(differences).toEqual({
+      probable: { gapFilling: [], overwriting: [] },
+      possible: { gapFilling: [], overwriting: ['subject'] },
+    })
   })
 
   it('should find a literal reference to the provisional id of any file-set record of a record a source served at one URL the same as one to the prevailing file-set record’s', () => {
@@ -358,7 +407,7 @@ describe('differencesOf', () => {
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const equivalentLiteralReferences = EquivalentLiteralReferences.make(
       groupFileSetRecords([tyra, twin]).records.map((record) =>
-        RecordWithCandidates.make(countingMinter(), {
+        recordWithCandidatesGraded(countingMinter(), {
           record,
           searchResult: exactMatches(storedTyra),
           serverRecordUnderDerivedId: Option.none(),
@@ -406,7 +455,7 @@ describe('differencesOf', () => {
           { searchResult: exactMatches(storedTyra), serverRecordUnderDerivedId: Option.none() },
         ],
         (record, candidates) =>
-          RecordWithCandidates.make(countingMinter(), { record, ...candidates })
+          recordWithCandidatesGraded(countingMinter(), { record, ...candidates })
       )
     )
     const observationWire = {

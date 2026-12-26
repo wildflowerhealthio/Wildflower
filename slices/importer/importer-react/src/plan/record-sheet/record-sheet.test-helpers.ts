@@ -1,16 +1,9 @@
-/**
- * Record sheet test helpers: reviews whose records reference each other,
- * and the records and referrers a sheet's sections are read for.
- *
- * @packageDocumentation
- */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
-  RecordWithCandidates,
   Suggestion,
   IncomingResource,
   OnePerRecord,
@@ -20,6 +13,13 @@ import {
   type Review,
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
+/**
+ * Record sheet test helpers: reviews whose records reference each other,
+ * and the records and referrers a sheet's sections are read for.
+ *
+ * @packageDocumentation
+ */
+import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
@@ -78,7 +78,7 @@ const referrerOf = (
 /** A weight observation titled `title`, its subject `subject`, saved as new. */
 const weightOf = (title: string, subject: object): PlanEntry.Type =>
   PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
+    recordWithCandidatesGraded(countingMinter(), {
       record: incomingRecordOf(
         { resourceType: 'Observation', status: 'final', code: { text: title }, subject },
         title
@@ -105,7 +105,7 @@ const reviewOfReferenced = (
   return reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        RecordWithCandidates.make(countingMinter(), {
+        recordWithCandidatesGraded(countingMinter(), {
           record: incomingRecordOf(
             { ...fields, resourceType, identifier: [{ system: SYSTEM, value: 'referenced' }] },
             title
@@ -170,7 +170,7 @@ const reviewOfSharedIdentifier = (): Review => {
         ),
       ].map((record) =>
         PlanEntry.make(
-          RecordWithCandidates.make(minter, {
+          recordWithCandidatesGraded(minter, {
             record,
             searchResult: ResourceMatch.NothingFound(),
             serverRecordUnderDerivedId: Option.none(),

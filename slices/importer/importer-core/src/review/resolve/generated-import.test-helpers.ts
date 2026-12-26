@@ -8,20 +8,18 @@ import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, FastCheck as fc, HashSet, Option, type Record } from 'effect'
 
 import {
-  ExternalReferenceExactMatches,
+  ExternalReferenceTargetsFound,
   ImportPlan,
   type IncomingRecord,
   IncomingResource,
   type FileSetRecord,
   RecordChoice,
   RecordKeyed,
-  RecordWithCandidates,
 } from '../../domain/index.ts'
 import {
   exactMatches,
   fuzzyMatches,
   fileSetRecordOf,
-  countingMinter,
   detached,
   drBrownWire,
   type CandidatesBy,
@@ -324,25 +322,21 @@ const elsewhereKey = LogicalReference.key(
 /** Find candidates on `server`. */
 const candidatesByGenerated =
   (server: GeneratedServer): CandidatesBy =>
-  (records) => {
-    const mintId = countingMinter()
-    return records.map((record) =>
-      RecordWithCandidates.make(mintId, {
-        record,
-        searchResult: searchResultFor(server, record),
-        serverRecordUnderDerivedId:
-          server.sourceFileUnderDerivedId && isRecordOf(record, generatedSourceFile)
-            ? Option.some(storedSourceFile)
-            : Option.none(),
-      })
-    )
-  }
+  (records) =>
+    records.map((record) => ({
+      record,
+      searchResult: searchResultFor(server, record),
+      serverRecordUnderDerivedId:
+        server.sourceFileUnderDerivedId && isRecordOf(record, generatedSourceFile)
+          ? Option.some(storedSourceFile)
+          : Option.none(),
+    }))
 
 /** Find external reference targets on `server`. */
 const externalReferenceTargetsByGenerated =
   (server: GeneratedServer): ExternalReferenceTargetsBy =>
   (externalReferences) =>
-    ExternalReferenceExactMatches.fromEntries(
+    ExternalReferenceTargetsFound.fromEntries(
       externalReferences.map((externalReference) => [
         externalReference,
         server.elsewhereFound && LogicalReference.key(externalReference) === elsewhereKey

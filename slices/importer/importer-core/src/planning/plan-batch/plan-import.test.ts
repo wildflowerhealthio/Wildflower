@@ -203,7 +203,7 @@ describe('planImport', () => {
     }).toEqual({
       labels: ['LinkToExisting', 'Update'],
       records: Array.from({ length: 2 }, () => ({
-        reason: 'IdentityMatchCertain',
+        reason: 'MatchCertain',
         differences: Option.some([]),
       })),
     })
@@ -352,7 +352,7 @@ describe('planImport', () => {
     }).toEqual({
       written: 4,
       records: Array.from({ length: 4 }, () => ({
-        reason: 'IdentityMatchCertain',
+        reason: 'MatchCertain',
         differences: Option.some([]),
       })),
     })

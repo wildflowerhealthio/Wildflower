@@ -194,7 +194,7 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  * told apart from it (`IdentityMatchToldApart`, holding what that match is
  * a match on, which says by what), it is a
  * clinical record that names no patient (`NoPatientNamed`), or existing
- * records match it by name and other records reference it (`NameMatches`,
+ * records match it by name only (`NameMatches`,
  * with the identity fields the incoming record states that no match
  * differs on).
  */
@@ -549,7 +549,7 @@ const onImportLabel = (title: string): string => `On import: ${title}`
  * The tag of a record with one identity match: "Identifier match · same as
  * existing", else "Identifier match · 2 fields differ". The page says
  * "identifier match" for an identity match
- * (`RecordWithCandidates.identityMatchesOf`).
+ * (`MatchBasis.ByIdentifier`).
  */
 const identityMatchTag = (differing: number): string =>
   `Identifier match · ${differing === 0 ? 'same as existing' : `${countOf(differing, 'field')} ${differing === 1 ? 'differs' : 'differ'}`}`
@@ -563,9 +563,6 @@ const IDENTITY_MATCH_ADDS_TAG = 'Identifier match · adds an identifier'
 
 /** The tag of a record no existing record matches. */
 const NO_MATCH_TAG = 'New · no match'
-
-/** The tag of a record existing records match by name that no other record references. */
-const NOT_REFERENCED_TAG = 'New · not referenced'
 
 /**
  * Said of an implied record that nothing written references,
@@ -1326,7 +1323,6 @@ export {
   noRecordsMatch,
   NOT_RECOGNISED_LINE,
   NOT_RECORDED,
-  NOT_REFERENCED_TAG,
   ALL_SAME_AS_EXISTING_SENTENCE,
   ON_IMPORT_HEADING,
   onImportLabel,

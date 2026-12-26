@@ -278,7 +278,7 @@ const resolvePlanThrough = (
   plan: ImportPlan.Type
 ): PlanResolution.Type => {
   const entries = OnePerRecord.fromValues(plan.entries)
-  const referenceTable = landReferences(memo, plan.externalReferenceExactMatches, entries)
+  const referenceTable = landReferences(memo, plan.externalReferenceTargetMatches, entries)
   const memoForPlan = ResolutionMemo.forPlan(memo, referenceTable)
   const landedRecords = OnePerRecord.map(entries, (entry) =>
     ResolutionMemo.landedRecordOf(memoForPlan, entry)

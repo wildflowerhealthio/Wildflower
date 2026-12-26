@@ -35,12 +35,13 @@ const RANK: { readonly [Grade in Type]: number } = {
 const bestFirst: Order.Order<Type> = Order.mapInput(Order.number, (grade: Type) => RANK[grade])
 
 /**
- * Whether `grade` is `certain` or `probable`. In FHIR's match-grade value
- * set these are the grades whose definitions leave additional review
- * optional, where a `possible` match is one to review.
+ * Whether a match of `grade` is presumed to be of the same entity as the
+ * query: it is `certain` or `probable`. A presumed match is taken as the
+ * same until someone says otherwise; a `possible` one is only offered. In
+ * FHIR's match-grade value set these are the grades whose definitions leave
+ * additional review optional, where a `possible` match is one to review.
  */
-const mayNotNeedAdditionalReview = (grade: Type): boolean =>
-  grade === 'certain' || grade === 'probable'
+const isPresumedMatch = (grade: Type): boolean => grade === 'certain' || grade === 'probable'
 
 /**
  * A name as two names are compared: its parts as {@link HumanName.partsOf}
@@ -255,7 +256,7 @@ export {
   canComparePractitionerByName,
   comparableNamesOf,
   familySearchWordsOf,
-  mayNotNeedAdditionalReview,
+  isPresumedMatch,
   nameAgreementOfPatients,
   nameAgreementOfPractitioners,
 }

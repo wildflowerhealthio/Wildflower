@@ -91,12 +91,12 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - **Plan order** is the order of the file-set records: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first file-set records. **Merge order** is the decoded records, then the implied records, each group in plan order (`IncomingRecord.mergeOrder`).
 - A search's **result** is what it found for a record: **exact matches**, server records carrying one of its identifiers (the only one is certain; one of several is probable when its family and given names agree with the record's, else possible; and a Patient born on another day or a record of another patient is possible); **fuzzy matches**, server records its name and birth date resemble, graded probable or possible; or nothing. Never both kinds: a record is searched by name only when nothing was found by identifier (`ResourceMatch.SearchResult`).
 - A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its search result, the server record under its derived provisional id, and its `idIfSavedAsNew`.
-- An **identity match** is a server record that says it is of the same entity as an incoming record: an exact match, or the server record under its derived provisional id (`RecordWithCandidates.identityMatchesOf`). Sources reuse numbers, so one can be a stranger's. A fuzzy match is never one: it only resembles the record, and a suggestion counts those graded certain or probable (`probableFuzzyMatchesOf`). The plan page's word for an identity match is "identifier match" ([importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout)).
+- An **identity match** is a server record that says it is of the same entity as an incoming record: an exact match, or the server record under its derived provisional id (a match on `MatchBasis.ByIdentifier`). Sources reuse numbers, so one can be a stranger's. A fuzzy match is never one: it only resembles the record. A suggestion reads neither kind, only each match's grade. The plan page's word for an identity match is "identifier match" ([importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout)).
 - An **existing record** is a server record an incoming record could merge into, and how the plan knows of it (`ExistingRecord`): a search found it, it sits under the record's derived provisional id, or the reviewer chose it.
 
 ### The plan
 
-- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference exact matches, and the plan's differences and contributions memos.
+- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference target matches, each graded, and the plan's differences and contributions memos.
 - A **choice** is what the import does with one entry's record (`RecordChoice`): merge it into an existing record, save it as a new record, or don't add it. An entry with no choice is undecided.
 - A **suggestion** is the import's own choice for a record, or none, and the reason for it (`Suggestion`). The reviewer's choice, else the suggestion's, is the entry's **effective choice**.
 - An **edit** is the reviewer's own resource for an entry, in place of the record's. The entry's **resource as reviewed** is its edit, else its record's resource.
@@ -143,7 +143,7 @@ flowchart TB
         group -- "incoming records" --> findCandidates
         group -- "external references" --> findTargets
         findCandidates -- "records with candidates" --> suggest
-        findTargets -- "external reference exact matches" --> suggest
+        findTargets -- "external reference target matches" --> suggest
     end
     server{{"the server"}}
     planned["<b>the planned batch</b><br/>the batch as read, and the import plan:<br/>one plan entry per incoming record,<br/>each with its suggestion"]
@@ -213,13 +213,13 @@ Two independent finders, one for the records and one for the references that poi
 
 - **Takes**: the incoming records.
 - **Gives**: the records with candidates: one record with candidates per incoming record (`RecordsWithCandidates`).
-- **Parts**: `buildCandidateQueries` builds the records' queries: a search for each record and a read of each derived provisional id. A `FindCandidates.Type` answers them (`CandidateAnswers`). `FindCandidates.findCandidatesOnServer` sends its searches and its reads at once. `assignCandidateAnswers` assigns each answer to its record.
+- **Parts**: `buildCandidateQueries` builds the records' queries: a search for each record and a read of each derived provisional id. A `FindCandidates.Type` answers them (`CandidateAnswers`). `FindCandidates.findCandidatesOnServer` sends its searches and its reads at once. `assignCandidateAnswers` assigns each answer to its record. `gradeMatchesOfImport` (`planning/plan-batch/grade-matches.ts`) then grades each record's matches, once, and gives the records with candidates.
 - **Rule**: Find candidates decides each record's `idIfSavedAsNew`. It is the record's provisional id, unless a server record already sits under that id. Then it is a new random id.
 
 #### Find external reference targets
 
 - **Takes**: the external references.
-- **Gives**: the exact matches of each external reference (`ExternalReferenceExactMatches`).
+- **Gives**: the server resources found for the target of each external reference, by identifier (`ExternalReferenceTargetsFound`).
 - **Parts**: `buildExternalReferenceTargetQueries` builds each external reference's query: the search for its target. A `FindExternalReferenceTargets.Type` answers them (`ExternalReferenceTargetAnswers`). `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` searches by identifier only (`ResourceMatch.searchExactly`). `assignExternalReferenceTargetAnswers` assigns each answer to its external reference.
 - **Rule**: an external reference carries no resource to grade, so its target is only ever found exactly, by identifier.
 
@@ -228,24 +228,21 @@ Two independent finders, one for the records and one for the references that poi
 - **Takes**: the records with candidates, and the record references.
 - **Gives**: the import plan, each entry with its suggestion. The plan holds the differences and contributions memos its suggestions were made with.
 - **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
-- **Rule**: `suggestRecord` gives every record one reason: the strongest kind of match it has, then one question within that kind.
-  - It has identity matches. Is one of them certain?
-    1. Yes: merge into it, taking the fields that fill a gap (`IdentityMatchCertain`).
-    2. No: undecided (`IdentityMatchNotCertain`). That is several, one that is a record of another patient, or a Patient born on another day.
-  - Else it has fuzzy matches that count (probable ones). Does another record reference this one (it has a referrer)?
-    1. Yes: merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
-    2. No: save as new (`NameMatchNotReferenced`).
-  - Else it has neither. Is it missing its patient (`isMissingPatient`), and not a source file?
-    1. Yes: don't add (`NamesNoPatient`). A type matched by name is never missing a patient.
+- **Rule**: `suggestRecord` gives every record one reason, by what its matches' grades say and nothing else of them.
+  - It has matches. Is exactly one of them certain?
+    1. Yes: merge into it, taking the fields that fill a gap (`MatchCertain`).
+    2. No: the reviewer is asked (`MatchNotCertain`). Its only match graded certain or probable is pre-selected, taking the fields that fill a gap; with several such matches, or only possible ones, nothing is.
+  - It has no match. Is it missing its patient (`isMissingPatient`), and not a source file?
+    1. Yes: don't add (`NamesNoPatient`).
     2. No: save as new (`NoMatch`).
 
-An identity match is held with its **basis**, what it is a match on (`RecordWithCandidates.Parts`' `gradedIdentityMatches`, `fhir-r4`'s `MatchBasis`): the one answer to how sure it is that the two are records of one entity, and why. The basis gives the grade (`MatchBasis.gradeOf`). Suggest and the reason read the grade; the plan page words the basis. Every rule that lowers a grade is the matcher's (`gradeExactMatches`), so nothing in the importer knows one.
+Every match of a record, an identity match or a fuzzy one, is held with its **basis**, what it is a match on (`RecordWithCandidates.Parts`' `matches`, `fhir-r4`'s `MatchBasis`): the one answer to how sure it is that the two are records of one entity, and why. The basis gives the grade (`MatchBasis.gradeOf`). Suggest and the reason read the grade; the plan page words the basis. Every rule that lowers a grade is the matcher's (`gradeExactMatches`), so nothing in the importer knows one.
 
-Whether an identity match is a **record of another patient** takes the rest of the import to tell, so the import hands the matcher what it knows of the patient the incoming record names (`patientOfRecord`): the server Patients matched to that patient, those found for that Patient of the import or, when the import holds none, those carrying the identifier the record names it by. `suggestPlan` grades every record's identity matches knowing that, before any record is suggested. When the server record names some of those Patients, its patient is the same when every one it names is `certain` or `probable`, and another when one is `possible`, as a twin or a Patient born on another day is. A server record that names its patient by an identifier alone names every match that carries it. When it names none of them (an identifier none carries, a literal of no match, an absolute URL), its patient is another when the two references differ as written. A source file is no one's. The Patient's choice is not read, so a record can merge into the server record of a person its own Patient is saved apart from, and no order changes the answer.
+Whether an identity match is a **record of another patient** takes the rest of the import to tell, so the import hands the matcher what it knows of the patient the incoming record names (`PatientOfQuery`): the server Patients matched to that patient, those found for that Patient of the import or, when the import holds none, those carrying the identifier the record names it by. `gradeMatchesOfImport` grades each record once, in the order one depends on another: a record that names no patient first, then a record that names one, knowing that. When the server record names some of those Patients, its patient is the same when every one it names is `certain` or `probable`, and another when one is `possible`, as a twin or a Patient born on another day is. A server record that names its patient by an identifier alone names every match that carries it. When it names none of them (an identifier none carries, a literal of no match, an absolute URL), its patient is another when the two references differ as written. A source file is no one's. The Patient's choice is not read, so a record can merge into the server record of a person its own Patient is saved apart from, and no order changes the answer.
 
 Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
 
-A record suggested for `IdentityMatchNotCertain`, `NamesNoPatient` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
+A record suggested for `MatchNotCertain` or `NamesNoPatient` is listed under Needs a decision, whatever the reviewer chooses for it since.
 
 ## Review
 
@@ -323,7 +320,7 @@ Where a reference lands, by the target of the record it names:
 
 A target is all of a record's choice that resolving another record reads.
 
-An external reference names no record of the import, so it has no target. It lands on the one server record found exactly for it by identifier. With several or none, it stays as it is.
+An external reference names no record of the import, so it has no target. It lands on its certain match, the only server record that carries its identifier (`ExternalReferenceTargetMatches.certainMatches`). With several or none, it stays as it is.
 
 What is written for a record:
 

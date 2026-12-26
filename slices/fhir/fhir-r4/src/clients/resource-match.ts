@@ -6,6 +6,7 @@
  * @packageDocumentation
  */
 
+import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array, Data, Effect, Equivalence, HashMap, Option, pipe, Record } from 'effect'
 
 import type { IdentifierAndReference } from '../data-types/index.ts'
@@ -48,6 +49,19 @@ interface GradedMatch {
 
 /** The grade of `gradedMatch`: the one its basis gives (`MatchBasis.gradeOf`). */
 const gradeOf = ({ basis }: GradedMatch): MatchGrade.Type => MatchBasis.gradeOf(basis)
+
+/**
+ * The only one of `matches` graded `certain`. `None` when none is, and when
+ * several are: only the one stored resource that answers to a query's
+ * identifiers is graded so (`MatchBasis.gradeOf`), and a caller acts on
+ * this answer with nobody asked, so it does not take that on trust.
+ */
+const onlyCertainMatchAmong = (
+  matches: readonly GradedMatch[]
+): Option.Option<FhirResourceWithId> =>
+  onlyElement(matches.filter((match) => gradeOf(match) === 'certain')).pipe(
+    Option.map(({ resource }) => resource)
+  )
 
 /**
  * What a match found for one query: stored resources carrying one of its
@@ -356,6 +370,7 @@ export {
   FuzzyMatches,
   fuzzyMatchesOf,
   gradeOf,
+  onlyCertainMatchAmong,
   search,
   searchExactly,
   NothingFound,

@@ -111,7 +111,7 @@ describe('PlanEntry.keepsEdit', () => {
     // Arrange — Dr. Brown with no suggestion, under each choice beside where its edit stands
     const undecided = entryOf(
       [drBrown],
-      Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
+      Suggestion.make(Option.none(), Suggestion.MatchNotCertain())
     )
     const choices: readonly (readonly [Option.Option<RecordChoice.Type>, string])[] = [
       [Option.none(), 'no merge'],

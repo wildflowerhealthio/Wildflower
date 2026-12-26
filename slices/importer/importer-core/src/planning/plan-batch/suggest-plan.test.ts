@@ -5,13 +5,13 @@ import { HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { differencesOf } from '../../domain/differences/differences-of.ts'
-import * as EquivalentLiteralReferences from '../../domain/differences/equivalent-literal-references.ts'
+import type { FileSetRecord } from '../../domain/index.ts'
 import {
   Difference,
-  ExternalReferenceExactMatches,
+  DifferencesMemo,
+  ExternalReferenceTargetsFound,
   ImportPlan,
   IncomingResource,
-  FileSetRecord,
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
@@ -20,6 +20,7 @@ import {
 import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
 import { possibleMergesOf } from '../../review/possible-merges.ts'
 import {
+  countingMinter,
   exactMatches,
   fileSetRecordOf,
   fuzzyMatches,
@@ -42,6 +43,7 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
+import { gradeMatchesOfImport } from './grade-matches.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
 
@@ -113,46 +115,55 @@ describe('suggestPlan', () => {
   it('should hold each record with its candidates, and a differences memo of the equivalent literal references of those records', () => {
     // Arrange
     const { records, recordReferences } = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS)
-    const recordsWithCandidates = sampleServer()(records)
+    const { recordsWithCandidates, externalReferenceTargetMatches } = gradeMatchesOfImport(
+      countingMinter(),
+      {
+        recordsFound: sampleServer()(records),
+        recordKeyIndex: recordReferences.recordKeyIndex,
+        externalReferenceTargetsFound: noExternalReferenceTargets(recordReferences.external),
+      }
+    )
 
     // Act
     const plan = suggestPlan(
       recordsWithCandidates,
-      noExternalReferenceTargets(recordReferences.external),
+      externalReferenceTargetMatches,
       recordReferences
     )
 
     // Assert
     expect({
       records: plan.entries.map(
-        ({
+        ({ record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew, matches }) => ({
           record,
           searchResult,
           serverRecordUnderDerivedId,
           idIfSavedAsNew,
-          gradedIdentityMatches,
-        }) => ({
-          record,
-          searchResult,
-          serverRecordUnderDerivedId,
-          idIfSavedAsNew,
-          gradedIdentityMatches,
+          matches,
         })
       ),
       equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,
     }).toEqual({
       records: recordsWithCandidates,
-      equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithCandidates),
+      equivalentLiteralReferences:
+        DifferencesMemo.make(recordsWithCandidates).equivalentLiteralReferences,
     })
   })
 
   it('should hold the differences memo it suggested with, so the first possible merges of the plan read the differences Suggest found', () => {
     // Arrange
     const { records, recordReferences } = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS)
-    const recordsWithCandidates = sampleServer()(records)
+    const { recordsWithCandidates, externalReferenceTargetMatches } = gradeMatchesOfImport(
+      countingMinter(),
+      {
+        recordsFound: sampleServer()(records),
+        recordKeyIndex: recordReferences.recordKeyIndex,
+        externalReferenceTargetsFound: noExternalReferenceTargets(recordReferences.external),
+      }
+    )
     const plan = suggestPlan(
       recordsWithCandidates,
-      noExternalReferenceTargets(recordReferences.external),
+      externalReferenceTargetMatches,
       recordReferences
     )
     const tyra = Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(tyraA)))
@@ -178,7 +189,7 @@ describe('suggestPlan', () => {
       held: differencesOf(
         IncomingResource.resourceOf(tyra.record),
         storedTyra,
-        EquivalentLiteralReferences.make(recordsWithCandidates)
+        DifferencesMemo.make(recordsWithCandidates).equivalentLiteralReferences
       ),
       readByPossibleMerge: true,
     })
@@ -254,8 +265,8 @@ describe('suggestPlan', () => {
         ),
       }))
     ).toEqual([
-      { reason: 'IdentityMatchCertain', fieldsTaken: Option.some(['gender']) },
-      { reason: 'IdentityMatchCertain', fieldsTaken: Option.some([]) },
+      { reason: 'MatchCertain', fieldsTaken: Option.some(['gender']) },
+      { reason: 'MatchCertain', fieldsTaken: Option.some([]) },
     ])
   })
 
@@ -300,12 +311,12 @@ describe('suggestPlan', () => {
     ).toEqual([
       {
         batchScopedKey: 'a.har/rx-1#placeholder',
-        reason: 'IdentityMatchCertain',
+        reason: 'MatchCertain',
         fieldsTaken: Option.some([]),
       },
       {
         batchScopedKey: 'b.pdf/brown',
-        reason: 'IdentityMatchCertain',
+        reason: 'MatchCertain',
         fieldsTaken: Option.some(['name']),
       },
     ])
@@ -316,19 +327,19 @@ describe('suggestPlan', () => {
       when: 'the server’s names the Patient its own Patient matches',
       tyraBirthDate: '1990-01-02',
       storedSubject: 'Patient/p-1',
-      reasons: ['IdentityMatchCertain', 'IdentityMatchCertain'],
+      reasons: ['MatchCertain', 'MatchCertain'],
     },
     {
       when: 'the server’s names a Patient its own Patient does not match',
       tyraBirthDate: '1990-01-02',
       storedSubject: 'Patient/p-2',
-      reasons: ['IdentityMatchCertain', 'IdentityMatchNotCertain'],
+      reasons: ['MatchCertain', 'MatchNotCertain'],
     },
     {
       when: 'its own Patient is born another day than the one the two share a number with',
       tyraBirthDate: '1950-06-07',
       storedSubject: 'Patient/p-1',
-      reasons: ['IdentityMatchNotCertain', 'IdentityMatchNotCertain'],
+      reasons: ['MatchNotCertain', 'MatchNotCertain'],
     },
   ])(
     'should suggest a Patient and a record that names it by identifier, the record’s identity match read against the Patient’s, when $when',
@@ -369,15 +380,15 @@ describe('suggestPlan', () => {
   )
 
   it.each([
-    { storedSubject: { reference: 'Patient/p-1' }, reason: 'IdentityMatchCertain' },
+    { storedSubject: { reference: 'Patient/p-1' }, reason: 'MatchCertain' },
     {
       storedSubject: {
         type: 'Patient',
         identifier: { system: OTHER_SOURCE, value: 'tyra-at-other' },
       },
-      reason: 'IdentityMatchCertain',
+      reason: 'MatchCertain',
     },
-    { storedSubject: { reference: 'Patient/p-2' }, reason: 'IdentityMatchNotCertain' },
+    { storedSubject: { reference: 'Patient/p-2' }, reason: 'MatchNotCertain' },
   ])(
     'should tell by the stored Patient carrying the identifier a record names its patient by, when the import holds no such Patient, whose record the server’s is, its subject $storedSubject',
     ({ storedSubject, reason }) => {
@@ -410,7 +421,7 @@ describe('suggestPlan', () => {
         [weight],
         serverHolding([[RecordKeyed.keyOf(weight), exactMatches(storedWeight)]]),
         (external) =>
-          ExternalReferenceExactMatches.fromEntries(
+          ExternalReferenceTargetsFound.fromEntries(
             external.map((externalReference) => [externalReference, [tyraOfBothSources]])
           )
       )
@@ -420,7 +431,7 @@ describe('suggestPlan', () => {
     }
   )
 
-  it('should keep the exact matches of each reference no record of the import resolves', () => {
+  it('should hold the matches of each reference no record of the import resolves', () => {
     // Arrange — the implied Dr. Brown resolves the prescription's requester; nothing resolves its subject, Tyra
     const tyraReference = LogicalReference.make(
       'Patient',
@@ -429,44 +440,30 @@ describe('suggestPlan', () => {
 
     // Act
     const plan = planOf([prescription, drBrown], RecordsWithCandidates.nothingFound, (external) =>
-      ExternalReferenceExactMatches.fromEntries(
+      ExternalReferenceTargetsFound.fromEntries(
         external.map((externalReference) => [externalReference, [storedTyra]])
       )
     )
 
     // Assert
-    expect(plan.externalReferenceExactMatches).toEqual(
-      ExternalReferenceExactMatches.fromEntries([[tyraReference, [storedTyra]]])
-    )
+    expect(
+      plan.externalReferenceTargetMatches.map(([externalReference, matches]) => [
+        externalReference,
+        matches.map(({ resource }) => resource),
+      ])
+    ).toEqual([[tyraReference, [storedTyra]]])
   })
 
-  it('should ask about a name-matched record another record references only by its provisional literal or source URL, its one match pre-selected', () => {
-    // Arrange — Pat, keyed by no identifier, matches one server Patient by name; Lee matches two. The weight names Pat by her provisional literal, the height Lee by the URL Lee was read from.
-    const leeUrl = 'https://ehr.example/fhir/Patient/lee'
-    const patient = (
-      given: string,
-      batchScopedKey: string,
-      sourceUrl: Option.Option<URL>
-    ): FileSetRecord.Type =>
+  it('should ask about a record matched by name only, its one presumed match pre-selected and none with several', () => {
+    // Arrange — Pat and Lee, keyed by no identifier and referenced by nothing: Pat matches one server Patient by name, Lee two.
+    const patient = (given: string, batchScopedKey: string): FileSetRecord.Type =>
       fileSetRecordOf(
         detached({ resourceType: 'Patient', name: [{ family: 'Park', given: [given] }] }),
         batchScopedKey,
-        'a.har',
-        { sourceUrl }
+        'a.har'
       )
-    const pat = patient('Pat', 'pat', Option.none())
-    const lee = patient('Lee', 'lee', Option.some(new URL(leeUrl)))
-    const observationOf = (value: string, reference: string): FileSetRecord.Type =>
-      fileSetRecordOf(
-        detached({
-          resourceType: 'Observation',
-          identifier: [{ system: SOURCE, value }],
-          status: 'final',
-          code: { text: value },
-          subject: { reference },
-        }),
-        value
-      )
+    const pat = patient('Pat', 'pat')
+    const lee = patient('Lee', 'lee')
     const storedPark = (id: string, given: string): FhirResourceWithId =>
       stored({ resourceType: 'Patient', id, name: [{ family: 'Park', given: [given] }] })
     const storedPat = storedPark('p-pat', 'Pat')
@@ -482,27 +479,19 @@ describe('suggestPlan', () => {
     ])
 
     // Act
-    const plan = planOf(
-      [
-        pat,
-        lee,
-        observationOf('weight', FileSetRecord.provisionalLiteralOf(pat)),
-        observationOf('height', leeUrl),
-      ],
-      server
-    )
+    const plan = planOf([pat, lee], server)
 
     // Assert
     expect(
-      plan.entries.slice(0, 2).map(({ suggestion: { reason, choice } }) => ({
+      plan.entries.map(({ suggestion: { reason, choice } }) => ({
         reason: reason._tag,
         mergesInto: Option.map(choice, (chosen) =>
           RecordChoice.is('MergeIntoExistingRecord')(chosen) ? chosen.existing.id : chosen._tag
         ),
       }))
     ).toEqual([
-      { reason: 'NameMatchReferenced', mergesInto: Option.some(storedPat.id) },
-      { reason: 'NameMatchReferenced', mergesInto: Option.none() },
+      { reason: 'MatchNotCertain', mergesInto: Option.some(storedPat.id) },
+      { reason: 'MatchNotCertain', mergesInto: Option.none() },
     ])
   })
 })

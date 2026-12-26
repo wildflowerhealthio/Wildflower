@@ -1,38 +1,45 @@
 import { MatchBasis, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { FastCheck as fc, Option } from 'effect'
+import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as EquivalentLiteralReferences from '../../domain/differences/equivalent-literal-references.ts'
 import {
+  ExternalReferenceTargetsFound,
   FileSetRecord,
-  OnePerRecord,
+  IncomingRecord,
   RecordKeyed,
   RecordWithCandidates,
 } from '../../domain/index.ts'
 import { formatRegistry } from '../../formats/index.ts'
 import {
+  countingMinter,
   detached,
   exactMatches,
   fileSetRecordOf,
   fuzzyMatches,
+  incomingRecordOfFileSetRecords,
   noExternalReferenceTargets,
   OTHER_SOURCE,
+  PATIENT_MATCHED_TO_NONE,
+  recordWithCandidatesGraded,
   serverHolding,
   SOURCE,
   stored,
+  storedBrown,
   storedTyra,
+  storedTyraUnder,
   tyraA,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
+import { gradeMatchesOfImport } from './grade-matches.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
-import { type ImportWithCandidates, patientOfRecord } from './patient-of-record.ts'
 
 /**
- * Covers whose a server record is that shares a number with an incoming
- * record: told by what the server holds of the record's Patient, else by
- * the two references as written.
+ * Covers grading an import's matches: each record graded once, and whose a
+ * server record is that shares a number with an incoming record, told by
+ * what the server holds of the record's Patient, else by the two references
+ * as written.
  */
 
 /** A reference naming the Patient `value` identifies under `system`. */
@@ -63,29 +70,22 @@ const ofAnotherPatient = (
     ...Option.toArray(Option.as(foundForTyra, tyraA)),
     incomingRecord,
   ])
-  const recordsWithCandidates = serverHolding([
-    [RecordKeyed.keyOf(incomingRecord), searchResult],
-    ...Option.toArray(
-      Option.map(foundForTyra, (found) => [RecordKeyed.keyOf(tyraA), found] as const)
-    ),
-  ])(records)
-  const onePerRecord = OnePerRecord.fromValues(recordsWithCandidates)
-  const importWithCandidates: ImportWithCandidates = {
-    recordsWithCandidates: onePerRecord,
+  const { recordsWithCandidates } = gradeMatchesOfImport(countingMinter(), {
+    recordsFound: serverHolding([
+      [RecordKeyed.keyOf(incomingRecord), searchResult],
+      ...Option.toArray(
+        Option.map(foundForTyra, (found) => [RecordKeyed.keyOf(tyraA), found] as const)
+      ),
+    ])(records),
     recordKeyIndex: recordReferences.recordKeyIndex,
-    externalReferenceExactMatches: noExternalReferenceTargets(recordReferences.external),
-    equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithCandidates),
-  }
-  const incomingWithCandidates = Option.getOrThrow(
-    OnePerRecord.get(onePerRecord, RecordKeyed.keyOf(incomingRecord))
-  )
-  return RecordWithCandidates.withIdentityMatchesGraded(
-    incomingWithCandidates,
-    patientOfRecord(importWithCandidates, incomingWithCandidates)
-  )
-    .gradedIdentityMatches.filter(({ basis }) =>
-      Option.contains(MatchBasis.toldApartByOf(basis), 'patient')
+    externalReferenceTargetsFound: noExternalReferenceTargets(recordReferences.external),
+  })
+  return Option.getOrThrow(
+    Arr.findFirst(recordsWithCandidates, (withCandidates) =>
+      RecordKeyed.sameKey(withCandidates, incomingRecord)
     )
+  )
+    .matches.filter(({ basis }) => Option.contains(MatchBasis.toldApartByOf(basis), 'patient'))
     .map(({ resource }) => literalReferenceOf(resource))
 }
 
@@ -108,7 +108,7 @@ const tyraBornOn = (birthDate: string, id: string): FhirResourceWithId =>
 /** A stored Tyra keyed by another source, under `p-1`. */
 const namesake = stored({ ...tyraWire('tyra-at-other', {}, OTHER_SOURCE), id: 'p-1' })
 
-describe('patientOfRecord, the import holding the record’s Patient', () => {
+describe('gradeMatchesOfImport, the import holding the record’s Patient', () => {
   const byName = fuzzyMatches([namesake, 'probable'])
   const possiblyByName = fuzzyMatches([namesake, 'possible'])
   const byIdentifier = exactMatches(storedTyra)
@@ -210,7 +210,7 @@ describe('patientOfRecord, the import holding the record’s Patient', () => {
   })
 })
 
-describe('patientOfRecord, the two references as written', () => {
+describe('gradeMatchesOfImport, the two references as written', () => {
   it.each([
     ['the server’s names none', patientNamedBy('tyra'), undefined],
     ['the server’s holds a display alone', patientNamedBy('tyra'), { display: 'Tyra Ashford' }],
@@ -292,5 +292,212 @@ describe('patientOfRecord, the two references as written', () => {
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )
+  })
+})
+
+describe('gradeMatchesOfImport, the id if saved as new', () => {
+  it('should draw one id if saved as new, in plan order, for each record a server record sits under the provisional id of, and give every other record its provisional id', () => {
+    // Arrange
+    const { records, recordReferences } = groupFileSetRecords([
+      tyraA,
+      fileSetRecordOf(detached({ ...weightWire, subject: patientNamedBy('tyra') }), 'weight'),
+      fileSetRecordOf(
+        detached({
+          ...weightWire,
+          identifier: [{ system: SOURCE, value: 'weight-2' }],
+          subject: patientNamedBy('tyra'),
+        }),
+        'weight-2'
+      ),
+    ])
+    const underDerivedId = [Option.some(storedTyra), Option.none(), Option.some(storedTyra)]
+
+    // Act
+    const { recordsWithCandidates } = gradeMatchesOfImport(countingMinter(), {
+      recordsFound: Arr.zipWith(records, underDerivedId, (record, serverRecordUnderDerivedId) => ({
+        record,
+        searchResult: ResourceMatch.NothingFound(),
+        serverRecordUnderDerivedId,
+      })),
+      recordKeyIndex: recordReferences.recordKeyIndex,
+      externalReferenceTargetsFound: noExternalReferenceTargets(recordReferences.external),
+    })
+
+    // Assert
+    expect(recordsWithCandidates.map(({ idIfSavedAsNew }) => idIfSavedAsNew)).toEqual([
+      'minted-1',
+      ...records.slice(1, 2).map((record) => IncomingRecord.provisionalIdOf(record).id),
+      'minted-2',
+    ])
+  })
+})
+
+describe('gradeMatchesOfImport, the import’s external references', () => {
+  /** The literal and grade of each match of the Patient a weight names by an identifier no record of the import carries, the server holding `storedPatients` under it. */
+  const gradedForPatientOutsideImport = (
+    storedPatients: readonly FhirResourceWithId[]
+  ): readonly (readonly string[])[] => {
+    const { records, recordReferences } = groupFileSetRecords([
+      fileSetRecordOf(detached({ ...weightWire, subject: patientNamedBy('tyra') }), 'weight'),
+    ])
+    const { externalReferenceTargetMatches } = gradeMatchesOfImport(countingMinter(), {
+      recordsFound: serverHolding([])(records),
+      recordKeyIndex: recordReferences.recordKeyIndex,
+      externalReferenceTargetsFound: ExternalReferenceTargetsFound.fromEntries(
+        recordReferences.external.map((externalReference) => [externalReference, storedPatients])
+      ),
+    })
+    return externalReferenceTargetMatches.map(([, matches]) =>
+      matches.map(
+        (match) => `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)}`
+      )
+    )
+  }
+
+  it('should grade the only server record that carries an external reference’s identifier certain, each of several possible, and none for none', () => {
+    // Act
+    const graded = {
+      one: gradedForPatientOutsideImport([storedTyra]),
+      several: gradedForPatientOutsideImport([storedTyra, storedTyraUnder('p-2')]),
+      none: gradedForPatientOutsideImport([]),
+    }
+
+    // Assert
+    expect(graded).toEqual({
+      one: [['Patient/p-1 certain']],
+      several: [['Patient/p-1 possible', 'Patient/p-2 possible']],
+      none: [[]],
+    })
+  })
+})
+
+const [tyraRecord] = groupFileSetRecords([tyraA]).records
+if (tyraRecord === undefined) throw new Error('Tyra makes a record')
+
+describe('gradeMatches', () => {
+  /** Tyra's record with `parts` found for it, as its certain match and the literal and grade of every match. */
+  const gradedFor = (
+    parts: Pick<RecordWithCandidates.Parts, 'searchResult' | 'serverRecordUnderDerivedId'>
+  ): unknown => {
+    const withCandidates = recordWithCandidatesGraded(countingMinter(), {
+      record: tyraRecord,
+      ...parts,
+    })
+    const literalAndGradeOf = (gradedMatch: ResourceMatch.GradedMatch): string =>
+      `${literalReferenceOf(gradedMatch.resource)} ${ResourceMatch.gradeOf(gradedMatch)}`
+    return {
+      certain: Option.map(RecordWithCandidates.certainMatchOf(withCandidates), literalReferenceOf),
+      all: withCandidates.matches.map(literalAndGradeOf),
+    }
+  }
+  const bornAnotherDay = stored({ ...tyraWire('tyra', { birthDate: '1950-06-07' }), id: 'p-1' })
+
+  it('should grade the one identity match certain, found by identifier or under the derived id', () => {
+    // Act
+    const graded = [
+      gradedFor({
+        searchResult: exactMatches(storedTyraUnder('p-1')),
+        serverRecordUnderDerivedId: Option.none(),
+      }),
+      gradedFor({
+        searchResult: ResourceMatch.NothingFound(),
+        serverRecordUnderDerivedId: Option.some(storedTyraUnder('p-1')),
+      }),
+    ]
+
+    // Assert
+    const oneCertain = {
+      certain: Option.some('Patient/p-1'),
+      all: ['Patient/p-1 certain'],
+    }
+    expect(graded).toEqual([oneCertain, oneCertain])
+  })
+
+  it('should grade each of several identity matches probable, one found by identifier and one under the derived id among them, and give no certain one', () => {
+    // Act
+    const graded = gradedFor({
+      searchResult: exactMatches(storedTyraUnder('p-1')),
+      serverRecordUnderDerivedId: Option.some(storedTyraUnder('p-2')),
+    })
+
+    // Assert
+    expect(graded).toEqual({
+      certain: Option.none(),
+      all: ['Patient/p-1 probable', 'Patient/p-2 probable'],
+    })
+  })
+
+  it('should grade an identity match born another day possible, found by identifier or under the derived id, and give no certain one', () => {
+    // Act
+    const graded = [
+      gradedFor({
+        searchResult: exactMatches(bornAnotherDay),
+        serverRecordUnderDerivedId: Option.none(),
+      }),
+      gradedFor({
+        searchResult: ResourceMatch.NothingFound(),
+        serverRecordUnderDerivedId: Option.some(bornAnotherDay),
+      }),
+    ]
+
+    // Assert
+    const onePossible = {
+      certain: Option.none(),
+      all: ['Patient/p-1 possible'],
+    }
+    expect(graded).toEqual([onePossible, onePossible])
+  })
+
+  it('should tell a record of another patient apart only knowing the record’s patient, and give no certain match for it', () => {
+    // Arrange
+    const found: RecordWithCandidates.Found = {
+      record: incomingRecordOfFileSetRecords([
+        fileSetRecordOf(
+          detached({ ...weightWire, subject: { reference: 'Patient/tyra' } }),
+          'weight'
+        ),
+      ]),
+      searchResult: exactMatches(
+        stored({ ...weightWire, id: 'o-1', subject: { reference: 'Patient/stranger' } })
+      ),
+      serverRecordUnderDerivedId: Option.none(),
+    }
+
+    // Act
+    const knowingNothing = recordWithCandidatesGraded(countingMinter(), found)
+    const knowingPatient = recordWithCandidatesGraded(
+      countingMinter(),
+      found,
+      Option.some(PATIENT_MATCHED_TO_NONE)
+    )
+
+    // Assert
+    const toldApartByOf = (
+      withCandidates: RecordWithCandidates.Type
+    ): readonly Option.Option<MatchBasis.ToldApartBy>[] =>
+      withCandidates.matches.map(({ basis }) => MatchBasis.toldApartByOf(basis))
+    expect({
+      knowingNothing: toldApartByOf(knowingNothing),
+      knowingPatient: toldApartByOf(knowingPatient),
+      certain: RecordWithCandidates.certainMatchOf(knowingPatient),
+    }).toEqual({
+      knowingNothing: [Option.none()],
+      knowingPatient: [Option.some('patient')],
+      certain: Option.none(),
+    })
+  })
+
+  it('should give fuzzy matches at the grade the search gave them, and no certain one', () => {
+    // Act
+    const graded = gradedFor({
+      searchResult: fuzzyMatches([storedTyraUnder('p-1'), 'probable'], [storedBrown, 'possible']),
+      serverRecordUnderDerivedId: Option.none(),
+    })
+
+    // Assert
+    expect(graded).toEqual({
+      certain: Option.none(),
+      all: ['Patient/p-1 probable', `${literalReferenceOf(storedBrown)} possible`],
+    })
   })
 })

@@ -8,12 +8,10 @@
 import {
   ContributionsMemo,
   DifferencesMemo,
-  type ExternalReferenceExactMatches,
+  type ExternalReferenceTargetMatches,
   ImportPlan,
-  OnePerRecord,
   PlanEntry,
-  RecordKeyed,
-  RecordReferences,
+  type RecordReferences,
   type RecordWithCandidates,
 } from '../../domain/index.ts'
 import {
@@ -21,27 +19,24 @@ import {
   decideEntriesInMergeOrder,
 } from '../../merging/index.ts'
 import type * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
-import {
-  gradeIdentityMatchesKnowingPatients,
-  type ImportWithCandidates,
-} from './patient-of-record.ts'
 import { suggestRecord } from './suggest-record.ts'
 
 /**
  * The plan of `recordsWithCandidates`. Every record is suggested from what the
  * server holds of it, with nothing chosen and nothing edited. The entries
- * are in plan order, beside `externalReferenceExactMatches` and
+ * are in plan order, beside `externalReferenceTargetMatches` and
  * `recordReferences`. The plan holds the differences memo of those
  * records (`DifferencesMemo.make`), the one every suggestion was measured
  * with, and the contributions memo the suggestions applied what had
  * accumulated into existing through (`ContributionsMemo.make`).
  *
- * @param recordsWithCandidates - What Find candidates gives: the import's records, in plan
- *   order, each beside what the server holds of it and the id it is written
- *   under if it is saved as new
- * @param externalReferenceExactMatches - What Find external reference targets
- *   gives: the import's external references, each beside the server records
- *   found for its target
+ * @param recordsWithCandidates - The import's records, in plan order, each
+ *   beside what the server holds of it, its matches as graded
+ *   (`gradeMatchesOfImport`) and the id it is written under if it is saved
+ *   as new
+ * @param externalReferenceTargetMatches - The import's external references, each
+ *   beside the server records matched to its target, as graded
+ *   (`gradeMatchesOfImport`)
  * @param recordReferences - The references between the records
  *   (`groupFileSetRecords`)
  *
@@ -60,17 +55,11 @@ import { suggestRecord } from './suggest-record.ts'
  */
 const suggestPlan = (
   recordsWithCandidates: RecordsWithCandidates.Type,
-  externalReferenceExactMatches: ExternalReferenceExactMatches.Type,
+  externalReferenceTargetMatches: ExternalReferenceTargetMatches.Type,
   recordReferences: RecordReferences.Type
 ): ImportPlan.Type => {
   const differencesMemo = DifferencesMemo.make(recordsWithCandidates)
   const contributionsMemo = ContributionsMemo.make()
-  const importWithCandidates: ImportWithCandidates = {
-    recordsWithCandidates: OnePerRecord.fromValues(recordsWithCandidates),
-    recordKeyIndex: recordReferences.recordKeyIndex,
-    externalReferenceExactMatches,
-    equivalentLiteralReferences: differencesMemo.equivalentLiteralReferences,
-  }
   /**
    * The entry made for the next record in merge order: the record with
    * candidates and its suggestion, its differences measured with what has
@@ -84,25 +73,17 @@ const suggestPlan = (
       recordWithCandidates,
       suggestRecord({
         recordWithCandidates,
-        isReferenced: RecordReferences.isReferenced(
-          recordReferences,
-          RecordKeyed.keyOf(recordWithCandidates)
-        ),
         accumulatedIntoExisting,
         differencesMemo,
         contributionsMemo,
       })
     )
   return ImportPlan.make({
-    entries: decideEntriesInMergeOrder(
-      contributionsMemo,
-      gradeIdentityMatchesKnowingPatients(importWithCandidates, recordsWithCandidates),
-      suggestNext
-    ),
+    entries: decideEntriesInMergeOrder(contributionsMemo, recordsWithCandidates, suggestNext),
     recordReferences,
     differencesMemo,
     contributionsMemo,
-    externalReferenceExactMatches,
+    externalReferenceTargetMatches,
   })
 }
 

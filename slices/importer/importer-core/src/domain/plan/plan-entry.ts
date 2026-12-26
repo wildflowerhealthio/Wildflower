@@ -5,7 +5,6 @@
  *
  * @packageDocumentation
  */
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResource,
   sameStoredResource,
@@ -14,7 +13,7 @@ import {
 import { Array as Arr, Data, Equal, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
-import * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
+import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as FileSetMember from '../records/file-set-member.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
 import * as RecordDesignation from '../records/record-designation.ts'
@@ -95,7 +94,7 @@ const make = (
     searchResult,
     serverRecordUnderDerivedId,
     idIfSavedAsNew,
-    gradedIdentityMatches,
+    matches,
   }: RecordWithCandidates.Parts,
   suggestion: Suggestion.Type
 ): Type =>
@@ -104,7 +103,7 @@ const make = (
     searchResult,
     serverRecordUnderDerivedId,
     idIfSavedAsNew,
-    gradedIdentityMatches,
+    matches,
     suggestion,
     chosen: Option.none(),
     edit: Option.none(),
@@ -123,7 +122,7 @@ const withChanges = (
     searchResult: entry.searchResult,
     serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
     idIfSavedAsNew: changes.idIfSavedAsNew ?? entry.idIfSavedAsNew,
-    gradedIdentityMatches: entry.gradedIdentityMatches,
+    matches: entry.matches,
     suggestion: entry.suggestion,
     chosen: changes.chosen ?? entry.chosen,
     edit: changes.edit ?? entry.edit,
@@ -221,31 +220,20 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
  * resource once (`sameStoredResource`, the first one listed), each with how
  * the plan knows of it:
  *
- * - what matches it (`Matched`), each on its basis: what its search found,
- *   in the search's order, exact matches among the record's identity
- *   matches (`RecordWithCandidates.Parts`' `gradedIdentityMatches`) or
- *   fuzzy matches, `possible` ones included; then its identity match no
- *   search found, the record stored under its derived id;
+ * - what matches it (`Matched`), each on its basis: the record's matches
+ *   (`RecordWithCandidates.Parts`' `matches`), best grade first, `possible`
+ *   ones included;
  * - then the existing record the reviewer's own choice merges into
  *   (`ChosenByReviewer`), when none of those is it.
  *
  * @remarks
- * A `possible` match is listed though no suggestion counts it
- * (`RecordWithCandidates.probableFuzzyMatchesOf`).
+ * A `possible` match is listed though no suggestion pre-selects it
+ * (`suggestRecord`).
  */
-const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] => {
-  const foundExactly = RecordWithCandidates.resourcesFoundExactlyByIdentifier(entry)
-  const [underDerivedId, exactMatches] = Arr.partition(
-    entry.gradedIdentityMatches,
-    ({ resource }) => foundExactly.includes(resource)
-  )
-  return Arr.dedupeWith(
+const existingRecordsToMergeInto = (entry: Type): readonly ExistingRecord.Type[] =>
+  Arr.dedupeWith(
     [
-      ...[
-        ...exactMatches,
-        ...ResourceMatch.fuzzyMatchesOf(entry.searchResult),
-        ...underDerivedId,
-      ].map(({ resource, basis }): ExistingRecord.Type => ({
+      ...entry.matches.map(({ resource, basis }): ExistingRecord.Type => ({
         resource,
         knownBy: ExistingRecord.Matched({ basis }),
       })),
@@ -258,10 +246,9 @@ const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] => {
     ],
     (left, right) => sameStoredResource(left.resource, right.resource)
   )
-}
 
 export {
-  existingRecordsOf,
+  existingRecordsToMergeInto,
   idIfAdded,
   keepsEdit,
   make,

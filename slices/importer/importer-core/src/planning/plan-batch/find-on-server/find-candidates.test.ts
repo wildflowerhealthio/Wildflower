@@ -7,9 +7,13 @@ import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Cause, Deferred, Effect, Exit, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { IncomingRecord, IncomingResource, RecordDesignation } from '../../../domain/index.ts'
 import {
-  countingMinter,
+  type IncomingRecord,
+  IncomingResource,
+  RecordDesignation,
+  type RecordWithCandidates,
+} from '../../../domain/index.ts'
+import {
   derivedId,
   detached,
   fileSetRecordOf,
@@ -32,7 +36,6 @@ import { assignCandidateAnswers } from './assign-answers.ts'
 import { buildCandidateQueries } from './build-candidate-queries.ts'
 import * as CandidateAnswers from './candidate-answers.ts'
 import * as CandidateQueries from './candidate-queries.ts'
-import type * as RecordsWithCandidates from './records-with-candidates.ts'
 import { StoredRecordUnreadable } from './stored-record-unreadable.ts'
 
 /**
@@ -54,9 +57,9 @@ const searchResultSummaryOf = (searchResult: ResourceMatch.SearchResult): unknow
     NothingFound: () => 'nothing',
   })
 
-/** Records with candidates as literal references, for a whole-value assertion. */
-const summaryOf = (recordsWithCandidates: RecordsWithCandidates.Type): unknown =>
-  recordsWithCandidates.map(({ record, searchResult, serverRecordUnderDerivedId }) => ({
+/** What was found for each record as literal references, for a whole-value assertion. */
+const summaryOf = (recordsFound: readonly RecordWithCandidates.Found[]): unknown =>
+  recordsFound.map(({ record, searchResult, serverRecordUnderDerivedId }) => ({
     record: RecordDesignation.designationOf(record),
     searchResult: searchResultSummaryOf(searchResult),
     serverRecordUnderDerivedId: Option.map(serverRecordUnderDerivedId, literalReferenceOf),
@@ -138,8 +141,8 @@ describe('assignCandidateAnswers', () => {
     const storedObservation = stored({ ...observationWire, id: 'o-1' })
 
     // Act
-    const recordsWithCandidates = Effect.runSync(
-      assignCandidateAnswers(countingMinter(), candidateQueries, [
+    const recordsFound = Effect.runSync(
+      assignCandidateAnswers(candidateQueries, [
         CandidateAnswers.makeRecordAnswer({
           searchResult: ResourceMatch.ExactMatches({ resources: [storedTyra] }),
           serverRecordUnderDerivedId: Option.none(),
@@ -156,7 +159,7 @@ describe('assignCandidateAnswers', () => {
     )
 
     // Assert
-    expect(summaryOf(recordsWithCandidates)).toEqual([
+    expect(summaryOf(recordsFound)).toEqual([
       {
         record: 'tyra',
         searchResult: { exactly: ['Patient/p-1'] },
@@ -168,43 +171,6 @@ describe('assignCandidateAnswers', () => {
         searchResult: 'nothing',
         serverRecordUnderDerivedId: Option.some('Observation/o-1'),
       },
-    ])
-  })
-
-  it('should draw one id if saved as new, in plan order, for each record a server record sits under the provisional id of, and give every other record its provisional id', () => {
-    // Arrange
-    const records = groupFileSetRecords([
-      fileSetRecordOf(detached(sampleTyraWire), 'tyra'),
-      KEYLESS_BINARY,
-      fileSetRecordOf(detached(observationWire), 'a1c-1'),
-      fileSetRecordOf(detached(samplePrescriptionWire), 'rx-1'),
-    ]).records
-    const candidateQueries = buildCandidateQueries(records)
-    const underDerivedId = (wire: object, id: string): CandidateAnswers.RecordAnswer =>
-      CandidateAnswers.makeRecordAnswer({
-        searchResult: ResourceMatch.NothingFound(),
-        serverRecordUnderDerivedId: Option.some(stored({ ...wire, id })),
-      })
-    const nothingThere = CandidateAnswers.makeRecordAnswer({
-      searchResult: ResourceMatch.NothingFound(),
-      serverRecordUnderDerivedId: Option.none(),
-    })
-
-    // Act
-    const recordsWithCandidates = Effect.runSync(
-      assignCandidateAnswers(countingMinter(), candidateQueries, [
-        underDerivedId(sampleTyraWire, 't-1'),
-        nothingThere,
-        nothingThere,
-        underDerivedId(samplePrescriptionWire, 'rx-1'),
-      ])
-    )
-
-    // Assert
-    expect(recordsWithCandidates.map(({ idIfSavedAsNew }) => idIfSavedAsNew)).toEqual([
-      'minted-1',
-      ...records.slice(1, 3).map((record) => IncomingRecord.provisionalIdOf(record).id),
-      'minted-2',
     ])
   })
 })

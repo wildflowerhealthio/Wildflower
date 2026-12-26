@@ -24,14 +24,14 @@ const practitionerGradeOf = (
 ): Option.Option<MatchGrade.Type> =>
   Option.map(MatchGrade.nameAgreementOfPractitioners(query, stored), gradeByNameOnly)
 
-describe('MatchGrade.mayNotNeedAdditionalReview', () => {
+describe('MatchGrade.isPresumedMatch', () => {
   it.each([
     { grade: 'certain', expected: true },
     { grade: 'probable', expected: true },
     { grade: 'possible', expected: false },
     { grade: 'certainly-not', expected: false },
   ] as const)('should give $expected for $grade', ({ grade, expected }) => {
-    expect(MatchGrade.mayNotNeedAdditionalReview(grade)).toBe(expected)
+    expect(MatchGrade.isPresumedMatch(grade)).toBe(expected)
   })
 })
 

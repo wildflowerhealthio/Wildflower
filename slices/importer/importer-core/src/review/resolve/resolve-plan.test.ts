@@ -15,13 +15,12 @@ import {
   OnePerRecord,
   RecordChoice,
   RecordKeyed,
-  RecordWithCandidates,
+  type RecordWithCandidates,
 } from '../../domain/index.ts'
 import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import {
   exactMatches,
   fileSetRecordOf,
-  countingMinter,
   detached,
   drBrown,
   type CandidatesBy,
@@ -66,18 +65,16 @@ const serverUnder =
     underDerivedId: FhirResourceWithId,
     searchResult: ResourceMatch.SearchResult = ResourceMatch.NothingFound()
   ): CandidatesBy =>
-  (records) => {
-    const mintId = countingMinter()
-    return RecordsWithCandidates.nothingFound(records).map((recordWithCandidates) =>
-      RecordKeyed.sameKey(recordWithCandidates.record, RecordKeyed.keyOf(fileSetRecord))
-        ? RecordWithCandidates.make(mintId, {
-            record: recordWithCandidates.record,
+  (records) =>
+    RecordsWithCandidates.nothingFound(records).map((nothingFound): RecordWithCandidates.Found =>
+      RecordKeyed.sameKey(nothingFound.record, RecordKeyed.keyOf(fileSetRecord))
+        ? {
+            record: nothingFound.record,
             searchResult,
             serverRecordUnderDerivedId: Option.some(underDerivedId),
-          })
-        : recordWithCandidates
+          }
+        : nothingFound
     )
-  }
 
 /** The written form of `fileSetRecord`'s record in `plan` as wire JSON, or `None`. */
 const writtenWireOf = (

@@ -7,7 +7,7 @@
  *
  * @packageDocumentation
  */
-import { Array, Option } from 'effect'
+import { Array, Option, pipe } from 'effect'
 
 import { type FhirResourceWithId, sameStoredResource } from '../resources/fhir-resource-with-id.ts'
 import * as MatchBasis from './match-basis.ts'
@@ -18,7 +18,9 @@ import {
   areRecordsOfDifferentPatients,
   type PatientOfQuery,
 } from './records-of-different-patients.ts'
-import type { GradedMatch } from './resource-match.ts'
+import * as ResourceMatch from './resource-match.ts'
+
+type GradedMatch = ResourceMatch.GradedMatch
 
 /** Whether `query` carries its resource, and it and `stored` are Patients born on different days (`MatchGrade.arePatientsBornOnDifferentDays`). */
 const isBornAnotherDayThan = (query: MatchQuery.Type, stored: FhirResourceWithId): boolean =>
@@ -112,4 +114,41 @@ const gradeExactMatches = ({
   ]
 }
 
-export { gradeExactMatches }
+/**
+ * Every stored resource found for `query`, each once (`sameStoredResource`),
+ * best grade first (`MatchGrade.bestFirst`): those that answer to an
+ * identifier of it ({@link gradeExactMatches}), then those `searchResult`
+ * found by name only, on the basis the search gave them. A stored resource
+ * that is both, one under the derived id that the search also found by
+ * name, is held on what it is a match by identifier on.
+ *
+ * @param searchResult - What `ResourceMatch.search` found for `query`
+ * @param storedUnderDerivedId - As {@link gradeExactMatches} takes it
+ * @param patientOfQuery - As {@link gradeExactMatches} takes it
+ */
+const gradeMatchesFound = ({
+  query,
+  searchResult,
+  storedUnderDerivedId,
+  patientOfQuery,
+}: {
+  readonly query: MatchQuery.Type
+  readonly searchResult: ResourceMatch.SearchResult
+  readonly storedUnderDerivedId: Option.Option<FhirResourceWithId>
+  readonly patientOfQuery: Option.Option<PatientOfQuery>
+}): readonly GradedMatch[] =>
+  pipe(
+    [
+      ...gradeExactMatches({
+        query,
+        exactMatches: ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
+        storedUnderDerivedId,
+        patientOfQuery,
+      }),
+      ...ResourceMatch.fuzzyMatchesOf(searchResult),
+    ],
+    Array.dedupeWith((kept, later) => sameStoredResource(kept.resource, later.resource)),
+    Array.sortWith(ResourceMatch.gradeOf, MatchGrade.bestFirst)
+  )
+
+export { gradeExactMatches, gradeMatchesFound }

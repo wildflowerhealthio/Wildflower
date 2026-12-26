@@ -24,12 +24,10 @@ import * as ReasonTag from './reason-tag.ts'
 
 /** Every reason a suggestion can give. */
 const REASONS: readonly Suggestion.Reason[] = [
-  Suggestion.IdentityMatchNotCertain(),
-  Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] }),
+  Suggestion.MatchNotCertain(),
+  Suggestion.MatchCertain({ differences: [], identifiersAdded: [] }),
   Suggestion.NamesNoPatient(),
   Suggestion.NoMatch(),
-  Suggestion.NameMatchReferenced(),
-  Suggestion.NameMatchNotReferenced(),
 ]
 
 describe('ReasonTag.isDecided', () => {
@@ -41,12 +39,10 @@ describe('ReasonTag.isDecided', () => {
         Suggestion.isAskedOfReviewer(reason),
       ])
     ).toEqual([
-      ['IdentityMatchNotCertain', false, true],
-      ['IdentityMatchCertain', true, false],
+      ['MatchNotCertain', false, true],
+      ['MatchCertain', true, false],
       ['NamesNoPatient', false, true],
       ['NoMatch', true, false],
-      ['NameMatchReferenced', false, true],
-      ['NameMatchNotReferenced', true, false],
     ])
   })
 })
@@ -89,7 +85,7 @@ describe('ReasonTag.reasonTagOf', () => {
       differences: readonly Difference.Type[],
       identifiersAdded: readonly (typeof chart)[]
     ): ReasonTag.DecidedAutomaticallyReason =>
-      Suggestion.IdentityMatchCertain({ differences, identifiersAdded })
+      Suggestion.MatchCertain({ differences, identifiersAdded })
     expect(
       [
         identityMatch([], []),
@@ -97,7 +93,6 @@ describe('ReasonTag.reasonTagOf', () => {
         identityMatch([gap], [chart]),
         identityMatch([gap, overwrite], []),
         Suggestion.NoMatch(),
-        Suggestion.NameMatchNotReferenced(),
       ].map(ReasonTag.reasonTagOf)
     ).toEqual([
       'Identifier match · same as existing',
@@ -105,7 +100,6 @@ describe('ReasonTag.reasonTagOf', () => {
       'Identifier match · 1 field differs',
       'Identifier match · 2 fields differ',
       'New · no match',
-      'New · not referenced',
     ])
   })
 })

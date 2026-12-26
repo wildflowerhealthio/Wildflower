@@ -12,7 +12,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashSet, Option, pipe } from 'effect'
 
-import type * as ExternalReferenceExactMatches from '../candidates/external-reference-exact-matches.ts'
+import type * as ExternalReferenceTargetMatches from '../candidates/external-reference-target-matches.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
 import type * as RecordKey from '../records/record-key.ts'
@@ -50,7 +50,7 @@ interface Type {
   readonly recordReferences: RecordReferences.Type
   readonly differencesMemo: DifferencesMemo.Type
   readonly contributionsMemo: ContributionsMemo.Type
-  readonly externalReferenceExactMatches: ExternalReferenceExactMatches.Type
+  readonly externalReferenceTargetMatches: ExternalReferenceTargetMatches.Type
 }
 
 /**
@@ -58,7 +58,7 @@ interface Type {
  * records (`recordReferences`), the differences memo their differences are
  * measured by (`differencesMemo`), the contributions memo their merges are
  * applied through (`contributionsMemo`) and the import's
- * `externalReferenceExactMatches`, one entry per `recordReferences`' external
+ * `externalReferenceTargetMatches`, one entry per `recordReferences`' external
  * reference.
  *
  * @remarks
@@ -72,19 +72,19 @@ const make = ({
   recordReferences,
   differencesMemo,
   contributionsMemo,
-  externalReferenceExactMatches,
+  externalReferenceTargetMatches,
 }: Type): Type => ({
   entries,
   recordReferences,
   differencesMemo,
   contributionsMemo,
-  externalReferenceExactMatches,
+  externalReferenceTargetMatches,
 })
 
 /**
  * `plan` with `entries` in place of its own, each the entry of `plan` for
  * the same record, in plan order, maybe with another choice. Its references,
- * memos and external reference exact matches stay as they are.
+ * memos and external reference target matches stay as they are.
  */
 const withEntries = (plan: Type, entries: readonly PlanEntry.Type[]): Type => ({
   ...plan,

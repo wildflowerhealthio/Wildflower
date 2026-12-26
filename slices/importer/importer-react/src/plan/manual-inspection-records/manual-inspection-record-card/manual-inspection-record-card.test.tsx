@@ -6,7 +6,6 @@ import {
   Difference,
   PlanEntry,
   RecordChoice,
-  RecordWithCandidates,
   Suggestion,
   OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -14,6 +13,7 @@ import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
 import {
   recordReviewWithReferrers,
   PATIENT_MATCHED_TO_NONE,
+  recordWithCandidatesGraded,
 } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
@@ -251,12 +251,12 @@ describe('ManualInspectionRecordCard', () => {
         id,
       })
     const entry = PlanEntry.make(
-      RecordWithCandidates.make(countingMinter(), {
+      recordWithCandidatesGraded(countingMinter(), {
         record: tyra,
         searchResult: ResourceMatch.ExactMatches({ resources: [carrying('s-3'), carrying('s-4')] }),
         serverRecordUnderDerivedId: Option.none(),
       }),
-      Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain())
+      Suggestion.make(Option.none(), Suggestion.MatchNotCertain())
     )
 
     // Act
@@ -289,18 +289,19 @@ describe('ManualInspectionRecordCard', () => {
       subject: { reference: 'Patient/stranger' },
     })
     const entry = PlanEntry.make(
-      RecordWithCandidates.withIdentityMatchesGraded(
-        RecordWithCandidates.make(countingMinter(), {
+      recordWithCandidatesGraded(
+        countingMinter(),
+        {
           record: incomingRecordOf(
             { ...wire, subject: { reference: 'Patient/tyra' } },
             'Observation/o-1'
           ),
           searchResult: ResourceMatch.ExactMatches({ resources: [hers, strangers] }),
           serverRecordUnderDerivedId: Option.none(),
-        }),
+        },
         Option.some(PATIENT_MATCHED_TO_NONE)
       ),
-      Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain())
+      Suggestion.make(Option.none(), Suggestion.MatchNotCertain())
     )
 
     // Act

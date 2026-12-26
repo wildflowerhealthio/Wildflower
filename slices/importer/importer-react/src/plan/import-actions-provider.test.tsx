@@ -7,7 +7,6 @@ import {
   RecordChoice,
   type RecordKey,
   RecordKeyed,
-  RecordWithCandidates,
   IncomingResource,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -29,6 +28,7 @@ import {
   observationPlanOf,
   planOfEntries,
   READ_AT,
+  recordFoundBySearch,
   referencedTyraPlanOf,
   storedOf,
   tyraWire,
@@ -80,14 +80,14 @@ const laterEditedIntoSharedPlan = (): {
   const shared = storedOf({ ...wire, id: 's-0' })
   const entryFrom = (fileName: string): PlanEntry.Type =>
     PlanEntry.make(
-      RecordWithCandidates.make(() => `new-${fileName}`, {
-        record: incomingRecordOf(wire, `Observation/glucose-${fileName}`, fileName),
-        searchResult: exactMatches(shared),
-        serverRecordUnderDerivedId: Option.none(),
-      }),
+      recordFoundBySearch(
+        () => `new-${fileName}`,
+        incomingRecordOf(wire, `Observation/glucose-${fileName}`, fileName),
+        exactMatches(shared)
+      ),
       Suggestion.make(
         Option.some(RecordChoice.mergeTakingNoField(shared)),
-        Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
+        Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
       )
     )
   const earlierEntry = entryFrom('a.har')

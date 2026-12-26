@@ -616,7 +616,7 @@ describe('ImporterScreen', () => {
     ])
   })
 
-  it('asks about a twin’s results under the numbers of her sister’s, her own Patient saved as new', async () => {
+  it('asks about a twin’s results under the numbers of her sister’s, and about her own Patient, only possibly her sister', async () => {
     // Arrange — Tyra and a result of hers stored; Tia, born the same day, is a possible name match of her
     currentRunAuthed = routingServer({ stored: [storedTyraOffB, tyrasResultOffB] })
     render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -635,10 +635,10 @@ describe('ImporterScreen', () => {
 
     // Assert
     expect(await openCardTitles()).toEqual([
+      'Select a Patient record for Tia Banks from tia.har',
       'Select an Observation record for Weight from tia.har',
       'Select an Observation record for Height from tia.har',
     ])
-    expect(selectedLabelOf(await findRowChoice('Tia Banks'))).toBe(SAVE_AS_NEW_LABEL)
     expect(writeButton().disabled).toBe(true)
   })
 

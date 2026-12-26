@@ -7,7 +7,6 @@ import {
 import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
-  EquivalentLiteralReferences,
   FhirResourceSchema,
   type FhirResourceWithId,
   type LogicalReference,
@@ -23,20 +22,21 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Either, FastCheck as fc, HashSet, Option, Schema } from 'effect'
 
 import {
+  RecordWithCandidates,
   ContributionsMemo,
   DifferencesMemo,
-  ExternalReferenceExactMatches,
+  ExternalReferenceTargetsFound,
+  ExternalReferenceTargetMatches,
   FileSetRecord,
   type IncomingRecord,
   RecordKey,
   RecordKeyed,
-  RecordWithCandidates,
 } from '../domain/index.ts'
 import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as PlanEntry from '../domain/plan/plan-entry.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as Suggestion from '../domain/plan/suggestion.ts'
-import type * as RecordsWithCandidates from '../planning/plan-batch/find-on-server/records-with-candidates.ts'
+import { gradeMatches } from '../planning/plan-batch/grade-matches.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 
 /**
@@ -115,6 +115,18 @@ const incomingRecordOfFileSetRecords = (
 ): IncomingRecord.Type =>
   Option.getOrThrow(onlyElement(groupFileSetRecords(fileSetRecords).records))
 
+/**
+ * A record beside what was `found` for it, its matches graded as planning
+ * grades one record's (`gradeMatches`), knowing `patientOfRecord` of its
+ * patient: nothing, unless a test says what.
+ */
+const recordWithCandidatesGraded = (
+  mintId: () => string,
+  found: RecordWithCandidates.Found,
+  patientOfRecord: Option.Option<PatientOfQuery> = Option.none()
+): RecordWithCandidates.Type =>
+  RecordWithCandidates.make(mintId, found, gradeMatches(found, patientOfRecord))
+
 /** A search that found `resources` exactly, by identifier, in that order. */
 const exactMatches = (
   ...resources: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
@@ -138,14 +150,11 @@ const fuzzyMatches = (
   })
 
 /**
- * What is known of a patient the server holds no match of, no two literals
- * equivalent: a server record that names another patient than a record of
- * hers, as written, is told apart from it.
+ * What is known of a patient the server holds no match of: a server record
+ * that names another patient than a record of hers, as written, is told
+ * apart from it.
  */
-const PATIENT_MATCHED_TO_NONE: PatientOfQuery = {
-  matches: [],
-  equivalentLiteralReferences: EquivalentLiteralReferences.make([]),
-}
+const PATIENT_MATCHED_TO_NONE: PatientOfQuery = { matches: [] }
 
 /** Tyra's Patient wire, keyed by `value` under `system`, with `fields` over it. */
 const tyraWire = (value: string, fields: object = {}, system: string = SOURCE): object => ({
@@ -203,17 +212,19 @@ const countingMinter = (): (() => string) => {
   }
 }
 
-/** What Find candidates gives for an import's records, read without a server. */
-type CandidatesBy = (records: readonly IncomingRecord.Type[]) => RecordsWithCandidates.Type
+/** What Find candidates finds for an import's records, in their order, read without a server. */
+type CandidatesBy = (
+  records: readonly IncomingRecord.Type[]
+) => readonly RecordWithCandidates.Found[]
 
 /** What Find external reference targets gives for an import's external references, read without a server. */
 type ExternalReferenceTargetsBy = (
   externalReferences: readonly LogicalReference.Type[]
-) => ExternalReferenceExactMatches.Type
+) => ExternalReferenceTargetsFound.Type
 
 /** Find external reference targets with nothing found for any external reference. */
 const noExternalReferenceTargets: ExternalReferenceTargetsBy = (externalReferences) =>
-  ExternalReferenceExactMatches.fromEntries(
+  ExternalReferenceTargetsFound.fromEntries(
     externalReferences.map((externalReference) => [externalReference, []])
   )
 
@@ -226,23 +237,19 @@ const serverHolding =
   (
     searchResultsByKey: readonly (readonly [RecordKey.Type, ResourceMatch.SearchResult])[]
   ): CandidatesBy =>
-  (records) => {
-    const mintId = countingMinter()
-    return records.map((record) =>
-      RecordWithCandidates.make(mintId, {
-        record,
-        searchResult: Arr.findFirst(searchResultsByKey, ([key]) =>
-          RecordKeyed.sameKey(key, record)
-        ).pipe(
-          Option.match({
-            onNone: () => ResourceMatch.NothingFound(),
-            onSome: ([, searchResult]) => searchResult,
-          })
-        ),
-        serverRecordUnderDerivedId: Option.none(),
-      })
-    )
-  }
+  (records) =>
+    records.map((record) => ({
+      record,
+      searchResult: Arr.findFirst(searchResultsByKey, ([key]) =>
+        RecordKeyed.sameKey(key, record)
+      ).pipe(
+        Option.match({
+          onNone: () => ResourceMatch.NothingFound(),
+          onSome: ([, searchResult]) => searchResult,
+        })
+      ),
+      serverRecordUnderDerivedId: Option.none(),
+    }))
 
 /** Tyra's Patient from `a.har`, as the sample import's first file holds her. */
 const tyraA: FileSetRecord.Type = fileSetRecordOf(detached(sampleTyraWire), 'tyra', 'a.har')
@@ -294,9 +301,9 @@ const entryOf = (
   fileSetRecords: readonly FileSetRecord.Type[],
   suggestion: Suggestion.Type
 ): PlanEntry.Type => {
-  const [recordWithCandidates] = sampleServer()(groupFileSetRecords(fileSetRecords).records)
-  if (recordWithCandidates === undefined) throw new Error('An entry needs a file-set record')
-  return PlanEntry.make(recordWithCandidates, suggestion)
+  const [found] = sampleServer()(groupFileSetRecords(fileSetRecords).records)
+  if (found === undefined) throw new Error('An entry needs a file-set record')
+  return PlanEntry.make(recordWithCandidatesGraded(countingMinter(), found), suggestion)
 }
 
 /**
@@ -317,7 +324,7 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.make('gender'),
           })
         ),
-        Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
+        Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
       )
     ),
     entryOf(
@@ -333,7 +340,7 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.empty(),
           })
         ),
-        Suggestion.NameMatchReferenced()
+        Suggestion.MatchNotCertain()
       )
     ),
   ]
@@ -343,7 +350,7 @@ const samplePlan = (): ImportPlan.Type => {
     differencesMemo: DifferencesMemo.make(entries),
     contributionsMemo: ContributionsMemo.make(),
     recordReferences,
-    externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
+    externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })
@@ -438,7 +445,7 @@ const tyraWithCandidatesArbitrary: fc.Arbitrary<RecordWithCandidates.Type> = fc
     }),
   })
   .map(({ searchResult, serverRecordUnderDerivedId }) =>
-    RecordWithCandidates.make(countingMinter(), {
+    recordWithCandidatesGraded(countingMinter(), {
       record: tyraRecord,
       searchResult,
       serverRecordUnderDerivedId: Option.fromNullable(serverRecordUnderDerivedId),
@@ -499,6 +506,7 @@ export {
   observationWire,
   OTHER_SOURCE,
   PATIENT_MATCHED_TO_NONE,
+  recordWithCandidatesGraded,
   prescription,
   prescriptionWire,
   reviewerStepArbitrary,

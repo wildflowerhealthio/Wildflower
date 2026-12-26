@@ -414,7 +414,7 @@ const ExistingPicker = ({
     document.getElementById(searchDomId)?.focus()
   }, [searchDomId])
 
-  const known = useMemo(() => PlanEntry.existingRecordsOf(entry), [entry])
+  const known = useMemo(() => PlanEntry.existingRecordsToMergeInto(entry), [entry])
   const similar = useMemo((): readonly ListedRecord[] => {
     const words = ExistingRecordQuery.wordsOf(searchQuery)
     return known

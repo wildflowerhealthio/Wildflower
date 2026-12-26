@@ -27,7 +27,11 @@ import {
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import { incomingRecordOfFileSetRecords, planOf } from '@wildflowerhealthio/importer-core/testing'
+import {
+  incomingRecordOfFileSetRecords,
+  planOf,
+  recordWithCandidatesGraded,
+} from '@wildflowerhealthio/importer-core/testing'
 import {
   type FileSetNote,
   type PickedFile,
@@ -167,6 +171,21 @@ const probableMatch = (resource: FhirResourceWithId): ResourceMatch.GradedMatch 
 })
 
 /**
+ * `record` beside what its search found, `searchResult`, with nothing under
+ * its derived id and its matches graded; an id it draws comes from `mintId`.
+ */
+const recordFoundBySearch = (
+  mintId: () => string,
+  record: IncomingRecord.Type,
+  searchResult: ResourceMatch.SearchResult
+): RecordWithCandidates.Type =>
+  recordWithCandidatesGraded(mintId, {
+    record,
+    searchResult,
+    serverRecordUnderDerivedId: Option.none(),
+  })
+
+/**
  * `record` as it needs a decision: fuzzy matched to `fuzzyMatchesFound`, others
  * referencing it, and suggested `suggested` (`None` to leave it undecided).
  */
@@ -176,14 +195,14 @@ const needingDecision = (
   suggested: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type =>
   PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
+    recordWithCandidatesGraded(countingMinter(), {
       record: record,
       searchResult: Arr.isNonEmptyReadonlyArray(fuzzyMatchesFound)
         ? fuzzyMatches(...fuzzyMatchesFound)
         : ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),
     }),
-    Suggestion.make(suggested, Suggestion.NameMatchReferenced())
+    Suggestion.make(suggested, Suggestion.MatchNotCertain())
   )
 
 /** Tyra Banks's Patient wire, born 1990-01-02, with `fields` over it. */
@@ -243,18 +262,14 @@ const suggestedPlanOf = (
         Option.fromNullable(foundByDesignation.get(record.designation))
       )
       fileSetRecordsByRecord.set(record, fileSetRecordsOf([asFound]))
-      return RecordWithCandidates.make(countingMinter(), {
-        record,
-        searchResult,
-        serverRecordUnderDerivedId: Option.none(),
-      })
+      return { record, searchResult, serverRecordUnderDerivedId: Option.none() }
     })
   )
 }
 
 /** `entry`'s record beside what was found for it; an id it draws is the entry's id if saved as new. */
 const recordWithCandidatesOf = (entry: PlanEntry.Type): RecordWithCandidates.Type =>
-  RecordWithCandidates.make(() => entry.idIfSavedAsNew, entry)
+  RecordWithCandidates.make(() => entry.idIfSavedAsNew, entry, entry.matches)
 
 /** Each format's default settings, by tag, as the registry states them. */
 const DEFAULT_SETTINGS: {
@@ -327,14 +342,14 @@ const newObservationOf = (index: number): PlanEntry.Type =>
 const storedObservationOf = (index: number): PlanEntry.Type => {
   const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
   return PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
+    recordWithCandidatesGraded(countingMinter(), {
       record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
       searchResult: ResourceMatch.ExactMatches({ resources: [stored] }),
       serverRecordUnderDerivedId: Option.none(),
     }),
     Suggestion.make(
       Option.some(RecordChoice.mergeTakingNoField(stored)),
-      Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] })
+      Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
     )
   )
 }
@@ -414,6 +429,7 @@ export {
   observationRowsOfReview,
   planOfEntries,
   probableMatch,
+  recordFoundBySearch,
   recordOfFileSetRecords,
   READ_AT,
   readUnderDefaultSettings,

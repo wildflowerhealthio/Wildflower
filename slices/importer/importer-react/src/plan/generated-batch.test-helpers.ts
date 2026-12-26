@@ -11,11 +11,7 @@ import {
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import {
-  RecordWithCandidates,
-  FileSetRecord,
-  type PlannedBatch,
-} from '@wildflowerhealthio/importer-core/domain'
+import { FileSetRecord, type PlannedBatch } from '@wildflowerhealthio/importer-core/domain'
 import { planOf } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option, Schema } from 'effect'
 
@@ -77,9 +73,9 @@ const personWire = (
  *   practitioner, each stating what it lacks (they share a server record),
  *   Dr Cole first in merge order.
  * - Dr Unnamed, an implied record named only by the first prescription.
- * - Three Patients matched by name only, each referenced by a weight
- *   observation, so each needs a decision; the first two are both matched to
- *   one stored Patient.
+ * - Three Patients matched by name only, U0, U1 and U2, so each needs a
+ *   decision, each referenced by a weight observation; the first two are
+ *   both matched to one stored Patient.
  * - `prescriptions` MedicationRequests for Tyra, each new: the first by Dr
  *   Unnamed, then by index modulo four Dr Ames, Dr Bell, Dr Cole and Dr Dunn
  *   (the second by Dr Bell, the third by Dr Cole, the fourth by Dr Dunn).
@@ -89,13 +85,16 @@ const personWire = (
  * The file-set records titled one of `leftOut` are not read, as a read again under
  * other settings might drop them. `otherPractitioners` more Practitioners,
  * Dr Other 0, Dr Other 1, …, each new, come after the four, so the
- * Practitioners' group can be longer than its first page.
+ * Practitioners' group can be longer than its first page. The server holds
+ * nothing of the records titled one of `unmatched`, as a read again might
+ * find once their matches are gone.
  */
 const generatedBatchOf = (
   prescriptions: number,
   nameSuffix = '',
   leftOut: readonly string[] = [],
-  otherPractitioners = 0
+  otherPractitioners = 0,
+  unmatched: readonly string[] = []
 ): PlannedBatch => {
   const sharedPractitioner = storedOf({
     ...personWire('Practitioner', 'cole', 'Cole', `Cole${nameSuffix}`),
@@ -253,21 +252,18 @@ const generatedBatchOf = (
     ({ fileSetRecord }) => !leftOut.includes(fileSetRecord.designation)
   )
   const searchResultByTitle = new Map(
-    fileSetRecords.map(({ fileSetRecord, searchResult }) => [
-      fileSetRecord.designation,
-      searchResult,
-    ])
+    fileSetRecords
+      .filter(({ fileSetRecord }) => !unmatched.includes(fileSetRecord.designation))
+      .map(({ fileSetRecord, searchResult }) => [fileSetRecord.designation, searchResult])
   )
   const plan = planOf(
     fileSetRecords.map(({ fileSetRecord }) => fileSetRecord),
     (records) =>
-      records.map((record, index) =>
-        RecordWithCandidates.make(() => `minted-${index}`, {
-          record,
-          searchResult: searchResultByTitle.get(record.designation) ?? ResourceMatch.NothingFound(),
-          serverRecordUnderDerivedId: Option.none(),
-        })
-      )
+      records.map((record) => ({
+        record,
+        searchResult: searchResultByTitle.get(record.designation) ?? ResourceMatch.NothingFound(),
+        serverRecordUnderDerivedId: Option.none(),
+      }))
   )
   return {
     fileSets: [

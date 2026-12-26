@@ -137,11 +137,11 @@ describe('a LifeLabs report planned again under another health card province', (
 
     // Assert
     expect(reasonsOf(planned)).toEqual([
-      ['Patient', 'NameMatchReferenced'],
-      ['Observation', 'IdentityMatchCertain'],
-      ['Observation', 'IdentityMatchCertain'],
-      ['Observation', 'IdentityMatchCertain'],
-      ['DiagnosticReport', 'IdentityMatchCertain'],
+      ['Patient', 'MatchNotCertain'],
+      ['Observation', 'MatchCertain'],
+      ['Observation', 'MatchCertain'],
+      ['Observation', 'MatchCertain'],
+      ['DiagnosticReport', 'MatchCertain'],
     ])
   })
 })

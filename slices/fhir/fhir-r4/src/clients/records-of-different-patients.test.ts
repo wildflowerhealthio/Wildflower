@@ -1,11 +1,7 @@
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import {
-  EquivalentLiteralReferences,
-  type FhirResourceWithId,
-  StoredResourceSchema,
-} from '../resources/index.ts'
+import { type FhirResourceWithId, StoredResourceSchema } from '../resources/index.ts'
 import { gradeExactMatches, MatchBasis, MatchQuery, type PatientOfQuery } from './index.ts'
 import { areRecordsOfDifferentPatients } from './records-of-different-patients.ts'
 
@@ -104,25 +100,38 @@ describe('areRecordsOfDifferentPatients', () => {
     expect(different).toEqual({ anotherLiteral: true, sameLiteral: false })
   })
 
-  it('should take two literals that name one thing for the same patient', () => {
+  it('should compare two patients named by an identifier by that identifier, whatever literal either also carries, and take an identifier and a literal alone for different patients', () => {
     // Arrange
-    const tyra: PatientOfQuery = {
-      matches: [],
-      equivalentLiteralReferences: EquivalentLiteralReferences.make([
-        ['Patient/tyra', 'tyra'],
-        ['Patient/p-7', 'tyra'],
-      ]),
-    }
+    const tyra = knownAs([])
+    const weightNaming = (subject: object): FhirResourceWithId =>
+      stored({ ...weightOf('Patient/unused'), subject })
+    const byShoppers1 = { type: 'Patient', identifier: SHOPPERS_1 }
 
     // Act
-    const different = areRecordsOfDifferentPatients(
-      tyra,
-      stored(weightOf('Patient/tyra')),
-      stored(weightOf('Patient/p-7'))
-    )
+    const different = {
+      sameIdentifier: areRecordsOfDifferentPatients(
+        tyra,
+        weightNaming({ ...byShoppers1, reference: 'Patient/tyra' }),
+        weightNaming({ ...byShoppers1, reference: 'Patient/p-7' })
+      ),
+      anotherIdentifier: areRecordsOfDifferentPatients(
+        tyra,
+        weightNaming(byShoppers1),
+        weightNaming({ type: 'Patient', identifier: { ...SHOPPERS_1, value: 'another' } })
+      ),
+      identifierAndLiteral: areRecordsOfDifferentPatients(
+        tyra,
+        weightNaming(byShoppers1),
+        weightNaming({ reference: 'Patient/p-7' })
+      ),
+    }
 
     // Assert
-    expect(different).toBe(false)
+    expect(different).toEqual({
+      sameIdentifier: false,
+      anotherIdentifier: true,
+      identifierAndLiteral: true,
+    })
   })
 
   it('should not take two records for different patients when either names no patient', () => {
@@ -346,12 +355,11 @@ const weightOf = (patientLiteral: string): WeightWire => ({
 
 const stored = Schema.decodeUnknownSync(StoredResourceSchema)
 
-/** What is known of a patient matched to `matches`, each stored Patient on its basis, no two literals equivalent. */
+/** What is known of a patient matched to `matches`, each stored Patient on its basis. */
 const knownAs = (
   matches: readonly (readonly [FhirResourceWithId, MatchBasis.Type])[]
 ): PatientOfQuery => ({
   matches: matches.map(([resource, basis]) => ({ resource, basis })),
-  equivalentLiteralReferences: EquivalentLiteralReferences.make([]),
 })
 
 /** A basis by identifier with `parts` over these: carried, the only stored resource that answers, the names agreeing on nothing, nothing telling the two apart. */

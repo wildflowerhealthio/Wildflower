@@ -385,9 +385,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`PlanEntry.reviewedResourceIfChosen(entry, choice)`) by the component
     that holds the entry.
     An entry's possible merges are its existing records
-    (`PlanEntry.existingRecordsOf`): the search's matches, best grade
-    first, then the record under its derived id, then the one the reviewer
-    chose when it is none of those. Every entry that has an existing record
+    (`PlanEntry.existingRecordsToMergeInto`): the record's matches, best grade
+    first, then the one the reviewer chose when it is none of those. Every entry that has an existing record
     has them, since a card's options and a row's options read them. `importer-core`'s `possibleMergesOfRecord`
     finds a record's. This namespace reads off possible
     merges whether one differs on a field, the fields they differ on, the
@@ -1223,11 +1222,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     Banks from a.har" (the file the hook that opens it names, `fileTitle`), then a search field ("Search", its placeholder what
     a search of the type looks at), then the records as radio rows in two
     groups: **Similar records**, the record's existing records
-    (`PlanEntry.existingRecordsOf`: the search's matches, each with its
-    grade as a badge in a tone no screen reader announces as a success or a
-    warning, Certain and Probable info, Possible neutral, then
-    the record under its derived id, graded as they are, and the one the
-    reviewer chose, with no grade), filtered by the search's words over their title, subtitle and
+    (`PlanEntry.existingRecordsToMergeInto`: the record's matches, best grade first,
+    each with its grade as a badge in a tone no screen reader announces as a
+    success or a warning, Certain and Probable info, Possible neutral, then
+    the one the reviewer chose, with no grade), filtered by the search's words over their title, subtitle and
     identifiers; and **Other existing records**, the server records of the
     type the search finds, those already listed left out. A row shows the
     record's title (`existingRecordTitleOf`), a Patient's birthDate and
@@ -1320,8 +1318,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     match · same as existing" (`isSameAsExisting`, which the fold reads
     too), "Identifier match · N field(s) differ", or, with no field
     differing but an identifier the existing record lacks,
-    "Identifier match · adds an identifier"; "New · no match",
-    "New · not referenced". `DecidedAutomaticallyReason` is a suggestion's reason that
+    "Identifier match · adds an identifier"; or "New · no match".
+    `DecidedAutomaticallyReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have; `AskedReason` is its
     complement, so what a card says is exhaustive over what a card can
@@ -1416,7 +1414,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     a record's sheet gives a reference to a record with it. Counts and states
     say what became of a record; only the choices a reviewer clicks ("Save as
     a new record", "Use Tyra Banks", "Don't add") use action words. The page says "identifier match" for an
-    identity match (`RecordWithCandidates.identityMatchesOf`): the tag
+    identity match (a match on `MatchBasis.ByIdentifier`): the tag
     "Identifier match · …" (`identityMatchTag`, `IDENTITY_MATCH_ADDS_TAG`) of
     a record with one, and the count "N identifier matches"
     (`DecisionReason.IdentityMatches`) of a record with several. An

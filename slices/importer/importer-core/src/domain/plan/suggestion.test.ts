@@ -11,27 +11,25 @@ describe('Suggestion.make', () => {
     // Arrange / Act
     const suggestions = [
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-      Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain()),
+      Suggestion.make(Option.none(), Suggestion.MatchNotCertain()),
     ]
 
     // Assert
     expect(suggestions).toEqual([
       { choice: Option.some(RecordChoice.SaveAsNewRecord()), reason: Suggestion.NoMatch() },
-      { choice: Option.none(), reason: Suggestion.IdentityMatchNotCertain() },
+      { choice: Option.none(), reason: Suggestion.MatchNotCertain() },
     ])
   })
 })
 
 describe('Suggestion.isAskedOfReviewer', () => {
-  it('should list a record under Needs a decision when no identity match of it is certain, it names no patient or a fuzzy match is referenced', () => {
+  it('should list a record under Needs a decision when it has matches and none certain, or it names no patient', () => {
     // Arrange
     const reasons: readonly Suggestion.Reason[] = [
-      Suggestion.IdentityMatchNotCertain(),
-      Suggestion.IdentityMatchCertain({ differences: [], identifiersAdded: [] }),
+      Suggestion.MatchNotCertain(),
+      Suggestion.MatchCertain({ differences: [], identifiersAdded: [] }),
       Suggestion.NamesNoPatient(),
       Suggestion.NoMatch(),
-      Suggestion.NameMatchReferenced(),
-      Suggestion.NameMatchNotReferenced(),
     ]
 
     // Act
@@ -42,12 +40,10 @@ describe('Suggestion.isAskedOfReviewer', () => {
 
     // Assert
     expect(needsDecision).toEqual([
-      ['IdentityMatchNotCertain', true],
-      ['IdentityMatchCertain', false],
+      ['MatchNotCertain', true],
+      ['MatchCertain', false],
       ['NamesNoPatient', true],
       ['NoMatch', false],
-      ['NameMatchReferenced', true],
-      ['NameMatchNotReferenced', false],
     ])
   })
 })

@@ -73,10 +73,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     const [tyra] = samplePlan().entries
     if (tyra === undefined) throw new Error('The sample plan has three records')
     const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
-    const undecided = entryOf(
-      [tyraA],
-      Suggestion.make(Option.none(), Suggestion.IdentityMatchNotCertain())
-    )
+    const undecided = entryOf([tyraA], Suggestion.make(Option.none(), Suggestion.MatchNotCertain()))
 
     // Act
     const landedChoices = [notAdded, undecided].map(
@@ -182,7 +179,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
     )
     const undecidedEntry = entryOf([tyraA], {
       choice: Option.none(),
-      reason: Suggestion.IdentityMatchNotCertain(),
+      reason: Suggestion.MatchNotCertain(),
     })
     const undecided = PlanResolution.makeLandedRecord(
       undecidedEntry,

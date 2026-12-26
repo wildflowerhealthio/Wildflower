@@ -4,7 +4,7 @@ import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { Cause, Effect, Exit, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { ExternalReferenceExactMatches } from '../../../domain/index.ts'
+import type { ExternalReferenceTargetsFound } from '../../../domain/index.ts'
 import {
   detached,
   NAMES,
@@ -35,8 +35,8 @@ import { StoredRecordUnreadable } from './stored-record-unreadable.ts'
 const answersSummaryOf = (answers: ExternalReferenceTargetAnswers.Type): unknown =>
   answers.map((resources) => resources.map(literalReferenceOf))
 
-/** External reference exact matches as keys and literal references, for a whole-value assertion. */
-const exactMatchesSummaryOf = (exactMatches: ExternalReferenceExactMatches.Type): unknown =>
+/** External reference targets found as keys and literal references, for a whole-value assertion. */
+const exactMatchesSummaryOf = (exactMatches: ExternalReferenceTargetsFound.Type): unknown =>
   exactMatches.map(([externalReference, resourcesFoundExactlyByIdentifier]) => ({
     externalReference: LogicalReference.key(externalReference),
     resourcesFoundExactlyByIdentifier: resourcesFoundExactlyByIdentifier.map(literalReferenceOf),

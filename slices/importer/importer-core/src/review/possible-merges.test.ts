@@ -432,7 +432,7 @@ describe('possibleMergesOf', () => {
           merges.map(({ differences }) => differences)
         ),
       }).toEqual({
-        reason: 'IdentityMatchNotCertain',
+        reason: 'MatchNotCertain',
         differences: Option.some([[Difference.Overwrites({ field: 'subject' })]]),
       })
     }
@@ -442,7 +442,7 @@ describe('possibleMergesOf', () => {
     // Arrange — the merge chosen, then its status edited
     const plan = planOfWeight(TYRA_BY_IDENTIFIER)
     const [, weight] = plan.entries
-    const [merge] = weight === undefined ? [] : PlanEntry.existingRecordsOf(weight)
+    const [merge] = weight === undefined ? [] : PlanEntry.existingRecordsToMergeInto(weight)
     if (weight === undefined || merge === undefined) throw new Error('A weight, and its match')
     const key = RecordKeyed.keyOf(weight)
     const merged = ImportPlan.choose(plan, [key], RecordChoice.mergeTakingNoField(merge.resource))
@@ -475,7 +475,10 @@ describe('possibleMergesOf', () => {
         ).toEqual(
           plan.entries.map((entry) =>
             Option.map(
-              Option.liftPredicate(PlanEntry.existingRecordsOf(entry), Arr.isNonEmptyReadonlyArray),
+              Option.liftPredicate(
+                PlanEntry.existingRecordsToMergeInto(entry),
+                Arr.isNonEmptyReadonlyArray
+              ),
               (existingRecords) =>
                 existingRecords.map((existingRecord) =>
                   possibleMergeBuiltWhole(plan, entry, existingRecord)
@@ -527,7 +530,7 @@ describe('possibleMergesOf', () => {
               plan.entries.map((entry) =>
                 Option.map(
                   Option.liftPredicate(
-                    PlanEntry.existingRecordsOf(entry),
+                    PlanEntry.existingRecordsToMergeInto(entry),
                     Arr.isNonEmptyReadonlyArray
                   ),
                   (existingRecords) =>
@@ -683,8 +686,8 @@ const planOfTyraFuzzyMatched = (
 describe('possibleMergesOfRecord', () => {
   it('should give a record that does not need a decision its possible merges too', () => {
     // Arrange
-    const plan = planOfTyraFuzzyMatched(storedWithPhone)
     const key = RecordKeyed.keyOf(tyraWithPhone)
+    const plan = planOf([tyraWithPhone], serverHolding([[key, exactMatches(storedWithPhone)]]))
 
     // Act
     const possibleMerges = possibleMergesOfRecord(possibleMergesOf(plan), key)
