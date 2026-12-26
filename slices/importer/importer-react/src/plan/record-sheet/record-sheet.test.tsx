@@ -11,14 +11,14 @@ import {
   RecordChoice,
   type RecordKey,
   RecordKeyed,
-  RecordWithCandidates,
+  RecordWithMatches,
   Suggestion,
   IncomingResource,
   OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 // oxlint-disable import/max-dependencies -- a sheet's tests need the plan's contexts and helpers, a stubbed server and the native dialog stub, each its own module
-import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
+import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -28,7 +28,6 @@ import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import { importActionsOf, PlanContexts } from '../plan-contexts.test-helpers.tsx'
 import * as PlanPageMemo from '../plan-page-memo.ts'
 import {
-  countingMinter,
   exactMatches,
   fuzzyMatches,
   incomingRecordOf,
@@ -229,7 +228,7 @@ const reviewOfMatch = (
   reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        recordWithCandidatesGraded(countingMinter(), {
+        recordWithMatches({
           record,
           searchResult: exactMatches(stored),
           serverRecordUnderDerivedId: Option.none(),
@@ -249,7 +248,7 @@ const fuzzyMatchTyra = storedOf({ ...tyraWire({ birthDate: '1985-05-06' }), id: 
  */
 const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): Review => {
   const suggested = PlanEntry.make(
-    recordWithCandidatesGraded(countingMinter(), {
+    recordWithMatches({
       record: tyra,
       searchResult: fuzzyMatches({
         resource: fuzzyMatchTyra,
@@ -494,7 +493,7 @@ describe('RecordSheet', () => {
         planOfEntries([
           PlanEntry.withChoice(
             PlanEntry.make(
-              recordWithCandidatesGraded(countingMinter(), {
+              recordWithMatches({
                 record: tyra,
                 searchResult: fuzzyMatches(probableMatch(storedTyra)),
                 serverRecordUnderDerivedId: Option.none(),
@@ -877,7 +876,7 @@ describe('RecordSheet referrers', () => {
     )
     const entryOf = (record: typeof pat, choice: RecordChoice.Type): PlanEntry.Type =>
       PlanEntry.make(
-        RecordWithCandidates.nothingFound(record),
+        RecordWithMatches.unmatched(record),
         Suggestion.make(Option.some(choice), Suggestion.NoMatch())
       )
 
@@ -944,7 +943,7 @@ describe('RecordSheet references', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         PlanEntry.make(
-          RecordWithCandidates.nothingFound(
+          RecordWithMatches.unmatched(
             incomingRecordOf(
               {
                 resourceType: 'Observation',

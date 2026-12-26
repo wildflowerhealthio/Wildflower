@@ -1,5 +1,4 @@
 import { act, cleanup } from '@testing-library/react'
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { RecordChoice, RecordReviewed, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import type * as ReactTundraish from '@wildflowerhealthio/react-tundraish'
@@ -174,11 +173,8 @@ describe('the plan page after one step', () => {
       Option.fromNullable(
         before.plan.entries.find(({ record }) => record.designation === 'U0')
       ).pipe(
-        Option.flatMap(({ searchResult }) =>
-          Arr.findFirst(
-            ResourceMatch.fuzzyMatchesOf(searchResult),
-            ({ resource }) => resource.id === 's-u-shared'
-          )
+        Option.flatMap(({ matches }) =>
+          Arr.findFirst(matches, ({ resource }) => resource.id === 's-u-shared')
         )
       )
     ).resource

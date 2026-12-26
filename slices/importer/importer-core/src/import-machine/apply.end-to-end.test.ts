@@ -287,17 +287,16 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
           ? Option.map(unanswered.lastWriteFailure, ({ _tag }) => _tag)
           : Option.none(),
       chosen: Option.flatMap(practitionerEntry, ({ chosen }) => chosen),
-      idUnderDerivedId: Option.flatMap(practitionerEntry, (entry) =>
-        Option.map(entry.serverRecordUnderDerivedId, ({ id }) => id)
+      idsOfMatches: Option.map(practitionerEntry, ({ matches }) =>
+        matches.map(({ resource }) => resource.id)
       ),
       choicesNotKept: landed._tag === 'Reviewing' ? landed.reviewing.choicesNotKept : [],
     }).toEqual({
       unanswered: Option.some('Unanswered'),
       chosen: Option.none(),
-      idUnderDerivedId: Option.map(
-        practitionerEntry,
-        ({ record }) => IncomingRecord.provisionalIdOf(record).id
-      ),
+      idsOfMatches: Option.map(practitionerEntry, ({ record }) => [
+        IncomingRecord.provisionalIdOf(record).id,
+      ]),
       choicesNotKept: [key],
     })
   })

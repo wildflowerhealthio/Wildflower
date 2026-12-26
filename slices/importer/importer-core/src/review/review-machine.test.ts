@@ -12,7 +12,6 @@ import {
   OnePerRecord,
 } from '../domain/index.ts'
 import {
-  countingMinter,
   detached,
   earlierIntoSharedTyra,
   exactMatches,
@@ -218,9 +217,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
       continuesAt({
         review: reviewOf({
           ...before.review,
-          plan: Option.getOrThrow(
-            chooseExisting(countingMinter(), before.review.plan, keyOf(tyraA), picked)
-          ),
+          plan: Option.getOrThrow(chooseExisting(before.review.plan, keyOf(tyraA), picked)),
         }),
         choicesNotKept: [],
         editsNotKept: [],

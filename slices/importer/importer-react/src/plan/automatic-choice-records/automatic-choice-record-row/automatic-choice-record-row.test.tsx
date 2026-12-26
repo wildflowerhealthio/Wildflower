@@ -9,7 +9,7 @@ import {
   Suggestion,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
+import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
 import { createRef } from 'react'
@@ -19,7 +19,6 @@ import type { ImportActions } from '../../../use-import-machine.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
   automaticChoiceRowsOf,
-  countingMinter,
   incomingRecordOf,
   planOfEntries,
   tyraWire,
@@ -46,7 +45,7 @@ const stored = storedOf({ ...tyraWire(), id: 's-1' })
 /** Tyra suggested `suggestion`, found by identifier as `stored` when `isFound`. */
 const entryOf = (suggestion: Suggestion.Type, isFound: boolean): PlanEntry.Type =>
   PlanEntry.make(
-    recordWithCandidatesGraded(countingMinter(), {
+    recordWithMatches({
       record: tyra,
       searchResult: isFound
         ? ResourceMatch.ExactMatches({ resources: [stored] })

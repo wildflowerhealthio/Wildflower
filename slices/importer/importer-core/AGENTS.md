@@ -103,7 +103,7 @@ struct and private helpers beside it, exported flat. Models never import
 operations. Outside its own file nobody builds a model with an object
 literal or re-derives a decision it owns, so every decision is written in one
 file. A model two or more machines know is in `domain/`. A model one
-machine owns (`RecordsWithCandidates`, `PlanResolution`, `PlanTotals`,
+machine owns (`PlanResolution`, `PlanTotals`,
 `ImportWrite`, `WriteFailure`) stays in that machine's folder. Tests sit
 beside the file whose behaviour they pin; the builders several folders'
 tests share are in `testing/` (see below).
@@ -134,16 +134,16 @@ person to pick files or start over.
 A step's operations are in the folder of the machine that runs them. The
 values it hands on are in `domain/` when another machine knows them:
 
-| Step           | Its operations                                                                                                    | The values it hands on                                                                            |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Batch          | `planning/read-files/claim-picks.ts`                                                                              | none of its own                                                                                   |
-| Decode         | `planning/read-files/read-picked-files.ts`                                                                        | none of its own                                                                                   |
-| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                                                         | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                  |
-| Group          | `planning/plan-batch/group-file-set-records.ts`, `settle-medication-dispense-subjects.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                             |
-| Find on server | `planning/plan-batch/find-on-server/`, `grade-matches.ts`                                                         | `RecordWithCandidates`, `ExternalReferenceTargetMatches`, `ExistingRecord` (`domain/candidates/`) |
-| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`                                                        | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                          |
-| Resolve        | `review/resolve/`                                                                                                 | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                 |
-| Write          | the Writing machine's handler (`writing/writing-machine.ts`)                                                      | `WriteFailure` (`writing/`)                                                                       |
+| Step           | Its operations                                                                                                    | The values it hands on                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Batch          | `planning/read-files/claim-picks.ts`                                                                              | none of its own                                                                                                        |
+| Decode         | `planning/read-files/read-picked-files.ts`                                                                        | none of its own                                                                                                        |
+| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                                                         | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                                                       |
+| Group          | `planning/plan-batch/group-file-set-records.ts`, `settle-medication-dispense-subjects.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                                                  |
+| Find on server | `planning/plan-batch/find-on-server/`, `grade-matches.ts`                                                         | `RecordWithCandidates`, `RecordWithMatches`, `ExternalReferenceTargetMatches`, `ExistingRecord` (`domain/candidates/`) |
+| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`                                                        | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                                               |
+| Resolve        | `review/resolve/`                                                                                                 | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                                                      |
+| Write          | the Writing machine's handler (`writing/writing-machine.ts`)                                                      | `WriteFailure` (`writing/`)                                                                                            |
 
 `planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
 into the read of a batch (`BatchAsRead`, `domain/plan/`), and
@@ -365,7 +365,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   per file-set record of the record, in plan order, and the id of the file set its
   resource was taken from. A `FileSetRecord` answers with its one
   appearance, an `IncomingRecord` with every file-set record's and the file set Group
-  took its resource from, and a `RecordWithCandidates`, a `PlanEntry`, a
+  took its resource from, and a `RecordWithMatches`, a `PlanEntry`, a
   `PlanResolution.LandedRecord` and `ResolvedRecord`, a `RecordReview` and
   a row by asking what they hold. **`heldBy(holder)`** are the
   ids of the file sets that hold it, each once; **`memberOf(holder)`** is
@@ -535,28 +535,28 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
 
 #### `candidates/` — what the server holds of a record
 
-- **`RecordWithCandidates`** (`record-with-candidates.ts`) — **`Type`**, a
+A **candidate** is a server record Find on server found that may be of the
+same entity as an incoming record, or be the target of an external
+reference. A **match** is a candidate once the import has graded it. Find
+gives candidates, grading turns them into matches
+(`gradeMatchesOfImport`), and nothing after grading reads a candidate.
+
+- **`RecordWithCandidates`** (`record-with-candidates.ts`) — **`Type`**
+  `{ record, searchResult, serverRecordUnderDerivedId }`, what Find
+  candidates found for one record: the incoming record, what `fhir-r4`'s
+  `ResourceMatch.search` found for it (a `ResourceMatch.SearchResult`:
+  **exact matches** by identifier, **fuzzy matches** by name, best grade
+  first, or nothing; never both kinds), and the server record under its
+  derived id, read for every record whose provisional id is derived.
+  **`nothingFound(record)`** is the nothing-found case: nothing by search,
+  nothing under the derived id.
+- **`RecordWithMatches`** (`record-with-matches.ts`) — **`Type`**, a
   class that answers `RecordKeyed`, `IncomingResource` and `FileSetMember`
-  by asking its record, with the fields **`Parts`** `{ record,
-  searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }`: the incoming
-  record, what `fhir-r4`'s `ResourceMatch.search` found for it (a
-  `ResourceMatch.SearchResult`: **exact matches** by identifier, **fuzzy
-  matches** by name, best grade first, or nothing; never both kinds), the
-  server record under its derived id, read for every record whose
-  provisional id is derived, and the id its record is written under if it
-  is saved as new. **`Found`** is what Find candidates found for one
-  record: `{ record, searchResult, serverRecordUnderDerivedId }`.
-  **`make(mintId, found, matches)`** holds `found` beside `matches`, the
-  server records matched to it as planning graded them
-  (`gradeMatchesOfImport`), and
-  gives that id: the record's provisional id, unless a server record sits
-  under it (`serverRecordUnderDerivedId`). A record is never saved as new
-  under an id a server record holds; it draws a fresh id from `mintId`
-  instead, called once. `chooseExisting` holds a picked server record to
-  the same rule. **`nothingFound(record)`** is
-  the nothing-found case: nothing by search, nothing under the provisional id,
-  so the provisional id and no id drawn.
-  **`matches`**, a part of it, is every server record matched to the
+  by asking its record, with the fields **`Parts`** `{ record, matches }`.
+  **`make(record, matches)`** holds the record beside the server records
+  matched to it as planning graded them (`gradeMatchesOfImport`), and
+  **`unmatched(record)`** beside none.
+  **`matches`** is every server record matched to the
   record, each once (`sameStoredResource`), best grade first: those that
   answer to an identifier of it, by carrying one or by sitting under its
   derived id, and those its search found by name only, each with what it is
@@ -572,7 +572,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   a record is merged with nobody asked on this answer, so it does not take
   the matcher's word that there is one.
   Nothing here reads a match by how it was found: a rule reads its grade.
-- **`ExternalReferenceTargetsFound`** (`external-reference-targets-found.ts`) —
+- **`ExternalReferenceTargetCandidates`** (`external-reference-target-candidates.ts`) —
   **`Type`**, the server resources found, by identifier, for the
   target of each external reference of an import, not yet graded, in the
   references' order; an **`Entry`** is `[externalReference,
@@ -594,7 +594,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   into: **`Type`** `{ resource, knownBy }`, its server resource and how the
   plan knows of it, a **`KnownBy`**: for a reason the matcher gives, or
   because someone chose it. **`Matched`** `{ basis }` is the first (for an
-  the basis the entry holds for it, `RecordWithCandidates.Parts`'
+  the basis the entry holds for it, `RecordWithMatches.Parts`'
   `matches`, which for an identity match says whether it carries an
   identifier or only sits under the id Place derived for the record). **`ChosenByReviewer`** is the second (nothing
   the plan read from the server offered it). **`basisOf(knownBy)`** is
@@ -651,7 +651,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   match, a stranger's record under a shared number among them, names
   another thing until the reviewer says otherwise.
   Records under one provisional literal share a set, and a literal two sets
-  would claim is in neither. **`make(recordsWithCandidates)`** reads of each
+  would claim is in neither. **`make(recordsWithMatches)`** reads of each
   only its record and its matches
   (**`ClaimingRecord`**), so a plan's entries serve as well. It is made
   once per plan, by `DifferencesMemo.make`. How two
@@ -664,7 +664,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   literal references of an import's records, beside the differences found under
   them. `differencesFound` is a kitchen-sink `WeakTupleMap` from
   `ComparedResources`, `[incoming, existing]`, to differences, each
-  resource by identity. **`make(recordsWithCandidates)`**
+  resource by identity. **`make(recordsWithMatches)`**
   is the one place a memo is made. It makes both parts together, since
   differences found under other equivalent literal references would be wrong.
   **`differencesOf(memo, incoming, existing)`** reads the differences the
@@ -741,21 +741,30 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `importer-react` takes a `RecordKeyed.Type & RecordReviewed.Type`.
 
 - **`PlanEntry`** (`plan-entry.ts`) — the plan's entry for one incoming
-  record. **`Type`** extends `RecordWithCandidates.Type` with
-  `{ suggestion, chosen, edit }`. It holds the `IncomingRecord` whole, its
-  search result, the server record under its derived id and its
-  `idIfSavedAsNew`, as Find candidates gave them, the id given again by
-  **`withIdIfSavedAsNew(entry, idIfSavedAsNew)`** when a server record
-  picked sits under it (`chooseExisting`). **`make(recordWithCandidates,
-  suggestion)`** takes the fields of one (`RecordWithCandidates.Parts`), with
-  nothing chosen or edited. It is record keyed (`RecordKeyed`), holds an incoming resource
+  record. **`Type`** extends `RecordWithMatches.Type` with
+  `{ suggestion, chosen, edit }`. It holds the
+  `IncomingRecord` whole and its matches. **`make(recordWithMatches,
+  suggestion)`** takes the fields of one (`RecordWithMatches.Parts`), with
+  nothing chosen or edited. The id its record is saved as new under is
+  read off the entry, never stored or drawn:
+  **`idIfSavedAsNew(entry)`** is the record's provisional id, unless a
+  match of the record sits under it (the same type and id): a record is
+  never saved as new under the id of one of its matches, since the write
+  would replace that server record. Past the provisional id, each id tried
+  is derived from the one before it (`localResourceId`), and the first no
+  match sits under is taken. An entry's record and matches never change,
+  so the id is a function of the entry alone, the same on every read.
+  The server record under a record's derived id is always among its
+  matches, which `grade-matches.test.ts` holds as a property, and a record
+  saved as new beside one carries the same identifiers, so the next
+  import's search finds it. It is record keyed (`RecordKeyed`), holds an incoming resource
   (`IncomingResource`) and holds its record as reviewed (`RecordReviewed`),
   which gives its effective choice and its resource as reviewed; how the
   plan counts the entry is
   `PlanResolution.Label`. **`idIfAdded(entry)`** is the id the record is
   added under, by the effective choice
   (`RecordReviewed.effectiveChoiceOf`): the existing
-  record's for a merge, the entry's `idIfSavedAsNew` for save as new, none
+  record's for a merge, its `idIfSavedAsNew(entry)` for save as new, none
   for don't add and for no choice. It reads the entry alone, so resolving
   has every id before any record lands, and a resolved record written or
   linked is written under or links to the same one. It also has
@@ -777,7 +786,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`existingRecordsToMergeInto(entry)`** is every `ExistingRecord` the entry's
   record could merge into, each stored resource once (`sameStoredResource`, the
   first one listed). First come the record's matches
-  (`RecordWithCandidates.Parts`' `matches`), best grade first, `possible`
+  (`RecordWithMatches.Parts`' `matches`), best grade first, `possible`
   ones included though no suggestion pre-selects them.
   Last comes the existing record the reviewer's own choice (`chosen`)
   merges into, when no match is it: `ChosenByReviewer`.
@@ -861,7 +870,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   were suggested with. They
   depend on the records alone, so `landReferences` and the page read them
   off the plan. `differencesMemo` is the `DifferencesMemo` they were
-  suggested with. It depends on what Find candidates gave alone, so every difference
+  suggested with. It depends on the records and their matches alone, so every difference
   in the plan is measured by its equivalent literal references.
   `contributionsMemo` is the `ContributionsMemo` the suggestions applied
   what had accumulated into existing through. Every copy of a plan shares
@@ -870,7 +879,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   server resources matched to its target, each graded, one entry per `recordReferences`'
   external reference (`ExternalReferenceTargetMatches`). **`make(plan)`** takes the whole
   `Type`. Its caller keeps one rule: `differencesMemo` is the memo made from
-  the records with candidates the entries were suggested from (`DifferencesMemo.make`).
+  the records with matches the entries were suggested from (`DifferencesMemo.make`).
   Outside tests, `suggestPlan` is where a plan is made.
   **`withEntries(plan, entries)`** puts its entries in place, maybe
   with other choices, and keeps the rest (`keepChoices`). **`get`** reads
@@ -1001,7 +1010,7 @@ Merge vocabulary:
   decided during the walk. `decideEntry` is handed
   `accumulatedIntoExisting` and a value holding its `record`, and gives
   the record's plan entry, its choice decided. `suggestPlan` passes
-  records with candidates and `keepChoices` plan entries.
+  records with matches and `keepChoices` plan entries.
   **`accumulatedIntoExistingOfEach(contributionsMemo, entries)`** is for a plan already
   decided. It gives each entry as an
   **`EntryWithAccumulatedMergeSequences`** `{ entry,
@@ -1020,8 +1029,7 @@ machine's handlers run with, and words its notice by `PlanningFailure`. `readPic
 `ReadRegistry` and `planImport` are exported for
 `import-with-suggestions/` and headless callers. `groupFileSetRecords`,
 `suggestPlan`, `claimPicks`, `PlacingFormat` and the other parts of Find on
-server (`CandidateAnswers`, `ExternalReferenceTargetAnswers`,
-`RecordsWithCandidates`) stay inside the folder: a test of another package
+server (`CandidateAnswers`, `ExternalReferenceTargetAnswers`) stay inside the folder: a test of another package
 builds a plan with `importer-core/testing`.
 
 #### `PlanningMachine` (`planning-machine.ts`)
@@ -1226,14 +1234,13 @@ server resources it names. Suggest gives each record its plan entry.
   independent and run at once (`Effect.all`, unbounded). Each finder's
   answers are assigned to the records or references that asked them
   (`assignCandidateAnswers` and `assignExternalReferenceTargetAnswers`).
-  Then it grades every match (`gradeMatchesOfImport`, with
-  `ProvisionalId.randomResourceId` as the minter), which gives the records
-  with candidates, each with its id if saved as new, and the external
-  reference matches, and suggests the plan from the two (`suggestPlan`).
+  Then it grades every candidate (`gradeMatchesOfImport`), which gives the
+  records with matches and the external reference target matches, and
+  suggests the plan from the two (`suggestPlan`).
   Neither finder handles the records or the references, so the plan is of
   the records it was asked about. Its tests pin that either finder giving
   more or fewer answers than queries dies, naming that finder. They pin that
-  an entry a server record sits under the provisional id of has another id
+  an entry a match sits under the provisional id of has another id
   if saved as new, and every other entry its provisional id. They pin that
   a re-import is the same as existing.
   Replaying what a first import through the plan wrote (`resolvePlan`,
@@ -1347,12 +1354,8 @@ Find candidates, for the records:
     to the value that failed), since it may be a match.
   - **`nothingFound`** is Find candidates with no server: nothing found for
     any query, and nothing is sent.
-- **`RecordsWithCandidates`** (`records-with-candidates.ts`) — **`Type`**:
-  one `RecordWithCandidates` per incoming record, in plan order, so no
-  record's search result is looked up by key. **`nothingFound(records)`**.
-
-Find external reference targets, for the references that point outside the
-import (`RecordReferences.Type`'s `external`):
+    Find external reference targets, for the references that point outside the
+    import (`RecordReferences.Type`'s `external`):
 
 - **`buildExternalReferenceTargetQueries(externalReferences)`**
   (`build-external-reference-target-queries.ts`) — gives their
@@ -1381,8 +1384,8 @@ Both:
   **`assignExternalReferenceTargetAnswers(externalReferenceTargetQueries,
   answers)`** (`assign-answers.ts`) — assign each answer to the record or
   external reference whose query it answers, by position. The first gives
-  what was found for each record (`RecordWithCandidates.Found`), in plan
-  order. The second gives the `ExternalReferenceTargetsFound`. A finder that gives
+  what was found for each record (`RecordWithCandidates.Type`), in plan
+  order. The second gives the `ExternalReferenceTargetCandidates`. A finder that gives
   more or fewer answers than queries is a defect, not a failure: it dies
   (`Effect.dieMessage`) naming the finder and the two counts, and never
   pairs a shorter list.
@@ -1390,12 +1393,12 @@ Both:
 Suggest:
 
 - **`suggestRecord(facts)`** (`suggest-record.ts`) reads as the rule list.
-  Its **`SuggestionFacts`** are the record with candidates, what has
+  Its **`SuggestionFacts`** are the record with matches, what has
   accumulated into existing when its turn comes
   (`accumulatedIntoExisting`), the differences memo, and the contributions
   memo it is applied through (`contributionsMemo`). It reads the grades of
   the record's matches and nothing else of them. The one match graded
-  `certain` (`RecordWithCandidates.certainMatchOf`) is merged into, taking
+  `certain` (`RecordWithMatches.certainMatchOf`) is merged into, taking
   the fields whose difference fills a gap
   (`RecordChoice.mergeFillingGaps`), for a `MatchCertain` holding the
   merge's differences and the identifiers it adds
@@ -1415,17 +1418,16 @@ Suggest:
   `DocumentReference` holding the import's own copy of a picked file, which
   is no one's health record though its type can be. Any other record with
   no match is saved as new (`NoMatch`).
-- **`gradeMatchesOfImport(mintId, { recordsFound, recordKeyIndex, externalReferenceTargetsFound })`** (`grade-matches.ts`)
-  grades every match of an import, once, and gives an
-  **`ImportAsGraded`** `{ recordsWithCandidates, externalReferenceTargetMatches }`:
-  the records with candidates (`RecordsWithCandidates.Type`), in plan
-  order, each with its id if saved as new (`RecordWithCandidates.make`),
-  one id drawn from `mintId` for each record a server record sits under
-  the provisional id of, in plan order; and the external reference target matches
+- **`gradeMatchesOfImport({ recordsWithCandidates, recordKeyIndex, externalReferenceTargetCandidates })`** (`grade-matches.ts`)
+  grades every candidate of an import, once, a function of what Find gave
+  alone, and gives an
+  **`ImportAsGraded`** `{ recordsWithMatches, externalReferenceTargetMatches }`:
+  the records with matches (`RecordWithMatches.Type`s), in plan
+  order; and the external reference target matches
   (`ExternalReferenceTargetMatches.Type`), the resources found for each external reference's
   target graded with no resource and no patient to tell one apart by. It reads what Find
-  candidates found for each record (`recordsFound`), the record key index
-  and the external reference targets found. It runs between Find on server
+  candidates found for each record (`recordsWithCandidates`), the record key index
+  and the external reference target candidates. It runs between Find on server
   and Suggest, in `planImport`. The records are graded in the order one
   depends on another. A record that names no patient, and a source file
   (`isSourceFile`), is graded by what it and the server records say alone.
@@ -1434,19 +1436,18 @@ Suggest:
   another patient apart by (`gradeExactMatches`, `PatientOfQuery`): the
   server Patients matched to her, the matches of the record of the import
   the reference names or, when the import holds none, the external
-  reference targets found for the identifier she is named by.
+  reference target matches of the identifier she is named by.
   Which record of the import a reference names is known here and nowhere in
   the matcher; the rule itself is `fhir-r4`'s. It reads what Find gave the
   record's patient, never a suggestion, so no order of the records changes
-  it. **`gradeMatches(found, patientOfRecord)`** is one record's matches,
+  it. **`gradeMatches(recordWithCandidates, patientOfRecord)`** is one record's matches,
   as `fhir-r4`'s matcher grades everything found for a query
   (`gradeMatchesFound`): each server record once, best grade first.
-- **`suggestPlan(recordsWithCandidates, externalReferenceTargetMatches,
+- **`suggestPlan(recordsWithMatches, externalReferenceTargetMatches,
   recordReferences)`** (`suggest-plan.ts`) is a function of data alone.
-  `recordsWithCandidates` is what `gradeMatchesOfImport` gives
-  (`RecordsWithCandidates.Type`): the records with candidates, in plan
-  order, their matches graded, and `externalReferenceTargetMatches` the external
-  references' beside them. It makes the differences memo of the records with candidates
+  `recordsWithMatches` is what `gradeMatchesOfImport` gives: the records
+  with matches, in plan order, and `externalReferenceTargetMatches` the external
+  references' beside them. It makes the differences memo of the records with matches
   (`DifferencesMemo.make`) and suggests every record in merge order with it.
   It returns the plan (`ImportPlan.make`): its entries in plan order, the
   record references, that same memo, the contributions memo it made, and the external reference target matches.
@@ -1467,7 +1468,7 @@ and Resolve. It imports `domain/` and `merging/`.
 
 Exports `ReviewMachine`, `Review`, `PlanResolution`,
 `PlanTotals`, `ImportWrite`, `ReferenceTarget`, `PossibleMerge`, `possibleMergesOfRecord`,
-`possibleMergeIntoPicked`, `resourceEditStartsFrom`, `RecordReview` and
+`possibleMergeIntoPicked`, `otherRecordCollidingWith`, `resourceEditStartsFrom`, `RecordReview` and
 `recordReviewOf`. A page reads its review off the Review machine's state.
 The page builds the reviewer's events with `ReviewMachine`, and asks it
 which edits one removes (`ReviewMachine.editsRemovedBy`) and how many
@@ -1510,7 +1511,9 @@ Its events:
   edit takes the fields it was offered with, which were read off the
   record's own resource (`PlanEntry.reviewedResourceIfChosen`).
 - `ExistingRecordPicked { key, existing }`: the plan `chooseExisting`
-  gives. Nothing changes when the plan holds no record under the key.
+  gives. Nothing changes when the plan holds no record under the key, and
+  when the pick is refused: another record's id collides with `existing`'s
+  (`otherRecordCollidingWith`).
 - `RecordEditSet { key, edit }`: the plan with the record under the key
   edited to `edit`, a resource that replaces the record's as decoded, or
   with its edit removed by `None` (`ImportPlan.setEdit`). Nothing changes
@@ -1546,7 +1549,7 @@ delivering a choice change, as how long applying it takes.
 
 Beside it:
 
-- **`chooseExisting(mintId, plan, key, existing)`** (`choose-existing.ts`) — the
+- **`chooseExisting(plan, key, existing)`** (`choose-existing.ts`) — the
   rule for a server record the reviewer picks. It is `plan` with the record
   under `key` merged into `existing`. The merge takes the fields that fill
   a gap in it (`RecordChoice.mergeFillingGaps` over the differences of
@@ -1556,19 +1559,28 @@ Beside it:
   (`ImportPlan.choose`), unless the record already merges into `existing`;
   then it keeps the edit. Through `ImportPlan.choose`, a pick that changes
   what the record contributes also removes the edit of each later record
-  into the same existing record. A record whose id if saved as new `existing`
-  sits under, a server record that appeared after Find candidates, has
-  that id moved off it: a record is never
-  saved as new under an id a server record holds; it draws a fresh id
-  from `mintId` instead, so saving it as new writes beside the merge; the
-  Review machine passes `ProvisionalId.randomResourceId`. It is `None` when `plan` holds no entry for a record under
-  `key`. The Review machine's apply calls it for `ExistingRecordPicked`. Its tests pin a field that fills a gap taken, a
+  into the same existing record.
+  **`otherRecordCollidingWith(plan, key, picked)`** is the entry of
+  another record of the plan than the one under `key` whose id collides
+  with `picked`'s: it would be saved as new under `picked`'s id
+  (`PlanEntry.idIfSavedAsNew`, the same type), so merging into `picked`
+  would write two resources under one literal reference, the collision
+  `ImportWrite.of` throws on. `None` for nearly every server record. A record's derived id is written
+  only by saving a record with its key as new, so such a server record is
+  that record's own, written since Find candidates ran: by another import,
+  or by this import's write that got no answer. A pick of it for any other
+  record is refused. Merging into it would leave the record it is of to be
+  saved as new over it, or beside it as a second record of one entity. The
+  page reads the same function to say why before the reviewer can make the
+  pick. A pick of it for the record it is of is a merge like any other. `chooseExisting` is `None` when `plan` holds no entry for a record under
+  `key`, and when the pick is refused. The Review machine's apply calls it for `ExistingRecordPicked`. Its tests pin a field that fills a gap taken, a
   field that overwrites not taken, the gaps of an edited record read off
   its resource with the edit removed, the edit kept on a pick of the
   existing record the record merges into, and `None` for a key the plan does not
   hold. `choose-existing.planned.test.ts` pins, through `planImport` and
-  `ExistingRecordPicked`, a pick under another record's derived id: that
-  record saved as new under a minted id, and both written.
+  `ExistingRecordPicked`, a pick under another record's derived id: refused
+  for another record, the plan unchanged, and taken for the record the
+  server record is of.
 - **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
   choices on `from` kept on `onto`, a plan of the same batch read again
   under other settings. It gives **`KeptChoices`** `{ plan,
@@ -1579,7 +1591,7 @@ Beside it:
   `from`'s order. A setting that changes a record's key makes it another
   record, as a health card province changing a Patient's identifier does.
   Don't add is kept as it is, and so is Save as new, but for a record read
-  again with a match it lacked, whatever its grade (`RecordWithCandidates.Parts`' `matches`):
+  again with a match it lacked, whatever its grade (`RecordWithMatches.Parts`' `matches`):
   a write that got no answer may have landed it, so saving it as new could
   write a second copy. The other exception is a record only the reviewer's
   edit names a patient of (`onlyEditNamesPatient`): saving it as new without
@@ -1967,7 +1979,7 @@ read through the import's record key index (`RecordKeyIndex`,
   (`deduplicateThrowingOnReferenceCollision`): two different objects
   (`!==`) under one literal reference, not two record keys under one, which
   is the merge it deduplicates. No record is saved as new under a server
-  record's id (`RecordWithCandidates.make`, `chooseExisting`),
+  record's id (`PlanEntry.idIfSavedAsNew`),
   so that is a defect; **`isNothingToWrite`**, a ready write of
   nothing; **`match`**.
 - **`PlanTotals`** (`plan-totals.ts`) — **`Counts`** `{ byLabel, needsDecision }`: the
@@ -2300,9 +2312,10 @@ indexes, and names no machine. Exports `importWithSuggestions`,
 production never imports it. Its index is the `importer-core/testing`
 sub-path, the builders a test of another package (importer-react's) needs:
 the one incoming record of some file-set records
-(`incomingRecordOfFileSetRecords`), a record beside what was found for it
-with its matches graded (`recordWithCandidatesGraded`), a plan of file-set records as
-`planImport` suggests it (`planOf`), and a record review counted as
+(`incomingRecordOfFileSetRecords`), a record with candidates as its record
+with matches, graded (`recordWithMatches`), a plan of file-set records as
+`planImport` suggests it (`planOf`), a plan holding entries a test made
+(`planHolding`), and a record review counted as
 referenced by a given number of records (`recordReviewWithReferrers`).
 The package's own tests import the helper files directly.
 

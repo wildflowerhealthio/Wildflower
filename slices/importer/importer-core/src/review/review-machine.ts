@@ -13,7 +13,6 @@
  * @packageDocumentation
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, HashSet, Option, pipe } from 'effect'
 
@@ -189,8 +188,7 @@ const planChangedBy = ({
   Event.$match(event, {
     ChoiceMade: ({ keys, choice }) => Option.some(ImportPlan.choose(plan, keys, choice)),
     ChoicesReset: ({ keys }) => Option.some(ImportPlan.reset(plan, keys)),
-    ExistingRecordPicked: ({ key, existing }) =>
-      chooseExisting(ProvisionalId.randomResourceId, plan, key, existing),
+    ExistingRecordPicked: ({ key, existing }) => chooseExisting(plan, key, existing),
     RecordEditSet: ({ key, edit }) =>
       ImportPlan.has(plan, key) ? Option.some(ImportPlan.setEdit(plan, key, edit)) : Option.none(),
     WriteAsked: () => Option.none(),

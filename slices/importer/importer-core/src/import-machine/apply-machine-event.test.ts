@@ -9,7 +9,6 @@ import { chooseExisting } from '../review/choose-existing.ts'
 import { ReviewMachine } from '../review/index.ts'
 import { reviewOf } from '../review/review.ts'
 import {
-  countingMinter,
   exactMatches,
   prescription,
   sampleServer,
@@ -461,7 +460,7 @@ describe('ImportMachine: the Review machine: the reviewer’s choices', () => {
 
     // Assert
     expect(plannedBatchOf(merged).plan).toEqual(
-      Option.getOrThrow(chooseExisting(countingMinter(), plan, keyOf(tyraA), picked))
+      Option.getOrThrow(chooseExisting(plan, keyOf(tyraA), picked))
     )
   })
 

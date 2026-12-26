@@ -1,7 +1,7 @@
 /**
  * The equivalent literal references of an import: the literal references
  * that name one record of it (`EquivalentLiteralReferences` of `fhir-r4`),
- * made from what its records with candidates claim.
+ * made from what its records with matches claim.
  *
  * @packageDocumentation
  */
@@ -11,17 +11,17 @@ import {
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 
-import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
+import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
 
 /** The equivalent literal references of an import ({@link make}). */
 type Type = EquivalentLiteralReferences.Type
 
 /** What a record's claims are read from: the record and its matches. */
-type ClaimingRecord = Pick<RecordWithCandidates.Parts, 'record' | 'matches'>
+type ClaimingRecord = Pick<RecordWithMatches.Parts, 'record' | 'matches'>
 
 /**
- * Every claim `recordWithCandidates` makes, each under its record's
+ * Every claim `recordWithMatches` makes, each under its record's
  * provisional literal (`IncomingRecord.provisionalLiteralOf`): each of its
  * provisional literals, and the literal of each of its matches presumed to
  * be of the same entity (`MatchGrade.isPresumedMatch`), names its record.
@@ -40,7 +40,7 @@ const claimsOf = ({
 }
 
 /**
- * The equivalent literal references of `recordsWithCandidates`, each record
+ * The equivalent literal references of `recordsWithMatches`, each record
  * named by its file-set records and by the server records presumed to be
  * of the same entity.
  *
@@ -58,8 +58,8 @@ const claimsOf = ({
  * literal share a set. A literal two sets would claim is in neither, so no
  * two sets overlap.
  */
-const make = (recordsWithCandidates: readonly ClaimingRecord[]): Type =>
-  EquivalentLiteralReferences.make(recordsWithCandidates.flatMap(claimsOf))
+const make = (recordsWithMatches: readonly ClaimingRecord[]): Type =>
+  EquivalentLiteralReferences.make(recordsWithMatches.flatMap(claimsOf))
 
 export { make }
 export type { ClaimingRecord, Type }

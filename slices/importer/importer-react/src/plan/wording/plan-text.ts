@@ -914,6 +914,15 @@ const SEARCHING_EXISTING_MESSAGE = 'Searching the existing records…'
 /** Said when the picker's records could not be read. */
 const EXISTING_SEARCH_FAILED_MESSAGE = 'The existing records could not be searched.'
 
+/**
+ * Said in the picker of a selected server record that is another record's
+ * of the import, which cannot be used: "This is the server's record of
+ * Tyra Banks, which this import also brings. To merge into it, choose the
+ * files again."
+ */
+const selectedIsAnotherRecords = (title: string): string =>
+  `This is the server's record of ${title}, which this import also brings. To merge into it, choose the files again.`
+
 /** Said at the end of the picker's list when its next page could not be read. */
 const EXISTING_NEXT_PAGE_FAILED_MESSAGE = 'More records could not be read from the server.'
 
@@ -1288,6 +1297,7 @@ export {
   EXISTING_NEXT_PAGE_FAILED_MESSAGE,
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
+  selectedIsAnotherRecords,
   existingKicker,
   existingRecordConsequence,
   existingRecordLabel,

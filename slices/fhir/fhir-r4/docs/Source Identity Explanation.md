@@ -480,7 +480,8 @@ in three parts: the queries are built, one search per record and one read per
 record whose id is derived; the server answers them, one `fhir-r4/clients`
 `ResourceMatch` search over every query and one batch of reads under the
 derived ids, sent at once; and each answer is assigned to the record that
-asked it, so every record comes out a **record with candidates**. The
+asked it, so every record comes out a **record with candidates**, which
+planning grades into a **record with matches**. The
 references that name a record outside the import are found apart, by
 identifier alone
 (`FindExternalReferenceTargets.findExternalReferenceTargetsOnServer`). A server record found by identifier, an

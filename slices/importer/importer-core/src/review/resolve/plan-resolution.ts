@@ -17,7 +17,7 @@ import { Data, HashMap, Match, Option, pipe } from 'effect'
 import {
   IncomingResource,
   type OnePerRecord,
-  type PlanEntry,
+  PlanEntry,
   RecordChoice,
   RecordDesignation,
   FileSetMember,
@@ -254,7 +254,7 @@ const landedChoiceOf = (entry: PlanEntry.Type, resolvedResource: FhirResource): 
             contribution: Contribution.fromMerge(entry, merge, resolvedResource),
           }),
         SaveAsNewRecord: () =>
-          SavedAsNew({ newRecord: { ...resolvedResource, id: entry.idIfSavedAsNew } }),
+          SavedAsNew({ newRecord: { ...resolvedResource, id: PlanEntry.idIfSavedAsNew(entry) } }),
         DontAdd: () => NotAdded(),
       })
     ),

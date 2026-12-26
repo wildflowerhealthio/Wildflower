@@ -1248,10 +1248,16 @@ The importer has no HTTP wire union to derive, so there is no separate
     selected, nor is it once a later search lists it again. Once one is, what merging into it would change in the plan
     under review (`possibleMergeIntoPicked`, once per selection): the
     card tray's list of differences (`DifferenceList`), or "No fields
-    differ", and each identifier the merge adds. Last, a footnote saying
+    differ", and each identifier the merge adds. A selected record that
+    another record of the import collides with (`importer-core`'s
+    `otherRecordCollidingWith`: the server holds it under the id that
+    record would be saved as new under, written since the plan was read)
+    shows a warning in their place, "This is the server's record of Pat
+    Park, which this import also brings. To merge into it, choose the files
+    again.", and cannot be used. Last, a footnote saying
     what a grade is read off, while a record listed has one, over Cancel
     and Use this record, which reads "Choose a record" and is disabled until
-    a record listed is selected. Using it calls the hook's
+    a record listed is selected, and while the one selected cannot be used. Using it calls the hook's
     `pickExistingRecord` and closes the dialog; Cancel, Escape and the × close it
     leaving the choice as it was. The search field takes focus once the
     dialog opens, and the `Dialog` puts focus back on what opened it (the

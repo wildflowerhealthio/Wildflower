@@ -144,7 +144,7 @@ const keptChoiceOf = (
 
 /**
  * Whether `entryReadAgain`'s record has a match `earlierEntry`'s lacked
- * (`RecordWithCandidates.Parts`' `matches`), whatever its grade: a server
+ * (`RecordWithMatches.Parts`' `matches`), whatever its grade: a server
  * record the earlier read did not match it to, as a write that got no
  * answer but landed leaves.
  */

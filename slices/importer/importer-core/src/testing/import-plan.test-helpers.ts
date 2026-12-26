@@ -23,9 +23,10 @@ import { Array as Arr, Either, FastCheck as fc, HashSet, Option, Schema } from '
 
 import {
   RecordWithCandidates,
+  RecordWithMatches,
   ContributionsMemo,
   DifferencesMemo,
-  ExternalReferenceTargetsFound,
+  ExternalReferenceTargetCandidates,
   ExternalReferenceTargetMatches,
   FileSetRecord,
   type IncomingRecord,
@@ -116,16 +117,18 @@ const incomingRecordOfFileSetRecords = (
   Option.getOrThrow(onlyElement(groupFileSetRecords(fileSetRecords).records))
 
 /**
- * A record beside what was `found` for it, its matches graded as planning
+ * The record of `recordWithCandidates` beside its matches, graded as planning
  * grades one record's (`gradeMatches`), knowing `patientOfRecord` of its
  * patient: nothing, unless a test says what.
  */
-const recordWithCandidatesGraded = (
-  mintId: () => string,
-  found: RecordWithCandidates.Found,
+const recordWithMatches = (
+  recordWithCandidates: RecordWithCandidates.Type,
   patientOfRecord: Option.Option<PatientOfQuery> = Option.none()
-): RecordWithCandidates.Type =>
-  RecordWithCandidates.make(mintId, found, gradeMatches(found, patientOfRecord))
+): RecordWithMatches.Type =>
+  RecordWithMatches.make(
+    recordWithCandidates.record,
+    gradeMatches(recordWithCandidates, patientOfRecord)
+  )
 
 /** A search that found `resources` exactly, by identifier, in that order. */
 const exactMatches = (
@@ -203,28 +206,22 @@ const observationWire = {
   code: { text: 'A1c' },
 }
 
-/** A minter that counts: `minted-1`, `minted-2`, …. */
-const countingMinter = (): (() => string) => {
-  let minted = 0
-  return () => {
-    minted += 1
-    return `minted-${minted}`
-  }
-}
-
 /** What Find candidates finds for an import's records, in their order, read without a server. */
 type CandidatesBy = (
   records: readonly IncomingRecord.Type[]
-) => readonly RecordWithCandidates.Found[]
+) => readonly RecordWithCandidates.Type[]
 
 /** What Find external reference targets gives for an import's external references, read without a server. */
 type ExternalReferenceTargetsBy = (
   externalReferences: readonly LogicalReference.Type[]
-) => ExternalReferenceTargetsFound.Type
+) => ExternalReferenceTargetCandidates.Type
+
+/** Find candidates with nothing found for any record. */
+const nothingFoundFor: CandidatesBy = (records) => records.map(RecordWithCandidates.nothingFound)
 
 /** Find external reference targets with nothing found for any external reference. */
 const noExternalReferenceTargets: ExternalReferenceTargetsBy = (externalReferences) =>
-  ExternalReferenceTargetsFound.fromEntries(
+  ExternalReferenceTargetCandidates.fromEntries(
     externalReferences.map((externalReference) => [externalReference, []])
   )
 
@@ -303,7 +300,30 @@ const entryOf = (
 ): PlanEntry.Type => {
   const [found] = sampleServer()(groupFileSetRecords(fileSetRecords).records)
   if (found === undefined) throw new Error('An entry needs a file-set record')
-  return PlanEntry.make(recordWithCandidatesGraded(countingMinter(), found), suggestion)
+  return PlanEntry.make(recordWithMatches(found), suggestion)
+}
+
+/**
+ * The plan holding `entries`, one per record of `fileSetRecords` in plan
+ * order, each as a test made it: the references between the records as
+ * `planImport` finds them (`groupFileSetRecords`), the differences memo of
+ * the entries' records and matches, and nothing matched to any external
+ * reference.
+ */
+const planHolding = (
+  fileSetRecords: readonly FileSetRecord.Type[],
+  entries: readonly PlanEntry.Type[]
+): ImportPlan.Type => {
+  const { recordReferences } = groupFileSetRecords(fileSetRecords)
+  return ImportPlan.make({
+    entries,
+    recordReferences,
+    differencesMemo: DifferencesMemo.make(entries),
+    contributionsMemo: ContributionsMemo.make(),
+    externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
+      recordReferences.external.map((externalReference) => [externalReference, []])
+    ),
+  })
 }
 
 /**
@@ -444,13 +464,11 @@ const tyraWithCandidatesArbitrary: fc.Arbitrary<RecordWithCandidates.Type> = fc
       nil: undefined,
     }),
   })
-  .map(({ searchResult, serverRecordUnderDerivedId }) =>
-    recordWithCandidatesGraded(countingMinter(), {
-      record: tyraRecord,
-      searchResult,
-      serverRecordUnderDerivedId: Option.fromNullable(serverRecordUnderDerivedId),
-    })
-  )
+  .map(({ searchResult, serverRecordUnderDerivedId }) => ({
+    record: tyraRecord,
+    searchResult,
+    serverRecordUnderDerivedId: Option.fromNullable(serverRecordUnderDerivedId),
+  }))
 
 /** A reviewer's step: a choice for the entry at `index`, or a reset of it by `null`. */
 interface ReviewerStep {
@@ -487,7 +505,6 @@ const afterSteps = (plan: ImportPlan.Type, steps: readonly ReviewerStep[]): Impo
 
 export {
   afterSteps,
-  countingMinter,
   derivedId,
   detached,
   drBrown,
@@ -503,10 +520,12 @@ export {
   laterIntoSharedTyra,
   NAMES,
   noExternalReferenceTargets,
+  nothingFoundFor,
   observationWire,
   OTHER_SOURCE,
   PATIENT_MATCHED_TO_NONE,
-  recordWithCandidatesGraded,
+  planHolding,
+  recordWithMatches,
   prescription,
   prescriptionWire,
   reviewerStepArbitrary,

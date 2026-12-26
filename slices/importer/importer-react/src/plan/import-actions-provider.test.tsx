@@ -81,7 +81,6 @@ const laterEditedIntoSharedPlan = (): {
   const entryFrom = (fileName: string): PlanEntry.Type =>
     PlanEntry.make(
       recordFoundBySearch(
-        () => `new-${fileName}`,
         incomingRecordOf(wire, `Observation/glucose-${fileName}`, fileName),
         exactMatches(shared)
       ),

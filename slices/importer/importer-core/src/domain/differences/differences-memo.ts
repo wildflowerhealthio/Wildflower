@@ -41,11 +41,9 @@ interface Type {
   readonly differencesFoundFromAnotherPatient: DifferencesFound
 }
 
-/** The memo of `recordsWithCandidates`: their equivalent literal references (`EquivalentLiteralReferences.make`), no differences found yet. */
-const make = (
-  recordsWithCandidates: readonly EquivalentLiteralReferences.ClaimingRecord[]
-): Type => ({
-  equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithCandidates),
+/** The memo of `recordsWithMatches`: their equivalent literal references (`EquivalentLiteralReferences.make`), no differences found yet. */
+const make = (recordsWithMatches: readonly EquivalentLiteralReferences.ClaimingRecord[]): Type => ({
+  equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithMatches),
   differencesFound: WeakTupleMap.make(),
   differencesFoundFromAnotherPatient: WeakTupleMap.make(),
 })

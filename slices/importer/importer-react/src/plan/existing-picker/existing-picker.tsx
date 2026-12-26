@@ -15,6 +15,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PossibleMerge,
+  otherRecordCollidingWith,
   possibleMergeIntoPicked,
 } from '@wildflowerhealthio/importer-core/review'
 import { cn, useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
@@ -52,6 +53,7 @@ import {
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
   SEARCH_PLACEHOLDERS,
+  selectedIsAnotherRecords,
   SIMILAR_RECORDS_HEADING,
   TRY_AGAIN_LABEL,
   updatedOnText,
@@ -447,6 +449,13 @@ const ExistingPicker = ({
       ),
     [plan, entry, selectedResource]
   )
+  const collidingRecord = useMemo(
+    () =>
+      Option.flatMap(Option.fromNullable(selectedResource), (picked) =>
+        otherRecordCollidingWith(plan, RecordKeyed.keyOf(entry), picked)
+      ),
+    [plan, entry, selectedResource]
+  )
   const listsNone = similar.length === 0 && others.length === 0
   const isReadToEnd =
     serverSearch._tag === 'Found' &&
@@ -528,7 +537,15 @@ const ExistingPicker = ({
         ) : null}
       </div>
       <div className={styles['existing-picker__footer']}>
-        {selectedPossibleMerge.pipe(
+        {collidingRecord.pipe(
+          Option.map((colliding) => (
+            <Notice key="is-another-records" tone="warning">
+              {selectedIsAnotherRecords(rowTitleOf(now, colliding))}
+            </Notice>
+          )),
+          Option.getOrNull
+        )}
+        {Option.filter(selectedPossibleMerge, () => Option.isNone(collidingRecord)).pipe(
           Option.map((possibleMerge) => (
             <SelectedDifferences
               key="differences"
@@ -557,7 +574,7 @@ const ExistingPicker = ({
           <button
             type="button"
             className="button-3 filled"
-            disabled={Option.isNone(selectedListed)}
+            disabled={Option.isNone(selectedListed) || Option.isSome(collidingRecord)}
             onClick={handleUse}
             {...widestLabel({ labels: [USE_THIS_RECORD_LABEL, CHOOSE_A_RECORD_LABEL] })}
           >

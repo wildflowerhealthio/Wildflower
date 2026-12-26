@@ -7,12 +7,11 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
+import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  countingMinter,
   incomingRecordOf,
   planOfEntries,
   reviewedPlanOf,
@@ -47,7 +46,7 @@ const reviewOfTyra = (choice: RecordChoice.Type): Review =>
   reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        recordWithCandidatesGraded(countingMinter(), {
+        recordWithMatches({
           record: tyra,
           searchResult: ResourceMatch.ExactMatches({ resources: [storedTyra] }),
           serverRecordUnderDerivedId: Option.none(),

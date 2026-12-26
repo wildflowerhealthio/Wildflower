@@ -18,6 +18,7 @@ import {
   RecordReferences,
   IncomingResource,
   OnePerRecord,
+  PlanEntry,
 } from '../../domain/index.ts'
 import { importFileSetRecordsWithSuggestions } from '../../import-with-suggestions/index.ts'
 import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
@@ -240,8 +241,8 @@ describe('planImport', () => {
     expect(
       result.entries
         .filter(
-          ({ record, idIfSavedAsNew }) =>
-            idIfSavedAsNew !== IncomingRecord.provisionalIdOf(record).id
+          (entry) =>
+            PlanEntry.idIfSavedAsNew(entry) !== IncomingRecord.provisionalIdOf(entry.record).id
         )
         .map(({ record }) => IncomingRecord.provisionalIdOf(record).id)
     ).toEqual([storedTyra.id])

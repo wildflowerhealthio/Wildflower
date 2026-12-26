@@ -4,7 +4,7 @@ import {
   PlanEntry,
   RecordChoice,
   RecordKeyed,
-  RecordWithCandidates,
+  RecordWithMatches,
   Suggestion,
   OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -23,7 +23,7 @@ const entryOf = (
   suggested: Option.Option<RecordChoice.Type> = Option.some(RecordChoice.SaveAsNewRecord())
 ): PlanEntry.Type =>
   PlanEntry.make(
-    RecordWithCandidates.nothingFound(incomingRecordOf(fields, title)),
+    RecordWithMatches.unmatched(incomingRecordOf(fields, title)),
     Suggestion.make(suggested, Suggestion.NoMatch())
   )
 

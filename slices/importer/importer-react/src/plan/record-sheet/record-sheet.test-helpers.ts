@@ -19,18 +19,12 @@ import {
  *
  * @packageDocumentation
  */
-import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
+import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import * as PlanPageMemo from '../plan-page-memo.ts'
-import {
-  countingMinter,
-  incomingRecordOf,
-  planOfEntries,
-  READ_AT,
-  reviewedPlanOf,
-} from '../plan.test-helpers.ts'
+import { incomingRecordOf, planOfEntries, READ_AT, reviewedPlanOf } from '../plan.test-helpers.ts'
 import { type Referrer, referrersOf } from './use-referrers.ts'
 
 /** The identifier system the test records are keyed by. */
@@ -78,7 +72,7 @@ const referrerOf = (
 /** A weight observation titled `title`, its subject `subject`, saved as new. */
 const weightOf = (title: string, subject: object): PlanEntry.Type =>
   PlanEntry.make(
-    recordWithCandidatesGraded(countingMinter(), {
+    recordWithMatches({
       record: incomingRecordOf(
         { resourceType: 'Observation', status: 'final', code: { text: title }, subject },
         title
@@ -105,7 +99,7 @@ const reviewOfReferenced = (
   return reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        recordWithCandidatesGraded(countingMinter(), {
+        recordWithMatches({
           record: incomingRecordOf(
             { ...fields, resourceType, identifier: [{ system: SYSTEM, value: 'referenced' }] },
             title
@@ -129,7 +123,6 @@ const reviewOfReferenced = (
  * `bea-chart`, and its focus by `bea`.
  */
 const reviewOfSharedIdentifier = (): Review => {
-  const minter = countingMinter()
   const byBea = { type: 'Patient', identifier: { system: SYSTEM, value: 'bea' } }
   const byBeaChart = { type: 'Patient', identifier: { system: SYSTEM, value: 'bea-chart' } }
   return reviewedPlanOf(
@@ -170,7 +163,7 @@ const reviewOfSharedIdentifier = (): Review => {
         ),
       ].map((record) =>
         PlanEntry.make(
-          recordWithCandidatesGraded(minter, {
+          recordWithMatches({
             record,
             searchResult: ResourceMatch.NothingFound(),
             serverRecordUnderDerivedId: Option.none(),

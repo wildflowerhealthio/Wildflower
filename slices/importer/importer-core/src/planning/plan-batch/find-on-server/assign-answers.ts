@@ -7,7 +7,10 @@
  */
 import { Array as Arr, Effect } from 'effect'
 
-import { ExternalReferenceTargetsFound, type RecordWithCandidates } from '../../../domain/index.ts'
+import {
+  ExternalReferenceTargetCandidates,
+  type RecordWithCandidates,
+} from '../../../domain/index.ts'
 import type * as CandidateAnswers from './candidate-answers.ts'
 import type * as CandidateQueries from './candidate-queries.ts'
 import type * as ExternalReferenceTargetAnswers from './external-reference-target-answers.ts'
@@ -33,7 +36,7 @@ const assignInOrder = <Query, Answer, Assigned>(
 /**
  * What was found for each record of `candidateQueries` from `answers`: each
  * record beside its search result and the server record under its derived
- * id (`RecordWithCandidates.Found`), in plan order.
+ * id (`RecordWithCandidates.Type`), in plan order.
  *
  * @param candidateQueries - What was asked about the records (`buildCandidateQueries`)
  * @param answers - What the `FindCandidates.Type` found, one answer per query, in the
@@ -44,12 +47,12 @@ const assignInOrder = <Query, Answer, Assigned>(
 const assignCandidateAnswers = (
   candidateQueries: CandidateQueries.Type,
   answers: CandidateAnswers.Type
-): Effect.Effect<readonly RecordWithCandidates.Found[]> =>
+): Effect.Effect<readonly RecordWithCandidates.Type[]> =>
   assignInOrder(
     'Find candidates',
     candidateQueries,
     answers,
-    ({ record }, { searchResult, serverRecordUnderDerivedId }): RecordWithCandidates.Found => ({
+    ({ record }, { searchResult, serverRecordUnderDerivedId }): RecordWithCandidates.Type => ({
       record,
       searchResult,
       serverRecordUnderDerivedId,
@@ -72,13 +75,13 @@ const assignCandidateAnswers = (
 const assignExternalReferenceTargetAnswers = (
   externalReferenceTargetQueries: ExternalReferenceTargetQueries.Type,
   answers: ExternalReferenceTargetAnswers.Type
-): Effect.Effect<ExternalReferenceTargetsFound.Type> =>
+): Effect.Effect<ExternalReferenceTargetCandidates.Type> =>
   assignInOrder(
     'Find external reference targets',
     externalReferenceTargetQueries,
     answers,
     ({ externalReference }, resourcesFoundByIdentifier) =>
       [externalReference, resourcesFoundByIdentifier] as const
-  ).pipe(Effect.map(ExternalReferenceTargetsFound.fromEntries))
+  ).pipe(Effect.map(ExternalReferenceTargetCandidates.fromEntries))
 
 export { assignCandidateAnswers, assignExternalReferenceTargetAnswers }

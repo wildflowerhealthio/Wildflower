@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   type FhirResource,
   sameStoredResource,
@@ -13,8 +14,9 @@ import {
 import { Array as Arr, Data, Equal, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
-import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
+import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import * as FileSetMember from '../records/file-set-member.ts'
+import * as IncomingRecord from '../records/incoming-record.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
 import * as RecordDesignation from '../records/record-designation.ts'
 import type * as RecordKey from '../records/record-key.ts'
@@ -24,15 +26,13 @@ import * as RecordReviewed from './record-reviewed.ts'
 import type * as Suggestion from './suggestion.ts'
 
 /**
- * The plan's entry for one incoming record: the record with candidates, its
+ * The plan's entry for one incoming record: the record with matches, its
  * suggestion, and what the reviewer made of it.
  *
  * @remarks
  * `record` is the incoming record whole, as Group settled it from its file-set records, given candidates, suggested
  * and written by its resource (`IncomingResource.resourceOf`).
- * `idIfSavedAsNew` is the id the record is written under if it is saved as
- * new. Find candidates decides it (`RecordWithCandidates.make`), and a pick
- * of the server record under it decides it again (`chooseExisting`). `chosen` is the reviewer's
+ * `chosen` is the reviewer's
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
  * record's resource, which replaces that resource as it stands.
  *
@@ -45,7 +45,7 @@ import type * as Suggestion from './suggestion.ts'
  */
 class PlanEntry
   extends Data.Class<
-    RecordWithCandidates.Parts & {
+    RecordWithMatches.Parts & {
       readonly suggestion: Suggestion.Type
       readonly chosen: Option.Option<RecordChoice.Type>
       readonly edit: Option.Option<FhirResource>
@@ -87,22 +87,10 @@ class PlanEntry
 /** A plan entry ({@link PlanEntry}). */
 type Type = PlanEntry
 
-/** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
-const make = (
-  {
-    record,
-    searchResult,
-    serverRecordUnderDerivedId,
-    idIfSavedAsNew,
-    matches,
-  }: RecordWithCandidates.Parts,
-  suggestion: Suggestion.Type
-): Type =>
+/** The entry of `recordWithMatches` as suggested `suggestion`: nothing chosen and nothing edited. */
+const make = ({ record, matches }: RecordWithMatches.Parts, suggestion: Suggestion.Type): Type =>
   new PlanEntry({
     record,
-    searchResult,
-    serverRecordUnderDerivedId,
-    idIfSavedAsNew,
     matches,
     suggestion,
     chosen: Option.none(),
@@ -110,27 +98,49 @@ const make = (
   })
 
 /**
- * `entry` with `changes`: the only three things of an entry that change once
- * it is made, what the reviewer made of it and its id if saved as new.
+ * `entry` with `changes`: the only two things of an entry that change once
+ * it is made, what the reviewer made of it.
  */
-const withChanges = (
-  entry: Type,
-  changes: Partial<Pick<Type, 'chosen' | 'edit' | 'idIfSavedAsNew'>>
-): Type =>
+const withChanges = (entry: Type, changes: Partial<Pick<Type, 'chosen' | 'edit'>>): Type =>
   new PlanEntry({
     record: entry.record,
-    searchResult: entry.searchResult,
-    serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
-    idIfSavedAsNew: changes.idIfSavedAsNew ?? entry.idIfSavedAsNew,
     matches: entry.matches,
     suggestion: entry.suggestion,
     chosen: changes.chosen ?? entry.chosen,
     edit: changes.edit ?? entry.edit,
   })
 
-/** `entry` with `idIfSavedAsNew` in place of its own. */
-const withIdIfSavedAsNew = (entry: Type, idIfSavedAsNew: string): Type =>
-  withChanges(entry, { idIfSavedAsNew })
+/** The system the ids a record is saved as new under beside a server record are derived in ({@link nextIdBeside}). */
+const SAVED_AS_NEW_BESIDE_SYSTEM =
+  'https://wildflowerhealth.io/fhir/sid/importer/saved-as-new-beside'
+
+/** The id to try after `id` for a record of `resourceType` saved as new beside the server record under `id`: derived from `id`, so the same each time. */
+const nextIdBeside = (resourceType: string, id: string): string =>
+  localResourceId(SAVED_AS_NEW_BESIDE_SYSTEM, resourceType, id)
+
+/**
+ * The id `entry`'s record is written under if it is saved as new: its
+ * provisional id (`IncomingRecord.provisionalIdOf`), unless a match of its
+ * type sits under that id; then the first id after it
+ * ({@link nextIdBeside}) that no match sits under. So saving a record as
+ * new never replaces a server record it is matched to.
+ *
+ * @remarks
+ * A function of the entry alone, whose record and matches never change, so
+ * every read gives the same id. The server record under a record's derived
+ * id is always among its matches (`gradeMatches`).
+ */
+const idIfSavedAsNew = (entry: Type): string => {
+  const resourceType = IncomingResource.resourceTypeOf(entry)
+  const idsOfMatches = new Set(
+    entry.matches
+      .filter(({ resource }) => resource.resourceType === resourceType)
+      .map(({ resource }) => resource.id)
+  )
+  let id = IncomingRecord.provisionalIdOf(entry.record).id
+  while (idsOfMatches.has(id)) id = nextIdBeside(resourceType, id)
+  return id
+}
 
 /**
  * Whether an edit made under `before`'s effective choice
@@ -196,7 +206,7 @@ const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirR
 /**
  * The id `entry`'s effective choice (`RecordReviewed.effectiveChoiceOf`)
  * adds its record under: the existing record's for merge into existing,
- * its `idIfSavedAsNew` for save as new. `None` for don't add, and for no
+ * its id if saved as new ({@link idIfSavedAsNew}) for save as new. `None` for don't add, and for no
  * choice.
  *
  * @remarks
@@ -210,7 +220,7 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
     RecordReviewed.effectiveChoiceOf(entry),
     RecordChoice.match({
       MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-      SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
+      SaveAsNewRecord: () => Option.some(idIfSavedAsNew(entry)),
       DontAdd: () => Option.none(),
     })
   )
@@ -221,7 +231,7 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
  * the plan knows of it:
  *
  * - what matches it (`Matched`), each on its basis: the record's matches
- *   (`RecordWithCandidates.Parts`' `matches`), best grade first, `possible`
+ *   (`RecordWithMatches.Parts`' `matches`), best grade first, `possible`
  *   ones included;
  * - then the existing record the reviewer's own choice merges into
  *   (`ChosenByReviewer`), when none of those is it.
@@ -250,12 +260,12 @@ const existingRecordsToMergeInto = (entry: Type): readonly ExistingRecord.Type[]
 export {
   existingRecordsToMergeInto,
   idIfAdded,
+  idIfSavedAsNew,
   keepsEdit,
   make,
   reviewedResourceIfChosen,
   withChoice,
   withChoiceCleared,
   withEdit,
-  withIdIfSavedAsNew,
 }
 export type { Type }

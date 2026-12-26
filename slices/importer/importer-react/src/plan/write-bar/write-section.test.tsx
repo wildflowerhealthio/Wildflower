@@ -1,6 +1,6 @@
 import { act, cleanup, type RenderResult, screen, within } from '@testing-library/react'
 import {
-  RecordWithCandidates,
+  RecordWithMatches,
   PlanEntry,
   RecordChoice,
   Suggestion,
@@ -55,7 +55,7 @@ import { WriteSection } from './write-section.tsx'
 
 /** A new Observation, suggested to be saved as new. */
 const newObservation = PlanEntry.make(
-  RecordWithCandidates.nothingFound(
+  RecordWithMatches.unmatched(
     incomingRecordOf(
       { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
       'Weight'
@@ -339,7 +339,7 @@ describe('WriteSection', () => {
 
   it('says no record is new or updated when every record read is not added, not that each is the same as an existing one', () => {
     const notAdded = PlanEntry.make(
-      RecordWithCandidates.nothingFound(incomingRecordOf(tyraWire(), 'Tyra')),
+      RecordWithMatches.unmatched(incomingRecordOf(tyraWire(), 'Tyra')),
       Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NoMatch())
     )
 

@@ -8,7 +8,7 @@ import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, FastCheck as fc, HashSet, Option, type Record } from 'effect'
 
 import {
-  ExternalReferenceTargetsFound,
+  ExternalReferenceTargetCandidates,
   ImportPlan,
   type IncomingRecord,
   IncomingResource,
@@ -336,7 +336,7 @@ const candidatesByGenerated =
 const externalReferenceTargetsByGenerated =
   (server: GeneratedServer): ExternalReferenceTargetsBy =>
   (externalReferences) =>
-    ExternalReferenceTargetsFound.fromEntries(
+    ExternalReferenceTargetCandidates.fromEntries(
       externalReferences.map((externalReference) => [
         externalReference,
         server.elsewhereFound && LogicalReference.key(externalReference) === elsewhereKey

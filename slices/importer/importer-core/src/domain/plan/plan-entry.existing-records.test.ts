@@ -8,13 +8,12 @@ import {
   exactMatches,
   fuzzyMatches,
   storedTyraUnder,
-  countingMinter,
   tyraWithCandidatesArbitrary,
   tyraRecord,
-  recordWithCandidatesGraded,
+  recordWithMatches,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as ExistingRecord from '../candidates/existing-record.ts'
-import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
+import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
@@ -26,23 +25,23 @@ import * as Suggestion from './suggestion.ts'
  */
 
 /** Tyra's record with `searchResult` and `serverRecordUnderDerivedId`. */
-const tyraWithCandidates = (
+const tyraWithMatches = (
   searchResult: ResourceMatch.SearchResult,
   serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
-): RecordWithCandidates.Type =>
-  recordWithCandidatesGraded(countingMinter(), {
+): RecordWithMatches.Type =>
+  recordWithMatches({
     record: tyraRecord,
     searchResult,
     serverRecordUnderDerivedId,
   })
 
-/** The entry of `withCandidates`, saved as new by its suggestion, and the reviewer's `chosen` choice if any. */
+/** The entry of `withMatches`, saved as new by its suggestion, and the reviewer's `chosen` choice if any. */
 const tyraEntry = (
-  withCandidates: RecordWithCandidates.Type,
+  withMatches: RecordWithMatches.Type,
   chosen: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type => {
   const entry = PlanEntry.make(
-    withCandidates,
+    withMatches,
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
   return Option.match(chosen, {
@@ -98,11 +97,11 @@ describe('PlanEntry.existingRecordsToMergeInto', () => {
     'should list the matches best grade first, then the reviewer’s choice nothing else lists: $found',
     ({ searchResult, expectedMatches }) => {
       // Arrange
-      const withCandidates = tyraWithCandidates(searchResult, Option.some(storedTyraUnder('p-3')))
+      const withMatches = tyraWithMatches(searchResult, Option.some(storedTyraUnder('p-3')))
 
       // Act
       const existingRecords = PlanEntry.existingRecordsToMergeInto(
-        tyraEntry(withCandidates, mergeInto(storedTyraUnder('p-4')))
+        tyraEntry(withMatches, mergeInto(storedTyraUnder('p-4')))
       )
 
       // Assert
@@ -115,10 +114,10 @@ describe('PlanEntry.existingRecordsToMergeInto', () => {
 
   it('should grade a lone exact match certain', () => {
     // Arrange
-    const withCandidates = tyraWithCandidates(exactMatches(storedTyraUnder('p-1')), Option.none())
+    const withMatches = tyraWithMatches(exactMatches(storedTyraUnder('p-1')), Option.none())
 
     // Act
-    const existingRecords = PlanEntry.existingRecordsToMergeInto(tyraEntry(withCandidates))
+    const existingRecords = PlanEntry.existingRecordsToMergeInto(tyraEntry(withMatches))
 
     // Assert
     expect(existingRecords.map(summaryOf)).toEqual([
@@ -128,14 +127,14 @@ describe('PlanEntry.existingRecordsToMergeInto', () => {
 
   it('should list a resource the search found by name that is also the record under the derived id once, as the record under the derived id, and one that is also the reviewer’s choice once, as found', () => {
     // Arrange
-    const withCandidates = tyraWithCandidates(
+    const withMatches = tyraWithMatches(
       fuzzyMatches([storedTyraUnder('p-1'), 'probable'], [storedTyraUnder('p-2'), 'possible']),
       Option.some(storedTyraUnder('p-1'))
     )
 
     // Act
     const existingRecords = PlanEntry.existingRecordsToMergeInto(
-      tyraEntry(withCandidates, mergeInto(storedTyraUnder('p-2')))
+      tyraEntry(withMatches, mergeInto(storedTyraUnder('p-2')))
     )
 
     // Assert
@@ -169,7 +168,7 @@ describe('PlanEntry.existingRecordsToMergeInto', () => {
           // Act
           const existingRecords = PlanEntry.existingRecordsToMergeInto(
             tyraEntry(
-              withCandidates,
+              recordWithMatches(withCandidates),
               Option.flatMap(Option.fromNullable(chosenExisting), mergeInto)
             )
           )

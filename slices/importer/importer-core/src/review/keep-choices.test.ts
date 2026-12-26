@@ -17,7 +17,6 @@ import {
   exactMatches,
   fuzzyMatches,
   fileSetRecordOf,
-  countingMinter,
   detached,
   drBrown,
   serverHolding,
@@ -30,7 +29,7 @@ import {
   stored,
   storedBrown,
   tyraWire,
-  recordWithCandidatesGraded,
+  storedTyraUnder,
 } from '../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import { keepChoices } from './keep-choices.ts'
@@ -558,25 +557,32 @@ describe('keepChoices, the plan read again', () => {
       [firstKey],
       RecordChoice.SaveAsNewRecord()
     )
-    const onto = planOf([first], (records) => {
-      const mintId = countingMinter()
-      return SERVER(records).map(({ record, searchResult }) =>
-        recordWithCandidatesGraded(mintId, {
-          record,
-          searchResult,
-          serverRecordUnderDerivedId: Option.some(sharedTyra),
-        })
-      )
-    })
+    const onto = planOf([first], (records) =>
+      SERVER(records).map(({ record, searchResult }) => ({
+        record,
+        searchResult,
+        serverRecordUnderDerivedId: Option.some(
+          storedTyraUnder(IncomingRecord.provisionalIdOf(record).id)
+        ),
+      }))
+    )
 
     // Act
     const { plan: withChoicesKept } = keepChoices({ from, onto })
 
     // Assert
     expect({
-      idsIfSavedAsNew: withChoicesKept.entries.map(({ idIfSavedAsNew }) => idIfSavedAsNew),
+      idsIfSavedAsNew: withChoicesKept.entries.map(PlanEntry.idIfSavedAsNew),
+      areProvisionalIds: withChoicesKept.entries.map(
+        (entry) =>
+          PlanEntry.idIfSavedAsNew(entry) === IncomingRecord.provisionalIdOf(entry.record).id
+      ),
       differencesMemo: withChoicesKept.differencesMemo === onto.differencesMemo,
-    }).toEqual({ idsIfSavedAsNew: ['minted-1'], differencesMemo: true })
+    }).toEqual({
+      idsIfSavedAsNew: onto.entries.map(PlanEntry.idIfSavedAsNew),
+      areProvisionalIds: [false],
+      differencesMemo: true,
+    })
   })
 
   it('should not keep a Save as new whose record the server now holds under its derived id, and name its key', () => {
@@ -591,18 +597,15 @@ describe('keepChoices, the plan read again', () => {
       ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
       id: 'rx-1',
     })
-    const onto = planOf([first, prescription], (records) => {
-      const mintId = countingMinter()
-      return SERVER(records).map(({ record, searchResult }) =>
-        recordWithCandidatesGraded(mintId, {
-          record,
-          searchResult,
-          serverRecordUnderDerivedId: Option.some(
-            Equal.equals(RecordKeyed.keyOf(record), prescriptionKey) ? landed : sharedTyra
-          ),
-        })
-      )
-    })
+    const onto = planOf([first, prescription], (records) =>
+      SERVER(records).map(({ record, searchResult }) => ({
+        record,
+        searchResult,
+        serverRecordUnderDerivedId: Option.some(
+          Equal.equals(RecordKeyed.keyOf(record), prescriptionKey) ? landed : sharedTyra
+        ),
+      }))
+    )
 
     // Act
     const { plan: withChoicesKept, keysOfChoicesNotKept } = keepChoices({ from, onto })

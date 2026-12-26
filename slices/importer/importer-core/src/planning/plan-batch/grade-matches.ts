@@ -20,20 +20,20 @@ import { LogicalReference, patientReferenceOf } from '@wildflowerhealthio/fhir-r
 import { HashMap, Option } from 'effect'
 
 import {
-  type ExternalReferenceTargetsFound,
+  type ExternalReferenceTargetCandidates,
   ExternalReferenceTargetMatches,
   IncomingResource,
   type RecordKey,
   RecordKeyed,
   RecordKeyIndex,
-  RecordWithCandidates,
+  type RecordWithCandidates,
+  RecordWithMatches,
 } from '../../domain/index.ts'
 import { isSourceFile } from '../../formats/index.ts'
-import type * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 
-/** An import with every match of it graded: its records with candidates, in plan order, and its external references' matches. */
+/** An import with every match of it graded: its records with matches, in plan order, and its external references' matches. */
 interface ImportAsGraded {
-  readonly recordsWithCandidates: RecordsWithCandidates.Type
+  readonly recordsWithMatches: readonly RecordWithMatches.Type[]
   readonly externalReferenceTargetMatches: ExternalReferenceTargetMatches.Type
 }
 
@@ -53,7 +53,7 @@ interface MatchesGradedFirst {
 }
 
 /**
- * Every server record matched to a record for which `found` was found, each
+ * Every server record matched to the record of `recordWithCandidates`, each
  * once, best grade first, as the matcher grades what was found for a query
  * (`gradeMatchesFound`).
  *
@@ -62,7 +62,7 @@ interface MatchesGradedFirst {
  *   record that names no patient
  */
 const gradeMatches = (
-  { record, searchResult, serverRecordUnderDerivedId }: RecordWithCandidates.Found,
+  { record, searchResult, serverRecordUnderDerivedId }: RecordWithCandidates.Type,
   patientOfRecord: Option.Option<PatientOfQuery>
 ): readonly ResourceMatch.GradedMatch[] =>
   gradeMatchesFound({
@@ -73,14 +73,14 @@ const gradeMatches = (
   })
 
 /**
- * The reference the record of `found` names its patient by; `None` for a
+ * The reference a record names its patient by; `None` for a
  * record that names no patient, and for a source file, a DocumentReference
  * holding the import's own copy of a picked file: its type can be a
  * patient's record, but it is no one's.
  */
 const patientReferenceIfNamed = ({
   record,
-}: RecordWithCandidates.Found): Option.Option<ReferenceType> => {
+}: RecordWithCandidates.Type): Option.Option<ReferenceType> => {
   const incomingResource = IncomingResource.resourceOf(record)
   return isSourceFile(incomingResource) ? Option.none() : patientReferenceOf(incomingResource)
 }
@@ -108,16 +108,16 @@ const serverPatientsMatchedTo = (
   )
 
 /**
- * The matches of each external reference of `externalReferenceTargetsFound`,
+ * The matches of each external reference of `externalReferenceTargetCandidates`,
  * graded: the server resources found exactly for its target, each on what
  * it is a match on (`gradeExactMatches`). A logical reference carries no
  * resource and names no patient, so nothing tells a match of it apart.
  */
 const gradeExternalReferenceTargetMatches = (
-  externalReferenceTargetsFound: ExternalReferenceTargetsFound.Type
+  externalReferenceTargetCandidates: ExternalReferenceTargetCandidates.Type
 ): ExternalReferenceTargetMatches.Type =>
   ExternalReferenceTargetMatches.fromEntries(
-    externalReferenceTargetsFound.map(
+    externalReferenceTargetCandidates.map(
       ([externalReference, resourcesFoundByIdentifier]) =>
         [
           externalReference,
@@ -132,17 +132,15 @@ const gradeExternalReferenceTargetMatches = (
   )
 
 /**
- * An import as Find on server found it, with every match of it graded once:
- * its records with candidates, in plan order, each record beside what was
- * found for it, its matches and its id if saved as new
- * (`RecordWithCandidates.make`); and its external references' matches.
+ * An import as Find on server found it, with every candidate of it graded
+ * once: its records with matches, in plan order
+ * (`RecordWithMatches.make`), and its external references' matches. A
+ * function of what Find gave alone.
  *
- * @param mintId - Draws the id of each record a server record sits under
- *   the provisional id of, in plan order; `ProvisionalId.randomResourceId` outside tests
- * @param recordsFound - What Find candidates found for each record of the
+ * @param recordsWithCandidates - What Find candidates found for each record of the
  *   import, in plan order
  * @param recordKeyIndex - Which record of the import a reference names
- * @param externalReferenceTargetsFound - What the server holds of the
+ * @param externalReferenceTargetCandidates - What the server holds of the
  *   targets of the import's external references
  *
  * @remarks
@@ -155,48 +153,50 @@ const gradeExternalReferenceTargetMatches = (
  * ({@link serverPatientsMatchedTo}). It reads what Find gave the record's
  * patient, never a suggestion, so no order of the records changes it.
  */
-const gradeMatchesOfImport = (
-  mintId: () => string,
-  {
-    recordsFound,
-    recordKeyIndex,
-    externalReferenceTargetsFound,
-  }: {
-    readonly recordsFound: readonly RecordWithCandidates.Found[]
-    readonly recordKeyIndex: RecordKeyIndex.Type
-    readonly externalReferenceTargetsFound: ExternalReferenceTargetsFound.Type
-  }
-): ImportAsGraded => {
+const gradeMatchesOfImport = ({
+  recordsWithCandidates,
+  recordKeyIndex,
+  externalReferenceTargetCandidates,
+}: {
+  readonly recordsWithCandidates: readonly RecordWithCandidates.Type[]
+  readonly recordKeyIndex: RecordKeyIndex.Type
+  readonly externalReferenceTargetCandidates: ExternalReferenceTargetCandidates.Type
+}): ImportAsGraded => {
   const gradedFirst: MatchesGradedFirst = {
     matchesOfRecordsNamingNoPatient: HashMap.fromIterable(
-      recordsFound
-        .filter((found) => Option.isNone(patientReferenceIfNamed(found)))
+      recordsWithCandidates
+        .filter((recordWithCandidates) =>
+          Option.isNone(patientReferenceIfNamed(recordWithCandidates))
+        )
         .map(
-          (found) => [RecordKeyed.keyOf(found.record), gradeMatches(found, Option.none())] as const
+          (recordWithCandidates) =>
+            [
+              RecordKeyed.keyOf(recordWithCandidates.record),
+              gradeMatches(recordWithCandidates, Option.none()),
+            ] as const
         )
     ),
     externalReferenceTargetMatches: gradeExternalReferenceTargetMatches(
-      externalReferenceTargetsFound
+      externalReferenceTargetCandidates
     ),
   }
   const gradeKnowingPatient = (
-    found: RecordWithCandidates.Found
+    recordWithCandidates: RecordWithCandidates.Type
   ): readonly ResourceMatch.GradedMatch[] =>
     gradeMatches(
-      found,
-      Option.map(patientReferenceIfNamed(found), (incomingPatientReference) => ({
+      recordWithCandidates,
+      Option.map(patientReferenceIfNamed(recordWithCandidates), (incomingPatientReference) => ({
         matches: serverPatientsMatchedTo(recordKeyIndex, gradedFirst, incomingPatientReference),
       }))
     )
   return {
-    recordsWithCandidates: recordsFound.map((found) =>
-      RecordWithCandidates.make(
-        mintId,
-        found,
+    recordsWithMatches: recordsWithCandidates.map((recordWithCandidates) =>
+      RecordWithMatches.make(
+        recordWithCandidates.record,
         HashMap.get(
           gradedFirst.matchesOfRecordsNamingNoPatient,
-          RecordKeyed.keyOf(found.record)
-        ).pipe(Option.getOrElse(() => gradeKnowingPatient(found)))
+          RecordKeyed.keyOf(recordWithCandidates.record)
+        ).pipe(Option.getOrElse(() => gradeKnowingPatient(recordWithCandidates)))
       )
     ),
     externalReferenceTargetMatches: gradedFirst.externalReferenceTargetMatches,

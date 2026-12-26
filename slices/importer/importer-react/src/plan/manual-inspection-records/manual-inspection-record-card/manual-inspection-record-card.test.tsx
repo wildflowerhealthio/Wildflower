@@ -13,7 +13,7 @@ import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
 import {
   recordReviewWithReferrers,
   PATIENT_MATCHED_TO_NONE,
-  recordWithCandidatesGraded,
+  recordWithMatches,
 } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
@@ -23,7 +23,6 @@ import type { ImportActions } from '../../../use-import-machine.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
   batchOf,
-  countingMinter,
   incomingRecordOf,
   planOfEntries,
   needingDecision,
@@ -251,7 +250,7 @@ describe('ManualInspectionRecordCard', () => {
         id,
       })
     const entry = PlanEntry.make(
-      recordWithCandidatesGraded(countingMinter(), {
+      recordWithMatches({
         record: tyra,
         searchResult: ResourceMatch.ExactMatches({ resources: [carrying('s-3'), carrying('s-4')] }),
         serverRecordUnderDerivedId: Option.none(),
@@ -289,8 +288,7 @@ describe('ManualInspectionRecordCard', () => {
       subject: { reference: 'Patient/stranger' },
     })
     const entry = PlanEntry.make(
-      recordWithCandidatesGraded(
-        countingMinter(),
+      recordWithMatches(
         {
           record: incomingRecordOf(
             { ...wire, subject: { reference: 'Patient/tyra' } },

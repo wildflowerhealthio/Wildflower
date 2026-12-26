@@ -64,7 +64,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     // Assert
     expect(landedChoice).toEqual({
       _tag: 'SavedAsNew',
-      newRecord: { ...resolved, id: prescription.idIfSavedAsNew },
+      newRecord: { ...resolved, id: PlanEntry.idIfSavedAsNew(prescription) },
     })
   })
 
@@ -206,10 +206,10 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
     expect(read).toEqual([
       {
         label: 'Create',
-        id: Option.some(prescription.entry.idIfSavedAsNew),
+        id: Option.some(PlanEntry.idIfSavedAsNew(prescription.entry)),
         written: Option.some({
           ...IncomingResource.resourceOf(prescription.entry),
-          id: prescription.entry.idIfSavedAsNew,
+          id: PlanEntry.idIfSavedAsNew(prescription.entry),
         }),
       },
       { label: 'Update', id: Option.some('p-1'), written: Option.some(tyraWritten) },

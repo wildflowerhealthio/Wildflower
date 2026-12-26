@@ -11,12 +11,12 @@ import type * as RecordChoice from './record-choice.ts'
 
 /**
  * Why a record is suggested what it is. Every record has exactly one
- * reason, by what its matches' grades say (`RecordWithCandidates.Parts`'
+ * reason, by what its matches' grades say (`RecordWithMatches.Parts`'
  * `matches`) and nothing else of them.
  *
  * @remarks
  * The record has matches. Is exactly one of them certain
- * (`RecordWithCandidates.certainMatchOf`)?
+ * (`RecordWithMatches.certainMatchOf`)?
  * - `MatchCertain`: yes, and the record merges into it. It holds what
  *   that merge changes of the server record, found as the record is
  *   suggested: the `differences` of the record's resource from it, and the

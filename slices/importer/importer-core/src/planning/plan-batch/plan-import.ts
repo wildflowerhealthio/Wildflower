@@ -4,7 +4,6 @@
  *
  * @packageDocumentation
  */
-import { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Effect } from 'effect'
 
 import type { ImportPlan, FileSetRecord } from '../../domain/index.ts'
@@ -27,11 +26,9 @@ import { suggestPlan } from './suggest-plan.ts'
  * `findExternalReferenceTargets` answers. The two are independent and run at
  * once. Each answer is assigned to the record or the external reference that
  * asked it (`assignCandidateAnswers`,
- * `assignExternalReferenceTargetAnswers`). Each record's matches are then
- * graded (`gradeMatchesOfImport`), each record with its id if saved as new,
- * a random one (`ProvisionalId.randomResourceId`) when a server record sits
- * under its provisional id, and the records are suggested from what was
- * found ({@link suggestPlan}).
+ * `assignExternalReferenceTargetAnswers`). Each record's candidates are then
+ * graded (`gradeMatchesOfImport`), and the records are suggested from their
+ * matches ({@link suggestPlan}).
  *
  * @param fileSetRecords - Every file-set record of the import, in plan order
  * @param findCandidates - `FindCandidates.findCandidatesOnServer` to find the
@@ -56,10 +53,10 @@ const planImport = <E, R>(
   )
   return Effect.all(
     {
-      recordsFound: findCandidates(candidateQueries).pipe(
+      recordsWithCandidates: findCandidates(candidateQueries).pipe(
         Effect.flatMap((answers) => assignCandidateAnswers(candidateQueries, answers))
       ),
-      externalReferenceTargetsFound: findExternalReferenceTargets(
+      externalReferenceTargetCandidates: findExternalReferenceTargets(
         externalReferenceTargetQueries
       ).pipe(
         Effect.flatMap((answers) =>
@@ -69,16 +66,13 @@ const planImport = <E, R>(
     },
     { concurrency: 'unbounded' }
   ).pipe(
-    Effect.map(({ recordsFound, externalReferenceTargetsFound }) => {
-      const { recordsWithCandidates, externalReferenceTargetMatches } = gradeMatchesOfImport(
-        ProvisionalId.randomResourceId,
-        {
-          recordsFound,
-          recordKeyIndex: recordReferences.recordKeyIndex,
-          externalReferenceTargetsFound,
-        }
-      )
-      return suggestPlan(recordsWithCandidates, externalReferenceTargetMatches, recordReferences)
+    Effect.map(({ recordsWithCandidates, externalReferenceTargetCandidates }) => {
+      const { recordsWithMatches, externalReferenceTargetMatches } = gradeMatchesOfImport({
+        recordsWithCandidates,
+        recordKeyIndex: recordReferences.recordKeyIndex,
+        externalReferenceTargetCandidates,
+      })
+      return suggestPlan(recordsWithMatches, externalReferenceTargetMatches, recordReferences)
     })
   )
 }

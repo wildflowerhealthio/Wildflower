@@ -20,7 +20,6 @@ import { importActionsOf, renderInPlanContexts } from '../../../plan-contexts.te
 import {
   automaticChoiceRowsOf,
   batchOf,
-  countingMinter,
   exactMatches,
   incomingRecordOf,
   newObservationOf,
@@ -65,7 +64,6 @@ const editedMergePlan = (): ImportPlan.Type => {
   const stored = storedOf({ ...tyraWire(), id: 's-1' })
   const entry = PlanEntry.make(
     recordFoundBySearch(
-      countingMinter(),
       incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7'),
       exactMatches(stored)
     ),

@@ -99,7 +99,7 @@ describe('PlanEntry.idIfAdded', () => {
     // Assert
     expect(ids).toEqual([
       Option.some('p-1'),
-      Option.some(prescriptionEntry.idIfSavedAsNew),
+      Option.some(PlanEntry.idIfSavedAsNew(prescriptionEntry)),
       Option.some('pr-1'),
       Option.none(),
     ])

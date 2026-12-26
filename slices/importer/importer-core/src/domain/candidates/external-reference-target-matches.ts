@@ -6,7 +6,7 @@
  * An external reference names its target by an identifier no record of the
  * import carries (`RecordReferences.Type`'s `external`), so the server is
  * asked whether it holds that target
- * (`ExternalReferenceTargetsFound.Type`), and what it holds is graded once,
+ * (`ExternalReferenceTargetCandidates.Type`), and what it holds is graded once,
  * as planning grades a record's matches (`gradeMatchesOfImport`). A logical
  * reference carries no resource, so its matches are all by identifier, and
  * nothing tells one apart.

@@ -10,13 +10,12 @@ import {
   type PossibleMerge,
   possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core/review'
-import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
+import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
   automaticChoiceRowsOf,
-  countingMinter,
   incomingRecordOf,
   planOfEntries,
   tyraWire,
@@ -50,7 +49,7 @@ const elsewhere = storedOf({ ...tyraWire(), id: 's-3' })
 /** Tyra's entry, matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
 const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntry.Type => {
   const suggested = PlanEntry.make(
-    recordWithCandidatesGraded(countingMinter(), {
+    recordWithMatches({
       record: tyra,
       searchResult: ResourceMatch.ExactMatches({ resources: [withPhone, same] }),
       serverRecordUnderDerivedId: Option.none(),

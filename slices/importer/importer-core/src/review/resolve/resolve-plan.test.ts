@@ -13,11 +13,11 @@ import {
   ImportPlan,
   FileSetRecord,
   OnePerRecord,
+  PlanEntry,
   RecordChoice,
   RecordKeyed,
   type RecordWithCandidates,
 } from '../../domain/index.ts'
-import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import {
   exactMatches,
   fileSetRecordOf,
@@ -36,6 +36,7 @@ import {
   storedTyra,
   tyraA as tyra,
   tyraWire,
+  nothingFoundFor,
 } from '../../testing/import-plan.test-helpers.ts'
 import {
   planOf,
@@ -66,7 +67,7 @@ const serverUnder =
     searchResult: ResourceMatch.SearchResult = ResourceMatch.NothingFound()
   ): CandidatesBy =>
   (records) =>
-    RecordsWithCandidates.nothingFound(records).map((nothingFound): RecordWithCandidates.Found =>
+    nothingFoundFor(records).map((nothingFound): RecordWithCandidates.Type =>
       RecordKeyed.sameKey(nothingFound.record, RecordKeyed.keyOf(fileSetRecord))
         ? {
             record: nothingFound.record,
@@ -75,6 +76,25 @@ const serverUnder =
           }
         : nothingFound
     )
+
+/**
+ * The id `fileSetRecord`'s record is saved as new under in `plan`, moved off
+ * its provisional id since a server record sits there; throws when it has
+ * not moved.
+ */
+const idBesideServerRecordOf = (
+  plan: ImportPlan.Type,
+  fileSetRecord: FileSetRecord.Type
+): string => {
+  const id = PlanEntry.idIfSavedAsNew(
+    Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(fileSetRecord)))
+  )
+  if (id === fileSetRecord.provisionalId.id)
+    throw new Error(
+      `${fileSetRecord.batchScopedKey} would be saved as new under its provisional id`
+    )
+  return id
+}
 
 /** The written form of `fileSetRecord`'s record in `plan` as wire JSON, or `None`. */
 const writtenWireOf = (
@@ -116,7 +136,7 @@ describe('resolvePlan, the id each record is written under', () => {
     })
   })
 
-  it('should mint an id for a record saved as new over the server record under its derived id, and leave that record unwritten', () => {
+  it('should save a record as new under another id than the server record under its derived id, and leave that record unwritten', () => {
     // Arrange
     const underDerivedId = stored({
       ...tyraWire('tyra'),
@@ -136,7 +156,10 @@ describe('resolvePlan, the id each record is written under', () => {
     expect({
       id: PlanResolution.idIfWrittenOrLinked(resolved),
       written: Option.map(PlanResolution.writtenOf(resolved), literalReferenceOf),
-    }).toEqual({ id: Option.some('minted-1'), written: Option.some('Patient/minted-1') })
+    }).toEqual({
+      id: Option.some(idBesideServerRecordOf(plan, tyra)),
+      written: Option.some(`Patient/${idBesideServerRecordOf(plan, tyra)}`),
+    })
   })
 
   it('should give the same resolution, ids included, each time one plan is resolved', () => {
@@ -160,7 +183,10 @@ describe('resolvePlan, the id each record is written under', () => {
       ids: OnePerRecord.inOrder(first).map(PlanResolution.idIfWrittenOrLinked),
       same: second,
     }).toEqual({
-      ids: [Option.some('minted-1'), Option.some(prescription.provisionalId.id)],
+      ids: [
+        Option.some(idBesideServerRecordOf(plan, tyra)),
+        Option.some(prescription.provisionalId.id),
+      ],
       same: first,
     })
   })
@@ -176,7 +202,7 @@ describe('resolvePlan, the id each record is written under', () => {
         exactMatches(underDerivedId, stored({ ...tyraWire('tyra'), id: 'p-2' })),
     },
   ])(
-    'should mint an id for a record saved as new over a server record $name, and write nothing under the server record’s id',
+    'should save a record as new under another id than a server record $name, and write nothing under the server record’s id',
     ({ searchResultOf }) => {
       // Arrange
       const underDerivedId = stored({ ...tyraWire('tyra'), id: tyra.provisionalId.id })
@@ -190,11 +216,11 @@ describe('resolvePlan, the id each record is written under', () => {
       const written = writtenReferencesOf(plan)
 
       // Assert
-      expect(written).toEqual(['Patient/minted-1'])
+      expect(written).toEqual([`Patient/${idBesideServerRecordOf(plan, tyra)}`])
     }
   )
 
-  it('should write a record saved as new under a minted id and another that merges into the server record under its id, never two under one', () => {
+  it('should write a record saved as new under another id and another that merges into the server record under its id, never two under one', () => {
     // Arrange
     const other = fileSetRecordOf(
       detached(tyraWire('tyra-b', { gender: 'female' }, OTHER_SOURCE)),
@@ -221,7 +247,10 @@ describe('resolvePlan, the id each record is written under', () => {
 
     // Assert
     expect(written.toSorted()).toEqual(
-      ['Patient/minted-1', `Patient/${tyra.provisionalId.id}`].toSorted()
+      [
+        `Patient/${idBesideServerRecordOf(plan, tyra)}`,
+        `Patient/${tyra.provisionalId.id}`,
+      ].toSorted()
     )
   })
 })
@@ -373,7 +402,7 @@ describe('resolvePlan, what each choice writes', () => {
     )
   })
 
-  it('should point `meta.source` at its source file saved as new under a minted id', () => {
+  it('should point `meta.source` at its source file saved as new under another id than the server record under its own', () => {
     // Arrange
     const sourceFile = fileSetRecordOf(
       detached({
@@ -407,7 +436,11 @@ describe('resolvePlan, what each choice writes', () => {
     const written = writtenWireOf(plan, stamped)
 
     // Assert
-    expect(written).toMatchObject(Option.some({ meta: { source: 'DocumentReference/minted-1' } }))
+    expect(written).toMatchObject(
+      Option.some({
+        meta: { source: `DocumentReference/${idBesideServerRecordOf(plan, sourceFile)}` },
+      })
+    )
   })
 
   it('should write the server record with the taken fields and the import’s new identifiers', () => {

@@ -11,11 +11,11 @@ import {
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
-  RecordWithCandidates,
+  RecordWithMatches,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
-import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
+import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Equal, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
@@ -25,7 +25,6 @@ import { formatRegistry } from '../../registry.ts'
 import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
 import {
   automaticChoiceSectionsOf,
-  countingMinter,
   emptyPickedFile,
   fileSetIdOf,
   planOfEntries,
@@ -200,7 +199,7 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     },
   }[shape.reason]
   const entry = PlanEntry.make(
-    recordWithCandidatesGraded(countingMinter(), {
+    recordWithMatches({
       record: record,
       searchResult,
       serverRecordUnderDerivedId: Option.none(),
@@ -524,7 +523,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     })
     return PlanEntry.make(
-      RecordWithCandidates.nothingFound(recordOfFileSetRecords([fileSetRecord])),
+      RecordWithMatches.unmatched(recordOfFileSetRecords([fileSetRecord])),
       reason === 'NoMatch'
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         : Suggestion.make(Option.none(), Suggestion.MatchNotCertain())

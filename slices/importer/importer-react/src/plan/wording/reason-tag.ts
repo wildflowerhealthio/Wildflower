@@ -114,7 +114,7 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
 
 /**
  * Why `entry`, which has matches and none certain, needs a decision, worded
- * by what its matches are matches on (`RecordWithCandidates.Parts`'
+ * by what its matches are matches on (`RecordWithMatches.Parts`'
  * `matches`):
  *
  * - none answers to an identifier of it: how many match it by name, and the

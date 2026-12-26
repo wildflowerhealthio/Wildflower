@@ -60,8 +60,8 @@ Part of the offline FHIR HAR importer epic (#489).
   set's prefix before its file-set-scoped key (`batchScopedKey`,
   `RecordKey.ByBatchScopedKey`).
 - **Plan entry**: the import plan's entry for one incoming record
-  (`PlanEntry`). It holds the record as Find candidates found it, the suggested
-  choice, and the reviewer's choice and edit.
+  (`PlanEntry`). It holds the record, the server records matched to it, the
+  suggested choice, and the reviewer's choice and edit.
 - **Incoming / existing**: the two sides of a merge, always this pair. The
   incoming record is the one merged in; the existing record is the server
   record it goes into.
@@ -78,7 +78,9 @@ Part of the offline FHIR HAR importer epic (#489).
   how the plan knows of it, the existing record with what has accumulated
   into it applied, and the differences of the entry's resource from it
   (`PossibleMerge`).
-  A search's candidates are something else: the server records Find candidates found.
+  A search's **candidates** are something else: the server records Find on
+  server found that may be of the same entity as a record. A **match** is a
+  candidate once the import has graded it.
 - **Keeping choices**: the reviewer's choices on a plan kept on the plan of
   the same batch read again under other settings (`keepChoices`).
 

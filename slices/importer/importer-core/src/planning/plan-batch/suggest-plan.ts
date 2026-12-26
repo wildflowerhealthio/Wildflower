@@ -12,17 +12,16 @@ import {
   ImportPlan,
   PlanEntry,
   type RecordReferences,
-  type RecordWithCandidates,
+  type RecordWithMatches,
 } from '../../domain/index.ts'
 import {
   type MergeSequencesByExistingRecord,
   decideEntriesInMergeOrder,
 } from '../../merging/index.ts'
-import type * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import { suggestRecord } from './suggest-record.ts'
 
 /**
- * The plan of `recordsWithCandidates`. Every record is suggested from what the
+ * The plan of `recordsWithMatches`. Every record is suggested from what the
  * server holds of it, with nothing chosen and nothing edited. The entries
  * are in plan order, beside `externalReferenceTargetMatches` and
  * `recordReferences`. The plan holds the differences memo of those
@@ -30,10 +29,8 @@ import { suggestRecord } from './suggest-record.ts'
  * with, and the contributions memo the suggestions applied what had
  * accumulated into existing through (`ContributionsMemo.make`).
  *
- * @param recordsWithCandidates - The import's records, in plan order, each
- *   beside what the server holds of it, its matches as graded
- *   (`gradeMatchesOfImport`) and the id it is written under if it is saved
- *   as new
+ * @param recordsWithMatches - The import's records, in plan order, each
+ *   beside its matches as graded (`gradeMatchesOfImport`)
  * @param externalReferenceTargetMatches - The import's external references, each
  *   beside the server records matched to its target, as graded
  *   (`gradeMatchesOfImport`)
@@ -54,32 +51,32 @@ import { suggestRecord } from './suggest-record.ts'
  * the differences Suggest found.
  */
 const suggestPlan = (
-  recordsWithCandidates: RecordsWithCandidates.Type,
+  recordsWithMatches: readonly RecordWithMatches.Type[],
   externalReferenceTargetMatches: ExternalReferenceTargetMatches.Type,
   recordReferences: RecordReferences.Type
 ): ImportPlan.Type => {
-  const differencesMemo = DifferencesMemo.make(recordsWithCandidates)
+  const differencesMemo = DifferencesMemo.make(recordsWithMatches)
   const contributionsMemo = ContributionsMemo.make()
   /**
    * The entry made for the next record in merge order: the record with
-   * candidates and its suggestion, its differences measured with what has
+   * matches and its suggestion, its differences measured with what has
    * accumulated into existing when its turn comes applied.
    */
   const suggestNext = (
     accumulatedIntoExisting: MergeSequencesByExistingRecord.Type,
-    recordWithCandidates: RecordWithCandidates.Type
+    recordWithMatches: RecordWithMatches.Type
   ): PlanEntry.Type =>
     PlanEntry.make(
-      recordWithCandidates,
+      recordWithMatches,
       suggestRecord({
-        recordWithCandidates,
+        recordWithMatches,
         accumulatedIntoExisting,
         differencesMemo,
         contributionsMemo,
       })
     )
   return ImportPlan.make({
-    entries: decideEntriesInMergeOrder(contributionsMemo, recordsWithCandidates, suggestNext),
+    entries: decideEntriesInMergeOrder(contributionsMemo, recordsWithMatches, suggestNext),
     recordReferences,
     differencesMemo,
     contributionsMemo,

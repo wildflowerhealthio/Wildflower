@@ -94,7 +94,7 @@ describe('ImportWrite.of', () => {
 
     // Assert
     expect(summaryOf(write)).toEqual({
-      ready: ['Patient/p-1', `MedicationRequest/${prescription.idIfSavedAsNew}`],
+      ready: ['Patient/p-1', `MedicationRequest/${PlanEntry.idIfSavedAsNew(prescription)}`],
     })
   })
 

@@ -5,7 +5,7 @@ import { DateTime, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  ExternalReferenceTargetsFound,
+  ExternalReferenceTargetCandidates,
   type FileSetRecord,
   RecordReferences,
 } from '../../domain/index.ts'
@@ -17,9 +17,9 @@ import {
   SOURCE,
   stored,
   tyraWire,
+  nothingFoundFor,
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf, resolvedOf } from '../../testing/resolve-plan.test-helpers.ts'
-import * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 
 /**
@@ -504,9 +504,9 @@ describe('groupFileSetRecords, who a fill is for', () => {
     const history = fill('fill-1', null, [rx('rx-1')], 'history.har')
     const plan = planOf(
       [prescription('rx-1', TYRA, 'status.har'), history],
-      RecordsWithCandidates.nothingFound,
+      nothingFoundFor,
       (externalReferences) =>
-        ExternalReferenceTargetsFound.fromEntries(
+        ExternalReferenceTargetCandidates.fromEntries(
           externalReferences.map((externalReference) => [
             externalReference,
             externalReference.resourceType === 'Patient'

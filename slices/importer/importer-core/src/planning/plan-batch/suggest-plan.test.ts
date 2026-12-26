@@ -1,7 +1,8 @@
 import { type FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
-import { HashMap, HashSet, Match, Option } from 'effect'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { FastCheck as fc, HashMap, HashSet, Match, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { differencesOf } from '../../domain/differences/differences-of.ts'
@@ -9,18 +10,19 @@ import type { FileSetRecord } from '../../domain/index.ts'
 import {
   Difference,
   DifferencesMemo,
-  ExternalReferenceTargetsFound,
+  ExternalReferenceTargetCandidates,
   ImportPlan,
+  IncomingRecord,
   IncomingResource,
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
   OnePerRecord,
+  PlanEntry,
 } from '../../domain/index.ts'
 import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
 import { possibleMergesOf } from '../../review/possible-merges.ts'
 import {
-  countingMinter,
   exactMatches,
   fileSetRecordOf,
   fuzzyMatches,
@@ -38,11 +40,14 @@ import {
   SOURCE,
   stored,
   storedTyra,
+  storedTyraUnder,
   tyraA,
+  tyraRecord,
   tyraWire,
+  tyraWithCandidatesArbitrary,
+  nothingFoundFor,
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
-import * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import { gradeMatchesOfImport } from './grade-matches.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 import { suggestPlan } from './suggest-plan.ts'
@@ -95,7 +100,7 @@ describe('suggestPlan', () => {
       )
 
     // Act
-    const plan = planOf([binary('first'), binary('second')], RecordsWithCandidates.nothingFound)
+    const plan = planOf([binary('first'), binary('second')], nothingFoundFor)
 
     // Assert
     expect(plan.entries.map(RecordKeyed.keyOf)).toEqual([
@@ -112,60 +117,38 @@ describe('suggestPlan', () => {
     expect(suggestionsOf(plan)).toEqual(suggestionsOf(samplePlan()))
   })
 
-  it('should hold each record with its candidates, and a differences memo of the equivalent literal references of those records', () => {
+  it('should hold each record with its matches, and a differences memo of the equivalent literal references of those records', () => {
     // Arrange
     const { records, recordReferences } = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS)
-    const { recordsWithCandidates, externalReferenceTargetMatches } = gradeMatchesOfImport(
-      countingMinter(),
-      {
-        recordsFound: sampleServer()(records),
-        recordKeyIndex: recordReferences.recordKeyIndex,
-        externalReferenceTargetsFound: noExternalReferenceTargets(recordReferences.external),
-      }
-    )
+    const { recordsWithMatches, externalReferenceTargetMatches } = gradeMatchesOfImport({
+      recordsWithCandidates: sampleServer()(records),
+      recordKeyIndex: recordReferences.recordKeyIndex,
+      externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
+    })
 
     // Act
-    const plan = suggestPlan(
-      recordsWithCandidates,
-      externalReferenceTargetMatches,
-      recordReferences
-    )
+    const plan = suggestPlan(recordsWithMatches, externalReferenceTargetMatches, recordReferences)
 
     // Assert
     expect({
-      records: plan.entries.map(
-        ({ record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew, matches }) => ({
-          record,
-          searchResult,
-          serverRecordUnderDerivedId,
-          idIfSavedAsNew,
-          matches,
-        })
-      ),
+      records: plan.entries.map(({ record, matches }) => ({ record, matches })),
       equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,
     }).toEqual({
-      records: recordsWithCandidates,
+      records: recordsWithMatches.map(({ record, matches }) => ({ record, matches })),
       equivalentLiteralReferences:
-        DifferencesMemo.make(recordsWithCandidates).equivalentLiteralReferences,
+        DifferencesMemo.make(recordsWithMatches).equivalentLiteralReferences,
     })
   })
 
   it('should hold the differences memo it suggested with, so the first possible merges of the plan read the differences Suggest found', () => {
     // Arrange
     const { records, recordReferences } = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS)
-    const { recordsWithCandidates, externalReferenceTargetMatches } = gradeMatchesOfImport(
-      countingMinter(),
-      {
-        recordsFound: sampleServer()(records),
-        recordKeyIndex: recordReferences.recordKeyIndex,
-        externalReferenceTargetsFound: noExternalReferenceTargets(recordReferences.external),
-      }
-    )
-    const plan = suggestPlan(
-      recordsWithCandidates,
-      externalReferenceTargetMatches,
-      recordReferences
-    )
+    const { recordsWithMatches, externalReferenceTargetMatches } = gradeMatchesOfImport({
+      recordsWithCandidates: sampleServer()(records),
+      recordKeyIndex: recordReferences.recordKeyIndex,
+      externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
+    })
+    const plan = suggestPlan(recordsWithMatches, externalReferenceTargetMatches, recordReferences)
     const tyra = Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(tyraA)))
     const notFoundBySuggest: readonly Difference.Type[] = []
 
@@ -189,7 +172,7 @@ describe('suggestPlan', () => {
       held: differencesOf(
         IncomingResource.resourceOf(tyra.record),
         storedTyra,
-        DifferencesMemo.make(recordsWithCandidates).equivalentLiteralReferences
+        DifferencesMemo.make(recordsWithMatches).equivalentLiteralReferences
       ),
       readByPossibleMerge: true,
     })
@@ -421,7 +404,7 @@ describe('suggestPlan', () => {
         [weight],
         serverHolding([[RecordKeyed.keyOf(weight), exactMatches(storedWeight)]]),
         (external) =>
-          ExternalReferenceTargetsFound.fromEntries(
+          ExternalReferenceTargetCandidates.fromEntries(
             external.map((externalReference) => [externalReference, [tyraOfBothSources]])
           )
       )
@@ -439,8 +422,8 @@ describe('suggestPlan', () => {
     )
 
     // Act
-    const plan = planOf([prescription, drBrown], RecordsWithCandidates.nothingFound, (external) =>
-      ExternalReferenceTargetsFound.fromEntries(
+    const plan = planOf([prescription, drBrown], nothingFoundFor, (external) =>
+      ExternalReferenceTargetCandidates.fromEntries(
         external.map((externalReference) => [externalReference, [storedTyra]])
       )
     )
@@ -493,5 +476,86 @@ describe('suggestPlan', () => {
       { reason: 'MatchNotCertain', mergesInto: Option.some(storedPat.id) },
       { reason: 'MatchNotCertain', mergesInto: Option.none() },
     ])
+  })
+})
+
+describe('suggestPlan, the id if saved as new', () => {
+  it('should give a record a match sits under the provisional id of another id, and every other record its provisional id', () => {
+    // Arrange — the first and the third record are on the server under their derived ids
+    const weight = (value: string): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached({
+          resourceType: 'Observation',
+          identifier: [{ system: SOURCE, value }],
+          status: 'final',
+          code: { text: 'Weight' },
+        }),
+        value
+      )
+    const fileSetRecords = [tyraA, weight('weight-1'), weight('weight-2')]
+    const { records } = groupFileSetRecords(fileSetRecords)
+    const provisionalIds = records.map((record) => IncomingRecord.provisionalIdOf(record).id)
+    const underDerivedId = (index: number): Option.Option<FhirResourceWithId> =>
+      Option.fromNullable(
+        [
+          storedTyraUnder(provisionalIds[0] ?? ''),
+          undefined,
+          stored({
+            resourceType: 'Observation',
+            id: provisionalIds[2],
+            status: 'final',
+            code: { text: 'Weight' },
+          }),
+        ][index]
+      )
+
+    // Act
+    const plan = planOf(fileSetRecords, (found) =>
+      nothingFoundFor(found).map((nothingFound, index) => ({
+        ...nothingFound,
+        serverRecordUnderDerivedId: underDerivedId(index),
+      }))
+    )
+
+    // Assert
+    expect(
+      plan.entries.map((entry, index) => PlanEntry.idIfSavedAsNew(entry) === provisionalIds[index])
+    ).toEqual([false, true, false])
+  })
+
+  it('should never save a record as new under the id of one of its matches', () => {
+    fc.assert(
+      fc.property(
+        tyraWithCandidatesArbitrary,
+        fc.boolean(),
+        (withCandidates, isOnServerUnderDerivedId) => {
+          // Arrange
+          const provisionalId = IncomingRecord.provisionalIdOf(tyraRecord).id
+          const tyraWithCandidates = isOnServerUnderDerivedId
+            ? {
+                ...withCandidates,
+                serverRecordUnderDerivedId: Option.some(storedTyraUnder(provisionalId)),
+              }
+            : withCandidates
+
+          // Act
+          const [entry] = planOf([tyraA], () => [tyraWithCandidates]).entries
+          if (entry === undefined) throw new Error('Tyra has an entry')
+          const idIfSavedAsNew = PlanEntry.idIfSavedAsNew(entry)
+
+          // Assert
+          expect({
+            idsOfMatchesItWouldReplace: entry.matches
+              .map(({ resource }) => resource.id)
+              .filter((id) => id === idIfSavedAsNew),
+            keepsProvisionalId: idIfSavedAsNew === provisionalId,
+          }).toEqual({
+            idsOfMatchesItWouldReplace: [],
+            keepsProvisionalId: !isOnServerUnderDerivedId,
+          })
+        }
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
   })
 })

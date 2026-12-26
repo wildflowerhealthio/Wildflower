@@ -2,13 +2,11 @@ import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-
 import { Array as Arr, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import { groupFileSetRecords } from '../../planning/plan-batch/group-file-set-records.ts'
 import {
   exactMatches,
   fuzzyMatches,
   fileSetRecordOf,
-  countingMinter,
   detached,
   NAMES,
   OTHER_SOURCE,
@@ -16,8 +14,9 @@ import {
   SOURCE,
   stored,
   tyraWire,
-  recordWithCandidatesGraded,
+  recordWithMatches,
 } from '../../testing/import-plan.test-helpers.ts'
+import * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import * as Contribution from '../plan/contribution.ts'
 import * as MergeSequence from '../plan/merge-sequence.ts'
 import * as Difference from './difference.ts'
@@ -276,7 +275,7 @@ describe('differencesOf', () => {
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const namingTyraAsHerIdentityMatch = EquivalentLiteralReferences.make(
       groupFileSetRecords([tyra]).records.map((record) =>
-        recordWithCandidatesGraded(countingMinter(), {
+        recordWithMatches({
           record,
           searchResult: exactMatches(storedTyra),
           serverRecordUnderDerivedId: Option.none(),
@@ -320,7 +319,7 @@ describe('differencesOf', () => {
     ): EquivalentLiteralReferences.Type =>
       EquivalentLiteralReferences.make(
         groupFileSetRecords([tyra]).records.map((record) =>
-          recordWithCandidatesGraded(countingMinter(), {
+          recordWithMatches({
             record,
             searchResult: fuzzyMatches([namesake, grade]),
             serverRecordUnderDerivedId: Option.none(),
@@ -369,8 +368,8 @@ describe('differencesOf', () => {
         }
       )
     const equivalentLiteralReferences = EquivalentLiteralReferences.make(
-      RecordsWithCandidates.nothingFound(
-        groupFileSetRecords([binaryFileSetRecord('a.har'), binaryFileSetRecord('b.har')]).records
+      groupFileSetRecords([binaryFileSetRecord('a.har'), binaryFileSetRecord('b.har')]).records.map(
+        RecordWithMatches.unmatched
       )
     )
     const observationWire = {
@@ -407,7 +406,7 @@ describe('differencesOf', () => {
     const storedTyra = stored({ ...tyraWire('tyra'), id: 'p-1' })
     const equivalentLiteralReferences = EquivalentLiteralReferences.make(
       groupFileSetRecords([tyra, twin]).records.map((record) =>
-        recordWithCandidatesGraded(countingMinter(), {
+        recordWithMatches({
           record,
           searchResult: exactMatches(storedTyra),
           serverRecordUnderDerivedId: Option.none(),
@@ -454,8 +453,7 @@ describe('differencesOf', () => {
           },
           { searchResult: exactMatches(storedTyra), serverRecordUnderDerivedId: Option.none() },
         ],
-        (record, candidates) =>
-          recordWithCandidatesGraded(countingMinter(), { record, ...candidates })
+        (record, candidates) => recordWithMatches({ record, ...candidates })
       )
     )
     const observationWire = {

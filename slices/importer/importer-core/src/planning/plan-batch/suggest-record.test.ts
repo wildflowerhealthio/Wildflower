@@ -23,7 +23,6 @@ import {
   exactMatches,
   fuzzyMatches,
   fileSetRecordOf,
-  countingMinter,
   detached,
   drBrownWire,
   SOURCE,
@@ -31,7 +30,7 @@ import {
   tyraWithCandidatesArbitrary,
   tyraWire,
   PATIENT_MATCHED_TO_NONE,
-  recordWithCandidatesGraded,
+  recordWithMatches,
 } from '../../testing/import-plan.test-helpers.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 import { type SuggestionFacts, suggestRecord } from './suggest-record.ts'
@@ -48,7 +47,7 @@ const factsFor = (
     serverRecordUnderDerivedId = Option.none(),
     patientOfRecord = Option.none(),
     ...overrides
-  }: Partial<Omit<SuggestionFacts, 'recordWithCandidates'>> & {
+  }: Partial<Omit<SuggestionFacts, 'recordWithMatches'>> & {
     readonly serverRecordUnderDerivedId?: Option.Option<FhirResourceWithId>
     readonly patientOfRecord?: Option.Option<PatientOfQuery>
   } = {}
@@ -56,8 +55,7 @@ const factsFor = (
   const [record] = groupFileSetRecords([fileSetRecordOf(resource, 'record')]).records
   if (record === undefined) throw new Error('A resource makes a record')
   return {
-    recordWithCandidates: recordWithCandidatesGraded(
-      countingMinter(),
+    recordWithMatches: recordWithMatches(
       { record, searchResult, serverRecordUnderDerivedId },
       patientOfRecord
     ),
@@ -545,7 +543,7 @@ describe('suggestRecord, one reason per rule', () => {
         const facts = factsFor(tyra, withCandidates.searchResult, {
           serverRecordUnderDerivedId: withCandidates.serverRecordUnderDerivedId,
         })
-        const grades = facts.recordWithCandidates.matches.map(ResourceMatch.gradeOf)
+        const grades = facts.recordWithMatches.matches.map(ResourceMatch.gradeOf)
         const expectedTag = Match.value(grades.filter((grade) => grade === 'certain').length).pipe(
           Match.when(1, () => 'MatchCertain'),
           Match.orElse(() => (grades.length === 0 ? 'NoMatch' : 'MatchNotCertain'))

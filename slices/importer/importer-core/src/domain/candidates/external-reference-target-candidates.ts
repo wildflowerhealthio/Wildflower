@@ -1,5 +1,5 @@
 /**
- * External reference targets found: the server resources found, by
+ * External reference target candidates: the server resources found, by
  * identifier, for the target of each external reference of an import, not
  * yet graded.
  *
@@ -25,7 +25,7 @@ type Entry = readonly [
 /** The server resources found for the target of each external reference of an import, in the references' order. */
 type Type = readonly Entry[]
 
-/** The external reference targets found of `entries`: each external reference beside the resources found for its target. */
+/** The external reference target candidates of `entries`: each external reference beside the resources found for its target. */
 const fromEntries = (entries: Iterable<Entry>): Type => Arr.fromIterable(entries)
 
 export { fromEntries }

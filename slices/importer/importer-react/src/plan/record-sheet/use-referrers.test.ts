@@ -8,18 +8,12 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
-import { recordWithCandidatesGraded } from '@wildflowerhealthio/importer-core/testing'
+import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlanPageMemo from '../plan-page-memo.ts'
-import {
-  countingMinter,
-  incomingRecordOf,
-  planOfEntries,
-  READ_AT,
-  reviewedPlanOf,
-} from '../plan.test-helpers.ts'
+import { incomingRecordOf, planOfEntries, READ_AT, reviewedPlanOf } from '../plan.test-helpers.ts'
 import {
   asRead,
   keyOf,
@@ -47,7 +41,7 @@ const shownReferrersOf = (review: Review, title: string): readonly unknown[] =>
 /** A plan entry of `record`, its suggested choice `choice`. */
 const entryOf = (record: IncomingRecord.Type, choice: RecordChoice.Type): PlanEntry.Type =>
   PlanEntry.make(
-    recordWithCandidatesGraded(countingMinter(), {
+    recordWithMatches({
       record,
       searchResult: ResourceMatch.NothingFound(),
       serverRecordUnderDerivedId: Option.none(),

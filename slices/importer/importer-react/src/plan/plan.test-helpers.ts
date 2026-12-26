@@ -11,14 +11,14 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  type ImportPlan,
   type BatchAsRead,
   FileSet,
   FileSetRecord,
   type IncomingRecord,
-  ImportPlan,
   PlanEntry,
   RecordChoice,
-  RecordWithCandidates,
+  RecordWithMatches,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -29,8 +29,9 @@ import {
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import {
   incomingRecordOfFileSetRecords,
+  planHolding,
   planOf,
-  recordWithCandidatesGraded,
+  recordWithMatches,
 } from '@wildflowerhealthio/importer-core/testing'
 import {
   type FileSetNote,
@@ -127,11 +128,15 @@ const fileSetRecordsOf = (records: readonly IncomingRecord.Type[]): readonly Fil
     )
   )
 
-/** The one record the file `fileName` brings, a file-set record of the resource of the wire `fields`, designated `designation`, under an id minted for it. */
+/** The one record the file `fileName` brings, a file-set record of the resource of the wire `fields`, designated `designation`, under `provisionalId`: an id minted for it unless given. */
 const incomingRecordOf = (
   fields: object,
   designation: string,
-  fileName = 'a.har'
+  fileName = 'a.har',
+  provisionalId: FileSetRecord.Type['provisionalId'] = {
+    _tag: 'Minted',
+    id: `minted/${fileName}/${designation}`,
+  }
 ): IncomingRecord.Type => {
   const resource: FileSetRecord.Type['resource'] = {
     ...Schema.decodeUnknownSync(FhirResourceSchema)({ id: 'stage-id', ...fields }),
@@ -145,7 +150,7 @@ const incomingRecordOf = (
     isImplied: false,
     resource,
     sourceUrl: Option.none(),
-    provisionalId: { _tag: 'Minted', id: `minted/${fileName}/${designation}` },
+    provisionalId,
   })
   return recordOfFileSetRecords([fileSetRecord])
 }
@@ -171,15 +176,14 @@ const probableMatch = (resource: FhirResourceWithId): ResourceMatch.GradedMatch 
 })
 
 /**
- * `record` beside what its search found, `searchResult`, with nothing under
- * its derived id and its matches graded; an id it draws comes from `mintId`.
+ * `record` beside the matches of what its search found, `searchResult`, with
+ * nothing under its derived id, graded.
  */
 const recordFoundBySearch = (
-  mintId: () => string,
   record: IncomingRecord.Type,
   searchResult: ResourceMatch.SearchResult
-): RecordWithCandidates.Type =>
-  recordWithCandidatesGraded(mintId, {
+): RecordWithMatches.Type =>
+  recordWithMatches({
     record,
     searchResult,
     serverRecordUnderDerivedId: Option.none(),
@@ -195,7 +199,7 @@ const needingDecision = (
   suggested: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type =>
   PlanEntry.make(
-    recordWithCandidatesGraded(countingMinter(), {
+    recordWithMatches({
       record: record,
       searchResult: Arr.isNonEmptyReadonlyArray(fuzzyMatchesFound)
         ? fuzzyMatches(...fuzzyMatchesFound)
@@ -216,33 +220,18 @@ const tyraWire = (fields: object = {}): object => ({
 /** When the tests' plans are read: the instant a person's name in use is judged at, in the reader's time zone, which the page dates an instant in. */
 const READ_AT = DateTime.unsafeMakeZoned('2026-11-27T12:00:00Z', { timeZone: 'America/Toronto' })
 
-/** A minter that counts: `minted-1`, `minted-2`, …. */
-const countingMinter = (): (() => string) => {
-  let minted = 0
-  return () => {
-    minted += 1
-    return `minted-${minted}`
-  }
-}
-
 /**
  * The plan of `entries`, in plan order, beside the references between their
  * records, nothing found for any external reference.
  *
  * @remarks
- * Built as `planImport` builds a plan, from the file-set records the
- * entries' records were made of, with each entry's record and what was
- * found for it as its record with candidates (`importer-core/testing`'s
- * `planOf`), then holding `entries` themselves, each with the suggestion
- * and the id if saved as new a test gave it.
+ * Built from the file-set records the entries' records were made of, the
+ * references between them as `planImport` finds them, holding `entries`
+ * themselves, each with the matches and the suggestion a test gave it
+ * (`importer-core/testing`'s `planHolding`).
  */
 const planOfEntries = (entries: readonly PlanEntry.Type[]): ImportPlan.Type =>
-  ImportPlan.withEntries(
-    planOf(fileSetRecordsOf(entries.map(({ record }) => record)), () =>
-      entries.map(recordWithCandidatesOf)
-    ),
-    entries
-  )
+  planHolding(fileSetRecordsOf(entries.map(({ record }) => record)), entries)
 
 /**
  * The plan of `found`'s records, each beside the search result found for
@@ -266,10 +255,6 @@ const suggestedPlanOf = (
     })
   )
 }
-
-/** `entry`'s record beside what was found for it; an id it draws is the entry's id if saved as new. */
-const recordWithCandidatesOf = (entry: PlanEntry.Type): RecordWithCandidates.Type =>
-  RecordWithCandidates.make(() => entry.idIfSavedAsNew, entry, entry.matches)
 
 /** Each format's default settings, by tag, as the registry states them. */
 const DEFAULT_SETTINGS: {
@@ -332,7 +317,7 @@ const observationWire = (index: number): object => ({
 /** The `index`th new Observation, suggested to be saved as new. */
 const newObservationOf = (index: number): PlanEntry.Type =>
   PlanEntry.make(
-    RecordWithCandidates.nothingFound(
+    RecordWithMatches.unmatched(
       incomingRecordOf(observationWire(index), `Observation/new-${index}`)
     ),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
@@ -342,7 +327,7 @@ const newObservationOf = (index: number): PlanEntry.Type =>
 const storedObservationOf = (index: number): PlanEntry.Type => {
   const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
   return PlanEntry.make(
-    recordWithCandidatesGraded(countingMinter(), {
+    recordWithMatches({
       record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
       searchResult: ResourceMatch.ExactMatches({ resources: [stored] }),
       serverRecordUnderDerivedId: Option.none(),
@@ -372,14 +357,14 @@ const TYRA_IDENTIFIER = { system: 'https://pharmacy.example/patient-id', value: 
 const referencedTyraPlanOf = (referrers: number): ImportPlan.Type =>
   planOfEntries([
     PlanEntry.make(
-      RecordWithCandidates.nothingFound(
+      RecordWithMatches.unmatched(
         incomingRecordOf(tyraWire({ identifier: [TYRA_IDENTIFIER] }), 'Patient/tyra')
       ),
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
     ),
     ...Arr.makeBy(referrers, (index) =>
       PlanEntry.make(
-        RecordWithCandidates.nothingFound(
+        RecordWithMatches.unmatched(
           incomingRecordOf(
             {
               ...observationWire(index),
@@ -415,7 +400,6 @@ export {
   automaticChoiceRowsOf,
   automaticChoiceSectionsOf,
   batchOf,
-  countingMinter,
   emptyPickedFile,
   exactMatches,
   fileSetIdOf,

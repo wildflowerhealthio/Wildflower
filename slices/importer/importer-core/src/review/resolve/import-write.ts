@@ -30,7 +30,7 @@ const { Ready, Blocked, $match: match } = Data.taggedEnum<Type>()
  * @throws On a reference collision: two different objects (`!==`) written
  *   under one literal reference. That is a defect, since a record is saved
  *   as new under an id no server record sits under
- *   (`RecordWithCandidates.make`, `chooseExisting`). A collision is not two
+ *   (`PlanEntry.idIfSavedAsNew`). A collision is not two
  *   record keys under one reference, which is the merge this deduplicates,
  *   nor two different values: a dedupe by value (`Equal`) would hide the
  *   defect this guards.

@@ -19,7 +19,7 @@ import {
   type ContributionsMemo,
   type Difference,
   DifferencesMemo,
-  RecordWithCandidates,
+  RecordWithMatches,
   RecordChoice,
   Suggestion,
   IncomingResource,
@@ -30,7 +30,7 @@ import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
   /** The record beside what the server holds of it. */
-  readonly recordWithCandidates: RecordWithCandidates.Type
+  readonly recordWithMatches: RecordWithMatches.Type
   /** What has accumulated into existing when this record's turn comes. */
   readonly accumulatedIntoExisting: MergeSequencesByExistingRecord.Type
   /** How the references of the import and the server records compare, and the differences found with references compared that way. */
@@ -50,7 +50,7 @@ const differencesFor = (
 ): readonly Difference.Type[] =>
   DifferencesMemo.differencesOf(
     facts.differencesMemo,
-    IncomingResource.resourceOf(facts.recordWithCandidates.record),
+    IncomingResource.resourceOf(facts.recordWithMatches.record),
     MergeSequencesByExistingRecord.applyTo(
       facts.contributionsMemo,
       facts.accumulatedIntoExisting,
@@ -74,7 +74,7 @@ const identifiersAddedTo = (
         existing
       )
     ),
-    IncomingResource.resourceOf(facts.recordWithCandidates.record)
+    IncomingResource.resourceOf(facts.recordWithMatches.record)
   )
 
 /**
@@ -106,7 +106,7 @@ const suggestMergeIntoCertainMatch = (
 const suggestAskingWhichMatch = (facts: SuggestionFacts): Suggestion.Type =>
   Suggestion.make(
     onlyElement(
-      facts.recordWithCandidates.matches.filter((match) =>
+      facts.recordWithMatches.matches.filter((match) =>
         MatchGrade.isPresumedMatch(ResourceMatch.gradeOf(match))
       )
     ).pipe(
@@ -121,8 +121,8 @@ const suggestAskingWhichMatch = (facts: SuggestionFacts): Suggestion.Type =>
  * The suggestion for one record, by what its matches' grades say and
  * nothing else of them (`Suggestion.Reason`):
  *
- * - It has matches (`RecordWithCandidates.Parts`' `matches`). Is exactly
- *   one of them certain (`RecordWithCandidates.certainMatchOf`)?
+ * - It has matches (`RecordWithMatches.Parts`' `matches`). Is exactly
+ *   one of them certain (`RecordWithMatches.certainMatchOf`)?
  *   1. Yes: merge into it, taking the fields that fill a gap (none when no
  *      difference fills one), the reason holding what the merge changes.
  *   2. No: Needs a decision ({@link suggestAskingWhichMatch}). Why none is
@@ -136,9 +136,9 @@ const suggestAskingWhichMatch = (facts: SuggestionFacts): Suggestion.Type =>
  *   4. No: save as new.
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
-  const { recordWithCandidates } = facts
-  if (recordWithCandidates.matches.length > 0) {
-    return RecordWithCandidates.certainMatchOf(recordWithCandidates).pipe(
+  const { recordWithMatches } = facts
+  if (recordWithMatches.matches.length > 0) {
+    return RecordWithMatches.certainMatchOf(recordWithMatches).pipe(
       Option.match({
         onSome: (certainMatch) => suggestMergeIntoCertainMatch(facts, certainMatch),
         onNone: () => suggestAskingWhichMatch(facts),
@@ -146,7 +146,7 @@ const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
     )
   }
 
-  const resource = IncomingResource.resourceOf(recordWithCandidates.record)
+  const resource = IncomingResource.resourceOf(recordWithMatches.record)
   // A source file is a DocumentReference holding the import's own copy of a
   // picked file: its type can be a patient's record, but it is no one's.
   return isMissingPatient(resource) && !isSourceFile(resource)

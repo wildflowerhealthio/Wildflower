@@ -58,8 +58,8 @@ const searchResultSummaryOf = (searchResult: ResourceMatch.SearchResult): unknow
   })
 
 /** What was found for each record as literal references, for a whole-value assertion. */
-const summaryOf = (recordsFound: readonly RecordWithCandidates.Found[]): unknown =>
-  recordsFound.map(({ record, searchResult, serverRecordUnderDerivedId }) => ({
+const summaryOf = (recordsWithCandidates: readonly RecordWithCandidates.Type[]): unknown =>
+  recordsWithCandidates.map(({ record, searchResult, serverRecordUnderDerivedId }) => ({
     record: RecordDesignation.designationOf(record),
     searchResult: searchResultSummaryOf(searchResult),
     serverRecordUnderDerivedId: Option.map(serverRecordUnderDerivedId, literalReferenceOf),
@@ -141,7 +141,7 @@ describe('assignCandidateAnswers', () => {
     const storedObservation = stored({ ...observationWire, id: 'o-1' })
 
     // Act
-    const recordsFound = Effect.runSync(
+    const recordsWithCandidates = Effect.runSync(
       assignCandidateAnswers(candidateQueries, [
         CandidateAnswers.makeRecordAnswer({
           searchResult: ResourceMatch.ExactMatches({ resources: [storedTyra] }),
@@ -159,7 +159,7 @@ describe('assignCandidateAnswers', () => {
     )
 
     // Assert
-    expect(summaryOf(recordsFound)).toEqual([
+    expect(summaryOf(recordsWithCandidates)).toEqual([
       {
         record: 'tyra',
         searchResult: { exactly: ['Patient/p-1'] },
