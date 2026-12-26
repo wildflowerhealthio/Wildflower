@@ -19,45 +19,40 @@ import * as ResourceMatch from './resource-match.ts'
 
 type GradedMatch = ResourceMatch.GradedMatch
 
-/** Whether `query` carries its resource, and it and `stored` are Patients born on different days (`MatchGrade.arePatientsBornOnDifferentDays`). */
-const isBornAnotherDayThan = (query: MatchQuery.Type, stored: FhirResourceWithId): boolean =>
-  Option.exists(query.resource, (queryResource) =>
-    MatchGrade.arePatientsBornOnDifferentDays(queryResource, stored)
-  )
-
-/**
- * Whether `query` carries its resource, the caller gave the stored Patients
- * matched to that resource's patient, and `stored` is a record of another
- * patient than it (`areRecordsOfDifferentPatients`).
- */
-const isOfAnotherPatientThan = (
-  query: MatchQuery.Type,
-  stored: FhirResourceWithId,
-  storedPatientsMatchedToPatientOfQuery: Option.Option<readonly GradedMatch[]>
-): boolean =>
-  Option.zipWith(
-    query.resource,
-    storedPatientsMatchedToPatientOfQuery,
-    (queryResource, matchedStoredPatients) =>
-      areRecordsOfDifferentPatients(matchedStoredPatients, queryResource, stored)
-  ).pipe(Option.getOrElse(() => false))
-
 /**
  * What tells `stored`, a stored resource that answers to an identifier of
  * `query`, apart from `query`'s resource, the first of these that holds:
- * their birth dates ({@link isBornAnotherDayThan}), or their patients
- * ({@link isOfAnotherPatientThan}); `None` when neither does.
+ *
+ * - `birth date`: the two are Patients born on different days
+ *   (`MatchGrade.arePatientsBornOnDifferentDays`);
+ * - `patient`: the caller gave the stored Patients matched to the patient
+ *   `query`'s resource names, and by them `stored` is a record of another
+ *   patient (`areRecordsOfDifferentPatients`).
+ *
+ * `None` when neither holds, and when `query` carries no resource to tell
+ * apart from.
  */
 const whatTellsApart = (
   query: MatchQuery.Type,
   stored: FhirResourceWithId,
   storedPatientsMatchedToPatientOfQuery: Option.Option<readonly GradedMatch[]>
-): Option.Option<MatchBasis.ToldApartBy> => {
-  if (isBornAnotherDayThan(query, stored)) return Option.some('birth date')
-  if (isOfAnotherPatientThan(query, stored, storedPatientsMatchedToPatientOfQuery))
-    return Option.some('patient')
-  return Option.none()
-}
+): Option.Option<MatchBasis.ToldApartBy> =>
+  Option.flatMap(query.resource, (queryResource) => {
+    const arePatientsBornOnDifferentDays = MatchGrade.arePatientsBornOnDifferentDays(
+      queryResource,
+      stored
+    )
+    if (arePatientsBornOnDifferentDays) return Option.some('birth date')
+
+    const isRecordOfAnotherPatient = Option.exists(
+      storedPatientsMatchedToPatientOfQuery,
+      (matchedStoredPatients) =>
+        areRecordsOfDifferentPatients(matchedStoredPatients, queryResource, stored)
+    )
+    if (isRecordOfAnotherPatient) return Option.some('patient')
+
+    return Option.none()
+  })
 
 /**
  * Every stored resource that answers to an identifier of `query`, each

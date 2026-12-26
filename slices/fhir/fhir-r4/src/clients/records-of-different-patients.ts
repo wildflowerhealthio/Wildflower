@@ -7,75 +7,15 @@
  */
 import { Option } from 'effect'
 import type { ReferenceType } from '../data-types/complex/identifier-and-reference.ts'
-import { type FhirResourceWithId, literalReferenceOf } from '../resources/fhir-resource-with-id.ts'
+import type { FhirResourceWithId } from '../resources/fhir-resource-with-id.ts'
 import type { FhirResource } from '../resources/fhir-resource.ts'
-import * as LiteralReference from '../resources/literal-reference.ts'
 import * as LogicalReference from '../resources/logical-reference.ts'
 import { patientReferenceOf } from '../resources/patient-reference.ts'
+import { referenceNames } from '../resources/reference-names.ts'
 
 import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
-import * as MatchQuery from './match-query.ts'
 import type { GradedMatch } from './resource-match.ts'
-
-/**
- * The `Type/id` `storedPatientReference` names on the server that holds it:
- * its literal when that is relative, without the version it may pin
- * (`LiteralReference.parse`). `None` when it has no literal, an absolute
- * one, whose server is not known to be this one, or one R4's grammar does
- * not read.
- */
-const serverLiteralNamedBy = (storedPatientReference: ReferenceType): Option.Option<string> =>
-  Option.fromNullable(storedPatientReference.reference).pipe(
-    Option.flatMap(LiteralReference.parse),
-    Option.filter(({ base }) => Option.isNone(base)),
-    Option.map(({ resourceType, id }) => `${resourceType}/${id}`)
-  )
-
-/**
- * The ones of `storedPatientsMatchedToPatientOfQuery`, the stored Patients
- * matched to the patient a query's resource names, each on its basis, that
- * `storedPatientReference` names:
- *
- * - by a literal: the one stored under it ({@link serverLiteralNamedBy});
- * - by an identifier alone (`LogicalReference.tryFromReference`): every one
- *   that carries it, since a number says who it identifies and not where
- *   they are stored, and sources reuse numbers.
- *
- * None when it names none of them.
- */
-const matchesNamedBy = (
-  storedPatientReference: ReferenceType,
-  storedPatientsMatchedToPatientOfQuery: readonly GradedMatch[]
-): readonly GradedMatch[] => {
-  if (storedPatientReference.reference !== null) {
-    const serverLiteral = serverLiteralNamedBy(storedPatientReference)
-    return storedPatientsMatchedToPatientOfQuery.filter(({ resource: storedPatient }) =>
-      Option.contains(serverLiteral, literalReferenceOf(storedPatient))
-    )
-  }
-  return Option.match(LogicalReference.tryFromReference(storedPatientReference), {
-    onNone: () => [],
-    onSome: (logicalReference) =>
-      storedPatientsMatchedToPatientOfQuery.filter(({ resource: storedPatient }) =>
-        MatchQuery.qualifiedIdentifiersOf(storedPatient).some((identifier) =>
-          LogicalReference.equivalence(
-            logicalReference,
-            LogicalReference.make(storedPatient.resourceType, identifier)
-          )
-        )
-      ),
-  })
-}
-
-/**
- * Whether a stored Patient matched to the patient of a query is taken to be
- * the same person. A `possible` match is not: a twin, born the same day with
- * the same family name, is one, and so is a Patient under the same number
- * born another day.
- */
-const isTakenToBeSamePerson = ({ basis }: GradedMatch): boolean =>
-  MatchGrade.isPresumedMatch(MatchBasis.gradeOf(basis))
 
 /**
  * What `patientReference` names its patient by, when that is a type and a
@@ -120,8 +60,12 @@ const namePatientDifferently = (
  * Tyra has been matched to stored Patients, each on a basis
  * (`storedPatientsMatchedToPatientOfQuery`):
  *
- * - When `stored` names some of them ({@link matchesNamedBy}), it is hers
- *   when every one it names is taken to be her ({@link isTakenToBeSamePerson}).
+ * - When `stored` names some of them (`referenceNames`: one by a literal,
+ *   every one that carries it by an identifier), it is hers when every one
+ *   it names is presumed to be the same person (`MatchGrade.isPresumedMatch`).
+ *   A `possible` match is not: a twin, born the same day with the same
+ *   family name, is one, and so is a Patient under the same number born
+ *   another day.
  * - When it names none of them, it is another patient's when the two name
  *   their patient differently as written ({@link namePatientDifferently}).
  *
@@ -138,12 +82,14 @@ const areRecordsOfDifferentPatients = (
     return false
   }
 
-  const matchesNamedByStored = matchesNamedBy(
-    storedPatientReference.value,
-    storedPatientsMatchedToPatientOfQuery
+  const matchedStoredPatientsNamed = storedPatientsMatchedToPatientOfQuery.filter(({ resource }) =>
+    referenceNames(storedPatientReference.value, resource)
   )
-  if (matchesNamedByStored.length > 0) {
-    return !matchesNamedByStored.every(isTakenToBeSamePerson)
+  if (matchedStoredPatientsNamed.length > 0) {
+    const everyNamedPatientIsPresumedSame = matchedStoredPatientsNamed.every(({ basis }) =>
+      MatchGrade.isPresumedMatch(MatchBasis.gradeOf(basis))
+    )
+    return !everyNamedPatientIsPresumedSame
   }
   return namePatientDifferently(queryPatientReference.value, storedPatientReference.value)
 }
