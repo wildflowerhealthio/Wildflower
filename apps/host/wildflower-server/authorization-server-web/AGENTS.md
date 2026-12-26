@@ -60,7 +60,8 @@ Security Policy (below).
   consent (`401`, `403`) goes to the wait page, `then=back` or not; a
   request no longer pending (`404`) goes there too, except with `then=back`,
   where the page says it was already decided or expired and steps back out;
-  any other failed read says so in plain words, never the error's text. A
+  any other failed first read says so in plain words, never the error's text,
+  and a failed refetch keeps the card with what the Owner has unticked. A
   consent whose `missingApprovalScopes` isn't empty (the session can't approve
   it as asked) gets "Ask the server's owner" in place of Allow, and none of
   the card's decision controls; asking posts `…/ask-owner`, which raises the
@@ -125,7 +126,9 @@ Security Policy (below).
   `GET /authorization/session-widenings/{id}` and shows the card, which posts
   `/approve` or `/deny`. A browser that can't decide it (`401`, `403`, or
   `missingApprovalScopes`) is told to approve it on the server's device; a
-  widening no longer pending (`404`, on the read or the decision) says so.
+  widening no longer pending (`404`, on the read or the decision) says so. Any
+  other failed first read says so in plain words; a failed refetch keeps the
+  card with what the Owner has unticked.
   The browser that asked collects the decision on its own limited page, so
   the page leaves for nothing; with `then=back` it shows the done message and
   steps back out.
