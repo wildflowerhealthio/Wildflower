@@ -73,7 +73,7 @@ offers the same choices; this package re-exports its preset groups.
   - `PatientPicker({ onPatientChoice })` — "All patients" first,
     then every patient the session can see (`fetchPatientPage`, name and
     birth date per row, sorted by family name, "More patients" while the
-    server has more).
+    server has more), under a count of those that could not be read.
   - `PatientChoiceLine({ patientChoice, onPatientChange })` — the
     line under an app's title: `Name · born YYYY-MM-DD` (one `fetchPatient`
     read, which says so when the server has no such patient) or "All

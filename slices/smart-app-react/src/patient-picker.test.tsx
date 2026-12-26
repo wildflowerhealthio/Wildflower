@@ -99,6 +99,40 @@ describe('PatientPicker', () => {
     expect(screen.getByRole('button', { name: /All patients/ })).toBeDefined()
   })
 
+  it('should count the patients that could not be read, across pages', async () => {
+    // Arrange
+    const unreadableWire = { ...graceWire, birthDate: 'not a date' }
+    renderPicker({
+      'Patient?': answerJson(bundleOf([adaWire, unreadableWire], NEXT_PATIENTS)),
+      [NEXT_PATIENTS]: answerJson(bundleOf([unreadableWire])),
+    })
+    expect(
+      await screen.findByText('1 patient could not be read and is left out of this list.')
+    ).toBeDefined()
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'More patients' }))
+
+    // Assert
+    expect(
+      await screen.findByText('2 patients could not be read and are left out of this list.')
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: /Ada Lovelace/ })).toBeDefined()
+  })
+
+  it('should not say the server has no patients when none of them could be read', async () => {
+    // Act
+    renderPicker({
+      'Patient?': answerJson(bundleOf([{ ...graceWire, birthDate: 'not a date' }])),
+    })
+
+    // Assert
+    expect(
+      await screen.findByText('1 patient could not be read and is left out of this list.')
+    ).toBeDefined()
+    expect(screen.queryByText('No patients on this server.')).toBeNull()
+  })
+
   it('should give a patient without an id no row', async () => {
     // Act
     renderPicker({
