@@ -43,7 +43,8 @@ differs is below.
   choice last made on this device (`chosen-lifters-store.ts`, patient ids in
   `localStorage`). A remembered lifter the pages read so far do not list is
   read by id (`fetchPatient`) and has a row above the list. The list is folded
-  under a line naming the lifters. `listedPatientOf` gives each the name and
+  under a line naming the lifters, and says how many people could not be read.
+  `listedPatientOf` gives each the name and
   birth line the page lists them by, as `smart-app-react`'s patient picker
   does, and the names the watch may show them under.
 - `session-to-send.tsx` — reads each chosen lifter's training record

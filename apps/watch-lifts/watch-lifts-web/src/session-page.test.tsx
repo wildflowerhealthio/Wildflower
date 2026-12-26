@@ -285,6 +285,40 @@ describe('SessionPage', { timeout: PAGE_TIMEOUT_MILLIS }, () => {
     expect(await lifterCheckbox('No name on record')).toBeDefined()
   })
 
+  it('should say how many people could not be read, beside those listed and in place of "No patients"', async () => {
+    // Arrange — a birth date that is no date, which does not decode
+    const unreadable = { resourceType: 'Patient', birthDate: 'last spring' }
+    const onlyUnreadable = liftersServer()
+    onlyUnreadable.seed({ ...unreadable, id: 'unreadable-1' })
+    const oneOfThree = liftersServer()
+    oneOfThree.seed({ ...unreadable, id: 'unreadable-1' })
+    oneOfThree.seed({ ...unreadable, id: 'unreadable-2' })
+    seedPatient(oneOfThree, ADA)
+
+    // Act
+    mountSessionPage(onlyUnreadable)
+
+    // Assert
+    expect(
+      await screen.findByText(
+        '1 person on this server could not be read, so they are not listed.',
+        {},
+        READ
+      )
+    ).toBeDefined()
+    expect(screen.queryByText('No patients on this server.')).toBeNull()
+
+    // Act
+    cleanup()
+    mountSessionPage(oneOfThree)
+
+    // Assert
+    expect(await lifterCheckbox('Ada Lovelace')).toBeDefined()
+    expect(
+      screen.getByText('2 people on this server could not be read, so they are not listed.')
+    ).toBeDefined()
+  })
+
   it('should read a remembered lifter the first page of patients does not list, and keep them when the other changes', async () => {
     // Arrange: one patient to a page, in the order seeded.
     const user = userEvent.setup()

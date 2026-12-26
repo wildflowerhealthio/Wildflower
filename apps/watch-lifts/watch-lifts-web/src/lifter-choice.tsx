@@ -116,6 +116,9 @@ interface LifterChoiceProps {
  * remembered lifters are all read or found missing, no session is shown, so
  * none is headed by one lifter of two without a word.
  *
+ * A person whose record can't be read has no row, and the list says how many
+ * were left out.
+ *
  * The same people lift workout after workout, so the list is folded under a
  * line naming them. It starts open when nobody is remembered, and opens when
  * a remembered lifter is missing or could not be read. Choosing leaves it as
@@ -143,6 +146,10 @@ const LifterChoice = ({
 
   const listedPatients = (patientPages.data?.pages ?? []).flatMap((page) =>
     page.items.flatMap((patient) => Option.toArray(listedPatientOf(patient)))
+  )
+  const unreadableCount = (patientPages.data?.pages ?? []).reduce(
+    (total, page) => total + page.droppedEntryCount,
+    0
   )
   const isListed = (patientId: string): boolean =>
     listedPatients.some(({ patient }) => patient.patientId === patientId)
@@ -241,7 +248,9 @@ const LifterChoice = ({
           <legend className={cn(styles['lifter-choice__legend'], 'text-body-3')}>
             Choose one or two people.
           </legend>
-          {everyPatient.length === 0 && <p className="text-body-3">No patients on this server.</p>}
+          {everyPatient.length === 0 && unreadableCount === 0 && (
+            <p className="text-body-3">No patients on this server.</p>
+          )}
           {everyPatient.map(({ patient: { patientId, displayName }, birthLine }) => {
             const isChosen = chosenIdsKept.includes(patientId)
             return (
@@ -269,6 +278,13 @@ const LifterChoice = ({
               </label>
             )
           })}
+          {unreadableCount > 0 && (
+            <p className="text-body-3">
+              {unreadableCount === 1
+                ? '1 person on this server could not be read, so they are not listed.'
+                : `${unreadableCount} people on this server could not be read, so they are not listed.`}
+            </p>
+          )}
           {footer}
         </fieldset>
       </details>
