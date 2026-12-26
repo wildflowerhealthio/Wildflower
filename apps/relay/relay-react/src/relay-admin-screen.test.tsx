@@ -1,6 +1,6 @@
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { RelayAdminHttpApiClient } from '@wildflowerhealthio/relay-core-js/clients'
 import { Tunnels } from '@wildflowerhealthio/relay-core-js/http-api-definition'
@@ -9,6 +9,7 @@ import { Effect, Layer, ManagedRuntime, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test'
 
 import { KEY_REFUSED_MESSAGE } from './admin-key-form.tsx'
+import { TUNNELS_QUERY_KEY } from './queries/keys.ts'
 import type { RelayAdminRuntime } from './relay-admin-context.ts'
 import { RelayAdminProvider } from './relay-admin-provider.tsx'
 import { RelayAdminScreen } from './relay-admin-screen.tsx'
@@ -35,13 +36,15 @@ type HourTotals = typeof Tunnels.ConnectionTotalsSchema.Encoded
 
 /**
  * The relay's tunnels, its connection totals and what it was asked; `refuse`
- * answers every call `401`.
+ * answers every call `401`, and `down` every call `502`, as a proxy in front of
+ * a stopped relay does.
  */
 interface FakeRelay {
   readonly tunnels: Map<string, StoredTunnel>
   totals: readonly HourTotals[]
   readonly requests: string[]
   refuse: boolean
+  down: boolean
 }
 
 const text = (status: number, body: string): Response =>
@@ -60,6 +63,7 @@ const answer = (
 ): Response => {
   relay.requests.push(`${request.method} ${url.pathname}`)
   if (relay.refuse) return new Response(null, { status: 401 })
+  if (relay.down) return new Response(null, { status: 502 })
   const name = url.pathname.match(/^\/api\/tunnels\/([^/]+)$/)?.[1]
   if (request.method === 'GET' && url.pathname === '/api/tunnels') {
     return json(
@@ -159,6 +163,7 @@ const relayWith = (names: readonly string[]): FakeRelay => ({
   totals: [],
   requests: [],
   refuse: false,
+  down: false,
 })
 
 /** An hour of totals starting at `hour` (Unix seconds), zero but for `counts`. */
@@ -447,6 +452,39 @@ describe('RelayAdminScreen', () => {
     await waitFor(() => {
       expect(queryClient.getMutationCache().getAll()).toEqual([])
     })
+  })
+
+  it('keeps a reissued token on screen, under the error, when the tunnels fail to be read again', async () => {
+    // Arrange
+    const relay = relayWith(['alice'])
+    const queryClient = renderScreen(await runtimeFor(relay, true))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Reissue token for alice' }))
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Reissue token' })
+    )
+    await screen.findByLabelText('Token')
+    relay.down = true
+
+    // Act
+    await act(() => queryClient.refetchQueries({ queryKey: TUNNELS_QUERY_KEY }))
+
+    // Assert
+    expect(await screen.findByRole('alert')).toBeDefined()
+    expect(screen.getByLabelText('Token').textContent).toBe('new-token-for-alice')
+    expect(screen.getByRole('button', { name: 'Reissue token for alice' })).toBeDefined()
+  })
+
+  it('shows only the error when the first read of the tunnels fails', async () => {
+    // Arrange
+    const relay = { ...relayWith(['alice']), down: true }
+
+    // Act
+    renderScreen(await runtimeFor(relay, true))
+
+    // Assert
+    expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
+    expect(screen.queryByRole('heading', { name: 'Tunnels' })).toBeNull()
   })
 
   it('shows the relay’s reason when a reissued token’s tunnel is gone', async () => {
