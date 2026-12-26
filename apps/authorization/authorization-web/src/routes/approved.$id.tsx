@@ -14,8 +14,9 @@ function GrantRoute(): JSX.Element {
 
 /**
  * One grant, from either list on the access page. The trusted apps are
- * fetched but not waited on, for the client's name: until they arrive, or if
- * they fail, the detail names the client by its id alone.
+ * fetched but not waited on, for the client's name and session lifetime: until
+ * they arrive, or if they fail, the detail names the client by its id alone.
+ * {@link GrantDetail} shows the failure.
  */
 export const Route = createFileRoute('/approved/$id')({
   loader: ({ context, params }) => {
