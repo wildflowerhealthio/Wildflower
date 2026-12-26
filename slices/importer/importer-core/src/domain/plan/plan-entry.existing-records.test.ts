@@ -55,10 +55,7 @@ const summaryOf = ({ resource, knownBy }: ExistingRecord.Type): unknown => ({
   resource: literalReferenceOf(resource),
   knownBy: Match.value(knownBy).pipe(
     Match.tagsExhaustive({
-      Matched: ({ basis }) =>
-        basis._tag === 'ByIdentifier' && basis.held === 'under derived id'
-          ? 'under derived id'
-          : `${MatchBasis.gradeOf(basis)} match`,
+      Matched: ({ basis }) => `${MatchBasis.gradeOf(basis)} match`,
       ChosenByReviewer: () => 'chosen',
     })
   ),
@@ -77,7 +74,7 @@ describe('PlanEntry.existingRecordsToMergeInto', () => {
       expectedMatches: [
         { resource: 'Patient/p-1', knownBy: 'probable match' },
         { resource: 'Patient/p-2', knownBy: 'probable match' },
-        { resource: 'Patient/p-3', knownBy: 'under derived id' },
+        { resource: 'Patient/p-3', knownBy: 'probable match' },
       ],
     },
     {
@@ -88,7 +85,7 @@ describe('PlanEntry.existingRecordsToMergeInto', () => {
         [storedTyraUnder('p-2'), 'possible']
       ),
       expectedMatches: [
-        { resource: 'Patient/p-3', knownBy: 'under derived id' },
+        { resource: 'Patient/p-3', knownBy: 'certain match' },
         { resource: 'Patient/p-1', knownBy: 'probable match' },
         { resource: 'Patient/p-2', knownBy: 'possible match' },
       ],
@@ -125,7 +122,7 @@ describe('PlanEntry.existingRecordsToMergeInto', () => {
     ])
   })
 
-  it('should list a resource the search found by name that is also the record under the derived id once, as the record under the derived id, and one that is also the reviewer’s choice once, as found', () => {
+  it('should list a resource the search found by name that is also the record under the derived id once, graded as the only one that answers to the identifier, and one that is also the reviewer’s choice once, as found', () => {
     // Arrange
     const withMatches = tyraWithMatches(
       fuzzyMatches([storedTyraUnder('p-1'), 'probable'], [storedTyraUnder('p-2'), 'possible']),
@@ -139,7 +136,7 @@ describe('PlanEntry.existingRecordsToMergeInto', () => {
 
     // Assert
     expect(existingRecords.map(summaryOf)).toEqual([
-      { resource: 'Patient/p-1', knownBy: 'under derived id' },
+      { resource: 'Patient/p-1', knownBy: 'certain match' },
       { resource: 'Patient/p-2', knownBy: 'possible match' },
     ])
   })

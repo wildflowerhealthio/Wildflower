@@ -13,7 +13,7 @@ describe('MatchBasis.gradeOf', () => {
     },
     {
       evidence: 'the only record that answers, sitting under the derived id',
-      basis: byIdentifier({ held: 'under derived id', recordsWithIdentifier: 1 }),
+      basis: byIdentifier({ recordsWithIdentifier: 1 }),
       grade: 'certain',
     },
     {
@@ -102,10 +102,9 @@ describe('MatchBasis.toldApartByOf', () => {
 
 type ByIdentifier = Extract<MatchBasis.Type, { readonly _tag: 'ByIdentifier' }>
 
-/** A basis by identifier with `parts` over these: carried, the only stored resource that answers, the names agreeing on nothing, nothing telling the two apart. */
+/** A basis by identifier with `parts` over these: the only stored resource that answers, the names agreeing on nothing, nothing telling the two apart. */
 const byIdentifier = (parts: Partial<ByIdentifier>): MatchBasis.Type =>
   MatchBasis.ByIdentifier({
-    held: 'carried',
     recordsWithIdentifier: 1,
     nameAgreement: Option.none(),
     toldApartBy: Option.none(),
@@ -123,9 +122,8 @@ const toldApartByArbitrary: fc.Arbitrary<MatchBasis.ToldApartBy> = fc.constantFr
   'patient'
 )
 
-/** The parts of any basis by identifier: held either way, one to five answering, the names agreeing on anything or nothing, told apart or not. */
+/** The parts of any basis by identifier: one to five answering, the names agreeing on anything or nothing, told apart or not. */
 const byIdentifierArbitrary = fc.record({
-  held: fc.constantFrom<MatchBasis.IdentifierHeld>('carried', 'under derived id'),
   recordsWithIdentifier: fc.integer({ min: 1, max: 5 }),
   nameAgreement: fc.option(nameAgreementArbitrary, { nil: undefined }).map(Option.fromNullable),
   toldApartBy: fc.option(toldApartByArbitrary, { nil: undefined }).map(Option.fromNullable),

@@ -46,7 +46,6 @@ describe('RecordWithMatches.certainMatchOf', () => {
   const certainMatch = (resource: FhirResourceWithId): ResourceMatch.Type => ({
     resource,
     basis: MatchBasis.ByIdentifier({
-      held: 'carried',
       recordsWithIdentifier: 1,
       nameAgreement: Option.none(),
       toldApartBy: Option.none(),

@@ -88,27 +88,20 @@ const gradeCandidatesByIdentifier = ({
   readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
 }): readonly ResourceMatch.Type[] => {
   const carrying = Array.dedupeWith(candidatesCarryingIdentifier, sameStoredResource)
-  const underDerivedIdOnly = Option.toArray(storedUnderDerivedId).filter(
-    (stored) => !Array.containsWith(sameStoredResource)(carrying, stored)
+  const answering = Array.dedupeWith(
+    [...carrying, ...Option.toArray(storedUnderDerivedId)],
+    sameStoredResource
   )
-  const recordsWithIdentifier = carrying.length + underDerivedIdOnly.length
-  const gradedAs =
-    (held: MatchBasis.IdentifierHeld) =>
-    (stored: FhirResourceWithId): ResourceMatch.Type => ({
-      resource: stored,
-      basis: MatchBasis.ByIdentifier({
-        held,
-        recordsWithIdentifier,
-        nameAgreement: Option.flatMap(query.resource, (queryResource) =>
-          nameAgreementBetween(queryResource, stored)
-        ),
-        toldApartBy: whatTellsApart(query, stored, storedPatientsMatchedToPatientOfQuery),
-      }),
-    })
-  return [
-    ...carrying.map(gradedAs('carried')),
-    ...underDerivedIdOnly.map(gradedAs('under derived id')),
-  ]
+  return answering.map((stored) => ({
+    resource: stored,
+    basis: MatchBasis.ByIdentifier({
+      recordsWithIdentifier: answering.length,
+      nameAgreement: Option.flatMap(query.resource, (queryResource) =>
+        nameAgreementBetween(queryResource, stored)
+      ),
+      toldApartBy: whatTellsApart(query, stored, storedPatientsMatchedToPatientOfQuery),
+    }),
+  }))
 }
 
 /**

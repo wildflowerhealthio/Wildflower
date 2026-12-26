@@ -218,10 +218,10 @@ describe('gradeCandidatesByIdentifier', () => {
 
     // Assert
     expect(bases).toEqual({
-      alone: [['derived', byIdentifier({ held: 'under derived id' })]],
+      alone: [['derived', byIdentifier({})]],
       besideOneCarrying: [
         ['w-1', byIdentifier({ recordsWithIdentifier: 2 })],
-        ['derived', byIdentifier({ held: 'under derived id', recordsWithIdentifier: 2 })],
+        ['derived', byIdentifier({ recordsWithIdentifier: 2 })],
       ],
       alsoCarrying: [['w-1', byIdentifier({})]],
     })
@@ -246,7 +246,7 @@ describe('gradeCandidatesByIdentifier', () => {
 
     // Assert
     expect(graded.map(({ basis }) => basis)).toEqual([
-      byIdentifier({ held: 'under derived id', toldApartBy: Option.some('patient') }),
+      byIdentifier({ toldApartBy: Option.some('patient') }),
     ])
   })
 
@@ -360,12 +360,11 @@ const knownAs = (
   matches: readonly (readonly [FhirResourceWithId, MatchBasis.Type])[]
 ): readonly ResourceMatch.Type[] => matches.map(([resource, basis]) => ({ resource, basis }))
 
-/** A basis by identifier with `parts` over these: carried, the only stored resource that answers, the names agreeing on nothing, nothing telling the two apart. */
+/** A basis by identifier with `parts` over these: the only stored resource that answers, the names agreeing on nothing, nothing telling the two apart. */
 const byIdentifier = (
   parts: Partial<Extract<MatchBasis.Type, { readonly _tag: 'ByIdentifier' }>>
 ): MatchBasis.Type =>
   MatchBasis.ByIdentifier({
-    held: 'carried',
     recordsWithIdentifier: 1,
     nameAgreement: Option.none(),
     toldApartBy: Option.none(),

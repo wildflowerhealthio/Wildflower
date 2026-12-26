@@ -143,14 +143,11 @@ const refusedOutcome = (status: string, texts: readonly string[]): EntryOutcome.
 
 /** What the only stored record that answers to an incoming record's identifier is a match of it on, told apart from it by `toldApartBy`, their names not compared. */
 const onlyRecordWithIdentifier = ({
-  held,
   toldApartBy,
 }: {
-  readonly held: MatchBasis.IdentifierHeld
   readonly toldApartBy: Option.Option<MatchBasis.ToldApartBy>
 }): MatchBasis.Type =>
   MatchBasis.ByIdentifier({
-    held,
     recordsWithIdentifier: 1,
     nameAgreement: Option.none(),
     toldApartBy,
@@ -282,8 +279,8 @@ describe('decisionMetaLine', () => {
   it('says an identity match is about another patient, or has another birth date, by what it is a match on', () => {
     expect(
       [
-        onlyRecordWithIdentifier({ held: 'carried', toldApartBy: Option.some('patient') }),
-        onlyRecordWithIdentifier({ held: 'carried', toldApartBy: Option.some('birth date') }),
+        onlyRecordWithIdentifier({ toldApartBy: Option.some('patient') }),
+        onlyRecordWithIdentifier({ toldApartBy: Option.some('birth date') }),
       ].map((basis) =>
         decisionMetaLine({
           isOpen: true,
@@ -348,7 +345,6 @@ describe('existingKicker', () => {
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
-            held: 'under derived id',
             toldApartBy: Option.some('birth date'),
           }),
         }),
@@ -373,13 +369,13 @@ describe('existingKicker', () => {
       existingKicker({
         updatedOn: Option.some('2025-02-11'),
         knownBy: ExistingRecord.Matched({
-          basis: onlyRecordWithIdentifier({ held: 'under derived id', toldApartBy: Option.none() }),
+          basis: onlyRecordWithIdentifier({ toldApartBy: Option.none() }),
         }),
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
-          basis: onlyRecordWithIdentifier({ held: 'carried', toldApartBy: Option.some('patient') }),
+          basis: onlyRecordWithIdentifier({ toldApartBy: Option.some('patient') }),
         }),
       }),
       existingKicker({
@@ -389,7 +385,7 @@ describe('existingKicker', () => {
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
-          basis: onlyRecordWithIdentifier({ held: 'carried', toldApartBy: Option.some('patient') }),
+          basis: onlyRecordWithIdentifier({ toldApartBy: Option.some('patient') }),
         }),
       }),
     ]).toEqual([

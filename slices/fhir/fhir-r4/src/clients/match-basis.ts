@@ -24,13 +24,6 @@ import type * as MatchGrade from './match-grade.ts'
 type NameAgreement = 'family and given' | 'family only' | 'given only'
 
 /**
- * How a stored resource answers to an identifier of a query: it carries one
- * (`carried`), or it sits under the id derived from one (`localResourceId`)
- * and no longer carries it (`under derived id`).
- */
-type IdentifierHeld = 'carried' | 'under derived id'
-
-/**
  * What says a stored resource and a query's resource that share an
  * identifier are not of one entity: they are Patients who each state a birth
  * date, and the dates differ (`birth date`), or they are records of
@@ -44,9 +37,9 @@ type ToldApartBy = 'birth date' | 'patient'
  * Why a stored resource is a match of a query.
  *
  * @remarks
- * `ByIdentifier` (`gradeCandidatesByIdentifier`): the stored resource answers to an
- * identifier of the query.
- * - `held`: how it answers.
+ * `ByIdentifier` (`gradeCandidatesByIdentifier`): the stored resource
+ * answers to an identifier of the query, by carrying one or by sitting
+ * under the id derived from one (`localResourceId`).
  * - `recordsWithIdentifier`: how many stored resources answer to the query's
  *   identifiers, this one among them, so at least 1. An entity has one record
  *   in the store, so with several the identifier alone does not say which of
@@ -63,7 +56,6 @@ type ToldApartBy = 'birth date' | 'patient'
  */
 type Type = Data.TaggedEnum<{
   ByIdentifier: {
-    readonly held: IdentifierHeld
     readonly recordsWithIdentifier: number
     readonly nameAgreement: Option.Option<NameAgreement>
     readonly toldApartBy: Option.Option<ToldApartBy>
@@ -107,4 +99,4 @@ const toldApartByOf: (basis: Type) => Option.Option<ToldApartBy> = $match({
 })
 
 export { $is, $match, ByIdentifier, ByNameOnly, gradeOf, toldApartByOf }
-export type { IdentifierHeld, NameAgreement, ToldApartBy, Type }
+export type { NameAgreement, ToldApartBy, Type }
