@@ -1,7 +1,7 @@
 import { HttpClient, HttpClientResponse, UrlParams } from '@effect/platform'
 import type { HttpClientRequest } from '@effect/platform'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { Effect, Layer, Option } from 'effect'
 import { type JSX, type ReactNode } from 'react'
@@ -130,14 +130,27 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  focusManager.setFocused(undefined)
 })
+
+/** Leave the page's tab and come back to it, so its reads go out again and settle. */
+const returnToTab = async (queryClient: QueryClient): Promise<void> => {
+  await act(async () => {
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+    // Joins the reads the focus started, rather than sending them again.
+    await queryClient.refetchQueries(undefined, { cancelRefetch: false })
+    // React Query notifies its observers on the next macrotask.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
 
 /** How the page was opened: by the browser that made the request, or with `then=back`. */
 type OpenedWith = 'no-then' | 'then-back'
 
 const renderPage = (
   openedWith: OpenedWith = 'no-then'
-): { readonly user: ReturnType<typeof userEvent.setup> } => {
+): { readonly user: ReturnType<typeof userEvent.setup>; readonly queryClient: QueryClient } => {
   const queryClient = new QueryClient()
   const wrapper = ({ children }: { readonly children: ReactNode }): JSX.Element => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -152,7 +165,7 @@ const renderPage = (
     />,
     { wrapper }
   )
-  return { user: userEvent.setup({ delay: null }) }
+  return { user: userEvent.setup({ delay: null }), queryClient }
 }
 
 /** The session each request the stub server received asked for. */
@@ -398,6 +411,39 @@ describe('ConsentPage — scopes', () => {
     const { user } = renderPage()
 
     await user.click(await screen.findByRole('switch', { name: /Confirm who you are/ }))
+    await user.click(screen.getByRole('button', { name: 'Allow access' }))
+
+    await waitFor(() => {
+      expect(approvals()).toEqual([
+        {
+          approvedScopes: ['user/Observation.rs'],
+          patient: null,
+          acknowledgedRegistrationChange: false,
+        },
+      ])
+    })
+  })
+})
+
+describe('ConsentPage — returning to its tab', () => {
+  test('keeps the card and what was unticked when the request fails to be read again', async () => {
+    const holding = serverHolding(consentFor(['user/Observation.rs', 'openid']), {
+      status: 'approved',
+      redirect: 'https://app.example/cb?code=c&state=s',
+    })
+    answer = holding
+    const { user, queryClient } = renderPage()
+    await user.click(await screen.findByRole('switch', { name: /Confirm who you are/ }))
+
+    answer = () => ({ status: 500, body: {} })
+    await returnToTab(queryClient)
+    expect(seen.filter(({ path }) => path === '/authorization/oauth-consents/req-1')).toHaveLength(
+      2
+    )
+    expect(screen.getByRole('button', { name: 'Allow access' })).toBeDefined()
+
+    answer = holding
+    await returnToTab(queryClient)
     await user.click(screen.getByRole('button', { name: 'Allow access' }))
 
     await waitFor(() => {

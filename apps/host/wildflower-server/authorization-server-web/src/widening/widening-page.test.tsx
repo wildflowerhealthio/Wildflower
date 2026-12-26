@@ -1,7 +1,7 @@
 import { HttpClient, HttpClientResponse } from '@effect/platform'
 import type { HttpClientRequest } from '@effect/platform'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { Effect, Layer, Option } from 'effect'
 import { type JSX, type ReactNode } from 'react'
@@ -59,14 +59,20 @@ const stubServer: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
   })
 )
 
-/** The pending widening `widen-1`, read by a browser lacking `missingApprovalScopes`. */
-const wideningConsent = (missingApprovalScopes: readonly string[] = []): unknown => ({
+/**
+ * The pending widening `widen-1`, asking for `requestedScopes`, read by a
+ * browser lacking `missingApprovalScopes`.
+ */
+const wideningConsent = (
+  missingApprovalScopes: readonly string[] = [],
+  requestedScopes: readonly string[] = ['wildflower/Apps.r']
+): unknown => ({
   id: 'widen-1',
   browserName: 'Firefox on Linux',
   clientId: 'wildflower-strength',
   clientName: 'Wildflower Strength',
-  requestedScopes: ['wildflower/Apps.r'],
-  startingScopes: ['wildflower/Apps.r'],
+  requestedScopes,
+  startingScopes: requestedScopes,
   missingApprovalScopes,
 })
 
@@ -93,11 +99,24 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  focusManager.setFocused(undefined)
 })
+
+/** Leave the page's tab and come back to it, so its read goes out again and settles. */
+const returnToTab = async (queryClient: QueryClient): Promise<void> => {
+  await act(async () => {
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+    // Joins the reads the focus started, rather than sending them again.
+    await queryClient.refetchQueries(undefined, { cancelRefetch: false })
+    // React Query notifies its observers on the next macrotask.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
 
 const renderPage = (
   goBackOnceDecided: Option.Option<() => void> = Option.none()
-): { readonly user: ReturnType<typeof userEvent.setup> } => {
+): { readonly user: ReturnType<typeof userEvent.setup>; readonly queryClient: QueryClient } => {
   const queryClient = new QueryClient()
   const wrapper = ({ children }: { readonly children: ReactNode }): JSX.Element => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -110,7 +129,7 @@ const renderPage = (
     />,
     { wrapper }
   )
-  return { user: userEvent.setup({ delay: null }) }
+  return { user: userEvent.setup({ delay: null }), queryClient }
 }
 
 /** The `POST`s the stub server received, with their bodies. */
@@ -133,6 +152,45 @@ describe('WideningPage', () => {
         body: { approvedScopes: ['wildflower/Apps.r'] },
       },
     ])
+  })
+
+  test('returning to its tab keeps the card and what was unticked when the read fails again', async () => {
+    const holding: Answer = (request) =>
+      request.method === 'GET'
+        ? { status: 200, body: wideningConsent([], ['wildflower/Apps.r', 'openid']) }
+        : { status: 200, body: { status: 'approved' } }
+    answer = holding
+    const { user, queryClient } = renderPage()
+    await user.click(await screen.findByRole('switch', { name: /Confirm who you are/ }))
+
+    answer = () => ({ status: 500, body: {} })
+    await returnToTab(queryClient)
+    expect(seen).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDefined()
+
+    answer = holding
+    await returnToTab(queryClient)
+    await user.click(screen.getByRole('button', { name: 'Approve' }))
+
+    await waitFor(() => {
+      expect(posted()).toEqual([
+        {
+          path: '/authorization/session-widenings/widen-1/approve',
+          body: { approvedScopes: ['wildflower/Apps.r'] },
+        },
+      ])
+    })
+  })
+
+  test('a first read that fails says so in plain words', async () => {
+    answer = () => ({ status: 500, body: {} })
+    renderPage()
+
+    expect(
+      await screen.findByText(
+        "Couldn't read this request. Approve it on the device running your server instead."
+      )
+    ).toBeDefined()
   })
 
   test('in then=back mode a decline says so and steps back out', async () => {
