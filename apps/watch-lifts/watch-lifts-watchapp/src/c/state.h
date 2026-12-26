@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "heart-rate-trace.h"
 #include "session.h"
 #include "timeline-view.h"
 #include "workouts.h"
@@ -26,6 +27,8 @@ extern Session s_session;
 // Filled by state_load; change it only through the state_* functions below,
 // which persist what they change.
 extern Workouts s_workouts;
+// The heart rate measured in s_workouts, whoever had the watch on.
+extern HeartRateTrace s_heart_rate_trace;
 
 // Whether another session than the one held has arrived since its workouts
 // were started, and is waiting on them: it replaces nothing until the lifter
@@ -98,6 +101,13 @@ bool state_cancel_set_start(uint32_t now);
 // Persists a start cancelled, and schedules the wakeup of the rest vibration.
 // Does nothing when none waits for it.
 void state_confirm_set_start_cancelled(uint32_t now);
+// Keeps a heart rate reading as that of whoever has the watch on, while
+// workouts are under way and somebody is known to (workouts_wearer). It is
+// persisted once a minute, and by state_persist_heart_rate: a write for every
+// sample would wear the storage for no more than a minute's readings.
+void state_add_heart_rate(int32_t beats_per_minute, uint32_t now);
+// Persists the readings not persisted yet. Main does as the app closes.
+void state_persist_heart_rate(void);
 bool state_enter_set(uint8_t reps, uint32_t now);
 bool state_sit_out(uint8_t lifter, uint32_t now);
 bool state_choose_exercise(uint8_t exercise, uint32_t now);

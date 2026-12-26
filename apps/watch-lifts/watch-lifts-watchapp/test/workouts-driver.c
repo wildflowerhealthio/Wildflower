@@ -83,6 +83,8 @@
 //   all-received            ->  workouts_all_received_by_phone: "yes" or "no"
 //   finished-workout <lifter>  ->  the bytes finished_workout_wire_encode
 //                               writes for the lifter's workout
+//   heart-rate <lifter> <beats_per_minute> <now>  ->  heart_rate_trace_add in
+//                               the workouts: "kept" or "refused"
 //   decode-received <bytes>  ->  finished_workout_received_wire_decode: the
 //                               lifter, or "rejected"
 //   wire-sizes              ->  finished-workout-wire.h's sizes and offsets,
@@ -130,6 +132,7 @@
 
 static Session s_session;
 static Workouts s_workouts;
+static HeartRateTrace s_heart_rate_trace;
 
 // Takes the number that starts *args, leaving *args after it.
 static uint32_t prv_take_number(char **args) {
@@ -374,10 +377,29 @@ static void prv_enter_short(char *args) {
 
 static void prv_print_finished_workout(char *args) {
   uint8_t lifter = (uint8_t)prv_take_number(&args);
-  uint8_t *bytes = malloc(FINISHED_WORKOUT_WIRE_SIZE);
-  finished_workout_wire_encode(&s_session, &s_workouts, lifter, bytes);
-  driver_bytes_print(bytes, FINISHED_WORKOUT_WIRE_SIZE);
+  // Room for so many heart rate samples; for all there can be when not said.
+  size_t capacity = *args == ' ' ? FINISHED_WORKOUT_WIRE_MIN_SIZE + prv_take_number(&args)
+                                 : FINISHED_WORKOUT_WIRE_MAX_SIZE;
+  uint8_t *bytes = malloc(capacity);
+  size_t size = finished_workout_wire_encode(
+    &s_session,
+    &s_workouts,
+    &s_heart_rate_trace,
+    lifter,
+    bytes,
+    capacity
+  );
+  driver_bytes_print(bytes, size);
   free(bytes);
+}
+
+static void prv_heart_rate(char *args) {
+  uint8_t lifter = (uint8_t)prv_take_number(&args);
+  int32_t beats_per_minute = (int32_t)prv_take_number(&args);
+  uint32_t now = prv_take_number(&args);
+  bool kept =
+    heart_rate_trace_add(&s_heart_rate_trace, s_workouts.started_at, now, lifter, beats_per_minute);
+  printf(kept ? "kept" : "refused");
 }
 
 static void prv_decode_received(char *args) {
@@ -394,11 +416,11 @@ static void prv_decode_received(char *args) {
 
 static void prv_print_wire_sizes(void) {
   printf(
-    "%d %d %d %d %d %d %d %d %d %d %d %d",
-    (int)FINISHED_WORKOUT_WIRE_SIZE,
+    "%d %d %d %d %d %d %d %d %d %d %d %d %d %d",
+    (int)FINISHED_WORKOUT_WIRE_MIN_SIZE,
     FINISHED_WORKOUT_WIRE_VERSION,
     (int)FINISHED_WORKOUT_RECEIVED_WIRE_SIZE,
-    (int)FINISHED_WORKOUT_WIRE_OUTBOX_SIZE,
+    (int)FINISHED_WORKOUT_WIRE_OUTBOX_SIZE(FINISHED_WORKOUT_WIRE_MIN_SIZE),
     (int)FINISHED_WORKOUT_WIRE_EXERCISE_SIZE,
     FinishedWorkoutWireOffsetSessionId,
     FinishedWorkoutWireOffsetLifter,
@@ -406,7 +428,9 @@ static void prv_print_wire_sizes(void) {
     FinishedWorkoutWireOffsetEndedAt,
     FinishedWorkoutWireOffsetExercises,
     FinishedWorkoutWireOffsetSetTimes,
-    (int)FINISHED_WORKOUT_WIRE_EXERCISE_SET_TIMES_SIZE
+    (int)FINISHED_WORKOUT_WIRE_EXERCISE_SET_TIMES_SIZE,
+    HEART_RATE_TRACE_PERIOD_SECONDS,
+    HEART_RATE_TRACE_MAX_SAMPLES
   );
 }
 
@@ -640,6 +664,8 @@ static void prv_step(char *step) {
     prv_print_finished_workout(args);
   } else if (prv_is_command(step, "decode-received", &args)) {
     prv_decode_received(args);
+  } else if (prv_is_command(step, "heart-rate", &args)) {
+    prv_heart_rate(args);
   } else if (prv_is_command(step, "wire-sizes", &args)) {
     prv_print_wire_sizes();
   } else if (prv_is_command(step, "earlier-progress-versions", &args)) {
@@ -680,6 +706,7 @@ int main(void) {
     *step++ = '\0';
     prv_take_session(line);
     workouts_reset(&s_workouts);
+    heart_rate_trace_reset(&s_heart_rate_trace);
     // Split by hand: a step's own parsing uses strtok.
     bool first = true;
     while (step != NULL) {

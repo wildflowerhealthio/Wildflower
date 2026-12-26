@@ -71,6 +71,10 @@
 //                          state_change_reps: "changed" or "refused"
 //   choose <exercise> <now>  ->  state_choose_exercise: "chosen" or "refused"
 //   finish             ->  state_finish_workouts: "finished"
+//   heart-rate <beats_per_minute> <now>  ->  state_add_heart_rate: "measured"
+//   persist-heart-rate ->  state_persist_heart_rate: "persisted"
+//   heart-rate-of <lifter>  ->  heart_rate_trace_samples_of: the lifter's
+//                          samples, or "none"
 //   received <lifter>  ->  state_finished_workout_received: "received" or
 //                          "refused"
 //   all-received       ->  workouts_all_received_by_phone: "yes" or "no"
@@ -95,7 +99,7 @@
 #include "../src/c/timeline.h"
 #include "../src/c/workouts-persisted.h"
 
-#define MAX_PERSISTED 16
+#define MAX_PERSISTED 32
 // pebble.h's PERSIST_DATA_MAX_LENGTH.
 #define MAX_PERSISTED_SIZE 256
 
@@ -543,6 +547,7 @@ static void prv_step(char *step) {
   } else if (strcmp(step, "restart") == 0) {
     memset(&s_session, 0x55, sizeof(s_session));
     memset(&s_workouts, 0x55, sizeof(s_workouts));
+    memset(&s_heart_rate_trace, 0x55, sizeof(s_heart_rate_trace));
     memset(&s_waiting_session, 0x55, sizeof(s_waiting_session));
     s_has_waiting_session = true;
     s_has_session = true;
@@ -652,6 +657,23 @@ static void prv_step(char *step) {
   } else if (strcmp(step, "finish") == 0) {
     state_finish_workouts();
     printf("finished");
+  } else if (strncmp(step, "heart-rate ", 11) == 0) {
+    char *args = step + 11;
+    int32_t beats_per_minute = (int32_t)prv_take_number(&args);
+    state_add_heart_rate(beats_per_minute, prv_take_number(&args));
+    printf("measured");
+  } else if (strcmp(step, "persist-heart-rate") == 0) {
+    state_persist_heart_rate();
+    printf("persisted");
+  } else if (strncmp(step, "heart-rate-of ", 14) == 0) {
+    uint8_t samples[HEART_RATE_TRACE_MAX_SAMPLES];
+    uint8_t lifter = (uint8_t)strtoul(step + 14, NULL, 10);
+    uint16_t count =
+      heart_rate_trace_samples_of(&s_heart_rate_trace, lifter, WORKOUTS_MAX_SECONDS, samples);
+    if (count == 0) {
+      printf("none");
+    }
+    driver_bytes_print(samples, count);
   } else if (strncmp(step, "received ", 9) == 0) {
     uint8_t lifter = (uint8_t)strtoul(step + 9, NULL, 10);
     printf(state_finished_workout_received(lifter) ? "received" : "refused");

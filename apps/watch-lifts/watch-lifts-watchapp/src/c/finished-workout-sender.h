@@ -1,12 +1,15 @@
 #pragma once
 
+#include <stdint.h>
+
 // Sends the phone each finished workout it has not confirmed it keeps, as the
 // FinishedWorkout message (finished-workout-wire.h), one at a time: AppMessage
 // carries one message at once.
 
 // Registers the outbox's handlers, and subscribes to the phone coming back
-// in reach. Main does, before it opens AppMessage.
-void finished_workout_sender_init(void);
+// in reach. Main does, before it opens AppMessage. Returns the outbox size to
+// open it with: the longest finished workout's, or the largest there is.
+uint32_t finished_workout_sender_init(void);
 
 // Ends that subscription. Main does, as the app closes.
 void finished_workout_sender_deinit(void);
