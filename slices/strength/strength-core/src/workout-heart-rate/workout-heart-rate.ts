@@ -85,7 +85,7 @@ interface SetHeartRate {
   /** When the set started and ended: where its ramp up is measured from, and its recovery. */
   readonly span: ExerciseSetObservation.Span
   readonly duringSet: Option.Option<HeartRateTrace.Type>
-  /** Up to the next set; `None` for the workout's last, after which nothing is stored. */
+  /** Up to the next set; `None` for the last of the workout as submitted, after which nothing is stored. */
   readonly restAfter: Option.Option<HeartRateTrace.Type>
 }
 
@@ -115,8 +115,9 @@ const startsRightAfter =
  * @remarks
  * Found by when they were measured, whole: a sequence is over one set or one
  * rest and is never cut or joined. So a set that a correction took off the
- * record leaves its own sequence unclaimed, and never lends its heart rate to
- * the rest of the set before.
+ * record leaves its own sequence unclaimed, and doesn't lend its heart rate to
+ * the rest of the set before. The exception is one that began before a single
+ * sample of that rest was taken: by time alone it is the rest.
  */
 const forEachTimedSet = (
   { workoutProcedure, performedLifts }: PerformedWorkout.Type,

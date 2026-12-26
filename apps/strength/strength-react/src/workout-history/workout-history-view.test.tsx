@@ -87,7 +87,7 @@ describe('WorkoutHistoryView', () => {
     await userEvent.click(screen.getByRole('button', { name: /Workout A/ }))
 
     const heartRate = screen.getByRole('region', { name: 'Squat heart rate' })
-    // One value scale: the set alone, 100 to 112, would be ticked from higher up.
+    // One value scale: the set alone, 100 to 111, would be ticked from higher up.
     const duringSet = valueTicksOf(
       within(heartRate).getByRole('figure', { name: 'During the set' })
     )

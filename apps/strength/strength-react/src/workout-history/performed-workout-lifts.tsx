@@ -24,7 +24,7 @@ const PerformedWorkoutLifts = ({
   heartRateObservations,
 }: {
   readonly performedWorkout: PerformedWorkout.Type
-  /** Those of any workouts. */
+  /** This workout's. */
   readonly heartRateObservations: readonly HeartRateObservation.Type[]
 }): JSX.Element => {
   const [expanded, setExpanded] = useState(false)

@@ -2,7 +2,7 @@ import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   type ExerciseRequest,
   type ExerciseSetObservation,
-  type HeartRateObservation,
+  HeartRateObservation,
   PerformedWorkout,
   type WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
@@ -14,6 +14,9 @@ import { LatestWorkoutActions } from './latest-workout-actions.tsx'
 import type { LatestWorkoutChange } from './latest-workout-change.ts'
 import { PerformedWorkoutLifts } from './performed-workout-lifts.tsx'
 import styles from './workout-history-view.module.css'
+
+/** One for every workout with none, so that nothing is matched afresh on a render. */
+const NO_HEART_RATES: readonly HeartRateObservation.Type[] = []
 
 interface WorkoutHistoryViewProps {
   /** The lifter's workouts, in any order; those still in progress are passed over. */
@@ -73,6 +76,10 @@ const WorkoutHistoryView = ({
       ),
     [workoutProcedures, exerciseSetObservations, exerciseRequests]
   )
+  const heartRateObservationsByWorkoutId = useMemo(
+    () => Arr.groupBy(heartRateObservations, HeartRateObservation.procedureIdOf),
+    [heartRateObservations]
+  )
   return (
     <section className={styles['workout-history-view']} aria-labelledby={headingId}>
       <h2 id={headingId} className={cn('text-heading-6', styles['workout-history-view__heading'])}>
@@ -90,7 +97,10 @@ const WorkoutHistoryView = ({
           >
             <PerformedWorkoutLifts
               performedWorkout={performedWorkout}
-              heartRateObservations={heartRateObservations}
+              heartRateObservations={
+                heartRateObservationsByWorkoutId[performedWorkout.workoutProcedure.id] ??
+                NO_HEART_RATES
+              }
             />
             {pipe(
               latestWorkoutChange,

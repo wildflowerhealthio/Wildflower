@@ -196,9 +196,10 @@ describe('WorkoutHeartRate.forEachTimedSet', () => {
     traceFromStart(Array.from({ length: 20 }, (_, index) => 100 + index))
   )
   const beatsBySet = (
-    workout: PerformedWorkout.Type
+    workout: PerformedWorkout.Type,
+    heartRateObservations: readonly HeartRateObservation.Type[] = stored
   ): readonly (readonly (readonly number[])[])[] =>
-    [...WorkoutHeartRate.forEachTimedSet(workout, stored).values()].map(
+    [...WorkoutHeartRate.forEachTimedSet(workout, heartRateObservations).values()].map(
       ({ duringSet, restAfter }) =>
         [duringSet, restAfter].map((trace) =>
           Option.toArray(trace)
@@ -235,6 +236,35 @@ describe('WorkoutHeartRate.forEachTimedSet', () => {
         [104, 105, 106],
       ],
       [[112, 113], []],
+    ])
+  })
+
+  it('should give the rest between two lifts to the set it follows', () => {
+    // A squat of 10 seconds at 0:10, a rest of 15, and a bench press of 10.
+    const twoLifts = performedOnce(
+      afterPacedWorkout({
+        lifterRecord: startedStrongLifts(),
+        pacedSetsByExerciseId: {
+          squat: [timedSet(10, 10)],
+          'bench-press': [timedSet(15, 10)],
+        },
+      })
+    )
+
+    expect(
+      beatsBySet(
+        twoLifts,
+        observationsOf(
+          twoLifts,
+          traceFromStart(Array.from({ length: 20 }, (_, index) => 100 + index))
+        )
+      )
+    ).toEqual([
+      [
+        [102, 103],
+        [104, 105, 106],
+      ],
+      [[107, 108], []],
     ])
   })
 
