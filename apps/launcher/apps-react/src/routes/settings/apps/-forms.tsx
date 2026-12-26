@@ -20,8 +20,8 @@ interface AppFields {
 interface AppFieldInputsProps {
   readonly fields: AppFields
   readonly onChange: (fields: AppFields) => void
-  /** Whether a required field that is blank says it is needed. */
-  readonly showsMissing: boolean
+  /** Whether each field shows its own error, such as a required one left blank. */
+  readonly showsFieldErrors: boolean
   readonly disabled?: boolean
 }
 
@@ -29,7 +29,7 @@ interface AppFieldInputsProps {
 const isBlank = (value: string): boolean => value.trim() === ''
 
 /** Why the form wasn't sent, under the field that is blank. */
-const FieldNeededLine = ({ children }: { readonly children: string }): JSX.Element => (
+const FieldErrorLine = ({ children }: { readonly children: string }): JSX.Element => (
   <p className={cn(pageLayoutStyles['error'], 'text-body-3')} role="alert">
     {children}
   </p>
@@ -38,15 +38,15 @@ const FieldNeededLine = ({ children }: { readonly children: string }): JSX.Eleme
 /**
  * The three controlled inputs an app carries (name / subtitle / launch URL),
  * used by both the create page and the per-app edit page. With
- * `showsMissing`, a blank name or URL says under its field that it is needed. The
- * URL description spells out the `{origin}` / `{launch}` tokens the server
+ * `showsFieldErrors`, a blank name or URL says under its field that it is
+ * needed. The URL description spells out the `{origin}` / `{launch}` tokens the server
  * substitutes at launch (matching `apps-core-js/http-api-definition`'s
  * `Schemas.AppUrlSchema`).
  */
 const AppFieldInputs = ({
   fields,
   onChange,
-  showsMissing,
+  showsFieldErrors,
   disabled,
 }: AppFieldInputsProps): JSX.Element => (
   <>
@@ -58,7 +58,9 @@ const AppFieldInputs = ({
         onChange({ ...fields, name })
       }}
     />
-    {showsMissing && isBlank(fields.name) ? <FieldNeededLine>Enter a name.</FieldNeededLine> : null}
+    {showsFieldErrors && isBlank(fields.name) ? (
+      <FieldErrorLine>Enter a name.</FieldErrorLine>
+    ) : null}
     <TextField
       label="Subtitle"
       value={fields.subtitle}
@@ -79,7 +81,7 @@ const AppFieldInputs = ({
         onChange({ ...fields, url })
       }}
     />
-    {showsMissing && isBlank(fields.url) ? <FieldNeededLine>Enter a URL.</FieldNeededLine> : null}
+    {showsFieldErrors && isBlank(fields.url) ? <FieldErrorLine>Enter a URL.</FieldErrorLine> : null}
   </>
 )
 
