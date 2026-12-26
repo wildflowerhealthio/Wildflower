@@ -373,6 +373,7 @@ const ChangeableWorkouts = ({
       <WorkoutHistoryView
         workoutProcedures={workoutHistory.workoutProcedures}
         exerciseSetObservations={workoutHistory.exerciseSetObservations}
+        heartRateObservations={workoutHistory.heartRateObservations}
         exerciseRequests={workoutHistory.exerciseRequests}
         latestWorkoutChange={latestWorkoutChange}
       />
@@ -432,6 +433,7 @@ const LifterWorkouts = ({
             <WorkoutHistoryView
               workoutProcedures={workoutHistory.workoutProcedures}
               exerciseSetObservations={workoutHistory.exerciseSetObservations}
+              heartRateObservations={workoutHistory.heartRateObservations}
               exerciseRequests={workoutHistory.exerciseRequests}
             />
           </>

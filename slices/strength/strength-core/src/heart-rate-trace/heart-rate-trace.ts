@@ -64,5 +64,5 @@ const within = (
   )
 }
 
-export { readingsOf, within }
+export { readingsOf, sampledAt, within }
 export type { HeartRateReading as Reading, HeartRateTrace as Type }

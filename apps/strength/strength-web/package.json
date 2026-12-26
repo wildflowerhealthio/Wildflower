@@ -28,6 +28,8 @@
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-react": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/plots-figures-react": "workspace:*",
+    "@wildflowerhealthio/plots-fundamentals": "workspace:*",
     "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "@wildflowerhealthio/scopes-core": "workspace:*",

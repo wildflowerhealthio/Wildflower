@@ -2648,6 +2648,12 @@ importers:
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
+      '@wildflowerhealthio/plots-figures-react':
+        specifier: workspace:*
+        version: link:../../../slices/plots/plots-figures-react
+      '@wildflowerhealthio/plots-fundamentals':
+        specifier: workspace:*
+        version: link:../../../slices/plots/plots-fundamentals
       '@wildflowerhealthio/react-kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/react-kitchen-sink
@@ -2717,6 +2723,12 @@ importers:
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
+      '@wildflowerhealthio/plots-figures-react':
+        specifier: workspace:*
+        version: link:../../../slices/plots/plots-figures-react
+      '@wildflowerhealthio/plots-fundamentals':
+        specifier: workspace:*
+        version: link:../../../slices/plots/plots-fundamentals
       '@wildflowerhealthio/react-kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/react-kitchen-sink

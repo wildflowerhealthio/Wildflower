@@ -1,7 +1,11 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { PerformedWorkout } from '@wildflowerhealthio/strength-core'
+import {
+  type HeartRateObservation,
+  PerformedWorkout,
+  WorkoutHeartRate,
+} from '@wildflowerhealthio/strength-core'
 import { Option } from 'effect'
-import { type JSX, useId, useState } from 'react'
+import { type JSX, useId, useMemo, useState } from 'react'
 
 import { formatWorkoutLength } from '../duration-format.ts'
 import { ExpandChevron } from '../expand-chevron.tsx'
@@ -17,11 +21,18 @@ import styles from './performed-workout-lifts.module.css'
  */
 const PerformedWorkoutLifts = ({
   performedWorkout,
+  heartRateObservations,
 }: {
   readonly performedWorkout: PerformedWorkout.Type
+  /** This workout's. */
+  readonly heartRateObservations: readonly HeartRateObservation.Type[]
 }): JSX.Element => {
   const [expanded, setExpanded] = useState(false)
   const liftsId = useId()
+  const setHeartRates = useMemo(
+    () => WorkoutHeartRate.forEachTimedSet(performedWorkout, heartRateObservations),
+    [performedWorkout, heartRateObservations]
+  )
   const title = workoutTitleOf(performedWorkout.workoutProcedure)
   return (
     <>
@@ -51,6 +62,7 @@ const PerformedWorkoutLifts = ({
           <PerformedLiftRow
             key={performedLift.serviceRequestId}
             performedLift={performedLift}
+            setHeartRates={setHeartRates}
             expanded={expanded}
           />
         ))}

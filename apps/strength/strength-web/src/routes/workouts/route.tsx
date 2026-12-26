@@ -20,6 +20,7 @@ function EveryPatientsWorkouts(): JSX.Element {
           <WorkoutHistoryView
             workoutProcedures={workoutHistory.workoutProcedures}
             exerciseSetObservations={workoutHistory.exerciseSetObservations}
+            heartRateObservations={workoutHistory.heartRateObservations}
             exerciseRequests={workoutHistory.exerciseRequests}
           />
         )}

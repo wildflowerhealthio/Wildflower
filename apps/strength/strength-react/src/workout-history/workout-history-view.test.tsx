@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   ExerciseRequest,
+  PerformedWorkout,
   StrongLifts5x5,
   SubmittedWorkout,
+  WorkoutHeartRate,
   WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
 import {
@@ -19,7 +21,7 @@ import {
   someOrFail,
   startedLifterRecord,
 } from '@wildflowerhealthio/strength-core/test-helpers'
-import { Array as Arr, FastCheck as fc, Option } from 'effect'
+import { Array as Arr, Duration, FastCheck as fc, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import type { ChangeableLatestWorkout } from './latest-workout-change.ts'
@@ -56,6 +58,78 @@ afterEach(() => {
 })
 
 describe('WorkoutHistoryView', () => {
+  it('should draw each measured set’s heart rate rising and coming down once the workout is opened, and say how far', async () => {
+    // Two squat sets of a minute, 3 minutes apart: from 100 beats, up 1 every 5 seconds in a
+    // set and for 10 seconds after it, then down 1.
+    const lifterRecord = afterPacedWorkout({
+      lifterRecord: strongLifts,
+      pacedSetsByExerciseId: {
+        squat: [
+          { reps: 5, restSeconds: 0, tookSeconds: 60, isTimed: true },
+          { reps: 5, restSeconds: 180, tookSeconds: 60, isTimed: true },
+        ],
+        'bench-press': [{ reps: 5, restSeconds: 300, tookSeconds: 60, isTimed: true }],
+      },
+    })
+    const beatsAt = (sample: number): number => (sample < 14 ? 100 + sample : 127 - sample)
+    render(
+      <WorkoutHistoryView
+        {...historyProps(
+          withHeartRate(
+            lifterRecord,
+            Array.from({ length: 48 }, (_, sample) => beatsAt(sample))
+          )
+        )}
+      />
+    )
+    expect(screen.queryByRole('region', { name: 'Squat heart rate' })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: /Workout A/ }))
+
+    const heartRate = screen.getByRole('region', { name: 'Squat heart rate' })
+    // One value scale: the set alone, 100 to 111, would be ticked from higher up.
+    const duringSet = valueTicksOf(
+      within(heartRate).getByRole('figure', { name: 'During the set' })
+    )
+    const restAfter = valueTicksOf(
+      within(heartRate).getByRole('figure', { name: 'Resting after it' })
+    )
+    expect(duringSet).toEqual(restAfter)
+    expect(Number(duringSet[0])).toBeLessThanOrEqual(80)
+    expect(
+      within(heartRate)
+        .getAllByRole('row')
+        .map((row) =>
+          within(row)
+            .queryAllByRole('cell')
+            .map(({ textContent }) => textContent)
+        )
+    ).toEqual([[], ['1', '113', '80']])
+    // Nothing was measured by the bench press.
+    expect(screen.queryByRole('region', { name: 'Bench Press heart rate' })).toBeNull()
+  })
+
+  it('should leave out the chart of the rests when no rest was measured', async () => {
+    const lifterRecord = afterPacedWorkout({
+      lifterRecord: strongLifts,
+      pacedSetsByExerciseId: {
+        squat: [{ reps: 5, restSeconds: 0, tookSeconds: 60, isTimed: true }],
+      },
+    })
+    render(
+      <WorkoutHistoryView
+        {...historyProps(withHeartRate(lifterRecord, [100, 101, 102, 103, 104, 105]))}
+      />
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: /Workout A/ }))
+
+    const heartRate = screen.getByRole('region', { name: 'Squat heart rate' })
+    expect(within(heartRate).getAllByRole('figure')).toEqual([
+      within(heartRate).getByRole('figure', { name: 'During the set' }),
+    ])
+  })
+
   it('should say so when no workout is completed', () => {
     render(<WorkoutHistoryView {...historyProps(strongLifts)} />)
 
@@ -140,6 +214,7 @@ describe('WorkoutHistoryView', () => {
         render(
           <WorkoutHistoryView
             workoutProcedures={progressionCase.workoutProcedures}
+            heartRateObservations={[]}
             exerciseSetObservations={progressionCase.exerciseSetObservations}
             exerciseRequests={[progressionCase.exerciseRequest]}
           />
@@ -479,10 +554,38 @@ const tableOf = (exerciseName: string): readonly (readonly string[])[] =>
     .slice(1)
     .map((row) => within(row).getAllByRole('cell').map(shownTextOf))
 
+/** The values a heart rate chart's scale is labelled with. */
+const valueTicksOf = (figure: HTMLElement): readonly (string | null)[] =>
+  [...figure.querySelectorAll('g[aria-label="y-axis tick label"] text')].map(
+    ({ textContent }) => textContent
+  )
+
+/** `lifterRecord` with the heart rate of its first workout, `beats` from its start, one every 5 seconds. */
+const withHeartRate = (lifterRecord: LifterRecord, beats: readonly number[]): LifterRecord => {
+  const performedWorkout = someOrFail(Arr.head(PerformedWorkout.forEachCompleted(lifterRecord)))
+  return {
+    ...lifterRecord,
+    heartRateObservations: made(
+      WorkoutHeartRate.observationsOf(
+        {
+          trace: {
+            start: WorkoutProcedure.startOf(performedWorkout.workoutProcedure),
+            period: Duration.seconds(5),
+            samples: beats.map(Option.some),
+          },
+          mintId: (index) => `hr-${index}`,
+        },
+        performedWorkout
+      )
+    ),
+  }
+}
+
 /** WorkoutHistoryView props for a lifter's record. */
 const historyProps = (lifterRecord: LifterRecord): Parameters<typeof WorkoutHistoryView>[0] => ({
   workoutProcedures: lifterRecord.workoutProcedures,
   exerciseSetObservations: lifterRecord.exerciseSetObservations,
+  heartRateObservations: lifterRecord.heartRateObservations,
   exerciseRequests: lifterRecord.exerciseRequests,
 })
 

@@ -2,23 +2,29 @@ import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   type ExerciseRequest,
   type ExerciseSetObservation,
+  HeartRateObservation,
   PerformedWorkout,
   type WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Option, pipe } from 'effect'
 import type { JSX } from 'react'
-import { useId } from 'react'
+import { useId, useMemo } from 'react'
 
 import { LatestWorkoutActions } from './latest-workout-actions.tsx'
 import type { LatestWorkoutChange } from './latest-workout-change.ts'
 import { PerformedWorkoutLifts } from './performed-workout-lifts.tsx'
 import styles from './workout-history-view.module.css'
 
+/** One for every workout with none, so that nothing is matched afresh on a render. */
+const NO_HEART_RATES: readonly HeartRateObservation.Type[] = []
+
 interface WorkoutHistoryViewProps {
   /** The lifter's workouts, in any order; those still in progress are passed over. */
   readonly workoutProcedures: readonly WorkoutProcedure.Type[]
   /** The sets logged in them, in any order. */
   readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
+  /** The lifters' heart rates over their sets and rests, in any order. */
+  readonly heartRateObservations: readonly HeartRateObservation.Type[]
   /**
    * The `ExerciseRequest`s the workouts carried out — closed ones too, since
    * each workout was judged against the one it carried out.
@@ -36,7 +42,8 @@ interface WorkoutHistoryViewProps {
  * its day's label and the date it started, listing the exercises it carried
  * out with their load, the reps of each set logged, and whether they met it.
  * One whose sets are timed says how long it took, draws them on a line of
- * time and opens to how long each took and the rest before it.
+ * time and opens to how long each took and the rest before it, and to their
+ * heart rate where a watch measured it.
  *
  * @remarks
  * Grouped by workout, not by calendar day: two workouts on one day are two
@@ -52,16 +59,26 @@ interface WorkoutHistoryViewProps {
 const WorkoutHistoryView = ({
   workoutProcedures,
   exerciseSetObservations,
+  heartRateObservations,
   exerciseRequests,
   latestWorkoutChange = Option.none(),
 }: WorkoutHistoryViewProps): JSX.Element => {
   const headingId = useId()
-  const newestFirst = Arr.reverse(
-    PerformedWorkout.forEachCompleted({
-      workoutProcedures,
-      exerciseSetObservations,
-      exerciseRequests,
-    })
+  // Kept between renders: the charts redraw for a new one.
+  const newestFirst = useMemo(
+    () =>
+      Arr.reverse(
+        PerformedWorkout.forEachCompleted({
+          workoutProcedures,
+          exerciseSetObservations,
+          exerciseRequests,
+        })
+      ),
+    [workoutProcedures, exerciseSetObservations, exerciseRequests]
+  )
+  const heartRateObservationsByWorkoutId = useMemo(
+    () => Arr.groupBy(heartRateObservations, HeartRateObservation.procedureIdOf),
+    [heartRateObservations]
   )
   return (
     <section className={styles['workout-history-view']} aria-labelledby={headingId}>
@@ -78,7 +95,13 @@ const WorkoutHistoryView = ({
             key={performedWorkout.workoutProcedure.id}
             className={styles['workout-history-view__workout']}
           >
-            <PerformedWorkoutLifts performedWorkout={performedWorkout} />
+            <PerformedWorkoutLifts
+              performedWorkout={performedWorkout}
+              heartRateObservations={
+                heartRateObservationsByWorkoutId[performedWorkout.workoutProcedure.id] ??
+                NO_HEART_RATES
+              }
+            />
             {pipe(
               latestWorkoutChange,
               Option.filter(

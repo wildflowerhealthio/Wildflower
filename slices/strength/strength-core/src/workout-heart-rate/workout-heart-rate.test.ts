@@ -187,6 +187,130 @@ describe('WorkoutHeartRate.observationsOf', () => {
   })
 })
 
+describe('WorkoutHeartRate.forEachTimedSet', () => {
+  // Sets of 10 seconds at 0:10, 0:35 and 1:00, a rest of 15 between; 100 beats and one more a sample.
+  const lifterRecord = afterSquats([timedSet(10, 10), timedSet(15, 10), timedSet(15, 10)])
+  const performedWorkout = performedOnce(lifterRecord)
+  const stored = observationsOf(
+    performedWorkout,
+    traceFromStart(Array.from({ length: 20 }, (_, index) => 100 + index))
+  )
+  const beatsBySet = (
+    workout: PerformedWorkout.Type,
+    heartRateObservations: readonly HeartRateObservation.Type[] = stored
+  ): readonly (readonly (readonly number[])[])[] =>
+    [...WorkoutHeartRate.forEachTimedSet(workout, heartRateObservations).values()].map(
+      ({ duringSet, restAfter }) =>
+        [duringSet, restAfter].map((trace) =>
+          Option.toArray(trace)
+            .flatMap(HeartRateTrace.readingsOf)
+            .map(({ beatsPerMinute }) => beatsPerMinute)
+        )
+    )
+
+  it('should give each set its own sequence and that of the rest after it', () => {
+    expect(beatsBySet(performedWorkout)).toEqual([
+      [
+        [102, 103],
+        [104, 105, 106],
+      ],
+      [
+        [107, 108],
+        [109, 110, 111],
+      ],
+      [[112, 113], []],
+    ])
+  })
+
+  it('should not lend the heart rate of a set corrected away to the rest before it', () => {
+    const withoutSecond = performedOnce({
+      ...lifterRecord,
+      exerciseSetObservations: lifterRecord.exerciseSetObservations.filter(
+        (_, index) => index !== 1
+      ),
+    })
+
+    expect(beatsBySet(withoutSecond)).toEqual([
+      [
+        [102, 103],
+        [104, 105, 106],
+      ],
+      [[112, 113], []],
+    ])
+  })
+
+  it('should not take a set corrected away for the rest before it, when that was too short for a sample', () => {
+    // Sets at 0:00 to 0:21, 0:24 to 0:44 and 1:14 to 1:34.
+    const shortRest = afterSquats([timedSet(0, 21), timedSet(3, 20), timedSet(30, 20)])
+    const measured = observationsOf(
+      performedOnce(shortRest),
+      traceFromStart(Array.from({ length: 19 }, (_, index) => 100 + index))
+    )
+    const withoutSecond = performedOnce({
+      ...shortRest,
+      exerciseSetObservations: shortRest.exerciseSetObservations.filter((_, index) => index !== 1),
+    })
+
+    expect(beatsBySet(withoutSecond, measured)).toEqual([
+      [[100, 101, 102, 103, 104], []],
+      [[115, 116, 117, 118], []],
+    ])
+  })
+
+  it('should give the rest between two lifts to the set it follows', () => {
+    // A squat of 10 seconds at 0:10, a rest of 15, and a bench press of 10.
+    const twoLifts = performedOnce(
+      afterPacedWorkout({
+        lifterRecord: startedStrongLifts(),
+        pacedSetsByExerciseId: {
+          squat: [timedSet(10, 10)],
+          'bench-press': [timedSet(15, 10)],
+        },
+      })
+    )
+
+    expect(
+      beatsBySet(
+        twoLifts,
+        observationsOf(
+          twoLifts,
+          traceFromStart(Array.from({ length: 20 }, (_, index) => 100 + index))
+        )
+      )
+    ).toEqual([
+      [
+        [102, 103],
+        [104, 105, 106],
+      ],
+      [[107, 108], []],
+    ])
+  })
+
+  it('should read the highest over the rest too, and the lowest over the rest alone', () => {
+    // It goes on rising for a sample after the set, then falls.
+    const [setHeartRate] = WorkoutHeartRate.forEachTimedSet(
+      performedWorkout,
+      observationsOf(performedWorkout, traceFromStart([90, 91, 120, 140, 146, 130, 111]))
+    ).values()
+
+    expect(Option.map(Option.fromNullable(setHeartRate), WorkoutHeartRate.highestOf)).toEqual(
+      Option.some(Option.some(146))
+    )
+    expect(Option.map(Option.fromNullable(setHeartRate), WorkoutHeartRate.lowestAfterOf)).toEqual(
+      Option.some(Option.some(111))
+    )
+  })
+
+  it('should have nothing of another workout', () => {
+    const otherWorkouts = stored.map((observation) => ({
+      ...observation,
+      partOf: [{ ...observation.partOf[0], reference: 'Procedure/other' }],
+    }))
+
+    expect(WorkoutHeartRate.forEachTimedSet(performedWorkout, otherWorkouts).size).toBe(0)
+  })
+})
+
 describe('a workout whose heart rate was measured', () => {
   const recorded = ((): LifterRecord => {
     const lifterRecord = afterSquats([timedSet(10, 10), timedSet(15, 10), timedSet(15, 10)])

@@ -117,7 +117,8 @@ template rather than a special case.
   - `HeartRateTrace` and `WorkoutHeartRate` — a lifter's heart rate over a
     whole workout as a watch measures it, and what cuts it into a
     `HeartRateObservation` for each set and each rest `PerformedWorkout`
-    knows. Nothing is stored for a set that isn't timed, a rest that isn't
+    knows; `forEachTimedSet` finds each set's own again, and that of the rest
+    after it. Nothing is stored for a set that isn't timed, a rest that isn't
     known, or where there is no reading. `PlannedWorkout.submit` takes one as
     `heartRate`.
   - `PlannedWorkout` — the workout due next, derived and never stored: `make`
@@ -287,7 +288,12 @@ template rather than a special case.
     fell short ("1:35 before the 4"). Opened, the drawing stays and a table
     under it says how long each set took and the rest before it; a lift that is
     not drawn says what is known in a line ("Took 34 s, 5:10 after Overhead
-    Press."). Rests are to five seconds (`duration-format.ts`), and a screen
+    Press."). Under a lift's times, where a watch measured it, is its heart rate
+    (`LiftHeartRate`): each set's ramp up drawn over the others', and its recovery
+    beside it on the same scale, with
+    [`plots-figures-react`](../../slices/plots/plots-figures-react/AGENTS.md)'
+    `RelativeTimeChart`, and per set the highest it got to and how far it came
+    down before the next. Rests are to five seconds (`duration-format.ts`), and a screen
     reader is told them in words. Handed a
     `LatestWorkoutChange` — the latest workout as `changeable`, or as
     `unchangeable` with the sentence that says why — it offers "Correct" and

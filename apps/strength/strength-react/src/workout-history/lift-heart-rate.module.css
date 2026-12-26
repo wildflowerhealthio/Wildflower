@@ -1,0 +1,48 @@
+/* LiftHeartRate skin. Tokens only, so dark mode needs no rule here. */
+
+.lift-heart-rate {
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.lift-heart-rate__heading {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-3);
+  color: var(--color-neutral-2);
+}
+
+/* Two abreast on a phone; one under another only where a chart would be a sliver. */
+.lift-heart-rate__charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.lift-heart-rate__table {
+  width: 100%;
+  margin-top: var(--space-2);
+  border-collapse: collapse;
+  font-size: var(--font-size-2);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-neutral-2);
+}
+
+.lift-heart-rate__table th {
+  padding: var(--space-1) 0;
+  font-weight: var(--font-weight-2);
+  text-align: left;
+  color: var(--color-neutral-5);
+}
+
+.lift-heart-rate__table td {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+.lift-heart-rate__table th:nth-child(1) {
+  width: 12%;
+}
+
+.lift-heart-rate__table th:nth-child(2) {
+  width: 33%;
+}

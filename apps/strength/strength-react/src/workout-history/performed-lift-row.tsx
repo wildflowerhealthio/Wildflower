@@ -4,6 +4,7 @@ import {
   ExerciseConcept,
   ExerciseRequest,
   PerformedWorkout,
+  type WorkoutHeartRate,
 } from '@wildflowerhealthio/strength-core'
 import { Match, Option } from 'effect'
 import { Fragment, type JSX } from 'react'
@@ -11,6 +12,7 @@ import { Fragment, type JSX } from 'react'
 import { formatRest } from '../duration-format.ts'
 import { formatLoad } from '../load-format.ts'
 import { FewSetsTimedLine } from './few-sets-timed-line.tsx'
+import { LiftHeartRate } from './lift-heart-rate.tsx'
 import { SetTimesTable } from './set-times-table.tsx'
 import { TimeStrip } from './time-strip.tsx'
 import styles from './performed-lift-row.module.css'
@@ -72,13 +74,16 @@ const ShortSetNote = ({
  * One lift of a workout in the history: its name, load, reps and outcome. With
  * two timed sets or more its reps are drawn on a line of time under its name
  * ({@link TimeStrip}); `expanded`, the drawing stays and how long each set
- * took and the rest before it come under it.
+ * took and the rest before it come under it, and the heart rate of the sets
+ * that have one ({@link LiftHeartRate}).
  */
 const PerformedLiftRow = ({
   performedLift,
+  setHeartRates,
   expanded,
 }: {
   readonly performedLift: PerformedWorkout.PerformedLift
+  readonly setHeartRates: ReadonlyMap<string, WorkoutHeartRate.SetHeartRate>
   readonly expanded: boolean
 }): JSX.Element => {
   const { exercise, exerciseRequest, outcome, performedSets } = performedLift
@@ -123,6 +128,9 @@ const PerformedLiftRow = ({
         </>
       ) : null}
       {expanded && !isDrawn ? <FewSetsTimedLine performedSets={performedSets} /> : null}
+      {expanded ? (
+        <LiftHeartRate performedLift={performedLift} setHeartRates={setHeartRates} />
+      ) : null}
     </li>
   )
 }
