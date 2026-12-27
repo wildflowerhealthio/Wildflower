@@ -223,13 +223,13 @@ const isSearchableResourceType = (resourceType: string): resourceType is Searcha
 const ANY_OF_PAGE_SIZE = 1000
 
 /**
- * How many values one search ORs together: well under the 1000 a single
- * parameter value fails at on HFS's SQLite backend.
+ * How many values one search ORs together: under the 512 HFS accepts in one
+ * search.
  *
  * @remarks
- * HFS ORs a parameter's comma-joined values by nesting one expression level
- * per value, and SQLite refuses to prepare an expression deeper than 1000,
- * so a search for that many values in one parameter answers with a 500.
+ * HFS refuses, with a 400, a search carrying more than 512 values across its
+ * filtering parameters, each of a parameter's comma-joined values counting as
+ * one.
  */
 const OR_VALUES_PER_SEARCH = 500
 

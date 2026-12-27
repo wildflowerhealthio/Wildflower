@@ -1,7 +1,7 @@
 //! fhir-r4-rust is a thin embedding of [HeliosSoftware/hfs](https://github.com/HeliosSoftware/hfs)
 //! as the FHIR R4 backend. It opens a sqlite store, serves HFS's Axum router
 //! at the server's root (FHIR base = origin), overrides the SMART discovery doc with a
-//! SMART-App-Launch-shaped one, adds the `$everything` operation HFS lacks,
+//! SMART-App-Launch-shaped one, serves its own instance-level `$everything`,
 //! mounts HFS's web UI at `/ui` with its sign-in against the authorization server, and
 //! (optionally) wires HFS's bearer-JWT auth + SMART v2 scope policy through
 //! the host's access-token verifier, run in process.
@@ -119,9 +119,10 @@ pub fn is_fhir_r4_route(method: &Method, path: &str) -> bool {
 /// - `/.well-known/smart-configuration` is handled locally so we can
 ///   advertise the SMART App Launch grant + the authorization server's authorize/token URLs,
 ///   which HFS's built-in (Backend-Services-shaped) discovery doc doesn't.
-/// - `/Patient/{id}/$everything` implements the FHIR `$everything`
-///   operation HFS doesn't ship, by delegating back into HFS's `read` + indexed
-///   `subject=` searches in-process (see [`patient_everything`]).
+/// - `/Patient/{id}/$everything` implements the instance-level FHIR
+///   `$everything` operation in place of HFS's, by delegating back into HFS's
+///   `read` + indexed `subject=` searches in-process (see
+///   [`patient_everything`]).
 ///
 /// When `access_token_verifier` is `Some`, HFS auth is enabled: each bearer
 /// is verified through it, in process (signature, expiry, `iss` and `aud`,
