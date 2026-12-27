@@ -1,7 +1,8 @@
 /*
  * ValueSection: one value of a day on a card: its name and state, the
  * saved-against-made table, its sources, then how the saved value was saved.
- * Tables scroll sideways on a narrow screen rather than squeezing.
+ * On a narrow screen the compared rows stack, each respect over its two
+ * labelled sides, so nothing scrolls sideways.
  */
 .value-section {
   display: flex;
@@ -11,7 +12,6 @@
   border: 1px solid var(--card-color-border);
   border-radius: var(--card-border-radius);
   background: var(--color-background);
-  overflow-x: auto;
 }
 
 .value-section h3,
@@ -37,4 +37,51 @@
   padding: var(--space-2) var(--space-5) var(--space-2) 0;
   text-align: left;
   vertical-align: top;
+}
+
+.value-section__comparison {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.value-section__caption {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+  text-align: left;
+}
+
+@media (max-width: 40rem) {
+  .value-section__compared,
+  .value-section__compared tbody,
+  .value-section__compared tr,
+  .value-section__caption {
+    display: block;
+  }
+
+  /* The column headers stay for a screen reader; each side labels itself. */
+  .value-section__compared thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .value-section__compared tr {
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--card-color-border);
+  }
+
+  .value-section__compared th,
+  .value-section__compared td {
+    display: block;
+    padding: 0;
+  }
+
+  .value-section__compared td::before {
+    content: attr(data-label) ': ';
+    color: var(--color-text-subtle, inherit);
+  }
 }

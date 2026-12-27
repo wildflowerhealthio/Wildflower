@@ -1,35 +1,40 @@
 import type { DerivedObservation } from '@wildflowerhealthio/derivation-core'
+import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
-import type { ShownRule } from '../../../../../rules.tsx'
+import type { RuleAbout, ShownRule } from '../../../../../rules.tsx'
+import { type DifferenceRow, differenceRowsOf } from './-difference-rows.ts'
 import { madeOf, observationOfValue, type PlanValue, stateOf, storedOf } from './-plan-days.ts'
 import { SavedValueProvenance, type SourcesNow } from './-saved-value-provenance.tsx'
 import { sourceRowsOf } from './-source-rows.ts'
 import { SourcesTable } from './-sources-table.tsx'
+import type { ReadPlanReading } from './-stale-region.tsx'
 import { StateTag } from './-state-tag.tsx'
 import { periodTextOf, statusTextOf, unitTextOf, valueNameOf, valueTextOf } from './-value-text.ts'
 import styles from './-value-section.module.css'
 
 /** One field of a value, as the comparison says it. */
 interface ComparedField {
-  readonly label: string
+  /** The respect `DerivedObservation.differencesOf` names it by. */
+  readonly respect: DerivedObservation.Difference
   readonly textOf: (observation: DerivedObservation.Stored) => string
   /** Whether the one-line form leaves it out: the value's own words already say it. */
   readonly saidByValue: (observation: DerivedObservation.Stored) => boolean
 }
 
+/** The fields a value's one line says, in order. */
 const COMPARED_FIELDS: ReadonlyArray<ComparedField> = [
-  { label: 'Value', textOf: valueTextOf, saidByValue: () => false },
+  { respect: 'value', textOf: valueTextOf, saidByValue: () => false },
   {
-    label: 'Unit',
+    respect: 'unit',
     textOf: unitTextOf,
     saidByValue: (observation) => observation.valueQuantity !== null,
   },
-  { label: 'Status', textOf: statusTextOf, saidByValue: () => false },
+  { respect: 'status', textOf: statusTextOf, saidByValue: () => false },
   {
-    label: 'Effective period',
+    respect: 'period',
     textOf: ({ effectivePeriod }) => periodTextOf(effectivePeriod),
     saidByValue: () => false,
   },
@@ -46,48 +51,79 @@ const lineOf = (
     .join(', ')
 
 /**
- * What is saved beside what the rule makes now: one line when they agree,
- * the fields that differ side by side and the rest in a line when they do
- * not, and what there is when only one side has a value.
+ * The respects a saved value differs in from what the rule makes now, side
+ * by side, each with a header of its own; one whose two sides read the same
+ * is said once, as saved differently.
+ */
+const ComparedRows = ({
+  valueName,
+  rows,
+}: {
+  readonly valueName: string
+  readonly rows: ReadonlyArray<DifferenceRow>
+}): JSX.Element => (
+  <table className={cn('text-body-3', styles['value-section__compared'])}>
+    <caption className={styles['value-section__caption']}>
+      How the saved {valueName.toLowerCase()} differs from what the rule makes now
+    </caption>
+    <thead>
+      <tr>
+        <td />
+        <th scope="col">Saved on the server</th>
+        <th scope="col">Made now</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map(({ respect, label, saved, madeNow, sameInWords }) => (
+        <tr key={respect}>
+          <th scope="row">{label}</th>
+          {sameInWords ? (
+            <td colSpan={2} data-label="Both">
+              {saved}, saved differently
+            </td>
+          ) : (
+            <>
+              <td data-label="Saved on the server">{saved}</td>
+              <td data-label="Made now">{madeNow}</td>
+            </>
+          )}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+)
+
+/**
+ * What is saved beside what the rule makes now: one line when they say the
+ * same thing; a row for every respect they differ in, and the rest in a
+ * line, when they do not; and what there is when only one side has a value.
  */
 const ValueComparison = ({
   stored,
   made,
-  sourceNounSingular,
+  valueName,
+  sourceNoun,
+  fhirBaseUrl,
 }: {
   readonly stored: Option.Option<DerivedObservation.Stored>
-  readonly made: Option.Option<DerivedObservation.Stored>
-  readonly sourceNounSingular: string
+  readonly made: Option.Option<DerivedObservation.Type>
+  readonly valueName: string
+  readonly sourceNoun: RuleAbout['sourceNoun']
+  readonly fhirBaseUrl: FhirBaseUrl
 }): JSX.Element =>
   pipe(
     Option.all({ saved: stored, madeNow: made }),
     Option.map(({ saved, madeNow }) => {
-      const differing = COMPARED_FIELDS.filter(({ textOf }) => textOf(saved) !== textOf(madeNow))
-      const alike = COMPARED_FIELDS.filter(({ textOf }) => textOf(saved) === textOf(madeNow))
-      return differing.length === 0 ? (
+      const rows = differenceRowsOf({ saved, madeNow, sourceNoun, fhirBaseUrl })
+      const differing = new Set(rows.map(({ respect }) => respect))
+      const alike = COMPARED_FIELDS.filter(({ respect }) => !differing.has(respect))
+      return rows.length === 0 ? (
         <p key="alike" className="text-body-3">
           {lineOf(saved)}
         </p>
       ) : (
-        <div key="differing">
-          <table className={cn('text-body-3', styles['value-section__compared'])}>
-            <thead>
-              <tr>
-                <td />
-                <th scope="col">Saved on the server</th>
-                <th scope="col">Made now</th>
-              </tr>
-            </thead>
-            <tbody>
-              {differing.map(({ label, textOf }) => (
-                <tr key={label}>
-                  <th scope="row">{label}</th>
-                  <td>{textOf(saved)}</td>
-                  <td>{textOf(madeNow)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div key="differing" className={styles['value-section__comparison']}>
+          <ComparedRows valueName={valueName} rows={rows} />
           {alike.length > 0 && (
             <p className="text-body-3">Otherwise both: {lineOf(saved, alike)}.</p>
           )}
@@ -104,7 +140,7 @@ const ValueComparison = ({
     Option.orElse(() =>
       Option.map(stored, (saved) => (
         <p key="withdrawn" className="text-body-3">
-          Saved: {lineOf(saved)}. The rule makes nothing here now: no {sourceNounSingular} supports
+          Saved: {lineOf(saved)}. The rule makes nothing here now: no {sourceNoun.singular} supports
           this value.
         </p>
       ))
@@ -120,11 +156,16 @@ const ValueComparison = ({
 function ValueSection({
   rule,
   patientId,
+  fhirBaseUrl,
+  read,
   value,
   found,
 }: {
   readonly rule: ShownRule
   readonly patientId: string
+  readonly fhirBaseUrl: FhirBaseUrl
+  /** The plan's reading the value is of: what reads it all again, and whether it is stale. */
+  readonly read: ReadPlanReading
   readonly value: PlanValue
   readonly found: SourcesNow['found']
 }): JSX.Element {
@@ -150,7 +191,9 @@ function ValueSection({
       <ValueComparison
         stored={stored}
         made={Option.map(made, ({ observation }) => observation)}
-        sourceNounSingular={derivation.sourceNoun.singular}
+        valueName={name}
+        sourceNoun={derivation.sourceNoun}
+        fhirBaseUrl={fhirBaseUrl}
       />
       {stored.pipe(
         Option.map((savedValue) => (
@@ -158,6 +201,8 @@ function ValueSection({
             key="saved"
             rule={rule}
             patientId={patientId}
+            fhirBaseUrl={fhirBaseUrl}
+            read={read}
             stored={savedValue}
             sourcesNow={sourcesNow}
           />
@@ -166,7 +211,7 @@ function ValueSection({
           <SourcesTable
             key="sources"
             valueName={name}
-            rows={sourceRowsOf(sourcesNow.sources, Option.none(), found)}
+            rows={sourceRowsOf(fhirBaseUrl)(sourcesNow.sources, Option.none(), found)}
             comparesWithSaved={false}
           />
         ))

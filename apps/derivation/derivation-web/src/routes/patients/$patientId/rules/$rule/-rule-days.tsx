@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { RadioGroup } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Option, pipe } from 'effect'
 import { type JSX, useId } from 'react'
@@ -18,35 +19,38 @@ import styles from './-rule-days.module.css'
 type DayFilter = 'all' | ValueState
 
 /** Each filter's label but every day's, of days, as a count says it. */
-const FILTER_LABELS: ReadonlyMap<ValueState, string> = new Map([
-  ['withdrawn', 'Days with a withdrawn value'],
-  ['updated', 'Days with an updated value'],
-  ['new', 'Days with a new value'],
-  ['current', 'Days with every value current'],
-])
+const FILTER_LABELS: Readonly<Record<ValueState, string>> = {
+  withdrawn: 'Days with a withdrawn value',
+  updated: 'Days with an updated value',
+  new: 'Days with a new value',
+  current: 'Days with every value current',
+}
 
 /** What the table says in place of days when no day is among those a filter shows. */
-const NONE_LINES: ReadonlyMap<ValueState, string> = new Map([
-  ['withdrawn', 'No day has a withdrawn value.'],
-  ['updated', 'No day has an updated value.'],
-  ['new', 'No day has a new value.'],
-  ['current', 'No day has every value current.'],
-])
+const NONE_LINES: Readonly<Record<ValueState, string>> = {
+  withdrawn: 'No day has a withdrawn value.',
+  updated: 'No day has an updated value.',
+  new: 'No day has a new value.',
+  current: 'No day has every value current.',
+}
 
 /**
  * The patient's plan for `rule`, one month at a time, newest first, filtered
  * to the days with a value in one state, both from the address (`search`);
  * then the values on no day and what the reading left out. While Generate
- * saves or the record is read again, the table says so and is dimmed.
+ * saves or the record is read again, all of it is dimmed, and the page says
+ * so once: the notice above, or a line of its own when the notice does not.
  */
 function RuleDays({
   rule,
   patientId,
+  fhirBaseUrl,
   read,
   search,
 }: {
   readonly rule: ShownRule
   readonly patientId: string
+  readonly fhirBaseUrl: FhirBaseUrl
   readonly read: ReadPlanReading
   readonly search: RuleSearch
 }): JSX.Element {
@@ -64,7 +68,7 @@ function RuleDays({
   const leftOut = leftOutOfRecord(read, patientId)
 
   return (
-    <>
+    <StaleRegion read={read} besideNotice>
       <section aria-labelledby={headingId} className={styles['rule-days']}>
         <h3 id={headingId} className="text-heading-1">
           Days
@@ -93,30 +97,28 @@ function RuleDays({
                 { value: 'all', label: `All days (${String(days.length)})` },
                 ...STATES_WORST_FIRST.map((state) => ({
                   value: state,
-                  label: `${FILTER_LABELS.get(state) ?? state} (${String(days.filter(isDayWithValueIn(state)).length)})`,
+                  label: `${FILTER_LABELS[state]} (${String(days.filter(isDayWithValueIn(state)).length)})`,
                 })),
               ]}
             />
-            <StaleRegion read={read}>
-              {pipe(
-                Arr.get(months, shownIndex),
-                Option.map((shownMonth) => (
-                  <MonthTable
-                    key="month"
-                    rule={rule}
-                    patientId={patientId}
-                    shownMonth={shownMonth}
-                    later={Arr.get(months, shownIndex - 1)}
-                    earlier={Arr.get(months, shownIndex + 1)}
-                  />
-                )),
-                Option.getOrElse(() => (
-                  <p key="none" className="text-body-3">
-                    {dayFilter === 'all' ? '' : (NONE_LINES.get(dayFilter) ?? '')}
-                  </p>
-                ))
-              )}
-            </StaleRegion>
+            {pipe(
+              Arr.get(months, shownIndex),
+              Option.map((shownMonth) => (
+                <MonthTable
+                  key="month"
+                  rule={rule}
+                  patientId={patientId}
+                  shownMonth={shownMonth}
+                  later={Arr.get(months, shownIndex - 1)}
+                  earlier={Arr.get(months, shownIndex + 1)}
+                />
+              )),
+              Option.getOrElse(() => (
+                <p key="none" className="text-body-3">
+                  {dayFilter === 'all' ? '' : NONE_LINES[dayFilter]}
+                </p>
+              ))
+            )}
           </>
         )}
       </section>
@@ -124,12 +126,14 @@ function RuleDays({
         <UndatedValues
           rule={rule}
           patientId={patientId}
+          fhirBaseUrl={fhirBaseUrl}
+          read={read}
           undated={undated}
           found={[...read.sources.decoded, ...leftOut.ownSources.map(({ resource }) => resource)]}
         />
       )}
       <LeftOutSection derivation={derivation} leftOut={leftOut} />
-    </>
+    </StaleRegion>
   )
 }
 

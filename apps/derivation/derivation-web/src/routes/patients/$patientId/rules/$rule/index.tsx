@@ -28,13 +28,22 @@ function RulePage(): JSX.Element {
   const { patientId } = Route.useParams()
   const search = Route.useSearch()
   const rule = useLoaderData({ from: '/patients/$patientId/rules/$rule' })
+  const { connection } = Route.useRouteContext()
   const { Notice } = rule
   return (
     <>
       <RuleHeading rule={rule} />
       <Notice patientId={patientId} titleShownAbove />
       <PlanReadingGate rule={rule} patientId={patientId} noticeAbove>
-        {(read) => <RuleDays rule={rule} patientId={patientId} read={read} search={search} />}
+        {(read) => (
+          <RuleDays
+            rule={rule}
+            patientId={patientId}
+            fhirBaseUrl={connection.fhirBaseUrl}
+            read={read}
+            search={search}
+          />
+        )}
       </PlanReadingGate>
     </>
   )

@@ -7,6 +7,7 @@ import type { JSX } from 'react'
 
 import type { ShownRule } from '../../../rules.tsx'
 import { leftOutOfRecord } from './-left-out.ts'
+import { StaleRegion } from './rules/$rule/-stale-region.tsx'
 import styles from './-rule-summary.module.css'
 
 /** One count of {@link RuleCounts}: its label, and how many. */
@@ -17,8 +18,8 @@ interface Count {
 
 /**
  * The counts of `read`: its plan's new, updated, withdrawn and current
- * values, and the patient's sources it left out, those that did not decode
- * at all among them.
+ * values, and the patient's sources it left out, with the entries found
+ * among them that did not decode at all, as its label says.
  */
 const countsOf = (
   read: DerivationRead,
@@ -32,7 +33,7 @@ const countsOf = (
     { label: 'Withdrawn values', count: read.plan.orphaned.length },
     { label: 'Current values', count: read.plan.current.length },
     {
-      label: `${Str.capitalize(rule.derivation.sourceNoun.plural)} left out`,
+      label: `${Str.capitalize(rule.derivation.sourceNoun.plural)} left out or unreadable`,
       count: leftOut.ownSources.length + leftOut.undecodedSourceCount,
     },
   ]
@@ -56,7 +57,11 @@ const RuleCounts = ({
   </dl>
 )
 
-/** The counts of the patient's reading of `rule`, once it is read. */
+/**
+ * The counts of the patient's reading of `rule`, once it is read: dimmed
+ * while Generate saves or the record is read again, which the notice below
+ * says, or a line above them when it does not.
+ */
 const RuleCountsOfReading = ({
   rule,
   patientId,
@@ -70,7 +75,11 @@ const RuleCountsOfReading = ({
     return <LoadingLine subject={rule.derivation.title} />
   }
   if (DerivationPlanReading.$is('Unreadable')(reading)) return null
-  return <RuleCounts title={rule.derivation.title} counts={countsOf(reading, patientId, rule)} />
+  return (
+    <StaleRegion read={reading} besideNotice>
+      <RuleCounts title={rule.derivation.title} counts={countsOf(reading, patientId, rule)} />
+    </StaleRegion>
+  )
 }
 
 /**

@@ -18,12 +18,17 @@ import styles from './-month-table.module.css'
 /**
  * One value in a cell: what is saved, and what the rule makes now only where
  * it differs: "6 h 15 min → 8 h 8 min", "not saved → 7 h 2 min",
- * "7 h 15 min → withdrawn".
+ * "7 h 15 min → withdrawn". An updated value that reads the same in a few
+ * characters, its difference in another respect or past the minute, is
+ * written once: "7 h 15 min, saved differently".
  */
 const cellTextOf: (value: PlanValue) => string = PlanValue.$match({
   New: ({ made }) => `not saved → ${shortValueTextOf(made.observation)}`,
-  Updated: ({ stored, made }) =>
-    `${shortValueTextOf(stored)} → ${shortValueTextOf(made.observation)}`,
+  Updated: ({ stored, made }) => {
+    const saved = shortValueTextOf(stored)
+    const madeNow = shortValueTextOf(made.observation)
+    return saved === madeNow ? `${saved}, saved differently` : `${saved} → ${madeNow}`
+  },
   Withdrawn: ({ stored }) => `${shortValueTextOf(stored)} → withdrawn`,
   Current: ({ stored, made }) =>
     Option.match(made, { onNone: () => 'withdrawn', onSome: () => shortValueTextOf(stored) }),

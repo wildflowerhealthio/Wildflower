@@ -1,18 +1,39 @@
-import { createFileRoute, notFound, useLoaderData } from '@tanstack/react-router'
+import { createFileRoute, Link, notFound, useLoaderData } from '@tanstack/react-router'
 import type { JSX } from 'react'
 
 import { DayValues } from './-day-values.tsx'
 import { PlanReadingGate } from './-plan-reading-gate.tsx'
-import { isDay } from './-value-text.ts'
+import { RuleHeading } from './-rule-heading.tsx'
+import { dayTextOf, isDay } from './-value-text.ts'
 
-/** One day of one rule's plan: everything behind each of its values. */
+/**
+ * One day of one rule's plan: the day and the rule that works it out, a
+ * link to every day, then everything behind each of its values.
+ */
 function DayPage(): JSX.Element {
   const { patientId, day } = Route.useParams()
+  const { connection } = Route.useRouteContext()
   const rule = useLoaderData({ from: '/patients/$patientId/rules/$rule' })
   return (
-    <PlanReadingGate rule={rule} patientId={patientId}>
-      {(read) => <DayValues rule={rule} patientId={patientId} read={read} day={day} />}
-    </PlanReadingGate>
+    <>
+      <RuleHeading rule={rule} title={dayTextOf(day)} />
+      <p className="text-body-3">
+        <Link to="/patients/$patientId/rules/$rule" params={{ patientId, rule: rule.slug }}>
+          Every day of {rule.derivation.title}
+        </Link>
+      </p>
+      <PlanReadingGate rule={rule} patientId={patientId}>
+        {(read) => (
+          <DayValues
+            rule={rule}
+            patientId={patientId}
+            fhirBaseUrl={connection.fhirBaseUrl}
+            read={read}
+            day={day}
+          />
+        )}
+      </PlanReadingGate>
+    </>
   )
 }
 

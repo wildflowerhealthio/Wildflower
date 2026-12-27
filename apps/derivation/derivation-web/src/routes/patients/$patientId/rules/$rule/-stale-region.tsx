@@ -1,3 +1,4 @@
+import { DerivationPlan } from '@wildflowerhealthio/derivation-core'
 import {
   type DerivationPlanReading,
   GENERATE_SAVING_LINE,
@@ -30,18 +31,22 @@ const staleLineOf = (read: ReadPlanReading): Option.Option<string> => {
 }
 
 /**
- * What a page shows of a read, with `staleLine`, why it may already be out
- * of date, above it, and dimmed and busy while there is one.
+ * What a page shows of a read, dimmed and busy while `staleLine` says why it
+ * may already be out of date, with that line above it when `saysLine`; a
+ * block inside a region that already says it is only dimmed.
  */
 const StaleBlock = ({
   staleLine,
+  saysLine,
   children,
 }: {
   readonly staleLine: Option.Option<string>
+  readonly saysLine: boolean
   readonly children: ReactNode
 }): JSX.Element => (
   <>
     {staleLine.pipe(
+      Option.filter(() => saysLine),
       Option.map((line) => (
         <p key="stale" className="text-body-3" role="status">
           {line}
@@ -61,14 +66,40 @@ const StaleBlock = ({
   </>
 )
 
-/** What a page shows of the plan's reading, said stale while Generate saves or it is read again. */
+/**
+ * Whether the rule's notice on the same page already says `read`'s stale
+ * line: it says Generate is saving whenever it is, and that the record is
+ * read again only while the plan in hand is not current.
+ */
+const noticeSaysStaleLine = (read: ReadPlanReading): boolean =>
+  GenerateProgress.$is('Saving')(read.generateProgress) ||
+  (GenerateOffer.$is('ReadingAgain')(read.generateOffer) && !DerivationPlan.isCurrent(read.plan))
+
+/**
+ * Everything a page shows of the plan's reading, in one region: dimmed and
+ * busy while Generate saves or the record is read again, with the one line
+ * that says why above it, unless the rule's notice on the page
+ * (`besideNotice`) already says it.
+ */
 const StaleRegion = ({
   read,
+  besideNotice = false,
   children,
 }: {
   readonly read: ReadPlanReading
+  readonly besideNotice?: boolean
   readonly children: ReactNode
-}): JSX.Element => <StaleBlock staleLine={staleLineOf(read)}>{children}</StaleBlock>
+}): JSX.Element => {
+  const staleLine = staleLineOf(read)
+  return (
+    <StaleBlock
+      staleLine={staleLine}
+      saysLine={Option.isSome(staleLine) && !(besideNotice && noticeSaysStaleLine(read))}
+    >
+      {children}
+    </StaleBlock>
+  )
+}
 
-export { StaleBlock, StaleRegion }
+export { StaleBlock, staleLineOf, StaleRegion }
 export type { ReadPlanReading }

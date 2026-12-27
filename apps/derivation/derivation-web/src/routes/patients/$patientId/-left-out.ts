@@ -1,6 +1,6 @@
 import { Derivation } from '@wildflowerhealthio/derivation-core'
 import type { DerivationRead } from '@wildflowerhealthio/derivation-react'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr } from 'effect'
 
 /**
  * What a reading of one patient's record left out, split by whose it is: the
@@ -26,7 +26,7 @@ const leftOutOfRecord = (
   patientId: string
 ): LeftOutOfRecord => {
   const isOwn = ({ resource }: Derivation.LeftOut): boolean =>
-    Option.contains(Derivation.patientIdOf(resource), patientId)
+    Derivation.isAboutPatient(patientId)(resource)
   const [otherPatientsSources, ownSources] = Arr.partition(read.sources.leftOut, isOwn)
   const [otherPatientsStored, ownStored] = Arr.partition(read.stored.leftOut, isOwn)
   return {

@@ -1,10 +1,12 @@
 import type { DerivationProvenance, DerivedObservation } from '@wildflowerhealthio/derivation-core'
 import {
   RECORD_READING_AGAIN_LINE,
+  relativeReferenceOf,
   SavedBy,
   SavedByReading,
   ValueProvenanceReading,
 } from '@wildflowerhealthio/derivation-react'
+import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine } from '@wildflowerhealthio/smart-app-react'
@@ -14,7 +16,7 @@ import type { JSX } from 'react'
 import type { ShownRule } from '../../../../../rules.tsx'
 import { sourceRowsOf } from './-source-rows.ts'
 import { SourcesTable } from './-sources-table.tsx'
-import { StaleBlock } from './-stale-region.tsx'
+import { type ReadPlanReading, StaleBlock, staleLineOf } from './-stale-region.tsx'
 import type { ValueState } from './-value-state.ts'
 import { timeTextOf } from './-value-text.ts'
 import styles from './-saved-value-provenance.module.css'
@@ -31,7 +33,7 @@ const savedByTextOf: (savedBy: SavedBy) => string = SavedBy.$match({
   Rule: ({ ruleDevice }) =>
     `${ruleDevice.deviceName[0].name}, version ${ruleDevice.version[0].value}`,
   NotARule: ({ reference }) => `something that is not a rule: ${reference}`,
-  NotOnServer: ({ reference }) => `a rule the server holds no record of (${reference})`,
+  NotOnServer: ({ reference }) => `a Device the server holds no record of (${reference})`,
   NoDeviceReference: ({ device }) =>
     `${
       device.reference ??
@@ -52,13 +54,38 @@ const isAgentAs =
   (agent: Agent): boolean =>
     (agent.type?.coding ?? []).some((coding) => coding.code === code)
 
+/** The id of the Device `reference` names on the server at `fhirBaseUrl`, at any version. */
+const deviceIdOf =
+  (fhirBaseUrl: FhirBaseUrl) =>
+  (reference: string | null): Option.Option<string> =>
+    pipe(
+      Option.fromNullable(reference),
+      Option.flatMap(relativeReferenceOf(fhirBaseUrl)),
+      Option.filter(({ resourceType }) => resourceType === 'Device'),
+      Option.map(({ id }) => id)
+    )
+
+/**
+ * Whether two references name the same Device on the server at
+ * `fhirBaseUrl`, at any version, relative or absolute, as the one reading of
+ * references reads them.
+ */
+const isSameDevice =
+  (fhirBaseUrl: FhirBaseUrl) =>
+  (left: string | null, right: string | null): boolean =>
+    pipe(
+      Option.all([deviceIdOf(fhirBaseUrl)(left), deviceIdOf(fhirBaseUrl)(right)]),
+      Option.exists(([leftId, rightId]) => leftId === rightId)
+    )
+
 /**
  * Who the Provenance says put the value together (its `assembler`): what the
- * value names, said as {@link savedByTextOf} says it, when they are one and
- * it is read; otherwise as the Provenance names it. None when it names no
- * assembler.
+ * value names, said as {@link savedByTextOf} says it, when they are the same
+ * Device and it is read; otherwise as the Provenance names it. None when it
+ * names no assembler.
  */
 const assemblerTextOf = (
+  fhirBaseUrl: FhirBaseUrl,
   saved: DerivationProvenance.Type,
   stored: DerivedObservation.Stored,
   savedBy: Option.Option<SavedBy>
@@ -66,8 +93,10 @@ const assemblerTextOf = (
   pipe(
     Arr.findFirst(saved.agent, isAgentAs('assembler')),
     Option.map(({ who }) => {
-      const isWhatTheValueNames =
-        who.reference !== null && who.reference === (stored.device?.reference ?? null)
+      const isWhatTheValueNames = isSameDevice(fhirBaseUrl)(
+        who.reference,
+        stored.device?.reference ?? null
+      )
       return {
         isWhatTheValueNames,
         text: pipe(
@@ -100,17 +129,19 @@ interface SourcesNow {
  * from.
  */
 const ProvenanceDetails = ({
+  fhirBaseUrl,
   stored,
   saved,
   savedBy,
   sourcesNow,
 }: {
+  readonly fhirBaseUrl: FhirBaseUrl
   readonly stored: DerivedObservation.Stored
   readonly saved: DerivationProvenance.Type
   readonly savedBy: Option.Option<SavedBy>
   readonly sourcesNow: SourcesNow
 }): JSX.Element => {
-  const assembler = assemblerTextOf(saved, stored, savedBy)
+  const assembler = assemblerTextOf(fhirBaseUrl, saved, stored, savedBy)
   const askedBy = Arr.filterMap(saved.agent.filter(isAgentAs('RESP')), ({ who }) =>
     Option.fromNullable(who.display ?? who.reference)
   )
@@ -151,7 +182,11 @@ const ProvenanceDetails = ({
       </p>
       <SourcesTable
         valueName={sourcesNow.valueName}
-        rows={sourceRowsOf(sourcesNow.sources, Option.some(savedSources), sourcesNow.found)}
+        rows={sourceRowsOf(fhirBaseUrl)(
+          sourcesNow.sources,
+          Option.some(savedSources),
+          sourcesNow.found
+        )}
         comparesWithSaved
       />
       <p className="text-body-3">
@@ -162,11 +197,17 @@ const ProvenanceDetails = ({
 }
 
 /** The sources table of a value with no Provenance to compare them with. */
-const SourcesNowTable = ({ sourcesNow }: { readonly sourcesNow: SourcesNow }): JSX.Element | null =>
+const SourcesNowTable = ({
+  fhirBaseUrl,
+  sourcesNow,
+}: {
+  readonly fhirBaseUrl: FhirBaseUrl
+  readonly sourcesNow: SourcesNow
+}): JSX.Element | null =>
   sourcesNow.sources.length === 0 ? null : (
     <SourcesTable
       valueName={sourcesNow.valueName}
-      rows={sourceRowsOf(sourcesNow.sources, Option.none(), sourcesNow.found)}
+      rows={sourceRowsOf(fhirBaseUrl)(sourcesNow.sources, Option.none(), sourcesNow.found)}
       comparesWithSaved={false}
     />
   )
@@ -178,26 +219,39 @@ const savedByOf = (reading: SavedByReading): Option.Option<SavedBy> =>
 /**
  * How the saved value was saved, as its two reads say: the Provenance, with
  * its sources now beside those it was saved from, and what the value names
- * as what worked it out. Each says on its own when it could not be read.
+ * as what worked it out. Each says on its own when it could not be read,
+ * and Read again, which reads the record again, follows what failed.
  */
 const SavedValueReadings = ({
+  fhirBaseUrl,
   stored,
   provenanceReading,
   savedByReading,
   sourcesNow,
+  readAgain,
 }: {
+  readonly fhirBaseUrl: FhirBaseUrl
   readonly stored: DerivedObservation.Stored
   readonly provenanceReading: ValueProvenanceReading
   readonly savedByReading: SavedByReading
   readonly sourcesNow: SourcesNow
+  readonly readAgain: () => void
 }): JSX.Element => {
   const savedBy = savedByOf(savedByReading)
-  const savedByLine = SavedByReading.$is('Unreadable')(savedByReading) ? (
+  const savedByFailed = SavedByReading.$is('Unreadable')(savedByReading)
+  const provenanceFailed = ValueProvenanceReading.$is('Unreadable')(provenanceReading)
+  const savedByLines = savedByFailed ? (
     <>
       <p className="text-body-3">What the value names as what worked it out could not be read.</p>
       <ErrorBanner error={savedByReading.problem} />
     </>
   ) : null
+  const readAgainButton =
+    savedByFailed || provenanceFailed ? (
+      <button type="button" className="button-2 outline" onClick={readAgain}>
+        Read again
+      </button>
+    ) : null
   if (ValueProvenanceReading.$is('Reading')(provenanceReading)) {
     return <LoadingLine subject="how this value was saved" />
   }
@@ -206,8 +260,9 @@ const SavedValueReadings = ({
       <>
         <p className="text-body-3">How this value was saved could not be read.</p>
         <ErrorBanner error={provenanceReading.problem} />
-        {savedByLine}
-        <SourcesNowTable sourcesNow={sourcesNow} />
+        {savedByLines}
+        {readAgainButton}
+        <SourcesNowTable fhirBaseUrl={fhirBaseUrl} sourcesNow={sourcesNow} />
       </>
     )
   }
@@ -217,6 +272,7 @@ const SavedValueReadings = ({
         Option.map((saved) => (
           <ProvenanceDetails
             key="provenance"
+            fhirBaseUrl={fhirBaseUrl}
             stored={stored}
             saved={saved}
             savedBy={savedBy}
@@ -232,11 +288,12 @@ const SavedValueReadings = ({
                 Option.getOrElse(() => '')
               )}
             </p>
-            <SourcesNowTable sourcesNow={sourcesNow} />
+            <SourcesNowTable fhirBaseUrl={fhirBaseUrl} sourcesNow={sourcesNow} />
           </>
         ))
       )}
-      {savedByLine}
+      {savedByLines}
+      {readAgainButton}
     </>
   )
 }
@@ -253,20 +310,26 @@ const isEitherReadAgain = (
  * How the saved value was saved, as the server holds it: by which rule at
  * which version, when, as what, asked for by whom, and its sources now
  * beside those it was saved from at the versions read. While either read is
- * read again, it says so and is dimmed, as the values are.
+ * read again it is dimmed; it says so only when the page, whose own line
+ * says the record is read again, does not.
  */
 function SavedValueProvenance({
   rule,
   patientId,
+  fhirBaseUrl,
+  read,
   stored,
   sourcesNow,
 }: {
   readonly rule: ShownRule
   readonly patientId: string
+  readonly fhirBaseUrl: FhirBaseUrl
+  readonly read: ReadPlanReading
   readonly stored: DerivedObservation.Stored
   readonly sourcesNow: SourcesNow
 }): JSX.Element {
   const { ValueProvenance, SavedBy: SavedByOfValue } = rule
+  const pageSaysStale = Option.isSome(staleLineOf(read))
   return (
     <div className={styles['saved-value-provenance']}>
       <ValueProvenance patientId={patientId} stored={stored}>
@@ -275,16 +338,19 @@ function SavedValueProvenance({
             {(savedByReading) => (
               <StaleBlock
                 staleLine={
-                  isEitherReadAgain(provenanceReading, savedByReading)
+                  !pageSaysStale && isEitherReadAgain(provenanceReading, savedByReading)
                     ? Option.some(RECORD_READING_AGAIN_LINE)
                     : Option.none()
                 }
+                saysLine
               >
                 <SavedValueReadings
+                  fhirBaseUrl={fhirBaseUrl}
                   stored={stored}
                   provenanceReading={provenanceReading}
                   savedByReading={savedByReading}
                   sourcesNow={sourcesNow}
+                  readAgain={read.readAgain}
                 />
               </StaleBlock>
             )}

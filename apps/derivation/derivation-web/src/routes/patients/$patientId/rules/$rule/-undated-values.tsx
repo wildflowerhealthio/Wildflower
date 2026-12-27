@@ -1,9 +1,11 @@
+import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import type { JSX } from 'react'
 
 import type { ShownRule } from '../../../../../rules.tsx'
 import { observationOfValue, type PlanValue } from './-plan-days.ts'
+import type { ReadPlanReading } from './-stale-region.tsx'
 import { ValueSection } from './-value-section.tsx'
 import styles from './-undated-values.module.css'
 
@@ -15,11 +17,15 @@ import styles from './-undated-values.module.css'
 const UndatedValues = ({
   rule,
   patientId,
+  fhirBaseUrl,
+  read,
   undated,
   found,
 }: {
   readonly rule: ShownRule
   readonly patientId: string
+  readonly fhirBaseUrl: FhirBaseUrl
+  readonly read: ReadPlanReading
   readonly undated: ReadonlyArray<PlanValue>
   readonly found: ReadonlyArray<FhirResourceWithId>
 }): JSX.Element => (
@@ -34,6 +40,8 @@ const UndatedValues = ({
         key={observationOfValue(value).id}
         rule={rule}
         patientId={patientId}
+        fhirBaseUrl={fhirBaseUrl}
+        read={read}
         value={value}
         found={found}
       />

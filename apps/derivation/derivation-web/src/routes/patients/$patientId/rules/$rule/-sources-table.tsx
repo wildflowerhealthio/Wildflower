@@ -49,9 +49,11 @@ const versionWhenSavedTextOf = ({ versionWhenSaved, countedWhenSaved }: SourceRo
     : 'counts now, not when saved'
 
 /**
- * Each source of a value: its kind, its times, its id, the version read now,
- * and, where there is a saved value's Provenance to compare with, the
- * version it was saved from. Ids scroll inside their cell on a narrow screen.
+ * Each source of a value, under a caption naming the value: its kind, as
+ * the row's header, its times, its id, the version read now, and, where
+ * there is a saved value's Provenance to compare with, the version it was
+ * saved from. On a narrow screen each source is a block of its own: kind
+ * and times on one line, the id beneath, then the versions, each labelled.
  */
 const SourcesTable = ({
   valueName,
@@ -63,52 +65,54 @@ const SourcesTable = ({
   readonly rows: ReadonlyArray<SourceRow>
   readonly comparesWithSaved: boolean
 }): JSX.Element => (
-  <div className={styles['sources-table']}>
-    <table
-      aria-label={`Sources of ${valueName}`}
-      className={cn('text-body-3', styles['sources-table__table'])}
-    >
-      <thead>
-        <tr>
-          <th scope="col">Kind</th>
-          <th scope="col">Start</th>
-          <th scope="col">End</th>
-          <th scope="col">Id</th>
-          <th scope="col">Version read now</th>
-          {comparesWithSaved && <th scope="col">Version when saved</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => {
-          const { start, end } = pipe(
-            row.found,
-            Option.map(timesOf),
-            Option.getOrElse(() => ({ start: '', end: '' }))
-          )
-          return (
-            <tr key={row.reference}>
-              <td>
-                {pipe(
-                  row.found,
-                  Option.map(kindTextOf),
-                  Option.getOrElse(() => '')
-                )}
+  <table className={cn('text-body-3', styles['sources-table'])}>
+    <caption className={styles['sources-table__caption']}>Sources of {valueName}</caption>
+    <thead>
+      <tr>
+        <th scope="col">Kind</th>
+        <th scope="col">Start</th>
+        <th scope="col">End</th>
+        <th scope="col">Id</th>
+        <th scope="col">Version read now</th>
+        {comparesWithSaved && <th scope="col">Version when saved</th>}
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => {
+        const { start, end } = pipe(
+          row.found,
+          Option.map(timesOf),
+          Option.getOrElse(() => ({ start: '', end: '' }))
+        )
+        return (
+          <tr key={row.reference}>
+            <th scope="row" className={styles['sources-table__kind']}>
+              {pipe(
+                row.found,
+                Option.map(kindTextOf),
+                Option.getOrElse(() => 'Not found')
+              )}
+            </th>
+            <td className={styles['sources-table__start']}>{start}</td>
+            <td className={styles['sources-table__end']}>{end}</td>
+            <td className={styles['sources-table__reference']}>
+              <code className={styles['sources-table__id']} title={row.reference}>
+                {row.reference}
+              </code>
+            </td>
+            <td className={styles['sources-table__version']} data-label="Version read now">
+              {versionNowTextOf(row)}
+            </td>
+            {comparesWithSaved && (
+              <td className={styles['sources-table__version']} data-label="Version when saved">
+                {versionWhenSavedTextOf(row)}
               </td>
-              <td>{start}</td>
-              <td>{end}</td>
-              <td>
-                <code className={styles['sources-table__id']} title={row.reference}>
-                  {row.reference}
-                </code>
-              </td>
-              <td>{versionNowTextOf(row)}</td>
-              {comparesWithSaved && <td>{versionWhenSavedTextOf(row)}</td>}
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
-  </div>
+            )}
+          </tr>
+        )
+      })}
+    </tbody>
+  </table>
 )
 
 export { SourcesTable }
