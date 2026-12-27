@@ -325,7 +325,7 @@ pub async fn set_up(
     // host's channel. Starting an authorization request raises the Owner's
     // popup, so tunnel visitors may start them only so fast, each and all
     // together (see `authorization_start_limit`); the authorization server's
-    // limit on the two routes that start one asks it, inside the
+    // limit on the routes that start one asks it, inside the
     // forwarded-request report, so a `429` is reported.
     let authorization_server = setup_authorization_server(
         diesel_pool.clone(),

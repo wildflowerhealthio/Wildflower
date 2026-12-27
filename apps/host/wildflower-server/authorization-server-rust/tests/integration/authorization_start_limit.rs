@@ -6,9 +6,9 @@
 //! bother the Owner spends from the limit once, and a start the limit refuses
 //! is `429`, uncached, and parks nothing.
 //!
-//! The limit sits on `/oauth/authorize` (`HEAD` included) and
-//! `/oauth/device_authorization` only; no other route asks the gate. When a
-//! start asks depends on what it carries:
+//! The limit sits on `/oauth/authorize` (`HEAD` included),
+//! `/oauth/device_authorization` and `/oauth/pair/start` only; no other route
+//! asks the gate. When a start asks depends on what it carries:
 //!
 //! - A live browser session that can decide consents, at `/oauth/authorize`,
 //!   asks only when its request is to be raised for the Owner or parked for
@@ -16,8 +16,8 @@
 //!   and going on past the limited page (`…/continue`) asks nothing more.
 //! - No live browser session, at `/oauth/authorize`, never asks: the browser
 //!   is only sent to pairing.
-//! - Anything else, and every device-authorization start, asks at once,
-//!   before the request is parsed.
+//! - Anything else, and every device-authorization and pairing start, asks at
+//!   once, before the request is parsed.
 //!
 //! Asking the Owner about a request already parked (`…/ask-owner`) spends from
 //! the same limit, when it raises the request.
@@ -82,16 +82,16 @@ async fn send(
         .expect("oneshot")
 }
 
-/// A refused start is `429`, uncached, on either route, before the request is
-/// parsed: both requests here are malformed, and admitted each would be a
-/// `400`.
+/// A refused start is `429`, uncached, on each route, before the request is
+/// parsed: every request here is malformed, and admitted each would be a
+/// `4xx`.
 #[tokio::test]
-async fn a_refused_start_is_429_uncached_before_it_is_parsed_on_either_route() {
+async fn a_refused_start_is_429_uncached_before_it_is_parsed_on_each_route() {
     let gate = CountingGate::refusing();
     let (g, _owner_token, db) = spin_up_with_authorization_start_gate(gate.clone());
     let paired_browser_cookie = browser_session_cookie(&db.paired_browser_token);
 
-    // Neither request is well-formed: admitted, each would be a `400`.
+    // No request is well-formed: admitted, each would be a `4xx`.
     for (method, path, cookie) in [
         (
             Method::GET,
@@ -99,6 +99,7 @@ async fn a_refused_start_is_429_uncached_before_it_is_parsed_on_either_route() {
             Some(paired_browser_cookie.as_str()),
         ),
         (Method::POST, "/oauth/device_authorization", None),
+        (Method::POST, "/oauth/pair/start", None),
     ] {
         let res = send(&g, method, path, cookie).await;
         assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS, "{path}");
@@ -114,7 +115,7 @@ async fn a_refused_start_is_429_uncached_before_it_is_parsed_on_either_route() {
             "too many authorization requests; try again later"
         );
     }
-    assert_eq!(gate.asked(), 2);
+    assert_eq!(gate.asked(), 3);
 }
 
 /// `HEAD /oauth/authorize` asks the gate like `GET`.
@@ -251,7 +252,7 @@ async fn a_browser_session_that_cannot_decide_consents_asks_the_gate() {
 }
 
 /// No other route asks the gate: the token endpoint, the request and wait
-/// pages, and the JWKS are never limited.
+/// pages, the pairing poll, and the JWKS are never limited.
 #[tokio::test]
 async fn no_other_route_asks_the_gate() {
     let gate = CountingGate::refusing();
@@ -261,6 +262,7 @@ async fn no_other_route_asks_the_gate() {
         (Method::POST, "/oauth/token"),
         (Method::GET, "/oauth/authorize/request-id"),
         (Method::GET, "/oauth/authorize/request-id/wait"),
+        (Method::POST, "/oauth/pair/poll"),
         (Method::GET, "/.well-known/jwks.json"),
     ] {
         let res = send(&g, method, path, None).await;
@@ -493,6 +495,38 @@ async fn a_device_start_asks_the_gate_whatever_the_browser_session() {
     .await;
     assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(gate.asked(), 1);
+}
+
+/// Every pairing is raised for the Owner, so a pairing start asks the gate
+/// whatever the browser session, and one refused is `429` and parks nothing.
+#[tokio::test]
+async fn a_refused_pairing_start_is_429_and_parks_nothing() {
+    let gate = CountingGate::refusing();
+    let (g, _owner_token, db) = spin_up_with_authorization_start_gate(gate.clone());
+    let same_device_session_cookie = format!(
+        "__Host-browser_session={}",
+        signed_in_same_device_session_token(&g).await
+    );
+
+    for cookie in [None, Some(same_device_session_cookie.as_str())] {
+        let mut builder =
+            Request::post("/oauth/pair/start").header(header::CONTENT_TYPE, "application/json");
+        if let Some(cookie) = cookie {
+            builder = builder.header(header::COOKIE, cookie);
+        }
+        let res = g
+            .router
+            .clone()
+            .oneshot(build_request(
+                builder,
+                Body::from(r#"{"next":"/oauth/authorize?client_id=integration-test-app"}"#),
+            ))
+            .await
+            .expect("oneshot");
+        assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS, "{cookie:?}");
+    }
+    assert_eq!(gate.asked(), 2);
+    assert_eq!(owner_prompt(&db), None);
 }
 
 /// A browser signed in as the Owner starts a code request for `new-app`,

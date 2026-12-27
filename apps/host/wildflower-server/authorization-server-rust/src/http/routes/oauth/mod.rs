@@ -88,14 +88,14 @@ pub(crate) fn page_router(launcher_base: &LauncherBase) -> Router<Arc<Authorizat
 /// - `POST /oauth/pair/start` and `POST /oauth/pair/poll`: the pairing page's
 ///   calls.
 ///
-/// `limit_authorization_starts` wraps the three routes that start a request
-/// for the Owner, `/authorize`, `/device_authorization` and
+/// `limit_authorization_starts` wraps the four routes that start a request
+/// for the Owner, `/authorize`, `/device_authorization`, `/pair/start` and
 /// `/authorize/{id}/ask-to-widen`, each named by its
 /// [`AuthorizationStartRoute`], in the limit on how fast they are started (see
 /// [`limit_authorization_starts`](crate::http::middleware::limit_authorization_starts)),
 /// so it covers every method axum serves them on, `HEAD /oauth/authorize`
 /// included; the spec, which serves nothing, leaves them as they are. Only
-/// those three are limited: anyone who knows the server's domain can start a
+/// those four are limited: anyone who knows the server's domain can start a
 /// request, and one raised for the Owner pops up on the Owner's device.
 pub(crate) fn openapi_router(
     limit_authorization_starts: impl Fn(
@@ -127,6 +127,9 @@ pub(crate) fn openapi_router(
             routes!(device_authorization::handle_device_authorization_request),
             AuthorizationStartRoute::DeviceAuthorization,
         ))
-        .routes(routes!(browser_pairing::handle_browser_pairing_start))
+        .routes(limit_authorization_starts(
+            routes!(browser_pairing::handle_browser_pairing_start),
+            AuthorizationStartRoute::BrowserPairingStart,
+        ))
         .routes(routes!(browser_pairing::handle_browser_pairing_poll))
 }

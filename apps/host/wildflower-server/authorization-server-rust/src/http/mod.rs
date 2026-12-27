@@ -100,7 +100,7 @@ fn documented_router() -> OpenApiRouter<Arc<AuthorizationServerState>> {
 /// Three pieces join over the shared state:
 ///
 /// - the documented pre-auth routes, JWKS and the `/oauth` API, with the
-///   authorization start limit layered on the two routes that start a request;
+///   authorization start limit layered on the routes that start a request;
 /// - the `/oauth` pages, which need the launcher base for where sign-out sends
 ///   a browser;
 /// - the `/authorization` routes, merged from each resource's router, with the

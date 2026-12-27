@@ -33,7 +33,8 @@ only it composes. Rust-only, no `-core`.
     report, the tunnel front and, outermost so even a `421` is readable
     cross-origin, CORS. Inside the report, the authorization server's limit
     on starting authorization requests (on `/oauth/authorize`, `HEAD`
-    included, and `/oauth/device_authorization` only) asks the
+    included, `/oauth/device_authorization`, `/oauth/pair/start` and the
+    limited page's `ask-to-widen` only) asks the
     `AuthorizationStartLimit` `set_up` hands it
     (`adapters/authorization_start_limit.rs`), so its `429` is reported: an
     allowance per visitor address (an IPv4 address or an IPv6 `/64`, from

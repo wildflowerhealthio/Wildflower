@@ -17,7 +17,7 @@ The [device page's URL](<Authorization Pages Explanation.md#item-device_page_url
 
 ### `openapi_router`
 
-**Two routes start an authorization request, and only those two are limited** by [`limit_authorization_starts`](<../Middleware Explanation.md#item-limit_authorization_starts>), each named by its [`AuthorizationStartRoute`](<../Middleware Explanation.md#item-AuthorizationStartRoute>).
+**Four routes start a request for the Owner, and only those four are limited** by [`limit_authorization_starts`](<../Middleware Explanation.md#item-limit_authorization_starts>), each named by its [`AuthorizationStartRoute`](<../Middleware Explanation.md#item-AuthorizationStartRoute>).
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth/mod.rs openapi_router}}
 
