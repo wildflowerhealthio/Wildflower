@@ -28,12 +28,22 @@ day's sleep quality would be rules of the same shape.
   what could not be read, and one button: Generate (or Try again) when it is
   offered, Read again when the record is unreadable or its sources did not
   arrive whole, none while it is read again. It names a rule's
-  sources by the rule's `sourceNoun` ("sleep spans from the watch").
+  sources by the rule's `sourceNoun` ("sleep spans from the watch"). A host
+  that shows the rule's title right above the notice passes
+  `titleShownAbove`, and the notice leaves its own out.
+  `useValueProvenance` reads, for one saved value, the Provenance Generate
+  wrote beside it, none when the server has none or its target is another
+  value, and what the value's `device` names, read on its own as `SavedBy`:
+  a rule's `RuleDevice`, a Device that is no rule's, nothing on the server,
+  or no `device` at all on a value changed by hand. Its query key sits under
+  the reading's, so Generate's read again reads it again.
   The app's sign-in grants reading what the rule reads, and writing
   `Observation`, `Provenance` and `Device`.
-- Test helpers for an app's tests, kept out of the main entry: the core's
+- Test helpers for an app's tests, kept out of the main entries: the core's
   `./test-helpers` (Pebble spans as a server holds them, and arbitraries of
-  them).
+  them) and `derivation-react`'s `./test-helpers` (an in-memory FHIR server
+  answering searches, reads by id and transactions over the real SMART
+  runtime).
 
 ## Rules
 
