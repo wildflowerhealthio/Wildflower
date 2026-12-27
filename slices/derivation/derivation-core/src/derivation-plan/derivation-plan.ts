@@ -4,7 +4,7 @@ import * as DerivedObservation from '../derived-observation/derived-observation.
 
 /** Made, and what is stored under its id says something else. */
 interface Updated {
-  readonly stored: DerivedObservation.Type
+  readonly stored: DerivedObservation.Stored
   readonly made: DerivedObservation.Made
 }
 
@@ -13,7 +13,7 @@ interface Updated {
  * `entered-in-error` where it makes nothing.
  */
 interface Current {
-  readonly stored: DerivedObservation.Type
+  readonly stored: DerivedObservation.Stored
   /** What the rule makes now under its id; none for a withdrawn value it still does not make. */
   readonly made: Option.Option<DerivedObservation.Made>
 }
@@ -30,36 +30,42 @@ interface Type {
   /** Made, and nothing stored under its id. */
   readonly new: ReadonlyArray<DerivedObservation.Made>
   readonly updated: ReadonlyArray<Updated>
-  /** Stored `final`, and the rule no longer makes it: its sources are gone. */
-  readonly orphaned: ReadonlyArray<DerivedObservation.Type>
+  /**
+   * Stored with the derived tag, not yet `entered-in-error`, and the rule no
+   * longer makes it: its sources are gone. One without the tag is not known to
+   * be a rule's, so it is in no list.
+   */
+  readonly orphaned: ReadonlyArray<DerivedObservation.Stored>
   readonly current: ReadonlyArray<Current>
 }
 
 /** The plan for what is `stored` against what the rule has `made` now. */
 const make = (
-  stored: ReadonlyArray<DerivedObservation.Type>,
+  stored: ReadonlyArray<DerivedObservation.Stored>,
   made: ReadonlyArray<DerivedObservation.Made>
 ): Type => {
   const storedById = new Map(stored.map((storedValue) => [storedValue.id, storedValue] as const))
   const madeIds = new Set(made.map(({ observation }) => observation.id))
   const storedUnder = (
     madeValue: DerivedObservation.Made
-  ): Option.Option<DerivedObservation.Type> =>
+  ): Option.Option<DerivedObservation.Stored> =>
     Option.fromNullable(storedById.get(madeValue.observation.id))
   const storedTheSame = (
     madeValue: DerivedObservation.Made
-  ): Option.Option<DerivedObservation.Type> =>
+  ): Option.Option<DerivedObservation.Stored> =>
     Option.filter(storedUnder(madeValue), (storedValue) =>
       DerivedObservation.isSameAs(storedValue)(madeValue.observation)
     )
   const storedOtherwise = (
     madeValue: DerivedObservation.Made
-  ): Option.Option<DerivedObservation.Type> =>
+  ): Option.Option<DerivedObservation.Stored> =>
     Option.filter(
       storedUnder(madeValue),
       (storedValue) => !DerivedObservation.isSameAs(storedValue)(madeValue.observation)
     )
-  const unsupported = stored.filter(({ id }) => !madeIds.has(id))
+  const unsupported = stored.filter(
+    (storedValue) => !madeIds.has(storedValue.id) && DerivedObservation.isDerived(storedValue)
+  )
 
   return {
     new: made.filter((madeValue) => Option.isNone(storedUnder(madeValue))),

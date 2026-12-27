@@ -236,6 +236,37 @@ const napsOf = (
 ): ReadonlyArray<Sleep> =>
   sleepsEndingOnDay.filter((sleep) => !Option.exists(night, (theNight) => theNight === sleep))
 
+/**
+ * The restful spans that share time with each of `sleeps`, gaps between its
+ * spans included.
+ *
+ * @remarks
+ * One pass over both, since a record holds years of each: `sleeps` are
+ * earliest first and none overlaps another, as {@link sleepsOf} makes them,
+ * and `restfulSpans` are earliest first, so a sleep that ended before one
+ * restful span started ended before every later one did.
+ */
+const restfulSpansBySleep = (
+  sleeps: ReadonlyArray<Sleep>,
+  restfulSpans: ReadonlyArray<SleepSpan>
+): ReadonlyMap<Sleep, ReadonlyArray<SleepSpan>> => {
+  const spansBySleep = new Map<Sleep, Array<SleepSpan>>()
+  let endedCount = 0
+  for (const span of restfulSpans) {
+    const { start, end } = intervalOf(span)
+    for (let index = endedCount; index < sleeps.length; index += 1) {
+      const sleep = sleeps[index]
+      if (sleep === undefined || DateTime.greaterThanOrEqualTo(sleep.start, end)) break
+      if (DateTime.lessThanOrEqualTo(sleep.end, start)) {
+        endedCount = index + 1
+      } else {
+        spansBySleep.set(sleep, [...(spansBySleep.get(sleep) ?? []), span])
+      }
+    }
+  }
+  return spansBySleep
+}
+
 /** The restful time within `night`, as the Pebble calls it, and the restful spans it is from. */
 const restfulWithin = (
   night: Sleep,
@@ -391,13 +422,15 @@ const napStatementsOf = (
 const statementsOfDay = (
   day: string,
   sleepsEndingOnDay: ReadonlyArray<Sleep>,
-  restfulSpans: ReadonlyArray<SleepSpan>
+  restfulSpansOf: ReadonlyMap<Sleep, ReadonlyArray<SleepSpan>>
 ): ReadonlyArray<DerivedObservation.Statement> => {
   const night = nightOf(sleepsEndingOnDay)
   const naps = napsOf(sleepsEndingOnDay, night)
   return [
     ...pipe(
-      Option.map(night, (theNight) => nightStatementsOf(day, theNight, restfulSpans)),
+      Option.map(night, (theNight) =>
+        nightStatementsOf(day, theNight, restfulSpansOf.get(theNight) ?? [])
+      ),
       Option.getOrElse((): ReadonlyArray<DerivedObservation.Statement> => [])
     ),
     ...(Arr.isNonEmptyReadonlyArray(naps) ? napStatementsOf(day, naps) : []),
@@ -433,14 +466,13 @@ const derive = (
   context: Derivation.Context
 ): ReadonlyArray<DerivedObservation.Statement> => {
   const spansInOrder = Arr.sort(spans, earliestFirst)
-  const restfulSpans = spansInOrder.filter(isRestful)
-  const sleepsByDay = Arr.groupBy(sleepsOf(spansInOrder.filter(isSleeping)), ({ end }) =>
-    dayOf(context.zone)(end)
-  )
+  const sleeps = sleepsOf(spansInOrder.filter(isSleeping))
+  const restfulSpansOf = restfulSpansBySleep(sleeps, spansInOrder.filter(isRestful))
+  const sleepsByDay = Arr.groupBy(sleeps, ({ end }) => dayOf(context.zone)(end))
   return Arr.sort(
     Object.entries(sleepsByDay),
     Order.mapInput(Order.string, ([day]: readonly [string, unknown]) => day)
-  ).flatMap(([day, sleepsEndingOnDay]) => statementsOfDay(day, sleepsEndingOnDay, restfulSpans))
+  ).flatMap(([day, sleepsEndingOnDay]) => statementsOfDay(day, sleepsEndingOnDay, restfulSpansOf))
 }
 
 const derivation: Derivation.Type<SleepSpan> = {

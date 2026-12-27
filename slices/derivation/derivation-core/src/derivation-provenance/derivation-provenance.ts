@@ -30,7 +30,7 @@ const DATA_OPERATION_SYSTEM = 'http://terminology.hl7.org/CodeSystem/v3-DataOper
 type Write = Data.TaggedEnum<{
   Created: { readonly made: DerivedObservation.Made }
   Updated: { readonly made: DerivedObservation.Made }
-  Withdrawn: { readonly withdrawn: DerivedObservation.Type }
+  Withdrawn: { readonly withdrawn: DerivedObservation.Stored }
 }>
 
 const Write = Data.taggedEnum<Write>()

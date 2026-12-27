@@ -70,7 +70,7 @@ const applied = (store: Store, transaction: Generation.Transaction): Store =>
 const decodeFound = Schema.decodeUnknownSync(StoredResourceSchema)
 
 /** The derived Observations `store` holds, as a search for them answers. */
-const storedObservationsOf = (store: Store): ReadonlyArray<DerivedObservation.Type> =>
+const storedObservationsOf = (store: Store): ReadonlyArray<DerivedObservation.Stored> =>
   Derivation.decodeStored(
     SleepPerDay.derivation,
     PATIENT_ID,
