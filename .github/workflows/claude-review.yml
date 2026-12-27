@@ -22,6 +22,7 @@ on:
     types: [checks_requested]
 
 permissions:
+  actions: read
   contents: read
   pull-requests: write
   statuses: write
@@ -102,12 +103,40 @@ jobs:
               | select(.state != "APPROVED" or .submitted_at > env.REBASED) | .state'
           }
           # Claude's own blocking verdict on this commit and base holds too:
-          # asking again until it passes is not a fix.
+          # asking again until it passes is not a fix. The status says so, or, where
+          # her word or a new base kept it from being written, the review posted.
           claude_blocked() {
-            gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --paginate | jq -rs '
+            local blocked
+            blocked="$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --paginate | jq -rs '
               add | map(select(.context == "Claude Review" and .state == "failure") | .description // ""
                 | select(startswith("Blocking findings: ") and endswith(" against " + env.BASE_REF)))
+              | first // empty')" || return
+            if [[ -n "$blocked" ]]; then
+              echo "$blocked"
+              return
+            fi
+            gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -rs '
+              add | map(select(.user.login == "github-actions[bot]") | .body // ""
+                | capture("^\\*\\*Claude Review\\*\\* of (?<sha>[0-9a-f]+) against (?<base>[^:]+): (?<count>[0-9]+) blocking")
+                | select(.sha == env.HEAD_SHA[0:9] and .base == env.BASE_REF and .count != "0")
+                | "Blocking findings: \(.count) against \(.base)")
               | first // empty'
+          }
+          # Whether another run is reading this commit. A cancelled run leaves its
+          # status behind, so the run itself is asked too.
+          another_is_reading() {
+            local runs run state
+            runs="$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --paginate | jq -rs '
+              add | map(select(.context == "Claude Review" and .target_url != env.RUN_URL))
+              | group_by(.target_url) | map(max_by(.id))
+              | .[] | select(.description == "Claude is reading the change") | .target_url | split("/") | last')" || return
+            for run in $runs; do
+              state="$(gh api "repos/$REPO/actions/runs/$run" --jq .status)" || return
+              if [[ "$state" != completed ]]; then
+                echo true
+                return
+              fi
+            done
           }
           # The status her word gives, which nothing Claude finds changes.
           status_as_said() {
@@ -241,6 +270,7 @@ jobs:
       - name: Report the verdict
         if: steps.decide.outputs.review == 'true' && !cancelled()
         env:
+          ASKED_BY_LABEL: ${{ github.event.action == 'labeled' }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           OWNED: ${{ steps.decide.outputs.owned }}
         run: |
@@ -251,6 +281,12 @@ jobs:
           # with the label or not, may have found this commit blocking.
           said="$(maintainer_said)"
           blocked="$(claude_blocked)"
+          # A pass now could merge the change before a review asked for reports. That
+          # one doesn't wait in turn, or two ending together would both.
+          asked_is_reading=""
+          if [[ "$ASKED_BY_LABEL" != true ]]; then
+            asked_is_reading="$(another_is_reading)"
+          fi
           base_now="$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)"
           # No verdict is not a clean one.
           has_verdict="$(jq -e '(.findings | type) == "array"' <<< "$VERDICT" 2> /dev/null || true)"
@@ -273,6 +309,9 @@ jobs:
             status failure "$blocked"
           elif [[ "$OWNED" -gt 0 && "$AUTHOR" != "$MAINTAINER" ]]; then
             status pending "Nothing blocking, but needs $MAINTAINER's approval"
+          elif [[ -n "$asked_is_reading" ]]; then
+            # Nothing is written: the status is pending, or that run's verdict by now.
+            echo 'Nothing blocking; the review asked for with the label sets the status'
           else
             pass 'Nothing blocking'
             # Another run may have found it blocking since the look above.
@@ -306,7 +345,8 @@ jobs:
                 commit_id: env.HEAD_SHA,
                 event: "COMMENT",
                 body: ([
-                  "**Claude Review** of \(env.HEAD_SHA[0:9]): \($findings | count("blocking"; "blocking")), \($findings | count("note"; "note"))",
+                  # `claude_blocked` looks for this wording.
+                  "**Claude Review** of \(env.HEAD_SHA[0:9]) against \(env.BASE_REF): \($findings | count("blocking"; "blocking")), \($findings | count("note"; "note"))",
                   ($summary | quiet),
                   ($findings | map(select(shown | not) | "- **\(.severity)** `\(.file):\(.line)` \(.problem | quiet)") | join("\n")),
                   "<sub>\($cost) at API prices · \($seconds / 60 | floor)m \($seconds % 60)s · \(.modelUsage // {} | keys | join(", "))</sub>"

@@ -64,8 +64,12 @@ read it and what it would have cost at API prices. Notes never block.
 - **A labelled review finishes.** Only another label cancels it, so it reports on
   the commit it was asked about even after an approval or a push. It can run beside
   an unasked review of the same commit, which uses the plan's limits twice. A
-  blocking finding of either then holds, though a pull request can merge on the
-  first one's pass before the second reports.
+  blocking finding of either then holds, and an unasked review that finds nothing
+  leaves the status for the labelled one to set.
+- **A blocking finding is remembered even where it doesn't set the status.** Where
+  her word stands, or the base has changed since, the posted review is the record.
+  If her approval stops counting, the finding fails the check again for that
+  commit and base.
 - **It is a commit status, not the job's own check.** Two events start the
   workflow, and each run would report a check of its own. A status has one
   value per commit, and the latest wins.
