@@ -5,24 +5,32 @@ import {
   RuleDevice,
 } from '@wildflowerhealthio/derivation-core'
 import { type FhirRequestError, SmartClient } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { IdentifierAndReference, withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { withMandatoryId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithId, Provenance } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Effect, Option, type ParseResult, pipe, Schema } from 'effect'
 
-/** A failed read of a stored value's Provenance: a request, or an answer that is no Provenance. */
+import { relativeReferenceOf } from './relative-reference.ts'
+
+/** A failed read of a stored value's Provenance or Device: a request, or an answer that is not what was asked for. */
 type ValueProvenanceReadFailure = FhirRequestError | ParseResult.ParseError
 
 /**
- * What a saved value's `device` names, as the server holds it.
+ * What a saved value's `device` names, as the server holds it. A `device`
+ * whose reference is a relative `Device/<id>`, versioned or not, is read
+ * from the server: its answer is `Rule`, `NotARule` or `NotOnServer`.
  *
  * - `Rule`: a `RuleDevice`, a rule at one version.
  * - `NotARule`: a `Device` the server holds at `reference` that is no rule's.
  * - `NotOnServer`: the server holds nothing at `reference` (it answered 404
  *   or 410).
- * - `NoDeviceReference`: `device` says what worked the value out only as an
- *   absolute URL, an identifier or a display, so there is no `Device/<id>`
- *   to ask the server for; `device` is what it does say.
- * - `Unnamed`: the value has no `device`, as one changed by hand may not.
+ * - `NoDeviceReference`: `device` says something, but no relative
+ *   `Device/<id>` to ask the server for: an absolute URL, a `urn:uuid:`, a
+ *   contained `#id`, a reference to another type, or an identifier or a
+ *   display alone. `device` is what it does say.
+ * - `Unnamed`: the value names nothing that worked it out: it has no
+ *   `device`, as one changed by hand may not, or one with no reference,
+ *   identifier or display.
  */
 type SavedBy = Data.TaggedEnum<{
   Rule: { readonly ruleDevice: RuleDevice.Type }
@@ -39,13 +47,20 @@ const SavedBy = Data.taggedEnum<SavedBy>()
 const isNoSuchResource = (failure: ValueProvenanceReadFailure): boolean =>
   failure._tag === 'FhirHttpError' && (failure.status === 404 || failure.status === 410)
 
-/** Whether `provenance` is of `stored`: one of its targets is `stored`. */
+/** Whether `provenance` is of `stored`: one of its targets names `stored`, at any version. */
 const isProvenanceOf =
   (stored: DerivedObservation.Stored) =>
   (provenance: DerivationProvenance.Type): boolean =>
-    provenance.target.some((target) =>
-      Option.contains(IdentifierAndReference.referencedIdOf(target, 'Observation'), stored.id)
+    provenance.target.some(({ reference }) =>
+      pipe(
+        Option.fromNullable(reference),
+        Option.flatMap(relativeReferenceOf),
+        Option.exists(({ resourceType, id }) => resourceType === 'Observation' && id === stored.id)
+      )
     )
+
+/** The part of an answer that says what it is: a Device read must answer a Device. */
+const DeviceAnswerSchema = Schema.Struct({ resourceType: Schema.Literal('Device') })
 
 /**
  * The Provenance of `stored`, at the id Generate writes it under. None when
@@ -73,45 +88,63 @@ const readValueProvenance = <Source extends FhirResourceWithId>(
     Effect.map(Option.filter(isProvenanceOf(stored)))
   )
 
+/** Whether `device` says anything: a reference, an identifier or a display. */
+const saysAnything = ({
+  reference,
+  identifier,
+  display,
+}: IdentifierAndReference.ReferenceType): boolean =>
+  reference !== null || identifier !== null || display !== null
+
 /**
- * What `device`, a saved value's, names: read from the server only when it
- * is a `Device/<id>` reference. What the server holds there is `Rule` when it
- * decodes as a `RuleDevice` and `NotARule` otherwise; a 404 or 410 is
- * `NotOnServer`. Any other failed request fails this read alone: the value's
- * Provenance is read on its own.
+ * What `device`, a saved value's, names (see {@link SavedBy}). A relative
+ * `Device/<id>`, versioned or not, is read at its id: the current Device,
+ * since a rule's Device is PUT under one id for each rule and version, and
+ * a version's own read would ask for a history the server need not keep.
+ * An answer that is no Device, or any failed request but 404 or 410, fails
+ * this read alone: the value's Provenance is read on its own.
  */
 const readSavedBy = (
   device: IdentifierAndReference.ReferenceType | null
-): Effect.Effect<SavedBy, FhirRequestError, SmartClient> =>
-  Option.match(Option.fromNullable(device), {
-    onNone: () => Effect.succeed(SavedBy.Unnamed()),
-    onSome: (named) =>
-      Option.match(
-        Option.all({
-          reference: Option.fromNullable(named.reference),
-          deviceId: IdentifierAndReference.referencedIdOf(named, 'Device'),
-        }),
-        {
-          onNone: () => Effect.succeed(SavedBy.NoDeviceReference({ device: named })),
-          onSome: ({ reference, deviceId }) =>
-            SmartClient.pipe(
-              Effect.flatMap((client) => client.request(`Device/${encodeURIComponent(deviceId)}`)),
-              Effect.map((found) =>
-                pipe(
-                  Schema.decodeUnknownOption(RuleDevice.Schema)(found),
-                  Option.match({
-                    onNone: () => SavedBy.NotARule({ reference }),
-                    onSome: (ruleDevice) => SavedBy.Rule({ ruleDevice }),
-                  })
+): Effect.Effect<SavedBy, ValueProvenanceReadFailure, SmartClient> =>
+  pipe(
+    Option.fromNullable(device),
+    Option.filter(saysAnything),
+    Option.match({
+      onNone: () => Effect.succeed(SavedBy.Unnamed()),
+      onSome: (named) =>
+        pipe(
+          Option.fromNullable(named.reference),
+          Option.flatMap((reference) =>
+            pipe(
+              relativeReferenceOf(reference),
+              Option.filter(({ resourceType }) => resourceType === 'Device'),
+              Option.map(({ id }) => ({ reference, id }))
+            )
+          ),
+          Option.match({
+            onNone: () => Effect.succeed(SavedBy.NoDeviceReference({ device: named })),
+            onSome: ({ reference, id }) =>
+              SmartClient.pipe(
+                Effect.flatMap((client) => client.request(`Device/${encodeURIComponent(id)}`)),
+                Effect.tap(Schema.decodeUnknown(DeviceAnswerSchema)),
+                Effect.map((found) =>
+                  pipe(
+                    Schema.decodeUnknownOption(RuleDevice.Schema)(found),
+                    Option.match({
+                      onNone: () => SavedBy.NotARule({ reference }),
+                      onSome: (ruleDevice) => SavedBy.Rule({ ruleDevice }),
+                    })
+                  )
+                ),
+                Effect.catchIf(isNoSuchResource, () =>
+                  Effect.succeed(SavedBy.NotOnServer({ reference }))
                 )
               ),
-              Effect.catchIf(isNoSuchResource, () =>
-                Effect.succeed(SavedBy.NotOnServer({ reference }))
-              )
-            ),
-        }
-      ),
-  })
+          })
+        ),
+    })
+  )
 
 export { readSavedBy, readValueProvenance, SavedBy }
 export type { ValueProvenanceReadFailure }

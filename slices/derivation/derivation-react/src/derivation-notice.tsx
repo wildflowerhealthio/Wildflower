@@ -16,11 +16,11 @@ import {
 } from './use-derivation-plan.ts'
 import styles from './derivation-notice.module.css'
 
-/** What the notice says while Generate writes, or reads the record again after: a page says it too. */
-const SAVING_LINE = 'Saving to the server…'
+/** What the notice says while Generate writes and reads the record again after: a page says it too. */
+const GENERATE_SAVING_LINE = 'Saving to the server…'
 
-/** What the notice says while the record is read again and the plan in hand may be out of date. */
-const READING_AGAIN_LINE = 'Reading the record again…'
+/** What the notice says while the record is read again and the plan in hand may be out of date: a page says it too. */
+const RECORD_READING_AGAIN_LINE = 'Reading the record again…'
 
 /** How many values `counts` counts in all. */
 const totalOf = (counts: Generation.Counts): number => counts.new + counts.updated + counts.orphaned
@@ -100,7 +100,7 @@ const GenerateProgressLines = ({
     NotPressed: () => null,
     Saving: () => (
       <p className={lineClassName} role="status">
-        {SAVING_LINE}
+        {GENERATE_SAVING_LINE}
       </p>
     ),
     Answered: ({ outcome }) => (
@@ -223,7 +223,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
       )}
       {GenerateOffer.$is('ReadingAgain')(generateOffer) && !planIsCurrent && (
         <p className={lineClassName} role="status">
-          {READING_AGAIN_LINE}
+          {RECORD_READING_AGAIN_LINE}
         </p>
       )}
       {GenerateOffer.$is('SourcesNotWhole')(generateOffer) && (
@@ -253,7 +253,8 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
  * Offers to generate what `derivation` makes of `patientId`'s record.
  *
  * Renders nothing while reading, and while what is stored is current;
- * otherwise a card with the rule's title, the counts, what could not be read,
+ * otherwise a card with the rule's title (left out with `titleShownAbove`),
+ * the counts, what could not be read,
  * and a Generate button when it is offered, then what Generate saved or where
  * it stopped.
  *
@@ -275,5 +276,5 @@ const DerivationNotice = <Source extends FhirResourceWithId>({
   />
 )
 
-export { DerivationNotice, READING_AGAIN_LINE, SAVING_LINE }
+export { DerivationNotice, RECORD_READING_AGAIN_LINE, GENERATE_SAVING_LINE }
 export type { DerivationNoticeProps }

@@ -170,8 +170,16 @@ const useDerivationPlan = <Source extends FhirResourceWithId>(
   const generation = useMutation({
     mutationKey: generateKey,
     mutationFn: ({ plan }: PlanOfReading) => runSmart(generatePlan(derivation, plan)),
-    onSettled: (_outcome, _problem, { readingKey }) =>
-      queryClient.invalidateQueries({ queryKey: readingKey }),
+    // Generate settles once the plan is read again: what sits under the
+    // reading's key (a saved value's Provenance and Device) is read again
+    // too, without the write waiting on it.
+    onSettled: (_outcome, _problem, { readingKey }) => {
+      void queryClient.invalidateQueries({
+        queryKey: readingKey,
+        predicate: ({ queryKey: underKey }) => underKey.length > readingKey.length,
+      })
+      return queryClient.invalidateQueries({ queryKey: readingKey, exact: true })
+    },
   })
   const progressUnderKey = useMutationState({
     filters: { mutationKey: generateKey, exact: true },
