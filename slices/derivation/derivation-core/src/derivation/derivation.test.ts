@@ -40,10 +40,11 @@ describe('Derivation.derivedCodeOf', () => {
       },
     ])
     const codeOf = Derivation.derivedCodeOf(SleepPerDay.derivation)
+    expect(span).toBeDefined()
 
     expect({
       made: made.map(({ observation }) => Option.map(codeOf(observation), ({ code }) => code)),
-      source: span === undefined ? Option.none() : codeOf(span),
+      source: Option.flatMap(Option.fromNullable(span), codeOf),
     }).toEqual({
       made: [Option.some('night-sleep'), Option.some('night-restful-sleep')],
       source: Option.none(),

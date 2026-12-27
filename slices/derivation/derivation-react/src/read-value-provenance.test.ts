@@ -7,6 +7,7 @@ import {
 } from '@wildflowerhealthio/derivation-core'
 import { foundOf, PATIENT_ID, secondsAt } from '@wildflowerhealthio/derivation-core/test-helpers'
 import {
+  answerJson,
   answerStatus,
   stubSmartRuntime,
 } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
@@ -195,21 +196,90 @@ describe('readValueProvenance', () => {
     })
   })
 
-  it('should read no Device for a device given only as an absolute URL, an identifier or a display, and say what it does say', async () => {
+  it('should land every shape of device in its one SavedBy, reading only a Device/<id>', async () => {
     const server = fakeFhirServer()
-    const devices = [
-      {
-        reference: `https://elsewhere.example/fhir/Device/${RuleDevice.idOf(SleepPerDay.derivation)}`,
+    server.seed(RuleDevice.make(SleepPerDay.derivation))
+    const deviceId = RuleDevice.idOf(SleepPerDay.derivation)
+    const referenceOf = (wire: unknown): IdentifierAndReference.ReferenceType =>
+      Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)(wire)
+    const shapes = {
+      relative: referenceOf({ reference: `Device/${deviceId}` }),
+      versioned: referenceOf({ reference: `Device/${deviceId}/_history/1` }),
+      absolute: referenceOf({ reference: `https://elsewhere.example/fhir/Device/${deviceId}` }),
+      uuid: referenceOf({ reference: 'urn:uuid:6f1c7a4e-1f2b-4c3d-8e9f-0a1b2c3d4e5f' }),
+      contained: referenceOf({ reference: '#the-rule' }),
+      anotherType: referenceOf({ reference: 'Practitioner/1' }),
+      identifierOnly: referenceOf({
+        identifier: { system: 'urn:ietf:rfc:3986', value: SleepPerDay.derivation.canonical.href },
+      }),
+      displayOnly: referenceOf({ display: 'Sleep each day 1' }),
+      empty: referenceOf({}),
+    }
+
+    const savedBy = await server.runtime.runSmart(
+      Effect.all({
+        ...Object.fromEntries(
+          Object.entries(shapes).map(([shape, device]) => [shape, readSavedBy(device)])
+        ),
+        none: readSavedBy(null),
+      })
+    )
+
+    const rule = SavedBy.Rule({ ruleDevice: RuleDevice.make(SleepPerDay.derivation) })
+    expect({ savedBy, reads: server.reads.map((url) => new URL(url).pathname) }).toEqual({
+      savedBy: {
+        relative: rule,
+        versioned: rule,
+        absolute: SavedBy.NoDeviceReference({ device: shapes.absolute }),
+        uuid: SavedBy.NoDeviceReference({ device: shapes.uuid }),
+        contained: SavedBy.NoDeviceReference({ device: shapes.contained }),
+        anotherType: SavedBy.NoDeviceReference({ device: shapes.anotherType }),
+        identifierOnly: SavedBy.NoDeviceReference({ device: shapes.identifierOnly }),
+        displayOnly: SavedBy.NoDeviceReference({ device: shapes.displayOnly }),
+        empty: SavedBy.Unnamed(),
+        none: SavedBy.Unnamed(),
       },
-      { identifier: { system: 'urn:ietf:rfc:3986', value: SleepPerDay.derivation.canonical.href } },
-      { display: 'Sleep each day 1' },
-    ].map((wire) => Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)(wire))
-
-    const savedBys = await server.runtime.runSmart(Effect.forEach(devices, readSavedBy))
-
-    expect({ savedBys, reads: server.reads }).toEqual({
-      savedBys: devices.map((device) => SavedBy.NoDeviceReference({ device })),
-      reads: [],
+      reads: [`/Device/${deviceId}`, `/Device/${deviceId}`],
     })
+  })
+
+  it('should fail the Device read when the answer is no Device', async () => {
+    const [nightsSleep] = madeValues()
+    if (nightsSleep === undefined) throw new Error('the night makes a value')
+    const { runtime } = stubSmartRuntime({
+      'Device/': answerJson({ resourceType: 'OperationOutcome', issue: [] }),
+    })
+
+    const read = await runtime.runSmart(Effect.either(readSavedBy(nightsSleep.observation.device)))
+
+    expect(Either.isLeft(read)).toBe(true)
+  })
+
+  it("should take a Provenance whose target names any version of the value as the value's", async () => {
+    const server = fakeFhirServer()
+    const [nightsSleep] = madeValues()
+    if (nightsSleep === undefined) throw new Error('the night makes a value')
+    const saved = DerivationProvenance.make(
+      SleepPerDay.derivation,
+      { askedBy: Option.none(), recorded: DateTime.unsafeMake('2026-12-26T13:00:00Z') },
+      DerivationProvenance.Write.Created({ made: nightsSleep })
+    )
+    server.seed(
+      Schema.encodeSync(Provenance.Schema)({
+        ...saved,
+        target: [
+          {
+            ...IdentifierAndReference.emptyReference,
+            reference: `Observation/${nightsSleep.observation.id}/_history/3`,
+          },
+        ],
+      })
+    )
+
+    const provenance = await server.runtime.runSmart(
+      readValueProvenance(SleepPerDay.derivation, nightsSleep.observation)
+    )
+
+    expect(Option.map(provenance, ({ id }) => id)).toEqual(Option.some(saved.id))
   })
 })

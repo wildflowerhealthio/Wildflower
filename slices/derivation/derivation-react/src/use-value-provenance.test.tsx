@@ -122,9 +122,12 @@ const FromThePlan = (): JSX.Element => {
           </button>
         )}
       {!DerivationPlanReading.$is('Reading')(reading) && (
-        <button type="button" onClick={reading.readAgain}>
-          Read again
-        </button>
+        <>
+          <p>Generate: {reading.generateProgress._tag}</p>
+          <button type="button" onClick={reading.readAgain}>
+            Read again
+          </button>
+        </>
       )}
     </>
   )
@@ -163,20 +166,7 @@ afterEach(() => {
 describe('useValueProvenance', () => {
   it('should read the Provenance again once Generate has saved the value', async () => {
     const server = fakeFhirServer()
-    server.seed(
-      HealthActivity.toObservation(
-        {
-          coding: HealthActivity.ACTIVITY_CODINGS[HealthActivity.HealthActivityType.Sleep],
-          startSeconds: secondsAt(NIGHT_START),
-          endSeconds: secondsAt(NIGHT_END),
-        },
-        PATIENT_ID,
-        {
-          display: 'pebble_time_2_black (emery, firmware 4.9.0)',
-          identifier: { system: WatchDevice.WATCH_TOKEN_SYSTEM, value: 'first-watch' },
-        }
-      )
-    )
+    server.seed(wireSpanOf(NIGHT_START, NIGHT_END))
     const made = nightsSleep()
     const changedByHand: DerivedObservation.Stored = {
       ...made.observation,
@@ -187,15 +177,12 @@ describe('useValueProvenance', () => {
     }
     server.seed(Schema.encodeSync(Observation.Schema)(changedByHand))
 
-    render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <SmartRuntimeContext value={server.runtime}>
-          <ProvenanceLine stored={changedByHand} />
-          <DerivationNotice derivation={SleepPerDay.derivation} patientId={PATIENT_ID} />
-        </SmartRuntimeContext>
-      </QueryClientProvider>
+    renderOver(
+      server.runtime,
+      <>
+        <ProvenanceLine stored={changedByHand} />
+        <DerivationNotice derivation={SleepPerDay.derivation} patientId={PATIENT_ID} />
+      </>
     )
     expect(await screen.findByText('none')).toBeDefined()
 
@@ -204,6 +191,50 @@ describe('useValueProvenance', () => {
     expect(await screen.findByText('found')).toBeDefined()
   })
 
+  it('should keep a readable Provenance when the Device cannot be read', async () => {
+    const made = nightsSleep()
+    const saved = DerivationProvenance.make(
+      SleepPerDay.derivation,
+      { askedBy: Option.none(), recorded: DateTime.unsafeMake('2026-12-26T13:00:00Z') },
+      DerivationProvenance.Write.Created({ made })
+    )
+    const { runtime } = stubSmartRuntime({
+      'Provenance/': answerJson(Schema.encodeSync(Provenance.Schema)(saved)),
+      'Device/': answerStatus(500),
+    })
+
+    renderOver(
+      runtime,
+      <>
+        <SavedByLine stored={made.observation} />
+        <ProvenanceLine stored={made.observation} />
+      </>
+    )
+
+    expect(await screen.findByText(`${made.observation.id}: unreadable`)).toBeDefined()
+    expect(await screen.findByText('found')).toBeDefined()
+  })
+
+  it("should read a value's Provenance again when the plan's reading is read again", async () => {
+    const server = fakeFhirServer()
+    server.seed(wireSpanOf(NIGHT_START, NIGHT_END))
+    server.seed(RuleDevice.make(SleepPerDay.derivation))
+    const made = nightsSleep()
+    server.seed(Schema.encodeSync(Observation.Schema)(made.observation))
+    const answerReads = server.failReads()
+
+    renderOver(server.runtime, <FromThePlan />)
+    expect(await screen.findByText('unreadable')).toBeDefined()
+
+    answerReads()
+    fireEvent.click(screen.getByRole('button', { name: 'Read again' }))
+
+    expect(await screen.findByText('none')).toBeDefined()
+    expect(await screen.findByText(`${made.observation.id}: Rule`)).toBeDefined()
+  })
+})
+
+describe('useSavedBy', () => {
   it('should say a value saved with no device, passed from the plan, is the rule once Generate writes it back', async () => {
     const server = fakeFhirServer()
     server.seed(wireSpanOf(NIGHT_START, NIGHT_END))
@@ -260,46 +291,34 @@ describe('useValueProvenance', () => {
     })
     expect(server.reads.filter((url) => url.includes('/Device/'))).toHaveLength(1)
   })
+})
 
-  it('should keep a readable Provenance when the Device cannot be read', async () => {
-    const made = nightsSleep()
-    const saved = DerivationProvenance.make(
-      SleepPerDay.derivation,
-      { askedBy: Option.none(), recorded: DateTime.unsafeMake('2026-12-26T13:00:00Z') },
-      DerivationProvenance.Write.Created({ made })
-    )
-    const { runtime } = stubSmartRuntime({
-      'Provenance/': answerJson(Schema.encodeSync(Provenance.Schema)(saved)),
-      'Device/': answerStatus(500),
-    })
-
-    renderOver(
-      runtime,
-      <>
-        <SavedByLine stored={made.observation} />
-        <ProvenanceLine stored={made.observation} />
-      </>
-    )
-
-    expect(await screen.findByText(`${made.observation.id}: unreadable`)).toBeDefined()
-    expect(await screen.findByText('found')).toBeDefined()
-  })
-
-  it("should read a value's Provenance again when the plan's reading is read again", async () => {
+describe("Generate's progress", () => {
+  it('should be answered once the plan is read again, while reads under it are still held', async () => {
     const server = fakeFhirServer()
     server.seed(wireSpanOf(NIGHT_START, NIGHT_END))
     server.seed(RuleDevice.make(SleepPerDay.derivation))
     const made = nightsSleep()
-    server.seed(Schema.encodeSync(Observation.Schema)(made.observation))
-    const answerReads = server.failReads()
-
+    server.seed(
+      Schema.encodeSync(Observation.Schema)({
+        ...made.observation,
+        valueQuantity:
+          made.observation.valueQuantity === null
+            ? null
+            : { ...made.observation.valueQuantity, value: 6.5 },
+      })
+    )
     renderOver(server.runtime, <FromThePlan />)
-    expect(await screen.findByText('unreadable')).toBeDefined()
-
-    answerReads()
-    fireEvent.click(screen.getByRole('button', { name: 'Read again' }))
-
     expect(await screen.findByText('none')).toBeDefined()
-    expect(await screen.findByText(`${made.observation.id}: Rule`)).toBeDefined()
+    const releaseReads = server.holdReads()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+
+    expect(await screen.findByText('Generate: Answered')).toBeDefined()
+    expect(screen.getByText('none')).toBeDefined()
+
+    releaseReads()
+
+    expect(await screen.findByText('found')).toBeDefined()
   })
 })

@@ -2,10 +2,9 @@
  * An in-memory FHIR server for the tests of this package and of an app that
  * reads a rule through it (`./test-helpers`), behind `fhir-r4-react`'s stub
  * transport: searches answered from its store a few entries a page, with
- * `next` links, a resource read by its type and id, and transaction Bundles
- * applied whole or
- * refused whole, so a test drives the real SMART runtime and asserts what
- * went on the wire.
+ * `next` links; a resource read by its type and id; and transaction Bundles
+ * applied whole or refused whole. A test drives the real SMART runtime and
+ * asserts what went on the wire.
  *
  * @packageDocumentation
  */
@@ -96,6 +95,8 @@ interface FakeFhirServer {
   readonly holdSearches: () => () => void
   /** Fail every read by id with a 500 until the returned function is called. Searches are answered as before. */
   readonly failReads: () => () => void
+  /** Hold every read by id's answer until the returned function is called. Searches are answered as before. */
+  readonly holdReads: () => () => void
 }
 
 /** The `system|code` tokens a resource's `code` carries. */
@@ -136,9 +137,20 @@ const answerOf = (
 const bodyTextOf = (request: HttpClientRequest.HttpClientRequest): string =>
   request.body._tag === 'Uint8Array' ? new TextDecoder().decode(request.body.body) : ''
 
-/** Whether a GET reads one resource by `Type/id`, rather than searching a type. */
-const isReadById = (request: HttpClientRequest.HttpClientRequest): boolean =>
-  new URL(request.url).pathname.split('/').filter((segment) => segment !== '').length > 1
+/**
+ * The `Type/id` a GET reads, when its path names a type and an id; none
+ * when it searches a type. The one place the server tells a read from a
+ * search.
+ */
+const readByIdOf = (request: HttpClientRequest.HttpClientRequest): Option.Option<string> => {
+  const [resourceType, id] = new URL(request.url).pathname
+    .split('/')
+    .filter((segment) => segment !== '')
+    .map(decodeURIComponent)
+  return resourceType === undefined || id === undefined
+    ? Option.none()
+    : Option.some(`${resourceType}/${id}`)
+}
 
 const fakeFhirServer = (
   searchBehaviour: SearchBehaviour = { honoursPatient: true }
@@ -225,6 +237,7 @@ const fakeFhirServer = (
   }
 
   let searchesHeld: Promise<void> = Promise.resolve()
+  let readsHeld: Promise<void> = Promise.resolve()
 
   const reads: string[] = []
   let readsFail = false
@@ -253,17 +266,15 @@ const fakeFhirServer = (
   /** A GET's answer: a read when its path names a type and an id, a search otherwise. */
   const get = (
     request: HttpClientRequest.HttpClientRequest
-  ): HttpClientResponse.HttpClientResponse => {
-    const [resourceType, id] = new URL(request.url).pathname
-      .split('/')
-      .filter((segment) => segment !== '')
-      .map(decodeURIComponent)
-    return id === undefined ? search(request) : read(request, `${resourceType ?? ''}/${id}`)
-  }
+  ): HttpClientResponse.HttpClientResponse =>
+    Option.match(readByIdOf(request), {
+      onNone: () => search(request),
+      onSome: (url) => read(request, url),
+    })
 
   const answer: StubAnswer = (request) => {
     if (request.method === 'GET') {
-      const held = isReadById(request) ? Promise.resolve() : searchesHeld
+      const held = Option.isSome(readByIdOf(request)) ? readsHeld : searchesHeld
       return Effect.promise(() => held).pipe(Effect.map(() => get(request)))
     }
     return transactionsCrash
@@ -302,6 +313,16 @@ const fakeFhirServer = (
     },
     loseNextTransactionAnswer: () => {
       nextTransactionAnswerLost = true
+    },
+    holdReads: () => {
+      let release: (() => void) | undefined
+      readsHeld = new Promise((resolve) => {
+        release = resolve
+      })
+      return () => {
+        release?.()
+        readsHeld = Promise.resolve()
+      }
     },
     failReads: () => {
       readsFail = true
