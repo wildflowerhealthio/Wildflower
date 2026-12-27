@@ -16,6 +16,12 @@ import {
 } from './use-derivation-plan.ts'
 import styles from './derivation-notice.module.css'
 
+/** What the notice says while Generate writes and reads the record again after: a page says it too. */
+const GENERATE_SAVING_LINE = 'Saving to the server…'
+
+/** What the notice says while the record is read again and the plan in hand may be out of date: a page says it too. */
+const RECORD_READING_AGAIN_LINE = 'Reading the record again…'
+
 /** How many values `counts` counts in all. */
 const totalOf = (counts: Generation.Counts): number => counts.new + counts.updated + counts.orphaned
 
@@ -94,7 +100,7 @@ const GenerateProgressLines = ({
     NotPressed: () => null,
     Saving: () => (
       <p className={lineClassName} role="status">
-        Saving to the server…
+        {GENERATE_SAVING_LINE}
       </p>
     ),
     Answered: ({ outcome }) => (
@@ -118,18 +124,24 @@ const GenerateProgressLines = ({
 interface DerivationNoticeProps<Source extends FhirResourceWithId> {
   readonly derivation: Derivation.Type<Source>
   readonly patientId: string
+  /**
+   * The host shows the rule's title right above the notice, so the notice
+   * leaves its own out; it keeps the title as its name. False when omitted.
+   */
+  readonly titleShownAbove?: boolean
 }
 
 /** {@link DerivationNotice} for one rule at one version and one patient: its state is theirs alone. */
 const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   derivation,
   patientId,
+  titleShownAbove = false,
 }: DerivationNoticeProps<Source>): JSX.Element | null => {
   const reading = useDerivationPlan(derivation, patientId)
 
   if (DerivationPlanReading.$is('Reading')(reading)) return null
   const lineClassName = cn('text-body-3', styles['derivation-notice__line'])
-  const title = (
+  const title = titleShownAbove ? null : (
     <h2 className={cn('text-heading-1', styles['derivation-notice__title'])}>{derivation.title}</h2>
   )
   const { generateProgress } = reading
@@ -211,7 +223,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
       )}
       {GenerateOffer.$is('ReadingAgain')(generateOffer) && !planIsCurrent && (
         <p className={lineClassName} role="status">
-          Reading the record again…
+          {RECORD_READING_AGAIN_LINE}
         </p>
       )}
       {GenerateOffer.$is('SourcesNotWhole')(generateOffer) && (
@@ -241,7 +253,8 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
  * Offers to generate what `derivation` makes of `patientId`'s record.
  *
  * Renders nothing while reading, and while what is stored is current;
- * otherwise a card with the rule's title, the counts, what could not be read,
+ * otherwise a card with the rule's title (left out with `titleShownAbove`),
+ * the counts, what could not be read,
  * and a Generate button when it is offered, then what Generate saved or where
  * it stopped.
  *
@@ -253,13 +266,15 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
 const DerivationNotice = <Source extends FhirResourceWithId>({
   derivation,
   patientId,
+  titleShownAbove,
 }: DerivationNoticeProps<Source>): JSX.Element => (
   <DerivationNoticeForPatient
     key={JSON.stringify([derivation.canonical.href, derivation.version, patientId])}
     derivation={derivation}
     patientId={patientId}
+    titleShownAbove={titleShownAbove}
   />
 )
 
-export { DerivationNotice }
+export { DerivationNotice, RECORD_READING_AGAIN_LINE, GENERATE_SAVING_LINE }
 export type { DerivationNoticeProps }

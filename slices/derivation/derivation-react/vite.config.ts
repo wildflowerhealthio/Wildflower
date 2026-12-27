@@ -11,6 +11,7 @@ export default defineConfig({
     exports: false,
     entry: {
       index: 'src/index.ts',
+      'test-helpers': 'src/fake-fhir-server.test-helpers.ts',
     },
   },
   test: {

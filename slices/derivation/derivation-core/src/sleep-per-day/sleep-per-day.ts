@@ -16,7 +16,7 @@ import {
 import { HealthActivity } from '@wildflowerhealthio/fhir-sync-pebble-core/pkjs'
 import { Array as Arr, DateTime, Duration, Match, Option, Order, pipe, Schema } from 'effect'
 
-import type * as Derivation from '../derivation/derivation.ts'
+import * as Derivation from '../derivation/derivation.ts'
 import type * as DerivedObservation from '../derived-observation/derived-observation.ts'
 import * as SleepWindow from './sleep-window.ts'
 
@@ -449,12 +449,7 @@ const derive = (
 
 /** Whether a resource found is an Observation under one of the rule's codes: a value it made, or one stored under them. */
 const isUnderDerivedCode = (resource: FhirResourceWithId): boolean =>
-  resource.resourceType === 'Observation' &&
-  resource.code.coding.some((coding) =>
-    DERIVED_CODES.some(
-      ({ system, code }) => coding.system?.href === new URL(system).href && coding.code === code
-    )
-  )
+  Option.isSome(Derivation.derivedCodeOf({ derivedCodes: DERIVED_CODES })(resource))
 
 /** When a resource found says it starts, and when it ends if that is after its start. */
 const startAndEndOf = (
