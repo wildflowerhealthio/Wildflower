@@ -1,14 +1,15 @@
 import {
-  hashKey,
+  type Mutation,
   type QueryKey,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
 import type { Derivation, DerivationPlan } from '@wildflowerhealthio/derivation-core'
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Data, Match } from 'effect'
+import { Array as Arr, Data, Match, Option } from 'effect'
 
 import { type GenerateOutcome, generatePlan } from './generate-plan.ts'
 import { type DerivationRead, readDerivation } from './read-derivation.ts'
@@ -17,20 +18,29 @@ import { type DerivationRead, readDerivation } from './read-derivation.ts'
  * Whether a reading's plan may be written.
  *
  * - `Offered`: `generate` writes the plan, then reads again however it ends.
- *   What it did is the reading's {@link GenerateProgress}.
+ *   What it did is the reading's {@link GenerateProgress}. It starts nothing
+ *   while a Generate for the same rule, version and patient is saving.
  * - `SourcesNotWhole`: some entries a source search found did not decode as
  *   a FHIR resource at all. Each may be a source, so the plan may lack what
  *   they say, and writing it could shorten a value or withdraw it. Stored
  *   entries that do not decode withhold nothing: the rule writes their
  *   values again under the same ids.
+ * - `ReadingAgain`: the record is being read again, so the plan in hand may
+ *   already be out of date: written now, it could say new what is stored.
  */
 type GenerateOffer = Data.TaggedEnum<{
   Offered: { readonly generate: () => void }
   SourcesNotWhole: { readonly undecodedSourceEntryCount: number }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  ReadingAgain: Record<never, never>
 }>
 
 const GenerateOffer = Data.taggedEnum<GenerateOffer>()
-const { Offered: offered, SourcesNotWhole: sourcesNotWhole } = GenerateOffer
+const {
+  Offered: offered,
+  SourcesNotWhole: sourcesNotWhole,
+  ReadingAgain: readingAgain,
+} = GenerateOffer
 
 /**
  * What the last Generate did, kept whatever the reading after it finds, so
@@ -67,6 +77,7 @@ const {
  *   withdraw values whose sources it missed. `readAgain` reads every page
  *   again.
  * - `Read`: every page was read, and whether its plan may be written.
+ *   `readAgain` reads every page again.
  *
  * `Unreadable` and `Read` both carry what the last Generate did.
  */
@@ -79,6 +90,7 @@ type DerivationPlanReading = Data.TaggedEnum<{
     readonly generateProgress: GenerateProgress
   }
   Read: DerivationRead & {
+    readonly readAgain: () => void
     readonly generateOffer: GenerateOffer
     readonly generateProgress: GenerateProgress
   }
@@ -100,6 +112,20 @@ interface PlanOfReading {
   readonly plan: DerivationPlan.Type
 }
 
+/** The key every Generate for the reading under `readingKey` runs under. */
+const generateKeyOf = (readingKey: QueryKey): QueryKey => ['derivation-generate', ...readingKey]
+
+/** What a Generate in the mutation cache did, as a reading says it. */
+const progressOf = ({ state }: Mutation<GenerateOutcome, Error, PlanOfReading>): GenerateProgress =>
+  Match.value(state).pipe(
+    Match.discriminatorsExhaustive('status')({
+      idle: (): GenerateProgress => notPressed(),
+      pending: (): GenerateProgress => saving(),
+      success: ({ data }): GenerateProgress => answered({ outcome: data }),
+      error: ({ error }): GenerateProgress => crashed({ problem: error }),
+    })
+  )
+
 /**
  * Reads every page of `derivation`'s sources and of what it has stored for
  * `patientId` through the app's SMART client, and makes the plan.
@@ -108,9 +134,13 @@ interface PlanOfReading {
  * The app's sign-in must grant reading every type the rule reads, and
  * writing `Observation`, `Provenance` and `Device`.
  *
- * What Generate did lives here, beside the reading, so every page that shows
- * the reading shows it too, and only for the rule, version and patient it
- * wrote for.
+ * Every Generate runs under a mutation key made from the reading's key, and
+ * {@link GenerateProgress} is the latest such Generate in the `QueryClient`'s
+ * mutation cache. So every mount of this hook on one `QueryClient` for the
+ * same rule, version and patient says the same progress, a remount says it
+ * too until the cache lets the mutation go (TanStack's `gcTime`), another
+ * rule or patient says `NotPressed`, and `generate` starts nothing while a
+ * Generate under that key is saving.
  */
 const useDerivationPlan = <Source extends FhirResourceWithId>(
   derivation: Derivation.Type<Source>,
@@ -119,52 +149,47 @@ const useDerivationPlan = <Source extends FhirResourceWithId>(
   const runSmart = useRunSmart()
   const queryClient = useQueryClient()
   const queryKey = ['derivation', derivation.canonical.href, derivation.version, patientId]
+  const generateKey = generateKeyOf(queryKey)
   const planQuery = useQuery({
     queryKey,
     queryFn: () => runSmart(readDerivation(derivation, patientId)),
   })
   const generation = useMutation({
+    mutationKey: generateKey,
     mutationFn: ({ plan }: PlanOfReading) => runSmart(generatePlan(derivation, plan)),
     onSettled: (_outcome, _problem, { readingKey }) =>
       queryClient.invalidateQueries({ queryKey: readingKey }),
   })
-
-  const lastGenerateProgress = Match.value(generation).pipe(
-    Match.discriminatorsExhaustive('status')({
-      idle: (): GenerateProgress => notPressed(),
-      pending: (): GenerateProgress => saving(),
-      success: ({ data }): GenerateProgress => answered({ outcome: data }),
-      error: ({ error }): GenerateProgress => crashed({ problem: error }),
-    })
-  )
-  const generateProgress =
-    generation.variables !== undefined &&
-    hashKey(generation.variables.readingKey) === hashKey(queryKey)
-      ? lastGenerateProgress
-      : notPressed()
+  const progressUnderKey = useMutationState({
+    filters: { mutationKey: generateKey, exact: true },
+    select: progressOf,
+  })
+  const generateProgress = Option.getOrElse(Arr.last(progressUnderKey), () => notPressed())
+  const readAgain = (): void => {
+    void planQuery.refetch()
+  }
 
   if (planQuery.isPending) return readingInProgress()
   if (planQuery.isError) {
-    return unreadableReading({
-      problem: planQuery.error,
-      readAgain: () => {
-        void planQuery.refetch()
-      },
-      generateProgress,
-    })
+    return unreadableReading({ problem: planQuery.error, readAgain, generateProgress })
   }
   const read = planQuery.data
   const { undecodedEntryCount: undecodedSourceEntryCount } = read.sources
+  const isSaving = GenerateProgress.$is('Saving')(generateProgress)
+  const generateOfferNow = (): GenerateOffer => {
+    if (planQuery.isFetching && !isSaving) return readingAgain()
+    if (undecodedSourceEntryCount > 0) return sourcesNotWhole({ undecodedSourceEntryCount })
+    return offered({
+      generate: () => {
+        if (queryClient.isMutating({ mutationKey: generateKey, exact: true }) > 0) return
+        generation.mutate({ readingKey: queryKey, plan: read.plan })
+      },
+    })
+  }
   return completeReading({
     ...read,
-    generateOffer:
-      undecodedSourceEntryCount > 0
-        ? sourcesNotWhole({ undecodedSourceEntryCount })
-        : offered({
-            generate: () => {
-              generation.mutate({ readingKey: queryKey, plan: read.plan })
-            },
-          }),
+    readAgain,
+    generateOffer: generateOfferNow(),
     generateProgress,
   })
 }

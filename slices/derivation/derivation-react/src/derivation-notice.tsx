@@ -27,18 +27,30 @@ const countsListOf = (counts: Generation.Counts): string =>
     ...(counts.orphaned === 0 ? [] : [`${String(counts.orphaned)} withdrawn`]),
   ])
 
-/** What a plan that is not current would write, as one sentence. */
-const planSentenceOf = (counts: Generation.Counts): string =>
-  `${countsListOf(counts)} ${totalOf(counts) === 1 ? 'value is' : 'values are'} not yet saved to the server.`
+/**
+ * The plan's new and updated values, as one sentence; none when it has
+ * neither. Its withdrawn values are on the server already, so they have a
+ * sentence of their own ({@link withdrawnSentenceOf}).
+ */
+const newAndUpdatedSentenceOf = ({
+  new: newCount,
+  updated,
+}: Generation.Counts): Option.Option<string> =>
+  Option.liftPredicate(newCount + updated, (count) => count > 0).pipe(
+    Option.map(
+      (count) =>
+        `${countsListOf({ new: newCount, updated, orphaned: 0 })} ${count === 1 ? 'value is' : 'values are'} not yet saved to the server.`
+    )
+  )
 
-/** What saving does to the plan's withdrawn values, said for a person. */
+/** The plan's withdrawn values, and what saving does to them, said for a person. */
 const withdrawnSentenceOf = (
   orphanedCount: number,
   sourceNoun: Derivation.Type<FhirResourceWithId>['sourceNoun']
 ): string =>
   orphanedCount === 1
-    ? `Saving keeps the withdrawn value on the server, marked as entered in error, because the ${sourceNoun.plural} it was worked out from are gone.`
-    : `Saving keeps the ${String(orphanedCount)} withdrawn values on the server, marked as entered in error, because the ${sourceNoun.plural} they were worked out from are gone.`
+    ? `1 value on the server is no longer supported by the ${sourceNoun.plural}. Saving keeps it, marked as entered in error.`
+    : `${String(orphanedCount)} values on the server are no longer supported by the ${sourceNoun.plural}. Saving keeps them, marked as entered in error.`
 
 /**
  * What Generate did, as one sentence, claiming no more than is known: a
@@ -67,13 +79,6 @@ const isUnconfirmed = GenerateProgress.$match({
 const leftOutSourceCountOf = ({ leftOut }: EveryPageRead<unknown>, patientId: string): number =>
   leftOut.filter(({ resource }) => Option.contains(Derivation.patientIdOf(resource), patientId))
     .length
-
-/**
- * How many of `patientId`'s stored values could not be read: those left out
- * as theirs, and the entries that were no resource at all.
- */
-const unreadableStoredCountOf = (stored: EveryPageRead<unknown>, patientId: string): number =>
-  leftOutSourceCountOf(stored, patientId) + stored.undecodedEntryCount
 
 interface GenerateProgressLinesProps {
   readonly generateProgress: GenerateProgress
@@ -159,7 +164,8 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   if (planIsCurrent && GenerateProgress.$is('NotPressed')(generateProgress)) return null
 
   const leftOutSourceCount = leftOutSourceCountOf(sources, patientId)
-  const unreadableStoredCount = unreadableStoredCountOf(stored, patientId)
+  const { undecodedEntryCount: undecodedStoredEntryCount } = stored
+  const planWithdraws = plan.orphaned.length > 0
   const { sourceNoun } = derivation
 
   return (
@@ -169,23 +175,30 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
       {planIsCurrent && isUnconfirmed(generateProgress) && (
         <p className={lineClassName}>Every value is now saved to the server.</p>
       )}
-      {!planIsCurrent && (
-        <p className={lineClassName}>{planSentenceOf(Generation.countsOf(plan))}</p>
+      {newAndUpdatedSentenceOf(Generation.countsOf(plan)).pipe(
+        Option.map((sentence) => (
+          <p key="new-and-updated" className={lineClassName}>
+            {sentence}
+          </p>
+        )),
+        Option.getOrNull
       )}
-      {plan.orphaned.length > 0 && (
+      {planWithdraws && (
         <p className={lineClassName}>{withdrawnSentenceOf(plan.orphaned.length, sourceNoun)}</p>
       )}
       {leftOutSourceCount > 0 && (
         <p className={lineClassName}>
           {formatCount(leftOutSourceCount, sourceNoun.singular, sourceNoun.plural)} could not be
           read and {leftOutSourceCount === 1 ? 'is' : 'are'} left out, so values that would include{' '}
-          {leftOutSourceCount === 1 ? 'it' : 'them'} may come out short.
+          {leftOutSourceCount === 1 ? 'it' : 'them'} may come out short
+          {planWithdraws ? ' or be withdrawn' : ''}.
         </p>
       )}
-      {unreadableStoredCount > 0 && (
+      {undecodedStoredEntryCount > 0 && (
         <p className={lineClassName}>
-          {formatCount(unreadableStoredCount, 'value')} on the server could not be read; saving
-          replaces each one the {sourceNoun.plural} still support.
+          {formatCount(undecodedStoredEntryCount, 'entry', 'entries')} among the values on the
+          server could not be read at all; if {undecodedStoredEntryCount === 1 ? 'it is' : 'any is'}{' '}
+          one of the values worked out here, saving replaces it.
         </p>
       )}
       {GenerateOffer.$is('SourcesNotWhole')(generateOffer) && (
@@ -195,6 +208,20 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
           {generateOffer.undecodedSourceEntryCount === 1 ? 'it' : 'them'} could shorten or withdraw
           values.
         </p>
+      )}
+      {GenerateOffer.$is('ReadingAgain')(generateOffer) && !planIsCurrent && (
+        <p className={lineClassName} role="status">
+          Reading the record again…
+        </p>
+      )}
+      {GenerateOffer.$is('SourcesNotWhole')(generateOffer) && (
+        <button
+          type="button"
+          className={cn('button-2 outline', styles['derivation-notice__action'])}
+          onClick={reading.readAgain}
+        >
+          Read again
+        </button>
       )}
       {!planIsCurrent && GenerateOffer.$is('Offered')(generateOffer) && (
         <button
