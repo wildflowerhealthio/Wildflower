@@ -70,6 +70,49 @@ describe('DerivationPlan', () => {
     )
   })
 
+  it('should find a value current whatever a server adds to it or reorders on the way through', () => {
+    fc.assert(
+      fc.property(spanFieldsArb, (spans) => {
+        const made = madeOf(spans)
+        const asAServerKeepsIt = (
+          observation: DerivedObservation.Type
+        ): DerivedObservation.Type => {
+          const wire = Schema.encodeSync(Observation.Schema)(asStored(observation))
+          const reordered = Object.fromEntries(Object.entries(wire).toReversed())
+          return Schema.decodeUnknownSync(DerivedObservation.Schema)(
+            Schema.decodeUnknownSync(Observation.Schema)({
+              ...reordered,
+              text: {
+                status: 'generated',
+                div: '<div xmlns="http://www.w3.org/1999/xhtml">7.5 h</div>',
+              },
+              meta: {
+                ...wire.meta,
+                tag: [
+                  { system: 'https://server.example/tags', code: 'indexed' },
+                  ...(wire.meta?.tag ?? []),
+                ],
+                security: [{ system: 'https://server.example/security', code: 'patient-owned' }],
+                source: '#server',
+              },
+            })
+          )
+        }
+        const plan = DerivationPlan.make(
+          made.map(({ observation }) => asAServerKeepsIt(observation)),
+          made
+        )
+        expect(idsOf(plan)).toEqual({
+          new: [],
+          updated: [],
+          orphaned: [],
+          current: madeIdsOf(made),
+        })
+      }),
+      { numRuns: RUNS }
+    )
+  })
+
   it('should find everything new when nothing is stored', () => {
     fc.assert(
       fc.property(spanFieldsArb, (spans) => {

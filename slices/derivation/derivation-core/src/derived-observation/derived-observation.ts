@@ -161,15 +161,12 @@ const withdraw = (derivedObservation: Type): Type => ({
 
 /**
  * What a derived Observation says, as text: its wire JSON with nothing a
- * server sets (`meta.versionId`, `meta.lastUpdated`, `meta.source`, `text`).
+ * server sets. Its `meta` is the derived tag alone, which the schema already
+ * requires, and it has no `text`.
  */
 const sayingOf = (derivedObservation: Type): string =>
   JSON.stringify(
-    Schema.encodeSync(Observation.Schema)({
-      ...derivedObservation,
-      meta: { ...derivedMeta, tag: derivedObservation.meta?.tag ?? [] },
-      text: null,
-    })
+    Schema.encodeSync(Observation.Schema)({ ...derivedObservation, meta: derivedMeta, text: null })
   )
 
 /**
