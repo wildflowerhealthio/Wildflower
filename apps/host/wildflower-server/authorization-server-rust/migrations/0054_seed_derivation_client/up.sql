@@ -23,9 +23,7 @@
 --
 --   * `launch`, `openid`, `fhirUser` — the EHR launch and the identity pair
 --     every first-party app asks for.
---   * `system/MedicationAdministration.rs`, `system/MedicationRequest.rs`,
---     `system/Patient.rs` — records a rule reads, and the patients to choose
---     from.
+--   * `system/Patient.rs` — the patients to choose from.
 --   * `system/Device.crus`, `system/Observation.crus`,
 --     `system/Provenance.crus` — the sources a rule reads, and what it writes:
 --     each value as an Observation, the rule as the Device that made it, and
@@ -51,7 +49,7 @@ VALUES
         'Wildflower Derivation',
         'public',
         '["https://derivation.wildflowerhealth.io/"]',
-        '["launch","openid","fhirUser","system/Device.crus","system/MedicationAdministration.rs","system/MedicationRequest.rs","system/Observation.crus","system/Patient.rs","system/Provenance.crus"]',
+        '["launch","openid","fhirUser","system/Device.crus","system/Observation.crus","system/Patient.rs","system/Provenance.crus"]',
         '["authorization_code","refresh_token"]',
         NULL,
         '2024-01-01 00:00:00+00:00',

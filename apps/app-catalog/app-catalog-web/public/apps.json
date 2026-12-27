@@ -175,8 +175,6 @@
       "openid",
       "fhirUser",
       "system/Device.crus",
-      "system/MedicationAdministration.rs",
-      "system/MedicationRequest.rs",
       "system/Observation.crus",
       "system/Patient.rs",
       "system/Provenance.crus"

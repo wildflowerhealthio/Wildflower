@@ -3,10 +3,9 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
 
 /**
  * The scopes Derivation asks for, the same for an EHR launch and a standalone
- * connect: EHR launch, then read the records a rule reads (Devices,
- * MedicationAdministrations, MedicationRequests, Observations, Patients and
- * Provenances), and create and update the ones it writes (Devices,
- * Observations and Provenances). `system/` scopes only, with no
+ * connect: EHR launch, then read Patients, and read, create and update the
+ * Observations a rule reads and writes, the Devices that are the rules, and
+ * the Provenances that say what each value was worked out from. `system/` scopes only, with no
  * `launch/patient`: the reader picks the patient in the app (`smart-app-react`'s
  * `PatientPicker`). An EHR launch that puts a patient in context opens on that
  * patient.
@@ -24,7 +23,7 @@ import type { SmartAppTelemetry } from '@wildflowerhealthio/smart-app-react'
  * authorize request over it, dropping `launch` is the first thing to try.
  */
 const DERIVATION_SCOPE =
-  'launch openid fhirUser system/Device.crus system/MedicationAdministration.rs system/MedicationRequest.rs system/Observation.crus system/Patient.rs system/Provenance.crus'
+  'launch openid fhirUser system/Device.crus system/Observation.crus system/Patient.rs system/Provenance.crus'
 
 /**
  * The OAuth client the build launches as, which depends on how it is served:

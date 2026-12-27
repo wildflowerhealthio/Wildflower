@@ -426,17 +426,15 @@ const WATCH_LIFTS_DEV_SCOPES: &[&str] = &[
 /// for an EHR launch and a standalone connect, and the same set the production
 /// Derivation client allows (the authorization server migration
 /// `0054_seed_derivation_client`). A test below reads that file and pins all
-/// three together. It reads the records its rules read, and writes what a rule
-/// makes: Observations, the Device that is the rule, and their Provenances.
-/// Writes are `.crus`, as Strength's: the app never deletes.
+/// three together. It reads Patients, and reads and writes what a rule reads
+/// and makes: Observations, the Device that is the rule, and their
+/// Provenances. Writes are `.crus`, as Strength's: the app never deletes.
 #[cfg(debug_assertions)]
 const DERIVATION_DEV_SCOPES: &[&str] = &[
     "launch",
     "openid",
     "fhirUser",
     "system/Device.crus",
-    "system/MedicationAdministration.rs",
-    "system/MedicationRequest.rs",
     "system/Observation.crus",
     "system/Patient.rs",
     "system/Provenance.crus",
