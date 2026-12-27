@@ -479,6 +479,7 @@ const derivation: Derivation.Type<SleepSpan> = {
   canonical: new URL(`${WILDFLOWER_CANONICAL_BASE}/derivation/sleep-per-day`),
   version: '1',
   title: 'Sleep each day',
+  sourceNoun: { singular: 'sleep span from the watch', plural: 'sleep spans from the watch' },
   sourceQueries: [
     {
       resourceType: 'Observation',
