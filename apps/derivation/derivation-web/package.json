@@ -10,7 +10,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsc && vp build",
+    "build": "vp build && tsc",
     "check": "vp check",
     "dev": "vp dev",
     "preview": "vp preview",
