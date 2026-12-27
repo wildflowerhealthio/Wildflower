@@ -57,6 +57,7 @@ export default defineConfig({
       'apps/app-catalog/*/vite.config.ts',
       'apps/assistant/*/vite.config.ts',
       'apps/authorization/*/vite.config.ts',
+      'apps/derivation/*/vite.config.ts',
       'apps/fhir-sync-pebble/fhir-sync-pebble-watchapp/pkjs/vite.config.ts',
       'apps/fhir-sync-pebble/fhir-sync-pebble-watchapp/test/vite.config.ts',
       'apps/fhir-sync-pebble/fhir-sync-pebble-web/vite.config.ts',

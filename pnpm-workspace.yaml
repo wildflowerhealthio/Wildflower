@@ -7,6 +7,9 @@ packages:
   # Wildflower Authorization: the hosted app where the Owner manages what a
   # server has authorized.
   - apps/authorization/*
+  # Derivation: checking and generating the values worked out of a person's
+  # record.
+  - apps/derivation/*
   # The watch apps' host-side tests and PebbleKit JS builds; see
   # apps/watch-lifts/watch-lifts-watchapp/test/vite.config.ts for why they aren't part of the watch
   # app packages themselves.

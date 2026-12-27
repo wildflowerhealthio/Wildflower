@@ -27,6 +27,7 @@ runs:
         node_modules/.vite/task-cache
         apps/*/dist
         apps/assistant/*/dist
+        apps/derivation/*/dist
         apps/plots/*/dist
         apps/host/*/dist
         apps/host/servers/*/dist
