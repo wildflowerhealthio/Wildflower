@@ -17,7 +17,9 @@ day's sleep quality would be rules of the same shape.
   every page of a rule's source searches and of its stored search through the
   app's SMART client, and makes the plan: `Reading`, `Unreadable`, or `Read`
   with the plan, the sources and stored values as read (each left out with
-  where the decode failed in one line, and its whole reason), and a
+  where the decode failed in one line, and its whole reason, and `found`,
+  every resource the searches found before the rule picked what it reads,
+  so a page can tell a retracted source from one the searches missed), and a
   `GenerateOffer`: `Offered` with `generate`, `SourcesNotWhole`, or
   `ReadingAgain`. `Unreadable` and `Read` both carry
   `readAgain` and the `GenerateProgress` of the last Generate for that rule,
