@@ -29,6 +29,12 @@ type ReadFailure = ResourcePageRequestError | BundleDecodeError | ResourcePageCy
  * that were no FHIR resource at all.
  */
 interface EveryPageRead<A> extends Derivation.Read<A> {
+  /** Entries the server sent that did not decode as a stored FHIR resource, so are in neither list. */
+  readonly undecodedEntryCount: number
+}
+
+/** What the rule's source searches found, read. */
+interface SourcesRead extends EveryPageRead<FhirResourceWithId> {
   /**
    * Every resource the searches found, before the rule picked what it reads:
    * also those in neither list, as a source the rule no longer reads (a
@@ -36,8 +42,6 @@ interface EveryPageRead<A> extends Derivation.Read<A> {
    * server still holds from one the searches did not find.
    */
   readonly found: ReadonlyArray<FhirResourceWithId>
-  /** Entries the server sent that did not decode as a stored FHIR resource, so are in neither list. */
-  readonly undecodedEntryCount: number
 }
 
 /**
@@ -47,7 +51,7 @@ interface EveryPageRead<A> extends Derivation.Read<A> {
 interface DerivationRead {
   readonly plan: DerivationPlan.Type
   /** What the rule's source searches found. */
-  readonly sources: EveryPageRead<FhirResourceWithId>
+  readonly sources: SourcesRead
   /** What the search for its stored values found. */
   readonly stored: EveryPageRead<DerivedObservation.Stored>
 }
@@ -110,13 +114,9 @@ const readDerivation = <Source extends FhirResourceWithId>(
           0
         ),
       },
-      stored: {
-        ...stored,
-        found: storedPages.items,
-        undecodedEntryCount: storedPages.droppedEntryCount,
-      },
+      stored: { ...stored, undecodedEntryCount: storedPages.droppedEntryCount },
     }
   })
 
 export { readDerivation }
-export type { DerivationRead, EveryPageRead, ReadFailure }
+export type { DerivationRead, EveryPageRead, ReadFailure, SourcesRead }
