@@ -3,8 +3,8 @@ import {
   GENERATE_SAVING_LINE,
   RECORD_READING_AGAIN_LINE,
 } from '@wildflowerhealthio/derivation-react'
-import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, DateTime } from 'effect'
+import { literalReferenceOf, Observation } from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, DateTime, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -288,6 +288,44 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
         )
     ).toEqual([columns, columns])
     expect(cellsOf('Fri 4 Dec').slice(1)).toEqual(['', '', 'not saved → 30 min', 'not saved → 1'])
+  })
+
+  it('should not say a day is not saved while a saved entry could not be read', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-09')) server.seed(span)
+    const [saved] = madeOf(spansOfDay('2026-12-09'))
+    if (saved === undefined) throw new Error('a night makes values')
+    server.seed({
+      ...Schema.encodeSync(Observation.Schema)(saved.observation),
+      status: 'half-saved',
+    })
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    await waitFor(() => {
+      expect(cellsOf('Wed 9 Dec').slice(0, 2)).toEqual([
+        'new may already be saved',
+        'no saved value read → 8 h',
+      ])
+    })
+  })
+
+  it('should not say nothing is saved on any day while a saved entry could not be read', async () => {
+    const server = serverWithPatients()
+    const [saved] = madeOf(spansOfDay('2026-12-09'))
+    if (saved === undefined) throw new Error('a night makes values')
+    server.seed({
+      ...Schema.encodeSync(Observation.Schema)(saved.observation),
+      status: 'half-saved',
+    })
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    expect(
+      await screen.findByText(
+        'Nothing is worked out for any day, and no saved value could be read: 1 saved entry could not be read.'
+      )
+    ).toBeDefined()
   })
 
   it('should show every value under one code on one day, and the values on no day in full', async () => {

@@ -11,6 +11,7 @@ import {
   END_TO_END_TIMEOUT_MILLIS,
   madeOf,
   mountDerivationApp,
+  OTHER_PATIENT_ID,
   PATIENT_ID,
   seedSaved,
   serverWithPatients,
@@ -20,6 +21,23 @@ import {
   unendedSpanOn,
   wireSpanAt,
 } from '../../../../../derivation-app.test-helpers.ts'
+
+/** The rule's own night's sleep for the night ending on `day`, saved in a form no reader can decode. */
+const undecodableSavedOf = (day: string): unknown => {
+  const [saved] = madeOf(spansOfDay(day))
+  if (saved === undefined) throw new Error('a night makes values')
+  return { ...Schema.encodeSync(Observation.Schema)(saved.observation), status: 'half-saved' }
+}
+
+/** A span that says no time at all, so no day can be read from it. */
+const timelessSpan = (() => {
+  const [span] = spansOfDay('2026-12-20')
+  if (typeof span !== 'object' || span === null) throw new Error('a night has spans')
+  const { effectivePeriod: _period, ...timeless } = Schema.decodeUnknownSync(
+    Schema.Record({ key: Schema.String, value: Schema.Unknown })
+  )(span)
+  return { ...timeless, id: 'timeless-span' }
+})()
 
 const dayRoute = (day: string): string => `patients/${PATIENT_ID}/rules/sleep-per-day/${day}`
 
@@ -180,24 +198,86 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
   it('should not say nothing was left out or saved on a day while entries could not be read at all', async () => {
     const server = serverWithPatients()
     server.seed(undecodableSpanEntry)
-    const [saved] = madeOf(spansOfDay('2026-12-09'))
-    if (saved === undefined) throw new Error('a night makes values')
-    server.seed({
-      ...Schema.encodeSync(Observation.Schema)(saved.observation),
-      status: 'half-saved',
-    })
+    server.seed(undecodableSavedOf('2026-12-09'))
 
     mountDerivationApp(server, dayRoute('2026-12-09'))
 
     const leftOut = await screen.findByRole('region', { name: 'Left out on this day' })
     expect(
-      screen.getByText('Nothing is worked out for this day, and nothing this rule saved is on it.')
+      screen.getByText(
+        'Nothing is worked out for this day, and no saved value on it could be read: 1 saved entry could not be read, and it may be of this day.'
+      )
     ).toBeDefined()
+    expect(
+      screen.queryByText(
+        'Nothing is worked out for this day, and nothing this rule saved is on it.'
+      )
+    ).toBeNull()
     expect(Array.from(leftOut.querySelectorAll('p'), (line) => line.textContent)).toEqual([
       'Of what could be read, nothing on this day was left out.',
       '1 entry found with the sleep spans from the watch could not be read at all; it could be of any day, this one too.',
       '1 entry found among the saved values could not be read at all; it could be of any day, this one too.',
     ])
+  })
+
+  it('should not say a value made now is not saved while a saved entry could not be read', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-09')) server.seed(span)
+    server.seed(undecodableSavedOf('2026-12-09'))
+
+    mountDerivationApp(server, dayRoute('2026-12-09'))
+
+    const nightsSleep = await screen.findByRole('region', { name: "Night's sleep" })
+    expect(
+      within(nightsSleep).getByText(
+        'No saved value for this could be read: 1 saved entry could not be read, and it may be this value. Made now: 8 h (8 h), final, Tue 8 Dec 23:00 to Wed 9 Dec 07:00.'
+      )
+    ).toBeDefined()
+    expect(within(nightsSleep).queryByText(/^Not saved\./u)).toBeNull()
+    expect(within(nightsSleep).getByText('may already be saved')).toBeDefined()
+    expect(screen.getByText('This day:').textContent).toBe('This day: new may already be saved')
+  })
+
+  it('should count a left-out source that says no day on every day', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-09')) server.seed(span)
+    server.seed(timelessSpan)
+
+    mountDerivationApp(server, dayRoute('2026-12-04'))
+
+    const leftOut = await screen.findByRole('region', { name: 'Left out on this day' })
+    expect(Array.from(leftOut.querySelectorAll('p'), (line) => line.textContent)).toEqual([
+      'Of what could be read, nothing on this day was left out.',
+      '1 sleep span from the watch left out says no time a day can be read from; it could be of any day, this one too.',
+    ])
+  })
+
+  it("should show nothing of another patient's span a Provenance names, the server's answer though it is", async () => {
+    const server = serverWithPatients({ honoursPatient: false })
+    const night = spansOfDay('2026-11-30')
+    seedSaved(server, madeOf(night))
+    const [span] = night
+    if (typeof span !== 'object' || span === null) throw new Error('a night has spans')
+    server.seed({ ...span, subject: { reference: `Patient/${OTHER_PATIENT_ID}` } })
+
+    mountDerivationApp(server, dayRoute('2026-11-30'))
+
+    await screen.findByRole('region', { name: "Night's sleep" })
+    await waitFor(() => {
+      expect(sourceRowsShownFor("Night's sleep")).toEqual([
+        [referenceOf(night, 0), "not among what the rule's searches found", '1'],
+      ])
+    })
+    const row = within(screen.getByRole('table', { name: "Sources of Night's sleep" }))
+      .getAllByRole('row')
+      .at(-1)
+    expect([
+      within(row ?? document.body).getByRole('rowheader').textContent,
+      ...within(row ?? document.body)
+        .getAllByRole('cell')
+        .slice(0, 2)
+        .map((cell) => cell.textContent),
+    ]).toEqual(['Not found by the searches', '', ''])
   })
 
   it('should set side by side every respect an updated value differs in, never in one line', async () => {

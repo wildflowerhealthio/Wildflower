@@ -1,9 +1,8 @@
+import { DerivedObservation } from '@wildflowerhealthio/derivation-core'
+import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
-
-import { DerivedObservation } from '@wildflowerhealthio/derivation-core'
-import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 
 import { dayTextOf, hoursAsSaidOf, timeTextOf, unitTextOf, valueTextOf } from './-value-text.ts'
 

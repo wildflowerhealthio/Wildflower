@@ -4,6 +4,8 @@ import {
   GENERATE_SAVING_LINE,
   RECORD_READING_AGAIN_LINE,
 } from '@wildflowerhealthio/derivation-react'
+import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
+import { Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -189,5 +191,25 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.queryByText(GENERATE_SAVING_LINE)).toBeNull()
     expect(screen.queryByText(/saved to the server/iu)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Generate' })).toBeNull()
+  })
+
+  it('should say some new values may already be saved while a saved entry could not be read', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-09')) server.seed(span)
+    const [saved] = madeOf(spansOfDay('2026-12-09'))
+    if (saved === undefined) throw new Error('a night makes values')
+    server.seed({
+      ...Schema.encodeSync(Observation.Schema)(saved.observation),
+      status: 'half-saved',
+    })
+
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+
+    await waitFor(() => {
+      expect(countsShown()['New values']).toBe('4')
+    })
+    expect(
+      screen.getByText('1 saved entry could not be read, so some new values may already be saved.')
+    ).toBeDefined()
   })
 })
