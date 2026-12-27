@@ -8,6 +8,7 @@ import type { JSX } from 'react'
 
 import { GenerateOutcome } from './generate-plan.ts'
 import type { EveryPageRead } from './read-derivation.ts'
+import { GENERATE_SAVING_LINE, RECORD_READING_AGAIN_LINE, saysReadingAgain } from './stale-lines.ts'
 import {
   DerivationPlanReading,
   GenerateOffer,
@@ -15,12 +16,6 @@ import {
   useDerivationPlan,
 } from './use-derivation-plan.ts'
 import styles from './derivation-notice.module.css'
-
-/** What the notice says while Generate writes and reads the record again after: a page says it too. */
-const GENERATE_SAVING_LINE = 'Saving to the server…'
-
-/** What the notice says while the record is read again and the plan in hand may be out of date: a page says it too. */
-const RECORD_READING_AGAIN_LINE = 'Reading the record again…'
 
 /** How many values `counts` counts in all. */
 const totalOf = (counts: Generation.Counts): number => counts.new + counts.updated + counts.orphaned
@@ -83,8 +78,7 @@ const isUnconfirmed = GenerateProgress.$match({
 
 /** How many of `patientId`'s sources the rule left out: another patient's are not this person's. */
 const leftOutSourceCountOf = ({ leftOut }: EveryPageRead<unknown>, patientId: string): number =>
-  leftOut.filter(({ resource }) => Option.contains(Derivation.patientIdOf(resource), patientId))
-    .length
+  leftOut.filter(({ resource }) => Derivation.isAboutPatient(patientId)(resource)).length
 
 interface GenerateProgressLinesProps {
   readonly generateProgress: GenerateProgress
@@ -221,7 +215,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
           values.
         </p>
       )}
-      {GenerateOffer.$is('ReadingAgain')(generateOffer) && !planIsCurrent && (
+      {saysReadingAgain(reading) && (
         <p className={lineClassName} role="status">
           {RECORD_READING_AGAIN_LINE}
         </p>
@@ -276,5 +270,5 @@ const DerivationNotice = <Source extends FhirResourceWithId>({
   />
 )
 
-export { DerivationNotice, RECORD_READING_AGAIN_LINE, GENERATE_SAVING_LINE }
+export { DerivationNotice }
 export type { DerivationNoticeProps }

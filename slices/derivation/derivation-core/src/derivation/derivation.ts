@@ -174,6 +174,16 @@ const patientIdOf = (resource: FhirResourceWithId): Option.Option<string> =>
   )
 
 /**
+ * Whether `resource` is `patientId`'s: its `subject` or its `patient` names
+ * them. A resource found that is not is another patient's, never in a plan:
+ * the one place that says which.
+ */
+const isAboutPatient =
+  (patientId: string) =>
+  (resource: FhirResourceWithId): boolean =>
+    Option.contains(patientIdOf(resource), patientId)
+
+/**
  * Of the resources found, those `isCandidate` keeps, each decoded by
  * `schema` when it is `patientId`'s and left out, saying why, when it is
  * another patient's or does not decode. The rest are dropped unseen.
@@ -185,7 +195,7 @@ const readFound = <A>(
   found: ReadonlyArray<FhirResourceWithId>
 ): Read<A> => {
   const [leftOut, decoded] = Arr.partitionMap(found.filter(isCandidate), (resource) =>
-    Option.contains(patientIdOf(resource), patientId)
+    isAboutPatient(patientId)(resource)
       ? Either.mapLeft(decode(resource), (error): LeftOut => ({
           resource,
           ...leftOutWordsOf(error),
@@ -274,6 +284,7 @@ export {
   decodeSources,
   decodeStored,
   derivedCodeOf,
+  isAboutPatient,
   patientIdOf,
   run,
   sourceQueriesFor,

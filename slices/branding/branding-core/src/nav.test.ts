@@ -94,7 +94,15 @@ describe('HEADER_NAV_GROUPS', () => {
           'Wildflower Imaging',
         ],
       ],
-      ['Your data', ['Wildflower Importer', 'Wildflower Launcher', 'Wildflower Authorization']],
+      [
+        'Your data',
+        [
+          'Wildflower Importer',
+          'Wildflower Derivation',
+          'Wildflower Launcher',
+          'Wildflower Authorization',
+        ],
+      ],
       ['Fitness', ['FHIR Sync for Pebble', 'WatchLifts', 'Wildflower Strength']],
       [
         'Developer',

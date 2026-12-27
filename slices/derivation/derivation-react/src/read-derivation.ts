@@ -33,6 +33,17 @@ interface EveryPageRead<A> extends Derivation.Read<A> {
   readonly undecodedEntryCount: number
 }
 
+/** What the rule's source searches found, read. */
+interface SourcesRead extends EveryPageRead<FhirResourceWithId> {
+  /**
+   * Every resource the searches found, before the rule picked what it reads:
+   * also those in neither list, as a source the rule no longer reads (a
+   * retracted span) or another patient's. A page tells by it a resource the
+   * server still holds from one the searches did not find.
+   */
+  readonly found: ReadonlyArray<FhirResourceWithId>
+}
+
 /**
  * One rule's reading of one patient's record: the plan, and what it was made
  * from as it was read.
@@ -40,7 +51,7 @@ interface EveryPageRead<A> extends Derivation.Read<A> {
 interface DerivationRead {
   readonly plan: DerivationPlan.Type
   /** What the rule's source searches found. */
-  readonly sources: EveryPageRead<FhirResourceWithId>
+  readonly sources: SourcesRead
   /** What the search for its stored values found. */
   readonly stored: EveryPageRead<DerivedObservation.Stored>
 }
@@ -87,11 +98,8 @@ const readDerivation = <Source extends FhirResourceWithId>(
       ],
       { concurrency: 'unbounded' }
     )
-    const sources = Derivation.decodeSources(
-      derivation,
-      patientId,
-      sourcePages.flatMap(({ items }) => items)
-    )
+    const sourcesFound = sourcePages.flatMap(({ items }) => items)
+    const sources = Derivation.decodeSources(derivation, patientId, sourcesFound)
     const stored = Derivation.decodeStored(derivation, patientId, storedPages.items)
     return {
       plan: DerivationPlan.make(
@@ -100,6 +108,7 @@ const readDerivation = <Source extends FhirResourceWithId>(
       ),
       sources: {
         ...sources,
+        found: sourcesFound,
         undecodedEntryCount: sourcePages.reduce(
           (total, { droppedEntryCount }) => total + droppedEntryCount,
           0
@@ -110,4 +119,4 @@ const readDerivation = <Source extends FhirResourceWithId>(
   })
 
 export { readDerivation }
-export type { DerivationRead, EveryPageRead, ReadFailure }
+export type { DerivationRead, EveryPageRead, ReadFailure, SourcesRead }

@@ -18,6 +18,7 @@ An app that has packages built only for it lives with them in one folder per
 product, `apps/<product>/`: [`app-catalog`](./app-catalog/AGENTS.md),
 [`assistant`](./assistant/AGENTS.md),
 [`authorization`](./authorization/AGENTS.md),
+[`derivation`](./derivation/AGENTS.md),
 [`relay`](./relay/AGENTS.md),
 [`fhir-sync-pebble`](./fhir-sync-pebble/AGENTS.md),
 [`watch-lifts`](./watch-lifts/AGENTS.md), [`strength`](./strength/AGENTS.md),

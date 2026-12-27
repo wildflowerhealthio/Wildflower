@@ -21,7 +21,7 @@ import {
   readSavedBy,
   readValueProvenance,
   SavedBy,
-  type ValueProvenanceReadFailure,
+  type SavedValueReadFailure,
 } from './read-value-provenance.ts'
 
 /** The night's sleep and restful sleep the rule makes of one night's span. */
@@ -150,7 +150,7 @@ describe('readValueProvenance', () => {
     const readOver = (
       status: number
     ): Promise<{
-      readonly provenance: Either.Either<boolean, ValueProvenanceReadFailure>
+      readonly provenance: Either.Either<boolean, SavedValueReadFailure>
       readonly savedBy: Either.Either<SavedBy, unknown>
     }> => {
       const { runtime } = stubSmartRuntime({
@@ -281,5 +281,63 @@ describe('readValueProvenance', () => {
     )
 
     expect(Option.map(provenance, ({ id }) => id)).toEqual(Option.some(saved.id))
+  })
+
+  it("should take a target under the server's own base as the value's, and refuse another server's, another type and a longer id", async () => {
+    const [nightsSleep] = madeValues()
+    if (nightsSleep === undefined) throw new Error('the night makes a value')
+    const saved = DerivationProvenance.make(
+      SleepPerDay.derivation,
+      { askedBy: Option.none(), recorded: DateTime.unsafeMake('2026-12-26T13:00:00Z') },
+      DerivationProvenance.Write.Created({ made: nightsSleep })
+    )
+    const { id } = nightsSleep.observation
+    const foundWithTarget = async (reference: string): Promise<boolean> => {
+      const server = fakeFhirServer()
+      server.seed(
+        Schema.encodeSync(Provenance.Schema)({
+          ...saved,
+          target: [{ ...IdentifierAndReference.emptyReference, reference }],
+        })
+      )
+      return Option.isSome(
+        await server.runtime.runSmart(
+          readValueProvenance(SleepPerDay.derivation, nightsSleep.observation)
+        )
+      )
+    }
+
+    const found = await Promise.all(
+      [
+        `https://fhir.example/Observation/${id}`,
+        `https://elsewhere.example/Observation/${id}`,
+        `Device/${id}`,
+        `Observation/${id}-and-more`,
+      ].map(foundWithTarget)
+    )
+
+    expect(found).toEqual([true, false, false, false])
+  })
+
+  it("should read a device given as a URL under the server's own base, and not another server's", async () => {
+    const server = fakeFhirServer()
+    server.seed(RuleDevice.make(SleepPerDay.derivation))
+    const deviceId = RuleDevice.idOf(SleepPerDay.derivation)
+    const [underBase, elsewhere] = [
+      `https://fhir.example/Device/${deviceId}`,
+      `https://elsewhere.example/Device/${deviceId}`,
+    ].map((reference) =>
+      Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)({ reference })
+    )
+    if (underBase === undefined || elsewhere === undefined) throw new Error('two references')
+
+    const savedBy = await server.runtime.runSmart(
+      Effect.all([readSavedBy(underBase), readSavedBy(elsewhere)])
+    )
+
+    expect(savedBy).toEqual([
+      SavedBy.Rule({ ruleDevice: RuleDevice.make(SleepPerDay.derivation) }),
+      SavedBy.NoDeviceReference({ device: elsewhere }),
+    ])
   })
 })

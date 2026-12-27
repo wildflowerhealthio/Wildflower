@@ -52,10 +52,11 @@ pub(crate) const FHIR_UI_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
 };
 
 /// A data app's client (Medications, Plots, Strength, Importer, Synthetic
-/// Data, the OHIF viewer, the Assistant, WatchLifts' settings page): a week unused, thirty days at most,
-/// outliving the browser session. Each dev twin gets its production client's
-/// policy, which migration `0050` seeds (`0051` the Assistant's, `0052`
-/// WatchLifts').
+/// Data, the OHIF viewer, the Assistant, WatchLifts' settings page,
+/// Derivation): a week unused, thirty days at most, outliving the browser
+/// session. Each dev twin gets its production client's policy, which migration
+/// `0050` seeds (`0051` the Assistant's, `0052` WatchLifts', `0054`
+/// Derivation's).
 #[cfg(debug_assertions)]
 pub(crate) const DATA_APP_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
     idle_ttl: Some(Duration::days(7)),
@@ -227,10 +228,9 @@ const DEV_APP_PORTS_JSON: &str = include_str!(concat!(
     "/../../../../dev-app-ports.json"
 ));
 
-/// The subset of [`DEV_APP_PORTS_JSON`] this seed needs — the eight first-party
-/// apps that register an OAuth client. The file also carries `server-docs-dev`
-/// and `watch-lifts-dev`, which are not SMART apps and so have no client
-/// here; serde ignores them.
+/// The subset of [`DEV_APP_PORTS_JSON`] this seed needs — the first-party apps
+/// that register an OAuth client. The file also carries dev servers with no
+/// client here, such as `server-docs-dev`; serde ignores them.
 #[cfg(debug_assertions)]
 #[derive(serde::Deserialize)]
 struct DevAppPorts {
@@ -270,6 +270,10 @@ struct DevAppPorts {
     /// its dev client's loopback redirect names.
     #[serde(rename = "watch-lifts-dev")]
     watch_lifts_dev: u16,
+    /// The port the Derivation vite dev server listens on, and its dev
+    /// client's loopback redirect names.
+    #[serde(rename = "derivation-dev")]
+    derivation_dev: u16,
 }
 
 /// The Medications dev server's client.
@@ -308,6 +312,9 @@ pub(crate) const FHIR_SYNC_PEBBLE_DEV_CLIENT_ID: &str = "61e195d6b08bab6bf2cedb1
 /// page is standalone-only.
 #[cfg(debug_assertions)]
 pub(crate) const WATCH_LIFTS_DEV_CLIENT_ID: &str = "36d72f27a60c98d9fbda9f8f7f1476dc";
+/// The Derivation dev server's client.
+#[cfg(debug_assertions)]
+pub(crate) const DERIVATION_DEV_CLIENT_ID: &str = "c6b6223e362a805ae64852c76db544b9";
 
 /// The Plots dev client's scopes: exactly the scope string in
 /// `apps/plots/plots-web/src/config.ts`, which requests the same set for an EHR
@@ -412,6 +419,25 @@ const WATCH_LIFTS_DEV_SCOPES: &[&str] = &[
     "system/ServiceRequest.crus",
     "system/Procedure.crus",
     "system/Observation.crus",
+];
+
+/// The Derivation dev client's scopes: exactly `DERIVATION_SCOPE` in
+/// `apps/derivation/derivation-web/src/config.ts`, which requests the same set
+/// for an EHR launch and a standalone connect, and the same set the production
+/// Derivation client allows (the authorization server migration
+/// `0054_seed_derivation_client`). A test below reads that file and pins all
+/// three together. It reads Patients, and reads and writes what a rule reads
+/// and makes: Observations, the Device that is the rule, and their
+/// Provenances. Writes are `.crus`, as Strength's: the app never deletes.
+#[cfg(debug_assertions)]
+const DERIVATION_DEV_SCOPES: &[&str] = &[
+    "launch",
+    "openid",
+    "fhirUser",
+    "system/Device.crus",
+    "system/Observation.crus",
+    "system/Patient.rs",
+    "system/Provenance.crus",
 ];
 
 /// The loopback redirect route for a dev app served at its origin root — every
@@ -598,6 +624,16 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             // the `ConnectMenu`'s redirect.
             WATCH_LIFTS_DEV_SCOPES,
             ports.watch_lifts_dev,
+            DEV_ROOT_REDIRECT_PATH,
+            DATA_APP_REFRESH_POLICY,
+        ),
+        (
+            DERIVATION_DEV_CLIENT_ID,
+            "Wildflower Derivation (Dev)",
+            // `apps/derivation/derivation-web/src/config.ts`'s
+            // `DERIVATION_SCOPE` — see [`DERIVATION_DEV_SCOPES`].
+            DERIVATION_DEV_SCOPES,
+            ports.derivation_dev,
             DEV_ROOT_REDIRECT_PATH,
             DATA_APP_REFRESH_POLICY,
         ),
@@ -962,6 +998,71 @@ mod tests {
         assert_eq!(
             production.redirect_uris,
             vec![url::Url::parse("https://watch-lifts.wildflowerhealth.io/")
+                .expect("a valid absolute redirect")],
+        );
+        assert_eq!(production.refresh_policy, DATA_APP_REFRESH_POLICY);
+    }
+
+    /// The Derivation dev client is seeded on its dev server's loopback root
+    /// with exactly the scopes the app requests and the data apps' refresh
+    /// policy, and the production Derivation client (the authorization server
+    /// migration `0054`) allows the same set under the same policy. The app's
+    /// `DERIVATION_SCOPE` and both client ids are read out of `config.ts`
+    /// itself, the one place the app writes them, so neither client can drift
+    /// from it unnoticed.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn seeds_the_derivation_dev_client_with_the_apps_own_scopes() {
+        const DERIVATION_CONFIG_TS: &str = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../apps/derivation/derivation-web/src/config.ts"
+        ));
+        /// The production client `0054_seed_derivation_client` seeds.
+        const DERIVATION_CLIENT_ID: &str = "e21bfc2b2c812bad0a38c900e676f75f";
+        // The formatter breaks the declaration after `=`, so the scope string
+        // is matched alone, between its quotes.
+        let scope_string = format!("'{}'", DERIVATION_DEV_SCOPES.join(" "));
+        assert!(
+            DERIVATION_CONFIG_TS.contains("const DERIVATION_SCOPE =")
+                && DERIVATION_CONFIG_TS.contains(&scope_string),
+            "apps/derivation/derivation-web/src/config.ts must declare DERIVATION_SCOPE as exactly {scope_string}",
+        );
+        for client_id in [DERIVATION_DEV_CLIENT_ID, DERIVATION_CLIENT_ID] {
+            assert!(
+                DERIVATION_CONFIG_TS.contains(&format!("'{client_id}'")),
+                "apps/derivation/derivation-web/src/config.ts must launch as {client_id}",
+            );
+        }
+
+        let pool =
+            wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
+        seed_dev_app_clients(pool.clone()).expect("seed dev clients");
+        let store = SqliteGrantStore::new(pool).expect("open grant store");
+        let client = store
+            .read(|tx| tx.client_by_id(DERIVATION_DEV_CLIENT_ID))
+            .expect("query client")
+            .expect("derivation dev client seeded");
+        let ports: DevAppPorts = serde_json::from_str(DEV_APP_PORTS_JSON).expect("dev ports");
+        assert_eq!(client.name, "Wildflower Derivation (Dev)");
+        assert_eq!(client.kind, ClientKind::Public);
+        assert_eq!(client.allowed_scopes, DERIVATION_DEV_SCOPES);
+        assert_eq!(
+            client.redirect_uris,
+            vec![
+                url::Url::parse(&format!("http://localhost:{}/", ports.derivation_dev))
+                    .expect("a valid absolute redirect")
+            ],
+        );
+        assert_eq!(client.refresh_policy, DATA_APP_REFRESH_POLICY);
+
+        let production = store
+            .read(|tx| tx.client_by_id(DERIVATION_CLIENT_ID))
+            .expect("query client")
+            .expect("migration 0054 seeds the Derivation client");
+        assert_eq!(production.allowed_scopes, DERIVATION_DEV_SCOPES);
+        assert_eq!(
+            production.redirect_uris,
+            vec![url::Url::parse("https://derivation.wildflowerhealth.io/")
                 .expect("a valid absolute redirect")],
         );
         assert_eq!(production.refresh_policy, DATA_APP_REFRESH_POLICY);

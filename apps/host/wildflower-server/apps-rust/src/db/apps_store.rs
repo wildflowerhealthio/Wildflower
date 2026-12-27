@@ -368,7 +368,7 @@ mod tests {
         let store = SqliteAppsStore::open_in_memory().unwrap();
         let inserted = store.insert_app(&registration("app-x")).expect("inserted");
         assert_eq!(store.find_app("app-x").unwrap(), Some(inserted.clone()));
-        assert_eq!(inserted.position, 11, "the store assigns the tail position");
+        assert_eq!(inserted.position, 12, "the store assigns the tail position");
         assert!(inserted.on_homescreen);
         assert!(!inserted.is_smart(), "inserted app has no client_id");
         assert_eq!(inserted.url, launch_url("https://example.com/launch"));
@@ -394,7 +394,7 @@ mod tests {
         );
         let stored = store.find_app("app-x").unwrap().unwrap();
         assert_eq!(stored.name, "app-x", "the existing row is untouched");
-        assert_eq!(stored.position, 11);
+        assert_eq!(stored.position, 12);
     }
 
     #[test]
@@ -584,7 +584,7 @@ mod migration_tests {
             .count()
             .get_result(&mut conn)
             .expect("app_registrations must exist after migrate");
-        assert_eq!(row_count, 11, "exactly the eleven seeded default apps");
+        assert_eq!(row_count, 12, "exactly the twelve seeded default apps");
     }
 
     /// The port hands back the seeded registry, in display order.
@@ -659,11 +659,21 @@ mod migration_tests {
             .expect("configuration insert must succeed");
     }
 
-    /// [`SEEDED_IDS`] as an install migrated before `0026` holds them, in display
-    /// order: every seeded app but the Assistant, which `0026` appends after
-    /// any app the user created before upgrading.
-    fn seeded_before_0026() -> Vec<&'static str> {
+    /// [`SEEDED_IDS`] as an install migrated before `0027` holds them, in display
+    /// order: every seeded app but Derivation, which `0027` appends after any
+    /// app the user created before upgrading.
+    fn seeded_before_0027() -> Vec<&'static str> {
         SEEDED_IDS
+            .into_iter()
+            .filter(|id| *id != "derivation")
+            .collect()
+    }
+
+    /// [`SEEDED_IDS`] as an install migrated before `0026` holds them, in display
+    /// order: as [`seeded_before_0027`] does, and without the Assistant, which
+    /// `0026` appends after any app the user created before upgrading.
+    fn seeded_before_0026() -> Vec<&'static str> {
+        seeded_before_0027()
             .into_iter()
             .filter(|id| *id != "assistant")
             .collect()
@@ -1000,13 +1010,14 @@ mod migration_tests {
             .map(|registration| registration.id)
             .collect();
         assert_eq!(
-            ids[ids.len() - 3..],
+            ids[ids.len() - 4..],
             [
                 "my-app".to_owned(),
                 "synthetic-data".to_owned(),
-                "assistant".to_owned()
+                "assistant".to_owned(),
+                "derivation".to_owned()
             ],
-            "the Synthetic Data Loader, then the Assistant, take the tail, after the user's app",
+            "the Synthetic Data Loader, the Assistant and Derivation take the tail, after the user's app",
         );
 
         embedded_migration("0024")
@@ -1294,6 +1305,75 @@ mod migration_tests {
         );
     }
 
+    /// Derivation is seeded as a SMART app (`0027`) launching at its own
+    /// origin's root — a SMART EHR launch — under its random client id.
+    #[test]
+    fn derivation_launches_at_its_root() {
+        let store = SqliteAppsStore::open_in_memory().unwrap();
+
+        let registration = store
+            .find_app("derivation")
+            .unwrap()
+            .expect("derivation must exist");
+        assert_eq!(
+            registration.client_id.as_deref(),
+            Some("e21bfc2b2c812bad0a38c900e676f75f")
+        );
+        assert_eq!(registration.name, "Wildflower Derivation");
+        assert_eq!(
+            registration.subtitle.as_deref(),
+            Some("Check the values worked out of your health record"),
+        );
+        assert!(registration.on_homescreen);
+        assert_eq!(
+            registration.url.to_string(),
+            "https://derivation.wildflowerhealth.io/?launch={launch}&iss={origin}",
+        );
+    }
+
+    /// An install already at `0026` gains Derivation when it upgrades — at the
+    /// tail, after an app the user created before upgrading, since `position`
+    /// is UNIQUE and `0027` appends rather than naming a literal slot.
+    /// Reverting `0027` removes it and leaves every other app.
+    #[test]
+    fn an_install_already_at_0026_gains_derivation_at_the_tail() {
+        let pool = pool_migrated_through("0026");
+        sql_query(
+            "INSERT INTO app_registrations (id, position, on_homescreen, name, url) \
+             VALUES ('my-app', (SELECT MAX(position) + 1 FROM app_registrations), 1, 'My App', \
+                     'https://example.com/launch')",
+        )
+        .execute(&mut pool.get().unwrap())
+        .expect("a 0026 registration insert must succeed");
+
+        let store = SqliteAppsStore::new(pool).expect("0027 must apply over the user's app");
+        let user_app = store
+            .find_app("my-app")
+            .unwrap()
+            .expect("the user's app survives");
+        let derivation = store
+            .find_app("derivation")
+            .unwrap()
+            .expect("0027 must seed Derivation on an upgraded install");
+        assert_eq!(
+            derivation.position,
+            user_app.position + 1,
+            "Derivation takes the tail, after the user's app",
+        );
+
+        let mut conn = store.pool().get().unwrap();
+        embedded_migration("0027")
+            .revert(&mut conn)
+            .expect("revert 0027");
+        drop(conn);
+        assert!(store.find_app("derivation").unwrap().is_none());
+        assert_eq!(
+            store.list_registrations().unwrap().len(),
+            SEEDED_IDS.len(),
+            "every other app stays, the user's included",
+        );
+    }
+
     /// An install already at `0020` moves every launch's `iss` from
     /// `{origin}/fhir-r4` to `{origin}` when it upgrades, a URL the user edited
     /// included, and leaves the rest of each URL, and an `iss` naming another
@@ -1560,7 +1640,13 @@ mod migration_tests {
         let registrations = store.list_registrations().unwrap();
         let ids: Vec<&str> = registrations.iter().map(|r| r.id.as_str()).collect();
         let mut expected = seeded_before_0015();
-        expected.extend(["my-cloud-app", "plots", "synthetic-data", "assistant"]);
+        expected.extend([
+            "my-cloud-app",
+            "plots",
+            "synthetic-data",
+            "assistant",
+            "derivation",
+        ]);
         assert_eq!(
             ids, expected,
             "the system apps are gone and the rest keep their order"
@@ -1789,6 +1875,7 @@ mod migration_tests {
             "plots",
             "synthetic-data",
             "assistant",
+            "derivation",
         ]);
         assert_eq!(
             ids, expected,
@@ -1828,7 +1915,7 @@ mod migration_tests {
         let registrations = store.list_registrations().unwrap();
         let ids: Vec<&str> = registrations.iter().map(|r| r.id.as_str()).collect();
         let mut expected = seeded_before_0019();
-        expected.extend(["my-app", "synthetic-data", "assistant"]);
+        expected.extend(["my-app", "synthetic-data", "assistant", "derivation"]);
         assert_eq!(ids, expected, "both Web Trace rows are gone");
         let positions: Vec<i64> = registrations.iter().map(|r| r.position).collect();
         let dense: Vec<i64> = (0..).take(positions.len()).collect();
