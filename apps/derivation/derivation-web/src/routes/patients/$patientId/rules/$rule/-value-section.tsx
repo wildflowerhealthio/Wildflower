@@ -3,6 +3,7 @@ import { Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
 import { sourcesFoundOf } from '../../-left-out.ts'
+import { daysOfValue, unreadSavedInReadOf } from '../../-unread-saved.ts'
 import type { ShownRule } from '../../../../../rules.tsx'
 import { madeOf, observationOfValue, type PlanValue, stateOf, storedOf } from './-plan-days.ts'
 import { SavedValueProvenance, type SourcesNow } from './-saved-value-provenance.tsx'
@@ -37,6 +38,12 @@ function ValueSection({
   const stored = storedOf(value)
   const made = madeOf(value)
   const name = valueNameOf(observationOfValue(value))
+  const unreadSavedCount = unreadSavedInReadOf(
+    read,
+    patientId,
+    derivation,
+    daysOfValue(derivation, observationOfValue(value))
+  )
   const sourcesNow: SourcesNow = {
     sources: pipe(
       made,
@@ -55,7 +62,7 @@ function ValueSection({
     <section aria-label={name} className={styles['value-section']}>
       <div className={styles['value-section__heading']}>
         <h3 className="text-heading-1">{name}</h3>
-        <StateTag state={stateOf(value)} />
+        <StateTag state={stateOf(value)} mayBeSaved={unreadSavedCount > 0} />
       </div>
       <ValueComparison
         stored={stored}
@@ -63,6 +70,7 @@ function ValueSection({
         valueName={name}
         sourceNoun={derivation.sourceNoun}
         fhirBaseUrl={fhirBaseUrl}
+        unreadSavedCount={unreadSavedCount}
       />
       {stored.pipe(
         Option.map((savedValue) => (

@@ -1,7 +1,8 @@
 import { Derivation } from '@wildflowerhealthio/derivation-core'
 import type { DerivationRead } from '@wildflowerhealthio/derivation-react'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr } from 'effect'
+
+import type { SourcesFound } from './rules/$rule/-source-rows.ts'
 
 /**
  * What a reading of one patient's record left out, split by whose it is: the
@@ -47,11 +48,7 @@ const leftOutOfRecord = (
 const sourcesFoundOf = (
   read: Pick<DerivationRead, 'sources' | 'stored'>,
   patientId: string
-): {
-  readonly read: ReadonlyArray<FhirResourceWithId>
-  readonly unreadable: ReadonlyArray<FhirResourceWithId>
-  readonly found: ReadonlyArray<FhirResourceWithId>
-} => ({
+): SourcesFound => ({
   read: read.sources.decoded,
   unreadable: leftOutOfRecord(read, patientId).ownSources.map(({ resource }) => resource),
   found: read.sources.found.filter(Derivation.isAboutPatient(patientId)),

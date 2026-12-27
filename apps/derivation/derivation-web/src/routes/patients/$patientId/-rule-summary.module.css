@@ -27,3 +27,8 @@
 .rule-summary__number {
   margin: 0;
 }
+
+/* Under the counts while saved entries could not be read. */
+.rule-summary__doubt {
+  margin: var(--space-2) 0 0;
+}

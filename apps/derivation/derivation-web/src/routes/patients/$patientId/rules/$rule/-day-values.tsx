@@ -4,6 +4,7 @@ import { Array as Arr, Option } from 'effect'
 import type { JSX } from 'react'
 
 import { leftOutOfRecord } from '../../-left-out.ts'
+import { nothingOnDaySentenceOf, unreadSavedInReadOf } from '../../-unread-saved.ts'
 import type { ShownRule } from '../../../../../rules.tsx'
 import { LeftOutOnDay } from './-left-out-on-day.tsx'
 import { observationOfValue, planDaysOf } from './-plan-days.ts'
@@ -33,6 +34,7 @@ function DayValues({
 }): JSX.Element {
   const { derivation } = rule
   const planDay = Arr.findFirst(planDaysOf(derivation, read).days, (shown) => shown.day === day)
+  const unreadSavedCount = unreadSavedInReadOf(read, patientId, derivation, Option.some([day]))
   return (
     <StaleRegion read={read}>
       <div className={styles['day-values']}>
@@ -40,7 +42,7 @@ function DayValues({
           Option.map(({ state, values }) => (
             <>
               <p className={cn('text-body-3', styles['day-values__state'])}>
-                This day: <StateTag state={state} />
+                This day: <StateTag state={state} mayBeSaved={unreadSavedCount > 0} />
               </p>
               {values.map((value) => (
                 <ValueSection
@@ -56,7 +58,7 @@ function DayValues({
           )),
           Option.getOrElse(() => (
             <p className={cn('text-body-3', styles['day-values__nothing'])}>
-              Nothing is worked out for this day, and nothing this rule saved is on it.
+              {nothingOnDaySentenceOf(unreadSavedCount)}
             </p>
           ))
         )}

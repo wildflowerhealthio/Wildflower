@@ -4,10 +4,11 @@ import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
+import { notSavedSentenceOf } from '../../-unread-saved.ts'
 import type { RuleAbout } from '../../../../../rules.tsx'
 import { type DifferenceRow, differenceRowsOf } from './-difference-rows.ts'
 import { periodTextOf, statusTextOf, unitTextOf, valueTextOf } from './-value-text.ts'
-import styles from './-value-section.module.css'
+import styles from './-value-comparison.module.css'
 
 /** One field of a value, as the comparison says it. */
 interface ComparedField {
@@ -48,7 +49,7 @@ const lineOf = (
 const SideLines = ({ lines }: { readonly lines: ReadonlyArray<string> }): JSX.Element => (
   <>
     {lines.map((line) => (
-      <span key={line} className={styles['value-section__line']}>
+      <span key={line} className={styles['value-comparison__line']}>
         {line}
       </span>
     ))}
@@ -67,8 +68,8 @@ const ComparedRows = ({
   readonly valueName: string
   readonly rows: ReadonlyArray<DifferenceRow>
 }): JSX.Element => (
-  <table role="table" className={cn('text-body-3', styles['value-section__compared'])}>
-    <caption className={styles['value-section__caption']}>
+  <table role="table" className={cn('text-body-3', styles['value-comparison__compared'])}>
+    <caption className={styles['value-comparison__caption']}>
       How the saved {valueName.toLowerCase()} differs from what the rule makes now
     </caption>
     <thead role="rowgroup">
@@ -104,6 +105,8 @@ const ComparedRows = ({
  * What is saved beside what the rule makes now: one line when they say the
  * same thing; a row for every respect they differ in, and the rest in a
  * line, when they do not; and what there is when only one side has a value.
+ * A value made now with none saved is "Not saved" only while the saved
+ * values were read whole (`unreadSavedCount` is zero).
  */
 const ValueComparison = ({
   stored,
@@ -111,12 +114,15 @@ const ValueComparison = ({
   valueName,
   sourceNoun,
   fhirBaseUrl,
+  unreadSavedCount,
 }: {
   readonly stored: Option.Option<DerivedObservation.Stored>
   readonly made: Option.Option<DerivedObservation.Type>
   readonly valueName: string
   readonly sourceNoun: RuleAbout['sourceNoun']
   readonly fhirBaseUrl: FhirBaseUrl
+  /** Saved entries that could be this value and could not be read. */
+  readonly unreadSavedCount: number
 }): JSX.Element =>
   pipe(
     Option.all({ saved: stored, madeNow: made }),
@@ -129,7 +135,7 @@ const ValueComparison = ({
           {lineOf(saved)}
         </p>
       ) : (
-        <div key="differing" className={styles['value-section__comparison']}>
+        <div key="differing" className={styles['value-comparison']}>
           <ComparedRows valueName={valueName} rows={rows} />
           {alike.length > 0 && (
             <p className="text-body-3">Otherwise both: {lineOf(saved, alike)}.</p>
@@ -140,7 +146,7 @@ const ValueComparison = ({
     Option.orElse(() =>
       Option.map(made, (madeNow) => (
         <p key="new" className="text-body-3">
-          Not saved. Made now: {lineOf(madeNow)}.
+          {notSavedSentenceOf(unreadSavedCount)} Made now: {lineOf(madeNow)}.
         </p>
       ))
     ),

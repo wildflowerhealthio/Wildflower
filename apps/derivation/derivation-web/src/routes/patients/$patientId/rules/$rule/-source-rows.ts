@@ -195,25 +195,27 @@ const sourceRowsOf =
         whenSaved: savedNamingOf(literalReferenceOf(resource)),
       }),
     }))
-    const rowsNoLonger = Arr.dedupe([
-      ...byProvenance.map(({ reference }) => reference),
-      ...bySavedValue,
-    ])
-      .filter((reference) => !nowReferences.includes(reference))
-      .flatMap((reference): ReadonlyArray<SourceRow> =>
-        Option.match(savedNamingOf(reference), {
-          onNone: () => [],
-          onSome: (whenSaved) => [
-            {
-              reference,
-              standing: SourceStanding.CountsNoLonger({
-                whenSaved,
-                now: notCountingNowOf(sourcesFound, reference),
-              }),
-            },
-          ],
-        })
-      )
+    const counted = (reference: string): boolean => nowReferences.includes(reference)
+    const rowNoLonger = (reference: string, whenSaved: SavedNaming): SourceRow => ({
+      reference,
+      standing: SourceStanding.CountsNoLonger({
+        whenSaved,
+        now: notCountingNowOf(sourcesFound, reference),
+      }),
+    })
+    const rowsNoLonger = [
+      ...byProvenance
+        .filter(({ reference }) => !counted(reference))
+        .map(({ reference, version }) =>
+          rowNoLonger(reference, SavedNaming.ByProvenance({ version }))
+        ),
+      ...bySavedValue
+        .filter(
+          (reference) =>
+            !counted(reference) && !byProvenance.some((named) => named.reference === reference)
+        )
+        .map((reference) => rowNoLonger(reference, SavedNaming.BySavedValueOnly())),
+    ]
     return [...rowsNow, ...rowsNoLonger]
   }
 

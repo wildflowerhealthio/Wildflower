@@ -1,7 +1,8 @@
+import type { DerivationRead } from '@wildflowerhealthio/derivation-react'
 import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import type { JSX } from 'react'
 
-import type { LeftOutOfRecord } from '../../-left-out.ts'
+import { leftOutOfRecord } from '../../-left-out.ts'
 import type { RuleAbout } from '../../../../../rules.tsx'
 import { LeftOutList } from './-left-out-list.tsx'
 
@@ -12,11 +13,15 @@ import { LeftOutList } from './-left-out-list.tsx'
  */
 function LeftOutSection({
   derivation,
-  leftOut,
+  read,
+  patientId,
 }: {
   readonly derivation: RuleAbout
-  readonly leftOut: LeftOutOfRecord
+  /** The reading of `patientId`'s record whose left-out this is. */
+  readonly read: Pick<DerivationRead, 'sources' | 'stored'>
+  readonly patientId: string
 }): JSX.Element {
+  const leftOut = leftOutOfRecord(read, patientId)
   const { sourceNoun } = derivation
   return (
     <section aria-label="Left out">

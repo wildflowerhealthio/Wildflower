@@ -1,0 +1,67 @@
+/*
+ * ValueComparison: what is saved beside what the rule makes now, a row per
+ * respect they differ in. On a narrow screen the rows stack, each respect
+ * over its two labelled sides, so nothing scrolls sideways.
+ */
+.value-comparison__compared {
+  border-collapse: collapse;
+}
+
+.value-comparison__compared th,
+.value-comparison__compared td {
+  padding: var(--space-2) var(--space-5) var(--space-2) 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.value-comparison {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.value-comparison__caption {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+  text-align: left;
+}
+
+@media (max-width: 40rem) {
+  .value-comparison__compared,
+  .value-comparison__compared tbody,
+  .value-comparison__compared tr,
+  .value-comparison__caption {
+    display: block;
+  }
+
+  /* The column headers stay for a screen reader; each side labels itself. */
+  .value-comparison__compared thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .value-comparison__compared tr {
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--card-color-border);
+  }
+
+  .value-comparison__compared th,
+  .value-comparison__compared td {
+    display: block;
+    padding: 0;
+  }
+
+  .value-comparison__compared td::before {
+    content: attr(data-label) ': ';
+    color: var(--color-text-subtle, inherit);
+  }
+}
+
+/* One line of a compared side: a side may say several. */
+.value-comparison__line {
+  display: block;
+}

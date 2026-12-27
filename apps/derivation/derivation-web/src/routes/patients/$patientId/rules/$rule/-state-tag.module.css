@@ -28,3 +28,8 @@
   background: var(--color-green-2);
   color: var(--color-green-9);
 }
+
+/* Beside a new tag whose saved value could not be read: it may already be saved. */
+.state-tag__doubt {
+  white-space: nowrap;
+}

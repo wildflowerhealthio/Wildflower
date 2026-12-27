@@ -3,6 +3,7 @@ import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
+import { notSavedCellWordsOf } from '../../-unread-saved.ts'
 import type { ShownRule } from '../../../../../rules.tsx'
 import {
   codeIndexOf,
@@ -20,19 +21,23 @@ import styles from './-month-table.module.css'
  * it differs: "6 h 15 min → 8 h 8 min", "not saved → 7 h 2 min",
  * "7 h 15 min → withdrawn". An updated value that reads the same in a few
  * characters, its difference in another respect or past the minute, is
- * written once: "7 h 15 min, saved differently".
+ * written once: "7 h 15 min, saved differently". A new value on a day a
+ * saved entry that could not be read may be of says "no saved value read
+ * → 7 h 2 min" (`unreadSavedCount` above zero).
  */
-const cellTextOf: (value: PlanValue) => string = PlanValue.$match({
-  New: ({ made }) => `not saved → ${shortValueTextOf(made.observation)}`,
-  Updated: ({ stored, made }) => {
-    const saved = shortValueTextOf(stored)
-    const madeNow = shortValueTextOf(made.observation)
-    return saved === madeNow ? `${saved}, saved differently` : `${saved} → ${madeNow}`
-  },
-  Withdrawn: ({ stored }) => `${shortValueTextOf(stored)} → withdrawn`,
-  Current: ({ stored, made }) =>
-    Option.match(made, { onNone: () => 'withdrawn', onSome: () => shortValueTextOf(stored) }),
-})
+const cellTextOf = (unreadSavedCount: number): ((value: PlanValue) => string) =>
+  PlanValue.$match({
+    New: ({ made }) =>
+      `${notSavedCellWordsOf(unreadSavedCount)} → ${shortValueTextOf(made.observation)}`,
+    Updated: ({ stored, made }) => {
+      const saved = shortValueTextOf(stored)
+      const madeNow = shortValueTextOf(made.observation)
+      return saved === madeNow ? `${saved}, saved differently` : `${saved} → ${madeNow}`
+    },
+    Withdrawn: ({ stored }) => `${shortValueTextOf(stored)} → withdrawn`,
+    Current: ({ stored, made }) =>
+      Option.match(made, { onNone: () => 'withdrawn', onSome: () => shortValueTextOf(stored) }),
+  })
 
 /**
  * One day's row: its date, a link to its page, as the row's header, its
@@ -43,10 +48,13 @@ const DayRow = ({
   rule,
   patientId,
   planDay,
+  unreadSavedCount,
 }: {
   readonly rule: ShownRule
   readonly patientId: string
   readonly planDay: PlanDay
+  /** Saved entries that could be of this day and could not be read. */
+  readonly unreadSavedCount: number
 }): JSX.Element => {
   const { derivation } = rule
   const valuesUnder = (codeIndex: number): ReadonlyArray<PlanValue> =>
@@ -64,11 +72,11 @@ const DayRow = ({
         </Link>
       </th>
       <td role="cell">
-        <StateTag state={planDay.state} />
+        <StateTag state={planDay.state} mayBeSaved={unreadSavedCount > 0} />
       </td>
       {derivation.derivedCodes.map(({ code, display }, codeIndex) => (
         <td key={code} role="cell" className={styles['month-table__value']} data-label={display}>
-          {valuesUnder(codeIndex).map(cellTextOf).join(' · ')}
+          {valuesUnder(codeIndex).map(cellTextOf(unreadSavedCount)).join(' · ')}
         </td>
       ))}
     </tr>
@@ -95,12 +103,15 @@ const MonthTable = ({
   shownMonth,
   later,
   earlier,
+  unreadSavedOn,
 }: {
   readonly rule: ShownRule
   readonly patientId: string
   readonly shownMonth: PlanMonth
   readonly later: Option.Option<PlanMonth>
   readonly earlier: Option.Option<PlanMonth>
+  /** How many saved entries that could not be read could be of a day. */
+  readonly unreadSavedOn: (day: string) => number
 }): JSX.Element => (
   <div className={styles['month-table']}>
     <nav aria-label="Months" className={cn('text-body-3', styles['month-table__months'])}>
@@ -139,7 +150,13 @@ const MonthTable = ({
         </thead>
         <tbody role="rowgroup">
           {shownMonth.days.map((planDay) => (
-            <DayRow key={planDay.day} rule={rule} patientId={patientId} planDay={planDay} />
+            <DayRow
+              key={planDay.day}
+              rule={rule}
+              patientId={patientId}
+              planDay={planDay}
+              unreadSavedCount={unreadSavedOn(planDay.day)}
+            />
           ))}
         </tbody>
       </table>

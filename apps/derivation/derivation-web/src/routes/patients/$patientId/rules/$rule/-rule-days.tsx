@@ -4,7 +4,7 @@ import { RadioGroup } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Option, pipe } from 'effect'
 import { type JSX, useId } from 'react'
 
-import { leftOutOfRecord } from '../../-left-out.ts'
+import { nothingOnAnyDaySentenceOf, unreadSavedInReadOf } from '../../-unread-saved.ts'
 import type { ShownRule } from '../../../../../rules.tsx'
 import { LeftOutSection } from './-left-out-section.tsx'
 import { MonthTable } from './-month-table.tsx'
@@ -65,7 +65,7 @@ function RuleDays({
     Arr.findFirstIndex(months, ({ month }) => month === search.month),
     Option.getOrElse(() => 0)
   )
-  const leftOut = leftOutOfRecord(read, patientId)
+  const unreadSavedAnywhere = unreadSavedInReadOf(read, patientId, derivation, Option.none())
 
   return (
     <StaleRegion read={read} besideNotice>
@@ -74,9 +74,7 @@ function RuleDays({
           Days
         </h3>
         {days.length === 0 ? (
-          <p className="text-body-3">
-            Nothing is worked out for any day, and nothing this rule saved is on any day.
-          </p>
+          <p className="text-body-3">{nothingOnAnyDaySentenceOf(unreadSavedAnywhere)}</p>
         ) : (
           <>
             <RadioGroup<DayFilter>
@@ -111,6 +109,9 @@ function RuleDays({
                   shownMonth={shownMonth}
                   later={Arr.get(months, shownIndex - 1)}
                   earlier={Arr.get(months, shownIndex + 1)}
+                  unreadSavedOn={(day) =>
+                    unreadSavedInReadOf(read, patientId, derivation, Option.some([day]))
+                  }
                 />
               )),
               Option.getOrElse(() => (
@@ -131,7 +132,7 @@ function RuleDays({
           undated={undated}
         />
       )}
-      <LeftOutSection derivation={derivation} leftOut={leftOut} />
+      <LeftOutSection derivation={derivation} read={read} patientId={patientId} />
     </StaleRegion>
   )
 }
