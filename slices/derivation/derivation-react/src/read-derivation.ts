@@ -29,6 +29,13 @@ type ReadFailure = ResourcePageRequestError | BundleDecodeError | ResourcePageCy
  * that were no FHIR resource at all.
  */
 interface EveryPageRead<A> extends Derivation.Read<A> {
+  /**
+   * Every resource the searches found, before the rule picked what it reads:
+   * also those in neither list, as a source the rule no longer reads (a
+   * retracted span) or another patient's. A page tells by it a resource the
+   * server still holds from one the searches did not find.
+   */
+  readonly found: ReadonlyArray<FhirResourceWithId>
   /** Entries the server sent that did not decode as a stored FHIR resource, so are in neither list. */
   readonly undecodedEntryCount: number
 }
@@ -87,11 +94,8 @@ const readDerivation = <Source extends FhirResourceWithId>(
       ],
       { concurrency: 'unbounded' }
     )
-    const sources = Derivation.decodeSources(
-      derivation,
-      patientId,
-      sourcePages.flatMap(({ items }) => items)
-    )
+    const sourcesFound = sourcePages.flatMap(({ items }) => items)
+    const sources = Derivation.decodeSources(derivation, patientId, sourcesFound)
     const stored = Derivation.decodeStored(derivation, patientId, storedPages.items)
     return {
       plan: DerivationPlan.make(
@@ -100,12 +104,17 @@ const readDerivation = <Source extends FhirResourceWithId>(
       ),
       sources: {
         ...sources,
+        found: sourcesFound,
         undecodedEntryCount: sourcePages.reduce(
           (total, { droppedEntryCount }) => total + droppedEntryCount,
           0
         ),
       },
-      stored: { ...stored, undecodedEntryCount: storedPages.droppedEntryCount },
+      stored: {
+        ...stored,
+        found: storedPages.items,
+        undecodedEntryCount: storedPages.droppedEntryCount,
+      },
     }
   })
 
