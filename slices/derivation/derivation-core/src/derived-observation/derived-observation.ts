@@ -14,7 +14,7 @@ import {
   Observation,
   type ResourceType,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Order, Schema } from 'effect'
+import { Array as Arr, Option, Order, Schema } from 'effect'
 
 import type * as Derivation from '../derivation/derivation.ts'
 import * as RuleDevice from '../rule-device/rule-device.ts'
@@ -166,33 +166,98 @@ const make = (
 const withdraw = (stored: Stored): Stored => ({ ...stored, status: 'entered-in-error' })
 
 /**
- * What an Observation says, as text: its wire JSON with nothing a server
- * sets. Of its `meta` that leaves whether it carries the derived tag, and it
- * has no `text`.
+ * A respect in which a stored value can differ from what the rule makes:
+ * its number, its unit, its status, its period, its code, what worked it out
+ * (`device`), the sources it names (`derivedFrom`), whether it carries the
+ * derived tag, or any other detail the rule decides.
  */
-const sayingOf = (observation: Stored): string =>
-  JSON.stringify(
+type Difference =
+  | 'value'
+  | 'unit'
+  | 'status'
+  | 'period'
+  | 'code'
+  | 'device'
+  | 'sources'
+  | 'derivedTag'
+  | 'otherDetail'
+
+const WireFields = Schema.Record({ key: Schema.String, value: Schema.Unknown })
+
+/** An Observation's wire JSON with nothing a server sets: no `text`, and of `meta` only the derived tag. */
+const sayingOf = (observation: Stored): Readonly<Record<string, unknown>> => {
+  const { valueQuantity, ...wire }: Record<string, unknown> & { readonly valueQuantity?: unknown } =
     Schema.encodeSync(Observation.Schema)({
       ...observation,
       meta: isDerived(observation) ? derivedMeta : null,
       text: null,
     })
+  const { value, ...unit } = Option.getOrElse(
+    Schema.decodeUnknownOption(WireFields)(valueQuantity),
+    (): Readonly<Record<string, unknown>> => ({})
   )
+  return { ...wire, 'valueQuantity.value': value, 'valueQuantity.unit': unit }
+}
+
+/** Which respect each key of {@link sayingOf} belongs to; every other key is `otherDetail`. */
+const RESPECT_OF_KEY: Readonly<Record<string, Difference>> = {
+  'valueQuantity.value': 'value',
+  valueInteger: 'value',
+  'valueQuantity.unit': 'unit',
+  status: 'status',
+  effectivePeriod: 'period',
+  code: 'code',
+  device: 'device',
+  derivedFrom: 'sources',
+  meta: 'derivedTag',
+}
+
+/** The order respects are named in. */
+const RESPECTS_IN_ORDER: ReadonlyArray<Difference> = [
+  'value',
+  'unit',
+  'status',
+  'period',
+  'code',
+  'device',
+  'sources',
+  'derivedTag',
+  'otherDetail',
+]
 
 /**
- * Whether two say the same thing: everything `make` and the rule decided,
- * and nothing the server did. The one rule for "out of date".
+ * In which respects `stored` says something other than `made`: everything
+ * `make` and the rule decided, and nothing the server did. Empty exactly when
+ * they say the same thing ({@link isSameAs}).
+ */
+const differencesOf =
+  (stored: Stored) =>
+  (made: Type): ReadonlyArray<Difference> => {
+    const storedSaying = sayingOf(stored)
+    const madeSaying = sayingOf(made)
+    const differing = new Set(
+      [...new Set([...Object.keys(storedSaying), ...Object.keys(madeSaying)])]
+        .filter((key) => JSON.stringify(storedSaying[key]) !== JSON.stringify(madeSaying[key]))
+        .map((key): Difference => RESPECT_OF_KEY[key] ?? 'otherDetail')
+    )
+    return RESPECTS_IN_ORDER.filter((respect) => differing.has(respect))
+  }
+
+/**
+ * Whether two say the same thing: no respect in which they differ
+ * ({@link differencesOf}). The one rule for "out of date".
  */
 const isSameAs =
   (stored: Stored) =>
   (made: Type): boolean =>
-    sayingOf(stored) === sayingOf(made)
+    differencesOf(stored)(made).length === 0
 
 export {
   DERIVED_FROM_TYPES,
   DERIVED_TAG,
   DerivedObservationSchema as Schema,
   DerivedStatusSchema,
+  differencesOf,
   idOf,
   isDerived,
   isSameAs,
@@ -200,4 +265,4 @@ export {
   StoredSchema,
   withdraw,
 }
-export type { Made, Statement, Stored, Type, Value }
+export type { Difference, Made, Statement, Stored, Type, Value }
