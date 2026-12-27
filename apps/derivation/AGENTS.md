@@ -24,8 +24,9 @@ shows no plan.
 - **Rules** (`/patients/$patientId`): each rule in `src/rules.tsx`'s `RULES`
   (today `SleepPerDay`), its title linking to its page, its version, and the
   patient's counts of values: new, updated, withdrawn, current, and of the
-  rule's sources left out (the patient's own that did not decode, and entries that did not
-  decode at all). Under them, `derivation-react`'s `DerivationNotice` with
+  rule's sources "left out or unreadable" (the patient's own that did not
+  decode, and entries that did not decode at all). The counts are dimmed
+  and busy while Generate saves or the record is read again. Under them, `derivation-react`'s `DerivationNotice` with
   `titleShownAbove`, so Generate, the reasons it is withheld and what it did
   (saved, stopped part-way, crashed) are the notice's own words.
 - **A rule** (`/patients/$patientId/rules/$rule`, `$rule` the last segment of
@@ -33,39 +34,53 @@ shows no plan.
   could not be read and offers Read again, then the plan one month at a
   time as a table: a row per day, newest first, its date a link to its page
   as the row's header, a column per value the rule makes (what is saved, and
-  what is made now only where it differs: "6 h 15 min → 8 h 8 min"; every
-  value under a code that day, when there are several), with the day's state
+  what is made now only where it differs: "6 h 15 min → 8 h 8 min", or
+  "8 h, saved differently" for an updated value that reads the same in a
+  few characters; every value under a code that day, when there are
+  several), with the day's state
   right after the date. A filter of days, counted as days: every day, or the
   days with a withdrawn, an updated or a new value, or with every value
   current; and links to the months either side. Both are in the address
   (`?month=2026-12&state=updated`), each read on its own, so a link to a
-  month works, and only the month shown is rendered. While Generate saves or
-  the record is read again, the table says so in the notice's words and is
-  dimmed and busy. Then the values on no day, each in a day page's value
-  block; then what was left out: the patient's sources and saved values
+  month works, and only the month shown is rendered. Then the values on no
+  day, each in a day page's value block; then what was left out: the patient's sources and saved values
   that could not be read, each with which span it is (kind and start) and
   why in a line, in plain words where the cause is known ("it has no end
   time yet"), its whole reason folded beneath, how
   many entries did not decode at all, and how many were another patient's,
-  none of which is shown.
+  none of which is shown. While Generate saves or the record is read again,
+  all of this, filter counts, table, values on no day and left out, is one
+  region, dimmed and busy, and the page says why once: the notice, or a
+  line of the page's own when the notice says nothing.
 - **A day** (`/patients/$patientId/rules/$rule/$day`, `$day` as
   `2026-12-26`): what failed and Read again when the record could not be
-  read; its values dimmed and busy, saying why, while Generate saves or the
-  record is read again; for each value, its state; one line when what is saved and
-  what is made now agree ("7 h 12 min (7.2 h), final, Fri 25 Dec 23:10 to
-  Sat 26 Dec 06:42"), else the fields that differ side by side and the rest
-  in a line; how the saved value was saved (when, as new, updated or
-  withdrawn, what the Provenance says put it together, and what the value
-  itself names when that differs, and who asked), from two reads that each
-  say on their own when they could not be read, dimmed and saying the
-  record is read again while either is; what the value names as what worked
+  read; the day's state, its values and its left-out sources in one region,
+  dimmed and busy, with one line saying why, while Generate saves or the
+  record is read again; for each value, its state; one line when what is
+  saved and what is made now say the same thing ("7 h 12 min (7.2 h),
+  final, Fri 25 Dec 23:10 to Sat 26 Dec 06:42"), else a row for every
+  respect `DerivedObservation.differencesOf` names (value, unit, status,
+  period, what it is of, what worked it out, the sources named, the
+  derived tag, other details), each side in plain words, said once as
+  "saved differently" when both read the same, and the rest in a line; so
+  an updated value always says why. How the saved value was saved (when,
+  as new, updated or withdrawn, what the Provenance says put it together,
+  and what the value itself names when that is another Device, and who
+  asked) comes from two reads that each say on their own when they could
+  not be read, with Read again beneath, and are dimmed while either is read
+  again, saying so only when the page does not; what the value names as what worked
   it out is said in plain words for every case, a rule at its version, a
-  Device that is no rule, a Device the server does not hold, a name that is
-  no Device on this server, or none; its Provenance's recorded time beside the time the
+  Device that is no rule, "a Device the server holds no record of", a name
+  that is no Device on this server, or none; its Provenance's recorded time beside the time the
   server last updated the value; and one table of its sources: those that
   count now beside those its Provenance names, with the version read now and
   the version when saved, saying which count now and not when saved, and
-  which counted when saved and are gone now. Then the patient's sources left
+  which counted when saved and are gone now. A source is the same however
+  the Provenance writes its reference, relative or under the server's base,
+  at any version. On a narrow screen each source is a block of its own
+  (kind and times, the id beneath, then the versions, labelled), and the
+  compared rows stack each respect over its two labelled sides, so nothing
+  scrolls sideways. Then the patient's sources left
   out that fall on the day, as the rule places them. A span is listed on
   every day it counts toward (a 19:30 bedtime is on the day's daytime and the
   next day's night), and a span with no end on the day of the window its

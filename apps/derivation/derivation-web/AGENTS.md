@@ -14,8 +14,10 @@ and TanStack file routes under `src/routes`, the patient in the path.
 - **Compose; decide nothing.** The app owns the SMART shell, the routes and
   how a page lays out what `derivation-core` and `derivation-react` give it;
   the patient is `smart-app-react`'s (`requirePatient`, `PatientPicker`,
-  `PatientChoiceLine`). The pages group values by the day the rule's `dayOf`
-  gives and format them; any number shown is the core's.
+  `PatientChoiceLine`). The pages group values by the days the rule's `daysOf`
+  gives and format them; any number shown is the core's. A reference is
+  read only by `derivation-react`'s `relativeReferenceOf`, at the server's
+  FHIR base from the router context.
 - **The rules are one list.** `src/rules.tsx`'s `RULES` holds each rule as a
   `ShownRule`: the rule, and `derivation-react`'s plan reading, Provenance
   read and notice bound to it, so a page never names the type of a rule's
