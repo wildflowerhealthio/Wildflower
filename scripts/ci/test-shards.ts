@@ -62,7 +62,7 @@ const AREA_TEST_SECONDS: ReadonlyMap<string, number> = new Map([
   ['apps/app-catalog', 4],
   ['apps/assistant', 3],
   ['apps/authorization', 6],
-  ['apps/derivation', 3],
+  ['apps/derivation', 12],
   ['apps/fhir-sync-pebble', 11],
   ['apps/host', 41],
   ['apps/importer-web', 11],
