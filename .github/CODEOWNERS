@@ -62,6 +62,8 @@
 
 # Derivation: the rules that work derived data out of a person's record (the
 # sleep of each day, from the watch's sleep spans), and the notice that offers
-# to generate it.
+# to generate it. Its app is for checking, debugging and generating that data.
 /slices/derivation/**/src/
 /slices/derivation/**/*.md
+/apps/derivation/**/src/
+/apps/derivation/**/*.md
