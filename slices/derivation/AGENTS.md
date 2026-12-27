@@ -9,8 +9,9 @@ work, source by source, is [`apps/derivation`](../../apps/derivation/AGENTS.md).
 - `derivation-core` — the pure layer. A `Derivation` is a rule; a
   `DerivedObservation` is what a rule makes; a `DerivationPlan` compares what
   the rule makes now with what is stored; a `Generation` is the plan as one
-  transaction, each write with its `DerivationProvenance`. `SleepPerDay` is the
-  first rule. No DOM, no React, no clock and no time zone of its own.
+  transaction, each write with its `DerivationProvenance`. A `RuleDevice` is
+  the rule at one version, as the `Device` that made them. `SleepPerDay` is the
+  first rule. No DOM, no React and no clock of its own.
 - `derivation-react` — `DerivationNotice`, which an app mounts with its SMART
   client and a patient. It shows nothing while the stored data is current, and
   a count with a Generate button when it is not.
@@ -29,30 +30,65 @@ work, source by source, is [`apps/derivation`](../../apps/derivation/AGENTS.md).
 - **No data is not zero.** A rule makes nothing for a day with no source. It
   never writes a 0 that nobody measured.
 - **Generating twice writes the same thing.** A derived Observation's id comes
-  from the rule, the patient and what the value is of (the day), and its
-  Provenance's id from that id, so each is a PUT that replaces.
+  from the rule, the patient and what the value is of (the day and the code),
+  and its Provenance's id from that id, so each is a PUT that replaces.
+- **The software and its rule are a Device.** A `RuleDevice` is one rule at one
+  version: a `Device` whose id comes from the rule's canonical URL and version,
+  PUT in the same transaction. It is every derived Observation's `device` and
+  its Provenance's `assembler`. The watch that measured the sources is found
+  through the sources.
+- **A day is Eastern time's.** `Derivation.ASSUMED_ZONE` (`America/New_York`)
+  is the one place that says so, until a person's zone is a setting.
+- **A value nothing supports any more is `entered-in-error`, not deleted.**
+  When a stored value's sources are gone the plan lists it as orphaned, and
+  Generate writes it again with that status and a Provenance saying so. A
+  value already `entered-in-error` that the rule still does not make is
+  current.
 - **A derived Observation is never a source.** Each carries the derived tag,
   and a rule's read leaves tagged Observations out, so no rule feeds on its
   own output or another's.
 - **Generate overwrites.** A derived Observation changed by hand differs from
   what the rule makes, so the plan lists it as updated and Generate puts the
   rule's answer back.
-- **The rule's version is in what it writes** (`Observation.method`'s coding),
-  so a changed rule makes every stored value differ, and the plan offers them
-  all again.
+- **The rule's version is in what it writes** (its `device` is the rule at
+  that version), so a changed rule makes every stored value differ, and the
+  plan offers them all again.
 
 ## What each derived Observation carries
 
 | Where | What |
 | --- | --- |
-| `id` | From the rule's canonical URL, the patient and the day |
+| `id` | From the rule's canonical URL, the patient, the day and the code |
 | `meta.tag` | Wildflower's `derived` tag |
-| `method` | The rule: its canonical URL as the code's system, its version |
 | `derivedFrom` | The sources FHIR lets it name (Observations, not `MedicationAdministration`s), unversioned so they still resolve |
-| `device` | The sources' device, when they all name the same one |
+| `device` | The `RuleDevice`: this software running the rule at its version |
 | `Provenance.target` | The derived Observation |
 | `Provenance.entity` | Every source, of any type, at the version read, role `derivation` |
-| `Provenance.agent` | The app as `assembler`; the signed-in person, when the grant names one |
+| `Provenance.agent` | The `RuleDevice` as `assembler`; the signed-in person, when the grant names one |
 | `Provenance.policy` | The rule's canonical URL and version |
 | `Provenance.activity` | `CREATE` or `UPDATE` |
+| `status` | `final`; `entered-in-error` once nothing supports it |
 | `Provenance.recorded` | When it was generated |
+
+## Sleep each day
+
+`SleepPerDay` makes up to four Observations for a day, each under its own code
+and each a decimal number of hours (`h`), or a count:
+
+| Code | What |
+| --- | --- |
+| Night's sleep | The sleeping time of the night that ended on the day |
+| Night's restful sleep | The restful time within that night, as the Pebble calls it |
+| Daytime sleep | The sleeping time of the day's naps |
+| Naps | How many naps ended on the day |
+
+- **A sleep** is the sleeping spans with less than an hour between them, taken
+  as one.
+- **The night** that ended on a day is the longest sleep ending on it, if it
+  is three hours or more. A day can have no night: the watch was off.
+- **A nap** is any other sleep, and belongs to the day it ends on.
+- Each of the four is made only when there is something to say: no night, no
+  night's sleep; no naps, no daytime sleep and no count.
+
+Which of these is worth keeping is not known yet; they are cheap to make and
+each stands alone.
