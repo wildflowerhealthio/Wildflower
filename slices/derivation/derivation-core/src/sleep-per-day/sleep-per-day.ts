@@ -43,13 +43,16 @@ const isHealthActivity = ({ code }: Pick<Observation.Type, 'code'>): boolean =>
       activityCode === HealthActivity.HEALTH_ACTIVITY_CODING.code
   )
 
-/** A decoded `Period` narrowed to a `start` and an `end` at or after it. */
+/**
+ * A decoded `Period` narrowed to a `start` and an `end` after it: a span the
+ * watch has only begun covers no time, and is no sleep.
+ */
 const SpanPeriodSchema = narrowFields(Schema.typeSchema(Period.Schema), {
   start: Schema.DateTimeUtcFromSelf,
   end: Schema.DateTimeUtcFromSelf,
 }).pipe(
-  Schema.filter((period) => DateTime.greaterThanOrEqualTo(period.end, period.start), {
-    message: () => 'expected the end at or after the start',
+  Schema.filter((period) => DateTime.greaterThan(period.end, period.start), {
+    message: () => 'expected the end after the start',
   })
 )
 
@@ -70,7 +73,7 @@ const SleepSpanObservationSchema = narrowFields(
 /**
  * One span of sleep a watch recorded: a Pebble `HealthActivity` Observation
  * valued `HealthActivitySleep` or `HealthActivityRestfulSleep`, with both ends
- * of its `effectivePeriod`, and not withdrawn.
+ * of its `effectivePeriod`, the end after the start, and not withdrawn.
  */
 const SleepSpanSchema: Schema.Schema<
   typeof SleepSpanObservationSchema.Type,
@@ -81,7 +84,7 @@ const SleepSpanSchema: Schema.Schema<
 
 type SleepSpan = typeof SleepSpanSchema.Type
 
-/** A stretch of time, its end at or after its start. */
+/** A stretch of time, its end after its start. */
 interface Interval {
   readonly start: DateTime.Utc
   readonly end: DateTime.Utc

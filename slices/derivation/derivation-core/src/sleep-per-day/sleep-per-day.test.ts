@@ -147,7 +147,22 @@ describe('SleepPerDay', () => {
     ]).toEqual([[], []])
   })
 
-  it('should state hours never below zero and a restful time never above its night', () => {
+  it('should make no nap of a span the watch has only begun, and leave it out saying why', () => {
+    const begun = span('sleeping', '2026-12-26T14:00:00-05:00', '2026-12-26T14:00:00-05:00')
+    const read = Derivation.decodeSources(SleepPerDay.derivation, [storedSpanOf(begun)])
+    expect({
+      statements: statementsOf([begun]),
+      leftOut: read.leftOut.map(({ reason }) => reason.includes('end after the start')),
+    }).toEqual({ statements: [], leftOut: [true] })
+  })
+
+  it('should state a night of three hours or more, naps of some time, and a restful time never above its night', () => {
+    const leastOf: Record<string, number> = {
+      'night-sleep': 3,
+      'night-restful-sleep': 0,
+      'daytime-sleep': 0.01,
+      naps: 1,
+    }
     fc.assert(
       fc.property(spanFieldsArb, (spans) => {
         const values = valuesOf(statementsOf(spans))
@@ -155,7 +170,7 @@ describe('SleepPerDay', () => {
           values.find(([valueDay, valueCode]) => valueDay === day && valueCode === code)?.[2] ??
           null
         for (const [day, code, value] of values) {
-          expect(value).toBeGreaterThanOrEqual(code === 'naps' ? 1 : 0)
+          expect(value).toBeGreaterThanOrEqual(leastOf[code] ?? Number.NaN)
           if (code === 'night-restful-sleep') {
             expect(value).toBeLessThanOrEqual(valueOf(day, 'night-sleep') ?? -1)
           }
