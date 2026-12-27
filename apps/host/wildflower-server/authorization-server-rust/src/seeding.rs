@@ -52,10 +52,11 @@ pub(crate) const FHIR_UI_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
 };
 
 /// A data app's client (Medications, Plots, Strength, Importer, Synthetic
-/// Data, the OHIF viewer, the Assistant, WatchLifts' settings page): a week unused, thirty days at most,
-/// outliving the browser session. Each dev twin gets its production client's
-/// policy, which migration `0050` seeds (`0051` the Assistant's, `0052`
-/// WatchLifts').
+/// Data, the OHIF viewer, the Assistant, WatchLifts' settings page,
+/// Derivation): a week unused, thirty days at most, outliving the browser
+/// session. Each dev twin gets its production client's policy, which migration
+/// `0050` seeds (`0051` the Assistant's, `0052` WatchLifts', `0054`
+/// Derivation's).
 #[cfg(debug_assertions)]
 pub(crate) const DATA_APP_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
     idle_ttl: Some(Duration::days(7)),
@@ -227,10 +228,9 @@ const DEV_APP_PORTS_JSON: &str = include_str!(concat!(
     "/../../../../dev-app-ports.json"
 ));
 
-/// The subset of [`DEV_APP_PORTS_JSON`] this seed needs — the eight first-party
-/// apps that register an OAuth client. The file also carries `server-docs-dev`
-/// and `watch-lifts-dev`, which are not SMART apps and so have no client
-/// here; serde ignores them.
+/// The subset of [`DEV_APP_PORTS_JSON`] this seed needs — the first-party apps
+/// that register an OAuth client. The file also carries dev servers with no
+/// client here, such as `server-docs-dev`; serde ignores them.
 #[cfg(debug_assertions)]
 #[derive(serde::Deserialize)]
 struct DevAppPorts {
@@ -270,6 +270,10 @@ struct DevAppPorts {
     /// its dev client's loopback redirect names.
     #[serde(rename = "watch-lifts-dev")]
     watch_lifts_dev: u16,
+    /// The port the Derivation vite dev server listens on, and its dev
+    /// client's loopback redirect names.
+    #[serde(rename = "derivation-dev")]
+    derivation_dev: u16,
 }
 
 /// The Medications dev server's client.
@@ -308,6 +312,9 @@ pub(crate) const FHIR_SYNC_PEBBLE_DEV_CLIENT_ID: &str = "61e195d6b08bab6bf2cedb1
 /// page is standalone-only.
 #[cfg(debug_assertions)]
 pub(crate) const WATCH_LIFTS_DEV_CLIENT_ID: &str = "36d72f27a60c98d9fbda9f8f7f1476dc";
+/// The Derivation dev server's client.
+#[cfg(debug_assertions)]
+pub(crate) const DERIVATION_DEV_CLIENT_ID: &str = "c6b6223e362a805ae64852c76db544b9";
 
 /// The Plots dev client's scopes: exactly the scope string in
 /// `apps/plots/plots-web/src/config.ts`, which requests the same set for an EHR
@@ -412,6 +419,27 @@ const WATCH_LIFTS_DEV_SCOPES: &[&str] = &[
     "system/ServiceRequest.crus",
     "system/Procedure.crus",
     "system/Observation.crus",
+];
+
+/// The Derivation dev client's scopes: exactly `DERIVATION_SCOPE` in
+/// `apps/derivation/derivation-web/src/config.ts`, which requests the same set
+/// for an EHR launch and a standalone connect, and the same set the production
+/// Derivation client allows (the authorization server migration
+/// `0054_seed_derivation_client`). A test below reads that file and pins all
+/// three together. It reads the records its rules read, and writes what a rule
+/// makes: Observations, the Device that is the rule, and their Provenances.
+/// Writes are `.crus`, as Strength's: the app never deletes.
+#[cfg(debug_assertions)]
+const DERIVATION_DEV_SCOPES: &[&str] = &[
+    "launch",
+    "openid",
+    "fhirUser",
+    "system/Device.crus",
+    "system/MedicationAdministration.rs",
+    "system/MedicationRequest.rs",
+    "system/Observation.crus",
+    "system/Patient.rs",
+    "system/Provenance.crus",
 ];
 
 /// The loopback redirect route for a dev app served at its origin root — every
@@ -598,6 +626,16 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             // the `ConnectMenu`'s redirect.
             WATCH_LIFTS_DEV_SCOPES,
             ports.watch_lifts_dev,
+            DEV_ROOT_REDIRECT_PATH,
+            DATA_APP_REFRESH_POLICY,
+        ),
+        (
+            DERIVATION_DEV_CLIENT_ID,
+            "Wildflower Derivation (Dev)",
+            // `apps/derivation/derivation-web/src/config.ts`'s
+            // `DERIVATION_SCOPE` — see [`DERIVATION_DEV_SCOPES`].
+            DERIVATION_DEV_SCOPES,
+            ports.derivation_dev,
             DEV_ROOT_REDIRECT_PATH,
             DATA_APP_REFRESH_POLICY,
         ),
