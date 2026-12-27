@@ -2,13 +2,12 @@ import { Link } from '@tanstack/react-router'
 import { DerivationPlanReading, type DerivationRead } from '@wildflowerhealthio/derivation-react'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { LoadingLine } from '@wildflowerhealthio/smart-app-react'
-import { Option, String as Str } from 'effect'
+import { String as Str } from 'effect'
 import type { JSX } from 'react'
 
 import type { ShownRule } from '../../../rules.tsx'
 import { leftOutOfRecord } from './-left-out.ts'
-import { newMayBeSavedSentenceOf, unreadSavedInReadOf } from './-unread-saved.ts'
-import { StaleRegion } from './rules/$rule/-stale-region.tsx'
+import { StaleRegion } from './-stale-region.tsx'
 import styles from './-rule-summary.module.css'
 
 /** One count of {@link RuleCounts}: its label, and how many. */
@@ -59,9 +58,7 @@ const RuleCounts = ({
 )
 
 /**
- * The counts of the patient's reading of `rule`, once it is read, and, when
- * saved entries could not be read, that some new values may already be
- * saved: dimmed
+ * The counts of the patient's reading of `rule`, once it is read: dimmed
  * while Generate saves or the record is read again, which the notice below
  * says, or a line above them when it does not.
  */
@@ -78,15 +75,9 @@ const RuleCountsOfReading = ({
     return <LoadingLine subject={rule.derivation.title} />
   }
   if (DerivationPlanReading.$is('Unreadable')(reading)) return null
-  const unreadSaved = unreadSavedInReadOf(reading, patientId, rule.derivation, Option.none())
   return (
     <StaleRegion read={reading} besideNotice>
       <RuleCounts title={rule.derivation.title} counts={countsOf(reading, patientId, rule)} />
-      {unreadSaved > 0 && reading.plan.new.length > 0 && (
-        <p className={cn('text-body-3', styles['rule-summary__doubt'])}>
-          {newMayBeSavedSentenceOf(unreadSaved)}
-        </p>
-      )}
     </StaleRegion>
   )
 }

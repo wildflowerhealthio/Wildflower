@@ -2,19 +2,27 @@ import type { DerivedObservation } from '@wildflowerhealthio/derivation-core'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Option, pipe } from 'effect'
-import type { JSX } from 'react'
+import { type JSX, use } from 'react'
 
 import { notSavedSentenceOf } from '../../-unread-saved.ts'
 import type { RuleAbout } from '../../../../../rules.tsx'
 import { type DifferenceRow, differenceRowsOf } from './-difference-rows.ts'
-import { periodTextOf, statusTextOf, unitTextOf, valueTextOf } from './-value-text.ts'
+import {
+  periodTextOf,
+  periodWithYearTextOf,
+  statusTextOf,
+  unitTextOf,
+  valueTextOf,
+} from './-value-text.ts'
+import { YearsShown } from './-years-shown.ts'
 import styles from './-value-comparison.module.css'
 
 /** One field of a value, as the comparison says it. */
 interface ComparedField {
   /** The respect `DerivedObservation.differencesOf` names it by. */
   readonly respect: DerivedObservation.Difference
-  readonly textOf: (observation: DerivedObservation.Stored) => string
+  /** Its words, `withYears` where no heading on the page dates the value. */
+  readonly textOf: (observation: DerivedObservation.Stored, withYears: boolean) => string
   /** Whether the one-line form leaves it out: the value's own words already say it. */
   readonly saidByValue: (observation: DerivedObservation.Stored) => boolean
 }
@@ -30,7 +38,8 @@ const COMPARED_FIELDS: ReadonlyArray<ComparedField> = [
   { respect: 'status', textOf: statusTextOf, saidByValue: () => false },
   {
     respect: 'period',
-    textOf: ({ effectivePeriod }) => periodTextOf(effectivePeriod),
+    textOf: ({ effectivePeriod }, withYears) =>
+      (withYears ? periodWithYearTextOf : periodTextOf)(effectivePeriod),
     saidByValue: () => false,
   },
 ]
@@ -38,11 +47,12 @@ const COMPARED_FIELDS: ReadonlyArray<ComparedField> = [
 /** `observation` in one line: "7 h 12 min (7.2 h), final, Fri 25 Dec 23:10 to Sat 26 Dec 06:42". */
 const lineOf = (
   observation: DerivedObservation.Stored,
+  withYears: boolean,
   fields: ReadonlyArray<ComparedField> = COMPARED_FIELDS
 ): string =>
   fields
     .filter(({ saidByValue }) => !saidByValue(observation))
-    .map(({ textOf }) => textOf(observation))
+    .map(({ textOf }) => textOf(observation, withYears))
     .join(', ')
 
 /** One side of a compared row, a line each. */
@@ -105,7 +115,8 @@ const ComparedRows = ({
  * What is saved beside what the rule makes now: one line when they say the
  * same thing; a row for every respect they differ in, and the rest in a
  * line, when they do not; and what there is when only one side has a value.
- * A value made now with none saved is "Not saved" only while the saved
+ * Its times say their year where {@link YearsShown} says no heading dates
+ * them. A value made now with none saved is "Not saved" only while the saved
  * values were read whole (`unreadSavedCount` is zero).
  */
 const ValueComparison = ({
@@ -121,10 +132,11 @@ const ValueComparison = ({
   readonly valueName: string
   readonly sourceNoun: RuleAbout['sourceNoun']
   readonly fhirBaseUrl: FhirBaseUrl
-  /** Saved entries that could be this value and could not be read. */
+  /** Entries on the server that could not be read and could be this value. */
   readonly unreadSavedCount: number
-}): JSX.Element =>
-  pipe(
+}): JSX.Element => {
+  const withYears = use(YearsShown)
+  return pipe(
     Option.all({ saved: stored, madeNow: made }),
     Option.map(({ saved, madeNow }) => {
       const rows = differenceRowsOf({ saved, madeNow, fhirBaseUrl })
@@ -132,13 +144,13 @@ const ValueComparison = ({
       const alike = COMPARED_FIELDS.filter(({ respect }) => !differing.has(respect))
       return rows.length === 0 ? (
         <p key="alike" className="text-body-3">
-          {lineOf(saved)}
+          {lineOf(saved, withYears)}
         </p>
       ) : (
         <div key="differing" className={styles['value-comparison']}>
           <ComparedRows valueName={valueName} rows={rows} />
           {alike.length > 0 && (
-            <p className="text-body-3">Otherwise both: {lineOf(saved, alike)}.</p>
+            <p className="text-body-3">Otherwise both: {lineOf(saved, withYears, alike)}.</p>
           )}
         </div>
       )
@@ -146,19 +158,20 @@ const ValueComparison = ({
     Option.orElse(() =>
       Option.map(made, (madeNow) => (
         <p key="new" className="text-body-3">
-          {notSavedSentenceOf(unreadSavedCount)} Made now: {lineOf(madeNow)}.
+          {notSavedSentenceOf(unreadSavedCount)} Made now: {lineOf(madeNow, withYears)}.
         </p>
       ))
     ),
     Option.orElse(() =>
       Option.map(stored, (saved) => (
         <p key="withdrawn" className="text-body-3">
-          Saved: {lineOf(saved)}. The rule makes nothing here now: no {sourceNoun.singular} supports
-          this value.
+          Saved: {lineOf(saved, withYears)}. The rule makes nothing here now: no{' '}
+          {sourceNoun.singular} supports this value.
         </p>
       ))
     ),
     Option.getOrElse(() => <p className="text-body-3">No value.</p>)
   )
+}
 
 export { ValueComparison }

@@ -57,7 +57,12 @@ day's sleep quality would be rules of the same shape.
   reading of a reference: its type, id and version (`Device/x`,
   `Device/x/_history/1` and the absolute form under the base are the same
   Device), none for another server's URL or anything else. A page that
-  compares references reads them with it, as the package does. The app's
+  compares references reads them with it, as the package does.
+  `unreadStoredCountOf` counts the entries among the values on the server
+  that could not be read (undecoded, or the patient's own left out), on the
+  days asked, and `unreadEntriesOf` words them: the notice's count and words,
+  for a page to share. While it is above zero the notice says new values were
+  not found, not that they are not yet saved. The app's
   sign-in grants reading what the rule reads and `Provenance` and `Device`,
   and writing `Observation`, `Provenance` and `Device`.
 - Test helpers for an app's tests, kept out of the main entries: the core's

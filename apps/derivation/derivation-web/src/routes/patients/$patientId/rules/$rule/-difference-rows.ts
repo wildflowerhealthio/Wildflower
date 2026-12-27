@@ -1,12 +1,13 @@
-import { DerivedObservation } from '@wildflowerhealthio/derivation-core'
+import { Derivation, DerivedObservation } from '@wildflowerhealthio/derivation-core'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { formatCount } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr } from 'effect'
+import { Array as Arr, DateTime } from 'effect'
 
 import { namedSourceOf } from './-source-rows.ts'
 import {
   periodTextOf,
   periodToTheSecondTextOf,
+  periodWithYearTextOf,
   statusTextOf,
   unitTextOf,
   valueNameOf,
@@ -110,6 +111,23 @@ const sourcesSidesOf = ({ saved, madeNow, fhirBaseUrl }: ComparedPair): Sides =>
   }
 }
 
+/** The years a value's period touches, in the rule's zone. */
+const yearsOf = ({ effectivePeriod }: DerivedObservation.Stored): string =>
+  [effectivePeriod?.start, effectivePeriod?.end]
+    .map((instant) =>
+      instant === null || instant === undefined
+        ? ''
+        : String(DateTime.getPart(DateTime.setZone(instant, Derivation.ASSUMED_ZONE), 'year'))
+    )
+    .join('/')
+
+/** How the two periods are written: with their years when those differ, else as the page writes times. */
+const periodShownOf = (
+  saved: DerivedObservation.Stored,
+  madeNow: DerivedObservation.Stored
+): typeof periodTextOf =>
+  yearsOf(saved) === yearsOf(madeNow) ? periodTextOf : periodWithYearTextOf
+
 /**
  * Each respect's label and its two sides in plain words. A value the rule
  * makes is always tagged as derived, so a tag that differs is one the saved
@@ -124,8 +142,8 @@ const SIDES_OF_RESPECT: Readonly<
   period: ({ saved, madeNow }) =>
     sidesOf(
       'Effective period',
-      periodTextOf(saved.effectivePeriod),
-      periodTextOf(madeNow.effectivePeriod)
+      periodShownOf(saved, madeNow)(saved.effectivePeriod),
+      periodShownOf(saved, madeNow)(madeNow.effectivePeriod)
     ),
   code: ({ saved, madeNow }) => sidesOf('What it is of', valueNameOf(saved), valueNameOf(madeNow)),
   device: deviceSidesOf,

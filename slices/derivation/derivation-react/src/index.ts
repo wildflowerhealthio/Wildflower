@@ -17,6 +17,9 @@
  *   and the plan in hand may be out of date, for a page to say them too;
  *   {@link noticeSaysStaleLine}, whether the notice is saying one of them,
  *   so a page beside it does not say it twice.
+ * - {@link unreadStoredCountOf} and {@link unreadEntriesOf} — how many
+ *   entries among the values on the server could not be read, and the words
+ *   for them: the one count and wording the notice and a page share.
  * - {@link relativeReferenceOf} — the one reading of a reference to a
  *   resource on the app's server: its type, id and version, relative or
  *   under the server's base, so a page compares references as this does.
@@ -39,6 +42,7 @@ export {
   GenerateProgress,
   useDerivationPlan,
 } from './use-derivation-plan.ts'
+export { unreadEntriesOf, unreadStoredCountOf } from './unread-stored.ts'
 export {
   SavedByReading,
   useSavedBy,

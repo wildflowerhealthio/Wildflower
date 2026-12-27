@@ -304,8 +304,8 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     await waitFor(() => {
       expect(cellsOf('Wed 9 Dec').slice(0, 2)).toEqual([
-        'new may already be saved',
-        'no saved value read → 8 h',
+        'new, may already be saved',
+        'may be saved → 8 h',
       ])
     })
   })
@@ -323,9 +323,37 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     expect(
       await screen.findByText(
-        'Nothing is worked out for any day, and no saved value could be read: 1 saved entry could not be read.'
+        'Nothing is worked out for any day, and nothing this rule saved was found on the server; 1 entry there could not be read.'
       )
     ).toBeDefined()
+  })
+
+  it('should write the year of every time a value on no day shows, since no heading dates it', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-11-20')
+    for (const span of night) server.seed(span)
+    const [, undated] = madeOf(night)
+    if (undated === undefined) throw new Error('a night makes values')
+    seedSaved(server, [undated], (observation) => ({
+      ...observation,
+      id: 'on-no-day',
+      effectivePeriod: null,
+    }))
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    const onNoDay = await screen.findByRole('region', { name: 'Values on no day' })
+    await waitFor(() => {
+      expect(within(onNoDay).getAllByRole('cell').length).toBeGreaterThan(0)
+    })
+    const times = within(onNoDay)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent ?? '')
+      .filter((text) => /\d\d:\d\d/u.test(text))
+    expect({
+      someTimes: times.length > 0,
+      eachWithItsYear: times.every((text) => /\d{4} \d\d:\d\d/u.test(text)),
+    }).toEqual({ someTimes: true, eachWithItsYear: true })
   })
 
   it('should show every value under one code on one day, and the values on no day in full', async () => {
@@ -403,7 +431,7 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const [unendedReference = ''] = storedSpansOf([unended]).map(literalReferenceOf)
     expect(within(leftOut).getByText(unendedReference)).toBeDefined()
     expect(
-      within(leftOut).getByText('Sleeping, starting Wed 2 Dec 22:00: it has no end time yet.')
+      within(leftOut).getByText('Sleeping, starting Wed 2 Dec 2026 22:00: it has no end time yet.')
     ).toBeDefined()
     expect(
       within(leftOut).getByText(

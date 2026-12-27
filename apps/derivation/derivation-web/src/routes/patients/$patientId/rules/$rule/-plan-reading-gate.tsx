@@ -3,8 +3,8 @@ import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine } from '@wildflowerhealthio/smart-app-react'
 import type { JSX, ReactNode } from 'react'
 
+import type { ReadPlanReading } from '../../-stale-region.tsx'
 import type { ShownRule } from '../../../../../rules.tsx'
-import type { ReadPlanReading } from './-stale-region.tsx'
 
 /**
  * `reading` once read, as `children` render it; a loading line before; when

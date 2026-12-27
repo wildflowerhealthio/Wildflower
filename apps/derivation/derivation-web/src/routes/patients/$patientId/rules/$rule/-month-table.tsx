@@ -21,8 +21,8 @@ import styles from './-month-table.module.css'
  * it differs: "6 h 15 min → 8 h 8 min", "not saved → 7 h 2 min",
  * "7 h 15 min → withdrawn". An updated value that reads the same in a few
  * characters, its difference in another respect or past the minute, is
- * written once: "7 h 15 min, saved differently". A new value on a day a
- * saved entry that could not be read may be of says "no saved value read
+ * written once: "7 h 15 min, saved differently". A new value on a day an
+ * entry on the server that could not be read may be of says "may be saved
  * → 7 h 2 min" (`unreadSavedCount` above zero).
  */
 const cellTextOf = (unreadSavedCount: number): ((value: PlanValue) => string) =>
@@ -53,7 +53,7 @@ const DayRow = ({
   readonly rule: ShownRule
   readonly patientId: string
   readonly planDay: PlanDay
-  /** Saved entries that could be of this day and could not be read. */
+  /** Entries on the server that could not be read and could be of this day. */
   readonly unreadSavedCount: number
 }): JSX.Element => {
   const { derivation } = rule
@@ -110,7 +110,7 @@ const MonthTable = ({
   readonly shownMonth: PlanMonth
   readonly later: Option.Option<PlanMonth>
   readonly earlier: Option.Option<PlanMonth>
-  /** How many saved entries that could not be read could be of a day. */
+  /** How many entries on the server that could not be read could be of a day. */
   readonly unreadSavedOn: (day: string) => number
 }): JSX.Element => (
   <div className={styles['month-table']}>

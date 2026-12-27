@@ -2,7 +2,7 @@ import type { Derivation } from '@wildflowerhealthio/derivation-core'
 import { Option, pipe, String as Str } from 'effect'
 
 import { kindOf, periodOf } from './-source-words.ts'
-import { timeTextOf } from './-value-text.ts'
+import { timeWithYearTextOf } from './-value-text.ts'
 
 /** Decode summaries whose cause is known, by the field they fail at, in plain words. */
 const PLAIN_REASONS: ReadonlyMap<string, string> = new Map([
@@ -19,14 +19,14 @@ const plainReasonOf = (summary: string): string =>
 /**
  * Which span a left-out resource is and why it was left out, in a line: its
  * kind and start, where it says them, then the reason in plain words:
- * "Sleeping, starting Mon 21 Dec 22:15: it has no end time yet."
+ * "Sleeping, starting Mon 21 Dec 2026 22:15: it has no end time yet."
  */
 const leftOutLineOf = ({ resource, summary }: Derivation.LeftOut): string => {
   const which = [
     Option.getOrNull(kindOf(resource)),
     pipe(
       periodOf(resource).start,
-      Option.map((start) => `starting ${timeTextOf(start)}`),
+      Option.map((start) => `starting ${timeWithYearTextOf(start)}`),
       Option.getOrNull
     ),
   ].filter((part) => part !== null)

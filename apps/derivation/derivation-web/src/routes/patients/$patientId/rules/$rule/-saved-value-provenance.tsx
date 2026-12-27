@@ -7,18 +7,18 @@ import {
   ValueProvenanceReading,
 } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine } from '@wildflowerhealthio/smart-app-react'
 import { Array as Arr, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
+import type { SourcesFound } from '../../-left-out.ts'
+import { type ReadPlanReading, StaleBlock, staleLineOf } from '../../-stale-region.tsx'
 import type { ShownRule } from '../../../../../rules.tsx'
-import { type SourcesFound, sourceRowsOf } from './-source-rows.ts'
+import { sourceRowsOf } from './-source-rows.ts'
 import { SourcesTable } from './-sources-table.tsx'
-import { type ReadPlanReading, StaleBlock, staleLineOf } from './-stale-region.tsx'
 import type { ValueState } from './-value-state.ts'
-import { timeTextOf } from './-value-text.ts'
+import { timeWithYearTextOf } from './-value-text.ts'
 import styles from './-saved-value-provenance.module.css'
 
 /** What a Provenance's activity code did to its value, in result words. */
@@ -42,6 +42,16 @@ const savedByTextOf: (savedBy: SavedBy) => string = SavedBy.$match({
     }, which names no Device on this server`,
   Unnamed: () => 'something the value does not name',
 })
+
+/**
+ * What the value itself names as what worked it out, beside a Provenance that
+ * names something else: "The value itself names Sleep each day, version 1 as
+ * what worked it out.", or, when it names nothing, that it names nothing.
+ */
+const valueNamesSentenceOf = (savedBy: SavedBy): string =>
+  SavedBy.$is('Unnamed')(savedBy)
+    ? 'The value itself names nothing that worked it out.'
+    : `The value itself names ${savedByTextOf(savedBy)} as what worked it out.`
 
 /** A Provenance agent, as far as telling its part goes. */
 interface Agent {
@@ -118,7 +128,7 @@ interface SourcesNow {
   /** The value they are sources of, as its block names it. */
   readonly valueName: string
   /** The sources of the value the rule makes now; none when it makes none. */
-  readonly sources: ReadonlyArray<FhirResourceWithId>
+  readonly sources: SourcesFound['read']
   /** What the rule's searches found, so a source that counts no longer is described, and why. */
   readonly sourcesFound: SourcesFound
   /** The sources the saved value itself names (`derivedFrom`); none when nothing is saved. */
@@ -156,21 +166,21 @@ const ProvenanceDetails = ({
       <p className="text-body-3">
         Saved as{' '}
         {activityCode === null ? 'a value' : (ACTIVITY_RESULTS.get(activityCode) ?? activityCode)}{' '}
-        on {timeTextOf(saved.recorded)}, worked out by{' '}
+        on {timeWithYearTextOf(saved.recorded)}, worked out by{' '}
         {pipe(
           assembler,
           Option.map(({ text }) => text),
           Option.getOrElse(() => 'nothing it names')
         )}
         .{' '}
-        {Option.exists(assembler, ({ isWhatTheValueNames }) => isWhatTheValueNames) ||
-        Option.isNone(savedBy)
-          ? ''
-          : `The value itself names ${pipe(
-              savedBy,
-              Option.map(savedByTextOf),
-              Option.getOrElse(() => '')
-            )} as what worked it out. `}
+        {pipe(
+          savedBy,
+          Option.filter(
+            () => !Option.exists(assembler, ({ isWhatTheValueNames }) => isWhatTheValueNames)
+          ),
+          Option.map((named) => `${valueNamesSentenceOf(named)} `),
+          Option.getOrElse(() => '')
+        )}
         {askedBy.length === 0
           ? 'No person is named as asking for it.'
           : `Asked for by ${askedBy.join(', ')}.`}
@@ -178,7 +188,9 @@ const ProvenanceDetails = ({
       <p className="text-body-3">
         {pipe(
           Option.fromNullable(stored.meta?.lastUpdated),
-          Option.map((lastUpdated) => `The server last updated it ${timeTextOf(lastUpdated)}.`),
+          Option.map(
+            (lastUpdated) => `The server last updated it ${timeWithYearTextOf(lastUpdated)}.`
+          ),
           Option.getOrElse(() => 'The server gives no time it last updated it.')
         )}
       </p>
@@ -371,5 +383,5 @@ function SavedValueProvenance({
   )
 }
 
-export { SavedValueProvenance }
+export { SavedValueProvenance, SourcesNowTable }
 export type { SourcesNow }

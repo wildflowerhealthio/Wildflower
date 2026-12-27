@@ -1,8 +1,7 @@
 import { Derivation } from '@wildflowerhealthio/derivation-core'
 import type { DerivationRead } from '@wildflowerhealthio/derivation-react'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr } from 'effect'
-
-import type { SourcesFound } from './rules/$rule/-source-rows.ts'
 
 /**
  * What a reading of one patient's record left out, split by whose it is: the
@@ -20,6 +19,19 @@ interface LeftOutOfRecord {
   readonly undecodedStoredCount: number
   /** Resources the server answered with that are about another patient. */
   readonly otherPatientsCount: number
+}
+
+/**
+ * What the rule's searches found of the patient's own record, for telling
+ * where a source that counts no longer stands.
+ */
+interface SourcesFound {
+  /** What the rule read. */
+  readonly read: ReadonlyArray<FhirResourceWithId>
+  /** What the rule would read and could not decode. */
+  readonly unreadable: ReadonlyArray<FhirResourceWithId>
+  /** Everything the searches found, the rule's or not. */
+  readonly found: ReadonlyArray<FhirResourceWithId>
 }
 
 /** What `read`, a reading of `patientId`'s record, left out. */
@@ -55,4 +67,4 @@ const sourcesFoundOf = (
 })
 
 export { leftOutOfRecord, sourcesFoundOf }
-export type { LeftOutOfRecord }
+export type { LeftOutOfRecord, SourcesFound }

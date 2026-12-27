@@ -56,8 +56,8 @@ function LeftOutSection({
       )}
       {leftOut.undecodedStoredCount > 0 && (
         <p className="text-body-3">
-          {formatCount(leftOut.undecodedStoredCount, 'entry', 'entries')} found among the saved
-          values could not be read at all, so nothing of{' '}
+          {formatCount(leftOut.undecodedStoredCount, 'entry', 'entries')} among the values on the
+          server could not be read at all, so nothing of{' '}
           {leftOut.undecodedStoredCount === 1 ? 'it' : 'them'} can be shown.
         </p>
       )}

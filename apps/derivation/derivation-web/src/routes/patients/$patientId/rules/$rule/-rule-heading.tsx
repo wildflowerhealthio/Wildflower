@@ -1,6 +1,6 @@
 import { Derivation } from '@wildflowerhealthio/derivation-core'
 import { DateTime } from 'effect'
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 
 import type { ShownRule } from '../../../../../rules.tsx'
 import styles from './-rule-heading.module.css'
@@ -13,16 +13,13 @@ import styles from './-rule-heading.module.css'
 const RuleHeading = ({
   rule,
   title,
-  children,
 }: {
   readonly rule: ShownRule
   /** What the page is of, when it is not the rule itself: a day. */
   readonly title?: string
-  readonly children?: ReactNode
 }): JSX.Element => (
   <header className={styles['rule-heading']}>
     <h2 className="text-heading-2">{title ?? rule.derivation.title}</h2>
-    {children}
     <p className="text-body-3">
       {title === undefined
         ? `Version ${rule.derivation.version}.`
