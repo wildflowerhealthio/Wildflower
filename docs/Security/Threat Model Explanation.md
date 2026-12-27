@@ -148,6 +148,7 @@ discover it:
 
 ## See also
 
+- [SECURITY.md](../../SECURITY.md): how to report a vulnerability privately.
 - [Relay Explanation](../Relay/Explanation.md) and
   [Origins Explanation](../Origins/Explanation.md), the two docs most of the
   above rests on.
