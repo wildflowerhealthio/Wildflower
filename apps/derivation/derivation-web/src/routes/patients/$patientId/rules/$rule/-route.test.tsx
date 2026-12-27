@@ -392,7 +392,7 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     expect(
       await screen.findByText(
-        'Nothing is worked out for any day, and nothing is saved for any day.'
+        'Nothing is worked out for any day, and nothing this rule saved is on any day.'
       )
     ).toBeDefined()
     expect(screen.getByText('No sleep spans from the watch were left out.')).toBeDefined()
@@ -407,7 +407,9 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     const leftOut = await screen.findByRole('region', { name: 'Left out' })
     expect(
-      screen.getByText('Nothing is worked out for any day, and nothing is saved for any day.')
+      screen.getByText(
+        'Nothing is worked out for any day, and nothing this rule saved is on any day.'
+      )
     ).toBeDefined()
     expect(within(leftOut).queryByText('No sleep spans from the watch were left out.')).toBeNull()
     expect(

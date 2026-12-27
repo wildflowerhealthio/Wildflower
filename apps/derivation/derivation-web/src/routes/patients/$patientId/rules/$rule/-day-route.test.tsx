@@ -16,6 +16,7 @@ import {
   serverWithPatients,
   spansOfDay,
   storedSpansOf,
+  undecodableSpanEntry,
   unendedSpanOn,
   wireSpanAt,
 } from '../../../../../derivation-app.test-helpers.ts'
@@ -147,9 +148,56 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     ).toBeDefined()
     await waitFor(() => {
       expect(sourceRowsShownFor("Night's sleep")).toEqual([
-        [referenceOf(goneNight, 0), 'counted when saved, gone now', '1'],
+        [referenceOf(goneNight, 0), "not among what the rule's searches found", '1'],
       ])
     })
+    expect(
+      within(nightsSleep).getByText(
+        "The version when saved is the one the value's Provenance names."
+      )
+    ).toBeDefined()
+  })
+
+  it('should say a saved source still on the server but retracted is retracted, not gone', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-11-30')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night))
+    const [retracted] = night
+    if (typeof retracted !== 'object' || retracted === null) throw new Error('a night has spans')
+    server.seed({ ...retracted, status: 'entered-in-error' })
+
+    mountDerivationApp(server, dayRoute('2026-11-30'))
+
+    await screen.findByRole('region', { name: "Night's sleep" })
+    await waitFor(() => {
+      expect(sourceRowsShownFor("Night's sleep")).toEqual([
+        [referenceOf(night, 0), '2, retracted (entered in error)', '1'],
+      ])
+    })
+  })
+
+  it('should not say nothing was left out or saved on a day while entries could not be read at all', async () => {
+    const server = serverWithPatients()
+    server.seed(undecodableSpanEntry)
+    const [saved] = madeOf(spansOfDay('2026-12-09'))
+    if (saved === undefined) throw new Error('a night makes values')
+    server.seed({
+      ...Schema.encodeSync(Observation.Schema)(saved.observation),
+      status: 'half-saved',
+    })
+
+    mountDerivationApp(server, dayRoute('2026-12-09'))
+
+    const leftOut = await screen.findByRole('region', { name: 'Left out on this day' })
+    expect(
+      screen.getByText('Nothing is worked out for this day, and nothing this rule saved is on it.')
+    ).toBeDefined()
+    expect(Array.from(leftOut.querySelectorAll('p'), (line) => line.textContent)).toEqual([
+      'Of what could be read, nothing on this day was left out.',
+      '1 entry found with the sleep spans from the watch could not be read at all; it could be of any day, this one too.',
+      '1 entry found among the saved values could not be read at all; it could be of any day, this one too.',
+    ])
   })
 
   it('should set side by side every respect an updated value differs in, never in one line', async () => {
@@ -291,8 +339,8 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     await screen.findByRole('region', { name: "Night's sleep" })
     expect(comparedRow("Night's sleep", 'Unit')).toEqual([
-      'unit hours, code h, system http://unitsofmeasure.org',
-      'unit h, code h, system http://unitsofmeasure.org',
+      'unit hours, code h, system http://unitsofmeasure.org, comparator none',
+      'unit h, code h, system http://unitsofmeasure.org, comparator none',
     ])
   })
 
@@ -351,9 +399,18 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       expect(sourceRowsShownFor("Night's sleep")).toEqual([
         [first, '1', '1'],
         [second, '1', 'counts now, not when saved'],
-        ['Observation/named-by-hand', 'not found', 'named by the saved value only'],
+        [
+          'Observation/named-by-hand',
+          "not among what the rule's searches found",
+          'named by the saved value only',
+        ],
       ])
     })
+    expect(
+      within(screen.getByRole('region', { name: "Night's sleep" })).getByText(
+        "The version when saved is the one the value's Provenance names; a source only the saved value names has none."
+      )
+    ).toBeDefined()
     // Every source the compared row lists on one side only is a row of the
     // table, and the table says the same of it.
     const tableSays = new Map(
@@ -793,7 +850,9 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     mountDerivationApp(serverWithPatients(), dayRoute('2026-12-09'))
 
     expect(
-      await screen.findByText('Nothing is worked out for this day, and nothing is saved for it.')
+      await screen.findByText(
+        'Nothing is worked out for this day, and nothing this rule saved is on it.'
+      )
     ).toBeDefined()
     expect(
       screen.getByText('No sleep spans from the watch on this day were left out.')
