@@ -10,15 +10,16 @@ import {
   answerStatus,
   stubSmartRuntime,
 } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Observation, Provenance } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, Effect, Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type FakeFhirServer, fakeFhirServer } from './fake-fhir-server.test-helpers.ts'
 import {
+  readSavedBy,
   readValueProvenance,
   SavedBy,
-  type ValueProvenance,
   type ValueProvenanceReadFailure,
 } from './read-value-provenance.ts'
 
@@ -67,8 +68,11 @@ const readOf = async (
   server: FakeFhirServer,
   made: DerivedObservation.Made
 ): Promise<{ readonly hasProvenance: boolean; readonly savedBy: SavedBy }> => {
-  const { provenance, savedBy } = await server.runtime.runSmart(
-    readValueProvenance(SleepPerDay.derivation, made.observation)
+  const [provenance, savedBy] = await server.runtime.runSmart(
+    Effect.all([
+      readValueProvenance(SleepPerDay.derivation, made.observation),
+      readSavedBy(made.observation.device),
+    ])
   )
   return { hasProvenance: Option.isSome(provenance), savedBy }
 }
@@ -133,31 +137,79 @@ describe('readValueProvenance', () => {
       Schema.decodeUnknownSync(Observation.Schema)(withoutDevice)
     )
 
-    const { savedBy } = await server.runtime.runSmart(
-      readValueProvenance(SleepPerDay.derivation, stored)
-    )
+    const savedBy = await server.runtime.runSmart(readSavedBy(stored.device))
 
     expect(savedBy).toEqual(SavedBy.Unnamed())
   })
 
-  it('should take a 404 or a 410 as none there, and fail on any other error', async () => {
+  it('should take a 404 or a 410 as none there, and fail on any other error, the Provenance and the Device each', async () => {
     const [nightsSleep] = madeValues()
     if (nightsSleep === undefined) throw new Error('the night makes a value')
+    const reference = `Device/${RuleDevice.idOf(SleepPerDay.derivation)}`
     const readOver = (
-      provenanceStatus: number
-    ): Promise<Either.Either<ValueProvenance, ValueProvenanceReadFailure>> =>
-      stubSmartRuntime({
-        'Provenance/': answerStatus(provenanceStatus),
-        'Device/': answerStatus(404),
-      }).runtime.runSmart(
-        Effect.either(readValueProvenance(SleepPerDay.derivation, nightsSleep.observation))
+      status: number
+    ): Promise<{
+      readonly provenance: Either.Either<boolean, ValueProvenanceReadFailure>
+      readonly savedBy: Either.Either<SavedBy, unknown>
+    }> => {
+      const { runtime } = stubSmartRuntime({
+        'Provenance/': answerStatus(status),
+        'Device/': answerStatus(status),
+      })
+      return runtime.runSmart(
+        Effect.all({
+          provenance: Effect.either(
+            Effect.map(
+              readValueProvenance(SleepPerDay.derivation, nightsSleep.observation),
+              Option.isSome
+            )
+          ),
+          savedBy: Effect.either(readSavedBy(nightsSleep.observation.device)),
+        })
       )
+    }
 
-    const [gone, failed] = await Promise.all([readOver(410), readOver(500)])
+    const [notFound, gone, failed] = await Promise.all([
+      readOver(404),
+      readOver(410),
+      readOver(500),
+    ])
 
     expect({
-      gone: Either.map(gone, ({ provenance }) => Option.isSome(provenance)),
-      failed: Either.isLeft(failed),
-    }).toEqual({ gone: Either.right(false), failed: true })
+      notFound,
+      gone,
+      failed: {
+        provenance: Either.isLeft(failed.provenance),
+        savedBy: Either.isLeft(failed.savedBy),
+      },
+    }).toEqual({
+      notFound: {
+        provenance: Either.right(false),
+        savedBy: Either.right(SavedBy.NotOnServer({ reference })),
+      },
+      gone: {
+        provenance: Either.right(false),
+        savedBy: Either.right(SavedBy.NotOnServer({ reference })),
+      },
+      failed: { provenance: true, savedBy: true },
+    })
+  })
+
+  it('should read no Device for a device given only as an absolute URL, an identifier or a display, and say what it does say', async () => {
+    const server = fakeFhirServer()
+    const devices = [
+      {
+        reference: `https://elsewhere.example/fhir/Device/${RuleDevice.idOf(SleepPerDay.derivation)}`,
+      },
+      { identifier: { system: 'urn:ietf:rfc:3986', value: SleepPerDay.derivation.canonical.href } },
+      { display: 'Sleep each day 1' },
+    ].map((wire) => Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)(wire))
+
+    const savedBys = await server.runtime.runSmart(Effect.forEach(devices, readSavedBy))
+
+    expect({ savedBys, reads: server.reads }).toEqual({
+      savedBys: devices.map((device) => SavedBy.NoDeviceReference({ device })),
+      reads: [],
+    })
   })
 })

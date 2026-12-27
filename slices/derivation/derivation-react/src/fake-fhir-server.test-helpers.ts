@@ -71,8 +71,10 @@ interface FakeFhirServer {
   readonly seed: (wire: unknown) => void
   /** The stored resources of `resourceType`, as their wire JSON. */
   readonly storedOf: (resourceType: string) => ReadonlyArray<unknown>
-  /** Each search the server answered, its URL as sent, in order. */
+  /** Each search the server answered, its URL as sent, in order. Reads by id are not searches. */
   readonly searches: ReadonlyArray<string>
+  /** Each read by id (`Type/id`) the server answered, its URL as sent, in order. */
+  readonly reads: ReadonlyArray<string>
   /** Each transaction the server applied, its PUTs in order. */
   readonly transactions: ReadonlyArray<ReadonlyArray<Put>>
   /** Refuse the next transaction whole, after `applyingFirst` more are applied. */
@@ -83,12 +85,17 @@ interface FakeFhirServer {
   readonly answerEveryPageAgain: () => void
   /** Make every later transaction a defect in the client, not an answer from the server. */
   readonly crashTransactions: () => void
-  /** Fail every search, first pages included, once `appliedCount` transactions in all are applied. */
+  /**
+   * Fail every search, first pages included, once `appliedCount` transactions
+   * in all are applied. Reads by id are answered as before.
+   */
   readonly failSearchesOnceApplied: (appliedCount: number) => void
   /** Apply the next transaction, then answer it with an error: it landed, and the answer says not. */
   readonly loseNextTransactionAnswer: () => void
-  /** Hold every search's answer until the returned function is called. */
+  /** Hold every search's answer until the returned function is called. Reads by id are answered at once. */
   readonly holdSearches: () => () => void
+  /** Fail every read by id with a 500 until the returned function is called. Searches are answered as before. */
+  readonly failReads: () => () => void
 }
 
 /** The `system|code` tokens a resource's `code` carries. */
@@ -128,6 +135,10 @@ const answerOf = (
 
 const bodyTextOf = (request: HttpClientRequest.HttpClientRequest): string =>
   request.body._tag === 'Uint8Array' ? new TextDecoder().decode(request.body.body) : ''
+
+/** Whether a GET reads one resource by `Type/id`, rather than searching a type. */
+const isReadById = (request: HttpClientRequest.HttpClientRequest): boolean =>
+  new URL(request.url).pathname.split('/').filter((segment) => segment !== '').length > 1
 
 const fakeFhirServer = (
   searchBehaviour: SearchBehaviour = { honoursPatient: true }
@@ -215,12 +226,17 @@ const fakeFhirServer = (
 
   let searchesHeld: Promise<void> = Promise.resolve()
 
-  /** A read of one resource by `Type/id`: what the store holds there, or a 404. */
+  const reads: string[] = []
+  let readsFail = false
+
+  /** A read of one resource by `Type/id`: what the store holds there, or a 404; a 500 while reads fail. */
   const read = (
     request: HttpClientRequest.HttpClientRequest,
     url: string
-  ): HttpClientResponse.HttpClientResponse =>
-    Option.match(Option.fromNullable(store.get(url)), {
+  ): HttpClientResponse.HttpClientResponse => {
+    reads.push(request.url)
+    if (readsFail) return answerOf(request, { resourceType: 'OperationOutcome', issue: [] }, 500)
+    return Option.match(Option.fromNullable(store.get(url)), {
       onNone: () =>
         answerOf(
           request,
@@ -232,6 +248,7 @@ const fakeFhirServer = (
         ),
       onSome: ({ wire }) => answerOf(request, wire),
     })
+  }
 
   /** A GET's answer: a read when its path names a type and an id, a search otherwise. */
   const get = (
@@ -246,7 +263,7 @@ const fakeFhirServer = (
 
   const answer: StubAnswer = (request) => {
     if (request.method === 'GET') {
-      const held = searchesHeld
+      const held = isReadById(request) ? Promise.resolve() : searchesHeld
       return Effect.promise(() => held).pipe(Effect.map(() => get(request)))
     }
     return transactionsCrash
@@ -266,6 +283,7 @@ const fakeFhirServer = (
         .filter(([url]) => url.startsWith(`${resourceType}/`))
         .map(([, { wire }]) => wire),
     searches,
+    reads,
     transactions,
     refuseTransaction: (applyingFirst) => {
       transactionsBeforeRefusal = applyingFirst
@@ -284,6 +302,12 @@ const fakeFhirServer = (
     },
     loseNextTransactionAnswer: () => {
       nextTransactionAnswerLost = true
+    },
+    failReads: () => {
+      readsFail = true
+      return () => {
+        readsFail = false
+      }
     },
     holdSearches: () => {
       let release: (() => void) | undefined
