@@ -59,3 +59,9 @@
 # The Pebble packages both watchapps are built on.
 /global/pebble/**/src/
 /global/pebble/**/*.md
+
+# Derivation: the rules that work derived data out of a person's record (the
+# sleep of each day, from the watch's sleep spans), and the notice that offers
+# to generate it.
+/slices/derivation/**/src/
+/slices/derivation/**/*.md
