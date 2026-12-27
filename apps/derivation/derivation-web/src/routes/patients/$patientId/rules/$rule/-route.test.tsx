@@ -1,4 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import {
+  GENERATE_SAVING_LINE,
+  RECORD_READING_AGAIN_LINE,
+} from '@wildflowerhealthio/derivation-react'
 import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, DateTime } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -37,6 +41,20 @@ const cellsOf = (day: string): ReadonlyArray<string | null> =>
   within(within(monthTable()).getByRole('rowheader', { name: day }).closest('tr') ?? document.body)
     .getAllByRole('cell')
     .map((cell) => cell.textContent)
+
+/** The page's lines saying it may be out of date, and whether each is the notice's. */
+const staleLines = (inNotice: boolean): ReadonlyArray<string | null> =>
+  screen
+    .queryAllByRole('status')
+    .filter(
+      (line) =>
+        (line.closest('section[aria-label="Sleep each day"]') !== null) === inNotice &&
+        [RECORD_READING_AGAIN_LINE, GENERATE_SAVING_LINE].includes(line.textContent ?? '')
+    )
+    .map((line) => line.textContent)
+
+const staleLinesInNotice = (): ReadonlyArray<string | null> => staleLines(true)
+const staleLinesOutsideNotice = (): ReadonlyArray<string | null> => staleLines(false)
 
 /** Every day from `first` for `count` days, as `2026-12-26`. */
 const daysFrom = (first: string, count: number): ReadonlyArray<string> =>
@@ -155,7 +173,7 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findByRole('table', { name: 'November 2026' })).toBeDefined()
   })
 
-  it('should say the table may be out of date while Generate saves and the record is read again', async () => {
+  it('should dim the days, filter and left out together while Generate saves and the record is read again, said once by the notice', async () => {
     const server = serverWithPatients()
     for (const span of spansOfDay('2026-12-03')) server.seed(span)
     mountDerivationApp(server, RULE_ROUTE)
@@ -171,13 +189,15 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await waitFor(() => {
       expect(region()?.getAttribute('aria-busy')).toBe('true')
     })
+    expect(staleLinesOutsideNotice()).toEqual([])
+    expect(staleLinesInNotice().length).toBeGreaterThanOrEqual(1)
     expect(
-      screen
-        .getAllByRole('status')
-        .map((line) => line.textContent)
-        .filter((line) => line === 'Reading the record again…' || line === 'Saving to the server…')
-        .length
-    ).toBeGreaterThanOrEqual(2)
+      ['Days', 'Left out'].map(
+        (name) =>
+          screen.getByRole('region', { name }).closest('[aria-busy]')?.getAttribute('aria-busy') ??
+          null
+      )
+    ).toEqual(['true', 'true'])
     expect(daysShown()).toEqual([['Thu 3 Dec', 'new']])
 
     releaseSearches()
@@ -186,6 +206,63 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       expect(daysShown()).toEqual([['Thu 3 Dec', 'current']])
     })
     expect(region()?.getAttribute('aria-busy')).toBe('false')
+  })
+
+  it('should say the page may be out of date once, itself, while a current record is read again', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-03')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night))
+    mountDerivationApp(server, RULE_ROUTE)
+    await waitFor(() => {
+      expect(daysShown()).toEqual([['Thu 3 Dec', 'current']])
+    })
+    const releaseSearches = server.holdSearches()
+
+    // The page comes back into view: what it shows is read again.
+    window.dispatchEvent(new Event('visibilitychange'))
+
+    await waitFor(() => {
+      expect(staleLinesOutsideNotice()).toEqual([RECORD_READING_AGAIN_LINE])
+    })
+    expect(staleLinesInNotice()).toEqual([])
+    expect(monthTable().closest('[aria-busy]')?.getAttribute('aria-busy')).toBe('true')
+
+    releaseSearches()
+
+    await waitFor(() => {
+      expect(staleLinesOutsideNotice()).toEqual([])
+    })
+  })
+
+  it('should write an updated value once when it reads the same in a few characters', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-03')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night), (observation) => ({
+      ...observation,
+      device: observation.device === null ? null : { ...observation.device, display: 'By hand' },
+    }))
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    await waitFor(() => {
+      expect(cellsOf('Thu 3 Dec')[1]).toBe('8 h, saved differently')
+    })
+  })
+
+  it('should say the record could not be read, with Read again, once the notice says it', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-03')) server.seed(span)
+    server.failSearchesOnceApplied(0)
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    expect(
+      await screen.findByText('The record could not be read, so nothing is worked out from it.')
+    ).toBeDefined()
+    expect(screen.getAllByRole('button', { name: 'Read again' })).toHaveLength(1)
+    expect(screen.queryByRole('region', { name: 'Days' })).toBeNull()
   })
 
   it('should show every value under one code on one day, and the values on no day in full', async () => {

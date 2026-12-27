@@ -1,11 +1,17 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { DerivationPlan, type DerivedObservation } from '@wildflowerhealthio/derivation-core'
+import {
+  GENERATE_SAVING_LINE,
+  RECORD_READING_AGAIN_LINE,
+} from '@wildflowerhealthio/derivation-react'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  BASEPATH,
   END_TO_END_TIMEOUT_MILLIS,
   madeOf,
   mountDerivationApp,
+  OTHER_PATIENT_ID,
   PATIENT_ID,
   seedSaved,
   serverWithPatients,
@@ -67,7 +73,7 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
         'Updated values': String(plan.updated.length),
         'Withdrawn values': String(plan.orphaned.length),
         'Current values': String(plan.current.length),
-        'Sleep spans from the watch left out': '1',
+        'Sleep spans from the watch left out or unreadable': '1',
       })
     })
     expect(
@@ -98,7 +104,7 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       'Updated values': '0',
       'Withdrawn values': '0',
       'Current values': '0',
-      'Sleep spans from the watch left out': '1',
+      'Sleep spans from the watch left out or unreadable': '1',
     })
     expect(screen.queryByRole('button', { name: 'Generate' })).toBeNull()
   })
@@ -117,9 +123,71 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
         'Updated values': '0',
         'Withdrawn values': '0',
         'Current values': '4',
-        'Sleep spans from the watch left out': '0',
+        'Sleep spans from the watch left out or unreadable': '0',
       })
     })
+    expect(screen.queryByRole('button', { name: 'Generate' })).toBeNull()
+  })
+
+  it('should dim the counts while Generate saves, said by the notice alone', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-02')) server.seed(span)
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+    const counts = (): HTMLElement => screen.getByLabelText('Counts of Sleep each day')
+    await waitFor(() => {
+      expect(countsShown()['New values']).toBe('4')
+    })
+    const releaseSearches = server.holdSearches()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+
+    await waitFor(() => {
+      expect(counts().closest('[aria-busy]')?.getAttribute('aria-busy')).toBe('true')
+    })
+    expect(screen.getAllByText(GENERATE_SAVING_LINE)).toHaveLength(1)
+    expect(
+      screen
+        .queryAllByText(RECORD_READING_AGAIN_LINE)
+        .every((line) => line.closest('section[aria-label="Sleep each day"]') !== null)
+    ).toBe(true)
+
+    releaseSearches()
+
+    await waitFor(() => {
+      expect(counts().closest('[aria-busy]')?.getAttribute('aria-busy')).toBe('false')
+    })
+  })
+
+  it("should show nothing of the first patient's Generate on the next patient's page", async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-02')) server.seed(span)
+    mountDerivationApp(server, `patients/${PATIENT_ID}`)
+    await waitFor(() => {
+      expect(countsShown()['New values']).toBe('4')
+    })
+    const releaseSearches = server.holdSearches()
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    expect(await screen.findByText(GENERATE_SAVING_LINE)).toBeDefined()
+
+    window.history.pushState(null, '', `${BASEPATH}patients/${OTHER_PATIENT_ID}`)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+
+    expect(await screen.findByText(/Grace Hopper/u)).toBeDefined()
+    expect(screen.queryByText(GENERATE_SAVING_LINE)).toBeNull()
+    releaseSearches()
+    await waitFor(() => {
+      expect(countsShown()).toEqual({
+        'New values': '0',
+        'Updated values': '0',
+        'Withdrawn values': '0',
+        'Current values': '0',
+        'Sleep spans from the watch left out or unreadable': '0',
+      })
+    })
+    expect(server.transactions).toHaveLength(1)
+    expect(screen.queryByText(/Ada Lovelace/u)).toBeNull()
+    expect(screen.queryByText(GENERATE_SAVING_LINE)).toBeNull()
+    expect(screen.queryByText(/saved to the server/u)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Generate' })).toBeNull()
   })
 })

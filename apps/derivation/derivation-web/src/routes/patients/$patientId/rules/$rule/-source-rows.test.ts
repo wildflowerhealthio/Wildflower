@@ -3,11 +3,16 @@ import {
   secondsAt,
   type SpanFields,
 } from '@wildflowerhealthio/derivation-core/test-helpers'
+import { decodeFhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { sourceRowsOf } from './-source-rows.ts'
+import { sourceRowsOf as sourceRowsOnServerOf } from './-source-rows.ts'
+
+const FHIR_BASE_URL = decodeFhirBaseUrl('https://fhir.example/r4')
+
+const sourceRowsOf = sourceRowsOnServerOf(FHIR_BASE_URL)
 
 const spanAt = (start: string, end: string, versionId: string): SpanFields => ({
   activity: 'sleeping',
@@ -63,5 +68,25 @@ describe('sourceRowsOf', () => {
     expect(
       sourceRowsOf([span], Option.none(), [span]).map(({ countedWhenSaved }) => countedWhenSaved)
     ).toEqual([false])
+  })
+
+  it('should match a source the Provenance names by an absolute, versioned reference under the server once', () => {
+    const [span] = foundOf([spanAt('2026-12-25T23:00:00-05:00', '2026-12-26T07:00:00-05:00', '3')])
+    if (span === undefined) throw new Error('a span is found')
+
+    const rows = sourceRowsOf(
+      [span],
+      Option.some([`${FHIR_BASE_URL}/${literalReferenceOf(span)}/_history/2`]),
+      [span]
+    )
+
+    expect(
+      rows.map(({ reference, countsNow, versionWhenSaved, countedWhenSaved }) => [
+        reference,
+        countsNow,
+        Option.getOrNull(versionWhenSaved),
+        countedWhenSaved,
+      ])
+    ).toEqual([[literalReferenceOf(span), true, '2', true]])
   })
 })

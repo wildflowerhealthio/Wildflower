@@ -1,6 +1,7 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { DerivationProvenance, RuleDevice, SleepPerDay } from '@wildflowerhealthio/derivation-core'
 import { RECORD_READING_AGAIN_LINE } from '@wildflowerhealthio/derivation-react'
+import { STUB_FHIR_BASE } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { literalReferenceOf, Observation, Provenance } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, Option, Schema } from 'effect'
@@ -29,7 +30,7 @@ const sourceRowsShownFor = (name: string): ReadonlyArray<ReadonlyArray<string | 
     .map((row) =>
       within(row)
         .getAllByRole('cell')
-        .slice(3)
+        .slice(2)
         .map((cell) => cell.textContent)
     )
 
@@ -144,6 +145,88 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
         [referenceOf(goneNight, 0), 'counted when saved, gone now', '1'],
       ])
     })
+  })
+
+  it('should set side by side every respect an updated value differs in, never in one line', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night), (observation) => ({
+      ...observation,
+      meta: null,
+      device: {
+        ...IdentifierAndReference.emptyReference,
+        reference: 'Device/an-older-rule',
+        display: 'Sleep each day 0',
+      },
+      derivedFrom: [
+        ...observation.derivedFrom,
+        { ...IdentifierAndReference.emptyReference, reference: 'Observation/gone-since' },
+      ],
+    }))
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    const nightsSleep = await screen.findByRole('region', { name: "Night's sleep" })
+    expect(within(nightsSleep).getByText('updated')).toBeDefined()
+    expect(
+      ['Worked out by', 'Sources named', 'Derived tag'].map((label) =>
+        comparedRow("Night's sleep", label)
+      )
+    ).toEqual([
+      ['Sleep each day 0', 'Sleep each day 1'],
+      ['2 sleep spans from the watch, 1 not among those now', '1 sleep span from the watch'],
+      ['not tagged as derived', 'tagged as derived'],
+    ])
+    expect(
+      within(nightsSleep).getByText(
+        'Otherwise both: 8 h (8 h), final, Tue 1 Dec 23:00 to Wed 2 Dec 07:00.'
+      )
+    ).toBeDefined()
+    expect(
+      within(nightsSleep).queryByText('8 h (8 h), final, Tue 1 Dec 23:00 to Wed 2 Dec 07:00')
+    ).toBeNull()
+  })
+
+  it('should read the sources an updated value names as the same, however they are written', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night), (observation) => ({
+      ...observation,
+      derivedFrom: observation.derivedFrom.map((reference) => ({
+        ...reference,
+        reference: `${STUB_FHIR_BASE}/${reference.reference ?? ''}`,
+      })),
+    }))
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    await screen.findByRole('region', { name: "Night's sleep" })
+    expect(comparedRow("Night's sleep", 'Sources named')).toEqual([
+      'the same 1 sleep span from the watch, written differently',
+      '1 sleep span from the watch',
+    ])
+  })
+
+  it('should say once, saved differently, a respect whose two sides read the same', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night), (observation) => ({
+      ...observation,
+      device:
+        observation.device === null
+          ? null
+          : { ...observation.device, reference: 'Device/a-copy-of-the-rule' },
+    }))
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    await screen.findByRole('region', { name: "Night's sleep" })
+    expect(comparedRow("Night's sleep", 'Worked out by')).toEqual([
+      'Sleep each day 1, saved differently',
+    ])
   })
 
   it('should take a night woken for ninety minutes as one night, with no nap', async () => {
@@ -261,7 +344,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     expect(
       await within(await screen.findByRole('region', { name: "Night's sleep" })).findByText(
-        `The server holds no record of how this value was saved. It was worked out by a rule the server holds no record of (Device/${RuleDevice.idOf(SleepPerDay.derivation)}).`
+        `The server holds no record of how this value was saved. It was worked out by a Device the server holds no record of (Device/${RuleDevice.idOf(SleepPerDay.derivation)}).`
       )
     ).toBeDefined()
   })
@@ -340,6 +423,41 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.getByRole('table', { name: "Sources of Night's sleep" })).toBeDefined()
   })
 
+  it('should take an assembler named absolutely at a version as the Device the value names', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    const made = madeOf(night)
+    seedSaved(server, made)
+    const [nightsSleep] = made
+    if (nightsSleep === undefined) throw new Error('no night')
+    const saved = DerivationProvenance.make(
+      SleepPerDay.derivation,
+      { askedBy: Option.none(), recorded: DateTime.unsafeMake('2026-12-20T08:02:00Z') },
+      DerivationProvenance.Write.Created({ made: nightsSleep })
+    )
+    server.seed(
+      Schema.encodeSync(Provenance.Schema)({
+        ...saved,
+        agent: saved.agent.map((agent) => ({
+          ...agent,
+          who: {
+            ...agent.who,
+            reference: `${STUB_FHIR_BASE}/Device/${RuleDevice.idOf(SleepPerDay.derivation)}/_history/1`,
+          },
+        })),
+      })
+    )
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    expect(
+      await within(await screen.findByRole('region', { name: "Night's sleep" })).findByText(
+        'Saved as new on Sun 20 Dec 03:02, worked out by Sleep each day, version 1. No person is named as asking for it.'
+      )
+    ).toBeDefined()
+  })
+
   it('should say what a device that names no Device on this server does say', async () => {
     const server = serverWithPatients()
     const night = spansOfDay('2026-12-02')
@@ -363,12 +481,12 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(server.reads.some((url) => url.includes('/Device/'))).toBe(false)
   })
 
-  it('should say apart that the Provenance and the Device could not be read', async () => {
+  it('should say apart that the Provenance and the Device could not be read, then Read again', async () => {
     const server = serverWithPatients()
     const night = spansOfDay('2026-12-02')
     for (const span of night) server.seed(span)
     seedSaved(server, madeOf(night))
-    server.failReads()
+    const answerReads = server.failReads()
 
     mountDerivationApp(server, dayRoute('2026-12-02'))
 
@@ -381,6 +499,18 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
         'What the value names as what worked it out could not be read.'
       )
     ).toBeDefined()
+    const readAgain = within(nightsSleep).getByRole('button', { name: 'Read again' })
+    expect(
+      within(nightsSleep)
+        .getByText('What the value names as what worked it out could not be read.')
+        .compareDocumentPosition(readAgain) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    answerReads()
+
+    fireEvent.click(readAgain)
+
+    expect(await within(nightsSleep).findByText(/^Saved as new on/u)).toBeDefined()
+    expect(within(nightsSleep).queryByRole('button', { name: 'Read again' })).toBeNull()
   })
 
   it('should say how a value was saved is being read again, and dim it, while it is', async () => {
@@ -416,6 +546,54 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
           ?.getAttribute('aria-busy')
       ).toBe('false')
     })
+  })
+
+  it('should dim the state, the values and the left out together while the record is read again, and say so once', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night))
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+    const nightsSleep = await screen.findByRole('region', { name: "Night's sleep" })
+    await within(nightsSleep).findByText(/^Saved as new on/u)
+    const releaseSearches = server.holdSearches()
+    const releaseReads = server.holdReads()
+
+    window.dispatchEvent(new Event('visibilitychange'))
+
+    await waitFor(() => {
+      expect(screen.getAllByText(RECORD_READING_AGAIN_LINE)).toHaveLength(1)
+    })
+    const busyOf = (element: HTMLElement): string | null =>
+      element.closest('[aria-busy="true"]') === null ? 'false' : 'true'
+    expect(
+      [
+        screen.getByText('This day:'),
+        nightsSleep,
+        screen.getByRole('region', { name: 'Left out on this day' }),
+      ].map(busyOf)
+    ).toEqual(['true', 'true', 'true'])
+
+    releaseSearches()
+    releaseReads()
+
+    await waitFor(() => {
+      expect(screen.queryAllByText(RECORD_READING_AGAIN_LINE)).toHaveLength(0)
+    })
+  })
+
+  it('should say the record could not be read, with Read again', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-02')) server.seed(span)
+    server.failSearchesOnceApplied(0)
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    expect(
+      await screen.findByText('The record could not be read, so nothing is worked out from it.')
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Read again' })).toBeDefined()
+    expect(screen.queryByRole('region', { name: "Night's sleep" })).toBeNull()
   })
 
   it("should not show a Provenance at the value's Provenance id whose target is another value", async () => {
