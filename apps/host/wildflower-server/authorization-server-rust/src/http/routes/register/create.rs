@@ -30,8 +30,8 @@ pub(crate) struct ClientMetadata {
     /// The id to register the client under, at most 255 characters with no
     /// control characters; the server mints one when it is absent.
     client_id: Option<String>,
-    /// Where the client may send a browser back to: at least one absolute
-    /// http or https URL without a fragment, matched exactly at
+    /// Where the client may send a browser back to: 1 to 20 absolute http or
+    /// https URLs without a fragment, matched exactly at
     /// `/oauth/authorize`. Required even of a client that only uses the
     /// device flow.
     #[serde(default)]
@@ -43,13 +43,14 @@ pub(crate) struct ClientMetadata {
     /// method registered here. Absent is `client_secret_basic` (§2), and is
     /// refused like it.
     token_endpoint_auth_method: Option<String>,
-    /// The name the consent card shows, at most 100 characters with no
-    /// control characters; the `client_id` when absent.
+    /// The name the consent card shows, at most 100 characters with no control
+    /// or bidirectional formatting characters; the `client_id` when absent.
     client_name: Option<String>,
     /// The scopes the client may ask for without the Owner being warned,
-    /// space-separated; none when absent.
+    /// space-separated, at most 4096 characters; none when absent.
     scope: Option<String>,
-    /// The HALO catalog entry the client is registered for.
+    /// The HALO catalog entry the client is registered for, at most 255
+    /// characters with no control characters.
     software_id: Option<String>,
 }
 
@@ -62,11 +63,12 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
     /// # Errors
     ///
     /// [`AuthorizationServerError::InvalidRedirectUri`] for no redirect URI,
-    /// or one that isn't an absolute http or https URL without a fragment;
+    /// more than 20, or one that isn't an absolute http or https URL without a fragment;
     /// [`AuthorizationServerError::InvalidClientMetadata`] for an auth method
-    /// other than `none`, a `client_id` or `client_name` that is blank, too
-    /// long or holds a control character, or a grant type `/oauth/token`
-    /// doesn't take.
+    /// other than `none`, a `client_id`, `software_id` or `client_name` that
+    /// is blank, too long or holds a control character, a `client_name` with
+    /// a bidirectional formatting character, a `scope` too long, or a grant
+    /// type `/oauth/token` doesn't take.
     fn try_from(metadata: ClientMetadata) -> Result<Self, Self::Error> {
         let ClientMetadata {
             client_id,
@@ -95,11 +97,28 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
         };
         if client_name
             .as_deref()
-            .is_some_and(|name| !is_presentable_text(name, MAX_CLIENT_NAME_CHARS))
+            .is_some_and(|name| !is_displayable_name(name))
         {
             return Err(AuthorizationServerError::InvalidClientMetadata {
-                description: "client_name must be 1 to 100 characters with no control \
+                description: "client_name must be 1 to 100 characters with no control or \
+                              bidirectional formatting characters, and not blank",
+            });
+        }
+        if software_id
+            .as_deref()
+            .is_some_and(|software_id| !is_presentable_text(software_id, MAX_SOFTWARE_ID_CHARS))
+        {
+            return Err(AuthorizationServerError::InvalidClientMetadata {
+                description: "software_id must be 1 to 255 characters with no control \
                               characters, and not blank",
+            });
+        }
+        if scope
+            .as_deref()
+            .is_some_and(|scope| scope.chars().count() > MAX_SCOPE_CHARS)
+        {
+            return Err(AuthorizationServerError::InvalidClientMetadata {
+                description: "scope must be at most 4096 characters",
             });
         }
         Ok(ClientRegistration {
@@ -123,6 +142,23 @@ const MAX_CLIENT_ID_CHARS: usize = 255;
 /// The most characters a presented `client_name` may hold.
 const MAX_CLIENT_NAME_CHARS: usize = 100;
 
+/// The most characters a presented `software_id` may hold, as a `client_id`.
+const MAX_SOFTWARE_ID_CHARS: usize = MAX_CLIENT_ID_CHARS;
+
+/// The most characters a presented `scope` string may hold.
+const MAX_SCOPE_CHARS: usize = 4096;
+
+/// The most `redirect_uris` a registration may list.
+const MAX_REDIRECT_URIS: usize = 20;
+
+/// The Unicode bidirectional formatting characters: marks, embeddings,
+/// overrides and isolates (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069,
+/// U+061C). In a name they can make it render as another.
+const BIDIRECTIONAL_FORMATTING: [char; 12] = [
+    '\u{061C}', '\u{200E}', '\u{200F}', '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}', '\u{202E}',
+    '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}',
+];
+
 /// Whether `text` is fit to store and show: not blank, at most `max_chars`
 /// characters, and no control characters.
 fn is_presentable_text(text: &str, max_chars: usize) -> bool {
@@ -131,13 +167,21 @@ fn is_presentable_text(text: &str, max_chars: usize) -> bool {
         && !text.chars().any(char::is_control)
 }
 
+/// Whether `name` is fit to show the Owner as an app's name: presentable
+/// text of at most [`MAX_CLIENT_NAME_CHARS`] characters, with no
+/// bidirectional formatting character to make it render as another.
+fn is_displayable_name(name: &str) -> bool {
+    is_presentable_text(name, MAX_CLIENT_NAME_CHARS)
+        && !name.chars().any(|c| BIDIRECTIONAL_FORMATTING.contains(&c))
+}
+
 /// The sent `redirect_uris`, each parsed by the rule `/oauth/authorize` holds a
 /// presented one to ([`parse_redirect_uri`]), and without a fragment (RFC
 /// 6749 §3.1.2).
 fn redirect_uris_of(sent: &[String]) -> Result<Vec<Url>, AuthorizationServerError> {
-    if sent.is_empty() {
+    if sent.is_empty() || sent.len() > MAX_REDIRECT_URIS {
         return Err(AuthorizationServerError::InvalidRedirectUri {
-            description: "redirect_uris must list at least one URL",
+            description: "redirect_uris must list 1 to 20 URLs",
         });
     }
     sent.iter()
@@ -271,4 +315,27 @@ pub(super) async fn handle_register_client(
             client,
         )),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A plain or accented name is displayable; a blank one, one too long,
+    /// one with a control character and one with any bidirectional formatting
+    /// character are not.
+    #[test]
+    fn a_displayable_name_has_no_control_or_bidirectional_formatting_character() {
+        for displayable in ["Catalog App", "Médicaments", "عيادة", &"n".repeat(100)] {
+            assert!(is_displayable_name(displayable), "{displayable:?}");
+        }
+        let too_long = "n".repeat(101);
+        for refused in [" ", "Catalog\nApp", "Catalog\u{7}App", too_long.as_str()] {
+            assert!(!is_displayable_name(refused), "{refused:?}");
+        }
+        for formatting in BIDIRECTIONAL_FORMATTING {
+            let name = format!("Medi{formatting}cations");
+            assert!(!is_displayable_name(&name), "{formatting:?}");
+        }
+    }
 }

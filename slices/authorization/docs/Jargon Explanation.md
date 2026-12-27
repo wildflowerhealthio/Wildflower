@@ -152,8 +152,8 @@ the row is created or widened only when the Owner approves — see
   plus its `registration_client_uri`, `/authorization/register/{clientId}`.
   `GET` there reads the client in the same shape; `DELETE` answers `204` and
   ends everything the client holds: its grants, authorization codes,
-  requests of every flow and state, refresh-token families and live access
-  tokens. `software_id` is
+  requests of every flow and state, the launch contexts bound to it,
+  refresh-token families and live access tokens. `software_id` is
   the HALO catalog entry the client was registered for. Where this departs
   from the RFCs:
   - **A registration may carry its `client_id`**, and the server registers
@@ -179,7 +179,10 @@ the row is created or widened only when the Owner approves — see
   `software_id`, is `400 invalid_client_metadata` and changes nothing, so
   this endpoint never widens or narrows a registration, renames a named
   client or repoints its `software_id`. A `client_id` is at most 255
-  characters and a `client_name` at most 100, without control characters. A
+  characters, as is a `software_id`, and a `client_name` at most 100, without
+  control characters; a `client_name` also holds no bidirectional formatting
+  character. A registration lists at most 20 redirect URIs and a `scope` of
+  at most 4096 characters. A
   server-defined client is read here but never registered over or deleted
   (`403 ServerDefinedClient`), and no caller deletes its own client (`403
   OwnClient`). The routes take `wildflower/Client.c`, `.r` and `.d`, which

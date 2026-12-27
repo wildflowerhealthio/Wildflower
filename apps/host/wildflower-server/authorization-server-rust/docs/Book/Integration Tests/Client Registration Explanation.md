@@ -46,9 +46,9 @@ The migrations still seed the catalog apps' clients under the ids the catalog li
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs metadata_the_server_cannot_register_is_refused_with_the_rfc_codes}}
 
-### `the_longest_id_and_name_are_registered`
+### `the_largest_metadata_within_the_limits_is_registered`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs the_longest_id_and_name_are_registered}}
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs the_largest_metadata_within_the_limits_is_registered}}
 
 ### `deleting_a_client_ends_its_grants_and_tokens`
 

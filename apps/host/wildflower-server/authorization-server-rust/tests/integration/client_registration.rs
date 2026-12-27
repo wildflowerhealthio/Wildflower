@@ -5,6 +5,8 @@
 //! everything it holds. A registration is never widened, narrowed or written
 //! over a server-defined client here.
 
+use wildflowerhealthio_authorization_server::domain::launch_context::LaunchContext;
+
 use crate::common::*;
 
 /// The id the catalog-style registrations below present.
@@ -362,9 +364,11 @@ async fn re_registering_other_metadata_is_refused_and_changes_nothing() {
 
 /// Only public clients are registered: a `token_endpoint_auth_method` other
 /// than `none`, or none at all (RFC 7591's default is `client_secret_basic`),
-/// is `400 invalid_client_metadata`, as is a `client_id` or `client_name`
-/// too long or holding a control character, and a missing or malformed
-/// redirect URI, or one with a fragment, is `400 invalid_redirect_uri`.
+/// is `400 invalid_client_metadata`, as is a `client_id`, `software_id` or
+/// `client_name` too long or holding a control character, a `client_name`
+/// holding a bidirectional formatting character, or a `scope` too long; a
+/// missing or malformed redirect URI, one with a fragment, or more than 20 is
+/// `400 invalid_redirect_uri`.
 /// Nothing is stored either way.
 #[tokio::test]
 async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
@@ -437,6 +441,33 @@ async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
             Some(serde_json::json!("Catalog\u{7}App")),
             "invalid_client_metadata",
         ),
+        (
+            "client_name",
+            Some(serde_json::json!("Catalog\u{202E}ppA")),
+            "invalid_client_metadata",
+        ),
+        (
+            "software_id",
+            Some(serde_json::json!("s".repeat(256))),
+            "invalid_client_metadata",
+        ),
+        (
+            "software_id",
+            Some(serde_json::json!("entry\tid")),
+            "invalid_client_metadata",
+        ),
+        (
+            "scope",
+            Some(serde_json::json!("openid ".repeat(600))),
+            "invalid_client_metadata",
+        ),
+        (
+            "redirect_uris",
+            Some(serde_json::json!((0..21)
+                .map(|n| format!("https://app.example/cb{n}"))
+                .collect::<Vec<_>>())),
+            "invalid_redirect_uri",
+        ),
     ] {
         let mut metadata = catalog_metadata(CATALOG_CLIENT_ID);
         let fields = metadata.as_object_mut().expect("an object");
@@ -456,8 +487,8 @@ async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
     }
 }
 
-/// Deleting a client ends everything it holds: its grant is deleted, its
-/// refresh token is refused at `/oauth/token` (the client is unknown there
+/// Deleting a client ends everything it holds: its grant and the launch bound
+/// to it are deleted, its refresh token is refused at `/oauth/token` (the client is unknown there
 /// now), its access tokens fall under its revocation epoch, and its
 /// configuration endpoint is a `404`.
 #[tokio::test]
@@ -491,10 +522,28 @@ async fn deleting_a_client_ends_its_grants_and_tokens() {
         Utc::now() + Duration::days(7),
     );
 
+    store
+        .write(|tx| {
+            tx.insert_launch_context(&LaunchContext::for_client(
+                "catalog-launch".to_owned(),
+                CATALOG_CLIENT_ID,
+                Some("patient-1".to_owned()),
+                Utc::now(),
+            ))
+        })
+        .expect("plant a launch bound to the client");
+
     let res = delete_registration(&g, &owner_token, CATALOG_CLIENT_ID).await;
     assert_eq!(res.status(), StatusCode::NO_CONTENT);
 
     assert_eq!(grants_of_client(), 0, "the grant is gone");
+    assert_eq!(
+        store
+            .read(|tx| tx.launch_context_by_nonce("catalog-launch"))
+            .expect("read the launch"),
+        None,
+        "the launch bound to the client is gone"
+    );
     assert!(stored_client(&db, CATALOG_CLIENT_ID).is_none());
     let res = post_form(
         &g.router,
@@ -613,14 +662,18 @@ async fn each_registration_route_takes_its_own_client_scope() {
     assert_eq!(stored_client(&db, CATALOG_CLIENT_ID), Some(registered));
 }
 
-/// The longest `client_id` and `client_name` the endpoint takes are
-/// registered.
+/// The longest `client_id`, `client_name` and `software_id`, and the most
+/// redirect URIs, the endpoint takes are registered.
 #[tokio::test]
-async fn the_longest_id_and_name_are_registered() {
+async fn the_largest_metadata_within_the_limits_is_registered() {
     let (g, owner_token, db) = spin_up();
     let client_id = "a".repeat(255);
     let mut metadata = catalog_metadata(&client_id);
     metadata["client_name"] = serde_json::json!("n".repeat(100));
+    metadata["software_id"] = serde_json::json!("s".repeat(255));
+    metadata["redirect_uris"] = serde_json::json!((0..20)
+        .map(|n| format!("https://app.example/cb{n}"))
+        .collect::<Vec<_>>());
     let res = register(&g, &owner_token, &metadata).await;
     assert_eq!(res.status(), StatusCode::CREATED);
     assert!(stored_client(&db, &client_id).is_some());

@@ -13,8 +13,8 @@ use crate::http::errors::{ClientNotFoundBody, ServerDefinedClientBody};
 use crate::live_bindings::{LiveClientsDeleter, LiveSessionReader};
 
 /// `DELETE /authorization/register/{clientId}` — delete the client and
-/// everything it holds: its grants, authorization codes and requests are
-/// deleted, its refresh-token families expired and its revocation epoch moved
+/// everything it holds: its grants, authorization codes, requests and the
+/// launch contexts bound to it are deleted, its refresh-token families expired and its revocation epoch moved
 /// to now, so nothing it was issued works again, even for a client registered
 /// again under the id. `204 No Content`; `404` when no client has the id;
 /// `403 ServerDefinedClient` for a client the server defines, and `403

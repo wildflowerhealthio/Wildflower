@@ -920,7 +920,7 @@
         "tags": [
           "Access management"
         ],
-        "summary": "`DELETE /authorization/register/{clientId}` — delete the client and\neverything it holds: its grants, authorization codes and requests are\ndeleted, its refresh-token families expired and its revocation epoch moved\nto now, so nothing it was issued works again, even for a client registered\nagain under the id. `204 No Content`; `404` when no client has the id;\n`403 ServerDefinedClient` for a client the server defines, and `403\nOwnClient` for the client the caller's own token was issued to. Acquired\nthrough [`LiveClientsDeleter`] (scope `wildflower/Client.d`), which owns\nthe whole cascade; the caller's client comes from\n`Authenticated<LiveSessionReader>`, which reads only the caller's own\nclaims.",
+        "summary": "`DELETE /authorization/register/{clientId}` — delete the client and\neverything it holds: its grants, authorization codes, requests and the\nlaunch contexts bound to it are deleted, its refresh-token families expired and its revocation epoch moved\nto now, so nothing it was issued works again, even for a client registered\nagain under the id. `204 No Content`; `404` when no client has the id;\n`403 ServerDefinedClient` for a client the server defines, and `403\nOwnClient` for the client the caller's own token was issued to. Acquired\nthrough [`LiveClientsDeleter`] (scope `wildflower/Client.d`), which owns\nthe whole cascade; the caller's client comes from\n`Authenticated<LiveSessionReader>`, which reads only the caller's own\nclaims.",
         "operationId": "handle_delete_client",
         "parameters": [
           {
@@ -2479,7 +2479,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Where the client may send a browser back to: at least one absolute\nhttp or https URL without a fragment, matched exactly at\n`/oauth/authorize`. Required even of a client that only uses the\ndevice flow."
+            "description": "Where the client may send a browser back to: 1 to 20 absolute http or\nhttps URLs without a fragment, matched exactly at\n`/oauth/authorize`. Required even of a client that only uses the\ndevice flow."
           },
           "grant_types": {
             "type": [
@@ -2503,21 +2503,21 @@
               "string",
               "null"
             ],
-            "description": "The name the consent card shows, at most 100 characters with no\ncontrol characters; the `client_id` when absent."
+            "description": "The name the consent card shows, at most 100 characters with no control\nor bidirectional formatting characters; the `client_id` when absent."
           },
           "scope": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The scopes the client may ask for without the Owner being warned,\nspace-separated; none when absent."
+            "description": "The scopes the client may ask for without the Owner being warned,\nspace-separated, at most 4096 characters; none when absent."
           },
           "software_id": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The HALO catalog entry the client is registered for."
+            "description": "The HALO catalog entry the client is registered for, at most 255\ncharacters with no control characters."
           }
         }
       },

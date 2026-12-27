@@ -670,6 +670,16 @@ impl LaunchContextsTx for FakeGrantTx<'_> {
         contexts.retain(|_, context| context.expires_at > now);
         Ok(before - contexts.len())
     }
+
+    fn delete_launch_contexts_for_client(
+        &mut self,
+        client_id: &str,
+    ) -> Result<usize, AuthorizationServerError> {
+        let mut contexts = self.store.launch_contexts.borrow_mut();
+        let before = contexts.len();
+        contexts.retain(|_, context| context.client_id() != Some(client_id));
+        Ok(before - contexts.len())
+    }
 }
 
 impl BrowserSessionsTx for FakeGrantTx<'_> {

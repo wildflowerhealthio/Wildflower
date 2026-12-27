@@ -18,7 +18,7 @@ use crate::domain::client::{Client, RefreshPolicy};
 use crate::domain::essential_client::is_essential_client;
 use crate::domain::grant_store::{
     AuthorizationCodesTx as _, AuthorizationRequestsTx as _, ClientsTx as _, GrantsTx as _,
-    RefreshTokensTx as _,
+    LaunchContextsTx as _, RefreshTokensTx as _,
 };
 use crate::domain::GrantStore;
 use crate::ports::{OwnerApproval, Revocation};
@@ -321,9 +321,9 @@ impl<S: GrantStore> ClientsDeleter<S> {
     ///
     /// 1. bump its revocation epoch, killing its live access tokens;
     /// 2. in one write scope, delete every grant it holds, its authorization
-    ///    codes and its requests of every flow (code, device, session
-    ///    widening), whatever their state, expire its refresh-token families,
-    ///    and delete its row;
+    ///    codes, its requests of every flow (code, device, session widening)
+    ///    whatever their state, and the launch contexts bound to it, expire
+    ///    its refresh-token families, and delete its row;
     /// 3. bump the epoch again, for a token an exchange that committed between
     ///    the first bump and the write minted after it;
     /// 4. republish the Owner prompt, which may have named one of its requests.
@@ -375,6 +375,7 @@ impl<S: GrantStore> ClientsDeleter<S> {
             }
             tx.delete_authorization_codes_for_client(client_id)?;
             tx.delete_requests_for_client(client_id)?;
+            tx.delete_launch_contexts_for_client(client_id)?;
             tx.expire_refresh_token_families_for_client(client_id, now)?;
             if tx.delete_client(client_id)? {
                 Ok(())
@@ -839,7 +840,7 @@ mod tests {
     }
 
     /// Deleting a client ends everything it holds and nothing another client
-    /// holds: its grants, codes and requests go, its families expire, its row
+    /// holds: its grants, codes, requests and bound launches go, its families expire, its row
     /// goes, its epoch is bumped before and after the write, and the Owner
     /// prompt is republished.
     #[test]
@@ -847,6 +848,7 @@ mod tests {
         use crate::domain::authorization_code::AuthorizationCode;
         use crate::domain::authorization_request::RequestStatus;
         use crate::domain::grant::DeviceGrant;
+        use crate::domain::launch_context::LaunchContext;
         use crate::domain::refresh_token::{RefreshToken, RefreshTokenFamily};
         use crate::domain::test_fake::{code_grant, code_request, device_request};
 
@@ -931,6 +933,13 @@ mod tests {
                 consumed_at: None,
             })
             .unwrap();
+        for launch in [
+            LaunchContext::for_client("client-launch".to_owned(), "client", None, Utc::now()),
+            LaunchContext::for_client("other-launch".to_owned(), "other", None, Utc::now()),
+            LaunchContext::for_server_launcher("any-client-launch".to_owned(), Utc::now()),
+        ] {
+            store.tx().insert_launch_context(&launch).unwrap();
+        }
         let (deleter, revocation, owner_approval) = deleter_over(store);
 
         assert_eq!(deleter.delete("caller", "client", at(NOW + 1)), Ok(()));
@@ -951,6 +960,15 @@ mod tests {
         );
         assert_eq!(tx.code_request_by_id("code-request").unwrap(), None);
         assert_eq!(tx.device_request_by_id("device-request").unwrap(), None);
+        assert_eq!(tx.launch_context_by_nonce("client-launch").unwrap(), None);
+        assert!(tx
+            .launch_context_by_nonce("other-launch")
+            .unwrap()
+            .is_some());
+        assert!(tx
+            .launch_context_by_nonce("any-client-launch")
+            .unwrap()
+            .is_some());
         let (_token, family) = tx
             .refresh_token_with_family_by_hash("live")
             .unwrap()
