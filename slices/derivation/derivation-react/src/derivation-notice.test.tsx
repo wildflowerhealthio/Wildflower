@@ -18,6 +18,9 @@ import { DerivationNotice } from './index.ts'
 
 const PATIENT_ID = 'p-1'
 
+/** Another patient on the same server. */
+const OTHER_PATIENT_ID = 'p-2'
+
 const SLEEPING = HealthActivity.ACTIVITY_CODINGS[HealthActivity.HealthActivityType.Sleep]
 const RESTFUL = HealthActivity.ACTIVITY_CODINGS[HealthActivity.HealthActivityType.RestfulSleep]
 
@@ -25,11 +28,12 @@ const RESTFUL = HealthActivity.ACTIVITY_CODINGS[HealthActivity.HealthActivityTyp
 const secondsAt = (isoWithOffset: string): number =>
   Math.floor(DateTime.toEpochMillis(DateTime.unsafeMake(isoWithOffset)) / 1000)
 
-/** A span a Pebble's sync writes for {@link PATIENT_ID}, as wire JSON. */
+/** A span a Pebble's sync writes for `patientId`, as wire JSON. */
 const wireSpanOf = (
   coding: HealthActivity.Coding,
   start: string,
-  end: string
+  end: string,
+  patientId: string = PATIENT_ID
 ): HealthActivity.Observation =>
   HealthActivity.toObservation(
     {
@@ -37,7 +41,7 @@ const wireSpanOf = (
       startSeconds: secondsAt(start),
       endSeconds: secondsAt(end),
     },
-    PATIENT_ID,
+    patientId,
     {
       display: 'pebble_time_2_black (emery, firmware 4.9.0)',
       identifier: { system: WatchDevice.WATCH_TOKEN_SYSTEM, value: 'first-watch' },
@@ -52,21 +56,27 @@ const decemberDayOf = (day: number): string => `2026-12-${String(day).padStart(2
  * night's sleep, its restful sleep, a daytime sleep and a nap count, four
  * values.
  */
-const spansOfDay = (day: number): ReadonlyArray<HealthActivity.Observation> => [
+const spansOfDay = (
+  day: number,
+  patientId: string = PATIENT_ID
+): ReadonlyArray<HealthActivity.Observation> => [
   wireSpanOf(
     SLEEPING,
     `${decemberDayOf(day - 1)}T23:00:00-05:00`,
-    `${decemberDayOf(day)}T07:00:00-05:00`
+    `${decemberDayOf(day)}T07:00:00-05:00`,
+    patientId
   ),
   wireSpanOf(
     RESTFUL,
     `${decemberDayOf(day)}T01:00:00-05:00`,
-    `${decemberDayOf(day)}T03:00:00-05:00`
+    `${decemberDayOf(day)}T03:00:00-05:00`,
+    patientId
   ),
   wireSpanOf(
     SLEEPING,
     `${decemberDayOf(day)}T14:00:00-05:00`,
-    `${decemberDayOf(day)}T14:30:00-05:00`
+    `${decemberDayOf(day)}T14:30:00-05:00`,
+    patientId
   ),
 ]
 
@@ -83,11 +93,80 @@ const unendedSpan = (): unknown => {
   return { ...span, effectivePeriod: { start: effectivePeriod.start } }
 }
 
+/** Store on `server` the spans of `patientId`'s nights and naps from December 2nd to `lastDay`. */
+const seedDays = (
+  server: FakeFhirServer,
+  lastDay: number,
+  patientId: string = PATIENT_ID
+): void => {
+  for (const day of Arr.range(2, lastDay)) {
+    for (const span of spansOfDay(day, patientId)) server.seed(span)
+  }
+}
+
 /** A server holding the spans of December 2nd to `lastDay`'s nights and naps. */
 const serverWithDays = (lastDay: number): FakeFhirServer => {
   const server = fakeFhirServer()
-  for (const day of Arr.range(2, lastDay)) for (const span of spansOfDay(day)) server.seed(span)
+  seedDays(server, lastDay)
   return server
+}
+
+/**
+ * An Observation found by the search for sleep spans that is no FHIR
+ * resource a reader can decode: its status is not one FHIR knows.
+ */
+const undecodableSpanEntry = {
+  resourceType: 'Observation',
+  id: 'undecodable-span',
+  status: 'half-synced',
+  code: {
+    coding: [
+      {
+        system: HealthActivity.HEALTH_ACTIVITY_CODING.system,
+        code: HealthActivity.HEALTH_ACTIVITY_CODING.code,
+      },
+    ],
+  },
+  subject: { reference: `Patient/${PATIENT_ID}` },
+}
+
+/** The same, found by the search for stored values: under the rule's first code. */
+const undecodableStoredEntry = {
+  ...undecodableSpanEntry,
+  id: 'undecodable-stored',
+  code: { coding: [SleepPerDay.derivation.derivedCodes[0]] },
+}
+
+const DerivedObservationFields = Schema.Struct({
+  status: Schema.String,
+  subject: Schema.Struct({ reference: Schema.String }),
+  meta: Schema.optional(
+    Schema.Struct({
+      tag: Schema.optional(Schema.Array(Schema.Struct({ code: Schema.optional(Schema.String) }))),
+    })
+  ),
+})
+
+/** The derived Observations `server` stores, by status and patient. */
+const derivedObservationsOf = (
+  server: FakeFhirServer
+): ReadonlyArray<{ readonly status: string; readonly subject: string }> =>
+  server
+    .storedOf('Observation')
+    .map((wire) => Schema.decodeUnknownSync(DerivedObservationFields)(wire))
+    .filter(({ meta }) => (meta?.tag ?? []).some(({ code }) => code === 'derived'))
+    .map(({ status, subject }) => ({ status, subject: subject.reference }))
+
+/** Render the notice for `patientId`, press Generate, and wait for what it saved. */
+const generateFor = async (
+  server: FakeFhirServer,
+  patientId: string,
+  savedSentence: string
+): Promise<void> => {
+  render(noticeFor(server, retryFreeQueryClient(), patientId))
+  fireEvent.click(await screen.findByRole('button', { name: 'Generate' }))
+  await screen.findByText(savedSentence)
+  cleanup()
 }
 
 /** The notice for `patientId`'s sleep over `server`, on `queryClient`. */
@@ -173,10 +252,14 @@ describe('DerivationNotice', () => {
     // Assert
     expect(
       await screen.findByText(
-        `${String(2 * VALUES_PER_DAY)} new values are ready to save to the server.`
+        `${String(2 * VALUES_PER_DAY)} new values are not yet saved to the server.`
       )
     ).toBeDefined()
-    expect(screen.getByText('1 record could not be read and is left out.')).toBeDefined()
+    expect(
+      screen.getByText(
+        '1 sleep span from the watch could not be read and is left out, so values that would include it may come out short.'
+      )
+    ).toBeDefined()
     expect(screen.getByRole('heading', { name: 'Sleep each day' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Generate' })).toBeDefined()
   })
@@ -305,7 +388,7 @@ describe('DerivationNotice', () => {
       )
     ).toBeDefined()
     expect(
-      screen.getByText(`${String(leftCount)} new values are ready to save to the server.`)
+      screen.getByText(`${String(leftCount)} new values are not yet saved to the server.`)
     ).toBeDefined()
 
     // Act
@@ -314,5 +397,144 @@ describe('DerivationNotice', () => {
     // Assert
     expect(await screen.findByText(`Saved to the server: ${String(leftCount)} new.`)).toBeDefined()
     expect(server.storedOf('Provenance').length).toBe(days * VALUES_PER_DAY)
+  })
+
+  it('should read the record again after a Generate that crashes', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    server.crashTransactions()
+    renderNotice(server)
+    const generateButton = await screen.findByRole('button', { name: 'Generate' })
+    const searchesBefore = server.searches.length
+
+    // Act
+    fireEvent.click(generateButton)
+
+    // Assert
+    await screen.findByRole('alert')
+    await waitFor(() => {
+      expect(server.searches.length).toBeGreaterThan(searchesBefore)
+    })
+  })
+
+  it('should count the sources it could not read, but offer no Generate, when a source entry is no resource at all', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    server.seed(undecodableSpanEntry)
+
+    // Act
+    renderNotice(server)
+
+    // Assert
+    expect(
+      await screen.findByText(
+        '1 entry found with the sleep spans from the watch could not be read at all, so nothing can be saved yet: saving without it could shorten or withdraw values.'
+      )
+    ).toBeDefined()
+    expect(
+      screen.getByText(`${String(2 * VALUES_PER_DAY)} new values are not yet saved to the server.`)
+    ).toBeDefined()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('should still offer Generate when a stored entry is no resource at all', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    server.seed(undecodableStoredEntry)
+
+    // Act
+    renderNotice(server)
+
+    // Assert
+    expect(
+      await screen.findByText(
+        '1 value on the server could not be read; saving replaces each one the sleep spans from the watch still support.'
+      )
+    ).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeDefined()
+  })
+
+  it.each([
+    { honoursPatient: true, server: 'honours' },
+    { honoursPatient: false, server: 'ignores' },
+  ])(
+    "should count and write nothing of another patient's when the server $server the patient",
+    async ({ honoursPatient }) => {
+      // Arrange
+      const server = fakeFhirServer({ honoursPatient })
+      seedDays(server, 3, OTHER_PATIENT_ID)
+      await generateFor(
+        server,
+        OTHER_PATIENT_ID,
+        `Saved to the server: ${String(2 * VALUES_PER_DAY)} new.`
+      )
+      seedDays(server, 4)
+      const transactionsBefore = server.transactions.length
+
+      // Act
+      renderNotice(server)
+      const plan = await screen.findByText(
+        `${String(3 * VALUES_PER_DAY)} new values are not yet saved to the server.`
+      )
+      const cardText = plan.parentElement?.textContent ?? ''
+      fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+      await screen.findByText(`Saved to the server: ${String(3 * VALUES_PER_DAY)} new.`)
+
+      // Assert
+      expect({
+        showsPlan: cardText.includes('not yet saved'),
+        countsAnyUnread: cardText.includes('could not be read'),
+      }).toEqual({ showsPlan: true, countsAnyUnread: false })
+      expect(
+        server.transactions
+          .slice(transactionsBefore)
+          .flatMap((puts) => puts.map(({ url }) => url.split('/')[0]))
+          .filter((resourceType) => resourceType === 'Observation').length
+      ).toBe(3 * VALUES_PER_DAY)
+      expect(
+        Object.fromEntries(
+          Object.entries(
+            Arr.groupBy(
+              derivedObservationsOf(server),
+              ({ subject, status }) => `${subject} ${status}`
+            )
+          ).map(([subjectAndStatus, values]) => [subjectAndStatus, values.length])
+        )
+      ).toEqual({
+        [`Patient/${OTHER_PATIENT_ID} final`]: 2 * VALUES_PER_DAY,
+        [`Patient/${PATIENT_ID} final`]: 3 * VALUES_PER_DAY,
+      })
+    }
+  )
+
+  it('should keep a value whose sources are gone as entered in error, then show nothing', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    await generateFor(server, PATIENT_ID, `Saved to the server: ${String(2 * VALUES_PER_DAY)} new.`)
+    for (const span of spansOfDay(3)) server.seed({ ...span, status: 'entered-in-error' })
+    renderNotice(server)
+
+    // Act
+    expect(
+      await screen.findByText(
+        `${String(VALUES_PER_DAY)} withdrawn values are not yet saved to the server.`
+      )
+    ).toBeDefined()
+    expect(
+      screen.getByText(
+        `Saving keeps the ${String(VALUES_PER_DAY)} withdrawn values on the server, marked as entered in error, because the sleep spans from the watch they were worked out from are gone.`
+      )
+    ).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await screen.findByText(`Saved to the server: ${String(VALUES_PER_DAY)} withdrawn.`)
+    cleanup()
+    const { container, queryClient } = renderNotice(server)
+    await readingIsIn(queryClient)
+
+    // Assert
+    expect(
+      derivedObservationsOf(server).filter(({ status }) => status === 'entered-in-error').length
+    ).toBe(VALUES_PER_DAY)
+    expect(container.innerHTML).toBe('')
   })
 })

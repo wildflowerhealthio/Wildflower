@@ -69,6 +69,8 @@ interface FakeFhirServer {
   readonly seed: (wire: unknown) => void
   /** The stored resources of `resourceType`, as their wire JSON. */
   readonly storedOf: (resourceType: string) => ReadonlyArray<unknown>
+  /** Each search the server answered, its URL as sent, in order. */
+  readonly searches: ReadonlyArray<string>
   /** Each transaction the server applied, its PUTs in order. */
   readonly transactions: ReadonlyArray<ReadonlyArray<Put>>
   /** Refuse the next transaction whole, after `applyingFirst` more are applied. */
@@ -83,12 +85,25 @@ interface FakeFhirServer {
 const codeTokensOf = (fields: typeof SearchedFields.Type): ReadonlyArray<string> =>
   (fields.code?.coding ?? []).map(({ system, code }) => `${system ?? ''}|${code ?? ''}`)
 
-/** Whether a stored resource matches a search's `patient` and `code` (a comma-separated OR). */
-const matches = (fields: typeof SearchedFields.Type, params: URLSearchParams): boolean => {
+/** How a fake server answers searches. */
+interface SearchBehaviour {
+  /** Whether a search's `patient` narrows what it finds; a careless server answers every patient's. */
+  readonly honoursPatient: boolean
+}
+
+/**
+ * Whether a stored resource matches a search's `code` (a comma-separated OR)
+ * and, when the server honours it, its `patient`.
+ */
+const matches = (
+  fields: typeof SearchedFields.Type,
+  params: URLSearchParams,
+  { honoursPatient }: SearchBehaviour
+): boolean => {
   const patient = params.get('patient')
   const codes = params.get('code')
   return (
-    (patient === null || fields.subject?.reference === patient) &&
+    (!honoursPatient || patient === null || fields.subject?.reference === patient) &&
     (codes === null || codes.split(',').some((token) => codeTokensOf(fields).includes(token)))
   )
 }
@@ -104,7 +119,10 @@ const answerOf = (
 const bodyTextOf = (request: HttpClientRequest.HttpClientRequest): string =>
   request.body._tag === 'Uint8Array' ? new TextDecoder().decode(request.body.body) : ''
 
-const fakeFhirServer = (): FakeFhirServer => {
+const fakeFhirServer = (
+  searchBehaviour: SearchBehaviour = { honoursPatient: true }
+): FakeFhirServer => {
+  const searches: string[] = []
   const store = new Map<string, { readonly versionId: number; readonly wire: unknown }>()
   const transactions: Put[][] = []
   let transactionsBeforeRefusal: number | null = null
@@ -126,6 +144,7 @@ const fakeFhirServer = (): FakeFhirServer => {
   const search = (
     request: HttpClientRequest.HttpClientRequest
   ): HttpClientResponse.HttpClientResponse => {
+    searches.push(request.url)
     const url = new URL(request.url)
     const offset = Number(url.searchParams.get('_offset') ?? '0')
     if (offset > 0 && laterPagesFail) {
@@ -136,7 +155,9 @@ const fakeFhirServer = (): FakeFhirServer => {
       .map(({ wire }) => wire)
       .filter((wire) => {
         const fields = searchedFieldsOf(wire)
-        return fields.resourceType === resourceType && matches(fields, url.searchParams)
+        return (
+          fields.resourceType === resourceType && matches(fields, url.searchParams, searchBehaviour)
+        )
       })
     const next = new URL(url)
     next.searchParams.set('_offset', String(offset + PAGE_SIZE))
@@ -190,6 +211,7 @@ const fakeFhirServer = (): FakeFhirServer => {
       [...store.entries()]
         .filter(([url]) => url.startsWith(`${resourceType}/`))
         .map(([, { wire }]) => wire),
+    searches,
     transactions,
     refuseTransaction: (applyingFirst) => {
       transactionsBeforeRefusal = applyingFirst
@@ -204,4 +226,4 @@ const fakeFhirServer = (): FakeFhirServer => {
 }
 
 export { fakeFhirServer, PAGE_SIZE }
-export type { FakeFhirServer, Put }
+export type { FakeFhirServer, Put, SearchBehaviour }
