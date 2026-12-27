@@ -34,12 +34,14 @@ day's sleep quality would be rules of the same shape.
   `useValueProvenance` reads, for one saved value, the Provenance Generate
   wrote beside it, none when the server has none or its target is another
   value. `useSavedBy` reads what the value's `device` names, keyed by that
-  `device`, so values naming one Device read it once: a relative
-  `Device/<id>`, versioned or not, is read at its id, and `SavedBy` is a
+  `device`, so values whose `device` is the same share one read: a `Device/<id>`, versioned or not, relative or under the server's own FHIR
+  base, is read at its id, and `SavedBy` is a
   rule's `RuleDevice`, a Device that is no rule's, or nothing on the server;
   a `device` that names no `Device/<id>` to read is `NoDeviceReference`, and
   none at all, or one that says nothing, `Unnamed`. A Provenance whose
-  target names any version of the value is the value's. Each
+  target names any version of the value, relative or under the server's own
+  base, is the value's. Each reading's `Read` says `isBeingReadAgain` while
+  what it shows is being read again. Each
   read stands on its own, and both sit under the reading's query key, so
   Generate's read again and the reading's `readAgain` read them again.
   Generate settles once the plan is read again; the reads under it are read
