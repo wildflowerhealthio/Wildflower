@@ -122,26 +122,27 @@ days in plain words from `src/rules.tsx` ("Night: 20:00 the evening before
 to 12:00. Daytime: 12:00 to 20:00."), built from `SleepWindow`'s times. Hours are said as
 people say them beside the decimal saved: "7 h 12 min (7.2 h)". A time no
 heading on the page dates carries its year: when a value was saved and last
-updated, a left-out span's start, and two compared periods in different
-years ("Sun 20 Dec 2026 03:02").
+updated, a left-out span's start, two compared periods in different years,
+and every time a value on no day shows ("Sun 20 Dec 2026 03:02").
 
 A day's state is the worst of its values' states: withdrawn, then updated,
 then new, then current (`-value-state.ts`'s `worstStateOf`).
 
 Neither a page nor the notice says a value is not saved while an entry on the
 server that could be it could not be read: one that did not decode at all,
-which could be of any day, or a saved value left out on that day or on no
-day. The notice says it once, beside the counts: "4 new values were not found
-on the server. 1 entry there could not be read at all; if it is one of them,
-saving replaces it." `-unread-saved.ts` counts such entries for a value or a
-day and words what a page says then, with the notice's noun: a new value's
-line reads "Not found on the server; 1 entry on the server could not be read
-and may be this value. Made now: …"; a day with nothing, "Nothing is worked
-out for this day, and nothing this rule saved was found on it; …"; the rule
-page with nothing, "Nothing is worked out for any day, and nothing this rule
-saved was found; N entries on the server could not be read."; a month cell,
-"may be saved → 8 h"; and a new tag reads "new, may already be saved",
-rather than a fifth state.
+which could be of any day, or one of the patient's own values left out on
+that day or on no day. `derivation-react`'s `unreadStoredCountOf` is the one
+count of them and `unreadEntriesOf` the one wording, which the notice and the
+pages share. The notice says it once, beside the counts: "4 new values were
+not found on the server. 1 entry there could not be read; if it is one of
+them, saving replaces it." `-unread-saved.ts` words what a page says then: a
+new value's line reads "Not found on the server; 1 entry there could not be
+read and may be this value. Made now: …"; a day with nothing, "Nothing is
+worked out for this day, and nothing this rule saved was found on the server
+for it; …"; the rule page with nothing, "Nothing is worked out for any day,
+and nothing this rule saved was found on the server; N entries there could
+not be read."; a month cell, "may be saved → 8 h"; and a new tag reads "new,
+may already be saved", rather than a fifth state.
 
 ## Rules
 
