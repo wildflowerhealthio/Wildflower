@@ -62,7 +62,11 @@ day's sleep quality would be rules of the same shape.
 - **Out of date means the answer would differ.** The plan makes the derived
   Observations again from the sources as they are now, and compares them with
   the stored ones by `DerivedObservation.isSameAs`. Nothing else decides it:
-  no version number is compared, and no timestamp.
+  no version number is compared, and no timestamp. `differencesOf` names the
+  respects they differ in (value, unit, status, period, code, device, sources,
+  derived tag, or another detail), and is empty exactly when `isSameAs` holds:
+  the two are one comparison, so a page can always say why a value is out of
+  date.
 - **What a rule makes is an Observation, whatever it read.** Its sources may
   be of any type, and the Provenance names them all.
 - **A source's version is not part of the answer.** A watch's sync PUTs every
@@ -136,8 +140,9 @@ day's sleep quality would be rules of the same shape.
   sign-in does not keep the grant's `fhirUser`.
 - **Nothing of another patient is ever a source or in a plan.** A source or a
   stored value whose `subject` is not the patient's is left out, saying so,
-  whatever the server answered. The read keeps them; the notice does not count
-  them as what could not be read, since they are not this person's.
+  whatever the server answered. `Derivation.isAboutPatient` is the one test of
+  whose a resource is. The read keeps them; the notice does not count them as
+  what could not be read, since they are not this person's.
 - **A source the rule cannot read is counted; what it does not read is not.**
   A walk, a run or a withdrawn span is no source. A sleeping span with no end
   is left out, with the decode's reason, and counted.
