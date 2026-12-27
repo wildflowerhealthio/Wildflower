@@ -1,5 +1,6 @@
 import { type Derivation, DerivationPlan, Generation } from '@wildflowerhealthio/derivation-core'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { formatCount, sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { Data } from 'effect'
 import { type JSX, useState } from 'react'
@@ -21,20 +22,12 @@ type GenerateState = Data.TaggedEnum<{
 const GenerateState = Data.taggedEnum<GenerateState>()
 const { NotPressed: notPressed, Generating: generating, Answered: answered } = GenerateState
 
-/** `count` and `noun`, the noun plural unless the count is one: "1 value", "3 values". */
-const countedNoun = (count: number, noun: string): string =>
-  `${String(count)} ${count === 1 ? noun : `${noun}s`}`
-
-/** `parts` as a list a person reads: "a", "a and b", "a, b and c". */
-const listOf = (parts: ReadonlyArray<string>): string =>
-  parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1) ?? ''}`
-
 /** How many values `counts` counts in all. */
 const totalOf = (counts: Generation.Counts): number => counts.new + counts.updated + counts.orphaned
 
-/** Each count of `counts` that is not zero, in result words: "12 new, 1 updated and 2 withdrawn". */
+/** Each count of `counts` that is not zero, in result words: "12 new, 1 updated, and 2 withdrawn". */
 const countsListOf = (counts: Generation.Counts): string =>
-  listOf([
+  sentenceJoin([
     ...(counts.new === 0 ? [] : [`${String(counts.new)} new`]),
     ...(counts.updated === 0 ? [] : [`${String(counts.updated)} updated`]),
     ...(counts.orphaned === 0 ? [] : [`${String(counts.orphaned)} withdrawn`]),
@@ -52,7 +45,7 @@ const outcomeSentenceOf = GenerateOutcome.$match({
   Stopped: ({ written }) =>
     totalOf(written) === 0
       ? 'Stopped before anything was saved to the server.'
-      : `Stopped part-way: ${countedNoun(totalOf(written), 'value')} saved to the server, the rest not.`,
+      : `Stopped part-way: ${formatCount(totalOf(written), 'value')} saved to the server, the rest not.`,
 })
 
 /** How many of what a read found could not be read. */
@@ -120,13 +113,13 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
       )}
       {unreadableSourceCount > 0 && (
         <p className={lineClassName}>
-          {countedNoun(unreadableSourceCount, 'record')} could not be read and{' '}
+          {formatCount(unreadableSourceCount, 'record')} could not be read and{' '}
           {unreadableSourceCount === 1 ? 'is' : 'are'} left out.
         </p>
       )}
       {unreadableStoredCount > 0 && (
         <p className={lineClassName}>
-          {countedNoun(unreadableStoredCount, 'value')} on the server could not be read.
+          {formatCount(unreadableStoredCount, 'value')} on the server could not be read.
         </p>
       )}
       {GenerateState.$is('Generating')(generateState) && (

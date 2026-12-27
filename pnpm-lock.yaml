@@ -4512,6 +4512,9 @@ importers:
       '@wildflowerhealthio/fhir-sync-pebble-core':
         specifier: workspace:*
         version: link:../../fhir-sync-pebble-core
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../../global/kitchen-sink
       '@wildflowerhealthio/react-tundraish':
         specifier: workspace:*
         version: link:../../../global/react-tundraish
