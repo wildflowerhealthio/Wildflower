@@ -173,8 +173,8 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     window.dispatchEvent(new PopStateEvent('popstate'))
 
     expect(await screen.findByText(/Grace Hopper/u)).toBeDefined()
-    expect(screen.queryByText(GENERATE_SAVING_LINE)).toBeNull()
     releaseSearches()
+    // The second patient's page is read before anything is said absent of it.
     await waitFor(() => {
       expect(countsShown()).toEqual({
         'New values': '0',
@@ -187,7 +187,7 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(server.transactions).toHaveLength(1)
     expect(screen.queryByText(/Ada Lovelace/u)).toBeNull()
     expect(screen.queryByText(GENERATE_SAVING_LINE)).toBeNull()
-    expect(screen.queryByText(/saved to the server/u)).toBeNull()
+    expect(screen.queryByText(/saved to the server/iu)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Generate' })).toBeNull()
   })
 })

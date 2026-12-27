@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { DerivationProvenance, RuleDevice, SleepPerDay } from '@wildflowerhealthio/derivation-core'
 import { RECORD_READING_AGAIN_LINE } from '@wildflowerhealthio/derivation-react'
 import { STUB_FHIR_BASE } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
-import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import { IdentifierAndReference, Period } from '@wildflowerhealthio/fhir-r4/data-types'
 import { literalReferenceOf, Observation, Provenance } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -34,15 +34,20 @@ const sourceRowsShownFor = (name: string): ReadonlyArray<ReadonlyArray<string | 
         .map((cell) => cell.textContent)
     )
 
-/** The cells of the row `label` in the side-by-side table of the value named `name`. */
-const comparedRow = (name: string, label: string): ReadonlyArray<string | null> =>
+/**
+ * The cells of the row `label` in the side-by-side table of the value named
+ * `name`, each its lines joined by " / ".
+ */
+const comparedRow = (name: string, label: string): ReadonlyArray<string> =>
   within(
     within(screen.getByRole('region', { name }))
       .getByRole('rowheader', { name: label })
       .closest('tr') ?? document.body
   )
     .getAllByRole('cell')
-    .map((cell) => cell.textContent)
+    .map((cell) =>
+      Array.from(cell.querySelectorAll('span'), (line) => line.textContent).join(' / ')
+    )
 
 /** The reference of the `index`th span of `spans` as the server holds it. */
 const referenceOf = (spans: ReadonlyArray<unknown>, index: number): string =>
@@ -175,7 +180,10 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       )
     ).toEqual([
       ['Sleep each day 0', 'Sleep each day 1'],
-      ['2 sleep spans from the watch, 1 not among those now', '1 sleep span from the watch'],
+      [
+        'names 2 sources / named in the saved value, not counted now: Observation/gone-since',
+        'names 1 source',
+      ],
       ['not tagged as derived', 'tagged as derived'],
     ])
     expect(
@@ -204,12 +212,12 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     await screen.findByRole('region', { name: "Night's sleep" })
     expect(comparedRow("Night's sleep", 'Sources named')).toEqual([
-      'the same 1 sleep span from the watch, written differently',
-      '1 sleep span from the watch',
+      'names the same 1 source, written differently',
+      'names 1 source',
     ])
   })
 
-  it('should say once, saved differently, a respect whose two sides read the same', async () => {
+  it('should tell apart two Devices called the same by what each reads', async () => {
     const server = serverWithPatients()
     const night = spansOfDay('2026-12-02')
     for (const span of night) server.seed(span)
@@ -225,8 +233,78 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     await screen.findByRole('region', { name: "Night's sleep" })
     expect(comparedRow("Night's sleep", 'Worked out by')).toEqual([
-      'Sleep each day 1, saved differently',
+      'Sleep each day 1, reading Device/a-copy-of-the-rule',
+      `Sleep each day 1, reading Device/${RuleDevice.idOf(SleepPerDay.derivation)}`,
     ])
+  })
+
+  it('should say a Device called the same that names no Device to read', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night), (observation) => ({
+      ...observation,
+      device: observation.device === null ? null : { ...observation.device, reference: null },
+    }))
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    await screen.findByRole('region', { name: "Night's sleep" })
+    expect(comparedRow("Night's sleep", 'Worked out by')).toEqual([
+      'Sleep each day 1, which names no Device to read',
+      `Sleep each day 1, reading Device/${RuleDevice.idOf(SleepPerDay.derivation)}`,
+    ])
+  })
+
+  it('should say another detail differs where the two sides of a respect read the same', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night), (observation) => ({
+      ...observation,
+      effectivePeriod: Schema.decodeUnknownSync(Period.Schema)({
+        start: '2026-12-02T04:00:00Z',
+        end: '2026-12-02T12:00:10Z',
+      }),
+    }))
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    await screen.findByRole('region', { name: "Night's sleep" })
+    expect(comparedRow("Night's sleep", 'Effective period')).toEqual([
+      'Tue 1 Dec 23:00 to Wed 2 Dec 07:00 / another detail of it differs',
+      'Tue 1 Dec 23:00 to Wed 2 Dec 07:00',
+    ])
+  })
+
+  it('should list in the compared row the sources on one side only, agreeing with the sources table', async () => {
+    const server = serverWithPatients()
+    const firstPart = wireSpanAt('2026-12-01T23:00:00-05:00', '2026-12-02T03:00:00-05:00')
+    const secondPart = wireSpanAt('2026-12-02T03:20:00-05:00', '2026-12-02T07:00:00-05:00')
+    for (const span of [firstPart, secondPart]) server.seed(span)
+    seedSaved(server, madeOf([firstPart]), (observation) => ({
+      ...observation,
+      derivedFrom: [
+        ...observation.derivedFrom,
+        { ...IdentifierAndReference.emptyReference, reference: 'Observation/named-by-hand' },
+      ],
+    }))
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    await screen.findByRole('region', { name: "Night's sleep" })
+    const first = referenceOf([firstPart], 0)
+    const second = referenceOf([secondPart], 0)
+    expect(comparedRow("Night's sleep", 'Sources named')).toEqual([
+      'names 2 sources / named in the saved value, not counted now: Observation/named-by-hand',
+      `names 2 sources / counted now, not named in the saved value: ${second}`,
+    ])
+    await waitFor(() => {
+      expect(sourceRowsShownFor("Night's sleep")).toEqual([
+        [first, '1', '1'],
+        [second, '1', 'counts now, not when saved'],
+      ])
+    })
   })
 
   it('should take a night woken for ninety minutes as one night, with no nap', async () => {
