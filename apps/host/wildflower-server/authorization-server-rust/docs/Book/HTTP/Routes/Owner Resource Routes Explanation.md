@@ -101,11 +101,13 @@ The [Client Management](<../../Integration Tests/Client Management Explanation.m
 
 ### `create`
 
-**The handler reads the RFC metadata into a registration; the [clients registrar](<../../Capabilities/Access/Clients Explanation.md>)'s [`register`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsRegistrar--register>) decides what it does to the stored row.** Reading the metadata is where the endpoint's limits are: `token_endpoint_auth_method` must be `none`, and each redirect URI must be an absolute http or https URL, as `/oauth/authorize` requires of a presented one. Metadata the server doesn't use is ignored. The answer is the stored client, never a secret or a registration access token, with the `registration_client_uri` the [`RegistrationEndpoint`](<../Extractors Explanation.md#item-RegistrationEndpoint>) names.
+**The handler reads the RFC metadata into a registration; the [clients registrar](<../../Capabilities/Access/Clients Explanation.md>)'s [`register`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsRegistrar--register>) decides what it does to the stored row.** Reading the metadata is where the endpoint's limits are: `token_endpoint_auth_method` must be `none`; there must be a redirect URI, even for a client that only uses the device flow, and each must be an absolute http or https URL, by the rule `/oauth/authorize` holds a presented one to ([`parse_redirect_uri`](<../../Domain/Client Explanation.md>)), with no fragment; a `client_id` is at most 255 characters and a `client_name` at most 100, neither blank nor holding a control character. Metadata the server doesn't use is ignored. A created client is a `201`; one already registered is a `200`. The answer is the stored client, never a secret or a registration access token, with the `registration_client_uri` the [`RegistrationEndpoint`](<../Extractors Explanation.md#item-RegistrationEndpoint>) names.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs ClientMetadata}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs ClientRegistration::try_from}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs is_presentable_text}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs redirect_uris_of}}
 
@@ -121,15 +123,15 @@ The [Client Management](<../../Integration Tests/Client Management Explanation.m
 
 The handler reads through the [clients reader](<../../Capabilities/Access/Clients Explanation.md>)'s [`get`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsReader--get>). The path segment is percent-decoded, so a `client_id` that isn't a plain segment reads back from the URI it was given.
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/get_by_id.rs handle_get_client_registration}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/get_by_id.rs handle_get_client}}
 
 ### `delete_by_id`
 
-**Deleting a client takes back everything it was issued.** The [clients deleter](<../../Capabilities/Access/Clients Explanation.md>)'s [`delete`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsDeleter--delete>) owns the cascade: the client's revocation epoch moves to now, its grants are deleted, its refresh-token families expired and its row deleted. It needs `wildflower/Client.d` alone.
+**Deleting a client takes back everything it was issued.** The [clients deleter](<../../Capabilities/Access/Clients Explanation.md>)'s [`delete`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsDeleter--delete>) owns the cascade: the client's revocation epoch moves to now, its grants, authorization codes and requests are deleted, its refresh-token families expired, its row deleted, and its epoch moved again. It needs `wildflower/Client.d` alone. The caller's own client, read from its claims through `Authenticated<LiveSessionReader>`, is refused, so an app can't delete itself into a "new app" warning.
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/delete_by_id.rs handle_delete_client_registration}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/delete_by_id.rs handle_delete_client}}
 
-The [Client Registration](<../../Integration Tests/Client Registration Explanation.md>) tests hold these routes to registering under a presented or a minted id, reading back through the `registration_client_uri`, a registered client signing in with no change shown, filling in a seeded client's `software_id`, refusing other metadata and the RFCs' error codes, the delete cascade, the server-defined clients and the three scopes.
+The [Client Registration](<../../Integration Tests/Client Registration Explanation.md>) tests hold these routes to registering under a presented or a minted id, reading back through the `registration_client_uri`, a registered client signing in with no change shown, filling only a seeded client's blanks, refusing metadata outside a registration and the RFCs' error codes, the input limits, the delete cascade with a code and a device request outliving neither a delete nor a registration again, the caller's own client, the server-defined clients and the three scopes.
 
 ## `http::routes::browser_sessions`
 

@@ -52,7 +52,7 @@ Register an app's client at the registration endpoint: `wildflower/Client.c`. Bu
 
 ### `LiveClientsDeleter`
 
-Delete an app's client with everything it holds: `wildflower/Client.d`. Built over the store and the revocation port, for the epoch bump.
+Delete an app's client with everything it holds: `wildflower/Client.d`. Built over the store, the revocation port for the epoch bumps, and the republish port, since the client's pending requests go with it.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/access.rs LiveClientsDeleter}}
 

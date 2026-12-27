@@ -213,43 +213,92 @@ async fn a_registration_without_a_client_id_is_given_one() {
     assert!(stored_client(&db, CATALOG_CLIENT_ID).is_none());
 }
 
-/// Registering again the metadata a migration seeded for a catalog app, its
-/// redirects in another order, succeeds and fills in only the name and the
-/// `software_id`: the redirects, scopes and everything else stay as seeded.
+/// Registering again part of the metadata a migration seeded for a catalog
+/// app, one of its two redirects and its scopes in another order, is `200`
+/// and fills only the blank `software_id`: the seeded name, redirects, scopes
+/// and everything else stay. Another `software_id` afterwards is refused.
 #[tokio::test]
-async fn re_registering_a_seeded_client_s_metadata_fills_in_its_software_id() {
+async fn re_registering_within_a_seeded_client_fills_only_its_software_id() {
     const MEDICATIONS: &str = "9769f8b274370708d0d3ebb2e3e59b7c";
     let (g, owner_token, db) = spin_up();
     let seeded = stored_client(&db, MEDICATIONS).expect("a migration seeds Medications");
-    let mut redirect_uris: Vec<&str> = seeded.redirect_uris.iter().map(Url::as_str).collect();
-    redirect_uris.reverse();
+    let mut scopes = seeded.allowed_scopes.clone();
+    scopes.reverse();
     let metadata = serde_json::json!({
         "client_id": MEDICATIONS,
-        "redirect_uris": redirect_uris,
-        "grant_types": seeded.allowed_grant_types,
+        "redirect_uris": [seeded.redirect_uris[0].as_str()],
+        "grant_types": ["authorization_code"],
         "token_endpoint_auth_method": "none",
-        "client_name": "Medications",
-        "scope": seeded.allowed_scopes.join(" "),
+        "client_name": "Renamed",
+        "scope": scopes.join(" "),
         "software_id": "medications-catalog-entry",
     });
 
     let res = register(&g, &owner_token, &metadata).await;
-    assert_eq!(res.status(), StatusCode::CREATED);
+    assert_eq!(res.status(), StatusCode::OK);
     let registered = body_json(res.into_body()).await;
     assert_eq!(registered["software_id"], "medications-catalog-entry");
+    assert_eq!(registered["client_name"], seeded.name.as_str());
+    let filled = Client {
+        software_id: Some("medications-catalog-entry".to_owned()),
+        ..seeded
+    };
+    assert_eq!(stored_client(&db, MEDICATIONS).as_ref(), Some(&filled));
+
+    let mut repointed = metadata.clone();
+    repointed["software_id"] = serde_json::json!("another-catalog-entry");
+    let res = register(&g, &owner_token, &repointed).await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
     assert_eq!(
-        stored_client(&db, MEDICATIONS),
-        Some(Client {
-            name: "Medications".to_owned(),
-            software_id: Some("medications-catalog-entry".to_owned()),
-            ..seeded
-        })
+        body_json(res.into_body()).await["error"],
+        "invalid_client_metadata"
+    );
+    assert_eq!(stored_client(&db, MEDICATIONS), Some(filled));
+}
+
+/// Presenting part of the Launcher's own registration under another name
+/// cannot rename it: a client named for real keeps its name. A placeholder
+/// name, the `client_id` that trust on first use gives, is replaced.
+#[tokio::test]
+async fn a_real_name_is_never_replaced_but_a_placeholder_is() {
+    const LAUNCHER: &str = "03a513940b52f8c2649a5366d1a26d19";
+    let (g, owner_token, db) = spin_up();
+    let seeded = stored_client(&db, LAUNCHER).expect("a migration seeds the Launcher");
+    let metadata = serde_json::json!({
+        "client_id": LAUNCHER,
+        "redirect_uris": [seeded.redirect_uris[0].as_str()],
+        "grant_types": ["authorization_code"],
+        "token_endpoint_auth_method": "none",
+        "client_name": "Medications",
+        "scope": "launch",
+    });
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(stored_client(&db, LAUNCHER), Some(seeded));
+
+    let mut unnamed = catalog_metadata(CATALOG_CLIENT_ID);
+    unnamed
+        .as_object_mut()
+        .expect("an object")
+        .remove("client_name");
+    let res = register(&g, &owner_token, &unnamed).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    assert_eq!(
+        body_json(res.into_body()).await["client_name"],
+        CATALOG_CLIENT_ID
+    );
+    let res = register(&g, &owner_token, &catalog_metadata(CATALOG_CLIENT_ID)).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(
+        body_json(res.into_body()).await["client_name"],
+        "Catalog App"
     );
 }
 
-/// A registration naming a stored client with another redirect, other
-/// scopes or other grant types is `400 invalid_client_metadata`, and the row
-/// is left exactly as it was, its name included.
+/// A registration naming a stored client that steps outside its
+/// registration, by a redirect, a scope its scopes don't cover or a grant
+/// type, is `400 invalid_client_metadata`, and the row is left exactly as it
+/// was. One inside it is `200` and leaves the row as it was too.
 #[tokio::test]
 async fn re_registering_other_metadata_is_refused_and_changes_nothing() {
     let (g, owner_token, db) = spin_up();
@@ -267,8 +316,15 @@ async fn re_registering_other_metadata_is_refused_and_changes_nothing() {
             serde_json::json!(["https://app.example/cb", "https://elsewhere.example/cb"]),
         ),
         ("scope", serde_json::json!("openid patient/*.cruds")),
-        ("scope", serde_json::json!("openid")),
-        ("grant_types", serde_json::json!(["authorization_code"])),
+        ("scope", serde_json::json!("openid launch")),
+        (
+            "grant_types",
+            serde_json::json!([
+                "authorization_code",
+                "refresh_token",
+                "urn:ietf:params:oauth:grant-type:device_code"
+            ]),
+        ),
     ] {
         let mut metadata = catalog_metadata(CATALOG_CLIENT_ID);
         metadata["client_name"] = serde_json::json!("Renamed");
@@ -286,12 +342,30 @@ async fn re_registering_other_metadata_is_refused_and_changes_nothing() {
             "{field}: {value}"
         );
     }
+
+    for (field, value) in [
+        ("scope", serde_json::json!("openid")),
+        ("scope", serde_json::json!("patient/Observation.rs")),
+        ("grant_types", serde_json::json!(["authorization_code"])),
+    ] {
+        let mut metadata = catalog_metadata(CATALOG_CLIENT_ID);
+        metadata[field] = value.clone();
+        let res = register(&g, &owner_token, &metadata).await;
+        assert_eq!(res.status(), StatusCode::OK, "{field}: {value}");
+        assert_eq!(
+            stored_client(&db, CATALOG_CLIENT_ID).as_ref(),
+            Some(&registered),
+            "{field}: {value}"
+        );
+    }
 }
 
 /// Only public clients are registered: a `token_endpoint_auth_method` other
 /// than `none`, or none at all (RFC 7591's default is `client_secret_basic`),
-/// is `400 invalid_client_metadata`, and a missing or malformed redirect URI
-/// is `400 invalid_redirect_uri`. Nothing is stored either way.
+/// is `400 invalid_client_metadata`, as is a `client_id` or `client_name`
+/// too long or holding a control character, and a missing or malformed
+/// redirect URI, or one with a fragment, is `400 invalid_redirect_uri`.
+/// Nothing is stored either way.
 #[tokio::test]
 async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
     let (g, owner_token, db) = spin_up();
@@ -337,6 +411,31 @@ async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
             "redirect_uris",
             Some(serde_json::json!(["ftp://app.example/cb"])),
             "invalid_redirect_uri",
+        ),
+        (
+            "redirect_uris",
+            Some(serde_json::json!(["https://app.example/cb#fragment"])),
+            "invalid_redirect_uri",
+        ),
+        (
+            "client_id",
+            Some(serde_json::json!("a".repeat(256))),
+            "invalid_client_metadata",
+        ),
+        (
+            "client_id",
+            Some(serde_json::json!("app\nid")),
+            "invalid_client_metadata",
+        ),
+        (
+            "client_name",
+            Some(serde_json::json!("n".repeat(101))),
+            "invalid_client_metadata",
+        ),
+        (
+            "client_name",
+            Some(serde_json::json!("Catalog\u{7}App")),
+            "invalid_client_metadata",
         ),
     ] {
         let mut metadata = catalog_metadata(CATALOG_CLIENT_ID);
@@ -512,4 +611,104 @@ async fn each_registration_route_takes_its_own_client_scope() {
         missing_scopes("wildflower/Client.d")
     );
     assert_eq!(stored_client(&db, CATALOG_CLIENT_ID), Some(registered));
+}
+
+/// The longest `client_id` and `client_name` the endpoint takes are
+/// registered.
+#[tokio::test]
+async fn the_longest_id_and_name_are_registered() {
+    let (g, owner_token, db) = spin_up();
+    let client_id = "a".repeat(255);
+    let mut metadata = catalog_metadata(&client_id);
+    metadata["client_name"] = serde_json::json!("n".repeat(100));
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    assert!(stored_client(&db, &client_id).is_some());
+}
+
+/// Delete, then register the same id again, as removing and adding an app
+/// does: the authorization code issued before the delete is refused, though
+/// the id is registered again.
+#[tokio::test]
+async fn a_code_issued_before_a_delete_is_refused_after_re_registering() {
+    let (g, owner_token, db) = spin_up();
+    let res = register(&g, &owner_token, &catalog_metadata(CATALOG_CLIENT_ID)).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    plant_authorization_code(
+        &store_handle(&db),
+        &db.paired_browser_sid,
+        CATALOG_CLIENT_ID,
+        &Url::parse("https://app.example/cb").expect("a redirect"),
+        &["openid"],
+        "code-before-delete",
+        Utc::now() + Duration::minutes(1),
+    );
+
+    let res = delete_registration(&g, &owner_token, CATALOG_CLIENT_ID).await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = register(&g, &owner_token, &catalog_metadata(CATALOG_CLIENT_ID)).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+
+    let res = post_form(
+        &g.router,
+        "/oauth/token",
+        "grant_type=authorization_code&client_id=catalog-app&code=code-before-delete&\
+         code_verifier=verifierverifierverifierverifierverifierabc&\
+         redirect_uri=https%3A%2F%2Fapp.example%2Fcb",
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(body_json(res.into_body()).await["error"], "invalid_grant");
+}
+
+/// Delete, then register the same id again: a device request the Owner
+/// approved before the delete is refused, though the id is registered again.
+#[tokio::test]
+async fn a_device_request_approved_before_a_delete_is_refused_after_re_registering() {
+    let (g, owner_token, db) = spin_up();
+    let mut metadata = catalog_metadata(CATALOG_CLIENT_ID);
+    metadata["grant_types"] = serde_json::json!(["urn:ietf:params:oauth:grant-type:device_code"]);
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    plant_device_request(
+        &store_handle(&db),
+        CATALOG_CLIENT_ID,
+        "device-before-delete",
+        &["openid"],
+        RequestStatus::Approved,
+        Utc::now() + Duration::minutes(5),
+    );
+
+    let res = delete_registration(&g, &owner_token, CATALOG_CLIENT_ID).await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+
+    let res = post_form(
+        &g.router,
+        "/oauth/token",
+        "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&\
+         client_id=catalog-app&device_code=device-before-delete",
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(body_json(res.into_body()).await["error"], "invalid_grant");
+}
+
+/// A caller can't delete the client its own token was issued to: `403
+/// OwnClient`, and the client stays.
+#[tokio::test]
+async fn a_caller_cannot_delete_its_own_client() {
+    let (g, owner_token, db) = spin_up();
+    let res = register(&g, &owner_token, &catalog_metadata(CATALOG_CLIENT_ID)).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    let own_token = mint_client_token(&db, CATALOG_CLIENT_ID, &["wildflower/Client.d"]);
+
+    let res = delete_registration(&g, &own_token, CATALOG_CLIENT_ID).await;
+    assert_eq!(res.status(), StatusCode::FORBIDDEN);
+    assert_eq!(
+        body_json(res.into_body()).await,
+        serde_json::json!({ "error": "OwnClient", "clientId": CATALOG_CLIENT_ID }),
+    );
+    assert!(stored_client(&db, CATALOG_CLIENT_ID).is_some());
 }

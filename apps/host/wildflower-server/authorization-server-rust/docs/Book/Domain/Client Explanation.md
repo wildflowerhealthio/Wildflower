@@ -12,7 +12,7 @@ A **client** is an app that asks for access to the Owner's FHIR server: a SMART 
 
 Every client has a **registration**: the redirect URIs it may send a browser back to, the scopes it may ask for, and the grant types it may use at `/oauth/token`. **Who defines the registration decides how a request is judged against it.** A few clients belong to the server itself, and their registration is fixed: a request is held to it as it stands. Every other client is **trusted on first use**. An app the server has never seen isn't turned away at `/oauth/authorize`. Its request goes to the Owner with a warning, and the Owner's approval writes the registration, or widens it when a known app steps outside what it registered.
 
-An app can also be registered before it ever signs in, at the registration endpoint (RFC 7591), which is how the launcher adds an app from the HALO catalog. **A registered client is trusted on first use like any other**: a request inside its registration shows the Owner no change, and one outside it still goes to the Owner with a warning. The endpoint creates a registration or names one already registered the same way, filling in only its name and **`software_id`**, the catalog entry it was registered for; it never widens, narrows or writes over a server-defined client's registration.
+An app can also be registered before it ever signs in, at the registration endpoint (RFC 7591), which is how the launcher adds an app from the HALO catalog. **A registered client is trusted on first use like any other**: a request inside its registration shows the Owner no change, and one outside it still goes to the Owner with a warning. Its allowed scopes also open the device flow to it, and are what a device consent card for it offers and is capped by. The endpoint creates a registration, or names a stored one the presented registration is within, filling only its blanks: an empty **`software_id`** (the catalog entry it was registered for) and a placeholder name. It never widens or narrows a registration, never renames a client named for real, never repoints a `software_id`, and never writes over a server-defined client.
 
 That warning is the **presented client change**: what approving the request would change in the app's registration. Nothing, if the request stays inside it; create it, for an app the Owner has never approved; or widen it, by a new redirect, new scopes, or both. The change is derived from the current row on every read, never stored, so a consent prompt opened after the row moved shows the move. A request that would change the registration never skips the Owner, even when a [standing grant](<Grant Explanation.md>) would cover it.
 
@@ -140,19 +140,19 @@ The scope half of the change.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs ClientRegistration::into_new_client tests="tests::a_new_client_is_public_and_trusted_on_first_use"}}
 
-#### `is_registered_as`
+#### `is_within`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs ClientRegistration::is_registered_as tests="tests::a_registration_is_compared_as_sets_of_redirects_scopes_and_grant_types"}}
+**Within means covered**: each presented redirect is registered, each presented scope is covered by an allowed one, as at `/oauth/authorize`, and each presented grant type is allowed. So a client whose registration trust on first use has widened, or a seeded one with two redirects, can still be added from the catalog.
 
-#### `fill_in`
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs ClientRegistration::is_within tests="tests::a_registration_is_within_a_client_when_the_client_covers_it"}}
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs ClientRegistration::fill_in tests="tests::filling_in_takes_only_a_presented_name_and_software_id"}}
+#### `fill_blanks_of`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs ClientRegistration::fill_blanks_of tests="tests::only_blanks_are_filled"}}
 
 ### `mint_client_id`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs mint_client_id tests="tests::a_minted_client_id_is_32_hex_characters"}}
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs same_members}}
 
 ## `domain::essential_client`
 

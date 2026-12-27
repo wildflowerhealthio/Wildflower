@@ -6,7 +6,7 @@ The Owner's "Trusted apps" list is every registered [client](<../../Domain/Clien
 
 The two [essential clients](<../../Domain/Client Explanation.md#item-is_essential_client>) are how the Owner gets in, so **an essential app can't be disabled**, and the list offers no switch for it. Re-enabling one is allowed, so an essential app disabled by hand in the database can still be recovered.
 
-The launcher adds and removes apps through the registration endpoint (RFC 7591 and 7592). **Registering creates a client, or names one that is already registered the same way; it never changes a registration.** A `client_id` no row holds becomes a client trusted on first use, the same row an Owner's first approval would write. A `client_id` already registered with the same redirect URIs, scopes and grant types only has its name and `software_id` filled in, and one registered any other way is refused. **Deleting a client ends everything it holds**: the cascade revoking a grant runs, over every grant the client holds, and then its row goes. Registering takes `wildflower/Client.c`, reading one client `wildflower/Client.r` and deleting `wildflower/Client.d`. **A client the server defines is never registered over or deleted**, only read.
+The launcher adds and removes apps through the registration endpoint (RFC 7591 and 7592). **Registering creates a client, or names one whose registration already covers what is presented; it never changes a registration.** A `client_id` no row holds becomes a client trusted on first use, the same row an Owner's first approval would write. For a `client_id` already registered, a registration within the row's only fills its blanks, an empty `software_id` and a name still equal to the `client_id`; one stepping outside it, or naming another `software_id`, is refused. **Deleting a client ends everything it holds**: its grants, its authorization codes, its code, device and session-widening requests whatever their state, its refresh-token families, its live access tokens (its revocation epoch, moved to now before and again after the write), and its row. So a client registered again under the same id inherits nothing. Registering takes `wildflower/Client.c`, reading one client `wildflower/Client.r` and deleting `wildflower/Client.d`. **A client the server defines is never registered over or deleted**, only read, and **no caller deletes its own client**.
 
 ## `domain::capabilities::access::clients`
 
@@ -68,6 +68,10 @@ An essential app's policy may be changed like any other's.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsUpdater::set_refresh_policy tests="tests::set_refresh_policy_replaces_only_the_policy"}}
 
+### `RegistrationOutcome`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs RegistrationOutcome}}
+
 ### `ClientsRegistrar`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar}}
@@ -78,9 +82,9 @@ An essential app's policy may be changed like any other's.
 
 #### `register`
 
-What counts as the same registration, and what is filled in, is [`ClientRegistration`](<../../Domain/Client Explanation.md#item-ClientRegistration>)'s to say.
+What counts as within a registration, and which blanks are filled, is [`ClientRegistration`](<../../Domain/Client Explanation.md#item-ClientRegistration>)'s to say.
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar::register tests="tests::register_creates_a_client_no_row_holds tests::register_over_the_same_registration_fills_in_only_names tests::register_refuses_another_registration_and_a_server_defined_client"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar::register tests="tests::register_creates_a_client_no_row_holds tests::register_within_a_stored_registration_fills_only_its_blanks tests::register_refuses_a_wider_registration_another_software_id_and_a_server_defined_client"}}
 
 ### `ClientsDeleter`
 
@@ -92,6 +96,10 @@ What counts as the same registration, and what is filled in, is [`ClientRegistra
 
 #### `delete`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter::delete tests="tests::delete_ends_everything_the_client_holds tests::delete_refuses_a_server_defined_or_unknown_client_before_any_write"}}
+The tests build the deleter with [`deleter_over`](#item-tests--deleter_over), recording its epoch bumps and republishes.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter::delete tests="tests::delete_ends_everything_the_client_holds tests::delete_refuses_the_callers_own_a_server_defined_or_an_unknown_client"}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter::revoke_live_access_tokens}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs client_not_found}}

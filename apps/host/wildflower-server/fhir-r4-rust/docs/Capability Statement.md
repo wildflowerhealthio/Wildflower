@@ -36,7 +36,7 @@ The document advertises only what is served. Every endpoint URL in it is a route
 - **`wildflower_authorization_api`**, a Wildflower extension field, is the authorization server's JSON API base, `<origin>/authorization/`. The app reads it, so it never hardcodes a server path.
 - **`grant_types_supported`** and **`token_endpoint_auth_methods_supported`** are what `/oauth/token` accepts: the `authorization_code`, `refresh_token` and device-code grants; a client secret in a Basic header or the form body, or `none` for a public client.
 - **`revocation_endpoint`** is `/oauth/revoke`, RFC 7009 token revocation. A client presents one of its own access or refresh tokens and authenticates as it does at `/oauth/token`. A refresh token ends its whole family; an access token is denylisted until it expires. An unknown token, one already dead, and another client's token all get `200` and are left alone.
-- **`registration_endpoint`** is `/authorization/register`, RFC 7591 client registration, with each client's RFC 7592 configuration endpoint beneath it. It takes the Owner's bearer, not open registration; the authorization server's [Threat Model](../../authorization-server-rust/docs/Threat%20Model%20Explanation.md) says what it can and cannot change.
+- **`registration_endpoint`** is `/authorization/register`, RFC 7591 client registration, with each client's RFC 7592 configuration endpoint beneath it. It takes a bearer covering a `wildflower/Client.*` scope, not open registration; the authorization server's [Threat Model](../../authorization-server-rust/docs/Threat%20Model%20Explanation.md) says what it can and cannot change.
 - There is no `introspection_endpoint`: none is served.
 
 ## `$everything` operation (added; Patient only)

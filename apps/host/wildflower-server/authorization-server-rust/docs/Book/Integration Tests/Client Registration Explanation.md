@@ -2,7 +2,7 @@
 
 {{#covers apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs}}
 
-The standard way in for a [client](<../Domain/Client Explanation.md>): the launcher adds an app from the catalog by registering its client at `POST /authorization/register` (RFC 7591), and removes it with `DELETE /authorization/register/{clientId}` (RFC 7592). **A registered client is an ordinary client trusted on first use**: signing in inside its registration shows the Owner no change, and stepping outside it still reaches the Owner with a warning. **A registration is never widened or narrowed here**: presenting other metadata for a stored `client_id` is refused and changes nothing, and presenting the same metadata only fills in the name and `software_id`. **Deleting a client ends everything it holds.** The server-defined clients are read here, never registered over or deleted.
+The standard way in for a [client](<../Domain/Client Explanation.md>): the launcher adds an app from the catalog by registering its client at `POST /authorization/register` (RFC 7591), and removes it with `DELETE /authorization/register/{clientId}` (RFC 7592). **A registered client is an ordinary client trusted on first use**: signing in inside its registration shows the Owner no change, and stepping outside it still reaches the Owner with a warning. **A registration is never widened or narrowed here**: presenting metadata outside a stored `client_id`'s registration is refused and changes nothing, and presenting metadata within it only fills its blanks, an empty `software_id` and a placeholder name. **Deleting a client ends everything it holds**, so a code or an approved device request issued before the delete is refused even once the same id is registered again. The server-defined clients are read here, never registered over or deleted, and no caller deletes its own client.
 
 The writes go through [`ClientsRegistrar::register`](<../Capabilities/Access/Clients Explanation.md#item-ClientsRegistrar--register>) and [`ClientsDeleter::delete`](<../Capabilities/Access/Clients Explanation.md#item-ClientsDeleter--delete>); the read through [`ClientsReader::get`](<../Capabilities/Access/Clients Explanation.md#item-ClientsReader--get>). The file's own helpers post the [catalog-style metadata](#item-catalog_metadata) and call the three routes.
 
@@ -28,11 +28,15 @@ Relies on [`PresentedClientChange::from_presented_registration`](<../Domain/Clie
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_registration_without_a_client_id_is_given_one}}
 
-### `re_registering_a_seeded_client_s_metadata_fills_in_its_software_id`
+### `re_registering_within_a_seeded_client_fills_only_its_software_id`
 
 The migrations still seed the catalog apps' clients under the ids the catalog lists, so adding one of those apps registers a `client_id` that is already stored.
 
-{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs re_registering_a_seeded_client_s_metadata_fills_in_its_software_id}}
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs re_registering_within_a_seeded_client_fills_only_its_software_id}}
+
+### `a_real_name_is_never_replaced_but_a_placeholder_is`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_real_name_is_never_replaced_but_a_placeholder_is}}
 
 ### `re_registering_other_metadata_is_refused_and_changes_nothing`
 
@@ -42,11 +46,29 @@ The migrations still seed the catalog apps' clients under the ids the catalog li
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs metadata_the_server_cannot_register_is_refused_with_the_rfc_codes}}
 
+### `the_longest_id_and_name_are_registered`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs the_longest_id_and_name_are_registered}}
+
 ### `deleting_a_client_ends_its_grants_and_tokens`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs deleting_a_client_ends_its_grants_and_tokens}}
 
 Relies on [`AuthenticatedClient::authenticate`](<../Authority/Authenticated Client Explanation.md#item-AuthenticatedClient--authenticate>), which turns down a client with no row.
+
+### `a_code_issued_before_a_delete_is_refused_after_re_registering`
+
+Removing an app and adding it again is a delete and a registration under the same id, so what the first client was issued must not reach the second.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_code_issued_before_a_delete_is_refused_after_re_registering}}
+
+### `a_device_request_approved_before_a_delete_is_refused_after_re_registering`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_device_request_approved_before_a_delete_is_refused_after_re_registering}}
+
+### `a_caller_cannot_delete_its_own_client`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_caller_cannot_delete_its_own_client}}
 
 ### `a_server_defined_client_is_read_but_never_registered_over_or_deleted`
 
