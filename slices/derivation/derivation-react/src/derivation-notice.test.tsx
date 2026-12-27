@@ -14,7 +14,12 @@ import {
   type Put,
 } from './fake-fhir-server.test-helpers.ts'
 import { VALUES_PER_TRANSACTION } from './generate-plan.ts'
-import { DerivationNotice } from './index.ts'
+import {
+  DerivationNotice,
+  DerivationPlanReading,
+  GenerateOffer,
+  useDerivationPlan,
+} from './index.ts'
 
 const PATIENT_ID = 'p-1'
 
@@ -235,6 +240,36 @@ const shapeOf = (
     ),
   }
 }
+
+/** What {@link useDerivationPlan} says, unkeyed, as a page beside the notice would use it. */
+const ReadingOf = ({ patientId }: { readonly patientId: string }): JSX.Element =>
+  DerivationPlanReading.$match(useDerivationPlan(SleepPerDay.derivation, patientId), {
+    Reading: () => <p>Reading</p>,
+    Unreadable: ({ generateProgress }) => <p>{`Unreadable ${generateProgress._tag}`}</p>,
+    Read: ({ generateOffer, generateProgress }) => (
+      <>
+        <p>{`Read ${generateProgress._tag}`}</p>
+        {GenerateOffer.$is('Offered')(generateOffer) && (
+          <button type="button" onClick={generateOffer.generate}>
+            Generate
+          </button>
+        )}
+      </>
+    ),
+  })
+
+/** {@link ReadingOf} for `patientId`'s sleep over `server`, on `queryClient`. */
+const readingFor = (
+  server: FakeFhirServer,
+  queryClient: QueryClient,
+  patientId: string
+): JSX.Element => (
+  <QueryClientProvider client={queryClient}>
+    <SmartRuntimeContext value={server.runtime}>
+      <ReadingOf patientId={patientId} />
+    </SmartRuntimeContext>
+  </QueryClientProvider>
+)
 
 afterEach(() => {
   cleanup()
@@ -643,5 +678,22 @@ describe('DerivationNotice', () => {
         `${String((1 + Math.ceil(PAGE_SIZE / 3)) * VALUES_PER_DAY)} new values are not yet saved to the server.`
       )
     ).toBeDefined()
+  })
+
+  it("should not carry one patient's Generate to another's reading when the hook is not keyed", async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    seedDays(server, 3, OTHER_PATIENT_ID)
+    const queryClient = retryFreeQueryClient()
+    const { rerender } = render(readingFor(server, queryClient, PATIENT_ID))
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate' }))
+    await screen.findByText('Read Answered')
+
+    // Act
+    rerender(readingFor(server, queryClient, OTHER_PATIENT_ID))
+
+    // Assert
+    expect(await screen.findByText('Read NotPressed')).toBeDefined()
+    expect(screen.queryByText('Read Answered')).toBeNull()
   })
 })
