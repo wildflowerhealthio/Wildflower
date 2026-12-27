@@ -15,16 +15,18 @@ day's sleep quality would be rules of the same shape.
   to the FHIR base's `POST /` as it is, not through `persistTransactionBundle`.
 - `derivation-react` — derived data in a SMART app. `useDerivationPlan` reads
   every page of a rule's source searches and of its stored search through the
-  app's SMART client, and makes the plan: `Reading`, `Unreadable` with
-  `readAgain`, or `Read` with the plan, the sources and stored values as read
-  (each left out with its reason), and a `GenerateOffer`: `Offered` with
-  `generate`, or `SourcesNotWhole`. `Unreadable` and `Read` both carry the
-  `GenerateProgress` of the last Generate. `DerivationNotice`, which an app
-  mounts with a rule and a patient, renders nothing while reading and while
-  what is stored is current; otherwise the rule's title, what the last
-  Generate did, the counts, what saving does to withdrawn values, what could
-  not be read, and a Generate (or Try again) button when it is offered; an
-  unreadable record gets a Read again button. It names a rule's
+  app's SMART client, and makes the plan: `Reading`, `Unreadable`, or `Read`
+  with the plan, the sources and stored values as read (each left out with
+  its reason), and a `GenerateOffer`: `Offered` with `generate`,
+  `SourcesNotWhole`, or `ReadingAgain`. `Unreadable` and `Read` both carry
+  `readAgain` and the `GenerateProgress` of the last Generate for that rule,
+  version and patient. `DerivationNotice`, which an app mounts with a rule
+  and a patient, renders nothing while reading and while what is stored is
+  current; otherwise the rule's title, what the last Generate did, the new
+  and updated counts, the withdrawn values and what saving does to them,
+  what could not be read, and one button: Generate (or Try again) when it is
+  offered, Read again when the record is unreadable or its sources did not
+  arrive whole, none while it is read again. It names a rule's
   sources by the rule's `sourceNoun` ("sleep spans from the watch").
   The app's sign-in grants reading what the rule reads, and writing
   `Observation`, `Provenance` and `Device`.
@@ -85,6 +87,15 @@ day's sleep quality would be rules of the same shape.
 - **Generate reads again however it ends**: landed, stopped, or crashed. What
   it did is kept beside the reading, so it is still said when the read after
   it fails.
+- **One Generate per reading.** Every Generate runs under a mutation key made
+  from the reading's key, and its progress is the latest under that key in
+  the `QueryClient`'s mutation cache: every mount for the same rule, version
+  and patient says the same progress, and a second Generate does not start
+  while one is saving.
+- **No Generate over a plan being read again.** While the reading is fetched
+  again and no Generate for it is saving, the offer is `ReadingAgain`: the
+  plan in hand may be out of date, and writing it could call new what is
+  stored. The notice shows the counts and no button until the read is in.
 - **A write is claimed only when confirmed.** A part whose submit fails may
   still have landed (a dropped connection, an answer that does not decode),
   so a stop says the rest "could not be confirmed"; when the read after it
