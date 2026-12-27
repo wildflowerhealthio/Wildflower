@@ -823,6 +823,43 @@ describe('DerivationNotice', () => {
   })
 })
 
+/** How many resources the reading's searches found, and how many it read or left out. */
+const FoundCounts = ({ patientId }: { readonly patientId: string }): JSX.Element =>
+  DerivationPlanReading.$match(useDerivationPlan(SleepPerDay.derivation, patientId), {
+    Reading: () => <p>Reading</p>,
+    Unreadable: () => <p>Unreadable</p>,
+    Read: ({ sources }) => (
+      <p>{`found ${String(sources.found.length)}, read or left out ${String(sources.decoded.length + sources.leftOut.length)}`}</p>
+    ),
+  })
+
+describe('useDerivationPlan, what the searches found', () => {
+  it('should keep every source the searches found, a retracted span the rule no longer reads among them', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    const [retracted] = spansOfDay(3)
+    if (retracted === undefined) throw new Error('a night has spans')
+    server.seed({ ...retracted, status: 'entered-in-error' })
+
+    // Act
+    render(
+      <QueryClientProvider client={retryFreeQueryClient()}>
+        <SmartRuntimeContext value={server.runtime}>
+          <FoundCounts patientId={PATIENT_ID} />
+        </SmartRuntimeContext>
+      </QueryClientProvider>
+    )
+
+    // Assert
+    const spansSeeded = 2 * spansOfDay(2).length
+    expect(
+      await screen.findByText(
+        `found ${String(spansSeeded)}, read or left out ${String(spansSeeded - 1)}`
+      )
+    ).toBeDefined()
+  })
+})
+
 describe('noticeSaysStaleLine', () => {
   it('should hold exactly while the notice says it is saving or reading the record again', async () => {
     // Arrange
