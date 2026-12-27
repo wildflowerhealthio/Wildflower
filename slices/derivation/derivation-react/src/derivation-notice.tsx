@@ -118,18 +118,24 @@ const GenerateProgressLines = ({
 interface DerivationNoticeProps<Source extends FhirResourceWithId> {
   readonly derivation: Derivation.Type<Source>
   readonly patientId: string
+  /**
+   * The host shows the rule's title right above the notice, so the notice
+   * leaves its own out; it keeps the title as its name. False when omitted.
+   */
+  readonly titleShownAbove?: boolean
 }
 
 /** {@link DerivationNotice} for one rule at one version and one patient: its state is theirs alone. */
 const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   derivation,
   patientId,
+  titleShownAbove = false,
 }: DerivationNoticeProps<Source>): JSX.Element | null => {
   const reading = useDerivationPlan(derivation, patientId)
 
   if (DerivationPlanReading.$is('Reading')(reading)) return null
   const lineClassName = cn('text-body-3', styles['derivation-notice__line'])
-  const title = (
+  const title = titleShownAbove ? null : (
     <h2 className={cn('text-heading-1', styles['derivation-notice__title'])}>{derivation.title}</h2>
   )
   const { generateProgress } = reading
@@ -253,11 +259,13 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
 const DerivationNotice = <Source extends FhirResourceWithId>({
   derivation,
   patientId,
+  titleShownAbove,
 }: DerivationNoticeProps<Source>): JSX.Element => (
   <DerivationNoticeForPatient
     key={JSON.stringify([derivation.canonical.href, derivation.version, patientId])}
     derivation={derivation}
     patientId={patientId}
+    titleShownAbove={titleShownAbove}
   />
 )
 

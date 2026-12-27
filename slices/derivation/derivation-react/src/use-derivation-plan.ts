@@ -112,6 +112,16 @@ interface PlanOfReading {
   readonly plan: DerivationPlan.Type
 }
 
+/**
+ * The query key of `derivation`'s reading of `patientId`'s record: a prefix
+ * of every other read of what the rule saved for them, so Generate's read
+ * again, which invalidates it, reads those again too.
+ */
+const derivationQueryKeyOf = <Source extends FhirResourceWithId>(
+  derivation: Derivation.Type<Source>,
+  patientId: string
+): QueryKey => ['derivation', derivation.canonical.href, derivation.version, patientId]
+
 /** The key every Generate for the reading under `readingKey` runs under. */
 const generateKeyOf = (readingKey: QueryKey): QueryKey => ['derivation-generate', ...readingKey]
 
@@ -148,7 +158,7 @@ const useDerivationPlan = <Source extends FhirResourceWithId>(
 ): DerivationPlanReading => {
   const runSmart = useRunSmart()
   const queryClient = useQueryClient()
-  const queryKey = ['derivation', derivation.canonical.href, derivation.version, patientId]
+  const queryKey = derivationQueryKeyOf(derivation, patientId)
   const generateKey = generateKeyOf(queryKey)
   const planQuery = useQuery({
     queryKey,
@@ -194,4 +204,10 @@ const useDerivationPlan = <Source extends FhirResourceWithId>(
   })
 }
 
-export { DerivationPlanReading, GenerateOffer, GenerateProgress, useDerivationPlan }
+export {
+  DerivationPlanReading,
+  derivationQueryKeyOf,
+  GenerateOffer,
+  GenerateProgress,
+  useDerivationPlan,
+}
