@@ -28,12 +28,32 @@ day's sleep quality would be rules of the same shape.
   what could not be read, and one button: Generate (or Try again) when it is
   offered, Read again when the record is unreadable or its sources did not
   arrive whole, none while it is read again. It names a rule's
-  sources by the rule's `sourceNoun` ("sleep spans from the watch").
-  The app's sign-in grants reading what the rule reads, and writing
-  `Observation`, `Provenance` and `Device`.
-- Test helpers for an app's tests, kept out of the main entry: the core's
+  sources by the rule's `sourceNoun` ("sleep spans from the watch"). A host
+  that shows the rule's title right above the notice passes
+  `titleShownAbove`, and the notice leaves its own out.
+  `useValueProvenance` reads, for one saved value, the Provenance Generate
+  wrote beside it, none when the server has none or its target is another
+  value. `useSavedBy` reads what the value's `device` names, keyed by that
+  `device`, so values naming one Device read it once: a relative
+  `Device/<id>`, versioned or not, is read at its id, and `SavedBy` is a
+  rule's `RuleDevice`, a Device that is no rule's, or nothing on the server;
+  a `device` that names no `Device/<id>` to read is `NoDeviceReference`, and
+  none at all, or one that says nothing, `Unnamed`. A Provenance whose
+  target names any version of the value is the value's. Each
+  read stands on its own, and both sit under the reading's query key, so
+  Generate's read again and the reading's `readAgain` read them again.
+  Generate settles once the plan is read again; the reads under it are read
+  again without the write waiting on them.
+  `GENERATE_SAVING_LINE` is the notice's words while Generate saves, and
+  `RECORD_READING_AGAIN_LINE` its words while the record is read again and
+  the plan in hand may be out of date, for a page to say them too.
+  The app's sign-in grants reading what the rule reads and `Provenance` and
+  `Device`, and writing `Observation`, `Provenance` and `Device`.
+- Test helpers for an app's tests, kept out of the main entries: the core's
   `./test-helpers` (Pebble spans as a server holds them, and arbitraries of
-  them).
+  them) and `derivation-react`'s `./test-helpers` (an in-memory FHIR server
+  answering searches, reads by id and transactions over the real SMART
+  runtime).
 
 ## Rules
 
