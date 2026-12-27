@@ -77,7 +77,8 @@ vp build    # production build to dist/
   (`apps/app-catalog/`) publishes the same registrations, which
   `authorization-server-rust`'s
   `app_catalog_preassigns_clients_as_seeded` test holds to those
-  rows. A third-party entry's scopes are copied by hand from the app.
+  rows. In `suggested_apps.json`, a third-party entry's scopes are copied by
+  hand from the app.
 
 ## Styling conventions
 

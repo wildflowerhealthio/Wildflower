@@ -1019,12 +1019,14 @@ mod tests {
     /// publishes that client's registration as the app's HALO
     /// `preassignedCredentials`, for a server that registers the app itself.
     /// Every entry carrying the object must match its seeded client: a public
-    /// client with no secret, the same scopes, the same grant types less the
-    /// device grant HALO has no value for, and every redirect it lists
-    /// registered. A Wildflower Health smart-app's `launchUrl` is among them
-    /// too, since its launch page is where it returns to; another publisher's
-    /// app may return elsewhere. The seeded row is the source of truth, so a
-    /// migration that changes one fails here until the catalog follows.
+    /// client with no secret, the same scopes, the same grant types, and every
+    /// redirect it lists registered. A Wildflower Health smart-app's
+    /// `launchUrl` is among them too, since its launch page is where it
+    /// returns to; an outside app may return to another page, so its
+    /// `launchUrl` only shares an origin with a registered redirect, and its
+    /// grant types leave out the device grant HALO has no value for. The
+    /// seeded row is the source of truth, so a migration that changes one
+    /// fails here until the catalog follows.
     #[test]
     fn app_catalog_preassigns_clients_as_seeded() {
         const APP_CATALOG_JSON: &str = include_str!(concat!(
@@ -1032,9 +1034,9 @@ mod tests {
             "/../../../../apps/app-catalog/app-catalog-web/public/apps.json"
         ));
         const WILDFLOWER_HEALTH_PUBLISHER_ID: &str = "5a3385ad-9a2b-4dc6-85a0-5b874da0b019";
-        // The other publishers' apps whose clients `0003` seeds: Growth Chart,
-        // Medication Viewer and PreciseHBR.
-        const OTHER_PUBLISHERS_SEEDED_CLIENT_IDS: [&str; 3] = [
+        // The outside apps whose clients `0003` seeds: Growth Chart, Medication
+        // Viewer and PreciseHBR.
+        const OUTSIDE_APP_SEEDED_CLIENT_IDS: [&str; 3] = [
             "growth_chart",
             "my_web_app",
             "cc344727-6f90-496c-94fd-c7829aa9a51d",
@@ -1059,14 +1061,17 @@ mod tests {
             assert!(client.secret_hash.is_none(), "{name}");
             assert_eq!(credentials.token_endpoint_auth_method, "none", "{name}");
             assert_eq!(entry.scopes, client.allowed_scopes, "{name}: scopes");
-            let halo_expressible_grant_types: Vec<AllowedGrantType> = client
+            let is_wildflower_health_app = entry.publisher.id == WILDFLOWER_HEALTH_PUBLISHER_ID;
+            let seeded_grant_types: Vec<AllowedGrantType> = client
                 .allowed_grant_types
                 .iter()
                 .copied()
-                .filter(|grant_type| *grant_type != AllowedGrantType::DeviceCode)
+                .filter(|grant_type| {
+                    is_wildflower_health_app || *grant_type != AllowedGrantType::DeviceCode
+                })
                 .collect();
             assert_eq!(
-                credentials.grant_types, halo_expressible_grant_types,
+                credentials.grant_types, seeded_grant_types,
                 "{name}: grantTypes"
             );
             for redirect in &credentials.redirect_uris {
@@ -1075,13 +1080,23 @@ mod tests {
                     "{name}: {redirect} is not registered for {client_id}",
                 );
             }
-            if entry.publisher.id == WILDFLOWER_HEALTH_PUBLISHER_ID {
-                if let Some(launch_url) = &entry.launch_url {
+            if let Some(launch_url) = &entry.launch_url {
+                if is_wildflower_health_app {
                     assert!(
                         client.redirect_uris.contains(launch_url),
                         "{name}: its launchUrl {launch_url} is not registered for {client_id}",
                     );
+                } else {
+                    assert!(
+                        client
+                            .redirect_uris
+                            .iter()
+                            .any(|redirect| redirect.origin() == launch_url.origin()),
+                        "{name}: its launchUrl {launch_url} shares no origin with a redirect of {client_id}",
+                    );
                 }
+            }
+            if is_wildflower_health_app {
                 checked_wildflower_health_apps += 1;
             }
             checked_client_ids.push(client_id);
@@ -1090,7 +1105,7 @@ mod tests {
             checked_wildflower_health_apps > 0,
             "apps.json preassigns none of Wildflower Health's seeded clients"
         );
-        for client_id in OTHER_PUBLISHERS_SEEDED_CLIENT_IDS {
+        for client_id in OUTSIDE_APP_SEEDED_CLIENT_IDS {
             assert!(
                 checked_client_ids
                     .iter()
