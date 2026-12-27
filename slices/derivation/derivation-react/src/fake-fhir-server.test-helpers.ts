@@ -77,8 +77,14 @@ interface FakeFhirServer {
   readonly refuseTransaction: (applyingFirst: number) => void
   /** Fail every request for a later page of a search: the first page of each is answered. */
   readonly failLaterPages: () => void
+  /** Answer every page again, after {@link FakeFhirServer.failLaterPages}. */
+  readonly answerEveryPageAgain: () => void
   /** Make every later transaction a defect in the client, not an answer from the server. */
   readonly crashTransactions: () => void
+  /** Fail every search, first pages included, once `appliedCount` transactions in all are applied. */
+  readonly failSearchesOnceApplied: (appliedCount: number) => void
+  /** Apply the next transaction, then answer it with an error: it landed, and the answer says not. */
+  readonly loseNextTransactionAnswer: () => void
 }
 
 /** The `system|code` tokens a resource's `code` carries. */
@@ -128,6 +134,8 @@ const fakeFhirServer = (
   let transactionsBeforeRefusal: number | null = null
   let laterPagesFail = false
   let transactionsCrash = false
+  let searchesFailOnceApplied: number | null = null
+  let nextTransactionAnswerLost = false
 
   const put = (url: string, wire: unknown): void => {
     const versionId = (store.get(url)?.versionId ?? 0) + 1
@@ -147,7 +155,9 @@ const fakeFhirServer = (
     searches.push(request.url)
     const url = new URL(request.url)
     const offset = Number(url.searchParams.get('_offset') ?? '0')
-    if (offset > 0 && laterPagesFail) {
+    const searchesFail =
+      searchesFailOnceApplied !== null && transactions.length >= searchesFailOnceApplied
+    if (searchesFail || (offset > 0 && laterPagesFail)) {
       return answerOf(request, { resourceType: 'OperationOutcome', issue: [] }, 500)
     }
     const resourceType = url.pathname.split('/').at(-1) ?? ''
@@ -188,6 +198,10 @@ const fakeFhirServer = (
     const puts = entry.map(({ request: { url }, resource }) => ({ url, resource }))
     for (const { url, resource } of puts) put(url, resource)
     transactions.push(puts)
+    if (nextTransactionAnswerLost) {
+      nextTransactionAnswerLost = false
+      return answerOf(request, { resourceType: 'OperationOutcome', issue: [] }, 502)
+    }
     return answerOf(request, {
       resourceType: 'Bundle',
       type: 'transaction-response',
@@ -219,8 +233,17 @@ const fakeFhirServer = (
     failLaterPages: () => {
       laterPagesFail = true
     },
+    answerEveryPageAgain: () => {
+      laterPagesFail = false
+    },
     crashTransactions: () => {
       transactionsCrash = true
+    },
+    failSearchesOnceApplied: (appliedCount) => {
+      searchesFailOnceApplied = appliedCount
+    },
+    loseNextTransactionAnswer: () => {
+      nextTransactionAnswerLost = true
     },
   }
 }

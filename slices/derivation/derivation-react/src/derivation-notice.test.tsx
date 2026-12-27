@@ -344,7 +344,9 @@ describe('DerivationNotice', () => {
     expect(
       await screen.findByText('The record could not be read, so nothing is worked out from it.')
     ).toBeDefined()
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Read again',
+    ])
     expect(server.transactions).toEqual([])
   })
 
@@ -384,7 +386,7 @@ describe('DerivationNotice', () => {
     // Assert
     expect(
       await screen.findByText(
-        `Stopped part-way: ${String(VALUES_PER_TRANSACTION)} values saved to the server, the rest not.`
+        `Saving stopped part-way: ${String(VALUES_PER_TRANSACTION)} values were saved to the server, and the rest could not be confirmed.`
       )
     ).toBeDefined()
     expect(
@@ -536,5 +538,110 @@ describe('DerivationNotice', () => {
       derivedObservationsOf(server).filter(({ status }) => status === 'entered-in-error').length
     ).toBe(VALUES_PER_DAY)
     expect(container.innerHTML).toBe('')
+  })
+
+  it('should still say where Generate stopped when the record cannot be read after it', async () => {
+    // Arrange
+    const days = Math.ceil((VALUES_PER_TRANSACTION + 1) / VALUES_PER_DAY)
+    const server = serverWithDays(1 + days)
+    server.refuseTransaction(1)
+    server.failSearchesOnceApplied(1)
+    renderNotice(server)
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate' }))
+
+    // Assert
+    expect(
+      await screen.findByText(
+        `Saving stopped part-way: ${String(VALUES_PER_TRANSACTION)} values were saved to the server, and the rest could not be confirmed.`
+      )
+    ).toBeDefined()
+    expect(
+      screen.getByText(
+        'The record could not be read again after Generate, so what is left to save is not known.'
+      )
+    ).toBeDefined()
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Read again',
+    ])
+  })
+
+  it('should still say what Generate saved when the record cannot be read after it', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    server.failSearchesOnceApplied(1)
+    renderNotice(server)
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate' }))
+
+    // Assert
+    expect(
+      await screen.findByText(`Saved to the server: ${String(2 * VALUES_PER_DAY)} new.`)
+    ).toBeDefined()
+    expect(
+      screen.getByText(
+        'The record could not be read again after Generate, so what is left to save is not known.'
+      )
+    ).toBeDefined()
+  })
+
+  it('should claim no write it could not confirm, and say the values are saved once the record shows them', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    server.loseNextTransactionAnswer()
+    renderNotice(server)
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate' }))
+
+    // Assert
+    expect(
+      await screen.findByText('Saving stopped: nothing could be confirmed as saved to the server.')
+    ).toBeDefined()
+    expect(await screen.findByText('Every value is now saved to the server.')).toBeDefined()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('should count an entry that is no resource at all once, in the line that withholds Generate', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    server.seed(unendedSpan())
+    server.seed(undecodableSpanEntry)
+
+    // Act
+    renderNotice(server)
+
+    // Assert
+    expect(
+      await screen.findByText(
+        '1 sleep span from the watch could not be read and is left out, so values that would include it may come out short.'
+      )
+    ).toBeDefined()
+    expect(
+      screen.getByText(
+        '1 entry found with the sleep spans from the watch could not be read at all, so nothing can be saved yet: saving without it could shorten or withdraw values.'
+      )
+    ).toBeDefined()
+  })
+
+  it('should read the record again on Read again', async () => {
+    // Arrange
+    const server = serverWithDays(2 + Math.ceil(PAGE_SIZE / 3))
+    server.failLaterPages()
+    renderNotice(server)
+    const readAgain = await screen.findByRole('button', { name: 'Read again' })
+    server.answerEveryPageAgain()
+
+    // Act
+    fireEvent.click(readAgain)
+
+    // Assert
+    expect(
+      await screen.findByText(
+        `${String((1 + Math.ceil(PAGE_SIZE / 3)) * VALUES_PER_DAY)} new values are not yet saved to the server.`
+      )
+    ).toBeDefined()
   })
 })
