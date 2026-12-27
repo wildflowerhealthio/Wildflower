@@ -1,26 +1,15 @@
+import { useMutation } from '@tanstack/react-query'
 import { type Derivation, DerivationPlan, Generation } from '@wildflowerhealthio/derivation-core'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { formatCount, sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
-import { Data } from 'effect'
-import { type JSX, useState } from 'react'
+import { Option } from 'effect'
+import type { JSX } from 'react'
 
 import { GenerateOutcome } from './generate-plan.ts'
 import type { EveryPageRead } from './read-derivation.ts'
 import { DerivationPlanReading, useDerivationPlan } from './use-derivation-plan.ts'
 import styles from './derivation-notice.module.css'
-
-/** Whether Generate has been pressed, and what it did. */
-type GenerateState = Data.TaggedEnum<{
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  NotPressed: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  Generating: Record<never, never>
-  Answered: { readonly outcome: GenerateOutcome }
-}>
-
-const GenerateState = Data.taggedEnum<GenerateState>()
-const { NotPressed: notPressed, Generating: generating, Answered: answered } = GenerateState
 
 /** How many values `counts` counts in all. */
 const totalOf = (counts: Generation.Counts): number => counts.new + counts.updated + counts.orphaned
@@ -63,7 +52,9 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   patientId,
 }: DerivationNoticeProps<Source>): JSX.Element | null => {
   const reading = useDerivationPlan(derivation, patientId)
-  const [generateState, setGenerateState] = useState<GenerateState>(notPressed())
+  const generation = useMutation({
+    mutationFn: (generate: () => Promise<GenerateOutcome>) => generate(),
+  })
 
   if (DerivationPlanReading.$is('Reading')(reading)) return null
   const lineClassName = `text-body-3 ${styles['derivation-notice__line']}`
@@ -85,29 +76,31 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
 
   const { plan, sources, stored, generate } = reading
   const planIsCurrent = DerivationPlan.isCurrent(plan)
-  if (planIsCurrent && GenerateState.$is('NotPressed')(generateState)) return null
+  if (planIsCurrent && generation.isIdle) return null
 
-  const handleGenerate = async (): Promise<void> => {
-    setGenerateState(generating())
-    const outcome = await generate()
-    setGenerateState(answered({ outcome }))
-  }
+  const outcome = Option.fromNullable(generation.data)
+  const stopped = Option.exists(outcome, GenerateOutcome.$is('Stopped')) || generation.isError
   const unreadableSourceCount = unreadableCountOf(sources)
   const unreadableStoredCount = unreadableCountOf(stored)
 
   return (
     <section className={styles['derivation-notice']} aria-label={derivation.title}>
       {title}
-      {GenerateState.$is('Answered')(generateState) && (
-        <>
-          <p className={lineClassName} role="status">
-            {outcomeSentenceOf(generateState.outcome)}
+      {outcome.pipe(
+        Option.map((answered) => (
+          <p key="outcome" className={lineClassName} role="status">
+            {outcomeSentenceOf(answered)}
           </p>
-          {GenerateOutcome.$is('Stopped')(generateState.outcome) && (
-            <ErrorBanner error={generateState.outcome.problem} />
-          )}
-        </>
+        )),
+        Option.getOrNull
       )}
+      <ErrorBanner
+        error={outcome.pipe(
+          Option.filter(GenerateOutcome.$is('Stopped')),
+          Option.map(({ problem }): unknown => problem),
+          Option.getOrElse(() => generation.error)
+        )}
+      />
       {!planIsCurrent && (
         <p className={lineClassName}>{planSentenceOf(Generation.countsOf(plan))}</p>
       )}
@@ -122,7 +115,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
           {formatCount(unreadableStoredCount, 'value')} on the server could not be read.
         </p>
       )}
-      {GenerateState.$is('Generating')(generateState) && (
+      {generation.isPending && (
         <p className={lineClassName} role="status">
           Saving to the server…
         </p>
@@ -131,15 +124,12 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
         <button
           type="button"
           className={`button-2 filled ${styles['derivation-notice__generate']}`}
-          disabled={GenerateState.$is('Generating')(generateState)}
+          disabled={generation.isPending}
           onClick={() => {
-            void handleGenerate()
+            generation.mutate(generate)
           }}
         >
-          {GenerateState.$is('Answered')(generateState) &&
-          GenerateOutcome.$is('Stopped')(generateState.outcome)
-            ? 'Try again'
-            : 'Generate'}
+          {stopped ? 'Try again' : 'Generate'}
         </button>
       )}
     </section>
