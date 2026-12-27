@@ -4,8 +4,9 @@ import {
   type SpanFields,
 } from '@wildflowerhealthio/derivation-core/test-helpers'
 import { decodeFhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { Option } from 'effect'
+import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { sourceRowsOf as sourceRowsOnServerOf } from './-source-rows.ts'
@@ -42,6 +43,7 @@ describe('sourceRowsOf', () => {
         `${literalReferenceOf(dropped)}/_history/1`,
         gone,
       ]),
+      [],
       [kept, added, dropped]
     )
 
@@ -66,7 +68,9 @@ describe('sourceRowsOf', () => {
     if (span === undefined) throw new Error('a span is found')
 
     expect(
-      sourceRowsOf([span], Option.none(), [span]).map(({ countedWhenSaved }) => countedWhenSaved)
+      sourceRowsOf([span], Option.none(), [], [span]).map(
+        ({ countedWhenSaved }) => countedWhenSaved
+      )
     ).toEqual([false])
   })
 
@@ -77,6 +81,7 @@ describe('sourceRowsOf', () => {
     const rows = sourceRowsOf(
       [span],
       Option.some([`${FHIR_BASE_URL}/${literalReferenceOf(span)}/_history/2`]),
+      [],
       [span]
     )
 
@@ -88,5 +93,41 @@ describe('sourceRowsOf', () => {
         countedWhenSaved,
       ])
     ).toEqual([[literalReferenceOf(span), true, '2', true]])
+  })
+
+  it('should add, last and once, each source only the saved value names, keyed by what it says', () => {
+    const [span] = foundOf([spanAt('2026-12-25T23:00:00-05:00', '2026-12-26T07:00:00-05:00', '1')])
+    if (span === undefined) throw new Error('a span is found')
+    const named = (fields: unknown): IdentifierAndReference.ReferenceType =>
+      Schema.decodeUnknownSync(IdentifierAndReference.ReferenceSchema)(fields)
+
+    const rows = sourceRowsOf(
+      [span],
+      Option.some([literalReferenceOf(span)]),
+      [
+        named({ reference: `${FHIR_BASE_URL}/${literalReferenceOf(span)}` }),
+        named({ reference: 'Observation/named-by-hand' }),
+        named({ reference: 'Observation/named-by-hand' }),
+        named({ identifier: { system: 'https://watch.example/spans', value: 'a' } }),
+        named({ identifier: { system: 'https://watch.example/spans', value: 'b' } }),
+        named({ display: 'A night by hand' }),
+      ],
+      [span]
+    )
+
+    expect(
+      rows.map(({ reference, countsNow, countedWhenSaved, namedBySavedValueOnly }) => [
+        reference,
+        countsNow,
+        countedWhenSaved,
+        namedBySavedValueOnly,
+      ])
+    ).toEqual([
+      [literalReferenceOf(span), true, true, false],
+      ['Observation/named-by-hand', false, false, true],
+      ['identifier https://watch.example/spans|a', false, false, true],
+      ['identifier https://watch.example/spans|b', false, false, true],
+      ['"A night by hand"', false, false, true],
+    ])
   })
 })

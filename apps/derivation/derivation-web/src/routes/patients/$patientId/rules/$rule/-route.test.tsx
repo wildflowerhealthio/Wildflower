@@ -19,6 +19,7 @@ import {
   storedSpansOf,
   undecodableSpanEntry,
   unendedSpanOn,
+  wireSpanAt,
 } from '../../../../../derivation-app.test-helpers.ts'
 
 const RULE_ROUTE = `patients/${PATIENT_ID}/rules/sleep-per-day`
@@ -263,6 +264,30 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     ).toBeDefined()
     expect(screen.getAllByRole('button', { name: 'Read again' })).toHaveLength(1)
     expect(screen.queryByRole('region', { name: 'Days' })).toBeNull()
+  })
+
+  it('should keep every cell of every day in its column, a day with daytime sleep and no night among them', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-02')) server.seed(span)
+    server.seed(wireSpanAt('2026-12-04T14:00:00-05:00', '2026-12-04T14:30:00-05:00'))
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    await waitFor(() => {
+      expect(daysShown().map(([day]) => day)).toEqual(['Fri 4 Dec', 'Wed 2 Dec'])
+    })
+    const columns = within(monthTable()).getAllByRole('columnheader').length
+    expect(
+      within(monthTable())
+        .getAllByRole('row')
+        .slice(1)
+        .map(
+          (row) =>
+            within(row).queryAllByRole('rowheader').length +
+            within(row).queryAllByRole('cell').length
+        )
+    ).toEqual([columns, columns])
+    expect(cellsOf('Fri 4 Dec').slice(1)).toEqual(['', '', 'not saved → 30 min', 'not saved → 1'])
   })
 
   it('should show every value under one code on one day, and the values on no day in full', async () => {

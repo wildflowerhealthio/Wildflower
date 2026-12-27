@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { DerivationProvenance, RuleDevice, SleepPerDay } from '@wildflowerhealthio/derivation-core'
 import { RECORD_READING_AGAIN_LINE } from '@wildflowerhealthio/derivation-react'
 import { STUB_FHIR_BASE } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
-import { IdentifierAndReference, Period } from '@wildflowerhealthio/fhir-r4/data-types'
+import { Coding, IdentifierAndReference, Period } from '@wildflowerhealthio/fhir-r4/data-types'
 import { literalReferenceOf, Observation, Provenance } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -256,7 +256,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     ])
   })
 
-  it('should say another detail differs where the two sides of a respect read the same', async () => {
+  it('should show a period that reads the same to the minute to the second', async () => {
     const server = serverWithPatients()
     const night = spansOfDay('2026-12-02')
     for (const span of night) server.seed(span)
@@ -272,9 +272,57 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     await screen.findByRole('region', { name: "Night's sleep" })
     expect(comparedRow("Night's sleep", 'Effective period')).toEqual([
-      'Tue 1 Dec 23:00 to Wed 2 Dec 07:00 / another detail of it differs',
-      'Tue 1 Dec 23:00 to Wed 2 Dec 07:00',
+      'Tue 1 Dec 23:00:00 to Wed 2 Dec 07:00:10',
+      'Tue 1 Dec 23:00:00 to Wed 2 Dec 07:00:00',
     ])
+  })
+
+  it('should show a unit that reads the same as each side writes it', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night), (observation) => ({
+      ...observation,
+      valueQuantity:
+        observation.valueQuantity === null ? null : { ...observation.valueQuantity, unit: 'hours' },
+    }))
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    await screen.findByRole('region', { name: "Night's sleep" })
+    expect(comparedRow("Night's sleep", 'Unit')).toEqual([
+      'unit hours, code h, system http://unitsofmeasure.org',
+      'unit h, code h, system http://unitsofmeasure.org',
+    ])
+  })
+
+  it('should show a code that reads the same by its codings', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night), (observation) => ({
+      ...observation,
+      code: {
+        ...observation.code,
+        coding: [
+          ...observation.code.coding,
+          Schema.decodeUnknownSync(Coding.Schema)({
+            system: 'https://example.org/codes',
+            code: 'by-hand',
+          }),
+        ],
+      },
+    }))
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    await screen.findByRole('region', { name: "Night's sleep" })
+    const [saved = '', madeNow = ''] = comparedRow("Night's sleep", 'What it is of')
+    expect({ saved, madeNow }).toEqual({
+      saved: madeNow.replace(/(; text "[^"]*")?$/u, '; https://example.org/codes|by-hand$1'),
+      madeNow,
+    })
+    expect(madeNow).toMatch(/\|/u)
   })
 
   it('should list in the compared row the sources on one side only, agreeing with the sources table', async () => {
@@ -303,8 +351,29 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       expect(sourceRowsShownFor("Night's sleep")).toEqual([
         [first, '1', '1'],
         [second, '1', 'counts now, not when saved'],
+        ['Observation/named-by-hand', 'not found', 'named by the saved value only'],
       ])
     })
+    // Every source the compared row lists on one side only is a row of the
+    // table, and the table says the same of it.
+    const tableSays = new Map(
+      sourceRowsShownFor("Night's sleep").map(([id, now, whenSaved]) => [id, [now, whenSaved]])
+    )
+    const listed = comparedRow("Night's sleep", 'Sources named')
+      .flatMap((side) => side.split(' / '))
+      .flatMap((line) => {
+        const [words = '', id = ''] = line.split(': ')
+        return id === '' ? [] : [[words, id] as const]
+      })
+    expect(
+      listed.map(([words, id]) => [
+        words,
+        tableSays.get(id)?.[words.startsWith('counted now') ? 0 : 1],
+      ])
+    ).toEqual([
+      ['named in the saved value, not counted now', 'named by the saved value only'],
+      ['counted now, not named in the saved value', '1'],
+    ])
   })
 
   it('should take a night woken for ninety minutes as one night, with no nap', async () => {
