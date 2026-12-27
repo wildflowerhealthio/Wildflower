@@ -33,20 +33,21 @@ shows no plan.
   the rule's canonical URL): the same notice, which says when the record
   could not be read and offers Read again, then the plan one month at a
   time as a table: a row per day, newest first, its date a link to its page
-  as the row's header, a column per value the rule makes (what is saved, and
-  what is made now only where it differs: "6 h 15 min → 8 h 8 min", or
-  "8 h, saved differently" for an updated value that reads the same in a
-  few characters; every value under a code that day, when there are
-  several), with the day's state
-  right after the date. A filter of days, counted as days: every day, or the
-  days with a withdrawn, an updated or a new value, or with every value
-  current; and links to the months either side. On a narrow screen each
-  day is a block of its own, its date and state on one line and each value
-  there is beneath under its name, so no column is hidden. Both are in the address
+  as the row's header, its state right after the date, then a column per
+  value the rule makes (what is saved, and what is made now only where it
+  differs: "6 h 15 min → 8 h 8 min", or "8 h, saved differently" for an
+  updated value that reads the same in a few characters; every value under
+  a code that day, when there are several). Above it, a filter of days,
+  counted as days: every day, or the days with a withdrawn, an updated or a
+  new value, or with every value current; and links to the months either
+  side. The filter and the month are in the address
   (`?month=2026-12&state=updated`), each read on its own, so a link to a
-  month works, and only the month shown is rendered. Then the values on no
-  day, each in a day page's value block; then what was left out: the patient's sources and saved values
-  that could not be read, each with which span it is (kind and start) and
+  month works, and only the month shown is rendered. On a narrow screen
+  each day is a block of its own, its date and state on one line and each
+  value there beneath under its name, so no column is hidden; an empty cell
+  stays in its column for assistive technology. Then the values on no
+  day, each in a day page's value block; then what was left out: the
+  patient's sources and saved values that could not be read, each with which span it is (kind and start) and
   why in a line, in plain words where the cause is known ("it has no end
   time yet"), its whole reason folded beneath, how
   many entries did not decode at all, and how many were another patient's,
@@ -66,11 +67,15 @@ shows no plan.
   derived tag, other details), each side in plain words, and the rest in a
   line; so an updated value always says why. The two sides never read the
   same: two Devices called the same say what each reads ("…, reading
-  Device/…", "…, which names no Device to read"), and otherwise the saved
-  side adds "another detail of it differs". The sources row says how many
-  sources each side names and each reference on one side only ("named in
-  the saved value, not counted now: …", "counted now, not named in the
-  saved value: …"). How the saved value was saved (when,
+  Device/…", "…, which names no Device to read"); a period that reads the
+  same to the minute is shown to the second, a unit as each side writes it
+  (unit, code, system), a code as its codings; only a respect with no finer
+  words left has the saved side add "another detail of it differs". The
+  sources row says how many sources each side names and each one on one
+  side only ("named in the saved value, not counted now: …", "counted now,
+  not named in the saved value: …"), a source with no reference that reads
+  named by what it does say (its identifier, or its display), so two such
+  stay two. How the saved value was saved (when,
   as new, updated or withdrawn, what the Provenance says put it together,
   and what the value itself names when that is another Device, and who
   asked) comes from two reads that each say on their own when they could
@@ -82,9 +87,13 @@ shows no plan.
   server last updated the value; and one table of its sources: those that
   count now beside those its Provenance names, with the version read now and
   the version when saved, saying which count now and not when saved, and
-  which counted when saved and are gone now. A source is the same however
-  the Provenance writes its reference, relative or under the server's base,
-  at any version. On a narrow screen each source is a block of its own
+  which counted when saved and are gone now; a line beneath says the
+  version when saved is the one the Provenance names. A source only the
+  saved value names (its `derivedFrom`), in neither the Provenance nor what
+  counts now, is a row too, "named by the saved value only", so the
+  compared row and the table list the same sources. A source is the same
+  however its reference is written, relative or under the server's base, at
+  any version. On a narrow screen each source is a block of its own
   (kind and times, the id beneath, then the versions, labelled), and the
   compared rows stack each respect over its two labelled sides, so nothing
   scrolls sideways. Then the patient's sources left
