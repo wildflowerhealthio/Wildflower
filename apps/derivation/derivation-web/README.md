@@ -7,23 +7,27 @@ app root, which starts a SMART launch its URL carries (an EHR's `iss` and
 callback is in the URL, and shows the standalone connect menu, where the user
 picks a FHIR server, on a bare visit.
 
-The page settles on a patient and, under it, says that no rules are available
-yet.
+Once a patient is picked it shows each rule's values for them: the rules
+page, a rule's days, and one day's values with what each was worked out
+from. See [apps/derivation/AGENTS.md](../AGENTS.md#pages).
 
 ## Boot structure
 
 The entry runs on `smart-app-react`, the chrome every first-party SMART app
 boots through (see [slices/smart-app-react/AGENTS.md](../../../slices/smart-app-react/AGENTS.md)),
-exactly as `apps/plots/plots-web` does.
+exactly as `apps/strength/strength-web` does, router included (see
+"Routing a SMART app" in `slices/smart-app-react/AGENTS.md`).
 
 `src/main.tsx` is the `index.html` entry: it imports the design-system
 stylesheet module (`react-tundraish/styles`), completes a GitHub Pages 404
-redirect, wires the OS colour-scheme listener, and renders `<AppRoot />` inside
+redirect, wires the OS colour-scheme listener, opens the page the router runs
+over (`openSmartAppPage`), and renders `<AppRoot page={page} />` inside
 `<StrictMode>`.
 
 `src/app-root.tsx` exports `AppRoot`: `<SmartAppRoot app="derivation"
-registration={smartRegistration} telemetry={smartAppTelemetry}>` around
-`<App />`. `SmartAppRoot` shows the telemetry consent dialog first, then
+registration={smartRegistration} telemetry={smartAppTelemetry}
+basepath={page.basepath}>` around `<App page={page} />`, which builds the
+router (`src/router.ts`) once the handshake is done. `SmartAppRoot` shows the telemetry consent dialog first, then
 starts a launch the URL carries under a loading line or renders one of the
 other two branches (`smartAppTelemetry` in `src/config.ts` names the app's
 Sentry project through the `VITE_SENTRY_DSN_DERIVATION_WEB` build variable;
@@ -33,18 +37,17 @@ latched on mount, on whether a SMART callback is in the URL — the slim
 `APP_DESCRIPTIONS.derivation`'s `AppLanding` beside `ConnectMenu` on a bare
 visit.
 
-## The page
+## The pages
 
-- **Patient** (`src/app.tsx`'s `App`, over `smart-app-react`'s
-  `usePatientChoice`). The URL's `?patient=`, else the launch's
-  patient (`connection.launchPatientId`). With neither, the page is
+- **Patient** (`src/routes/patients/`). `/` opens the route the launch
+  started on, else the launch's patient's rules, else `/patients`,
   `smart-app-react`'s `PatientPicker` ("All patients" first, then name and
-  birth date per row, a "More patients" button while the server has more);
-  choosing writes `?patient=<id>`, or `?patient=*` for All patients, to the
-  URL. Under the title, `PatientChoiceLine` names the choice with a
-  "Change patient" link back to the picker.
-- **Body**, under the chosen patient: one line saying that no rules are
-  available yet.
+  birth date per row). A patient opens `/patients/<id>`; All patients opens
+  `/rules`, which says a rule works on one person's record. Under the title,
+  `PatientChoiceLine` names the choice with "Change patient", which pushes
+  the picker.
+- **Rules, a rule, a day**, under the patient: see
+  [apps/derivation/AGENTS.md](../AGENTS.md#pages).
 
 ## Where the bundle is served
 

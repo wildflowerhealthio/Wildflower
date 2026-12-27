@@ -2,27 +2,103 @@
 
 **Derivation**: the app for checking, debugging and generating the values
 worked out of a person's own record, at
-<https://derivation.wildflowerhealth.io/>. It is an app shell: it signs in,
-picks a patient and says that no rules are available yet.
+<https://derivation.wildflowerhealth.io/>. It signs in, picks a patient, and
+shows each rule's values for that patient: what the rule makes now beside
+what is saved on the server, what each value was worked out from, and why it
+is in the state it is in.
 
 ## Packages
 
 - **[`derivation-web`](./derivation-web/AGENTS.md)** — the app: the SMART
-  shell (`SmartAppRoot`, `usePatientChoice`, `config.ts`) at
-  <https://derivation.wildflowerhealth.io/> (tile `derivation`), with one page
-  at `/`.
+  shell (`SmartAppRoot`, its router, `config.ts`) at
+  <https://derivation.wildflowerhealth.io/> (tile `derivation`), and the
+  three pages below.
+
+## Pages
+
+Routes follow `smart-app-react`'s scheme: `/` redirects, `/patients` is the
+picker, one patient's pages sit under `/patients/$patientId`, and All
+patients opens `/rules`, which says a rule works on one person's record and
+shows no plan.
+
+- **Rules** (`/patients/$patientId`): each rule in `src/rules.tsx`'s `RULES`
+  (today `SleepPerDay`), its title linking to its page, its version, and the
+  patient's counts of values: new, updated, withdrawn, current, and of the
+  rule's sources left out (the patient's own that did not decode, and entries that did not
+  decode at all). Under them, `derivation-react`'s `DerivationNotice` with
+  `titleShownAbove`, so Generate, the reasons it is withheld and what it did
+  (saved, stopped part-way, crashed) are the notice's own words.
+- **A rule** (`/patients/$patientId/rules/$rule`, `$rule` the last segment of
+  the rule's canonical URL): the same notice, which says when the record
+  could not be read and offers Read again, then the plan one month at a
+  time as a table: a row per day, newest first, its date a link to its page
+  as the row's header, a column per value the rule makes (what is saved, and
+  what is made now only where it differs: "6 h 15 min → 8 h 8 min"; every
+  value under a code that day, when there are several), with the day's state
+  right after the date. A filter of days, counted as days: every day, or the
+  days with a withdrawn, an updated or a new value, or with every value
+  current; and links to the months either side. Both are in the address
+  (`?month=2026-12&state=updated`), each read on its own, so a link to a
+  month works, and only the month shown is rendered. While Generate saves or
+  the record is read again, the table says so in the notice's words and is
+  dimmed and busy. Then the values on no day, each in a day page's value
+  block; then what was left out: the patient's sources and saved values
+  that could not be read, each with which span it is (kind and start) and
+  why in a line, in plain words where the cause is known ("it has no end
+  time yet"), its whole reason folded beneath, how
+  many entries did not decode at all, and how many were another patient's,
+  none of which is shown.
+- **A day** (`/patients/$patientId/rules/$rule/$day`, `$day` as
+  `2026-12-26`): what failed and Read again when the record could not be
+  read; its values dimmed and busy, saying why, while Generate saves or the
+  record is read again; for each value, its state; one line when what is saved and
+  what is made now agree ("7 h 12 min (7.2 h), final, Fri 25 Dec 23:10 to
+  Sat 26 Dec 06:42"), else the fields that differ side by side and the rest
+  in a line; how the saved value was saved (when, as new, updated or
+  withdrawn, what the Provenance says put it together, and what the value
+  itself names when that differs, and who asked), from two reads that each
+  say on their own when they could not be read, dimmed and saying the
+  record is read again while either is; what the value names as what worked
+  it out is said in plain words for every case, a rule at its version, a
+  Device that is no rule, a Device the server does not hold, a name that is
+  no Device on this server, or none; its Provenance's recorded time beside the time the
+  server last updated the value; and one table of its sources: those that
+  count now beside those its Provenance names, with the version read now and
+  the version when saved, saying which count now and not when saved, and
+  which counted when saved and are gone now. Then the patient's sources left
+  out that fall on the day, as the rule places them. A span is listed on
+  every day it counts toward (a 19:30 bedtime is on the day's daytime and the
+  next day's night), and a span with no end on the day of the window its
+  start is in. A `$day` that is no date, like
+  `2026-02-30`, shows no page.
+
+What each page shows is `derivation-core`'s, through `derivation-react`'s
+reads: the plan, the sources each value was made from, and the day a value
+or a source falls on (the rule's `daysOf`). The pages group by that day and
+format; they work nothing out. Days and times are
+`Derivation.ASSUMED_ZONE`'s, and the rule pages say so, with the rule's
+days in plain words from `src/rules.tsx` ("Night: 20:00 the evening before
+to 12:00. Daytime: 12:00 to 20:00."), built from `SleepWindow`'s times. Hours are said as
+people say them beside the decimal saved: "7 h 12 min (7.2 h)".
+
+A day's state is the worst of its values' states: withdrawn, then updated,
+then new, then current (`-value-state.ts`'s `worstStateOf`).
 
 ## Rules
 
-- **The patient is `smart-app-react`'s.** `?patient=`, then the launch's
-  patient, then `PatientPicker` with "All patients", exactly as Plots does.
+- **The patient is in the path**, by `smart-app-react`'s routing scheme, as
+  Strength does: `/` opens the route the launch started on, else the
+  launch's patient's rules, else the picker.
 - **The scopes are what the rules read and write.** The app reads Patients,
   and reads, creates and updates Devices, Observations and Provenances. It
   never deletes.
 
 ## References
 
-- [apps/plots/AGENTS.md](../plots/AGENTS.md) — the sibling the shell mirrors.
+- [apps/strength/AGENTS.md](../strength/AGENTS.md) — the sibling whose
+  routing the app mirrors.
+- [slices/derivation/AGENTS.md](../../slices/derivation/AGENTS.md) — the
+  rules, the plan and the reads the pages show.
 - [slices/smart-app-react/AGENTS.md](../../slices/smart-app-react/AGENTS.md) —
   the shell and the patient choice.
 - [apps/AGENTS.md](../AGENTS.md) — the rules every app follows.
