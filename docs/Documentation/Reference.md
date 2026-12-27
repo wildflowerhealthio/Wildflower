@@ -37,6 +37,7 @@ These files don't follow the four-kinds naming convention:
 | `README.md`       | Project/package overview and entry point   |
 | `CONTRIBUTING.md` | Development setup and contribution process |
 | `AGENTS.md`       | AI agent configuration and context         |
+| `SECURITY.md`     | How to report a vulnerability privately    |
 
 ## Placement Rules
 
