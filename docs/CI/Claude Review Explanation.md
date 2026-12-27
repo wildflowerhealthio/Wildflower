@@ -60,7 +60,7 @@ read it and what it would have cost at API prices. Notes never block.
   as failed, beside the newer run's, when both are for the same commit. The branch
   rules don't require the job, only the `Claude Review` status.
 - **Her word is looked up last.** The run her review starts goes beside a run that is
-  reading, so each looks for her word after writing a status of its own, and
+  reading, so each looks for her word after writing a status, hers included, and
   whichever ends last leaves it standing. A blocking finding is written first and
   shows for a moment on a commit she has approved: that is the record which fails
   the commit again should her approval stop counting.

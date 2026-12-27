@@ -399,6 +399,18 @@ describe('Claude Review: the status a verdict leaves', () => {
     expect(statuses.slice(0, 2)).toEqual([REFUSED, 'success: Nothing blocking'])
   })
 
+  it('should not put back an approval she withdraws just as it is written', () => {
+    const pullRequest: PullRequest = {
+      isOwned: true,
+      word: 'APPROVED',
+      wordArriving: { word: 'DISMISSED', on: 'Approved by' },
+    }
+    expect([
+      decide(pullRequest, { isLabelled: false }).status,
+      report(pullRequest, 'clean').statuses[0],
+    ]).toEqual([REFUSED, REFUSED])
+  })
+
   it('should never show a pass on a commit she has refused', () => {
     const { statuses } = report({ isOwned: false, word: 'CHANGES_REQUESTED' }, 'clean')
     expect(statuses).toEqual([REFUSED])

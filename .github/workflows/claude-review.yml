@@ -102,15 +102,18 @@ jobs:
           }
           # Sets the status her word gives, if she has given it. Each step does this
           # after writing any status of its own: she may have spoken meanwhile, and
-          # the run her word started may have finished first.
+          # the run her word started may have finished first. It looks again after
+          # writing, or an approval she withdrew meanwhile would be put back.
           let_her_word_stand() {
-            local said
-            said="$(maintainer_said)" || return
-            if [[ "$said" == APPROVED ]]; then
-              pass "Approved by $MAINTAINER"
-            elif [[ -n "$said" ]]; then
-              status failure "$MAINTAINER asked for changes or withdrew an approval"
-            fi
+            local said written=''
+            while said="$(maintainer_said)" || return; [[ "$said" != "$written" ]]; do
+              if [[ "$said" == APPROVED ]]; then
+                pass "Approved by $MAINTAINER"
+              elif [[ -n "$said" ]]; then
+                status failure "$MAINTAINER asked for changes or withdrew an approval"
+              fi
+              written="$said"
+            done
           }
           EOF
           source "$RUNNER_TEMP/status.sh"
