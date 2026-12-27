@@ -24,7 +24,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Raw DICOM file bytes",
+            "description": "Raw DICOM file bytes, as a download: `application/dicom` when the attachment declares exactly that type, otherwise `application/octet-stream`",
             "content": {
               "application/octet-stream": {}
             }
