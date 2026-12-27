@@ -1,0 +1,317 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, DateTime } from 'effect'
+import { describe, expect, it } from 'vite-plus/test'
+
+import {
+  END_TO_END_TIMEOUT_MILLIS,
+  madeOf,
+  mountDerivationApp,
+  OTHER_PATIENT_ID,
+  PATIENT_ID,
+  seedSaved,
+  serverWithPatients,
+  spansOfDay,
+  storedSpansOf,
+  undecodableSpanEntry,
+  unendedSpanOn,
+} from '../../../../../derivation-app.test-helpers.ts'
+
+const RULE_ROUTE = `patients/${PATIENT_ID}/rules/sleep-per-day`
+
+/** The table of the month shown. */
+const monthTable = (): HTMLElement => screen.getByRole('table', { name: /^[A-Z][a-z]+ \d{4}$/u })
+
+/** Each day of the month shown, as its date and its state. */
+const daysShown = (): ReadonlyArray<readonly [string, string]> =>
+  within(monthTable())
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => [
+      within(row).getByRole('rowheader').textContent ?? '',
+      row.querySelector('[class*="state-tag"]')?.textContent ?? '',
+    ])
+
+/** The cells of the row headed `day` in the month shown, the state's first. */
+const cellsOf = (day: string): ReadonlyArray<string | null> =>
+  within(within(monthTable()).getByRole('rowheader', { name: day }).closest('tr') ?? document.body)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent)
+
+/** Every day from `first` for `count` days, as `2026-12-26`. */
+const daysFrom = (first: string, count: number): ReadonlyArray<string> =>
+  Arr.makeBy(count, (offset) =>
+    DateTime.formatIsoDateUtc(
+      DateTime.add(DateTime.unsafeMake(`${first}T12:00:00Z`), { days: offset })
+    )
+  )
+
+/**
+ * A rule's page, `/patients/$patientId/rules/$rule`: the plan a month at a
+ * time, filtered by state, Generate, and what was left out, over the
+ * in-memory FHIR server (see `derivation-app.test-helpers.ts`).
+ */
+describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
+  it('should list each day of the newest month newest first, in the worst state of its values', async () => {
+    const server = serverWithPatients()
+    const savedNight = spansOfDay('2026-12-02')
+    for (const span of [...savedNight, ...spansOfDay('2026-12-03')]) server.seed(span)
+    seedSaved(server, madeOf(savedNight))
+    seedSaved(server, madeOf(spansOfDay('2026-11-30')))
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    await waitFor(() => {
+      expect(daysShown()).toEqual([
+        ['Thu 3 Dec', 'new'],
+        ['Wed 2 Dec', 'current'],
+      ])
+    })
+    expect(screen.getByRole('table', { name: 'December 2026' })).toBeDefined()
+    expect(
+      within(monthTable())
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent)
+    ).toEqual(['Day', 'State', "Night's sleep", "Night's restful sleep", 'Daytime sleep', 'Naps'])
+    expect(cellsOf('Thu 3 Dec')).toEqual([
+      'new',
+      'not saved → 8 h',
+      'not saved → 2 h',
+      'not saved → 30 min',
+      'not saved → 1',
+    ])
+    expect(cellsOf('Wed 2 Dec')).toEqual(['current', '8 h', '2 h', '30 min', '1'])
+    expect(screen.getByRole('link', { name: 'Thu 3 Dec' }).getAttribute('href')).toBe(
+      `/derivation/${RULE_ROUTE}/2026-12-03`
+    )
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeDefined()
+    expect(screen.getAllByRole('heading', { name: 'Sleep each day' })).toHaveLength(1)
+    expect(
+      screen.getByText(
+        'Version 1. Night: 20:00 the evening before to 12:00. Daytime: 12:00 to 20:00. Eastern time (America/New_York).'
+      )
+    ).toBeDefined()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Earlier: November 2026' }))
+
+    await waitFor(() => {
+      expect(daysShown()).toEqual([['Mon 30 Nov', 'withdrawn']])
+    })
+    expect(cellsOf('Mon 30 Nov')).toEqual([
+      'withdrawn',
+      '8 h → withdrawn',
+      '2 h → withdrawn',
+      '30 min → withdrawn',
+      '1 → withdrawn',
+    ])
+    expect(window.location.search).toBe('?month=2026-11')
+    expect(screen.getByRole('link', { name: 'Later: December 2026' })).toBeDefined()
+  })
+
+  it('should count and show the days with a value in a state, keeping the month, and say so when there are none', async () => {
+    const server = serverWithPatients()
+    const changedNight = spansOfDay('2026-11-29')
+    for (const span of [...spansOfDay('2026-12-03'), ...changedNight]) server.seed(span)
+    seedSaved(server, madeOf(spansOfDay('2026-11-30')))
+    seedSaved(server, madeOf(changedNight).slice(0, 1), (observation) => ({
+      ...observation,
+      valueQuantity:
+        observation.valueQuantity === null ? null : { ...observation.valueQuantity, value: 6.5 },
+    }))
+    mountDerivationApp(server, `${RULE_ROUTE}?month=2026-11`)
+    await screen.findByRole('table', { name: 'November 2026' })
+
+    expect(
+      screen.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)
+    ).toEqual([
+      'All days (3)',
+      'Days with a withdrawn value (1)',
+      'Days with an updated value (1)',
+      'Days with a new value (2)',
+      'Days with every value current (0)',
+    ])
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Days with a new value (2)' }))
+
+    await waitFor(() => {
+      expect(daysShown()).toEqual([['Sun 29 Nov', 'updated']])
+    })
+    expect(new URLSearchParams(window.location.search).get('month')).toBe('2026-11')
+    expect(new URLSearchParams(window.location.search).get('state')).toBe('new')
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Days with every value current (0)' }))
+
+    expect(await screen.findByText('No day has every value current.')).toBeDefined()
+  })
+
+  it('should keep a month its address names when the state it names cannot be read', async () => {
+    const server = serverWithPatients()
+    for (const day of ['2026-11-03', '2026-12-03']) {
+      for (const span of spansOfDay(day)) server.seed(span)
+    }
+
+    mountDerivationApp(server, `${RULE_ROUTE}?month=2026-11&state=sideways`)
+
+    expect(await screen.findByRole('table', { name: 'November 2026' })).toBeDefined()
+  })
+
+  it('should say the table may be out of date while Generate saves and the record is read again', async () => {
+    const server = serverWithPatients()
+    for (const span of spansOfDay('2026-12-03')) server.seed(span)
+    mountDerivationApp(server, RULE_ROUTE)
+    await waitFor(() => {
+      expect(daysShown()).toEqual([['Thu 3 Dec', 'new']])
+    })
+    const region = (): HTMLElement | null => monthTable().closest('[aria-busy]')
+    expect(region()?.getAttribute('aria-busy')).toBe('false')
+    const releaseSearches = server.holdSearches()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+
+    await waitFor(() => {
+      expect(region()?.getAttribute('aria-busy')).toBe('true')
+    })
+    expect(
+      screen
+        .getAllByRole('status')
+        .map((line) => line.textContent)
+        .filter((line) => line === 'Reading the record again…' || line === 'Saving to the server…')
+        .length
+    ).toBeGreaterThanOrEqual(2)
+    expect(daysShown()).toEqual([['Thu 3 Dec', 'new']])
+
+    releaseSearches()
+
+    await waitFor(() => {
+      expect(daysShown()).toEqual([['Thu 3 Dec', 'current']])
+    })
+    expect(region()?.getAttribute('aria-busy')).toBe('false')
+  })
+
+  it('should show every value under one code on one day, and the values on no day in full', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night))
+    const [movedHere, undated] = madeOf(spansOfDay('2026-11-20'))
+    if (movedHere === undefined || undated === undefined) throw new Error('two values')
+    seedSaved(server, [movedHere], (observation) => ({
+      ...observation,
+      id: 'moved-by-hand',
+      effectivePeriod: madeOf(night)[0]?.observation.effectivePeriod ?? null,
+    }))
+    seedSaved(server, [undated], (observation) => ({
+      ...observation,
+      id: 'on-no-day',
+      effectivePeriod: null,
+    }))
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    await waitFor(() => {
+      expect(cellsOf('Wed 2 Dec').slice(0, 2)).toEqual(['withdrawn', '8 h → withdrawn · 8 h'])
+    })
+    const onNoDay = screen.getByRole('region', { name: 'Values on no day' })
+    expect(
+      within(onNoDay).getByText('1 value on the server says no time, so it is on no day.')
+    ).toBeDefined()
+    expect(within(onNoDay).getByRole('region', { name: "Night's restful sleep" })).toBeDefined()
+  })
+
+  it('should render one month of three years of nights, and open a month from its address', async () => {
+    const server = serverWithPatients()
+    const nights = daysFrom('2023-12-20', 1100)
+    for (const day of nights) {
+      const [night] = spansOfDay(day)
+      server.seed(night)
+    }
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    await screen.findByRole('table', { name: 'December 2026' }, { timeout: 15_000 })
+    expect(daysShown()).toHaveLength(Number(nights.at(-1)?.slice(8)))
+    expect(screen.getAllByRole('row')).toHaveLength(daysShown().length + 1)
+    expect(screen.queryByRole('link', { name: /^Later:/u })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'All days (1100)' })).toBeDefined()
+  }, 60_000)
+
+  it('should open the month its address names', async () => {
+    const server = serverWithPatients()
+    for (const day of daysFrom('2025-01-30', 40)) {
+      const [night] = spansOfDay(day)
+      server.seed(night)
+    }
+
+    mountDerivationApp(server, `${RULE_ROUTE}?month=2025-02`)
+
+    expect(await screen.findByRole('table', { name: 'February 2025' })).toBeDefined()
+    expect(daysShown()).toHaveLength(28)
+    expect(screen.getByRole('link', { name: 'Later: March 2025' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Earlier: January 2025' })).toBeDefined()
+  })
+
+  it("should show the patient's left-out sources with their reasons, and nothing of another patient's", async () => {
+    const server = serverWithPatients({ honoursPatient: false })
+    const unended = unendedSpanOn('2026-12-02')
+    const othersNight = spansOfDay('2026-12-02', OTHER_PATIENT_ID)
+    for (const span of [...spansOfDay('2026-12-02'), unended, undecodableSpanEntry, ...othersNight])
+      server.seed(span)
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    const leftOut = await screen.findByRole('region', { name: 'Left out' })
+    const [unendedReference = ''] = storedSpansOf([unended]).map(literalReferenceOf)
+    expect(within(leftOut).getByText(unendedReference)).toBeDefined()
+    expect(
+      within(leftOut).getByText('Sleeping, starting Wed 2 Dec 22:00: it has no end time yet.')
+    ).toBeDefined()
+    expect(
+      within(leftOut).getByText(
+        '1 entry found with the sleep spans from the watch could not be read at all, so nothing of it can be shown.'
+      )
+    ).toBeDefined()
+    expect(
+      within(leftOut).getByText(
+        '3 entries the server answered with are about another patient, so they are left out and not shown.'
+      )
+    ).toBeDefined()
+    expect(daysShown()).toEqual([['Wed 2 Dec', 'new']])
+    const pageText = document.body.textContent ?? ''
+    expect(
+      storedSpansOf(othersNight)
+        .map(literalReferenceOf)
+        .filter((reference) => pageText.includes(reference))
+    ).toEqual([])
+    expect(pageText.includes(OTHER_PATIENT_ID)).toBe(false)
+  })
+
+  it('should say what is true when the patient has no sources and nothing saved', async () => {
+    mountDerivationApp(serverWithPatients(), RULE_ROUTE)
+
+    expect(
+      await screen.findByText(
+        'Nothing is worked out for any day, and nothing is saved for any day.'
+      )
+    ).toBeDefined()
+    expect(screen.getByText('No sleep spans from the watch were left out.')).toBeDefined()
+  })
+
+  it('should not say no sources were left out when an entry found with them could not be read', async () => {
+    const server = serverWithPatients()
+    const [, restfulOnly] = spansOfDay('2026-12-02')
+    for (const span of [restfulOnly, undecodableSpanEntry]) server.seed(span)
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    const leftOut = await screen.findByRole('region', { name: 'Left out' })
+    expect(
+      screen.getByText('Nothing is worked out for any day, and nothing is saved for any day.')
+    ).toBeDefined()
+    expect(within(leftOut).queryByText('No sleep spans from the watch were left out.')).toBeNull()
+    expect(
+      within(leftOut).getByText(
+        '1 entry found with the sleep spans from the watch could not be read at all, so nothing of it can be shown.'
+      )
+    ).toBeDefined()
+  })
+})

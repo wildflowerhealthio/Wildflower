@@ -1,8 +1,10 @@
+import { createBrowserHistory } from '@tanstack/react-router'
 import { cleanup, render, screen } from '@testing-library/react'
 import { APP_DESCRIPTIONS, TELEMETRY_CONSENT_COPY } from '@wildflowerhealthio/branding-core'
+import type { SmartAppPage } from '@wildflowerhealthio/smart-app-react'
 import { writeConsent } from '@wildflowerhealthio/telemetry-core'
 import type * as TelemetryWeb from '@wildflowerhealthio/telemetry-web'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 
 import { AppRoot } from './app-root.tsx'
 
@@ -31,6 +33,15 @@ vi.mock('./app.tsx', () => ({
   App: () => <div data-testid="app" />,
 }))
 
+/** The page the app's router would run over: the window's history at the root. */
+const testPage = (): SmartAppPage => {
+  const history = createBrowserHistory()
+  onTestFinished(() => {
+    history.destroy()
+  })
+  return { basepath: '/', history }
+}
+
 beforeEach(() => {
   // A returning visitor's answer, so the page is past the consent dialog.
   writeConsent(window.localStorage, {
@@ -50,7 +61,7 @@ afterEach(() => {
 describe('AppRoot', () => {
   it('should mount the shell as Derivation when not launched', () => {
     // Arrange / Act
-    render(<AppRoot search="" />)
+    render(<AppRoot page={testPage()} search="" />)
 
     // Assert — the landing introduces this app, not another
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
@@ -61,7 +72,7 @@ describe('AppRoot', () => {
 
   it('should start telemetry with this app’s own DSN and name', () => {
     // Arrange / Act
-    render(<AppRoot search="" />)
+    render(<AppRoot page={testPage()} search="" />)
 
     // Assert
     expect(initConsentedTelemetryMock).toHaveBeenCalledTimes(1)

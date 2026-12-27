@@ -1,5 +1,6 @@
 import type { HttpClient } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createBrowserHistory } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type * as SmartReads from '@wildflowerhealthio/fhir-r4-react/smart'
 import {
@@ -18,7 +19,7 @@ import {
 import { SignInLandingContext } from '@wildflowerhealthio/smart-app-react'
 import { type Layer, Option } from 'effect'
 import { StrictMode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vite-plus/test'
 
 // Only the handshake is stubbed: the patient reads are the real
 // `fhir-r4-react/smart` ones, on the runtime the real gate builds, over a stub
@@ -47,10 +48,11 @@ const patientWire = {
   birthDate: '1815-12-10',
 }
 
-/** The server's one patient: by id, and on the picker's list. */
+/** The server's one patient, by id and on the picker's list, who has no sleep spans and nothing saved. */
 const patientResponses: StubAnswers = {
   'Patient/p1': answerJson(patientWire),
   'Patient?': answerJson(bundleOf([patientWire])),
+  'Observation?': answerJson(bundleOf([])),
 }
 
 /** A completed handshake with no patient in context, reading from `patientResponses`. */
@@ -69,15 +71,19 @@ const SIGN_IN_LANDING: SignInLanding = {
   onSignedIn: () => undefined,
 }
 
-/** Render `App` under StrictMode over a retry-free client, on the sign-in landing. */
+/** Render `App` under StrictMode over a retry-free client, on the sign-in landing, at the root. */
 const renderApp = (): void => {
+  const history = createBrowserHistory()
+  onTestFinished(() => {
+    history.destroy()
+  })
   render(
     <StrictMode>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
         <SignInLandingContext value={SIGN_IN_LANDING}>
-          <App />
+          <App page={{ basepath: '/', history }} />
         </SignInLandingContext>
       </QueryClientProvider>
     </StrictMode>
@@ -94,29 +100,39 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('should offer the patient picker under the title before a patient is chosen', async () => {
-    // Arrange
+  it('should open the patient picker under the title when the launch names no patient', async () => {
     launchWithoutPatient()
 
-    // Act
     renderApp()
 
-    // Assert
-    expect(screen.getByRole('heading', { level: 1, name: 'Derivation' })).toBeDefined()
     expect(await screen.findByRole('button', { name: /Ada Lovelace/ })).toBeDefined()
-    expect(screen.queryByText('No rules are available yet.')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Derivation' })).toBeDefined()
+    expect(window.location.pathname).toBe('/patients')
   })
 
-  it('should say that no rules are available yet once a patient is chosen', async () => {
-    // Arrange
+  it("should open the patient's rules once a patient is chosen", async () => {
     launchWithoutPatient()
     renderApp()
 
-    // Act
     fireEvent.click(await screen.findByRole('button', { name: /Ada Lovelace/ }))
 
-    // Assert
     expect(await screen.findByText('Ada Lovelace · born 1815-12-10')).toBeDefined()
-    expect(screen.getByText('No rules are available yet.')).toBeDefined()
+    expect(await screen.findByRole('link', { name: 'Sleep each day' })).toBeDefined()
+    expect(window.location.pathname).toBe('/patients/p1')
+  })
+
+  it('should say a patient must be picked when All patients is chosen', async () => {
+    launchWithoutPatient()
+    renderApp()
+
+    fireEvent.click(await screen.findByRole('button', { name: /All patients/ }))
+
+    expect(
+      await screen.findByText(
+        "Each rule works on one person's record. Change the patient to one person to see what their rules make and what is saved on the server."
+      )
+    ).toBeDefined()
+    expect(screen.queryByRole('link', { name: 'Sleep each day' })).toBeNull()
+    expect(window.location.pathname).toBe('/rules')
   })
 })
