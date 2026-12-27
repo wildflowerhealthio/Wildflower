@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SleepPerDay } from '@wildflowerhealthio/derivation-core'
 import { SmartRuntimeContext } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { HealthActivity, WatchDevice } from '@wildflowerhealthio/fhir-sync-pebble-core/pkjs'
@@ -178,11 +178,16 @@ const generateFor = async (
 const noticeFor = (
   server: FakeFhirServer,
   queryClient: QueryClient,
-  patientId: string
+  patientId: string,
+  titleShownAbove = false
 ): JSX.Element => (
   <QueryClientProvider client={queryClient}>
     <SmartRuntimeContext value={server.runtime}>
-      <DerivationNotice derivation={SleepPerDay.derivation} patientId={patientId} />
+      <DerivationNotice
+        derivation={SleepPerDay.derivation}
+        patientId={patientId}
+        titleShownAbove={titleShownAbove}
+      />
     </SmartRuntimeContext>
   </QueryClientProvider>
 )
@@ -276,6 +281,23 @@ afterEach(() => {
 })
 
 describe('DerivationNotice', () => {
+  it('should leave its title out, keeping it as its name, when the host shows it above', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+
+    // Act
+    render(noticeFor(server, retryFreeQueryClient(), PATIENT_ID, true))
+
+    // Assert
+    const notice = await screen.findByRole('region', { name: 'Sleep each day' })
+    expect(
+      within(notice).getByText(
+        `${String(2 * VALUES_PER_DAY)} new values are not yet saved to the server.`
+      )
+    ).toBeDefined()
+    expect(screen.queryByRole('heading', { name: 'Sleep each day' })).toBeNull()
+  })
+
   it('should show the counts and what could not be read, with a Generate button', async () => {
     // Arrange
     const server = serverWithDays(3)

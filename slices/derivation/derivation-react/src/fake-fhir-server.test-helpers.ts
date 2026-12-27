@@ -1,7 +1,9 @@
 /**
- * An in-memory FHIR server for this package's tests, behind
- * `fhir-r4-react`'s stub transport: searches answered from its store a few
- * entries a page, with `next` links, and transaction Bundles applied whole or
+ * An in-memory FHIR server for the tests of this package and of an app that
+ * reads a rule through it (`./test-helpers`), behind `fhir-r4-react`'s stub
+ * transport: searches answered from its store a few entries a page, with
+ * `next` links, a resource read by its type and id, and transaction Bundles
+ * applied whole or
  * refused whole, so a test drives the real SMART runtime and asserts what
  * went on the wire.
  *
@@ -14,7 +16,7 @@ import {
   type StubAnswer,
   stubSmartRuntime,
 } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
-import { Effect, Schema } from 'effect'
+import { Effect, Option, Schema } from 'effect'
 
 /** How many entries one search page holds: few, so every read pages. */
 const PAGE_SIZE = 10
@@ -213,10 +215,39 @@ const fakeFhirServer = (
 
   let searchesHeld: Promise<void> = Promise.resolve()
 
+  /** A read of one resource by `Type/id`: what the store holds there, or a 404. */
+  const read = (
+    request: HttpClientRequest.HttpClientRequest,
+    url: string
+  ): HttpClientResponse.HttpClientResponse =>
+    Option.match(Option.fromNullable(store.get(url)), {
+      onNone: () =>
+        answerOf(
+          request,
+          {
+            resourceType: 'OperationOutcome',
+            issue: [{ severity: 'error', code: 'not-found', diagnostics: `no ${url}` }],
+          },
+          404
+        ),
+      onSome: ({ wire }) => answerOf(request, wire),
+    })
+
+  /** A GET's answer: a read when its path names a type and an id, a search otherwise. */
+  const get = (
+    request: HttpClientRequest.HttpClientRequest
+  ): HttpClientResponse.HttpClientResponse => {
+    const [resourceType, id] = new URL(request.url).pathname
+      .split('/')
+      .filter((segment) => segment !== '')
+      .map(decodeURIComponent)
+    return id === undefined ? search(request) : read(request, `${resourceType ?? ''}/${id}`)
+  }
+
   const answer: StubAnswer = (request) => {
     if (request.method === 'GET') {
       const held = searchesHeld
-      return Effect.promise(() => held).pipe(Effect.map(() => search(request)))
+      return Effect.promise(() => held).pipe(Effect.map(() => get(request)))
     }
     return transactionsCrash
       ? Effect.die(new Error('the client crashed'))
