@@ -47,23 +47,59 @@ const referenceTo = (reference: string): typeof IdentifierAndReference.Reference
 
 type Change = (observation: DerivedObservation.Stored) => DerivedObservation.Stored
 
-/** A detail no respect has a name for: when the value was issued. */
-const withIssued: Change = (observation) => ({
-  ...observation,
-  ...Schema.decodeUnknownSync(Observation.Schema)({
-    ...Schema.encodeSync(Observation.Schema)(observation),
-    issued: '2027-01-02T03:04:05Z',
-  }),
-  id: observation.id,
-})
+/** The wire JSON of an Observation, as a change edits it. */
+type Wire = Record<string, unknown>
 
-/** Changes a person or another program might make to a stored value, and some a server makes. */
+const encodeWire = (observation: DerivedObservation.Stored): Wire =>
+  Schema.encodeSync(Schema.Record({ key: Schema.String, value: Schema.Unknown }))(
+    Schema.encodeSync(Observation.Schema)(observation)
+  )
+
+/** A change made to the wire JSON, as another program writing the value would make it. */
+const onWire =
+  (edit: (wire: Wire) => Wire): Change =>
+  (observation) => ({
+    ...Schema.decodeUnknownSync(Observation.Schema)(edit(encodeWire(observation))),
+    id: observation.id,
+  })
+
+/** The array under `key` of `wire`, or none. */
+const arrayAt = (wire: Wire, key: string): ReadonlyArray<unknown> => {
+  const value = wire[key]
+  return Array.isArray(value) ? value : []
+}
+
+/** A detail no respect has a name for: when the value was issued. */
+const withIssued: Change = onWire((wire) => ({ ...wire, issued: '2027-01-02T03:04:05Z' }))
+
+const ANOTHER_CODING = { system: 'http://loinc.org', code: '93832-4', display: 'Sleep duration' }
+
+/**
+ * Changes a person or another program might make to a stored value, to every
+ * part the whole-resource comparison reads, and some only a server makes,
+ * which must count as none.
+ */
 const changeArb: fc.Arbitrary<Change> = fc.oneof(
   fc.double({ min: 0, max: 24, noNaN: true }).map((value): Change => (observation) => ({
     ...observation,
     valueQuantity:
       observation.valueQuantity === null ? null : { ...observation.valueQuantity, value },
   })),
+  fc.integer({ min: 0, max: 5 }).map(
+    (count): Change =>
+      (observation) =>
+        observation.valueInteger === null ? observation : { ...observation, valueInteger: count }
+  ),
+  fc.integer({ min: -120, max: 120 }).map((minutes): Change =>
+    onWire((wire) => {
+      const period = wire['effectivePeriod']
+      if (typeof period !== 'object' || period === null || !('end' in period)) return wire
+      const end = period.end
+      if (typeof end !== 'string') return wire
+      const moved = new Date(Date.parse(end) + minutes * 60_000).toISOString()
+      return { ...wire, effectivePeriod: { ...period, end: moved } }
+    })
+  ),
   fc.constantFrom<Change>(
     (observation) => ({ ...observation, valueQuantity: observation.valueQuantity }),
     (observation) => ({
@@ -74,7 +110,42 @@ const changeArb: fc.Arbitrary<Change> = fc.oneof(
     (observation) => ({ ...observation, status: 'amended' }),
     (observation) => ({ ...observation, device: null }),
     (observation) => ({ ...observation, device: referenceTo('Device/another') }),
+    (observation) => ({
+      ...observation,
+      device:
+        observation.device === null ? null : { ...observation.device, display: 'Another display' },
+    }),
     (observation) => ({ ...observation, derivedFrom: observation.derivedFrom.slice(1) }),
+    (observation) => ({ ...observation, derivedFrom: observation.derivedFrom.toReversed() }),
+    (observation) => ({
+      ...observation,
+      derivedFrom: [...observation.derivedFrom, ...observation.derivedFrom.slice(0, 1)],
+    }),
+    (observation) => ({
+      ...observation,
+      code: {
+        ...observation.code,
+        coding: [...observation.code.coding, Schema.decodeSync(Coding.Schema)(ANOTHER_CODING)],
+      },
+    }),
+    (observation) => ({
+      ...observation,
+      code: { ...observation.code, coding: observation.code.coding.toReversed() },
+    }),
+    onWire((wire) => ({ ...wire, category: [] })),
+    onWire((wire) => ({
+      ...wire,
+      category: [...arrayAt(wire, 'category'), { coding: [ANOTHER_CODING] }],
+    })),
+    onWire((wire) => ({ ...wire, subject: { reference: 'Patient/someone-else' } })),
+    onWire((wire) => ({
+      ...wire,
+      component: [{ code: { coding: [ANOTHER_CODING] }, valueInteger: 1 }],
+    })),
+    onWire((wire) => ({
+      ...wire,
+      extension: [{ url: 'https://example.org/extension', valueString: 'a note' }],
+    })),
     (observation) => ({ ...observation, meta: null }),
     (observation) => ({
       ...observation,
@@ -82,8 +153,13 @@ const changeArb: fc.Arbitrary<Change> = fc.oneof(
         tag: [DERIVED_TAG_ENCODED],
         versionId: '3',
         lastUpdated: '2027-01-02T03:04:05Z',
+        source: 'https://another.example/server',
       }),
     }),
+    onWire((wire) => ({
+      ...wire,
+      text: { status: 'generated', div: '<div xmlns="http://www.w3.org/1999/xhtml">7 h</div>' },
+    })),
     withIssued,
     (observation) => ({ ...observation, effectivePeriod: null })
   )
