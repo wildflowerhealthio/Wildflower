@@ -15,14 +15,16 @@ day's sleep quality would be rules of the same shape.
   to the FHIR base's `POST /` as it is, not through `persistTransactionBundle`.
 - `derivation-react` — derived data in a SMART app. `useDerivationPlan` reads
   every page of a rule's source searches and of its stored search through the
-  app's SMART client, and makes the plan: `Reading`, `Unreadable`, or `Read`
-  with the plan, the sources and stored values as read (each left out with its
-  reason), and a `GenerateOffer`: `Offered` with `generate`, or
-  `SourcesNotWhole`. `DerivationNotice`, which an app mounts with a rule and a
-  patient, renders nothing while reading and while what is stored is current;
-  otherwise the rule's title, the counts, what saving does to withdrawn
-  values, what could not be read and a Generate button when it is offered,
-  then what was saved or where it stopped, with Try again. It names a rule's
+  app's SMART client, and makes the plan: `Reading`, `Unreadable` with
+  `readAgain`, or `Read` with the plan, the sources and stored values as read
+  (each left out with its reason), and a `GenerateOffer`: `Offered` with
+  `generate`, or `SourcesNotWhole`. `Unreadable` and `Read` both carry the
+  `GenerateProgress` of the last Generate. `DerivationNotice`, which an app
+  mounts with a rule and a patient, renders nothing while reading and while
+  what is stored is current; otherwise the rule's title, what the last
+  Generate did, the counts, what saving does to withdrawn values, what could
+  not be read, and a Generate (or Try again) button when it is offered; an
+  unreadable record gets a Read again button. It names a rule's
   sources by the rule's `sourceNoun` ("sleep spans from the watch").
   The app's sign-in grants reading what the rule reads, and writing
   `Observation`, `Provenance` and `Device`.
@@ -69,7 +71,8 @@ day's sleep quality would be rules of the same shape.
   and the record is read again: what landed is current, and the notice counts
   what is left.
 - **An unreadable record is no plan.** When a page of any search fails, the
-  notice says the record could not be read and offers no Generate.
+  notice says the record could not be read, offers no Generate, and offers
+  Read again.
 - **No Generate over sources that did not arrive whole.** When an entry a
   source search found does not decode as a FHIR resource at all, it may be a
   source, and writing could shorten a value or withdraw it: the reading's
@@ -77,8 +80,15 @@ day's sleep quality would be rules of the same shape.
   Generate is not offered. A stored entry that does not decode withholds
   nothing, since the rule writes its value again under the same id; nor does
   a source the rule's schema leaves out, or another patient's, which are
-  counted.
-- **Generate reads again however it ends**: landed, stopped, or crashed.
+  counted. Such an entry is said once, on the line that withholds Generate,
+  and not among the sources left out.
+- **Generate reads again however it ends**: landed, stopped, or crashed. What
+  it did is kept beside the reading, so it is still said when the read after
+  it fails.
+- **A write is claimed only when confirmed.** A part whose submit fails may
+  still have landed (a dropped connection, an answer that does not decode),
+  so a stop says the rest "could not be confirmed"; when the read after it
+  finds the plan current, the notice says every value is now saved.
 - **The clock is read once per Generate**, so every Provenance of one Generate
   says the same `recorded`. No person is named as responsible party: the
   sign-in does not keep the grant's `fhirUser`.
