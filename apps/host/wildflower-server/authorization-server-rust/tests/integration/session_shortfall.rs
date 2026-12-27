@@ -190,7 +190,8 @@ async fn continue_for_an_app_disabled_since_denies_the_request() {
     assert_eq!(
         callback,
         "https://app.example/cb?error=access_denied\
-         &error_description=The+supplied+client_id+has+been+disabled.&state=xyz"
+         &error_description=The+supplied+client_id+has+been+disabled.&state=xyz\
+         &iss=https%3A%2F%2Fruth.relay.example"
     );
     let status = get_authorization_status(&g.router, &session_token, &request_id).await;
     assert_eq!(body_json(status.into_body()).await["status"], "denied");
@@ -213,7 +214,8 @@ async fn cancel_answers_the_app_access_denied() {
     assert_eq!(
         body_json(res.into_body()).await["location"],
         "https://app.example/cb?error=access_denied\
-         &error_description=The+request+was+declined.&state=xyz"
+         &error_description=The+request+was+declined.&state=xyz\
+         &iss=https%3A%2F%2Fruth.relay.example"
     );
     for res in [
         post_session_shortfall(&g.router, &session_token, &request_id, "continue").await,

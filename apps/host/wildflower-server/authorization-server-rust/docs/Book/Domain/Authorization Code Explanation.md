@@ -19,7 +19,7 @@ A request too malformed to check (a verifier of the wrong length, a redirect tha
 
 ## The client callback
 
-A code request ends with the browser sent back to the app's `redirect_uri` (RFC 6749 §4.1.2): with a `code` and the app's `state` when it was approved, or with an `error`, an `error_description` and the `state` when it wasn't. These builders are the one place that URL is made. `/oauth/authorize`, the wait page's status poll, the Owner's consent decision and the limited page's Cancel all hand back the URL built here, so the app sees the same shape whichever path settled its request.
+A code request ends with the browser sent back to the app's `redirect_uri` (RFC 6749 §4.1.2): with a `code` and the app's `state` when it was approved, or with an `error`, an `error_description` and the `state` when it wasn't. Either way the URL ends with `iss`, the server's origin (RFC 9207): the issuer its SMART configuration names and its tokens carry, taken from the server's configuration and never from the request, so an app can check that the response came from the server it sent the browser to. The SMART configuration says so with `authorization_response_iss_parameter_supported: true`. These builders are the one place that URL is made. `/oauth/authorize`, the wait page's status poll, the Owner's consent decision and the limited page's Cancel all hand back the URL built here, so the app sees the same shape whichever path settled its request.
 
 They take a `redirect_uri` that is already parsed and already trusted: deciding whether a redirect may receive anything is the [registration's](<Client Explanation.md#item-Client--allows_redirect_uri>) job, not theirs.
 
@@ -37,13 +37,13 @@ They take a `redirect_uri` that is already parsed and already trusted: deciding 
 
 ### `build_client_redirect_url`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client_redirect.rs build_client_redirect_url tests="tests::success_redirect_appends_code_and_state tests::success_redirect_preserves_existing_query"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client_redirect.rs build_client_redirect_url tests="tests::success_redirect_appends_code_state_and_issuer tests::success_redirect_preserves_existing_query"}}
 
 ### `build_client_error_redirect_url`
 
 The error is an [`OAuthErrorCode`](<Errors Explanation.md#item-OAuthErrorCode>), so it can only be one of the codes the spec allows.
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client_redirect.rs build_client_error_redirect_url tests="tests::error_redirect_appends_error_description_and_state_in_order tests::error_redirect_preserves_existing_query"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client_redirect.rs build_client_error_redirect_url tests="tests::error_redirect_appends_error_description_state_and_issuer_in_order tests::error_redirect_preserves_existing_query"}}
 
 ### The fixed descriptions
 

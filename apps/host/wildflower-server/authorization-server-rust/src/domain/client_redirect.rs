@@ -1,7 +1,10 @@
 //! Pure builders for the OAuth authorization-code **client callback URLs** — the
 //! `redirect_uri` the user-agent is sent back to once the flow resolves, with the
 //! success (`code` + `state`) or failure (`error` + `error_description` +
-//! `state`) query appended (RFC 6749 §4.1.2 / §4.1.2.1).
+//! `state`) query appended (RFC 6749 §4.1.2 / §4.1.2.1), and then `iss`, the
+//! server's origin, naming the server that answered (RFC 9207). The issuer is
+//! the server's own, the `iss` its tokens carry, and never read from the
+//! request.
 //!
 //! Pure `Url` string-building with no axum, store, or HTTP coupling, so both the
 //! `/oauth` route surface and the Owner consent `action`
@@ -14,9 +17,10 @@ use url::Url;
 use crate::domain::oauth_error_code::OAuthErrorCode;
 
 /// Build the URL that closes the authorization-code flow by redirecting the
-/// user-agent back to the client's already-parsed `redirect_uri` with `code`
-/// and `state` appended.
+/// user-agent back to the client's already-parsed `redirect_uri` with `code`,
+/// `state` and `iss`, the server's origin `issuer`, appended.
 pub(crate) fn build_client_redirect_url(
+    issuer: &str,
     redirect_uri: &Url,
     code: &str,
     client_state: &str,
@@ -24,7 +28,8 @@ pub(crate) fn build_client_redirect_url(
     let mut url = redirect_uri.clone();
     url.query_pairs_mut()
         .append_pair("code", code)
-        .append_pair("state", client_state);
+        .append_pair("state", client_state)
+        .append_pair("iss", issuer);
     url.to_string()
 }
 
@@ -46,13 +51,15 @@ pub(crate) const REQUEST_DECLINED_DESCRIPTION: &str = "The request was declined.
 
 /// Build the URL that closes the authorization-code flow with a failure by
 /// redirecting the user-agent back to the client's already-parsed
-/// `redirect_uri` with `error`, `error_description` and `state` appended, in
-/// that order (RFC 6749 §4.1.2.1). `description` is one of the fixed
-/// sentences ([`AuthorizeRefusal::description`] or this module's consts), never
-/// request input.
+/// `redirect_uri` with `error`, `error_description`, `state` and `iss`, the
+/// server's origin `issuer`, appended, in that order (RFC 6749 §4.1.2.1,
+/// RFC 9207). `description` is one of the fixed sentences
+/// ([`AuthorizeRefusal::description`] or this module's consts), never request
+/// input.
 ///
 /// [`AuthorizeRefusal::description`]: crate::domain::authorize_refusal::AuthorizeRefusal::description
 pub(crate) fn build_client_error_redirect_url(
+    issuer: &str,
     redirect_uri: &Url,
     error: OAuthErrorCode,
     description: &str,
@@ -62,7 +69,8 @@ pub(crate) fn build_client_error_redirect_url(
     url.query_pairs_mut()
         .append_pair("error", error.as_ref())
         .append_pair("error_description", description)
-        .append_pair("state", client_state);
+        .append_pair("state", client_state)
+        .append_pair("iss", issuer);
     url.to_string()
 }
 
@@ -70,31 +78,41 @@ pub(crate) fn build_client_error_redirect_url(
 mod tests {
     use super::*;
 
-    /// A success callback is the redirect with `code` then `state` appended.
+    /// The issuer every callback here names.
+    const ISSUER: &str = "https://ruth.wildflowerhealth.io";
+
+    /// A success callback is the redirect with `code`, `state` and then `iss`
+    /// appended.
     #[test]
-    fn success_redirect_appends_code_and_state() {
+    fn success_redirect_appends_code_state_and_issuer() {
         let redirect = Url::parse("https://client.example/cb").unwrap();
-        let url = build_client_redirect_url(&redirect, "the-code", "the-state");
+        let url = build_client_redirect_url(ISSUER, &redirect, "the-code", "the-state");
         assert_eq!(
             url,
-            "https://client.example/cb?code=the-code&state=the-state"
+            "https://client.example/cb?code=the-code&state=the-state\
+             &iss=https%3A%2F%2Fruth.wildflowerhealth.io"
         );
     }
 
-    /// A redirect's own query is kept, with `code` and `state` after it.
+    /// A redirect's own query is kept, with `code`, `state` and `iss` after it.
     #[test]
     fn success_redirect_preserves_existing_query() {
         let redirect = Url::parse("https://client.example/cb?keep=1").unwrap();
-        let url = build_client_redirect_url(&redirect, "c", "s");
-        assert_eq!(url, "https://client.example/cb?keep=1&code=c&state=s");
+        let url = build_client_redirect_url(ISSUER, &redirect, "c", "s");
+        assert_eq!(
+            url,
+            "https://client.example/cb?keep=1&code=c&state=s\
+             &iss=https%3A%2F%2Fruth.wildflowerhealth.io"
+        );
     }
 
-    /// A failure callback appends `error`, `error_description` and `state`, in
-    /// that order.
+    /// A failure callback appends `error`, `error_description`, `state` and
+    /// `iss`, in that order.
     #[test]
-    fn error_redirect_appends_error_description_and_state_in_order() {
+    fn error_redirect_appends_error_description_state_and_issuer_in_order() {
         let redirect = Url::parse("https://client.example/cb").unwrap();
         let url = build_client_error_redirect_url(
+            ISSUER,
             &redirect,
             OAuthErrorCode::AccessDenied,
             REQUEST_DECLINED_DESCRIPTION,
@@ -103,7 +121,8 @@ mod tests {
         assert_eq!(
             url,
             "https://client.example/cb?error=access_denied\
-             &error_description=The+request+was+declined.&state=the-state"
+             &error_description=The+request+was+declined.&state=the-state\
+             &iss=https%3A%2F%2Fruth.wildflowerhealth.io"
         );
     }
 
@@ -113,6 +132,7 @@ mod tests {
     fn error_redirect_preserves_existing_query() {
         let redirect = Url::parse("https://client.example/cb?keep=1").unwrap();
         let url = build_client_error_redirect_url(
+            ISSUER,
             &redirect,
             OAuthErrorCode::InvalidRequest,
             "This launch isn't recognized. Open the app again.",
@@ -121,7 +141,8 @@ mod tests {
         assert_eq!(
             url,
             "https://client.example/cb?keep=1&error=invalid_request\
-             &error_description=This+launch+isn%27t+recognized.+Open+the+app+again.&state=s"
+             &error_description=This+launch+isn%27t+recognized.+Open+the+app+again.&state=s\
+             &iss=https%3A%2F%2Fruth.wildflowerhealth.io"
         );
     }
 }

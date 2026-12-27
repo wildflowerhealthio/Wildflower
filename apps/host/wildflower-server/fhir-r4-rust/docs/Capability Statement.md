@@ -36,6 +36,7 @@ The document advertises only what is served. Every endpoint URL in it is a route
 - **`wildflower_authorization_api`**, a Wildflower extension field, is the authorization server's JSON API base, `<origin>/authorization/`. The app reads it, so it never hardcodes a server path.
 - **`grant_types_supported`** and **`token_endpoint_auth_methods_supported`** are what `/oauth/token` accepts: the `authorization_code`, `refresh_token` and device-code grants; a client secret in a Basic header or the form body, or `none` for a public client.
 - **`revocation_endpoint`** is `/oauth/revoke`, RFC 7009 token revocation. A client presents one of its own access or refresh tokens and authenticates as it does at `/oauth/token`. A refresh token ends its whole family; an access token is denylisted until it expires. An unknown token, one already dead, and another client's token all get `200` and are left alone.
+- **`authorization_response_iss_parameter_supported`** is `true`: every authorization response names the server as `iss` (RFC 9207; see the authorization server's [client callback](../../authorization-server-rust/docs/Book/Domain/Authorization%20Code%20Explanation.md#the-client-callback)).
 - There is no `registration_endpoint` or `introspection_endpoint`: neither is served.
 
 ## `$everything` operation (added; Patient only)

@@ -503,7 +503,8 @@ async fn an_expired_launch_and_an_unknown_one_go_back_to_the_app_saying_why() {
     assert_eq!(
         location_of(&res),
         "https://app.example/cb?error=invalid_request\
-         &error_description=This+launch+has+expired.+Open+the+app+again.&state=xyz"
+         &error_description=This+launch+has+expired.+Open+the+app+again.&state=xyz\
+         &iss=https%3A%2F%2Fruth.relay.example"
     );
 
     let res = get_authorize(
@@ -516,6 +517,7 @@ async fn an_expired_launch_and_an_unknown_one_go_back_to_the_app_saying_why() {
     assert_eq!(
         location_of(&res),
         "https://app.example/cb?error=invalid_request&error_description=\
-         This+launch+isn%27t+recognized.+Open+the+app+again.&state=xyz"
+         This+launch+isn%27t+recognized.+Open+the+app+again.&state=xyz\
+         &iss=https%3A%2F%2Fruth.relay.example"
     );
 }

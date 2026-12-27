@@ -57,6 +57,9 @@ pub(crate) struct SmartConfiguration {
     grant_types_supported: Vec<&'static str>,
     token_endpoint_auth_methods_supported: Vec<&'static str>,
     code_challenge_methods_supported: Vec<&'static str>,
+    /// RFC 9207: every authorization response names this server as `iss`,
+    /// the `issuer` above, so a client can check which server answered.
+    authorization_response_iss_parameter_supported: bool,
     capabilities: Vec<&'static str>,
     associated_endpoints: Vec<&'static str>,
 }
@@ -119,6 +122,7 @@ fn build_smart_configuration(
         grant_types_supported: GRANT_TYPES_SUPPORTED.to_vec(),
         token_endpoint_auth_methods_supported: TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED.to_vec(),
         code_challenge_methods_supported: vec!["S256"],
+        authorization_response_iss_parameter_supported: true,
         capabilities: vec![
             "launch-ehr",
             "permission-patient",
@@ -212,6 +216,13 @@ mod tests {
     #[test]
     fn discovery_doc_reports_the_server_origin_as_issuer() {
         assert_eq!(document().issuer, SERVER_ORIGIN);
+    }
+
+    /// The document says every authorization response names the server as
+    /// its issuer (RFC 9207).
+    #[test]
+    fn discovery_doc_advertises_the_issuer_in_authorization_responses() {
+        assert!(document().authorization_response_iss_parameter_supported);
     }
 
     /// The management page is the hosted app pointed at the `issuer`, and the

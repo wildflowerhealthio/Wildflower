@@ -508,6 +508,7 @@ mod tests {
         ConsentDecider::new(
             fixture.session_widening.store.clone(),
             fixture.owner_approval.clone(),
+            Arc::from(SERVER_ORIGIN),
             Grant::parse(crate::owner_scopes()),
             Arc::new(StaleSessionCutoff::none()),
         )

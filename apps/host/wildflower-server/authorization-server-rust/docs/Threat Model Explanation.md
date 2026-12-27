@@ -63,6 +63,8 @@ which this doc assumes rather than repeats.
   session's token, so revoking the session or the `jti` ends it.
 - **Untrusted redirects never receive errors.** While a client is `new` or
   `changed`, every failure renders locally.
+- **Every authorization response names the server** as `iss`, its origin
+  (RFC 9207), so a client can refuse a response from any other server.
 - **Consent pages are locked down.** `default-src 'none'`,
   `frame-ancestors 'none'`, no referrer leakage, cache suppressed.
 - **Authorization starts are rate-limited** per visitor address and globally,

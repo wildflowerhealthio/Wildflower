@@ -1095,7 +1095,8 @@ async fn a_smart_launch_is_minted_for_its_client_and_consumed_once() {
     assert_eq!(
         replayed.location(),
         "https://plots.wildflowerhealth.io/?error=invalid_request\
-         &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz",
+         &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz\
+         &iss=https%3A%2F%2Ftest.relay.invalid",
         "the launch works once"
     );
 
