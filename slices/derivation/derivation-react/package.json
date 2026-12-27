@@ -46,6 +46,7 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "@effect/platform": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@wildflowerhealthio/derivation-core": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",

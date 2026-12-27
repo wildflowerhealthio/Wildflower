@@ -1,31 +1,35 @@
-import { Option } from 'effect'
-
-/** A relative literal reference taken apart: `Device/abc/_history/2`. */
-interface RelativeReference {
-  readonly resourceType: string
-  readonly id: string
-  /** The version a versioned reference names; none for an unversioned one. */
-  readonly version: Option.Option<string>
-}
+import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
+import { Option, pipe } from 'effect'
 
 /**
- * FHIR's relative literal reference: a type, an id by FHIR's id grammar,
- * and an optional `/_history/<version>`.
+ * A literal reference to one resource on this server: a type and an id by
+ * FHIR's id grammar, and an optional `/_history/<version>`, which names the
+ * same resource.
  */
 const RELATIVE_REFERENCE =
-  /^([A-Z][A-Za-z]*)\/([A-Za-z0-9\-.]{1,64})(?:\/_history\/([A-Za-z0-9\-.]{1,64}))?$/u
+  /^([A-Z][A-Za-z]*)\/([A-Za-z0-9\-.]{1,64})(?:\/_history\/[A-Za-z0-9\-.]{1,64})?$/u
 
 /**
- * `reference` taken apart, when it is a relative literal reference; none for
- * an absolute URL, a `urn:uuid:`, a contained `#id`, or anything else. The
- * one place this package reads a reference's type, id and version.
+ * An id made only of dots: FHIR's id grammar admits it, but a URL resolves
+ * `.` and `..` away, so it names no resource a request can reach.
  */
-const relativeReferenceOf = (reference: string): Option.Option<RelativeReference> =>
-  Option.map(Option.fromNullable(RELATIVE_REFERENCE.exec(reference)), (match) => ({
-    resourceType: match[1] ?? '',
-    id: match[2] ?? '',
-    version: Option.fromNullable(match[3]),
-  }))
+const ONLY_DOTS = /^\.+$/u
+
+/**
+ * The type and id `reference` names on the server at `fhirBaseUrl`: a
+ * relative reference (`Device/abc`, `Device/abc/_history/2`), or the same as
+ * an absolute URL under that base and no other. None for another server's
+ * URL, a `urn:uuid:`, a contained `#id`, an id made only of dots, or
+ * anything else. The one place this package reads a reference's type and id.
+ */
+const relativeReferenceOf =
+  (fhirBaseUrl: FhirBaseUrl) =>
+  (reference: string): Option.Option<{ readonly resourceType: string; readonly id: string }> =>
+    pipe(
+      reference.startsWith(`${fhirBaseUrl}/`) ? reference.slice(fhirBaseUrl.length + 1) : reference,
+      (relative) => Option.fromNullable(RELATIVE_REFERENCE.exec(relative)),
+      Option.map((match) => ({ resourceType: match[1] ?? '', id: match[2] ?? '' })),
+      Option.filter(({ id }) => !ONLY_DOTS.test(id))
+    )
 
 export { relativeReferenceOf }
-export type { RelativeReference }
