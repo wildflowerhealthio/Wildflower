@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  hashKey,
+  type QueryKey,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import type { Derivation, DerivationPlan } from '@wildflowerhealthio/derivation-core'
 import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
@@ -86,6 +92,15 @@ const {
 } = DerivationPlanReading
 
 /**
+ * A plan to write, and the reading it was made from: what Generate did is
+ * that reading's alone, and it is that reading that is read again after.
+ */
+interface PlanOfReading {
+  readonly readingKey: QueryKey
+  readonly plan: DerivationPlan.Type
+}
+
+/**
  * Reads every page of `derivation`'s sources and of what it has stored for
  * `patientId` through the app's SMART client, and makes the plan.
  *
@@ -94,7 +109,8 @@ const {
  * writing `Observation`, `Provenance` and `Device`.
  *
  * What Generate did lives here, beside the reading, so every page that shows
- * the reading shows it too.
+ * the reading shows it too, and only for the rule, version and patient it
+ * wrote for.
  */
 const useDerivationPlan = <Source extends FhirResourceWithId>(
   derivation: Derivation.Type<Source>,
@@ -108,11 +124,12 @@ const useDerivationPlan = <Source extends FhirResourceWithId>(
     queryFn: () => runSmart(readDerivation(derivation, patientId)),
   })
   const generation = useMutation({
-    mutationFn: (plan: DerivationPlan.Type) => runSmart(generatePlan(derivation, plan)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    mutationFn: ({ plan }: PlanOfReading) => runSmart(generatePlan(derivation, plan)),
+    onSettled: (_outcome, _problem, { readingKey }) =>
+      queryClient.invalidateQueries({ queryKey: readingKey }),
   })
 
-  const generateProgress = Match.value(generation).pipe(
+  const lastGenerateProgress = Match.value(generation).pipe(
     Match.discriminatorsExhaustive('status')({
       idle: (): GenerateProgress => notPressed(),
       pending: (): GenerateProgress => saving(),
@@ -120,6 +137,11 @@ const useDerivationPlan = <Source extends FhirResourceWithId>(
       error: ({ error }): GenerateProgress => crashed({ problem: error }),
     })
   )
+  const generateProgress =
+    generation.variables !== undefined &&
+    hashKey(generation.variables.readingKey) === hashKey(queryKey)
+      ? lastGenerateProgress
+      : notPressed()
 
   if (planQuery.isPending) return readingInProgress()
   if (planQuery.isError) {
@@ -140,7 +162,7 @@ const useDerivationPlan = <Source extends FhirResourceWithId>(
         ? sourcesNotWhole({ undecodedSourceEntryCount })
         : offered({
             generate: () => {
-              generation.mutate(read.plan)
+              generation.mutate({ readingKey: queryKey, plan: read.plan })
             },
           }),
     generateProgress,
