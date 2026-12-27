@@ -71,7 +71,8 @@ const ProvenanceLine = ({
       {ValueProvenanceReading.$match(reading, {
         Reading: () => 'Reading',
         Unreadable: () => 'unreadable',
-        Read: ({ provenance }) => (Option.isSome(provenance) ? 'found' : 'none'),
+        Read: ({ provenance, isBeingReadAgain }) =>
+          `${Option.isSome(provenance) ? 'found' : 'none'}${isBeingReadAgain ? ', being read again' : ''}`,
       })}
     </p>
   )
@@ -294,7 +295,7 @@ describe('useSavedBy', () => {
 })
 
 describe("Generate's progress", () => {
-  it('should be answered once the plan is read again, while reads under it are still held', async () => {
+  it('should be answered once the plan is read again and not before, while reads under it are still held and say so', async () => {
     const server = fakeFhirServer()
     server.seed(wireSpanOf(NIGHT_START, NIGHT_END))
     server.seed(RuleDevice.make(SleepPerDay.derivation))
@@ -311,11 +312,17 @@ describe("Generate's progress", () => {
     renderOver(server.runtime, <FromThePlan />)
     expect(await screen.findByText('none')).toBeDefined()
     const releaseReads = server.holdReads()
+    const releaseSearches = server.holdSearches()
 
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
 
+    expect(await screen.findByText('Generate: Saving')).toBeDefined()
+    expect(await screen.findByText('none, being read again')).toBeDefined()
+
+    releaseSearches()
+
     expect(await screen.findByText('Generate: Answered')).toBeDefined()
-    expect(screen.getByText('none')).toBeDefined()
+    expect(screen.getByText('none, being read again')).toBeDefined()
 
     releaseReads()
 
