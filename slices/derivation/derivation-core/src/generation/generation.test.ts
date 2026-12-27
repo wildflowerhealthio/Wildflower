@@ -1,5 +1,9 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { literalReferenceOf, Observation, Provenance } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  literalReferenceOf,
+  Provenance,
+  StoredResourceSchema,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, DateTime, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -19,6 +23,7 @@ import {
   type SpanFields,
   sleepSpansOf,
   spanFieldsArb,
+  foundOf,
   storedSpanOf,
 } from '../sleep-spans.test-helpers.ts'
 
@@ -35,7 +40,7 @@ const ASKED: DerivationProvenance.Asked = {
 }
 
 const madeOf = (spans: ReadonlyArray<SpanFields>): ReadonlyArray<DerivedObservation.Made> =>
-  Derivation.run(SleepPerDay.derivation, sleepSpansOf(spans.map(storedSpanOf)), CONTEXT)
+  Derivation.run(SleepPerDay.derivation, sleepSpansOf(foundOf(spans)), CONTEXT)
 
 const WireRecord = Schema.Record({ key: Schema.String, value: Schema.Unknown })
 const wireRecordOf = Schema.decodeUnknownSync(WireRecord)
@@ -62,15 +67,17 @@ const applied = (store: Store, transaction: Generation.Transaction): Store =>
     })
   }, store)
 
-const decodeDerived = Schema.decodeUnknownSync(
-  Schema.compose(Observation.Schema, DerivedObservation.Schema, { strict: false })
-)
+const decodeFound = Schema.decodeUnknownSync(StoredResourceSchema)
 
 /** The derived Observations `store` holds, as a search for them answers. */
 const storedObservationsOf = (store: Store): ReadonlyArray<DerivedObservation.Type> =>
-  [...store.entries()]
-    .filter(([url]) => url.startsWith('Observation/'))
-    .map(([, { wire }]) => decodeDerived(wire))
+  Derivation.decodeStored(
+    SleepPerDay.derivation,
+    PATIENT_ID,
+    [...store.entries()]
+      .filter(([url]) => url.startsWith('Observation/'))
+      .map(([, { wire }]) => decodeFound(wire))
+  ).decoded
 
 /** `store` after Generate for `made`. */
 const generated = (store: Store, made: ReadonlyArray<DerivedObservation.Made>): Store =>
@@ -167,8 +174,10 @@ describe('Generation', () => {
   })
 
   it('should name each source at the version it was read, the device as assembler and who asked', () => {
-    const night = {
-      depth: 'sleeping' as const,
+    const night: SpanFields = {
+      activity: 'sleeping',
+      watchToken: 'first-watch',
+      status: 'final',
       startSeconds: secondsAt('2026-12-25T23:00:00-05:00'),
       endSeconds: secondsAt('2026-12-26T07:00:00-05:00'),
       versionId: '4',
@@ -203,6 +212,41 @@ describe('Generation', () => {
         activity: 'CREATE',
         recorded: ASKED.recorded,
       })
+    )
+  })
+
+  it('should tell of a withdrawn value as nullified, from no source', () => {
+    const [made] = madeOf([
+      {
+        activity: 'sleeping',
+        startSeconds: secondsAt('2026-12-25T23:00:00-05:00'),
+        endSeconds: secondsAt('2026-12-26T07:00:00-05:00'),
+        versionId: '1',
+        watchToken: 'first-watch',
+        status: 'final',
+      },
+    ])
+    expect(
+      Option.map(Option.fromNullable(made), ({ observation }) => {
+        const { activity, entity, target } = DerivationProvenance.make(
+          SleepPerDay.derivation,
+          ASKED,
+          DerivationProvenance.Write.Withdrawn({
+            withdrawn: DerivedObservation.withdraw(observation),
+          })
+        )
+        return {
+          activity: activity?.coding.map(({ system, code }) => [system?.href, code]),
+          entity,
+          target: target.map(({ reference }) => reference),
+        }
+      })
+    ).toEqual(
+      Option.map(Option.fromNullable(made), ({ observation }) => ({
+        activity: [['http://terminology.hl7.org/CodeSystem/v3-DataOperation', 'NULLIFY']],
+        entity: [],
+        target: [`Observation/${observation.id}`],
+      }))
     )
   })
 

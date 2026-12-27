@@ -1,14 +1,20 @@
-import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResourceWithId,
+  Observation,
+  StoredResourceSchema,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { Derivation, DerivationPlan, DerivedObservation, SleepPerDay } from '../index.ts'
 import {
+  OTHER_PATIENT_ID,
   PATIENT_ID,
   type SpanFields,
   sleepSpansOf,
   spanFieldsArb,
+  foundOf,
   storedSpanOf,
 } from '../sleep-spans.test-helpers.ts'
 
@@ -21,7 +27,7 @@ const madeOf = (
   spans: ReadonlyArray<SpanFields>,
   derivation: typeof SleepPerDay.derivation = SleepPerDay.derivation
 ): ReadonlyArray<DerivedObservation.Made> =>
-  Derivation.run(derivation, sleepSpansOf(spans.map(storedSpanOf)), CONTEXT)
+  Derivation.run(derivation, sleepSpansOf(foundOf(spans)), CONTEXT)
 
 /** `observation` as a server answers it: through its wire JSON, at a version of its own. */
 const asStored = (observation: DerivedObservation.Type): DerivedObservation.Type => {
@@ -37,6 +43,28 @@ const asStored = (observation: DerivedObservation.Type): DerivedObservation.Type
     )
   )
 }
+
+/** `observation` as a search for stored values finds it: its wire JSON at a version, decoded. */
+const storedFoundOf = (observation: DerivedObservation.Type): FhirResourceWithId => {
+  const wire = Schema.encodeSync(Observation.Schema)(observation)
+  return Schema.decodeUnknownSync(StoredResourceSchema)(
+    JSON.parse(JSON.stringify({ ...wire, meta: { ...wire.meta, versionId: '3' } }))
+  )
+}
+
+/** The plan for what the two searches found, read for {@link PATIENT_ID}. */
+const planOfFound = (
+  foundSources: ReadonlyArray<FhirResourceWithId>,
+  foundStored: ReadonlyArray<FhirResourceWithId>
+): DerivationPlan.Type =>
+  DerivationPlan.make(
+    Derivation.decodeStored(SleepPerDay.derivation, PATIENT_ID, foundStored).decoded,
+    Derivation.run(
+      SleepPerDay.derivation,
+      Derivation.decodeSources(SleepPerDay.derivation, PATIENT_ID, foundSources).decoded,
+      CONTEXT
+    )
+  )
 
 /** The ids in each of a plan's four lists. */
 const idsOf = (plan: DerivationPlan.Type): Record<string, ReadonlyArray<string>> => ({
@@ -191,6 +219,40 @@ describe('DerivationPlan', () => {
           { new: [], updated: [], orphaned: [], current: stored.map(({ id }) => id) },
         ])
         expect(withdrawnPlan.current.every(({ made }) => Option.isNone(made))).toBe(true)
+      }),
+      { numRuns: RUNS }
+    )
+  })
+  it("should plan the same, whatever of another patient's a server answers with", () => {
+    fc.assert(
+      fc.property(spanFieldsArb, spanFieldsArb, (spans, othersSpans) => {
+        const othersFoundSources = othersSpans.map((fields) =>
+          storedSpanOf(fields, OTHER_PATIENT_ID)
+        )
+        const othersFoundStored = Derivation.run(
+          SleepPerDay.derivation,
+          Derivation.decodeSources(SleepPerDay.derivation, OTHER_PATIENT_ID, othersFoundSources)
+            .decoded,
+          Derivation.contextFor(OTHER_PATIENT_ID)
+        ).map(({ observation }) => storedFoundOf(observation))
+        const foundStored = madeOf(spans.filter((_, index) => index % 2 === 0)).map(
+          ({ observation }) => storedFoundOf(observation)
+        )
+        expect(
+          idsOf(
+            planOfFound(
+              [...othersFoundSources, ...foundOf(spans)],
+              [...othersFoundStored, ...foundStored]
+            )
+          )
+        ).toEqual(idsOf(planOfFound(foundOf(spans), foundStored)))
+        expect(
+          Derivation.decodeStored(
+            SleepPerDay.derivation,
+            PATIENT_ID,
+            othersFoundStored
+          ).leftOut.map(({ reason }) => reason)
+        ).toEqual(othersFoundStored.map(() => `is not about Patient/${PATIENT_ID}`))
       }),
       { numRuns: RUNS }
     )

@@ -5,11 +5,13 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { Derivation, DerivedObservation, SleepPerDay } from '../index.ts'
 import {
+  OTHER_PATIENT_ID,
   PATIENT_ID,
   secondsAt,
   type SpanFields,
   sleepSpansOf,
   spanFieldsArb,
+  foundOf,
   storedSpanOf,
   storedUnendedSpanOf,
 } from '../sleep-spans.test-helpers.ts'
@@ -18,17 +20,19 @@ const RUNS = numRunsFor({ base: 100 })
 
 const CONTEXT = Derivation.contextFor(PATIENT_ID)
 
-const span = (depth: SpanFields['depth'], start: string, end: string): SpanFields => ({
-  depth,
+const span = (activity: SpanFields['activity'], start: string, end: string): SpanFields => ({
+  activity,
   startSeconds: secondsAt(start),
   endSeconds: secondsAt(end),
   versionId: '1',
+  watchToken: 'first-watch',
+  status: 'final',
 })
 
 const statementsOf = (
   spans: ReadonlyArray<SpanFields>
 ): ReadonlyArray<DerivedObservation.Statement> =>
-  SleepPerDay.derivation.derive(sleepSpansOf(spans.map(storedSpanOf)), CONTEXT)
+  SleepPerDay.derivation.derive(sleepSpansOf(foundOf(spans)), CONTEXT)
 
 /** Each statement as the day, its code and its value: what a person reads of it. */
 const valuesOf = (
@@ -149,7 +153,7 @@ describe('SleepPerDay', () => {
 
   it('should make no nap of a span the watch has only begun, and leave it out saying why', () => {
     const begun = span('sleeping', '2026-12-26T14:00:00-05:00', '2026-12-26T14:00:00-05:00')
-    const read = Derivation.decodeSources(SleepPerDay.derivation, [storedSpanOf(begun)])
+    const read = Derivation.decodeSources(SleepPerDay.derivation, PATIENT_ID, [storedSpanOf(begun)])
     expect({
       statements: statementsOf([begun]),
       leftOut: read.leftOut.map(({ reason }) => reason.includes('end after the start')),
@@ -204,14 +208,12 @@ describe('SleepPerDay', () => {
           const madeOf = (
             fields: ReadonlyArray<SpanFields>
           ): ReadonlyArray<{ observation: DerivedObservation.Type; sources: string[] }> =>
-            Derivation.run(
-              SleepPerDay.derivation,
-              sleepSpansOf(fields.map(storedSpanOf)),
-              CONTEXT
-            ).map(({ observation, sources }) => ({
-              observation,
-              sources: sources.map(literalReferenceOf),
-            }))
+            Derivation.run(SleepPerDay.derivation, sleepSpansOf(foundOf(fields)), CONTEXT).map(
+              ({ observation, sources }) => ({
+                observation,
+                sources: sources.map(literalReferenceOf),
+              })
+            )
           expect(madeOf(shuffled)).toEqual(madeOf(spans))
         }
       ),
@@ -225,11 +227,9 @@ describe('SleepPerDay', () => {
         const observationsOf = (
           fields: ReadonlyArray<SpanFields>
         ): ReadonlyArray<DerivedObservation.Type> =>
-          Derivation.run(
-            SleepPerDay.derivation,
-            sleepSpansOf(fields.map(storedSpanOf)),
-            CONTEXT
-          ).map(({ observation }) => observation)
+          Derivation.run(SleepPerDay.derivation, sleepSpansOf(foundOf(fields)), CONTEXT).map(
+            ({ observation }) => observation
+          )
         const before = observationsOf(spans)
         const after = observationsOf(
           spans.map((fields) => ({ ...fields, versionId: otherVersionId }))
@@ -247,11 +247,58 @@ describe('SleepPerDay', () => {
     const unended = storedUnendedSpanOf(
       span('sleeping', '2026-12-26T00:00:00-05:00', '2026-12-26T06:00:00-05:00')
     )
-    const read = Derivation.decodeSources(SleepPerDay.derivation, [unended])
-    expect({ sources: read.sources, leftOut: read.leftOut.length }).toEqual({
-      sources: [],
-      leftOut: 1,
-    })
-    expect(read.leftOut[0]?.reason).toContain('end')
+    const read = Derivation.decodeSources(SleepPerDay.derivation, PATIENT_ID, [unended])
+    expect({
+      decoded: read.decoded,
+      leftOut: read.leftOut.map(({ reason }) => reason.includes('end')),
+    }).toEqual({ decoded: [], leftOut: [true] })
+  })
+
+  it('should read no walk, no run and no withdrawn span, and count none of them as left out', () => {
+    const night = span('sleeping', '2026-12-25T23:00:00-05:00', '2026-12-26T07:00:00-05:00')
+    const read = Derivation.decodeSources(
+      SleepPerDay.derivation,
+      PATIENT_ID,
+      foundOf([
+        span('walk', '2026-12-26T09:00:00-05:00', '2026-12-26T09:30:00-05:00'),
+        span('run', '2026-12-26T10:00:00-05:00', '2026-12-26T10:30:00-05:00'),
+        { ...night, status: 'entered-in-error' },
+      ])
+    )
+    expect(read).toEqual({ decoded: [], leftOut: [] })
+  })
+
+  it("should leave out another patient's span, saying whose it is not", () => {
+    const night = span('sleeping', '2026-12-25T23:00:00-05:00', '2026-12-26T07:00:00-05:00')
+    const read = Derivation.decodeSources(SleepPerDay.derivation, PATIENT_ID, [
+      storedSpanOf(night, OTHER_PATIENT_ID),
+    ])
+    expect({
+      decoded: read.decoded,
+      leftOut: read.leftOut.map(({ reason }) => reason),
+    }).toEqual({ decoded: [], leftOut: [`is not about Patient/${PATIENT_ID}`] })
+  })
+
+  it('should count as left out only the sleep spans that could not be read', () => {
+    fc.assert(
+      fc.property(spanFieldsArb, (spans) => {
+        const found = foundOf(spans)
+        const unreadable = found.filter((_, index) => {
+          const fields = spans[index]
+          return (
+            fields !== undefined &&
+            (fields.activity === 'sleeping' || fields.activity === 'restful') &&
+            fields.status === 'final' &&
+            fields.endSeconds === fields.startSeconds
+          )
+        })
+        expect(
+          Derivation.decodeSources(SleepPerDay.derivation, PATIENT_ID, found).leftOut.map(
+            ({ resource }) => resource
+          )
+        ).toEqual(unreadable)
+      }),
+      { numRuns: RUNS }
+    )
   })
 })
