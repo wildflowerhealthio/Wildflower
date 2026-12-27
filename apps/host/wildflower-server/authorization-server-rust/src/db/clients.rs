@@ -30,6 +30,7 @@ diesel::table! {
         refresh_idle_ttl_seconds -> Nullable<BigInt>,
         refresh_max_ttl_seconds -> Nullable<BigInt>,
         refresh_ends_with_browser_session -> Bool,
+        software_id -> Nullable<Text>,
     }
 }
 
@@ -180,8 +181,9 @@ impl ClientsTx for SqliteGrantTx<'_> {
     /// so a seeded client's definition always matches the code, and by the
     /// grant recorder's trust-on-first-use registration. Uses `ON CONFLICT …
     /// DO UPDATE`, so it never deletes the row and preserves `registered_at`,
-    /// `disabled_at` and the refresh policy — the original registration time,
-    /// any admin disable and the Owner's refresh limits survive rather than
+    /// `disabled_at`, `software_id` and the refresh policy — the original
+    /// registration time, any admin disable, the catalog entry it was
+    /// registered for and the Owner's refresh limits survive rather than
     /// being reset.
     fn upsert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
         let conn = &mut *self.conn;
@@ -203,6 +205,47 @@ impl ClientsTx for SqliteGrantTx<'_> {
             .map_err(|e| AuthorizationServerError::infrastructure("upsert_client failed", e))?;
         Ok(())
     }
+
+    /// Insert a client; a row already holding its `client_id` fails the
+    /// primary key.
+    fn insert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        diesel::insert_into(clients::table)
+            .values(client.clone())
+            .execute(conn)
+            .map_err(|e| AuthorizationServerError::infrastructure("insert_client failed", e))?;
+        Ok(())
+    }
+
+    /// Write a client's `name` and `software_id`, returning whether a row
+    /// matched. Only those columns are written.
+    fn set_client_name_and_software_id(
+        &mut self,
+        client_id: &str,
+        name: &str,
+        software_id: Option<&str>,
+    ) -> Result<bool, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        let updated = diesel::update(clients::table.find(client_id))
+            .set((clients::name.eq(name), clients::software_id.eq(software_id)))
+            .execute(conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure(
+                    "set_client_name_and_software_id failed",
+                    e,
+                )
+            })?;
+        Ok(updated > 0)
+    }
+
+    /// Delete a client's row, returning whether one matched.
+    fn delete_client(&mut self, client_id: &str) -> Result<bool, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        let deleted = diesel::delete(clients::table.find(client_id))
+            .execute(conn)
+            .map_err(|e| AuthorizationServerError::infrastructure("delete_client failed", e))?;
+        Ok(deleted > 0)
+    }
 }
 
 #[cfg(test)]
@@ -215,7 +258,8 @@ mod tests {
     use proptest::prelude::*;
 
     /// A client with every field drawn independently: public or confidential,
-    /// server-defined or trusted on first use, disabled or not.
+    /// server-defined or trusted on first use, disabled or not, with a
+    /// `software_id` or without.
     fn arb_client() -> impl Strategy<Value = Client> {
         (
             "[a-zA-Z0-9_-]{1,32}",
@@ -231,6 +275,7 @@ mod tests {
                 Just(RegistrationSource::TrustedOnFirstUse)
             ],
             arb_refresh_policy(),
+            prop::option::of("[a-z0-9-]{1,36}"),
         )
             .prop_map(
                 |(
@@ -244,6 +289,7 @@ mod tests {
                     disabled_at,
                     registration_source,
                     refresh_policy,
+                    software_id,
                 )| Client {
                     client_id,
                     name,
@@ -255,6 +301,7 @@ mod tests {
                     registered_at,
                     disabled_at,
                     registration_source,
+                    software_id,
                     refresh_policy,
                 },
             )
@@ -392,6 +439,7 @@ mod tests {
             registered_at,
             disabled_at: Some(disabled_at),
             registration_source: RegistrationSource::TrustedOnFirstUse,
+            software_id: None,
             refresh_policy: RefreshPolicy {
                 idle_ttl: Some(Duration::minutes(30)),
                 max_ttl: None,

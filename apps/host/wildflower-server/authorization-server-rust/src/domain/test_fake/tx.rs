@@ -45,17 +45,53 @@ impl ClientsTx for FakeGrantTx<'_> {
 
     fn upsert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
         let mut clients = self.store.clients.borrow_mut();
-        let refresh_policy = clients
-            .get(&client.client_id)
-            .map_or(client.refresh_policy, |existing| existing.refresh_policy);
+        let (refresh_policy, software_id) = clients.get(&client.client_id).map_or_else(
+            || (client.refresh_policy, client.software_id.clone()),
+            |existing| (existing.refresh_policy, existing.software_id.clone()),
+        );
         clients.insert(
             client.client_id.clone(),
             Client {
                 refresh_policy,
+                software_id,
                 ..client.clone()
             },
         );
         Ok(())
+    }
+
+    fn insert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
+        let mut clients = self.store.clients.borrow_mut();
+        if clients.contains_key(&client.client_id) {
+            return Err(AuthorizationServerError::infrastructure(
+                "insert_client failed",
+                "UNIQUE constraint failed: clients.client_id",
+            ));
+        }
+        clients.insert(client.client_id.clone(), client.clone());
+        Ok(())
+    }
+
+    fn set_client_name_and_software_id(
+        &mut self,
+        client_id: &str,
+        name: &str,
+        software_id: Option<&str>,
+    ) -> Result<bool, AuthorizationServerError> {
+        Ok(self
+            .store
+            .clients
+            .borrow_mut()
+            .get_mut(client_id)
+            .map(|client| {
+                name.clone_into(&mut client.name);
+                client.software_id = software_id.map(str::to_owned);
+            })
+            .is_some())
+    }
+
+    fn delete_client(&mut self, client_id: &str) -> Result<bool, AuthorizationServerError> {
+        Ok(self.store.clients.borrow_mut().remove(client_id).is_some())
     }
 
     fn set_client_refresh_policy(

@@ -57,6 +57,10 @@ pub struct Client {
     /// Who defines the registration: the server, which seeds it and holds
     /// requests to it, or the Owner's approvals, which create and widen it.
     pub registration_source: RegistrationSource,
+    /// The HALO catalog entry the client was registered for at the
+    /// registration endpoint (RFC 7591 `software_id`); `None` when no
+    /// registration there named one.
+    pub software_id: Option<String>,
     /// How long the client's refresh-token families last. Set when the client
     /// is registered and changed only by the Owner, so neither boot-time
     /// seeding nor an approval that widens the registration rewrites it.
