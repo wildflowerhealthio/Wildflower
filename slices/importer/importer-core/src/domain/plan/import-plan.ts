@@ -24,8 +24,9 @@ import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 
 /**
- * One entry per record of an import, in plan order, each holding what the
- * server holds of its record. Beside them: the references between the records
+ * One entry per record of an import, in plan order, each holding its
+ * record's suggestion and, in it, the server records matched to the
+ * record. Beside them: the references between the records
  * (`groupFileSetRecords`), the differences memo their references are
  * compared by (`DifferencesMemo`), the contributions memo their merges are
  * applied through (`ContributionsMemo`), and each external reference beside
@@ -36,14 +37,11 @@ import * as RecordReviewed from './record-reviewed.ts'
  * references depend on the records alone. The differences memo depends on
  * the records and their matches. Neither depends on a choice.
  *
- * The one rule a caller of {@link make} keeps: `differencesMemo` is the memo
- * made from the records with matches its entries were suggested from
- * (`DifferencesMemo.make`). Every difference in the plan is measured by it.
- * Outside tests, `suggestPlan` is where a plan is made, and it keeps that
- * rule. Every copy of a plan (`choose`, `reset`, `setEdit`, `withEntries`)
- * shares both memos, and a read again makes new ones. They are the two
- * mutable values a plan holds (`DifferencesMemo.Type`,
- * `ContributionsMemo.Type`).
+ * Every difference in the plan is measured by `differencesMemo`, which
+ * {@link make}'s caller makes from the right records. Every copy of a plan
+ * (`choose`, `reset`, `setEdit`, `withEntries`) shares both memos, and a
+ * read again makes new ones. They are the two mutable values a plan holds
+ * (`DifferencesMemo.Type`, `ContributionsMemo.Type`).
  */
 interface Type {
   readonly entries: readonly PlanEntry.Type[]

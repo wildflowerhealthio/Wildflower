@@ -3,11 +3,9 @@
  * of each external reference of an import, each graded.
  *
  * @remarks
- * An external reference names its target by an identifier no record of the
- * import carries (`RecordReferences.Type`'s `external`), so the server is
- * asked whether it holds that target
- * (`ExternalReferenceTargetCandidates.Type`), and what it holds is graded once,
- * as planning grades a record's candidates (`gradeCandidatesOfImport`). A logical
+ * They are the candidates Find gave for each external reference
+ * (`ExternalReferenceTargetCandidates.Type`), graded once, as planning
+ * grades a record's candidates (`gradeCandidatesOfImport`). A logical
  * reference carries no resource, so its matches are all by identifier, and
  * nothing tells one apart.
  *
