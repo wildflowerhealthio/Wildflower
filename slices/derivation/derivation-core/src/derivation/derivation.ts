@@ -1,5 +1,9 @@
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { FhirResourceWithId, ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResourceWithId,
+  type ResourceType,
+  TokenSearchParam,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, DateTime, Either, Option, ParseResult, pipe, Schema } from 'effect'
 
 import * as DerivedObservation from '../derived-observation/derived-observation.ts'
@@ -27,6 +31,11 @@ interface Type<Source extends FhirResourceWithId> {
   readonly version: string
   /** For a person: "Sleep each day". */
   readonly title: string
+  /**
+   * What one of its sources is called for a person, as a count says it:
+   * "1 sleep span from the watch", "3 sleep spans from the watch".
+   */
+  readonly sourceNoun: { readonly singular: string; readonly plural: string }
   /**
    * The searches that find the rule's sources, one for each type it reads,
    * the patient aside, in parameters `fhir-r4`'s typed client takes. What
@@ -117,7 +126,13 @@ const storedQuery = <Source extends FhirResourceWithId>(
     {
       resourceType: 'Observation',
       parameters: {
-        code: derivation.derivedCodes.map(({ system, code }) => `${system}|${code}`).join(','),
+        code: TokenSearchParam.anyOf(
+          Arr.map(
+            derivation.derivedCodes,
+            ({ system, code }) =>
+              `${TokenSearchParam.escape(system)}|${TokenSearchParam.escape(code)}`
+          )
+        ),
       },
     },
     patientId
