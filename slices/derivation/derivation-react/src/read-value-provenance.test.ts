@@ -6,12 +6,21 @@ import {
   SleepPerDay,
 } from '@wildflowerhealthio/derivation-core'
 import { foundOf, PATIENT_ID, secondsAt } from '@wildflowerhealthio/derivation-core/test-helpers'
+import {
+  answerStatus,
+  stubSmartRuntime,
+} from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import { Observation, Provenance } from '@wildflowerhealthio/fhir-r4/resources'
-import { DateTime, Option, Schema } from 'effect'
+import { DateTime, Effect, Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { type FakeFhirServer, fakeFhirServer } from './fake-fhir-server.test-helpers.ts'
-import { readValueProvenance, SavedBy } from './read-value-provenance.ts'
+import {
+  readValueProvenance,
+  SavedBy,
+  type ValueProvenance,
+  type ValueProvenanceReadFailure,
+} from './read-value-provenance.ts'
 
 /** The night's sleep and restful sleep the rule makes of one night's span. */
 const madeValues = (): ReadonlyArray<DerivedObservation.Made> =>
@@ -129,5 +138,26 @@ describe('readValueProvenance', () => {
     )
 
     expect(savedBy).toEqual(SavedBy.Unnamed())
+  })
+
+  it('should take a 404 or a 410 as none there, and fail on any other error', async () => {
+    const [nightsSleep] = madeValues()
+    if (nightsSleep === undefined) throw new Error('the night makes a value')
+    const readOver = (
+      provenanceStatus: number
+    ): Promise<Either.Either<ValueProvenance, ValueProvenanceReadFailure>> =>
+      stubSmartRuntime({
+        'Provenance/': answerStatus(provenanceStatus),
+        'Device/': answerStatus(404),
+      }).runtime.runSmart(
+        Effect.either(readValueProvenance(SleepPerDay.derivation, nightsSleep.observation))
+      )
+
+    const [gone, failed] = await Promise.all([readOver(410), readOver(500)])
+
+    expect({
+      gone: Either.map(gone, ({ provenance }) => Option.isSome(provenance)),
+      failed: Either.isLeft(failed),
+    }).toEqual({ gone: Either.right(false), failed: true })
   })
 })
