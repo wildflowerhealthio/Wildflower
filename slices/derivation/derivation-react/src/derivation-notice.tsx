@@ -1,4 +1,3 @@
-import { useMutation } from '@tanstack/react-query'
 import { Derivation, DerivationPlan, Generation } from '@wildflowerhealthio/derivation-core'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { formatCount, sentenceJoin } from '@wildflowerhealthio/kitchen-sink'
@@ -9,7 +8,12 @@ import type { JSX } from 'react'
 
 import { GenerateOutcome } from './generate-plan.ts'
 import type { EveryPageRead } from './read-derivation.ts'
-import { DerivationPlanReading, GenerateOffer, useDerivationPlan } from './use-derivation-plan.ts'
+import {
+  DerivationPlanReading,
+  GenerateOffer,
+  GenerateProgress,
+  useDerivationPlan,
+} from './use-derivation-plan.ts'
 import styles from './derivation-notice.module.css'
 
 /** How many values `counts` counts in all. */
@@ -36,27 +40,75 @@ const withdrawnSentenceOf = (
     ? `Saving keeps the withdrawn value on the server, marked as entered in error, because the ${sourceNoun.plural} it was worked out from are gone.`
     : `Saving keeps the ${String(orphanedCount)} withdrawn values on the server, marked as entered in error, because the ${sourceNoun.plural} they were worked out from are gone.`
 
-/** What Generate did, as one sentence. */
+/**
+ * What Generate did, as one sentence, claiming no more than is known: a
+ * part that failed may still have landed, so it is "not confirmed".
+ */
 const outcomeSentenceOf = GenerateOutcome.$match({
   Written: ({ written }) => `Saved to the server: ${countsListOf(written)}.`,
   Stopped: ({ written }) =>
     totalOf(written) === 0
-      ? 'Stopped before anything was saved to the server.'
-      : `Stopped part-way: ${formatCount(totalOf(written), 'value')} saved to the server, the rest not.`,
+      ? 'Saving stopped: nothing could be confirmed as saved to the server.'
+      : `Saving stopped part-way: ${formatCount(totalOf(written), 'value')} ${totalOf(written) === 1 ? 'was' : 'were'} saved to the server, and the rest could not be confirmed.`,
 })
 
-/**
- * How many of what a read found are `patientId`'s and could not be read:
- * those left out as theirs, and the entries that were no resource at all.
- * Another patient's are read and left out, and not counted here: they are
- * not this person's.
- */
-const unreadableCountOf = (
-  { leftOut, undecodedEntryCount }: EveryPageRead<unknown>,
-  patientId: string
-): number =>
+/** The sentence a crashed Generate gets: what it wrote is not known. */
+const CRASHED_SENTENCE = 'Saving stopped with an error, so what was saved could not be confirmed.'
+
+/** Whether Generate ended without confirming every write: stopped part-way, or crashed. */
+const isUnconfirmed = GenerateProgress.$match({
+  NotPressed: () => false,
+  Saving: () => false,
+  Answered: ({ outcome }) => GenerateOutcome.$is('Stopped')(outcome),
+  Crashed: () => true,
+})
+
+/** How many of `patientId`'s sources the rule left out: another patient's are not this person's. */
+const leftOutSourceCountOf = ({ leftOut }: EveryPageRead<unknown>, patientId: string): number =>
   leftOut.filter(({ resource }) => Option.contains(Derivation.patientIdOf(resource), patientId))
-    .length + undecodedEntryCount
+    .length
+
+/**
+ * How many of `patientId`'s stored values could not be read: those left out
+ * as theirs, and the entries that were no resource at all.
+ */
+const unreadableStoredCountOf = (stored: EveryPageRead<unknown>, patientId: string): number =>
+  leftOutSourceCountOf(stored, patientId) + stored.undecodedEntryCount
+
+interface GenerateProgressLinesProps {
+  readonly generateProgress: GenerateProgress
+  readonly lineClassName: string
+}
+
+/** What the last Generate did, and its error: the same on every card it shows on. */
+const GenerateProgressLines = ({
+  generateProgress,
+  lineClassName,
+}: GenerateProgressLinesProps): JSX.Element | null =>
+  GenerateProgress.$match(generateProgress, {
+    NotPressed: () => null,
+    Saving: () => (
+      <p className={lineClassName} role="status">
+        Saving to the server…
+      </p>
+    ),
+    Answered: ({ outcome }) => (
+      <>
+        <p className={lineClassName} role="status">
+          {outcomeSentenceOf(outcome)}
+        </p>
+        <ErrorBanner error={GenerateOutcome.$is('Stopped')(outcome) ? outcome.problem : null} />
+      </>
+    ),
+    Crashed: ({ problem }) => (
+      <>
+        <p className={lineClassName} role="status">
+          {CRASHED_SENTENCE}
+        </p>
+        <ErrorBanner error={problem} />
+      </>
+    ),
+  })
 
 interface DerivationNoticeProps<Source extends FhirResourceWithId> {
   readonly derivation: Derivation.Type<Source>
@@ -69,67 +121,65 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   patientId,
 }: DerivationNoticeProps<Source>): JSX.Element | null => {
   const reading = useDerivationPlan(derivation, patientId)
-  const generation = useMutation({
-    mutationFn: (generate: () => Promise<GenerateOutcome>) => generate(),
-  })
 
   if (DerivationPlanReading.$is('Reading')(reading)) return null
   const lineClassName = cn('text-body-3', styles['derivation-notice__line'])
   const title = (
     <h2 className={cn('text-heading-1', styles['derivation-notice__title'])}>{derivation.title}</h2>
   )
+  const { generateProgress } = reading
+  const progressLines = (
+    <GenerateProgressLines generateProgress={generateProgress} lineClassName={lineClassName} />
+  )
 
   if (DerivationPlanReading.$is('Unreadable')(reading)) {
     return (
       <section className={styles['derivation-notice']} aria-label={derivation.title}>
         {title}
+        {progressLines}
         <p className={lineClassName}>
-          The record could not be read, so nothing is worked out from it.
+          {GenerateProgress.$is('NotPressed')(generateProgress)
+            ? 'The record could not be read, so nothing is worked out from it.'
+            : 'The record could not be read again after Generate, so what is left to save is not known.'}
         </p>
         <ErrorBanner error={reading.problem} />
+        <button
+          type="button"
+          className={cn('button-2 outline', styles['derivation-notice__action'])}
+          onClick={reading.readAgain}
+        >
+          Read again
+        </button>
       </section>
     )
   }
 
   const { plan, sources, stored, generateOffer } = reading
   const planIsCurrent = DerivationPlan.isCurrent(plan)
-  if (planIsCurrent && generation.isIdle) return null
+  if (planIsCurrent && GenerateProgress.$is('NotPressed')(generateProgress)) return null
 
-  const outcome = Option.fromNullable(generation.data)
-  const stopped = Option.exists(outcome, GenerateOutcome.$is('Stopped')) || generation.isError
-  const unreadableSourceCount = unreadableCountOf(sources, patientId)
-  const unreadableStoredCount = unreadableCountOf(stored, patientId)
+  const leftOutSourceCount = leftOutSourceCountOf(sources, patientId)
+  const unreadableStoredCount = unreadableStoredCountOf(stored, patientId)
   const { sourceNoun } = derivation
 
   return (
     <section className={styles['derivation-notice']} aria-label={derivation.title}>
       {title}
-      {outcome.pipe(
-        Option.map((answered) => (
-          <p key="outcome" className={lineClassName} role="status">
-            {outcomeSentenceOf(answered)}
-          </p>
-        )),
-        Option.getOrNull
+      {progressLines}
+      {planIsCurrent && isUnconfirmed(generateProgress) && (
+        <p className={lineClassName}>Every value is now saved to the server.</p>
       )}
-      <ErrorBanner
-        error={outcome.pipe(
-          Option.filter(GenerateOutcome.$is('Stopped')),
-          Option.map(({ problem }): unknown => problem),
-          Option.getOrElse(() => generation.error)
-        )}
-      />
       {!planIsCurrent && (
         <p className={lineClassName}>{planSentenceOf(Generation.countsOf(plan))}</p>
       )}
       {plan.orphaned.length > 0 && (
         <p className={lineClassName}>{withdrawnSentenceOf(plan.orphaned.length, sourceNoun)}</p>
       )}
-      {unreadableSourceCount > 0 && (
+      {leftOutSourceCount > 0 && (
         <p className={lineClassName}>
-          {formatCount(unreadableSourceCount, sourceNoun.singular, sourceNoun.plural)} could not be
-          read and {unreadableSourceCount === 1 ? 'is' : 'are'} left out, so values that would
-          include {unreadableSourceCount === 1 ? 'it' : 'them'} may come out short.
+          {formatCount(leftOutSourceCount, sourceNoun.singular, sourceNoun.plural)} could not be
+          read and {leftOutSourceCount === 1 ? 'is' : 'are'} left out, so values that would include{' '}
+          {leftOutSourceCount === 1 ? 'it' : 'them'} may come out short.
         </p>
       )}
       {unreadableStoredCount > 0 && (
@@ -146,21 +196,14 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
           values.
         </p>
       )}
-      {generation.isPending && (
-        <p className={lineClassName} role="status">
-          Saving to the server…
-        </p>
-      )}
       {!planIsCurrent && GenerateOffer.$is('Offered')(generateOffer) && (
         <button
           type="button"
-          className={cn('button-2 filled', styles['derivation-notice__generate'])}
-          disabled={generation.isPending}
-          onClick={() => {
-            generation.mutate(generateOffer.generate)
-          }}
+          className={cn('button-2 filled', styles['derivation-notice__action'])}
+          disabled={GenerateProgress.$is('Saving')(generateProgress)}
+          onClick={generateOffer.generate}
         >
-          {stopped ? 'Try again' : 'Generate'}
+          {isUnconfirmed(generateProgress) ? 'Try again' : 'Generate'}
         </button>
       )}
     </section>

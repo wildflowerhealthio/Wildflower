@@ -15,4 +15,9 @@
 export { DerivationNotice, type DerivationNoticeProps } from './derivation-notice.tsx'
 export { GenerateOutcome } from './generate-plan.ts'
 export type { DerivationRead, EveryPageRead } from './read-derivation.ts'
-export { DerivationPlanReading, GenerateOffer, useDerivationPlan } from './use-derivation-plan.ts'
+export {
+  DerivationPlanReading,
+  GenerateOffer,
+  GenerateProgress,
+  useDerivationPlan,
+} from './use-derivation-plan.ts'

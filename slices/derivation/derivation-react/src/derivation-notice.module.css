@@ -1,7 +1,7 @@
 /*
  * DerivationNotice — a small card on the standard card surface
  * (`--color-background`, `--card-color-border`, `--card-border-radius`):
- * the rule's title, its lines, then the Generate button below them all.
+ * the rule's title, its lines, then its button below them all.
  */
 
 .derivation-notice {
@@ -22,6 +22,6 @@
   margin: 0;
 }
 
-.derivation-notice__generate {
+.derivation-notice__action {
   align-self: flex-end;
 }
