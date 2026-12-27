@@ -11,6 +11,7 @@ export default defineConfig({
     platform: 'neutral',
     entry: {
       index: 'src/index.ts',
+      'test-helpers': 'src/sleep-spans.test-helpers.ts',
     },
   },
   test: {
