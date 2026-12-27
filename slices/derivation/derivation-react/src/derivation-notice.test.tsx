@@ -532,7 +532,7 @@ describe('DerivationNotice', () => {
     // Assert
     expect(
       await screen.findByText(
-        `${String(2 * VALUES_PER_DAY)} new values were not found on the server. 1 entry there could not be read at all; if it is one of them, saving replaces it.`
+        `${String(2 * VALUES_PER_DAY)} new values were not found on the server. 1 entry there could not be read; if it is one of them, saving replaces it.`
       )
     ).toBeDefined()
     expect(screen.queryByText(/not yet saved/u)).toBeNull()
