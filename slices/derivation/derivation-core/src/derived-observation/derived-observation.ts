@@ -65,6 +65,15 @@ const DerivedObservationSchema = narrowFields(
 
 type Type = typeof DerivedObservationSchema.Type
 
+/**
+ * An Observation a record holds under a rule's codes: as the rule wrote it,
+ * as someone changed it since, or never a rule's at all. So its status may be
+ * `amended`, and it may have no derived tag or no `device`.
+ */
+const StoredSchema = Schema.typeSchema(withMandatoryId(Observation.Schema))
+
+type Stored = typeof StoredSchema.Type
+
 /** A value a rule states: a quantity, such as a decimal number of hours, or a count. */
 type Value =
   | { readonly valueQuantity: Quantity.Type; readonly valueInteger: null }
@@ -153,20 +162,21 @@ const make = (
   sources,
 })
 
-/** `derivedObservation` as nothing supports it any more: `entered-in-error`, otherwise as it was. */
-const withdraw = (derivedObservation: Type): Type => ({
-  ...derivedObservation,
-  status: 'entered-in-error',
-})
+/** `stored` as nothing supports it any more: `entered-in-error`, otherwise as it was. */
+const withdraw = (stored: Stored): Stored => ({ ...stored, status: 'entered-in-error' })
 
 /**
- * What a derived Observation says, as text: its wire JSON with nothing a
- * server sets. Its `meta` is the derived tag alone, which the schema already
- * requires, and it has no `text`.
+ * What an Observation says, as text: its wire JSON with nothing a server
+ * sets. Of its `meta` that leaves whether it carries the derived tag, and it
+ * has no `text`.
  */
-const sayingOf = (derivedObservation: Type): string =>
+const sayingOf = (observation: Stored): string =>
   JSON.stringify(
-    Schema.encodeSync(Observation.Schema)({ ...derivedObservation, meta: derivedMeta, text: null })
+    Schema.encodeSync(Observation.Schema)({
+      ...observation,
+      meta: isDerived(observation) ? derivedMeta : null,
+      text: null,
+    })
   )
 
 /**
@@ -174,7 +184,7 @@ const sayingOf = (derivedObservation: Type): string =>
  * and nothing the server did. The one rule for "out of date".
  */
 const isSameAs =
-  (stored: Type) =>
+  (stored: Stored) =>
   (made: Type): boolean =>
     sayingOf(stored) === sayingOf(made)
 
@@ -187,6 +197,7 @@ export {
   isDerived,
   isSameAs,
   make,
+  StoredSchema,
   withdraw,
 }
-export type { Made, Statement, Type, Value }
+export type { Made, Statement, Stored, Type, Value }
