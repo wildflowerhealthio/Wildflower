@@ -40,7 +40,9 @@ shows no plan.
   several), with the day's state
   right after the date. A filter of days, counted as days: every day, or the
   days with a withdrawn, an updated or a new value, or with every value
-  current; and links to the months either side. Both are in the address
+  current; and links to the months either side. On a narrow screen each
+  day is a block of its own, its date and state on one line and each value
+  there is beneath under its name, so no column is hidden. Both are in the address
   (`?month=2026-12&state=updated`), each read on its own, so a link to a
   month works, and only the month shown is rendered. Then the values on no
   day, each in a day page's value block; then what was left out: the patient's sources and saved values
@@ -61,9 +63,14 @@ shows no plan.
   final, Fri 25 Dec 23:10 to Sat 26 Dec 06:42"), else a row for every
   respect `DerivedObservation.differencesOf` names (value, unit, status,
   period, what it is of, what worked it out, the sources named, the
-  derived tag, other details), each side in plain words, said once as
-  "saved differently" when both read the same, and the rest in a line; so
-  an updated value always says why. How the saved value was saved (when,
+  derived tag, other details), each side in plain words, and the rest in a
+  line; so an updated value always says why. The two sides never read the
+  same: two Devices called the same say what each reads ("…, reading
+  Device/…", "…, which names no Device to read"), and otherwise the saved
+  side adds "another detail of it differs". The sources row says how many
+  sources each side names and each reference on one side only ("named in
+  the saved value, not counted now: …", "counted now, not named in the
+  saved value: …"). How the saved value was saved (when,
   as new, updated or withdrawn, what the Provenance says put it together,
   and what the value itself names when that is another Device, and who
   asked) comes from two reads that each say on their own when they could
