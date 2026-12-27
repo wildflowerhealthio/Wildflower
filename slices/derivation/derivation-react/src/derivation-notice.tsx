@@ -64,14 +64,8 @@ interface DerivationNoticeProps<Source extends FhirResourceWithId> {
   readonly patientId: string
 }
 
-/**
- * Offers to generate what `derivation` makes of `patientId`'s record.
- *
- * Renders nothing while reading, and while what is stored is current;
- * otherwise a card with the rule's title, the counts, what could not be read,
- * and a Generate button, then what Generate saved or where it stopped.
- */
-const DerivationNotice = <Source extends FhirResourceWithId>({
+/** {@link DerivationNotice} for one rule at one version and one patient: its state is theirs alone. */
+const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   derivation,
   patientId,
 }: DerivationNoticeProps<Source>): JSX.Element | null => {
@@ -158,6 +152,29 @@ const DerivationNotice = <Source extends FhirResourceWithId>({
     </section>
   )
 }
+
+/**
+ * Offers to generate what `derivation` makes of `patientId`'s record.
+ *
+ * Renders nothing while reading, and while what is stored is current;
+ * otherwise a card with the rule's title, the counts, what could not be read,
+ * and a Generate button, then what Generate saved or where it stopped.
+ *
+ * @remarks
+ * Mounted afresh for each rule, version and patient, so what Generate did
+ * for one is never shown for another, nor lands on another's card when it
+ * answers after the switch.
+ */
+const DerivationNotice = <Source extends FhirResourceWithId>({
+  derivation,
+  patientId,
+}: DerivationNoticeProps<Source>): JSX.Element => (
+  <DerivationNoticeForPatient
+    key={JSON.stringify([derivation.canonical.href, derivation.version, patientId])}
+    derivation={derivation}
+    patientId={patientId}
+  />
+)
 
 export { DerivationNotice }
 export type { DerivationNoticeProps }
