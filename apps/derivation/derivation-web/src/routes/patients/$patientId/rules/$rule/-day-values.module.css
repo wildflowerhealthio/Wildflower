@@ -1,0 +1,18 @@
+/* DayValues: one card per value, then the day's left-out sources. */
+.day-values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  margin: var(--space-7) 0 var(--space-9);
+}
+
+.day-values__left-out {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The one line a day with nothing on it has, spaced as the values would be. */
+.day-values__nothing {
+  margin: var(--space-7) 0 var(--space-9);
+}

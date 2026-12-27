@@ -1,0 +1,45 @@
+/*
+ * MonthTable: the links to the months either side, then one month's days
+ * as a dense table that scrolls sideways on a narrow screen.
+ */
+.month-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.month-table__months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-7);
+}
+
+.month-table__scroller {
+  overflow-x: auto;
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--card-border-radius);
+  background: var(--color-background);
+}
+
+.month-table__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.month-table__caption {
+  padding: var(--space-4) var(--space-5) var(--space-2);
+  text-align: left;
+}
+
+.month-table__table th,
+.month-table__table td {
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--card-color-border);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.month-table__table thead th {
+  border-top: none;
+}

@@ -1,0 +1,18 @@
+/*
+ * RuleDays: the state filter, the links to the months either side, then one
+ * month's days as a dense table that scrolls sideways on a narrow screen.
+ */
+.rule-days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: var(--space-7) 0 var(--space-9);
+}
+
+.rule-days__filter {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+}

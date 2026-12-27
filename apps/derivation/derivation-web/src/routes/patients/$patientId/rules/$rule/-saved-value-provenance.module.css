@@ -1,0 +1,13 @@
+/* SavedValueProvenance: how the saved value was saved, its sources as a list of ids. */
+.saved-value-provenance,
+.saved-value-provenance__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.saved-value-provenance__sources {
+  margin: 0;
+  padding-left: var(--space-6);
+  overflow-wrap: anywhere;
+}

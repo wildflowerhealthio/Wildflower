@@ -1,0 +1,35 @@
+/*
+ * SourcesTable: one row per source. The table scrolls sideways when it is
+ * wider than its card, and a long id is cut short with an ellipsis, its
+ * whole text still selected and copied and in its title, so it neither
+ * breaks one character to a line nor widens the card.
+ */
+.sources-table {
+  overflow-x: auto;
+}
+
+.sources-table__table {
+  border-collapse: collapse;
+}
+
+.sources-table__table th,
+.sources-table__table td {
+  padding: var(--space-2) var(--space-5) var(--space-2) 0;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.sources-table__id {
+  display: block;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .sources-table__id {
+    max-width: 10rem;
+  }
+}

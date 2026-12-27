@@ -679,6 +679,9 @@ importers:
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
+      '@tanstack/react-router':
+        specifier: 'catalog:'
+        version: 1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wildflowerhealthio/authorization-core':
         specifier: workspace:*
         version: link:../../../slices/authorization/authorization-core
@@ -688,12 +691,21 @@ importers:
       '@wildflowerhealthio/branding-react':
         specifier: workspace:*
         version: link:../../../slices/branding/branding-react
+      '@wildflowerhealthio/derivation-core':
+        specifier: workspace:*
+        version: link:../../../slices/derivation/derivation-core
+      '@wildflowerhealthio/derivation-react':
+        specifier: workspace:*
+        version: link:../../../slices/derivation/derivation-react
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../../slices/fhir/fhir-r4
       '@wildflowerhealthio/fhir-r4-react':
         specifier: workspace:*
         version: link:../../../slices/fhir/fhir-r4-react
+      '@wildflowerhealthio/fhir-sync-pebble-core':
+        specifier: workspace:*
+        version: link:../../../slices/fhir-sync-pebble-core
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -734,6 +746,9 @@ importers:
         specifier: 'catalog:'
         version: 0.14.0
     devDependencies:
+      '@tanstack/router-plugin':
+        specifier: 'catalog:'
+        version: 1.170.1(@tanstack/react-router@1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1))(esbuild@0.28.2)(rolldown@1.5.1)(rollup@4.62.2)
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2

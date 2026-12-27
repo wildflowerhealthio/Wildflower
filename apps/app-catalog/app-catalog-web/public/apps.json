@@ -136,7 +136,7 @@
   {
     "id": "d2843667-8957-4755-9257-8653d627cde8",
     "name": "Wildflower Derivation",
-    "description": "I want the numbers worked out of my record, like how long I slept each night, to be kept with it and to say what they came from, so I can check them. Each rule that works out a value is checked here, source by source. No rules are available yet.",
+    "description": "I want the numbers worked out of my record, like how long I slept each night, to be kept with it and to say what they came from, so I can check them. Here I check each rule that works out a value, source by source. The first works out how long I slept each day from the sleep my Pebble watch records.",
     "descriptionShort": "Check the values worked out of your health record, such as how long you slept each night, against the records they came from.",
     "type": "smart-app",
     "contentLanguage": "en-CA",

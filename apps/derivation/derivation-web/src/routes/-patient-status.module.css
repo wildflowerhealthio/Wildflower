@@ -1,0 +1,4 @@
+/* PatientStatus: the patient line under the app's title, over the page. */
+.patient-status {
+  margin-bottom: var(--space-9);
+}

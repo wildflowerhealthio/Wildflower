@@ -254,8 +254,8 @@ const APP_DESCRIPTIONS: {
     paragraphs: [
       'I want the numbers worked out of my record, like how long I slept each night, ' +
         'to be kept with it and to say what they came from, so I can check them.',
-      'Each rule that works out a value is checked here, source by source. ' +
-        'No rules are available yet.',
+      'Here I check each rule that works out a value, source by source. ' +
+        'The first works out how long I slept each day from the sleep my Pebble watch records.',
     ],
     anchor: 'built',
     launchesFromUrl: true,
