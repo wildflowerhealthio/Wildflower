@@ -76,7 +76,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   if (DerivationPlanReading.$is('Reading')(reading)) return null
   const lineClassName = cn('text-body-3', styles['derivation-notice__line'])
   const title = (
-    <h2 className={cn('text-heading-5', styles['derivation-notice__title'])}>{derivation.title}</h2>
+    <h2 className={cn('text-heading-1', styles['derivation-notice__title'])}>{derivation.title}</h2>
   )
 
   if (DerivationPlanReading.$is('Unreadable')(reading)) {
