@@ -146,6 +146,10 @@ jobs:
             review="$ASKED_BY_LABEL"
           elif [[ -n "$blocked" ]]; then
             status failure "$blocked"
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request_review ]]; then
+            # What she said no longer counts: the base changed since. The run that
+            # change started reads, as nothing would cancel a review begun here.
+            status pending "Needs $MAINTAINER's approval against $BASE_REF, or a review: re-run the latest"
           elif [[ "$GITHUB_ACTOR" != "$MAINTAINER" && "$GITHUB_ACTOR" != ruths-machine ]]; then
             # Claude reads only for runs those two accounts start.
             status pending "Needs $MAINTAINER's approval: Claude can't read for $GITHUB_ACTOR"
@@ -258,6 +262,9 @@ jobs:
           if [[ "$blocking" -gt 0 ]]; then
             # The decide step looks for this wording.
             status failure "Blocking findings: $blocking against $BASE_REF"
+            # At once, so an approved commit shows it only for a moment. Whether or
+            # not GitHub answers, the findings are posted next.
+            let_her_word_stand || true
           fi
           # GitHub takes an inline comment only on a line its diff shows. These are
           # those lines, one `path<TAB>first<TAB>last` per hunk.
@@ -291,14 +298,15 @@ jobs:
           ' "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/review.json"
           post() { gh api "repos/$REPO/pulls/$PR/reviews" --input "$1" --silent; }
           # Refused, say for a line GitHub's own diff leaves out: all in the summary.
+          is_posted=true
           post "$RUNNER_TEMP/review.json" || {
             jq '.body += "\n\n" + (.comments | map("- `\(.path):\(.line)` \(.body)") | join("\n"))
               | .body |= .[0:60000] | .comments = []' \
               "$RUNNER_TEMP/review.json" > "$RUNNER_TEMP/summary-only.json"
-            post "$RUNNER_TEMP/summary-only.json"
+            post "$RUNNER_TEMP/summary-only.json" || is_posted=false
           }
-          # Last, as it asks GitHub: a failed answer then loses neither a blocking
-          # verdict nor the findings. Her word comes before a pass is written too,
+          # After those, as it asks GitHub: a failed answer then loses neither a
+          # blocking verdict nor the findings. Her word comes before a pass is written too,
           # so that one she refused never shows as passed.
           said="$(maintainer_said)"
           if [[ -z "$said" && "$blocking" -eq 0 ]]; then
@@ -311,6 +319,10 @@ jobs:
             fi
           fi
           let_her_word_stand
+          if [[ "$is_posted" != true ]]; then
+            echo '::error::GitHub refused the review, so its findings are not posted'
+            exit 1
+          fi
 
   # A merge group's commit passes when the pull request it adds has a pass on
   # its head commit now. This job reads statuses and writes one: it holds no

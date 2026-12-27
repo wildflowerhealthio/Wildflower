@@ -83,6 +83,7 @@ case "$url" in
   */CODEOWNERS*) printf '* @ruthmarks151\\n/free/\\n'; exit ;;
   */pulls/*/reviews)
     if [[ -n "$input" ]]; then
+      [[ -z "\${REFUSES_POSTS:-}" ]] || exit 1
       cp "$input" posted.json
       exit
     fi
@@ -129,6 +130,8 @@ interface PullRequest {
   readonly baseChangedAt?: string
   /** Part of a URL whose reads fail. */
   readonly failing?: string
+  /** Whether GitHub refuses every review posted. */
+  readonly refusesPosts?: boolean
 }
 
 const reviewsOf = (word: Word | undefined): ReadonlyArray<object> =>
@@ -206,6 +209,7 @@ const runStep = (
       HEAD_SHA,
       RUN_URL: 'https://github.example/actions/runs/1',
       FAILING: pullRequest.failing ?? '',
+      REFUSES_POSTS: pullRequest.refusesPosts === true ? 'true' : '',
       WORD_ARRIVES_ON: pullRequest.wordArriving?.on ?? '',
       ...env,
     },
@@ -218,12 +222,22 @@ const runStep = (
   }
 }
 
+/** What started the run whose deciding step runs. */
+interface DecidingEvent {
+  readonly isLabelled: boolean
+  readonly eventName?: 'pull_request' | 'pull_request_review'
+}
+
 /** The status the deciding step leaves, and whether Claude goes on to read. */
 const decide = (
   pullRequest: PullRequest,
-  { isLabelled }: { readonly isLabelled: boolean }
+  { isLabelled, eventName = 'pull_request' }: DecidingEvent
 ): { readonly status: string | undefined; readonly isRead: boolean } => {
-  const { statuses } = runStep(DECIDE, pullRequest, { ASKED_BY_LABEL: String(isLabelled) })
+  const { exitCode, statuses } = runStep(DECIDE, pullRequest, {
+    ASKED_BY_LABEL: String(isLabelled),
+    GITHUB_EVENT_NAME: eventName,
+  })
+  expect(exitCode).toBe(0)
   return { status: statuses[0], isRead: readText('output').includes('review=true') }
 }
 
@@ -245,7 +259,14 @@ const report = (
   pullRequest: PullRequest,
   verdict: Verdict
 ): StepResult & { readonly isPosted: boolean } => {
-  runStep(DECIDE, { isOwned: pullRequest.isOwned }, { ASKED_BY_LABEL: 'true' })
+  runStep(
+    DECIDE,
+    { isOwned: pullRequest.isOwned },
+    {
+      ASKED_BY_LABEL: 'true',
+      GITHUB_EVENT_NAME: 'pull_request',
+    }
+  )
   writeJson('result.json', {
     structured_output: structuredOutputOf(verdict),
     duration_ms: 60_000,
@@ -310,6 +331,14 @@ describe('Claude Review: who reads a commit', () => {
         { isLabelled: false }
       )
     ).toEqual({ status: 'pending: Claude is reading the change', isRead: true })
+  })
+
+  it('should start no review from the run her own word started', () => {
+    const { isRead } = decide(
+      { isOwned: false, word: 'APPROVED', baseChangedAt: '2026-01-03T00:00:00Z' },
+      { isLabelled: false, eventName: 'pull_request_review' }
+    )
+    expect(isRead).toBe(false)
   })
 
   it('should leave standing an approval given while it decided', () => {
@@ -377,8 +406,35 @@ describe('Claude Review: the status a verdict leaves', () => {
 
   it('should keep the record of a blocking finding on a commit she has approved', () => {
     const { statuses } = report({ isOwned: true, word: 'APPROVED' }, 'blocking')
-    expect(statuses).toEqual([APPROVED, BLOCKING])
+    expect(statuses).toEqual([APPROVED, APPROVED, BLOCKING])
   })
+
+  it.each<{
+    readonly pullRequest: PullRequest
+    readonly verdict: Verdict
+    readonly status: string
+  }>([
+    {
+      pullRequest: { isOwned: true, word: 'APPROVED' },
+      verdict: 'blocking',
+      status: APPROVED,
+    },
+    { pullRequest: { isOwned: false }, verdict: 'clean', status: 'success: Nothing blocking' },
+    { pullRequest: { isOwned: false }, verdict: 'blocking', status: BLOCKING },
+  ])(
+    'should fail the job but still leave "$status" when GitHub refuses the review',
+    ({ pullRequest, verdict, status }) => {
+      const { exitCode, statuses, isPosted } = report(
+        { ...pullRequest, refusesPosts: true },
+        verdict
+      )
+      expect({ isFailed: exitCode !== 0, status: statuses[0], isPosted }).toEqual({
+        isFailed: true,
+        status,
+        isPosted: false,
+      })
+    }
+  )
 
   it('should fail a clean verdict read against another base', () => {
     const { statuses } = report({ isOwned: false, baseNow: 'next' }, 'clean')
