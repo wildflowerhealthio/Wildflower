@@ -1417,8 +1417,8 @@ Suggest:
   Two kinds of record that name no patient are not asked about: one whose
   type is never one patient's record (a `Binary`, an `Organization`), which
   `isMissingPatient` answers, and a source file (`isSourceFile`), the
-  `DocumentReference` holding the import's own copy of a picked file, which
-  is no one's health record though its type can be. Any other record with
+  `DocumentReference` the import makes to hold a picked file, which most
+  formats name no subject on and which is kept all the same. Any other record with
   no match is saved as new (`NoMatch`).
 - **`gradeCandidatesOfImport({ recordsWithCandidates, recordKeyIndex, externalReferenceTargetCandidates })`** (`grade-candidates.ts`)
   grades every candidate of an import, once, a function of what Find gave
@@ -1431,8 +1431,10 @@ Suggest:
   candidates found for each record (`recordsWithCandidates`), the record key index
   and the external reference target candidates. It is the Grade step,
   between Find on server and Suggest, in `planImport`. The records are graded in the order one
-  depends on another. A record that names no patient, and a source file
-  (`isSourceFile`), is graded by what it and the server records say alone.
+  depends on another. A record that names no patient is graded by what it and the server records
+  say alone, and so is a source file (`isSourceFile`), whatever subject it
+  carries: it is matched by the id derived from its bytes and name, so the
+  server document there holds the same file and nothing tells the two apart.
   A record that names a patient is graded after those, knowing the server
   Patients matched to that patient, which `fhir-r4`'s matcher tells a record of
   another patient apart by (`gradeCandidatesByIdentifier`'

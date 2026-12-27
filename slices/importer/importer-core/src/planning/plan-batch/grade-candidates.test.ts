@@ -250,7 +250,7 @@ describe('gradeCandidatesOfImport, the two references as written', () => {
     expect(strangers).toEqual(['Immunization/i-1'])
   })
 
-  it('should give none for a source file, whoever either is filed on', () => {
+  it('should give none for a source file, whatever subject it and the stored document carry', () => {
     // Arrange
     const sourceFileOn = (value: string): object => ({
       resourceType: 'DocumentReference',

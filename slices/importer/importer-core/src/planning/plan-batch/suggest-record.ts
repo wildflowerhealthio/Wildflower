@@ -131,8 +131,9 @@ const suggestAskingWhichMatch = (facts: SuggestionFacts): Suggestion.Type =>
  *   3. Yes: Needs a decision, Don't add pre-selected, so a record no
  *      patient's view would show is written only when the reviewer says so,
  *      and a capture full of them does not hold up the import. A type that
- *      is never one patient's record is never missing one, and a source
- *      file (`isSourceFile`) is not asked about.
+ *      is never one patient's record is never missing one. A source file
+ *      (`isSourceFile`) is not asked about: the import made it, to hold a
+ *      file the reviewer picked, and most formats name no subject on it.
  *   4. No: save as new.
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
@@ -147,8 +148,9 @@ const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   }
 
   const resource = IncomingResource.resourceOf(recordWithMatches.record)
-  // A source file is a DocumentReference holding the import's own copy of a
-  // picked file: its type can be a patient's record, but it is no one's.
+  // A source file is the document the import makes to hold a picked file.
+  // Most formats name no subject on it, and it is kept all the same, so it
+  // is not asked about as a record that lost its patient.
   return isMissingPatient(resource) && !isSourceFile(resource)
     ? Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NamesNoPatient())
     : Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())

@@ -73,10 +73,16 @@ const gradeCandidatesOfRecord = (
   })
 
 /**
- * The reference a record names its patient by; `None` for a
- * record that names no patient, and for a source file, a DocumentReference
- * holding the import's own copy of a picked file: its type can be a
- * patient's record, but it is no one's.
+ * The reference a record names its patient by, when a server record that
+ * matches it is to be told apart by its patient; `None` for a record that
+ * names no patient, and for a source file, whatever subject it carries.
+ *
+ * @remarks
+ * A source file is the document holding one picked file, and it can be
+ * about a patient: DICOM's names the study's. It is matched by the id
+ * derived from its bytes and name, never by a number a source could reuse
+ * for someone else, so the server document under that id holds the same
+ * file, and there is nothing to tell apart.
  */
 const patientReferenceIfNamed = ({
   record,
