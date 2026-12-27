@@ -1,12 +1,46 @@
-import type { Coding, IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import type { FhirResource, Observation } from '@wildflowerhealthio/fhir-r4/resources'
-import type { Brand, Schema } from 'effect'
+import {
+  Coding,
+  IdentifierAndReference,
+  Meta,
+  narrowFields,
+  type Quantity,
+  WILDFLOWER_CODE_SYSTEM_BASE,
+  withMandatoryId,
+} from '@wildflowerhealthio/fhir-r4/data-types'
+import { joinIdComponents, localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
+import {
+  type FhirResourceWithId,
+  literalReferenceOf,
+  Observation,
+  type ResourceType,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, Order, Schema } from 'effect'
 
 import type * as Derivation from '../derivation/derivation.ts'
+import * as RuleDevice from '../rule-device/rule-device.ts'
+
+/** Wildflower's code system for derived data. */
+const DERIVATION_SYSTEM = `${WILDFLOWER_CODE_SYSTEM_BASE}/derivation`
+
+/** `meta.tag`'s coding on everything derived, whatever the rule. */
+const DERIVED_TAG: Coding.Type = Schema.decodeSync(Coding.Schema)({
+  system: DERIVATION_SYSTEM,
+  code: 'derived',
+  display: 'Derived',
+})
+
+/** Whether `resource` carries the derived tag: a rule made it. */
+const isDerived = (resource: Pick<FhirResourceWithId, 'meta'>): boolean =>
+  (resource.meta?.tag ?? []).some(
+    ({ system, code }) => system?.href === DERIVED_TAG.system?.href && code === DERIVED_TAG.code
+  )
+
+/** What a derived Observation's `status` is: `final`, or `entered-in-error` once nothing supports it. */
+const DerivedStatusSchema = Schema.Literal('final', 'entered-in-error')
 
 /**
  * An Observation a rule made: stored under an id the rule decides, tagged as
- * derived, and naming its rule as its `method`.
+ * derived, and naming the rule at its version as its `device`.
  *
  * @remarks
  * What a rule makes is always an Observation, whatever it read: a day's sleep,
@@ -14,68 +48,148 @@ import type * as Derivation from '../derivation/derivation.ts'
  * about the person at a time.
  *
  * Its sources are whole only in its Provenance. `derivedFrom` names those of
- * them FHIR lets it name (an Observation, a QuestionnaireResponse, a
- * DocumentReference), so a day's sleep names its spans there and a day's
- * medications, read from `MedicationAdministration`s, names none.
+ * them R4 lets it name ({@link DERIVED_FROM_TYPES}), unversioned so they still
+ * resolve, so a day's sleep names its spans there and a day's medications,
+ * read from `MedicationAdministration`s, names none.
  */
-interface Type
-  extends
-    Omit<Observation.Type, 'id' | 'status' | 'method' | 'derivedFrom'>,
-    Brand.Brand<'DerivedObservation'> {
-  readonly id: string
-  readonly status: 'final'
-  /** The rule and its version. */
-  readonly method: MethodOf
-  /** The sources `derivedFrom` may name. Unversioned. */
-  readonly derivedFrom: ReadonlyArray<SourceReference>
-}
+const DerivedObservationSchema = narrowFields(
+  Schema.typeSchema(withMandatoryId(Observation.Schema)),
+  {
+    status: DerivedStatusSchema,
+    device: Schema.typeSchema(IdentifierAndReference.ReferenceSchema),
+  }
+).pipe(
+  Schema.filter(isDerived, { message: () => 'expected the derived tag' }),
+  Schema.brand('DerivedObservation')
+)
 
-type MethodOf = unknown
-type SourceReference = typeof IdentifierAndReference.ReferenceSchema.Type
+type Type = typeof DerivedObservationSchema.Type
 
-/** `meta.tag`'s coding on everything derived, whatever the rule. */
-declare const DERIVED_TAG: Coding.Type
+/** A value a rule states: a quantity, such as a decimal number of hours, or a count. */
+type Value =
+  | { readonly valueQuantity: Quantity.Type; readonly valueInteger: null }
+  | { readonly valueInteger: number; readonly valueQuantity: null }
 
-/** Decodes a stored Observation carrying the tag, a method and its sources. */
-declare const DerivedObservationSchema: Schema.Schema<Type, Observation.Type>
-
-/** What a rule states; `make` adds the id, the tag, the method and the sources. */
+/** What a rule states; `make` adds the id, the tag, the device, the subject and the sources. */
 interface Statement {
-  /** What the value is of, within the rule and the patient: the day. Part of the id. */
-  readonly key: string
+  /** What the value is of, within the rule and the patient: the day and the code. Part of the id. */
+  readonly key: Arr.NonEmptyReadonlyArray<string>
   /** At least one: nothing is derived from nothing. */
-  readonly sources: readonly [FhirResource.Type, ...FhirResource.Type[]]
-  /** `code`, `effective[x]`, `value[x]`, `component`, `category`. */
-  readonly observed: Pick<
-    Observation.Type,
-    | 'category'
-    | 'code'
-    | 'effectivePeriod'
-    | 'valueQuantity'
-    | 'valueCodeableConcept'
-    | 'component'
-  >
+  readonly sources: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
+  readonly observed: Pick<Observation.Type, 'category' | 'code' | 'effectivePeriod'> & Value
 }
 
-declare const make: (
-  derivation: Derivation.Type<unknown>,
-  context: Derivation.Context,
-  statement: Statement
-) => Type
+/** A derived Observation as a rule made it, with the sources it was made from as they were read. */
+interface Made {
+  readonly observation: Type
+  readonly sources: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
+}
 
-/** The id `make` stores a statement under: `localResourceId` over the rule, the patient and the key. */
-declare const idOf: (
-  derivation: Derivation.Type<unknown>,
+/**
+ * The resource types R4 lets `Observation.derivedFrom` name. A source of any
+ * other type is named by the Provenance alone.
+ */
+const DERIVED_FROM_TYPES: ReadonlySet<ResourceType.Type> = new Set([
+  'DocumentReference',
+  'ImagingStudy',
+  'Media',
+  'MolecularSequence',
+  'Observation',
+  'QuestionnaireResponse',
+])
+
+/** The sources `derivedFrom` names: those of {@link DERIVED_FROM_TYPES}, unversioned, each once, in order. */
+const derivedFromOf = (
+  sources: ReadonlyArray<FhirResourceWithId>
+): ReadonlyArray<IdentifierAndReference.ReferenceType> =>
+  Arr.sort(
+    Arr.dedupe(
+      sources
+        .filter(({ resourceType }) => DERIVED_FROM_TYPES.has(resourceType))
+        .map(literalReferenceOf)
+    ),
+    Order.string
+  ).map((reference) => ({ ...IdentifierAndReference.emptyReference, reference }))
+
+/** A decoded `Observation` with every optional slot empty, for a statement to be spread onto. */
+const emptyObservation: Observation.Type = Schema.decodeUnknownSync(Observation.Schema)({
+  resourceType: 'Observation',
+  status: 'final',
+  code: {},
+})
+
+/** A decoded `Meta` carrying only the derived tag. */
+const derivedMeta: typeof Meta.Schema.Type = Schema.decodeSync(Meta.Schema)({
+  tag: [Schema.encodeSync(Coding.Schema)(DERIVED_TAG)],
+})
+
+/** The id `make` stores a statement under: `localResourceId` over the rule's canonical URL, the patient and the key. */
+const idOf = (
+  derivation: Pick<RuleDevice.RuleAtVersion, 'canonical'>,
   patientId: string,
-  key: string
-) => string
+  key: Arr.NonEmptyReadonlyArray<string>
+): string =>
+  localResourceId(derivation.canonical.href, 'Observation', joinIdComponents([patientId, ...key]))
+
+/** What `derivation` states in `context`, as the Observation it stores, `final`, with its sources. */
+const make = (
+  derivation: RuleDevice.RuleAtVersion,
+  context: Derivation.Context,
+  { key, sources, observed }: Statement
+): Made => ({
+  observation: Schema.decodeSync(DerivedObservationSchema)({
+    ...emptyObservation,
+    ...observed,
+    id: idOf(derivation, context.patientId, key),
+    meta: derivedMeta,
+    status: 'final',
+    subject: IdentifierAndReference.referenceTo({
+      resourceType: 'Patient',
+      id: context.patientId,
+    }),
+    device: RuleDevice.referenceOf(derivation),
+    derivedFrom: derivedFromOf(sources),
+  }),
+  sources,
+})
+
+/** `derivedObservation` as nothing supports it any more: `entered-in-error`, otherwise as it was. */
+const withdraw = (derivedObservation: Type): Type => ({
+  ...derivedObservation,
+  status: 'entered-in-error',
+})
+
+/**
+ * What a derived Observation says, as text: its wire JSON with nothing a
+ * server sets (`meta.versionId`, `meta.lastUpdated`, `meta.source`, `text`).
+ */
+const sayingOf = (derivedObservation: Type): string =>
+  JSON.stringify(
+    Schema.encodeSync(Observation.Schema)({
+      ...derivedObservation,
+      meta: { ...derivedMeta, tag: derivedObservation.meta?.tag ?? [] },
+      text: null,
+    })
+  )
 
 /**
  * Whether two say the same thing: everything `make` and the rule decided,
- * and nothing the server did (`meta.versionId`, `meta.lastUpdated`, `text`).
- * The one rule for "out of date".
+ * and nothing the server did. The one rule for "out of date".
  */
-declare const isSameAs: (stored: Type) => (made: Type) => boolean
+const isSameAs =
+  (stored: Type) =>
+  (made: Type): boolean =>
+    sayingOf(stored) === sayingOf(made)
 
-export { DERIVED_TAG, idOf, isSameAs, make, DerivedObservationSchema as Schema }
-export type { Statement, Type }
+export {
+  DERIVED_FROM_TYPES,
+  DERIVED_TAG,
+  DerivedObservationSchema as Schema,
+  DerivedStatusSchema,
+  idOf,
+  isDerived,
+  isSameAs,
+  make,
+  withdraw,
+}
+export type { Made, Statement, Type, Value }
