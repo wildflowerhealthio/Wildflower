@@ -97,4 +97,9 @@
     content: attr(data-label) ' ';
     color: var(--color-text-subtle, inherit);
   }
+
+  /* A clipped empty cell says nothing, not even its column's name. */
+  .month-table__value:empty::before {
+    content: none;
+  }
 }

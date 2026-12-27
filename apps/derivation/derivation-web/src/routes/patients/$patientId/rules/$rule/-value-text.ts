@@ -27,16 +27,21 @@ const quantityTextOf = (
   quantity: NonNullable<Observation.Type['valueQuantity']>
 ): Option.Option<string> =>
   Option.map(Option.fromNullable(quantity.value), (value) =>
-    isHours(quantity)
-      ? `${hoursAsSaidOf(value)} (${String(value)}\u00A0h)`
-      : `${String(value)} ${quantity.unit ?? quantity.code ?? ''}`.trim()
+    [
+      quantity.comparator,
+      isHours(quantity)
+        ? `${hoursAsSaidOf(value)} (${String(value)}\u00A0h)`
+        : `${String(value)} ${quantity.unit ?? quantity.code ?? ''}`.trim(),
+    ]
+      .filter((part) => part !== null)
+      .join(' ')
   )
 
 /**
  * A derived Observation's value as a person reads it: hours as said beside
  * the stored decimal ("7 h 12 min (7.2 h)", the decimal kept with its unit
- * on one line), any other quantity with its
- * unit, a count as its number.
+ * on one line), any other quantity with its unit, a count as its number;
+ * a quantity's comparator first (">= 7 h 12 min (7.2 h)").
  */
 const valueTextOf = (observation: DerivedObservation.Stored): string =>
   pipe(
@@ -62,12 +67,17 @@ const shortValueTextOf = (observation: DerivedObservation.Stored): string =>
     Option.getOrElse(() => 'no value')
   )
 
-/** The unit a derived Observation's value is in, for a person: "hours (h)", "a count". */
+/** The unit a derived Observation's value is in, for a person: "hours (h)", "a count", "hours (h), compared >=". */
 const unitTextOf = (observation: DerivedObservation.Stored): string =>
   pipe(
     Option.fromNullable(observation.valueQuantity),
     Option.map((quantity) =>
-      isHours(quantity) ? 'hours (h)' : (quantity.unit ?? quantity.code ?? 'no unit')
+      [
+        isHours(quantity) ? 'hours (h)' : (quantity.unit ?? quantity.code ?? 'no unit'),
+        quantity.comparator === null ? null : `compared ${quantity.comparator}`,
+      ]
+        .filter((part) => part !== null)
+        .join(', ')
     ),
     Option.getOrElse(() => (observation.valueInteger === null ? 'no unit' : 'a count'))
   )

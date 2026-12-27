@@ -1,5 +1,6 @@
 import { Derivation } from '@wildflowerhealthio/derivation-core'
 import type { DerivationRead } from '@wildflowerhealthio/derivation-react'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr } from 'effect'
 
 /**
@@ -38,5 +39,23 @@ const leftOutOfRecord = (
   }
 }
 
-export { leftOutOfRecord }
+/**
+ * What the rule's searches found of `patientId`'s own record, for telling
+ * where a saved value's source stands: what the rule read, what it would
+ * read and could not decode, and everything found that is the patient's.
+ */
+const sourcesFoundOf = (
+  read: Pick<DerivationRead, 'sources' | 'stored'>,
+  patientId: string
+): {
+  readonly read: ReadonlyArray<FhirResourceWithId>
+  readonly unreadable: ReadonlyArray<FhirResourceWithId>
+  readonly found: ReadonlyArray<FhirResourceWithId>
+} => ({
+  read: read.sources.decoded,
+  unreadable: leftOutOfRecord(read, patientId).ownSources.map(({ resource }) => resource),
+  found: read.sources.found.filter(Derivation.isAboutPatient(patientId)),
+})
+
+export { leftOutOfRecord, sourcesFoundOf }
 export type { LeftOutOfRecord }

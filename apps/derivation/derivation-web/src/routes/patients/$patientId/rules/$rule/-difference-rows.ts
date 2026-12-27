@@ -135,13 +135,13 @@ const SIDES_OF_RESPECT: Readonly<
     sidesOf('Other details', 'differ from what the rule writes', 'as the rule writes them'),
 }
 
-/** A value's unit as it is written: "unit h, code h, system http://unitsofmeasure.org". */
+/** A value's unit as it is written: "unit h, code h, system http://unitsofmeasure.org, comparator none". */
 const unitAsWrittenOf = ({ valueQuantity }: DerivedObservation.Stored): string =>
   valueQuantity === null
     ? 'no quantity'
     : `unit ${valueQuantity.unit ?? 'none'}, code ${valueQuantity.code ?? 'none'}, system ${
         valueQuantity.system ?? 'none'
-      }`
+      }, comparator ${valueQuantity.comparator ?? 'none'}`
 
 /** What a value is of, as its codings write it: "http://loinc.org|93832-4 (Sleep duration); …". */
 const codingsOf = ({ code }: DerivedObservation.Stored): string =>

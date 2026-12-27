@@ -1,5 +1,4 @@
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import type { JSX } from 'react'
 
@@ -20,14 +19,12 @@ const UndatedValues = ({
   fhirBaseUrl,
   read,
   undated,
-  found,
 }: {
   readonly rule: ShownRule
   readonly patientId: string
   readonly fhirBaseUrl: FhirBaseUrl
   readonly read: ReadPlanReading
   readonly undated: ReadonlyArray<PlanValue>
-  readonly found: ReadonlyArray<FhirResourceWithId>
 }): JSX.Element => (
   <section aria-label="Values on no day" className={styles['undated-values']}>
     <h3 className="text-heading-1">Values on no day</h3>
@@ -43,7 +40,6 @@ const UndatedValues = ({
         fhirBaseUrl={fhirBaseUrl}
         read={read}
         value={value}
-        found={found}
       />
     ))}
   </section>

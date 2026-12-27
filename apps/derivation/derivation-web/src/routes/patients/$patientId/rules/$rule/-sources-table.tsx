@@ -4,6 +4,12 @@ import { type DateTime, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
 import type { SourceRow } from './-source-rows.ts'
+import {
+  isNamedBySavedValueOnly,
+  resourceOfStanding,
+  versionNowTextOf,
+  versionWhenSavedTextOf,
+} from './-source-standing-words.ts'
 import { kindOf, periodOf } from './-source-words.ts'
 import { timeTextOf } from './-value-text.ts'
 import styles from './-sources-table.module.css'
@@ -30,43 +36,12 @@ const timesOf = (source: FhirResourceWithId): { readonly start: string; readonly
   return { start: instantTextOf(start), end: instantTextOf(end) }
 }
 
-/** The version a source is read at now, or why there is none. */
-const versionNowTextOf = (
-  { found, countsNow, namedBySavedValueOnly }: SourceRow,
-  comparesWithSaved: boolean
-): string => {
-  const read = pipe(
-    found,
-    Option.map((resource) =>
-      countsNow
-        ? (resource.meta?.versionId ?? 'not given')
-        : `${resource.meta?.versionId ?? 'not given'}, counts no more`
-    ),
-    Option.getOrElse(() => (namedBySavedValueOnly ? 'not found' : 'counted when saved, gone now'))
-  )
-  return namedBySavedValueOnly && !comparesWithSaved
-    ? `${read}, named by the saved value only`
-    : read
-}
-
-/** The version a source was saved at, or why there is none. */
-const versionWhenSavedTextOf = ({
-  versionWhenSaved,
-  countedWhenSaved,
-  countsNow,
-  namedBySavedValueOnly,
-}: SourceRow): string => {
-  if (countedWhenSaved) return Option.getOrElse(versionWhenSaved, () => 'not given')
-  if (namedBySavedValueOnly) return 'named by the saved value only'
-  return countsNow ? 'counts now, not when saved' : 'not named'
-}
-
 /**
  * Each source of a value, under a caption naming the value: its kind, as
  * the row's header, its times, its id, the version read now, and, where
  * there is a saved value's Provenance to compare with, the version it was
- * saved from, which a line beneath says is what the Provenance names; last,
- * any source only the saved value names. On a narrow screen each source is
+ * saved from, which a line beneath says is what the Provenance names; then
+ * each source the saved value names that counts no longer, saying why. On a narrow screen each source is
  * a block of its own: kind and times on one line, the id beneath, then the
  * versions, each labelled.
  */
@@ -101,8 +76,9 @@ const SourcesTable = ({
       </thead>
       <tbody role="rowgroup">
         {rows.map((row) => {
+          const resource = resourceOfStanding(row.standing)
           const { start, end } = pipe(
-            row.found,
+            resource,
             Option.map(timesOf),
             Option.getOrElse(() => ({ start: '', end: '' }))
           )
@@ -110,14 +86,12 @@ const SourcesTable = ({
             <tr key={row.reference} role="row">
               <th role="rowheader" scope="row" className={styles['sources-table__kind']}>
                 {pipe(
-                  row.found,
+                  resource,
                   Option.map(kindTextOf),
-                  Option.getOrElse(() => 'Not found')
+                  Option.getOrElse(() => 'Not found by the searches')
                 )}
               </th>
-              <td role="cell" className={styles['sources-table__start']}>
-                {start}
-              </td>
+              <td role="cell">{start}</td>
               <td role="cell" className={styles['sources-table__end']}>
                 {end}
               </td>
@@ -149,8 +123,10 @@ const SourcesTable = ({
     </table>
     {comparesWithSaved && (
       <p className="text-body-3">
-        The version when saved is the one the value's Provenance names; a source only the saved
-        value names has none.
+        The version when saved is the one the value's Provenance names
+        {rows.some(isNamedBySavedValueOnly)
+          ? '; a source only the saved value names has none.'
+          : '.'}
       </p>
     )}
   </>

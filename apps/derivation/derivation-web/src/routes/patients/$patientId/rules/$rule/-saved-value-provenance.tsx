@@ -14,7 +14,7 @@ import { Array as Arr, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
 import type { ShownRule } from '../../../../../rules.tsx'
-import { sourceRowsOf } from './-source-rows.ts'
+import { type SourcesFound, sourceRowsOf } from './-source-rows.ts'
 import { SourcesTable } from './-sources-table.tsx'
 import { type ReadPlanReading, StaleBlock, staleLineOf } from './-stale-region.tsx'
 import type { ValueState } from './-value-state.ts'
@@ -119,8 +119,8 @@ interface SourcesNow {
   readonly valueName: string
   /** The sources of the value the rule makes now; none when it makes none. */
   readonly sources: ReadonlyArray<FhirResourceWithId>
-  /** Every resource the rule's searches found, so a source that counts no more is still described. */
-  readonly found: ReadonlyArray<FhirResourceWithId>
+  /** What the rule's searches found, so a source that counts no longer is described, and why. */
+  readonly sourcesFound: SourcesFound
   /** The sources the saved value itself names (`derivedFrom`); none when nothing is saved. */
   readonly namedBySavedValue: DerivedObservation.Stored['derivedFrom']
 }
@@ -188,7 +188,7 @@ const ProvenanceDetails = ({
           sourcesNow.sources,
           Option.some(savedSources),
           sourcesNow.namedBySavedValue,
-          sourcesNow.found
+          sourcesNow.sourcesFound
         )}
         comparesWithSaved
       />
@@ -215,7 +215,7 @@ const SourcesNowTable = ({
     sourcesNow.sources,
     Option.none(),
     sourcesNow.namedBySavedValue,
-    sourcesNow.found
+    sourcesNow.sourcesFound
   )
   return rows.length === 0 ? null : (
     <SourcesTable valueName={sourcesNow.valueName} rows={rows} comparesWithSaved={false} />

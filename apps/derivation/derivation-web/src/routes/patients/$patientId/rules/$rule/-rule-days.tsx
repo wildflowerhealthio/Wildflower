@@ -75,7 +75,7 @@ function RuleDays({
         </h3>
         {days.length === 0 ? (
           <p className="text-body-3">
-            Nothing is worked out for any day, and nothing is saved for any day.
+            Nothing is worked out for any day, and nothing this rule saved is on any day.
           </p>
         ) : (
           <>
@@ -129,7 +129,6 @@ function RuleDays({
           fhirBaseUrl={fhirBaseUrl}
           read={read}
           undated={undated}
-          found={[...read.sources.decoded, ...leftOut.ownSources.map(({ resource }) => resource)]}
         />
       )}
       <LeftOutSection derivation={derivation} leftOut={leftOut} />

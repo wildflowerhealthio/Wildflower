@@ -1,27 +1,112 @@
 import { relativeReferenceOf } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Option, pipe } from 'effect'
+import {
+  type FhirResourceWithId,
+  literalReferenceOf,
+  Observation,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, Data, Option, pipe, Schema } from 'effect'
 
 /**
- * One source of a value, as it counts now and as the saved value's
- * Provenance names it.
+ * How the saved value names a source: by its Provenance, at the version it
+ * gives if any, or only in its own `derivedFrom`.
  */
+type SavedNaming = Data.TaggedEnum<{
+  ByProvenance: { readonly version: Option.Option<string> }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  BySavedValueOnly: Record<never, never>
+}>
+
+const SavedNaming = Data.taggedEnum<SavedNaming>()
+
+/**
+ * Where a source that does not count for the value now stands, as far as the
+ * rule's searches tell:
+ *
+ * - `Read`: the rule reads it, and it counts for no part of this value.
+ * - `Unreadable`: the rule would read it, and it could not be decoded.
+ * - `NotRead`: still on the server, and the rule no longer reads it: it is
+ *   retracted (its status, `retractedAs`), or no longer of a kind it reads.
+ * - `NotFound`: not among what the searches found; the page did not look
+ *   it up by id, so it says no more than that.
+ */
+type NotCountingNow = Data.TaggedEnum<{
+  Read: { readonly resource: FhirResourceWithId }
+  Unreadable: { readonly resource: FhirResourceWithId }
+  NotRead: { readonly resource: FhirResourceWithId; readonly retractedAs: Option.Option<string> }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  NotFound: Record<never, never>
+}>
+
+const NotCountingNow = Data.taggedEnum<NotCountingNow>()
+
+/**
+ * One source's standing: it counts for the value now, named when saved or
+ * not; or the saved value names it and it counts no longer, and why.
+ */
+type SourceStanding = Data.TaggedEnum<{
+  CountsNow: {
+    readonly resource: FhirResourceWithId
+    readonly whenSaved: Option.Option<SavedNaming>
+  }
+  CountsNoLonger: { readonly whenSaved: SavedNaming; readonly now: NotCountingNow }
+}>
+
+const SourceStanding = Data.taggedEnum<SourceStanding>()
+
+/** One source of a value: the words its reference is listed in, and where it stands. */
 interface SourceRow {
-  /** `Observation/<id>`, with no version. */
+  /** `Observation/<id>`, with no version; or what a reference with no address says. */
   readonly reference: string
-  /** The resource as read now: it counts now, or was found and counts no more. None when it is not found. */
-  readonly found: Option.Option<FhirResourceWithId>
-  /** Whether it counts for the value the rule makes now. */
-  readonly countsNow: boolean
-  /** The version the Provenance names it at; none when the Provenance does not name it. */
-  readonly versionWhenSaved: Option.Option<string>
-  /** Whether the Provenance names it at all, with a version or none. */
-  readonly countedWhenSaved: boolean
-  /** Whether only the saved value names it (`derivedFrom`): neither the Provenance nor what counts now. */
-  readonly namedBySavedValueOnly: boolean
+  readonly standing: SourceStanding
 }
+
+/**
+ * What the rule's searches found of the patient's own record, for telling
+ * where a source that counts no longer stands.
+ */
+interface SourcesFound {
+  /** What the rule read. */
+  readonly read: ReadonlyArray<FhirResourceWithId>
+  /** What the rule would read and could not decode. */
+  readonly unreadable: ReadonlyArray<FhirResourceWithId>
+  /** Everything the searches found, the rule's or not. */
+  readonly found: ReadonlyArray<FhirResourceWithId>
+}
+
+/** The resource under `reference` in `resources`, if there is one. */
+const resourceAt = (
+  resources: ReadonlyArray<FhirResourceWithId>,
+  reference: string
+): Option.Option<FhirResourceWithId> =>
+  Arr.findFirst(resources, (resource) => literalReferenceOf(resource) === reference)
+
+/** The status that retracts `resource`, when it is an Observation with one. */
+const retractionOf = (resource: FhirResourceWithId): Option.Option<string> =>
+  pipe(
+    Option.liftPredicate(Schema.is(Schema.typeSchema(Observation.Schema)))(resource),
+    Option.map(({ status }) => status),
+    Option.filter((status) => Observation.RETRACTED_STATUSES.has(status))
+  )
+
+/** Where a source under `reference` that does not count now stands, by what was found. */
+const notCountingNowOf = (sourcesFound: SourcesFound, reference: string): NotCountingNow =>
+  pipe(
+    resourceAt(sourcesFound.read, reference),
+    Option.map((resource) => NotCountingNow.Read({ resource })),
+    Option.orElse(() =>
+      Option.map(resourceAt(sourcesFound.unreadable, reference), (resource) =>
+        NotCountingNow.Unreadable({ resource })
+      )
+    ),
+    Option.orElse(() =>
+      Option.map(resourceAt(sourcesFound.found, reference), (resource) =>
+        NotCountingNow.NotRead({ resource, retractedAs: retractionOf(resource) })
+      )
+    ),
+    Option.getOrElse(() => NotCountingNow.NotFound())
+  )
 
 /**
  * A reference as a Provenance names it, read by the one reading of
@@ -68,12 +153,12 @@ const namedSourceOf =
 
 /**
  * The rows of a value's sources table: each source that counts now, in its
- * order, then each the saved value's Provenance names that does not, found
- * among `found` when it still is. `savedSources` is none when there is no
- * Provenance to compare with. Last, each source the saved value itself
- * names (`namedBySavedValue`, its `derivedFrom`) that is in neither, so
- * the table lists every source the page compares. A source is the same
- * whichever way it is written, read on the server at `fhirBaseUrl`.
+ * order, then each the saved value's Provenance names that does not, then
+ * each only the saved value itself names (`namedBySavedValue`, its
+ * `derivedFrom`), so the table lists every source the page compares; each
+ * with where it stands by `sourcesFound`. `savedSources` is none when there
+ * is no Provenance to compare with. A source is the same whichever way it
+ * is written, read on the server at `fhirBaseUrl`.
  */
 const sourceRowsOf =
   (fhirBaseUrl: FhirBaseUrl) =>
@@ -81,54 +166,56 @@ const sourceRowsOf =
     sourcesNow: ReadonlyArray<FhirResourceWithId>,
     savedSources: Option.Option<ReadonlyArray<string>>,
     namedBySavedValue: ReadonlyArray<IdentifierAndReference.ReferenceType>,
-    found: ReadonlyArray<FhirResourceWithId>
+    sourcesFound: SourcesFound
   ): ReadonlyArray<SourceRow> => {
-    const saved = pipe(
-      savedSources,
-      Option.getOrElse((): ReadonlyArray<string> => []),
-      Arr.map(versionedReferenceOf(fhirBaseUrl))
-    )
-    const savedVersionOf = (reference: string): Option.Option<Option.Option<string>> =>
+    const byProvenance = Arr.dedupeWith(
       pipe(
-        Arr.findFirst(saved, (named) => named.reference === reference),
-        Option.map(({ version }) => version)
-      )
-    const nowReferences = new Set(sourcesNow.map(literalReferenceOf))
-    const rowsNow = sourcesNow.map((source): SourceRow => {
-      const versionNamed = savedVersionOf(literalReferenceOf(source))
-      return {
-        reference: literalReferenceOf(source),
-        found: Option.some(source),
-        countsNow: true,
-        versionWhenSaved: Option.flatten(versionNamed),
-        countedWhenSaved: Option.isSome(versionNamed),
-        namedBySavedValueOnly: false,
-      }
-    })
-    const rowsGone = Arr.dedupeWith(
-      saved.filter(({ reference }) => !nowReferences.has(reference)),
+        savedSources,
+        Option.getOrElse((): ReadonlyArray<string> => []),
+        Arr.map(versionedReferenceOf(fhirBaseUrl))
+      ),
       (left, right) => left.reference === right.reference
-    ).map(({ reference, version }): SourceRow => ({
-      reference,
-      found: Arr.findFirst(found, (resource) => literalReferenceOf(resource) === reference),
-      countsNow: false,
-      versionWhenSaved: version,
-      countedWhenSaved: true,
-      namedBySavedValueOnly: false,
+    )
+    const bySavedValue = Arr.dedupe(namedBySavedValue.map(namedSourceOf(fhirBaseUrl)))
+    const savedNamingOf = (reference: string): Option.Option<SavedNaming> =>
+      pipe(
+        Arr.findFirst(byProvenance, (named) => named.reference === reference),
+        Option.map(({ version }) => SavedNaming.ByProvenance({ version })),
+        Option.orElse(() =>
+          bySavedValue.includes(reference)
+            ? Option.some(SavedNaming.BySavedValueOnly())
+            : Option.none()
+        )
+      )
+    const nowReferences = sourcesNow.map(literalReferenceOf)
+    const rowsNow = sourcesNow.map((resource): SourceRow => ({
+      reference: literalReferenceOf(resource),
+      standing: SourceStanding.CountsNow({
+        resource,
+        whenSaved: savedNamingOf(literalReferenceOf(resource)),
+      }),
     }))
-    const listed = new Set([...nowReferences, ...saved.map(({ reference }) => reference)])
-    const rowsNamedOnly = Arr.dedupe(namedBySavedValue.map(namedSourceOf(fhirBaseUrl)))
-      .filter((reference) => !listed.has(reference))
-      .map((reference): SourceRow => ({
-        reference,
-        found: Arr.findFirst(found, (resource) => literalReferenceOf(resource) === reference),
-        countsNow: false,
-        versionWhenSaved: Option.none(),
-        countedWhenSaved: false,
-        namedBySavedValueOnly: true,
-      }))
-    return [...rowsNow, ...rowsGone, ...rowsNamedOnly]
+    const rowsNoLonger = Arr.dedupe([
+      ...byProvenance.map(({ reference }) => reference),
+      ...bySavedValue,
+    ])
+      .filter((reference) => !nowReferences.includes(reference))
+      .flatMap((reference): ReadonlyArray<SourceRow> =>
+        Option.match(savedNamingOf(reference), {
+          onNone: () => [],
+          onSome: (whenSaved) => [
+            {
+              reference,
+              standing: SourceStanding.CountsNoLonger({
+                whenSaved,
+                now: notCountingNowOf(sourcesFound, reference),
+              }),
+            },
+          ],
+        })
+      )
+    return [...rowsNow, ...rowsNoLonger]
   }
 
-export { namedSourceOf, sourceRowsOf }
-export type { SourceRow }
+export { namedSourceOf, NotCountingNow, SavedNaming, SourceStanding, sourceRowsOf }
+export type { SourceRow, SourcesFound }
