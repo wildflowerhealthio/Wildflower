@@ -25,7 +25,7 @@ const DATA_OPERATION_SYSTEM = 'http://terminology.hl7.org/CodeSystem/v3-DataOper
  * - `Created`: made, and nothing was stored under its id. `CREATE`.
  * - `Updated`: made, and what was stored under its id said something else. `UPDATE`.
  * - `Withdrawn`: stored, and nothing supports it any more, so it is written
- *   again `entered-in-error`. `UPDATE`, from no source.
+ *   again `entered-in-error`. `NULLIFY`, from no source.
  */
 type Write = Data.TaggedEnum<{
   Created: { readonly made: DerivedObservation.Made }
@@ -109,7 +109,7 @@ const entityOf = (source: FhirResourceWithId): typeof ProvenanceEntity.Schema.Ty
   agent: [],
 })
 
-const activityOf = (code: 'CREATE' | 'UPDATE', display: string): CodeableConcept.Type =>
+const activityOf = (code: 'CREATE' | 'UPDATE' | 'NULLIFY', display: string): CodeableConcept.Type =>
   CodeableConcept.make({ system: DATA_OPERATION_SYSTEM, code, display, text: null })
 
 /** What `write` did, the Observation it did it to, and the sources it used. */
@@ -125,7 +125,7 @@ const partsOf = Write.$match({
     sources: made.sources,
   }),
   Withdrawn: ({ withdrawn }) => ({
-    activity: activityOf('UPDATE', 'revise'),
+    activity: activityOf('NULLIFY', 'nullify'),
     target: withdrawn,
     sources: [],
   }),
