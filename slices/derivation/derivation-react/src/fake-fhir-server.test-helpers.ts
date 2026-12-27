@@ -85,6 +85,8 @@ interface FakeFhirServer {
   readonly failSearchesOnceApplied: (appliedCount: number) => void
   /** Apply the next transaction, then answer it with an error: it landed, and the answer says not. */
   readonly loseNextTransactionAnswer: () => void
+  /** Hold every search's answer until the returned function is called. */
+  readonly holdSearches: () => () => void
 }
 
 /** The `system|code` tokens a resource's `code` carries. */
@@ -209,10 +211,17 @@ const fakeFhirServer = (
     })
   }
 
-  const answer: StubAnswer = (request) =>
-    request.method !== 'GET' && transactionsCrash
+  let searchesHeld: Promise<void> = Promise.resolve()
+
+  const answer: StubAnswer = (request) => {
+    if (request.method === 'GET') {
+      const held = searchesHeld
+      return Effect.promise(() => held).pipe(Effect.map(() => search(request)))
+    }
+    return transactionsCrash
       ? Effect.die(new Error('the client crashed'))
-      : Effect.sync(() => (request.method === 'GET' ? search(request) : transaction(request)))
+      : Effect.sync(() => transaction(request))
+  }
   const { runtime } = stubSmartRuntime(answerEveryRequest(answer))
 
   return {
@@ -244,6 +253,16 @@ const fakeFhirServer = (
     },
     loseNextTransactionAnswer: () => {
       nextTransactionAnswerLost = true
+    },
+    holdSearches: () => {
+      let release: (() => void) | undefined
+      searchesHeld = new Promise((resolve) => {
+        release = resolve
+      })
+      return () => {
+        release?.()
+        searchesHeld = Promise.resolve()
+      }
     },
   }
 }

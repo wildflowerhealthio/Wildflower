@@ -471,7 +471,9 @@ describe('DerivationNotice', () => {
     expect(
       screen.getByText(`${String(2 * VALUES_PER_DAY)} new values are not yet saved to the server.`)
     ).toBeDefined()
-    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Read again',
+    ])
   })
 
   it('should still offer Generate when a stored entry is no resource at all', async () => {
@@ -485,7 +487,7 @@ describe('DerivationNotice', () => {
     // Assert
     expect(
       await screen.findByText(
-        '1 value on the server could not be read; saving replaces each one the sleep spans from the watch still support.'
+        '1 entry among the values on the server could not be read at all; if it is one of the values worked out here, saving replaces it.'
       )
     ).toBeDefined()
     expect(screen.getByRole('button', { name: 'Generate' })).toBeDefined()
@@ -554,14 +556,10 @@ describe('DerivationNotice', () => {
     // Act
     expect(
       await screen.findByText(
-        `${String(VALUES_PER_DAY)} withdrawn values are not yet saved to the server.`
+        `${String(VALUES_PER_DAY)} values on the server are no longer supported by the sleep spans from the watch. Saving keeps them, marked as entered in error.`
       )
     ).toBeDefined()
-    expect(
-      screen.getByText(
-        `Saving keeps the ${String(VALUES_PER_DAY)} withdrawn values on the server, marked as entered in error, because the sleep spans from the watch they were worked out from are gone.`
-      )
-    ).toBeDefined()
+    expect(screen.queryByText(/not yet saved/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
     await screen.findByText(`Saved to the server: ${String(VALUES_PER_DAY)} withdrawn.`)
     cleanup()
@@ -695,5 +693,87 @@ describe('DerivationNotice', () => {
     // Assert
     expect(await screen.findByText('Read NotPressed')).toBeDefined()
     expect(screen.queryByText('Read Answered')).toBeNull()
+  })
+
+  it('should offer Read again when sources did not arrive whole, and Generate once they do', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    server.seed(undecodableSpanEntry)
+    renderNotice(server)
+    const readAgain = await screen.findByRole('button', { name: 'Read again' })
+    server.seed({ ...undecodableSpanEntry, status: 'final' })
+
+    // Act
+    fireEvent.click(readAgain)
+
+    // Assert
+    expect(await screen.findByRole('button', { name: 'Generate' })).toBeDefined()
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Generate'])
+  })
+
+  it('should offer no Generate while the record is being read again', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    const { queryClient } = renderNotice(server)
+    await screen.findByRole('button', { name: 'Generate' })
+    const releaseSearches = server.holdSearches()
+
+    // Act
+    void queryClient.invalidateQueries()
+
+    // Assert
+    expect(await screen.findByText('Reading the record again…')).toBeDefined()
+    expect(
+      screen.getByText(`${String(2 * VALUES_PER_DAY)} new values are not yet saved to the server.`)
+    ).toBeDefined()
+    expect(screen.queryByRole('button')).toBeNull()
+    releaseSearches()
+    expect(await screen.findByRole('button', { name: 'Generate' })).toBeDefined()
+  })
+
+  it('should share one Generate among every reading of the same rule and patient', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    const queryClient = retryFreeQueryClient()
+    render(
+      <>
+        {readingFor(server, queryClient, PATIENT_ID)}
+        {readingFor(server, queryClient, PATIENT_ID)}
+      </>
+    )
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: 'Generate' })).toHaveLength(2)
+    })
+    const [firstGenerate, secondGenerate] = screen.getAllByRole('button', { name: 'Generate' })
+
+    // Act
+    if (firstGenerate !== undefined) fireEvent.click(firstGenerate)
+    if (secondGenerate !== undefined) fireEvent.click(secondGenerate)
+
+    // Assert
+    await waitFor(() => {
+      expect(screen.getAllByText('Read Answered')).toHaveLength(2)
+    })
+    expect(server.transactions).toHaveLength(1)
+  })
+
+  it('should say a value may be withdrawn, not only short, when a left-out source withdraws one', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    await generateFor(server, PATIENT_ID, `Saved to the server: ${String(2 * VALUES_PER_DAY)} new.`)
+    const [night] = spansOfDay(3)
+    if (night !== undefined) {
+      server.seed({ ...night, effectivePeriod: { start: night.effectivePeriod.start } })
+    }
+
+    // Act
+    renderNotice(server)
+
+    // Assert
+    expect(
+      await screen.findByText(
+        '1 sleep span from the watch could not be read and is left out, so values that would include it may come out short or be withdrawn.'
+      )
+    ).toBeDefined()
   })
 })
