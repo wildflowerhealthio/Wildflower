@@ -9,11 +9,11 @@ The HTTP layer is how the server's callers reach the [capabilities](<Capabilitie
 
 The server answers on three groups of paths, each behind a different gate.
 
-| Paths                                    | Who calls it                                                     | What stands in front                                                                                                   |
-| ---------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `/.well-known/jwks.json`, `/oauth/*` API | Anyone: a browser starting a request, an app's back end, devices | No bearer. The authorization start limit on the two routes that start a request; client authentication where it's due. |
-| `/oauth/*` pages                         | The person at the browser                                        | No bearer. The wait page, consent card, limited page, device and pairing pages, sign-in and sign-out.                  |
-| `/authorization/*`                       | The Owner's pages, and any app holding `wildflower/*` scopes     | The session gate (a valid, unrevoked bearer), then a scope gate per route, all cache-suppressed.                       |
+| Paths                                    | Who calls it                                                     | What stands in front                                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `/.well-known/jwks.json`, `/oauth/*` API | Anyone: a browser starting a request, an app's back end, devices | No bearer. The authorization start limit on the routes that start a request; client authentication where it's due. |
+| `/oauth/*` pages                         | The person at the browser                                        | No bearer. The wait page, consent card, limited page, device and pairing pages, sign-in and sign-out.              |
+| `/authorization/*`                       | The Owner's pages, and any app holding `wildflower/*` scopes     | The session gate (a valid, unrevoked bearer), then a scope gate per route, all cache-suppressed.                   |
 
 Three gates stand between a request and a capability, each on the [Middleware](<HTTP/Middleware Explanation.md>) page. The **session gate**, [`require_valid_session`](<HTTP/Middleware Explanation.md#item-require_valid_session>), wraps all of `/authorization` and proves who the caller is. The **bearer gate**, [`authorization_server_auth_middleware`](<HTTP/Middleware Explanation.md#item-authorization_server_auth_middleware>), is the same check, packaged for the host to put over its FHIR server and other routes. The **authorization start limit**, [`limit_authorization_starts`](<HTTP/Middleware Explanation.md#item-limit_authorization_starts>), sits on the two routes anyone can call to start a request that may raise the Owner's approval popup.
 
