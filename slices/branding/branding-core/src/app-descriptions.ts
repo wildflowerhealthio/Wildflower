@@ -249,8 +249,8 @@ const APP_DESCRIPTIONS: {
   derivation: {
     name: 'Derivation',
     tagline:
-      "Values worked out of a person's own FHIR record, each stored beside the records " +
-      'it was worked out from.',
+      'Check the values worked out of your health record, such as how long you slept ' +
+      'each night, against the records they came from.',
     paragraphs: [
       'I want the numbers worked out of my record, like how long I slept each night, ' +
         'to be kept with it and to say what they came from, so I can check them.',

@@ -137,7 +137,7 @@
     "id": "d2843667-8957-4755-9257-8653d627cde8",
     "name": "Wildflower Derivation",
     "description": "I want the numbers worked out of my record, like how long I slept each night, to be kept with it and to say what they came from, so I can check them. Each rule that works out a value is checked here, source by source. No rules are available yet.",
-    "descriptionShort": "Values worked out of a person's own FHIR record, each stored beside the records it was worked out from.",
+    "descriptionShort": "Check the values worked out of your health record, such as how long you slept each night, against the records they came from.",
     "type": "smart-app",
     "contentLanguage": "en-CA",
     "tags": ["fitness", "developer"],

@@ -21,7 +21,7 @@ INSERT OR IGNORE INTO app_registrations (id, client_id, name, subtitle, on_homes
    VALUES ('derivation',
            'e21bfc2b2c812bad0a38c900e676f75f',
            'Wildflower Derivation',
-           'Check the values worked out of your record',
+           'Check the values worked out of your health record',
            1,
            (SELECT COALESCE(MAX(position), -1) + 1 FROM app_registrations),
            'https://derivation.wildflowerhealth.io/?launch={launch}&iss={origin}');

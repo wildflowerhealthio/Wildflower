@@ -72,7 +72,7 @@
     {
       "id": "derivation",
       "name": "Wildflower Derivation",
-      "description": "Values worked out of a person's own FHIR record, each stored beside the records it was worked out from.",
+      "description": "Check the values worked out of your health record, such as how long you slept each night, against the records they came from.",
       "launchUrl": "https://derivation.wildflowerhealth.io/",
       "publisher": {
         "kind": "first-party",
