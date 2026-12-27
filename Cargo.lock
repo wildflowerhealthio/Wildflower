@@ -3941,6 +3941,7 @@ dependencies = [
  "tauri-plugin-native-webview",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
+ "tempfile",
  "url",
  "wildflowerhealthio-browser-sniffer-tauri",
  "wildflowerhealthio-rathole-settings",
