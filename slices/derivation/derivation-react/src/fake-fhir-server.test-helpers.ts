@@ -1,0 +1,199 @@
+/**
+ * An in-memory FHIR server for this package's tests, behind
+ * `fhir-r4-react`'s stub transport: searches answered from its store a few
+ * entries a page, with `next` links, and transaction Bundles applied whole or
+ * refused whole, so a test drives the real SMART runtime and asserts what
+ * went on the wire.
+ *
+ * @packageDocumentation
+ */
+import { HttpClientResponse, type HttpClientRequest } from '@effect/platform'
+import type { SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
+import {
+  answerEveryRequest,
+  type StubAnswer,
+  stubSmartRuntime,
+} from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
+import { Effect, Schema } from 'effect'
+
+/** How many entries one search page holds: few, so every read pages. */
+const PAGE_SIZE = 10
+
+/** The fields of a stored resource a search reads. */
+const SearchedFields = Schema.Struct({
+  resourceType: Schema.String,
+  id: Schema.String,
+  subject: Schema.optional(Schema.Struct({ reference: Schema.optional(Schema.String) })),
+  code: Schema.optional(
+    Schema.Struct({
+      coding: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            system: Schema.optional(Schema.String),
+            code: Schema.optional(Schema.String),
+          })
+        )
+      ),
+    })
+  ),
+})
+const searchedFieldsOf = Schema.decodeUnknownSync(SearchedFields)
+
+/** One PUT of a transaction, as the server received it. */
+interface Put {
+  /** `Type/id`. */
+  readonly url: string
+  readonly resource: unknown
+}
+
+const TransactionBody = Schema.parseJson(
+  Schema.Struct({
+    type: Schema.Literal('transaction'),
+    entry: Schema.Array(
+      Schema.Struct({
+        request: Schema.Struct({ method: Schema.Literal('PUT'), url: Schema.String }),
+        resource: Schema.Unknown,
+      })
+    ),
+  })
+)
+const transactionBodyOf = Schema.decodeUnknownSync(TransactionBody)
+
+const WireRecord = Schema.Record({ key: Schema.String, value: Schema.Unknown })
+const wireRecordOf = Schema.decodeUnknownSync(WireRecord)
+
+interface FakeFhirServer {
+  /** The runtime a SMART app runs over, connected to this server. */
+  readonly runtime: SmartRuntime
+  /** Store `wire` as the server holds it, at version 1. */
+  readonly seed: (wire: unknown) => void
+  /** The stored resources of `resourceType`, as their wire JSON. */
+  readonly storedOf: (resourceType: string) => ReadonlyArray<unknown>
+  /** Each transaction the server applied, its PUTs in order. */
+  readonly transactions: ReadonlyArray<ReadonlyArray<Put>>
+  /** Refuse the next transaction whole, after `applyingFirst` more are applied. */
+  readonly refuseTransaction: (applyingFirst: number) => void
+  /** Fail every request for a later page of a search: the first page of each is answered. */
+  readonly failLaterPages: () => void
+}
+
+/** The `system|code` tokens a resource's `code` carries. */
+const codeTokensOf = (fields: typeof SearchedFields.Type): ReadonlyArray<string> =>
+  (fields.code?.coding ?? []).map(({ system, code }) => `${system ?? ''}|${code ?? ''}`)
+
+/** Whether a stored resource matches a search's `patient` and `code` (a comma-separated OR). */
+const matches = (fields: typeof SearchedFields.Type, params: URLSearchParams): boolean => {
+  const patient = params.get('patient')
+  const codes = params.get('code')
+  return (
+    (patient === null || fields.subject?.reference === patient) &&
+    (codes === null || codes.split(',').some((token) => codeTokensOf(fields).includes(token)))
+  )
+}
+
+/** `body` as the server's JSON answer to `request`, at `status`. */
+const answerOf = (
+  request: HttpClientRequest.HttpClientRequest,
+  body: unknown,
+  status = 200
+): HttpClientResponse.HttpClientResponse =>
+  HttpClientResponse.fromWeb(request, Response.json(body, { status }))
+
+const bodyTextOf = (request: HttpClientRequest.HttpClientRequest): string =>
+  request.body._tag === 'Uint8Array' ? new TextDecoder().decode(request.body.body) : ''
+
+const fakeFhirServer = (): FakeFhirServer => {
+  const store = new Map<string, { readonly versionId: number; readonly wire: unknown }>()
+  const transactions: Put[][] = []
+  let transactionsBeforeRefusal: number | null = null
+  let laterPagesFail = false
+
+  const put = (url: string, wire: unknown): void => {
+    const versionId = (store.get(url)?.versionId ?? 0) + 1
+    const fields = wireRecordOf(JSON.parse(JSON.stringify(wire)))
+    store.set(url, {
+      versionId,
+      wire: {
+        ...fields,
+        meta: { ...wireRecordOf(fields['meta'] ?? {}), versionId: String(versionId) },
+      },
+    })
+  }
+
+  const search = (
+    request: HttpClientRequest.HttpClientRequest
+  ): HttpClientResponse.HttpClientResponse => {
+    const url = new URL(request.url)
+    const offset = Number(url.searchParams.get('_offset') ?? '0')
+    if (offset > 0 && laterPagesFail) {
+      return answerOf(request, { resourceType: 'OperationOutcome', issue: [] }, 500)
+    }
+    const resourceType = url.pathname.split('/').at(-1) ?? ''
+    const found = [...store.values()]
+      .map(({ wire }) => wire)
+      .filter((wire) => {
+        const fields = searchedFieldsOf(wire)
+        return fields.resourceType === resourceType && matches(fields, url.searchParams)
+      })
+    const next = new URL(url)
+    next.searchParams.set('_offset', String(offset + PAGE_SIZE))
+    return answerOf(request, {
+      resourceType: 'Bundle',
+      type: 'searchset',
+      entry: found.slice(offset, offset + PAGE_SIZE).map((resource) => ({ resource })),
+      link: offset + PAGE_SIZE < found.length ? [{ relation: 'next', url: next.href }] : [],
+    })
+  }
+
+  const transaction = (
+    request: HttpClientRequest.HttpClientRequest
+  ): HttpClientResponse.HttpClientResponse => {
+    if (transactionsBeforeRefusal === 0) {
+      transactionsBeforeRefusal = null
+      return answerOf(
+        request,
+        {
+          resourceType: 'OperationOutcome',
+          issue: [{ severity: 'error', code: 'processing', diagnostics: 'transaction refused' }],
+        },
+        500
+      )
+    }
+    if (transactionsBeforeRefusal !== null) transactionsBeforeRefusal -= 1
+    const { entry } = transactionBodyOf(bodyTextOf(request))
+    const puts = entry.map(({ request: { url }, resource }) => ({ url, resource }))
+    for (const { url, resource } of puts) put(url, resource)
+    transactions.push(puts)
+    return answerOf(request, {
+      resourceType: 'Bundle',
+      type: 'transaction-response',
+      entry: puts.map(() => ({ response: { status: '200 OK' } })),
+    })
+  }
+
+  const answer: StubAnswer = (request) =>
+    Effect.sync(() => (request.method === 'GET' ? search(request) : transaction(request)))
+  const { runtime } = stubSmartRuntime(answerEveryRequest(answer))
+
+  return {
+    runtime,
+    seed: (wire) => {
+      const { resourceType, id } = searchedFieldsOf(wire)
+      put(`${resourceType}/${id}`, wire)
+    },
+    storedOf: (resourceType) =>
+      [...store.entries()]
+        .filter(([url]) => url.startsWith(`${resourceType}/`))
+        .map(([, { wire }]) => wire),
+    transactions,
+    refuseTransaction: (applyingFirst) => {
+      transactionsBeforeRefusal = applyingFirst
+    },
+    failLaterPages: () => {
+      laterPagesFail = true
+    },
+  }
+}
+
+export { fakeFhirServer, PAGE_SIZE }
+export type { FakeFhirServer, Put }
