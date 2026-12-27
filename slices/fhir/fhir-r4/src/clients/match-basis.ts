@@ -13,8 +13,8 @@ import type * as MatchGrade from './match-grade.ts'
 
 /**
  * What the names of a query's resource and a stored resource agree on, by
- * their type's name-matching rule (`MatchGrade.nameAgreementOfPatients`,
- * `MatchGrade.nameAgreementOfPractitioners`):
+ * their type's name-matching rule (`NameAgreement.nameAgreementOfPatients`,
+ * `NameAgreement.nameAgreementOfPractitioners`):
  * - `family and given`: the family names are equal and the stored name has
  *   every given name the query's has.
  * - `family only`: the family names are equal and the given names are not so

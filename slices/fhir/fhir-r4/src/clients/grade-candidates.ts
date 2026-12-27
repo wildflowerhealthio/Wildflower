@@ -11,6 +11,7 @@
 import { Array, Option, pipe } from 'effect'
 
 import { type FhirResourceWithId, sameStoredResource } from '../resources/fhir-resource-with-id.ts'
+import type { FhirResource } from '../resources/fhir-resource.ts'
 import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
 import type * as MatchQuery from './match-query.ts'
@@ -19,11 +20,23 @@ import { areRecordsOfDifferentPatients } from './records-of-different-patients.t
 import * as ResourceMatch from './resource-match.ts'
 
 /**
+ * Whether `first` and `second` are two Patients born on different days: both
+ * state a birth date, and the two differ. One that states none is born on
+ * no day known to differ.
+ */
+const arePatientsBornOnDifferentDays = (first: FhirResource, second: FhirResource): boolean =>
+  first.resourceType === 'Patient' &&
+  second.resourceType === 'Patient' &&
+  first.birthDate !== null &&
+  second.birthDate !== null &&
+  first.birthDate !== second.birthDate
+
+/**
  * What tells `stored`, a stored resource that answers to an identifier of
  * `query`, apart from `query`'s resource, the first of these that holds:
  *
  * - `birth date`: the two are Patients born on different days
- *   (`MatchGrade.arePatientsBornOnDifferentDays`);
+ *   ({@link arePatientsBornOnDifferentDays});
  * - `patient`: the caller gave the stored Patients matched to the patient
  *   `query`'s resource names, and by them `stored` is a record of another
  *   patient (`areRecordsOfDifferentPatients`).
@@ -37,11 +50,7 @@ const whatTellsApart = (
   storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
 ): Option.Option<MatchBasis.ToldApartBy> =>
   Option.flatMap(query.resource, (queryResource) => {
-    const arePatientsBornOnDifferentDays = MatchGrade.arePatientsBornOnDifferentDays(
-      queryResource,
-      stored
-    )
-    if (arePatientsBornOnDifferentDays) return Option.some('birth date')
+    if (arePatientsBornOnDifferentDays(queryResource, stored)) return Option.some('birth date')
 
     const isRecordOfAnotherPatient = Option.exists(
       storedPatientsMatchedToPatientOfQuery,

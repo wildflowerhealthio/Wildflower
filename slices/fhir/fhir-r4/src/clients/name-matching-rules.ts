@@ -15,8 +15,14 @@ import * as DateSearchParam from '../resources/search/date-search-param.ts'
 import * as StringSearchParam from '../resources/search/string-search-param.ts'
 import type { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-client.ts'
 import type { NameAgreement } from './match-basis.ts'
-import * as MatchGrade from './match-grade.ts'
 import type * as MatchQuery from './match-query.ts'
+import {
+  canComparePatientByName,
+  canComparePractitionerByName,
+  familySearchWordsOf,
+  nameAgreementOfPatients,
+  nameAgreementOfPractitioners,
+} from './name-agreement.ts'
 import { searchAnyOf, type SearchFailure } from './search-by-type.ts'
 import type {
   MatchWithoutResource,
@@ -127,7 +133,7 @@ const searchPatientsBornOn = (
 
 /**
  * Every stored Practitioner with a name starting with a family name word of
- * `queryResources` ({@link MatchGrade.familySearchWordsOf}): a `name` search
+ * `queryResources` (`familySearchWordsOf`): a `name` search
  * ORing the distinct words (`StringSearchParam.anyOf`), a chunk of them at a
  * time ({@link searchAnyOf}), no given name sent, since two Practitioners'
  * names agree on nothing unless their family names are equal.
@@ -144,7 +150,7 @@ const searchPractitionersByFamily = (
   queryResources: readonly MatchQuery.ResourceOf<'Practitioner'>[]
 ): NameCandidateSearch =>
   searchUnlessEmpty(
-    Array.dedupe(queryResources.flatMap(({ name }) => MatchGrade.familySearchWordsOf(name))),
+    Array.dedupe(queryResources.flatMap(({ name }) => familySearchWordsOf(name))),
     (familyWords) =>
       searchAnyOf('Practitioner', familyWords, (client, words, paging) =>
         client.Practitioner.Search({
@@ -162,13 +168,13 @@ const nameMatchingRulesByType: {
 } = {
   Patient: makeNameMatchingRule('Patient', {
     searchNameCandidates: searchPatientsBornOn,
-    canCompareByName: MatchGrade.canComparePatientByName,
-    nameAgreement: MatchGrade.nameAgreementOfPatients,
+    canCompareByName: canComparePatientByName,
+    nameAgreement: nameAgreementOfPatients,
   }),
   Practitioner: makeNameMatchingRule('Practitioner', {
     searchNameCandidates: searchPractitionersByFamily,
-    canCompareByName: MatchGrade.canComparePractitionerByName,
-    nameAgreement: MatchGrade.nameAgreementOfPractitioners,
+    canCompareByName: canComparePractitionerByName,
+    nameAgreement: nameAgreementOfPractitioners,
   }),
 }
 
