@@ -117,6 +117,35 @@ describe('SleepPerDay', () => {
     ])
   })
 
+  it('should give each night its own restful spans, one that began in an earlier sleep included', () => {
+    expect(
+      valuesOf(
+        statementsOf([
+          span('sleeping', '2026-12-24T23:00:00-05:00', '2026-12-25T03:00:00-05:00'),
+          span('restful', '2026-12-25T00:00:00-05:00', '2026-12-25T00:30:00-05:00'),
+          span('restful', '2026-12-25T01:00:00-05:00', '2026-12-25T02:00:00-05:00'),
+          span('sleeping', '2026-12-25T20:00:00-05:00', '2026-12-25T23:30:00-05:00'),
+          span('restful', '2026-12-25T23:00:00-05:00', '2026-12-26T01:15:00-05:00'),
+          span('sleeping', '2026-12-26T01:00:00-05:00', '2026-12-26T07:00:00-05:00'),
+          span('restful', '2026-12-26T03:00:00-05:00', '2026-12-26T04:00:00-05:00'),
+          span('restful', '2026-12-26T05:00:00-05:00', '2026-12-26T05:30:00-05:00'),
+          span('sleeping', '2026-12-26T23:00:00-05:00', '2026-12-27T06:00:00-05:00'),
+          span('restful', '2026-12-27T00:00:00-05:00', '2026-12-27T01:00:00-05:00'),
+          span('restful', '2026-12-27T02:00:00-05:00', '2026-12-27T03:00:00-05:00'),
+        ])
+      )
+    ).toEqual([
+      ['2026-12-25', 'night-sleep', 4],
+      ['2026-12-25', 'night-restful-sleep', 1.5],
+      ['2026-12-25', 'daytime-sleep', 3.5],
+      ['2026-12-25', 'naps', 1],
+      ['2026-12-26', 'night-sleep', 6],
+      ['2026-12-26', 'night-restful-sleep', 1.75],
+      ['2026-12-27', 'night-sleep', 7],
+      ['2026-12-27', 'night-restful-sleep', 2],
+    ])
+  })
+
   it('should give the night across the spring change its seven hours, on the day it ends', () => {
     expect(
       valuesOf(

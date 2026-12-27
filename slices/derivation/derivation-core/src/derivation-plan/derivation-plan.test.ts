@@ -11,6 +11,7 @@ import { Derivation, DerivationPlan, DerivedObservation, SleepPerDay } from '../
 import {
   OTHER_PATIENT_ID,
   PATIENT_ID,
+  secondsAt,
   type SpanFields,
   sleepSpansOf,
   spanFieldsArb,
@@ -45,7 +46,7 @@ const asStored = (observation: DerivedObservation.Type): DerivedObservation.Type
 }
 
 /** `observation` as a search for stored values finds it: its wire JSON at a version, decoded. */
-const storedFoundOf = (observation: DerivedObservation.Type): FhirResourceWithId => {
+const storedFoundOf = (observation: DerivedObservation.Stored): FhirResourceWithId => {
   const wire = Schema.encodeSync(Observation.Schema)(observation)
   return Schema.decodeUnknownSync(StoredResourceSchema)(
     JSON.parse(JSON.stringify({ ...wire, meta: { ...wire.meta, versionId: '3' } }))
@@ -205,13 +206,56 @@ describe('DerivationPlan', () => {
     )
   })
 
+  it.each<{
+    readonly change: string
+    readonly changed: Partial<Pick<Observation.Type, 'status' | 'meta' | 'device'>>
+    readonly isWithdrawn: boolean
+  }>([
+    { change: 'status amended', changed: { status: 'amended' }, isWithdrawn: true },
+    { change: 'device gone', changed: { device: null }, isWithdrawn: true },
+    { change: 'derived tag gone', changed: { meta: null }, isWithdrawn: false },
+  ])(
+    'should find a value with its $change updated, and orphaned without its sources only while tagged',
+    ({ changed, isWithdrawn }) => {
+      const night: SpanFields = {
+        activity: 'sleeping',
+        startSeconds: secondsAt('2026-12-25T23:00:00-05:00'),
+        endSeconds: secondsAt('2026-12-26T07:00:00-05:00'),
+        versionId: '1',
+        watchToken: 'first-watch',
+        status: 'final',
+      }
+      const made = madeOf([night])
+      const foundChanged = made.map(({ observation }) =>
+        storedFoundOf({ ...observation, ...changed })
+      )
+      const unsupported = planOfFound([], foundChanged)
+      const none = { new: [], updated: [], orphaned: [], current: [] }
+      const withdrawnIds = isWithdrawn ? madeIdsOf(made) : []
+      expect({
+        supported: idsOf(planOfFound(foundOf([night]), foundChanged)),
+        unsupported: idsOf(unsupported),
+        onceWithdrawn: idsOf(
+          planOfFound(
+            [],
+            unsupported.orphaned.map((orphan) => storedFoundOf(DerivedObservation.withdraw(orphan)))
+          )
+        ),
+      }).toEqual({
+        supported: { ...none, updated: madeIdsOf(made) },
+        unsupported: { ...none, orphaned: withdrawnIds },
+        onceWithdrawn: { ...none, current: withdrawnIds },
+      })
+    }
+  )
+
   it('should find a value whose sources are gone orphaned, and current once withdrawn', () => {
     fc.assert(
       fc.property(spanFieldsArb, (spans) => {
         const stored = madeOf(spans).map(({ observation }) => asStored(observation))
         const orphanedPlan = DerivationPlan.make(stored, [])
         const withdrawnPlan = DerivationPlan.make(
-          stored.map((observation) => asStored(DerivedObservation.withdraw(observation))),
+          stored.map((observation) => asStored({ ...observation, status: 'entered-in-error' })),
           []
         )
         expect([idsOf(orphanedPlan), idsOf(withdrawnPlan)]).toEqual([

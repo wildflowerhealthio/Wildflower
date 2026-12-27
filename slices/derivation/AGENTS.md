@@ -101,7 +101,11 @@ day's sleep quality would be rules of the same shape.
   is left out, with the decode's reason, and counted.
 - **Generate overwrites.** A derived Observation changed by hand differs from
   what the rule makes, so the plan lists it as updated and Generate puts the
-  rule's answer back.
+  rule's answer back. One whose status, tag or `device` was changed is matched
+  by its id all the same.
+- **Only a tagged value is withdrawn.** An Observation under a rule's code
+  without the derived tag may be one a person wrote, so when the rule makes
+  nothing under its id the plan leaves it alone.
 - **The rule's version is in what it writes** (its `device` is the rule at
   that version), so a changed rule makes every stored value differ, and the
   plan offers them all again.

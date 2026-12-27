@@ -84,7 +84,7 @@ interface Query {
   readonly parameters: Readonly<Record<string, string>>
 }
 
-/** A resource found that the rule does not read, and the decode's words for why. */
+/** A resource of the kind looked for that is another patient's or does not decode, and why. */
 interface LeftOut {
   readonly resource: FhirResourceWithId
   readonly reason: string
@@ -199,18 +199,19 @@ const isUnderDerivedCode =
 
 /**
  * What {@link storedQuery} found, as `derivation`'s stored values for
- * `patientId`: an Observation under none of its codes is not one, and of the
- * rest each is decoded, or left out with the reason when it is another
- * patient's or does not decode. Another patient's value is never in a plan.
+ * `patientId`: an Observation under none of its codes is not one, and one
+ * changed by hand still is, whatever was changed but its codes. Whether a rule
+ * wrote it is the plan's to ask, before it withdraws one. Another
+ * patient's is left out, saying so: it is never in a plan.
  */
 const decodeStored = <Source extends FhirResourceWithId>(
   derivation: Type<Source>,
   patientId: string,
   found: ReadonlyArray<FhirResourceWithId>
-): Read<DerivedObservation.Type> =>
+): Read<DerivedObservation.Stored> =>
   readFound(
     isUnderDerivedCode(derivation),
-    Schema.decodeUnknownEither(DerivedObservation.Schema),
+    Schema.decodeUnknownEither(DerivedObservation.StoredSchema),
     patientId,
     found
   )
