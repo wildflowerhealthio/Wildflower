@@ -205,7 +205,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const leftOut = await screen.findByRole('region', { name: 'Left out on this day' })
     expect(
       screen.getByText(
-        'Nothing is worked out for this day, and nothing this rule saved was found on it; 1 entry on the server could not be read and may be of this day.'
+        'Nothing is worked out for this day, and nothing this rule saved was found on the server for it; 1 entry there could not be read and may be of this day.'
       )
     ).toBeDefined()
     expect(
@@ -230,7 +230,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const nightsSleep = await screen.findByRole('region', { name: "Night's sleep" })
     expect(
       within(nightsSleep).getByText(
-        'Not found on the server; 1 entry on the server could not be read and may be this value. Made now: 8 h (8 h), final, Tue 8 Dec 23:00 to Wed 9 Dec 07:00.'
+        'Not found on the server; 1 entry there could not be read and may be this value. Made now: 8 h (8 h), final, Tue 8 Dec 23:00 to Wed 9 Dec 07:00.'
       )
     ).toBeDefined()
     expect(within(nightsSleep).queryByText(/^Not saved\./u)).toBeNull()

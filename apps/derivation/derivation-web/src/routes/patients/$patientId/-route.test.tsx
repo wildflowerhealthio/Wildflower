@@ -210,7 +210,7 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     })
     expect(
       screen.getAllByText(
-        '4 new values were not found on the server. 1 entry there could not be read at all; if it is one of them, saving replaces it.'
+        '4 new values were not found on the server. 1 entry there could not be read; if it is one of them, saving replaces it.'
       )
     ).toHaveLength(1)
     expect(screen.queryByText(/not yet saved|may already be saved/u)).toBeNull()

@@ -9,11 +9,8 @@ import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import {
-  type SourceRow,
-  type SourcesFound,
-  sourceRowsOf as sourceRowsOnServerOf,
-} from './-source-rows.ts'
+import type { SourcesFound } from '../../-left-out.ts'
+import { type SourceRow, sourceRowsOf as sourceRowsOnServerOf } from './-source-rows.ts'
 import { versionNowTextOf, versionWhenSavedTextOf } from './-source-standing-words.ts'
 
 const FHIR_BASE_URL = decodeFhirBaseUrl('https://fhir.example/r4')
