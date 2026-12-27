@@ -34,13 +34,19 @@ day's sleep quality would be rules of the same shape.
   `useValueProvenance` reads, for one saved value, the Provenance Generate
   wrote beside it, none when the server has none or its target is another
   value. `useSavedBy` reads what the value's `device` names, keyed by that
-  `device`, so values naming one Device read it once: `SavedBy` is a rule's
-  `RuleDevice`, a Device that is no rule's, nothing on the server, a
-  `device` that names no `Device/<id>` to read, or no `device` at all. Each
+  `device`, so values naming one Device read it once: a relative
+  `Device/<id>`, versioned or not, is read at its id, and `SavedBy` is a
+  rule's `RuleDevice`, a Device that is no rule's, or nothing on the server;
+  a `device` that names no `Device/<id>` to read is `NoDeviceReference`, and
+  none at all, or one that says nothing, `Unnamed`. A Provenance whose
+  target names any version of the value is the value's. Each
   read stands on its own, and both sit under the reading's query key, so
   Generate's read again and the reading's `readAgain` read them again.
-  `SAVING_LINE` and `READING_AGAIN_LINE` are the notice's words for a
-  reading that may be out of date, for a page to say them too.
+  Generate settles once the plan is read again; the reads under it are read
+  again without the write waiting on them.
+  `GENERATE_SAVING_LINE` is the notice's words while Generate saves, and
+  `RECORD_READING_AGAIN_LINE` its words while the record is read again and
+  the plan in hand may be out of date, for a page to say them too.
   The app's sign-in grants reading what the rule reads and `Provenance` and
   `Device`, and writing `Observation`, `Provenance` and `Device`.
 - Test helpers for an app's tests, kept out of the main entries: the core's
