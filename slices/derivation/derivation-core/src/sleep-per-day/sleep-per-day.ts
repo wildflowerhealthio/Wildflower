@@ -8,9 +8,13 @@ import {
   WILDFLOWER_CODE_SYSTEM_BASE,
   withMandatoryId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Observation, StoredResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResourceWithId,
+  Observation,
+  StoredResourceSchema,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { HealthActivity } from '@wildflowerhealthio/fhir-sync-pebble-core/pkjs'
-import { Array as Arr, DateTime, Duration, Option, Order, pipe, Schema } from 'effect'
+import { Array as Arr, DateTime, Duration, flow, Option, Order, pipe, Schema } from 'effect'
 
 import type * as Derivation from '../derivation/derivation.ts'
 import type * as DerivedObservation from '../derived-observation/derived-observation.ts'
@@ -44,6 +48,18 @@ const isHealthActivity = ({ code }: Pick<Observation.Type, 'code'>): boolean =>
   )
 
 /**
+ * Whether an Observation is a span the rule reads: one of Pebble's
+ * activities, sleeping or restful, and not withdrawn. A walk, a run or a
+ * retracted span is no source.
+ */
+const isReadSpan = (
+  observation: Pick<Observation.Type, 'code' | 'status' | 'valueCodeableConcept'>
+): boolean =>
+  !Observation.RETRACTED_STATUSES.has(observation.status) &&
+  isHealthActivity(observation) &&
+  (isSleeping(observation) || isRestful(observation))
+
+/**
  * A decoded `Period` narrowed to a `start` and an `end` after it: a span the
  * watch has only begun covers no time, and is no sleep.
  */
@@ -60,12 +76,8 @@ const SleepSpanObservationSchema = narrowFields(
   Schema.typeSchema(withMandatoryId(Observation.Schema)),
   { effectivePeriod: SpanPeriodSchema }
 ).pipe(
-  Schema.filter((span) => !Observation.RETRACTED_STATUSES.has(span.status), {
-    message: () => 'expected a span that was not withdrawn',
-  }),
-  Schema.filter(isHealthActivity, { message: () => "expected one of Pebble's activities" }),
-  Schema.filter((span) => isSleeping(span) || isRestful(span), {
-    message: () => 'expected a sleeping or a restful span',
+  Schema.filter(isReadSpan, {
+    message: () => "expected a sleeping or a restful span of Pebble's, not withdrawn",
   }),
   Schema.brand('SleepSpan')
 )
@@ -84,6 +96,10 @@ const SleepSpanSchema: Schema.Schema<
 
 type SleepSpan = typeof SleepSpanSchema.Type
 
+/** Whether a resource found is a span the rule reads, decoded or not. */
+const reads = (found: FhirResourceWithId): boolean =>
+  found.resourceType === 'Observation' && isReadSpan(found)
+
 /** A stretch of time, its end after its start. */
 interface Interval {
   readonly start: DateTime.Utc
@@ -94,23 +110,57 @@ const intervalOf = ({ effectivePeriod }: SleepSpan): Interval => effectivePeriod
 
 const byStart: Order.Order<Interval> = Order.mapInput(DateTime.Order, ({ start }) => start)
 
+/**
+ * Earliest start first; of two starting together (the same span from a
+ * re-paired watch), by id, so the order spans are found in changes nothing.
+ */
+const earliestFirst: Order.Order<SleepSpan> = Order.combine(
+  Order.mapInput(byStart, intervalOf),
+  Order.mapInput(Order.string, ({ id }: SleepSpan) => id)
+)
+
+/** Things taken as one: from the first one's start to the last one's end. */
+interface Run<A> extends Interval {
+  readonly members: Arr.NonEmptyReadonlyArray<A>
+}
+
+/**
+ * `items` in order of start, each joined to the run before it when the gap
+ * from that run's end to its start (none, when it starts before the run
+ * ends) `isWithinRun`, and starting a run of its own otherwise.
+ */
+const runsOf =
+  <A>(intervalOfItem: (item: A) => Interval, isWithinRun: (gap: Duration.Duration) => boolean) =>
+  (items: ReadonlyArray<A>): ReadonlyArray<Run<A>> =>
+    Arr.sort(items, Order.mapInput(byStart, intervalOfItem)).reduce<ReadonlyArray<Run<A>>>(
+      (runs, item) => {
+        const { start, end } = intervalOfItem(item)
+        return pipe(
+          Arr.last(runs),
+          Option.filter((run) =>
+            isWithinRun(DateTime.distanceDuration(run.end, DateTime.max(run.end, start)))
+          ),
+          Option.match({
+            onNone: () => [...runs, { start, end, members: Arr.of(item) }],
+            onSome: (run) => [
+              ...runs.slice(0, -1),
+              {
+                start: run.start,
+                end: DateTime.max(run.end, end),
+                members: Arr.append(run.members, item),
+              },
+            ],
+          })
+        )
+      },
+      []
+    )
+
 /** `intervals` as the fewest that cover the same time: sorted, and none overlapping or touching. */
-const mergedIntervalsOf = (intervals: ReadonlyArray<Interval>): ReadonlyArray<Interval> =>
-  Arr.sort(intervals, byStart).reduce<ReadonlyArray<Interval>>(
-    (merged, interval) =>
-      pipe(
-        Arr.last(merged),
-        Option.filter((last) => DateTime.lessThanOrEqualTo(interval.start, last.end)),
-        Option.match({
-          onNone: () => [...merged, interval],
-          onSome: (last) => [
-            ...merged.slice(0, -1),
-            { start: last.start, end: DateTime.max(last.end, interval.end) },
-          ],
-        })
-      ),
-    []
-  )
+const mergedIntervalsOf: (intervals: ReadonlyArray<Interval>) => ReadonlyArray<Interval> = flow(
+  runsOf((interval: Interval) => interval, Duration.equals(Duration.zero)),
+  Arr.map(({ start, end }) => ({ start, end }))
+)
 
 const lengthOf = ({ start, end }: Interval): Duration.Duration =>
   DateTime.distanceDuration(start, end)
@@ -150,37 +200,10 @@ interface Sleep extends Interval {
 const sleepingTimeOf = (sleep: Sleep): Duration.Duration => timeCovered(sleep.spans.map(intervalOf))
 
 /** The sleeps `sleepingSpans` make, earliest first. */
-const sleepsOf = (sleepingSpans: ReadonlyArray<SleepSpan>): ReadonlyArray<Sleep> =>
-  Arr.sort(sleepingSpans, Order.mapInput(byStart, intervalOf)).reduce<ReadonlyArray<Sleep>>(
-    (sleeps, span) =>
-      pipe(
-        Arr.last(sleeps),
-        Option.filter((sleep) =>
-          Duration.lessThan(
-            DateTime.distanceDuration(
-              sleep.end,
-              DateTime.max(sleep.end, span.effectivePeriod.start)
-            ),
-            GAP_BETWEEN_SLEEPS
-          )
-        ),
-        Option.match({
-          onNone: () => [
-            ...sleeps,
-            { start: span.effectivePeriod.start, end: span.effectivePeriod.end, spans: [span] },
-          ],
-          onSome: (sleep) => [
-            ...sleeps.slice(0, -1),
-            {
-              start: sleep.start,
-              end: DateTime.max(sleep.end, span.effectivePeriod.end),
-              spans: Arr.append(sleep.spans, span),
-            },
-          ],
-        })
-      ),
-    []
-  )
+const sleepsOf: (sleepingSpans: ReadonlyArray<SleepSpan>) => ReadonlyArray<Sleep> = flow(
+  runsOf(intervalOf, (gap) => Duration.lessThan(gap, GAP_BETWEEN_SLEEPS)),
+  Arr.map(({ start, end, members }): Sleep => ({ start, end, spans: members }))
+)
 
 /** The local date `instant` falls on in `zone`: `2026-12-26`. */
 const dayOf =
@@ -373,10 +396,10 @@ const statementsOfDay = (
   const night = nightOf(sleepsEndingOnDay)
   const naps = napsOf(sleepsEndingOnDay, night)
   return [
-    ...Option.match(night, {
-      onNone: (): ReadonlyArray<DerivedObservation.Statement> => [],
-      onSome: (theNight) => nightStatementsOf(day, theNight, restfulSpans),
-    }),
+    ...pipe(
+      Option.map(night, (theNight) => nightStatementsOf(day, theNight, restfulSpans)),
+      Option.getOrElse((): ReadonlyArray<DerivedObservation.Statement> => [])
+    ),
     ...(Arr.isNonEmptyReadonlyArray(naps) ? napStatementsOf(day, naps) : []),
   ]
 }
@@ -409,8 +432,9 @@ const derive = (
   spans: ReadonlyArray<SleepSpan>,
   context: Derivation.Context
 ): ReadonlyArray<DerivedObservation.Statement> => {
-  const restfulSpans = Arr.sort(spans.filter(isRestful), Order.mapInput(byStart, intervalOf))
-  const sleepsByDay = Arr.groupBy(sleepsOf(spans.filter(isSleeping)), ({ end }) =>
+  const spansInOrder = Arr.sort(spans, earliestFirst)
+  const restfulSpans = spansInOrder.filter(isRestful)
+  const sleepsByDay = Arr.groupBy(sleepsOf(spansInOrder.filter(isSleeping)), ({ end }) =>
     dayOf(context.zone)(end)
   )
   return Arr.sort(
@@ -428,13 +452,11 @@ const derivation: Derivation.Type<SleepSpan> = {
       resourceType: 'Observation',
       parameters: {
         code: `${HealthActivity.HEALTH_ACTIVITY_CODING.system}|${HealthActivity.HEALTH_ACTIVITY_CODING.code}`,
-        'value-concept': [SLEEPING, RESTFUL]
-          .map(({ system, code }) => `${system}|${code}`)
-          .join(','),
       },
     },
   ],
   derivedCodes: [NIGHT_SLEEP, NIGHT_RESTFUL_SLEEP, DAYTIME_SLEEP, NAPS],
+  reads,
   SourceSchema: SleepSpanSchema,
   derive,
 }
