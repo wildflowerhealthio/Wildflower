@@ -39,12 +39,22 @@ day's sleep quality would be rules of the same shape.
   is the one place that says so, until a person's zone is a setting.
 - **A value nothing supports any more is `entered-in-error`, not deleted.**
   When a stored value's sources are gone the plan lists it as orphaned, and
-  Generate writes it again with that status and a Provenance saying so. A
+  Generate writes it again with that status and a Provenance saying so
+  (`NULLIFY`, from no source). A
   value already `entered-in-error` that the rule still does not make is
   current.
 - **A derived Observation is never a source.** Each carries the derived tag,
   and a rule's read leaves tagged Observations out, so no rule feeds on its
   own output or another's.
+- **A plan is made from every page.** The caller reads every page of both the
+  sources and the stored values before making a plan: a partial read finds
+  stored nights whose sources it missed, and withdraws them.
+- **Nothing of another patient is ever a source or in a plan.** A source or a
+  stored value whose `subject` is not the patient's is left out, saying so,
+  whatever the server answered.
+- **A source the rule cannot read is counted; what it does not read is not.**
+  A walk, a run or a withdrawn span is no source. A sleeping span with no end
+  is left out, with the decode's reason, and counted.
 - **Generate overwrites.** A derived Observation changed by hand differs from
   what the rule makes, so the plan lists it as updated and Generate puts the
   rule's answer back.
@@ -64,7 +74,7 @@ day's sleep quality would be rules of the same shape.
 | `Provenance.entity`   | Every source, of any type, at the version read, role `derivation`                                                |
 | `Provenance.agent`    | The `RuleDevice` as `assembler`; the signed-in person as responsible party, when the grant names one             |
 | `Provenance.policy`   | The rule's canonical URL and version                                                                             |
-| `Provenance.activity` | `CREATE` or `UPDATE`                                                                                             |
+| `Provenance.activity` | `CREATE`, `UPDATE` or `NULLIFY`                                                                                  |
 | `status`              | `final`; `entered-in-error` once nothing supports it                                                             |
 | `Provenance.recorded` | When it was generated                                                                                            |
 
