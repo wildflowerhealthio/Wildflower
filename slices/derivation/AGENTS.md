@@ -33,12 +33,16 @@ day's sleep quality would be rules of the same shape.
   `titleShownAbove`, and the notice leaves its own out.
   `useValueProvenance` reads, for one saved value, the Provenance Generate
   wrote beside it, none when the server has none or its target is another
-  value, and what the value's `device` names, read on its own as `SavedBy`:
-  a rule's `RuleDevice`, a Device that is no rule's, nothing on the server,
-  or no `device` at all on a value changed by hand. Its query key sits under
-  the reading's, so Generate's read again reads it again.
-  The app's sign-in grants reading what the rule reads, and writing
-  `Observation`, `Provenance` and `Device`.
+  value. `useSavedBy` reads what the value's `device` names, keyed by that
+  `device`, so values naming one Device read it once: `SavedBy` is a rule's
+  `RuleDevice`, a Device that is no rule's, nothing on the server, a
+  `device` that names no `Device/<id>` to read, or no `device` at all. Each
+  read stands on its own, and both sit under the reading's query key, so
+  Generate's read again and the reading's `readAgain` read them again.
+  `SAVING_LINE` and `READING_AGAIN_LINE` are the notice's words for a
+  reading that may be out of date, for a page to say them too.
+  The app's sign-in grants reading what the rule reads and `Provenance` and
+  `Device`, and writing `Observation`, `Provenance` and `Device`.
 - Test helpers for an app's tests, kept out of the main entries: the core's
   `./test-helpers` (Pebble spans as a server holds them, and arbitraries of
   them) and `derivation-react`'s `./test-helpers` (an in-memory FHIR server
