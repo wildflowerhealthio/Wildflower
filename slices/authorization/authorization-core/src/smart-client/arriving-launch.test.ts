@@ -36,6 +36,14 @@ describe('arrivingSmartLaunchFrom', () => {
       search: '?error_description=denied&iss=https%3A%2F%2Ffhir.example%2Fr4',
     },
     {
+      case: 'an authorization response naming its server as iss (RFC 9207)',
+      search: '?code=abc&state=xyz&iss=https%3A%2F%2Fruth.wildflowerhealth.io',
+    },
+    {
+      case: 'an error response naming its server as iss (RFC 9207)',
+      search: '?error=access_denied&state=xyz&iss=https%3A%2F%2Fruth.wildflowerhealth.io',
+    },
+    {
       case: 'a lone error_uri beside an iss',
       search: '?error_uri=https%3A%2F%2Ffhir.example%2Ferr&iss=https%3A%2F%2Ffhir.example%2Fr4',
     },

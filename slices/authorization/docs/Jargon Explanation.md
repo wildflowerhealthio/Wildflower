@@ -729,8 +729,8 @@ is `authorization-react`'s `OAuthConsentCard`: the app's identity and where it
 sends the browser back to, the [trust-on-first-use](#trust-on-first-use)
 warning and its acknowledgement, the requested scopes (unticking only), the
 patient search, and Approve and Deny. The decision's answer carries the
-client's callback (`code` + `state`, or `error=access_denied` + `state`), and
-the page leaves for it with `location.replace`, only for an `http:`/`https:`
+client's callback (`code` + `state`, or `error=access_denied` + `state`, then
+`iss`), and the page leaves for it with `location.replace`, only for an `http:`/`https:`
 URL. A browser that can't read the request (`401`, `403`, or `404` once it is
 no longer pending) goes to the wait page instead. A browser whose session
 lacks some of the request's [approval scopes](#approval-scopes) (the read's
@@ -1218,6 +1218,14 @@ every request is served at that origin. Both checks are performed by
 `accepted_audiences`) — not by manual post-verify checks — so a caller using
 `verify_access_token` directly is forced to pass them and can't silently accept
 any iss/aud.
+
+Three things share the name `iss`. A token's `iss` claim is above. An
+authorization response's `iss` parameter (RFC 9207) is the same origin, naming
+the server that answered; the SMART client's check of it is in the
+[authorization-core README](../authorization-core/README.md#which-server-answered-rfc-9207).
+A SMART launch's `iss` query parameter is the FHIR base an app is opened
+against; a URL that also carries an authorization-response parameter is never
+read as a launch.
 
 ### `sub` (subject)
 

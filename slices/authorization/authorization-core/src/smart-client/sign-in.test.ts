@@ -4,6 +4,7 @@ import { Effect, Either, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  AuthorizationRejected,
   parseRetainedSignInRequest,
   serializeRetainedSignInRequest,
   type RetainedSignInRequest,
@@ -30,11 +31,19 @@ import {
 } from './sign-in.ts'
 import {
   PlainSmartServer,
+  ResponseIssuerRequired,
+  ResponseIssuerUnbound,
   WILDFLOWER_SERVER_CAPABILITY,
   WildflowerServer,
 } from './smart-discovery.ts'
 
 const SERVER = 'https://ruth.wildflowerhealth.io'
+
+/** {@link SERVER}, the issuer its configuration names, as a callback's `iss` carries it. */
+const SERVER_ISSUER_PARAM = encodeURIComponent(SERVER)
+
+/** A server other than {@link SERVER}. */
+const OTHER_SERVER = 'https://other.example'
 
 /** A plain SMART server's FHIR base, and the origin its own OAuth endpoints are on. */
 const DEMO_FHIR_BASE = 'https://launch.smarthealthit.org/v/r4/sim/demo/fhir'
@@ -72,6 +81,22 @@ describe('beginSignIn', () => {
     expect(url.searchParams.get('redirect_uri')).toBe(REDIRECT_URI)
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
     expect(url.searchParams.get('scope')).toBe(SCOPE)
+  })
+
+  it('retains the issuer the server’s responses must name', async () => {
+    // Arrange
+    const store = memoryStore()
+    const environment = testEnvironment({ store, fetch: discoveryOnly() })
+
+    // Act
+    const result = await runToEither(beginSignIn(SERVER, REGISTRATION), environment)
+
+    // Assert
+    if (Either.isLeft(result)) throw new Error(result.left.reason)
+    const retained = parseRetainedSignInRequest(store.getItem(PENDING_KEY))
+    expect(Option.map(retained, (request) => request.responseIssuer)).toEqual(
+      Option.some(ResponseIssuerRequired.make({ issuer: SERVER }))
+    )
   })
 
   it('sends whatever registration the caller injected, not one of its own', async () => {
@@ -328,6 +353,7 @@ describe('beginSignInAt', () => {
         authorizationEndpoint: `${DEMO_AUTH_ORIGIN}/auth/authorize`,
         tokenEndpoint: `${DEMO_AUTH_ORIGIN}/auth/token`,
       },
+      responseIssuer: ResponseIssuerUnbound.make({}),
       managementEndpoint: Option.none(),
       wildflowerAuthorizationApi: Option.none(),
     }
@@ -361,6 +387,51 @@ describe('beginSignInAt', () => {
   })
 })
 
+describe('a server whose configuration names another server as its issuer', () => {
+  it.each([
+    { case: 'its own token endpoint', tokenEndpoint: `${OTHER_SERVER}/oauth/token` },
+    { case: 'the named server’s token endpoint', tokenEndpoint: `${SERVER}/oauth/token` },
+  ])('never has a code naming that issuer redeemed, with $case', async ({ tokenEndpoint }) => {
+    // Arrange — the configuration at OTHER_SERVER names SERVER as its issuer
+    const store = memoryStore()
+    const requests: string[] = []
+    const answer: StubAnswer = (request) => {
+      requests.push(request.url)
+      if (request.url === `${OTHER_SERVER}/.well-known/smart-configuration`) {
+        return Promise.resolve(
+          jsonResponse({
+            issuer: SERVER,
+            authorization_endpoint: `${OTHER_SERVER}/oauth/authorize`,
+            token_endpoint: tokenEndpoint,
+          })
+        )
+      }
+      return Promise.resolve(jsonResponse({ access_token: 'a-token', token_type: 'Bearer' }))
+    }
+    const environment = testEnvironment({ store, fetch: answer })
+    const started = await runToEither(beginSignIn(OTHER_SERVER, REGISTRATION), environment)
+    if (Either.isLeft(started)) throw new Error(started.left.reason)
+    const state = new URL(started.right).searchParams.get('state') ?? ''
+
+    // Act
+    const completed = await runToEither(
+      completeSignIn(`?code=the-code&state=${state}&iss=${SERVER_ISSUER_PARAM}`, REGISTRATION),
+      environment
+    )
+
+    // Assert — refused before any token request
+    expect(completed).toEqual(
+      Either.left(
+        new AuthorizationRejected({
+          reason:
+            'The sign-in came back from a different server than the one it was sent to, so it was discarded.',
+        })
+      )
+    )
+    expect(requests).toEqual([`${OTHER_SERVER}/.well-known/smart-configuration`])
+  })
+})
+
 describe('completeSignIn', () => {
   it('leaves an ordinary page load alone', async () => {
     // Arrange
@@ -389,7 +460,10 @@ describe('completeSignIn', () => {
 
     // Act
     const result = await runToEither(
-      completeSignIn(`?code=the-code&state=${pending.state}`, REGISTRATION),
+      completeSignIn(
+        `?code=the-code&state=${pending.state}&iss=${SERVER_ISSUER_PARAM}`,
+        REGISTRATION
+      ),
       testEnvironment({ store, fetch: refuseEveryRequest })
     )
 
@@ -419,7 +493,10 @@ describe('completeSignIn', () => {
 
     // Act
     const result = await runToEither(
-      completeSignIn(`?code=the-code&state=${pending.state}`, REGISTRATION),
+      completeSignIn(
+        `?code=the-code&state=${pending.state}&iss=${SERVER_ISSUER_PARAM}`,
+        REGISTRATION
+      ),
       testEnvironment({ store, fetch: fetchStub })
     )
 
@@ -453,7 +530,10 @@ describe('completeSignIn', () => {
 
     // Act
     const result = await runToEither(
-      completeSignIn(`?code=the-code&state=${pending.state}`, REGISTRATION),
+      completeSignIn(
+        `?code=the-code&state=${pending.state}&iss=${SERVER_ISSUER_PARAM}`,
+        REGISTRATION
+      ),
       testEnvironment({ store, fetch: fetchStub })
     )
 
@@ -489,7 +569,10 @@ describe('completeSignIn', () => {
 
           // Act
           const completed = await runToEither(
-            completeSignIn(`?code=the-code&state=${state}`, REGISTRATION),
+            completeSignIn(
+              `?code=the-code&state=${state}&iss=${SERVER_ISSUER_PARAM}`,
+              REGISTRATION
+            ),
             environment
           )
 
@@ -522,7 +605,10 @@ describe('completeSignIn', () => {
 
           // Act
           await runToEither(
-            completeSignIn(`?code=the-code&state=${pending.state}`, REGISTRATION),
+            completeSignIn(
+              `?code=the-code&state=${pending.state}&iss=${SERVER_ISSUER_PARAM}`,
+              REGISTRATION
+            ),
             testEnvironment({ store, fetch: fetchStub })
           )
 
@@ -554,7 +640,10 @@ describe('completeSignIn', () => {
 
         // Act
         await runToEither(
-          completeSignIn(`?code=the-code&state=${pending.state}`, REGISTRATION),
+          completeSignIn(
+            `?code=the-code&state=${pending.state}&iss=${SERVER_ISSUER_PARAM}`,
+            REGISTRATION
+          ),
           testEnvironment({ store, fetch: fetchStub })
         )
 
@@ -621,7 +710,10 @@ describe('completeSignIn', () => {
 
           // Act
           const result = await runToEither(
-            completeSignIn(`?code=the-code&state=${encodeURIComponent(state)}`, REGISTRATION),
+            completeSignIn(
+              `?code=the-code&state=${encodeURIComponent(state)}&iss=${SERVER_ISSUER_PARAM}`,
+              REGISTRATION
+            ),
             testEnvironment({ store, fetch: fetchStub })
           )
 
@@ -633,6 +725,25 @@ describe('completeSignIn', () => {
       ),
       { numRuns: numRunsFor({ base: 100 }) }
     )
+  })
+
+  it('never sends a code to the token endpoint when the response names another server', async () => {
+    // Arrange
+    const store = memoryStore()
+    const pending = stashedRequest()
+    store.setItem(PENDING_KEY, serializeRetainedSignInRequest(pending))
+    const otherIssuer = encodeURIComponent('https://other.example')
+
+    // Act
+    const result = await runToEither(
+      completeSignIn(`?code=the-code&state=${pending.state}&iss=${otherIssuer}`, REGISTRATION),
+      testEnvironment({ store, fetch: refuseEveryRequest })
+    )
+
+    // Assert
+    if (Either.isRight(result)) throw new Error('expected the response to be refused')
+    expect(result.left._tag).toBe('AuthorizationRejected')
+    expect(store.getItem(PENDING_KEY)).toBeNull()
   })
 
   it('reports a token endpoint that rejects the grant', async () => {
@@ -647,7 +758,7 @@ describe('completeSignIn', () => {
 
     // Act
     const result = await runToEither(
-      completeSignIn(`?code=stale&state=${pending.state}`, REGISTRATION),
+      completeSignIn(`?code=stale&state=${pending.state}&iss=${SERVER_ISSUER_PARAM}`, REGISTRATION),
       testEnvironment({ store, fetch: fetchStub })
     )
 
@@ -665,7 +776,10 @@ describe('completeSignIn', () => {
 
     // Act
     const result = await runToEither(
-      completeSignIn(`?code=the-code&state=${pending.state}`, REGISTRATION),
+      completeSignIn(
+        `?code=the-code&state=${pending.state}&iss=${SERVER_ISSUER_PARAM}`,
+        REGISTRATION
+      ),
       testEnvironment({ store, fetch: () => Promise.reject(new TypeError('Failed to fetch')) })
     )
 
@@ -683,7 +797,10 @@ describe('completeSignIn', () => {
 
     // Act
     const result = await runToEither(
-      completeSignIn(`?code=the-code&state=${pending.state}`, REGISTRATION),
+      completeSignIn(
+        `?code=the-code&state=${pending.state}&iss=${SERVER_ISSUER_PARAM}`,
+        REGISTRATION
+      ),
       testEnvironment({ store, fetch: () => Promise.resolve(new Response('<html>')) })
     )
 
@@ -727,7 +844,10 @@ describe('completeSignIn and the retained sign-in request', () => {
   it('reports a store that refuses to be read on a return leg', async () => {
     // Act
     const result = await runToEither(
-      completeSignIn('?code=the-code&state=a-stashed-state', REGISTRATION),
+      completeSignIn(
+        `?code=the-code&state=a-stashed-state&iss=${SERVER_ISSUER_PARAM}`,
+        REGISTRATION
+      ),
       testEnvironment({ store: throwingStore(), fetch: refuseEveryRequest })
     )
 
@@ -755,7 +875,10 @@ describe('completeSignIn and the retained sign-in request', () => {
 
     // Act
     const result = await runToEither(
-      completeSignIn(`?code=the-code&state=${pending.state}`, REGISTRATION),
+      completeSignIn(
+        `?code=the-code&state=${pending.state}&iss=${SERVER_ISSUER_PARAM}`,
+        REGISTRATION
+      ),
       testEnvironment({ store: refusingRemoval, fetch: answerToken })
     )
 
@@ -773,7 +896,10 @@ describe('completeSignIn and the retained sign-in request', () => {
 
     // Act
     const result = await runToEither(
-      completeSignIn('?code=the-code&state=a-stashed-state', REGISTRATION),
+      completeSignIn(
+        `?code=the-code&state=a-stashed-state&iss=${SERVER_ISSUER_PARAM}`,
+        REGISTRATION
+      ),
       testEnvironment({ store, fetch: refuseEveryRequest })
     )
 
@@ -894,6 +1020,7 @@ const stashedRequest = (): RetainedSignInRequest => ({
   codeVerifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
   smartServer: WildflowerServer.make({ fhirBaseUrl: SERVER }),
   tokenEndpoint: `${SERVER}/oauth/token`,
+  responseIssuer: ResponseIssuerRequired.make({ issuer: SERVER }),
   returnTo: '/settings/tunnel',
 })
 
@@ -905,9 +1032,11 @@ const discoveryOnly =
     if (url === `${SERVER}/.well-known/smart-configuration`) {
       return Promise.resolve(
         jsonResponse({
+          issuer: SERVER,
           authorization_endpoint: `${SERVER}/oauth/authorize`,
           token_endpoint: `${SERVER}/oauth/token`,
           code_challenge_methods_supported: ['S256'],
+          authorization_response_iss_parameter_supported: true,
           capabilities: [WILDFLOWER_SERVER_CAPABILITY],
         })
       )

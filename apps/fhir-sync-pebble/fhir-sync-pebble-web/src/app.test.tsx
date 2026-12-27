@@ -340,7 +340,7 @@ const renderApp = (): void => {
     >
       <SignInLandingContext
         value={{
-          arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
+          arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz', iss: Option.none() }),
           registration: { clientId: 'fhir-sync-pebble', scope: 'launch' },
           appRootRedirectUri: `${window.location.origin}/`,
           onSignedIn: () => undefined,

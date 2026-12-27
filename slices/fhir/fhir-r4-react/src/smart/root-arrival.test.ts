@@ -34,13 +34,25 @@ const unrelatedParams = (): fc.Arbitrary<Record<string, string>> =>
 describe('rootArrivalFrom', () => {
   it('reads a code and its state as a sign-in return', () => {
     expect(rootArrivalFrom('?code=abc&state=xyz')).toEqual(
-      RootArrival.SignInReturn({ code: 'abc', state: 'xyz' })
+      RootArrival.SignInReturn({ code: 'abc', state: 'xyz', iss: Option.none() })
+    )
+  })
+
+  it('reads the server’s iss beside a code as part of the sign-in return (RFC 9207)', () => {
+    expect(
+      rootArrivalFrom('?code=abc&state=xyz&iss=https%3A%2F%2Fruth.wildflowerhealth.io')
+    ).toEqual(
+      RootArrival.SignInReturn({
+        code: 'abc',
+        state: 'xyz',
+        iss: Option.some('https://ruth.wildflowerhealth.io'),
+      })
     )
   })
 
   it('reads a code with no state as a sign-in return its redemption will refuse', () => {
     expect(rootArrivalFrom('?code=abc')).toEqual(
-      RootArrival.SignInReturn({ code: 'abc', state: '' })
+      RootArrival.SignInReturn({ code: 'abc', state: '', iss: Option.none() })
     )
   })
 
@@ -96,7 +108,7 @@ describe('rootArrivalFrom', () => {
         unrelatedParams(),
         (code, state, noise) => {
           expect(rootArrivalFrom(searchFrom({ ...noise, code, state }))).toEqual(
-            RootArrival.SignInReturn({ code, state })
+            RootArrival.SignInReturn({ code, state, iss: Option.none() })
           )
         }
       ),

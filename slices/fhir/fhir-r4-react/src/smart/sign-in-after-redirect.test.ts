@@ -1,6 +1,7 @@
-import type {
-  RetainedRequestUnusable,
-  RetainedSignInRequestStore,
+import {
+  AuthorizationRejected,
+  type RetainedRequestUnusable,
+  type RetainedSignInRequestStore,
 } from '@wildflowerhealthio/authorization-core/smart-client'
 import { Scope } from '@wildflowerhealthio/scopes-core'
 import { Data, Effect, Match, Option } from 'effect'
@@ -214,6 +215,64 @@ describe('completeSignInAfterRedirectHere', () => {
 
     // Act / Assert
     expect((await failureHere()).reason).toContain('wrong state parameter')
+  })
+
+  it('should redeem a code naming the server the sign-in was sent to as its issuer', async () => {
+    // Arrange — a server whose configuration says its responses name it
+    const issuer = 'https://ehr.example'
+    const state = await signInOut({ issuer, authorization_response_iss_parameter_supported: true })
+    returnToRedirectTarget(`?code=code-1&state=${state}&iss=${encodeURIComponent(issuer)}`)
+    stubServer()
+
+    // Act
+    const connection = await completeHere()
+
+    // Assert
+    expect(connection.accessToken).toEqual(Option.some('token-1'))
+    expect(window.location.search).toBe('')
+  })
+
+  it('should refuse a code naming a server the sign-in was not sent to', async () => {
+    // Arrange
+    const state = await signInOut()
+    returnToRedirectTarget(
+      `?code=code-1&state=${state}&iss=${encodeURIComponent('https://other.example')}`
+    )
+    const { requests } = stubServer()
+
+    // Act
+    const failure = await failureHere()
+
+    // Assert — refused before the token endpoint hears of the code
+    expect(failure).toEqual(
+      new AuthorizationRejected({
+        reason:
+          'The sign-in came back from a different server than the one it was sent to, so it was discarded.',
+      })
+    )
+    expect(requests).toEqual([])
+  })
+
+  it('should refuse a code naming no server from a server that said its sign-ins would', async () => {
+    // Arrange
+    const state = await signInOut({
+      issuer: 'https://ehr.example',
+      authorization_response_iss_parameter_supported: true,
+    })
+    returnToRedirectTarget(`?code=code-1&state=${state}`)
+    const { requests } = stubServer()
+
+    // Act
+    const failure = await failureHere()
+
+    // Assert — refused before the token endpoint hears of the code
+    expect(failure).toEqual(
+      new AuthorizationRejected({
+        reason:
+          'The sign-in came back without naming its server, though the server said it would, so it was discarded.',
+      })
+    )
+    expect(requests).toEqual([])
   })
 
   it('should refuse a code with no sign-in in progress', async () => {

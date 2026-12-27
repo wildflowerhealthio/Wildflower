@@ -64,7 +64,7 @@ const renderApp = (): void => {
     >
       <SignInLandingContext
         value={{
-          arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz' }),
+          arrival: RootArrival.SignInReturn({ code: 'abc', state: 'xyz', iss: Option.none() }),
           registration: { clientId: 'watch-lifts', scope: 'openid' },
           appRootRedirectUri: `${window.location.origin}/`,
           onSignedIn: () => undefined,

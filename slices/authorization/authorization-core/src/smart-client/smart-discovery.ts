@@ -83,8 +83,50 @@ const SmartServer = Schema.Union(WildflowerServer, PlainSmartServer)
 type SmartServer = Schema.Schema.Type<typeof SmartServer>
 
 /**
+ * The configuration names no issuer on the FHIR base's own origin: none at
+ * all, or one on another origin, which a server's own document cannot vouch
+ * for. No `iss` can then be checked, so an authorization response naming any
+ * is refused, and one naming none is accepted.
+ */
+const ResponseIssuerUnbound = Schema.TaggedStruct('ResponseIssuerUnbound', {})
+
+/**
+ * The configuration names `issuer` on the FHIR base's origin and does not
+ * advertise naming it in its authorization responses: a response may leave
+ * `iss` out, and one that names an issuer must name exactly this one.
+ */
+const ResponseIssuerAllowed = Schema.TaggedStruct('ResponseIssuerAllowed', {
+  issuer: Schema.String,
+})
+
+/**
+ * The configuration names `issuer` on the FHIR base's origin and advertises
+ * `authorization_response_iss_parameter_supported`: every authorization
+ * response must name exactly this issuer as `iss`.
+ */
+const ResponseIssuerRequired = Schema.TaggedStruct('ResponseIssuerRequired', {
+  issuer: Schema.String,
+})
+
+/**
+ * What an authorization response must say about its issuer (RFC 9207),
+ * decided once at discovery from the configuration and the FHIR base it was
+ * fetched from. A Schema because it rides the retained request across the
+ * redirect; `authorizationRedirectOutcome` holds the response to it.
+ */
+const ResponseIssuer = Schema.Union(
+  ResponseIssuerUnbound,
+  ResponseIssuerAllowed,
+  ResponseIssuerRequired
+)
+type ResponseIssuer = Schema.Schema.Type<typeof ResponseIssuer>
+
+/**
  * A server as discovery found it: the {@link SmartServer} that
  * served the configuration and the endpoints it advertised.
+ *
+ * `responseIssuer` is what its authorization responses must say about their
+ * issuer ({@link ResponseIssuer}).
  *
  * `managementEndpoint` is SMART's page where the reader manages what they have
  * authorized (a Wildflower server's is the Wildflower Authorization app), and
@@ -95,6 +137,7 @@ type SmartServer = Schema.Schema.Type<typeof SmartServer>
 interface DiscoveredSmartServer {
   readonly smartServer: SmartServer
   readonly endpoints: SmartEndpoints
+  readonly responseIssuer: ResponseIssuer
   readonly managementEndpoint: Option.Option<string>
   readonly wildflowerAuthorizationApi: Option.Option<string>
 }
@@ -208,18 +251,75 @@ const insecureTargetReason = (
 /**
  * The part of a SMART configuration document (SMART App Launch §2.1) this
  * client reads. Only the two endpoints the flow needs are required.
- * `wildflower_authorization_api` is a Wildflower extension field.
+ * `authorization_response_iss_parameter_supported` is RFC 9207's metadata,
+ * absent meaning not supported, and `wildflower_authorization_api` a
+ * Wildflower extension field.
  */
 const SmartConfiguration = Schema.Struct({
+  issuer: Schema.optionalWith(Schema.String, { as: 'Option', exact: true }),
   authorization_endpoint: Schema.String,
   token_endpoint: Schema.String,
   management_endpoint: Schema.optionalWith(Schema.String, { as: 'Option', exact: true }),
   wildflower_authorization_api: Schema.optionalWith(Schema.String, { as: 'Option', exact: true }),
   code_challenge_methods_supported: Schema.optional(Schema.Array(Schema.String)),
+  authorization_response_iss_parameter_supported: Schema.optionalWith(Schema.Boolean, {
+    default: () => false,
+    exact: true,
+  }),
   capabilities: Schema.optional(Schema.Array(Schema.String)),
 })
 
+type SmartConfiguration = Schema.Schema.Type<typeof SmartConfiguration>
+
 const decodeSmartConfiguration = Schema.decodeUnknownEither(SmartConfiguration)
+
+/** Whether `url` is a URL on the same origin as `fhirBaseUrl`. */
+const isOnOriginOf = (fhirBaseUrl: string, url: string): boolean =>
+  Option.liftThrowable(() => new URL(url).origin)().pipe(
+    Option.exists((origin) => origin === new URL(fhirBaseUrl).origin)
+  )
+
+/**
+ * The {@link ResponseIssuer} a configuration fetched under `fhirBaseUrl`
+ * holds its sign-ins to, or why no sign-in there could complete. Its `issuer`
+ * counts only on the FHIR base's origin, the analogue of RFC 8414 §3.3's rule
+ * that metadata names the issuer it was fetched for: a server's own document
+ * cannot vouch for another server's issuer. The issuer is kept as written, for
+ * the exact comparison RFC 9207 §2.4 asks for. A configuration that advertises
+ * naming its issuer without one on that origin is refused, since every
+ * response from it would be.
+ */
+const responseIssuerFrom = (
+  fhirBaseUrl: string,
+  configuration: Pick<
+    SmartConfiguration,
+    'issuer' | 'authorization_response_iss_parameter_supported'
+  >
+): Either.Either<ResponseIssuer, DiscoveryFailed> => {
+  const advertised = configuration.authorization_response_iss_parameter_supported
+  return configuration.issuer.pipe(
+    Option.filter((issuer) => isOnOriginOf(fhirBaseUrl, issuer)),
+    Option.match({
+      onNone: () =>
+        advertised
+          ? Either.left(
+              new DiscoveryFailed({
+                reason:
+                  'The server’s SMART configuration says its sign-ins name their issuer, but ' +
+                  'names no issuer at the server’s own address, so a sign-in there could not ' +
+                  'be completed.',
+              })
+            )
+          : Either.right(ResponseIssuerUnbound.make({})),
+      onSome: (issuer) =>
+        Either.right(
+          advertised
+            ? ResponseIssuerRequired.make({ issuer })
+            : ResponseIssuerAllowed.make({ issuer })
+        ),
+    })
+  )
+}
 
 /**
  * The server the configuration `document` served under the FHIR base
@@ -267,6 +367,8 @@ const discoveredSmartServerFrom = (
       })
     )
   }
+  const responseIssuer = responseIssuerFrom(fhirBaseUrl, configuration)
+  if (Either.isLeft(responseIssuer)) return Either.left(responseIssuer.left)
   const smartServer = (configuration.capabilities ?? []).includes(WILDFLOWER_SERVER_CAPABILITY)
     ? WildflowerServer.make({ fhirBaseUrl })
     : PlainSmartServer.make({ fhirBaseUrl })
@@ -275,6 +377,7 @@ const discoveredSmartServerFrom = (
   return Either.right({
     smartServer,
     endpoints: { authorizationEndpoint, tokenEndpoint },
+    responseIssuer: responseIssuer.right,
     managementEndpoint: usableOptionalUrl(configuration.management_endpoint),
     wildflowerAuthorizationApi: usableOptionalUrl(configuration.wildflower_authorization_api),
   })
@@ -379,6 +482,10 @@ const discoverSmartServer = (
 export {
   DiscoveryFailed,
   PlainSmartServer,
+  ResponseIssuer,
+  ResponseIssuerAllowed,
+  ResponseIssuerRequired,
+  ResponseIssuerUnbound,
   SmartServer,
   WildflowerServer,
   SMART_CONFIGURATION_PATH,
