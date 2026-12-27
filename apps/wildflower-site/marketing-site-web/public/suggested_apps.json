@@ -70,6 +70,34 @@
       }
     },
     {
+      "id": "derivation",
+      "name": "Wildflower Derivation",
+      "description": "Values worked out of a person's own FHIR record, each stored beside the records it was worked out from.",
+      "launchUrl": "https://derivation.wildflowerhealth.io/",
+      "publisher": {
+        "kind": "first-party",
+        "name": "Wildflower Health"
+      },
+      "tags": ["fitness", "developer"],
+      "scopes": [
+        "launch",
+        "openid",
+        "fhirUser",
+        "system/Device.crus",
+        "system/MedicationAdministration.rs",
+        "system/MedicationRequest.rs",
+        "system/Observation.crus",
+        "system/Patient.rs",
+        "system/Provenance.crus"
+      ],
+      "oauthClient": {
+        "clientId": "e21bfc2b2c812bad0a38c900e676f75f",
+        "redirectUris": ["https://derivation.wildflowerhealth.io/"],
+        "grantTypes": ["authorization_code", "refresh_token"],
+        "tokenEndpointAuthMethod": "none"
+      }
+    },
+    {
       "id": "strength",
       "name": "Wildflower Strength",
       "description": "A strength-training program, the workout due today and every set you lift, kept on your own FHIR record.",
