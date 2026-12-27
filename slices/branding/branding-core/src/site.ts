@@ -23,6 +23,7 @@ const APP_SLUGS = {
   fhirSyncPebble: 'fhir-sync-pebble',
   plots: 'plots',
   assistant: 'assistant',
+  derivation: 'derivation',
   syntheticData: 'synthetic-data',
   strength: 'strength',
   // The WatchLifts watchapp's settings page.

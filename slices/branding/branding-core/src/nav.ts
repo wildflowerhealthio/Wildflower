@@ -101,6 +101,7 @@ const HEADER_NAV_GROUPS: readonly NavGroup[] = [
     label: 'Your data',
     links: [
       { kind: 'section', label: 'Wildflower Importer', section: 'importer' },
+      { kind: 'section', label: 'Wildflower Derivation', section: 'derivation' },
       { kind: 'section', label: 'Wildflower Launcher', section: 'launcher' },
       { kind: 'section', label: 'Wildflower Authorization', section: 'authorization' },
     ],

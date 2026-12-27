@@ -43,6 +43,7 @@ const HOSTED_APP_SLUGS = [
   'fhir-sync-pebble',
   'plots',
   'assistant',
+  'derivation',
   'synthetic-data',
   'strength',
   'watch-lifts',

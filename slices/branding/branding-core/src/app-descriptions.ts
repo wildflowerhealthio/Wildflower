@@ -13,6 +13,7 @@ type AppSectionId = Extract<
   | 'importer'
   | 'plots'
   | 'assistant'
+  | 'derivation'
   | 'syntheticData'
   | 'strength'
   | 'watchLifts'
@@ -22,20 +23,20 @@ type AppSectionId = Extract<
 
 /**
  * The app sections the marketing homepage has a launcher row for: all but the
- * hosted launcher, Wildflower Authorization, the Assistant and WatchLifts,
- * which have no homepage row.
+ * hosted launcher, Wildflower Authorization, the Assistant, Derivation and
+ * WatchLifts, which have no homepage row.
  */
 type HomepageAppSectionId = Exclude<
   AppSectionId,
-  'launcher' | 'authorization' | 'assistant' | 'watchLifts'
+  'launcher' | 'authorization' | 'assistant' | 'derivation' | 'watchLifts'
 >
 
 /**
  * The six SMART app sections with a homepage row, grouped by the homepage
  * section the row sits in: the patient-facing apps (`built`), then the Importer
  * (`try`), then the Synthetic Data Loader (`developers`). The launcher,
- * Wildflower Authorization and the Assistant have a landing page but no
- * homepage row, so they are not among them.
+ * Wildflower Authorization, the Assistant and Derivation have a landing page
+ * but no homepage row, so they are not among them.
  */
 const APP_SECTION_IDS: readonly HomepageAppSectionId[] = [
   'medications',
@@ -241,6 +242,20 @@ const APP_DESCRIPTIONS: {
         'not through Wildflower.',
       'It can only do what the access you grant it allows. When you sign in, you choose ' +
         'what it may read and change.',
+    ],
+    anchor: 'built',
+    launchesFromUrl: true,
+  },
+  derivation: {
+    name: 'Derivation',
+    tagline:
+      "Values worked out of a person's own FHIR record, each stored beside the records " +
+      'it was worked out from.',
+    paragraphs: [
+      'I want the numbers worked out of my record, like how long I slept each night, ' +
+        'to be kept with it and to say what they came from, so I can check them.',
+      'Each rule that works out a value is checked here, source by source. ' +
+        'No rules are available yet.',
     ],
     anchor: 'built',
     launchesFromUrl: true,
