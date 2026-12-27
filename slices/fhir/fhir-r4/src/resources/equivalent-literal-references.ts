@@ -1,7 +1,15 @@
 /**
- * Equivalent literal references: the literal references that name one
- * thing, held as one set per thing. Two literals in one set name the same
- * thing, however each is spelt.
+ * Equivalent literal references: which literal references are to be
+ * compared as equal, though spelt differently, because a caller says they
+ * name the same thing.
+ *
+ * @remarks
+ * The caller says so in claims ({@link Claim}). A claim is a pair: a
+ * literal reference, and the key of the thing it names. Two literals are
+ * equivalent when each is claimed under exactly one key, and it is the
+ * same key. A literal claimed under two keys is equivalent to no other: it
+ * is not known which thing it names. A literal nobody claims is equivalent
+ * only to itself.
  *
  * @packageDocumentation
  */
@@ -14,15 +22,18 @@ import * as LogicalReference from './logical-reference.ts'
 import * as ResourceReferences from './resource-references.ts'
 
 /**
- * Under each literal reference that names one thing, the set of every
- * literal reference that names that thing, itself among them. Every literal
- * of a set holds the same set, and no two sets overlap ({@link make}).
+ * Under each literal claimed under exactly one key, the set of every
+ * literal equivalent to it, itself among them: those claimed under that
+ * key and no other. Every literal of a set holds the same set, and no two
+ * sets overlap ({@link make}). A literal claimed under two keys, or under
+ * none, is absent.
  */
 type Type = HashMap.HashMap<string, HashSet.HashSet<string>>
 
 /**
- * One literal reference that names a thing, beside the key of that thing:
- * any string its caller gives every claim to one thing and to no other.
+ * A claim: one literal reference, beside the key of the thing a caller
+ * says it names. The key is any string the caller gives every claim to one
+ * thing and to no other thing.
  */
 type Claim = readonly [literal: string, keyOfNamed: string]
 
@@ -83,8 +94,8 @@ const unifiedSpellingOf = (equivalents: HashSet.HashSet<string>): Option.Option<
   })
 
 /**
- * `heldReference` with its spelling unified, so two references naming one
- * thing are equal:
+ * `heldReference` with its spelling unified, so two equivalent references
+ * are equal:
  * - one naming its target by a type and a qualified identifier, without its
  *   literal and its `display`, so a stored resource's and an incoming one's
  *   agree;
@@ -123,7 +134,7 @@ const withSpellingUnified = (
 /**
  * `resource` with the spelling of every reference it holds unified
  * ({@link withSpellingUnified}): two resources so rewritten hold equal
- * references wherever theirs name one thing.
+ * references wherever theirs are equivalent.
  */
 const withReferenceSpellingsUnified = <TResource extends FhirResource>(
   equivalentLiteralReferences: Type,

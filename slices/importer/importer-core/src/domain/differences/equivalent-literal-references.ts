@@ -1,7 +1,14 @@
 /**
- * The equivalent literal references of an import: the literal references
- * that name one record of it (`EquivalentLiteralReferences` of `fhir-r4`),
- * made from what its records with matches claim.
+ * The equivalent literal references of an import: which literal
+ * references compare as equal because they name the same record of it
+ * (`EquivalentLiteralReferences` of `fhir-r4`), made from the claims of
+ * its records.
+ *
+ * @remarks
+ * Say the import holds Tyra as `Patient/shoppers-123` and the server holds
+ * her as `Patient/p-7`. An incoming weight names the first and the stored
+ * weight names the second. Tyra's record claims both literals, so the two
+ * are equivalent and the weights' patient is no difference.
  *
  * @packageDocumentation
  */
@@ -21,10 +28,11 @@ type Type = EquivalentLiteralReferences.Type
 type ClaimingRecord = Pick<RecordWithMatches.Parts, 'record' | 'matches'>
 
 /**
- * Every claim `recordWithMatches` makes, each under its record's
- * provisional literal (`IncomingRecord.provisionalLiteralOf`): each of its
+ * The claims of one record: each literal that names it, beside the key
+ * every claim to it shares, its provisional literal
+ * (`IncomingRecord.provisionalLiteralOf`). The literals are its
  * provisional literals, and the literal of each of its matches presumed to
- * be of the same entity (`MatchGrade.isPresumedMatch`), names its record.
+ * be of the same entity (`MatchGrade.isPresumedMatch`).
  */
 const claimsOf = ({
   record,
@@ -40,9 +48,9 @@ const claimsOf = ({
 }
 
 /**
- * The equivalent literal references of `recordsWithMatches`, each record
- * named by its file-set records and by the server records presumed to be
- * of the same entity.
+ * The equivalent literal references of `recordsWithMatches`: two literals
+ * are equivalent when one record, and no other, claims both
+ * ({@link claimsOf}).
  *
  * @remarks
  * A record is named by each of its provisional literals
@@ -54,9 +62,9 @@ const claimsOf = ({
  * a record's patient on (`areRecordsOfDifferentPatients`), so a reference to
  * one is no difference from a reference to the record. A `possible` match
  * names another thing until the reviewer says otherwise, a stranger's
- * record under a shared number among them. Records under one provisional
- * literal share a set. A literal two sets would claim is in neither, so no
- * two sets overlap.
+ * record under a shared number among them. A literal two records claim,
+ * as when two incoming Patients are both matched to one server Patient, is
+ * equivalent to nothing: a reference to it compares as written.
  */
 const make = (recordsWithMatches: readonly ClaimingRecord[]): Type =>
   EquivalentLiteralReferences.make(recordsWithMatches.flatMap(claimsOf))
