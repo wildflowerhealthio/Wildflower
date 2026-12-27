@@ -257,4 +257,38 @@ describe('DerivationPlan', () => {
       { numRuns: RUNS }
     )
   })
+
+  it('should split what a plan writes into parts of at most so many values, each written once, in order', () => {
+    fc.assert(
+      fc.property(spanFieldsArb, fc.integer({ min: 1, max: 12 }), (spans, valuesPerPart) => {
+        const stored = madeOf(spans.filter((_, index) => index % 3 === 0)).map(({ observation }) =>
+          asStored(observation)
+        )
+        const plan = DerivationPlan.make(
+          stored,
+          madeOf(spans.filter((_, index) => index % 2 === 0))
+        )
+        const writtenCount = plan.new.length + plan.updated.length + plan.orphaned.length
+        const parts = DerivationPlan.chunksOf(plan, valuesPerPart)
+        expect({
+          ids: {
+            new: parts.flatMap((part) => idsOf(part).new),
+            updated: parts.flatMap((part) => idsOf(part).updated),
+            orphaned: parts.flatMap((part) => idsOf(part).orphaned),
+            current: parts.flatMap((part) => idsOf(part).current),
+          },
+          valuesInEach: parts.map(
+            (part) => part.new.length + part.updated.length + part.orphaned.length
+          ),
+        }).toEqual({
+          ids: { ...idsOf(plan), current: [] },
+          valuesInEach: Array.from(
+            { length: Math.ceil(writtenCount / valuesPerPart) },
+            (_, index) => Math.min(valuesPerPart, writtenCount - index * valuesPerPart)
+          ),
+        })
+      }),
+      { numRuns: RUNS }
+    )
+  })
 })
