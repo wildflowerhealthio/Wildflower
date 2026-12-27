@@ -35,6 +35,7 @@ describe('SiteHeader', () => {
       sectionUrl('assistant'),
       sectionUrl('ohifViewer'),
       sectionUrl('importer'),
+      sectionUrl('derivation'),
       sectionUrl('launcher'),
       sectionUrl('authorization'),
       sectionUrl('fhirSyncPebble'),

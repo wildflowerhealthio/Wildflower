@@ -468,6 +468,30 @@ mod tests {
     }
 
     #[test]
+    fn the_derivation_dev_row_launches_its_dev_server() {
+        let pool = wildflowerhealthio_persistence::open_in_memory_pool().unwrap();
+        seed_dev_apps(pool.clone()).unwrap();
+        let store = SqliteAppsStore::new(pool).unwrap();
+
+        let ports: DevAppPorts = serde_json::from_str(DEV_APP_PORTS_JSON).unwrap();
+        let port = ports.derivation_dev;
+        let registration = dev_row(&store, "derivation-dev");
+        assert_eq!(registration.name, "Wildflower Derivation (Dev)");
+        assert_eq!(
+            registration.subtitle.as_deref(),
+            Some("Local vite dev server for apps/derivation/derivation-web"),
+        );
+        assert_eq!(
+            registration.client_id.as_deref(),
+            Some(DERIVATION_DEV_CLIENT_ID)
+        );
+        assert_eq!(
+            registration.url.to_string(),
+            format!("http://localhost:{port}/?launch={{launch}}&iss={{origin}}"),
+        );
+    }
+
+    #[test]
     fn the_production_rows_stay_beside_the_dev_rows() {
         let pool = wildflowerhealthio_persistence::open_in_memory_pool().unwrap();
         seed_dev_apps(pool.clone()).unwrap();
@@ -482,6 +506,7 @@ mod tests {
             ("synthetic-data", "225ba6af034a3acec6be7ff8010df67f"),
             ("server-docs", "664a01e8614050cd82ffe90350b81413"),
             ("assistant", "9883d102933b1561e343cae5fd9f26eb"),
+            ("derivation", "e21bfc2b2c812bad0a38c900e676f75f"),
         ] {
             let registration = store.find_app(id).unwrap().expect("migrated row");
             assert_eq!(registration.client_id.as_deref(), Some(client_id));

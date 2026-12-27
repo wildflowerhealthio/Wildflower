@@ -1005,6 +1005,71 @@ mod tests {
         assert_eq!(production.refresh_policy, DATA_APP_REFRESH_POLICY);
     }
 
+    /// The Derivation dev client is seeded on its dev server's loopback root
+    /// with exactly the scopes the app requests and the data apps' refresh
+    /// policy, and the production Derivation client (the authorization server
+    /// migration `0054`) allows the same set under the same policy. The app's
+    /// `DERIVATION_SCOPE` and both client ids are read out of `config.ts`
+    /// itself, the one place the app writes them, so neither client can drift
+    /// from it unnoticed.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn seeds_the_derivation_dev_client_with_the_apps_own_scopes() {
+        const DERIVATION_CONFIG_TS: &str = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../../apps/derivation/derivation-web/src/config.ts"
+        ));
+        /// The production client `0054_seed_derivation_client` seeds.
+        const DERIVATION_CLIENT_ID: &str = "e21bfc2b2c812bad0a38c900e676f75f";
+        // The formatter breaks the declaration after `=`, so the scope string
+        // is matched alone, between its quotes.
+        let scope_string = format!("'{}'", DERIVATION_DEV_SCOPES.join(" "));
+        assert!(
+            DERIVATION_CONFIG_TS.contains("const DERIVATION_SCOPE =")
+                && DERIVATION_CONFIG_TS.contains(&scope_string),
+            "apps/derivation/derivation-web/src/config.ts must declare DERIVATION_SCOPE as exactly {scope_string}",
+        );
+        for client_id in [DERIVATION_DEV_CLIENT_ID, DERIVATION_CLIENT_ID] {
+            assert!(
+                DERIVATION_CONFIG_TS.contains(&format!("'{client_id}'")),
+                "apps/derivation/derivation-web/src/config.ts must launch as {client_id}",
+            );
+        }
+
+        let pool =
+            wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
+        seed_dev_app_clients(pool.clone()).expect("seed dev clients");
+        let store = SqliteGrantStore::new(pool).expect("open grant store");
+        let client = store
+            .read(|tx| tx.client_by_id(DERIVATION_DEV_CLIENT_ID))
+            .expect("query client")
+            .expect("derivation dev client seeded");
+        let ports: DevAppPorts = serde_json::from_str(DEV_APP_PORTS_JSON).expect("dev ports");
+        assert_eq!(client.name, "Wildflower Derivation (Dev)");
+        assert_eq!(client.kind, ClientKind::Public);
+        assert_eq!(client.allowed_scopes, DERIVATION_DEV_SCOPES);
+        assert_eq!(
+            client.redirect_uris,
+            vec![
+                url::Url::parse(&format!("http://localhost:{}/", ports.derivation_dev))
+                    .expect("a valid absolute redirect")
+            ],
+        );
+        assert_eq!(client.refresh_policy, DATA_APP_REFRESH_POLICY);
+
+        let production = store
+            .read(|tx| tx.client_by_id(DERIVATION_CLIENT_ID))
+            .expect("query client")
+            .expect("migration 0054 seeds the Derivation client");
+        assert_eq!(production.allowed_scopes, DERIVATION_DEV_SCOPES);
+        assert_eq!(
+            production.redirect_uris,
+            vec![url::Url::parse("https://derivation.wildflowerhealth.io/")
+                .expect("a valid absolute redirect")],
+        );
+        assert_eq!(production.refresh_policy, DATA_APP_REFRESH_POLICY);
+    }
+
     /// The host app's client is seeded under
     /// [`crate::WILDFLOWER_HOST_APP_CLIENT_ID`] with the scopes threaded
     /// through `open_and_seed_store` (from `AuthorizationServerConfig`, which

@@ -13,21 +13,22 @@ import { APP_SLUGS, sectionUrl } from './site.ts'
 
 /**
  * Every described app: the homepage's SMART apps, and the launcher, Wildflower
- * Authorization, the Assistant and WatchLifts, which have a landing page but
- * no homepage row.
+ * Authorization, the Assistant, Derivation and WatchLifts, which have a
+ * landing page but no homepage row.
  */
 const DESCRIBED_APP_IDS: readonly AppSectionId[] = [
   ...APP_SECTION_IDS,
   'launcher',
   'authorization',
   'assistant',
+  'derivation',
   'watchLifts',
 ]
 
 const appSectionIdArb = fc.constantFrom<AppSectionId>(...DESCRIBED_APP_IDS)
 
 describe('APP_SECTION_IDS', () => {
-  it('should list every described app but the launcher, authorization, the Assistant and WatchLifts exactly once, and nothing else', () => {
+  it('should list every described app but the launcher, authorization, the Assistant, Derivation and WatchLifts exactly once, and nothing else', () => {
     expect(DESCRIBED_APP_IDS.toSorted()).toStrictEqual(Object.keys(APP_DESCRIPTIONS).toSorted())
   })
 
@@ -77,7 +78,7 @@ describe('APP_DESCRIPTIONS', () => {
 })
 
 describe('SMART_APP_LAUNCH_PAGES', () => {
-  it('should list the six first-party SMART apps, at their own origins on the published site', () => {
+  it('should list the seven first-party SMART apps, at their own origins on the published site', () => {
     // Act
     const launchPages = SMART_APP_LAUNCH_PAGES
 
@@ -87,6 +88,7 @@ describe('SMART_APP_LAUNCH_PAGES', () => {
       { app: 'importer', launchPageUrl: 'https://importer.wildflowerhealth.io/' },
       { app: 'plots', launchPageUrl: 'https://plots.wildflowerhealth.io/' },
       { app: 'assistant', launchPageUrl: 'https://assistant.wildflowerhealth.io/' },
+      { app: 'derivation', launchPageUrl: 'https://derivation.wildflowerhealth.io/' },
       { app: 'syntheticData', launchPageUrl: 'https://synthetic-data.wildflowerhealth.io/' },
       { app: 'strength', launchPageUrl: 'https://strength.wildflowerhealth.io/' },
     ])

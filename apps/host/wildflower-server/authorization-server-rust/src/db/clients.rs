@@ -485,8 +485,8 @@ mod tests {
     /// launcher, `0029` does the OHIF viewer and `0030` FHIR Sync for Pebble), and
     /// Wildflower Authorization by `0031` (the launcher's scopes are narrowed by
     /// `0032`), and `0037` puts each hosted app's own origin in front of the
-    /// redirect on `wildflowerhealth.io` it held, the Assistant by `0051` and
-    /// WatchLifts' settings page by `0052` — so a
+    /// redirect on `wildflowerhealth.io` it held, the Assistant by `0051`,
+    /// WatchLifts' settings page by `0052` and Derivation by `0054` — so a
     /// freshly-migrated store has them all, and every hand-written row decodes
     /// back to a valid `Client`. This is the guard that the SQL seeds' JSON
     /// columns and `registered_at` text stay in the exact shape the store's read
@@ -511,6 +511,7 @@ mod tests {
             "7277e898bee8ac81ea44788236e619a5",
             "9883d102933b1561e343cae5fd9f26eb",
             "41525769337d543d1206bfcca47f2e99",
+            "e21bfc2b2c812bad0a38c900e676f75f",
         ] {
             let client = store
                 .read(|tx| tx.client_by_id(client_id))

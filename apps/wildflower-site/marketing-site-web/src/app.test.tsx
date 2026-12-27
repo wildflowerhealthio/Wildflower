@@ -68,6 +68,7 @@ describe('App', () => {
       'https://assistant.wildflowerhealth.io/',
       'https://ohif-viewer.wildflowerhealth.io/',
       'https://importer.wildflowerhealth.io/',
+      'https://derivation.wildflowerhealth.io/',
       'https://launcher.wildflowerhealth.io/',
       'https://authorization.wildflowerhealth.io/',
       'https://fhir-sync-pebble.wildflowerhealth.io/',

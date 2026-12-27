@@ -34,6 +34,7 @@ describe('APP_REDIRECTS', () => {
         'app-catalog',
         'assistant',
         'authorization',
+        'derivation',
         'fhir-sync-pebble',
         'health-viewer',
         'importer',

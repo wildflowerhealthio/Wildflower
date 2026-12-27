@@ -2968,6 +2968,71 @@ mod tests {
         assert_eq!(allowed_scopes_of(&mut conn, WATCH_LIFTS), r#"["openid"]"#);
     }
 
+    /// An install already at `0053` gains Derivation's client when `0054`
+    /// runs: a public client returning to the app's own origin, allowed
+    /// exactly what the app asks for, with the data apps' refresh policy.
+    /// Reverting `0054` removes it.
+    #[test]
+    fn an_install_already_at_0053_gains_the_derivation_client() {
+        use chrono::Duration;
+
+        use crate::db::clients::clients;
+        use crate::domain::client::{Client, ClientKind, RefreshPolicy};
+
+        const DERIVATION: &str = "e21bfc2b2c812bad0a38c900e676f75f";
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0053"),
+        )
+        .expect("migrate to 0053");
+        assert!(
+            column_for_client(&mut conn, "client_id", DERIVATION).is_empty(),
+            "no migration through 0053 seeds Derivation"
+        );
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0054"),
+        )
+        .expect("upgrade through 0054");
+        let derivation = clients::table
+            .find(DERIVATION)
+            .select(Client::as_select())
+            .first(&mut conn)
+            .expect("0054 seeds Derivation's client");
+        assert_eq!(derivation.name, "Wildflower Derivation");
+        assert_eq!(derivation.kind, ClientKind::Public);
+        assert!(derivation.secret_hash.is_none());
+        assert_eq!(
+            allowed_scopes_of(&mut conn, DERIVATION),
+            r#"["launch","openid","fhirUser","system/Device.crus","system/MedicationAdministration.rs","system/MedicationRequest.rs","system/Observation.crus","system/Patient.rs","system/Provenance.crus"]"#,
+        );
+        assert_eq!(
+            column_for_client(&mut conn, "redirect_uris", DERIVATION)[0].name,
+            r#"["https://derivation.wildflowerhealth.io/"]"#,
+        );
+        assert_eq!(
+            derivation.refresh_policy,
+            RefreshPolicy {
+                idle_ttl: Some(Duration::days(7)),
+                max_ttl: Some(Duration::days(30)),
+                ends_with_browser_session: false,
+            }
+        );
+
+        let migration_0054 = MIGRATIONS
+            .migrations()
+            .expect("embedded migrations")
+            .into_iter()
+            .find(|migration| migration.name().version() == MigrationVersion::from("0054"))
+            .expect("0054 is embedded");
+        migration_0054.revert(&mut conn).expect("revert 0054");
+        assert!(column_for_client(&mut conn, "client_id", DERIVATION).is_empty());
+    }
+
     /// Running the migrations twice is a no-op the second time (the namespaced
     /// runner skips already-applied versions) and every expected table — plus
     /// the `grants` view — exists afterwards, so opening an existing database
