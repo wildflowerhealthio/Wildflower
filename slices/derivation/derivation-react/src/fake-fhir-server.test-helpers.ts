@@ -75,6 +75,8 @@ interface FakeFhirServer {
   readonly refuseTransaction: (applyingFirst: number) => void
   /** Fail every request for a later page of a search: the first page of each is answered. */
   readonly failLaterPages: () => void
+  /** Make every later transaction a defect in the client, not an answer from the server. */
+  readonly crashTransactions: () => void
 }
 
 /** The `system|code` tokens a resource's `code` carries. */
@@ -107,6 +109,7 @@ const fakeFhirServer = (): FakeFhirServer => {
   const transactions: Put[][] = []
   let transactionsBeforeRefusal: number | null = null
   let laterPagesFail = false
+  let transactionsCrash = false
 
   const put = (url: string, wire: unknown): void => {
     const versionId = (store.get(url)?.versionId ?? 0) + 1
@@ -172,7 +175,9 @@ const fakeFhirServer = (): FakeFhirServer => {
   }
 
   const answer: StubAnswer = (request) =>
-    Effect.sync(() => (request.method === 'GET' ? search(request) : transaction(request)))
+    request.method !== 'GET' && transactionsCrash
+      ? Effect.die(new Error('the client crashed'))
+      : Effect.sync(() => (request.method === 'GET' ? search(request) : transaction(request)))
   const { runtime } = stubSmartRuntime(answerEveryRequest(answer))
 
   return {
@@ -191,6 +196,9 @@ const fakeFhirServer = (): FakeFhirServer => {
     },
     failLaterPages: () => {
       laterPagesFail = true
+    },
+    crashTransactions: () => {
+      transactionsCrash = true
     },
   }
 }

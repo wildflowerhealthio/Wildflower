@@ -232,6 +232,23 @@ describe('DerivationNotice', () => {
     expect(container.innerHTML).toBe('')
   })
 
+  it('should show the error and offer Try again when Generate fails outright', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    server.crashTransactions()
+    renderNotice(server)
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate' }))
+
+    // Assert
+    expect((await screen.findByRole('alert')).textContent).toContain('the client crashed')
+    expect({
+      saving: screen.queryByText('Saving to the server…'),
+      tryAgain: screen.getByRole('button', { name: 'Try again' }).hasAttribute('disabled'),
+    }).toEqual({ saving: null, tryAgain: false })
+  })
+
   it('should say the record could not be read, and offer no Generate, when a page fails', async () => {
     // Arrange
     const server = serverWithDays(2 + Math.ceil(PAGE_SIZE / 3))
