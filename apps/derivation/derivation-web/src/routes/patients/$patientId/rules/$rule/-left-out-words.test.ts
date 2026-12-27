@@ -22,7 +22,7 @@ describe('leftOutLineOf', () => {
     const { leftOut } = Derivation.decodeSources(SleepPerDay.derivation, PATIENT_ID, [unended])
 
     expect(leftOut.map(leftOutLineOf)).toEqual([
-      'Sleeping, starting Mon 21 Dec 22:15: it has no end time yet.',
+      'Sleeping, starting Mon 21 Dec 2026 22:15: it has no end time yet.',
     ])
   })
 
@@ -41,7 +41,7 @@ describe('leftOutLineOf', () => {
     const { leftOut } = Derivation.decodeSources(SleepPerDay.derivation, 'p-2', [othersSpan])
 
     expect(leftOut.map(leftOutLineOf)).toEqual([
-      'Sleeping, starting Mon 21 Dec 22:15: is not about Patient/p-2.',
+      'Sleeping, starting Mon 21 Dec 2026 22:15: is not about Patient/p-2.',
     ])
   })
 })

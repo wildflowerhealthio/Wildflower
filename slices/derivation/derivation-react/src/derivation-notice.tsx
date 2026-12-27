@@ -29,20 +29,56 @@ const countsListOf = (counts: Generation.Counts): string =>
   ])
 
 /**
- * The plan's new and updated values, as one sentence; none when it has
- * neither. Its withdrawn values are on the server already, so they have a
- * sentence of their own ({@link withdrawnSentenceOf}).
+ * What a reading says of `count` entries among the values on the server that
+ * could not be read at all, and that one of `values` may be among them:
+ * "1 entry there could not be read at all; if it is one of them, saving
+ * replaces it."
  */
-const newAndUpdatedSentenceOf = ({
-  new: newCount,
-  updated,
-}: Generation.Counts): Option.Option<string> =>
-  Option.liftPredicate(newCount + updated, (count) => count > 0).pipe(
-    Option.map(
-      (count) =>
-        `${countsListOf({ new: newCount, updated, orphaned: 0 })} ${count === 1 ? 'value is' : 'values are'} not yet saved to the server.`
+const unreadEntriesClauseOf = (count: number, values: string): string =>
+  count === 1
+    ? `1 entry there could not be read at all; if it is ${values}, saving replaces it.`
+    : `${String(count)} entries there could not be read at all; if any is ${values}, saving replaces it.`
+
+/**
+ * The plan's new and updated values, as one line; none when it has neither
+ * and every entry among the values on the server was read. Its withdrawn
+ * values are on the server already, so they have a sentence of their own
+ * ({@link withdrawnSentenceOf}). While `unreadStoredCount` entries there
+ * could not be read at all, a new value is only not found on the server,
+ * since one of them may be it: the line says so once.
+ */
+const newAndUpdatedSentenceOf = (
+  { new: newCount, updated }: Generation.Counts,
+  unreadStoredCount: number
+): Option.Option<string> => {
+  if (unreadStoredCount === 0) {
+    return Option.liftPredicate(newCount + updated, (count) => count > 0).pipe(
+      Option.map(
+        (count) =>
+          `${countsListOf({ new: newCount, updated, orphaned: 0 })} ${count === 1 ? 'value is' : 'values are'} not yet saved to the server.`
+      )
     )
+  }
+  const notFound =
+    newCount === 0
+      ? []
+      : [
+          `${formatCount(newCount, 'new value')} ${newCount === 1 ? 'was' : 'were'} not found on the server.`,
+        ]
+  const notSaved =
+    updated === 0
+      ? []
+      : [
+          `${formatCount(updated, 'updated value')} ${updated === 1 ? 'is' : 'are'} not yet saved to the server.`,
+        ]
+  const unread =
+    newCount === 0
+      ? `${formatCount(unreadStoredCount, 'entry', 'entries')} among the values on the server could not be read at all; if ${unreadStoredCount === 1 ? 'it is' : 'any is'} one of the values worked out here, saving replaces it.`
+      : unreadEntriesClauseOf(unreadStoredCount, newCount === 1 ? 'that value' : 'one of them')
+  return Option.some(
+    (newCount === 0 ? [...notSaved, unread] : [...notFound, unread, ...notSaved]).join(' ')
   )
+}
 
 /** The plan's withdrawn values, and what saving does to them, said for a person. */
 const withdrawnSentenceOf = (
@@ -181,7 +217,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
       {planIsCurrent && isUnconfirmed(generateProgress) && (
         <p className={lineClassName}>Every value is now saved to the server.</p>
       )}
-      {newAndUpdatedSentenceOf(Generation.countsOf(plan)).pipe(
+      {newAndUpdatedSentenceOf(Generation.countsOf(plan), undecodedStoredEntryCount).pipe(
         Option.map((sentence) => (
           <p key="new-and-updated" className={lineClassName}>
             {sentence}
@@ -198,13 +234,6 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
           read and {leftOutSourceCount === 1 ? 'is' : 'are'} left out, so values that would include{' '}
           {leftOutSourceCount === 1 ? 'it' : 'them'} may come out short
           {planWithdraws ? ' or be withdrawn' : ''}.
-        </p>
-      )}
-      {undecodedStoredEntryCount > 0 && (
-        <p className={lineClassName}>
-          {formatCount(undecodedStoredEntryCount, 'entry', 'entries')} among the values on the
-          server could not be read at all; if {undecodedStoredEntryCount === 1 ? 'it is' : 'any is'}{' '}
-          one of the values worked out here, saving replaces it.
         </p>
       )}
       {GenerateOffer.$is('SourcesNotWhole')(generateOffer) && (

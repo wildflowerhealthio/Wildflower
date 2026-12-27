@@ -43,12 +43,12 @@ describe('notSavedSentenceOf and notSavedCellWordsOf', () => {
     ).toEqual([
       ['Not saved.', 'not saved'],
       [
-        'No saved value for this could be read: 1 saved entry could not be read, and it may be this value.',
-        'no saved value read',
+        'Not found on the server; 1 entry on the server could not be read and may be this value.',
+        'may be saved',
       ],
       [
-        'No saved value for this could be read: 3 saved entries could not be read, and one may be this value.',
-        'no saved value read',
+        'Not found on the server; 3 entries on the server could not be read, and one may be this value.',
+        'may be saved',
       ],
     ])
   })

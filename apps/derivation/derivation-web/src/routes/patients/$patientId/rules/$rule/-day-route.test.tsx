@@ -90,7 +90,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const nightsSleep = await screen.findByRole('region', { name: "Night's sleep" })
     expect(
       await within(nightsSleep).findByText(
-        'Saved as new on Sun 20 Dec 03:02, worked out by Sleep each day, version 1. No person is named as asking for it.'
+        'Saved as new on Sun 20 Dec 2026 03:02, worked out by Sleep each day, version 1. No person is named as asking for it.'
       )
     ).toBeDefined()
     expect(
@@ -205,7 +205,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const leftOut = await screen.findByRole('region', { name: 'Left out on this day' })
     expect(
       screen.getByText(
-        'Nothing is worked out for this day, and no saved value on it could be read: 1 saved entry could not be read, and it may be of this day.'
+        'Nothing is worked out for this day, and nothing this rule saved was found on it; 1 entry on the server could not be read and may be of this day.'
       )
     ).toBeDefined()
     expect(
@@ -216,7 +216,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(Array.from(leftOut.querySelectorAll('p'), (line) => line.textContent)).toEqual([
       'Of what could be read, nothing on this day was left out.',
       '1 entry found with the sleep spans from the watch could not be read at all; it could be of any day, this one too.',
-      '1 entry found among the saved values could not be read at all; it could be of any day, this one too.',
+      '1 entry among the values on the server could not be read at all; it could be of any day, this one too.',
     ])
   })
 
@@ -230,12 +230,12 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const nightsSleep = await screen.findByRole('region', { name: "Night's sleep" })
     expect(
       within(nightsSleep).getByText(
-        'No saved value for this could be read: 1 saved entry could not be read, and it may be this value. Made now: 8 h (8 h), final, Tue 8 Dec 23:00 to Wed 9 Dec 07:00.'
+        'Not found on the server; 1 entry on the server could not be read and may be this value. Made now: 8 h (8 h), final, Tue 8 Dec 23:00 to Wed 9 Dec 07:00.'
       )
     ).toBeDefined()
     expect(within(nightsSleep).queryByText(/^Not saved\./u)).toBeNull()
-    expect(within(nightsSleep).getByText('may already be saved')).toBeDefined()
-    expect(screen.getByText('This day:').textContent).toBe('This day: new may already be saved')
+    expect(within(nightsSleep).getByText(', may already be saved')).toBeDefined()
+    expect(screen.getByText('This day:').textContent).toBe('This day: new, may already be saved')
   })
 
   it('should count a left-out source that says no day on every day', async () => {
@@ -596,7 +596,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const leftOut = await screen.findByRole('region', { name: 'Left out on this day' })
     expect(within(leftOut).getByText(referenceOf([unended], 0))).toBeDefined()
     expect(
-      within(leftOut).getByText('Sleeping, starting Wed 2 Dec 22:00: it has no end time yet.')
+      within(leftOut).getByText('Sleeping, starting Wed 2 Dec 2026 22:00: it has no end time yet.')
     ).toBeDefined()
   })
 
@@ -665,7 +665,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     expect(
       await within(await screen.findByRole('region', { name: "Night's sleep" })).findByText(
-        `Saved as new on Sun 20 Dec 03:02, worked out by something that is not a rule: Device/${RuleDevice.idOf(SleepPerDay.derivation)}. No person is named as asking for it.`
+        `Saved as new on Sun 20 Dec 2026 03:02, worked out by something that is not a rule: Device/${RuleDevice.idOf(SleepPerDay.derivation)}. No person is named as asking for it.`
       )
     ).toBeDefined()
   })
@@ -701,7 +701,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     expect(
       await within(await screen.findByRole('region', { name: "Night's sleep" })).findByText(
-        'Saved as new on Sun 20 Dec 03:02, worked out by Sleep each day 0 (Device/an-older-rule). The value itself names Sleep each day, version 1 as what worked it out. No person is named as asking for it.'
+        'Saved as new on Sun 20 Dec 2026 03:02, worked out by Sleep each day 0 (Device/an-older-rule). The value itself names Sleep each day, version 1 as what worked it out. No person is named as asking for it.'
       )
     ).toBeDefined()
     expect(screen.getByRole('table', { name: "Sources of Night's sleep" })).toBeDefined()
@@ -737,9 +737,46 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     expect(
       await within(await screen.findByRole('region', { name: "Night's sleep" })).findByText(
-        'Saved as new on Sun 20 Dec 03:02, worked out by Sleep each day, version 1. No person is named as asking for it.'
+        'Saved as new on Sun 20 Dec 2026 03:02, worked out by Sleep each day, version 1. No person is named as asking for it.'
       )
     ).toBeDefined()
+  })
+
+  it('should say a value with a Provenance and no device of its own names nothing that worked it out', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night), (observation) => ({ ...observation, device: null }))
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    expect(
+      await within(await screen.findByRole('region', { name: "Night's sleep" })).findByText(
+        'Saved as new on Sun 20 Dec 2026 03:02, worked out by Sleep each day 1 (Device/' +
+          `${RuleDevice.idOf(SleepPerDay.derivation)}). The value itself names nothing that worked it out. No person is named as asking for it.`
+      )
+    ).toBeDefined()
+  })
+
+  it('should write the years of two compared periods that are in different years', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-12-02')
+    for (const span of night) server.seed(span)
+    seedSaved(server, madeOf(night), (observation) => ({
+      ...observation,
+      effectivePeriod: Schema.decodeUnknownSync(Period.Schema)({
+        start: '2025-12-02T04:00:00Z',
+        end: '2025-12-02T12:00:00Z',
+      }),
+    }))
+
+    mountDerivationApp(server, dayRoute('2026-12-02'))
+
+    await screen.findByRole('region', { name: "Night's sleep" })
+    expect(comparedRow("Night's sleep", 'Effective period')).toEqual([
+      'Mon 1 Dec 2025 23:00 to Tue 2 Dec 2025 07:00',
+      'Tue 1 Dec 2026 23:00 to Wed 2 Dec 2026 07:00',
+    ])
   })
 
   it('should say what a device that names no Device on this server does say', async () => {

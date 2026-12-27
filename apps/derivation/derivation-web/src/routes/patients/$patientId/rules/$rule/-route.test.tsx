@@ -304,8 +304,8 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     await waitFor(() => {
       expect(cellsOf('Wed 9 Dec').slice(0, 2)).toEqual([
-        'new may already be saved',
-        'no saved value read → 8 h',
+        'new, may already be saved',
+        'may be saved → 8 h',
       ])
     })
   })
@@ -323,7 +323,7 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     expect(
       await screen.findByText(
-        'Nothing is worked out for any day, and no saved value could be read: 1 saved entry could not be read.'
+        'Nothing is worked out for any day, and nothing this rule saved was found; 1 entry on the server could not be read.'
       )
     ).toBeDefined()
   })
@@ -403,7 +403,7 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     const [unendedReference = ''] = storedSpansOf([unended]).map(literalReferenceOf)
     expect(within(leftOut).getByText(unendedReference)).toBeDefined()
     expect(
-      within(leftOut).getByText('Sleeping, starting Wed 2 Dec 22:00: it has no end time yet.')
+      within(leftOut).getByText('Sleeping, starting Wed 2 Dec 2026 22:00: it has no end time yet.')
     ).toBeDefined()
     expect(
       within(leftOut).getByText(

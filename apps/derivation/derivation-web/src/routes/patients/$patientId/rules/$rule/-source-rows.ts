@@ -8,6 +8,8 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Data, Option, pipe, Schema } from 'effect'
 
+import type { SourcesFound } from '../../-left-out.ts'
+
 /**
  * How the saved value names a source: by its Provenance, at the version it
  * gives if any, or only in its own `derivedFrom`.
@@ -60,19 +62,6 @@ interface SourceRow {
   /** `Observation/<id>`, with no version; or what a reference with no address says. */
   readonly reference: string
   readonly standing: SourceStanding
-}
-
-/**
- * What the rule's searches found of the patient's own record, for telling
- * where a source that counts no longer stands.
- */
-interface SourcesFound {
-  /** What the rule read. */
-  readonly read: ReadonlyArray<FhirResourceWithId>
-  /** What the rule would read and could not decode. */
-  readonly unreadable: ReadonlyArray<FhirResourceWithId>
-  /** Everything the searches found, the rule's or not. */
-  readonly found: ReadonlyArray<FhirResourceWithId>
 }
 
 /** The resource under `reference` in `resources`, if there is one. */

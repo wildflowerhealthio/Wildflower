@@ -29,6 +29,11 @@
   color: var(--color-green-9);
 }
 
+/* The tag and what is said beside it, kept together as one item of a row. */
+.state-tag__with-doubt {
+  display: inline;
+}
+
 /* Beside a new tag whose saved value could not be read: it may already be saved. */
 .state-tag__doubt {
   white-space: nowrap;

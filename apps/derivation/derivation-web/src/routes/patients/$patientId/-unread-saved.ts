@@ -43,63 +43,51 @@ const unreadSavedInReadOf = (
 ): number =>
   unreadSavedCountOf(leftOutOfRecord(read, patientId), rule.daysOf(Derivation.ASSUMED_ZONE), days)
 
-/** The days of `value` in `rule`'s zone, for {@link unreadSavedInReadOf}. */
-const daysOfValue = (
-  rule: Pick<RuleAbout, 'daysOf'>,
-  value: FhirResourceWithId
-): Option.Option<ReadonlyArray<string>> => Option.some(rule.daysOf(Derivation.ASSUMED_ZONE)(value))
-
 /**
- * The clause that says `count` saved entries could not be read and one may
- * be `what`: "1 saved entry could not be read, and it may be this value".
+ * The clause that says `count` entries on the server could not be read and
+ * one may be `what`, in the notice's words: "1 entry on the server could not
+ * be read and may be this value".
  */
-const unreadSavedClauseOf = (count: number, what: string): string =>
+const unreadEntriesClauseOf = (count: number, what: string): string =>
   count === 1
-    ? `1 saved entry could not be read, and it may be ${what}`
-    : `${formatCount(count, 'saved entry', 'saved entries')} could not be read, and one may be ${what}`
+    ? `1 entry on the server could not be read and may be ${what}`
+    : `${String(count)} entries on the server could not be read, and one may be ${what}`
 
 /**
  * What a page says of a value it reads as not saved: "Not saved." when the
- * saved values were read whole; otherwise that none for it could be read,
- * and why.
+ * saved values were read whole; otherwise that it was not found, and why
+ * it may still be there.
  */
 const notSavedSentenceOf = (unreadCount: number): string =>
   unreadCount === 0
     ? 'Not saved.'
-    : `No saved value for this could be read: ${unreadSavedClauseOf(unreadCount, 'this value')}.`
+    : `Not found on the server; ${unreadEntriesClauseOf(unreadCount, 'this value')}.`
 
 /**
  * What a day with no value says: that nothing this rule saved is on it, or,
- * while saved entries that could be of it could not be read, that none on
- * it could be.
+ * while entries on the server that could be of it could not be read, that
+ * nothing was found on it.
  */
 const nothingOnDaySentenceOf = (unreadCount: number): string =>
   unreadCount === 0
     ? 'Nothing is worked out for this day, and nothing this rule saved is on it.'
-    : `Nothing is worked out for this day, and no saved value on it could be read: ${unreadSavedClauseOf(unreadCount, 'of this day')}.`
+    : `Nothing is worked out for this day, and nothing this rule saved was found on it; ${unreadEntriesClauseOf(unreadCount, 'of this day')}.`
 
 /** What a rule with no value on any day says, the whole record asked. */
 const nothingOnAnyDaySentenceOf = (unreadCount: number): string =>
   unreadCount === 0
     ? 'Nothing is worked out for any day, and nothing this rule saved is on any day.'
-    : `Nothing is worked out for any day, and no saved value could be read: ${formatCount(unreadCount, 'saved entry', 'saved entries')} could not be read.`
+    : `Nothing is worked out for any day, and nothing this rule saved was found; ${formatCount(unreadCount, 'entry', 'entries')} on the server could not be read.`
 
-/** Under the rules page's counts while saved entries could not be read and some values read as new. */
-const newMayBeSavedSentenceOf = (unreadCount: number): string =>
-  `${formatCount(unreadCount, 'saved entry', 'saved entries')} could not be read, so some new values may already be saved.`
-
-/** A month cell's word for a value it reads as not saved: "not saved", or "no saved value read". */
+/** A month cell's words for a value it reads as not saved: "not saved", or "may be saved". */
 const notSavedCellWordsOf = (unreadCount: number): string =>
-  unreadCount === 0 ? 'not saved' : 'no saved value read'
+  unreadCount === 0 ? 'not saved' : 'may be saved'
 
 export {
-  daysOfValue,
-  newMayBeSavedSentenceOf,
   nothingOnAnyDaySentenceOf,
   nothingOnDaySentenceOf,
   notSavedCellWordsOf,
   notSavedSentenceOf,
-  unreadSavedClauseOf,
   unreadSavedCountOf,
   unreadSavedInReadOf,
 }

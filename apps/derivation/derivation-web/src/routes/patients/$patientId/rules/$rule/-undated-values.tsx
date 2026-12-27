@@ -2,9 +2,9 @@ import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import type { JSX } from 'react'
 
+import type { ReadPlanReading } from '../../-stale-region.tsx'
 import type { ShownRule } from '../../../../../rules.tsx'
 import { observationOfValue, type PlanValue } from './-plan-days.ts'
-import type { ReadPlanReading } from './-stale-region.tsx'
 import { ValueSection } from './-value-section.tsx'
 import styles from './-undated-values.module.css'
 

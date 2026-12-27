@@ -1,15 +1,18 @@
+import { Derivation } from '@wildflowerhealthio/derivation-core'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
 import { sourcesFoundOf } from '../../-left-out.ts'
-import { daysOfValue, unreadSavedInReadOf } from '../../-unread-saved.ts'
+import type { ReadPlanReading } from '../../-stale-region.tsx'
+import { unreadSavedInReadOf } from '../../-unread-saved.ts'
 import type { ShownRule } from '../../../../../rules.tsx'
 import { madeOf, observationOfValue, type PlanValue, stateOf, storedOf } from './-plan-days.ts'
-import { SavedValueProvenance, type SourcesNow } from './-saved-value-provenance.tsx'
-import { sourceRowsOf } from './-source-rows.ts'
-import { SourcesTable } from './-sources-table.tsx'
-import type { ReadPlanReading } from './-stale-region.tsx'
+import {
+  SavedValueProvenance,
+  type SourcesNow,
+  SourcesNowTable,
+} from './-saved-value-provenance.tsx'
 import { StateTag } from './-state-tag.tsx'
 import { ValueComparison } from './-value-comparison.tsx'
 import { valueNameOf } from './-value-text.ts'
@@ -42,7 +45,7 @@ function ValueSection({
     read,
     patientId,
     derivation,
-    daysOfValue(derivation, observationOfValue(value))
+    Option.some(derivation.daysOf(Derivation.ASSUMED_ZONE)(observationOfValue(value)))
   )
   const sourcesNow: SourcesNow = {
     sources: pipe(
@@ -85,17 +88,7 @@ function ValueSection({
           />
         )),
         Option.getOrElse(() => (
-          <SourcesTable
-            key="sources"
-            valueName={name}
-            rows={sourceRowsOf(fhirBaseUrl)(
-              sourcesNow.sources,
-              Option.none(),
-              [],
-              sourcesNow.sourcesFound
-            )}
-            comparesWithSaved={false}
-          />
+          <SourcesNowTable key="sources" fhirBaseUrl={fhirBaseUrl} sourcesNow={sourcesNow} />
         ))
       )}
     </section>

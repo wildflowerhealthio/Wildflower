@@ -16,14 +16,14 @@ const StateTag = ({
   readonly state: ValueState
   readonly mayBeSaved?: boolean
 }): JSX.Element => (
-  <>
+  <span className={styles['state-tag__with-doubt']}>
     <span className={cn('text-label-3', styles['state-tag'], styles[`state-tag--${state}`])}>
       {state}
     </span>
     {state === 'new' && mayBeSaved && (
-      <span className={cn('text-body-3', styles['state-tag__doubt'])}> may already be saved</span>
+      <span className={cn('text-body-3', styles['state-tag__doubt'])}>, may already be saved</span>
     )}
-  </>
+  </span>
 )
 
 export { StateTag }

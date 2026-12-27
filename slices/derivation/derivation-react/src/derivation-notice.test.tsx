@@ -532,9 +532,10 @@ describe('DerivationNotice', () => {
     // Assert
     expect(
       await screen.findByText(
-        '1 entry among the values on the server could not be read at all; if it is one of the values worked out here, saving replaces it.'
+        `${String(2 * VALUES_PER_DAY)} new values were not found on the server. 1 entry there could not be read at all; if it is one of them, saving replaces it.`
       )
     ).toBeDefined()
+    expect(screen.queryByText(/not yet saved/u)).toBeNull()
     expect(screen.getByRole('button', { name: 'Generate' })).toBeDefined()
   })
 

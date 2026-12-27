@@ -193,7 +193,7 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.queryByRole('button', { name: 'Generate' })).toBeNull()
   })
 
-  it('should say some new values may already be saved while a saved entry could not be read', async () => {
+  it('should say once, in the notice, that new values were not found while a saved entry could not be read', async () => {
     const server = serverWithPatients()
     for (const span of spansOfDay('2026-12-09')) server.seed(span)
     const [saved] = madeOf(spansOfDay('2026-12-09'))
@@ -209,7 +209,10 @@ describe('The rules page', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
       expect(countsShown()['New values']).toBe('4')
     })
     expect(
-      screen.getByText('1 saved entry could not be read, so some new values may already be saved.')
-    ).toBeDefined()
+      screen.getAllByText(
+        '4 new values were not found on the server. 1 entry there could not be read at all; if it is one of them, saving replaces it.'
+      )
+    ).toHaveLength(1)
+    expect(screen.queryByText(/not yet saved|may already be saved/u)).toBeNull()
   })
 })
