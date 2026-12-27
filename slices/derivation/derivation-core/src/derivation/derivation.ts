@@ -1,0 +1,223 @@
+import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { FhirResourceWithId, ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
+import { Array as Arr, DateTime, Either, Option, ParseResult, pipe, Schema } from 'effect'
+
+import * as DerivedObservation from '../derived-observation/derived-observation.ts'
+
+/**
+ * A rule that works derived Observations out of a patient's record: what it
+ * reads, and what it makes of what it read.
+ *
+ * @remarks
+ * A rule is a value, not a stored resource. Its `canonical` and `version` are
+ * what it writes into everything it makes, as its `RuleDevice`, and what a
+ * reader of the record finds it by.
+ *
+ * `Source` is what the rule reads, narrowed: a sleep span for the sleep of a
+ * day, a `MedicationAdministration` for the medications taken on one. A
+ * resource found that the rule does not read (a walk, a withdrawn span) is
+ * no source and is not counted; one it reads that is another patient's or
+ * does not decode is left out and counted ({@link decodeSources}), never
+ * fatal.
+ */
+interface Type<Source extends FhirResourceWithId> {
+  /** Names the rule for good. Part of every derived id: never change one. */
+  readonly canonical: URL
+  /** Moves when the rule's answer could. Its `RuleDevice` is the rule at this version. */
+  readonly version: string
+  /** For a person: "Sleep each day". */
+  readonly title: string
+  /**
+   * The searches that find the rule's sources, one for each type it reads,
+   * the patient aside, in parameters `fhir-r4`'s typed client takes. What
+   * they find beyond the sources, the rule does not {@link Type.reads | read}.
+   */
+  readonly sourceQueries: ReadonlyArray<Query>
+  /**
+   * The codes of what it makes, one for each Observation of a day: its stored
+   * values are found by them ({@link storedQuery}). Never change one.
+   */
+  readonly derivedCodes: Arr.NonEmptyReadonlyArray<DerivedCode>
+  /**
+   * Whether a resource found is of the kind the rule reads, and not
+   * withdrawn: a sleeping span, not a walk. One that is and does not decode
+   * is left out, saying why.
+   */
+  readonly reads: (found: FhirResourceWithId) => boolean
+  /** Narrows one resource the rule {@link Type.reads | reads} to a source. */
+  readonly SourceSchema: Schema.Schema<Source, FhirResourceWithId>
+  /**
+   * What the sources state. Pure: the same sources in the same zone state the
+   * same things, in any order of sources.
+   */
+  readonly derive: (
+    sources: ReadonlyArray<Source>,
+    context: Context
+  ) => ReadonlyArray<DerivedObservation.Statement>
+}
+
+/** A code a rule's Observations are stored under, as a token search names it. */
+interface DerivedCode {
+  readonly system: string
+  readonly code: string
+}
+
+/** What a rule is told that the sources do not say. */
+interface Context {
+  readonly patientId: string
+  /** Where a day starts and ends: {@link ASSUMED_ZONE}. */
+  readonly zone: DateTime.TimeZone
+}
+
+/** One type's search: what a FHIR search of `resourceType` is given. */
+interface Query {
+  readonly resourceType: ResourceType.Type
+  readonly parameters: Readonly<Record<string, string>>
+}
+
+/** A resource found that the rule does not read, and the decode's words for why. */
+interface LeftOut {
+  readonly resource: FhirResourceWithId
+  readonly reason: string
+}
+
+/** What is read of the resources found: those decoded, and those left out. */
+interface Read<A> {
+  readonly decoded: ReadonlyArray<A>
+  readonly leftOut: ReadonlyArray<LeftOut>
+}
+
+/**
+ * The zone a day is a day in: Eastern time, until a person's zone is a
+ * setting. The one place that says so.
+ */
+const ASSUMED_ZONE: DateTime.TimeZone = DateTime.zoneUnsafeMakeNamed('America/New_York')
+
+/** The context a rule runs in for `patientId`: its days are {@link ASSUMED_ZONE}'s. */
+const contextFor = (patientId: string): Context => ({ patientId, zone: ASSUMED_ZONE })
+
+/** `query` narrowed to `patientId`'s resources. */
+const forPatient = (query: Query, patientId: string): Query => ({
+  ...query,
+  parameters: { ...query.parameters, patient: `Patient/${patientId}` },
+})
+
+/** The searches that find `patientId`'s sources of `derivation`. */
+const sourceQueriesFor = <Source extends FhirResourceWithId>(
+  derivation: Type<Source>,
+  patientId: string
+): ReadonlyArray<Query> => derivation.sourceQueries.map((query) => forPatient(query, patientId))
+
+/** The search that finds what `derivation` has stored for `patientId`, at any of its versions. */
+const storedQuery = <Source extends FhirResourceWithId>(
+  derivation: Type<Source>,
+  patientId: string
+): Query =>
+  forPatient(
+    {
+      resourceType: 'Observation',
+      parameters: {
+        code: derivation.derivedCodes.map(({ system, code }) => `${system}|${code}`).join(','),
+      },
+    },
+    patientId
+  )
+
+/** The id of the patient `resource` is about, by its `subject` or its `patient`; none when it names none. */
+const patientIdOf = (resource: FhirResourceWithId): Option.Option<string> =>
+  pipe(
+    Option.fromNullable('subject' in resource ? resource.subject : null),
+    Option.orElse(() => Option.fromNullable('patient' in resource ? resource.patient : null)),
+    Option.flatMap((reference) => IdentifierAndReference.referencedIdOf(reference, 'Patient'))
+  )
+
+/**
+ * Of the resources found, those `isCandidate` keeps, each decoded by
+ * `schema` when it is `patientId`'s and left out, saying why, when it is
+ * another patient's or does not decode. The rest are dropped unseen.
+ */
+const readFound = <A>(
+  isCandidate: (found: FhirResourceWithId) => boolean,
+  decode: (found: FhirResourceWithId) => Either.Either<A, ParseResult.ParseError>,
+  patientId: string,
+  found: ReadonlyArray<FhirResourceWithId>
+): Read<A> => {
+  const [leftOut, decoded] = Arr.partitionMap(found.filter(isCandidate), (resource) =>
+    Option.contains(patientIdOf(resource), patientId)
+      ? Either.mapLeft(decode(resource), (error): LeftOut => ({
+          resource,
+          reason: ParseResult.TreeFormatter.formatErrorSync(error),
+        }))
+      : Either.left({ resource, reason: `is not about Patient/${patientId}` })
+  )
+  return { decoded, leftOut }
+}
+
+/**
+ * The resources a source search found, as `derivation` reads them for
+ * `patientId`: no derived Observation, so no rule feeds on what a rule made,
+ * and none the rule does not read; of the rest, each decoded to a source, or
+ * left out with the reason when it is another patient's or does not decode.
+ */
+const decodeSources = <Source extends FhirResourceWithId>(
+  derivation: Type<Source>,
+  patientId: string,
+  found: ReadonlyArray<FhirResourceWithId>
+): Read<Source> =>
+  readFound(
+    (resource) => !DerivedObservation.isDerived(resource) && derivation.reads(resource),
+    Schema.decodeEither(derivation.SourceSchema),
+    patientId,
+    found
+  )
+
+/** Whether `resource` is an Observation under one of `derivation`'s codes. */
+const isUnderDerivedCode =
+  <Source extends FhirResourceWithId>(derivation: Type<Source>) =>
+  (resource: FhirResourceWithId): boolean =>
+    resource.resourceType === 'Observation' &&
+    resource.code.coding.some((coding) =>
+      derivation.derivedCodes.some(
+        ({ system, code }) => coding.system?.href === new URL(system).href && coding.code === code
+      )
+    )
+
+/**
+ * What {@link storedQuery} found, as `derivation`'s stored values for
+ * `patientId`: an Observation under none of its codes is not one, and of the
+ * rest each is decoded, or left out with the reason when it is another
+ * patient's or does not decode. Another patient's value is never in a plan.
+ */
+const decodeStored = <Source extends FhirResourceWithId>(
+  derivation: Type<Source>,
+  patientId: string,
+  found: ReadonlyArray<FhirResourceWithId>
+): Read<DerivedObservation.Type> =>
+  readFound(
+    isUnderDerivedCode(derivation),
+    Schema.decodeUnknownEither(DerivedObservation.Schema),
+    patientId,
+    found
+  )
+
+/** Each Observation `derivation` makes of `sources`, with the sources it was made from. */
+const run = <Source extends FhirResourceWithId>(
+  derivation: Type<Source>,
+  sources: ReadonlyArray<Source>,
+  context: Context
+): ReadonlyArray<DerivedObservation.Made> =>
+  derivation
+    .derive(sources, context)
+    .map((statement) => DerivedObservation.make(derivation, context, statement))
+
+export {
+  ASSUMED_ZONE,
+  contextFor,
+  decodeSources,
+  decodeStored,
+  patientIdOf,
+  run,
+  sourceQueriesFor,
+  storedQuery,
+}
+export type { Context, DerivedCode, LeftOut, Query, Read, Type }
