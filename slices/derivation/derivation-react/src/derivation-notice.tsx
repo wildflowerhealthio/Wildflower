@@ -83,8 +83,7 @@ const isUnconfirmed = GenerateProgress.$match({
 
 /** How many of `patientId`'s sources the rule left out: another patient's are not this person's. */
 const leftOutSourceCountOf = ({ leftOut }: EveryPageRead<unknown>, patientId: string): number =>
-  leftOut.filter(({ resource }) => Option.contains(Derivation.patientIdOf(resource), patientId))
-    .length
+  leftOut.filter(({ resource }) => Derivation.isAboutPatient(patientId)(resource)).length
 
 interface GenerateProgressLinesProps {
   readonly generateProgress: GenerateProgress
