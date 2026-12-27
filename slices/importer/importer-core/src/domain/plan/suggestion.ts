@@ -17,24 +17,16 @@ import type * as RecordChoice from './record-choice.ts'
  * entry does ({@link matchesOf}).
  *
  * @remarks
- * The record has matches, which both of these hold as `matches`: every
- * server record matched to it, each once, best grade first, as Grade gave
- * them (`RecordWithMatches.Parts`' `matches`). Is exactly one of them
- * certain (`RecordWithMatches.certainMatchOf`)?
- * - `MatchCertain`: yes, and the record merges into it. It holds what
- *   that merge changes of the server record, found as the record is
- *   suggested: the `differences` of the record's resource from it, and the
- *   `identifiersAdded` that the resource carries and it lacks
- *   (`IdentifierUnion.missingFrom`), each with what has accumulated into it
- *   by then applied. A choice or an edit the reviewer makes since changes
- *   neither.
- * - `MatchNotCertain`: no, and the reviewer is asked. Why none is certain
- *   is each match's basis to say (`MatchBasis.Type`).
- *
- * The record has no match. Is it missing its patient (`isMissingPatient`),
- * and not a source file?
- * - `NamesNoPatient`: yes.
- * - `NoMatch`: no.
+ * Which reason a record gets is `suggestRecord`'s to say. What each holds:
+ * - `MatchCertain` and `MatchNotCertain`: `matches`, every server record
+ *   matched to the record, each once, best grade first, as Grade gave them.
+ * - `MatchCertain` also: what the merge changes of the server record,
+ *   found as the record is suggested, each with what has accumulated into
+ *   it by then applied. `differences` are those of the record's resource
+ *   from it, and `identifiersAdded` those the resource carries and it
+ *   lacks (`IdentifierUnion.missingFrom`). A choice or an edit the
+ *   reviewer makes since changes neither.
+ * - `NamesNoPatient` and `NoMatch`: nothing.
  */
 type Reason = Data.TaggedEnum<{
   MatchCertain: {

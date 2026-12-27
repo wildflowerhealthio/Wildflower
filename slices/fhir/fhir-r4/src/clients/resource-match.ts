@@ -289,28 +289,18 @@ const searchExactly = (
  * @returns One search result per query, in the order of `queries`
  *
  * @remarks
- * The identifier stage ({@link searchExactly}) takes one `searchByIdentifiers` per resource type for
- * the whole batch, every qualified identifier of every query of the type in
- * it. A stored resource carrying any of a query's identifiers is one of its
- * exact matches, whatever grade it then takes (`gradeCandidatesByIdentifier`,
- * `MatchBasis.gradeOf`): the only one is `certain`; one of several is
- * `probable` when its family and given names agree with the query's, else
- * `possible`; and a Patient born another day than the query's, or a record
- * of another patient than its resource, is `possible`. A query with no
- * qualified identifier, and a type with no identifier search (`Binary`,
- * `Provenance`), has no exact match and sends nothing.
+ * The identifier stage is {@link searchExactly}. A stored resource
+ * carrying any of a query's identifiers is one of its exact matches,
+ * whatever grade it then takes (`gradeCandidatesByIdentifier`).
  *
- * Unless `onlyCertainMatches`, a query that carries a resource saying
- * enough to be compared by name (a Patient with a birth date and a family
- * name, a Practitioner with a family name), with no exact match, goes on to
- * the name stage. Its type's name-matching rule searches its name
- * candidates, one search set per type for the whole batch built from every
- * such query of the type (Patients by any of their birth dates,
- * Practitioners by any of their family name words), and says what the names
- * of each candidate agree with the query's resource on, client side; one
+ * Unless `onlyCertainMatches`, a query with no exact match that carries a
+ * resource saying enough to be compared by name (`canCompareByName`) goes
+ * on to the name stage. Its type's name-matching rule searches its name
+ * candidates, one search set per type for the whole batch, and says what
+ * the names of each agree with the query's resource on, client side. One
  * whose names agree on nothing is dropped, and the rest are its fuzzy
- * matches, each a match by name only, best grade first. Only Patient and
- * Practitioner have a rule; any other type is matched by identifier only.
+ * matches. Only Patient and Practitioner have a rule
+ * (`name-matching-rules.ts`).
  *
  * Searches of different types run {@link SEARCH_CONCURRENCY} at a time. Any
  * failed search fails the match: it is not "no match".

@@ -124,8 +124,8 @@ const suggestAskingWhichMatch = (
  * The suggestion for one record, by what its matches' grades say and
  * nothing else of them (`Suggestion.Reason`):
  *
- * - It has matches (`RecordWithMatches.Parts`' `matches`). Is exactly
- *   one of them certain (`RecordWithMatches.certainMatchOf`)?
+ * - It has matches. Is exactly one of them certain
+ *   (`RecordWithMatches.certainMatchOf`)?
  *   1. Yes: merge into it, taking the fields that fill a gap (none when no
  *      difference fills one), the reason holding what the merge changes.
  *   2. No: Needs a decision ({@link suggestAskingWhichMatch}). Why none is
@@ -152,9 +152,6 @@ const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   }
 
   const resource = IncomingResource.resourceOf(recordWithMatches.record)
-  // A source file is the document the import makes to hold a picked file.
-  // Most formats name no subject on it, and it is kept all the same, so it
-  // is not asked about as a record that lost its patient.
   return isMissingPatient(resource) && !isSourceFile(resource)
     ? Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NamesNoPatient())
     : Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())

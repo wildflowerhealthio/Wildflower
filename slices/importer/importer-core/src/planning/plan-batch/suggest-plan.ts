@@ -45,10 +45,8 @@ import { suggestRecord } from './suggest-record.ts'
  * (`MergeSequencesByExistingRecord.applyTo`). So two suggestions never take
  * one field twice, and a decoded record never leaves a field to an
  * implied record the write may drop. References compare by what they name
- * (`EquivalentLiteralReferences`), not by their literal. The plan holds the memo
- * its suggestions filled, and the contributions memo too, so its first
- * possible merges read the contributions, the records with them applied and
- * the differences Suggest found.
+ * (`EquivalentLiteralReferences`), not by their literal. The plan's first
+ * possible merges read both memos as Suggest filled them.
  */
 const suggestPlan = (
   recordsWithMatches: readonly RecordWithMatches.Type[],
