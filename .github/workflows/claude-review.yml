@@ -5,7 +5,8 @@ name: Claude Review
 # Claude, and passes when Claude finds nothing blocking. Any other passes when
 # the maintainer approves it, as she has to anyway; her own, which GitHub won't
 # let her approve, Claude reads too. Adding the `claude-review`
-# label has Claude read a pull request once, whoever owns its files.
+# label has Claude read a pull request once, whoever owns its files and
+# whatever the maintainer has said of it; her word still sets the status.
 # The commit the merge queue lands takes its pull request's status.
 # Why it is shaped this way: docs/CI/Claude Review Explanation.md.
 
@@ -40,9 +41,8 @@ jobs:
     name: Review
     # Runs that other accounts start don't ask Claude, but still set the status:
     # the commit may hold a pass from another base or pull request. A fork's runs
-    # and Dependabot's can't write one. A draft's approval waits for the run that
-    # marking it ready starts, which would cancel this one, and GitHub shows a
-    # cancelled run as failed. (`env` can't be read here.)
+    # and Dependabot's can't write one. A draft can't merge, so its approval waits
+    # for the run that marking it ready starts. (`env` can't be read here.)
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       ((github.event_name == 'pull_request' &&
@@ -58,9 +58,10 @@ jobs:
         github.event.review.commit_id == github.event.pull_request.head.sha))
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # A new push, or the maintainer's approval, makes a running review moot.
+    # A new push makes a running review moot. The maintainer's word doesn't, as
+    # she may have asked for the review, so it has a group of its own.
     concurrency:
-      group: claude-review-${{ github.event.pull_request.number }}
+      group: claude-review-${{ github.event.pull_request.number }}${{ github.event_name == 'pull_request_review' && '-her-word' || '' }}
       cancel-in-progress: true
     steps:
       - name: Decide whether Claude reads this commit
@@ -88,6 +89,32 @@ jobs:
               status success "$1"
             fi
           }
+          # What the maintainer last said of this very commit, whatever started the
+          # run. An approval from before the base last changed was of another diff.
+          maintainer_said() {
+            local rebased
+            rebased="$(gh api "repos/$REPO/issues/$PR/events" --paginate \
+              --jq '.[] | select(.event == "base_ref_changed") | .created_at' | tail -n 1)" || return
+            gh api "repos/$REPO/pulls/$PR/reviews" --paginate | REBASED="$rebased" jq -rs '
+              add | map(select(.user.login == env.MAINTAINER and .state != "COMMENTED")) | last
+              | select(.commit_id == env.HEAD_SHA)
+              | select(.state != "APPROVED" or .submitted_at > env.REBASED) | .state'
+          }
+          # Sets the status her word gives, if she has given it. Each step does this
+          # after writing any status of its own: she may have spoken meanwhile, and
+          # the run her word started may have finished first. It looks again after
+          # writing, or an approval she withdrew meanwhile would be put back.
+          let_her_word_stand() {
+            local said written=''
+            while said="$(maintainer_said)" || return; [[ "$said" != "$written" ]]; do
+              if [[ "$said" == APPROVED ]]; then
+                pass "Approved by $MAINTAINER"
+              elif [[ -n "$said" ]]; then
+                status failure "$MAINTAINER asked for changes or withdrew an approval"
+              fi
+              written="$said"
+            done
+          }
           EOF
           source "$RUNNER_TEMP/status.sh"
           # First, so that an earlier pass doesn't outlive a failure below.
@@ -109,14 +136,7 @@ jobs:
           git -C "$RUNNER_TEMP/match" check-ignore --no-index --verbose --non-matching --stdin \
             < "$RUNNER_TEMP/files.txt" > "$RUNNER_TEMP/matches.txt" || [[ $? -eq 1 ]]
           owned="$(awk '/^::/' "$RUNNER_TEMP/matches.txt" | wc -l)"
-          # What the maintainer last said of this very commit, whatever started the run.
-          # An approval from before the base last changed was of another diff.
-          rebased="$(gh api "repos/$REPO/issues/$PR/events" --paginate \
-            --jq '.[] | select(.event == "base_ref_changed") | .created_at' | tail -n 1)"
-          said="$(gh api "repos/$REPO/pulls/$PR/reviews" --paginate | REBASED="$rebased" jq -rs '
-            add | map(select(.user.login == env.MAINTAINER and .state != "COMMENTED")) | last
-            | select(.commit_id == env.HEAD_SHA)
-            | select(.state != "APPROVED" or .submitted_at > env.REBASED) | .state')"
+          said="$(maintainer_said)"
           # Claude's own blocking verdict on this commit and base holds too:
           # asking again until it passes is not a fix.
           blocked="$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --paginate | jq -rs '
@@ -124,12 +144,15 @@ jobs:
               | select(startswith("Blocking findings: ") and endswith(" against " + env.BASE_REF)))
             | first // empty')"
           review=false
-          if [[ "$said" == APPROVED ]]; then
-            pass "Approved by $MAINTAINER"
-          elif [[ -n "$said" ]]; then
-            status failure "$MAINTAINER asked for changes or withdrew an approval"
+          if [[ -n "$said" ]]; then
+            # The label asks for a reading beside her word, not instead of it.
+            review="$ASKED_BY_LABEL"
           elif [[ -n "$blocked" ]]; then
             status failure "$blocked"
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request_review ]]; then
+            # What she said no longer counts: the base changed since. The run that
+            # change started reads, as nothing would cancel a review begun here.
+            status pending "Needs $MAINTAINER's approval against $BASE_REF, or a review: re-run the latest"
           elif [[ "$GITHUB_ACTOR" != "$MAINTAINER" && "$GITHUB_ACTOR" != ruths-machine ]]; then
             # Claude reads only for runs those two accounts start.
             status pending "Needs $MAINTAINER's approval: Claude can't read for $GITHUB_ACTOR"
@@ -139,6 +162,7 @@ jobs:
             status pending 'Claude is reading the change'
             review=true
           fi
+          let_her_word_stand
           echo "review=$review" >> "$GITHUB_OUTPUT"
           echo "owned=$owned" >> "$GITHUB_OUTPUT"
 
@@ -233,6 +257,7 @@ jobs:
           # No verdict is not a clean one.
           if ! jq -e '(.findings | type) == "array"' <<< "$VERDICT" > /dev/null 2>&1; then
             status failure "No verdict: the review didn't finish. Re-run it, or ask $MAINTAINER"
+            let_her_word_stand
             echo '::error::Claude gave no verdict'
             exit 1
           fi
@@ -240,12 +265,9 @@ jobs:
           if [[ "$blocking" -gt 0 ]]; then
             # The decide step looks for this wording.
             status failure "Blocking findings: $blocking against $BASE_REF"
-          elif [[ "$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)" != "$BASE_REF" ]]; then
-            status failure "The base is no longer $BASE_REF, which this review read against"
-          elif [[ "$OWNED" -gt 0 && "$AUTHOR" != "$MAINTAINER" ]]; then
-            status pending "Nothing blocking, but needs $MAINTAINER's approval"
-          else
-            pass 'Nothing blocking'
+            # At once, so an approved commit shows it only for a moment. Whether or
+            # not GitHub answers, the findings are posted next.
+            let_her_word_stand || true
           fi
           # GitHub takes an inline comment only on a line its diff shows. These are
           # those lines, one `path<TAB>first<TAB>last` per hunk.
@@ -279,12 +301,31 @@ jobs:
           ' "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/review.json"
           post() { gh api "repos/$REPO/pulls/$PR/reviews" --input "$1" --silent; }
           # Refused, say for a line GitHub's own diff leaves out: all in the summary.
+          is_posted=true
           post "$RUNNER_TEMP/review.json" || {
             jq '.body += "\n\n" + (.comments | map("- `\(.path):\(.line)` \(.body)") | join("\n"))
               | .body |= .[0:60000] | .comments = []' \
               "$RUNNER_TEMP/review.json" > "$RUNNER_TEMP/summary-only.json"
-            post "$RUNNER_TEMP/summary-only.json"
+            post "$RUNNER_TEMP/summary-only.json" || is_posted=false
           }
+          # After those, as it asks GitHub: a failed answer then loses neither a
+          # blocking verdict nor the findings. Her word comes before a pass is written too,
+          # so that one she refused never shows as passed.
+          said="$(maintainer_said)"
+          if [[ -z "$said" && "$blocking" -eq 0 ]]; then
+            if [[ "$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)" != "$BASE_REF" ]]; then
+              status failure "The base is no longer $BASE_REF, which this review read against"
+            elif [[ "$OWNED" -gt 0 && "$AUTHOR" != "$MAINTAINER" ]]; then
+              status pending "Nothing blocking, but needs $MAINTAINER's approval"
+            else
+              pass 'Nothing blocking'
+            fi
+          fi
+          let_her_word_stand
+          if [[ "$is_posted" != true ]]; then
+            echo '::error::GitHub refused the review, so its findings are not posted'
+            exit 1
+          fi
 
   # A merge group's commit passes when the pull request it adds has a pass on
   # its head commit now. This job reads statuses and writes one: it holds no
