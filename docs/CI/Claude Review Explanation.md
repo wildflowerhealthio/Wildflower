@@ -27,9 +27,12 @@ also reads `ruthmarks151`'s own pull requests, which GitHub won't let her approv
 
 Adding the `claude-review` label has Claude read any pull request once, a draft
 or one of `ruthmarks151`'s included. The label comes off by itself, so adding it
-again asks for another review. It does nothing once she has approved or rejected
-the head commit, or Claude has found something blocking in it. Where a file is
-hers, a clean labelled review leaves the status pending for her approval.
+again asks for another review. Claude reads even when she has approved or rejected
+the head commit, before or while it reads: her word still sets the status, and
+Claude's findings are posted beside it, blocking ones included. The label does
+nothing only where Claude has already found something blocking in the commit and she
+has said nothing of it. Where a file is hers, a clean labelled review leaves the
+status pending for her approval.
 
 The findings are posted as a review: inline where the diff shows the line, and
 otherwise in the review's summary, which also says how long it took, which model
@@ -44,18 +47,25 @@ read it and what it would have cost at API prices. Notes never block.
   [signed in with a plan](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)
   draws on the plan's usage limits, the same ones her own sessions use, and is
   not billed. A review that finds the limit reached stops with no verdict.
-- **The maintainer's approval replaces the review.** A change she has read
-  herself doesn't wait for Claude, and a finding she disagrees with doesn't
-  block. Only an approval of the head commit counts, given since the base was last
-  changed by hand, so a later push or a new base is read again.
+- **The maintainer's approval replaces the review,** except one asked for with the
+  label. A change she has read herself doesn't wait for Claude, and a finding she
+  disagrees with doesn't block. Only an approval of the head commit counts, given
+  since the base was last changed by hand, so a later push or a new base is read
+  again.
 - **An approval of a draft counts once it is marked ready.** The run that marking
   it ready starts finds the approval and passes without Claude. The approval starts
   no job of its own, because the ready run would cancel it.
 - **A cancelled `Review` job is not a verdict.** A new event cancels the run before
-  it, so that a review nobody needs stops and can't report late. GitHub lists the
-  cancelled job as failed, beside the newer run's, when both are for the same
-  commit: an approval that arrives while a run is waiting or reading does this. The
-  branch rules don't require the job, only the `Claude Review` status.
+  it, unless the label asked for that one, so that a review nobody needs stops and
+  can't report late. GitHub lists the cancelled job as failed, beside the newer
+  run's, when both are for the same commit: an approval that arrives while a run is
+  waiting or reading does this. The branch rules don't require the job, only the
+  `Claude Review` status.
+- **A labelled review finishes.** Only another label cancels it, so it reports on
+  the commit it was asked about even after an approval or a push. It can run beside
+  an unasked review of the same commit, which uses the plan's limits twice. A
+  blocking finding of either then holds, though a pull request can merge on the
+  first one's pass before the second reports.
 - **It is a commit status, not the job's own check.** Two events start the
   workflow, and each run would report a check of its own. A status has one
   value per commit, and the latest wins.

@@ -5,7 +5,8 @@ name: Claude Review
 # Claude, and passes when Claude finds nothing blocking. Any other passes when
 # the maintainer approves it, as she has to anyway; her own, which GitHub won't
 # let her approve, Claude reads too. Adding the `claude-review`
-# label has Claude read a pull request once, whoever owns its files.
+# label has Claude read a pull request once, whoever owns its files and
+# whatever the maintainer has said of it; her word still sets the status.
 # The commit the merge queue lands takes its pull request's status.
 # Why it is shaped this way: docs/CI/Claude Review Explanation.md.
 
@@ -58,9 +59,10 @@ jobs:
         github.event.review.commit_id == github.event.pull_request.head.sha))
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # A new push, or the maintainer's approval, makes a running review moot.
+    # A new push, or the maintainer's approval, makes a running review moot, but
+    # not one asked for with the label: only asking again replaces that.
     concurrency:
-      group: claude-review-${{ github.event.pull_request.number }}
+      group: claude-review-${{ github.event.pull_request.number }}${{ github.event.action == 'labeled' && '-asked' || '' }}
       cancel-in-progress: true
     steps:
       - name: Decide whether Claude reads this commit
@@ -88,6 +90,33 @@ jobs:
               status success "$1"
             fi
           }
+          # What the maintainer last said of this very commit, whatever started the
+          # run. An approval from before the base last changed was of another diff.
+          maintainer_said() {
+            local rebased
+            rebased="$(gh api "repos/$REPO/issues/$PR/events" --paginate \
+              --jq '.[] | select(.event == "base_ref_changed") | .created_at' | tail -n 1)" || return
+            gh api "repos/$REPO/pulls/$PR/reviews" --paginate | REBASED="$rebased" jq -rs '
+              add | map(select(.user.login == env.MAINTAINER and .state != "COMMENTED")) | last
+              | select(.commit_id == env.HEAD_SHA)
+              | select(.state != "APPROVED" or .submitted_at > env.REBASED) | .state'
+          }
+          # Claude's own blocking verdict on this commit and base holds too:
+          # asking again until it passes is not a fix.
+          claude_blocked() {
+            gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --paginate | jq -rs '
+              add | map(select(.context == "Claude Review" and .state == "failure") | .description // ""
+                | select(startswith("Blocking findings: ") and endswith(" against " + env.BASE_REF)))
+              | first // empty'
+          }
+          # The status her word gives, which nothing Claude finds changes.
+          status_as_said() {
+            if [[ "$1" == APPROVED ]]; then
+              pass "Approved by $MAINTAINER"
+            else
+              status failure "$MAINTAINER asked for changes or withdrew an approval"
+            fi
+          }
           EOF
           source "$RUNNER_TEMP/status.sh"
           # First, so that an earlier pass doesn't outlive a failure below.
@@ -109,25 +138,13 @@ jobs:
           git -C "$RUNNER_TEMP/match" check-ignore --no-index --verbose --non-matching --stdin \
             < "$RUNNER_TEMP/files.txt" > "$RUNNER_TEMP/matches.txt" || [[ $? -eq 1 ]]
           owned="$(awk '/^::/' "$RUNNER_TEMP/matches.txt" | wc -l)"
-          # What the maintainer last said of this very commit, whatever started the run.
-          # An approval from before the base last changed was of another diff.
-          rebased="$(gh api "repos/$REPO/issues/$PR/events" --paginate \
-            --jq '.[] | select(.event == "base_ref_changed") | .created_at' | tail -n 1)"
-          said="$(gh api "repos/$REPO/pulls/$PR/reviews" --paginate | REBASED="$rebased" jq -rs '
-            add | map(select(.user.login == env.MAINTAINER and .state != "COMMENTED")) | last
-            | select(.commit_id == env.HEAD_SHA)
-            | select(.state != "APPROVED" or .submitted_at > env.REBASED) | .state')"
-          # Claude's own blocking verdict on this commit and base holds too:
-          # asking again until it passes is not a fix.
-          blocked="$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --paginate | jq -rs '
-            add | map(select(.context == "Claude Review" and .state == "failure") | .description // ""
-              | select(startswith("Blocking findings: ") and endswith(" against " + env.BASE_REF)))
-            | first // empty')"
+          said="$(maintainer_said)"
+          blocked="$(claude_blocked)"
           review=false
-          if [[ "$said" == APPROVED ]]; then
-            pass "Approved by $MAINTAINER"
-          elif [[ -n "$said" ]]; then
-            status failure "$MAINTAINER asked for changes or withdrew an approval"
+          if [[ -n "$said" ]]; then
+            status_as_said "$said"
+            # The label asks for a reading beside her word, not instead of it.
+            review="$ASKED_BY_LABEL"
           elif [[ -n "$blocked" ]]; then
             status failure "$blocked"
           elif [[ "$GITHUB_ACTOR" != "$MAINTAINER" && "$GITHUB_ACTOR" != ruths-machine ]]; then
@@ -230,22 +247,43 @@ jobs:
           set -euo pipefail
           VERDICT="$(jq -c '.structured_output // empty' "$RUNNER_TEMP/result.json" || true)"
           source "$RUNNER_TEMP/status.sh"
+          # She may have spoken while Claude was reading, and another run, asked for
+          # with the label or not, may have found this commit blocking.
+          said="$(maintainer_said)"
+          blocked="$(claude_blocked)"
+          base_now="$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)"
           # No verdict is not a clean one.
-          if ! jq -e '(.findings | type) == "array"' <<< "$VERDICT" > /dev/null 2>&1; then
+          has_verdict="$(jq -e '(.findings | type) == "array"' <<< "$VERDICT" 2> /dev/null || true)"
+          blocking="$(jq '[.findings[]? | select(.severity != "note")] | length' <<< "${VERDICT:-null}")"
+          if [[ -n "$said" ]]; then
+            status_as_said "$said"
+          elif [[ "$base_now" != "$BASE_REF" ]]; then
+            # The run a retarget starts speaks for the new base, unless none did.
+            latest_run="$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '
+              map(select(.context == "Claude Review")) | first | .target_url')"
+            if [[ "$latest_run" == "$RUN_URL" ]]; then
+              status failure "The base is no longer $BASE_REF, which this review read against"
+            fi
+          elif [[ "$has_verdict" != true ]]; then
             status failure "No verdict: the review didn't finish. Re-run it, or ask $MAINTAINER"
-            echo '::error::Claude gave no verdict'
-            exit 1
-          fi
-          blocking="$(jq '[.findings[] | select(.severity != "note")] | length' <<< "$VERDICT")"
-          if [[ "$blocking" -gt 0 ]]; then
-            # The decide step looks for this wording.
+          elif [[ "$blocking" -gt 0 ]]; then
+            # `claude_blocked` looks for this wording.
             status failure "Blocking findings: $blocking against $BASE_REF"
-          elif [[ "$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)" != "$BASE_REF" ]]; then
-            status failure "The base is no longer $BASE_REF, which this review read against"
+          elif [[ -n "$blocked" ]]; then
+            status failure "$blocked"
           elif [[ "$OWNED" -gt 0 && "$AUTHOR" != "$MAINTAINER" ]]; then
             status pending "Nothing blocking, but needs $MAINTAINER's approval"
           else
             pass 'Nothing blocking'
+            # Another run may have found it blocking since the look above.
+            blocked="$(claude_blocked)"
+            if [[ -n "$blocked" ]]; then
+              status failure "$blocked"
+            fi
+          fi
+          if [[ "$has_verdict" != true ]]; then
+            echo '::error::Claude gave no verdict'
+            exit 1
           fi
           # GitHub takes an inline comment only on a line its diff shows. These are
           # those lines, one `path<TAB>first<TAB>last` per hunk.
@@ -278,10 +316,11 @@ jobs:
               }
           ' "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/review.json"
           post() { gh api "repos/$REPO/pulls/$PR/reviews" --input "$1" --silent; }
-          # Refused, say for a line GitHub's own diff leaves out: all in the summary.
+          # Refused, say for a line GitHub's own diff leaves out, or a commit a
+          # force-push took off the pull request: all in the summary.
           post "$RUNNER_TEMP/review.json" || {
             jq '.body += "\n\n" + (.comments | map("- `\(.path):\(.line)` \(.body)") | join("\n"))
-              | .body |= .[0:60000] | .comments = []' \
+              | .body |= .[0:60000] | .comments = [] | del(.commit_id)' \
               "$RUNNER_TEMP/review.json" > "$RUNNER_TEMP/summary-only.json"
             post "$RUNNER_TEMP/summary-only.json"
           }
