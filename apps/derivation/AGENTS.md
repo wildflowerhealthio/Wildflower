@@ -86,20 +86,30 @@ shows no plan.
   that is no Device on this server, or none; its Provenance's recorded time beside the time the
   server last updated the value; and one table of its sources: those that
   count now beside those its Provenance names, with the version read now and
-  the version when saved, saying which count now and not when saved, and
-  which counted when saved and are gone now; a line beneath says the
-  version when saved is the one the Provenance names. A source only the
-  saved value names (its `derivedFrom`), in neither the Provenance nor what
-  counts now, is a row too, "named by the saved value only", so the
-  compared row and the table list the same sources. A source is the same
-  however its reference is written, relative or under the server's base, at
-  any version. On a narrow screen each source is a block of its own
-  (kind and times, the id beneath, then the versions, labelled), and the
-  compared rows stack each respect over its two labelled sides, so nothing
-  scrolls sideways. Then the patient's sources left
-  out that fall on the day, as the rule places them. A span is listed on
-  every day it counts toward (a 19:30 bedtime is on the day's daytime and the
-  next day's night), and a span with no end on the day of the window its
+  the version when saved, saying which count now and not when saved, and,
+  for each the saved value names that counts no longer, why, by what the
+  rule's searches found: it counts no more (one the Provenance named), it
+  does not count, it could not be read, it is retracted ("retracted
+  (entered in error)") or no longer one the rule reads, or it is "not among
+  what the rule's searches found" (the page looks nothing up by id, so it
+  never says the server lacks it). A line beneath says the version when
+  saved is the one the Provenance names, and, only when there is one, that
+  a source only the saved value names has none. A source only the saved
+  value names (its `derivedFrom`) is a row too, "named by the saved value
+  only", so the compared row and the table list the same sources. A source
+  is the same however its reference is written, relative or under the
+  server's base, at any version. On a narrow screen each source is a block
+  of its own (kind and times, the id beneath, then the versions, labelled),
+  and the compared rows stack each respect over its two labelled sides, so
+  nothing scrolls sideways. Then what was left out that bears on the day:
+  the patient's sources and saved values that fall on it and could not be
+  read, as the rule places them, and the entries that could not be read at
+  all, which could be of any day, so every day page counts them; it says
+  nothing was left out only when nothing was. A day with no value says
+  "nothing this rule saved is on it": a value under the rule's codes that
+  no rule made is on no day. A span is listed on every day it counts
+  toward (a 19:30 bedtime is on the day's daytime and the next day's
+  night), and a span with no end on the day of the window its
   start is in. A `$day` that is no date, like
   `2026-02-30`, shows no page.
 
