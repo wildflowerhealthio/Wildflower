@@ -49,6 +49,9 @@ day's sleep quality would be rules of the same shape.
   `GENERATE_SAVING_LINE` is the notice's words while Generate saves, and
   `RECORD_READING_AGAIN_LINE` its words while the record is read again and
   the plan in hand may be out of date, for a page to say them too.
+  `noticeSaysStaleLine` says whether the notice is saying either for a
+  reading, so a page beside it that dims what it shows says the line only
+  when the notice does not: the one place that decides it.
   `relativeReferenceOf`, given the server's FHIR base, is the one reading of
   a reference: its type, id and version (`Device/x`, `Device/x/_history/1`
   and the absolute form under the base are the same Device), none for
