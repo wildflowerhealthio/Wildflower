@@ -6,8 +6,8 @@ import styles from './-state-tag.module.css'
 
 /**
  * A value's or a day's state, as a small tag in its result word. A new one
- * that `mayBeSaved`, read while a saved entry that could be it could not
- * be, says so beside the tag: it may be current or updated.
+ * that `mayBeSaved`, read while an entry on the server that could be it
+ * could not be read, says so beside the tag: it may be current or updated.
  */
 const StateTag = ({
   state,
@@ -16,7 +16,7 @@ const StateTag = ({
   readonly state: ValueState
   readonly mayBeSaved?: boolean
 }): JSX.Element => (
-  <span className={styles['state-tag__with-doubt']}>
+  <span>
     <span className={cn('text-label-3', styles['state-tag'], styles[`state-tag--${state}`])}>
       {state}
     </span>

@@ -97,7 +97,7 @@ const valueNameOf = (observation: Pick<DerivedObservation.Stored, 'code'>): stri
  * How an instant is written: to the minute, to the second, or to the minute
  * with its year, where no heading on the page gives the year.
  */
-type TimeGrain = 'minute' | 'second' | 'year'
+type TimeGrain = 'minute' | 'second' | 'minuteWithYear'
 
 /**
  * An instant in `Derivation.ASSUMED_ZONE` at `grain`: "Fri 25 Dec 23:10",
@@ -114,7 +114,9 @@ const timeAtGrainTextOf =
       month: 'short',
     })
     const year =
-      grain === 'year' ? ` ${DateTime.format(zoned, { locale: LOCALE, year: 'numeric' })}` : ''
+      grain === 'minuteWithYear'
+        ? ` ${DateTime.format(zoned, { locale: LOCALE, year: 'numeric' })}`
+        : ''
     const time = DateTime.format(zoned, {
       locale: LOCALE,
       hour: '2-digit',
@@ -129,7 +131,7 @@ const timeAtGrainTextOf =
 const timeTextOf: (instant: DateTime.Utc) => string = timeAtGrainTextOf('minute')
 
 /** An instant with its year, where the page gives none: "Fri 25 Dec 2026 23:10". */
-const timeWithYearTextOf: (instant: DateTime.Utc) => string = timeAtGrainTextOf('year')
+const timeWithYearTextOf: (instant: DateTime.Utc) => string = timeAtGrainTextOf('minuteWithYear')
 
 /** A period in `Derivation.ASSUMED_ZONE` at `grain`: "Fri 25 Dec 23:10 to Sat 26 Dec 06:42". */
 const periodAtGrainTextOf =
@@ -156,7 +158,7 @@ const periodTextOf = periodAtGrainTextOf('minute')
 const periodToTheSecondTextOf = periodAtGrainTextOf('second')
 
 /** A period with its years, for two whose years differ: "Fri 25 Dec 2026 23:10 to …". */
-const periodWithYearTextOf = periodAtGrainTextOf('year')
+const periodWithYearTextOf = periodAtGrainTextOf('minuteWithYear')
 
 /** Noon UTC on `day`, when it is a date written `2026-12-26`; none otherwise, `2026-02-30` too. */
 const noonOf = (day: string): Option.Option<DateTime.Utc> =>

@@ -7,15 +7,15 @@ import {
   ValueProvenanceReading,
 } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
-import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine } from '@wildflowerhealthio/smart-app-react'
 import { Array as Arr, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
+import type { SourcesFound } from '../../-left-out.ts'
 import { type ReadPlanReading, StaleBlock, staleLineOf } from '../../-stale-region.tsx'
 import type { ShownRule } from '../../../../../rules.tsx'
-import { type SourcesFound, sourceRowsOf } from './-source-rows.ts'
+import { sourceRowsOf } from './-source-rows.ts'
 import { SourcesTable } from './-sources-table.tsx'
 import type { ValueState } from './-value-state.ts'
 import { timeWithYearTextOf } from './-value-text.ts'
@@ -128,7 +128,7 @@ interface SourcesNow {
   /** The value they are sources of, as its block names it. */
   readonly valueName: string
   /** The sources of the value the rule makes now; none when it makes none. */
-  readonly sources: ReadonlyArray<FhirResourceWithId>
+  readonly sources: SourcesFound['read']
   /** What the rule's searches found, so a source that counts no longer is described, and why. */
   readonly sourcesFound: SourcesFound
   /** The sources the saved value itself names (`derivedFrom`); none when nothing is saved. */
@@ -173,14 +173,14 @@ const ProvenanceDetails = ({
           Option.getOrElse(() => 'nothing it names')
         )}
         .{' '}
-        {Option.exists(assembler, ({ isWhatTheValueNames }) => isWhatTheValueNames) ||
-        Option.isNone(savedBy)
-          ? ''
-          : `${pipe(
-              savedBy,
-              Option.map(valueNamesSentenceOf),
-              Option.getOrElse(() => '')
-            )} `}
+        {pipe(
+          savedBy,
+          Option.filter(
+            () => !Option.exists(assembler, ({ isWhatTheValueNames }) => isWhatTheValueNames)
+          ),
+          Option.map((named) => `${valueNamesSentenceOf(named)} `),
+          Option.getOrElse(() => '')
+        )}
         {askedBy.length === 0
           ? 'No person is named as asking for it.'
           : `Asked for by ${askedBy.join(', ')}.`}

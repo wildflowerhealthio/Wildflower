@@ -209,4 +209,4 @@ const sourceRowsOf =
   }
 
 export { namedSourceOf, NotCountingNow, SavedNaming, SourceStanding, sourceRowsOf }
-export type { SourceRow, SourcesFound }
+export type { SourceRow }
