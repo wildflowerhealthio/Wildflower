@@ -194,6 +194,11 @@ function ValueSection({
     ),
     found,
     valueName: name,
+    namedBySavedValue: pipe(
+      stored,
+      Option.map(({ derivedFrom }) => derivedFrom),
+      Option.getOrElse(() => [])
+    ),
   }
   return (
     <section aria-label={name} className={styles['value-section']}>
@@ -224,7 +229,7 @@ function ValueSection({
           <SourcesTable
             key="sources"
             valueName={name}
-            rows={sourceRowsOf(fhirBaseUrl)(sourcesNow.sources, Option.none(), found)}
+            rows={sourceRowsOf(fhirBaseUrl)(sourcesNow.sources, Option.none(), [], found)}
             comparesWithSaved={false}
           />
         ))

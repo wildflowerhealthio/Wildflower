@@ -121,6 +121,8 @@ interface SourcesNow {
   readonly sources: ReadonlyArray<FhirResourceWithId>
   /** Every resource the rule's searches found, so a source that counts no more is still described. */
   readonly found: ReadonlyArray<FhirResourceWithId>
+  /** The sources the saved value itself names (`derivedFrom`); none when nothing is saved. */
+  readonly namedBySavedValue: DerivedObservation.Stored['derivedFrom']
 }
 
 /**
@@ -185,6 +187,7 @@ const ProvenanceDetails = ({
         rows={sourceRowsOf(fhirBaseUrl)(
           sourcesNow.sources,
           Option.some(savedSources),
+          sourcesNow.namedBySavedValue,
           sourcesNow.found
         )}
         comparesWithSaved
@@ -196,21 +199,28 @@ const ProvenanceDetails = ({
   )
 }
 
-/** The sources table of a value with no Provenance to compare them with. */
+/**
+ * The sources table of a value with no Provenance to compare them with:
+ * those that count now and those only the saved value names; none when
+ * there are neither.
+ */
 const SourcesNowTable = ({
   fhirBaseUrl,
   sourcesNow,
 }: {
   readonly fhirBaseUrl: FhirBaseUrl
   readonly sourcesNow: SourcesNow
-}): JSX.Element | null =>
-  sourcesNow.sources.length === 0 ? null : (
-    <SourcesTable
-      valueName={sourcesNow.valueName}
-      rows={sourceRowsOf(fhirBaseUrl)(sourcesNow.sources, Option.none(), sourcesNow.found)}
-      comparesWithSaved={false}
-    />
+}): JSX.Element | null => {
+  const rows = sourceRowsOf(fhirBaseUrl)(
+    sourcesNow.sources,
+    Option.none(),
+    sourcesNow.namedBySavedValue,
+    sourcesNow.found
   )
+  return rows.length === 0 ? null : (
+    <SourcesTable valueName={sourcesNow.valueName} rows={rows} comparesWithSaved={false} />
+  )
+}
 
 /** What the value names as what worked it out, once read; none before, or when it could not be. */
 const savedByOf = (reading: SavedByReading): Option.Option<SavedBy> =>

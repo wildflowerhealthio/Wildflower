@@ -55,7 +55,7 @@ const DayRow = ({
     )
   return (
     <tr role="row" className={styles['month-table__row']}>
-      <th role="rowheader" scope="row" className={styles['month-table__day']}>
+      <th role="rowheader" scope="row">
         <Link
           to="/patients/$patientId/rules/$rule/$day"
           params={{ patientId, rule: rule.slug, day: planDay.day }}
@@ -63,7 +63,7 @@ const DayRow = ({
           {dayShortTextOf(planDay.day)}
         </Link>
       </th>
-      <td role="cell" className={styles['month-table__state']}>
+      <td role="cell">
         <StateTag state={planDay.state} />
       </td>
       {derivation.derivedCodes.map(({ code, display }, codeIndex) => (

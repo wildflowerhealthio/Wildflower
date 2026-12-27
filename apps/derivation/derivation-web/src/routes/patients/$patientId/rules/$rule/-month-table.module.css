@@ -84,8 +84,13 @@
     flex-basis: 100%;
   }
 
+  /* An empty value is clipped, not removed: it keeps its column for a screen reader. */
   .month-table__value:empty {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   .month-table__value::before {

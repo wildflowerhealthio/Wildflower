@@ -1,5 +1,6 @@
 import { relativeReferenceOf } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
+import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Option, pipe } from 'effect'
 
@@ -18,6 +19,8 @@ interface SourceRow {
   readonly versionWhenSaved: Option.Option<string>
   /** Whether the Provenance names it at all, with a version or none. */
   readonly countedWhenSaved: boolean
+  /** Whether only the saved value names it (`derivedFrom`): neither the Provenance nor what counts now. */
+  readonly namedBySavedValueOnly: boolean
 }
 
 /**
@@ -39,17 +42,45 @@ const versionedReferenceOf =
     )
 
 /**
+ * A source a value names (`derivedFrom`), in the words a page lists it in:
+ * `Observation/<id>` by the one reading of references; when it has no
+ * reference that reads, what it does say: its reference as written, its
+ * identifier (`identifier <system>|<value>`), or its display
+ * (`"Night spans"`). Two that say different things stay two.
+ */
+const namedSourceOf =
+  (fhirBaseUrl: FhirBaseUrl) =>
+  ({ reference, identifier, display }: IdentifierAndReference.ReferenceType): string =>
+    pipe(
+      Option.fromNullable(reference),
+      Option.flatMap(relativeReferenceOf(fhirBaseUrl)),
+      Option.map(({ resourceType, id }) => `${resourceType}/${id}`),
+      Option.orElse(() => Option.fromNullable(reference)),
+      Option.orElse(() =>
+        Option.map(
+          Option.fromNullable(identifier?.value),
+          (value) => `identifier ${identifier?.system?.href ?? 'with no system'}|${value}`
+        )
+      ),
+      Option.orElse(() => Option.map(Option.fromNullable(display), (named) => `"${named}"`)),
+      Option.getOrElse(() => 'a reference that says nothing')
+    )
+
+/**
  * The rows of a value's sources table: each source that counts now, in its
  * order, then each the saved value's Provenance names that does not, found
  * among `found` when it still is. `savedSources` is none when there is no
- * Provenance to compare with. A source is the same whichever way the
- * Provenance writes its reference, read on the server at `fhirBaseUrl`.
+ * Provenance to compare with. Last, each source the saved value itself
+ * names (`namedBySavedValue`, its `derivedFrom`) that is in neither, so
+ * the table lists every source the page compares. A source is the same
+ * whichever way it is written, read on the server at `fhirBaseUrl`.
  */
 const sourceRowsOf =
   (fhirBaseUrl: FhirBaseUrl) =>
   (
     sourcesNow: ReadonlyArray<FhirResourceWithId>,
     savedSources: Option.Option<ReadonlyArray<string>>,
+    namedBySavedValue: ReadonlyArray<IdentifierAndReference.ReferenceType>,
     found: ReadonlyArray<FhirResourceWithId>
   ): ReadonlyArray<SourceRow> => {
     const saved = pipe(
@@ -71,6 +102,7 @@ const sourceRowsOf =
         countsNow: true,
         versionWhenSaved: Option.flatten(versionNamed),
         countedWhenSaved: Option.isSome(versionNamed),
+        namedBySavedValueOnly: false,
       }
     })
     const rowsGone = Arr.dedupeWith(
@@ -82,9 +114,21 @@ const sourceRowsOf =
       countsNow: false,
       versionWhenSaved: version,
       countedWhenSaved: true,
+      namedBySavedValueOnly: false,
     }))
-    return [...rowsNow, ...rowsGone]
+    const listed = new Set([...nowReferences, ...saved.map(({ reference }) => reference)])
+    const rowsNamedOnly = Arr.dedupe(namedBySavedValue.map(namedSourceOf(fhirBaseUrl)))
+      .filter((reference) => !listed.has(reference))
+      .map((reference): SourceRow => ({
+        reference,
+        found: Arr.findFirst(found, (resource) => literalReferenceOf(resource) === reference),
+        countsNow: false,
+        versionWhenSaved: Option.none(),
+        countedWhenSaved: false,
+        namedBySavedValueOnly: true,
+      }))
+    return [...rowsNow, ...rowsGone, ...rowsNamedOnly]
   }
 
-export { sourceRowsOf }
+export { namedSourceOf, sourceRowsOf }
 export type { SourceRow }

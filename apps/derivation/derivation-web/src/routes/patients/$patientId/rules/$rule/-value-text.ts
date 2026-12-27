@@ -83,38 +83,56 @@ const valueNameOf = (observation: Pick<DerivedObservation.Stored, 'code'>): stri
   observation.code.coding.find(({ code }) => code !== null)?.code ??
   'A value'
 
+/** How an instant's time of day is written: to the minute, or to the second. */
+type TimeGrain = 'minute' | 'second'
+
+/** An instant in `Derivation.ASSUMED_ZONE` at `grain`: "Fri 25 Dec 23:10", "Fri 25 Dec 23:10:05". */
+const timeAtGrainTextOf =
+  (grain: TimeGrain) =>
+  (instant: DateTime.Utc): string => {
+    const zoned = DateTime.setZone(instant, Derivation.ASSUMED_ZONE)
+    const date = DateTime.format(zoned, {
+      locale: LOCALE,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    })
+    const time = DateTime.format(zoned, {
+      locale: LOCALE,
+      hour: '2-digit',
+      minute: '2-digit',
+      ...(grain === 'second' ? { second: '2-digit' } : {}),
+      hourCycle: 'h23',
+    })
+    return `${date} ${time}`
+  }
+
 /** An instant in `Derivation.ASSUMED_ZONE`, as a person reads it: "Fri 25 Dec 23:10". */
-const timeTextOf = (instant: DateTime.Utc): string => {
-  const zoned = DateTime.setZone(instant, Derivation.ASSUMED_ZONE)
-  const date = DateTime.format(zoned, {
-    locale: LOCALE,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  })
-  const time = DateTime.format(zoned, {
-    locale: LOCALE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  })
-  return `${date} ${time}`
-}
+const timeTextOf: (instant: DateTime.Utc) => string = timeAtGrainTextOf('minute')
+
+/** A period in `Derivation.ASSUMED_ZONE` at `grain`: "Fri 25 Dec 23:10 to Sat 26 Dec 06:42". */
+const periodAtGrainTextOf =
+  (grain: TimeGrain) =>
+  (
+    period: Pick<NonNullable<Observation.Type['effectivePeriod']>, 'start' | 'end'> | null
+  ): string => {
+    const textOf = timeAtGrainTextOf(grain)
+    const start = Option.fromNullable(period?.start)
+    const end = Option.fromNullable(period?.end)
+    return pipe(
+      Option.all({ start, end }),
+      Option.map((both) => `${textOf(both.start)} to ${textOf(both.end)}`),
+      Option.orElse(() => Option.map(start, (instant) => `from ${textOf(instant)}, no end`)),
+      Option.orElse(() => Option.map(end, (instant) => `until ${textOf(instant)}, no start`)),
+      Option.getOrElse(() => 'no time')
+    )
+  }
 
 /** A period in `Derivation.ASSUMED_ZONE`: "Fri 25 Dec 23:10 to Sat 26 Dec 06:42". */
-const periodTextOf = (
-  period: Pick<NonNullable<Observation.Type['effectivePeriod']>, 'start' | 'end'> | null
-): string => {
-  const start = Option.fromNullable(period?.start)
-  const end = Option.fromNullable(period?.end)
-  return pipe(
-    Option.all({ start, end }),
-    Option.map((both) => `${timeTextOf(both.start)} to ${timeTextOf(both.end)}`),
-    Option.orElse(() => Option.map(start, (instant) => `from ${timeTextOf(instant)}, no end`)),
-    Option.orElse(() => Option.map(end, (instant) => `until ${timeTextOf(instant)}, no start`)),
-    Option.getOrElse(() => 'no time')
-  )
-}
+const periodTextOf = periodAtGrainTextOf('minute')
+
+/** A period to the second, for two that read the same to the minute: "Fri 25 Dec 23:10:05 to …". */
+const periodToTheSecondTextOf = periodAtGrainTextOf('second')
 
 /** Noon UTC on `day`, when it is a date written `2026-12-26`; none otherwise, `2026-02-30` too. */
 const noonOf = (day: string): Option.Option<DateTime.Utc> =>
@@ -163,6 +181,7 @@ export {
   monthTextOf,
   shortValueTextOf,
   periodTextOf,
+  periodToTheSecondTextOf,
   statusTextOf,
   timeTextOf,
   unitTextOf,

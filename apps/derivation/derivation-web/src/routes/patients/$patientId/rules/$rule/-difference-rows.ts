@@ -1,10 +1,17 @@
 import { DerivedObservation } from '@wildflowerhealthio/derivation-core'
-import { relativeReferenceOf } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { formatCount } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Option, pipe } from 'effect'
+import { Array as Arr } from 'effect'
 
-import { periodTextOf, statusTextOf, unitTextOf, valueNameOf, valueTextOf } from './-value-text.ts'
+import { namedSourceOf } from './-source-rows.ts'
+import {
+  periodTextOf,
+  periodToTheSecondTextOf,
+  statusTextOf,
+  unitTextOf,
+  valueNameOf,
+  valueTextOf,
+} from './-value-text.ts'
 
 /**
  * One respect a saved value differs in from what the rule makes now, as the
@@ -61,24 +68,14 @@ const deviceSidesOf = ({ saved, madeNow }: ComparedPair): Sides =>
     : sidesOf('Worked out by', deviceNameOf(saved), deviceNameOf(madeNow))
 
 /**
- * The sources a value names (`derivedFrom`), each once, as the one reading
- * of references reads it, `Observation/<id>`; a reference it cannot read,
- * as it is written.
+ * The sources a value names (`derivedFrom`), each once, in the words
+ * {@link namedSourceOf} reads them in: two that say different things stay
+ * two.
  */
 const sourceKeysOf = (
   { derivedFrom }: DerivedObservation.Stored,
   fhirBaseUrl: FhirBaseUrl
-): ReadonlyArray<string> =>
-  Arr.dedupe(
-    derivedFrom.map(({ reference }) =>
-      pipe(
-        Option.fromNullable(reference),
-        Option.flatMap(relativeReferenceOf(fhirBaseUrl)),
-        Option.map(({ resourceType, id }) => `${resourceType}/${id}`),
-        Option.getOrElse(() => reference ?? 'a reference with no address')
-      )
-    )
-  )
+): ReadonlyArray<string> => Arr.dedupe(derivedFrom.map(namedSourceOf(fhirBaseUrl)))
 
 /** How many sources a side names: "names 2 sources". */
 const namesOf = (count: number): string => `names ${formatCount(count, 'source')}`
@@ -138,15 +135,58 @@ const SIDES_OF_RESPECT: Readonly<
     sidesOf('Other details', 'differ from what the rule writes', 'as the rule writes them'),
 }
 
+/** A value's unit as it is written: "unit h, code h, system http://unitsofmeasure.org". */
+const unitAsWrittenOf = ({ valueQuantity }: DerivedObservation.Stored): string =>
+  valueQuantity === null
+    ? 'no quantity'
+    : `unit ${valueQuantity.unit ?? 'none'}, code ${valueQuantity.code ?? 'none'}, system ${
+        valueQuantity.system ?? 'none'
+      }`
+
+/** What a value is of, as its codings write it: "http://loinc.org|93832-4 (Sleep duration); …". */
+const codingsOf = ({ code }: DerivedObservation.Stored): string =>
+  [
+    ...code.coding.map(
+      ({ system, code: value, display }) =>
+        `${system?.href ?? 'no system'}|${value ?? 'no code'}${display === null ? '' : ` (${display})`}`
+    ),
+    ...(code.text === null ? [] : [`text "${code.text}"`]),
+  ].join('; ') || 'no codings'
+
 /**
- * `sides` as they are shown: as they are when their words differ; when
- * they would read the same, the saved side adds that another detail of the
- * respect differs, which is true of any respect `differencesOf` names.
+ * Each respect's two sides at a finer grain, for when the plain words of
+ * both read the same: a period to the second, a unit as written, a code as
+ * its codings. The others have no finer words than their own.
  */
-const toldApart = (sides: Sides): Sides =>
-  sides.saved.join('\n') === sides.madeNow.join('\n')
-    ? { ...sides, saved: [...sides.saved, 'another detail of it differs'] }
-    : sides
+const FINER_SIDES_OF_RESPECT: Partial<
+  Readonly<Record<DerivedObservation.Difference, (pair: ComparedPair) => Sides>>
+> = {
+  period: ({ saved, madeNow }) =>
+    sidesOf(
+      'Effective period',
+      periodToTheSecondTextOf(saved.effectivePeriod),
+      periodToTheSecondTextOf(madeNow.effectivePeriod)
+    ),
+  unit: ({ saved, madeNow }) => sidesOf('Unit', unitAsWrittenOf(saved), unitAsWrittenOf(madeNow)),
+  code: ({ saved, madeNow }) => sidesOf('What it is of', codingsOf(saved), codingsOf(madeNow)),
+}
+
+/** Whether two sides read the same. */
+const readTheSame = ({ saved, madeNow }: Sides): boolean => saved.join('\n') === madeNow.join('\n')
+
+/**
+ * The sides of `respect` as they are shown: in plain words when those
+ * differ; else at the finer grain the respect has, when that differs; else
+ * the saved side adds that another detail of it differs, which is true of
+ * any respect `differencesOf` names.
+ */
+const sidesShownOf = (respect: DerivedObservation.Difference, pair: ComparedPair): Sides => {
+  const plain = SIDES_OF_RESPECT[respect](pair)
+  if (!readTheSame(plain)) return plain
+  const finer = FINER_SIDES_OF_RESPECT[respect]?.(pair)
+  if (finer !== undefined && !readTheSame(finer)) return finer
+  return { ...plain, saved: [...plain.saved, 'another detail of it differs'] }
+}
 
 /**
  * A row for every respect `saved` differs in from `madeNow`, in the order
@@ -156,7 +196,7 @@ const toldApart = (sides: Sides): Sides =>
 const differenceRowsOf = (pair: ComparedPair): ReadonlyArray<DifferenceRow> =>
   DerivedObservation.differencesOf(pair.saved)(pair.madeNow).map((respect) => ({
     respect,
-    ...toldApart(SIDES_OF_RESPECT[respect](pair)),
+    ...sidesShownOf(respect, pair),
   }))
 
 export { differenceRowsOf }
