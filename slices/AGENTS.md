@@ -23,7 +23,7 @@ Slices may also carry slice-specific packages (e.g. `fhir-r4` / `fhir-r4-react` 
 
 A slice of one package is not a folder: the package sits directly in `slices/`, as `slices/<package>/`, and keeps its own name and layer suffix. Its AGENTS.md (if any) is the package's. When a second package joins it, it becomes a `slices/<name>/` folder again.
 
-Current slices: `anonymizer`, `authorization`, `branding`, `browser-sniffer`, `file-formats`, `fhir`, `http-extraction`, `importer`, `medication`, `plots`, `scopes`, `shared-structures`, `strength`, `telemetry`, `walkthrough`. Lone packages: `fhir-sync-pebble-core`, `navigation-core`, `ohif-server-rust`, `persistence-rust`, `rathole-settings-rust`, `smart-app-core`, `smart-app-react`, `web-trace-core`. Verify with `ls slices/` — this list can go stale.
+Current slices: `anonymizer`, `authorization`, `branding`, `browser-sniffer`, `derivation`, `file-formats`, `fhir`, `http-extraction`, `importer`, `medication`, `plots`, `scopes`, `shared-structures`, `strength`, `telemetry`, `walkthrough`. Lone packages: `fhir-sync-pebble-core`, `navigation-core`, `ohif-server-rust`, `persistence-rust`, `rathole-settings-rust`, `smart-app-core`, `smart-app-react`, `web-trace-core`. Verify with `ls slices/` — this list can go stale.
 
 The databases, the request log and the app registry are not slices: each was used by the launcher alone in TypeScript and by the host alone in Rust, so their TypeScript packages live in `apps/launcher/` (`databases/`, `request-log/`, `apps-core-js`, `apps-react`) and their crates in `apps/host/wildflower-server/` — see [apps/AGENTS.md](../apps/AGENTS.md#what-folds-in). The same folder holds the Rust halves of slices whose TypeScript other products share: `authorization-server-rust` and `token-revocation-rust` (from `authorization`), `fhir-r4-rust` (from `fhir`) and `tunnel-rust`, whose settings the relay shares as `slices/rathole-settings-rust`. The Recorder is not a slice either: the host is its only consumer in both languages, so all of it lives in [`apps/host/recorder/`](../apps/host/recorder/AGENTS.md). The dev servers' ports, `dev-app-ports.json`, sit at the repo root.
 
@@ -109,6 +109,13 @@ server into those types. Two products build on it: Strength, whose screens
 slice too — and WatchLifts' settings page
 ([apps/watch-lifts](../apps/watch-lifts/AGENTS.md)), which reads the workout
 due and sends it to the watch.
+
+`derivation` is derived data: values a rule works out of a person's own
+record, such as the sleep of each day from a Pebble's sleep spans, stored
+beside it as Observations, each with the Provenance of what it was worked out
+from — see [derivation/AGENTS.md](./derivation/AGENTS.md). Its
+`derivation-core` is the rules, the plan of what is out of date and the
+transaction that writes it, as pure functions.
 
 The host is not a slice either: the Tauri host app, the server it runs and the
 install's list of servers live together in `apps/host` — see

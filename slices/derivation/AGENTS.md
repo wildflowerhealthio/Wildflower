@@ -3,18 +3,16 @@
 Derived data: values worked out of a person's own record and stored beside it,
 each saying what it was worked out from. The first is the sleep of each day,
 from the sleep spans a Pebble records; the medications taken on a day and a
-day's sleep quality are rules of the same shape. The app for checking a rule's
-work, source by source, is [`apps/derivation`](../../apps/derivation/AGENTS.md).
+day's sleep quality would be rules of the same shape.
 
 - `derivation-core` — the pure layer. A `Derivation` is a rule; a
   `DerivedObservation` is what a rule makes; a `DerivationPlan` compares what
   the rule makes now with what is stored; a `Generation` is the plan as one
   transaction, each write with its `DerivationProvenance`. A `RuleDevice` is
   the rule at one version, as the `Device` that made them. `SleepPerDay` is the
-  first rule. No DOM, no React and no clock of its own.
-- `derivation-react` — `DerivationNotice`, which an app mounts with its SMART
-  client and a patient. It shows nothing while the stored data is current, and
-  a count with a Generate button when it is not.
+  first rule. No DOM, no React and no clock of its own. The transaction holds
+  a `Device`, which is not among `fhir-r4`'s resources, so a caller posts it
+  to the FHIR base's `POST /` as it is, not through `persistTransactionBundle`.
 
 ## Rules
 
@@ -56,31 +54,31 @@ work, source by source, is [`apps/derivation`](../../apps/derivation/AGENTS.md).
 
 ## What each derived Observation carries
 
-| Where | What |
-| --- | --- |
-| `id` | From the rule's canonical URL, the patient, the day and the code |
-| `meta.tag` | Wildflower's `derived` tag |
-| `derivedFrom` | The sources FHIR lets it name (Observations, not `MedicationAdministration`s), unversioned so they still resolve |
-| `device` | The `RuleDevice`: this software running the rule at its version |
-| `Provenance.target` | The derived Observation |
-| `Provenance.entity` | Every source, of any type, at the version read, role `derivation` |
-| `Provenance.agent` | The `RuleDevice` as `assembler`; the signed-in person, when the grant names one |
-| `Provenance.policy` | The rule's canonical URL and version |
-| `Provenance.activity` | `CREATE` or `UPDATE` |
-| `status` | `final`; `entered-in-error` once nothing supports it |
-| `Provenance.recorded` | When it was generated |
+| Where                 | What                                                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `id`                  | From the rule's canonical URL, the patient, the day and the code                                                 |
+| `meta.tag`            | Wildflower's `derived` tag                                                                                       |
+| `derivedFrom`         | The sources FHIR lets it name (Observations, not `MedicationAdministration`s), unversioned so they still resolve |
+| `device`              | The `RuleDevice`: this software running the rule at its version                                                  |
+| `Provenance.target`   | The derived Observation                                                                                          |
+| `Provenance.entity`   | Every source, of any type, at the version read, role `derivation`                                                |
+| `Provenance.agent`    | The `RuleDevice` as `assembler`; the signed-in person as responsible party, when the grant names one             |
+| `Provenance.policy`   | The rule's canonical URL and version                                                                             |
+| `Provenance.activity` | `CREATE` or `UPDATE`                                                                                             |
+| `status`              | `final`; `entered-in-error` once nothing supports it                                                             |
+| `Provenance.recorded` | When it was generated                                                                                            |
 
 ## Sleep each day
 
 `SleepPerDay` makes up to four Observations for a day, each under its own code
 and each a decimal number of hours (`h`), or a count:
 
-| Code | What |
-| --- | --- |
-| Night's sleep | The sleeping time of the night that ended on the day |
+| Code                  | What                                                       |
+| --------------------- | ---------------------------------------------------------- |
+| Night's sleep         | The sleeping time of the night that ended on the day       |
 | Night's restful sleep | The restful time within that night, as the Pebble calls it |
-| Daytime sleep | The sleeping time of the day's naps |
-| Naps | How many naps ended on the day |
+| Daytime sleep         | The sleeping time of the day's naps                        |
+| Naps                  | How many naps ended on the day                             |
 
 - **A sleep** is the sleeping spans with less than an hour between them, taken
   as one.
