@@ -4,6 +4,7 @@ import { SleepPerDay } from '@wildflowerhealthio/derivation-core'
 import { SmartRuntimeContext } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { HealthActivity, WatchDevice } from '@wildflowerhealthio/fhir-sync-pebble-core/pkjs'
 import { Array as Arr, DateTime, Schema } from 'effect'
+import type { JSX } from 'react'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -89,30 +90,43 @@ const serverWithDays = (lastDay: number): FakeFhirServer => {
   return server
 }
 
+/** The notice for `patientId`'s sleep over `server`, on `queryClient`. */
+const noticeFor = (
+  server: FakeFhirServer,
+  queryClient: QueryClient,
+  patientId: string
+): JSX.Element => (
+  <QueryClientProvider client={queryClient}>
+    <SmartRuntimeContext value={server.runtime}>
+      <DerivationNotice derivation={SleepPerDay.derivation} patientId={patientId} />
+    </SmartRuntimeContext>
+  </QueryClientProvider>
+)
+
+/** A query client that does not retry, so a failed read shows at once. */
+const retryFreeQueryClient = (): QueryClient =>
+  new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
 /** Render the notice for {@link PATIENT_ID}'s sleep over `server`, on a retry-free client. */
 const renderNotice = (
   server: FakeFhirServer
 ): { readonly container: HTMLElement; readonly queryClient: QueryClient } => {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const { container } = render(
-    <QueryClientProvider client={queryClient}>
-      <SmartRuntimeContext value={server.runtime}>
-        <DerivationNotice derivation={SleepPerDay.derivation} patientId={PATIENT_ID} />
-      </SmartRuntimeContext>
-    </QueryClientProvider>
-  )
+  const queryClient = retryFreeQueryClient()
+  const { container } = render(noticeFor(server, queryClient, PATIENT_ID))
   return { container, queryClient }
 }
 
-/** Until the notice's reading has every page in. */
+/** Until every reading the notice has begun has every page in. */
 const readingIsIn = (queryClient: QueryClient): Promise<void> =>
   waitFor(() => {
     expect(
-      queryClient
-        .getQueryCache()
-        .getAll()
-        .map(({ state }) => state.status)
-    ).toEqual(['success'])
+      new Set(
+        queryClient
+          .getQueryCache()
+          .getAll()
+          .map(({ state }) => state.status)
+      )
+    ).toEqual(new Set(['success']))
   })
 
 const ProvenanceTarget = Schema.Struct({
@@ -196,6 +210,22 @@ describe('DerivationNotice', () => {
 
     // Act
     const { container, queryClient } = renderNotice(server)
+    await readingIsIn(queryClient)
+
+    // Assert
+    expect(container.innerHTML).toBe('')
+  })
+
+  it("should not show what Generate saved for one patient once another's is shown", async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    const queryClient = retryFreeQueryClient()
+    const { container, rerender } = render(noticeFor(server, queryClient, PATIENT_ID))
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate' }))
+    await screen.findByText(`Saved to the server: ${String(2 * VALUES_PER_DAY)} new.`)
+
+    // Act
+    rerender(noticeFor(server, queryClient, 'p-2'))
     await readingIsIn(queryClient)
 
     // Assert
