@@ -217,16 +217,27 @@ const decodeSources = <Source extends FhirResourceWithId>(
     found
   )
 
+/**
+ * Which of `derivation`'s codes `resource` is under: an Observation coded
+ * with one of them, the first such, in the rule's order. None for any other
+ * resource. The one comparison of a resource's code against a rule's.
+ */
+const derivedCodeOf =
+  (derivation: Pick<Type<FhirResourceWithId>, 'derivedCodes'>) =>
+  (resource: FhirResourceWithId): Option.Option<DerivedCode> =>
+    resource.resourceType === 'Observation'
+      ? Arr.findFirst(derivation.derivedCodes, ({ system, code }) =>
+          resource.code.coding.some(
+            (coding) => coding.system?.href === new URL(system).href && coding.code === code
+          )
+        )
+      : Option.none()
+
 /** Whether `resource` is an Observation under one of `derivation`'s codes. */
 const isUnderDerivedCode =
   <Source extends FhirResourceWithId>(derivation: Type<Source>) =>
   (resource: FhirResourceWithId): boolean =>
-    resource.resourceType === 'Observation' &&
-    resource.code.coding.some((coding) =>
-      derivation.derivedCodes.some(
-        ({ system, code }) => coding.system?.href === new URL(system).href && coding.code === code
-      )
-    )
+    Option.isSome(derivedCodeOf(derivation)(resource))
 
 /**
  * What {@link storedQuery} found, as `derivation`'s stored values for
@@ -262,6 +273,7 @@ export {
   contextFor,
   decodeSources,
   decodeStored,
+  derivedCodeOf,
   patientIdOf,
   run,
   sourceQueriesFor,
