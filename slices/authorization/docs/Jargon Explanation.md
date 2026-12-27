@@ -56,7 +56,8 @@ the row is created or widened only when the Owner approves — see
 
 - **Table:** `clients`
 - **Identifier:** `clientId` (string PK, not a generated id — the
-  registrar supplies it).
+  registrar supplies it, or the registration endpoint mints one when a
+  registration names none).
 - **Kind:** `'public' | 'confidential'`. Confidential clients carry a
   `secretHash` (SHA-256) and must present `client_secret` on
   `/oauth/token`, verified by `timingSafeEqual`.
@@ -66,9 +67,10 @@ the row is created or widened only when the Owner approves — see
   cap: a request outside them reaches consent as a
   [registration verdict](#trust-on-first-use) of `changed`, and approval
   widens the row.
-- **Lifecycle:** registered (seeded by a migration or at boot, or created
-  by [trust on first use](#trust-on-first-use)) → widened (a later TOFU
-  approval) → disabled / re-enabled by the Owner. Disabling is a soft switch
+- **Lifecycle:** registered (seeded by a migration or at boot, created
+  by [trust on first use](#trust-on-first-use), or registered at the
+  registration endpoint) → widened (a later TOFU approval) → disabled /
+  re-enabled by the Owner → deleted at the registration endpoint. Disabling is a soft switch
   on `disabledAt`: the row, its allowlists, and its secret are kept. While
   `disabledAt` is set, every OAuth endpoint refuses the client:
   `/oauth/authorize` renders the local "Disabled client" page, and client
@@ -141,6 +143,37 @@ the row is created or widened only when the Owner approves — see
   Disabling leaves the client's [grants](#grant) and
   refresh-token families in place — unusable while it's disabled, live again
   once it's enabled; revoke a grant to end it for good.
+
+- **Registration (RFC 7591 / 7592):** `POST /authorization/register` takes
+  RFC 7591 client metadata (`redirect_uris`, `grant_types`,
+  `token_endpoint_auth_method`, `client_name`, `scope`, `software_id`) and
+  answers `201` with the client as stored, in RFC 7591's client information
+  response, plus its `registration_client_uri`,
+  `/authorization/register/{clientId}`. `GET` there reads the client in the
+  same shape; `DELETE` answers `204` and ends the client's grants,
+  refresh-token families and live access tokens with it. `software_id` is
+  the HALO catalog entry the client was registered for. Where this departs
+  from the RFCs:
+  - **A registration may carry its `client_id`**, and the server registers
+    the client under it: an app compiles its id in, and the HALO catalog
+    lists it. Without one, the server mints one.
+  - **The Owner's bearer is the only credential.** The routes take
+    `wildflower/Client.c`, `.r` and `.d`, in place of RFC 7591's initial
+    access token and RFC 7592's registration access token, so no response
+    carries a `registration_access_token`.
+  - **No `PUT`**: a registration is never updated here.
+  - **Public clients only**: `token_endpoint_auth_method` must be `none`;
+    anything else, or none sent (RFC 7591's default is
+    `client_secret_basic`), is `400 invalid_client_metadata`.
+  - **An unknown client is a `404 ClientNotFound`**, not RFC 7592's `401`.
+
+  A registered client is trusted on first use like any other. A
+  `client_id` already registered with the same redirect URIs (as a set),
+  grant types, scopes and auth method only has its name and `software_id`
+  filled in; any other metadata is `400 invalid_client_metadata` and changes
+  nothing, so this endpoint never widens or narrows a registration. A
+  server-defined client is read here but never registered over or deleted:
+  `403 ServerDefinedClient`.
 
 Two clients are seeded by the server at startup, both `kind: 'public'` with
 empty `redirectUris`:

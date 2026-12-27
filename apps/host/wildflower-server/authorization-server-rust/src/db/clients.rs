@@ -420,9 +420,53 @@ mod tests {
         }
     }
 
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(32))]
+
+        /// A client inserted under a fresh id reads back exactly as written;
+        /// inserting it again fails and leaves the first row.
+        #[test]
+        fn insert_client_round_trips_and_refuses_a_taken_id(client in arb_client()) {
+            let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
+            prop_assume!(!seeded_client_ids(&store).contains(&client.client_id));
+            store.write(|tx| tx.insert_client(&client)).expect("insert");
+            let renamed = Client { name: format!("{} again", client.name), ..client.clone() };
+            prop_assert!(store.write(|tx| tx.insert_client(&renamed)).is_err());
+            let fetched = store.read(|tx| tx.client_by_id(&client.client_id)).expect("query");
+            prop_assert_eq!(fetched, Some(client));
+        }
+
+        /// Setting a client's name and `software_id` writes only those two
+        /// columns, clearing the `software_id` with `None`; deleting it
+        /// removes the row. Each reports a miss for an id with no row.
+        #[test]
+        fn set_name_and_software_id_then_delete(
+            client in arb_client(),
+            name in "[ -~]{0,48}",
+            software_id in prop::option::of("[a-z0-9-]{1,36}"),
+        ) {
+            let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
+            prop_assume!(!seeded_client_ids(&store).contains(&client.client_id));
+            store.write(|tx| tx.insert_client(&client)).expect("insert");
+
+            prop_assert!(store
+                .write(|tx| tx.set_client_name_and_software_id(&client.client_id, &name, software_id.as_deref()))
+                .expect("update"));
+            let fetched = store.read(|tx| tx.client_by_id(&client.client_id)).expect("query");
+            prop_assert_eq!(fetched, Some(Client { name, software_id, ..client.clone() }));
+
+            prop_assert!(store.write(|tx| tx.delete_client(&client.client_id)).expect("delete"));
+            prop_assert_eq!(store.read(|tx| tx.client_by_id(&client.client_id)).expect("query"), None);
+            prop_assert!(!store.write(|tx| tx.delete_client(&client.client_id)).expect("delete"));
+            prop_assert!(!store
+                .write(|tx| tx.set_client_name_and_software_id(&client.client_id, "ghost", None))
+                .expect("update"));
+        }
+    }
+
     /// Upserting an existing client updates its name and registration in
-    /// place but keeps its first `registered_at`, the Owner's disable and its
-    /// refresh policy.
+    /// place but keeps its first `registered_at`, the Owner's disable, its
+    /// `software_id` and its refresh policy.
     #[test]
     fn upsert_updates_registration_but_preserves_registered_at_disable_and_refresh_policy() {
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
@@ -439,7 +483,7 @@ mod tests {
             registered_at,
             disabled_at: Some(disabled_at),
             registration_source: RegistrationSource::TrustedOnFirstUse,
-            software_id: None,
+            software_id: Some("catalog-entry".to_string()),
             refresh_policy: RefreshPolicy {
                 idle_ttl: Some(Duration::minutes(30)),
                 max_ttl: None,
@@ -457,6 +501,7 @@ mod tests {
         client.registered_at = chrono::DateTime::from_timestamp(2_000, 0).unwrap();
         client.disabled_at = None;
         client.registration_source = RegistrationSource::ServerDefined;
+        client.software_id = None;
         client.refresh_policy = RefreshPolicy {
             idle_ttl: None,
             max_ttl: Some(Duration::days(1)),
@@ -477,6 +522,7 @@ mod tests {
             RegistrationSource::ServerDefined,
             "seeding marks the rows it owns server-defined"
         );
+        assert_eq!(fetched.software_id, Some("catalog-entry".to_string()));
         assert_eq!(
             fetched.refresh_policy, first_refresh_policy,
             "only the Owner changes a refresh policy"

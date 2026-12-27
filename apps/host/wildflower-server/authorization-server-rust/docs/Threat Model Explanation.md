@@ -36,6 +36,21 @@ which this doc assumes rather than repeats.
   to the client's registration or `OWNER_SCOPES`; every approval needs the
   approval scopes, and a client trusted on first use needs an explicit
   acknowledgment plus `Client.c` and `Client.u`.
+- **Only the Owner's bearer registers a client.** The registration endpoint
+  (`/authorization/register`, RFC 7591 and 7592) is no open registration: it
+  takes `wildflower/Client.c` to register, `wildflower/Client.r` to read and
+  `wildflower/Client.d` to delete, which only the Owner's tokens (the
+  launcher's among them) hold. That bearer stands in for RFC 7591's initial
+  access token and RFC 7592's registration access token, so no
+  per-client token is issued. A registration creates a public client trusted
+  on first use, which spares the Owner only the "new app" warning on a
+  request inside it: every request still reaches the Owner's consent, or a
+  standing grant the Owner approved. It cannot change a stored
+  registration (other metadata for a known `client_id` is refused, the same
+  metadata only fills in the name and `software_id`), cannot register over
+  or delete a server-defined client, and issues no secret. Deleting a client
+  ends its grants, its refresh-token families and, through its revocation
+  epoch, its live access tokens.
 - **Codes carry no more than the browser's session.** An authorization code
   holds its approval's resource scopes narrowed to what the session of the
   browser that made the request holds, and `wildflower/launch` only if that
@@ -87,19 +102,21 @@ which this doc assumes rather than repeats.
 
 ## Threats
 
-| Threat                                  | Outcome                                                                                                                                                                                 |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read of `wildflower.sqlite`             | The signing key: unlimited Owner-equivalent tokens until the key is replaced. Any token with `wildflower/*.r` can download the file over `/databases`.                                  |
-| Stolen Owner cookie                     | 8 hours as the Owner from any origin that can send it: only the server's pages can, but an XSS on them or a browser compromise can. Revoke the session.                                 |
-| Stolen launcher bearer                  | 15 minutes Owner-equivalent; the launcher keeps it in memory only ([Auth Token Storage Explanation](../../../../../slices/authorization/docs/Auth%20Token%20Storage%20Explanation.md)). |
-| Sign-in code seen in transit or history | 60-second window, spent on first use; the first presenter wins.                                                                                                                         |
-| Phishing with a trusted `client_id`     | A `changed` prompt under a trusted name; the Owner must acknowledge the redirect.                                                                                                       |
-| Disabled client keeps calling           | Its live access tokens work until they expire (up to 15 min); the verifier does not consult the client row. Refresh and new grants are refused.                                         |
-| Revoke one grant, lose another          | Revocation is per client: it bumps the client's epoch and expires all its refresh families.                                                                                             |
-| Pairing spam                            | `/oauth/pair/start` shares the authorization start limit; within it, each pairing notifies the Owner.                                                                                   |
-| Request-id guessing on the wait page    | The status poll and the limited page answer only the request's own session; the code still needs the PKCE verifier.                                                                     |
-| Widening-id guessing                    | The widening's poll answers only the session it widens; the Owner's card needs `wildflower/AuthorizationRequest.r`.                                                                     |
-| Store read failure                      | Verification fails closed (500), never open.                                                                                                                                            |
+| Threat                                    | Outcome                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read of `wildflower.sqlite`               | The signing key: unlimited Owner-equivalent tokens until the key is replaced. Any token with `wildflower/*.r` can download the file over `/databases`.                                                                                                                                                                                                                                 |
+| Stolen Owner cookie                       | 8 hours as the Owner from any origin that can send it: only the server's pages can, but an XSS on them or a browser compromise can. Revoke the session.                                                                                                                                                                                                                                |
+| Stolen launcher bearer                    | 15 minutes Owner-equivalent; the launcher keeps it in memory only ([Auth Token Storage Explanation](../../../../../slices/authorization/docs/Auth%20Token%20Storage%20Explanation.md)).                                                                                                                                                                                                |
+| Sign-in code seen in transit or history   | 60-second window, spent on first use; the first presenter wins.                                                                                                                                                                                                                                                                                                                        |
+| Phishing with a trusted `client_id`       | A `changed` prompt under a trusted name; the Owner must acknowledge the redirect.                                                                                                                                                                                                                                                                                                      |
+| Disabled client keeps calling             | Its live access tokens work until they expire (up to 15 min); the verifier does not consult the client row. Refresh and new grants are refused.                                                                                                                                                                                                                                        |
+| Revoke one grant, lose another            | Revocation is per client: it bumps the client's epoch and expires all its refresh families.                                                                                                                                                                                                                                                                                            |
+| Stolen launcher bearer registers a client | Within its 15 minutes, a `client_id` no row holds can be registered with the attacker's redirect, so a later request under that id shows the Owner no "new app" warning; the prompt still shows the redirect's origin and still needs the Owner's approval. A `client_id` already registered can't be changed, and the Owner's adding the real app is then refused rather than merged. |
+| Stolen launcher bearer deletes a client   | Within its 15 minutes, any client but a server-defined one can be deleted, signing that app out everywhere; it can sign in again through trust on first use.                                                                                                                                                                                                                           |
+| Pairing spam                              | `/oauth/pair/start` shares the authorization start limit; within it, each pairing notifies the Owner.                                                                                                                                                                                                                                                                                  |
+| Request-id guessing on the wait page      | The status poll and the limited page answer only the request's own session; the code still needs the PKCE verifier.                                                                                                                                                                                                                                                                    |
+| Widening-id guessing                      | The widening's poll answers only the session it widens; the Owner's card needs `wildflower/AuthorizationRequest.r`.                                                                                                                                                                                                                                                                    |
+| Store read failure                        | Verification fails closed (500), never open.                                                                                                                                                                                                                                                                                                                                           |
 
 ## Not in scope here
 

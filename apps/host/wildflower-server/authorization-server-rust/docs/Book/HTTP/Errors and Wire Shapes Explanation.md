@@ -27,7 +27,7 @@ The `/oauth` surfaces' error enums hold the shared `InternalError` instead, whic
 
 ### `AuthorizationServerError`
 
-**Every `/authorization` route renders the domain's failures the same way.** Each body carries `error`, the variant's name, and one key, the identifier the caller sent. Each "not found" is a `404`. Each refusal of an otherwise valid request is a `409` of the same shape. A missing scope, the caller's or, on an approval, the approver's, is the shared `403` listing the scopes lacking, from `scope-capabilities-rust`. An infrastructure failure is the logged, empty `500`.
+**Every `/authorization` route renders the domain's failures the same way.** Each body carries `error`, the variant's name, and one key, the identifier the caller sent. Each "not found" is a `404`. Each refusal of an otherwise valid request is a `409` of the same shape, but for naming a server-defined client at the registration endpoint, a `403` of that shape. Registration metadata the endpoint refuses is a `400` with RFC 7591's body instead: the `error` code and an `error_description`. A missing scope, the caller's or, on an approval, the approver's, is the shared `403` listing the scopes lacking, from `scope-capabilities-rust`. An infrastructure failure is the logged, empty `500`.
 
 #### `into_response`
 
@@ -50,6 +50,8 @@ The `/oauth` surfaces' error enums hold the shared `InternalError` instead, whic
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs ClientNotFoundBody}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs EssentialClientBody}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs ServerDefinedClientBody}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs RegistrationNotAcknowledgedBody}}
 

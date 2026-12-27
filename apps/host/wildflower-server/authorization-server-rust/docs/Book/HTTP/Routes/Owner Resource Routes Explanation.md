@@ -7,13 +7,17 @@
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/clients/mod.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/clients/list_all.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/clients/update_by_id.rs}}
+{{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/mod.rs}}
+{{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs}}
+{{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/get_by_id.rs}}
+{{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/delete_by_id.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/browser_sessions/mod.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/browser_sessions/list_all.rs}}
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/http/routes/browser_sessions/revoke_by_id.rs}}
 
-These routes are the Owner's view of what they have let in, and the switches to take it back: **the standing grants** apps hold, **the apps** themselves, and **the browsers** the server has signed in. The Owner's access-management screens call them with the Owner's token.
+These routes are the Owner's view of what they have let in, and the switches to take it back: **the standing grants** apps hold, **the apps** themselves, and **the browsers** the server has signed in. The Owner's access-management screens call them with the Owner's token, and the launcher registers and deletes an app's client through the registration routes with its own.
 
-They live under `/authorization`, behind [`require_valid_session`](<../Middleware Explanation.md#item-require_valid_session>), and are uncached. Each handler takes its capability through `Scoped<…>`, which needs **one scope per resource and permission**: `wildflower/Grant.r` and `.d`, `wildflower/Client.r` and `.u`, `wildflower/BrowserSession.r` and `.d`. A token without it gets a `403` naming the missing scope, before the handler runs. The Owner's scopes cover every one of them. The capability is the only way to the store, so the scope can't be skipped.
+They live under `/authorization`, behind [`require_valid_session`](<../Middleware Explanation.md#item-require_valid_session>), and are uncached. Each handler takes its capability through `Scoped<…>`, which needs **one scope per resource and permission**: `wildflower/Grant.r` and `.d`, `wildflower/Client.c`, `.r`, `.u` and `.d`, `wildflower/BrowserSession.r` and `.d`. A token without it gets a `403` naming the missing scope, before the handler runs. The Owner's scopes cover every one of them. The capability is the only way to the store, so the scope can't be skipped.
 
 ## `http::routes::grants`
 
@@ -84,6 +88,48 @@ The list comes from the [clients reader](<../../Capabilities/Access/Clients Expl
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/clients/update_by_id.rs handle_update_client}}
 
 The [Client Management](<../../Integration Tests/Client Management Explanation.md>) tests hold these routes to listing without secrets, the server's own time, idempotence, refusing a body without `disabledAt`, the essential apps, a `404` for an unknown app, a disabled app being refused at `/oauth/authorize` until it is re-enabled, a refused body saying why, and a changed refresh policy applying on the next refresh.
+
+## `http::routes::register`
+
+**The standard way to add and remove an app's client**: RFC 7591's registration endpoint at `/authorization/register`, and RFC 7592's client configuration endpoint for each client beneath it. The launcher calls them when the Owner adds an app from the catalog or removes one. The bodies use the RFCs' names and shapes, and a refused registration answers with RFC 7591's error codes. The deliberate departures from the RFCs are listed on the module:
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/mod.rs self}}
+
+### `openapi_router`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/mod.rs openapi_router}}
+
+### `create`
+
+**The handler reads the RFC metadata into a registration; the [clients registrar](<../../Capabilities/Access/Clients Explanation.md>)'s [`register`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsRegistrar--register>) decides what it does to the stored row.** Reading the metadata is where the endpoint's limits are: `token_endpoint_auth_method` must be `none`, and each redirect URI must be an absolute http or https URL, as `/oauth/authorize` requires of a presented one. Metadata the server doesn't use is ignored. The answer is the stored client, never a secret or a registration access token, with the `registration_client_uri` the [`RegistrationEndpoint`](<../Extractors Explanation.md#item-RegistrationEndpoint>) names.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs ClientMetadata}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs ClientRegistration::try_from}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs redirect_uris_of}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs grant_types_of}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs ClientInformationResponse}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs ClientInformationResponse::new}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/create.rs handle_register_client}}
+
+### `get_by_id`
+
+The handler reads through the [clients reader](<../../Capabilities/Access/Clients Explanation.md>)'s [`get`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsReader--get>). The path segment is percent-decoded, so a `client_id` that isn't a plain segment reads back from the URI it was given.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/get_by_id.rs handle_get_client_registration}}
+
+### `delete_by_id`
+
+**Deleting a client takes back everything it was issued.** The [clients deleter](<../../Capabilities/Access/Clients Explanation.md>)'s [`delete`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsDeleter--delete>) owns the cascade: the client's revocation epoch moves to now, its grants are deleted, its refresh-token families expired and its row deleted. It needs `wildflower/Client.d` alone.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/delete_by_id.rs handle_delete_client_registration}}
+
+The [Client Registration](<../../Integration Tests/Client Registration Explanation.md>) tests hold these routes to registering under a presented or a minted id, reading back through the `registration_client_uri`, a registered client signing in with no change shown, filling in a seeded client's `software_id`, refusing other metadata and the RFCs' error codes, the delete cascade, the server-defined clients and the three scopes.
 
 ## `http::routes::browser_sessions`
 

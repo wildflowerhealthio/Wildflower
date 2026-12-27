@@ -13,6 +13,7 @@ mod browser_sessions;
 mod cache_suppression;
 mod client_auth;
 mod client_management;
+mod client_registration;
 mod common;
 mod consent_card;
 mod device_code;

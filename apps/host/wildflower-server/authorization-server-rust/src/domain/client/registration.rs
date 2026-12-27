@@ -88,3 +88,123 @@ pub(crate) fn mint_client_id() -> String {
 fn same_members<T: PartialEq>(left: &[T], right: &[T]) -> bool {
     left.iter().all(|value| right.contains(value)) && right.iter().all(|value| left.contains(value))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::test_fake::client;
+
+    /// A registration of `app` matching the shared client fixture: its
+    /// redirect, the given scopes, and every grant type.
+    fn registration_of(scopes: &[&str]) -> ClientRegistration {
+        ClientRegistration {
+            client_id: "app".to_owned(),
+            name: Some("App".to_owned()),
+            redirect_uris: vec![Url::parse("https://example.com/cb").expect("a redirect")],
+            allowed_scopes: scopes.iter().map(|scope| (*scope).to_owned()).collect(),
+            allowed_grant_types: AllowedGrantType::ALL.to_vec(),
+            software_id: Some("catalog-entry".to_owned()),
+        }
+    }
+
+    /// A new client is public, trusted on first use, registered at the given
+    /// time with the first-use policy for its scopes, and named after its id
+    /// when the registration presents no name.
+    #[test]
+    fn a_new_client_is_public_and_trusted_on_first_use() {
+        let registered_at = DateTime::from_timestamp(1_000, 0).expect("in range");
+        let registration = ClientRegistration {
+            name: None,
+            ..registration_of(&["openid", "wildflower/Grant.r"])
+        };
+
+        assert_eq!(
+            registration.clone().into_new_client(registered_at),
+            Client {
+                client_id: "app".to_owned(),
+                name: "app".to_owned(),
+                kind: ClientKind::Public,
+                redirect_uris: registration.redirect_uris.clone(),
+                refresh_policy: RefreshPolicy::trusted_on_first_use(&registration.allowed_scopes),
+                allowed_scopes: registration.allowed_scopes,
+                allowed_grant_types: AllowedGrantType::ALL.to_vec(),
+                secret_hash: None,
+                registered_at,
+                disabled_at: None,
+                registration_source: RegistrationSource::TrustedOnFirstUse,
+                software_id: Some("catalog-entry".to_owned()),
+            }
+        );
+    }
+
+    /// The same redirects, scopes and grant types in any order and with
+    /// repeats are the same registration; one more or one fewer of any, or a
+    /// confidential client, is not. The name and `software_id` don't count.
+    #[test]
+    fn a_registration_is_compared_as_sets_of_redirects_scopes_and_grant_types() {
+        let stored = client("app", &["openid", "patient/*.rs"]);
+        let mut reordered = registration_of(&["patient/*.rs", "openid", "openid"]);
+        reordered.allowed_grant_types.reverse();
+        reordered.name = Some("Another name".to_owned());
+        assert!(reordered.is_registered_as(&stored));
+
+        let other_redirect = ClientRegistration {
+            redirect_uris: vec![Url::parse("https://example.com/other").expect("a redirect")],
+            ..registration_of(&["openid", "patient/*.rs"])
+        };
+        let fewer_grant_types = ClientRegistration {
+            allowed_grant_types: vec![AllowedGrantType::AuthorizationCode],
+            ..registration_of(&["openid", "patient/*.rs"])
+        };
+        for differing in [
+            registration_of(&["openid"]),
+            registration_of(&["openid", "patient/*.rs", "launch"]),
+            registration_of(&["openid", "patient/*.cruds"]),
+            other_redirect,
+            fewer_grant_types,
+        ] {
+            assert!(!differing.is_registered_as(&stored), "{differing:?}");
+        }
+        let confidential = Client {
+            kind: ClientKind::Confidential,
+            ..stored
+        };
+        assert!(!registration_of(&["openid", "patient/*.rs"]).is_registered_as(&confidential));
+    }
+
+    /// Filling in takes the name and `software_id` the registration presents,
+    /// keeps the stored ones it doesn't, and leaves every other field alone.
+    #[test]
+    fn filling_in_takes_only_a_presented_name_and_software_id() {
+        let stored = Client {
+            software_id: Some("stored-entry".to_owned()),
+            ..client("app", &["openid"])
+        };
+
+        assert_eq!(
+            registration_of(&["launch"]).fill_in(stored.clone()),
+            Client {
+                name: "App".to_owned(),
+                software_id: Some("catalog-entry".to_owned()),
+                ..stored.clone()
+            }
+        );
+        let presenting_neither = ClientRegistration {
+            name: None,
+            software_id: None,
+            ..registration_of(&["launch"])
+        };
+        assert_eq!(presenting_neither.fill_in(stored.clone()), stored);
+    }
+
+    /// A minted id is 32 lowercase hex characters, and two mints differ.
+    #[test]
+    fn a_minted_client_id_is_32_hex_characters() {
+        let minted = mint_client_id();
+        assert_eq!(minted.len(), 32);
+        assert!(minted
+            .chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)));
+        assert_ne!(minted, mint_client_id());
+    }
+}
