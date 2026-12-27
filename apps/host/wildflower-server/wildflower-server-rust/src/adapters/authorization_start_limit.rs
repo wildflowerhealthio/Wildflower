@@ -1,17 +1,17 @@
 //! The authorization server's [`AuthorizationStartGate`] for the tunnel: how
-//! fast visitors may start authorization requests, `GET /oauth/authorize` and
-//! `POST /oauth/device_authorization`.
+//! fast visitors may start authorization requests, `GET /oauth/authorize`,
+//! `POST /oauth/device_authorization` and `POST /oauth/pair/start`.
 //!
 //! Anyone who knows the server's domain can start a request, and each one
 //! parks a request and raises the Owner's approval popup on the server's
-//! device. Both routes cost the Owner that same popup, so the authorization
-//! server's limit on them asks one [`AuthorizationStartLimit`] for every
-//! request to either, and answers `429 Too Many Requests` when it refuses. It
-//! asks before the request is parsed, so every attempt counts, however
-//! malformed. A request from a browser whose live browser session can decide
-//! consents, as the Owner's can, is asked about only once it is to be raised
-//! for the Owner (every device request is), so a launch that browser decides
-//! on its own consent card spends nothing. Nor is a `GET /oauth/authorize`
+//! device. Every one of those routes costs the Owner that same popup, so the
+//! authorization server's limit on them asks one [`AuthorizationStartLimit`]
+//! for every request to any of them, and answers `429 Too Many Requests` when
+//! it refuses. It asks before the request is parsed, so every attempt counts,
+//! however malformed. A request from a browser whose live browser session can
+//! decide consents, as the Owner's can, is asked about only once it is to be
+//! raised for the Owner (every device request and every pairing is), so a
+//! launch that browser decides on its own consent card spends nothing. Nor is a `GET /oauth/authorize`
 //! from a browser without a browser session ever asked about: it is only sent
 //! to pairing and parks nothing. Asking the Owner about a parked request
 //! (`POST /authorization/oauth-consents/{id}/ask-owner`) raises it, so it
@@ -21,8 +21,9 @@
 //! refilled one attempt per interval, [`PER_CLIENT`] for each visitor and
 //! [`GLOBAL`] across all of them. A request either allowance refuses spends
 //! from neither. Every other start shares them, a Pebble's
-//! `POST /oauth/device_authorization` included: a flood from many addresses
-//! can hold off a device's sign-in, never a signed-in Owner's launch.
+//! `POST /oauth/device_authorization` and a browser's `POST /oauth/pair/start`
+//! included: a flood from many addresses can hold off a device's or a
+//! browser's sign-in, never a signed-in Owner's launch.
 //!
 //! A visitor is keyed by the address its [`TunnelVisitor`] connect info
 //! holds, as a [`ClientKey`]: its IPv4 address, or its IPv6 address's `/64`.

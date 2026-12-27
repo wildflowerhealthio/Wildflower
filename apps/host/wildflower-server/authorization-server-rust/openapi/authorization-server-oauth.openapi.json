@@ -1499,7 +1499,7 @@
           "Browser pairing"
         ],
         "summary": "Start a browser pairing for this browser, named after its `User-Agent`,\nand raise the Owner's notification. The body's `next` is where the browser\ngoes once paired, in practice the `/oauth/authorize` request it was sent\naway from.",
-        "description": "The answer's pairing code is the page's secret, and the user code is for\nthe Owner, who confirms it on the device page: only the page that started\nthe pairing can collect the session. The refusals:\n\n- `next` is no path on this server: `400`, `BrowserPairingNextNotAllowed`.\n- The browser-session client is disabled: `403`,\n  `BrowserSessionClientDisabled`.\n- No unused user code could be generated, or a store failed: a logged\n  `500`.",
+        "description": "The answer's pairing code is the page's secret, and the user code is for\nthe Owner, who confirms it on the device page: only the page that started\nthe pairing can collect the session.\n\nEvery pairing is raised for the Owner, so the start limit is asked first,\nbefore the body is read, whoever sends it. The refusals:\n\n- The start limit refused it: `429`, uncached, nothing parked.\n- `next` is no path on this server: `400`, `BrowserPairingNextNotAllowed`.\n- The browser-session client is disabled: `403`,\n  `BrowserSessionClientDisabled`.\n- No unused user code could be generated, or a store failed: a logged\n  `500`.",
         "operationId": "handle_browser_pairing_start",
         "requestBody": {
           "content": {
@@ -1541,6 +1541,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "The authorization start limit refused the pairing; nothing is parked"
           },
           "500": {
             "description": "No unused user code could be generated, or a store failed; logged, with no body"
