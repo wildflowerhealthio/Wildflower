@@ -448,6 +448,13 @@
       "name": "Yu-Ying Lu, Chang Gung Memorial Hospital/ Jian-Jia Huang, Chang Gung University and Rehabotics"
     },
     "isEnrolling": true,
+    "registrationModes": ["preassigned"],
+    "preassignedCredentials": {
+      "clientId": "cc344727-6f90-496c-94fd-c7829aa9a51d",
+      "redirectUris": ["https://hbr.alumicoin.cloud/callback"],
+      "grantTypes": ["authorization_code", "refresh_token"],
+      "tokenEndpointAuthMethod": "none"
+    },
     "scopes": [
       "openid",
       "fhirUser",
@@ -459,5 +466,44 @@
       "patient/MedicationRequest.rs",
       "patient/Procedure.rs"
     ]
+  },
+  {
+    "id": "c691cab5-7b97-4d4a-8c81-5a22517a33d4",
+    "name": "Medication Viewer",
+    "description": "A minimal demo SMART on FHIR app, written to support MITRE's FHIR for Research resources. Launched from an EHR, it shows the patient it was launched with and that patient's medication requests, as raw FHIR JSON.",
+    "descriptionShort": "A minimal SMART on FHIR demo that shows the launch patient and their medication requests as raw FHIR JSON.",
+    "type": "smart-app",
+    "contentLanguage": "en-CA",
+    "tags": ["medications", "developer"],
+    "helpUrl": "https://github.com/mitre/smart-on-fhir-demo",
+    "iconUrl": "https://avatars.githubusercontent.com/u/44968?v=4",
+    "privacyPolicyUrl": "https://github.com/mitre/smart-on-fhir-demo",
+    "termsOfServiceUrl": "https://github.com/mitre/smart-on-fhir-demo/blob/main/LICENSE",
+    "launchUrl": "https://mitre.github.io/smart-on-fhir-demo/launch.html",
+    "eligibilityCriteria": "Developers trying a SMART on FHIR EHR launch, with a patient whose record holds prescriptions (Patient, MedicationRequest, Medication).",
+    "contacts": [
+      {
+        "title": "MITRE Open Source",
+        "email": "opensource@mitre.org"
+      },
+      {
+        "title": "Issues",
+        "url": "https://github.com/mitre/smart-on-fhir-demo/issues"
+      }
+    ],
+    "publisher": {
+      "id": "e875df0c-0b0d-4279-88db-099ce6e4c059",
+      "name": "The MITRE Corporation",
+      "url": "https://mitre.github.io/"
+    },
+    "isEnrolling": true,
+    "registrationModes": ["preassigned"],
+    "preassignedCredentials": {
+      "clientId": "my_web_app",
+      "redirectUris": ["https://mitre.github.io/smart-on-fhir-demo/index.html"],
+      "grantTypes": ["authorization_code", "refresh_token"],
+      "tokenEndpointAuthMethod": "none"
+    },
+    "scopes": ["launch", "openid", "fhirUser", "patient/*.read"]
   }
 ]
