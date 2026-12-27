@@ -3008,7 +3008,7 @@ mod tests {
         assert!(derivation.secret_hash.is_none());
         assert_eq!(
             allowed_scopes_of(&mut conn, DERIVATION),
-            r#"["launch","openid","fhirUser","system/Device.crus","system/MedicationAdministration.rs","system/MedicationRequest.rs","system/Observation.crus","system/Patient.rs","system/Provenance.crus"]"#,
+            r#"["launch","openid","fhirUser","system/Device.crus","system/Observation.crus","system/Patient.rs","system/Provenance.crus"]"#,
         );
         assert_eq!(
             column_for_client(&mut conn, "redirect_uris", DERIVATION)[0].name,

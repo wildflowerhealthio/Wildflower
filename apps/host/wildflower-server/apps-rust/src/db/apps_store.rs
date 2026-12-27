@@ -1322,7 +1322,7 @@ mod migration_tests {
         assert_eq!(registration.name, "Wildflower Derivation");
         assert_eq!(
             registration.subtitle.as_deref(),
-            Some("Check the values worked out of your record"),
+            Some("Check the values worked out of your health record"),
         );
         assert!(registration.on_homescreen);
         assert_eq!(
