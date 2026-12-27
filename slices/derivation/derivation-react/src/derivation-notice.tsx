@@ -8,7 +8,9 @@ import type { JSX } from 'react'
 
 import { GenerateOutcome } from './generate-plan.ts'
 import type { EveryPageRead } from './read-derivation.ts'
+import { savedStateLineOf } from './saved-state-sentences.ts'
 import { GENERATE_SAVING_LINE, RECORD_READING_AGAIN_LINE, saysReadingAgain } from './stale-lines.ts'
+import { unreadStoredCountOf } from './unread-stored.ts'
 import {
   DerivationPlanReading,
   GenerateOffer,
@@ -27,58 +29,6 @@ const countsListOf = (counts: Generation.Counts): string =>
     ...(counts.updated === 0 ? [] : [`${String(counts.updated)} updated`]),
     ...(counts.orphaned === 0 ? [] : [`${String(counts.orphaned)} withdrawn`]),
   ])
-
-/**
- * What a reading says of `count` entries among the values on the server that
- * could not be read at all, and that one of `values` may be among them:
- * "1 entry there could not be read at all; if it is one of them, saving
- * replaces it."
- */
-const unreadEntriesClauseOf = (count: number, values: string): string =>
-  count === 1
-    ? `1 entry there could not be read at all; if it is ${values}, saving replaces it.`
-    : `${String(count)} entries there could not be read at all; if any is ${values}, saving replaces it.`
-
-/**
- * The plan's new and updated values, as one line; none when it has neither
- * and every entry among the values on the server was read. Its withdrawn
- * values are on the server already, so they have a sentence of their own
- * ({@link withdrawnSentenceOf}). While `unreadStoredCount` entries there
- * could not be read at all, a new value is only not found on the server,
- * since one of them may be it: the line says so once.
- */
-const newAndUpdatedSentenceOf = (
-  { new: newCount, updated }: Generation.Counts,
-  unreadStoredCount: number
-): Option.Option<string> => {
-  if (unreadStoredCount === 0) {
-    return Option.liftPredicate(newCount + updated, (count) => count > 0).pipe(
-      Option.map(
-        (count) =>
-          `${countsListOf({ new: newCount, updated, orphaned: 0 })} ${count === 1 ? 'value is' : 'values are'} not yet saved to the server.`
-      )
-    )
-  }
-  const notFound =
-    newCount === 0
-      ? []
-      : [
-          `${formatCount(newCount, 'new value')} ${newCount === 1 ? 'was' : 'were'} not found on the server.`,
-        ]
-  const notSaved =
-    updated === 0
-      ? []
-      : [
-          `${formatCount(updated, 'updated value')} ${updated === 1 ? 'is' : 'are'} not yet saved to the server.`,
-        ]
-  const unread =
-    newCount === 0
-      ? `${formatCount(unreadStoredCount, 'entry', 'entries')} among the values on the server could not be read at all; if ${unreadStoredCount === 1 ? 'it is' : 'any is'} one of the values worked out here, saving replaces it.`
-      : unreadEntriesClauseOf(unreadStoredCount, newCount === 1 ? 'that value' : 'one of them')
-  return Option.some(
-    (newCount === 0 ? [...notSaved, unread] : [...notFound, unread, ...notSaved]).join(' ')
-  )
-}
 
 /** The plan's withdrawn values, and what saving does to them, said for a person. */
 const withdrawnSentenceOf = (
@@ -206,7 +156,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   if (planIsCurrent && GenerateProgress.$is('NotPressed')(generateProgress)) return null
 
   const leftOutSourceCount = leftOutSourceCountOf(sources, patientId)
-  const { undecodedEntryCount: undecodedStoredEntryCount } = stored
+  const unreadStoredCount = unreadStoredCountOf(derivation, patientId, stored, Option.none())
   const planWithdraws = plan.orphaned.length > 0
   const { sourceNoun } = derivation
 
@@ -217,7 +167,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
       {planIsCurrent && isUnconfirmed(generateProgress) && (
         <p className={lineClassName}>Every value is now saved to the server.</p>
       )}
-      {newAndUpdatedSentenceOf(Generation.countsOf(plan), undecodedStoredEntryCount).pipe(
+      {savedStateLineOf(Generation.countsOf(plan), unreadStoredCount).pipe(
         Option.map((sentence) => (
           <p key="new-and-updated" className={lineClassName}>
             {sentence}
