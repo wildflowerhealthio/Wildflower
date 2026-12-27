@@ -286,6 +286,27 @@ const PARTS: ReadonlyArray<
     (observation) => observation,
     ['unit'],
   ],
+  ...(
+    [
+      ['unit code', { code: 'hours' }],
+      ['unit system', { system: 'https://example.org/units' }],
+      ['unit comparator', { comparator: '>=' }],
+    ] as const
+  ).map(
+    ([part, fields]) =>
+      [
+        part,
+        'night',
+        onWire((wire) => {
+          const quantity = wire['valueQuantity']
+          return typeof quantity === 'object' && quantity !== null
+            ? { ...wire, valueQuantity: { ...quantity, ...fields } }
+            : wire
+        }),
+        (observation: DerivedObservation.Stored) => observation,
+        ['unit'],
+      ] as const
+  ),
   [
     'status',
     'night',
