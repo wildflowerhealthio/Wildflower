@@ -85,6 +85,25 @@ fn resolve_data_dir<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri::Resu
     return app.path().app_data_dir();
 }
 
+/// Creates the data root, for this user only where the folder is the app's own
+/// and the platform has file modes: macOS, Linux and Android. Most of what is
+/// kept under it is written with the default mode, so the root is what keeps
+/// it from other users on the device. On iOS the root is `Documents`, whose
+/// mode is the platform's.
+///
+/// # Errors
+///
+/// Returns an error if the folder can't be created or its permissions set.
+fn create_data_root(data_root: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(data_root)?;
+    #[cfg(all(unix, not(target_os = "ios")))]
+    std::fs::set_permissions(
+        data_root,
+        std::os::unix::fs::PermissionsExt::from_mode(0o700),
+    )?;
+    Ok(())
+}
+
 /// The relay connection `server`'s tunnel dials: the relay's dial address and
 /// noise key from its record's `public_settings`, as its tunnel name, with its
 /// token.
@@ -335,7 +354,7 @@ pub fn run() {
         .plugin(runner.lifecycle_plugin())
         .setup(move |app| {
             let data_root = resolve_data_dir(app.handle())?;
-            std::fs::create_dir_all(&data_root)?;
+            create_data_root(&data_root)?;
 
             // Wire the `Open` / `SniffingComplete` listeners that manage the
             // sniffer child webview lifecycle (open / navigate / close) for
@@ -389,6 +408,30 @@ mod tests {
     use wildflowerhealthio_servers::{
         CertificateAuthority, RelayKind, RunPolicy, ServerRecord, TunnelToken,
     };
+
+    /// The data root is made for this user alone, whether it is new or was
+    /// left open to others by an earlier start.
+    #[cfg(all(unix, not(target_os = "ios")))]
+    #[test]
+    fn the_data_root_is_this_users_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let parent = tempfile::tempdir().expect("a temp folder");
+        let data_root = parent.path().join("data-root");
+        std::fs::create_dir(&data_root).expect("an existing data root");
+        std::fs::set_permissions(&data_root, PermissionsExt::from_mode(0o755))
+            .expect("open it to others");
+
+        for _start in 0..2 {
+            super::create_data_root(&data_root).expect("the data root");
+
+            let mode = std::fs::metadata(&data_root)
+                .expect("the data root's metadata")
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o700);
+        }
+    }
 
     /// A server on the official relay.
     fn server() -> ServerRecord {
