@@ -42,7 +42,7 @@ interface DerivationRead {
   /** What the rule's source searches found. */
   readonly sources: EveryPageRead<FhirResourceWithId>
   /** What the search for its stored values found. */
-  readonly stored: EveryPageRead<DerivedObservation.Type>
+  readonly stored: EveryPageRead<DerivedObservation.Stored>
 }
 
 /** `query` as a paged search of stored resources, a page pinned at {@link RESOURCE_PAGE_SIZE}. */
