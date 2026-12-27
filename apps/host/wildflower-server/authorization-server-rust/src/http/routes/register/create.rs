@@ -11,9 +11,10 @@ use url::Url;
 use utoipa::ToSchema;
 
 use crate::domain::authorization_server_error::AuthorizationServerError;
-use crate::domain::capabilities::Scoped;
+use crate::domain::capabilities::{RegistrationOutcome, Scoped};
 use crate::domain::client::registration::{mint_client_id, ClientRegistration};
 use crate::domain::client::{AllowedGrantType, Client, ClientKind};
+use crate::domain::client_redirect::parse_redirect_uri;
 use crate::http::errors::ServerDefinedClientBody;
 use crate::http::extractors::RegistrationEndpoint;
 use crate::http::wire_representations::OAuthError;
@@ -26,11 +27,13 @@ use crate::live_bindings::LiveClientsRegistrar;
 /// presents it and is registered under it.
 #[derive(Debug, Deserialize, ToSchema)]
 pub(crate) struct ClientMetadata {
-    /// The id to register the client under; the server mints one when it is
-    /// absent.
+    /// The id to register the client under, at most 255 characters with no
+    /// control characters; the server mints one when it is absent.
     client_id: Option<String>,
     /// Where the client may send a browser back to: at least one absolute
-    /// http or https URL, matched exactly at `/oauth/authorize`.
+    /// http or https URL without a fragment, matched exactly at
+    /// `/oauth/authorize`. Required even of a client that only uses the
+    /// device flow.
     #[serde(default)]
     redirect_uris: Vec<String>,
     /// The `grant_type` values the client may use at `/oauth/token`;
@@ -40,7 +43,8 @@ pub(crate) struct ClientMetadata {
     /// method registered here. Absent is `client_secret_basic` (§2), and is
     /// refused like it.
     token_endpoint_auth_method: Option<String>,
-    /// The name the consent card shows; the `client_id` when absent.
+    /// The name the consent card shows, at most 100 characters with no
+    /// control characters; the `client_id` when absent.
     client_name: Option<String>,
     /// The scopes the client may ask for without the Owner being warned,
     /// space-separated; none when absent.
@@ -58,9 +62,10 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
     /// # Errors
     ///
     /// [`AuthorizationServerError::InvalidRedirectUri`] for no redirect URI,
-    /// or one that isn't an absolute http or https URL;
+    /// or one that isn't an absolute http or https URL without a fragment;
     /// [`AuthorizationServerError::InvalidClientMetadata`] for an auth method
-    /// other than `none`, a blank `client_id`, or a grant type `/oauth/token`
+    /// other than `none`, a `client_id` or `client_name` that is blank, too
+    /// long or holds a control character, or a grant type `/oauth/token`
     /// doesn't take.
     fn try_from(metadata: ClientMetadata) -> Result<Self, Self::Error> {
         let ClientMetadata {
@@ -79,14 +84,24 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
             });
         }
         let client_id = match client_id {
-            Some(client_id) if client_id.trim().is_empty() => {
+            Some(client_id) if !is_presentable_text(&client_id, MAX_CLIENT_ID_CHARS) => {
                 return Err(AuthorizationServerError::InvalidClientMetadata {
-                    description: "client_id must not be blank",
+                    description: "client_id must be 1 to 255 characters with no control \
+                                  characters, and not blank",
                 })
             }
             Some(client_id) => client_id,
             None => mint_client_id(),
         };
+        if client_name
+            .as_deref()
+            .is_some_and(|name| !is_presentable_text(name, MAX_CLIENT_NAME_CHARS))
+        {
+            return Err(AuthorizationServerError::InvalidClientMetadata {
+                description: "client_name must be 1 to 100 characters with no control \
+                              characters, and not blank",
+            });
+        }
         Ok(ClientRegistration {
             client_id,
             name: client_name,
@@ -102,8 +117,23 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
     }
 }
 
-/// The sent `redirect_uris`, each parsed as an absolute http or https URL,
-/// as `/oauth/authorize` requires of a presented one.
+/// The most characters a presented `client_id` may hold.
+const MAX_CLIENT_ID_CHARS: usize = 255;
+
+/// The most characters a presented `client_name` may hold.
+const MAX_CLIENT_NAME_CHARS: usize = 100;
+
+/// Whether `text` is fit to store and show: not blank, at most `max_chars`
+/// characters, and no control characters.
+fn is_presentable_text(text: &str, max_chars: usize) -> bool {
+    !text.trim().is_empty()
+        && text.chars().count() <= max_chars
+        && !text.chars().any(char::is_control)
+}
+
+/// The sent `redirect_uris`, each parsed by the rule `/oauth/authorize` holds a
+/// presented one to ([`parse_redirect_uri`]), and without a fragment (RFC
+/// 6749 §3.1.2).
 fn redirect_uris_of(sent: &[String]) -> Result<Vec<Url>, AuthorizationServerError> {
     if sent.is_empty() {
         return Err(AuthorizationServerError::InvalidRedirectUri {
@@ -112,11 +142,12 @@ fn redirect_uris_of(sent: &[String]) -> Result<Vec<Url>, AuthorizationServerErro
     }
     sent.iter()
         .map(|redirect_uri| {
-            Url::parse(redirect_uri)
+            parse_redirect_uri(redirect_uri)
                 .ok()
-                .filter(|url| matches!(url.scheme(), "http" | "https"))
+                .filter(|url| url.fragment().is_none())
                 .ok_or(AuthorizationServerError::InvalidRedirectUri {
-                    description: "each redirect_uri must be an absolute http or https URL",
+                    description: "each redirect_uri must be an absolute http or https URL \
+                                  without a fragment",
                 })
         })
         .collect()
@@ -196,15 +227,17 @@ impl ClientInformationResponse {
 }
 
 /// `POST /authorization/register` — register a public client from its RFC
-/// 7591 metadata and answer `201` with it as stored.
+/// 7591 metadata and answer with it as stored.
 ///
 /// - No client holds the `client_id`: one is created, trusted on first use,
 ///   so a later request outside its registration still reaches the Owner
-///   with a warning.
-/// - A client holds it with the same redirect URIs, scopes and grant types:
-///   only its name and `software_id` are filled in from the request.
-/// - A client holds it with other metadata: `400 invalid_client_metadata`,
-///   and nothing changes. A registration is never widened here.
+///   with a warning. `201`.
+/// - A client holds it and the metadata is within its registration: only
+///   its blanks are filled, a `software_id` where it has none and the name
+///   where it is still the `client_id`. `200`.
+/// - A client holds it and the metadata steps outside its registration, or
+///   names another `software_id`: `400 invalid_client_metadata`, and nothing
+///   changes. A registration is never widened here.
 /// - The client is server-defined: `403 ServerDefinedClient`.
 ///
 /// Acquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).
@@ -214,7 +247,8 @@ impl ClientInformationResponse {
     path = "/register",
     request_body = ClientMetadata,
     responses(
-        (status = 201, description = "The client as registered", body = ClientInformationResponse),
+        (status = 201, description = "The client, created", body = ClientInformationResponse),
+        (status = 200, description = "The client was already registered; it as stored, its blanks filled", body = ClientInformationResponse),
         (status = 400, description = "RFC 7591 `invalid_redirect_uri` or `invalid_client_metadata`; nothing was written", body = OAuthError),
         (status = 403, description = "The client is server-defined (this body), or the caller's token lacks `wildflower/Client.c` (the shared insufficient-scope body)", body = ServerDefinedClientBody),
         (status = 500, description = "A store failed; logged, with no body"),
@@ -226,9 +260,12 @@ pub(super) async fn handle_register_client(
     Json(metadata): Json<ClientMetadata>,
 ) -> Result<(StatusCode, Json<ClientInformationResponse>), AuthorizationServerError> {
     let registration = ClientRegistration::try_from(metadata)?;
-    let client = clients.register(registration, Utc::now())?;
+    let (status, client) = match clients.register(registration, Utc::now())? {
+        RegistrationOutcome::Created(client) => (StatusCode::CREATED, client),
+        RegistrationOutcome::AlreadyRegistered(client) => (StatusCode::OK, client),
+    };
     Ok((
-        StatusCode::CREATED,
+        status,
         Json(ClientInformationResponse::new(
             &registration_endpoint,
             client,

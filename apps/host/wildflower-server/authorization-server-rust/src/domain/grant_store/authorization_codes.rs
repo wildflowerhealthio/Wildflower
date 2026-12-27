@@ -57,4 +57,15 @@ pub trait AuthorizationCodesTx {
         &mut self,
         cutoff: DateTime<Utc>,
     ) -> Result<usize, AuthorizationServerError>;
+
+    /// Delete every authorization code issued to `client_id`, returning how
+    /// many rows went: part of deleting the client.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] if the delete fails.
+    fn delete_authorization_codes_for_client(
+        &mut self,
+        client_id: &str,
+    ) -> Result<usize, AuthorizationServerError>;
 }

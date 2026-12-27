@@ -129,7 +129,11 @@ impl FixedScopeCapability for LiveClientsDeleter {
     }
 
     fn build(state: Arc<AuthorizationServerState>) -> Self {
-        ClientsDeleter::new(state.store.clone(), state.revocation())
+        ClientsDeleter::new(
+            state.store.clone(),
+            state.revocation(),
+            state.owner_approval(),
+        )
     }
 }
 

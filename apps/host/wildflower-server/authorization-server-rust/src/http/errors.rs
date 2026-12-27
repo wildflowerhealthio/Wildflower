@@ -158,6 +158,17 @@ pub(crate) struct ServerDefinedClientBody {
     pub(crate) client_id: String,
 }
 
+/// Wire shape for `OwnClient` (403) — the caller asked to delete the client
+/// its own token was issued to.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OwnClientBody {
+    /// Always `"OwnClient"`.
+    pub(crate) error: &'static str,
+    /// The caller's own client.
+    pub(crate) client_id: String,
+}
+
 /// Wire shape for `OAuthConsentNotFound` (404) — no pending authorization-code
 /// consent has this id.
 #[derive(Debug, Serialize, ToSchema)]
@@ -243,7 +254,8 @@ impl IntoResponse for AuthorizationServerError {
     ///   approver's (`InsufficientApproverScope`), is the shared `403` listing the
     ///   scopes lacking;
     /// - a registration naming a client the server defines
-    ///   (`ServerDefinedClient`, `clientId`) is a `403` of the same shape as the
+    ///   (`ServerDefinedClient`, `clientId`), or a caller deleting its own
+    ///   client (`OwnClient`, `clientId`), is a `403` of the same shape as the
     ///   `404`s;
     /// - registration metadata the endpoint refuses (`InvalidRedirectUri`,
     ///   `InvalidClientMetadata`) is a `400` with RFC 7591 §3.2.2's body: the
@@ -309,6 +321,14 @@ impl IntoResponse for AuthorizationServerError {
                 StatusCode::FORBIDDEN,
                 Json(ServerDefinedClientBody {
                     error: "ServerDefinedClient",
+                    client_id,
+                }),
+            )
+                .into_response(),
+            AuthorizationServerError::OwnClient { client_id } => (
+                StatusCode::FORBIDDEN,
+                Json(OwnClientBody {
+                    error: "OwnClient",
                     client_id,
                 }),
             )

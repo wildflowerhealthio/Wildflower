@@ -11,7 +11,24 @@
 
 use url::Url;
 
+use crate::domain::authorize_refusal::AuthorizeRefusal;
 use crate::domain::oauth_error_code::OAuthErrorCode;
+
+/// A presented `redirect_uri`, parsed: a well-formed http or https URL (RFC
+/// 6749 §4.1.2.1), the rule `/oauth/authorize` and the registration endpoint
+/// both hold a redirect to.
+///
+/// # Errors
+///
+/// [`AuthorizeRefusal::InvalidRedirectUri`] when it doesn't parse as a URL,
+/// [`AuthorizeRefusal::InvalidScheme`] when its scheme is neither.
+pub(crate) fn parse_redirect_uri(redirect_uri: &str) -> Result<Url, AuthorizeRefusal> {
+    let parsed = Url::parse(redirect_uri).map_err(|_| AuthorizeRefusal::InvalidRedirectUri)?;
+    if parsed.scheme() != "http" && parsed.scheme() != "https" {
+        return Err(AuthorizeRefusal::InvalidScheme);
+    }
+    Ok(parsed)
+}
 
 /// Build the URL that closes the authorization-code flow by redirecting the
 /// user-agent back to the client's already-parsed `redirect_uri` with `code`

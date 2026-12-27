@@ -68,6 +68,13 @@ pub enum AuthorizationServerError {
         /// The server-defined client the caller named.
         client_id: String,
     },
+    /// The caller asked the registration endpoint to delete its own client —
+    /// a **403**: an app can't delete itself into a "new app" warning.
+    /// Nothing is written when it is raised.
+    OwnClient {
+        /// The caller's own client.
+        client_id: String,
+    },
     /// The registration endpoint refused a redirect URI the caller presented —
     /// RFC 7591 §3.2.2's `invalid_redirect_uri`, a **400**. Nothing is written
     /// when it is raised.
@@ -181,6 +188,12 @@ impl std::fmt::Display for AuthorizationServerError {
                 write!(
                     f,
                     "the server-defined client {client_id} cannot be registered over or deleted"
+                )
+            }
+            AuthorizationServerError::OwnClient { client_id } => {
+                write!(
+                    f,
+                    "the caller's own client {client_id} cannot be deleted by it"
                 )
             }
             AuthorizationServerError::InvalidRedirectUri { description }

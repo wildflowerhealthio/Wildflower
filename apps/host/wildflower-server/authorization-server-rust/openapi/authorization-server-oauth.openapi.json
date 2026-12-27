@@ -802,8 +802,8 @@
         "tags": [
           "Access management"
         ],
-        "summary": "`POST /authorization/register` — register a public client from its RFC\n7591 metadata and answer `201` with it as stored.",
-        "description": "- No client holds the `client_id`: one is created, trusted on first use,\n  so a later request outside its registration still reaches the Owner\n  with a warning.\n- A client holds it with the same redirect URIs, scopes and grant types:\n  only its name and `software_id` are filled in from the request.\n- A client holds it with other metadata: `400 invalid_client_metadata`,\n  and nothing changes. A registration is never widened here.\n- The client is server-defined: `403 ServerDefinedClient`.\n\nAcquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).",
+        "summary": "`POST /authorization/register` — register a public client from its RFC\n7591 metadata and answer with it as stored.",
+        "description": "- No client holds the `client_id`: one is created, trusted on first use,\n  so a later request outside its registration still reaches the Owner\n  with a warning. `201`.\n- A client holds it and the metadata is within its registration: only\n  its blanks are filled, a `software_id` where it has none and the name\n  where it is still the `client_id`. `200`.\n- A client holds it and the metadata steps outside its registration, or\n  names another `software_id`: `400 invalid_client_metadata`, and nothing\n  changes. A registration is never widened here.\n- The client is server-defined: `403 ServerDefinedClient`.\n\nAcquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).",
         "operationId": "handle_register_client",
         "requestBody": {
           "content": {
@@ -816,8 +816,18 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "The client was already registered; it as stored, its blanks filled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientInformationResponse"
+                }
+              }
+            }
+          },
           "201": {
-            "description": "The client as registered",
+            "description": "The client, created",
             "content": {
               "application/json": {
                 "schema": {
@@ -858,7 +868,7 @@
           "Access management"
         ],
         "summary": "`GET /authorization/register/{clientId}` — the client as stored, in the\nshape registering it answers with, or `404` when no client has the id. A\nserver-defined client can be read like any other. Through\n`Scoped<LiveClientsReader>` (`wildflower/Client.r`).",
-        "operationId": "handle_get_client_registration",
+        "operationId": "handle_get_client",
         "parameters": [
           {
             "name": "clientId",
@@ -910,8 +920,8 @@
         "tags": [
           "Access management"
         ],
-        "summary": "`DELETE /authorization/register/{clientId}` — delete the client: its\ngrants are deleted, its refresh-token families expired and its revocation\nepoch moved to now, so nothing it was issued works again. `204 No\nContent`; `404` when no client has the id; `403 ServerDefinedClient` for a\nclient the server defines. Acquired through [`LiveClientsDeleter`] (scope\n`wildflower/Client.d`), which owns the whole cascade.",
-        "operationId": "handle_delete_client_registration",
+        "summary": "`DELETE /authorization/register/{clientId}` — delete the client and\neverything it holds: its grants, authorization codes and requests are\ndeleted, its refresh-token families expired and its revocation epoch moved\nto now, so nothing it was issued works again, even for a client registered\nagain under the id. `204 No Content`; `404` when no client has the id;\n`403 ServerDefinedClient` for a client the server defines, and `403\nOwnClient` for the client the caller's own token was issued to. Acquired\nthrough [`LiveClientsDeleter`] (scope `wildflower/Client.d`), which owns\nthe whole cascade; the caller's client comes from\n`Authenticated<LiveSessionReader>`, which reads only the caller's own\nclaims.",
+        "operationId": "handle_delete_client",
         "parameters": [
           {
             "name": "clientId",
@@ -928,7 +938,7 @@
             "description": "The client is deleted, with every grant and token it held"
           },
           "403": {
-            "description": "The client is server-defined (this body), or the caller's token lacks `wildflower/Client.d` (the shared insufficient-scope body)",
+            "description": "The client is server-defined (this body), or is the caller's own (`OwnClient`, the same shape), or the caller's token lacks `wildflower/Client.d` (the shared insufficient-scope body)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2462,14 +2472,14 @@
               "string",
               "null"
             ],
-            "description": "The id to register the client under; the server mints one when it is\nabsent."
+            "description": "The id to register the client under, at most 255 characters with no\ncontrol characters; the server mints one when it is absent."
           },
           "redirect_uris": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Where the client may send a browser back to: at least one absolute\nhttp or https URL, matched exactly at `/oauth/authorize`."
+            "description": "Where the client may send a browser back to: at least one absolute\nhttp or https URL without a fragment, matched exactly at\n`/oauth/authorize`. Required even of a client that only uses the\ndevice flow."
           },
           "grant_types": {
             "type": [
@@ -2493,7 +2503,7 @@
               "string",
               "null"
             ],
-            "description": "The name the consent card shows; the `client_id` when absent."
+            "description": "The name the consent card shows, at most 100 characters with no\ncontrol characters; the `client_id` when absent."
           },
           "scope": {
             "type": [

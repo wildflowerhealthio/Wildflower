@@ -1,5 +1,6 @@
 pub mod authorization_app;
 pub mod bridge;
+pub mod client_registration;
 pub mod launcher;
 pub mod request_caller;
 pub mod server_runtime_config;

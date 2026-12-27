@@ -7,11 +7,9 @@ use std::sync::Arc;
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
+use wildflowerhealthio_shared_structures::client_registration::REGISTRATION_ENDPOINT_PATH;
 
 use crate::http::state::AuthorizationServerState;
-
-/// Where the registration endpoint is served, under the server's origin.
-const REGISTRATION_ENDPOINT_PATH: &str = "/authorization/register";
 
 /// What a `client_id` keeps unencoded as a path segment: RFC 3986's
 /// unreserved characters.

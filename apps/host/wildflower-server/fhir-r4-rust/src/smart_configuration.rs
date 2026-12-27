@@ -27,6 +27,7 @@ use axum::extract::State;
 use axum::response::Json;
 use serde::Serialize;
 use wildflowerhealthio_shared_structures::authorization_app::AuthorizationAppBase;
+use wildflowerhealthio_shared_structures::client_registration::REGISTRATION_ENDPOINT_PATH;
 
 /// State threaded to the discovery handler: the server's origin it reports as
 /// `issuer` and builds every endpoint URL on, and the Wildflower Authorization
@@ -114,7 +115,7 @@ fn build_smart_configuration(
         authorization_endpoint: format!("{server_origin}/oauth/authorize"),
         token_endpoint: format!("{server_origin}/oauth/token"),
         revocation_endpoint: format!("{server_origin}/oauth/revoke"),
-        registration_endpoint: format!("{server_origin}/authorization/register"),
+        registration_endpoint: format!("{server_origin}{REGISTRATION_ENDPOINT_PATH}"),
         management_endpoint: authorization_app_base
             .management_url(server_origin)
             .to_string(),

@@ -26,7 +26,7 @@ use crate::live_bindings::LiveClientsReader;
         (status = 500, description = "A store failed; logged, with no body"),
     ),
 )]
-pub(super) async fn handle_get_client_registration(
+pub(super) async fn handle_get_client(
     clients: Scoped<LiveClientsReader>,
     registration_endpoint: RegistrationEndpoint,
     Path(client_id): Path<String>,

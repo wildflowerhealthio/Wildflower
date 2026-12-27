@@ -1,10 +1,12 @@
 //! A client registration presented at the registration endpoint (RFC 7591):
-//! [`ClientRegistration`], and the client row it creates or fills in.
+//! [`ClientRegistration`], and the client row it creates or fills the blanks
+//! of.
 
 use chrono::{DateTime, Utc};
 use url::Url;
 use uuid::Uuid;
 
+use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::client::{
     AllowedGrantType, Client, ClientKind, RefreshPolicy, RegistrationSource,
 };
@@ -56,24 +58,51 @@ impl ClientRegistration {
         }
     }
 
-    /// Whether `client` is already registered as this registration presents
-    /// it: a public client with the same redirect URIs, scopes and grant
-    /// types, each compared as a set. Its name and `software_id` don't count.
-    pub(crate) fn is_registered_as(&self, client: &Client) -> bool {
+    /// Whether this registration is within `client`'s: a public client whose
+    /// redirect URIs include every presented one, whose allowed scopes cover
+    /// every presented scope ([`Client::allows_scopes`]), and whose grant
+    /// types include every presented one. The name and `software_id` don't
+    /// count.
+    pub(crate) fn is_within(&self, client: &Client) -> bool {
         client.kind == ClientKind::Public
-            && same_members(&self.redirect_uris, &client.redirect_uris)
-            && same_members(&self.allowed_scopes, &client.allowed_scopes)
-            && same_members(&self.allowed_grant_types, &client.allowed_grant_types)
+            && self
+                .redirect_uris
+                .iter()
+                .all(|redirect_uri| client.allows_redirect_uri(redirect_uri))
+            && client.allows_scopes(&self.allowed_scopes)
+            && self
+                .allowed_grant_types
+                .iter()
+                .all(|grant_type| client.allowed_grant_types.contains(grant_type))
     }
 
-    /// `client` with this registration's name and `software_id` filled in
-    /// where it presents them; everything else as stored.
-    pub(crate) fn fill_in(self, client: Client) -> Client {
-        Client {
-            name: self.name.unwrap_or(client.name),
-            software_id: self.software_id.or(client.software_id),
+    /// `client` with the blanks this registration may fill filled in, and
+    /// everything else as stored: the presented `software_id` where `client`
+    /// has none, and the presented name where `client`'s is still its
+    /// `client_id`, the name trust on first use gives.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::InvalidClientMetadata`] when the presented
+    /// `software_id` differs from one `client` already has.
+    pub(crate) fn fill_blanks_of(self, client: Client) -> Result<Client, AuthorizationServerError> {
+        let software_id = match (self.software_id, client.software_id) {
+            (Some(presented), Some(stored)) if presented != stored => {
+                return Err(AuthorizationServerError::InvalidClientMetadata {
+                    description: "software_id differs from the one registered for this client_id",
+                })
+            }
+            (presented, stored) => stored.or(presented),
+        };
+        let name = match self.name {
+            Some(presented) if client.name == client.client_id => presented,
+            _ => client.name,
+        };
+        Ok(Client {
+            name,
+            software_id,
             ..client
-        }
+        })
     }
 }
 
@@ -81,12 +110,6 @@ impl ClientRegistration {
 /// characters, the shape of the ids the migrations seed.
 pub(crate) fn mint_client_id() -> String {
     Uuid::new_v4().simple().to_string()
-}
-
-/// Whether `left` and `right` hold the same values, whatever their order or
-/// repeats.
-fn same_members<T: PartialEq>(left: &[T], right: &[T]) -> bool {
-    left.iter().all(|value| right.contains(value)) && right.iter().all(|value| left.contains(value))
 }
 
 #[cfg(test)]
@@ -137,64 +160,95 @@ mod tests {
         );
     }
 
-    /// The same redirects, scopes and grant types in any order and with
-    /// repeats are the same registration; one more or one fewer of any, or a
-    /// confidential client, is not. The name and `software_id` don't count.
+    /// A registration inside the stored one, in any order and with
+    /// repeats, scopes covered by a broader stored one included, is within
+    /// it; one more redirect, an uncovered scope or a grant type the client
+    /// lacks is not, and nothing is within a confidential client.
     #[test]
-    fn a_registration_is_compared_as_sets_of_redirects_scopes_and_grant_types() {
+    fn a_registration_is_within_a_client_when_the_client_covers_it() {
         let stored = client("app", &["openid", "patient/*.rs"]);
-        let mut reordered = registration_of(&["patient/*.rs", "openid", "openid"]);
-        reordered.allowed_grant_types.reverse();
-        reordered.name = Some("Another name".to_owned());
-        assert!(reordered.is_registered_as(&stored));
-
-        let other_redirect = ClientRegistration {
-            redirect_uris: vec![Url::parse("https://example.com/other").expect("a redirect")],
-            ..registration_of(&["openid", "patient/*.rs"])
-        };
-        let fewer_grant_types = ClientRegistration {
-            allowed_grant_types: vec![AllowedGrantType::AuthorizationCode],
-            ..registration_of(&["openid", "patient/*.rs"])
-        };
-        for differing in [
+        for within in [
+            registration_of(&["patient/*.rs", "openid", "openid"]),
             registration_of(&["openid"]),
-            registration_of(&["openid", "patient/*.rs", "launch"]),
-            registration_of(&["openid", "patient/*.cruds"]),
-            other_redirect,
-            fewer_grant_types,
+            registration_of(&["patient/Observation.rs"]),
+            ClientRegistration {
+                allowed_grant_types: vec![AllowedGrantType::AuthorizationCode],
+                ..registration_of(&["openid"])
+            },
         ] {
-            assert!(!differing.is_registered_as(&stored), "{differing:?}");
+            assert!(within.is_within(&stored), "{within:?}");
         }
+
+        let mut more_redirects = registration_of(&["openid"]);
+        more_redirects
+            .redirect_uris
+            .push(Url::parse("https://example.com/other").expect("a redirect"));
+        let narrower_client = Client {
+            allowed_grant_types: vec![AllowedGrantType::AuthorizationCode],
+            ..stored.clone()
+        };
+        for outside in [
+            more_redirects,
+            registration_of(&["openid", "launch"]),
+            registration_of(&["patient/*.cruds"]),
+        ] {
+            assert!(!outside.is_within(&stored), "{outside:?}");
+        }
+        assert!(!registration_of(&["openid"]).is_within(&narrower_client));
         let confidential = Client {
             kind: ClientKind::Confidential,
             ..stored
         };
-        assert!(!registration_of(&["openid", "patient/*.rs"]).is_registered_as(&confidential));
+        assert!(!registration_of(&["openid"]).is_within(&confidential));
     }
 
-    /// Filling in takes the name and `software_id` the registration presents,
-    /// keeps the stored ones it doesn't, and leaves every other field alone.
+    /// A presented name replaces only a placeholder name (the `client_id`)
+    /// and a presented `software_id` fills only an empty one; the same
+    /// `software_id` again is accepted, another one is refused.
     #[test]
-    fn filling_in_takes_only_a_presented_name_and_software_id() {
-        let stored = Client {
-            software_id: Some("stored-entry".to_owned()),
-            ..client("app", &["openid"])
-        };
-
+    fn only_blanks_are_filled() {
+        let named = client("app", &["openid"]);
         assert_eq!(
-            registration_of(&["launch"]).fill_in(stored.clone()),
-            Client {
-                name: "App".to_owned(),
+            registration_of(&["openid"]).fill_blanks_of(named.clone()),
+            Ok(Client {
                 software_id: Some("catalog-entry".to_owned()),
-                ..stored.clone()
-            }
+                ..named.clone()
+            }),
+            "a real name stands; an empty software_id is filled"
         );
+
+        let placeholder_named = Client {
+            name: "app".to_owned(),
+            software_id: Some("catalog-entry".to_owned()),
+            ..named.clone()
+        };
+        assert_eq!(
+            registration_of(&["openid"]).fill_blanks_of(placeholder_named.clone()),
+            Ok(Client {
+                name: "App".to_owned(),
+                ..placeholder_named.clone()
+            }),
+            "the placeholder name is replaced; the same software_id stands"
+        );
+
         let presenting_neither = ClientRegistration {
             name: None,
             software_id: None,
-            ..registration_of(&["launch"])
+            ..registration_of(&["openid"])
         };
-        assert_eq!(presenting_neither.fill_in(stored.clone()), stored);
+        assert_eq!(
+            presenting_neither.fill_blanks_of(placeholder_named.clone()),
+            Ok(placeholder_named.clone())
+        );
+
+        let other_entry = ClientRegistration {
+            software_id: Some("another-entry".to_owned()),
+            ..registration_of(&["openid"])
+        };
+        assert!(matches!(
+            other_entry.fill_blanks_of(placeholder_named),
+            Err(AuthorizationServerError::InvalidClientMetadata { .. })
+        ));
     }
 
     /// A minted id is 32 lowercase hex characters, and two mints differ.

@@ -21,6 +21,7 @@ pub(crate) use browser_sessions::{
 };
 pub(crate) use clients::{
     ClientView, ClientsDeleter, ClientsReader, ClientsRegistrar, ClientsUpdater,
+    RegistrationOutcome,
 };
 pub use consents::{
     ApproveDeviceConsentInput, ApproveOAuthConsentInput, ConsentOutcome, DeviceConsentView,

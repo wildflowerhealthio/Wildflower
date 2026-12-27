@@ -39,7 +39,7 @@ pub(crate) fn openapi_router() -> OpenApiRouter<Arc<AuthorizationServerState>> {
     OpenApiRouter::new()
         .routes(routes!(create::handle_register_client))
         .routes(routes!(
-            get_by_id::handle_get_client_registration,
-            delete_by_id::handle_delete_client_registration
+            get_by_id::handle_get_client,
+            delete_by_id::handle_delete_client
         ))
 }

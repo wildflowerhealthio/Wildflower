@@ -102,6 +102,24 @@ impl AuthorizationCodesTx for SqliteGrantTx<'_> {
             )
         })
     }
+
+    /// Delete the client's codes in one statement.
+    fn delete_authorization_codes_for_client(
+        &mut self,
+        client_id: &str,
+    ) -> Result<usize, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        diesel::delete(
+            authorization_codes::table.filter(authorization_codes::client_id.eq(client_id)),
+        )
+        .execute(conn)
+        .map_err(|e| {
+            AuthorizationServerError::infrastructure(
+                "delete_authorization_codes_for_client failed",
+                e,
+            )
+        })
+    }
 }
 
 #[cfg(test)]

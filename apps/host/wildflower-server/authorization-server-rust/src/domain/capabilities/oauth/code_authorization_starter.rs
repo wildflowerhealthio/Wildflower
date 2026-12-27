@@ -35,7 +35,7 @@ use crate::domain::authorize_refusal::AuthorizeRefusal;
 use crate::domain::browser_session::StaleSessionCutoff;
 use crate::domain::capabilities::writers::{CodeApproval, CodeAuthority, RequestApprover};
 use crate::domain::client_redirect::{
-    BROWSER_SIGNED_OUT_DESCRIPTION, SCOPES_NOT_REGISTERED_DESCRIPTION,
+    parse_redirect_uri, BROWSER_SIGNED_OUT_DESCRIPTION, SCOPES_NOT_REGISTERED_DESCRIPTION,
 };
 use crate::domain::launch_context::LaunchRefusal;
 use crate::domain::oauth_error_code::OAuthErrorCode;
@@ -352,7 +352,9 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
             return Err(AuthorizationStartError::NoActiveSigningKey);
         }
         let maybe_existing_client = tx.client_by_id(authorize_query.client_id)?;
-        let requested_redirect_uri = parse_redirect_uri(authorize_query.redirect_uri)?;
+        // Either refusal is an unconditional local page.
+        let requested_redirect_uri = parse_redirect_uri(authorize_query.redirect_uri)
+            .map_err(AuthorizationStartError::LocalPage)?;
         let requested_scopes: Vec<String> = authorize_query
             .scope
             .split_whitespace()
@@ -726,19 +728,6 @@ fn issue_under_standing_grant(
             client_state: client_state.to_owned(),
         })),
     }
-}
-
-/// The presented `redirect_uri` must be a well-formed http/https URL (RFC 6749
-/// §4.1.2.1); either failure is an unconditional local page.
-fn parse_redirect_uri(redirect_uri: &str) -> Result<Url, AuthorizationStartError> {
-    let parsed = Url::parse(redirect_uri)
-        .map_err(|_| AuthorizationStartError::LocalPage(AuthorizeRefusal::InvalidRedirectUri))?;
-    if parsed.scheme() != "http" && parsed.scheme() != "https" {
-        return Err(AuthorizationStartError::LocalPage(
-            AuthorizeRefusal::InvalidScheme,
-        ));
-    }
-    Ok(parsed)
 }
 
 /// The response type, the PKCE challenge, and a declared `aud` — spec'd errors
