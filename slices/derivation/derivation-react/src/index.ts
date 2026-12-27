@@ -9,20 +9,32 @@
  *   values read through the app's SMART client, the plan, and `generate`.
  * - {@link DerivationRead} — what a reading holds: the plan, each made value
  *   with its sources as they were read, and what could not be read.
- * - {@link useValueProvenance} — for a page that shows one saved value: the
- *   Provenance Generate wrote beside it, and what its `device` names
- *   ({@link SavedBy}).
+ * - {@link useValueProvenance} and {@link useSavedBy} — for a page that
+ *   shows one saved value: the Provenance Generate wrote beside it, and what
+ *   its `device` names ({@link SavedBy}), each read on its own.
+ * - {@link SAVING_LINE} and {@link READING_AGAIN_LINE} — the notice's words
+ *   for a reading that may be out of date, for a page to say them too.
  *
  * @packageDocumentation
  */
-export { DerivationNotice, type DerivationNoticeProps } from './derivation-notice.tsx'
+export {
+  DerivationNotice,
+  type DerivationNoticeProps,
+  READING_AGAIN_LINE,
+  SAVING_LINE,
+} from './derivation-notice.tsx'
 export { GenerateOutcome } from './generate-plan.ts'
 export type { DerivationRead, EveryPageRead } from './read-derivation.ts'
-export { SavedBy, type ValueProvenance } from './read-value-provenance.ts'
+export { SavedBy } from './read-value-provenance.ts'
 export {
   DerivationPlanReading,
   GenerateOffer,
   GenerateProgress,
   useDerivationPlan,
 } from './use-derivation-plan.ts'
-export { useValueProvenance, ValueProvenanceReading } from './use-value-provenance.ts'
+export {
+  SavedByReading,
+  useSavedBy,
+  useValueProvenance,
+  ValueProvenanceReading,
+} from './use-value-provenance.ts'

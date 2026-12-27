@@ -75,9 +75,10 @@ const {
  * - `Reading`: the pages are still arriving.
  * - `Unreadable`: a page failed, so there is no plan: a partial read would
  *   withdraw values whose sources it missed. `readAgain` reads every page
- *   again.
+ *   again, and every read under the reading's key.
  * - `Read`: every page was read, and whether its plan may be written.
- *   `readAgain` reads every page again.
+ *   `readAgain` reads every page again, and every read under the reading's
+ *   key: a saved value's Provenance and Device ({@link derivationQueryKeyOf}).
  *
  * `Unreadable` and `Read` both carry what the last Generate did.
  */
@@ -142,7 +143,9 @@ const progressOf = ({ state }: Mutation<GenerateOutcome, Error, PlanOfReading>):
  *
  * @remarks
  * The app's sign-in must grant reading every type the rule reads, and
- * writing `Observation`, `Provenance` and `Device`.
+ * writing `Observation`, `Provenance` and `Device`; a page that shows how a
+ * value was saved (`useValueProvenance`, `useSavedBy`) reads `Provenance`
+ * and `Device` too.
  *
  * Every Generate runs under a mutation key made from the reading's key, and
  * {@link GenerateProgress} is the latest such Generate in the `QueryClient`'s
@@ -175,8 +178,10 @@ const useDerivationPlan = <Source extends FhirResourceWithId>(
     select: progressOf,
   })
   const generateProgress = Option.getOrElse(Arr.last(progressUnderKey), () => notPressed())
+  // Everything read under the reading's key, a saved value's Provenance and
+  // Device too, is read again with it: one way to read again per page.
   const readAgain = (): void => {
-    void planQuery.refetch()
+    void queryClient.invalidateQueries({ queryKey })
   }
 
   if (planQuery.isPending) return readingInProgress()

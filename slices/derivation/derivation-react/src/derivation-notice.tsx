@@ -16,6 +16,12 @@ import {
 } from './use-derivation-plan.ts'
 import styles from './derivation-notice.module.css'
 
+/** What the notice says while Generate writes, or reads the record again after: a page says it too. */
+const SAVING_LINE = 'Saving to the server…'
+
+/** What the notice says while the record is read again and the plan in hand may be out of date. */
+const READING_AGAIN_LINE = 'Reading the record again…'
+
 /** How many values `counts` counts in all. */
 const totalOf = (counts: Generation.Counts): number => counts.new + counts.updated + counts.orphaned
 
@@ -94,7 +100,7 @@ const GenerateProgressLines = ({
     NotPressed: () => null,
     Saving: () => (
       <p className={lineClassName} role="status">
-        Saving to the server…
+        {SAVING_LINE}
       </p>
     ),
     Answered: ({ outcome }) => (
@@ -217,7 +223,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
       )}
       {GenerateOffer.$is('ReadingAgain')(generateOffer) && !planIsCurrent && (
         <p className={lineClassName} role="status">
-          Reading the record again…
+          {READING_AGAIN_LINE}
         </p>
       )}
       {GenerateOffer.$is('SourcesNotWhole')(generateOffer) && (
@@ -269,5 +275,5 @@ const DerivationNotice = <Source extends FhirResourceWithId>({
   />
 )
 
-export { DerivationNotice }
+export { DerivationNotice, READING_AGAIN_LINE, SAVING_LINE }
 export type { DerivationNoticeProps }
