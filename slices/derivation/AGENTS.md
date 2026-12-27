@@ -49,6 +49,11 @@ day's sleep quality would be rules of the same shape.
   `GENERATE_SAVING_LINE` is the notice's words while Generate saves, and
   `RECORD_READING_AGAIN_LINE` its words while the record is read again and
   the plan in hand may be out of date, for a page to say them too.
+  `relativeReferenceOf`, given the server's FHIR base, is the one reading of
+  a reference: its type, id and version (`Device/x`, `Device/x/_history/1`
+  and the absolute form under the base are the same Device), none for
+  another server's URL or anything else. A page that compares references
+  reads them with it, as the package does.
   The app's sign-in grants reading what the rule reads and `Provenance` and
   `Device`, and writing `Observation`, `Provenance` and `Device`.
 - Test helpers for an app's tests, kept out of the main entries: the core's
