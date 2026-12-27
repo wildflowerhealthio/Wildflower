@@ -9,7 +9,7 @@ The server sets the cookie when it signs a browser in: the Owner's at same-devic
 - **The host's cookie-to-bearer layer**, in front of everything, turns the cookie of a request from the server's own pages into that request's bearer, so the gates check it like any other token. It asks this file whether the session still stands, records the use, and clears the cookie once the session has ended.
 - **The front door** reads it directly: `/oauth/authorize` sends a browser with no standing session to pairing and issues an app's code under the session it finds; the wait page's status poll and the limited page's calls read it to know whose browser is asking; the start limit reads it to decide whether to defer; sign-out reads it to know which session to end.
 
-A browser can also hold the FHIR web UI's `hfs_session`. When both ride a request, the host's layer presents `hfs_session`'s bearer, unless the page names the browser session with the [`SESSION_HEADER`](#item-SESSION_HEADER).
+A browser can also hold the FHIR web UI's `__Host-hfs_session`. When both ride a request, the host's layer presents `__Host-hfs_session`'s bearer, unless the page names the browser session with the [`SESSION_HEADER`](#item-SESSION_HEADER).
 
 ## `http::browser_session_cookie`
 

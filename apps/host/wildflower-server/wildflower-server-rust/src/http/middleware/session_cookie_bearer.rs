@@ -6,20 +6,20 @@
 //! - **`__Host-browser_session`**, the browser session the server signed the
 //!   browser in with (`/oauth/sign-in` sets the Owner's). Its value is
 //!   the browser's access token itself.
-//! - **`hfs_session`**, the FHIR web UI's (`helios-ui`) session. The UI keeps
-//!   its signed-in user's tokens server-side, so its value names a session in
-//!   the UI's store, which holds the bearer.
+//! - **`__Host-hfs_session`**, the FHIR web UI's (`helios-ui`) session. The
+//!   UI keeps its signed-in user's tokens server-side, so its value names a
+//!   session in the UI's store, which holds the bearer.
 //!
 //! [`present_session_cookie_bearers`] layers one instance per cookie around
 //! the whole API, the FHIR web UI's outermost: a request carrying both cookies
-//! gets `hfs_session`'s bearer, the more specific session, and the UI runs as
-//! its own signed-in user. A page that acts in the browser session (the
-//! consent card) asks for it with `Wildflower-Session: browser`
+//! gets `__Host-hfs_session`'s bearer, the more specific session, and the UI
+//! runs as its own signed-in user. A page that acts in the browser session
+//! (the consent card) asks for it with `Wildflower-Session: browser`
 //! ([`SESSION_HEADER`], [`BROWSER_SESSION_HEADER_VALUE`]): the UI's
 //! instance then presents nothing, so the request gets the browser
 //! session's bearer, or none if that cookie is missing or its session has
-//! ended; it never falls back to `hfs_session`'s. Any other value is read as
-//! no header. For its cookie, an instance:
+//! ended; it never falls back to `__Host-hfs_session`'s. Any other value is
+//! read as no header. For its cookie, an instance:
 //!
 //! - refuses, `403`, a write (any method but `GET`, `HEAD`, `OPTIONS`,
 //!   `TRACE`) carrying the cookie unless it comes from the server's origin. The
@@ -67,7 +67,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::Router;
 use chrono::Utc;
-use helios_auth::{cookie_value, AccessOutcome, SessionStore, SESSION_COOKIE};
+use helios_auth::{cookie_value, AccessOutcome, SessionStore};
 use url::Url;
 use wildflowerhealthio_authorization_server::{
     browser_session_clearing_set_cookie, ensure_bearer_header, record_browser_session_cookie_use,
@@ -82,8 +82,8 @@ pub(crate) enum SessionCookie {
     /// token, checked against the authorization server's state before it is
     /// presented.
     Browser(Arc<AuthorizationServerState>),
-    /// The FHIR web UI's `hfs_session`: its value names a session in the UI's
-    /// store, which holds the session's access token.
+    /// The FHIR web UI's `__Host-hfs_session`: its value names a session in
+    /// the UI's store, which holds the session's access token.
     FhirUi(Arc<SessionStore>),
 }
 
@@ -99,16 +99,18 @@ enum CookieSession {
 }
 
 impl SessionCookie {
-    /// The cookie's name.
+    /// The cookie's name. The FHIR web UI's is the name its session store
+    /// sets it under, which follows the scheme of the server's origin:
+    /// `__Host-hfs_session` on https.
     fn name(&self) -> &'static str {
         match self {
             SessionCookie::Browser(_) => BROWSER_SESSION_COOKIE,
-            SessionCookie::FhirUi(_) => SESSION_COOKIE,
+            SessionCookie::FhirUi(ui_sessions) => ui_sessions.config().session_cookie(),
         }
     }
 
     /// Whether the page sending `headers` chose another session than this
-    /// cookie's: `hfs_session` when it asks for the browser session's.
+    /// cookie's: `__Host-hfs_session` when it asks for the browser session's.
     fn is_set_aside_by(&self, headers: &HeaderMap) -> bool {
         matches!(self, SessionCookie::FhirUi(_))
             && headers
@@ -167,10 +169,10 @@ pub(crate) struct SessionCookieBearerConfig {
 /// Wrap `router` in the layer once per session cookie: a browser session's,
 /// checked against `authorization_server`, and the FHIR web UI's, read from
 /// `ui_sessions`. The UI's is outermost, so it runs first: a request carrying
-/// both cookies gets `hfs_session`'s bearer, and the browser session instance
-/// then finds `Authorization` set and leaves it, unless the request asks for
-/// the browser session, when the UI's instance leaves it to the inner
-/// one.
+/// both cookies gets `__Host-hfs_session`'s bearer, and the browser session
+/// instance then finds `Authorization` set and leaves it, unless the request
+/// asks for the browser session, when the UI's instance leaves it to the
+/// inner one.
 pub(crate) fn present_session_cookie_bearers(
     router: Router,
     authorization_server: Arc<AuthorizationServerState>,
@@ -482,7 +484,7 @@ mod tests {
                 session_cookie: SessionCookie::FhirUi(Arc::new(store_with_a_session())),
                 server_origin: SERVER_ORIGIN.to_owned(),
             }),
-            cookie: "hfs_session=session-1".to_owned(),
+            cookie: "__Host-hfs_session=session-1".to_owned(),
             bearer: "Bearer session-token".to_owned(),
         }
     }
@@ -750,6 +752,31 @@ mod tests {
         }
     }
 
+    /// The UI's cookie is read under the name its session store sets it
+    /// under: on an https origin, a plain `hfs_session` naming the live
+    /// session is some other cookie.
+    #[tokio::test]
+    async fn the_ui_session_under_another_cookie_name_presents_nothing() {
+        let fhir_ui = fhir_ui_cookie();
+        let same_origin = [("sec-fetch-site", "same-origin")];
+        assert_eq!(
+            respond_with_cookie(&fhir_ui, Method::GET, &same_origin).await,
+            presented(&fhir_ui)
+        );
+        assert_eq!(
+            respond(
+                fhir_ui.config.clone(),
+                Method::GET,
+                &[
+                    ("cookie", "hfs_session=session-1"),
+                    ("sec-fetch-site", "same-origin"),
+                ]
+            )
+            .await,
+            passed_without_a_bearer()
+        );
+    }
+
     #[tokio::test]
     async fn an_unknown_ui_session_presents_nothing() {
         assert_eq!(
@@ -757,7 +784,7 @@ mod tests {
                 fhir_ui_cookie().config,
                 Method::GET,
                 &[
-                    ("cookie", "hfs_session=no-such-session"),
+                    ("cookie", "__Host-hfs_session=no-such-session"),
                     ("sec-fetch-site", "same-origin"),
                 ]
             )
@@ -925,7 +952,7 @@ mod tests {
         let browser_session_token = authorization_server.browser_session_token(Duration::hours(8));
         let router = composed_layers(&authorization_server);
         let cookies =
-            format!("__Host-browser_session={browser_session_token}; hfs_session=session-1");
+            format!("__Host-browser_session={browser_session_token}; __Host-hfs_session=session-1");
         for method in [Method::GET, Method::POST] {
             let response = send(
                 router.clone(),
@@ -964,7 +991,7 @@ mod tests {
         let authorization_server = AuthorizationServerFixture::new();
         let browser_session_token = authorization_server.browser_session_token(Duration::hours(8));
         let cookies =
-            format!("__Host-browser_session={browser_session_token}; hfs_session=session-1");
+            format!("__Host-browser_session={browser_session_token}; __Host-hfs_session=session-1");
         for method in [Method::GET, Method::POST] {
             let response = send(
                 composed_layers(&authorization_server),
@@ -998,12 +1025,12 @@ mod tests {
         for (what, cookies, cleared) in [
             (
                 "no browser session cookie",
-                "hfs_session=session-1".to_owned(),
+                "__Host-hfs_session=session-1".to_owned(),
                 false,
             ),
             (
                 "an ended browser session",
-                format!("__Host-browser_session={expired}; hfs_session=session-1"),
+                format!("__Host-browser_session={expired}; __Host-hfs_session=session-1"),
                 true,
             ),
         ] {
@@ -1059,7 +1086,7 @@ mod tests {
         let authorization_server = AuthorizationServerFixture::new();
         let browser_session_token = authorization_server.browser_session_token(Duration::hours(8));
         let cookies =
-            format!("__Host-browser_session={browser_session_token}; hfs_session=session-1");
+            format!("__Host-browser_session={browser_session_token}; __Host-hfs_session=session-1");
         for value in ["fhir-ui", "Browser", ""] {
             let response = send(
                 composed_layers(&authorization_server),
