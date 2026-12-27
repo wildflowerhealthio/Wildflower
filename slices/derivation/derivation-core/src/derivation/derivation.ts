@@ -63,12 +63,24 @@ interface Type<Source extends FhirResourceWithId> {
     sources: ReadonlyArray<Source>,
     context: Context
   ) => ReadonlyArray<DerivedObservation.Statement>
+  /**
+   * Every day a resource counts toward in `zone`, as `2026-12-26`, earliest
+   * first: a value the rule made or stored, its own day; a resource it
+   * {@link Type.reads | reads}, decoded or not, the days of the values it
+   * would count in by its time; anything else, none. Needs no other resource, so a page
+   * groups by day without working days out.
+   */
+  readonly daysOf: (
+    zone: DateTime.TimeZone
+  ) => (resource: FhirResourceWithId) => ReadonlyArray<string>
 }
 
 /** A code a rule's Observations are stored under, as a token search names it. */
 interface DerivedCode {
   readonly system: string
   readonly code: string
+  /** What a value under it is called for a person: "Night's sleep". */
+  readonly display: string
 }
 
 /** What a rule is told that the sources do not say. */
@@ -87,8 +99,23 @@ interface Query {
 /** A resource of the kind looked for that is another patient's or does not decode, and why. */
 interface LeftOut {
   readonly resource: FhirResourceWithId
+  /** Where the decode failed and why, in one line: `effectivePeriod.end: Expected …, actual null`. */
+  readonly summary: string
+  /** The decode's whole reason, as Effect's tree of it. */
   readonly reason: string
 }
+
+/** `error` as a {@link LeftOut}'s words: its first issue in one line, and the whole tree. */
+const leftOutWordsOf = (error: ParseResult.ParseError): Pick<LeftOut, 'summary' | 'reason'> => ({
+  summary: pipe(
+    Arr.head(ParseResult.ArrayFormatter.formatErrorSync(error)),
+    Option.map(({ path, message }) =>
+      path.length === 0 ? message : `${path.map(String).join('.')}: ${message}`
+    ),
+    Option.getOrElse(() => error.message)
+  ),
+  reason: ParseResult.TreeFormatter.formatErrorSync(error),
+})
 
 /** What is read of the resources found: those decoded, and those left out. */
 interface Read<A> {
@@ -161,9 +188,13 @@ const readFound = <A>(
     Option.contains(patientIdOf(resource), patientId)
       ? Either.mapLeft(decode(resource), (error): LeftOut => ({
           resource,
-          reason: ParseResult.TreeFormatter.formatErrorSync(error),
+          ...leftOutWordsOf(error),
         }))
-      : Either.left({ resource, reason: `is not about Patient/${patientId}` })
+      : Either.left({
+          resource,
+          summary: `is not about Patient/${patientId}`,
+          reason: `is not about Patient/${patientId}`,
+        })
   )
   return { decoded, leftOut }
 }

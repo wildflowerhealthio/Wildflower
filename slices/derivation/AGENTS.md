@@ -17,8 +17,9 @@ day's sleep quality would be rules of the same shape.
   every page of a rule's source searches and of its stored search through the
   app's SMART client, and makes the plan: `Reading`, `Unreadable`, or `Read`
   with the plan, the sources and stored values as read (each left out with
-  its reason), and a `GenerateOffer`: `Offered` with `generate`,
-  `SourcesNotWhole`, or `ReadingAgain`. `Unreadable` and `Read` both carry
+  where the decode failed in one line, and its whole reason), and a
+  `GenerateOffer`: `Offered` with `generate`, `SourcesNotWhole`, or
+  `ReadingAgain`. `Unreadable` and `Read` both carry
   `readAgain` and the `GenerateProgress` of the last Generate for that rule,
   version and patient. `DerivationNotice`, which an app mounts with a rule
   and a patient, renders nothing while reading and while what is stored is
@@ -30,6 +31,9 @@ day's sleep quality would be rules of the same shape.
   sources by the rule's `sourceNoun` ("sleep spans from the watch").
   The app's sign-in grants reading what the rule reads, and writing
   `Observation`, `Provenance` and `Device`.
+- Test helpers for an app's tests, kept out of the main entry: the core's
+  `./test-helpers` (Pebble spans as a server holds them, and arbitraries of
+  them).
 
 ## Rules
 
@@ -54,6 +58,11 @@ day's sleep quality would be rules of the same shape.
   through the sources.
 - **A day is Eastern time's.** `Derivation.ASSUMED_ZONE` (`America/New_York`)
   is the one place that says so, until a person's zone is a setting.
+- **A rule says which days a resource falls on.** Its `daysOf`, given only
+  the zone, says every day a resource counts toward: a value it made or
+  stored, its own day; a resource it reads, decoded or not, the days of the
+  values it would count in by its time; anything else, none. A page groups by
+  day without working days out, and needs no other resource to do it.
 - **A value nothing supports any more is `entered-in-error`, not deleted.**
   When a stored value's sources are gone the plan lists it as orphaned, and
   Generate writes it again with that status and a Provenance saying so
@@ -142,20 +151,53 @@ day's sleep quality would be rules of the same shape.
 `SleepPerDay` makes up to four Observations for a day, each under its own code
 and each a decimal number of hours (`h`), or a count:
 
-| Code                  | What                                                       |
-| --------------------- | ---------------------------------------------------------- |
-| Night's sleep         | The sleeping time of the night that ended on the day       |
-| Night's restful sleep | The restful time within that night, as the Pebble calls it |
-| Daytime sleep         | The sleeping time of the day's naps                        |
-| Naps                  | How many naps ended on the day                             |
+| Code                  | What                                                               |
+| --------------------- | ------------------------------------------------------------------ |
+| Night's sleep         | The sleeping time in the day's night window                        |
+| Night's restful sleep | The restful time within that sleeping time, as the Pebble calls it |
+| Daytime sleep         | The sleeping time in the day's daytime window                      |
+| Naps                  | How many stretches of sleep in the daytime window touch no edge    |
 
-- **A sleep** is the sleeping spans with less than an hour between them, taken
-  as one.
-- **The night** that ended on a day is the longest sleep ending on it, if it
-  is three hours or more. A day can have no night: the watch was off.
-- **A nap** is any other sleep, and belongs to the day it ends on.
-- Each of the four is made only when there is something to say: no night, no
-  night's sleep; no naps, no daytime sleep and no count.
+- **A day has two windows**, on `Derivation.ASSUMED_ZONE`'s wall clock: its
+  night, from 20:00 on the day before to 12:00 on it, and its daytime, from
+  12:00 to 20:00. `SleepWindow.NIGHT_STARTS_AT` and `NIGHT_ENDS_AT` are the
+  one place that says those times, and `SleepWindow.containing` the one place
+  an instant is given its window. The windows of all days follow one another,
+  so every instant is in exactly one.
+- **A span that crosses 12:00 or 20:00 is split at it**, and each part counts
+  in its own window: a sleep from 19:30 to 06:00 is half an hour of daytime
+  sleep (and no nap) on one day and ten hours of night's sleep on the next,
+  and the span is a source of both.
+- **Sleeping time is the time the sleeping spans cover** within the window,
+  overlaps counted once (a re-paired watch's copies count once), wakes left
+  out. Durations are real elapsed time, so a night window is 15 hours long on
+  the day the clocks spring forward and 17 on the day they fall back.
+- **Restful time is the restful spans' time within the night's sleeping
+  time**, so never more than the night's sleep, and is made whenever the
+  night's sleep is, 0 included. Its sources are the night's sleeping spans and
+  the restful spans that share time with them.
+- **A stretch of sleep** is sleeping time with less than an hour between its
+  parts (`GAP_BETWEEN_SLEEPS`).
+- **A nap is a stretch in the daytime window that touches neither edge.** A
+  stretch that begins at 12:00 ran on from the night, and one that ends at
+  20:00 runs into the next night: their hours are daytime sleep, but neither
+  is a nap. So 08:00 to 13:00 is an hour of daytime sleep and no nap, and
+  14:00 to 14:35 is one nap. The count is made whenever daytime sleep is, 0
+  included, from the same spans.
+- **No value of nothing.** A window's values are made only when its sleeping
+  time rounds to at least a hundredth of an hour: restful spans alone make
+  nothing, a day the watch was off has no night, and a ten-second sleep is no
+  night. With no night's sleep there is no restful sleep; with no daytime
+  sleep, no naps.
+- **A value's period** runs from the first sleeping instant in its window to
+  the last, so it never leaves its window.
+- **Which days a span is on** is the day of every window it shares time
+  with and counts in: a sleeping span's every window, a restful span's night
+  windows alone; a span with no end, the window its start is in. A span's
+  days are told from it alone, so it is listed on a day where it is no
+  value's source in two cases: a restful span in a night window whose
+  sleeping time it shares none of, and any span in a window whose sleeping
+  time rounds to nothing, so that the window makes no value.
 
 Which of these is worth keeping is not known yet; they are cheap to make and
 each stands alone.

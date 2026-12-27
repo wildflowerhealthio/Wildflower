@@ -1,7 +1,8 @@
 /**
  * Activity spans as a Pebble's sync writes them, built by
  * `fhir-sync-pebble-core`'s own `HealthActivity.toObservation` and read back
- * as a server answers a search, for this package's tests.
+ * as a server answers a search, for the tests of this package and of an app
+ * that shows its rules (`./test-helpers`).
  *
  * @packageDocumentation
  */
@@ -91,7 +92,8 @@ const WINDOW_SECONDS = 20 * 24 * 60 * 60
 
 /**
  * Spans over twenty days around one of New York's two clock changes: whole
- * minutes, up to ten hours long, mostly sleep with walks and runs among them,
+ * seconds, as a Pebble says them, up to ten hours long and often under two
+ * minutes, mostly sleep with walks and runs among them,
  * some withdrawn, some sent again by a re-paired watch, each watch's starts
  * of one activity distinct as its ids require.
  */
@@ -109,8 +111,11 @@ const spanFieldsArb: fc.Arbitrary<ReadonlyArray<SpanFields>> = fc
           'walk' as const,
           'run' as const
         ),
-        startMinute: fc.integer({ min: 0, max: WINDOW_SECONDS / 60 }),
-        lengthMinutes: fc.integer({ min: 0, max: 10 * 60 }),
+        startSecond: fc.integer({ min: 0, max: WINDOW_SECONDS }),
+        lengthSeconds: fc.oneof(
+          fc.integer({ min: 0, max: 120 }),
+          fc.integer({ min: 0, max: 10 * 60 * 60 })
+        ),
         versionId: fc.constantFrom('1', '2', '7'),
         status: fc.constantFrom(
           'final' as const,
@@ -122,17 +127,17 @@ const spanFieldsArb: fc.Arbitrary<ReadonlyArray<SpanFields>> = fc
       }),
       {
         maxLength: 40,
-        selector: ({ activity, startMinute }) => `${activity}/${startMinute}`,
+        selector: ({ activity, startSecond }) => `${activity}/${startSecond}`,
       }
     )
   )
   .map(([windowStart, spans]) =>
     spans.flatMap(
-      ({ activity, startMinute, lengthMinutes, versionId, status, alsoFromRePairedWatch }) => {
+      ({ activity, startSecond, lengthSeconds, versionId, status, alsoFromRePairedWatch }) => {
         const span: SpanFields = {
           activity,
-          startSeconds: windowStart + startMinute * 60,
-          endSeconds: windowStart + (startMinute + lengthMinutes) * 60,
+          startSeconds: windowStart + startSecond,
+          endSeconds: windowStart + startSecond + lengthSeconds,
           versionId,
           watchToken: 'first-watch',
           status,
