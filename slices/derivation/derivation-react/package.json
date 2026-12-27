@@ -30,6 +30,7 @@
     "@wildflowerhealthio/fhir-r4-react": "workspace:*",
     "@wildflowerhealthio/fhir-sync-pebble-core": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "effect": "catalog:",
     "jsdom": "catalog:",
@@ -46,6 +47,7 @@
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-react": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/react-kitchen-sink": "workspace:*",
     "@wildflowerhealthio/react-tundraish": "workspace:*",
     "effect": "catalog:",
     "react": "catalog:"
