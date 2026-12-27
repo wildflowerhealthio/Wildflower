@@ -36,7 +36,8 @@ const cellTextOf: (value: PlanValue) => string = PlanValue.$match({
 
 /**
  * One day's row: its date, a link to its page, as the row's header, its
- * state, then a cell per code holding every value under it that day.
+ * state, then a cell per code holding every value under it that day, named
+ * by its code for a narrow screen, where the row is a block of its own.
  */
 const DayRow = ({
   rule,
@@ -53,8 +54,8 @@ const DayRow = ({
       (value) => codeIndexOf(derivation, observationOfValue(value)) === codeIndex
     )
   return (
-    <tr>
-      <th scope="row">
+    <tr role="row" className={styles['month-table__row']}>
+      <th role="rowheader" scope="row" className={styles['month-table__day']}>
         <Link
           to="/patients/$patientId/rules/$rule/$day"
           params={{ patientId, rule: rule.slug, day: planDay.day }}
@@ -62,11 +63,13 @@ const DayRow = ({
           {dayShortTextOf(planDay.day)}
         </Link>
       </th>
-      <td>
+      <td role="cell" className={styles['month-table__state']}>
         <StateTag state={planDay.state} />
       </td>
-      {derivation.derivedCodes.map(({ code }, codeIndex) => (
-        <td key={code}>{valuesUnder(codeIndex).map(cellTextOf).join(' · ')}</td>
+      {derivation.derivedCodes.map(({ code, display }, codeIndex) => (
+        <td key={code} role="cell" className={styles['month-table__value']} data-label={display}>
+          {valuesUnder(codeIndex).map(cellTextOf).join(' · ')}
+        </td>
       ))}
     </tr>
   )
@@ -115,22 +118,26 @@ const MonthTable = ({
       )}
     </nav>
     <div className={styles['month-table__scroller']}>
-      <table className={cn('text-body-3', styles['month-table__table'])}>
+      <table role="table" className={cn('text-body-3', styles['month-table__table'])}>
         <caption className={cn('text-heading-1', styles['month-table__caption'])}>
           {monthTextOf(shownMonth.month)}
         </caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            <th scope="col">State</th>
+        <thead role="rowgroup" className={styles['month-table__head']}>
+          <tr role="row">
+            <th role="columnheader" scope="col">
+              Day
+            </th>
+            <th role="columnheader" scope="col">
+              State
+            </th>
             {rule.derivation.derivedCodes.map(({ code, display }) => (
-              <th key={code} scope="col">
+              <th key={code} role="columnheader" scope="col">
                 {display}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {shownMonth.days.map((planDay) => (
             <DayRow key={planDay.day} rule={rule} patientId={patientId} planDay={planDay} />
           ))}

@@ -1,6 +1,9 @@
 /*
  * MonthTable: the links to the months either side, then one month's days
- * as a dense table that scrolls sideways on a narrow screen.
+ * as a dense table. On a narrow screen each day is a block of its own, the
+ * date and state on one line, then each value there is under its name, so
+ * no column is hidden. The roles set on each part keep it a table to
+ * assistive technology at both widths.
  */
 .month-table {
   display: flex;
@@ -42,4 +45,51 @@
 
 .month-table__table thead th {
   border-top: none;
+}
+
+@media (max-width: 40rem) {
+  .month-table__table,
+  .month-table__table tbody,
+  .month-table__caption {
+    display: block;
+  }
+
+  /* The column headers stay for a screen reader; each value names its column itself. */
+  .month-table__head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .month-table__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    padding: var(--space-3) var(--space-5);
+    border-top: 1px solid var(--card-color-border);
+  }
+
+  .month-table__table .month-table__row th,
+  .month-table__table .month-table__row td {
+    padding: 0;
+    border-top: none;
+    white-space: normal;
+  }
+
+  .month-table__value {
+    flex-basis: 100%;
+  }
+
+  .month-table__value:empty {
+    display: none;
+  }
+
+  .month-table__value::before {
+    content: attr(data-label) ' ';
+    color: var(--color-text-subtle, inherit);
+  }
 }

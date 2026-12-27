@@ -50,10 +50,21 @@ const lineOf = (
     .map(({ textOf }) => textOf(observation))
     .join(', ')
 
+/** One side of a compared row, a line each. */
+const SideLines = ({ lines }: { readonly lines: ReadonlyArray<string> }): JSX.Element => (
+  <>
+    {lines.map((line) => (
+      <span key={line} className={styles['value-section__line']}>
+        {line}
+      </span>
+    ))}
+  </>
+)
+
 /**
  * The respects a saved value differs in from what the rule makes now, side
- * by side, each with a header of its own; one whose two sides read the same
- * is said once, as saved differently.
+ * by side, each with a header of its own. Its roles are set on each part, so
+ * it stays a table to assistive technology when a narrow screen stacks it.
  */
 const ComparedRows = ({
   valueName,
@@ -62,31 +73,33 @@ const ComparedRows = ({
   readonly valueName: string
   readonly rows: ReadonlyArray<DifferenceRow>
 }): JSX.Element => (
-  <table className={cn('text-body-3', styles['value-section__compared'])}>
+  <table role="table" className={cn('text-body-3', styles['value-section__compared'])}>
     <caption className={styles['value-section__caption']}>
       How the saved {valueName.toLowerCase()} differs from what the rule makes now
     </caption>
-    <thead>
-      <tr>
-        <td />
-        <th scope="col">Saved on the server</th>
-        <th scope="col">Made now</th>
+    <thead role="rowgroup">
+      <tr role="row">
+        <td role="cell" />
+        <th role="columnheader" scope="col">
+          Saved on the server
+        </th>
+        <th role="columnheader" scope="col">
+          Made now
+        </th>
       </tr>
     </thead>
-    <tbody>
-      {rows.map(({ respect, label, saved, madeNow, sameInWords }) => (
-        <tr key={respect}>
-          <th scope="row">{label}</th>
-          {sameInWords ? (
-            <td colSpan={2} data-label="Both">
-              {saved}, saved differently
-            </td>
-          ) : (
-            <>
-              <td data-label="Saved on the server">{saved}</td>
-              <td data-label="Made now">{madeNow}</td>
-            </>
-          )}
+    <tbody role="rowgroup">
+      {rows.map(({ respect, label, saved, madeNow }) => (
+        <tr key={respect} role="row">
+          <th role="rowheader" scope="row">
+            {label}
+          </th>
+          <td role="cell" data-label="Saved on the server">
+            <SideLines lines={saved} />
+          </td>
+          <td role="cell" data-label="Made now">
+            <SideLines lines={madeNow} />
+          </td>
         </tr>
       ))}
     </tbody>
@@ -114,7 +127,7 @@ const ValueComparison = ({
   pipe(
     Option.all({ saved: stored, madeNow: made }),
     Option.map(({ saved, madeNow }) => {
-      const rows = differenceRowsOf({ saved, madeNow, sourceNoun, fhirBaseUrl })
+      const rows = differenceRowsOf({ saved, madeNow, fhirBaseUrl })
       const differing = new Set(rows.map(({ respect }) => respect))
       const alike = COMPARED_FIELDS.filter(({ respect }) => !differing.has(respect))
       return rows.length === 0 ? (

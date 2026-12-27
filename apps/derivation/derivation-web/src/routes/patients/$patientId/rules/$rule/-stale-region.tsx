@@ -1,9 +1,9 @@
-import { DerivationPlan } from '@wildflowerhealthio/derivation-core'
 import {
   type DerivationPlanReading,
   GENERATE_SAVING_LINE,
   GenerateOffer,
   GenerateProgress,
+  noticeSaysStaleLine,
   RECORD_READING_AGAIN_LINE,
 } from '@wildflowerhealthio/derivation-react'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
@@ -65,15 +65,6 @@ const StaleBlock = ({
     </div>
   </>
 )
-
-/**
- * Whether the rule's notice on the same page already says `read`'s stale
- * line: it says Generate is saving whenever it is, and that the record is
- * read again only while the plan in hand is not current.
- */
-const noticeSaysStaleLine = (read: ReadPlanReading): boolean =>
-  GenerateProgress.$is('Saving')(read.generateProgress) ||
-  (GenerateOffer.$is('ReadingAgain')(read.generateOffer) && !DerivationPlan.isCurrent(read.plan))
 
 /**
  * Everything a page shows of the plan's reading, in one region: dimmed and

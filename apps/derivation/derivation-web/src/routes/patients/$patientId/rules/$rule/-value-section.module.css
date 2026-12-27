@@ -85,3 +85,8 @@
     color: var(--color-text-subtle, inherit);
   }
 }
+
+/* One line of a compared side: a side may say several. */
+.value-section__line {
+  display: block;
+}

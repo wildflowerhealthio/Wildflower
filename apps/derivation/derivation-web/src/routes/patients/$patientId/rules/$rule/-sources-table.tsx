@@ -65,19 +65,25 @@ const SourcesTable = ({
   readonly rows: ReadonlyArray<SourceRow>
   readonly comparesWithSaved: boolean
 }): JSX.Element => (
-  <table className={cn('text-body-3', styles['sources-table'])}>
+  <table role="table" className={cn('text-body-3', styles['sources-table'])}>
     <caption className={styles['sources-table__caption']}>Sources of {valueName}</caption>
-    <thead>
-      <tr>
-        <th scope="col">Kind</th>
-        <th scope="col">Start</th>
-        <th scope="col">End</th>
-        <th scope="col">Id</th>
-        <th scope="col">Version read now</th>
-        {comparesWithSaved && <th scope="col">Version when saved</th>}
+    <thead role="rowgroup">
+      <tr role="row">
+        {[
+          'Kind',
+          'Start',
+          'End',
+          'Id',
+          'Version read now',
+          ...(comparesWithSaved ? ['Version when saved'] : []),
+        ].map((header) => (
+          <th key={header} role="columnheader" scope="col">
+            {header}
+          </th>
+        ))}
       </tr>
     </thead>
-    <tbody>
+    <tbody role="rowgroup">
       {rows.map((row) => {
         const { start, end } = pipe(
           row.found,
@@ -85,26 +91,38 @@ const SourcesTable = ({
           Option.getOrElse(() => ({ start: '', end: '' }))
         )
         return (
-          <tr key={row.reference}>
-            <th scope="row" className={styles['sources-table__kind']}>
+          <tr key={row.reference} role="row">
+            <th role="rowheader" scope="row" className={styles['sources-table__kind']}>
               {pipe(
                 row.found,
                 Option.map(kindTextOf),
                 Option.getOrElse(() => 'Not found')
               )}
             </th>
-            <td className={styles['sources-table__start']}>{start}</td>
-            <td className={styles['sources-table__end']}>{end}</td>
-            <td className={styles['sources-table__reference']}>
+            <td role="cell" className={styles['sources-table__start']}>
+              {start}
+            </td>
+            <td role="cell" className={styles['sources-table__end']}>
+              {end}
+            </td>
+            <td role="cell" className={styles['sources-table__reference']}>
               <code className={styles['sources-table__id']} title={row.reference}>
                 {row.reference}
               </code>
             </td>
-            <td className={styles['sources-table__version']} data-label="Version read now">
+            <td
+              role="cell"
+              className={styles['sources-table__version']}
+              data-label="Version read now"
+            >
               {versionNowTextOf(row)}
             </td>
             {comparesWithSaved && (
-              <td className={styles['sources-table__version']} data-label="Version when saved">
+              <td
+                role="cell"
+                className={styles['sources-table__version']}
+                data-label="Version when saved"
+              >
                 {versionWhenSavedTextOf(row)}
               </td>
             )}
