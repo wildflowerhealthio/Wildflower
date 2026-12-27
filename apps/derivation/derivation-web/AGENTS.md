@@ -56,7 +56,8 @@ and TanStack file routes under `src/routes`, the patient in the path.
   machine, an Eastern one too.
 - The pure parts are tested beside them: `-plan-days.test.ts` over
   `derivation-core/test-helpers`' spans (days, states and months),
-  `-value-state.test.ts`, `-value-text.test.ts`, `-source-rows.test.ts` and `-left-out-words.test.ts`.
+  `-value-state.test.ts`, `-value-text.test.ts`, `-source-rows.test.ts` and
+  `-left-out-words.test.ts`.
 
 ## References
 

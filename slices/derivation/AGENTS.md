@@ -17,50 +17,49 @@ day's sleep quality would be rules of the same shape.
   every page of a rule's source searches and of its stored search through the
   app's SMART client, and makes the plan: `Reading`, `Unreadable`, or `Read`
   with the plan, the sources and stored values as read (each left out with
-  where the decode failed in one line, and its whole reason, and `found`,
-  every resource the searches found before the rule picked what it reads,
-  so a page can tell a retracted source from one the searches missed), and a
+  where the decode failed in one line, and its whole reason; the sources'
+  also with `found`, every resource the source searches found before the rule
+  picked what it reads, so a page can tell a retracted source from one the
+  searches missed), and a
   `GenerateOffer`: `Offered` with `generate`, `SourcesNotWhole`, or
-  `ReadingAgain`. `Unreadable` and `Read` both carry
-  `readAgain` and the `GenerateProgress` of the last Generate for that rule,
-  version and patient. `DerivationNotice`, which an app mounts with a rule
-  and a patient, renders nothing while reading and while what is stored is
-  current; otherwise the rule's title, what the last Generate did, the new
-  and updated counts, the withdrawn values and what saving does to them,
-  what could not be read, and one button: Generate (or Try again) when it is
-  offered, Read again when the record is unreadable or its sources did not
-  arrive whole, none while it is read again. It names a rule's
-  sources by the rule's `sourceNoun` ("sleep spans from the watch"). A host
-  that shows the rule's title right above the notice passes
-  `titleShownAbove`, and the notice leaves its own out.
+  `ReadingAgain`. `Unreadable` and `Read` both carry `readAgain` and the
+  `GenerateProgress` of the last Generate for that rule, version and patient.
+  `DerivationNotice`, which an app mounts with a rule and a patient, renders
+  nothing while reading and while what is stored is current; otherwise the
+  rule's title, what the last Generate did, the new and updated counts, the
+  withdrawn values and what saving does to them, what could not be read, and
+  one button: Generate (or Try again) when it is offered, Read again when the
+  record is unreadable or its sources did not arrive whole, none while it is
+  read again. It names a rule's sources by the rule's `sourceNoun` ("sleep
+  spans from the watch"). A host that shows the rule's title right above the
+  notice passes `titleShownAbove`, and the notice leaves its own out.
   `useValueProvenance` reads, for one saved value, the Provenance Generate
   wrote beside it, none when the server has none or its target is another
   value. `useSavedBy` reads what the value's `device` names, keyed by that
-  `device`, so values whose `device` is the same share one read: a `Device/<id>`, versioned or not, relative or under the server's own FHIR
-  base, is read at its id, and `SavedBy` is a
-  rule's `RuleDevice`, a Device that is no rule's, or nothing on the server;
-  a `device` that names no `Device/<id>` to read is `NoDeviceReference`, and
-  none at all, or one that says nothing, `Unnamed`. A Provenance whose
-  target names any version of the value, relative or under the server's own
-  base, is the value's. Each reading's `Read` says `isBeingReadAgain` while
-  what it shows is being read again. Each
-  read stands on its own, and both sit under the reading's query key, so
-  Generate's read again and the reading's `readAgain` read them again.
+  `device`, so values whose `device` is the same share one read: a
+  `Device/<id>`, versioned or not, relative or under the server's own FHIR
+  base, is read at its id, and `SavedBy` is a rule's `RuleDevice`, a Device
+  that is no rule's, or nothing on the server; a `device` that names no
+  `Device/<id>` to read is `NoDeviceReference`, and none at all, or one that
+  says nothing, `Unnamed`. A Provenance whose target names any version of the
+  value, relative or under the server's own base, is the value's. Each
+  reading's `Read` says `isBeingReadAgain` while what it shows is being read
+  again. Each read stands on its own, and both sit under the reading's query
+  key, so Generate's read again and the reading's `readAgain` read them again.
   Generate settles once the plan is read again; the reads under it are read
-  again without the write waiting on them.
-  `GENERATE_SAVING_LINE` is the notice's words while Generate saves, and
-  `RECORD_READING_AGAIN_LINE` its words while the record is read again and
-  the plan in hand may be out of date, for a page to say them too.
-  `noticeSaysStaleLine` says whether the notice is saying either for a
-  reading, so a page beside it that dims what it shows says the line only
-  when the notice does not: the one place that decides it.
-  `relativeReferenceOf`, given the server's FHIR base, is the one reading of
-  a reference: its type, id and version (`Device/x`, `Device/x/_history/1`
-  and the absolute form under the base are the same Device), none for
-  another server's URL or anything else. A page that compares references
-  reads them with it, as the package does.
-  The app's sign-in grants reading what the rule reads and `Provenance` and
-  `Device`, and writing `Observation`, `Provenance` and `Device`.
+  again without the write waiting on them. `GENERATE_SAVING_LINE` is the
+  notice's words while Generate saves, and `RECORD_READING_AGAIN_LINE` its
+  words while the record is read again and the plan in hand may be out of
+  date, for a page to say them too. `noticeSaysStaleLine` says whether the
+  notice is saying either for a reading, so a page beside it that dims what it
+  shows says the line only when the notice does not: the one place that
+  decides it. `relativeReferenceOf`, given the server's FHIR base, is the one
+  reading of a reference: its type, id and version (`Device/x`,
+  `Device/x/_history/1` and the absolute form under the base are the same
+  Device), none for another server's URL or anything else. A page that
+  compares references reads them with it, as the package does. The app's
+  sign-in grants reading what the rule reads and `Provenance` and `Device`,
+  and writing `Observation`, `Provenance` and `Device`.
 - Test helpers for an app's tests, kept out of the main entries: the core's
   `./test-helpers` (Pebble spans as a server holds them, and arbitraries of
   them) and `derivation-react`'s `./test-helpers` (an in-memory FHIR server
