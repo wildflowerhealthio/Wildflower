@@ -75,6 +75,7 @@ fn documented_authorization_router(
         .merge(routes::grants::openapi_router())
         .merge(routes::logout::openapi_router())
         .merge(routes::oauth_consents::openapi_router(defer_start_limit))
+        .merge(routes::register::openapi_router())
         .merge(routes::revocations::openapi_router())
         .merge(routes::session::openapi_router())
         .merge(routes::session_widenings::openapi_router())

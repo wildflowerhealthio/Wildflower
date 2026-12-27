@@ -1,8 +1,9 @@
 //! Error **wire-representations** for the authorization server's routes and middleware —
 //! how failures render onto the wire, and nothing else. The failure
 //! *vocabulary* is domain ([`crate::domain::authorization_server_error::AuthorizationServerError`]); this
-//! file only renders it — a typed `404` or `409` JSON body, the shared
-//! insufficient-scope `403`, or a logged opaque `500` for an
+//! file only renders it — a typed `403`, `404` or `409` JSON body, the shared
+//! insufficient-scope `403`, the registration endpoint's RFC 7591 `400`, or a
+//! logged opaque `500` for an
 //! [`Infrastructure`](AuthorizationServerError::Infrastructure) failure — so a route
 //! bails with `?` and its `Result` becomes a response with no HTTP glue at the
 //! call site. Two rules run through it: a server-side failure is an opaque
@@ -30,6 +31,8 @@ use wildflowerhealthio_shared_structures::request_caller::RequestRefusal;
 use crate::domain::access_token::AccessTokenVerifyError;
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::capabilities::oauth::SignInRefusal;
+use crate::domain::oauth_error_code::OAuthErrorCode;
+use crate::http::wire_representations::OAuthError;
 
 /// Map a token-[`AccessTokenVerifyError`] to its HTTP response, shared by the auth
 /// middlewares. Server-side failures (no keys configured, the key, revocation
@@ -142,6 +145,19 @@ pub(crate) struct EssentialClientBody {
     pub(crate) client_id: String,
 }
 
+/// Wire shape for `ServerDefinedClient` (403) — the named client is one the
+/// server defines, which the registration endpoint can't register over or
+/// delete.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ServerDefinedClientBody {
+    /// Always `"ServerDefinedClient"`.
+    pub(crate) error: &'static str,
+    /// The server-defined client the caller named: the host app's, the
+    /// browser-session client or the FHIR server UI's.
+    pub(crate) client_id: String,
+}
+
 /// Wire shape for `OAuthConsentNotFound` (404) — no pending authorization-code
 /// consent has this id.
 #[derive(Debug, Serialize, ToSchema)]
@@ -226,6 +242,12 @@ impl IntoResponse for AuthorizationServerError {
     /// - a missing scope, the caller's (`InsufficientScope`) or on an approval the
     ///   approver's (`InsufficientApproverScope`), is the shared `403` listing the
     ///   scopes lacking;
+    /// - a registration naming a client the server defines
+    ///   (`ServerDefinedClient`, `clientId`) is a `403` of the same shape as the
+    ///   `404`s;
+    /// - registration metadata the endpoint refuses (`InvalidRedirectUri`,
+    ///   `InvalidClientMetadata`) is a `400` with RFC 7591 §3.2.2's body: the
+    ///   `error` code and an `error_description`;
     /// - an [`Infrastructure`](AuthorizationServerError::Infrastructure) failure is
     ///   logged (via the shared [`InternalError`]) and answered as an opaque, empty
     ///   `500`.
@@ -281,6 +303,30 @@ impl IntoResponse for AuthorizationServerError {
                     error: "EssentialClient",
                     client_id,
                 }),
+            )
+                .into_response(),
+            AuthorizationServerError::ServerDefinedClient { client_id } => (
+                StatusCode::FORBIDDEN,
+                Json(ServerDefinedClientBody {
+                    error: "ServerDefinedClient",
+                    client_id,
+                }),
+            )
+                .into_response(),
+            AuthorizationServerError::InvalidRedirectUri { description } => (
+                StatusCode::BAD_REQUEST,
+                Json(OAuthError::new(
+                    OAuthErrorCode::InvalidRedirectUri,
+                    Some(description),
+                )),
+            )
+                .into_response(),
+            AuthorizationServerError::InvalidClientMetadata { description } => (
+                StatusCode::BAD_REQUEST,
+                Json(OAuthError::new(
+                    OAuthErrorCode::InvalidClientMetadata,
+                    Some(description),
+                )),
             )
                 .into_response(),
             AuthorizationServerError::AuthorizationRequestNotFound { id } => (

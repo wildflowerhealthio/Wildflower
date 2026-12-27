@@ -16,16 +16,18 @@ use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::capabilities::access::browser_sessions::{
     browser_sessions_reader_scopes, browser_sessions_revoker_scopes,
 };
-use crate::domain::capabilities::access::clients::{clients_reader_scopes, clients_updater_scopes};
+use crate::domain::capabilities::access::clients::{
+    clients_deleter_scopes, clients_reader_scopes, clients_registrar_scopes, clients_updater_scopes,
+};
 use crate::domain::capabilities::access::consents::{
     consent_decider_scopes, consent_reader_scopes,
 };
 use crate::domain::capabilities::access::grants::{grants_reader_scopes, grants_revoker_scopes};
 use crate::domain::capabilities::access::tokens::token_revoker_scopes;
 use crate::domain::capabilities::{
-    BrowserSessionsReader, BrowserSessionsRevoker, Capability, ClientsReader, ClientsUpdater,
-    ConsentDecider, ConsentRaiser, ConsentReader, FixedScopeCapability, GrantsReader,
-    GrantsRevoker, TokenRevoker,
+    BrowserSessionsReader, BrowserSessionsRevoker, Capability, ClientsDeleter, ClientsReader,
+    ClientsRegistrar, ClientsUpdater, ConsentDecider, ConsentRaiser, ConsentReader,
+    FixedScopeCapability, GrantsReader, GrantsRevoker, TokenRevoker,
 };
 
 /// Read standing grants — `Scoped<LiveGrantsReader>` in the handler.
@@ -93,6 +95,41 @@ impl FixedScopeCapability for LiveClientsUpdater {
 
     fn build(state: Arc<AuthorizationServerState>) -> Self {
         ClientsUpdater::new(state.store.clone())
+    }
+}
+
+/// Register a client at the registration endpoint (never over a
+/// server-defined one).
+pub(crate) type LiveClientsRegistrar = ClientsRegistrar<SqliteGrantStore>;
+
+impl FixedScopeCapability for LiveClientsRegistrar {
+    type State = Arc<AuthorizationServerState>;
+    type Claims = VerifiedClaims;
+    type Error = AuthorizationServerError;
+
+    fn required_scopes() -> Vec<Scope> {
+        clients_registrar_scopes()
+    }
+
+    fn build(state: Arc<AuthorizationServerState>) -> Self {
+        ClientsRegistrar::new(state.store.clone())
+    }
+}
+
+/// Delete a client (with the cascade over everything it holds).
+pub(crate) type LiveClientsDeleter = ClientsDeleter<SqliteGrantStore>;
+
+impl FixedScopeCapability for LiveClientsDeleter {
+    type State = Arc<AuthorizationServerState>;
+    type Claims = VerifiedClaims;
+    type Error = AuthorizationServerError;
+
+    fn required_scopes() -> Vec<Scope> {
+        clients_deleter_scopes()
+    }
+
+    fn build(state: Arc<AuthorizationServerState>) -> Self {
+        ClientsDeleter::new(state.store.clone(), state.revocation())
     }
 }
 

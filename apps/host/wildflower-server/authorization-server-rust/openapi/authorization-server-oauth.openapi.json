@@ -797,6 +797,162 @@
         }
       }
     },
+    "/authorization/register": {
+      "post": {
+        "tags": [
+          "Access management"
+        ],
+        "summary": "`POST /authorization/register` — register a public client from its RFC\n7591 metadata and answer `201` with it as stored.",
+        "description": "- No client holds the `client_id`: one is created, trusted on first use,\n  so a later request outside its registration still reaches the Owner\n  with a warning.\n- A client holds it with the same redirect URIs, scopes and grant types:\n  only its name and `software_id` are filled in from the request.\n- A client holds it with other metadata: `400 invalid_client_metadata`,\n  and nothing changes. A registration is never widened here.\n- The client is server-defined: `403 ServerDefinedClient`.\n\nAcquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).",
+        "operationId": "handle_register_client",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientMetadata"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The client as registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientInformationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RFC 7591 `invalid_redirect_uri` or `invalid_client_metadata`; nothing was written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The client is server-defined (this body), or the caller's token lacks `wildflower/Client.c` (the shared insufficient-scope body)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerDefinedClientBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
+    "/authorization/register/{clientId}": {
+      "get": {
+        "tags": [
+          "Access management"
+        ],
+        "summary": "`GET /authorization/register/{clientId}` — the client as stored, in the\nshape registering it answers with, or `404` when no client has the id. A\nserver-defined client can be read like any other. Through\n`Scoped<LiveClientsReader>` (`wildflower/Client.r`).",
+        "operationId": "handle_get_client_registration",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "description": "The client's `client_id`, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The client as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientInformationResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller's token doesn't cover the scope this operation requires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsufficientScopeBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No client with that id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Access management"
+        ],
+        "summary": "`DELETE /authorization/register/{clientId}` — delete the client: its\ngrants are deleted, its refresh-token families expired and its revocation\nepoch moved to now, so nothing it was issued works again. `204 No\nContent`; `404` when no client has the id; `403 ServerDefinedClient` for a\nclient the server defines. Acquired through [`LiveClientsDeleter`] (scope\n`wildflower/Client.d`), which owns the whole cascade.",
+        "operationId": "handle_delete_client_registration",
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "path",
+            "description": "The client's `client_id`, percent-encoded",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The client is deleted, with every grant and token it held"
+          },
+          "403": {
+            "description": "The client is server-defined (this body), or the caller's token lacks `wildflower/Client.d` (the shared insufficient-scope body)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerDefinedClientBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No client with that id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientNotFoundBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A store failed; logged, with no body"
+          }
+        }
+      }
+    },
     "/authorization/revocations": {
       "post": {
         "tags": [
@@ -2235,6 +2391,126 @@
           }
         }
       },
+      "ClientInformationResponse": {
+        "type": "object",
+        "description": "RFC 7591 §3.2.1 client information response, with RFC 7592 §3's\n`registration_client_uri`: the client as stored. It carries no\n`client_secret`, since only public clients are registered here, and no\n`registration_access_token`, since the Owner's bearer stands in for it.",
+        "required": [
+          "client_id",
+          "client_id_issued_at",
+          "redirect_uris",
+          "grant_types",
+          "token_endpoint_auth_method",
+          "client_name",
+          "scope",
+          "registration_client_uri"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "description": "The client's id: the one presented, or the one minted for it."
+          },
+          "client_id_issued_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the client was registered, in seconds since the Unix epoch."
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where the client may send a browser back to."
+          },
+          "grant_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The `grant_type` values the client may use at `/oauth/token`."
+          },
+          "token_endpoint_auth_method": {
+            "type": "string",
+            "description": "`none` for a public client, `client_secret_basic` for a confidential\none."
+          },
+          "client_name": {
+            "type": "string",
+            "description": "The name the consent card shows."
+          },
+          "scope": {
+            "type": "string",
+            "description": "The scopes the client may ask for without the Owner being warned,\nspace-separated."
+          },
+          "software_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The HALO catalog entry the client was registered for; absent when it\nwas registered any other way."
+          },
+          "registration_client_uri": {
+            "type": "string",
+            "description": "The client's configuration endpoint, where it is read and deleted."
+          }
+        }
+      },
+      "ClientMetadata": {
+        "type": "object",
+        "description": "RFC 7591 §2 client metadata, the body of `POST /authorization/register`.\nMetadata this server doesn't use is ignored, as §2 asks. `client_id` is\nthis server's one addition to RFC 7591, where the server always chooses\nthe id: an app whose id is compiled in, as the HALO catalog lists it,\npresents it and is registered under it.",
+        "properties": {
+          "client_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The id to register the client under; the server mints one when it is\nabsent."
+          },
+          "redirect_uris": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Where the client may send a browser back to: at least one absolute\nhttp or https URL, matched exactly at `/oauth/authorize`."
+          },
+          "grant_types": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The `grant_type` values the client may use at `/oauth/token`;\n`authorization_code` alone when absent (§2)."
+          },
+          "token_endpoint_auth_method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How the client authenticates at `/oauth/token`: `none`, the only\nmethod registered here. Absent is `client_secret_basic` (§2), and is\nrefused like it."
+          },
+          "client_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The name the consent card shows; the `client_id` when absent."
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The scopes the client may ask for without the Owner being warned,\nspace-separated; none when absent."
+          },
+          "software_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The HALO catalog entry the client is registered for."
+          }
+        }
+      },
       "ClientNotFoundBody": {
         "type": "object",
         "description": "Wire shape for `ClientNotFound` (404) — no registered client has this\n`client_id`.",
@@ -3039,6 +3315,24 @@
           }
         ],
         "description": "`POST /authorization/revocations` body as the spec describes it: exactly\none of the two modes. Only the spec reads it; the route reads the looser\n[`RevocationRequest`] so it can answer each malformed body with its own\n`400`."
+      },
+      "ServerDefinedClientBody": {
+        "type": "object",
+        "description": "Wire shape for `ServerDefinedClient` (403) — the named client is one the\nserver defines, which the registration endpoint can't register over or\ndelete.",
+        "required": [
+          "error",
+          "clientId"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Always `\"ServerDefinedClient\"`."
+          },
+          "clientId": {
+            "type": "string",
+            "description": "The server-defined client the caller named: the host app's, the\nbrowser-session client or the FHIR server UI's."
+          }
+        }
       },
       "SessionResponse": {
         "type": "object",

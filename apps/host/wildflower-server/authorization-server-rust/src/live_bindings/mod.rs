@@ -36,9 +36,9 @@ mod session;
 pub mod state;
 
 pub(crate) use access::{
-    LiveBrowserSessionsReader, LiveBrowserSessionsRevoker, LiveClientsReader, LiveClientsUpdater,
-    LiveConsentDecider, LiveConsentRaiser, LiveConsentReader, LiveGrantsReader, LiveGrantsRevoker,
-    LiveTokenRevoker,
+    LiveBrowserSessionsReader, LiveBrowserSessionsRevoker, LiveClientsDeleter, LiveClientsReader,
+    LiveClientsRegistrar, LiveClientsUpdater, LiveConsentDecider, LiveConsentRaiser,
+    LiveConsentReader, LiveGrantsReader, LiveGrantsRevoker, LiveTokenRevoker,
 };
 pub use oauth::{LaunchContextMinter, PendingConsentWatcher, SameDeviceSignInCodeMinter};
 pub(crate) use oauth::{

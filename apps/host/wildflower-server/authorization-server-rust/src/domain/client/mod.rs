@@ -5,6 +5,7 @@
 mod kind;
 pub(crate) mod presented_change;
 mod refresh_policy;
+pub(crate) mod registration;
 mod registration_source;
 
 use chrono::{DateTime, Utc};

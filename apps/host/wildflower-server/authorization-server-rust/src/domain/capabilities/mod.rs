@@ -50,8 +50,9 @@ pub use access::{
 };
 pub(crate) use access::{
     BrowserSessionView, BrowserSessionsReader, BrowserSessionsRevoker, Capability, ClientView,
-    ClientsReader, ClientsUpdater, ConsentDecider, ConsentRaiser, ConsentReader,
-    FixedScopeCapability, GrantsReader, GrantsRevoker, OwnerRaising, Scoped, TokenRevoker,
+    ClientsDeleter, ClientsReader, ClientsRegistrar, ClientsUpdater, ConsentDecider, ConsentRaiser,
+    ConsentReader, FixedScopeCapability, GrantsReader, GrantsRevoker, OwnerRaising, Scoped,
+    TokenRevoker,
 };
 
 /// The source guards that pin how the HTTP layer reaches the domain: a route
