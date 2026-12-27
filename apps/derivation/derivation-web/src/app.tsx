@@ -26,7 +26,7 @@ import styles from './app.module.css'
  */
 export const App = (): JSX.Element => (
   <main className={styles.app}>
-    <header className={styles.header}>
+    <header className={styles['app__header']}>
       <h1 className="text-heading-3">Derivation</h1>
     </header>
     <SmartHandshakeGate connecting={<LoadingLine />}>
@@ -49,7 +49,7 @@ const DerivationPage = ({ connection }: { readonly connection: SmartConnection }
     Option.map((chosen) => (
       <>
         <PatientChoiceLine
-          className={styles['patient-line']}
+          className={styles['app__patient-line']}
           patientChoice={chosen}
           onPatientChange={changePatient}
         />

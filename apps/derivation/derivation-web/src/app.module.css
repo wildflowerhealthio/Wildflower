@@ -12,15 +12,15 @@
 }
 
 /* The title, shown in every handshake state. */
-.header {
+.app__header {
   margin-bottom: var(--space-9);
 }
 
 /* Whose record is open, close under the title. */
-.header:has(+ .patient-line) {
+.app__header:has(+ .app__patient-line) {
   margin-bottom: var(--space-3);
 }
 
-.patient-line {
+.app__patient-line {
   margin-bottom: var(--space-9);
 }
