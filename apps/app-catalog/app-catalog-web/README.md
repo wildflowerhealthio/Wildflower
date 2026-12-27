@@ -44,12 +44,16 @@ expectations go unmet:
    copied field for field from the row the authorization server's migrations
    seed, with `registrationModes: ["preassigned"]`. `eligibilityCriteria`
    says who the app is for, naming the resources it reads in parentheses
-   rather than FHIR or Wildflower.
+   rather than FHIR or Wildflower. Another publisher's app whose client the
+   migrations seed carries that client the same way, less any grant HALO
+   has no value for (the device grant); its other fields come from what its
+   own project publishes.
 3. Run the tests that hold it: `vp test` here (`src/catalog.test.ts` decodes
    the file and checks each Wildflower app against `branding-core`), and
    `cargo test -p wildflowerhealthio-authorization-server
-   app_catalog_preassigns_wildflower_health_clients_as_seeded`, which checks each
-   `preassignedCredentials` and `launchUrl` against the seeded client.
+   app_catalog_preassigns_clients_as_seeded`, which checks each
+   `preassignedCredentials`, and each Wildflower app's `launchUrl`, against
+   the seeded client.
 
 ## The page
 

@@ -448,6 +448,13 @@
       "name": "Yu-Ying Lu, Chang Gung Memorial Hospital/ Jian-Jia Huang, Chang Gung University and Rehabotics"
     },
     "isEnrolling": true,
+    "registrationModes": ["preassigned"],
+    "preassignedCredentials": {
+      "clientId": "cc344727-6f90-496c-94fd-c7829aa9a51d",
+      "redirectUris": ["https://hbr.alumicoin.cloud/callback"],
+      "grantTypes": ["authorization_code", "refresh_token"],
+      "tokenEndpointAuthMethod": "none"
+    },
     "scopes": [
       "openid",
       "fhirUser",
@@ -459,5 +466,91 @@
       "patient/MedicationRequest.rs",
       "patient/Procedure.rs"
     ]
+  },
+  {
+    "id": "66d315f4-1d47-4759-808d-3ad13c44fa02",
+    "name": "Growth Chart",
+    "description": "Shows a child's growth over time three ways: as charts, as a table, and as a Parental View written for parents without in-depth medical knowledge. The charts plot the child's measurements against statistical data sets such as the CDC, WHO and Fenton charts. Its publisher marks the project deprecated and no longer actively maintained.",
+    "descriptionShort": "Concise, interactive view of a child's growth over time.",
+    "type": "smart-app",
+    "contentLanguage": "en-CA",
+    "tags": ["pediatrics", "charts"],
+    "helpUrl": "https://github.com/smart-on-fhir/growth-chart-app",
+    "iconUrl": "https://res.cloudinary.com/hwfihgbjm/image/upload/v1619815821/production/ywqghaezona4svfhiauq.png",
+    "privacyPolicyUrl": "https://github.com/smart-on-fhir/growth-chart-app",
+    "termsOfServiceUrl": "https://github.com/smart-on-fhir/growth-chart-app/blob/master/LICENSE",
+    "launchUrl": "https://examples.smarthealthit.org/growth-chart-app/launch.html",
+    "eligibilityCriteria": "Clinicians following a child's growth, and the child's parents, for a child whose record holds their growth measurements (Patient, Observation).",
+    "contacts": [
+      {
+        "title": "SMART App Gallery",
+        "email": "gallery@smarthealthit.org"
+      },
+      {
+        "title": "Issues",
+        "url": "https://github.com/smart-on-fhir/growth-chart-app/issues"
+      }
+    ],
+    "publisher": {
+      "id": "7d006fa9-adb8-415b-b8b8-ac0c5b436024",
+      "name": "Boston Children's Hospital"
+    },
+    "isEnrolling": true,
+    "registrationModes": ["preassigned"],
+    "preassignedCredentials": {
+      "clientId": "growth_chart",
+      "redirectUris": ["https://examples.smarthealthit.org/growth-chart-app/"],
+      "grantTypes": ["authorization_code", "refresh_token"],
+      "tokenEndpointAuthMethod": "none"
+    },
+    "scopes": [
+      "openid",
+      "profile",
+      "fhirUser",
+      "launch",
+      "launch/patient",
+      "patient/Observation.read",
+      "patient/Patient.read",
+      "offline_access"
+    ]
+  },
+  {
+    "id": "c691cab5-7b97-4d4a-8c81-5a22517a33d4",
+    "name": "Medication Viewer",
+    "description": "A minimal demo SMART on FHIR app, written to support MITRE's FHIR for Research resources. Launched from an EHR, it shows the patient it was launched with and that patient's medication requests, as raw FHIR JSON.",
+    "descriptionShort": "A minimal SMART on FHIR demo that shows the launch patient and their medication requests as raw FHIR JSON.",
+    "type": "smart-app",
+    "contentLanguage": "en-CA",
+    "tags": ["medications", "developer"],
+    "helpUrl": "https://github.com/mitre/smart-on-fhir-demo",
+    "iconUrl": "https://avatars.githubusercontent.com/u/44968?v=4",
+    "privacyPolicyUrl": "https://github.com/mitre/smart-on-fhir-demo",
+    "termsOfServiceUrl": "https://github.com/mitre/smart-on-fhir-demo/blob/main/LICENSE",
+    "launchUrl": "https://mitre.github.io/smart-on-fhir-demo/launch.html",
+    "eligibilityCriteria": "Developers trying a SMART on FHIR EHR launch, with a patient whose record holds prescriptions (Patient, MedicationRequest, Medication).",
+    "contacts": [
+      {
+        "title": "MITRE Open Source",
+        "email": "opensource@mitre.org"
+      },
+      {
+        "title": "Issues",
+        "url": "https://github.com/mitre/smart-on-fhir-demo/issues"
+      }
+    ],
+    "publisher": {
+      "id": "e875df0c-0b0d-4279-88db-099ce6e4c059",
+      "name": "The MITRE Corporation",
+      "url": "https://mitre.github.io/"
+    },
+    "isEnrolling": true,
+    "registrationModes": ["preassigned"],
+    "preassignedCredentials": {
+      "clientId": "my_web_app",
+      "redirectUris": ["https://mitre.github.io/smart-on-fhir-demo/index.html"],
+      "grantTypes": ["authorization_code", "refresh_token"],
+      "tokenEndpointAuthMethod": "none"
+    },
+    "scopes": ["launch", "openid", "fhirUser", "patient/*.read"]
   }
 ]
