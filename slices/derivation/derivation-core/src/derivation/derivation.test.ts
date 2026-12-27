@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { DerivedObservation } from '../index.ts'
 
 import { Derivation, SleepPerDay } from '../index.ts'
-import { foundOf, PATIENT_ID, secondsAt } from '../sleep-spans.test-helpers.ts'
+import {
+  foundOf,
+  OTHER_PATIENT_ID,
+  PATIENT_ID,
+  secondsAt,
+  storedSpanOf,
+} from '../sleep-spans.test-helpers.ts'
 
 /** What the rule makes of one night's span, as made. */
 const madeNight = (): ReadonlyArray<DerivedObservation.Made> =>
@@ -49,5 +55,24 @@ describe('Derivation.derivedCodeOf', () => {
       made: [Option.some('night-sleep'), Option.some('night-restful-sleep')],
       source: Option.none(),
     })
+  })
+})
+
+describe('Derivation.isAboutPatient', () => {
+  it("should say a resource is the patient's its subject names, and not another's", () => {
+    const span = {
+      activity: 'sleeping',
+      startSeconds: secondsAt('2026-12-25T23:00:00-05:00'),
+      endSeconds: secondsAt('2026-12-26T07:00:00-05:00'),
+      versionId: '1',
+      watchToken: 'first-watch',
+      status: 'final',
+    } as const
+    const isAboutPatient = Derivation.isAboutPatient(PATIENT_ID)
+
+    expect({
+      own: isAboutPatient(storedSpanOf(span)),
+      otherPatients: isAboutPatient(storedSpanOf(span, OTHER_PATIENT_ID)),
+    }).toEqual({ own: true, otherPatients: false })
   })
 })
