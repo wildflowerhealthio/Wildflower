@@ -1034,13 +1034,10 @@ mod tests {
             "/../../../../apps/app-catalog/app-catalog-web/public/apps.json"
         ));
         const WILDFLOWER_HEALTH_PUBLISHER_ID: &str = "5a3385ad-9a2b-4dc6-85a0-5b874da0b019";
-        // The outside apps whose clients `0003` seeds: Growth Chart, Medication
+        // The outside apps in the catalog whose clients `0003` seeds: Medication
         // Viewer and PreciseHBR.
-        const OUTSIDE_APP_SEEDED_CLIENT_IDS: [&str; 3] = [
-            "growth_chart",
-            "my_web_app",
-            "cc344727-6f90-496c-94fd-c7829aa9a51d",
-        ];
+        const OUTSIDE_APP_SEEDED_CLIENT_IDS: [&str; 2] =
+            ["my_web_app", "cc344727-6f90-496c-94fd-c7829aa9a51d"];
         let catalog: Vec<AppCatalogEntry> =
             serde_json::from_str(APP_CATALOG_JSON).expect("apps.json decodes as catalog entries");
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");

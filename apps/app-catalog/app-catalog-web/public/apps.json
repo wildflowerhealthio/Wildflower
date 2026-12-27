@@ -468,53 +468,6 @@
     ]
   },
   {
-    "id": "66d315f4-1d47-4759-808d-3ad13c44fa02",
-    "name": "Growth Chart",
-    "description": "Shows a child's growth over time three ways: as charts, as a table, and as a Parental View written for parents without in-depth medical knowledge. The charts plot the child's measurements against statistical data sets such as the CDC, WHO and Fenton charts. Its publisher marks the project deprecated and no longer actively maintained.",
-    "descriptionShort": "Concise, interactive view of a child's growth over time.",
-    "type": "smart-app",
-    "contentLanguage": "en-CA",
-    "tags": ["pediatrics", "charts"],
-    "helpUrl": "https://github.com/smart-on-fhir/growth-chart-app",
-    "iconUrl": "https://res.cloudinary.com/hwfihgbjm/image/upload/v1619815821/production/ywqghaezona4svfhiauq.png",
-    "privacyPolicyUrl": "https://github.com/smart-on-fhir/growth-chart-app",
-    "termsOfServiceUrl": "https://github.com/smart-on-fhir/growth-chart-app/blob/master/LICENSE",
-    "launchUrl": "https://examples.smarthealthit.org/growth-chart-app/launch.html",
-    "eligibilityCriteria": "Clinicians following a child's growth, and the child's parents, for a child whose record holds their growth measurements (Patient, Observation).",
-    "contacts": [
-      {
-        "title": "SMART App Gallery",
-        "email": "gallery@smarthealthit.org"
-      },
-      {
-        "title": "App listing",
-        "url": "https://apps.smarthealthit.org/app/growth-chart"
-      }
-    ],
-    "publisher": {
-      "id": "7d006fa9-adb8-415b-b8b8-ac0c5b436024",
-      "name": "Boston Children's Hospital"
-    },
-    "isEnrolling": true,
-    "registrationModes": ["preassigned"],
-    "preassignedCredentials": {
-      "clientId": "growth_chart",
-      "redirectUris": ["https://examples.smarthealthit.org/growth-chart-app/"],
-      "grantTypes": ["authorization_code", "refresh_token"],
-      "tokenEndpointAuthMethod": "none"
-    },
-    "scopes": [
-      "openid",
-      "profile",
-      "fhirUser",
-      "launch",
-      "launch/patient",
-      "patient/Observation.read",
-      "patient/Patient.read",
-      "offline_access"
-    ]
-  },
-  {
     "id": "c691cab5-7b97-4d4a-8c81-5a22517a33d4",
     "name": "Medication Viewer",
     "description": "A minimal demo SMART on FHIR app, written to support MITRE's FHIR for Research resources. Launched from an EHR, it shows the patient it was launched with and that patient's medication requests, as raw FHIR JSON.",
