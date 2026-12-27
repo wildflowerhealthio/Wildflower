@@ -7,7 +7,9 @@ import { relativeReferenceOf } from './relative-reference.ts'
 const ofThisServer = relativeReferenceOf(decodeFhirBaseUrl('https://fhir.example/r4'))
 
 describe('relativeReferenceOf', () => {
-  it('should read a relative reference, versioned or not, or one under the server’s own base', () => {
+  it('should read a relative reference, versioned or not, or one under the server’s own base, as the same resource', () => {
+    const unversioned = Option.some({ resourceType: 'Device', id: 'abc', version: Option.none() })
+    const atVersion2 = Option.some({ resourceType: 'Device', id: 'abc', version: Option.some('2') })
     expect(
       [
         'Device/abc',
@@ -15,7 +17,7 @@ describe('relativeReferenceOf', () => {
         'https://fhir.example/r4/Device/abc',
         'https://fhir.example/r4/Device/abc/_history/2',
       ].map(ofThisServer)
-    ).toEqual(Array.from({ length: 4 }, () => Option.some({ resourceType: 'Device', id: 'abc' })))
+    ).toEqual([unversioned, atVersion2, unversioned, atVersion2])
   })
 
   it('should refuse ids made only of dots, another server’s URL, and what is no reference to one resource', () => {
