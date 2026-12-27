@@ -88,5 +88,36 @@ const make = (
 const isCurrent = (plan: Type): boolean =>
   plan.new.length === 0 && plan.updated.length === 0 && plan.orphaned.length === 0
 
-export { isCurrent, make }
+/** Each value `plan` writes, as a plan that writes it alone. */
+const writtenValuesOf = (plan: Type): ReadonlyArray<Type> => [
+  ...plan.new.map((made): Type => ({ new: [made], updated: [], orphaned: [], current: [] })),
+  ...plan.updated.map((updated): Type => ({
+    new: [],
+    updated: [updated],
+    orphaned: [],
+    current: [],
+  })),
+  ...plan.orphaned.map((stored): Type => ({
+    new: [],
+    updated: [],
+    orphaned: [stored],
+    current: [],
+  })),
+]
+
+/**
+ * What `plan` writes, in parts of at most `valuesPerPart` values each, in its
+ * order: the new, then the updated, then the orphaned. Each part is a plan
+ * with nothing current, for a transaction of its own; together they write
+ * each value `plan` writes, once.
+ */
+const chunksOf = (plan: Type, valuesPerPart: number): ReadonlyArray<Type> =>
+  Arr.chunksOf(writtenValuesOf(plan), valuesPerPart).map((values): Type => ({
+    new: values.flatMap((value) => value.new),
+    updated: values.flatMap((value) => value.updated),
+    orphaned: values.flatMap((value) => value.orphaned),
+    current: [],
+  }))
+
+export { chunksOf, isCurrent, make }
 export type { Current, Type, Updated }
