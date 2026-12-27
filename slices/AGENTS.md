@@ -115,7 +115,9 @@ record, such as the sleep of each day from a Pebble's sleep spans, stored
 beside it as Observations, each with the Provenance of what it was worked out
 from — see [derivation/AGENTS.md](./derivation/AGENTS.md). Its
 `derivation-core` is the rules, the plan of what is out of date and the
-transaction that writes it, as pure functions.
+transaction that writes it, as pure functions; its `derivation-react` reads a
+patient's record through a SMART client, makes the plan and writes it, and
+offers Generate in a notice an app mounts.
 
 The host is not a slice either: the Tauri host app, the server it runs and the
 install's list of servers live together in `apps/host` — see

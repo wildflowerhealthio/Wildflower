@@ -13,6 +13,16 @@ day's sleep quality would be rules of the same shape.
   first rule. No DOM, no React and no clock of its own. The transaction holds
   a `Device`, which is not among `fhir-r4`'s resources, so a caller posts it
   to the FHIR base's `POST /` as it is, not through `persistTransactionBundle`.
+- `derivation-react` — derived data in a SMART app. `useDerivationPlan` reads
+  every page of a rule's source searches and of its stored search through the
+  app's SMART client, and makes the plan: `Reading`, `Unreadable`, or `Read`
+  with the plan, the sources and stored values as read (each left out with its
+  reason), and `generate`. `DerivationNotice`, which an app mounts with a rule
+  and a patient, renders nothing while reading and while what is stored is
+  current; otherwise the rule's title, the counts, what could not be read and
+  a Generate button, then what was saved or where it stopped, with Try again.
+  The app's sign-in grants reading what the rule reads, and writing
+  `Observation`, `Provenance` and `Device`.
 
 ## Rules
 
@@ -49,6 +59,17 @@ day's sleep quality would be rules of the same shape.
 - **A plan is made from every page.** The caller reads every page of both the
   sources and the stored values before making a plan: a partial read finds
   stored nights whose sources it missed, and withdraws them.
+- **Generate writes in parts.** `DerivationPlan.chunksOf` splits a plan into
+  parts of at most `VALUES_PER_TRANSACTION` (100) values, each its own
+  transaction with the `RuleDevice` and every Observation beside its
+  Provenance, posted one after another. The first that fails stops the rest,
+  and the record is read again: what landed is current, and the notice counts
+  what is left.
+- **An unreadable record is no plan.** When a page of any search fails, the
+  notice says the record could not be read and offers no Generate.
+- **The clock is read once per Generate**, so every Provenance of one Generate
+  says the same `recorded`. No person is named as responsible party: the
+  sign-in does not keep the grant's `fhirUser`.
 - **Nothing of another patient is ever a source or in a plan.** A source or a
   stored value whose `subject` is not the patient's is left out, saying so,
   whatever the server answered.
