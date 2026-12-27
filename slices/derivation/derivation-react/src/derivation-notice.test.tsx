@@ -17,7 +17,10 @@ import { VALUES_PER_TRANSACTION } from './generate-plan.ts'
 import {
   DerivationNotice,
   DerivationPlanReading,
+  GENERATE_SAVING_LINE,
   GenerateOffer,
+  noticeSaysStaleLine,
+  RECORD_READING_AGAIN_LINE,
   useDerivationPlan,
 } from './index.ts'
 
@@ -275,6 +278,26 @@ const readingFor = (
     </SmartRuntimeContext>
   </QueryClientProvider>
 )
+
+/** What {@link noticeSaysStaleLine} says of `patientId`'s reading, beside the notice for it. */
+const StaleLineProbe = ({ patientId }: { readonly patientId: string }): JSX.Element => (
+  <p data-testid="probe">
+    {String(noticeSaysStaleLine(useDerivationPlan(SleepPerDay.derivation, patientId)))}
+  </p>
+)
+
+/** Whether the notice shows a stale line now, and whether the predicate says it does. */
+const staleLineShownAndSaid = (): {
+  readonly shown: boolean
+  readonly said: boolean
+} => ({
+  shown: screen
+    .queryAllByRole('status')
+    .some((line) =>
+      [GENERATE_SAVING_LINE, RECORD_READING_AGAIN_LINE].includes(line.textContent ?? '')
+    ),
+  said: screen.getByTestId('probe').textContent === 'true',
+})
 
 afterEach(() => {
   cleanup()
@@ -797,5 +820,74 @@ describe('DerivationNotice', () => {
         '1 sleep span from the watch could not be read and is left out, so values that would include it may come out short or be withdrawn.'
       )
     ).toBeDefined()
+  })
+})
+
+describe('noticeSaysStaleLine', () => {
+  it('should hold exactly while the notice says it is saving or reading the record again', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    const queryClient = retryFreeQueryClient()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SmartRuntimeContext value={server.runtime}>
+          <DerivationNotice derivation={SleepPerDay.derivation} patientId={PATIENT_ID} />
+          <StaleLineProbe patientId={PATIENT_ID} />
+        </SmartRuntimeContext>
+      </QueryClientProvider>
+    )
+    await screen.findByRole('button', { name: 'Generate' })
+    const idle = staleLineShownAndSaid()
+
+    // Act and Assert: read again with values left to save
+    const releaseFirst = server.holdSearches()
+    void queryClient.invalidateQueries()
+    await screen.findByText(RECORD_READING_AGAIN_LINE)
+    const readingAgainUnsaved = staleLineShownAndSaid()
+    releaseFirst()
+    await screen.findByRole('button', { name: 'Generate' })
+
+    // Act and Assert: Generate saves
+    const releaseSecond = server.holdSearches()
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }))
+    await screen.findByText(GENERATE_SAVING_LINE)
+    const saving = staleLineShownAndSaid()
+    releaseSecond()
+    await screen.findByText(`Saved to the server: ${String(2 * VALUES_PER_DAY)} new.`)
+    const answered = staleLineShownAndSaid()
+
+    expect({ idle, readingAgainUnsaved, saving, answered }).toEqual({
+      idle: { shown: false, said: false },
+      readingAgainUnsaved: { shown: true, said: true },
+      saving: { shown: true, said: true },
+      answered: { shown: false, said: false },
+    })
+  })
+
+  it('should not hold while a current record is read again, which the notice does not say', async () => {
+    // Arrange
+    const server = serverWithDays(3)
+    await generateFor(server, PATIENT_ID, `Saved to the server: ${String(2 * VALUES_PER_DAY)} new.`)
+    const queryClient = retryFreeQueryClient()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SmartRuntimeContext value={server.runtime}>
+          <DerivationNotice derivation={SleepPerDay.derivation} patientId={PATIENT_ID} />
+          <StaleLineProbe patientId={PATIENT_ID} />
+        </SmartRuntimeContext>
+      </QueryClientProvider>
+    )
+    await readingIsIn(queryClient)
+    const releaseSearches = server.holdSearches()
+
+    // Act
+    void queryClient.invalidateQueries()
+
+    // Assert
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBeGreaterThan(0)
+    })
+    expect(staleLineShownAndSaid()).toEqual({ shown: false, said: false })
+    releaseSearches()
   })
 })
