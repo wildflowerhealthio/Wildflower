@@ -16,10 +16,9 @@ picks a patient and says that no rules are available yet.
 
 - **The patient is `smart-app-react`'s.** `?patient=`, then the launch's
   patient, then `PatientPicker` with "All patients", exactly as Plots does.
-- **The scopes are what the rules read and write.** The app reads Devices,
-  MedicationAdministrations, MedicationRequests, Observations, Patients and
-  Provenances, and creates and updates Devices, Observations and Provenances.
-  It never deletes.
+- **The scopes are what the rules read and write.** The app reads Patients,
+  and reads, creates and updates Devices, Observations and Provenances. It
+  never deletes.
 
 ## References
 
