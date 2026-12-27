@@ -16,6 +16,7 @@ import {
   type RecordKey,
   RecordKeyed,
   IncomingResource,
+  PlanEntry,
 } from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
@@ -287,8 +288,8 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
           ? Option.map(unanswered.lastWriteFailure, ({ _tag }) => _tag)
           : Option.none(),
       chosen: Option.flatMap(practitionerEntry, ({ chosen }) => chosen),
-      idsOfMatches: Option.map(practitionerEntry, ({ matches }) =>
-        matches.map(({ resource }) => resource.id)
+      idsOfMatches: Option.map(practitionerEntry, (entry) =>
+        PlanEntry.matchesOf(entry).map(({ resource }) => resource.id)
       ),
       choicesNotKept: landed._tag === 'Reviewing' ? landed.reviewing.choicesNotKept : [],
     }).toEqual({

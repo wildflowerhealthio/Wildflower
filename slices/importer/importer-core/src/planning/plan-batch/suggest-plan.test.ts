@@ -131,7 +131,10 @@ describe('suggestPlan', () => {
 
     // Assert
     expect({
-      records: plan.entries.map(({ record, matches }) => ({ record, matches })),
+      records: plan.entries.map((entry) => ({
+        record: entry.record,
+        matches: PlanEntry.matchesOf(entry),
+      })),
       equivalentLiteralReferences: plan.differencesMemo.equivalentLiteralReferences,
     }).toEqual({
       records: recordsWithMatches.map(({ record, matches }) => ({ record, matches })),
@@ -545,7 +548,7 @@ describe('suggestPlan, the id if saved as new', () => {
 
           // Assert
           expect({
-            idsOfMatchesItWouldReplace: entry.matches
+            idsOfMatchesItWouldReplace: PlanEntry.matchesOf(entry)
               .map(({ resource }) => resource.id)
               .filter((id) => id === idIfSavedAsNew),
             keepsProvisionalId: idIfSavedAsNew === provisionalId,

@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- renders a row's select under the page's contexts and the import's actions, from a plan built here with importer-core's test builders
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import {
@@ -10,6 +11,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { matchCertainOn } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Data, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -62,19 +64,17 @@ const shownChoice = (
  */
 const editedMergePlan = (): ImportPlan.Type => {
   const stored = storedOf({ ...tyraWire(), id: 's-1' })
+  const found = recordFoundBySearch(
+    incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7'),
+    exactMatches(stored)
+  )
   const entry = PlanEntry.make(
-    recordFoundBySearch(
-      incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7'),
-      exactMatches(stored)
-    ),
+    found.record,
     Suggestion.make(
       Option.some(
         RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.MatchCertain({
-        differences: [Difference.FillsGap({ field: 'gender' })],
-        identifiersAdded: [],
-      })
+      matchCertainOn(found, { differences: [Difference.FillsGap({ field: 'gender' })] })
     )
   )
   return ImportPlan.setEdit(

@@ -7,7 +7,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   IncomingResource,
-  type PlanEntry,
+  PlanEntry,
   RecordChoice,
   RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -95,7 +95,7 @@ const editedOf = (resource: FhirResource, family: string): FhirResource => {
 
 /** The server resources matched to `entry`'s record, best grade first. */
 const resourcesMatchedTo = (entry: PlanEntry.Type): readonly FhirResourceWithId[] =>
-  entry.matches.map(({ resource }) => resource)
+  PlanEntry.matchesOf(entry).map(({ resource }) => resource)
 
 /** `review` after `step`, as the Review machine gives it. */
 const afterStep = (review: Review, step: Step): Review => {

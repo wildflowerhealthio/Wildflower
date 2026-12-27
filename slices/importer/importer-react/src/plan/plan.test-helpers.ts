@@ -11,6 +11,7 @@ import {
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  type RecordWithMatches,
   type ImportPlan,
   type BatchAsRead,
   FileSet,
@@ -18,7 +19,6 @@ import {
   type IncomingRecord,
   PlanEntry,
   RecordChoice,
-  RecordWithMatches,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -29,6 +29,8 @@ import {
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import {
   incomingRecordOfFileSetRecords,
+  matchCertainOn,
+  matchNotCertainOn,
   planHolding,
   planOf,
   recordWithMatches,
@@ -195,19 +197,16 @@ const recordFoundBySearch = (
  */
 const needingDecision = (
   record: IncomingRecord.Type,
-  fuzzyMatchesFound: readonly ResourceMatch.Type[],
+  fuzzyMatchesFound: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>,
   suggested: Option.Option<RecordChoice.Type> = Option.none()
-): PlanEntry.Type =>
-  PlanEntry.make(
-    recordWithMatches({
-      record: record,
-      searchResult: Arr.isNonEmptyReadonlyArray(fuzzyMatchesFound)
-        ? fuzzyMatches(...fuzzyMatchesFound)
-        : ResourceMatch.NothingFound(),
-      serverRecordUnderDerivedId: Option.none(),
-    }),
-    Suggestion.make(suggested, Suggestion.MatchNotCertain())
-  )
+): PlanEntry.Type => {
+  const found = recordWithMatches({
+    record: record,
+    searchResult: fuzzyMatches(...fuzzyMatchesFound),
+    serverRecordUnderDerivedId: Option.none(),
+  })
+  return PlanEntry.make(found.record, Suggestion.make(suggested, matchNotCertainOn(found)))
+}
 
 /** Tyra Banks's Patient wire, born 1990-01-02, with `fields` over it. */
 const tyraWire = (fields: object = {}): object => ({
@@ -317,25 +316,21 @@ const observationWire = (index: number): object => ({
 /** The `index`th new Observation, suggested to be saved as new. */
 const newObservationOf = (index: number): PlanEntry.Type =>
   PlanEntry.make(
-    RecordWithMatches.unmatched(
-      incomingRecordOf(observationWire(index), `Observation/new-${index}`)
-    ),
+    incomingRecordOf(observationWire(index), `Observation/new-${index}`),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
 
 /** The `index`th Observation, the same as the stored one carrying its identifier, suggested to link to it, so folded. */
 const storedObservationOf = (index: number): PlanEntry.Type => {
   const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
+  const found = recordWithMatches({
+    record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
+    searchResult: ResourceMatch.ExactMatches({ resources: [stored] }),
+    serverRecordUnderDerivedId: Option.none(),
+  })
   return PlanEntry.make(
-    recordWithMatches({
-      record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
-      searchResult: ResourceMatch.ExactMatches({ resources: [stored] }),
-      serverRecordUnderDerivedId: Option.none(),
-    }),
-    Suggestion.make(
-      Option.some(RecordChoice.mergeTakingNoField(stored)),
-      Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
-    )
+    found.record,
+    Suggestion.make(Option.some(RecordChoice.mergeTakingNoField(stored)), matchCertainOn(found))
   )
 }
 
@@ -357,21 +352,17 @@ const TYRA_IDENTIFIER = { system: 'https://pharmacy.example/patient-id', value: 
 const referencedTyraPlanOf = (referrers: number): ImportPlan.Type =>
   planOfEntries([
     PlanEntry.make(
-      RecordWithMatches.unmatched(
-        incomingRecordOf(tyraWire({ identifier: [TYRA_IDENTIFIER] }), 'Patient/tyra')
-      ),
+      incomingRecordOf(tyraWire({ identifier: [TYRA_IDENTIFIER] }), 'Patient/tyra'),
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
     ),
     ...Arr.makeBy(referrers, (index) =>
       PlanEntry.make(
-        RecordWithMatches.unmatched(
-          incomingRecordOf(
-            {
-              ...observationWire(index),
-              subject: { type: 'Patient', identifier: TYRA_IDENTIFIER },
-            },
-            `Observation/of-tyra-${index}`
-          )
+        incomingRecordOf(
+          {
+            ...observationWire(index),
+            subject: { type: 'Patient', identifier: TYRA_IDENTIFIER },
+          },
+          `Observation/of-tyra-${index}`
         ),
         Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
       )

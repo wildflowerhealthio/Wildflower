@@ -8,12 +8,12 @@ import {
   PlanEntry,
   RecordChoice,
   RecordKeyed,
-  Suggestion,
   OnePerRecord,
 } from '../../domain/index.ts'
 import {
   drBrown,
   entryOf,
+  matchNotCertainOn,
   samplePlan,
   stored,
   storedTyra,
@@ -60,10 +60,10 @@ describe('ImportWrite.of', () => {
   it('should block the write on every record with no choice, in plan order', () => {
     // Arrange
     const undecided = (fileSetRecords: readonly FileSetRecord.Type[]): PlanEntry.Type =>
-      entryOf(fileSetRecords, {
+      entryOf(fileSetRecords, (found) => ({
         choice: Option.none(),
-        reason: Suggestion.MatchNotCertain(),
-      })
+        reason: matchNotCertainOn(found),
+      }))
     const [, prescriptionEntry] = samplePlan().entries
     const entries = [
       undecided([tyraA]),

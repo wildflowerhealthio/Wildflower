@@ -99,7 +99,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 - The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference target matches, each graded, and the plan's differences and contributions memos.
 - A **choice** is what the import does with one entry's record (`RecordChoice`): merge it into an existing record, save it as a new record, or don't add it. An entry with no choice is undecided.
-- A **suggestion** is the import's own choice for a record, or none, and the reason for it (`Suggestion`). The reviewer's choice, else the suggestion's, is the entry's **effective choice**.
+- A **suggestion** is the import's own choice for a record, or none, and the reason for it (`Suggestion`). The reason holds the record's matches, so an entry's matches are read off its suggestion (`PlanEntry.matchesOf`), and a record suggested for having no match holds none. The reviewer's choice, else the suggestion's, is the entry's **effective choice**.
 - An **edit** is the reviewer's own resource for an entry, in place of the record's. The entry's **resource as reviewed** is its edit, else its record's resource.
 - A **merge** is the choice to put an **incoming** record into an **existing** one. The existing record keeps its id and gains the incoming record's identifiers. References to the incoming record land on it.
 - A **difference** is one top-level field where the incoming record says something other than the existing record (`Difference`). It **fills a gap** when the existing record has no value, and **overwrites** one otherwise. `resourceType`, `id`, `meta`, `identifier` and `text` are never a difference. A merge's **fields taken** are the fields it takes from the incoming record.
@@ -245,8 +245,8 @@ Whether an identity match is a **record of another patient** takes the rest of t
 - **Rule**: the id a record is saved as new under is read off its plan entry (`PlanEntry.idIfSavedAsNew`), never stored or drawn. It is the record's provisional id, unless one of its matches already sits under that id. Then it is the next id derived from it that no match sits under, so saving the record as new never replaces a stored record the plan matched it to.
 - **Rule**: `suggestRecord` gives every record one reason, by what its matches' grades say and nothing else of them.
   - It has matches. Is exactly one of them certain?
-    1. Yes: merge into it, taking the fields that fill a gap (`MatchCertain`).
-    2. No: the reviewer is asked (`MatchNotCertain`). Its only match graded certain or probable is pre-selected, taking the fields that fill a gap; with several such matches, or only possible ones, nothing is.
+    1. Yes: merge into it, taking the fields that fill a gap (`MatchCertain`, which holds the record's matches and what the merge changes).
+    2. No: the reviewer is asked (`MatchNotCertain`, which holds the matches the reviewer is asked about). Its only match graded certain or probable is pre-selected, taking the fields that fill a gap; with several such matches, or only possible ones, nothing is.
   - It has no match. Is it missing its patient (`isMissingPatient`), and not a source file, which the import makes itself and most formats name no subject on?
     1. Yes: don't add (`NamesNoPatient`).
     2. No: save as new (`NoMatch`).

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   exactMatches,
   fuzzyMatches,
+  matchNotCertainOn,
   storedTyraUnder,
   tyraWithCandidatesArbitrary,
   tyraRecord,
@@ -35,14 +36,23 @@ const tyraWithMatches = (
     serverRecordUnderDerivedId,
   })
 
-/** The entry of `withMatches`, saved as new by its suggestion, and the reviewer's `chosen` choice if any. */
+/**
+ * The entry of `withMatches`, saved as new by its suggestion, and the
+ * reviewer's `chosen` choice if any. Its reason holds the record's matches,
+ * none certain, when it has any, and is no match when it has none.
+ */
 const tyraEntry = (
   withMatches: RecordWithMatches.Type,
   chosen: Option.Option<RecordChoice.Type> = Option.none()
 ): PlanEntry.Type => {
   const entry = PlanEntry.make(
-    withMatches,
-    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+    withMatches.record,
+    Suggestion.make(
+      Option.some(RecordChoice.SaveAsNewRecord()),
+      Arr.isNonEmptyReadonlyArray(withMatches.matches)
+        ? matchNotCertainOn(withMatches)
+        : Suggestion.NoMatch()
+    )
   )
   return Option.match(chosen, {
     onNone: () => entry,

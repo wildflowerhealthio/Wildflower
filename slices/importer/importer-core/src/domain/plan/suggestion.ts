@@ -3,20 +3,24 @@
  *
  * @packageDocumentation
  */
+import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Data, type Option } from 'effect'
+import { type Array as Arr, Data, type Option } from 'effect'
 
 import type * as Difference from '../differences/difference.ts'
 import type * as RecordChoice from './record-choice.ts'
 
 /**
  * Why a record is suggested what it is. Every record has exactly one
- * reason, by what its matches' grades say (`RecordWithMatches.Parts`'
- * `matches`) and nothing else of them.
+ * reason, by what its matches' grades say and nothing else of them. The
+ * reason holds the matches it was reached on, and nothing else of a plan
+ * entry does ({@link matchesOf}).
  *
  * @remarks
- * The record has matches. Is exactly one of them certain
- * (`RecordWithMatches.certainMatchOf`)?
+ * The record has matches, which both of these hold as `matches`: every
+ * server record matched to it, each once, best grade first, as Grade gave
+ * them (`RecordWithMatches.Parts`' `matches`). Is exactly one of them
+ * certain (`RecordWithMatches.certainMatchOf`)?
  * - `MatchCertain`: yes, and the record merges into it. It holds what
  *   that merge changes of the server record, found as the record is
  *   suggested: the `differences` of the record's resource from it, and the
@@ -34,18 +38,26 @@ import type * as RecordChoice from './record-choice.ts'
  */
 type Reason = Data.TaggedEnum<{
   MatchCertain: {
+    readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
     readonly differences: readonly Difference.Type[]
     readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
   }
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  MatchNotCertain: Record<never, never>
+  MatchNotCertain: { readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NamesNoPatient: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoMatch: Record<never, never>
 }>
 
-const { MatchCertain, MatchNotCertain, NamesNoPatient, NoMatch } = Data.taggedEnum<Reason>()
+const { MatchCertain, MatchNotCertain, NamesNoPatient, NoMatch, $match } = Data.taggedEnum<Reason>()
+
+/** The matches a record suggested for `reason` has: those the reason holds, none for a record with no match. */
+const matchesOf: (reason: Reason) => readonly ResourceMatch.Type[] = $match({
+  MatchCertain: ({ matches }) => matches,
+  MatchNotCertain: ({ matches }) => matches,
+  NamesNoPatient: () => [],
+  NoMatch: () => [],
+})
 
 /** The choice a record defaults to, `None` when it is left undecided, and why. */
 interface Type {
@@ -66,5 +78,13 @@ const make = (choice: Option.Option<RecordChoice.Type>, reason: Reason): Type =>
 const isAskedOfReviewer = (reason: Reason): boolean =>
   reason._tag === 'MatchNotCertain' || reason._tag === 'NamesNoPatient'
 
-export { isAskedOfReviewer, make, MatchCertain, MatchNotCertain, NamesNoPatient, NoMatch }
+export {
+  isAskedOfReviewer,
+  make,
+  MatchCertain,
+  matchesOf,
+  MatchNotCertain,
+  NamesNoPatient,
+  NoMatch,
+}
 export type { Reason, Type }

@@ -699,7 +699,13 @@ gives candidates, grading turns them into matches
   with one reason per rule of `suggestRecord`, in rule order
   (`MatchCertain`, `MatchNotCertain`, `NamesNoPatient`, `NoMatch`), with
   its constructors.
-  Only `MatchCertain` has a payload: what the merge it suggests changes
+  The reason holds the matches it was reached on, and nothing else of a
+  plan entry does: `MatchCertain` and `MatchNotCertain` each hold
+  `matches`, every server record matched to the record, at least one, each
+  once, best grade first, as Grade gave them; `NamesNoPatient` and
+  `NoMatch` hold none, so a record with no match cannot hold one.
+  **`matchesOf(reason)`** reads them, none for those two.
+  `MatchCertain` also holds what the merge it suggests changes
   of the server record, found as the record is suggested, its
   `differences` and the `identifiersAdded` the server record lacks, each
   against the server record with what has accumulated into it applied. A
@@ -742,10 +748,10 @@ gives candidates, grading turns them into matches
   `importer-react` takes a `RecordKeyed.Type & RecordReviewed.Type`.
 
 - **`PlanEntry`** (`plan-entry.ts`) — the plan's entry for one incoming
-  record. **`Type`** extends `RecordWithMatches.Type` with
-  `{ suggestion, chosen, edit }`. It holds the
-  `IncomingRecord` whole and its matches. **`make(recordWithMatches,
-  suggestion)`** takes the fields of one (`RecordWithMatches.Parts`), with
+  record. **`Type`** is `{ record, suggestion, chosen, edit }`. It holds the
+  `IncomingRecord` whole. Its matches are those its suggestion's reason
+  holds, read by **`matchesOf(entry)`** (`Suggestion.matchesOf`), the one
+  place an entry keeps them. **`make(record, suggestion)`** makes one with
   nothing chosen or edited. The id its record is saved as new under is
   read off the entry, never stored or drawn:
   **`idIfSavedAsNew(entry)`** is the record's provisional id, unless a
@@ -787,7 +793,7 @@ gives candidates, grading turns them into matches
   **`existingRecordsToMergeInto(entry)`** is every `ExistingRecord` the entry's
   record could merge into, each stored resource once (`sameStoredResource`, the
   first one listed). First come the record's matches
-  (`RecordWithMatches.Parts`' `matches`), best grade first, `possible`
+  (`PlanEntry.matchesOf`), best grade first, `possible`
   ones included though no suggestion pre-selects them.
   Last comes the existing record the reviewer's own choice (`chosen`)
   merges into, when no match is it: `ChosenByReviewer`.
@@ -1595,7 +1601,7 @@ Beside it:
   `from`'s order. A setting that changes a record's key makes it another
   record, as a health card province changing a Patient's identifier does.
   Don't add is kept as it is, and so is Save as new, but for a record read
-  again with a match it lacked, whatever its grade (`RecordWithMatches.Parts`' `matches`):
+  again with a match it lacked, whatever its grade (`PlanEntry.matchesOf`):
   a write that got no answer may have landed it, so saving it as new could
   write a second copy. The other exception is a record only the reviewer's
   edit names a patient of (`onlyEditNamesPatient`): saving it as new without

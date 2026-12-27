@@ -1,6 +1,7 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  type RecordWithMatches,
   Difference,
   FileSet,
   ImportPlan,
@@ -11,11 +12,14 @@ import {
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
-  RecordWithMatches,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
-import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
+import {
+  matchCertainOn,
+  matchNotCertainOn,
+  recordWithMatches,
+} from '@wildflowerhealthio/importer-core/testing'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, Equal, FastCheck as fc, Option, ParseResult, Schema } from 'effect'
@@ -174,38 +178,37 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
   )
   const linkExisting = RecordChoice.mergeTakingNoField(existing)
   const differences = shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
-  const { searchResult, suggestion } = {
+  const { searchResult, suggest } = {
     MatchNotCertain: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing, other] }),
-      suggestion: Suggestion.make(Option.none(), Suggestion.MatchNotCertain()),
+      suggest: (found: RecordWithMatches.Type) =>
+        Suggestion.make(Option.none(), matchNotCertainOn(found)),
     },
     MatchCertain: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
-      suggestion: Suggestion.make(
-        Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
-        Suggestion.MatchCertain({ differences, identifiersAdded: [] })
-      ),
+      suggest: (found: RecordWithMatches.Type) =>
+        Suggestion.make(
+          Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
+          matchCertainOn(found, { differences })
+        ),
     },
     NamesNoPatient: {
       searchResult: ResourceMatch.NothingFound(),
-      suggestion: Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NamesNoPatient()),
+      suggest: () =>
+        Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NamesNoPatient()),
     },
     NoMatch: {
       searchResult: ResourceMatch.NothingFound(),
-      suggestion: Suggestion.make(
-        Option.some(RecordChoice.SaveAsNewRecord()),
-        Suggestion.NoMatch()
-      ),
+      suggest: () =>
+        Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
     },
   }[shape.reason]
-  const entry = PlanEntry.make(
-    recordWithMatches({
-      record: record,
-      searchResult,
-      serverRecordUnderDerivedId: Option.none(),
-    }),
-    suggestion
-  )
+  const found = recordWithMatches({
+    record: record,
+    searchResult,
+    serverRecordUnderDerivedId: Option.none(),
+  })
+  const entry = PlanEntry.make(found.record, suggest(found))
   const chosen = {
     None: Option.none(),
     SaveAsNewRecord: Option.some(RecordChoice.SaveAsNewRecord()),
@@ -500,7 +503,7 @@ describe('automaticChoiceSectionsOf, two records merging into one existing recor
 })
 
 describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
-  /** An Observation of `file`, read by `format`, the plan's suggestion for it a decision or a new record. */
+  /** An Observation of `file`, read by `format`, the plan's suggestion for it a decision, over a stored Observation it matches by name, or a new record. */
   const observationOf = (
     format: FormatKind,
     file: PickedFile.WithContentHash,
@@ -522,11 +525,25 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
       sourceUrl: Option.none(),
       provisionalId: { _tag: 'Minted', id: `stage-${file.id}` },
     })
+    const storedObservation = storedOf({
+      ...wireOf('Observation', file.fileName),
+      id: `s-${file.id}`,
+    })
     return PlanEntry.make(
-      RecordWithMatches.unmatched(recordOfFileSetRecords([fileSetRecord])),
+      recordOfFileSetRecords([fileSetRecord]),
       reason === 'NoMatch'
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
-        : Suggestion.make(Option.none(), Suggestion.MatchNotCertain())
+        : Suggestion.make(
+            Option.none(),
+            matchNotCertainOn({
+              matches: [
+                {
+                  resource: storedObservation,
+                  basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
+                },
+              ],
+            })
+          )
     )
   }
 

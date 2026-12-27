@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type PlanEntry,
   Suggestion,
@@ -113,8 +113,8 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
   )
 
 /**
- * Why `entry`, which has matches and none certain, needs a decision, worded
- * by what its matches are matches on (`RecordWithMatches.Parts`'
+ * Why `entry`, which has `matches` and none certain, needs a decision,
+ * worded by what they are matches on (`Suggestion.MatchNotCertain`'s
  * `matches`):
  *
  * - none answers to an identifier of it: how many match it by name, and the
@@ -125,14 +125,13 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
  */
 const matchNotCertainReasonOf = (
   entry: AskedEntry,
+  matches: readonly ResourceMatch.Type[],
   possibleMerges: readonly PossibleMerge[]
 ): DecisionReason => {
-  const basesByIdentifier = entry.matches
-    .map(({ basis }) => basis)
-    .filter(MatchBasis.$is('ByIdentifier'))
+  const basesByIdentifier = matches.map(({ basis }) => basis).filter(MatchBasis.$is('ByIdentifier'))
   if (basesByIdentifier.length === 0) {
     return DecisionReason.NameMatches({
-      count: entry.matches.length,
+      count: matches.length,
       sameFields: MergeDifferences.sameIdentityFieldsOf(
         RecordText.statedIdentityFieldsOf(RecordReviewed.reviewedResourceOf(entry)),
         possibleMerges
@@ -157,7 +156,7 @@ const decisionReasonOf = (
 ): DecisionReason =>
   Match.value(entry.suggestion.reason).pipe(
     Match.tagsExhaustive({
-      MatchNotCertain: () => matchNotCertainReasonOf(entry, possibleMerges),
+      MatchNotCertain: ({ matches }) => matchNotCertainReasonOf(entry, matches, possibleMerges),
       NamesNoPatient: () => DecisionReason.NoPatientNamed(),
     })
   )

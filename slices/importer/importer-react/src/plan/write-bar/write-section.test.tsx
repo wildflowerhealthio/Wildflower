@@ -1,10 +1,5 @@
 import { act, cleanup, type RenderResult, screen, within } from '@testing-library/react'
-import {
-  RecordWithMatches,
-  PlanEntry,
-  RecordChoice,
-  Suggestion,
-} from '@wildflowerhealthio/importer-core/domain'
+import { PlanEntry, RecordChoice, Suggestion } from '@wildflowerhealthio/importer-core/domain'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
@@ -55,11 +50,9 @@ import { WriteSection } from './write-section.tsx'
 
 /** A new Observation, suggested to be saved as new. */
 const newObservation = PlanEntry.make(
-  RecordWithMatches.unmatched(
-    incomingRecordOf(
-      { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
-      'Weight'
-    )
+  incomingRecordOf(
+    { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
+    'Weight'
   ),
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 )
@@ -339,7 +332,7 @@ describe('WriteSection', () => {
 
   it('says no record is new or updated when every record read is not added, not that each is the same as an existing one', () => {
     const notAdded = PlanEntry.make(
-      RecordWithMatches.unmatched(incomingRecordOf(tyraWire(), 'Tyra')),
+      incomingRecordOf(tyraWire(), 'Tyra'),
       Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NoMatch())
     )
 

@@ -11,6 +11,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
 import {
+  matchNotCertainOn,
   recordReviewWithReferrers,
   PATIENT_MATCHED_TO_NONE,
   recordWithMatches,
@@ -249,13 +250,14 @@ describe('ManualInspectionRecordCard', () => {
         ...tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
         id,
       })
+    const found = recordWithMatches({
+      record: tyra,
+      searchResult: ResourceMatch.ExactMatches({ resources: [carrying('s-3'), carrying('s-4')] }),
+      serverRecordUnderDerivedId: Option.none(),
+    })
     const entry = PlanEntry.make(
-      recordWithMatches({
-        record: tyra,
-        searchResult: ResourceMatch.ExactMatches({ resources: [carrying('s-3'), carrying('s-4')] }),
-        serverRecordUnderDerivedId: Option.none(),
-      }),
-      Suggestion.make(Option.none(), Suggestion.MatchNotCertain())
+      found.record,
+      Suggestion.make(Option.none(), matchNotCertainOn(found))
     )
 
     // Act
@@ -287,19 +289,20 @@ describe('ManualInspectionRecordCard', () => {
       id: 's-stranger',
       subject: { reference: 'Patient/stranger' },
     })
+    const found = recordWithMatches(
+      {
+        record: incomingRecordOf(
+          { ...wire, subject: { reference: 'Patient/tyra' } },
+          'Observation/o-1'
+        ),
+        searchResult: ResourceMatch.ExactMatches({ resources: [hers, strangers] }),
+        serverRecordUnderDerivedId: Option.none(),
+      },
+      Option.some(PATIENT_MATCHED_TO_NONE)
+    )
     const entry = PlanEntry.make(
-      recordWithMatches(
-        {
-          record: incomingRecordOf(
-            { ...wire, subject: { reference: 'Patient/tyra' } },
-            'Observation/o-1'
-          ),
-          searchResult: ResourceMatch.ExactMatches({ resources: [hers, strangers] }),
-          serverRecordUnderDerivedId: Option.none(),
-        },
-        Option.some(PATIENT_MATCHED_TO_NONE)
-      ),
-      Suggestion.make(Option.none(), Suggestion.MatchNotCertain())
+      found.record,
+      Suggestion.make(Option.none(), matchNotCertainOn(found))
     )
 
     // Act

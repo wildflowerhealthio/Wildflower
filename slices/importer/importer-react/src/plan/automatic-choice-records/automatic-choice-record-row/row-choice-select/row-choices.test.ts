@@ -10,7 +10,7 @@ import {
   type PossibleMerge,
   possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core/review'
-import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
+import { matchCertainOn, recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -48,16 +48,14 @@ const elsewhere = storedOf({ ...tyraWire(), id: 's-3' })
 
 /** Tyra's entry, matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
 const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntry.Type => {
+  const found = recordWithMatches({
+    record: tyra,
+    searchResult: ResourceMatch.ExactMatches({ resources: [withPhone, same] }),
+    serverRecordUnderDerivedId: Option.none(),
+  })
   const suggested = PlanEntry.make(
-    recordWithMatches({
-      record: tyra,
-      searchResult: ResourceMatch.ExactMatches({ resources: [withPhone, same] }),
-      serverRecordUnderDerivedId: Option.none(),
-    }),
-    Suggestion.make(
-      Option.some(RecordChoice.mergeTakingNoField(same)),
-      Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
-    )
+    found.record,
+    Suggestion.make(Option.some(RecordChoice.mergeTakingNoField(same)), matchCertainOn(found))
   )
   return Option.match(chosen, {
     onNone: () => suggested,

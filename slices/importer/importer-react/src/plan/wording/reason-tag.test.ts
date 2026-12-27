@@ -1,4 +1,4 @@
-import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, MatchQuery, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   Difference,
   ImportPlan,
@@ -22,10 +22,30 @@ import {
 import { asRead, resolvedOf, SYSTEM } from '../record-sheet/record-sheet.test-helpers.ts'
 import * as ReasonTag from './reason-tag.ts'
 
+/** A stored Tyra. */
+const storedTyra = storedOf({ ...tyraWire(), id: 's-1' })
+
+/** A record's matches: {@link storedTyra} by her one identifier. */
+const tyraByIdentifier: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
+  {
+    resource: storedTyra,
+    basis: MatchBasis.ByIdentifier({
+      recordsWithIdentifier: 1,
+      nameAgreement: Option.none(),
+      toldApartBy: Option.none(),
+    }),
+  },
+]
+
+/** A record's matches: {@link storedTyra} by family name alone. */
+const tyraByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
+  { resource: storedTyra, basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }) },
+]
+
 /** Every reason a suggestion can give. */
 const REASONS: readonly Suggestion.Reason[] = [
-  Suggestion.MatchNotCertain(),
-  Suggestion.MatchCertain({ differences: [], identifiersAdded: [] }),
+  Suggestion.MatchNotCertain({ matches: tyraByName }),
+  Suggestion.MatchCertain({ matches: tyraByIdentifier, differences: [], identifiersAdded: [] }),
   Suggestion.NamesNoPatient(),
   Suggestion.NoMatch(),
 ]
@@ -85,7 +105,7 @@ describe('ReasonTag.reasonTagOf', () => {
       differences: readonly Difference.Type[],
       identifiersAdded: readonly (typeof chart)[]
     ): ReasonTag.DecidedAutomaticallyReason =>
-      Suggestion.MatchCertain({ differences, identifiersAdded })
+      Suggestion.MatchCertain({ matches: tyraByIdentifier, differences, identifiersAdded })
     expect(
       [
         identityMatch([], []),

@@ -6,6 +6,7 @@ import {
   incomingRecordOf,
   needingDecision,
   planOfEntries,
+  probableMatch,
   recordOfFileSetRecords,
   storedOf,
   tyraWire,
@@ -15,7 +16,11 @@ import * as RecordText from './record-text.ts'
 describe('RecordText.fileTitleOf', () => {
   it('is the name of the file the record came from', () => {
     const record = incomingRecordOf(tyraWire(), 'Patient/p-1', 'b.har')
-    const batch = batchOf(planOfEntries([needingDecision(record, [])]))
+    const batch = batchOf(
+      planOfEntries([
+        needingDecision(record, [probableMatch(storedOf({ ...tyraWire(), id: 's-1' }))]),
+      ])
+    )
 
     expect(RecordText.fileTitleOf(batch, record)).toBe('b.har')
   })
@@ -38,8 +43,17 @@ describe('RecordText.fileTitleOf', () => {
       'Weight',
       'c.har'
     )
+    const storedWeight = storedOf({
+      resourceType: 'Observation',
+      id: 's-2',
+      status: 'final',
+      code: { text: 'Weight' },
+    })
     const batch = batchOf(
-      planOfEntries([tyra, weight].map((record) => needingDecision(record, [])))
+      planOfEntries([
+        needingDecision(tyra, [probableMatch(storedOf({ ...tyraWire(), id: 's-1' }))]),
+        needingDecision(weight, [probableMatch(storedWeight)]),
+      ])
     )
 
     // Act

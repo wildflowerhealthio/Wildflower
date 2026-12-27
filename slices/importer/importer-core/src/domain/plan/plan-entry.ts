@@ -1,10 +1,11 @@
 /**
  * A plan entry: the import plan's entry for one incoming record. It holds
- * the record, what the server holds of it, what is suggested
- * for it, and what the reviewer chose.
+ * the record, what is suggested for it, which holds the server records
+ * matched to it, and what the reviewer chose.
  *
  * @packageDocumentation
  */
+import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   type FhirResource,
@@ -14,7 +15,6 @@ import {
 import { Array as Arr, Data, Equal, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
-import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import * as FileSetMember from '../records/file-set-member.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
@@ -23,16 +23,18 @@ import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
-import type * as Suggestion from './suggestion.ts'
+import * as Suggestion from './suggestion.ts'
 
 /**
- * The plan's entry for one incoming record: the record with matches, its
- * suggestion, and what the reviewer made of it.
+ * The plan's entry for one incoming record: the record, its suggestion,
+ * and what the reviewer made of it.
  *
  * @remarks
- * `record` is the incoming record whole, as Group settled it from its file-set records, given candidates, suggested
- * and written by its resource (`IncomingResource.resourceOf`).
- * `chosen` is the reviewer's
+ * `record` is the incoming record whole, as Group settled it from its
+ * file-set records, given candidates, suggested and written by its
+ * resource (`IncomingResource.resourceOf`). `suggestion` is the choice the
+ * plan defaults the record to and why; its reason holds the record's
+ * matches, which {@link matchesOf} reads. `chosen` is the reviewer's
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
  * record's resource, which replaces that resource as it stands.
  *
@@ -44,13 +46,12 @@ import type * as Suggestion from './suggestion.ts'
  * `with…` below goes through {@link withChanges}.
  */
 class PlanEntry
-  extends Data.Class<
-    RecordWithMatches.Parts & {
-      readonly suggestion: Suggestion.Type
-      readonly chosen: Option.Option<RecordChoice.Type>
-      readonly edit: Option.Option<FhirResource>
-    }
-  >
+  extends Data.Class<{
+    readonly record: IncomingRecord.Type
+    readonly suggestion: Suggestion.Type
+    readonly chosen: Option.Option<RecordChoice.Type>
+    readonly edit: Option.Option<FhirResource>
+  }>
   implements
     RecordKeyed.Type,
     IncomingResource.Type,
@@ -87,11 +88,14 @@ class PlanEntry
 /** A plan entry ({@link PlanEntry}). */
 type Type = PlanEntry
 
-/** The entry of `recordWithMatches` as suggested `suggestion`: nothing chosen and nothing edited. */
-const make = ({ record, matches }: RecordWithMatches.Parts, suggestion: Suggestion.Type): Type =>
+/**
+ * The entry of `record` as suggested `suggestion`: nothing chosen and
+ * nothing edited. The record's matches are those `suggestion`'s reason
+ * holds ({@link matchesOf}).
+ */
+const make = (record: IncomingRecord.Type, suggestion: Suggestion.Type): Type =>
   new PlanEntry({
     record,
-    matches,
     suggestion,
     chosen: Option.none(),
     edit: Option.none(),
@@ -104,11 +108,18 @@ const make = ({ record, matches }: RecordWithMatches.Parts, suggestion: Suggesti
 const withChanges = (entry: Type, changes: Partial<Pick<Type, 'chosen' | 'edit'>>): Type =>
   new PlanEntry({
     record: entry.record,
-    matches: entry.matches,
     suggestion: entry.suggestion,
     chosen: changes.chosen ?? entry.chosen,
     edit: changes.edit ?? entry.edit,
   })
+
+/**
+ * The server records matched to `entry`'s record, each once, best grade
+ * first: those its suggestion's reason holds (`Suggestion.matchesOf`), the
+ * one place an entry keeps them. None for a record with no match.
+ */
+const matchesOf = (entry: Type): readonly ResourceMatch.Type[] =>
+  Suggestion.matchesOf(entry.suggestion.reason)
 
 /** The system the ids a record is saved as new under beside a server record are derived in ({@link nextIdBeside}). */
 const SAVED_AS_NEW_BESIDE_SYSTEM =
@@ -133,7 +144,7 @@ const nextIdBeside = (resourceType: string, id: string): string =>
 const idIfSavedAsNew = (entry: Type): string => {
   const resourceType = IncomingResource.resourceTypeOf(entry)
   const idsOfMatches = new Set(
-    entry.matches
+    matchesOf(entry)
       .filter(({ resource }) => resource.resourceType === resourceType)
       .map(({ resource }) => resource.id)
   )
@@ -231,7 +242,7 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
  * the plan knows of it:
  *
  * - what matches it (`Matched`), each on its basis: the record's matches
- *   (`RecordWithMatches.Parts`' `matches`), best grade first, `possible`
+ *   ({@link matchesOf}), best grade first, `possible`
  *   ones included;
  * - then the existing record the reviewer's own choice merges into
  *   (`ChosenByReviewer`), when none of those is it.
@@ -243,7 +254,7 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
 const existingRecordsToMergeInto = (entry: Type): readonly ExistingRecord.Type[] =>
   Arr.dedupeWith(
     [
-      ...entry.matches.map(({ resource, basis }): ExistingRecord.Type => ({
+      ...matchesOf(entry).map(({ resource, basis }): ExistingRecord.Type => ({
         resource,
         knownBy: ExistingRecord.Matched({ basis }),
       })),
@@ -263,6 +274,7 @@ export {
   idIfSavedAsNew,
   keepsEdit,
   make,
+  matchesOf,
   reviewedResourceIfChosen,
   withChoice,
   withChoiceCleared,

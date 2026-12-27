@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- renders the provider over the Review machine, from plans built here with importer-core's test builders
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
@@ -11,6 +12,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { matchCertainOn } from '@wildflowerhealthio/importer-core/testing'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -78,17 +80,16 @@ const laterEditedIntoSharedPlan = (): {
 } => {
   const wire = { resourceType: 'Observation', status: 'final', code: { text: 'Glucose' } }
   const shared = storedOf({ ...wire, id: 's-0' })
-  const entryFrom = (fileName: string): PlanEntry.Type =>
-    PlanEntry.make(
-      recordFoundBySearch(
-        incomingRecordOf(wire, `Observation/glucose-${fileName}`, fileName),
-        exactMatches(shared)
-      ),
-      Suggestion.make(
-        Option.some(RecordChoice.mergeTakingNoField(shared)),
-        Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
-      )
+  const entryFrom = (fileName: string): PlanEntry.Type => {
+    const found = recordFoundBySearch(
+      incomingRecordOf(wire, `Observation/glucose-${fileName}`, fileName),
+      exactMatches(shared)
     )
+    return PlanEntry.make(
+      found.record,
+      Suggestion.make(Option.some(RecordChoice.mergeTakingNoField(shared)), matchCertainOn(found))
+    )
+  }
   const earlierEntry = entryFrom('a.har')
   const laterEntry = entryFrom('b.har')
   const plan = ImportPlan.setEdit(

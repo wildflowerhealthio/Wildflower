@@ -67,7 +67,7 @@ const suggestPlan = (
     recordWithMatches: RecordWithMatches.Type
   ): PlanEntry.Type =>
     PlanEntry.make(
-      recordWithMatches,
+      recordWithMatches.record,
       suggestRecord({
         recordWithMatches,
         accumulatedIntoExisting,

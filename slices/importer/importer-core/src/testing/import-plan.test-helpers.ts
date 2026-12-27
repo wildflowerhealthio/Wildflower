@@ -291,14 +291,56 @@ const sampleServer = (): CandidatesBy =>
     [RecordKeyed.keyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
   ])
 
-/** The entry of the one record `fileSetRecords` make, suggested `suggestion`. */
+/** The matches a record has, which a test says it has some of. */
+const matchesHeldBy = ({
+  matches,
+}: Pick<RecordWithMatches.Parts, 'matches'>): Arr.NonEmptyReadonlyArray<ResourceMatch.Type> => {
+  if (!Arr.isNonEmptyReadonlyArray(matches)) throw new Error('The record has no match')
+  return matches
+}
+
+/**
+ * The reason of a record that merges into its certain match, holding
+ * `found`'s matches, and what the merge changes: nothing, unless a test
+ * says what.
+ */
+const matchCertainOn = (
+  found: Pick<RecordWithMatches.Parts, 'matches'>,
+  changes: Partial<
+    Pick<
+      Extract<Suggestion.Reason, { readonly _tag: 'MatchCertain' }>,
+      'differences' | 'identifiersAdded'
+    >
+  > = {}
+): Suggestion.Reason =>
+  Suggestion.MatchCertain({
+    matches: matchesHeldBy(found),
+    differences: changes.differences ?? [],
+    identifiersAdded: changes.identifiersAdded ?? [],
+  })
+
+/** The reason of a record that has matches and none certain, holding `found`'s matches. */
+const matchNotCertainOn = (found: Pick<RecordWithMatches.Parts, 'matches'>): Suggestion.Reason =>
+  Suggestion.MatchNotCertain({ matches: matchesHeldBy(found) })
+
+/** Each of `entries` as its record and its matches, which a differences memo is made from (`DifferencesMemo.make`). */
+const claimingRecordsOf = (
+  entries: readonly PlanEntry.Type[]
+): readonly Pick<RecordWithMatches.Parts, 'record' | 'matches'>[] =>
+  entries.map((entry) => ({ record: entry.record, matches: PlanEntry.matchesOf(entry) }))
+
+/**
+ * The entry of the one record `fileSetRecords` make, suggested what
+ * `suggest` gives for it beside the sample server's matches of it.
+ */
 const entryOf = (
   fileSetRecords: readonly FileSetRecord.Type[],
-  suggestion: Suggestion.Type
+  suggest: (found: RecordWithMatches.Type) => Suggestion.Type
 ): PlanEntry.Type => {
   const [found] = sampleServer()(groupFileSetRecords(fileSetRecords).records)
   if (found === undefined) throw new Error('An entry needs a file-set record')
-  return PlanEntry.make(recordWithMatches(found), suggestion)
+  const withMatches = recordWithMatches(found)
+  return PlanEntry.make(withMatches.record, suggest(withMatches))
 }
 
 /**
@@ -316,7 +358,7 @@ const planHolding = (
   return ImportPlan.make({
     entries,
     recordReferences,
-    differencesMemo: DifferencesMemo.make(entries),
+    differencesMemo: DifferencesMemo.make(claimingRecordsOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
     externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
@@ -333,8 +375,7 @@ const planHolding = (
  */
 const samplePlan = (): ImportPlan.Type => {
   const entries = [
-    entryOf(
-      [tyraA, tyraB],
+    entryOf([tyraA, tyraB], (found) =>
       Suggestion.make(
         Option.some(
           RecordChoice.MergeIntoExistingRecord({
@@ -342,15 +383,13 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.make('gender'),
           })
         ),
-        Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
+        matchCertainOn(found)
       )
     ),
-    entryOf(
-      [prescription],
+    entryOf([prescription], () =>
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
     ),
-    entryOf(
-      [drBrown],
+    entryOf([drBrown], (found) =>
       Suggestion.make(
         Option.some(
           RecordChoice.MergeIntoExistingRecord({
@@ -358,14 +397,14 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.empty(),
           })
         ),
-        Suggestion.MatchNotCertain()
+        matchNotCertainOn(found)
       )
     ),
   ]
   const recordReferences = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS).recordReferences
   return ImportPlan.make({
     entries,
-    differencesMemo: DifferencesMemo.make(entries),
+    differencesMemo: DifferencesMemo.make(claimingRecordsOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
     recordReferences,
     externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
@@ -508,7 +547,10 @@ export {
   drBrown,
   drBrownWire,
   earlierIntoSharedTyra,
+  claimingRecordsOf,
   entryOf,
+  matchCertainOn,
+  matchNotCertainOn,
   exactMatches,
   fileSetIdOf,
   fileSetRecordOf,

@@ -6,6 +6,7 @@ import {
   drBrown,
   drBrownWire,
   entryOf,
+  matchNotCertainOn,
   prescription,
   samplePlan,
   storedBrown,
@@ -65,7 +66,7 @@ describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMerge and isUndecid
     const entries = [
       suggestedMerge,
       PlanEntry.withChoice(suggestedMerge, RecordChoice.DontAdd()),
-      entryOf([drBrown], Suggestion.make(Option.none(), Suggestion.MatchNotCertain())),
+      entryOf([drBrown], (found) => Suggestion.make(Option.none(), matchNotCertainOn(found))),
     ]
 
     // Act

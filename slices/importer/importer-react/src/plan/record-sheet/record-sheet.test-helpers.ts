@@ -1,4 +1,3 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   PlanEntry,
   RecordChoice,
@@ -19,7 +18,6 @@ import {
  *
  * @packageDocumentation
  */
-import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
@@ -72,14 +70,10 @@ const referrerOf = (
 /** A weight observation titled `title`, its subject `subject`, saved as new. */
 const weightOf = (title: string, subject: object): PlanEntry.Type =>
   PlanEntry.make(
-    recordWithMatches({
-      record: incomingRecordOf(
-        { resourceType: 'Observation', status: 'final', code: { text: title }, subject },
-        title
-      ),
-      searchResult: ResourceMatch.NothingFound(),
-      serverRecordUnderDerivedId: Option.none(),
-    }),
+    incomingRecordOf(
+      { resourceType: 'Observation', status: 'final', code: { text: title }, subject },
+      title
+    ),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
 
@@ -99,14 +93,10 @@ const reviewOfReferenced = (
   return reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        recordWithMatches({
-          record: incomingRecordOf(
-            { ...fields, resourceType, identifier: [{ system: SYSTEM, value: 'referenced' }] },
-            title
-          ),
-          searchResult: ResourceMatch.NothingFound(),
-          serverRecordUnderDerivedId: Option.none(),
-        }),
+        incomingRecordOf(
+          { ...fields, resourceType, identifier: [{ system: SYSTEM, value: 'referenced' }] },
+          title
+        ),
         Suggestion.make(Option.some(choice), Suggestion.NoMatch())
       ),
       ...Array.from({ length: weights }, (_, index) =>
@@ -163,11 +153,7 @@ const reviewOfSharedIdentifier = (): Review => {
         ),
       ].map((record) =>
         PlanEntry.make(
-          recordWithMatches({
-            record,
-            searchResult: ResourceMatch.NothingFound(),
-            serverRecordUnderDerivedId: Option.none(),
-          }),
+          record,
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         )
       )

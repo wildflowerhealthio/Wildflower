@@ -1,7 +1,5 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { PlanEntry, RecordChoice, Suggestion } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
-import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -93,11 +91,7 @@ describe('outgoingReferencesOf', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         PlanEntry.make(
-          recordWithMatches({
-            record: weight,
-            searchResult: ResourceMatch.NothingFound(),
-            serverRecordUnderDerivedId: Option.none(),
-          }),
+          weight,
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         ),
       ])

@@ -1,10 +1,11 @@
 import { MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { FastCheck as fc, Option } from 'effect'
+import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
+  matchNotCertainOn,
   storedBrown,
   storedTyra,
   storedTyraUnder,
@@ -23,22 +24,29 @@ import * as Suggestion from './suggestion.ts'
 
 describe('PlanEntry.idIfSavedAsNew', () => {
   const tyraProvisionalId = IncomingRecord.provisionalIdOf(tyraRecord).id
-  const saveAsNew = Suggestion.make(
-    Option.some(RecordChoice.SaveAsNewRecord()),
-    Suggestion.NoMatch()
-  )
-  /** Tyra's entry, her record matched to `matched`, saved as new by its suggestion. */
-  const tyraEntryMatchedTo = (...matched: readonly FhirResourceWithId[]): PlanEntry.Type =>
-    PlanEntry.make(
-      RecordWithMatches.make(
-        tyraRecord,
-        matched.map((resource) => ({
-          resource,
-          basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
-        }))
-      ),
-      saveAsNew
+  /**
+   * Tyra's entry, her record matched to `matched`, saved as new by its
+   * suggestion. Its reason holds the matches, none certain, when there are
+   * any, and is no match when there are none.
+   */
+  const tyraEntryMatchedTo = (...matched: readonly FhirResourceWithId[]): PlanEntry.Type => {
+    const withMatches = RecordWithMatches.make(
+      tyraRecord,
+      matched.map((resource) => ({
+        resource,
+        basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
+      }))
     )
+    return PlanEntry.make(
+      withMatches.record,
+      Suggestion.make(
+        Option.some(RecordChoice.SaveAsNewRecord()),
+        Arr.isNonEmptyReadonlyArray(withMatches.matches)
+          ? matchNotCertainOn(withMatches)
+          : Suggestion.NoMatch()
+      )
+    )
+  }
   const underProvisionalId = storedTyraUnder(tyraProvisionalId)
 
   it('should give the record’s provisional id when no server record the entry knows of sits under it', () => {

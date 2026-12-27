@@ -3,12 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { userEvent } from '@testing-library/user-event'
 import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
-import {
-  PlanEntry,
-  RecordChoice,
-  RecordWithMatches,
-  Suggestion,
-} from '@wildflowerhealthio/importer-core/domain'
+import { PlanEntry, RecordChoice, Suggestion } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
 import type { ComponentProps, JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -53,17 +48,15 @@ let queryClient: QueryClient
 
 /** Tyra Banks as `a.har` brings her, matched to nothing and suggested new. */
 const tyra = PlanEntry.make(
-  RecordWithMatches.unmatched(incomingRecordOf(tyraWire(), 'Tyra Banks')),
+  incomingRecordOf(tyraWire(), 'Tyra Banks'),
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 )
 
 /** Dr. Brown as `a.har` brings him, matched to nothing and suggested new. */
 const brown = PlanEntry.make(
-  RecordWithMatches.unmatched(
-    incomingRecordOf(
-      { resourceType: 'Practitioner', name: [{ family: 'Brown', prefix: ['Dr.'] }] },
-      'Dr. Brown'
-    )
+  incomingRecordOf(
+    { resourceType: 'Practitioner', name: [{ family: 'Brown', prefix: ['Dr.'] }] },
+    'Dr. Brown'
   ),
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 )
@@ -386,13 +379,11 @@ describe('ExistingPicker', () => {
     // Arrange — Pat Park is in the import too, saved as new; since the plan
     // was read, the server holds his record under the id he would be saved under
     const pat = PlanEntry.make(
-      RecordWithMatches.unmatched(
-        incomingRecordOf(
-          { resourceType: 'Patient', name: [{ family: 'Park', given: ['Pat'] }] },
-          'Pat Park',
-          'a.har',
-          { _tag: 'Derived', id: 'pat-park' }
-        )
+      incomingRecordOf(
+        { resourceType: 'Patient', name: [{ family: 'Park', given: ['Pat'] }] },
+        'Pat Park',
+        'a.har',
+        { _tag: 'Derived', id: 'pat-park' }
       ),
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
     )

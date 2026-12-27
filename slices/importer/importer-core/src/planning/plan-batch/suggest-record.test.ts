@@ -24,6 +24,7 @@ import {
   fuzzyMatches,
   fileSetRecordOf,
   detached,
+  matchNotCertainOn,
   drBrownWire,
   SOURCE,
   stored,
@@ -398,15 +399,17 @@ describe('suggestRecord, an identity match of another patient', () => {
       subject: { reference: 'Patient/stranger' },
     })
 
+    const facts = factsFor(weightOfTyra, exactMatches(storedWeightOfStranger), {
+      serverPatientsMatchedToPatientOfRecord: Option.some(PATIENT_MATCHED_TO_NONE),
+    })
+
     // Act
-    const suggestion = suggestRecord(
-      factsFor(weightOfTyra, exactMatches(storedWeightOfStranger), {
-        serverPatientsMatchedToPatientOfRecord: Option.some(PATIENT_MATCHED_TO_NONE),
-      })
-    )
+    const suggestion = suggestRecord(facts)
 
     // Assert
-    expect(suggestion).toEqual(Suggestion.make(Option.none(), Suggestion.MatchNotCertain()))
+    expect(suggestion).toEqual(
+      Suggestion.make(Option.none(), matchNotCertainOn(facts.recordWithMatches))
+    )
   })
 })
 
@@ -495,12 +498,13 @@ describe('suggestRecord, one reason per rule', () => {
   it('should give rule 2, a Patient whose one match is born another day, the reason MatchNotCertain', () => {
     // Arrange
     const bornAnotherDay = detached(tyraWire('tyra', { birthDate: '1950-06-07' }))
+    const facts = factsFor(bornAnotherDay, exactMatches(storedTyra))
 
     // Act
-    const { reason } = suggestRecord(factsFor(bornAnotherDay, exactMatches(storedTyra)))
+    const { reason } = suggestRecord(facts)
 
     // Assert
-    expect(reason).toEqual(Suggestion.MatchNotCertain())
+    expect(reason).toEqual(matchNotCertainOn(facts.recordWithMatches))
   })
 
   it('should give rule 3, a clinical record that names no patient, the reason NamesNoPatient', () => {
@@ -522,7 +526,7 @@ describe('suggestRecord, one reason per rule', () => {
     const { reason } = suggestRecord(facts)
 
     // Assert
-    expect(reason).toEqual(Suggestion.MatchNotCertain())
+    expect(reason).toEqual(matchNotCertainOn(facts.recordWithMatches))
   })
 
   it('should give rule 4, a record nothing matches that names its patient or needs none, the reason NoMatch', () => {

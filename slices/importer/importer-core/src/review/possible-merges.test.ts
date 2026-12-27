@@ -22,6 +22,7 @@ import {
 } from '../domain/index.ts'
 import { MergeSequencesByExistingRecord } from '../merging/index.ts'
 import {
+  claimingRecordsOf,
   exactMatches,
   fuzzyMatches,
   fileSetRecordOf,
@@ -375,7 +376,7 @@ const possibleMergeBuiltWhole = (
     differences: differencesOf(
       incoming,
       existingWithContributionsApplied,
-      EquivalentLiteralReferences.make(plan.entries)
+      EquivalentLiteralReferences.make(claimingRecordsOf(plan.entries))
     ),
   }
 }

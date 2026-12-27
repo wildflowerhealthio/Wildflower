@@ -12,6 +12,7 @@ import {
 } from '../../domain/index.ts'
 import {
   entryOf,
+  matchNotCertainOn,
   samplePlan,
   stored,
   storedTyra,
@@ -73,7 +74,9 @@ describe('PlanResolution.makeLandedRecord', () => {
     const [tyra] = samplePlan().entries
     if (tyra === undefined) throw new Error('The sample plan has three records')
     const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
-    const undecided = entryOf([tyraA], Suggestion.make(Option.none(), Suggestion.MatchNotCertain()))
+    const undecided = entryOf([tyraA], (found) =>
+      Suggestion.make(Option.none(), matchNotCertainOn(found))
+    )
 
     // Act
     const landedChoices = [notAdded, undecided].map(
@@ -177,10 +180,10 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
       HashMap.empty(),
       IncomingResource.resourceOf(tyra.entry)
     )
-    const undecidedEntry = entryOf([tyraA], {
+    const undecidedEntry = entryOf([tyraA], (found) => ({
       choice: Option.none(),
-      reason: Suggestion.MatchNotCertain(),
-    })
+      reason: matchNotCertainOn(found),
+    }))
     const undecided = PlanResolution.makeLandedRecord(
       undecidedEntry,
       HashMap.empty(),

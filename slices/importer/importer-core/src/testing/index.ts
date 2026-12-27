@@ -9,7 +9,10 @@
  * @packageDocumentation
  */
 export {
+  claimingRecordsOf,
   incomingRecordOfFileSetRecords,
+  matchCertainOn,
+  matchNotCertainOn,
   PATIENT_MATCHED_TO_NONE,
   planHolding,
   recordWithMatches,

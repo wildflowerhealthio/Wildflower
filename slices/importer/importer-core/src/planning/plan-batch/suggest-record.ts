@@ -13,7 +13,7 @@ import {
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithId, isMissingPatient } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 
 import {
   type ContributionsMemo,
@@ -85,12 +85,14 @@ const identifiersAddedTo = (
  */
 const suggestMergeIntoCertainMatch = (
   facts: SuggestionFacts,
+  matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>,
   certainMatch: FhirResourceWithId
 ): Suggestion.Type => {
   const differences = differencesFor(facts, certainMatch)
   return Suggestion.make(
     Option.some(RecordChoice.mergeFillingGaps(certainMatch, differences)),
     Suggestion.MatchCertain({
+      matches,
       differences,
       identifiersAdded: identifiersAddedTo(facts, certainMatch),
     })
@@ -103,18 +105,19 @@ const suggestMergeIntoCertainMatch = (
  * pre-selected, taking only the fields that fill a gap; with several such
  * matches, or none, it is left undecided.
  */
-const suggestAskingWhichMatch = (facts: SuggestionFacts): Suggestion.Type =>
+const suggestAskingWhichMatch = (
+  facts: SuggestionFacts,
+  matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
+): Suggestion.Type =>
   Suggestion.make(
     onlyElement(
-      facts.recordWithMatches.matches.filter((match) =>
-        MatchGrade.isPresumedMatch(ResourceMatch.gradeOf(match))
-      )
+      matches.filter((match) => MatchGrade.isPresumedMatch(ResourceMatch.gradeOf(match)))
     ).pipe(
       Option.map(({ resource: presumedMatch }) =>
         RecordChoice.mergeFillingGaps(presumedMatch, differencesFor(facts, presumedMatch))
       )
     ),
-    Suggestion.MatchNotCertain()
+    Suggestion.MatchNotCertain({ matches })
   )
 
 /**
@@ -138,11 +141,12 @@ const suggestAskingWhichMatch = (facts: SuggestionFacts): Suggestion.Type =>
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   const { recordWithMatches } = facts
-  if (recordWithMatches.matches.length > 0) {
+  const { matches } = recordWithMatches
+  if (Arr.isNonEmptyReadonlyArray(matches)) {
     return RecordWithMatches.certainMatchOf(recordWithMatches).pipe(
       Option.match({
-        onSome: (certainMatch) => suggestMergeIntoCertainMatch(facts, certainMatch),
-        onNone: () => suggestAskingWhichMatch(facts),
+        onSome: (certainMatch) => suggestMergeIntoCertainMatch(facts, matches, certainMatch),
+        onNone: () => suggestAskingWhichMatch(facts, matches),
       })
     )
   }

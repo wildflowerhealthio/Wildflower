@@ -144,15 +144,15 @@ const keptChoiceOf = (
 
 /**
  * Whether `entryReadAgain`'s record has a match `earlierEntry`'s lacked
- * (`RecordWithMatches.Parts`' `matches`), whatever its grade: a server
+ * (`PlanEntry.matchesOf`), whatever its grade: a server
  * record the earlier read did not match it to, as a write that got no
  * answer but landed leaves.
  */
 const hasNewMatch = (earlierEntry: PlanEntry.Type, entryReadAgain: PlanEntry.Type): boolean => {
   const earlierMatches = new Set(
-    earlierEntry.matches.map(({ resource }) => literalReferenceOf(resource))
+    PlanEntry.matchesOf(earlierEntry).map(({ resource }) => literalReferenceOf(resource))
   )
-  return entryReadAgain.matches.some(
+  return PlanEntry.matchesOf(entryReadAgain).some(
     ({ resource }) => !earlierMatches.has(literalReferenceOf(resource))
   )
 }

@@ -37,7 +37,7 @@ import {
 import * as CandidateAnswers from '../planning/plan-batch/find-on-server/candidate-answers.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 import { possibleMergeIntoPicked, ImportWrite, PlanResolution } from '../review/index.ts'
-import { detached, SOURCE } from '../testing/import-plan.test-helpers.ts'
+import { claimingRecordsOf, detached, SOURCE } from '../testing/import-plan.test-helpers.ts'
 import {
   decodedOfRecords,
   placedFileSetRecordsOf,
@@ -191,7 +191,7 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
   const { recordReferences } = groupFileSetRecords(fileSetRecordsOf(imported))
   const plan = ImportPlan.make({
     entries,
-    differencesMemo: DifferencesMemo.make(entries),
+    differencesMemo: DifferencesMemo.make(claimingRecordsOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
     recordReferences,
     externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(

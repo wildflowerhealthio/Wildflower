@@ -11,14 +11,18 @@ import {
   RecordChoice,
   type RecordKey,
   RecordKeyed,
-  RecordWithMatches,
+  type RecordWithMatches,
   Suggestion,
   IncomingResource,
   OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 // oxlint-disable import/max-dependencies -- a sheet's tests need the plan's contexts and helpers, a stubbed server and the native dialog stub, each its own module
-import { recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
+import {
+  matchCertainOn,
+  matchNotCertainOn,
+  recordWithMatches,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -219,24 +223,19 @@ const storedWeight = storedOf({
   code: { text: 'Weight' },
 })
 
-/** The review of a plan of the one record `record`, found by identifier as `stored` and suggested `suggestion`. */
+/** The review of a plan of the one record `record`, found by identifier as `stored` and suggested what `suggest` gives for it so found. */
 const reviewOfMatch = (
   record: typeof tyra,
   stored: typeof storedTyra,
-  suggestion: Suggestion.Type
-): Review =>
-  reviewedPlanOf(
-    planOfEntries([
-      PlanEntry.make(
-        recordWithMatches({
-          record,
-          searchResult: exactMatches(stored),
-          serverRecordUnderDerivedId: Option.none(),
-        }),
-        suggestion
-      ),
-    ])
-  )
+  suggest: (found: RecordWithMatches.Type) => Suggestion.Type
+): Review => {
+  const found = recordWithMatches({
+    record,
+    searchResult: exactMatches(stored),
+    serverRecordUnderDerivedId: Option.none(),
+  })
+  return reviewedPlanOf(planOfEntries([PlanEntry.make(found.record, suggest(found))]))
+}
 
 /** A stored Patient who only resembles Tyra, a `possible` fuzzy match by name. */
 const fuzzyMatchTyra = storedOf({ ...tyraWire({ birthDate: '1985-05-06' }), id: 's-fuzzy-match' })
@@ -247,20 +246,21 @@ const fuzzyMatchTyra = storedOf({ ...tyraWire({ birthDate: '1985-05-06' }), id: 
  * suggestion merges her into, filling its gap; `chosen` is the reviewer's choice, when any.
  */
 const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): Review => {
-  const suggested = PlanEntry.make(
-    recordWithMatches({
-      record: tyra,
-      searchResult: fuzzyMatches({
-        resource: fuzzyMatchTyra,
-        basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
-      }),
-      serverRecordUnderDerivedId: Option.some(storedTyra),
+  const found = recordWithMatches({
+    record: tyra,
+    searchResult: fuzzyMatches({
+      resource: fuzzyMatchTyra,
+      basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
     }),
+    serverRecordUnderDerivedId: Option.some(storedTyra),
+  })
+  const suggested = PlanEntry.make(
+    found.record,
     Suggestion.make(
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.MatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+      matchCertainOn(found, { differences: TYRA_DIFFERENCES })
     )
   )
   return reviewedPlanOf(
@@ -383,14 +383,12 @@ describe('RecordSheet', () => {
   it('names the existing record an identity match uses, and takes every differing field, then none, from its update checkbox', async () => {
     // Arrange — Tyra's gender fills a gap and her birth date overwrites one; her suggestion takes the gap
     const { choicesMade } = renderSheet(
-      reviewOfMatch(
-        tyra,
-        storedTyra,
+      reviewOfMatch(tyra, storedTyra, (found) =>
         Suggestion.make(
           Option.some(
             RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
           ),
-          Suggestion.MatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+          matchCertainOn(found, { differences: TYRA_DIFFERENCES })
         )
       ),
       'Tyra'
@@ -488,19 +486,20 @@ describe('RecordSheet', () => {
 
   it('names the existing record of a record the reviewer saves as new, with no Change link until it is used', async () => {
     // Arrange — Tyra, matched by name so suggested a merge into that match, and saved as new by the reviewer
+    const foundByName = recordWithMatches({
+      record: tyra,
+      searchResult: fuzzyMatches(probableMatch(storedTyra)),
+      serverRecordUnderDerivedId: Option.none(),
+    })
     renderSheet(
       reviewedPlanOf(
         planOfEntries([
           PlanEntry.withChoice(
             PlanEntry.make(
-              recordWithMatches({
-                record: tyra,
-                searchResult: fuzzyMatches(probableMatch(storedTyra)),
-                serverRecordUnderDerivedId: Option.none(),
-              }),
+              foundByName.record,
               Suggestion.make(
                 Option.some(RecordChoice.mergeTakingNoField(storedTyra)),
-                Suggestion.MatchNotCertain()
+                matchNotCertainOn(foundByName)
               )
             ),
             RecordChoice.SaveAsNewRecord()
@@ -659,12 +658,10 @@ describe('RecordSheet', () => {
 
   it('offers a record of a type with no existing-record query its existing record, and no way into the picker', () => {
     renderSheet(
-      reviewOfMatch(
-        weight,
-        storedWeight,
+      reviewOfMatch(weight, storedWeight, (found) =>
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedWeight)),
-          Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
+          matchCertainOn(found)
         )
       ),
       'Weight'
@@ -724,14 +721,12 @@ const itemsOf = (heading: string): readonly (string | null)[] =>
 
 /** Tyra found by identifier as {@link storedTyra}, her suggestion taking the gender it lacks and leaving its birth date. */
 const reviewOfTyraFillingGaps = (): Review =>
-  reviewOfMatch(
-    tyra,
-    storedTyra,
+  reviewOfMatch(tyra, storedTyra, (found) =>
     Suggestion.make(
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      Suggestion.MatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+      matchCertainOn(found, { differences: TYRA_DIFFERENCES })
     )
   )
 
@@ -875,10 +870,7 @@ describe('RecordSheet referrers', () => {
       'Weight'
     )
     const entryOf = (record: typeof pat, choice: RecordChoice.Type): PlanEntry.Type =>
-      PlanEntry.make(
-        RecordWithMatches.unmatched(record),
-        Suggestion.make(Option.some(choice), Suggestion.NoMatch())
-      )
+      PlanEntry.make(record, Suggestion.make(Option.some(choice), Suggestion.NoMatch()))
 
     // Act
     renderSheet(
@@ -943,17 +935,15 @@ describe('RecordSheet references', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         PlanEntry.make(
-          RecordWithMatches.unmatched(
-            incomingRecordOf(
-              {
-                resourceType: 'Observation',
-                status: 'final',
-                code: { text: 'Weight' },
-                subject: { display: 'Somebody' },
-                performer: [{ reference: 'Practitioner/elsewhere' }],
-              },
-              'Weight'
-            )
+          incomingRecordOf(
+            {
+              resourceType: 'Observation',
+              status: 'final',
+              code: { text: 'Weight' },
+              subject: { display: 'Somebody' },
+              performer: [{ reference: 'Practitioner/elsewhere' }],
+            },
+            'Weight'
           ),
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         ),
@@ -1099,16 +1089,14 @@ describe('RecordSheet edit', () => {
 
   /** The review of Tyra alone, found by identifier as {@link storedTyraWithPhone}, which her suggestion merges her into, taking her gender. */
   const reviewOfTyraIntoStoredWithPhone = (): Review =>
-    reviewOfMatch(
-      tyra,
-      storedTyraWithPhone,
+    reviewOfMatch(tyra, storedTyraWithPhone, (found) =>
       Suggestion.make(
         Option.some(
           RecordChoice.mergeFillingGaps(storedTyraWithPhone, [
             Difference.FillsGap({ field: 'gender' }),
           ])
         ),
-        Suggestion.MatchCertain({ differences: TYRA_DIFFERENCES, identifiersAdded: [] })
+        matchCertainOn(found, { differences: TYRA_DIFFERENCES })
       )
     )
 
@@ -1278,12 +1266,10 @@ describe('RecordSheet edit', () => {
   it('moves focus to the title once Remove edit leaves the record differing on no field', async () => {
     const storedAsRead = storedOf({ ...tyraWire({ gender: 'female' }), id: 's-same' })
     renderSheet(
-      reviewOfMatch(
-        tyra,
-        storedAsRead,
+      reviewOfMatch(tyra, storedAsRead, (found) =>
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
-          Suggestion.MatchCertain({ differences: [], identifiersAdded: [] })
+          matchCertainOn(found)
         )
       ),
       'Tyra'
