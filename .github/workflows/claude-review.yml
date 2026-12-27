@@ -22,7 +22,6 @@ on:
     types: [checks_requested]
 
 permissions:
-  actions: read
   contents: read
   pull-requests: write
   statuses: write
@@ -42,9 +41,8 @@ jobs:
     name: Review
     # Runs that other accounts start don't ask Claude, but still set the status:
     # the commit may hold a pass from another base or pull request. A fork's runs
-    # and Dependabot's can't write one. A draft's approval waits for the run that
-    # marking it ready starts, which would cancel this one, and GitHub shows a
-    # cancelled run as failed. (`env` can't be read here.)
+    # and Dependabot's can't write one. A draft can't merge, so its approval waits
+    # for the run that marking it ready starts. (`env` can't be read here.)
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       ((github.event_name == 'pull_request' &&
@@ -60,10 +58,10 @@ jobs:
         github.event.review.commit_id == github.event.pull_request.head.sha))
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # A new push, or the maintainer's approval, makes a running review moot, but
-    # not one asked for with the label: only asking again replaces that.
+    # A new push makes a running review moot. The maintainer's word doesn't, as
+    # she may have asked for the review, so it has a group of its own.
     concurrency:
-      group: claude-review-${{ github.event.pull_request.number }}${{ github.event.action == 'labeled' && '-asked' || '' }}
+      group: claude-review-${{ github.event.pull_request.number }}${{ github.event_name == 'pull_request_review' && '-her-word' || '' }}
       cancel-in-progress: true
     steps:
       - name: Decide whether Claude reads this commit
@@ -102,47 +100,15 @@ jobs:
               | select(.commit_id == env.HEAD_SHA)
               | select(.state != "APPROVED" or .submitted_at > env.REBASED) | .state'
           }
-          # Claude's own blocking verdict on this commit and base holds too:
-          # asking again until it passes is not a fix. The status says so, or, where
-          # her word or a new base kept it from being written, the review posted.
-          claude_blocked() {
-            local blocked
-            blocked="$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --paginate | jq -rs '
-              add | map(select(.context == "Claude Review" and .state == "failure") | .description // ""
-                | select(startswith("Blocking findings: ") and endswith(" against " + env.BASE_REF)))
-              | first // empty')" || return
-            if [[ -n "$blocked" ]]; then
-              echo "$blocked"
-              return
-            fi
-            gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -rs '
-              add | map(select(.user.login == "github-actions[bot]") | .body // ""
-                | capture("^\\*\\*Claude Review\\*\\* of (?<sha>[0-9a-f]+) against (?<base>[^:]+): (?<count>[0-9]+) blocking")
-                | select(.sha == env.HEAD_SHA[0:9] and .base == env.BASE_REF and .count != "0")
-                | "Blocking findings: \(.count) against \(.base)")
-              | first // empty'
-          }
-          # Whether another run is reading this commit. A cancelled run leaves its
-          # status behind, so the run itself is asked too.
-          another_is_reading() {
-            local runs run state
-            runs="$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --paginate | jq -rs '
-              add | map(select(.context == "Claude Review" and .target_url != env.RUN_URL))
-              | group_by(.target_url) | map(max_by(.id))
-              | .[] | select(.description == "Claude is reading the change") | .target_url | split("/") | last')" || return
-            for run in $runs; do
-              state="$(gh api "repos/$REPO/actions/runs/$run" --jq .status)" || return
-              if [[ "$state" != completed ]]; then
-                echo true
-                return
-              fi
-            done
-          }
-          # The status her word gives, which nothing Claude finds changes.
-          status_as_said() {
-            if [[ "$1" == APPROVED ]]; then
+          # Sets the status her word gives, if she has given it. Each step does this
+          # after writing any status of its own: she may have spoken meanwhile, and
+          # the run her word started may have finished first.
+          let_her_word_stand() {
+            local said
+            said="$(maintainer_said)" || return
+            if [[ "$said" == APPROVED ]]; then
               pass "Approved by $MAINTAINER"
-            else
+            elif [[ -n "$said" ]]; then
               status failure "$MAINTAINER asked for changes or withdrew an approval"
             fi
           }
@@ -168,10 +134,14 @@ jobs:
             < "$RUNNER_TEMP/files.txt" > "$RUNNER_TEMP/matches.txt" || [[ $? -eq 1 ]]
           owned="$(awk '/^::/' "$RUNNER_TEMP/matches.txt" | wc -l)"
           said="$(maintainer_said)"
-          blocked="$(claude_blocked)"
+          # Claude's own blocking verdict on this commit and base holds too:
+          # asking again until it passes is not a fix.
+          blocked="$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --paginate | jq -rs '
+            add | map(select(.context == "Claude Review" and .state == "failure") | .description // ""
+              | select(startswith("Blocking findings: ") and endswith(" against " + env.BASE_REF)))
+            | first // empty')"
           review=false
           if [[ -n "$said" ]]; then
-            status_as_said "$said"
             # The label asks for a reading beside her word, not instead of it.
             review="$ASKED_BY_LABEL"
           elif [[ -n "$blocked" ]]; then
@@ -185,6 +155,7 @@ jobs:
             status pending 'Claude is reading the change'
             review=true
           fi
+          let_her_word_stand
           echo "review=$review" >> "$GITHUB_OUTPUT"
           echo "owned=$owned" >> "$GITHUB_OUTPUT"
 
@@ -270,59 +241,23 @@ jobs:
       - name: Report the verdict
         if: steps.decide.outputs.review == 'true' && !cancelled()
         env:
-          ASKED_BY_LABEL: ${{ github.event.action == 'labeled' }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           OWNED: ${{ steps.decide.outputs.owned }}
         run: |
           set -euo pipefail
           VERDICT="$(jq -c '.structured_output // empty' "$RUNNER_TEMP/result.json" || true)"
           source "$RUNNER_TEMP/status.sh"
-          # She may have spoken while Claude was reading, and another run, asked for
-          # with the label or not, may have found this commit blocking.
-          said="$(maintainer_said)"
-          blocked="$(claude_blocked)"
-          # A pass now could merge the change before a review asked for reports. That
-          # one doesn't wait in turn, or two ending together would both.
-          asked_is_reading=""
-          if [[ "$ASKED_BY_LABEL" != true ]]; then
-            asked_is_reading="$(another_is_reading)"
-          fi
-          base_now="$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)"
           # No verdict is not a clean one.
-          has_verdict="$(jq -e '(.findings | type) == "array"' <<< "$VERDICT" 2> /dev/null || true)"
-          blocking="$(jq '[.findings[]? | select(.severity != "note")] | length' <<< "${VERDICT:-null}")"
-          if [[ -n "$said" ]]; then
-            status_as_said "$said"
-          elif [[ "$base_now" != "$BASE_REF" ]]; then
-            # The run a retarget starts speaks for the new base, unless none did.
-            latest_run="$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses?per_page=100" --jq '
-              map(select(.context == "Claude Review")) | first | .target_url')"
-            if [[ "$latest_run" == "$RUN_URL" ]]; then
-              status failure "The base is no longer $BASE_REF, which this review read against"
-            fi
-          elif [[ "$has_verdict" != true ]]; then
+          if ! jq -e '(.findings | type) == "array"' <<< "$VERDICT" > /dev/null 2>&1; then
             status failure "No verdict: the review didn't finish. Re-run it, or ask $MAINTAINER"
-          elif [[ "$blocking" -gt 0 ]]; then
-            # `claude_blocked` looks for this wording.
-            status failure "Blocking findings: $blocking against $BASE_REF"
-          elif [[ -n "$blocked" ]]; then
-            status failure "$blocked"
-          elif [[ "$OWNED" -gt 0 && "$AUTHOR" != "$MAINTAINER" ]]; then
-            status pending "Nothing blocking, but needs $MAINTAINER's approval"
-          elif [[ -n "$asked_is_reading" ]]; then
-            # Nothing is written: the status is pending, or that run's verdict by now.
-            echo 'Nothing blocking; the review asked for with the label sets the status'
-          else
-            pass 'Nothing blocking'
-            # Another run may have found it blocking since the look above.
-            blocked="$(claude_blocked)"
-            if [[ -n "$blocked" ]]; then
-              status failure "$blocked"
-            fi
-          fi
-          if [[ "$has_verdict" != true ]]; then
+            let_her_word_stand
             echo '::error::Claude gave no verdict'
             exit 1
+          fi
+          blocking="$(jq '[.findings[] | select(.severity != "note")] | length' <<< "$VERDICT")"
+          if [[ "$blocking" -gt 0 ]]; then
+            # The decide step looks for this wording.
+            status failure "Blocking findings: $blocking against $BASE_REF"
           fi
           # GitHub takes an inline comment only on a line its diff shows. These are
           # those lines, one `path<TAB>first<TAB>last` per hunk.
@@ -345,8 +280,7 @@ jobs:
                 commit_id: env.HEAD_SHA,
                 event: "COMMENT",
                 body: ([
-                  # `claude_blocked` looks for this wording.
-                  "**Claude Review** of \(env.HEAD_SHA[0:9]) against \(env.BASE_REF): \($findings | count("blocking"; "blocking")), \($findings | count("note"; "note"))",
+                  "**Claude Review** of \(env.HEAD_SHA[0:9]): \($findings | count("blocking"; "blocking")), \($findings | count("note"; "note"))",
                   ($summary | quiet),
                   ($findings | map(select(shown | not) | "- **\(.severity)** `\(.file):\(.line)` \(.problem | quiet)") | join("\n")),
                   "<sub>\($cost) at API prices · \($seconds / 60 | floor)m \($seconds % 60)s · \(.modelUsage // {} | keys | join(", "))</sub>"
@@ -356,14 +290,27 @@ jobs:
               }
           ' "$RUNNER_TEMP/result.json" > "$RUNNER_TEMP/review.json"
           post() { gh api "repos/$REPO/pulls/$PR/reviews" --input "$1" --silent; }
-          # Refused, say for a line GitHub's own diff leaves out, or a commit a
-          # force-push took off the pull request: all in the summary.
+          # Refused, say for a line GitHub's own diff leaves out: all in the summary.
           post "$RUNNER_TEMP/review.json" || {
             jq '.body += "\n\n" + (.comments | map("- `\(.path):\(.line)` \(.body)") | join("\n"))
-              | .body |= .[0:60000] | .comments = [] | del(.commit_id)' \
+              | .body |= .[0:60000] | .comments = []' \
               "$RUNNER_TEMP/review.json" > "$RUNNER_TEMP/summary-only.json"
             post "$RUNNER_TEMP/summary-only.json"
           }
+          # Last, as it asks GitHub: a failed answer then loses neither a blocking
+          # verdict nor the findings. Her word comes before a pass is written too,
+          # so that one she refused never shows as passed.
+          said="$(maintainer_said)"
+          if [[ -z "$said" && "$blocking" -eq 0 ]]; then
+            if [[ "$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)" != "$BASE_REF" ]]; then
+              status failure "The base is no longer $BASE_REF, which this review read against"
+            elif [[ "$OWNED" -gt 0 && "$AUTHOR" != "$MAINTAINER" ]]; then
+              status pending "Nothing blocking, but needs $MAINTAINER's approval"
+            else
+              pass 'Nothing blocking'
+            fi
+          fi
+          let_her_word_stand
 
   # A merge group's commit passes when the pull request it adds has a pass on
   # its head commit now. This job reads statuses and writes one: it holds no
