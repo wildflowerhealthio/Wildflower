@@ -64,7 +64,9 @@ const WriteSection = ({
       </div>
       <ActionRequiredNotices batch={review} />
       {writeFailure.pipe(
-        Option.map((failure) => <WriteFailureNotice key="write-failure" failure={failure} />),
+        Option.map((failure) => (
+          <WriteFailureNotice key="write-failure" review={review} failure={failure} />
+        )),
         Option.getOrNull
       )}
       <SettingsNotAppliedNotice

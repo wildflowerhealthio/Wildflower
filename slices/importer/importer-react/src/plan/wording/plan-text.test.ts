@@ -627,6 +627,16 @@ describe('refusalMessagesOf', () => {
 })
 
 describe('writeFailureMessage', () => {
+  it('says the server now holds a record where one would be saved as new, and that nothing was written, when the write would replace stored records', () => {
+    expect(
+      writeFailureMessage(
+        WriteFailure.WouldReplaceStoredRecords({ literalReferences: ['Observation/o-1'] })
+      )
+    ).toBe(
+      'The server now holds a record where one would be saved as new. No records were written. The import plan is kept.'
+    )
+  })
+
   it('says the records could not be sent when the transaction was never sent, nothing was written when it was refused, and that it is not known when no answer came back', () => {
     const notSent = WriteFailure.fromOutcomes([refusedOutcome(HttpStatus.NOT_SENT_STATUS, [])])
     const refused = WriteFailure.fromOutcomes([refusedOutcome('400 Bad Request', ['Refused'])])

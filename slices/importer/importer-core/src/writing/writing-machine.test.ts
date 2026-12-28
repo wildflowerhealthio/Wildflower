@@ -3,7 +3,9 @@ import { LoggingLayerTest } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, Exit, Fiber, Option, TestClock, TestContext } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { storedTyra } from '../testing/import-plan.test-helpers.ts'
+import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+
+import { storedBrown, storedTyra } from '../testing/import-plan.test-helpers.ts'
 import { ANSWERS_AT_ONCE, exitAgainst } from '../testing/plan-import.test-helpers.ts'
 import { outcomeOf } from '../testing/planned-batch.test-helpers.ts'
 import * as WriteFailure from './write-failure.ts'
@@ -19,7 +21,10 @@ import * as WritingMachine from './writing-machine.ts'
 const { Event, SideEffect } = WritingMachine
 
 /** The Writing machine waiting on the write of Tyra, as it starts. */
-const { destination: WAITING_ON_WRITE } = WritingMachine.startWritingResources([storedTyra])
+const { destination: WAITING_ON_WRITE } = WritingMachine.startWritingResources({
+  resources: [storedTyra],
+  literalsCreated: [],
+})
 
 /** The write of Tyra. */
 const WRITE = WAITING_ON_WRITE.waitingOn
@@ -30,7 +35,10 @@ const REFUSED = Option.getOrThrow(WriteFailure.fromOutcomes([outcomeOf('400 Bad 
 describe('WritingMachine.startWritingResources', () => {
   it('should wait on the write of the resources, giving that write', () => {
     // Arrange / Act
-    const { destination, sideEffects } = WritingMachine.startWritingResources([storedTyra])
+    const { destination, sideEffects } = WritingMachine.startWritingResources({
+      resources: [storedTyra],
+      literalsCreated: [],
+    })
 
     // Assert
     expect({
@@ -38,8 +46,10 @@ describe('WritingMachine.startWritingResources', () => {
       sideEffects,
       waitsOnWhatItGave: destination.waitingOn === sideEffects[0],
     }).toEqual({
-      destination: { waitingOn: SideEffect.WriteResources({ resources: [storedTyra] }) },
-      sideEffects: [SideEffect.WriteResources({ resources: [storedTyra] })],
+      destination: {
+        waitingOn: SideEffect.WriteResources({ resources: [storedTyra], literalsCreated: [] }),
+      },
+      sideEffects: [SideEffect.WriteResources({ resources: [storedTyra], literalsCreated: [] })],
       waitsOnWhatItGave: true,
     })
   })
@@ -73,7 +83,7 @@ describe('WritingMachine.apply', () => {
 
   it('should change nothing for the answer to a write it does not wait on, though equal to the one it does', () => {
     // Arrange
-    const other = SideEffect.WriteResources({ resources: [storedTyra] })
+    const other = SideEffect.WriteResources({ resources: [storedTyra], literalsCreated: [] })
 
     // Act
     const outcomes = [
@@ -132,6 +142,84 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     })
   })
 
+  it('should read the literals the write creates, then send it, when the server holds nothing under any of them', async () => {
+    // Arrange — Tyra saved as new under an id the server holds nothing under
+    const write = SideEffect.WriteResources({
+      resources: [storedTyra],
+      literalsCreated: [literalReferenceOf(storedTyra)],
+    })
+
+    // Act
+    const { exit, requests } = await exitAgainst(
+      WritingMachine.handleWriteResourcesSideEffect(write),
+      [],
+      ANSWERS_AT_ONCE
+    )
+
+    // Assert
+    expect({ exit, requests }).toEqual({
+      exit: Exit.succeed(Event.ResourcesWereWritten({ answers: write })),
+      requests: ['read Patient/p-1', 'transaction PUT Patient/p-1'],
+    })
+  })
+
+  it('should send nothing and answer WritingResourcesFailed as WouldReplaceStoredRecords, naming them, when the server holds a record under a literal the write creates', async () => {
+    // Arrange — Tyra and Dr. Brown saved as new; the server now holds a record under Tyra's id
+    const write = SideEffect.WriteResources({
+      resources: [storedTyra, storedBrown],
+      literalsCreated: [literalReferenceOf(storedTyra), literalReferenceOf(storedBrown)],
+    })
+
+    // Act
+    const { exit, requests } = await exitAgainst(
+      WritingMachine.handleWriteResourcesSideEffect(write),
+      [storedTyra],
+      ANSWERS_AT_ONCE
+    )
+
+    // Assert
+    expect({ exit, requests }).toEqual({
+      exit: Exit.succeed(
+        Event.WritingResourcesFailed({
+          answers: write,
+          failure: WriteFailure.WouldReplaceStoredRecords({
+            literalReferences: [literalReferenceOf(storedTyra)],
+          }),
+        })
+      ),
+      requests: [`read ${literalReferenceOf(storedTyra)}, ${literalReferenceOf(storedBrown)}`],
+    })
+  })
+
+  it('should send nothing and answer WritingResourcesFailed as NotSent when the read of the literals the write creates fails', async () => {
+    // Arrange
+    const { layer, logSink } = LoggingLayerTest.make()
+    const write = SideEffect.WriteResources({
+      resources: [storedTyra],
+      literalsCreated: [literalReferenceOf(storedTyra)],
+    })
+
+    // Act
+    const { exit, requests } = await exitAgainst(
+      WritingMachine.handleWriteResourcesSideEffect(write).pipe(Effect.provide(layer)),
+      [],
+      { ...ANSWERS_AT_ONCE, refuses: Option.some({ kind: 'read', status: 500 }) }
+    )
+
+    // Assert
+    expect({
+      exit,
+      requests,
+      logs: logSink.map(({ level, message }) => `${level} ${message}`),
+    }).toEqual({
+      exit: Exit.succeed(
+        Event.WritingResourcesFailed({ answers: write, failure: WriteFailure.NotSent() })
+      ),
+      requests: ['read Patient/p-1'],
+      logs: ['ERROR The records the import plan creates could not be read'],
+    })
+  })
+
   it('should answer WritingResourcesFailed with the refusal when the server refuses the write', async () => {
     // Arrange / Act
     const { exit } = await exitAgainst(
@@ -181,7 +269,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
       storedTyra.resourceType === 'Patient'
         ? { ...storedTyra, name: storedTyra.name.map((name) => ({ ...name, family: '' })) }
         : storedTyra
-    const write = SideEffect.WriteResources({ resources: [blankFamily] })
+    const write = SideEffect.WriteResources({ resources: [blankFamily], literalsCreated: [] })
 
     // Act
     const { exit, requests } = await exitAgainst(

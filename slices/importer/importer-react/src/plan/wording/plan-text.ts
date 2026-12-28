@@ -72,6 +72,13 @@ const NO_RECORDS_READ_SENTENCE = 'No records could be read from these files.'
 const NOT_SENT_MESSAGE =
   'The records could not be sent to the server. No records were written. The import plan is kept.'
 
+/** Said when the transaction was not sent because the server holds a record where the write would save one as new, so nothing was written. */
+const WOULD_REPLACE_STORED_RECORDS_MESSAGE =
+  'The server now holds a record where one would be saved as new. No records were written. The import plan is kept.'
+
+/** The action that reads the server again after {@link WOULD_REPLACE_STORED_RECORDS_MESSAGE}, so the plan offers the record the server now holds. */
+const READ_SERVER_AGAIN_LABEL = 'Read the server again'
+
 /** Said when the transaction was refused, so nothing was written. */
 const REFUSED_MESSAGE = 'No records were written. The import plan is kept.'
 
@@ -79,10 +86,11 @@ const REFUSED_MESSAGE = 'No records were written. The import plan is kept.'
 const UNANSWERED_MESSAGE =
   'No answer came back, so it is not known whether the records were written. The import plan is kept.'
 
-/** What a write failure says: not sent, refused, or unanswered. */
+/** What a write failure says: not sent, not sent since it would replace stored records, refused, or unanswered. */
 const writeFailureMessage = (failure: WriteFailure.Type): string =>
   WriteFailure.match(failure, {
     NotSent: () => NOT_SENT_MESSAGE,
+    WouldReplaceStoredRecords: () => WOULD_REPLACE_STORED_RECORDS_MESSAGE,
     Refused: () => REFUSED_MESSAGE,
     Unanswered: () => UNANSWERED_MESSAGE,
   })
@@ -1360,6 +1368,7 @@ export {
   referencesDetail,
   REFUSED_MESSAGE,
   READING_AGAIN_MESSAGE,
+  READ_SERVER_AGAIN_LABEL,
   updatingReferencesMessage,
   refusalMessagesOf,
   RESET_LABEL,
@@ -1392,6 +1401,7 @@ export {
   updatedOnText,
   updateWithImportLabel,
   USE_EXISTING_LABEL,
+  WOULD_REPLACE_STORED_RECORDS_MESSAGE,
   USE_EXISTING_LINK_LABEL,
   USE_THIS_RECORD_LABEL,
   useRecordLabel,

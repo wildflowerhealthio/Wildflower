@@ -14,9 +14,18 @@ import * as PlanResolution from './plan-resolution.ts'
 /**
  * `Ready` with the resources of one transaction, each once, in plan order,
  * or `Blocked` by the records that have no choice, in plan order.
+ *
+ * @remarks
+ * `literalsCreated` are the literal references of the `resources` the write
+ * creates, those of the records saved as new (`PlanResolution.createdOf`),
+ * in plan order: the server is to hold nothing under any of them, and a
+ * write of them replaces what it does hold.
  */
 type Type = Data.TaggedEnum<{
-  Ready: { readonly resources: readonly FhirResourceWithId[] }
+  Ready: {
+    readonly resources: readonly FhirResourceWithId[]
+    readonly literalsCreated: readonly string[]
+  }
   Blocked: { readonly undecided: Arr.NonEmptyReadonlyArray<RecordKey.Type> }
 }>
 
@@ -65,6 +74,9 @@ const of = (resolution: PlanResolution.Type): Type => {
     : Ready({
         resources: deduplicateThrowingOnReferenceCollision(
           Arr.filterMap(resolvedInPlanOrder, PlanResolution.writtenOf)
+        ),
+        literalsCreated: Arr.filterMap(resolvedInPlanOrder, PlanResolution.createdOf).map(
+          literalReferenceOf
         ),
       })
 }

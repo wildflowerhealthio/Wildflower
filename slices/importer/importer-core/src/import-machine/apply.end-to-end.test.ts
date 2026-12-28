@@ -302,6 +302,37 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
     })
   })
 
+  it('should send no second write, and say it would replace stored records, when a write is asked again after one that got no answer landed', async () => {
+    // Arrange — the server keeps the transaction but its answer never comes back
+    const server = fakeServer({ writesAnswered: false })
+
+    // Act
+    const { askedAgain, writes } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const machine = yield* machineOf(handle)
+        yield* machine.deliver(Event.FilesPicked({ picks: REPORT_PICKS }))
+        yield* machine.deliver(Event.ReviewMachine({ event: ReviewMachine.Event.WriteAsked() }))
+        yield* machine.deliver(Event.ReviewMachine({ event: ReviewMachine.Event.WriteAsked() }))
+        return {
+          askedAgain: yield* machine.state.get,
+          writes: server.requests.filter((request) => request.startsWith('write ')),
+        }
+      }).pipe(Effect.provide(server.layer))
+    )
+
+    // Assert — every record was saved as new on the empty server, so each one the write landed is named
+    const lastWriteFailure =
+      askedAgain._tag === 'Reviewing' ? askedAgain.lastWriteFailure : Option.none()
+    expect({
+      writes,
+      wouldReplace: Option.map(lastWriteFailure, (failure) =>
+        failure._tag === 'WouldReplaceStoredRecords'
+          ? `write ${failure.literalReferences.join(', ')}`
+          : failure._tag
+      ),
+    }).toEqual({ writes: [writes[0]], wouldReplace: Option.fromNullable(writes[0]) })
+  })
+
   it("should abort a read again's plan under way when the import starts over, sending the server nothing more", async () => {
     // Arrange
     const server = fakeServer({ writesAnswered: true })

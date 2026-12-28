@@ -172,6 +172,21 @@ const writtenOf = ({ outcome }: ResolvedRecord): Option.Option<FhirResourceWithI
   })
 
 /**
+ * The new record `resolved`'s record is saved as, for `Create`; `None` for
+ * every other outcome. The write creates it: the server is to hold nothing
+ * under its literal reference.
+ */
+const createdOf = ({ outcome }: ResolvedRecord): Option.Option<FhirResourceWithId> =>
+  Outcome.$match(outcome, {
+    Create: ({ written }) => Option.some(written),
+    Update: () => Option.none(),
+    LinkToExisting: () => Option.none(),
+    DontAdd: () => Option.none(),
+    Open: () => Option.none(),
+    Unneeded: () => Option.none(),
+  })
+
+/**
  * Every record of a plan resolved: one resolved record per record, in plan
  * order, each found by its record's key (`OnePerRecord.Type`).
  */
@@ -333,6 +348,7 @@ const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord =>
 
 export {
   contributionIfMerged,
+  createdOf,
   idIfWrittenOrLinked,
   isSavedAsNew,
   labelOf,

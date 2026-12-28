@@ -11,18 +11,35 @@
  * @packageDocumentation
  */
 import {
+  type BatchReadFailure,
+  type BatchSubmitFailure,
   type FhirR4ResourcesHttpApiClient,
   persistTransactionBundle,
+  readInBatch,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Data, Duration, Effect, Option } from 'effect'
+import { Array as Arr, Cause, Data, Duration, Effect, Option } from 'effect'
 
 import * as WriteFailure from './write-failure.ts'
 
-/** A thing for the Writing machine to do. `WriteResources`: send `resources` as one transaction. */
+/**
+ * What a write sends: the `resources` of one transaction, and
+ * `literalsCreated`, the literal references of those it creates, the
+ * records saved as new (`ImportWrite.Type`'s `Ready`).
+ */
+interface Write {
+  readonly resources: readonly FhirResourceWithId[]
+  readonly literalsCreated: readonly string[]
+}
+
+/**
+ * A thing for the Writing machine to do. `WriteResources`: send `resources`
+ * as one transaction, unless the server holds a record under one of
+ * `literalsCreated`.
+ */
 type SideEffect = Data.TaggedEnum<{
-  WriteResources: { readonly resources: readonly FhirResourceWithId[] }
+  WriteResources: Write
 }>
 
 /** A write sent as one transaction. */
@@ -52,11 +69,12 @@ interface State {
 /** What the Writing machine's apply gives the import: it is unchanged, finishes, or fails with why. */
 type Outcome = Machine.Outcome<State, SideEffect, void, WriteFailure.Type>
 
-/** The Writing machine started writing `resources`, and the write to run. */
-const startWritingResources = (
-  resources: readonly FhirResourceWithId[]
-): Machine.Transition<State, SideEffect> => {
-  const writeResources = SideEffect.WriteResources({ resources })
+/** The Writing machine started writing `write`, and the write to run. */
+const startWritingResources = ({
+  resources,
+  literalsCreated,
+}: Write): Machine.Transition<State, SideEffect> => {
+  const writeResources = SideEffect.WriteResources({ resources, literalsCreated })
   return { destination: { waitingOn: writeResources }, sideEffects: [writeResources] }
 }
 
@@ -112,30 +130,92 @@ const failedAnswerTo = (writeResources: WriteResources): Event =>
 const WRITING_RESOURCES_TIME_LIMIT = Duration.minutes(10)
 
 /**
- * The answer to `writeResources`: its resources sent as one transaction
- * (`persistTransactionBundle`). `ResourcesWereWritten` when the server
- * accepted every entry. Else `WritingResourcesFailed`, with why
- * (`WriteFailure.fromOutcomes`).
+ * Those of `literalsCreated` the server holds a record under, in their
+ * order, from one batch of reads (`readInBatch`); nothing is read for none.
+ */
+const literalsAlreadyStoredAmong = (
+  literalsCreated: readonly string[]
+): Effect.Effect<
+  readonly string[],
+  BatchSubmitFailure | BatchReadFailure,
+  FhirR4ResourcesHttpApiClient
+> =>
+  Arr.isNonEmptyReadonlyArray(literalsCreated)
+    ? Effect.map(readInBatch(literalsCreated), (storedIfAny) =>
+        Arr.zip(literalsCreated, storedIfAny).flatMap(([literal, stored]) =>
+          Option.isSome(stored) ? [literal] : []
+        )
+      )
+    : Effect.succeed([])
+
+/**
+ * The answer to `writeResources` once nothing it creates is stored: its
+ * resources sent as one transaction (`persistTransactionBundle`).
+ * `ResourcesWereWritten` when the server accepted every entry. Else
+ * `WritingResourcesFailed`, with why (`WriteFailure.fromOutcomes`).
+ */
+const sendAsOneTransaction = (
+  writeResources: WriteResources
+): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
+  Effect.map(persistTransactionBundle(writeResources.resources), (outcomes) =>
+    Option.match(WriteFailure.fromOutcomes(outcomes), {
+      onNone: () => Event.ResourcesWereWritten({ answers: writeResources }),
+      onSome: (failure) => Event.WritingResourcesFailed({ answers: writeResources, failure }),
+    })
+  )
+
+/**
+ * The answer to `writeResources`. The literals it creates are read first
+ * ({@link literalsAlreadyStoredAmong}): a record saved as new is written
+ * with a PUT, which replaces what the server holds under its id, and the
+ * id was only free when Find on server read it. When the server holds a
+ * record under any of them, nothing is sent and the answer is
+ * `WritingResourcesFailed` as `WouldReplaceStoredRecords`, naming them.
+ * Else the resources are sent as one transaction
+ * ({@link sendAsOneTransaction}).
  *
  * @remarks
- * It never fails. A failure, a defect or an interruption raised inside
- * the run is logged with `Effect.logError` and answered
- * `WritingResourcesFailed` as `Unanswered`: the write may have landed. So
- * is a run that outlasts {@link WRITING_RESOURCES_TIME_LIMIT}, which is
- * interrupted: the server may still commit it. A run interrupted from
- * outside answers nothing.
+ * The read and the transaction are two requests, so a record stored
+ * between them is still replaced: the read narrows that window from the
+ * whole review to the time between the two.
+ *
+ * It never fails. A read that fails is logged and answered
+ * `WritingResourcesFailed` as `NotSent`: nothing was sent. Any other
+ * failure, a defect or an interruption raised inside the run is logged
+ * with `Effect.logError` and answered `WritingResourcesFailed` as
+ * `Unanswered`: the write may have landed. So is a run that outlasts
+ * {@link WRITING_RESOURCES_TIME_LIMIT}, which is interrupted: the server
+ * may still commit it. A run interrupted from outside answers nothing.
  */
 const handleWriteResourcesSideEffect = (
   writeResources: WriteResources
 ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
-  persistTransactionBundle(writeResources.resources).pipe(
+  literalsAlreadyStoredAmong(writeResources.literalsCreated).pipe(
+    Effect.matchEffect({
+      onFailure: (readFailure) =>
+        Effect.as(
+          Effect.logError(
+            'The records the import plan creates could not be read',
+            Cause.fail(readFailure)
+          ),
+          Event.WritingResourcesFailed({
+            answers: writeResources,
+            failure: WriteFailure.NotSent(),
+          })
+        ),
+      onSuccess: (literalsAlreadyStored) =>
+        Arr.isNonEmptyReadonlyArray(literalsAlreadyStored)
+          ? Effect.succeed(
+              Event.WritingResourcesFailed({
+                answers: writeResources,
+                failure: WriteFailure.WouldReplaceStoredRecords({
+                  literalReferences: literalsAlreadyStored,
+                }),
+              })
+            )
+          : sendAsOneTransaction(writeResources),
+    }),
     Effect.timeout(WRITING_RESOURCES_TIME_LIMIT),
-    Effect.map((outcomes) =>
-      Option.match(WriteFailure.fromOutcomes(outcomes), {
-        onNone: () => Event.ResourcesWereWritten({ answers: writeResources }),
-        onSome: (failure) => Event.WritingResourcesFailed({ answers: writeResources, failure }),
-      })
-    ),
     Effect.catchAllCause((cause) =>
       Effect.as(
         Effect.logError('The import plan could not be written', cause),
@@ -153,4 +233,4 @@ export {
   startWritingResources,
   WRITING_RESOURCES_TIME_LIMIT,
 }
-export type { State, WriteResources }
+export type { State, Write, WriteResources }

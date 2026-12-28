@@ -5,7 +5,7 @@ import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
-import { type Array as Arr, Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -32,8 +32,10 @@ import {
   NO_RECORDS_READ_SENTENCE,
   NONE_NEW_OR_UPDATED_SENTENCE,
   READING_AGAIN_MESSAGE,
+  READ_SERVER_AGAIN_LABEL,
   settingsNotAppliedMessage,
   needsADecisionLabel,
+  WOULD_REPLACE_STORED_RECORDS_MESSAGE,
   WRITE_BUTTON_LABEL,
   writeFailureMessage,
 } from '../wording/plan-text.ts'
@@ -342,6 +344,33 @@ describe('WriteSection', () => {
       NONE_NEW_OR_UPDATED_SENTENCE,
       null,
     ])
+  })
+
+  it('names the record a write would have replaced a stored record with, and reads the server again when asked', () => {
+    const literalsCreated = ready.write._tag === 'Ready' ? ready.write.literalsCreated : []
+    if (!Arr.isNonEmptyReadonlyArray(literalsCreated)) {
+      throw new Error('The ready plan saves its record as new')
+    }
+    const askToReadAgain = vi.fn<() => void>()
+
+    renderInPlanContexts(
+      sectionOf(ready, {
+        writeFailure: Option.some(
+          WriteFailure.WouldReplaceStoredRecords({ literalReferences: literalsCreated })
+        ),
+      }),
+      { actions: { askToReadAgain } }
+    )
+    const notice = screen.getByRole('alert')
+    within(notice).getByRole('button', { name: READ_SERVER_AGAIN_LABEL }).click()
+
+    expect({
+      says: notice.textContent.includes(WOULD_REPLACE_STORED_RECORDS_MESSAGE),
+      names: within(notice)
+        .getAllByRole('listitem')
+        .map(({ textContent }) => textContent),
+      askedToReadAgain: askToReadAgain.mock.calls.length,
+    }).toEqual({ says: true, names: ['Weight'], askedToReadAgain: 1 })
   })
 
   it('says why the write failed, the settings not applied and the choices not kept above Import, only when there are', () => {

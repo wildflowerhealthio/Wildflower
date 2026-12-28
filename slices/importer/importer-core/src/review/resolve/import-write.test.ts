@@ -99,6 +99,24 @@ describe('ImportWrite.of', () => {
     })
   })
 
+  it('should name the literals of the records it saves as new, and of no record merged into a server record', () => {
+    // Arrange — Tyra merges into a server record that is written; her prescription is saved as new
+    const { entries } = samplePlan()
+    const [, prescription] = entries
+    if (prescription === undefined) throw new Error('The sample plan has three records')
+
+    // Act
+    const write = ImportWrite.of(resolutionOf(entries, [tyraWithGender, null, tyraWithGender]))
+
+    // Assert
+    expect(
+      ImportWrite.match(write, {
+        Ready: ({ literalsCreated }) => literalsCreated,
+        Blocked: () => null,
+      })
+    ).toEqual([`MedicationRequest/${PlanEntry.idIfSavedAsNew(prescription)}`])
+  })
+
   it('should throw on two different resources written under one literal reference', () => {
     // Arrange
     const { entries } = samplePlan()

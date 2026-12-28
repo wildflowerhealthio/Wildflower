@@ -803,7 +803,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     its own file in `write-bar/` and each only when it has something to
     say; then the write bar. `WriteFailureNotice` is why the last write did
     not end in an import, in a danger `Notice` listing each distinct
-    refusal. It mounts only when a write has just failed, so it takes focus
+    refusal. For a write not sent because the server holds a record where
+    it would save one as new (`WouldReplaceStoredRecords`), it lists the
+    title of each such record of the review instead (`rowTitleOf`) and
+    offers **Read the server again**, which starts a read again. It mounts only when a write has just failed, so it takes focus
     as it mounts (a stable callback ref, `tabIndex={-1}`), scrolled into
     view, and its live region is off (`aria-live="off"`) so focus announces
     it once. `SettingsNotAppliedNotice` is settings not applied to the plan
@@ -1624,7 +1627,10 @@ The importer has no HTTP wire union to derive, so there is no separate
   and a run that failed outright, is `Unanswered`, and the page says it is
   not known whether the records were written. A transaction never sent (a
   resource that does not encode) is `NotSent`, and the page says the
-  records could not be sent to the server. Any `2xx` answer but a
+  records could not be sent to the server. One not sent because the server
+  holds a record under a literal the write creates is
+  `WouldReplaceStoredRecords`, and the page says the server now holds a
+  record where one would be saved as new. Any `2xx` answer but a
   `202 Accepted` is the import done, since the transaction landed whole. Nothing
   offers a way off the page while the write is in flight, since it lands
   whatever the page shows.

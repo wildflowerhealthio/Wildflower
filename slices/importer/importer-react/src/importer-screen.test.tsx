@@ -233,7 +233,8 @@ describe('ImporterScreen', () => {
     expect(screen.getByRole('status').textContent).toBe(
       `✓Success: 4 new, 0 updated, 0 linked. ${IMPORT_MORE_FILES_LABEL}`
     )
-    expect(bundleTypes()).toEqual(['batch', 'transaction'])
+    // The plan's reads, the read of the literals the write creates, then the write.
+    expect(bundleTypes()).toEqual(['batch', 'batch', 'transaction'])
     const sourceFiles = writes().filter((write) => write.url.includes('/DocumentReference/'))
     expect(sourceFiles).toHaveLength(1)
     const sourceFile = `DocumentReference/${idFromUrl(sourceFiles[0]?.url ?? '')}`
@@ -371,7 +372,8 @@ describe('ImporterScreen', () => {
 
     // Assert
     await screen.findByRole('heading', { name: COMPLETE_HEADING })
-    expect(bundleTypes()).toEqual(['batch', 'transaction', 'transaction'])
+    // Each write reads the literals it creates first.
+    expect(bundleTypes()).toEqual(['batch', 'batch', 'transaction', 'batch', 'transaction'])
     expect(writes().filter(isResourceWrite)).toHaveLength(3)
   })
 
@@ -1741,7 +1743,8 @@ describe('ImporterScreen', () => {
 
     // Assert — one transaction, one ImagingStudy carrying all three
     // instances, each instance naming its own file's source file
-    expect(bundleTypes()).toEqual(['batch', 'transaction'])
+    // The plan's reads, the read of the literals the write creates, then the write.
+    expect(bundleTypes()).toEqual(['batch', 'batch', 'transaction'])
     const studies = writes().filter((write) => write.url.includes('/ImagingStudy/'))
     expect(studies).toHaveLength(1)
     const study = Schema.decodeUnknownSync(ImagingStudyWire)(JSON.parse(studies[0]?.body ?? ''))

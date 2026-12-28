@@ -125,7 +125,7 @@ phases and the machines, not the steps inside them.
 | Machine           | File                           | Run at                               | Waits on                         | Pipeline steps inside it                                    | Hands on                                                                            |
 | ----------------- | ------------------------------ | ------------------------------------ | -------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `PlanningMachine` | `planning/planning-machine.ts` | Planning; Reviewing, as a read again | the files, the server's searches | Batch, Decode, Place; Group, Find on server, Grade, Suggest | a `PlannedBatch`, or fails with the side effect that failed and a `PlanningFailure` |
-| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                        | its write's resources                                                               |
+| `ReviewMachine`   | `review/review-machine.ts`     | Reviewing                            | a person                         | Resolve (`reviewOf`)                                        | its ready write                                                                     |
 | `WritingMachine`  | `writing/writing-machine.ts`   | Writing                              | the server's write               | Write                                                       | nothing, or fails with a `WriteFailure`                                             |
 
 At Picking, Failed and Done the import runs no machine: it waits on a
@@ -1557,8 +1557,8 @@ Its events:
   the review of the same batch with the plan, through the same resolution
   memo (`reviewWithPlan`), the choices and edits not kept cleared. `None`
   changes nothing.
-- `WriteAsked`: hand on its write's resources, when the
-  write is ready and writes something (`writeToSendOf`). Else nothing
+- `WriteAsked`: hand on its write, when it is ready and writes
+  something (`writeToSendOf`). Else nothing
   changes. The write is the one the review holds: nothing is resolved
   again.
 
@@ -1978,7 +1978,8 @@ read through the import's record key index (`RecordKeyIndex`,
   every tag); **`idIfWrittenOrLinked(resolved)`**, the id it is written
   under or links to, `None` for `DontAdd`, `Open` and `Unneeded`; and
   **`writtenOf(resolved)`**, what is written for it, `None` but for
-  `Create` and `Update`. Totals and the write map over that list; nothing
+  `Create` and `Update`; and **`createdOf(resolved)`**, the new record it
+  is saved as, `None` but for `Create`. Totals and the write map over that list; nothing
   joins it by key. **`makeResolvedRecord(landed, written)`** makes one by
   one exhaustive match on what its entry's choice makes of its resolved
   resource: saved as new is `Create`, writing its new record; merged into
@@ -2002,9 +2003,11 @@ read through the import's record key index (`RecordKeyIndex`,
   **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
   its landed choice. A resolved record's id, when it is written or
   linked, is its entry's (`PlanEntry.idIfAdded`).
-- **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources }`, one transaction, each
+- **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources, literalsCreated }`, one transaction, each
   resource once in plan order (records that merge into one server record
-  share its one write), or **`Blocked`** `{ undecided }`, the keys
+  share its one write), beside the literal references of the resources it
+  creates, those of the records saved as new (`PlanResolution.createdOf`),
+  under which the server is to hold nothing, or **`Blocked`** `{ undecided }`, the keys
   of the records with no choice, in plan order. **`of(resolution)`** is
   the one way to build one. It deduplicates by literal reference and
   throws on a reference collision
@@ -2120,8 +2123,9 @@ write did not end in an import. The folder imports no other folder of the packag
 #### `WritingMachine` (`writing-machine.ts`)
 
 Its state is `{ waitingOn }`, the `WriteResources` it waits on. Its start
-is **`startWritingResources(resources)`**. Its side effect is
-`WriteResources { resources }`, which runs Write.
+is **`startWritingResources(write)`**, of a **`Write`**
+`{ resources, literalsCreated }`. Its side effect is
+`WriteResources { resources, literalsCreated }`, which runs Write.
 
 Its events:
 
@@ -2129,10 +2133,19 @@ Its events:
 - `WritingResourcesFailed { failure }`: fail with why the write did not
   end in an import.
 
-Its handler, **`handleWriteResourcesSideEffect(writeResources)`**, sends the
-resources as one transaction (`persistTransactionBundle`). It answers
+Its handler, **`handleWriteResourcesSideEffect(writeResources)`**, first
+reads the literals the write creates, in one batch (`readInBatch`). A
+record saved as new is written with a PUT, which replaces what the server
+holds under its id, and that id was only free when Find on server read it.
+When the server holds a record under any of them, it sends nothing and
+answers `WritingResourcesFailed` as `WouldReplaceStoredRecords`, naming
+them; a read that fails is answered as `NotSent`. Else it sends the
+resources as one transaction (`persistTransactionBundle`) and answers
 `ResourcesWereWritten` when the server accepted every entry, else
-`WritingResourcesFailed` with why (`WriteFailure.fromOutcomes`).
+`WritingResourcesFailed` with why (`WriteFailure.fromOutcomes`). The read
+and the transaction are two requests, so a record stored between them is
+still replaced: the read narrows that window from the whole review to the
+time between the two (#2068 makes the transaction the guard).
 **`failedAnswerTo`** answers `WritingResourcesFailed` as `Unanswered`: the
 write may have landed. A write that outlasts
 **`WRITING_RESOURCES_TIME_LIMIT`** (ten minutes) is answered so too, never
@@ -2142,14 +2155,17 @@ whether the records were imported.
 
 - **`WriteFailure`** (`write-failure.ts`) — **`Type`**, `NotSent` when
   the transaction never left for the server (a resource that does not
-  encode), so nothing was written, `Refused { outcomes }` when the server
+  encode), so nothing was written, `WouldReplaceStoredRecords
+  { literalReferences }` when it was not sent because the server holds a
+  record under each of those literal references, which the write creates,
+  so nothing was written, `Refused { outcomes }` when the server
   answered and refused it, so nothing was written, or `Unanswered` when no
   answer came back that says whether it was written, so it may have been.
   **`fromOutcomes(outcomes)`** reads a write's outcomes: `None` when every
   one is ok, `NotSent` when any is `HttpStatus.NOT_SENT_STATUS`, `Refused` when every
   one that is not ok is a `4xx`, else `Unanswered`: a `5xx`, which a
   gateway answers for a transaction it gave up waiting on, or
-  `HttpStatus.NO_RESPONSE_STATUS`; **`match`**, **`NotSent`** and **`Unanswered`**.
+  `HttpStatus.NO_RESPONSE_STATUS`; **`match`**, **`NotSent`**, **`WouldReplaceStoredRecords`** and **`Unanswered`**.
 
 ### `src/import-machine/` — the import
 
@@ -2243,8 +2259,8 @@ and it changes nothing. The movement between phases:
 - `ReadAgainAsked` at Reviewing: a read again starts, and one under way
   is aborted.
 - `PlanningMachine` at Reviewing: to the read again under way, if any.
-- `ReviewMachine` at Reviewing: to the Review machine. When it hands on the
-  resources of a write, Writing, keeping the Review machine's state, the
+- `ReviewMachine` at Reviewing: to the Review machine. When it hands on its
+  ready write, Writing, keeping the Review machine's state, the
   Writing machine giving its write.
   `WriteAsked` while a read again is under way changes nothing.
 - `WritingMachine` at Writing: to the Writing machine. When it finishes, Done.

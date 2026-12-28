@@ -400,10 +400,10 @@ The Writing machine waits on the server's write. Its state is the write it waits
 
 ### Write
 
-- **Takes**: the write's resources.
-- **Gives**: nothing when the server took every entry (`ResourcesWereWritten`). Otherwise a write failure (`WritingResourcesFailed`, with a `WriteFailure`): `NotSent` when the write never left for the server, `Refused` when the server answered with a `4xx` and wrote nothing, `Unanswered` when a `5xx` or no readable answer came back and the write may have landed. Any `2xx` answer but a `202 Accepted`, read or not, is the write landed, since a transaction lands whole; a `202` says only that the server will carry it out later, so it is `Unanswered`.
+- **Takes**: the write: its resources, and the literal references of those it creates, the records saved as new.
+- **Gives**: nothing when the server took every entry (`ResourcesWereWritten`). Otherwise a write failure (`WritingResourcesFailed`, with a `WriteFailure`): `NotSent` when the write never left for the server, `WouldReplaceStoredRecords` when it was not sent because the server holds a record under a literal reference it creates, `Refused` when the server answered with a `4xx` and wrote nothing, `Unanswered` when a `5xx` or no readable answer came back and the write may have landed. Any `2xx` answer but a `202 Accepted`, read or not, is the write landed, since a transaction lands whole; a `202` says only that the server will carry it out later, so it is `Unanswered`.
 - **Folder**: `writing/`, the Writing machine's handler (`handleWriteResourcesSideEffect`), with `persistTransactionBundle`.
-- **Rule**: the write is one FHIR transaction. Every entry lands, or none.
+- **Rule**: the write is one FHIR transaction. Every entry lands, or none. A record saved as new is written with a PUT, which replaces what the server holds under its id, and that id was only free when Find on server read it. So the handler first reads the literals the write creates, in one batch, and sends nothing when the server holds a record under any. The read and the transaction are two requests: a record stored between them is still replaced (#2068).
 
 A write whose handler fails or never runs is answered as `Unanswered`. So is a write that outlasts `WRITING_RESOURCES_TIME_LIMIT`, ten minutes: the server may still commit a write given up on, so it is never `Refused`.
 
