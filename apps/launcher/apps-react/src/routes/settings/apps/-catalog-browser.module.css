@@ -34,3 +34,28 @@
 .catalog-browser__publisher {
   color: var(--color-neutral-5);
 }
+
+/* A long short description stops after three lines rather than growing the row. */
+.catalog-browser__description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* A settled fact about where a list comes from: its message over its button. */
+.catalog-browser__notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-raised);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-3);
+}
+
+.catalog-browser__notice-message {
+  margin: 0;
+}

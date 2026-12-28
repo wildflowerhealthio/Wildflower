@@ -12,14 +12,18 @@ import {
 } from '@effect/platform'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { CATALOG_PATH } from '@wildflowerhealthio/app-catalog-core-js/location'
-import { Data, Effect, Layer, Option, type ParseResult, pipe } from 'effect'
+import { Data, Effect, Layer, Option, type ParseResult, Schema } from 'effect'
 
 /** A catalog the launcher reads, and the copy of it this build carries, if any. */
 interface CatalogSource {
   /** Where the catalog is published, slash-terminated: its apps are `GET [baseUrl]apps`. */
   readonly baseUrl: URL
-  /** The catalog as it stood when this build was made, shown when it cannot be read. */
-  readonly bundledCatalog: Option.Option<AppCatalog.Catalog>
+  /**
+   * The catalog as it stood when this build was made, undecoded, shown when
+   * the catalog cannot be read. Decoded only then, so a copy the schema
+   * refuses makes this catalog unreadable rather than failing at import.
+   */
+  readonly bundledCatalogJson: Option.Option<unknown>
 }
 
 /**
@@ -61,24 +65,46 @@ const liveCatalogAt = (
     Effect.flatMap(HttpClientResponse.schemaBodyJson(AppCatalog.Catalog))
   )
 
+const decodeCatalog = Schema.decodeUnknown(AppCatalog.Catalog)
+
+/**
+ * What stands in for the catalog at `baseUrl`, which could not be read for
+ * `readFailure`: its bundled copy, or, when it has none or the copy does not
+ * decode, nothing.
+ */
+const fallbackReadingOf = (
+  baseUrl: URL,
+  bundledCatalogJson: Option.Option<unknown>,
+  readFailure: CatalogReadFailure
+): Effect.Effect<CatalogReading> =>
+  Option.match(bundledCatalogJson, {
+    onNone: () => Effect.succeed(CatalogReading.Unreadable({ baseUrl, readFailure })),
+    onSome: (catalogJson) =>
+      decodeCatalog(catalogJson).pipe(
+        Effect.tapError((bundledDecodeFailure) =>
+          Effect.logError(
+            `The bundled copy of the catalog at ${baseUrl.href} does not decode`,
+            bundledDecodeFailure
+          )
+        ),
+        Effect.match({
+          onSuccess: (apps) => CatalogReading.Bundled({ baseUrl, apps, readFailure }),
+          onFailure: () => CatalogReading.Unreadable({ baseUrl, readFailure }),
+        })
+      ),
+  })
+
 /** Reads `source`'s catalog, falling back to the copy this build carries of it. */
 const readCatalog = ({
   baseUrl,
-  bundledCatalog,
+  bundledCatalogJson,
 }: CatalogSource): Effect.Effect<CatalogReading, never, HttpClient.HttpClient> =>
   liveCatalogAt(baseUrl).pipe(
     Effect.tapError((readFailure) =>
       Effect.logError(`Could not read the catalog at ${baseUrl.href}`, readFailure)
     ),
-    Effect.match({
-      onSuccess: (apps) => CatalogReading.Live({ baseUrl, apps }),
-      onFailure: (readFailure) =>
-        pipe(
-          bundledCatalog,
-          Option.map((apps) => CatalogReading.Bundled({ baseUrl, apps, readFailure })),
-          Option.getOrElse(() => CatalogReading.Unreadable({ baseUrl, readFailure }))
-        ),
-    })
+    Effect.map((apps) => CatalogReading.Live({ baseUrl, apps })),
+    Effect.catchAll((readFailure) => fallbackReadingOf(baseUrl, bundledCatalogJson, readFailure))
   )
 
 /**

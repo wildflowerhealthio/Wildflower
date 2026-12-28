@@ -6,4 +6,4 @@
 
 export { CatalogReading, catalogTransport, readCatalogs } from './catalogs/catalog-reading.ts'
 export type { CatalogReadFailure, CatalogSource } from './catalogs/catalog-reading.ts'
-export { PUBLIC_CATALOG_SOURCE } from './catalogs/public-catalog.ts'
+export { WILDFLOWER_CATALOG_SOURCE } from './catalogs/wildflower-catalog.ts'

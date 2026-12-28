@@ -1,20 +1,31 @@
 import { type AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
-import type { CatalogReading } from '@wildflowerhealthio/apps-core-js'
-import {
-  ItemList,
-  PartialBanner,
-  TextField,
-  type ItemListItem,
-} from '@wildflowerhealthio/react-tundraish'
+import { CatalogReading } from '@wildflowerhealthio/apps-core-js'
+import { ItemList, TextField, type ItemListItem } from '@wildflowerhealthio/react-tundraish'
 import { Array, Match, String } from 'effect'
 import { type JSX, useState } from 'react'
 
 import styles from './-catalog-browser.module.css'
 
 /**
+ * The most apps of one catalog the page lists at once, so a catalog listing
+ * thousands keeps the page usable; a search finds the rest.
+ */
+const MOST_APPS_SHOWN_PER_CATALOG = 50
+
+/**
+ * How the page names the catalog at `baseUrl`: its host and path, without the
+ * scheme or the trailing slash, so two catalogs on one host stay apart.
+ */
+const catalogNameOf = ({ host, pathname }: URL): string =>
+  String.replace(/\/$/, '')(`${host}${pathname}`)
+
+/**
  * One app of a catalog as a row: its icon, name, short description and
  * publisher, its name linking to the app's help page when it has one. The
  * row's `actions` slot, beside the link, is where adding the app goes.
+ *
+ * The icon loads from the host the catalog names, which sees the reader's IP
+ * address; it is sent no referrer.
  */
 const catalogAppItemOf = (app: AppCatalog.App): ItemListItem => {
   const row = {
@@ -26,7 +37,16 @@ const catalogAppItemOf = (app: AppCatalog.App): ItemListItem => {
         <span className={styles['catalog-browser__publisher']}>{app.publisher.name}</span>
       </>
     ),
-    leading: <img className={styles['catalog-browser__icon']} src={app.iconUrl} alt="" />,
+    leading: (
+      <img
+        className={styles['catalog-browser__icon']}
+        src={app.iconUrl}
+        alt=""
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        decoding="async"
+      />
+    ),
   }
   return app.helpUrl === undefined ? row : { ...row, href: app.helpUrl, external: true }
 }
@@ -38,19 +58,52 @@ interface FoundAppsProps {
   readonly query: string
 }
 
-/** The apps found in one catalog, or why there are none. */
+/**
+ * The apps found in one catalog, the first {@link MOST_APPS_SHOWN_PER_CATALOG}
+ * of them, or why there are none.
+ */
 function FoundApps({ apps, query }: FoundAppsProps): JSX.Element {
-  if (Array.isNonEmptyReadonlyArray(apps)) {
-    return <ItemList items={apps.map(catalogAppItemOf)} maxLines={null} />
+  if (!Array.isNonEmptyReadonlyArray(apps)) {
+    return (
+      <p className="text-body-2">
+        {String.isEmpty(String.trim(query))
+          ? 'This catalog lists no apps.'
+          : 'No apps match your search.'}
+      </p>
+    )
   }
   return (
-    <p className="text-body-2">
-      {String.isEmpty(String.trim(query))
-        ? 'This catalog lists no apps.'
-        : 'No apps match your search.'}
-    </p>
+    <>
+      {apps.length > MOST_APPS_SHOWN_PER_CATALOG ? (
+        <p className="text-body-3">
+          Showing the first {MOST_APPS_SHOWN_PER_CATALOG} of {apps.length}; search to find the rest.
+        </p>
+      ) : null}
+      <ItemList
+        items={Array.take(apps, MOST_APPS_SHOWN_PER_CATALOG).map(catalogAppItemOf)}
+        maxLines={null}
+      />
+    </>
   )
 }
+
+/** Props for {@link CatalogNotice}. */
+interface CatalogNoticeProps {
+  readonly message: string
+  /** Whether the catalogs are being read again, which Try again waits on. */
+  readonly isReading: boolean
+  readonly readAgain: () => void
+}
+
+/** Why a catalog's current list is not shown, over a button to read the catalogs again. */
+const CatalogNotice = ({ message, isReading, readAgain }: CatalogNoticeProps): JSX.Element => (
+  <div className={styles['catalog-browser__notice']} role="status">
+    <p className={styles['catalog-browser__notice-message']}>{message}</p>
+    <button type="button" className="button-2 outline" disabled={isReading} onClick={readAgain}>
+      {isReading ? 'Trying again…' : 'Try again'}
+    </button>
+  </div>
+)
 
 /** Props for {@link CatalogSection}. */
 interface CatalogSectionProps {
@@ -58,6 +111,7 @@ interface CatalogSectionProps {
   readonly query: string
   /** Whether the section names its catalog, as it does when the page shows more than one. */
   readonly namesCatalog: boolean
+  readonly isReading: boolean
   readonly readAgain: () => void
 }
 
@@ -69,31 +123,38 @@ function CatalogSection({
   catalogReading,
   query,
   namesCatalog,
+  isReading,
   readAgain,
 }: CatalogSectionProps): JSX.Element {
-  const { host } = catalogReading.baseUrl
-  const tryAgain = { label: 'Try again', onClick: readAgain }
+  const catalogName = catalogNameOf(catalogReading.baseUrl)
   return (
-    <section className={styles['catalog-browser__catalog']} aria-label={host}>
-      {namesCatalog ? <h2 className={styles['catalog-browser__catalog-name']}>{host}</h2> : null}
+    <section className={styles['catalog-browser__catalog']} aria-label={catalogName}>
+      {namesCatalog ? (
+        <h2 className={styles['catalog-browser__catalog-name']}>{catalogName}</h2>
+      ) : null}
       {Match.value(catalogReading).pipe(
         Match.tag('Live', ({ apps }) => (
           <>
-            <p className="text-body-3">Listed now by {host}.</p>
+            <p className="text-body-3">The current list from {catalogName}.</p>
             <FoundApps apps={search(apps, query)} query={query} />
           </>
         )),
         Match.tag('Bundled', ({ apps }) => (
           <>
-            <PartialBanner action={tryAgain}>
-              {host} couldn’t be reached, so this is the list that came with this version of the
-              launcher.
-            </PartialBanner>
+            <CatalogNotice
+              message={`Couldn’t get the current list from ${catalogName}, so this is the list that came with this version of the launcher.`}
+              isReading={isReading}
+              readAgain={readAgain}
+            />
             <FoundApps apps={search(apps, query)} query={query} />
           </>
         )),
         Match.tag('Unreadable', () => (
-          <PartialBanner action={tryAgain}>{host} couldn’t be reached.</PartialBanner>
+          <CatalogNotice
+            message={`Couldn’t get the list of apps from ${catalogName}.`}
+            isReading={isReading}
+            readAgain={readAgain}
+          />
         )),
         Match.exhaustive
       )}
@@ -105,25 +166,40 @@ function CatalogSection({
 interface CatalogBrowserProps {
   /** Each catalog the launcher reads, in the order it lists them. */
   readonly catalogReadings: readonly CatalogReading[]
+  /** Whether the catalogs are being read again. */
+  readonly isReading: boolean
   /** Reads every catalog again. */
   readonly readAgain: () => void
 }
 
-/** The search field over each catalog's apps that the search finds. */
-function CatalogBrowser({ catalogReadings, readAgain }: CatalogBrowserProps): JSX.Element {
+/**
+ * The search field over each catalog's apps that the search finds; no search
+ * field when no catalog has apps to search.
+ */
+function CatalogBrowser({
+  catalogReadings,
+  isReading,
+  readAgain,
+}: CatalogBrowserProps): JSX.Element {
   const [query, setQuery] = useState('')
+  const hasAppsToSearch = !Array.every(catalogReadings, CatalogReading.$is('Unreadable'))
   return (
     <div className={styles['catalog-browser']}>
-      <p className="text-body-3">Apps that can work with your server, as app catalogs list them.</p>
-      <search>
-        <TextField label="Search apps" type="search" value={query} onChange={setQuery} />
-      </search>
+      <p className="text-body-3">
+        Apps that can work with your server. Catalogs are lists of apps that other people publish.
+      </p>
+      {hasAppsToSearch ? (
+        <search>
+          <TextField label="Search apps" type="search" value={query} onChange={setQuery} />
+        </search>
+      ) : null}
       {catalogReadings.map((catalogReading) => (
         <CatalogSection
           key={catalogReading.baseUrl.href}
           catalogReading={catalogReading}
           query={query}
           namesCatalog={catalogReadings.length > 1}
+          isReading={isReading}
           readAgain={readAgain}
         />
       ))}
@@ -131,4 +207,4 @@ function CatalogBrowser({ catalogReadings, readAgain }: CatalogBrowserProps): JS
   )
 }
 
-export { CatalogBrowser }
+export { CatalogBrowser, MOST_APPS_SHOWN_PER_CATALOG }

@@ -63,7 +63,7 @@ const AppsListBody = ({ apps }: AppsListBodyProps): JSX.Element => {
           {
             id: 'browse',
             title: 'Browse apps',
-            subtitle: 'The apps listed in the Wildflower App Catalog',
+            subtitle: 'Find apps that work with your server',
             href: '/settings/apps/browse',
           },
         ]}
