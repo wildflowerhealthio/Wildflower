@@ -175,12 +175,12 @@ mod tests {
     #[test]
     fn a_rejected_signature_suggests_the_token_and_the_clock() {
         let message = EnrolmentError::SignedRequestRejected {
-            tunnel_name: TunnelName::parse("ruth").unwrap(),
+            tunnel_name: TunnelName::parse("turing").unwrap(),
         }
         .to_string();
         assert_eq!(
             message,
-            "the relay rejected the request signed as tunnel ruth: check the tunnel name and \
+            "the relay rejected the request signed as tunnel turing: check the tunnel name and \
              token, and that this device's clock is set correctly"
         );
     }
@@ -207,10 +207,10 @@ mod tests {
 
     #[test]
     fn serialises_as_its_kind_and_message() {
-        let tunnel_name = TunnelName::parse("ruth").unwrap();
+        let tunnel_name = TunnelName::parse("turing").unwrap();
         for (error, kind) in [
             (
-                EnrolmentError::from(TunnelName::parse("Ruth").unwrap_err()),
+                EnrolmentError::from(TunnelName::parse("Turing").unwrap_err()),
                 "invalidTunnelName",
             ),
             (EnrolmentError::EmptyToken, "emptyToken"),
@@ -281,14 +281,14 @@ mod tests {
             ),
             (
                 RegistryError::AlreadyRegistered {
-                    domain: "ruth.relay.example.com".to_owned(),
+                    domain: "turing.relay.example.com".to_owned(),
                 }
                 .into(),
                 "alreadyRegistered",
             ),
             (
                 RegistryError::NotRegistered {
-                    domain: "ruth.relay.example.com".to_owned(),
+                    domain: "turing.relay.example.com".to_owned(),
                 }
                 .into(),
                 "notRegistered",
@@ -346,7 +346,7 @@ mod tests {
             ),
             (
                 "invalidTunnelName",
-                TunnelName::parse("Ruth").unwrap_err().into(),
+                TunnelName::parse("Turing").unwrap_err().into(),
             ),
             ("emptyToken", EnrolmentError::EmptyToken),
             ("emptyClaimCode", EnrolmentError::EmptyClaimCode),
@@ -367,13 +367,13 @@ mod tests {
             (
                 "signedRequestRejected",
                 EnrolmentError::SignedRequestRejected {
-                    tunnel_name: TunnelName::parse("ruth").unwrap(),
+                    tunnel_name: TunnelName::parse("turing").unwrap(),
                 },
             ),
             (
                 "alreadyRegistered",
                 RegistryError::AlreadyRegistered {
-                    domain: "ruth.relay.example.com".to_owned(),
+                    domain: "turing.relay.example.com".to_owned(),
                 }
                 .into(),
             ),

@@ -32,7 +32,7 @@ const SessionOffer = ({
   isSendMain,
   sendSession,
 }: SessionOfferProps): JSX.Element => {
-  /** Lifters by the names the page lists them by: `Ruth Ito`, `Ruth Ito and Chloe Ito`. */
+  /** Lifters by the names the page lists them by: `Salk Ito`, `Salk Ito and Curie Ito`. */
   const displayNames = lifters.map(({ patient }) => patient.displayName).join(' and ')
   return (
     <article className={styles['session-offer']}>

@@ -8,6 +8,9 @@ import type { JSX } from 'react'
 
 import { GenerateOutcome } from './generate-plan.ts'
 import type { EveryPageRead } from './read-derivation.ts'
+import { savedStateLineOf } from './saved-state-sentences.ts'
+import { GENERATE_SAVING_LINE, RECORD_READING_AGAIN_LINE, saysReadingAgain } from './stale-lines.ts'
+import { unreadStoredCountOf } from './unread-stored.ts'
 import {
   DerivationPlanReading,
   GenerateOffer,
@@ -26,22 +29,6 @@ const countsListOf = (counts: Generation.Counts): string =>
     ...(counts.updated === 0 ? [] : [`${String(counts.updated)} updated`]),
     ...(counts.orphaned === 0 ? [] : [`${String(counts.orphaned)} withdrawn`]),
   ])
-
-/**
- * The plan's new and updated values, as one sentence; none when it has
- * neither. Its withdrawn values are on the server already, so they have a
- * sentence of their own ({@link withdrawnSentenceOf}).
- */
-const newAndUpdatedSentenceOf = ({
-  new: newCount,
-  updated,
-}: Generation.Counts): Option.Option<string> =>
-  Option.liftPredicate(newCount + updated, (count) => count > 0).pipe(
-    Option.map(
-      (count) =>
-        `${countsListOf({ new: newCount, updated, orphaned: 0 })} ${count === 1 ? 'value is' : 'values are'} not yet saved to the server.`
-    )
-  )
 
 /** The plan's withdrawn values, and what saving does to them, said for a person. */
 const withdrawnSentenceOf = (
@@ -77,8 +64,7 @@ const isUnconfirmed = GenerateProgress.$match({
 
 /** How many of `patientId`'s sources the rule left out: another patient's are not this person's. */
 const leftOutSourceCountOf = ({ leftOut }: EveryPageRead<unknown>, patientId: string): number =>
-  leftOut.filter(({ resource }) => Option.contains(Derivation.patientIdOf(resource), patientId))
-    .length
+  leftOut.filter(({ resource }) => Derivation.isAboutPatient(patientId)(resource)).length
 
 interface GenerateProgressLinesProps {
   readonly generateProgress: GenerateProgress
@@ -94,7 +80,7 @@ const GenerateProgressLines = ({
     NotPressed: () => null,
     Saving: () => (
       <p className={lineClassName} role="status">
-        Saving to the server…
+        {GENERATE_SAVING_LINE}
       </p>
     ),
     Answered: ({ outcome }) => (
@@ -118,18 +104,24 @@ const GenerateProgressLines = ({
 interface DerivationNoticeProps<Source extends FhirResourceWithId> {
   readonly derivation: Derivation.Type<Source>
   readonly patientId: string
+  /**
+   * The host shows the rule's title right above the notice, so the notice
+   * leaves its own out; it keeps the title as its name. False when omitted.
+   */
+  readonly titleShownAbove?: boolean
 }
 
 /** {@link DerivationNotice} for one rule at one version and one patient: its state is theirs alone. */
 const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   derivation,
   patientId,
+  titleShownAbove = false,
 }: DerivationNoticeProps<Source>): JSX.Element | null => {
   const reading = useDerivationPlan(derivation, patientId)
 
   if (DerivationPlanReading.$is('Reading')(reading)) return null
   const lineClassName = cn('text-body-3', styles['derivation-notice__line'])
-  const title = (
+  const title = titleShownAbove ? null : (
     <h2 className={cn('text-heading-1', styles['derivation-notice__title'])}>{derivation.title}</h2>
   )
   const { generateProgress } = reading
@@ -164,7 +156,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   if (planIsCurrent && GenerateProgress.$is('NotPressed')(generateProgress)) return null
 
   const leftOutSourceCount = leftOutSourceCountOf(sources, patientId)
-  const { undecodedEntryCount: undecodedStoredEntryCount } = stored
+  const unreadStoredCount = unreadStoredCountOf(derivation, patientId, stored, Option.none())
   const planWithdraws = plan.orphaned.length > 0
   const { sourceNoun } = derivation
 
@@ -175,7 +167,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
       {planIsCurrent && isUnconfirmed(generateProgress) && (
         <p className={lineClassName}>Every value is now saved to the server.</p>
       )}
-      {newAndUpdatedSentenceOf(Generation.countsOf(plan)).pipe(
+      {savedStateLineOf(Generation.countsOf(plan), unreadStoredCount).pipe(
         Option.map((sentence) => (
           <p key="new-and-updated" className={lineClassName}>
             {sentence}
@@ -194,13 +186,6 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
           {planWithdraws ? ' or be withdrawn' : ''}.
         </p>
       )}
-      {undecodedStoredEntryCount > 0 && (
-        <p className={lineClassName}>
-          {formatCount(undecodedStoredEntryCount, 'entry', 'entries')} among the values on the
-          server could not be read at all; if {undecodedStoredEntryCount === 1 ? 'it is' : 'any is'}{' '}
-          one of the values worked out here, saving replaces it.
-        </p>
-      )}
       {GenerateOffer.$is('SourcesNotWhole')(generateOffer) && (
         <p className={lineClassName}>
           {formatCount(generateOffer.undecodedSourceEntryCount, 'entry', 'entries')} found with the{' '}
@@ -209,9 +194,9 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
           values.
         </p>
       )}
-      {GenerateOffer.$is('ReadingAgain')(generateOffer) && !planIsCurrent && (
+      {saysReadingAgain(reading) && (
         <p className={lineClassName} role="status">
-          Reading the record again…
+          {RECORD_READING_AGAIN_LINE}
         </p>
       )}
       {GenerateOffer.$is('SourcesNotWhole')(generateOffer) && (
@@ -241,7 +226,8 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
  * Offers to generate what `derivation` makes of `patientId`'s record.
  *
  * Renders nothing while reading, and while what is stored is current;
- * otherwise a card with the rule's title, the counts, what could not be read,
+ * otherwise a card with the rule's title (left out with `titleShownAbove`),
+ * the counts, what could not be read,
  * and a Generate button when it is offered, then what Generate saved or where
  * it stopped.
  *
@@ -253,11 +239,13 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
 const DerivationNotice = <Source extends FhirResourceWithId>({
   derivation,
   patientId,
+  titleShownAbove,
 }: DerivationNoticeProps<Source>): JSX.Element => (
   <DerivationNoticeForPatient
     key={JSON.stringify([derivation.canonical.href, derivation.version, patientId])}
     derivation={derivation}
     patientId={patientId}
+    titleShownAbove={titleShownAbove}
   />
 )
 

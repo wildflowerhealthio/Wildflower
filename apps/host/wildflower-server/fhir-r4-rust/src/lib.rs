@@ -1,15 +1,17 @@
 //! fhir-r4-rust is a thin embedding of [HeliosSoftware/hfs](https://github.com/HeliosSoftware/hfs)
 //! as the FHIR R4 backend. It opens a sqlite store, serves HFS's Axum router
 //! at the server's root (FHIR base = origin), overrides the SMART discovery doc with a
-//! SMART-App-Launch-shaped one, adds the `$everything` operation HFS lacks,
-//! mounts HFS's web UI at `/ui` with its sign-in against the authorization server, and
+//! SMART-App-Launch-shaped one, serves its own instance-level `$everything`,
+//! mounts HFS's web UI at `/ui` with its sign-in against the authorization server,
 //! (optionally) wires HFS's bearer-JWT auth + SMART v2 scope policy through
-//! the host's access-token verifier, run in process.
+//! the host's access-token verifier, run in process, and stores the Owner
+//! `Person` when the host asks.
 
 mod auth;
 mod bulk_export;
 mod config;
 mod delegate;
+mod owner_person;
 mod patient_everything;
 mod smart_configuration;
 
@@ -25,12 +27,13 @@ use helios_auth::{LoginConfig, SessionStore};
 use helios_persistence::backends::local_fs::LocalFsOutputStore;
 use helios_persistence::backends::sqlite::{SqliteBackend, SqliteBackendConfig};
 use helios_persistence::core::SettingsStore;
+use helios_persistence::tenant::{TenantContext, TenantId, TenantPermissions};
 use helios_rest::fhir_types::is_valid_resource_type;
 use helios_rest::{create_app_with_auth_bulk_and_settings, ServerConfig};
 use tower::{Layer, Service};
 use wildflowerhealthio_scopes::{Permission, Scope};
 
-use crate::auth::build_auth;
+use crate::auth::{build_auth, ui_session_token_provider};
 use crate::bulk_export::bulk_export_bundle;
 use crate::patient_everything::{patient_everything_handler, EverythingState};
 use crate::smart_configuration::{smart_configuration_handler, SmartConfigState};
@@ -38,6 +41,7 @@ use crate::smart_configuration::{smart_configuration_handler, SmartConfigState};
 pub use crate::auth::{AccessTokenVerifier, AccessTokenVerifyError, VerifiedAccessToken};
 pub use crate::bulk_export::BulkExportWorker;
 pub use crate::config::FhirR4Config;
+pub use crate::owner_person::OWNER_PERSON_ID;
 
 const MAX_FHIR_BODY_BYTES: usize = 1024 * 1024 * 1024; // 1 GiB
 
@@ -50,6 +54,23 @@ pub struct FhirR4Routers {
     pub augmented_fhir_r4_router: Router,
     pub raw_hfs_router: Router,
     pub bulk_export_worker: BulkExportWorker,
+    /// The store both routers serve from.
+    sqlite_backend: Arc<SqliteBackend>,
+    /// The tenant HFS serves every request as: FHIR is at a fixed root.
+    served_tenant: TenantContext,
+}
+
+impl FhirR4Routers {
+    /// Store the Owner `Person` (`Person/`[`OWNER_PERSON_ID`]) if the store
+    /// has never held one, for the host to await before it serves. One that
+    /// is stored is left as it is, and one that was deleted is left deleted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the store can't be read or written.
+    pub async fn ensure_owner_person(&self) -> anyhow::Result<()> {
+        owner_person::ensure_stored(&self.sqlite_backend, &self.served_tenant).await
+    }
 }
 
 /// Paths the gate passed to [`setup_fhir_r4`] must let through without a
@@ -119,9 +140,10 @@ pub fn is_fhir_r4_route(method: &Method, path: &str) -> bool {
 /// - `/.well-known/smart-configuration` is handled locally so we can
 ///   advertise the SMART App Launch grant + the authorization server's authorize/token URLs,
 ///   which HFS's built-in (Backend-Services-shaped) discovery doc doesn't.
-/// - `/Patient/{id}/$everything` implements the FHIR `$everything`
-///   operation HFS doesn't ship, by delegating back into HFS's `read` + indexed
-///   `subject=` searches in-process (see [`patient_everything`]).
+/// - `/Patient/{id}/$everything` implements the instance-level FHIR
+///   `$everything` operation in place of HFS's, by delegating back into HFS's
+///   `read` + indexed `subject=` searches in-process (see
+///   [`patient_everything`]).
 ///
 /// When `access_token_verifier` is `Some`, HFS auth is enabled: each bearer
 /// is verified through it, in process (signature, expiry, `iss` and `aud`,
@@ -142,8 +164,8 @@ pub fn is_fhir_r4_route(method: &Method, path: &str) -> bool {
 /// `ui_sessions` holds the web UI's signed-in sessions (built from
 /// [`ui_login_config`] by the host, which shares it with the middleware in
 /// front of this router): the UI's login runs against it, and HFS takes a
-/// same-site request carrying its `hfs_session` cookie and no `Authorization`
-/// as the session's bearer.
+/// request from the server's origin carrying its session cookie and no
+/// `Authorization` as the session's bearer.
 ///
 /// HFS's `base_url`, the prefix of every URL it emits (Bundle links,
 /// `fullUrl`s, `Location`), is [`FhirR4Config::public_origin`]'s FHIR base, so a
@@ -215,9 +237,14 @@ where
     };
 
     let bulk_export_config = server_config.bulk_export.clone();
+    let served_tenant = TenantContext::new(
+        TenantId::new(&server_config.default_tenant),
+        TenantPermissions::full_access(),
+    );
     let hfs_auth_enabled = access_token_verifier.is_some();
     let (auth_config, auth_state) =
         build_auth(access_token_verifier, &server_origin, ui_sessions.clone());
+    let ui_session_token_provider = ui_session_token_provider(auth_state.as_deref());
     // The web UI's per-user settings (`/_user/settings`), which also track its
     // bulk-export jobs, live in the health data's own sqlite file, in HFS's
     // `user_settings` table; so do the export jobs themselves.
@@ -243,7 +270,10 @@ where
         // fhir-r4-rust today; the authorization server gating layer above us handles
         // owner/admin access auditing separately.
         None,
-        Some(bulk_export_bundle(sqlite_backend, export_output_store)),
+        Some(bulk_export_bundle(
+            sqlite_backend.clone(),
+            export_output_store,
+        )),
         // Bulk submit is not wired.
         None,
         Some(ui_settings_store.clone()),
@@ -286,7 +316,10 @@ where
         spec_dir,
         &server_origin,
         auth_config.outbound_provider(),
-        ui_sessions,
+        helios_ui::LoginRuntime {
+            sessions: ui_sessions,
+            provider: ui_session_token_provider,
+        },
         ui_settings_store,
     );
 
@@ -294,6 +327,8 @@ where
         augmented_fhir_r4_router: fhir_api_with_ui,
         raw_hfs_router: hfs_router_for_delegation,
         bulk_export_worker,
+        sqlite_backend,
+        served_tenant,
     })
 }
 
@@ -304,8 +339,8 @@ where
 static UI_MOUNT: Mutex<()> = Mutex::new(());
 
 /// Mount HFS's web UI (`helios-ui`) at `/ui` over `fhir_api`, which serves
-/// every request the UI's routes don't claim, with its interactive login over
-/// `ui_sessions` and its per-user settings in `ui_settings_store`. Without a
+/// every request the UI's routes don't claim, with its interactive login
+/// `ui_login` and its per-user settings in `ui_settings_store`. Without a
 /// settings store the UI turns its bulk export and import pages off.
 ///
 /// The UI's conformance pages call the server's own FHIR API over HTTP, at
@@ -316,15 +351,13 @@ fn mount_ui(
     spec_dir: &std::path::Path,
     server_origin: &str,
     outbound_auth: Arc<dyn helios_auth::outbound::OutboundAuthProvider>,
-    ui_sessions: Arc<SessionStore>,
+    ui_login: helios_ui::LoginRuntime,
     ui_settings_store: Arc<dyn SettingsStore>,
 ) -> Router {
     let _serialized = UI_MOUNT
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    helios_ui::set_interactive_login(helios_ui::LoginRuntime {
-        sessions: ui_sessions,
-    });
+    helios_ui::set_interactive_login(ui_login);
     // The Home dashboard never refreshes itself (#1078).
     helios_ui::set_dashboard_refresh(helios_ui::DashboardRefresh {
         moving_secs: u32::MAX,
@@ -470,7 +503,7 @@ mod tests {
     /// `Secure` on an https origin.
     #[test]
     fn ui_login_config_points_the_browser_and_the_redemption_at_the_public_origin() {
-        let public_origin = url::Url::parse("https://ruth.relay.example").expect("origin");
+        let public_origin = url::Url::parse("https://salk.relay.example").expect("origin");
 
         let login = ui_login_config(&public_origin, "fhir-ui-client");
 
@@ -488,10 +521,10 @@ mod tests {
             (
                 "fhir-ui-client",
                 None,
-                "https://ruth.relay.example/ui/callback",
+                "https://salk.relay.example/ui/callback",
                 "user/*.cruds",
-                "https://ruth.relay.example/oauth/authorize",
-                "https://ruth.relay.example/oauth/token",
+                "https://salk.relay.example/oauth/authorize",
+                "https://salk.relay.example/oauth/token",
                 None,
                 true,
             )

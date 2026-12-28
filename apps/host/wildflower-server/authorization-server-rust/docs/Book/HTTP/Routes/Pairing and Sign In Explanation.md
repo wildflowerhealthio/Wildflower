@@ -18,7 +18,7 @@ The [pairing page](<Authorization Pages Explanation.md#item-pairing_page_locatio
 
 ### `handle_browser_pairing_start`
 
-The browser is named by [`device_name_from_user_agent`](<Device Authorization Explanation.md#item-device_name_from_user_agent>), a name the page may change while it polls. The start goes through the [browser pairing](<../../Capabilities/OAuth/Browser Pairing Explanation.md>) capability, which parks the pairing and republishes the [Owner prompt](<../../Domain/Owner Prompt Explanation.md>), so the host notifies the Owner.
+Every pairing is raised for the Owner, so the start spends from the [authorization start limit](<../Middleware Explanation.md#httpmiddlewareauthorization_start_limit>) whoever sends it, asked through [`StartLimitAskedNow`](<../Middleware Explanation.md#item-StartLimitAskedNow>) before the body is read. The browser is named by [`device_name_from_user_agent`](<Device Authorization Explanation.md#item-device_name_from_user_agent>), a name the page may change while it polls. The start goes through the [browser pairing](<../../Capabilities/OAuth/Browser Pairing Explanation.md>) capability, which parks the pairing and republishes the [Owner prompt](<../../Domain/Owner Prompt Explanation.md>), so the host notifies the Owner.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/oauth/browser_pairing.rs handle_browser_pairing_start}}
 

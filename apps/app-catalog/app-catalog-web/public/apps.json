@@ -134,6 +134,53 @@
     "scopes": ["launch", "openid", "fhirUser", "system/*.cruds"]
   },
   {
+    "id": "d2843667-8957-4755-9257-8653d627cde8",
+    "name": "Wildflower Derivation",
+    "description": "I want the numbers worked out of my record, like how long I slept each night, to be kept with it and to say what they came from, so I can check them. Here I check each rule that works out a value, source by source. The first works out how long I slept each day from the sleep my Pebble watch records.",
+    "descriptionShort": "Check the values worked out of your health record, such as how long you slept each night, against the records they came from.",
+    "type": "smart-app",
+    "contentLanguage": "en-CA",
+    "tags": ["fitness", "developer"],
+    "helpUrl": "https://derivation.wildflowerhealth.io/",
+    "iconUrl": "https://wildflowerhealth.io/app-icon.png",
+    "privacyPolicyUrl": "https://wildflowerhealth.io/privacy-policy/",
+    "termsOfServiceUrl": "https://wildflowerhealth.io/terms/",
+    "launchUrl": "https://derivation.wildflowerhealth.io/",
+    "eligibilityCriteria": "Anyone with a health record on a FHIR server.",
+    "contacts": [
+      {
+        "title": "Ruth Marks",
+        "email": "ruthmarks151@gmail.com"
+      },
+      {
+        "title": "Issues and questions",
+        "url": "https://github.com/wildflowerhealthio/Wildflower/issues"
+      }
+    ],
+    "publisher": {
+      "id": "5a3385ad-9a2b-4dc6-85a0-5b874da0b019",
+      "name": "Wildflower Health",
+      "url": "https://wildflowerhealth.io/"
+    },
+    "isEnrolling": true,
+    "registrationModes": ["preassigned"],
+    "preassignedCredentials": {
+      "clientId": "e21bfc2b2c812bad0a38c900e676f75f",
+      "redirectUris": ["https://derivation.wildflowerhealth.io/"],
+      "grantTypes": ["authorization_code", "refresh_token"],
+      "tokenEndpointAuthMethod": "none"
+    },
+    "scopes": [
+      "launch",
+      "openid",
+      "fhirUser",
+      "system/Device.crus",
+      "system/Observation.crus",
+      "system/Patient.rs",
+      "system/Provenance.crus"
+    ]
+  },
+  {
     "id": "c2fad43c-0455-4041-9be6-48d6ad5cbe7c",
     "name": "FHIR Sync for Pebble",
     "description": "My Pebble already tracks my steps, sleep and heart rate, but that data never leaves the watch and my phone. This watchapp sends it to a FHIR server I choose, as observations on my own record, so it sits beside my labs and medications. It works with a Wildflower server, and with any SMART on FHIR server that lets a signed-in user grant system-level access.",
@@ -401,6 +448,13 @@
       "name": "Yu-Ying Lu, Chang Gung Memorial Hospital/ Jian-Jia Huang, Chang Gung University and Rehabotics"
     },
     "isEnrolling": true,
+    "registrationModes": ["preassigned"],
+    "preassignedCredentials": {
+      "clientId": "cc344727-6f90-496c-94fd-c7829aa9a51d",
+      "redirectUris": ["https://hbr.alumicoin.cloud/callback"],
+      "grantTypes": ["authorization_code", "refresh_token"],
+      "tokenEndpointAuthMethod": "none"
+    },
     "scopes": [
       "openid",
       "fhirUser",
@@ -412,5 +466,44 @@
       "patient/MedicationRequest.rs",
       "patient/Procedure.rs"
     ]
+  },
+  {
+    "id": "c691cab5-7b97-4d4a-8c81-5a22517a33d4",
+    "name": "Medication Viewer",
+    "description": "A minimal demo SMART on FHIR app, written to support MITRE's FHIR for Research resources. Launched from an EHR, it shows the patient it was launched with and that patient's medication requests, as raw FHIR JSON.",
+    "descriptionShort": "A minimal SMART on FHIR demo that shows the launch patient and their medication requests as raw FHIR JSON.",
+    "type": "smart-app",
+    "contentLanguage": "en-CA",
+    "tags": ["medications", "developer"],
+    "helpUrl": "https://github.com/mitre/smart-on-fhir-demo",
+    "iconUrl": "https://avatars.githubusercontent.com/u/44968?v=4",
+    "privacyPolicyUrl": "https://github.com/mitre/smart-on-fhir-demo",
+    "termsOfServiceUrl": "https://github.com/mitre/smart-on-fhir-demo/blob/main/LICENSE",
+    "launchUrl": "https://mitre.github.io/smart-on-fhir-demo/launch.html",
+    "eligibilityCriteria": "Developers trying a SMART on FHIR EHR launch, with a patient whose record holds prescriptions (Patient, MedicationRequest, Medication).",
+    "contacts": [
+      {
+        "title": "MITRE Open Source",
+        "email": "opensource@mitre.org"
+      },
+      {
+        "title": "Issues",
+        "url": "https://github.com/mitre/smart-on-fhir-demo/issues"
+      }
+    ],
+    "publisher": {
+      "id": "e875df0c-0b0d-4279-88db-099ce6e4c059",
+      "name": "The MITRE Corporation",
+      "url": "https://mitre.github.io/"
+    },
+    "isEnrolling": true,
+    "registrationModes": ["preassigned"],
+    "preassignedCredentials": {
+      "clientId": "my_web_app",
+      "redirectUris": ["https://mitre.github.io/smart-on-fhir-demo/index.html"],
+      "grantTypes": ["authorization_code", "refresh_token"],
+      "tokenEndpointAuthMethod": "none"
+    },
+    "scopes": ["launch", "openid", "fhirUser", "patient/*.read"]
   }
 ]

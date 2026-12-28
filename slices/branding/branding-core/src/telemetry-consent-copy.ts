@@ -122,7 +122,7 @@ const SOURCE_CODE: LinkedSentenceCopy = {
  * answered the old wording are asked again.
  */
 const TELEMETRY_CONSENT_COPY: TelemetryConsentCopy = {
-  version: 3,
+  version: 4,
   title: 'Before you start',
   warning: [
     'The Wildflower Health Project is an early-stage open source project, ' +
@@ -145,7 +145,8 @@ const TELEMETRY_CONSENT_COPY: TelemetryConsentCopy = {
     description:
       'When the app runs into an error, it sends a report of the error. ' +
       'A report can include anything the app had loaded at the time, including ' +
-      'names, medications, results, record ids and server addresses.',
+      'names, medications, results, record ids and server addresses. ' +
+      'Claude, an AI assistant made by Anthropic, may read a report to help fix the error.',
   },
   performance: {
     label: 'Performance data',
@@ -204,7 +205,8 @@ const WILDFLOWER_HOST_TELEMETRY_CONSENT_COPY: TelemetryConsentCopy = {
     description:
       'When the app runs into an error, it sends a report of the error. ' +
       'A report can include anything the app had loaded at the time, including ' +
-      'names, medications, results, record ids and server addresses.',
+      'names, medications, results, record ids and server addresses. ' +
+      'Claude, an AI assistant made by Anthropic, may read a report to help fix the error.',
   },
   performance: TELEMETRY_CONSENT_COPY.performance,
   sessions:

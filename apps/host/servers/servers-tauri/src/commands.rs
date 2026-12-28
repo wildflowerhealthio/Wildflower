@@ -429,7 +429,7 @@ mod tests {
     const PUBLIC_KEY: &str = "24cva5FBfzidZjaSQl4dyqGfuzDspKWe+koxXAVIQkM=";
     const CLAIM_CODE: &str = "ABCD-EFGH";
 
-    /// A relay client for `relay.example.com` that accepts `ruth` with
+    /// A relay client for `relay.example.com` that accepts `turing` with
     /// [`TOKEN`], and redeems [`CLAIM_CODE`] for them.
     struct FakeRelayClient;
 
@@ -455,14 +455,14 @@ mod tests {
             tunnel_name: &TunnelName,
             token: &TunnelToken,
         ) -> Result<TunnelHost, EnrolmentError> {
-            if tunnel_name.as_str() != "ruth" || token.expose() != TOKEN {
+            if tunnel_name.as_str() != "turing" || token.expose() != TOKEN {
                 return Err(EnrolmentError::SignedRequestRejected {
                     tunnel_name: tunnel_name.clone(),
                 });
             }
             Ok(TunnelHost {
-                tunnel_name: TunnelName::parse("ruth").unwrap(),
-                public_host: "ruth.relay.example.com".to_owned(),
+                tunnel_name: TunnelName::parse("turing").unwrap(),
+                public_host: "turing.relay.example.com".to_owned(),
             })
         }
 
@@ -471,7 +471,7 @@ mod tests {
                 return Err(EnrolmentError::ClaimCodeRejected);
             }
             Ok(ClaimedTunnel {
-                tunnel_name: TunnelName::parse("ruth").unwrap(),
+                tunnel_name: TunnelName::parse("turing").unwrap(),
                 token: TOKEN.to_owned(),
                 rathole_settings: served_settings(),
             })
@@ -564,7 +564,7 @@ mod tests {
                 "publicKey": PUBLIC_KEY,
                 "domain": "rathole.example.com",
             },
-            "credentials": {"kind": "token", "tunnelName": "ruth", "token": token},
+            "credentials": {"kind": "token", "tunnelName": "turing", "token": token},
         }))
         .unwrap()
     }
@@ -615,7 +615,7 @@ mod tests {
         let relay = serde_json::json!({"kind": "wildflowerOfficial"});
         for credentials in [
             serde_json::json!({"kind": "claimCode", "code": CLAIM_CODE}),
-            serde_json::json!({"kind": "token", "tunnelName": "ruth", "token": TOKEN}),
+            serde_json::json!({"kind": "token", "tunnelName": "turing", "token": TOKEN}),
         ] {
             assert!(
                 serde_json::from_value::<AddArgs>(
@@ -627,8 +627,8 @@ mod tests {
         }
         for json in [
             serde_json::json!({"args": {"relay": relay, "credentials": {"kind": "claimCode", "code": CLAIM_CODE}}}),
-            serde_json::json!({"relay": relay, "tunnelName": "ruth", "token": TOKEN}),
-            serde_json::json!({"relay": relay, "credentials": {"kind": "token", "tunnel_name": "ruth", "token": TOKEN}}),
+            serde_json::json!({"relay": relay, "tunnelName": "turing", "token": TOKEN}),
+            serde_json::json!({"relay": relay, "credentials": {"kind": "token", "tunnel_name": "turing", "token": TOKEN}}),
             serde_json::json!({"relay": relay, "credentials": {"kind": "claimCode", "claimCode": CLAIM_CODE}}),
         ] {
             assert!(
@@ -649,9 +649,9 @@ mod tests {
             fake_client,
         )
         .await;
-        assert_eq!(answer(&result), r#""ruth.relay.example.com""#);
+        assert_eq!(answer(&result), r#""turing.relay.example.com""#);
         let registered = servers.registry.read_all().unwrap();
-        assert_eq!(registered[0].tunnel_name.as_str(), "ruth");
+        assert_eq!(registered[0].tunnel_name.as_str(), "turing");
         assert_eq!(registered[0].token.expose(), TOKEN);
         let stored = std::fs::read_to_string(data_root.path().join(SERVERS_FILE_NAME)).unwrap();
         assert!(!stored.contains(CLAIM_CODE), "{stored}");
@@ -674,7 +674,7 @@ mod tests {
         let (_data_root, servers) = servers();
         let args: AddArgs = serde_json::from_value(serde_json::json!({
             "relay": {"kind": "selfHostedWildflower", "baseUrl": "http://relay.example.com"},
-            "credentials": {"kind": "token", "tunnelName": "ruth", "token": TOKEN},
+            "credentials": {"kind": "token", "tunnelName": "turing", "token": TOKEN},
         }))
         .unwrap();
         let result = add_with(&servers, args, no_client).await;
@@ -689,8 +689,8 @@ mod tests {
     #[tokio::test]
     async fn server_add_answers_with_the_domain_and_registers_the_server() {
         let (_data_root, servers) = servers();
-        let result = add_with(&servers, add_args("ruth", TOKEN), fake_client).await;
-        assert_eq!(answer(&result), r#""ruth.relay.example.com""#);
+        let result = add_with(&servers, add_args("turing", TOKEN), fake_client).await;
+        assert_eq!(answer(&result), r#""turing.relay.example.com""#);
         let registered = servers.registry.read_all().unwrap();
         assert_eq!(registered.len(), 1);
         assert_eq!(registered[0].token.expose(), TOKEN);
@@ -710,12 +710,16 @@ mod tests {
     async fn the_commands_push_what_they_wrote_to_the_runner() {
         let runner = runner();
         let (_data_root, servers) = servers_on(&runner);
-        add_with(&servers, add_args("ruth", "the-wrong-s3cret"), fake_client)
-            .await
-            .unwrap_err();
+        add_with(
+            &servers,
+            add_args("turing", "the-wrong-s3cret"),
+            fake_client,
+        )
+        .await
+        .unwrap_err();
         assert!(runner.statuses().is_empty());
 
-        add_with(&servers, add_args("ruth", TOKEN), fake_client)
+        add_with(&servers, add_args("turing", TOKEN), fake_client)
             .await
             .unwrap();
         let registered = servers.registry.read_all().unwrap();
@@ -723,17 +727,17 @@ mod tests {
         let statuses = runner.statuses();
         assert_eq!(
             statuses.keys().collect::<Vec<_>>(),
-            [&UnitId::from("ruth.relay.example.com")]
+            [&UnitId::from("turing.relay.example.com")]
         );
         assert_eq!(
-            statuses[&UnitId::from("ruth.relay.example.com")],
+            statuses[&UnitId::from("turing.relay.example.com")],
             UnitStatus::never_run(),
             "the app isn't present, so a whileOpen server waits"
         );
 
         set_credentials_with(
             &servers,
-            set_credentials_args("ruth.relay.example.com", TOKEN),
+            set_credentials_args("turing.relay.example.com", TOKEN),
             fake_client,
         )
         .await
@@ -744,7 +748,7 @@ mod tests {
     #[tokio::test]
     async fn server_add_refuses_a_tunnel_name_that_is_not_a_dns_label() {
         let (_data_root, servers) = servers();
-        for tunnel_name in ["Ruth", "ru.th", "", "admin"] {
+        for tunnel_name in ["Turing", "tur.ing", "", "admin"] {
             let result = add_with(&servers, add_args(tunnel_name, TOKEN), fake_client).await;
             assert!(
                 matches!(result, Err(EnrolmentError::InvalidTunnelName(_))),
@@ -759,7 +763,7 @@ mod tests {
     async fn server_add_trims_the_token_and_refuses_an_empty_one() {
         let (_data_root, servers) = servers();
         for token in ["", "   ", "\n\t"] {
-            let result = add_with(&servers, add_args("ruth", token), fake_client).await;
+            let result = add_with(&servers, add_args("turing", token), fake_client).await;
             assert!(
                 answer(&result).contains(r#""kind":"emptyToken""#),
                 "{token:?}"
@@ -769,11 +773,11 @@ mod tests {
 
         let result = add_with(
             &servers,
-            add_args("ruth", &format!("  {TOKEN}\n")),
+            add_args("turing", &format!("  {TOKEN}\n")),
             fake_client,
         )
         .await;
-        assert_eq!(answer(&result), r#""ruth.relay.example.com""#);
+        assert_eq!(answer(&result), r#""turing.relay.example.com""#);
         assert_eq!(
             servers.registry.read_all().unwrap()[0].token.expose(),
             TOKEN
@@ -784,7 +788,7 @@ mod tests {
     async fn server_add_registers_a_rathole_relay_without_a_request() {
         let (_data_root, servers) = servers();
         let result = add_with(&servers, rathole_add_args(" any-token "), no_client).await;
-        assert_eq!(answer(&result), r#""ruth.rathole.example.com""#);
+        assert_eq!(answer(&result), r#""turing.rathole.example.com""#);
         let registered = servers.registry.read_all().unwrap();
         assert_eq!(registered[0].relay, RelayKind::Rathole);
         assert_eq!(registered[0].token.expose(), "any-token");
@@ -813,12 +817,12 @@ mod tests {
     #[tokio::test]
     async fn server_set_credentials_replaces_the_token() {
         let (_data_root, servers) = servers();
-        add_with(&servers, add_args("ruth", TOKEN), fake_client)
+        add_with(&servers, add_args("turing", TOKEN), fake_client)
             .await
             .unwrap();
         let result = set_credentials_with(
             &servers,
-            set_credentials_args("ruth.relay.example.com", TOKEN),
+            set_credentials_args("turing.relay.example.com", TOKEN),
             fake_client,
         )
         .await;
@@ -842,7 +846,7 @@ mod tests {
 
         let result = set_credentials_with(
             &servers,
-            set_credentials_args("ruth.rathole.example.com", " \t "),
+            set_credentials_args("turing.rathole.example.com", " \t "),
             no_client,
         )
         .await;
@@ -854,7 +858,7 @@ mod tests {
 
         let result = set_credentials_with(
             &servers,
-            set_credentials_args("ruth.rathole.example.com", "  the-new-token\n"),
+            set_credentials_args("turing.rathole.example.com", "  the-new-token\n"),
             no_client,
         )
         .await;
@@ -874,13 +878,13 @@ mod tests {
         let wrong_token = "the-wrong-s3cret";
 
         let answers = [
-            answer(&add_with(&servers, add_args("ruth", wrong_token), fake_client).await),
-            answer(&add_with(&servers, add_args("ruth", TOKEN), fake_client).await),
-            answer(&add_with(&servers, add_args("ruth", TOKEN), fake_client).await),
+            answer(&add_with(&servers, add_args("turing", wrong_token), fake_client).await),
+            answer(&add_with(&servers, add_args("turing", TOKEN), fake_client).await),
+            answer(&add_with(&servers, add_args("turing", TOKEN), fake_client).await),
             answer(
                 &set_credentials_with(
                     &servers,
-                    set_credentials_args("ruth.relay.example.com", wrong_token),
+                    set_credentials_args("turing.relay.example.com", wrong_token),
                     fake_client,
                 )
                 .await,
@@ -888,7 +892,7 @@ mod tests {
             answer(
                 &set_credentials_with(
                     &servers,
-                    set_credentials_args("ruth.relay.example.com", TOKEN),
+                    set_credentials_args("turing.relay.example.com", TOKEN),
                     fake_client,
                 )
                 .await,
@@ -900,7 +904,7 @@ mod tests {
         assert!(answers[3].contains(r#""kind":"signedRequestRejected""#));
         let logged = logs.lock().unwrap().join("\n");
         assert!(
-            logged.contains("[servers] added ruth.relay.example.com"),
+            logged.contains("[servers] added turing.relay.example.com"),
             "{logged}"
         );
         assert!(
@@ -915,7 +919,7 @@ mod tests {
     }
 
     /// The domain [`rathole_add_args`] registers.
-    const RATHOLE_DOMAIN: &str = "ruth.rathole.example.com";
+    const RATHOLE_DOMAIN: &str = "turing.rathole.example.com";
 
     /// How long a test waits for `TauriUnitRunner` before it fails rather than
     /// hangs.

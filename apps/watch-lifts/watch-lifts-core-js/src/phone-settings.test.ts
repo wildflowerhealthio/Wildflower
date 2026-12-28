@@ -15,7 +15,7 @@ const savedArbitrary = Arbitrary.make(LiftSettings.SavedSchema)
 const responseFor = (json: string): string => encodeURIComponent(json)
 
 const SAVED: PhoneSettings.Saved = {
-  lifterNames: ['Ruth', 'Chloe'],
+  lifterNames: ['Salk', 'Curie'],
   weights: [
     [135, 95, 85, 65, 185],
     [115, 75, 70, 55, 155],
@@ -41,12 +41,12 @@ const keptAfterSaving = (saved: PhoneSettings.Saved): PhoneSettings.Kept => ({
   written: [],
 })
 
-/** A session a signed-in page sends: Ruth alone, from her record. */
+/** A session a signed-in page sends: Salk alone, from his record. */
 const SESSION_OF_RECORDS: Session.OfRecords = {
   id: 'fedcba9876543210',
   unit: 'kg',
   barWeight: 20,
-  lifters: [{ name: 'Ruth', patientId: 'patient-ruth' }],
+  lifters: [{ name: 'Salk', patientId: 'patient-salk' }],
   exercises: [
     {
       exerciseId: 'squat',
@@ -130,10 +130,10 @@ describe('decodeResponse', () => {
     ['a row too many', { weights: [...SAVED.weights, [1, 2, 3, 4, 5]] }, 'weights'],
     ['weights that are not rows', { weights: 'heavy' }, 'weights'],
     ['no names', { lifterNames: undefined }, 'lifterNames'],
-    ['one name', { lifterNames: ['Ruth'] }, 'lifterNames'],
-    ['an empty name', { lifterNames: ['Ruth', ''] }, 'lifterNames[1]'],
-    ['a name with a space before it', { lifterNames: [' Ruth', 'Chloe'] }, 'lifterNames[0]'],
-    ['a name that is not text', { lifterNames: ['Ruth', 7] }, 'lifterNames[1]'],
+    ['one name', { lifterNames: ['Salk'] }, 'lifterNames'],
+    ['an empty name', { lifterNames: ['Salk', ''] }, 'lifterNames[1]'],
+    ['a name with a space before it', { lifterNames: [' Salk', 'Curie'] }, 'lifterNames[0]'],
+    ['a name that is not text', { lifterNames: ['Salk', 7] }, 'lifterNames[1]'],
     ['no session id', { sessionId: undefined }, 'sessionId'],
     ['a session id that is not sixteen hex digits', { sessionId: 'today' }, 'sessionId'],
   ])('should reject saved settings with %s', (_, change, named) => {
@@ -208,7 +208,7 @@ describe('afterResponse', () => {
   })
 })
 
-/** Ruth's finished workout of `SESSION_OF_RECORDS`, as the phone keeps it waiting. */
+/** Salk's finished workout of `SESSION_OF_RECORDS`, as the phone keeps it waiting. */
 const WAITING_OF_RECORDS: FinishedWorkout.Waiting = {
   session: SESSION_OF_RECORDS,
   finishedWorkout: {
@@ -464,7 +464,7 @@ describe('decodeStored', () => {
     ],
     [
       'an empty name, and with it the session those settings were to make',
-      JSON.stringify({ ...SAVED, lifterNames: ['', 'Chloe'] }),
+      JSON.stringify({ ...SAVED, lifterNames: ['', 'Curie'] }),
       PhoneSettings.NOTHING_SAVED,
       ['the settings', 'sessionId'],
     ],
@@ -496,7 +496,7 @@ describe('decodeStored', () => {
   // The stored value holds the phone's only copy of the finished workouts.
   it('should keep every session and finished workout that decodes beside ones that do not, and beside settings that do not', () => {
     const stored = JSON.stringify({
-      lifterNames: ['', 'Chloe'],
+      lifterNames: ['', 'Curie'],
       weights: SAVED.weights,
       sent: [{ ...SESSION_OF_RECORDS, unit: 'st' }, SESSION_OF_RECORDS],
       waiting: [
@@ -600,7 +600,7 @@ describe('toSession', () => {
       id: '0123456789abcdef',
       unit: '[lb_av]',
       barWeight: 45,
-      lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+      lifters: [{ name: 'Salk' }, { name: 'Curie' }],
       exercises: [
         {
           exerciseId: 'squat',

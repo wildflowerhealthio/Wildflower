@@ -1,0 +1,61 @@
+.search-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin: var(--space-8) 0;
+}
+
+/* A wrapping row of chips under its legend. */
+.search-controls__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.search-controls__legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  color: var(--color-neutral-3);
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-3);
+}
+
+.search-controls__chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: var(--font-size-2);
+  background: var(--color-raised);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-5);
+  cursor: pointer;
+}
+
+.search-controls__chip:hover {
+  border-color: var(--color-neutral-5);
+}
+
+.search-controls__chip:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Selected: the pressed state is the source of truth, so the look follows it. */
+.search-controls__chip[aria-pressed='true'] {
+  color: var(--color-background);
+  background: var(--color-foreground);
+  border-color: var(--color-foreground);
+}
+
+.search-controls__chip-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-1);
+  opacity: 0.75;
+}

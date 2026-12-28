@@ -67,3 +67,16 @@
 /slices/derivation/**/*.md
 /apps/derivation/**/src/
 /apps/derivation/**/*.md
+
+# The App Catalog: the HALO list of the SMART on FHIR apps worth trying with a
+# Wildflower server, and the site that publishes it. The list itself,
+# `public/apps.json`, stays the maintainer's.
+/apps/app-catalog/**/src/
+/apps/app-catalog/**/*.md
+
+# The launcher, the web app that manages a Wildflower server, and the packages
+# only it uses: the app registry, databases and the request log. Their server
+# halves, and everything that decides who may do what, live under `apps/host/`
+# and stay the maintainer's.
+/apps/launcher/**/src/
+/apps/launcher/**/*.md

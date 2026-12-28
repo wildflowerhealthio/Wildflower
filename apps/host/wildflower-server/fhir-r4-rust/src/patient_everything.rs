@@ -1,8 +1,8 @@
 //! `GET /Patient/{id}/$everything` override mounted ahead of HFS.
 //!
-//! HFS doesn't implement the FHIR [`$everything`](https://hl7.org/fhir/R4/patient-operation-everything.html)
-//! operation. Rather than patch helios upstream, we mount this handler at
-//! `/Patient/{id}/$everything` and put HFS's router behind it as a
+//! This handler answers the instance-level FHIR [`$everything`](https://hl7.org/fhir/R4/patient-operation-everything.html)
+//! operation in place of HFS's own: it is mounted at
+//! `/Patient/{id}/$everything` with HFS's router behind it as a
 //! fallback (see [`lib.rs`](crate)) — the same shape as the
 //! [`smart_configuration`](crate) discovery override.
 //!

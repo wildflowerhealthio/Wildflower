@@ -115,7 +115,7 @@ impl Drop for ConsentViewClaim {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::server_status::tests::{LAB, RUTH};
+    use crate::domain::server_status::tests::{LAB, TURING};
 
     fn oauth(id: &str) -> ConsentKey {
         ConsentKey::AuthorizationCode { id: id.to_owned() }
@@ -124,24 +124,26 @@ mod tests {
     #[test]
     fn a_consent_showing_is_claimed_once_until_its_claim_drops() {
         let views = ConsentViews::default();
-        let claim = views.claim(RUTH, &oauth("a"), IfShowing::Skip).unwrap();
-        assert!(views.claim(RUTH, &oauth("a"), IfShowing::Skip).is_none());
-        assert!(views.claim(RUTH, &oauth("b"), IfShowing::Skip).is_some());
+        let claim = views.claim(TURING, &oauth("a"), IfShowing::Skip).unwrap();
+        assert!(views.claim(TURING, &oauth("a"), IfShowing::Skip).is_none());
+        assert!(views.claim(TURING, &oauth("b"), IfShowing::Skip).is_some());
         assert!(views.claim(LAB, &oauth("a"), IfShowing::Skip).is_some());
 
         drop(claim);
-        assert!(views.claim(RUTH, &oauth("a"), IfShowing::Skip).is_some());
+        assert!(views.claim(TURING, &oauth("a"), IfShowing::Skip).is_some());
     }
 
     #[test]
     fn a_claim_taken_over_survives_the_earlier_one_s_drop() {
         let views = ConsentViews::default();
-        let earlier = views.claim(RUTH, &oauth("a"), IfShowing::Skip).unwrap();
-        let later = views.claim(RUTH, &oauth("a"), IfShowing::TakeOver).unwrap();
+        let earlier = views.claim(TURING, &oauth("a"), IfShowing::Skip).unwrap();
+        let later = views
+            .claim(TURING, &oauth("a"), IfShowing::TakeOver)
+            .unwrap();
 
         drop(earlier);
-        assert!(views.claim(RUTH, &oauth("a"), IfShowing::Skip).is_none());
+        assert!(views.claim(TURING, &oauth("a"), IfShowing::Skip).is_none());
         drop(later);
-        assert!(views.claim(RUTH, &oauth("a"), IfShowing::Skip).is_some());
+        assert!(views.claim(TURING, &oauth("a"), IfShowing::Skip).is_some());
     }
 }

@@ -85,11 +85,11 @@ offers the same choices; this package re-exports its preset groups.
     cache entry rather than a second `fetchPatient`.
 
 Consumers: `apps/medications/medications-web`, `apps/plots/plots-web`, `apps/strength/strength-web`,
-`apps/assistant/assistant-web`,
+`apps/assistant/assistant-web`, `apps/derivation/derivation-web`,
 `apps/importer-web` and `apps/synthetic-data/synthetic-data-web` mount
 `SmartAppRoot`, which an EHR launches at the app root; the first three speak
 the read-status lines, as does `synthetic-data-react`'s screen, and they and
-the Assistant pick the patient with the patient choice; `apps/fhir-sync-pebble/fhir-sync-pebble-web` and
+the Assistant and Derivation pick the patient with the patient choice; `apps/fhir-sync-pebble/fhir-sync-pebble-web` and
 `apps/watch-lifts/watch-lifts-web` mount
 `SmartAppRoot` too, but are only ever opened standalone, and the latter speaks
 the read-status lines;

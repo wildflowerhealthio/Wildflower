@@ -107,7 +107,7 @@ mod tests {
 
     use super::*;
 
-    const DOMAIN: &str = "ruth.relay.example.com";
+    const DOMAIN: &str = "turing.relay.example.com";
     const OTHER_DOMAIN: &str = "sam.relay.example.com";
 
     /// Closing a view while another of its server's views is open ends

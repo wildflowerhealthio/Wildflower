@@ -93,7 +93,7 @@ describe.each([
     // Act
     const exit = await Effect.runPromiseExit(
       Effect.provideService(
-        open({ domain: 'ruth.relay.example.com' }),
+        open({ domain: 'turing.relay.example.com' }),
         TauriInvoke,
         (name, args) => {
           seen.push({ command: name, args })
@@ -103,14 +103,14 @@ describe.each([
     )
 
     // Assert
-    expect(seen).toEqual([{ command, args: { domain: 'ruth.relay.example.com' } }])
+    expect(seen).toEqual([{ command, args: { domain: 'turing.relay.example.com' } }])
     expect(exit).toEqual(Exit.succeed(null))
   })
 
   it.each(golden.launchErrors)("should fail with the host's $kind refusal", async (error) => {
     // Act
     const exit = await Effect.runPromiseExit(
-      Effect.provideService(open({ domain: 'ruth.relay.example.com' }), TauriInvoke, () =>
+      Effect.provideService(open({ domain: 'turing.relay.example.com' }), TauriInvoke, () =>
         Promise.reject(error)
       )
     )

@@ -30,10 +30,10 @@ const passingReport = {
 }
 
 /**
- * `golden.listedServers` with ruth's status set to `status`, and its
+ * `golden.listedServers` with turing's status set to `status`, and its
  * certificate to the status's, as `servers_list` lists it.
  */
-const listedWithRuthStatus = (status: { readonly certificate: unknown }): readonly unknown[] => [
+const listedWithTuringStatus = (status: { readonly certificate: unknown }): readonly unknown[] => [
   { ...golden.listedServers[0], status, certificate: status.certificate },
   golden.listedServers[1],
 ]
@@ -109,7 +109,7 @@ export {
   healthCheck,
   hero,
   heroBadge,
-  listedWithRuthStatus,
+  listedWithTuringStatus,
   openTab,
   openTabName,
   passingReport,

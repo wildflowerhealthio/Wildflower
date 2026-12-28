@@ -485,8 +485,8 @@ mod tests {
     /// launcher, `0029` does the OHIF viewer and `0030` FHIR Sync for Pebble), and
     /// Wildflower Authorization by `0031` (the launcher's scopes are narrowed by
     /// `0032`), and `0037` puts each hosted app's own origin in front of the
-    /// redirect on `wildflowerhealth.io` it held, the Assistant by `0051` and
-    /// WatchLifts' settings page by `0052` — so a
+    /// redirect on `wildflowerhealth.io` it held, the Assistant by `0051`,
+    /// WatchLifts' settings page by `0052` and Derivation by `0054` — so a
     /// freshly-migrated store has them all, and every hand-written row decodes
     /// back to a valid `Client`. This is the guard that the SQL seeds' JSON
     /// columns and `registered_at` text stay in the exact shape the store's read
@@ -511,6 +511,7 @@ mod tests {
             "7277e898bee8ac81ea44788236e619a5",
             "9883d102933b1561e343cae5fd9f26eb",
             "41525769337d543d1206bfcca47f2e99",
+            "e21bfc2b2c812bad0a38c900e676f75f",
         ] {
             let client = store
                 .read(|tx| tx.client_by_id(client_id))
@@ -987,7 +988,7 @@ mod tests {
     }
 
     /// The fields of an App Catalog entry that
-    /// `app_catalog_preassigns_wildflower_health_clients_as_seeded` reads.
+    /// `app_catalog_preassigns_clients_as_seeded` reads.
     /// The catalog's own test (`app-catalog-web`'s `src/catalog.test.ts`)
     /// holds the whole entry to its schema, unknown keys included.
     #[derive(serde::Deserialize)]
@@ -1014,32 +1015,35 @@ mod tests {
         redirect_uris: Vec<url::Url>,
     }
 
-    /// The App Catalog publishes each Wildflower Health app's OAuth client
-    /// registration as its HALO `preassignedCredentials`, for a server that
-    /// registers the app itself. Every Wildflower Health entry carrying the
-    /// object must match its seeded client: a public client with no secret,
-    /// the same scopes and grant types, every redirect it lists registered,
-    /// and a smart-app's `launchUrl` among them, since its launch page is
-    /// where it returns to. The seeded row is the source of truth, so a
-    /// migration that changes one fails here until the catalog follows.
+    /// For each app whose client the migrations seed, the App Catalog
+    /// publishes that client's registration as the app's HALO
+    /// `preassignedCredentials`, for a server that registers the app itself.
+    /// Every entry carrying the object must match its seeded client: a public
+    /// client with no secret, the same scopes, the same grant types, and every
+    /// redirect it lists registered. A Wildflower Health smart-app's
+    /// `launchUrl` is among them too, since its launch page is where it
+    /// returns to; an outside app may return to another page, so its
+    /// `launchUrl` only shares an origin with a registered redirect, and its
+    /// grant types leave out the device grant HALO has no value for. The
+    /// seeded row is the source of truth, so a migration that changes one
+    /// fails here until the catalog follows.
     #[test]
-    fn app_catalog_preassigns_wildflower_health_clients_as_seeded() {
+    fn app_catalog_preassigns_clients_as_seeded() {
         const APP_CATALOG_JSON: &str = include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../../../apps/app-catalog/app-catalog-web/public/apps.json"
         ));
-        // The catalog's id for Wildflower Health, the publisher of every app
-        // whose client the migrations seed. Another publisher's credentials are
-        // that publisher's to keep, so they are not checked here.
         const WILDFLOWER_HEALTH_PUBLISHER_ID: &str = "5a3385ad-9a2b-4dc6-85a0-5b874da0b019";
+        // The outside apps in the catalog whose clients `0003` seeds: Medication
+        // Viewer and PreciseHBR.
+        const OUTSIDE_APP_SEEDED_CLIENT_IDS: [&str; 2] =
+            ["my_web_app", "cc344727-6f90-496c-94fd-c7829aa9a51d"];
         let catalog: Vec<AppCatalogEntry> =
             serde_json::from_str(APP_CATALOG_JSON).expect("apps.json decodes as catalog entries");
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
-        let mut checked = 0;
+        let mut checked_client_ids = Vec::new();
+        let mut checked_wildflower_health_apps = 0;
         for entry in catalog {
-            if entry.publisher.id != WILDFLOWER_HEALTH_PUBLISHER_ID {
-                continue;
-            }
             let Some(credentials) = entry.preassigned_credentials else {
                 continue;
             };
@@ -1054,8 +1058,17 @@ mod tests {
             assert!(client.secret_hash.is_none(), "{name}");
             assert_eq!(credentials.token_endpoint_auth_method, "none", "{name}");
             assert_eq!(entry.scopes, client.allowed_scopes, "{name}: scopes");
+            let is_wildflower_health_app = entry.publisher.id == WILDFLOWER_HEALTH_PUBLISHER_ID;
+            let seeded_grant_types: Vec<AllowedGrantType> = client
+                .allowed_grant_types
+                .iter()
+                .copied()
+                .filter(|grant_type| {
+                    is_wildflower_health_app || *grant_type != AllowedGrantType::DeviceCode
+                })
+                .collect();
             assert_eq!(
-                credentials.grant_types, client.allowed_grant_types,
+                credentials.grant_types, seeded_grant_types,
                 "{name}: grantTypes"
             );
             for redirect in &credentials.redirect_uris {
@@ -1065,17 +1078,38 @@ mod tests {
                 );
             }
             if let Some(launch_url) = &entry.launch_url {
-                assert!(
-                    client.redirect_uris.contains(launch_url),
-                    "{name}: its launchUrl {launch_url} is not registered for {client_id}",
-                );
+                if is_wildflower_health_app {
+                    assert!(
+                        client.redirect_uris.contains(launch_url),
+                        "{name}: its launchUrl {launch_url} is not registered for {client_id}",
+                    );
+                } else {
+                    assert!(
+                        client
+                            .redirect_uris
+                            .iter()
+                            .any(|redirect| redirect.origin() == launch_url.origin()),
+                        "{name}: its launchUrl {launch_url} shares no origin with a redirect of {client_id}",
+                    );
+                }
             }
-            checked += 1;
+            if is_wildflower_health_app {
+                checked_wildflower_health_apps += 1;
+            }
+            checked_client_ids.push(client_id);
         }
         assert!(
-            checked > 0,
+            checked_wildflower_health_apps > 0,
             "apps.json preassigns none of Wildflower Health's seeded clients"
         );
+        for client_id in OUTSIDE_APP_SEEDED_CLIENT_IDS {
+            assert!(
+                checked_client_ids
+                    .iter()
+                    .any(|checked| checked == client_id),
+                "no apps.json entry preassigns the {client_id} client",
+            );
+        }
     }
 
     /// The launcher's client (`0012`, narrowed by `0032`) allows exactly the

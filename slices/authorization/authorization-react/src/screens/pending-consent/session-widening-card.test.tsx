@@ -71,7 +71,7 @@ const renderCard = (
       HttpClient.HttpClient,
       Effect.map(
         HttpClient.HttpClient,
-        HttpClient.mapRequest(HttpClientRequest.prependUrl('https://ruth.relay.example'))
+        HttpClient.mapRequest(HttpClientRequest.prependUrl('https://hopper.relay.example'))
       )
     ).pipe(Layer.provide(transport))
   )

@@ -105,10 +105,10 @@ const DEADLIFT: Session.Exercise = {
   ],
 }
 
-const PAIR_AT_SQUAT = sessionOf(['Ruth', 'Chloe'], [SQUAT])
-const PAIR_AT_SQUAT_THEN_BENCH = sessionOf(['Ruth', 'Chloe'], [SQUAT, BENCH_PRESS])
+const PAIR_AT_SQUAT = sessionOf(['Salk', 'Curie'], [SQUAT])
+const PAIR_AT_SQUAT_THEN_BENCH = sessionOf(['Salk', 'Curie'], [SQUAT, BENCH_PRESS])
 
-const RUTH_ALONE_AT_SQUAT = sessionOf(['Ruth'], [{ ...SQUAT, planned: [fiveByFive(60)] }])
+const SALK_ALONE_AT_SQUAT = sessionOf(['Salk'], [{ ...SQUAT, planned: [fiveByFive(60)] }])
 
 /** Start, then a lifter alone enters sets of 5, 4 and 3 reps, 60, 120 and 180 seconds in. */
 const FIVE_FOUR_AND_THREE_REPS: ReadonlyArray<string> = [
@@ -173,7 +173,7 @@ describe('workouts_turn', () => {
   })
 
   it('should give a lifter alone every turn', () => {
-    const alone = sessionOf(['Ruth'], [{ ...SQUAT, planned: [{ load: 60, sets: 3, reps: 5 }] }])
+    const alone = sessionOf(['Salk'], [{ ...SQUAT, planned: [{ load: 60, sets: 3, reps: 5 }] }])
 
     const results = runScenario(alone, turnsWhileEntering(3))
 
@@ -181,14 +181,14 @@ describe('workouts_turn', () => {
   })
 
   it('should let the lifter with more sets finish them alone: first, second, second, second', () => {
-    const results = runScenario(sessionOf(['Ruth', 'Chloe'], [DEADLIFT]), turnsWhileEntering(4))
+    const results = runScenario(sessionOf(['Salk', 'Curie'], [DEADLIFT]), turnsWhileEntering(4))
 
     expect(turnsOf(results)).toEqual(['0 0 0', '0 1 0', '0 1 1', '0 1 2', 'none'])
   })
 
   it("should give every turn to the other lifter at an exercise one's planned workout lacks", () => {
     const session = sessionOf(
-      ['Ruth', 'Chloe'],
+      ['Salk', 'Curie'],
       [
         {
           exerciseId: 'row',
@@ -212,7 +212,7 @@ describe('workouts_turn', () => {
   })
 
   it('should move to the next exercise when nobody has a set left', () => {
-    const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+    const session = sessionOf(['Salk', 'Curie'], [DEADLIFT, SQUAT])
 
     const results = runScenario(session, turnsWhileEntering(5))
 
@@ -226,7 +226,7 @@ describe('workouts_turn', () => {
   ]
 
   it('should keep the order of an exercise as its first set began it, and offer it at the next', () => {
-    const session = sessionOf(['Ruth', 'Chloe'], [SQUAT, BENCH_PRESS])
+    const session = sessionOf(['Salk', 'Curie'], [SQUAT, BENCH_PRESS])
 
     const results = runScenario(session, [
       `start ${STARTED_AT}`,
@@ -236,7 +236,7 @@ describe('workouts_turn', () => {
       'turn',
       `choose 1 ${STARTED_AT + 130}`,
       'turn',
-      // Ruth first at Bench Press, and Squat's order as it was.
+      // Salk first at Bench Press, and Squat's order as it was.
       ...setOf(0, 3),
       ...setOf(1, 4),
       'turn',
@@ -583,7 +583,7 @@ describe('workouts_start_set', () => {
   })
 
   it('should refuse a second start, a start with no turn, and one timed out', () => {
-    const oneSet = sessionOf(['Ruth'], [{ ...SQUAT, planned: [{ load: 60, sets: 1, reps: 5 }] }])
+    const oneSet = sessionOf(['Salk'], [{ ...SQUAT, planned: [{ load: 60, sets: 1, reps: 5 }] }])
 
     const results = runScenario(oneSet, [
       `start-set ${STARTED_AT}`,
@@ -688,7 +688,7 @@ describe('workouts_start_set', () => {
 
 describe('workouts_exercise_under_way', () => {
   it('should be the one chosen, or the one of the last entry, until it is done, and none between', () => {
-    const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+    const session = sessionOf(['Salk', 'Curie'], [DEADLIFT, SQUAT])
 
     const results = runScenario(session, [
       'exercise-under-way',
@@ -721,7 +721,7 @@ describe('workouts_exercise_under_way', () => {
   ])(
     'should be that of a set under way, %s, in progress an earlier build kept with no exercise chosen',
     (_, minutes, exercise) => {
-      const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+      const session = sessionOf(['Salk', 'Curie'], [DEADLIFT, SQUAT])
       const [workouts = '', progress = ''] = runScenario(session, [
         `start ${STARTED_AT}`,
         ...minutes.map((minute) => `enter 5 ${STARTED_AT + 60 * minute}`),
@@ -779,7 +779,7 @@ describe('workouts_change_wearer', () => {
 
   it('should be a lifter alone, whatever is kept', () => {
     expect(
-      runScenario(sessionOf(['Ruth'], [{ ...SQUAT, planned: [fiveByFive(60)] }]), ['wearer'])
+      runScenario(sessionOf(['Salk'], [{ ...SQUAT, planned: [fiveByFive(60)] }]), ['wearer'])
     ).toEqual(['0'])
   })
 })
@@ -825,7 +825,7 @@ describe('workouts_sit_out', () => {
   })
 
   it('should refuse a lifter with no set left at the exercise, and one the session lacks', () => {
-    const results = runScenario(sessionOf(['Ruth', 'Chloe'], [DEADLIFT]), [
+    const results = runScenario(sessionOf(['Salk', 'Curie'], [DEADLIFT]), [
       `start ${STARTED_AT}`,
       `enter 5 ${STARTED_AT + 60}`,
       `sit-out 0 ${STARTED_AT + 120}`,
@@ -841,7 +841,7 @@ describe('workouts_sit_out', () => {
 
 describe('workouts_take_back_entry, of the latest entry', () => {
   it('should take back a set, then the one before, into the exercise before', () => {
-    const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+    const session = sessionOf(['Salk', 'Curie'], [DEADLIFT, SQUAT])
 
     const results = runScenario(session, [
       `start ${STARTED_AT}`,
@@ -963,7 +963,7 @@ describe('workouts_take_back_entry, of the latest entry', () => {
 
 describe('workouts_choose_exercise', () => {
   it('should put the chosen exercise under way, and bring the one left part-done back with its sets once the chosen one is done', () => {
-    const session = sessionOf(['Ruth', 'Chloe'], [SQUAT, DEADLIFT, BENCH_PRESS])
+    const session = sessionOf(['Salk', 'Curie'], [SQUAT, DEADLIFT, BENCH_PRESS])
 
     const results = runScenario(session, [
       `start ${STARTED_AT}`,
@@ -989,7 +989,7 @@ describe('workouts_choose_exercise', () => {
   })
 
   it('should refuse an exercise nobody has sets left at, and one the session lacks, leaving the turn', () => {
-    const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+    const session = sessionOf(['Salk', 'Curie'], [DEADLIFT, SQUAT])
 
     const results = runScenario(session, [
       `start ${STARTED_AT}`,
@@ -1079,7 +1079,7 @@ const expectedWorkoutBytes = (entries: ReadonlyArray<ModelEntry>, lifter: number
 
 describe('workouts_change_reps', () => {
   it('should change the reps of a set at any exercise, from 0 to past the reps asked for, and refuse more than a set can be', () => {
-    const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+    const session = sessionOf(['Salk', 'Curie'], [DEADLIFT, SQUAT])
 
     const results = runScenario(session, [
       ...turnsWhileEntering(5),
@@ -1119,7 +1119,7 @@ describe('workouts_change_reps', () => {
   })
 
   it('should refuse a set read before another was taken back, leaving the one now in its place', () => {
-    const results = runScenario(RUTH_ALONE_AT_SQUAT, [
+    const results = runScenario(SALK_ALONE_AT_SQUAT, [
       ...FIVE_FOUR_AND_THREE_REPS,
       `take-back-set 0 0 0 60 ${STARTED_AT + 240}`,
       `change-reps 0 0 0 60 1 ${STARTED_AT + 250}`,
@@ -1147,7 +1147,7 @@ describe('workouts_change_reps', () => {
 
 describe('workouts_take_back_entry, of any entry', () => {
   it('should take back a middle set, move the ones after it up with their times, and leave the exercise under way', () => {
-    const session = sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT])
+    const session = sessionOf(['Salk', 'Curie'], [DEADLIFT, SQUAT])
 
     const results = runScenario(session, [
       `start ${STARTED_AT}`,
@@ -1158,7 +1158,7 @@ describe('workouts_take_back_entry, of any entry', () => {
       'entered-reps 0 1',
     ])
 
-    // Chloe's third deadlift set, 4 reps at 240 seconds, is now her second.
+    // Curie's third deadlift set, 4 reps at 240 seconds, is now her second.
     expect(results.slice(6, 9)).toEqual(['taken-back', '1 1 0', 'set 1 0 0 5'])
     expect(results[9]).toBe('5 4 -')
   })
@@ -1178,7 +1178,7 @@ describe('workouts_take_back_entry, of any entry', () => {
 
   // The chosen exercise has sets left again once one is taken back there.
   it('should leave the exercise under way when a set is taken back at the one chosen before it', () => {
-    const session = sessionOf(['Ruth', 'Chloe'], [SQUAT, DEADLIFT])
+    const session = sessionOf(['Salk', 'Curie'], [SQUAT, DEADLIFT])
 
     const results = runScenario(session, [
       `start ${STARTED_AT}`,
@@ -1206,7 +1206,7 @@ describe('workouts_take_back_entry, of any entry', () => {
   })
 
   it('should refuse a set already taken back, leaving the one now in its place', () => {
-    const results = runScenario(RUTH_ALONE_AT_SQUAT, [
+    const results = runScenario(SALK_ALONE_AT_SQUAT, [
       ...FIVE_FOUR_AND_THREE_REPS,
       `take-back-set 0 0 0 60 ${STARTED_AT + 240}`,
       `take-back-set 0 0 0 60 ${STARTED_AT + 250}`,
@@ -1412,7 +1412,7 @@ describe('workouts_finish', () => {
   })
 
   it("should count a lifter's sets over every exercise", () => {
-    const results = runScenario(sessionOf(['Ruth', 'Chloe'], [DEADLIFT, SQUAT]), [
+    const results = runScenario(sessionOf(['Salk', 'Curie'], [DEADLIFT, SQUAT]), [
       ...turnsWhileEntering(7),
       'entered-set-count 0',
       'entered-set-count 1',
@@ -1570,7 +1570,7 @@ describe('the persisted workouts', () => {
   })
 
   it('should refuse a workout for a lifter the session lacks', () => {
-    const alone = sessionOf(['Ruth'], [{ ...SQUAT, planned: [fiveByFive(60)] }])
+    const alone = sessionOf(['Salk'], [{ ...SQUAT, planned: [fiveByFive(60)] }])
     const [workouts = ''] = runScenario(alone, ['workouts'])
 
     const results = runScenario(alone, [`decode-workout 1 ${workoutBytesOf(workouts)[0] ?? ''}`])

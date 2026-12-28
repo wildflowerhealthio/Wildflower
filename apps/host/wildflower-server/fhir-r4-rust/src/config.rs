@@ -24,7 +24,7 @@ pub struct FhirR4Config {
     /// through HFS's `/export-file` route, and they are deleted with their job
     /// once its output expires. Created on the first export.
     pub bulk_export_dir: PathBuf,
-    /// The server's public origin, e.g. `https://ruth.relay.wildflowerhealth.io`.
+    /// The server's public origin, e.g. `https://salk.relay.wildflowerhealth.io`.
     /// HFS's `base_url` — the prefix of every URL it emits (search Bundle links,
     /// `entry.fullUrl`s, a create's `Location`) — is the bare `public_origin`,
     /// where FHIR is mounted, fixed for the life of the router. Its bare origin is also the `iss` and

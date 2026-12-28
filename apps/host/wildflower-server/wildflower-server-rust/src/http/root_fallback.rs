@@ -68,7 +68,7 @@ mod tests {
         let not_found_config = Arc::new(NotFoundConfig {
             launcher_base: LauncherBase::parse("https://launcher.test/launcher/")
                 .expect("valid base"),
-            server_origin: "https://ruth.relay.example".to_owned(),
+            server_origin: "https://curie.relay.example".to_owned(),
         });
         Router::new()
             .route("/apps", axum::routing::get(|| async { StatusCode::OK }))

@@ -1,0 +1,18 @@
+/*
+ * RuleDays: the days' heading and the state filter above the month table
+ * (`-month-table.module.css` lays out the month and its links).
+ */
+.rule-days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: var(--space-7) 0 var(--space-9);
+}
+
+.rule-days__filter {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+}

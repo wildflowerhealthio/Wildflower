@@ -1,0 +1,29 @@
+/* RuleSummary: one rule on the rules page, its counts in a row that wraps. */
+.rule-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-11);
+}
+
+.rule-summary__title,
+.rule-summary__version {
+  margin: 0;
+}
+
+.rule-summary__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5) var(--space-9);
+  margin: 0;
+}
+
+.rule-summary__count {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-1);
+}
+
+.rule-summary__number {
+  margin: 0;
+}

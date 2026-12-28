@@ -25,7 +25,7 @@ import type * as SignIn from './sign-in.ts'
 const DENIED_PATH = '/settings/databases'
 
 /** The server the session signed in to. */
-const SERVER_URL = 'https://ruth.wildflowerhealth.io'
+const SERVER_URL = 'https://lovelace.wildflowerhealth.io'
 
 const { startSignIn } = vi.hoisted(() => ({
   // Never settles, so the landing never leaves for a URL jsdom can't open.

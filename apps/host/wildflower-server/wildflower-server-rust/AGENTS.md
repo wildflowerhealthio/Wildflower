@@ -33,7 +33,8 @@ only it composes. Rust-only, no `-core`.
     report, the tunnel front and, outermost so even a `421` is readable
     cross-origin, CORS. Inside the report, the authorization server's limit
     on starting authorization requests (on `/oauth/authorize`, `HEAD`
-    included, and `/oauth/device_authorization` only) asks the
+    included, `/oauth/device_authorization`, `/oauth/pair/start` and the
+    limited page's `ask-to-widen` only) asks the
     `AuthorizationStartLimit` `set_up` hands it
     (`adapters/authorization_start_limit.rs`), so its `429` is reported: an
     allowance per visitor address (an IPv4 address or an IPv6 `/64`, from
@@ -160,17 +161,17 @@ only it composes. Rust-only, no `-core`.
     cookie and no `Authorization`: the browser session's
     `__Host-browser_session`, whose value is the token `/oauth/sign-in`
     issued to the browser-session client, or the FHIR web UI's
-    `hfs_session`, which names a UI session holding a bearer. The inner
+    `__Host-hfs_session`, which names a UI session holding a bearer. The inner
     router, under both listeners, is wrapped in one cookie→bearer layer per
     cookie, the UI's outermost
     (`http/middleware/session_cookie_bearer.rs`'s
     `present_session_cookie_bearers`): a request from the server's origin with
-    no `Authorization` gets a live session's bearer, `hfs_session`'s when it
-    carries both, unless it sends `Wildflower-Session: browser`
+    no `Authorization` gets a live session's bearer, `__Host-hfs_session`'s
+    when it carries both, unless it sends `Wildflower-Session: browser`
     (the authorization server's `SESSION_HEADER` and
     `BROWSER_SESSION_HEADER_VALUE`), when it gets the browser
-    session's bearer or none, never `hfs_session`'s; a browser session cookie
-    it accepts has its use recorded with the authorization server
+    session's bearer or none, never `__Host-hfs_session`'s; a browser session
+    cookie it accepts has its use recorded with the authorization server
     (`standing_browser_session`, then `record_browser_session_cookie_use`,
     which moves the session's last-seen time at most once every five
     minutes); a browser session cookie whose token has expired or been
@@ -206,7 +207,9 @@ only it composes. Rust-only, no `-core`.
     the tunnel does, over TLS with a self-signed certificate it puts in the
     certificate cache, and `CertificateAuthority::UnreachableForTests`, the
     CA every test that runs a server orders from. Only dev-dependencies
-    enable it: the crate's own and `servers-rust`'s.
+    enable it: the crate's own and `servers-rust`'s. The
+    `serve_on_loopback` example, which needs it, hands a browser's connections on this
+    machine over the same way ([Standalone Server How-To](./docs/Standalone%20Server%20How-To.md)).
   - `tests/scope_claims.rs` pins a seam between two slices this crate
     composes: the authorization server's bearer gate inserts the `ScopeClaims` databases'
     `Scoped<…>` capabilities read. It drives both real crates together, since

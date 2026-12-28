@@ -114,7 +114,7 @@ describe('pebble-appstore-upload', () => {
   })
 
   // The whole point of not running `pebble publish`: it sends
-  // isPublished=true whatever its flag says, and Ruth approves each release.
+  // isPublished=true whatever its flag says, and the maintainer approves each release.
   it('uploads the release unpublished', () => {
     const release = upload().calls[2] ?? []
     expect(release).toContain('isPublished=false')

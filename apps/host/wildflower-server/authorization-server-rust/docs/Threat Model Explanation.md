@@ -65,8 +65,9 @@ which this doc assumes rather than repeats.
   `changed`, every failure renders locally.
 - **Consent pages are locked down.** `default-src 'none'`,
   `frame-ancestors 'none'`, no referrer leakage, cache suppressed.
-- **Authorization starts are rate-limited** per visitor address and globally,
-  deferred for a browser that can decide its own requests
+- **Authorization starts are rate-limited**, browser pairings included, per
+  visitor address and globally, deferred for a browser that can decide its own
+  requests
   (`wildflower-server-rust`'s `authorization_start_limit.rs`).
 - **Rows expire and are swept** ([Retention](./Book/Domain/Retention%20Explanation.md)).
 
@@ -95,7 +96,7 @@ which this doc assumes rather than repeats.
 | Phishing with a trusted `client_id`     | A `changed` prompt under a trusted name; the Owner must acknowledge the redirect.                                                                                                       |
 | Disabled client keeps calling           | Its live access tokens work until they expire (up to 15 min); the verifier does not consult the client row. Refresh and new grants are refused.                                         |
 | Revoke one grant, lose another          | Revocation is per client: it bumps the client's epoch and expires all its refresh families.                                                                                             |
-| Pairing spam                            | `/oauth/pair/start` is not rate-limited and each pairing notifies the Owner.                                                                                                            |
+| Pairing spam                            | `/oauth/pair/start` shares the authorization start limit; within it, each pairing notifies the Owner.                                                                                   |
 | Request-id guessing on the wait page    | The status poll and the limited page answer only the request's own session; the code still needs the PKCE verifier.                                                                     |
 | Widening-id guessing                    | The widening's poll answers only the session it widens; the Owner's card needs `wildflower/AuthorizationRequest.r`.                                                                     |
 | Store read failure                      | Verification fails closed (500), never open.                                                                                                                                            |
@@ -105,5 +106,5 @@ which this doc assumes rather than repeats.
 - The relay and the visitor's address: [Relay Explanation](../../../../../docs/Relay/Explanation.md).
 - Where the database file sits and who can read it on the device:
   [Host Threat Model](../../../host-app/Threat%20Model%20Explanation.md).
-- `hfs_session`, the FHIR web UI's own cookie, is helios-ui's; the host only
-  turns it into a bearer from the server's origin.
+- `__Host-hfs_session`, the FHIR web UI's own cookie, is helios-ui's; the host
+  only turns it into a bearer from the server's origin.

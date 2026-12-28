@@ -1,0 +1,4 @@
+/* AppTitle: the page title, above the patient line. */
+.app-title {
+  margin-bottom: var(--space-3);
+}

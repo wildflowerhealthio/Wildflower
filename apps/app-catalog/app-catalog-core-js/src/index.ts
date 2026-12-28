@@ -1,6 +1,11 @@
 /**
  * `app-catalog-core-js` — the schema of Wildflower's HALO App Catalog,
- * exported in the Effect-style namespace convention.
+ * exported in the Effect-style namespace convention, and how a reader finds
+ * apps in it: `search` by typed words, `filter` by tag and publisher, with
+ * `tagsOf` and `publishersOf` to offer the choices.
  */
 
 export * as AppCatalog from './app-catalog.ts'
+export { filter, publishersOf, tagsOf } from './filter.ts'
+export type { PublisherCount, SelectedFilters, TagCount } from './filter.ts'
+export { search } from './search.ts'

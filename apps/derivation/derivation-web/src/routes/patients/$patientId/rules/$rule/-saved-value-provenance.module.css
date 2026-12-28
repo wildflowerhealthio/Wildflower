@@ -1,0 +1,6 @@
+/* SavedValueProvenance: how the saved value was saved, then its sources table. */
+.saved-value-provenance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

@@ -25,6 +25,7 @@ use crate::domain::capabilities::oauth::{
 use crate::http::browser_session_set_cookie;
 use crate::http::errors::InternalError;
 use crate::http::extractors::Live;
+use crate::http::middleware::StartLimitAskedNow;
 use crate::http::wire_representations::CacheSuppressed;
 use crate::live_bindings::LiveBrowserPairing;
 
@@ -128,8 +129,12 @@ pub(super) struct BrowserPairingNotFound {
 ///
 /// The answer's pairing code is the page's secret, and the user code is for
 /// the Owner, who confirms it on the device page: only the page that started
-/// the pairing can collect the session. The refusals:
+/// the pairing can collect the session.
 ///
+/// Every pairing is raised for the Owner, so the start limit is asked first,
+/// before the body is read, whoever sends it. The refusals:
+///
+/// - The start limit refused it: `429`, uncached, nothing parked.
 /// - `next` is no path on this server: `400`, `BrowserPairingNextNotAllowed`.
 /// - The browser-session client is disabled: `403`,
 ///   `BrowserSessionClientDisabled`.
@@ -144,11 +149,16 @@ pub(super) struct BrowserPairingNotFound {
         (status = 200, description = "The started pairing", body = StartedBrowserPairingBody),
         (status = 400, description = "`next` is no path on this server", body = BrowserPairingRefused),
         (status = 403, description = "The browser-session client is disabled", body = BrowserPairingRefused),
+        (status = 429, description = "The authorization start limit refused the pairing; nothing is parked"),
         (status = 500, description = "No unused user code could be generated, or a store failed; logged, with no body")
     )
 )]
 pub(super) async fn handle_browser_pairing_start(
     pairing: Live<LiveBrowserPairing>,
+    // Every pairing is raised for the Owner, so a start limit the layer
+    // deferred (for a browser that can decide consents) is asked now, before
+    // the body is parsed.
+    _start_limit: StartLimitAskedNow,
     headers: HeaderMap,
     Json(body): Json<BrowserPairingStartBody>,
 ) -> Response {
