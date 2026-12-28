@@ -122,6 +122,11 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
  *   stored record that answers to an identifier is not certain
  *   (`MatchBasis.gradeOf`);
  * - several do: how many.
+ *
+ * Beside a match that answers to an identifier, it also says how many match
+ * the record by name only: a Patient whose every identity match was born
+ * another day is looked for by name too, and her own record may be among
+ * those.
  */
 const matchNotCertainReasonOf = (
   entry: AskedEntry,
@@ -138,12 +143,15 @@ const matchNotCertainReasonOf = (
       ),
     })
   }
+  const matchesByNameOnly = matches.length - basesByIdentifier.length
   return onlyElement(basesByIdentifier).pipe(
     Option.match({
-      onNone: () => DecisionReason.IdentityMatches({ count: basesByIdentifier.length }),
+      onNone: () =>
+        DecisionReason.IdentityMatches({ count: basesByIdentifier.length, matchesByNameOnly }),
       onSome: (basis) =>
         Option.match(MatchBasis.evidenceOfDifferentEntitiesOf(basis), {
-          onSome: (evidence) => DecisionReason.IdentityMatchOfDifferentEntity({ evidence }),
+          onSome: (evidence) =>
+            DecisionReason.IdentityMatchOfDifferentEntity({ evidence, matchesByNameOnly }),
           onNone: () => DecisionReason.IdentityMatchOfPatientNotCertain(),
         }),
     })

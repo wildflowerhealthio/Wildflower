@@ -183,9 +183,50 @@ describe('ReasonTag.decisionReasonOf', () => {
     ]).toEqual([
       DecisionReason.IdentityMatchOfDifferentEntity({
         evidence: EvidenceOfDifferentEntities.OfDifferentPatients(),
+        matchesByNameOnly: 0,
       }),
       DecisionReason.IdentityMatchOfPatientNotCertain(),
     ])
+  })
+
+  it('counts the records that match a Patient by name only beside her one identity match, born another day', () => {
+    // Arrange — her number is a stranger's on the server, where her own record is found by name
+    const stranger = {
+      resource: storedTyra,
+      basis: MatchBasis.ByIdentifier({
+        recordsWithIdentifier: 1,
+        nameAgreement: Option.none(),
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays()),
+        gradeOfPatientMatch: Option.none(),
+      }),
+    }
+    const herOwnByName = {
+      resource: { ...storedTyra, id: 'p-by-name' },
+      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+    }
+    const entry = PlanEntry.make(
+      incomingRecordOf(tyraWire(), 'Tyra'),
+      Suggestion.make(
+        Option.none(),
+        Suggestion.reasonForMatches([herOwnByName, stranger], () => ({
+          differences: [],
+          identifiersAdded: [],
+        }))
+      )
+    )
+    if (!ReasonTag.isAskedEntry(entry))
+      throw new Error('A record with no certain match is asked about')
+
+    // Act
+    const reason = ReasonTag.decisionReasonOf(entry, [])
+
+    // Assert
+    expect(reason).toEqual(
+      DecisionReason.IdentityMatchOfDifferentEntity({
+        evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+        matchesByNameOnly: 1,
+      })
+    )
   })
 })
 

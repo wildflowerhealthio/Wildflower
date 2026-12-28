@@ -209,11 +209,17 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  * clinical record that names no patient (`NoPatientNamed`), or existing
  * records match it by name only (`NameMatches`,
  * with the identity fields the incoming record states that no match
- * differs on).
+ * differs on). The two that a Patient can have hold how many existing
+ * records match it by name only beside its identity matches
+ * (`matchesByNameOnly`): a Patient whose number is someone else's on the
+ * server is also looked for by name.
  */
 type DecisionReason = Data.TaggedEnum<{
-  IdentityMatches: { readonly count: number }
-  IdentityMatchOfDifferentEntity: { readonly evidence: EvidenceOfDifferentEntities.Type }
+  IdentityMatches: { readonly count: number; readonly matchesByNameOnly: number }
+  IdentityMatchOfDifferentEntity: {
+    readonly evidence: EvidenceOfDifferentEntities.Type
+    readonly matchesByNameOnly: number
+  }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   IdentityMatchOfPatientNotCertain: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -249,7 +255,9 @@ const IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN =
  * one whose patient is not certainly the record's own, "names no Patient
  * record" for one that names no patient,
  * "N possible matches" and the fields they agree on, when any, for a name
- * match; the referrers only when a record references it.
+ * match; "N name matches" after an identity match's part when existing
+ * records also match the record by name only; the referrers only when a
+ * record references it.
  */
 const decisionMetaLine = ({
   isOpen,
@@ -264,12 +272,14 @@ const decisionMetaLine = ({
   [
     isOpen ? 'Not selected' : null,
     ...DecisionReason.$match(reason, {
-      IdentityMatches: ({ count }) => [
+      IdentityMatches: ({ count, matchesByNameOnly }) => [
         countOf(count, 'identifier match', 'identifier matches'),
+        nameMatchesText(matchesByNameOnly),
         referredText(referrers),
       ],
-      IdentityMatchOfDifferentEntity: ({ evidence }) => [
+      IdentityMatchOfDifferentEntity: ({ evidence, matchesByNameOnly }) => [
         identityMatchOfDifferentEntityText(evidence),
+        nameMatchesText(matchesByNameOnly),
         referredText(referrers),
       ],
       IdentityMatchOfPatientNotCertain: () => [
@@ -286,6 +296,10 @@ const decisionMetaLine = ({
   ]
     .filter((part) => part !== null)
     .join(' · ')
+
+/** "1 name match", beside a record's identity matches; `null` when none matches it by name only. */
+const nameMatchesText = (matchesByNameOnly: number): string | null =>
+  matchesByNameOnly === 0 ? null : countOf(matchesByNameOnly, 'name match', 'name matches')
 
 /** "referenced by 22 records"; `null` when no record references it. */
 const referredText = (referrers: number): string | null =>

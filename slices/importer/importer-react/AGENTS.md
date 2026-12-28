@@ -751,7 +751,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     one whose one identity match is a record of a patient who is not
     certainly its own, "names no Patient record" for a clinical
     record that names no patient, else "N possible
-    matches" and the identity fields no match differs on; the referrers),
+    matches" and the identity fields no match differs on; "N name matches"
+    after an identity match's part when existing records also match the
+    record by name only, as for a Patient whose number is someone else's
+    on the server; the referrers),
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
     record's dashed option (`SaveAsNewOptionCard`, Save as a new record), one

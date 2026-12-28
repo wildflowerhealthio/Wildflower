@@ -290,13 +290,34 @@ describe('decisionMetaLine', () => {
       ].map((evidence) =>
         decisionMetaLine({
           isOpen: true,
-          reason: DecisionReason.IdentityMatchOfDifferentEntity({ evidence }),
+          reason: DecisionReason.IdentityMatchOfDifferentEntity({ evidence, matchesByNameOnly: 0 }),
           referrers: 1,
         })
       )
     ).toEqual([
       'Not selected · identifier match, but another patient · referenced by 1 record',
       'Not selected · identifier match, but another birth date · referenced by 1 record',
+    ])
+  })
+
+  it('says how many existing records also match by name only, after what it says of the identity matches', () => {
+    expect([
+      decisionMetaLine({
+        isOpen: true,
+        reason: DecisionReason.IdentityMatchOfDifferentEntity({
+          evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+          matchesByNameOnly: 1,
+        }),
+        referrers: 3,
+      }),
+      decisionMetaLine({
+        isOpen: false,
+        reason: DecisionReason.IdentityMatches({ count: 2, matchesByNameOnly: 2 }),
+        referrers: 0,
+      }),
+    ]).toEqual([
+      'Not selected · identifier match, but another birth date · 1 name match · referenced by 3 records',
+      '2 identifier matches · 2 name matches',
     ])
   })
 
@@ -324,12 +345,12 @@ describe('decisionMetaLine', () => {
     expect([
       decisionMetaLine({
         isOpen: true,
-        reason: DecisionReason.IdentityMatches({ count: 2 }),
+        reason: DecisionReason.IdentityMatches({ count: 2, matchesByNameOnly: 0 }),
         referrers: 0,
       }),
       decisionMetaLine({
         isOpen: false,
-        reason: DecisionReason.IdentityMatches({ count: 3 }),
+        reason: DecisionReason.IdentityMatches({ count: 3, matchesByNameOnly: 0 }),
         referrers: 1,
       }),
     ]).toEqual([
