@@ -5,9 +5,10 @@ import { Effect, Layer, flow } from 'effect'
 /**
  * The request header, and its value, by which a page asks the server's
  * cookie→bearer layer for the browser session. A browser can also hold the
- * FHIR web UI's `hfs_session`, whose bearer the layer otherwise presents when
- * both cookies ride a request. With it, the request acts in the session this
- * browser is signed in with, or as no session if none is; never as the UI's.
+ * FHIR web UI's `__Host-hfs_session`, whose bearer the layer otherwise
+ * presents when both cookies ride a request. With it, the request acts in the
+ * session this browser is signed in with, or as no session if none is; never
+ * as the UI's.
  * The server's side is `wildflowerhealthio-authorization-server`'s
  * `SESSION_HEADER` and `BROWSER_SESSION_HEADER_VALUE`.
  */

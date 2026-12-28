@@ -6,26 +6,28 @@
 //! - **`__Host-browser_session`**, the browser session the server signed the
 //!   browser in with (`/oauth/sign-in` sets the Owner's). Its value is
 //!   the browser's access token itself.
-//! - **`hfs_session`**, the FHIR web UI's (`helios-ui`) session. The UI keeps
-//!   its signed-in user's tokens server-side, so its value names a session in
-//!   the UI's store, which holds the bearer.
+//! - **`__Host-hfs_session`**, the FHIR web UI's (`helios-ui`) session. The
+//!   UI keeps its signed-in user's tokens server-side, so its value names a
+//!   session in the UI's store, which holds the bearer.
 //!
 //! [`present_session_cookie_bearers`] layers one instance per cookie around
 //! the whole API, the FHIR web UI's outermost: a request carrying both cookies
-//! gets `hfs_session`'s bearer, the more specific session, and the UI runs as
-//! its own signed-in user. A page that acts in the browser session (the
-//! consent card) asks for it with `Wildflower-Session: browser`
+//! gets `__Host-hfs_session`'s bearer, the more specific session, and the UI
+//! runs as its own signed-in user. A page that acts in the browser session
+//! (the consent card) asks for it with `Wildflower-Session: browser`
 //! ([`SESSION_HEADER`], [`BROWSER_SESSION_HEADER_VALUE`]): the UI's
 //! instance then presents nothing, so the request gets the browser
 //! session's bearer, or none if that cookie is missing or its session has
-//! ended; it never falls back to `hfs_session`'s. Any other value is read as
-//! no header. For its cookie, an instance:
+//! ended; it never falls back to `__Host-hfs_session`'s. Any other value is
+//! read as no header. For its cookie, an instance:
 //!
 //! - refuses, `403`, a write (any method but `GET`, `HEAD`, `OPTIONS`,
 //!   `TRACE`) carrying the cookie unless it comes from the server's origin. The
 //!   FHIR UI's routes sit outside the gate and act as the session's user on the
 //!   cookie alone, and a browser session cookie reaches every route, so this
-//!   is what keeps another page from writing through either;
+//!   is what keeps another page from writing through either. A request
+//!   carries the cookie when any `Cookie` header names it, once or more: the
+//!   refusal does not depend on the cookie's value being readable;
 //! - turns the cookie of a request from the server's origin into its bearer, so
 //!   the gates check it like any other token (revocation included). A request
 //!   that brings its own `Authorization` keeps it. A read from anywhere else
@@ -35,11 +37,12 @@
 //!   which moves the session's last-seen time at most once every five minutes
 //!   per session;
 //! - passes a request whose cookie stands for no live session as if the cookie
-//!   weren't sent. A browser session has ended once the gates would
-//!   refuse its token (expired, or revoked by `jti` or subject); the response
-//!   then clears the cookie, which is `HttpOnly`, so no script on the page can,
-//!   unless it sets a new session in the cookie itself (a sign-in, or a
-//!   pairing's approval).
+//!   weren't sent. A cookie sent more than once stands for none: which value
+//!   the server set can't be told. A browser session has ended once the gates
+//!   would refuse its token (expired, or revoked by `jti` or subject); the
+//!   response then clears the cookie, which is `HttpOnly`, so no script on the
+//!   page can, unless it sets a new session in the cookie itself (a sign-in,
+//!   or a pairing's approval).
 //!
 //! No route is singled out: the token's scopes decide what it reaches.
 //!
@@ -67,7 +70,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::Router;
 use chrono::Utc;
-use helios_auth::{cookie_value, AccessOutcome, SessionStore, SESSION_COOKIE};
+use helios_auth::{cookie_value, AccessOutcome, SessionStore};
 use url::Url;
 use wildflowerhealthio_authorization_server::{
     browser_session_clearing_set_cookie, ensure_bearer_header, record_browser_session_cookie_use,
@@ -82,8 +85,8 @@ pub(crate) enum SessionCookie {
     /// token, checked against the authorization server's state before it is
     /// presented.
     Browser(Arc<AuthorizationServerState>),
-    /// The FHIR web UI's `hfs_session`: its value names a session in the UI's
-    /// store, which holds the session's access token.
+    /// The FHIR web UI's `__Host-hfs_session`: its value names a session in
+    /// the UI's store, which holds the session's access token.
     FhirUi(Arc<SessionStore>),
 }
 
@@ -99,16 +102,18 @@ enum CookieSession {
 }
 
 impl SessionCookie {
-    /// The cookie's name.
+    /// The cookie's name. The FHIR web UI's is the name its session store
+    /// sets it under, which follows the scheme of the server's origin:
+    /// `__Host-hfs_session` on https.
     fn name(&self) -> &'static str {
         match self {
             SessionCookie::Browser(_) => BROWSER_SESSION_COOKIE,
-            SessionCookie::FhirUi(_) => SESSION_COOKIE,
+            SessionCookie::FhirUi(ui_sessions) => ui_sessions.config().session_cookie(),
         }
     }
 
     /// Whether the page sending `headers` chose another session than this
-    /// cookie's: `hfs_session` when it asks for the browser session's.
+    /// cookie's: `__Host-hfs_session` when it asks for the browser session's.
     fn is_set_aside_by(&self, headers: &HeaderMap) -> bool {
         matches!(self, SessionCookie::FhirUi(_))
             && headers
@@ -167,10 +172,10 @@ pub(crate) struct SessionCookieBearerConfig {
 /// Wrap `router` in the layer once per session cookie: a browser session's,
 /// checked against `authorization_server`, and the FHIR web UI's, read from
 /// `ui_sessions`. The UI's is outermost, so it runs first: a request carrying
-/// both cookies gets `hfs_session`'s bearer, and the browser session instance
-/// then finds `Authorization` set and leaves it, unless the request asks for
-/// the browser session, when the UI's instance leaves it to the inner
-/// one.
+/// both cookies gets `__Host-hfs_session`'s bearer, and the browser session
+/// instance then finds `Authorization` set and leaves it, unless the request
+/// asks for the browser session, when the UI's instance leaves it to the
+/// inner one.
 pub(crate) fn present_session_cookie_bearers(
     router: Router,
     authorization_server: Arc<AuthorizationServerState>,
@@ -194,10 +199,11 @@ pub(crate) fn present_session_cookie_bearers(
         .layer(session_cookie_bearer(SessionCookie::FhirUi(ui_sessions)))
 }
 
-/// The middleware: a write carrying the session cookie from anywhere but the
-/// server's origin is refused. With no `Authorization` of its own, a request
-/// from the server's origin carrying a cookie that stands for a live session
-/// gets `Authorization: Bearer <its token>`, and one whose browser
+/// The middleware: a write carrying the session cookie, however many times,
+/// from anywhere but the server's origin is refused. With no `Authorization`
+/// of its own, a request from the server's origin carrying a cookie that
+/// stands for a live session gets `Authorization: Bearer <its token>`, one
+/// carrying the cookie more than once passes without it, and one whose browser
 /// session has ended passes without it and has the cookie cleared. One whose
 /// browser session can't be judged, or whose use can't be recorded, because
 /// the authorization server's stores can't be read or written, is a 500. One that asks for another session than the
@@ -208,9 +214,10 @@ pub(crate) async fn present_session_cookie_bearer(
     mut request: Request,
     next: Next,
 ) -> Response {
-    let Some(cookie) = cookie_value(request.headers(), config.session_cookie.name()) else {
+    let cookie_name = config.session_cookie.name();
+    if !carries_cookie(request.headers(), cookie_name) {
         return next.run(request).await;
-    };
+    }
     if !is_from_server_origin(request.method(), request.headers(), &config.server_origin) {
         if request.method().is_safe() {
             return next.run(request).await;
@@ -226,6 +233,9 @@ pub(crate) async fn present_session_cookie_bearer(
     {
         return next.run(request).await;
     }
+    let Some(cookie) = cookie_value(request.headers(), cookie_name) else {
+        return next.run(request).await;
+    };
     let session = match config.session_cookie.session(cookie).await {
         Ok(session) => session,
         Err(error) => {
@@ -263,6 +273,22 @@ pub(crate) async fn present_session_cookie_bearer(
             response
         }
     }
+}
+
+/// Whether `headers` carry a cookie named `cookie_name`: in any `Cookie`
+/// header, once or more, and whether or not that header reads as text.
+/// [`cookie_value`] gives the cookie's value only when it is sent exactly
+/// once, in a header that does.
+fn carries_cookie(headers: &HeaderMap, cookie_name: &str) -> bool {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .flat_map(|cookie_header| cookie_header.as_bytes().split(|byte| *byte == b';'))
+        .filter_map(|pair| {
+            let name_end = pair.iter().position(|byte| *byte == b'=')?;
+            Some(pair[..name_end].trim_ascii())
+        })
+        .any(|name| name == cookie_name.as_bytes())
 }
 
 /// Whether `response` sets the cookie `cookie_name`.
@@ -310,12 +336,12 @@ fn is_from_server_origin(method: &Method, headers: &HeaderMap, server_origin: &s
 #[cfg(test)]
 mod tests {
     use super::{
-        present_session_cookie_bearer, present_session_cookie_bearers, SessionCookie,
-        SessionCookieBearerConfig,
+        carries_cookie, present_session_cookie_bearer, present_session_cookie_bearers,
+        SessionCookie, SessionCookieBearerConfig,
     };
     use axum::body::{to_bytes, Body};
     use axum::extract::Request;
-    use axum::http::{header, HeaderMap, Method, StatusCode};
+    use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
     use axum::response::Response;
     use axum::routing::get;
     use axum::Router;
@@ -482,7 +508,7 @@ mod tests {
                 session_cookie: SessionCookie::FhirUi(Arc::new(store_with_a_session())),
                 server_origin: SERVER_ORIGIN.to_owned(),
             }),
-            cookie: "hfs_session=session-1".to_owned(),
+            cookie: "__Host-hfs_session=session-1".to_owned(),
             bearer: "Bearer session-token".to_owned(),
         }
     }
@@ -671,6 +697,108 @@ mod tests {
         }
     }
 
+    /// A cookie is carried under its exact name, in any `Cookie` header, as
+    /// many times as it is sent, and whether or not the header reads as text.
+    #[test]
+    fn a_cookie_is_carried_whatever_its_count_or_its_header_s_text() {
+        let carried = |cookie_headers: &[&[u8]]| {
+            let mut headers = HeaderMap::new();
+            for cookie_header in cookie_headers {
+                headers.append(
+                    header::COOKIE,
+                    HeaderValue::from_bytes(cookie_header).expect("a header value"),
+                );
+            }
+            carries_cookie(&headers, "__Host-hfs_session")
+        };
+
+        assert_eq!(
+            [
+                carried(&[b"__Host-hfs_session=a"]),
+                carried(&[b"theme=dark; __Host-hfs_session=a; __Host-hfs_session=b"]),
+                carried(&[b"theme=dark", b"__Host-hfs_session=a"]),
+                carried(&[b"__Host-hfs_session=a; note=\xff"]),
+                carried(&[b"__Host-hfs_session_x=a"]),
+                carried(&[b"hfs_session=a"]),
+                carried(&[]),
+            ],
+            [true, true, true, true, false, false, false]
+        );
+    }
+
+    /// `guarded`'s cookie sent twice, the second time with another value, as
+    /// each way a request can carry the two: one `Cookie` header, and two.
+    fn sent_twice(guarded: &GuardedCookie) -> [Vec<(&'static str, String)>; 2] {
+        let (name, _value) = guarded.cookie.split_once('=').expect("a cookie pair");
+        let again = format!("{name}=another-value");
+        [
+            vec![("cookie", format!("{}; {again}", guarded.cookie))],
+            vec![("cookie", guarded.cookie.clone()), ("cookie", again)],
+        ]
+    }
+
+    /// [`respond`] to a request carrying `cookie_headers` and then `headers`.
+    async fn respond_with_cookie_headers(
+        guarded: &GuardedCookie,
+        method: Method,
+        cookie_headers: &[(&'static str, String)],
+        headers: &[(&str, &str)],
+    ) -> (StatusCode, Option<String>) {
+        let mut all_headers: Vec<(&str, &str)> = cookie_headers
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        all_headers.extend_from_slice(headers);
+        respond(guarded.config.clone(), method, &all_headers).await
+    }
+
+    /// What the layer makes of a `POST` with `headers` carrying each guarded
+    /// cookie twice: the browser session's, then the FHIR web UI's, each in
+    /// one `Cookie` header and then in two.
+    async fn responses_to_each_cookie_sent_twice(
+        headers: &[(&str, &str)],
+    ) -> Vec<(StatusCode, Option<String>)> {
+        let mut responses = vec![];
+        for guarded in guarded_cookies() {
+            for cookie_headers in sent_twice(&guarded) {
+                responses.push(
+                    respond_with_cookie_headers(&guarded, Method::POST, &cookie_headers, headers)
+                        .await,
+                );
+            }
+        }
+        responses
+    }
+
+    /// The refusal turns on the cookie's name being sent, not on its value
+    /// being readable: a write from another origin that carries the name
+    /// twice is refused like one that carries it once.
+    #[tokio::test]
+    async fn a_write_from_anywhere_else_carrying_the_cookie_twice_is_refused() {
+        assert_eq!(
+            responses_to_each_cookie_sent_twice(&[
+                ("sec-fetch-site", "same-site"),
+                ("origin", SIBLING_ORIGIN),
+            ])
+            .await,
+            vec![refused(); 4]
+        );
+    }
+
+    /// From the server's origin, a cookie sent twice names no one session:
+    /// the request passes with no bearer, as one without the cookie does.
+    #[tokio::test]
+    async fn a_cookie_sent_twice_from_the_server_origin_presents_nothing() {
+        assert_eq!(
+            responses_to_each_cookie_sent_twice(&[
+                ("sec-fetch-site", "same-origin"),
+                ("origin", SERVER_ORIGIN),
+            ])
+            .await,
+            vec![passed_without_a_bearer(); 4]
+        );
+    }
+
     #[tokio::test]
     async fn a_read_from_anywhere_else_passes_without_the_cookie_s_bearer() {
         let cases: [&[(&str, &str)]; 2] = [
@@ -750,6 +878,31 @@ mod tests {
         }
     }
 
+    /// The UI's cookie is read under the name its session store sets it
+    /// under: on an https origin, a plain `hfs_session` naming the live
+    /// session is some other cookie.
+    #[tokio::test]
+    async fn the_ui_session_under_another_cookie_name_presents_nothing() {
+        let fhir_ui = fhir_ui_cookie();
+        let same_origin = [("sec-fetch-site", "same-origin")];
+        assert_eq!(
+            respond_with_cookie(&fhir_ui, Method::GET, &same_origin).await,
+            presented(&fhir_ui)
+        );
+        assert_eq!(
+            respond(
+                fhir_ui.config.clone(),
+                Method::GET,
+                &[
+                    ("cookie", "hfs_session=session-1"),
+                    ("sec-fetch-site", "same-origin"),
+                ]
+            )
+            .await,
+            passed_without_a_bearer()
+        );
+    }
+
     #[tokio::test]
     async fn an_unknown_ui_session_presents_nothing() {
         assert_eq!(
@@ -757,7 +910,7 @@ mod tests {
                 fhir_ui_cookie().config,
                 Method::GET,
                 &[
-                    ("cookie", "hfs_session=no-such-session"),
+                    ("cookie", "__Host-hfs_session=no-such-session"),
                     ("sec-fetch-site", "same-origin"),
                 ]
             )
@@ -925,7 +1078,7 @@ mod tests {
         let browser_session_token = authorization_server.browser_session_token(Duration::hours(8));
         let router = composed_layers(&authorization_server);
         let cookies =
-            format!("__Host-browser_session={browser_session_token}; hfs_session=session-1");
+            format!("__Host-browser_session={browser_session_token}; __Host-hfs_session=session-1");
         for method in [Method::GET, Method::POST] {
             let response = send(
                 router.clone(),
@@ -964,7 +1117,7 @@ mod tests {
         let authorization_server = AuthorizationServerFixture::new();
         let browser_session_token = authorization_server.browser_session_token(Duration::hours(8));
         let cookies =
-            format!("__Host-browser_session={browser_session_token}; hfs_session=session-1");
+            format!("__Host-browser_session={browser_session_token}; __Host-hfs_session=session-1");
         for method in [Method::GET, Method::POST] {
             let response = send(
                 composed_layers(&authorization_server),
@@ -998,12 +1151,12 @@ mod tests {
         for (what, cookies, cleared) in [
             (
                 "no browser session cookie",
-                "hfs_session=session-1".to_owned(),
+                "__Host-hfs_session=session-1".to_owned(),
                 false,
             ),
             (
                 "an ended browser session",
-                format!("__Host-browser_session={expired}; hfs_session=session-1"),
+                format!("__Host-browser_session={expired}; __Host-hfs_session=session-1"),
                 true,
             ),
         ] {
@@ -1059,7 +1212,7 @@ mod tests {
         let authorization_server = AuthorizationServerFixture::new();
         let browser_session_token = authorization_server.browser_session_token(Duration::hours(8));
         let cookies =
-            format!("__Host-browser_session={browser_session_token}; hfs_session=session-1");
+            format!("__Host-browser_session={browser_session_token}; __Host-hfs_session=session-1");
         for value in ["fhir-ui", "Browser", ""] {
             let response = send(
                 composed_layers(&authorization_server),

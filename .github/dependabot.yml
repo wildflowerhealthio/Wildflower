@@ -10,15 +10,30 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      # helios stays on 0.2.8. From 0.2.9 helios-persistence needs rusqlite 0.41,
-      # whose libsqlite3-sys only diesel 2.4 accepts; diesel_migrations 2.4 reads
-      # toml 1, which needs serde >= 1.0.225, and helios pins `=1.0.224`. Dependabot
-      # can then bump only some helios crates, and a split helios doesn't
-      # compile (#1072).
-      - dependency-name: 'helios-*'
-        versions:
-          - '>0.2.8'
+      # Tauri requires each crate and its npm package to share major.minor. The
+      # manifests ask for `tauri = "2"`, so this ignore, with the
+      # `@tauri-apps/*` one below, is what keeps both sides on their 2.11-era
+      # minors until they move together (#1072). Every Tauri crate we depend on
+      # directly has one of these two names; `wry`, `tao` and the gtk bindings
+      # come only through them.
+      - dependency-name: 'tauri'
+        update-types:
+          - version-update:semver-minor
+      - dependency-name: 'tauri-*'
+        update-types:
+          - version-update:semver-minor
     groups:
+      # The six helios pins are exact and depend on each other at one version,
+      # so they move in one PR, whatever the size of the bump: one group for
+      # version updates and one for security updates, which a group covers
+      # only when it says so.
+      helios:
+        patterns:
+          - 'helios-*'
+      helios-security:
+        applies-to: security-updates
+        patterns:
+          - 'helios-*'
       # Bundle routine version bumps into one PR to cut review noise.
       cargo-minor-patch:
         update-types:
@@ -62,9 +77,8 @@ updates:
         update-types:
           - version-update:semver-major
       # Tauri requires each npm package and its crate to share major.minor. The
-      # 2.12 crates reach `cargo_toml` 1.0, which needs `serde` >= 1.0.228, and
-      # helios (apps/host/wildflower-server/fhir-r4-rust) pins `=1.0.224`. The
-      # npm side stays on the crates' minors until helios moves (#1072).
+      # crates stay on their minors under the cargo `tauri` ignores above, and
+      # the npm side stays on them here, until both move together (#1072).
       - dependency-name: '@tauri-apps/*'
         update-types:
           - version-update:semver-minor

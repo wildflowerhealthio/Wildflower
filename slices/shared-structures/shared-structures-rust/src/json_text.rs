@@ -1,13 +1,13 @@
 //! [`JsonText`] — a diesel `SQLite` mapping for a `serde_json::Value` field
 //! stored in a JSON TEXT column, shared by the diesel-backed slices.
 //!
-//! Diesel 2.2's `serde_json` feature only wires `serde_json::Value` to the
-//! `Json` sql type on the Postgres and MySQL backends (SQLite `Json` support
-//! landed in diesel 2.3, which the workspace deliberately stays off — see the
-//! root `Cargo.toml`), so this thin `sql_type = Text` newtype carries the value
-//! through diesel instead. A row type plugs it in on a `serde_json::Value`
-//! field with `#[diesel(serialize_as = JsonText, deserialize_as = JsonText)]`,
-//! keeping the field itself a plain `serde_json::Value`.
+//! Diesel has a native `Json` sql type for SQLite, but the workspace stores
+//! JSON as compact text in a STRICT `TEXT` column (see "Which diesel" in
+//! `docs/Persistence/Diesel Persistence How-To.md`), so this thin
+//! `sql_type = Text` newtype carries the value through diesel instead. A row
+//! type plugs it in on a `serde_json::Value` field with
+//! `#[diesel(serialize_as = JsonText, deserialize_as = JsonText)]`, keeping
+//! the field itself a plain `serde_json::Value`.
 //!
 //! Behind the `diesel-json-text` feature so only the diesel-backed `-rust`
 //! slices pull `diesel`; the lean default build is unaffected.

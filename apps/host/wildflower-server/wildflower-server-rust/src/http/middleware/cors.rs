@@ -10,7 +10,7 @@ use tower_http::cors::{AllowHeaders, AllowMethods, AllowOrigin, CorsLayer};
 /// excludes `Authorization`, the one header the bearer clients need. Credentials
 /// stay off because every other origin authenticates by `Authorization: Bearer`:
 /// the server accepts two cookies, the browser session's
-/// `__Host-browser_session` and the FHIR UI's `hfs_session`, only from
+/// `__Host-browser_session` and the FHIR UI's `__Host-hfs_session`, only from
 /// its own pages, with an Origin check on writes (`session_cookie_bearer`),
 /// and turns each into a bearer token, so no other origin may read a response
 /// one rode on.
