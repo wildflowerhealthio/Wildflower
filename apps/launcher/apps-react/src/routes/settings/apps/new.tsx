@@ -1,61 +1,68 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { AsyncErrorView, ErrorBanner, PageHeader } from '@wildflowerhealthio/react-tundraish'
+import { HomeScreen } from '@wildflowerhealthio/apps-core-js'
+import { AsyncErrorView, PageHeader } from '@wildflowerhealthio/react-tundraish'
+import { Option } from 'effect'
 import { useState, type JSX } from 'react'
 
-import { useAppCreateMutation } from '../../../queries.ts'
-import { AppFieldInputs, appBodyFrom, type AppFields } from './-forms.tsx'
+import { useHomeScreenChanges } from '../../../home-screen/home-screen-changes.ts'
+import { HomeScreenSaveNotice } from '../../../home-screen/home-screen-save-notice.tsx'
+import { useRunAuthed } from '../../../router-context.ts'
+import { BookmarkFieldInputs, bookmarkFieldsOf, bookmarkInputOf } from './-forms.tsx'
 import formStyles from './-forms.module.css'
 
-const EMPTY_FIELDS: AppFields = { name: '', subtitle: '', url: '' }
-
-interface NewAppBodyProps {
-  /** Called after a successful create — the route navigates back to the list. */
-  readonly onCreated: () => void
+interface NewBookmarkBodyProps {
+  /** Called once the bookmark is on the home screen — the route goes back to the list. */
+  readonly onAdded: () => void
 }
 
 /**
- * The create-app page: an app's fields, posted as JSON to `POST /apps` via
- * {@link useAppCreateMutation}. On success it invokes `onCreated`. Presentational + prop-driven (the
- * navigation callback is injected) so it renders in tests without a live router.
+ * Adding a bookmark: a web page on the home screen, opened as a plain link.
+ * Add puts it at the end of the home screen, one write; a field with a
+ * problem says so instead.
  */
-const NewAppBody = ({ onCreated }: NewAppBodyProps): JSX.Element => {
-  const createMutation = useAppCreateMutation()
-  const [fields, setFields] = useState<AppFields>(EMPTY_FIELDS)
-  // Whether the last press was stopped by a blank field.
-  const [showsFieldErrors, setShowsFieldErrors] = useState(false)
+const NewBookmarkBody = ({ onAdded }: NewBookmarkBodyProps): JSX.Element => {
+  const runAuthed = useRunAuthed()
+  const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
+  const [input, setInput] = useState(bookmarkInputOf(Option.none()))
+  // Whether the last press was stopped by a field with a problem.
+  const [showsProblems, setShowsProblems] = useState(false)
 
-  const submit = (): void => {
-    const body = appBodyFrom(fields)
-    setShowsFieldErrors(body === undefined)
-    if (body === undefined) return
-    createMutation.mutate(body, { onSuccess: onCreated })
+  const add = async (): Promise<void> => {
+    const fields = bookmarkFieldsOf(input)
+    setShowsProblems(Option.isNone(fields))
+    if (Option.isNone(fields)) return
+    const bookmark = await runAuthed(HomeScreen.makeBookmark(fields.value))
+    changeHomeScreen((homeScreen) => HomeScreen.withBookmark(homeScreen, bookmark), onAdded)
   }
 
   return (
     <>
-      <PageHeader title="Add app" backHref="/settings/apps" backLabel="Apps" />
+      <PageHeader title="Add Bookmark" backHref="/settings/apps" backLabel="Apps" />
       <form
         className={formStyles['form']}
         onSubmit={(event) => {
           event.preventDefault()
-          submit()
+          void add()
         }}
       >
-        <ErrorBanner error={createMutation.error} />
-        <AppFieldInputs
-          fields={fields}
-          onChange={setFields}
-          showsFieldErrors={showsFieldErrors}
-          disabled={createMutation.isPending}
+        <p className="text-body-3">
+          A bookmark puts a web page on your home screen. It opens like any link.
+        </p>
+        <HomeScreenSaveNotice saveFailure={saveFailure} />
+        <BookmarkFieldInputs
+          input={input}
+          changeInput={setInput}
+          showsProblems={showsProblems}
+          disabled={isSaving}
         />
         <div className={formStyles['actions']}>
           <button
             type="submit"
             className="button-2 filled"
             style={{ width: '100%' }}
-            disabled={createMutation.isPending}
+            disabled={isSaving}
           >
-            Add
+            {isSaving ? 'Adding…' : 'Add'}
           </button>
         </div>
       </form>
@@ -63,11 +70,11 @@ const NewAppBody = ({ onCreated }: NewAppBodyProps): JSX.Element => {
   )
 }
 
-const NewAppScreen = (): JSX.Element => {
+const NewBookmarkScreen = (): JSX.Element => {
   const navigate = useNavigate()
   return (
-    <NewAppBody
-      onCreated={() => {
+    <NewBookmarkBody
+      onAdded={() => {
         void navigate({ to: '/settings/apps' })
       }}
     />
@@ -75,13 +82,12 @@ const NewAppScreen = (): JSX.Element => {
 }
 
 /**
- * The `/settings/apps/new` file route — the create page. No loader (it reads no
- * data); the `/settings` `beforeLoad` gate still guarantees a token for the
- * create POST.
+ * The `/settings/apps/new` file route — adding a bookmark. No loader: the
+ * save reads the home screen it changes.
  */
 const Route = createFileRoute('/settings/apps/new')({
-  component: NewAppScreen,
-  errorComponent: ({ error }) => <AsyncErrorView error={error} title="Add app" />,
+  component: NewBookmarkScreen,
+  errorComponent: ({ error }) => <AsyncErrorView error={error} title="Add Bookmark" />,
 })
 
-export { NewAppBody, Route }
+export { NewBookmarkBody, Route }

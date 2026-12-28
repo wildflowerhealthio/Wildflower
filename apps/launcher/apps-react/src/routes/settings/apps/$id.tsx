@@ -1,43 +1,63 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { AsyncErrorView } from '@wildflowerhealthio/react-tundraish'
+import { HomeScreen } from '@wildflowerhealthio/apps-core-js'
+import { AsyncErrorView, PageHeader } from '@wildflowerhealthio/react-tundraish'
+import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import { appQueryOptions, useAppQuery } from '../../../queries.ts'
-import { AppDetailPage } from './-app-detail-page.tsx'
+import {
+  homeScreenQueryOptions,
+  useStoredHomeScreen,
+} from '../../../home-screen/home-screen-query.ts'
+import { BookmarkEditor } from './-bookmark-editor.tsx'
+
+const isBookmark = (entry: HomeScreen.Entry): entry is HomeScreen.Bookmark =>
+  entry.type === 'bookmark'
 
 /**
- * `/settings/apps/$id` — the app detail page. Reads the app (`GET /apps/:id`) and
- * renders the {@link AppDetailPage} (enable toggle, edit form, delete). An unknown
- * id `404`s the read → the route's `errorComponent`.
+ * `/settings/apps/$id` — the page of the bookmark whose id is `id`. A
+ * catalog app's name and address are its catalog's, so there is no page to
+ * edit one; an id that is no bookmark on the home screen says so.
  */
-const AppDetailScreen = ({ id }: { readonly id: string }): JSX.Element => {
+const BookmarkScreen = ({ id }: { readonly id: string }): JSX.Element => {
   const navigate = useNavigate()
-  const { data: app } = useAppQuery(id)
-  return (
-    <AppDetailPage
-      app={app}
-      onRemoved={() => {
-        void navigate({ to: '/settings/apps' })
-      }}
-    />
+  const { data: storedHomeScreen } = useStoredHomeScreen()
+  return storedHomeScreen.pipe(
+    Option.flatMap(({ homeScreen }) => Option.getRight(homeScreen)),
+    Option.flatMap((homeScreen) => HomeScreen.entryById(homeScreen, id)),
+    Option.filter(isBookmark),
+    Option.map((bookmark) => (
+      <BookmarkEditor
+        key={bookmark.id}
+        bookmark={bookmark}
+        onDone={() => {
+          void navigate({ to: '/settings/apps' })
+        }}
+      />
+    )),
+    Option.getOrElse(() => (
+      <>
+        <PageHeader title="Bookmark" backHref="/settings/apps" backLabel="Apps" />
+        <p className="text-body-2">This bookmark isn’t on your home screen.</p>
+      </>
+    ))
   )
 }
 
-function AppDetailRoute(): JSX.Element {
+function BookmarkRoute(): JSX.Element {
   const { id } = Route.useParams()
-  // Key on the id so a detail→detail navigation remounts the form (its controlled
-  // state is seeded from the app on mount).
-  return <AppDetailScreen key={id} id={id} />
+  // Key on the id so a page-to-page navigation remounts the form (its fields
+  // are seeded from the bookmark on mount).
+  return <BookmarkScreen key={id} id={id} />
 }
 
 const Route = createFileRoute('/settings/apps/$id')({
-  loader: ({ context, params }) =>
+  loader: ({ context }) =>
     context.queryClient.query({
-      ...appQueryOptions(context.runAuthed, params.id),
+      ...homeScreenQueryOptions(context.runAuthed),
       staleTime: 'static',
     }),
-  component: AppDetailRoute,
+  component: BookmarkRoute,
   errorComponent: ({ error }) => <AsyncErrorView error={error} title="Apps" />,
 })
 
-export { AppDetailScreen, Route }
+export { BookmarkScreen, Route }

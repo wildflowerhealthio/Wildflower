@@ -2,8 +2,6 @@ import { type QueryClient } from '@tanstack/react-query'
 import { useRouteContext } from '@tanstack/react-router'
 import type { SignedInFhirBase } from '@wildflowerhealthio/apps-core-js'
 import {
-  AppsAdminHttpApiClient,
-  AppsHttpApiClient,
   ClientRegistrationHttpApiClient,
   HomeScreenHttpApiClient,
   SetContextHttpApiClient,
@@ -17,8 +15,6 @@ import { type Effect, Layer } from 'effect'
 
 /** The services {@link sliceRuntimeLayer} provides. */
 type SliceServices =
-  | AppsAdminHttpApiClient
-  | AppsHttpApiClient
   | ClientRegistrationHttpApiClient
   | CryptoRandom
   | HomeScreenHttpApiClient
@@ -54,8 +50,6 @@ const sliceRuntimeLayer: Layer.Layer<
   never,
   Layer.Layer.Success<BaseRouterContext.RuntimeLayer>
 > = Layer.mergeAll(
-  AppsHttpApiClient.layer,
-  AppsAdminHttpApiClient.layer,
   ClientRegistrationHttpApiClient.layer,
   HomeScreenHttpApiClient.layer,
   SetContextHttpApiClient.layer,
