@@ -208,8 +208,8 @@ only it composes. Rust-only, no `-core`.
     certificate cache, and `CertificateAuthority::UnreachableForTests`, the
     CA every test that runs a server orders from. Only dev-dependencies
     enable it: the crate's own and `servers-rust`'s. The
-    `serve_on_loopback` example, which needs it, does the same for a browser
-    on this machine ([Standalone Server How-To](./docs/Standalone%20Server%20How-To.md)).
+    `serve_on_loopback` example, which needs it, hands a browser's connections on this
+    machine over the same way ([Standalone Server How-To](./docs/Standalone%20Server%20How-To.md)).
   - `tests/scope_claims.rs` pins a seam between two slices this crate
     composes: the authorization server's bearer gate inserts the `ScopeClaims` databases'
     `Scoped<…>` capabilities read. It drives both real crates together, since

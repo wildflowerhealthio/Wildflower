@@ -14,7 +14,7 @@ cargo run -p wildflowerhealthio-wildflower-server --features test-support \
   --example serve_on_loopback -- /tmp/wildflower-server
 ```
 
-The folder is created if missing and holds the server's databases and certificate, so data persists from run to run. Options:
+The folder is created if missing and holds the server's databases and certificate, so data persists from run to run. Give it a folder of its own, never a host app server's: it migrates the databases to this checkout and ends that server's browser sessions. Options:
 
 | Option                      | Default                                                                           |
 | --------------------------- | --------------------------------------------------------------------------------- |
@@ -27,7 +27,7 @@ Once the server is set up (the FHIR search index takes a while), it prints the s
 
 ## Open it in Chromium
 
-Start Chromium with the two flags it printed: the first sends the domain to the loopback port, the second trusts this certificate alone. Chromium honours the second only in a profile of its own, so give it a `--user-data-dir`.
+Start Chromium with the two flags it printed: the first sends the domain to the loopback port, the second trusts this certificate alone. Give it a `--user-data-dir` of its own; whether desktop Chromium honours the second flag in an existing profile is unverified.
 
 ```bash
 chromium --user-data-dir=/tmp/wildflower-chromium \
