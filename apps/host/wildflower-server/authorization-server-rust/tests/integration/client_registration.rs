@@ -1019,60 +1019,75 @@ async fn a_server_defined_client_is_read_but_never_registered_over_or_deleted() 
     }
 }
 
-/// The launcher's sign-in request from the launcher at `redirect_uri`, for
-/// part of what it asks for: `launch`, `wildflower/launch` and
-/// `system/*.cruds`, all within its registration and all held by
-/// [`TestDb::paired_browser_token`]'s session.
-fn launcher_authorize_query(redirect_uri: &str) -> String {
+/// The sign-in request of `client_id`, asking for `scope_query` and
+/// returning to `redirect_uri`.
+fn sign_in_query(client_id: &str, scope_query: &str, redirect_uri: &str) -> String {
     let challenge = compute_code_challenge(CODE_VERIFIER);
     let redirect_uri: String =
         url::form_urlencoded::byte_serialize(redirect_uri.as_bytes()).collect();
     format!(
-        "response_type=code&code_challenge_method=S256&client_id={LAUNCHER_CLIENT_ID}&\
-         scope=launch%20wildflower/launch%20system/*.cruds&code_challenge={challenge}&\
-         redirect_uri={redirect_uri}&state=xyz"
+        "response_type=code&code_challenge_method=S256&client_id={client_id}&\
+         scope={scope_query}&code_challenge={challenge}&redirect_uri={redirect_uri}&state=xyz"
     )
 }
 
-/// The root of the launcher at [`LAUNCHER_URL`], where its sign-in returns.
-const LAUNCHER_ROOT: &str = "https://apps.test/launcher/";
+/// Part of what the launcher asks for: all within its registration, and all
+/// held by [`TestDb::paired_browser_token`]'s session.
+const LAUNCHER_SCOPE_QUERY: &str = "launch%20wildflower/launch%20system/*.cruds";
 
-/// The root of the Authorization app at [`AUTHORIZATION_URL`].
+/// The redirect the launcher at [`LAUNCHER_URL`] presents: the folder of its
+/// path, which has no trailing slash.
+const LAUNCHER_ROOT: &str = "https://apps.test/";
+
+/// The redirect the Authorization app at [`AUTHORIZATION_URL`] presents.
 const AUTHORIZATION_APP_ROOT: &str = "https://manage.test/authorization/";
 
-/// A fresh server ensures a client for the launcher and the Authorization app
-/// it is configured with, returning to each app's root beside the redirects
-/// the migrations seed, and trusted on first use.
+/// Load `res`'s parked consent and return its registration verdict.
+async fn registration_verdict(
+    g: &AuthorizationServer,
+    owner_token: &str,
+    res: &axum::response::Response,
+) -> Value {
+    let request_id = parked_request_id(res);
+    get_oauth_consent(g, owner_token, &request_id).await["registration"].clone()
+}
+
+/// A fresh server defines a client for the launcher and the Authorization
+/// app it is configured with: each returns only to the folder of its app's
+/// page and allows exactly the app's scopes, in place of the redirects the
+/// migrations seed, and is trusted on first use.
 #[tokio::test]
-async fn a_server_ensures_its_launcher_s_and_authorization_app_s_clients() {
+async fn a_server_defines_its_launcher_s_and_authorization_app_s_clients() {
     let (_g, _owner_token, db) = spin_up();
 
     for (client_id, root) in [
         (LAUNCHER_CLIENT_ID, LAUNCHER_ROOT),
         (AUTHORIZATION_APP_CLIENT_ID, AUTHORIZATION_APP_ROOT),
     ] {
-        let ensured = stored_client(&db, client_id).expect("ensured at boot");
-        assert!(
-            ensured
-                .redirect_uris
-                .contains(&Url::parse(root).expect("a redirect")),
-            "{client_id}: {:?}",
-            ensured.redirect_uris
-        );
+        let defined = stored_client(&db, client_id).expect("ensured at boot");
         assert_eq!(
-            ensured.registration_source,
-            RegistrationSource::TrustedOnFirstUse,
+            (
+                defined.redirect_uris,
+                defined.registration_source,
+                defined.disabled_at
+            ),
+            (
+                vec![Url::parse(root).expect("a redirect")],
+                RegistrationSource::TrustedOnFirstUse,
+                None
+            ),
             "{client_id}"
         );
     }
 }
 
 /// The clients the host ensures can be read here, but a registration naming
-/// one or a delete of one is `403 HostEnsuredClient`, the row stays as it
-/// was, and the launcher still signs in afterwards with no registration
-/// change, after a restart too.
+/// one or a delete of one is `403 HostEnsuredClient`, with or without a row,
+/// and a disable is `409 EssentialClient`. The row stays as it was, a boot
+/// puts back a row removed by hand, and the launcher still signs in
+/// afterwards with no registration change.
 #[tokio::test]
-async fn a_host_ensured_client_is_read_but_never_registered_over_or_deleted() {
+async fn a_host_ensured_client_is_never_registered_over_deleted_or_disabled() {
     let (g, owner_token, db) = spin_up();
 
     for client_id in [LAUNCHER_CLIENT_ID, AUTHORIZATION_APP_CLIENT_ID] {
@@ -1085,6 +1100,12 @@ async fn a_host_ensured_client_is_read_but_never_registered_over_or_deleted() {
         let res = delete_registration(&g, &owner_token, client_id).await;
         assert_eq!(res.status(), StatusCode::FORBIDDEN, "{client_id}");
         assert_eq!(body_json(res.into_body()).await, refused);
+        let res = disable_client(&g, &owner_token, client_id, Utc::now()).await;
+        assert_eq!(res.status(), StatusCode::CONFLICT, "{client_id}");
+        assert_eq!(
+            body_json(res.into_body()).await,
+            serde_json::json!({ "error": "EssentialClient", "clientId": client_id })
+        );
         assert_eq!(stored_client(&db, client_id), Some(ensured), "{client_id}");
 
         let res = read_registration(
@@ -1094,50 +1115,89 @@ async fn a_host_ensured_client_is_read_but_never_registered_over_or_deleted() {
         )
         .await;
         assert_eq!(res.status(), StatusCode::OK, "{client_id}");
+
+        assert!(store_handle(&db)
+            .write(|tx| tx.delete_client(client_id))
+            .expect("remove the row by hand"));
+        let res = delete_registration(&g, &owner_token, client_id).await;
+        assert_eq!(
+            res.status(),
+            StatusCode::FORBIDDEN,
+            "{client_id}: refused with no row, not 404"
+        );
+        assert_eq!(body_json(res.into_body()).await, refused);
     }
 
     let g = restart(&db, &[]);
+    for client_id in [LAUNCHER_CLIENT_ID, AUTHORIZATION_APP_CLIENT_ID] {
+        assert!(stored_client(&db, client_id).is_some(), "{client_id}");
+    }
     let res = get_authorize(
         &g.router,
         &db.paired_browser_token,
-        &launcher_authorize_query(LAUNCHER_ROOT),
+        &sign_in_query(LAUNCHER_CLIENT_ID, LAUNCHER_SCOPE_QUERY, LAUNCHER_ROOT),
     )
     .await;
-    let request_id = parked_request_id(&res);
-    let consent = get_oauth_consent(&g, &owner_token, &request_id).await;
     assert_eq!(
-        consent["registration"],
+        registration_verdict(&g, &owner_token, &res).await,
         serde_json::json!({ "status": "registered" })
     );
-    assert_eq!(consent["clientName"], "Wildflower Launcher");
+}
+
+/// A row stored disabled, as one disabled before these clients were
+/// essential, is enabled at the next boot, and the launcher signs in again.
+#[tokio::test]
+async fn a_disabled_host_ensured_client_is_enabled_at_boot() {
+    let (_g, owner_token, db) = spin_up();
+    for client_id in [LAUNCHER_CLIENT_ID, AUTHORIZATION_APP_CLIENT_ID] {
+        assert!(store_handle(&db)
+            .write(|tx| tx.set_client_disabled(client_id, Some(Utc::now())))
+            .expect("disable the row by hand"));
+    }
+
+    let g = restart(&db, &[]);
+    for client_id in [LAUNCHER_CLIENT_ID, AUTHORIZATION_APP_CLIENT_ID] {
+        assert_eq!(
+            stored_client(&db, client_id).map(|client| client.disabled_at),
+            Some(None),
+            "{client_id}"
+        );
+    }
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &sign_in_query(LAUNCHER_CLIENT_ID, LAUNCHER_SCOPE_QUERY, LAUNCHER_ROOT),
+    )
+    .await;
+    assert_eq!(
+        registration_verdict(&g, &owner_token, &res).await,
+        serde_json::json!({ "status": "registered" })
+    );
 }
 
 /// A copy of the launcher served elsewhere, such as a PR preview, signs in
 /// under the same client: its new redirect reaches the Owner with a
-/// warning, and approving it adds the redirect to the row, which a restart
-/// keeps. A restart with another launcher configured ensures that one's root
-/// too, and keeps the rest.
+/// warning, and approving it adds the redirect to the row until the next
+/// boot. After a restart the preview gets the warning again, and no code
+/// without the Owner, though a standing grant for it remains. A restart
+/// with another launcher and Authorization app configured defines each row
+/// for the new page alone.
 #[tokio::test]
-async fn a_launcher_preview_is_approved_with_a_warning_and_kept_across_restarts() {
+async fn a_launcher_preview_is_approved_with_a_warning_until_the_next_boot() {
     const PREVIEW_ROOT: &str = "https://apps.test/launcher/pr-7/";
     let (g, owner_token, db) = spin_up();
+    let defined = stored_client(&db, LAUNCHER_CLIENT_ID).expect("the launcher's client");
+    let preview_sign_in = sign_in_query(LAUNCHER_CLIENT_ID, LAUNCHER_SCOPE_QUERY, PREVIEW_ROOT);
+    let preview_is_new = serde_json::json!({
+        "status": "changed",
+        "redirectUriIsNew": true,
+        "newScopes": [],
+    });
 
-    let res = get_authorize(
-        &g.router,
-        &db.paired_browser_token,
-        &launcher_authorize_query(PREVIEW_ROOT),
-    )
-    .await;
+    let res = get_authorize(&g.router, &db.paired_browser_token, &preview_sign_in).await;
     let request_id = parked_request_id(&res);
     let consent = get_oauth_consent(&g, &owner_token, &request_id).await;
-    assert_eq!(
-        consent["registration"],
-        serde_json::json!({
-            "status": "changed",
-            "redirectUriIsNew": true,
-            "newScopes": [],
-        }),
-    );
+    assert_eq!(consent["registration"], preview_is_new);
     let res = approve_oauth_consent(
         &g,
         &owner_token,
@@ -1147,24 +1207,100 @@ async fn a_launcher_preview_is_approved_with_a_warning_and_kept_across_restarts(
     )
     .await;
     assert_eq!(res.status(), StatusCode::OK);
-    let approved = stored_client(&db, LAUNCHER_CLIENT_ID).expect("the launcher's client");
-    assert!(approved
+    assert!(stored_client(&db, LAUNCHER_CLIENT_ID)
+        .expect("the launcher's client")
         .redirect_uris
         .contains(&Url::parse(PREVIEW_ROOT).expect("a redirect")));
 
-    restart(&db, &[]);
+    let g = restart(&db, &[]);
     assert_eq!(
-        stored_client(&db, LAUNCHER_CLIENT_ID).as_ref(),
-        Some(&approved),
-        "a restart changes nothing"
+        stored_client(&db, LAUNCHER_CLIENT_ID),
+        Some(defined),
+        "the boot drops the approved preview"
+    );
+    let preview_grant = store_handle(&db)
+        .read(|tx| {
+            tx.grant_by_client_and_redirect(
+                LAUNCHER_CLIENT_ID,
+                &Url::parse(PREVIEW_ROOT).expect("a redirect"),
+            )
+        })
+        .expect("read the grant");
+    assert!(preview_grant.is_some(), "the standing grant remains");
+    let res = get_authorize(&g.router, &db.paired_browser_token, &preview_sign_in).await;
+    assert_eq!(
+        registration_verdict(&g, &owner_token, &res).await,
+        preview_is_new,
+        "parked for the Owner again, with the warning"
     );
 
-    restart_with_launcher_url(&db, &[], "https://other-launcher.test/");
-    let mut expected = approved;
-    expected
-        .redirect_uris
-        .push(Url::parse("https://other-launcher.test/").expect("a redirect"));
-    assert_eq!(stored_client(&db, LAUNCHER_CLIENT_ID), Some(expected));
+    restart_with_host_app_urls(
+        &db,
+        &[],
+        &HostAppUrls {
+            launcher_url: "https://other-launcher.test/",
+            authorization_url: "https://manage.test/team/authorization/index.html?iss=x",
+        },
+    );
+    for (client_id, root) in [
+        (LAUNCHER_CLIENT_ID, "https://other-launcher.test/"),
+        (
+            AUTHORIZATION_APP_CLIENT_ID,
+            "https://manage.test/team/authorization/",
+        ),
+    ] {
+        assert_eq!(
+            stored_client(&db, client_id).map(|client| client.redirect_uris),
+            Some(vec![Url::parse(root).expect("a redirect")]),
+            "{client_id}"
+        );
+    }
+}
+
+/// The Authorization app at a page under a sub-path, opened with a query,
+/// signs in from the folder of that page with no registration change.
+#[tokio::test]
+async fn the_authorization_app_signs_in_from_a_sub_path_with_no_change() {
+    const AUTHORIZATION_APP_PAGE: &str = "https://manage.test/team/authorization/?iss=x";
+    let (_g, owner_token, db) = spin_up();
+    let g = restart_with_host_app_urls(
+        &db,
+        &[],
+        &HostAppUrls {
+            launcher_url: LAUNCHER_URL,
+            authorization_url: AUTHORIZATION_APP_PAGE,
+        },
+    );
+
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &sign_in_query(
+            AUTHORIZATION_APP_CLIENT_ID,
+            "openid",
+            "https://manage.test/team/authorization/",
+        ),
+    )
+    .await;
+    assert_eq!(
+        registration_verdict(&g, &owner_token, &res).await,
+        serde_json::json!({ "status": "registered" })
+    );
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &sign_in_query(
+            AUTHORIZATION_APP_CLIENT_ID,
+            "openid",
+            AUTHORIZATION_APP_ROOT,
+        ),
+    )
+    .await;
+    assert_eq!(
+        registration_verdict(&g, &owner_token, &res).await["redirectUriIsNew"],
+        true,
+        "the app's earlier page is no longer registered"
+    );
 }
 
 /// Registering takes `wildflower/Client.c`, reading `wildflower/Client.r` and
