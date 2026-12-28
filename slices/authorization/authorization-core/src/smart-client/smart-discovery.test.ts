@@ -58,8 +58,8 @@ const onSecurePage = { pageIsSecure: true }
 describe('smartConfigurationUrl', () => {
   it('appends the SMART well-known path to the canonical FHIR base', () => {
     // Act / Assert
-    expect(smartConfigurationUrl('https://turing.wildflowerhealth.io')).toBe(
-      'https://turing.wildflowerhealth.io/.well-known/smart-configuration'
+    expect(smartConfigurationUrl('https://salk.wildflowerhealth.io')).toBe(
+      'https://salk.wildflowerhealth.io/.well-known/smart-configuration'
     )
     expect(smartConfigurationUrl('https://launch.smarthealthit.org/v/r4/fhir')).toBe(
       `https://launch.smarthealthit.org/v/r4/fhir${SMART_CONFIGURATION_PATH}`
@@ -180,11 +180,11 @@ describe('endpointUrlFrom', () => {
 describe('discoveredSmartServerFrom', () => {
   it('should read a Wildflower server and both its endpoints out of its discovery document', () => {
     // Arrange
-    const document = wildflowerDiscoveryDocument('https://turing.wildflowerhealth.io')
+    const document = wildflowerDiscoveryDocument('https://salk.wildflowerhealth.io')
 
     // Act
     const result = discoveredSmartServerFrom(
-      'https://turing.wildflowerhealth.io',
+      'https://salk.wildflowerhealth.io',
       document,
       onSecurePage
     )
@@ -192,17 +192,15 @@ describe('discoveredSmartServerFrom', () => {
     // Assert
     expect(result).toEqual(
       Either.right({
-        smartServer: WildflowerServer.make({ fhirBaseUrl: 'https://turing.wildflowerhealth.io' }),
+        smartServer: WildflowerServer.make({ fhirBaseUrl: 'https://salk.wildflowerhealth.io' }),
         endpoints: {
-          authorizationEndpoint: 'https://turing.wildflowerhealth.io/oauth/authorize',
-          tokenEndpoint: 'https://turing.wildflowerhealth.io/oauth/token',
+          authorizationEndpoint: 'https://salk.wildflowerhealth.io/oauth/authorize',
+          tokenEndpoint: 'https://salk.wildflowerhealth.io/oauth/token',
         },
         managementEndpoint: Option.some(
-          'https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fturing.wildflowerhealth.io'
+          'https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fsalk.wildflowerhealth.io'
         ),
-        wildflowerAuthorizationApi: Option.some(
-          'https://turing.wildflowerhealth.io/authorization/'
-        ),
+        wildflowerAuthorizationApi: Option.some('https://salk.wildflowerhealth.io/authorization/'),
       })
     )
   })
@@ -250,14 +248,14 @@ describe('discoveredSmartServerFrom', () => {
 
     // Act
     const result = discoveredSmartServerFrom(
-      'https://turing.wildflowerhealth.io',
+      'https://salk.wildflowerhealth.io',
       servedDocument,
       onSecurePage
     )
 
     // Assert
     expect(Either.map(result, (discovered) => discovered.smartServer)).toEqual(
-      Either.right(WildflowerServer.make({ fhirBaseUrl: 'https://turing.wildflowerhealth.io' }))
+      Either.right(WildflowerServer.make({ fhirBaseUrl: 'https://salk.wildflowerhealth.io' }))
     )
   })
 
@@ -275,7 +273,7 @@ describe('discoveredSmartServerFrom', () => {
 
     // Act
     const result = discoveredSmartServerFrom(
-      'https://turing.wildflowerhealth.io',
+      'https://salk.wildflowerhealth.io',
       servedDocument,
       onSecurePage
     )
@@ -289,11 +287,9 @@ describe('discoveredSmartServerFrom', () => {
     ).toEqual(
       Either.right({
         managementEndpoint: Option.some(
-          'https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fturing.wildflowerhealth.io'
+          'https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fsalk.wildflowerhealth.io'
         ),
-        wildflowerAuthorizationApi: Option.some(
-          'https://turing.wildflowerhealth.io/authorization/'
-        ),
+        wildflowerAuthorizationApi: Option.some('https://salk.wildflowerhealth.io/authorization/'),
       })
     )
   })
@@ -456,21 +452,19 @@ describe('discoverSmartServer', () => {
     const requested: string[] = []
     const fetchStub = respondingWith((url) => {
       requested.push(url)
-      return jsonResponse(wildflowerDiscoveryDocument('https://turing.wildflowerhealth.io'))
+      return jsonResponse(wildflowerDiscoveryDocument('https://salk.wildflowerhealth.io'))
     })
 
     // Act
     const result = await runToEither(
-      discoverSmartServer('https://turing.wildflowerhealth.io'),
+      discoverSmartServer('https://salk.wildflowerhealth.io'),
       discoveryServices(fetchStub)
     )
 
     // Assert
-    expect(requested).toEqual([
-      'https://turing.wildflowerhealth.io/.well-known/smart-configuration',
-    ])
+    expect(requested).toEqual(['https://salk.wildflowerhealth.io/.well-known/smart-configuration'])
     expect(Either.map(result, (discovered) => discovered.smartServer)).toEqual(
-      Either.right(WildflowerServer.make({ fhirBaseUrl: 'https://turing.wildflowerhealth.io' }))
+      Either.right(WildflowerServer.make({ fhirBaseUrl: 'https://salk.wildflowerhealth.io' }))
     )
   })
 
@@ -561,7 +555,7 @@ describe('discoverSmartServer', () => {
 })
 
 describe('fetchSmartConfiguration', () => {
-  const url = 'https://turing.wildflowerhealth.io/.well-known/smart-configuration'
+  const url = 'https://salk.wildflowerhealth.io/.well-known/smart-configuration'
 
   it('yields the document a 2xx JSON answer carries, unread', async () => {
     // Arrange
@@ -570,7 +564,7 @@ describe('fetchSmartConfiguration', () => {
     // Act
     const fetched = await Effect.runPromise(
       Effect.provide(
-        fetchSmartConfiguration('https://turing.wildflowerhealth.io'),
+        fetchSmartConfiguration('https://salk.wildflowerhealth.io'),
         stubTransport(() => Promise.resolve(jsonResponse(document)))
       )
     )
@@ -585,7 +579,7 @@ describe('fetchSmartConfiguration', () => {
         // Act
         const fetched = await Effect.runPromise(
           Effect.provide(
-            fetchSmartConfiguration('https://turing.wildflowerhealth.io'),
+            fetchSmartConfiguration('https://salk.wildflowerhealth.io'),
             stubTransport(() => Promise.resolve(new Response('nope', { status })))
           )
         )
@@ -601,7 +595,7 @@ describe('fetchSmartConfiguration', () => {
     // Act
     const fetched = await Effect.runPromise(
       Effect.provide(
-        fetchSmartConfiguration('https://turing.wildflowerhealth.io'),
+        fetchSmartConfiguration('https://salk.wildflowerhealth.io'),
         stubTransport(() => Promise.resolve(new Response('<html>hello</html>', { status: 200 })))
       )
     )
@@ -614,7 +608,7 @@ describe('fetchSmartConfiguration', () => {
     // Act
     const fetched = await Effect.runPromise(
       Effect.provide(
-        fetchSmartConfiguration('https://turing.wildflowerhealth.io'),
+        fetchSmartConfiguration('https://salk.wildflowerhealth.io'),
         stubTransport(() => Promise.reject(new TypeError('Failed to fetch')))
       )
     )

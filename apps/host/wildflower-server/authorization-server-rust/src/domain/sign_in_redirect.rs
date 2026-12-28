@@ -137,7 +137,7 @@ mod tests {
     use super::*;
 
     /// The origin of the server the tests judge against.
-    const SERVER_ORIGIN: &str = "https://turing.relay.example";
+    const SERVER_ORIGIN: &str = "https://hopper.relay.example";
 
     /// The allow-list the tests judge against: the server at
     /// [`SERVER_ORIGIN`], a hosted launcher and Authorization app under paths
@@ -180,7 +180,7 @@ mod tests {
                 .map(|redirect| redirect.location().to_owned())
         };
         for next in [
-            "https://launcher.site.example/?server=https%3A%2F%2Fturing.relay.example",
+            "https://launcher.site.example/?server=https%3A%2F%2Fhopper.relay.example",
             "https://launcher.site.example/settings/requests",
             "https://authorization.site.example/grants",
         ] {
@@ -230,9 +230,9 @@ mod tests {
     #[test]
     fn a_launcher_url_is_allowed() {
         assert_eq!(
-            allowed("https://site.example/launcher/?server=https%3A%2F%2Fturing.relay.example")
+            allowed("https://site.example/launcher/?server=https%3A%2F%2Fhopper.relay.example")
                 .as_deref(),
-            Some("https://site.example/launcher/?server=https%3A%2F%2Fturing.relay.example")
+            Some("https://site.example/launcher/?server=https%3A%2F%2Fhopper.relay.example")
         );
         assert_eq!(
             allowed("https://site.example/launcher/settings").as_deref(),
@@ -244,9 +244,9 @@ mod tests {
     #[test]
     fn an_authorization_app_url_is_allowed() {
         assert_eq!(
-            allowed("https://site.example/authorization/?iss=https%3A%2F%2Fturing.relay.example")
+            allowed("https://site.example/authorization/?iss=https%3A%2F%2Fhopper.relay.example")
                 .as_deref(),
-            Some("https://site.example/authorization/?iss=https%3A%2F%2Fturing.relay.example")
+            Some("https://site.example/authorization/?iss=https%3A%2F%2Fhopper.relay.example")
         );
     }
 
@@ -257,10 +257,10 @@ mod tests {
     fn a_url_under_the_server_s_own_launcher_or_authorization_app_is_allowed() {
         for next in [
             // A launch: the launcher page, its own query, `iss` and `launch`.
-            "https://apps.example/launcher?theme=dark&iss=https%3A%2F%2Fturing.relay.example&launch=n1",
+            "https://apps.example/launcher?theme=dark&iss=https%3A%2F%2Fhopper.relay.example&launch=n1",
             "https://apps.example/launcher",
             "https://apps.example/launcher/settings",
-            "https://manage.example/authorization/?iss=https%3A%2F%2Fturing.relay.example",
+            "https://manage.example/authorization/?iss=https%3A%2F%2Fhopper.relay.example",
             "https://manage.example/authorization/grants",
         ] {
             assert_eq!(allowed(next).as_deref(), Some(next), "{next:?}");
@@ -308,7 +308,7 @@ mod tests {
             "https://user@site.example/launcher/",
             "https://site.example@evil.example/launcher/",
             // This server, absolutely: only paths are allowed here.
-            "https://turing.relay.example/",
+            "https://hopper.relay.example/",
             "javascript:alert(1)",
             "evil.example",
             "",
@@ -334,7 +334,7 @@ mod tests {
         for next in [
             "https://site.example/launcher/",
             "https://manage.example/authorization/",
-            "https://turing.relay.example/oauth/authorize",
+            "https://hopper.relay.example/oauth/authorize",
             "//evil.example/oauth/authorize",
             "/\\evil.example",
             "javascript:alert(1)",

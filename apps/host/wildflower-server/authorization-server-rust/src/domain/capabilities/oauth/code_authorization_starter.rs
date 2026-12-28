@@ -848,7 +848,7 @@ mod tests {
     /// A well-formed PKCE S256 challenge (RFC 7636 Appendix B's).
     const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
     /// The server's origin, also its FHIR base: the one `aud` accepted.
-    const SERVER_ORIGIN: &str = "https://turing.relay.example";
+    const SERVER_ORIGIN: &str = "https://hopper.relay.example";
     /// The browser session every request here is made in, standing in the
     /// starter's store.
     const REQUESTING_SID: &str = "requesting-sid";
@@ -1257,7 +1257,7 @@ mod tests {
     fn aud_must_name_this_server() {
         let code_authorization_starter = registered_app_starter();
         let authorize_query = AuthorizeRequest {
-            aud: Some("https://turing.relay.example"),
+            aud: Some("https://hopper.relay.example"),
             ..request("app", "openid")
         };
         assert!(
@@ -1268,10 +1268,10 @@ mod tests {
             "the origin is this server",
         );
         for refused in [
-            "https://turing.relay.example/",
-            "https://turing.relay.example/fhir-r4",
-            "https://turing.relay.example.evil",
-            "http://turing.relay.example",
+            "https://hopper.relay.example/",
+            "https://hopper.relay.example/fhir-r4",
+            "https://hopper.relay.example.evil",
+            "http://hopper.relay.example",
             "https://other.relay.example",
             "",
         ] {

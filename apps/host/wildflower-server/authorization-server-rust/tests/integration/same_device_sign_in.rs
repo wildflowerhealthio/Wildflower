@@ -74,22 +74,22 @@ async fn the_browser_goes_on_to_an_allowed_next() {
             "/oauth/authorize/req-1/consent",
         ),
         (
-            "https://launcher.test/launcher/?server=https%3A%2F%2Fturing.relay.example",
-            "https://launcher.test/launcher/?server=https%3A%2F%2Fturing.relay.example",
+            "https://launcher.test/launcher/?server=https%3A%2F%2Fhopper.relay.example",
+            "https://launcher.test/launcher/?server=https%3A%2F%2Fhopper.relay.example",
         ),
         (
-            "https://authorization.test/authorization/?iss=https%3A%2F%2Fturing.relay.example",
-            "https://authorization.test/authorization/?iss=https%3A%2F%2Fturing.relay.example",
+            "https://authorization.test/authorization/?iss=https%3A%2F%2Fhopper.relay.example",
+            "https://authorization.test/authorization/?iss=https%3A%2F%2Fhopper.relay.example",
         ),
         // This server's own launcher and Authorization app, as its host
         // configures them.
         (
-            "https://apps.test/launcher?theme=dark&iss=https%3A%2F%2Fturing.relay.example&launch=n1",
-            "https://apps.test/launcher?theme=dark&iss=https%3A%2F%2Fturing.relay.example&launch=n1",
+            "https://apps.test/launcher?theme=dark&iss=https%3A%2F%2Fhopper.relay.example&launch=n1",
+            "https://apps.test/launcher?theme=dark&iss=https%3A%2F%2Fhopper.relay.example&launch=n1",
         ),
         (
-            "https://manage.test/authorization/?iss=https%3A%2F%2Fturing.relay.example",
-            "https://manage.test/authorization/?iss=https%3A%2F%2Fturing.relay.example",
+            "https://manage.test/authorization/?iss=https%3A%2F%2Fhopper.relay.example",
+            "https://manage.test/authorization/?iss=https%3A%2F%2Fhopper.relay.example",
         ),
     ] {
         let code = g.same_device_sign_in_code_minter.mint();

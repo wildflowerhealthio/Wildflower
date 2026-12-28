@@ -470,7 +470,7 @@ mod tests {
     /// `Secure` on an https origin.
     #[test]
     fn ui_login_config_points_the_browser_and_the_redemption_at_the_public_origin() {
-        let public_origin = url::Url::parse("https://turing.relay.example").expect("origin");
+        let public_origin = url::Url::parse("https://salk.relay.example").expect("origin");
 
         let login = ui_login_config(&public_origin, "fhir-ui-client");
 
@@ -488,10 +488,10 @@ mod tests {
             (
                 "fhir-ui-client",
                 None,
-                "https://turing.relay.example/ui/callback",
+                "https://salk.relay.example/ui/callback",
                 "user/*.cruds",
-                "https://turing.relay.example/oauth/authorize",
-                "https://turing.relay.example/oauth/token",
+                "https://salk.relay.example/oauth/authorize",
+                "https://salk.relay.example/oauth/token",
                 None,
                 true,
             )

@@ -216,10 +216,10 @@ mod tests {
     fn to_approved_records_the_approval_and_the_browser_s_name() {
         let request = started();
         let renamed = request
-            .to_approved(approval(), Some("Turing's laptop".to_owned()), at(1))
+            .to_approved(approval(), Some("Hopper's laptop".to_owned()), at(1))
             .expect("approves");
         assert_eq!(renamed.state, PolledState::Approved(approval()));
-        assert_eq!(renamed.browser_name, "Turing's laptop");
+        assert_eq!(renamed.browser_name, "Hopper's laptop");
         let kept_name = request
             .to_approved(approval(), None, at(1))
             .expect("approves");

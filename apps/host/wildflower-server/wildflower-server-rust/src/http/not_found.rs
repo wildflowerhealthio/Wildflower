@@ -159,7 +159,7 @@ mod tests {
         NotFoundConfig {
             launcher_base: LauncherBase::parse("https://launcher.test/launcher/")
                 .expect("valid base"),
-            server_origin: "https://turing.relay.example".to_owned(),
+            server_origin: "https://curie.relay.example".to_owned(),
         }
     }
 
@@ -191,7 +191,7 @@ mod tests {
                 "error": "RouteNotFound",
                 "path": "/settings/requests?tab=a",
                 "openInApp": "https://launcher.test/launcher/\
-                    ?server=https%3A%2F%2Fturing.relay.example\
+                    ?server=https%3A%2F%2Fcurie.relay.example\
                     &returnTo=%2Fsettings%2Frequests%3Ftab%3Da",
             })
         );
@@ -214,7 +214,7 @@ mod tests {
             .is_some_and(|v| v.starts_with("text/html")));
         let html = body_text(response).await;
         assert!(html.contains(
-            "href=\"https://launcher.test/launcher/?server=https%3A%2F%2Fturing.relay.example&amp;returnTo=%2Fsettings%2Frequests\""
+            "href=\"https://launcher.test/launcher/?server=https%3A%2F%2Fcurie.relay.example&amp;returnTo=%2Fsettings%2Frequests\""
         ));
     }
 
@@ -240,7 +240,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::SEE_OTHER);
         assert_eq!(
             location(&response),
-            "https://launcher.test/launcher/home?server=https%3A%2F%2Fturing.relay.example"
+            "https://launcher.test/launcher/home?server=https%3A%2F%2Fcurie.relay.example"
         );
     }
 

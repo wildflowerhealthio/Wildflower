@@ -17,11 +17,11 @@ const SUBDOMAIN_LABELS = '(?:[a-z0-9-]+\\.)'
 
 /**
  * Not preceded by a label character, so a match starts on a label boundary:
- * `turing.example` does not match inside `xturing.example`, and does in
- * `.turing.example`. A label character that ends an escape counts as a
+ * `babbage.example` does not match inside `xbabbage.example`, and does in
+ * `.babbage.example`. A label character that ends an escape counts as a
  * boundary too: a percent-encoded octet, encoded again any number of times
  * (`%2F`, `%252F`), a `\u` escape (`\u002F`) or a backslash escape (`\n`),
- * so `https%3A%2F%2Fturing.example` matches; a match never starts on a
+ * so `https%3A%2F%2Fbabbage.example` matches; a match never starts on a
  * percent-encoded octet's hex digits.
  */
 const LABEL_START =
@@ -30,10 +30,10 @@ const LABEL_START =
 
 /**
  * Not followed by a label character, so a match ends on a label boundary:
- * `turing.example` does not match the start of `turing.examples`. A dot does end
- * one, so `turing.example.status` and a sentence run on without a space
- * (`turing.example.Retrying`) redact to `{host}.status` and `{host}.Retrying`;
- * so does a longer host such as `turing.example.org`, which errs towards
+ * `babbage.example` does not match the start of `babbage.examples`. A dot does end
+ * one, so `babbage.example.status` and a sentence run on without a space
+ * (`babbage.example.Retrying`) redact to `{host}.status` and `{host}.Retrying`;
+ * so does a longer host such as `babbage.example.org`, which errs towards
  * replacing too much.
  */
 const LABEL_END = '(?![a-z0-9-])'
@@ -81,9 +81,9 @@ type HostRedactor = (text: string) => string
  * @remarks
  * Hosts are matched case-insensitively, on label boundaries, with any
  * subdomains in front of them and any port after them, all of which the
- * placeholder replaces: with `turing.example` to redact,
- * `https://API.Turing.Example:8443/x` becomes `https://{host}/x`, while
- * `xturing.example` stays. Longer hosts are tried first.
+ * placeholder replaces: with `babbage.example` to redact,
+ * `https://API.Babbage.Example:8443/x` becomes `https://{host}/x`, while
+ * `xbabbage.example` stays. Longer hosts are tried first.
  *
  * A single-label host (`fhir`) is an ordinary word too, so it is replaced only
  * where it reads as a host: at the start of a URL's authority

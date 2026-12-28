@@ -1,11 +1,11 @@
 {
-  "issuer": "https://turing.wildflowerhealth.io",
-  "jwks_uri": "https://turing.wildflowerhealth.io/.well-known/jwks.json",
-  "authorization_endpoint": "https://turing.wildflowerhealth.io/oauth/authorize",
-  "token_endpoint": "https://turing.wildflowerhealth.io/oauth/token",
-  "revocation_endpoint": "https://turing.wildflowerhealth.io/oauth/revoke",
-  "management_endpoint": "https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fturing.wildflowerhealth.io",
-  "wildflower_authorization_api": "https://turing.wildflowerhealth.io/authorization/",
+  "issuer": "https://salk.wildflowerhealth.io",
+  "jwks_uri": "https://salk.wildflowerhealth.io/.well-known/jwks.json",
+  "authorization_endpoint": "https://salk.wildflowerhealth.io/oauth/authorize",
+  "token_endpoint": "https://salk.wildflowerhealth.io/oauth/token",
+  "revocation_endpoint": "https://salk.wildflowerhealth.io/oauth/revoke",
+  "management_endpoint": "https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fsalk.wildflowerhealth.io",
+  "wildflower_authorization_api": "https://salk.wildflowerhealth.io/authorization/",
   "scopes_supported": [
     "openid",
     "profile",

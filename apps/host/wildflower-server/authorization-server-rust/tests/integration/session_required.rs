@@ -26,7 +26,7 @@ fn fhir_ui_query() -> String {
     format!(
         "response_type=code&code_challenge_method=S256&client_id={FHIR_UI_CLIENT_ID}&\
          scope=user%2F*.cruds&code_challenge={challenge}&\
-         redirect_uri=https%3A%2F%2Fturing.relay.example%2Fui%2Fcallback&state=xyz"
+         redirect_uri=https%3A%2F%2Fhopper.relay.example%2Fui%2Fcallback&state=xyz"
     )
 }
 

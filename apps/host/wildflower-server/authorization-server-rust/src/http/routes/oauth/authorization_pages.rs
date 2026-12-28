@@ -422,7 +422,7 @@ mod tests {
     #[test]
     fn the_limited_location_resolves_to_the_limited_page() {
         let authorize =
-            Url::parse("https://turing.relay.example/oauth/authorize?x=1").expect("valid url");
+            Url::parse("https://hopper.relay.example/oauth/authorize?x=1").expect("valid url");
         assert_eq!(
             authorize
                 .join(&limited_page_location("req 1/?"))
@@ -493,7 +493,7 @@ mod tests {
     #[test]
     fn the_pairing_location_resolves_to_the_pairing_page_carrying_next() {
         let authorize =
-            Url::parse("https://turing.relay.example/oauth/authorize?x=1").expect("valid url");
+            Url::parse("https://hopper.relay.example/oauth/authorize?x=1").expect("valid url");
         for next in [
             "/oauth/authorize?client_id=app&scope=a%20b&redirect_uri=https%3A%2F%2Fapp%2Fcb",
             "/oauth/authorize?state=a&b#c+d",
@@ -516,18 +516,18 @@ mod tests {
     #[test]
     fn the_device_page_urls_are_on_the_server_origin_with_the_code_encoded() {
         let device_page =
-            device_page_url(&Url::parse("https://turing.relay.example:8443").expect("an origin"));
+            device_page_url(&Url::parse("https://hopper.relay.example:8443").expect("an origin"));
         assert_eq!(
             device_page.as_str(),
-            "https://turing.relay.example:8443/oauth/device"
+            "https://hopper.relay.example:8443/oauth/device"
         );
         assert_eq!(
             device_page_url_with_code(&device_page, "WDJB-MJHT").as_str(),
-            "https://turing.relay.example:8443/oauth/device?user_code=WDJB-MJHT"
+            "https://hopper.relay.example:8443/oauth/device?user_code=WDJB-MJHT"
         );
         assert_eq!(
             device_page_url_with_code(&device_page, "a&b c").as_str(),
-            "https://turing.relay.example:8443/oauth/device?user_code=a%26b+c"
+            "https://hopper.relay.example:8443/oauth/device?user_code=a%26b+c"
         );
     }
 

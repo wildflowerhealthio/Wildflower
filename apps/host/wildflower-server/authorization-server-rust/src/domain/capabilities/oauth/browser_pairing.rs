@@ -369,7 +369,7 @@ mod tests {
     };
 
     /// The server's origin: the session token's `iss` and `aud`.
-    const SERVER_ORIGIN: &str = "https://turing.relay.example";
+    const SERVER_ORIGIN: &str = "https://hopper.relay.example";
     /// A `next` on this server, as the pairing page passes on its way back to
     /// `/oauth/authorize`.
     const NEXT: &str = "/oauth/authorize?client_id=app&state=s";
@@ -408,13 +408,13 @@ mod tests {
     }
 
     /// Approve the pending pairing `pairing_code` keys with `approved_scopes`
-    /// under the name `Turing's laptop`, as the device page's approval does.
+    /// under the name `Hopper's laptop`, as the device page's approval does.
     fn approve(store: &FakeGrantStore, pairing_code: &str, approved_scopes: &[&str]) {
         approve_stored(
             store,
             pairing_code,
             approved_scopes,
-            Some("Turing's laptop"),
+            Some("Hopper's laptop"),
         );
     }
 
@@ -592,7 +592,7 @@ mod tests {
             .unwrap()
             .expect("the session is stored");
         assert_eq!(session.kind, BrowserSessionKind::Paired);
-        assert_eq!(session.name.as_deref(), Some("Turing's laptop"));
+        assert_eq!(session.name.as_deref(), Some("Hopper's laptop"));
         assert_eq!(session.scopes, ["wildflower/launch", "system/Patient.rs"]);
         assert_eq!(session.expires_at - session.created_at, PAIRED_SESSION_TTL);
         assert!(matches!(

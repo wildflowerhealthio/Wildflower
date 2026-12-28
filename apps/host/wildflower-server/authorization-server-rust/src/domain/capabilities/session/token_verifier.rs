@@ -197,7 +197,7 @@ mod tests {
     }
 
     /// This server's origin.
-    const ORIGIN: &str = "https://turing.relay.example";
+    const ORIGIN: &str = "https://hopper.relay.example";
     /// Another server's origin.
     const OTHER_ORIGIN: &str = "https://lab.relay.example";
 

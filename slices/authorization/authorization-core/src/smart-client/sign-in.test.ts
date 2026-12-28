@@ -34,7 +34,7 @@ import {
   WildflowerServer,
 } from './smart-discovery.ts'
 
-const SERVER = 'https://turing.wildflowerhealth.io'
+const SERVER = 'https://hopper.wildflowerhealth.io'
 
 /** A plain SMART server's FHIR base, and the origin its own OAuth endpoints are on. */
 const DEMO_FHIR_BASE = 'https://launch.smarthealthit.org/v/r4/sim/demo/fhir'

@@ -19,8 +19,8 @@ import { PlainSmartServer, WildflowerServer } from './smart-discovery.ts'
 const pendingRecord: RetainedSignInRequest = {
   state: 'Zm9vYmFyYmF6cXV4',
   codeVerifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
-  smartServer: WildflowerServer.make({ fhirBaseUrl: 'https://turing.wildflowerhealth.io' }),
-  tokenEndpoint: 'https://turing.wildflowerhealth.io/oauth/token',
+  smartServer: WildflowerServer.make({ fhirBaseUrl: 'https://hopper.wildflowerhealth.io' }),
+  tokenEndpoint: 'https://hopper.wildflowerhealth.io/oauth/token',
   returnTo: '/settings/tunnel',
 }
 
@@ -150,18 +150,18 @@ describe('authorizationRequestUrl', () => {
   it('builds a PKCE authorization-code request the authorization server endpoint accepts', () => {
     // Act
     const url = new URL(
-      authorizationRequestUrl('https://turing.wildflowerhealth.io/oauth/authorize', {
+      authorizationRequestUrl('https://hopper.wildflowerhealth.io/oauth/authorize', {
         clientId: '664a01e8614050cd82ffe90350b81413',
         redirectUri: 'https://server-docs.wildflowerhealth.io/',
         scope: 'openid system/*.cruds',
         state: 'state-value',
         codeChallenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
-        audience: 'https://turing.wildflowerhealth.io',
+        audience: 'https://hopper.wildflowerhealth.io',
       })
     )
 
     // Assert
-    expect(url.origin + url.pathname).toBe('https://turing.wildflowerhealth.io/oauth/authorize')
+    expect(url.origin + url.pathname).toBe('https://hopper.wildflowerhealth.io/oauth/authorize')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       response_type: 'code',
       client_id: '664a01e8614050cd82ffe90350b81413',
@@ -170,7 +170,7 @@ describe('authorizationRequestUrl', () => {
       state: 'state-value',
       code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
       code_challenge_method: 'S256',
-      aud: 'https://turing.wildflowerhealth.io',
+      aud: 'https://hopper.wildflowerhealth.io',
     })
   })
 
@@ -181,13 +181,13 @@ describe('authorizationRequestUrl', () => {
         (launch) => {
           // Act
           const url = new URL(
-            authorizationRequestUrl('https://turing.wildflowerhealth.io/oauth/authorize', {
+            authorizationRequestUrl('https://hopper.wildflowerhealth.io/oauth/authorize', {
               clientId: '03a513940b52f8c2649a5366d1a26d19',
               redirectUri: 'https://launcher.wildflowerhealth.io/',
               scope: 'openid launch',
               state: 's',
               codeChallenge: 'c',
-              audience: 'https://turing.wildflowerhealth.io',
+              audience: 'https://hopper.wildflowerhealth.io',
               launch,
             })
           )
@@ -340,11 +340,11 @@ describe('searchWithoutAuthorizationResponse', () => {
   it('drops the authorization response and keeps the chosen server', () => {
     // Act
     const search = searchWithoutAuthorizationResponse(
-      '?server=https%3A%2F%2Fturing.wildflowerhealth.io&code=abc&state=xyz'
+      '?server=https%3A%2F%2Fhopper.wildflowerhealth.io&code=abc&state=xyz'
     )
 
     // Assert
-    expect(search).toBe('?server=https%3A%2F%2Fturing.wildflowerhealth.io')
+    expect(search).toBe('?server=https%3A%2F%2Fhopper.wildflowerhealth.io')
   })
 
   it('never leaves a code or state behind, whatever else the query holds', () => {
@@ -374,13 +374,13 @@ describe('searchWithoutAuthorizationResponse', () => {
   it('drops the authorization server’s own iss (RFC 9207) with the response', () => {
     // Act
     const search = searchWithoutAuthorizationResponse(
-      '?server=https%3A%2F%2Fturing.wildflowerhealth.io&error=access_denied&error_description=no' +
-        '&error_uri=https%3A%2F%2Fturing.wildflowerhealth.io%2Fdocs' +
-        '&iss=https%3A%2F%2Fturing.wildflowerhealth.io'
+      '?server=https%3A%2F%2Fhopper.wildflowerhealth.io&error=access_denied&error_description=no' +
+        '&error_uri=https%3A%2F%2Fhopper.wildflowerhealth.io%2Fdocs' +
+        '&iss=https%3A%2F%2Fhopper.wildflowerhealth.io'
     )
 
     // Assert
-    expect(search).toBe('?server=https%3A%2F%2Fturing.wildflowerhealth.io')
+    expect(search).toBe('?server=https%3A%2F%2Fhopper.wildflowerhealth.io')
   })
 
   it('reduces an emptied query to the empty string, not a bare ?', () => {
@@ -395,17 +395,17 @@ describe('isAuthorizationResponse', () => {
     expect(isAuthorizationResponse('?code=abc&state=xyz')).toBe(true)
     expect(isAuthorizationResponse('?state=xyz')).toBe(true)
     expect(isAuthorizationResponse('?error=access_denied')).toBe(true)
-    expect(isAuthorizationResponse('?error_uri=https%3A%2F%2Fturing.wildflowerhealth.io')).toBe(
+    expect(isAuthorizationResponse('?error_uri=https%3A%2F%2Fhopper.wildflowerhealth.io')).toBe(
       true
     )
   })
 
   it('does not mistake an ordinary configured load for a return leg', () => {
     // Act / Assert — `?server=` alone, nothing, or a SMART launch's `iss` is not a return.
-    expect(isAuthorizationResponse('?server=https%3A%2F%2Fturing.wildflowerhealth.io')).toBe(false)
+    expect(isAuthorizationResponse('?server=https%3A%2F%2Fhopper.wildflowerhealth.io')).toBe(false)
     expect(isAuthorizationResponse('')).toBe(false)
     expect(
-      isAuthorizationResponse('?iss=https%3A%2F%2Fturing.wildflowerhealth.io&launch=xyz')
+      isAuthorizationResponse('?iss=https%3A%2F%2Fhopper.wildflowerhealth.io&launch=xyz')
     ).toBe(false)
   })
 

@@ -9,7 +9,7 @@ use url::Url;
 /// [`AppsState`](crate::live_bindings::state::AppsState)).
 #[derive(Debug, Clone)]
 pub struct AppsConfig {
-    /// e.g. `https://turing.relay.wildflowerhealth.io` — the server's public
+    /// e.g. `https://pasteur.relay.wildflowerhealth.io` — the server's public
     /// origin, from its domain. Every launch resolves `{origin}` to it.
     pub public_origin: Url,
 }

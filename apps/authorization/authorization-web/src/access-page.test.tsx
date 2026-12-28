@@ -42,7 +42,7 @@ describe('the access page', () => {
     )
     expect(grantsRead).toEqual({
       method: 'GET',
-      url: 'https://turing.wildflowerhealth.io/authorization/grants',
+      url: 'https://pavlov.wildflowerhealth.io/authorization/grants',
       authorization: 'Bearer tok_owner',
       body: undefined,
     })
@@ -81,13 +81,13 @@ describe('the access page', () => {
       expect(server.writes()).toEqual([
         {
           method: 'DELETE',
-          url: `https://turing.wildflowerhealth.io/authorization/grants/${medicationsGrant.id}`,
+          url: `https://pavlov.wildflowerhealth.io/authorization/grants/${medicationsGrant.id}`,
           authorization: 'Bearer tok_owner',
           body: undefined,
         },
         {
           method: 'POST',
-          url: 'https://turing.wildflowerhealth.io/authorization/revocations',
+          url: 'https://pavlov.wildflowerhealth.io/authorization/revocations',
           authorization: 'Bearer tok_owner',
           body: { subject: medicationsGrant.clientId },
         },
@@ -115,7 +115,7 @@ describe('the access page', () => {
       expect(server.writes().map(({ method, url }) => ({ method, url }))).toEqual([
         {
           method: 'PATCH',
-          url: `https://turing.wildflowerhealth.io/authorization/clients/${medicationsClient.clientId}`,
+          url: `https://pavlov.wildflowerhealth.io/authorization/clients/${medicationsClient.clientId}`,
         },
       ])
     })
@@ -227,7 +227,7 @@ describe('the access page', () => {
       expect(server.writes()).toEqual([
         {
           method: 'DELETE',
-          url: `https://turing.wildflowerhealth.io/authorization/browser-sessions/${otherBrowserSession.sid}`,
+          url: `https://pavlov.wildflowerhealth.io/authorization/browser-sessions/${otherBrowserSession.sid}`,
           authorization: 'Bearer tok_owner',
           body: undefined,
         },
@@ -394,7 +394,7 @@ describe('the access page', () => {
       expect(server.writes()).toEqual([
         {
           method: 'PATCH',
-          url: `https://turing.wildflowerhealth.io/authorization/clients/${medicationsClient.clientId}`,
+          url: `https://pavlov.wildflowerhealth.io/authorization/clients/${medicationsClient.clientId}`,
           authorization: 'Bearer tok_owner',
           body: {
             refreshPolicy: {
@@ -571,7 +571,7 @@ describe('the access page', () => {
 
 // Helpers
 
-const SERVER_URL = 'https://turing.wildflowerhealth.io'
+const SERVER_URL = 'https://pavlov.wildflowerhealth.io'
 
 const session: ServerSession = {
   serverUrl: SERVER_URL,
@@ -595,7 +595,7 @@ const hostGrant = {
   ...medicationsGrant,
   id: 'grant-host',
   clientId: 'c4e755b6a4c1abf2aae6d0d83f2545a5',
-  redirectUri: 'https://turing.wildflowerhealth.io/',
+  redirectUri: 'https://pavlov.wildflowerhealth.io/',
 } as const
 
 /** This app's own grant, from the sign-in the page is running on. */
@@ -611,7 +611,7 @@ const pebbleGrant = {
   clientId: '6847df97d54c31936d54ca1b36b3bb09',
   scopes: ['system/Observation.cu'],
   grantType: 'device_code',
-  deviceName: "Turing's Pebble",
+  deviceName: "Pavlov's Pebble",
   grantedAt: '2026-09-02T12:00:00.000Z',
   lastUsedAt: null,
   patient: null,

@@ -378,7 +378,7 @@ mod tests {
     use crate::BROWSER_SESSION_CLIENT_ID;
 
     /// The server's origin: the session token's `iss` and `aud`.
-    const SERVER_ORIGIN: &str = "https://turing.relay.example";
+    const SERVER_ORIGIN: &str = "https://hopper.relay.example";
 
     /// A revocation port recording each `jti` it revokes, and as of when.
     #[derive(Default)]

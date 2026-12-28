@@ -17,7 +17,7 @@ import { ConsentPage } from './consent-page.tsx'
  * the page reads, sends and leaves for.
  */
 
-const SERVER_ORIGIN = 'https://turing.relay.example'
+const SERVER_ORIGIN = 'https://fleming.relay.example'
 const WAIT_PAGE = new URL(`${SERVER_ORIGIN}/oauth/authorize/req-1/wait`)
 
 /**

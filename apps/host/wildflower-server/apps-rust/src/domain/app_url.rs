@@ -27,7 +27,7 @@ pub struct AppUrl(String);
 /// Substitution inputs for [`AppUrl::to_url_with_params`].
 pub struct LaunchParams<'a> {
     /// The origin substituted for `{origin}` — the server's public origin, e.g.
-    /// `https://turing.relay.wildflowerhealth.io`.
+    /// `https://pasteur.relay.wildflowerhealth.io`.
     pub origin: &'a str,
     /// The SMART `launch` value substituted for `{launch}` — a fresh launch
     /// context for a SMART app, empty for a non-SMART one.
