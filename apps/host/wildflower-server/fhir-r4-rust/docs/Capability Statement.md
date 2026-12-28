@@ -59,23 +59,47 @@ Narrowings relative to spec FHIR `$everything`:
 
 ## `$set-context` operation (added; HALO, system level)
 
-`POST /$set-context` is implemented locally (`src/set_context/`), mounted ahead of HFS. It is HALO's [`$set-context`](https://simplifier.net/guide/halo/Home/FHIR-Artifacts/Operation-set-context), which a launcher calls to get the `launch` value for a SMART App Launch. It takes a FHIR `Parameters` and answers one. The launch is the authorization server's, minted through the `AppLaunchMinter` port the host fills, so it is for one OAuth client, expires five minutes after it is minted, and works for one `/oauth/authorize` by that client.
+`POST /$set-context` is implemented locally (`src/set_context/`), mounted ahead of HFS. It is HALO's [`$set-context`](https://simplifier.net/guide/halo/Home/FHIR-Artifacts/Operation-set-context), which a launcher calls to get the `launch` value for a SMART App Launch. It takes a FHIR `Parameters` and answers one, as `application/fhir+json`. The launch is the authorization server's, minted through the `SoftwareIdLaunchMinter` port the host fills. It is for one OAuth client, binds no patient, expires five minutes after it is minted, and works for one `/oauth/authorize` by that client, where the Owner's consent is still asked as for any launch.
 
-- **Gated on `wildflower/launch`**, the scope `POST /apps/{id}` takes, checked before the body is read. A token without it is `403`d naming only that scope, so it learns nothing about an `appID`. `wildflower/launch` is a known scope, so the `wildflower/*` resource wildcard doesn't cover it.
-- **`appID`** (a `valueString`) is the app's HALO catalog id. It names the OAuth client registered with that `software_id`. Unless exactly one client has it, nothing is minted and the answer is a `400` error `outcome`: `not-found` for none, `multiple-matches` for several.
-- **`patient`** (a `valueReference`, optional) binds the launch to that Patient: the launch context carries its id to `/oauth/authorize`. It must be `Patient/<id>`, or that after the server's FHIR base. A reference to another server, with a version, or typed other than `Patient` is refused `400` (`invalid`). Whether the Patient exists is not checked.
+- **Gated on `wildflower/launch`**, the scope `POST /apps/{id}` takes, checked before the body is read. A token without it is `403`d naming only that scope, so it learns nothing about an app id. `wildflower/launch` is a known scope, so the `wildflower/*` resource wildcard doesn't cover it.
+- **The app id** is the app's HALO catalog id, read under either of HALO's spellings: `appID` (its parameter table and `OperationDefinition`) or `appId` (its request examples). It must be a non-empty `valueString`, HALO's type for it, with no `part` or `resource`. It names the OAuth client registered with that `software_id`, which registration keeps to one client.
 - **A launch** answers `200` with `launchID` and an informational `outcome`.
-- **Every other parameter is refused**, not ignored, with a `400` (`not-supported`) naming it: HALO's `encounter`, `fhirContext`, `fhirUser`, `need_patient_banner`, `intent`, `smart_style_url`, `tenant` and `resources`, and any name HALO doesn't define. A repeated `appID` or `patient`, or a value of the wrong type, is `400` (`invalid`). A body that isn't a `Parameters` is `400` (`structure`). A launch that can't be recorded is `500` (`exception`).
+- **Every other parameter is refused**, not ignored, with `not-supported` naming it: HALO's `patient`, `encounter`, `fhirContext`, `fhirUser`, `need_patient_banner`, `intent`, `smart_style_url`, `tenant` and `resources`, and any name HALO doesn't define, whatever it carries.
+- **`patient` is refused for now.** The authorization server approves a launch bound to a patient only when the Owner names that patient, and the consent card isn't yet told a launch's patient, so such a launch could never be approved. The app chooses its patient itself.
+- The body is read up to 64 KiB.
+
+Each answer's status, following HALO's list where it is specific:
+
+| Status | `outcome` code     | When                                                                                                                  |
+| ------ | ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `200`  | `informational`    | A launch was minted.                                                                                                  |
+| `400`  | `structure`        | The body isn't a FHIR `Parameters`.                                                                                   |
+| `400`  | `required`         | No app id.                                                                                                            |
+| `400`  | `invalid`          | The app id repeated (under either spelling, or both), empty, not a `valueString`, or carrying a `part` or `resource`. |
+| `400`  | `not-supported`    | Any other parameter, `patient` included.                                                                              |
+| `401`  | —                  | No bearer (the host's gate).                                                                                          |
+| `403`  | —                  | The bearer doesn't cover `wildflower/launch` (the shared insufficient-scope body).                                    |
+| `403`  | `forbidden`        | The app's client is disabled, as browser pairing answers for a disabled client.                                       |
+| `404`  | `not-found`        | No client is registered under the app id.                                                                             |
+| `405`  | `not-supported`    | Any method but `POST`, with `Allow: POST`.                                                                            |
+| `409`  | `multiple-matches` | More than one client is registered under the app id, which registration refuses.                                      |
+| `413`  | `too-long`         | The body is over 64 KiB.                                                                                              |
+| `415`  | `not-supported`    | A `Content-Type` other than `application/fhir+json` or `application/json`; with none, the body is read as JSON.       |
+| `500`  | `exception`        | The launch wasn't recorded.                                                                                           |
+
+`/$set-context/`, with a trailing slash, isn't the operation: it reaches HFS, which answers `404`.
 
 Where this departs from HALO's definition:
 
-- **`appID` is required.** HALO makes it optional (`0..1`; a jurisdiction may require it). Without it there is no client to bind the launch to, and this server mints no unbound launch: `400` (`required`).
-- **`resources` is not served.** HALO's transaction `Bundle` is for a launcher whose data lives outside the FHIR server. Here the data is already in this server, so a launch references it by `patient`. `resourcesResponse` is never answered.
-- **The other SMART launch parameters are not served** (`encounter`, `fhirContext`, `fhirUser`, `need_patient_banner`, `intent`, `smart_style_url`, `tenant`): the authorization server's launch contexts carry a patient only.
-- **A refusal is an HTTP error status with an output `Parameters`** holding the error `outcome`, not a bare `OperationOutcome`.
-- **Authorization is by scope, not by user.** HALO says the call is authorized at the user level. Tokens here name no user (`sub` is the client id), so the gate is the `wildflower/launch` scope.
+- **The app id is required.** HALO makes `appID` optional (`0..1`; a jurisdiction may require it). Without it there is no client to bind the launch to, and this server mints no unbound launch.
+- **Both spellings are read.** HALO's table and `OperationDefinition` say `appID`; its examples say `appId`.
+- **`patient` is refused for now**, as above.
+- **`resources` is refused**, so `resourcesResponse` is never answered. HALO's transaction `Bundle` is for a launcher whose data lives outside the FHIR server; here the data is already in this server.
+- **HALO's other launch parameters are refused** (`encounter`, `fhirContext`, `fhirUser`, `need_patient_banner`, `intent`, `smart_style_url`, `tenant`): launch contexts carry none of them.
+- **A refusal is an output `Parameters`** holding the error `outcome`, not a bare `OperationOutcome`. Statuses HALO doesn't list for a case (`403`, `409`, `413`, `415`, `500`) are the standard ones it allows.
+- **Authorized by scope, not user.** HALO says the call is authorized at the user level. Tokens here name no user (`sub` is the client id), so the gate is the `wildflower/launch` scope.
 
-The CapabilityStatement lists the operation: `GET /metadata` is handled locally (`src/capability_statement.rs`). It reads HFS's own statement in-process and adds `set-context`, citing HALO's definition `http://fhir.infoway-inforoute.ca/io/HALO/OperationDefinition/set-context`, to `rest[0].operation`. Any answer from HFS other than a `200` is passed on as it is.
+The CapabilityStatement lists the operation: `GET /metadata` is handled locally (`src/capability_statement.rs`). It reads HFS's own statement in-process, with the caller's headers but `Accept-Encoding`, and adds `set-context` to `rest[0].operation`, citing `http://fhir.infoway-inforoute.ca/io/HALO/OperationDefinition/set-context`, the `url` HALO's `OperationDefinition` declares. An answer from HFS other than a JSON `200` is passed on as it is. The amended statement is compressed for a caller that accepts it, as HFS compresses its own. Any other method on `/metadata`, and `/metadata/`, still reach HFS.
 
 ## `base_url` (the public origin, for every caller)
 

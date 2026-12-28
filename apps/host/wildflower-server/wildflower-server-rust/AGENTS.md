@@ -191,7 +191,7 @@ only it composes. Rust-only, no `-core`.
     `ObservedCertificate` a run derives it from, and
     `CertificateHistoryEntry`;
     `adapters/` ports implemented here (apps' `LaunchContextMinter` and
-    fhir-r4's `AppLaunchMinter` from the authorization server, the authorization
+    fhir-r4's `SoftwareIdLaunchMinter` from the authorization server, the authorization
     server's `AuthorizationStartGate` as the limit on starting
     authorization requests over kitchen-sink's `RateLimiter`, the monitor's
     `HealthProbe` over reqwest), the device certificate over rustls-acme

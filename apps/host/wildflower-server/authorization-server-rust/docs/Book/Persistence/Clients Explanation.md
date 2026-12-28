@@ -22,7 +22,7 @@ The port is [`ClientsTx`](<../Grant Store/Clients Explanation.md#item-ClientsTx>
 
 #### `client_ids_with_software_id`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs SqliteGrantTx::client_ids_with_software_id tests="tests::client_ids_with_software_id_are_the_clients_registered_with_it"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/clients.rs SqliteGrantTx::client_ids_with_software_id tests="tests::client_ids_with_software_id_are_the_client_registered_with_it"}}
 
 #### `is_client_disabled`
 
