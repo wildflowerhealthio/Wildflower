@@ -12,13 +12,29 @@ import {
   readCatalogAppStanding,
   removeCatalogApp,
 } from '@wildflowerhealthio/apps-core-js'
+import type { ClientRegistration } from '@wildflowerhealthio/apps-core-js/http-api-definition'
 import { Array, Data, Duration, HashMap, Option, pipe } from 'effect'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { useRunAuthed } from '../../../queries.ts'
 
-/** The query key of where the catalog app `appId` stands with the server. */
-const catalogAppStandingQueryKey = (appId: string) => ['catalog-app-standing', appId] as const
+/**
+ * One catalog's entry for one app: what a standing is a fact about, since
+ * the standing compares the server's client with the entry's id, and two
+ * catalogs may each list an entry with the same id.
+ */
+interface CatalogEntry {
+  readonly catalogBaseUrl: URL
+  readonly app: AppCatalog.App
+}
+
+/** A string naming `entry`, unique across the page's catalogs: its catalog's base URL and its id. */
+const entryKeyOf = ({ catalogBaseUrl, app }: CatalogEntry): string =>
+  `${catalogBaseUrl.href} ${app.id}`
+
+/** The query key of where `entry` stands with the server. */
+const catalogAppStandingQueryKey = ({ catalogBaseUrl, app }: CatalogEntry) =>
+  ['catalog-app-standing', catalogBaseUrl.href, app.id] as const
 
 /** One app, and where it stands with the server as read so far. */
 type AppWithStanding = readonly [AppCatalog.App, UseQueryResult<CatalogAppStanding>]
@@ -32,15 +48,17 @@ type AppWithStanding = readonly [AppCatalog.App, UseQueryResult<CatalogAppStandi
 const STANDING_STALE_TIME = pipe(10, Duration.seconds, Duration.toMillis)
 
 /**
- * Where each of `apps` stands with the server, each read on its own, paired
- * with its app. Reading every app from one list instead is a change to this
- * hook and `readCatalogAppStanding` only.
+ * Where each of `apps`, the entries of the catalog at `catalogBaseUrl`,
+ * stands with the server, each read on its own, paired with its app.
  */
-const useCatalogAppStandings = (apps: readonly AppCatalog.App[]): readonly AppWithStanding[] => {
+const useCatalogAppStandings = (
+  catalogBaseUrl: URL,
+  apps: readonly AppCatalog.App[]
+): readonly AppWithStanding[] => {
   const runAuthed = useRunAuthed()
   return useQueries({
     queries: apps.map((app) => ({
-      queryKey: catalogAppStandingQueryKey(app.id),
+      queryKey: catalogAppStandingQueryKey({ catalogBaseUrl, app }),
       queryFn: () => runAuthed(readCatalogAppStanding(app)),
       staleTime: STANDING_STALE_TIME,
       refetchOnWindowFocus: true,
@@ -49,119 +67,142 @@ const useCatalogAppStandings = (apps: readonly AppCatalog.App[]): readonly AppWi
   })
 }
 
-/** Why the last add or remove of an app failed: what `runAuthed` rejected with. */
+/** An add or remove of one entry's client, registered with `clientMetadata`. */
+interface CatalogAppChange extends CatalogEntry {
+  readonly clientMetadata: ClientRegistration.ClientMetadata
+}
+
+/** Why the last add or remove of an entry failed: what `runAuthed` rejected with. */
 type CatalogAppChangeFailure = Data.TaggedEnum<{
   AddFailed: { readonly failure: unknown }
   RemoveFailed: { readonly failure: unknown }
 }>
 const CatalogAppChangeFailure = Data.taggedEnum<CatalogAppChangeFailure>()
 
-/** Which of an app's actions to focus once its row settles after a change. */
+/** Which of an entry's actions to focus once its row settles after a change. */
 interface FocusRequest {
-  readonly appId: string
+  readonly entryKey: string
   /** The action to focus when the row offers it; otherwise its first button, or its name's link. */
   readonly action: 'add' | 'remove'
 }
 
 /** What {@link useCatalogAppChanges} gives the page. */
 interface CatalogAppChanges {
-  readonly addApp: (app: AppCatalog.App) => void
-  readonly removeApp: (app: AppCatalog.App) => void
+  readonly addApp: (change: CatalogAppChange) => void
+  readonly removeApp: (change: CatalogAppChange) => void
   /** Whether an add or remove is in flight, which every other waits on. */
   readonly isChanging: boolean
-  /** The id of the app being added, while one is. */
-  readonly appIdBeingAdded: Option.Option<string>
-  /** The id of the app being removed, while one is. */
-  readonly appIdBeingRemoved: Option.Option<string>
-  /** Why the last add or remove of the app `appId` failed, if it did. */
-  readonly failureOf: (appId: string) => Option.Option<CatalogAppChangeFailure>
+  /** The key of the entry being added, while one is. */
+  readonly entryKeyBeingAdded: Option.Option<string>
+  /** The key of the entry being removed, while one is. */
+  readonly entryKeyBeingRemoved: Option.Option<string>
+  /** Why the last add or remove of the entry `entryKey` failed, if it did. */
+  readonly failureOf: (entryKey: string) => Option.Option<CatalogAppChangeFailure>
   /**
    * Where focus goes once a change has settled, since the button pressed
    * is gone or was disabled: after Add, Remove; after Remove, Add; after a
    * refusal, the action refused.
    */
   readonly focusRequest: Option.Option<FocusRequest>
-  /** Drops {@link focusRequest} once the row has moved focus. */
+  /** Drops {@link focusRequest}: it has been carried out, or the search changed. */
   readonly forgetFocusRequest: () => void
+  /** Drops {@link focusRequest} if it is for `entryKey`, whose row has gone. */
+  readonly forgetFocusRequestFor: (entryKey: string) => void
 }
 
-/** The id of the app `mutation` is changing, while it is in flight. */
-const appIdWhilePending = ({
+/** The key of the entry `mutation` is changing, while it is in flight. */
+const entryKeyWhilePending = ({
   isPending,
   variables,
-}: UseMutationResult<CatalogAppStanding, Error, AppCatalog.App>): Option.Option<string> =>
+}: UseMutationResult<CatalogAppStanding, Error, CatalogAppChange>): Option.Option<string> =>
   Option.fromNullable(variables).pipe(
     Option.filter(() => isPending),
-    Option.map(({ id }) => id)
+    Option.map(entryKeyOf)
   )
 
 /**
  * Adding and removing catalog apps, one at a time. Each answers where the app
- * then stands, which replaces its read. A failure is kept for its app until
- * its next add or remove, and its standing is read again; nothing is retried.
+ * then stands, which replaces its read; a read in flight is cancelled first,
+ * so it can't overwrite the answer. A failure is kept for its entry until its
+ * next add or remove, and its standing is read again; nothing is retried.
  */
 const useCatalogAppChanges = (): CatalogAppChanges => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
   const [failures, setFailures] = useState(HashMap.empty<string, CatalogAppChangeFailure>())
   const [focusRequest, setFocusRequest] = useState(Option.none<FocusRequest>())
-  const requestFocus = (app: AppCatalog.App, action: FocusRequest['action']): void => {
-    setFocusRequest(Option.some({ appId: app.id, action }))
-  }
+  // Stable, so a row's effects that call them run only when what they watch changes.
+  const forgetFocusRequest = useCallback((): void => {
+    setFocusRequest(Option.none())
+  }, [])
+  const forgetFocusRequestFor = useCallback((entryKey: string): void => {
+    setFocusRequest(Option.filter((request) => request.entryKey !== entryKey))
+  }, [])
 
-  const forgetFailureOf = (app: AppCatalog.App): void => {
-    setFailures(HashMap.remove(app.id))
+  // The request is made as the change starts, so a row that goes meanwhile
+  // (a search hiding it) drops it, and settling can't bring it back.
+  const startChange = async (change: CatalogAppChange): Promise<void> => {
+    setFailures(HashMap.remove(entryKeyOf(change)))
+    setFocusRequest(Option.some({ entryKey: entryKeyOf(change), action: 'add' }))
+    await queryClient.cancelQueries({ queryKey: catalogAppStandingQueryKey(change) })
   }
-  const keepStanding = (app: AppCatalog.App, standing: CatalogAppStanding): void => {
-    queryClient.setQueryData(catalogAppStandingQueryKey(app.id), standing)
+  const keepStanding = (change: CatalogAppChange, standing: CatalogAppStanding): void => {
+    queryClient.setQueryData(catalogAppStandingQueryKey(change), standing)
   }
-  const keepFailure = (app: AppCatalog.App, failure: CatalogAppChangeFailure): void => {
-    setFailures(HashMap.set(app.id, failure))
-    void queryClient.invalidateQueries({ queryKey: catalogAppStandingQueryKey(app.id) })
+  const keepFailure = (change: CatalogAppChange, failure: CatalogAppChangeFailure): void => {
+    setFailures(HashMap.set(entryKeyOf(change), failure))
+    void queryClient.invalidateQueries({ queryKey: catalogAppStandingQueryKey(change) })
+  }
+  const focusOnSettling = (change: CatalogAppChange, action: FocusRequest['action']): void => {
+    setFocusRequest(
+      Option.map((request) =>
+        request.entryKey === entryKeyOf(change) ? { ...request, action } : request
+      )
+    )
   }
 
   const addMutation = useMutation({
-    mutationFn: (app: AppCatalog.App) => runAuthed(addCatalogApp(app)),
-    onMutate: forgetFailureOf,
-    onSuccess: (standing, app) => {
-      keepStanding(app, standing)
-      requestFocus(app, 'remove')
+    mutationFn: ({ clientMetadata }: CatalogAppChange) => runAuthed(addCatalogApp(clientMetadata)),
+    onMutate: startChange,
+    onSuccess: (standing, change) => {
+      keepStanding(change, standing)
+      focusOnSettling(change, 'remove')
     },
-    onError: (failure, app) => {
-      keepFailure(app, CatalogAppChangeFailure.AddFailed({ failure }))
-      requestFocus(app, 'add')
+    onError: (failure, change) => {
+      keepFailure(change, CatalogAppChangeFailure.AddFailed({ failure }))
+      focusOnSettling(change, 'add')
     },
   })
   const removeMutation = useMutation({
-    mutationFn: (app: AppCatalog.App) => runAuthed(removeCatalogApp(app)),
-    onMutate: forgetFailureOf,
-    onSuccess: (standing, app) => {
-      keepStanding(app, standing)
-      requestFocus(app, 'add')
+    mutationFn: ({ clientMetadata }: CatalogAppChange) =>
+      runAuthed(removeCatalogApp(clientMetadata)),
+    onMutate: startChange,
+    onSuccess: (standing, change) => {
+      keepStanding(change, standing)
+      focusOnSettling(change, 'add')
     },
-    onError: (failure, app) => {
-      keepFailure(app, CatalogAppChangeFailure.RemoveFailed({ failure }))
-      requestFocus(app, 'remove')
+    onError: (failure, change) => {
+      keepFailure(change, CatalogAppChangeFailure.RemoveFailed({ failure }))
+      focusOnSettling(change, 'remove')
     },
   })
 
   return {
-    addApp: (app) => {
-      addMutation.mutate(app)
+    addApp: (change) => {
+      addMutation.mutate(change)
     },
-    removeApp: (app) => {
-      removeMutation.mutate(app)
+    removeApp: (change) => {
+      removeMutation.mutate(change)
     },
     isChanging: addMutation.isPending || removeMutation.isPending,
-    appIdBeingAdded: appIdWhilePending(addMutation),
-    appIdBeingRemoved: appIdWhilePending(removeMutation),
-    failureOf: (appId) => HashMap.get(failures, appId),
+    entryKeyBeingAdded: entryKeyWhilePending(addMutation),
+    entryKeyBeingRemoved: entryKeyWhilePending(removeMutation),
+    failureOf: (entryKey) => HashMap.get(failures, entryKey),
     focusRequest,
-    forgetFocusRequest: () => {
-      setFocusRequest(Option.none())
-    },
+    forgetFocusRequest,
+    forgetFocusRequestFor,
   }
 }
 
-export { CatalogAppChangeFailure, useCatalogAppChanges, useCatalogAppStandings }
-export type { AppWithStanding, CatalogAppChanges, FocusRequest }
+export { CatalogAppChangeFailure, entryKeyOf, useCatalogAppChanges, useCatalogAppStandings }
+export type { AppWithStanding, CatalogAppChange, CatalogAppChanges, CatalogEntry, FocusRequest }

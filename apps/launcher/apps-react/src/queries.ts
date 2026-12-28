@@ -155,7 +155,6 @@ const useReplaceHomeScreenMutation = (): UseMutationResult<unknown, Error, HomeS
 }
 
 export {
-  useRunAuthed,
   APPS_LIST_QUERY_KEY,
   appQueryKey,
   appQueryOptions,
@@ -166,5 +165,6 @@ export {
   useAppReplaceMutation,
   useAppsListQuery,
   useReplaceHomeScreenMutation,
+  useRunAuthed,
 }
 export type { AppBody, AppRegistration, HomeScreenPayload }

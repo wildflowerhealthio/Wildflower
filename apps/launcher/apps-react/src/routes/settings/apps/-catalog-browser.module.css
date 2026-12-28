@@ -191,3 +191,28 @@
 .catalog-browser__help-link:hover {
   text-decoration-color: currentColor;
 }
+
+/* The Add confirmation's paragraphs and lists, above its buttons. */
+.catalog-browser__dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.catalog-browser__dialog-body p {
+  margin: 0;
+}
+
+.catalog-browser__dialog-list {
+  margin: 0;
+  padding-inline-start: var(--space-7);
+  overflow-wrap: anywhere;
+}
+
+/* Add over Cancel, full width, as `ConfirmDialog` stacks its pair. */
+.catalog-browser__dialog-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
