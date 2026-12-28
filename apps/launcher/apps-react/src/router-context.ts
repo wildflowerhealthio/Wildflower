@@ -2,9 +2,15 @@ import { type QueryClient } from '@tanstack/react-query'
 import { type BaseRouterContext } from '@wildflowerhealthio/shared-structures-react'
 import { type Effect, Layer } from 'effect'
 
-import { AppsAdminHttpApiClient, AppsHttpApiClient } from '@wildflowerhealthio/apps-core-js/clients'
+import {
+  AppsAdminHttpApiClient,
+  AppsHttpApiClient,
+  ClientRegistrationHttpApiClient,
+} from '@wildflowerhealthio/apps-core-js/clients'
 
-type RuntimeLayer = Layer.Layer<AppsHttpApiClient | AppsAdminHttpApiClient, never, never>
+type SliceServices = AppsHttpApiClient | AppsAdminHttpApiClient | ClientRegistrationHttpApiClient
+
+type RuntimeLayer = Layer.Layer<SliceServices, never, never>
 
 /**
  * Slice-local router-context shape — structurally a subset of the host
@@ -21,10 +27,14 @@ interface RouterContext {
 }
 
 const sliceRuntimeLayer: Layer.Layer<
-  AppsHttpApiClient | AppsAdminHttpApiClient,
+  SliceServices,
   never,
   Layer.Layer.Success<BaseRouterContext.RuntimeLayer>
-> = Layer.mergeAll(AppsHttpApiClient.layer, AppsAdminHttpApiClient.layer)
+> = Layer.mergeAll(
+  AppsHttpApiClient.layer,
+  AppsAdminHttpApiClient.layer,
+  ClientRegistrationHttpApiClient.layer
+)
 
 export { sliceRuntimeLayer }
 export type { RouterContext, RunAuthed, RuntimeLayer }

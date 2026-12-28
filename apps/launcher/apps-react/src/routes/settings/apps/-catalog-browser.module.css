@@ -59,3 +59,36 @@
 .catalog-browser__notice-message {
   margin: 0;
 }
+
+/* A row's Add and Remove side by side, for an app added outside the catalog. */
+.catalog-browser__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* While a row's app is being looked up on the server, in place of its buttons. */
+.catalog-browser__checking {
+  color: var(--color-neutral-5);
+  white-space: nowrap;
+}
+
+/* Where the row's app stands, or why its last add or remove failed, beneath its publisher. */
+.catalog-browser__note {
+  display: block;
+  margin-top: var(--space-1);
+  font-family: var(--font-sans);
+  color: var(--color-foreground);
+}
+
+.catalog-browser__note--failure {
+  color: var(--color-red-3);
+}
+
+/* The server's own sentence about a refusal, written for the app's developer, as detail. */
+.catalog-browser__server-said {
+  display: block;
+  font-family: var(--font-mono);
+  color: var(--color-neutral-5);
+}

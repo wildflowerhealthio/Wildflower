@@ -1,9 +1,22 @@
+import type { UseQueryResult } from '@tanstack/react-query'
 import { type AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
-import { CatalogReading } from '@wildflowerhealthio/apps-core-js'
-import { ItemList, TextField, type ItemListItem } from '@wildflowerhealthio/react-tundraish'
-import { Array, Match, String } from 'effect'
+import { CatalogAppStanding, CatalogReading } from '@wildflowerhealthio/apps-core-js'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
+import {
+  ConfirmDialog,
+  ItemList,
+  TextField,
+  type ItemListItem,
+} from '@wildflowerhealthio/react-tundraish'
+import { Array, Match, Option, Predicate, String } from 'effect'
 import { type JSX, useState } from 'react'
 
+import {
+  type CatalogAppChanges,
+  useCatalogAppChanges,
+  useCatalogAppStandings,
+} from './-catalog-app-changes.ts'
+import { CatalogAppNote, catalogAppNoteOf } from './-catalog-app-notes.ts'
 import styles from './-catalog-browser.module.css'
 
 /**
@@ -20,14 +33,135 @@ const catalogNameOf = ({ host, pathname }: URL): string =>
   String.replace(/\/$/, '')(`${host}${pathname}`)
 
 /**
+ * Whether a row offers Add: for an app not added, and for one on the server
+ * outside the catalog, which adding ties to its entry.
+ */
+const offersAdd = Predicate.or(
+  CatalogAppStanding.$is('NotAdded'),
+  CatalogAppStanding.$is('AddedOutsideCatalog')
+)
+
+/** Whether a row offers Remove: for an app on the server, from the catalog or outside it. */
+const offersRemove = Predicate.or(
+  CatalogAppStanding.$is('Added'),
+  CatalogAppStanding.$is('AddedOutsideCatalog')
+)
+
+/** Props for {@link CatalogAppActions}. */
+interface CatalogAppActionsProps {
+  readonly app: AppCatalog.App
+  readonly standing: UseQueryResult<CatalogAppStanding>
+  readonly catalogAppChanges: CatalogAppChanges
+  /** Asks the Owner to confirm removing `app`. */
+  readonly askToRemoveApp: (app: AppCatalog.App) => void
+}
+
+/**
+ * What a row offers for its app, by where it stands: Add for an app not
+ * added, or added outside the catalog; Remove for an added one; nothing for
+ * an app the launcher can't add. Every button waits while any add or remove
+ * is in flight.
+ */
+function CatalogAppActions({
+  app,
+  standing,
+  catalogAppChanges: { addApp, isChanging, appIdBeingAdded, appIdBeingRemoved },
+  askToRemoveApp,
+}: CatalogAppActionsProps): JSX.Element {
+  const addButton = (
+    <button
+      type="button"
+      className="button-3 outline"
+      disabled={isChanging}
+      onClick={() => {
+        addApp(app)
+      }}
+    >
+      {Option.contains(appIdBeingAdded, app.id) ? 'Adding…' : 'Add'}
+    </button>
+  )
+  const removeButton = (
+    <button
+      type="button"
+      className="button-3 outline accent-red"
+      disabled={isChanging}
+      onClick={() => {
+        askToRemoveApp(app)
+      }}
+    >
+      {Option.contains(appIdBeingRemoved, app.id) ? 'Removing…' : 'Remove'}
+    </button>
+  )
+  return Match.value(standing).pipe(
+    Match.when({ status: 'pending' }, () => (
+      <span className={styles['catalog-browser__checking']}>Checking…</span>
+    )),
+    Match.when({ status: 'error' }, ({ refetch, isFetching }) => (
+      <button
+        type="button"
+        className="button-3 outline"
+        disabled={isFetching}
+        onClick={() => {
+          void refetch()
+        }}
+      >
+        Try again
+      </button>
+    )),
+    Match.when({ status: 'success' }, ({ data: shownStanding }) => (
+      <span className={styles['catalog-browser__actions']}>
+        {offersAdd(shownStanding) ? addButton : null}
+        {offersRemove(shownStanding) ? removeButton : null}
+      </span>
+    )),
+    Match.exhaustive
+  )
+}
+
+/** A row's note beneath its description: where its app stands, or why its last change failed. */
+const CatalogAppNoteLine = ({ note }: { readonly note: CatalogAppNote }): JSX.Element =>
+  CatalogAppNote.$match(note, {
+    Standing: ({ message }) => <span className={styles['catalog-browser__note']}>{message}</span>,
+    ChangeFailed: ({ message, serverSaid }) => (
+      <span
+        className={cn(styles['catalog-browser__note'], styles['catalog-browser__note--failure'])}
+        role="alert"
+      >
+        {message}
+        {serverSaid.pipe(
+          Option.map((detail) => (
+            <span key="server-said" className={styles['catalog-browser__server-said']}>
+              Your server said: {detail}
+            </span>
+          )),
+          Option.getOrNull
+        )}
+      </span>
+    ),
+  })
+
+/** What a catalog app's row knows beyond the app: where it stands, and the page's changes. */
+interface CatalogAppRow {
+  readonly standing: UseQueryResult<CatalogAppStanding>
+  readonly catalogAppChanges: CatalogAppChanges
+  readonly askToRemoveApp: (app: AppCatalog.App) => void
+}
+
+/**
  * One app of a catalog as a row: its icon, name, short description and
- * publisher, its name linking to the app's help page when it has one. The
- * row's `actions` slot, beside the link, is where adding the app goes.
+ * publisher, with a note on where it stands or why its last change failed,
+ * its name linking to the app's help page when it has one, and beside the
+ * link what the row offers (`CatalogAppActions`). A failed change tints the
+ * row.
  *
  * The icon loads from the host the catalog names, which sees the reader's IP
  * address; it is sent no referrer.
  */
-const catalogAppItemOf = (app: AppCatalog.App): ItemListItem => {
+const catalogAppItemOf = (
+  app: AppCatalog.App,
+  { standing, catalogAppChanges, askToRemoveApp }: CatalogAppRow
+): ItemListItem => {
+  const note = catalogAppNoteOf(standing, catalogAppChanges.failureOf(app.id))
   const row = {
     id: app.id,
     title: app.name,
@@ -35,6 +169,10 @@ const catalogAppItemOf = (app: AppCatalog.App): ItemListItem => {
       <>
         <span className={styles['catalog-browser__description']}>{app.descriptionShort}</span>
         <span className={styles['catalog-browser__publisher']}>{app.publisher.name}</span>
+        {note.pipe(
+          Option.map((shownNote) => <CatalogAppNoteLine key="note" note={shownNote} />),
+          Option.getOrNull
+        )}
       </>
     ),
     leading: (
@@ -47,7 +185,16 @@ const catalogAppItemOf = (app: AppCatalog.App): ItemListItem => {
         decoding="async"
       />
     ),
-  }
+    actions: (
+      <CatalogAppActions
+        app={app}
+        standing={standing}
+        catalogAppChanges={catalogAppChanges}
+        askToRemoveApp={askToRemoveApp}
+      />
+    ),
+    tone: Option.exists(note, CatalogAppNote.$is('ChangeFailed')) ? 'danger' : 'neutral',
+  } satisfies ItemListItem
   return app.helpUrl === undefined ? row : { ...row, href: app.helpUrl, external: true }
 }
 
@@ -56,13 +203,24 @@ interface FoundAppsProps {
   /** The apps of one catalog the search found, in the catalog's order. */
   readonly apps: AppCatalog.Catalog
   readonly query: string
+  readonly catalogAppChanges: CatalogAppChanges
+  readonly askToRemoveApp: (app: AppCatalog.App) => void
 }
 
 /**
  * The apps found in one catalog, the first {@link MOST_APPS_SHOWN_PER_CATALOG}
- * of them, or why there are none.
+ * of them, each read for where it stands with the server, or why there are
+ * none.
  */
-function FoundApps({ apps, query }: FoundAppsProps): JSX.Element {
+function FoundApps({
+  apps,
+  query,
+  catalogAppChanges,
+  askToRemoveApp,
+}: FoundAppsProps): JSX.Element {
+  const shownAppsWithStandings = useCatalogAppStandings(
+    Array.take(apps, MOST_APPS_SHOWN_PER_CATALOG)
+  )
   if (!Array.isNonEmptyReadonlyArray(apps)) {
     return (
       <p className="text-body-2">
@@ -80,7 +238,9 @@ function FoundApps({ apps, query }: FoundAppsProps): JSX.Element {
         </p>
       ) : null}
       <ItemList
-        items={Array.take(apps, MOST_APPS_SHOWN_PER_CATALOG).map(catalogAppItemOf)}
+        items={shownAppsWithStandings.map(([app, standing]) =>
+          catalogAppItemOf(app, { standing, catalogAppChanges, askToRemoveApp })
+        )}
         maxLines={null}
       />
     </>
@@ -113,6 +273,8 @@ interface CatalogSectionProps {
   readonly namesCatalog: boolean
   readonly isReading: boolean
   readonly readAgain: () => void
+  readonly catalogAppChanges: CatalogAppChanges
+  readonly askToRemoveApp: (app: AppCatalog.App) => void
 }
 
 /**
@@ -125,7 +287,17 @@ function CatalogSection({
   namesCatalog,
   isReading,
   readAgain,
+  catalogAppChanges,
+  askToRemoveApp,
 }: CatalogSectionProps): JSX.Element {
+  const foundAppsOf = (apps: AppCatalog.Catalog): JSX.Element => (
+    <FoundApps
+      apps={search(apps, query)}
+      query={query}
+      catalogAppChanges={catalogAppChanges}
+      askToRemoveApp={askToRemoveApp}
+    />
+  )
   const catalogName = catalogNameOf(catalogReading.baseUrl)
   return (
     <section className={styles['catalog-browser__catalog']} aria-label={catalogName}>
@@ -136,7 +308,7 @@ function CatalogSection({
         Match.tag('Live', ({ apps }) => (
           <>
             <p className="text-body-3">The current list from {catalogName}.</p>
-            <FoundApps apps={search(apps, query)} query={query} />
+            {foundAppsOf(apps)}
           </>
         )),
         Match.tag('Bundled', ({ apps }) => (
@@ -146,7 +318,7 @@ function CatalogSection({
               isReading={isReading}
               readAgain={readAgain}
             />
-            <FoundApps apps={search(apps, query)} query={query} />
+            {foundAppsOf(apps)}
           </>
         )),
         Match.tag('Unreadable', () => (
@@ -173,8 +345,9 @@ interface CatalogBrowserProps {
 }
 
 /**
- * The search field over each catalog's apps that the search finds; no search
- * field when no catalog has apps to search.
+ * The search field over each catalog's apps that the search finds, each
+ * with Add or Remove; no search field when no catalog has apps to search.
+ * Removing asks first.
  */
 function CatalogBrowser({
   catalogReadings,
@@ -182,11 +355,18 @@ function CatalogBrowser({
   readAgain,
 }: CatalogBrowserProps): JSX.Element {
   const [query, setQuery] = useState('')
+  const catalogAppChanges = useCatalogAppChanges()
+  const [appToRemove, setAppToRemove] = useState(Option.none<AppCatalog.App>())
   const hasAppsToSearch = !Array.every(catalogReadings, CatalogReading.$is('Unreadable'))
+  const askToRemoveApp = (app: AppCatalog.App): void => {
+    setAppToRemove(Option.some(app))
+  }
   return (
     <div className={styles['catalog-browser']}>
       <p className="text-body-3">
         Apps that can work with your server. Catalogs are lists of apps that other people publish.
+        Adding an app here lets it sign in to your server, but doesn’t put it on your home screen:
+        that’s still set up in Apps.
       </p>
       {hasAppsToSearch ? (
         <search>
@@ -201,8 +381,35 @@ function CatalogBrowser({
           namesCatalog={catalogReadings.length > 1}
           isReading={isReading}
           readAgain={readAgain}
+          catalogAppChanges={catalogAppChanges}
+          askToRemoveApp={askToRemoveApp}
         />
       ))}
+      <ConfirmDialog
+        open={Option.isSome(appToRemove)}
+        title={appToRemove.pipe(
+          Option.map(({ name }) => `Remove ${name}?`),
+          Option.getOrElse(() => '')
+        )}
+        confirmLabel="Remove"
+        destructive
+        pending={catalogAppChanges.isChanging}
+        onConfirm={() => {
+          if (Option.isSome(appToRemove)) catalogAppChanges.removeApp(appToRemove.value)
+          setAppToRemove(Option.none())
+        }}
+        onCancel={() => {
+          setAppToRemove(Option.none())
+        }}
+      >
+        {appToRemove.pipe(
+          Option.map(
+            ({ name }) =>
+              `${name} will be signed out everywhere, and won’t be able to sign in to your server until you add it again. What it saved on your server stays.`
+          ),
+          Option.getOrNull
+        )}
+      </ConfirmDialog>
     </div>
   )
 }
