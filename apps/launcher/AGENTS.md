@@ -35,6 +35,22 @@ the host runs, in
   `WILDFLOWER_CATALOG_SOURCE` is Wildflower's App Catalog; the build inlines
   `apps/app-catalog/app-catalog-web/public/apps.json`, imported by path, as
   committed when the launcher was built.
+  It also adds and removes a catalog app at the authorization server's client
+  registration endpoint (`catalog-app-registration/`), over the session's
+  transport with its bearer: `clientMetadataIfPreassigned` is the RFC 7591
+  metadata an entry's `preassignedCredentials` ask for (`software_id` its
+  catalog `id`), none for an entry carrying no credentials;
+  `readCatalogAppStanding`, `addCatalogApp` and `removeCatalogApp` answer
+  where the app then stands (`CatalogAppStanding`). Until the home screen is
+  kept on the server, its clients are the only record of what is added: an
+  app is added when a client holds its client id, registered for its catalog
+  `id` or for none, read by `GET /authorization/register/{clientId}` because
+  `GET /authorization/clients` carries no `software_id`. An app whose scopes
+  lack `launch` starts from its own app and is not read. The endpoint's
+  `HttpApi` (`http-api-definition/client-registration.ts`,
+  `ClientRegistrationHttpApiClient`) is defined here, under no drift test,
+  until the authorization server's committed OpenAPI snapshot holds the
+  routes; it then belongs in `authorization-core`.
   `apps-react` is the homescreen and the `/settings/apps` pages, among them
   `/settings/apps/browse` (`browse.tsx`, reached from Settings → Apps'
   Browse apps row): the apps of each catalog, searched with
@@ -42,7 +58,12 @@ the host runs, in
   of a catalog at once, each row linking to the app's `helpUrl`. It says
   whether each list is the current one or the one that came with this
   version of the launcher, and names each catalog by host and path when it
-  shows more than one. Browsing loads each app's icon from the host the
+  shows more than one. Each row reads where its app stands and offers Add or
+  Remove by it (`-catalog-app-changes.ts`, `-catalog-app-notes.ts`), one
+  change at a time; Remove asks first, and a refusal shows on the row in the
+  Owner's words, the server's `error_description` beneath as detail, never
+  retried. Adding there does not put an app on the homescreen, which still
+  comes from the app registry, and the page says so. Browsing loads each app's icon from the host the
   catalog names, which sees the reader's IP address; icons are sent no
   referrer. It has no tag chips: the launcher has no toggle chip. The
   homescreen shows the launcher's walkthrough (`-home-walkthrough.ts`, on
