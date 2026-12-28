@@ -5,11 +5,12 @@ user's PHI can and can't go when they launch one.
 
 ## What an app is
 
-An app is a thing the user launches from the homescreen. On the launcher's
-homescreen it is an app of a HALO catalog, or a bookmark the Owner made (see
-[The launcher's homescreen](#the-launchers-homescreen)); the server also keeps
-a registry of apps, each row naming a web page and the template that launches
-it, which the rest of this page describes and the launcher no longer reads.
+An app is a thing the user launches from the home screen. On the launcher's
+home screen it is an app of a HALO catalog, or a bookmark the Owner made (see
+[The launcher's home screen](#the-launchers-home-screen)). The server also
+keeps a registry of apps, each row naming a web page and the template that
+launches it, which the rest of this page describes; the launcher's home screen
+is not built from it.
 Whether it is a [SMART app](#smart-apps), which earns its own bearer for the
 API, decides how it reaches the patient's data; every app reaches the FHIR
 server at the server's public origin.
@@ -63,33 +64,40 @@ Those rows are a runtime seed (`apps-rust/src/dev_seed.rs`), never a migration â
 migrations run unconditionally, so a migration-seeded dev row would exist in
 release databases too.
 
-The launcher's homescreen lists catalog apps, so it shows no dev rows. A dev
+The launcher's home screen lists catalog apps, so it shows no dev rows. A dev
 row launches whatever is serving the port â€” the vite (or preview) server
 when it is up, nothing when it is down. Each SMART dev row has its own OAuth
 client (the authorization server's `seed_dev_app_clients`) whose id equals the dev app id and
 whose redirect URI, `http://localhost:{port}` plus the app's callback path, is
 what `/authorize` matches.
 
-## The launcher's homescreen
+## The launcher's home screen
 
-On a Wildflower server the launcher keeps its homescreen on the server as
+On a Wildflower server the launcher keeps its home screen on the server as
 [SMART App State](https://hl7.org/fhir/smart-app-launch/STU2.1/app-state.html):
 one `Basic` with the code `https://launcher.wildflowerhealth.io|home-screen`
 and the subject `<FHIR base>/Person/owner`, holding an ordered list of catalog
 apps (a catalog and the app's `id` in it) and bookmarks (a name, an optional
 subtitle and an `https` URL). Each change is one write over the version read
-(`If-Match`), so a change made on another device first is never overwritten.
-Its first run against a server adds every app of the catalog the launcher ships
-with that it can launch, as Add does, and writes that list. Any app holding a
-wildcard scope can read and write this resource (#2039).
+(`If-Match`), so a change made on another device first is never overwritten,
+and what a newer launcher wrote there that an older one doesn't understand is
+kept as it was. Any app holding a wildcard scope can read and write this
+resource (#2039).
+
+When the launcher finds no home screen on the server, it registers each of
+Wildflower Health's apps in the catalog copy it ships with at the server's
+client registration endpoint, with no confirmation, then writes those apps
+as the home screen. It does so whenever no home screen is found. Other
+publishers' apps are added from Browse apps, which asks first.
 
 A catalog app's tile launches through HALO's `$set-context`: the launcher
 posts the app's catalog `id` as `appID`, the server mints a launch for the
 client registered for that `id`, and the tab goes to the catalog entry's
 `launchUrl` with `iss` (the FHIR base) and that `launch` added, nothing else.
-A refusal stays on the homescreen with the server's outcome. A bookmark is a
-plain link. A server without `$set-context` or the client registration
-endpoint is shown as too old for the launcher, and nothing is written to it.
+A refusal stays on the home screen with the server's outcome. A bookmark is a
+plain link. A server whose SMART configuration advertises no
+`registration_endpoint`, or whose CapabilityStatement lists no `set-context`
+operation, is told it needs an update, and nothing is written to it.
 `apps-core-js` and `apps-react` in `apps/launcher/` hold the details.
 
 ## SMART apps
