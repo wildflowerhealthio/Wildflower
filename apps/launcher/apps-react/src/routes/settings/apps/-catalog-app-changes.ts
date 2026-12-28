@@ -12,7 +12,7 @@ import {
   readCatalogAppStanding,
   removeCatalogApp,
 } from '@wildflowerhealthio/apps-core-js'
-import { Array, Data, HashMap, Option } from 'effect'
+import { Array, Data, Duration, HashMap, Option, pipe } from 'effect'
 import { useState } from 'react'
 
 import { useRunAuthed } from '../../../queries.ts'
@@ -23,13 +23,27 @@ const catalogAppStandingQueryKey = (appId: string) => ['catalog-app-standing', a
 /** One app, and where it stands with the server as read so far. */
 type AppWithStanding = readonly [AppCatalog.App, UseQueryResult<CatalogAppStanding>]
 
-/** Where each of `apps` stands with the server, each read on its own, paired with its app. */
+/**
+ * How long a standing read counts as current. Apps are added and removed
+ * outside this page too (another browser, Wildflower Authorization), so a
+ * read is redone after seconds, not the launcher's usual five minutes, and
+ * again whenever the window regains focus.
+ */
+const STANDING_STALE_TIME = pipe(10, Duration.seconds, Duration.toMillis)
+
+/**
+ * Where each of `apps` stands with the server, each read on its own, paired
+ * with its app. Reading every app from one list instead is a change to this
+ * hook and `readCatalogAppStanding` only.
+ */
 const useCatalogAppStandings = (apps: readonly AppCatalog.App[]): readonly AppWithStanding[] => {
   const runAuthed = useRunAuthed()
   return useQueries({
     queries: apps.map((app) => ({
       queryKey: catalogAppStandingQueryKey(app.id),
       queryFn: () => runAuthed(readCatalogAppStanding(app)),
+      staleTime: STANDING_STALE_TIME,
+      refetchOnWindowFocus: true,
     })),
     combine: (standings) => Array.zip(apps, standings),
   })
@@ -41,6 +55,13 @@ type CatalogAppChangeFailure = Data.TaggedEnum<{
   RemoveFailed: { readonly failure: unknown }
 }>
 const CatalogAppChangeFailure = Data.taggedEnum<CatalogAppChangeFailure>()
+
+/** Which of an app's actions to focus once its row settles after a change. */
+interface FocusRequest {
+  readonly appId: string
+  /** The action to focus when the row offers it; otherwise its first button, or its name's link. */
+  readonly action: 'add' | 'remove'
+}
 
 /** What {@link useCatalogAppChanges} gives the page. */
 interface CatalogAppChanges {
@@ -54,6 +75,14 @@ interface CatalogAppChanges {
   readonly appIdBeingRemoved: Option.Option<string>
   /** Why the last add or remove of the app `appId` failed, if it did. */
   readonly failureOf: (appId: string) => Option.Option<CatalogAppChangeFailure>
+  /**
+   * Where focus goes once a change has settled, since the button pressed
+   * is gone or was disabled: after Add, Remove; after Remove, Add; after a
+   * refusal, the action refused.
+   */
+  readonly focusRequest: Option.Option<FocusRequest>
+  /** Drops {@link focusRequest} once the row has moved focus. */
+  readonly forgetFocusRequest: () => void
 }
 
 /** The id of the app `mutation` is changing, while it is in flight. */
@@ -75,6 +104,10 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
   const [failures, setFailures] = useState(HashMap.empty<string, CatalogAppChangeFailure>())
+  const [focusRequest, setFocusRequest] = useState(Option.none<FocusRequest>())
+  const requestFocus = (app: AppCatalog.App, action: FocusRequest['action']): void => {
+    setFocusRequest(Option.some({ appId: app.id, action }))
+  }
 
   const forgetFailureOf = (app: AppCatalog.App): void => {
     setFailures(HashMap.remove(app.id))
@@ -92,9 +125,11 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
     onMutate: forgetFailureOf,
     onSuccess: (standing, app) => {
       keepStanding(app, standing)
+      requestFocus(app, 'remove')
     },
     onError: (failure, app) => {
       keepFailure(app, CatalogAppChangeFailure.AddFailed({ failure }))
+      requestFocus(app, 'add')
     },
   })
   const removeMutation = useMutation({
@@ -102,9 +137,11 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
     onMutate: forgetFailureOf,
     onSuccess: (standing, app) => {
       keepStanding(app, standing)
+      requestFocus(app, 'add')
     },
     onError: (failure, app) => {
       keepFailure(app, CatalogAppChangeFailure.RemoveFailed({ failure }))
+      requestFocus(app, 'remove')
     },
   })
 
@@ -119,8 +156,12 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
     appIdBeingAdded: appIdWhilePending(addMutation),
     appIdBeingRemoved: appIdWhilePending(removeMutation),
     failureOf: (appId) => HashMap.get(failures, appId),
+    focusRequest,
+    forgetFocusRequest: () => {
+      setFocusRequest(Option.none())
+    },
   }
 }
 
 export { CatalogAppChangeFailure, useCatalogAppChanges, useCatalogAppStandings }
-export type { AppWithStanding, CatalogAppChanges }
+export type { AppWithStanding, CatalogAppChanges, FocusRequest }
