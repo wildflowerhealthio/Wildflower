@@ -33,11 +33,10 @@ app: it has no OAuth client, no homescreen tile and no dev tile.
   Health's entries to `branding-core`, and `authorization-server-rust`'s
   `app_catalog_preassigns_clients_as_seeded` holds every entry's
   `preassignedCredentials` to the client its migrations seed.
-- **A page reads the catalog from `/apps`**, as any HALO client does. The one
-  copy is the launcher's: `apps-core-js`'s `PUBLIC_CATALOG_SOURCE` imports
-  `public/apps.json` by path, so its build carries the file as committed and
-  shows it when the catalog cannot be read
-  ([apps/launcher/AGENTS.md](../launcher/AGENTS.md)).
+- **A page reads the catalog from `/apps`**, as any HALO client does, so an
+  edit reaches readers when it is published. The launcher's bundled copy is
+  only a fallback, labelled as such, and is as old as the launcher's last
+  build ([apps/launcher/AGENTS.md](../launcher/AGENTS.md)).
 
 ## References
 
