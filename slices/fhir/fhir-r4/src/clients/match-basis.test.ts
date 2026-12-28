@@ -2,7 +2,8 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { MatchBasis } from './index.ts'
+import { HumanNameAgreement } from '../data-types/index.ts'
+import { MatchBasis, MatchGrade } from './index.ts'
 
 describe('MatchBasis.gradeOf', () => {
   it.each([
@@ -12,21 +13,19 @@ describe('MatchBasis.gradeOf', () => {
       grade: 'certain',
     },
     {
-      evidence: 'the only record that answers, sitting under the derived id',
-      basis: byIdentifier({ recordsWithIdentifier: 1 }),
-      grade: 'certain',
-    },
-    {
       evidence: 'one of several that answer, its family and given names agreeing',
       basis: byIdentifier({
         recordsWithIdentifier: 2,
-        nameAgreement: Option.some('family and given'),
+        nameAgreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
       }),
       grade: 'probable',
     },
     {
       evidence: 'one of several that answer, only its family name agreeing',
-      basis: byIdentifier({ recordsWithIdentifier: 2, nameAgreement: Option.some('family only') }),
+      basis: byIdentifier({
+        recordsWithIdentifier: 2,
+        nameAgreement: Option.some(HumanNameAgreement.FamilyOnly()),
+      }),
       grade: 'possible',
     },
     {
@@ -35,30 +34,40 @@ describe('MatchBasis.gradeOf', () => {
       grade: 'possible',
     },
     {
+      evidence: 'the only record that answers, whose patient is certainly the same',
+      basis: byIdentifier({ gradeOfPatientMatch: Option.some('certain') }),
+      grade: 'certain',
+    },
+    {
+      evidence: 'the only record that answers, whose patient is only probably the same',
+      basis: byIdentifier({ gradeOfPatientMatch: Option.some('probable') }),
+      grade: 'probable',
+    },
+    {
       evidence: 'family and given names alone',
-      basis: MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }),
+      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
       grade: 'probable',
     },
     {
       evidence: 'the family name alone',
-      basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
+      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
       grade: 'possible',
     },
     {
       evidence: 'a given name alone',
-      basis: MatchBasis.ByNameOnly({ nameAgreement: 'given only' }),
+      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.GivenOnly() }),
       grade: 'possible',
     },
   ])('should grade $evidence $grade', ({ basis, grade }) => {
     expect(MatchBasis.gradeOf(basis)).toBe(grade)
   })
 
-  it('should grade a match told apart possible, however many answer and whatever the names agree on', () => {
+  it('should grade a match with evidence of different entities possible, however many answer, whatever the names agree on and however sure the patients match', () => {
     fc.assert(
-      fc.property(byIdentifierArbitrary, toldApartByArbitrary, (basis, toldApartBy) => {
+      fc.property(byIdentifierArbitrary, evidenceArbitrary, (basis, evidence) => {
         // Act
         const grade = MatchBasis.gradeOf(
-          MatchBasis.ByIdentifier({ ...basis, toldApartBy: Option.some(toldApartBy) })
+          MatchBasis.ByIdentifier({ ...basis, evidenceOfDifferentEntities: Option.some(evidence) })
         )
 
         // Assert
@@ -68,7 +77,7 @@ describe('MatchBasis.gradeOf', () => {
     )
   })
 
-  it('should grade the only record that answers certain whatever the names agree on, when nothing tells the two apart', () => {
+  it('should grade the only record that answers certain whatever the names agree on, with no evidence of different entities and no patient compared', () => {
     fc.assert(
       fc.property(byIdentifierArbitrary, (basis) => {
         // Act
@@ -76,7 +85,8 @@ describe('MatchBasis.gradeOf', () => {
           MatchBasis.ByIdentifier({
             ...basis,
             recordsWithIdentifier: 1,
-            toldApartBy: Option.none(),
+            evidenceOfDifferentEntities: Option.none(),
+            gradeOfPatientMatch: Option.none(),
           })
         )
 
@@ -86,15 +96,39 @@ describe('MatchBasis.gradeOf', () => {
       { numRuns: numRunsFor({ base: 100 }) }
     )
   })
+
+  it("should never grade a record better than the match between the two records' patients", () => {
+    fc.assert(
+      fc.property(byIdentifierArbitrary, gradeArbitrary, (basis, gradeOfPatientMatch) => {
+        // Act
+        const grade = MatchBasis.gradeOf(
+          MatchBasis.ByIdentifier({
+            ...basis,
+            gradeOfPatientMatch: Option.some(gradeOfPatientMatch),
+          })
+        )
+
+        // Assert
+        expect(MatchGrade.worseOf(grade, gradeOfPatientMatch)).toBe(grade)
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
 })
 
-describe('MatchBasis.toldApartByOf', () => {
-  it('should give what tells a match by identifier apart, and nothing for a match by name only', () => {
+describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
+  it('should give the evidence a match by identifier holds, and none for a match by name only', () => {
     expect([
-      MatchBasis.toldApartByOf(byIdentifier({ toldApartBy: Option.some('patient') })),
-      MatchBasis.toldApartByOf(byIdentifier({})),
-      MatchBasis.toldApartByOf(MatchBasis.ByNameOnly({ nameAgreement: 'family and given' })),
-    ]).toEqual([Option.some('patient'), Option.none(), Option.none()])
+      MatchBasis.evidenceOfDifferentEntitiesOf(
+        byIdentifier({
+          evidenceOfDifferentEntities: Option.some(MatchBasis.OfDifferentPatients()),
+        })
+      ),
+      MatchBasis.evidenceOfDifferentEntitiesOf(byIdentifier({})),
+      MatchBasis.evidenceOfDifferentEntitiesOf(
+        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() })
+      ),
+    ]).toEqual([Option.some(MatchBasis.OfDifferentPatients()), Option.none(), Option.none()])
   })
 })
 
@@ -102,29 +136,42 @@ describe('MatchBasis.toldApartByOf', () => {
 
 type ByIdentifier = Extract<MatchBasis.Type, { readonly _tag: 'ByIdentifier' }>
 
-/** A basis by identifier with `parts` over these: the only stored resource that answers, the names agreeing on nothing, nothing telling the two apart. */
+/** A basis by identifier with `parts` over these: the only stored resource that answers, the names agreeing on nothing, no evidence of different entities, no patient compared. */
 const byIdentifier = (parts: Partial<ByIdentifier>): MatchBasis.Type =>
   MatchBasis.ByIdentifier({
     recordsWithIdentifier: 1,
     nameAgreement: Option.none(),
-    toldApartBy: Option.none(),
+    evidenceOfDifferentEntities: Option.none(),
+    gradeOfPatientMatch: Option.none(),
     ...parts,
   })
 
-const nameAgreementArbitrary: fc.Arbitrary<MatchBasis.NameAgreement> = fc.constantFrom(
-  'family and given',
-  'family only',
-  'given only'
+/** `arbitrary`'s values, each `Some`, or `None`. */
+const optionOf = <A>(arbitrary: fc.Arbitrary<A>): fc.Arbitrary<Option.Option<A>> =>
+  fc.oneof(fc.constant(Option.none()), arbitrary.map(Option.some))
+
+const nameAgreementArbitrary: fc.Arbitrary<HumanNameAgreement.Type> = fc.constantFrom(
+  HumanNameAgreement.FamilyAndGiven(),
+  HumanNameAgreement.FamilyOnly(),
+  HumanNameAgreement.GivenOnly()
 )
 
-const toldApartByArbitrary: fc.Arbitrary<MatchBasis.ToldApartBy> = fc.constantFrom(
-  'birth date',
-  'patient'
+const evidenceArbitrary: fc.Arbitrary<MatchBasis.EvidenceOfDifferentEntities> = fc.constantFrom(
+  MatchBasis.BornOnDifferentDays(),
+  MatchBasis.OfDifferentPatients()
 )
 
-/** The parts of any basis by identifier: one to five answering, the names agreeing on anything or nothing, told apart or not. */
+/** The grades a match takes: `certainly-not` is given by nothing. */
+const gradeArbitrary: fc.Arbitrary<MatchGrade.Type> = fc.constantFrom(
+  'certain',
+  'probable',
+  'possible'
+)
+
+/** The parts of any basis by identifier: one to five answering, the names agreeing on anything or nothing, with or without evidence of different entities, the patients compared or not. */
 const byIdentifierArbitrary = fc.record({
   recordsWithIdentifier: fc.integer({ min: 1, max: 5 }),
-  nameAgreement: fc.option(nameAgreementArbitrary, { nil: undefined }).map(Option.fromNullable),
-  toldApartBy: fc.option(toldApartByArbitrary, { nil: undefined }).map(Option.fromNullable),
+  nameAgreement: optionOf(nameAgreementArbitrary),
+  evidenceOfDifferentEntities: optionOf(evidenceArbitrary),
+  gradeOfPatientMatch: optionOf(gradeArbitrary),
 })

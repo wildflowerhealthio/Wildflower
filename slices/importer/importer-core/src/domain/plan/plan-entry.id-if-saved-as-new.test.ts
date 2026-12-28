@@ -1,4 +1,5 @@
 import { MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Array as Arr, FastCheck as fc, Option } from 'effect'
@@ -34,7 +35,7 @@ describe('PlanEntry.idIfSavedAsNew', () => {
       tyraRecord,
       matched.map((resource) => ({
         resource,
-        basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
+        basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
       }))
     )
     return PlanEntry.make(

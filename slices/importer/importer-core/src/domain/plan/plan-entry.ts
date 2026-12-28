@@ -121,19 +121,27 @@ const withChanges = (entry: Type, changes: Partial<Pick<Type, 'chosen' | 'edit'>
 const matchesOf = (entry: Type): readonly ResourceMatch.Type[] =>
   Suggestion.matchesOf(entry.suggestion.reason)
 
-/** The system the ids a record is saved as new under beside a server record are derived in ({@link nextIdBeside}). */
-const SAVED_AS_NEW_BESIDE_SYSTEM =
-  'https://wildflowerhealth.io/fhir/sid/importer/saved-as-new-beside'
+/**
+ * What keeps the ids {@link deterministicNextIdByHashing} gives apart from
+ * the ids derived for a source's records: it is hashed where a source's
+ * system is. It names no identifier system, and no identifier carries it.
+ */
+const NEXT_ID_HASH_SALT = 'importer-core: the next id after one a match sits under'
 
-/** The id to try after `id` for a record of `resourceType` saved as new beside the server record under `id`: derived from `id`, so the same each time. */
-const nextIdBeside = (resourceType: string, id: string): string =>
-  localResourceId(SAVED_AS_NEW_BESIDE_SYSTEM, resourceType, id)
+/**
+ * The id to try after `id` for a record of `resourceType` saved as new,
+ * when a match of it sits under `id`: a hash of `id`
+ * (`localResourceId`), so the same each time, and a valid id however long
+ * `id` is.
+ */
+const deterministicNextIdByHashing = (resourceType: string, id: string): string =>
+  localResourceId(NEXT_ID_HASH_SALT, resourceType, id)
 
 /**
  * The id `entry`'s record is written under if it is saved as new: its
  * provisional id (`IncomingRecord.provisionalIdOf`), unless a match of its
  * type sits under that id; then the first id after it
- * ({@link nextIdBeside}) that no match sits under. So saving a record as
+ * ({@link deterministicNextIdByHashing}) that no match sits under. So saving a record as
  * new never replaces a server record it is matched to.
  *
  * @remarks
@@ -149,7 +157,7 @@ const idIfSavedAsNew = (entry: Type): string => {
       .map(({ resource }) => resource.id)
   )
   let id = IncomingRecord.provisionalIdOf(entry.record).id
-  while (idsOfMatches.has(id)) id = nextIdBeside(resourceType, id)
+  while (idsOfMatches.has(id)) id = deterministicNextIdByHashing(resourceType, id)
   return id
 }
 

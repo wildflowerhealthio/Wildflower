@@ -7,10 +7,7 @@
  */
 import { Array as Arr, Effect } from 'effect'
 
-import {
-  ExternalReferenceTargetCandidates,
-  type RecordWithCandidates,
-} from '../../../domain/index.ts'
+import { ExternalReferenceTargetCandidates, RecordWithCandidates } from '../../../domain/index.ts'
 import type * as CandidateAnswers from './candidate-answers.ts'
 import type * as CandidateQueries from './candidate-queries.ts'
 import type * as ExternalReferenceTargetAnswers from './external-reference-target-answers.ts'
@@ -52,11 +49,8 @@ const assignCandidateAnswers = (
     'Find candidates',
     candidateQueries,
     answers,
-    ({ record }, { searchResult, serverRecordUnderDerivedId }): RecordWithCandidates.Type => ({
-      record,
-      searchResult,
-      serverRecordUnderDerivedId,
-    })
+    ({ record }, { searchResult, serverRecordUnderDerivedId }) =>
+      RecordWithCandidates.make({ record, searchResult, serverRecordUnderDerivedId })
   )
 
 /**

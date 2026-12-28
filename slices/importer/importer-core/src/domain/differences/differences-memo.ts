@@ -9,6 +9,7 @@ import { type FhirResource, patientFieldOf } from '@wildflowerhealthio/fhir-r4/r
 import { WeakTupleMap } from '@wildflowerhealthio/kitchen-sink'
 import { Option } from 'effect'
 
+import type * as RecordWithMatches from '../candidates/record-with-matches.ts'
 import * as Difference from './difference.ts'
 import * as DifferencesOf from './differences-of.ts'
 import * as EquivalentLiteralReferences from './equivalent-literal-references.ts'
@@ -42,7 +43,7 @@ interface Type {
 }
 
 /** The memo of `recordsWithMatches`: their equivalent literal references (`EquivalentLiteralReferences.make`), no differences found yet. */
-const make = (recordsWithMatches: readonly EquivalentLiteralReferences.ClaimingRecord[]): Type => ({
+const make = (recordsWithMatches: readonly RecordWithMatches.Type[]): Type => ({
   equivalentLiteralReferences: EquivalentLiteralReferences.make(recordsWithMatches),
   differencesFound: WeakTupleMap.make(),
   differencesFoundFromAnotherPatient: WeakTupleMap.make(),

@@ -543,6 +543,106 @@ describe('partsOf', () => {
 // Helpers
 
 /** `iso` as a `DateTime`, failing the test when it does not parse. */
+describe('comparablesOf', () => {
+  it('should read a text-only name as given names then a family, and drop a name with no family', () => {
+    const names = [{ text: ' Dr. Ann  Marie Brown ' }, { given: ['Solo'] }, {}]
+
+    expect(HumanName.comparablesOf(names)).toEqual([{ family: 'brown', given: ['ann', 'marie'] }])
+  })
+
+  it.each([
+    {
+      form: 'one comma: family first',
+      text: 'Schmitt, John Jacob',
+      name: { family: 'schmitt', given: ['john', 'jacob'] },
+    },
+    {
+      form: 'one comma, a title leading the given names: family first, the title dropped',
+      text: 'Schmitt, Dr. John',
+      name: { family: 'schmitt', given: ['john'] },
+    },
+    {
+      form: 'one comma before a credential: the credential dropped, given names then family',
+      text: 'John Schmitt, MD',
+      name: { family: 'schmitt', given: ['john'] },
+    },
+    {
+      form: 'one comma before a dotted credential: the credential dropped',
+      text: 'Schmitt, M.D.',
+      name: { family: 'schmitt', given: [] },
+    },
+    {
+      form: 'two commas, the last before a credential: the credential dropped, family first',
+      text: 'Schmitt, John, RPh',
+      name: { family: 'schmitt', given: ['john'] },
+    },
+    {
+      form: 'two commas, the last before a generational suffix: the suffix dropped, family first',
+      text: 'Schmitt, John, Jr',
+      name: { family: 'schmitt', given: ['john'] },
+    },
+    {
+      form: 'one comma and a generational suffix trailing the given names: the suffix dropped, family first',
+      text: 'Schmitt, John Jr.',
+      name: { family: 'schmitt', given: ['john'] },
+    },
+    {
+      form: 'a trailing comma: the empty part dropped, given names then family',
+      text: 'John Smith,',
+      name: { family: 'smith', given: ['john'] },
+    },
+    {
+      form: 'one comma before a given name that is also a credential elsewhere: family first',
+      text: 'Nguyen, Do',
+      name: { family: 'nguyen', given: ['do'] },
+    },
+    {
+      form: 'two credentials after commas: both dropped, given names then family',
+      text: 'John Smith, MD, PhD',
+      name: { family: 'smith', given: ['john'] },
+    },
+    {
+      form: 'no comma and a trailing generational suffix: the suffix dropped',
+      text: 'John Smith Jr',
+      name: { family: 'smith', given: ['john'] },
+    },
+    {
+      form: 'a title after the first word: family before it, given names after it',
+      text: 'ROY DR. ANNE',
+      name: { family: 'roy', given: ['anne'] },
+    },
+    {
+      form: 'a title ending the text: dropped, given names then family',
+      text: 'John Smith Dr',
+      name: { family: 'smith', given: ['john'] },
+    },
+    {
+      form: 'a credential ending the text without a comma: dropped',
+      text: 'DR J BROWN MD',
+      name: { family: 'brown', given: ['j'] },
+    },
+    {
+      form: 'three commas: given names then family, the commas read as spaces',
+      text: 'Schmitt, John, Jacob, MD',
+      name: { family: 'jacob', given: ['schmitt', 'john'] },
+    },
+  ])('should read a text-only name with $form', ({ text, name }) => {
+    expect(HumanName.comparablesOf([{ text }])).toEqual([name])
+  })
+})
+
+describe('familySearchWordsOf', () => {
+  it('should give the words of the family names, each once, without titles, credentials, suffixes and initials', () => {
+    const names = [
+      { family: 'Dr Brown-Smith Jr', given: ['Jonathan'] },
+      { text: 'J. BRÖWN MD' },
+      { family: 'O', given: ['Ann'] },
+    ]
+
+    expect(HumanName.familySearchWordsOf(names)).toEqual(['brown-smith', 'brown'])
+  })
+})
+
 const instant = (iso: string): DateTime.Utc => DateTime.unsafeMake(iso)
 
 const NOW = instant('2024-06-01T00:00:00Z')

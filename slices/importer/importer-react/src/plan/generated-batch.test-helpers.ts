@@ -1,3 +1,4 @@
+import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 /**
  * A planned batch for the page's render and property tests: one file of
  * people and prescriptions, built as planning builds it
@@ -5,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -200,7 +201,7 @@ const generatedBatchOf = (
             ),
             (resource) => ({
               resource,
-              basis: MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }),
+              basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
             })
           ),
         }),

@@ -1,4 +1,5 @@
 import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResourceWithId,
@@ -37,7 +38,7 @@ import {
 import * as CandidateAnswers from '../planning/plan-batch/find-on-server/candidate-answers.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 import { possibleMergeIntoPicked, ImportWrite, PlanResolution } from '../review/index.ts'
-import { claimingRecordsOf, detached, SOURCE } from '../testing/import-plan.test-helpers.ts'
+import { recordsWithMatchesOf, detached, SOURCE } from '../testing/import-plan.test-helpers.ts'
 import {
   decodedOfRecords,
   placedFileSetRecordsOf,
@@ -122,7 +123,7 @@ const pick = (fileName: string): PickedFile.NamedBytes => ({
 /** A stored Patient that matches Tyra by name, under `id`, its names agreeing with hers on `nameAgreement`. */
 const namesake = (
   id: string,
-  nameAgreement: MatchBasis.NameAgreement = 'family and given'
+  nameAgreement: HumanNameAgreement.Type = HumanNameAgreement.FamilyAndGiven()
 ): ResourceMatch.Type => ({
   resource: Schema.decodeUnknownSync(StoredResourceSchema)({
     resourceType: 'Patient',
@@ -191,7 +192,7 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
   const { recordReferences } = groupFileSetRecords(fileSetRecordsOf(imported))
   const plan = ImportPlan.make({
     entries,
-    differencesMemo: DifferencesMemo.make(claimingRecordsOf(entries)),
+    differencesMemo: DifferencesMemo.make(recordsWithMatchesOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
     recordReferences,
     externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
@@ -247,10 +248,10 @@ describe('importWithSuggestions', () => {
   })
 
   it.each([
-    { nameAgreement: 'family only', grade: 'possible', preSelected: 'nothing' },
-    { nameAgreement: 'family and given', grade: 'probable', preSelected: 'that match' },
-  ] as const)(
-    'should fail naming a record one stored namesake matches by name ($grade, $preSelected pre-selected), with nobody to see it',
+    { nameAgreement: HumanNameAgreement.FamilyOnly() },
+    { nameAgreement: HumanNameAgreement.FamilyAndGiven() },
+  ])(
+    'should fail naming a record one stored namesake matches by name ($nameAgreement._tag), whatever a reviewer would see pre-selected',
     async ({ nameAgreement }) => {
       // Arrange / Act
       const exit = await Effect.runPromiseExit(

@@ -15,6 +15,7 @@
 import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   EquivalentLiteralReferences,
+  LiteralReferenceClaim,
   literalReferenceOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 
@@ -23,9 +24,6 @@ import * as IncomingRecord from '../records/incoming-record.ts'
 
 /** The equivalent literal references of an import ({@link make}). */
 type Type = EquivalentLiteralReferences.Type
-
-/** What a record's claims are read from: the record and its matches. */
-type ClaimingRecord = Pick<RecordWithMatches.Parts, 'record' | 'matches'>
 
 /**
  * The claims of one record: each literal that names it, beside the key
@@ -37,14 +35,14 @@ type ClaimingRecord = Pick<RecordWithMatches.Parts, 'record' | 'matches'>
 const claimsOf = ({
   record,
   matches,
-}: ClaimingRecord): readonly EquivalentLiteralReferences.Claim[] => {
-  const provisionalLiteral = IncomingRecord.provisionalLiteralOf(record)
+}: RecordWithMatches.Type): readonly LiteralReferenceClaim.Type[] => {
+  const keyOfNamed = IncomingRecord.provisionalLiteralOf(record)
   return [
     ...record.provisionalLiterals,
     ...matches
       .filter((match) => MatchGrade.isPresumedMatch(ResourceMatch.gradeOf(match)))
       .map(({ resource }) => literalReferenceOf(resource)),
-  ].map((literal) => [literal, provisionalLiteral])
+  ].map((literal) => LiteralReferenceClaim.make({ literal, keyOfNamed }))
 }
 
 /**
@@ -66,8 +64,8 @@ const claimsOf = ({
  * as when two incoming Patients are both matched to one server Patient, is
  * equivalent to nothing: a reference to it compares as written.
  */
-const make = (recordsWithMatches: readonly ClaimingRecord[]): Type =>
+const make = (recordsWithMatches: readonly RecordWithMatches.Type[]): Type =>
   EquivalentLiteralReferences.make(recordsWithMatches.flatMap(claimsOf))
 
 export { make }
-export type { ClaimingRecord, Type }
+export type { Type }

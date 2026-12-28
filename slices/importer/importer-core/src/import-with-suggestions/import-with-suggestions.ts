@@ -17,6 +17,7 @@ import {
   RecordDesignation,
   type RecordKey,
   RecordKeyed,
+  Suggestion,
 } from '../domain/index.ts'
 import {
   type FindCandidates,
@@ -34,10 +35,8 @@ interface UndecidedRecord {
 }
 
 /**
- * The run's plan holds records only a reviewer can decide: each has
- * matches and none is certain (`Suggestion.MatchNotCertain`), so nothing
- * can be written. A match pre-selected for such a record is pre-selected
- * for a reviewer to see, and with no reviewer nobody sees it.
+ * The run's plan holds records only a reviewer can decide
+ * (`Suggestion.blocksImportWithNoReviewer`), so nothing can be written.
  */
 class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{
   readonly records: readonly UndecidedRecord[]
@@ -106,12 +105,12 @@ const importFileSetRecordsWithSuggestions = <E, R>(
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
     const plan = yield* planImport(fileSetRecords, findCandidates, findExternalReferenceTargets)
-    const keysOfRecordsWithNoCertainMatch = plan.entries
-      .filter(({ suggestion }) => suggestion.reason._tag === 'MatchNotCertain')
+    const keysOfRecordsOnlyAReviewerDecides = plan.entries
+      .filter(({ suggestion }) => Suggestion.blocksImportWithNoReviewer(suggestion.reason))
       .map(RecordKeyed.keyOf)
-    if (keysOfRecordsWithNoCertainMatch.length > 0) {
+    if (keysOfRecordsOnlyAReviewerDecides.length > 0) {
       return yield* new UndecidedRecords({
-        records: undecidedRecordsOf(plan, keysOfRecordsWithNoCertainMatch),
+        records: undecidedRecordsOf(plan, keysOfRecordsOnlyAReviewerDecides),
       })
     }
     const now = yield* DateTime.now

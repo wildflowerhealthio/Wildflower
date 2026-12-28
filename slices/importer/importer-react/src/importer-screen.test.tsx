@@ -667,7 +667,7 @@ describe('ImporterScreen', () => {
     expect(writeButton().disabled).toBe(true)
   })
 
-  it('asks only about the Patient of a study stored with a literal subject alone, and nothing once she is merged into that one', async () => {
+  it('asks about the Patient of a study stored with a literal subject alone and the records filed on her, and nothing once she is merged into that one', async () => {
     // Arrange — the study's records on the server, filed on Tyra's Patient off server B
     const study = dicomFile('study.dcm', {
       PatientName: { family: 'Banks', given: 'Tyra', text: 'Banks Tyra' },
@@ -713,12 +713,16 @@ describe('ImporterScreen', () => {
     // Assert
     const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect({ cards, needsADecision: countsIn(summary)['Needs a decision'] }).toEqual({
-      cards: ['Select a Patient record for Banks Tyra from study.dcm'],
+      cards: [
+        'Select a Patient record for Banks Tyra from study.dcm',
+        'Select a ServiceRequest record for Accession ACC001 from study.dcm',
+        'Select an ImagingStudy record for CT from study.dcm',
+      ],
       needsADecision: ['0'],
     })
   })
 
-  it('asks nothing about results two sources number alike, once her Patient off the second is merged into the first', async () => {
+  it('asks about her Patient and the results two sources number alike, and nothing once her Patient off the second is merged into the first', async () => {
     // Arrange — Tyra and a result of hers off server B stored, then hers off server A imported, her name match and the results' merges as suggested
     const capture = tyraBanksHar(SERVER_A, {}, { identifier: [SHARED_RESULT_NUMBER] })
     currentRunAuthed = routingServer({ stored: [storedTyraOffB, tyrasResultOffB] })
@@ -734,7 +738,11 @@ describe('ImporterScreen', () => {
     // Assert
     const summary = await screen.findByRole('region', { name: SUMMARY_LABEL })
     expect({ cards, needsADecision: countsIn(summary)['Needs a decision'] }).toEqual({
-      cards: ['Select a Patient record for Tyra Banks from a.har'],
+      cards: [
+        'Select a Patient record for Tyra Banks from a.har',
+        'Select an Observation record for Weight from a.har',
+        'Select an Observation record for Height from a.har',
+      ],
       needsADecision: ['0'],
     })
     expect(statusLine()).toBe(ALL_SAME_AS_EXISTING_SENTENCE)

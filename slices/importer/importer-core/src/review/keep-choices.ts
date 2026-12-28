@@ -7,7 +7,7 @@
 import {
   type FhirResource,
   type FhirResourceWithId,
-  isMissingPatient,
+  PatientSubject,
   literalReferenceOf,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
@@ -65,8 +65,8 @@ const reviewerChoicesOf = (
 /**
  * `existing`, the server record a reviewer's merge names, as the plan read
  * again knows it. That is the existing record `entryReadAgain` lists for
- * the same server record (`PlanEntry.existingRecordsToMergeInto`: its candidates and
- * the record under its derived id). When `entryReadAgain` lists none, it is
+ * the same server record (`PlanEntry.existingRecordsToMergeInto`: its matches, then
+ * the reviewer's own pick). When `entryReadAgain` lists none, it is
  * `existing` itself, the reviewer's own (`ChosenByReviewer`).
  */
 const existingRecordAsReadAgain = (
@@ -159,7 +159,7 @@ const hasNewMatch = (earlierEntry: PlanEntry.Type, entryReadAgain: PlanEntry.Typ
 
 /**
  * Whether `edit` names a patient and `resourceReadAgain`, the same record
- * read again without it, does not (`isMissingPatient`): saved as new without
+ * read again without it, does not (`PatientSubject.isMissing`): saved as new without
  * the edit, the record would be on no patient.
  */
 const onlyEditNamesPatient = ({
@@ -168,7 +168,9 @@ const onlyEditNamesPatient = ({
 }: {
   readonly edit: FhirResource
   readonly resourceReadAgain: FhirResource
-}): boolean => isMissingPatient(resourceReadAgain) && !isMissingPatient(edit)
+}): boolean =>
+  PatientSubject.isMissing(PatientSubject.of(resourceReadAgain)) &&
+  !PatientSubject.isMissing(PatientSubject.of(edit))
 
 /**
  * The reviewer's choices on `from` kept on `onto`, a plan of the same batch

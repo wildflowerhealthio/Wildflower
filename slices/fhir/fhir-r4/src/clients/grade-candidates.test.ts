@@ -1,0 +1,265 @@
+import { Option } from 'effect'
+import { describe, expect, it } from 'vite-plus/test'
+
+import { HumanNameAgreement } from '../data-types/index.ts'
+import { type FhirResourceWithId, literalReferenceOf } from '../resources/index.ts'
+import {
+  gradeCandidates,
+  gradeCandidatesByIdentifier,
+  MatchBasis,
+  MatchQuery,
+  ResourceMatch,
+} from './index.ts'
+import { byIdentifier, knownAs, P_7, stored, weightOf } from './match.test-helpers.ts'
+
+describe('gradeCandidatesByIdentifier', () => {
+  const basesOf = (
+    exactMatches: readonly FhirResourceWithId[],
+    storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
+  ): readonly MatchBasis.Type[] =>
+    gradeCandidatesByIdentifier({
+      query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
+      candidatesCarryingIdentifier: exactMatches,
+      storedUnderDerivedId: Option.none(),
+      storedPatientsMatchedToPatientOfQuery,
+    }).map(({ basis }) => basis)
+
+  it("should count another patient's record among those that answer, so her own record beside it is not certain", () => {
+    // Arrange
+    const tyra = knownAs([[stored(P_7), byIdentifier({})]])
+    const hers = stored(weightOf('Patient/p-7'))
+    const strangers = stored({ ...weightOf('Patient/p-9'), id: 'w-2' })
+    const basisAndGradeOf = (basis: MatchBasis.Type): readonly [MatchBasis.Type, string] => [
+      basis,
+      MatchBasis.gradeOf(basis),
+    ]
+
+    // Act
+    const graded = {
+      onlyHers: basesOf([hers], Option.some(tyra)).map(basisAndGradeOf),
+      onlyStrangers: basesOf([strangers], Option.some(tyra)).map(basisAndGradeOf),
+      both: basesOf([hers, strangers], Option.some(tyra)).map(basisAndGradeOf),
+    }
+
+    // Assert
+    const hersCertainly = { gradeOfPatientMatch: Option.some<'certain'>('certain') }
+    const ofAnotherPatient = {
+      evidenceOfDifferentEntities: Option.some(MatchBasis.OfDifferentPatients()),
+    }
+    expect(graded).toEqual({
+      onlyHers: [[byIdentifier(hersCertainly), 'certain']],
+      onlyStrangers: [[byIdentifier(ofAnotherPatient), 'possible']],
+      both: [
+        [byIdentifier({ recordsWithIdentifier: 2, ...hersCertainly }), 'possible'],
+        [byIdentifier({ recordsWithIdentifier: 2, ...ofAnotherPatient }), 'possible'],
+      ],
+    })
+  })
+
+  it("should grade the only record that answers probable when its patient is only probably the query's patient", () => {
+    // Arrange
+    const tyra = knownAs([
+      [stored(P_7), MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() })],
+    ])
+    const namesakes = stored(weightOf('Patient/p-7'))
+
+    // Act
+    const bases = basesOf([namesakes], Option.some(tyra))
+
+    // Assert
+    expect(bases.map((basis) => [basis, MatchBasis.gradeOf(basis)])).toEqual([
+      [byIdentifier({ gradeOfPatientMatch: Option.some('probable') }), 'probable'],
+    ])
+  })
+
+  it('should say which stored resource sits under the derived id without carrying the identifier, alone or among several', () => {
+    // Arrange
+    const carrying = stored(weightOf('Patient/tyra'))
+    const underDerivedId = stored({ ...weightOf('Patient/tyra'), id: 'derived', identifier: [] })
+    const basesGiven = (
+      exactMatches: readonly FhirResourceWithId[],
+      storedUnderDerivedId: FhirResourceWithId
+    ): readonly (readonly [string, MatchBasis.Type])[] =>
+      gradeCandidatesByIdentifier({
+        query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
+        candidatesCarryingIdentifier: exactMatches,
+        storedUnderDerivedId: Option.some(storedUnderDerivedId),
+        storedPatientsMatchedToPatientOfQuery: Option.none(),
+      }).map(({ resource, basis }) => [resource.id, basis])
+
+    // Act
+    const bases = {
+      alone: basesGiven([], underDerivedId),
+      besideOneCarrying: basesGiven([carrying], underDerivedId),
+      alsoCarrying: basesGiven([carrying], carrying),
+    }
+
+    // Assert
+    expect(bases).toEqual({
+      alone: [['derived', byIdentifier({})]],
+      besideOneCarrying: [
+        ['w-1', byIdentifier({ recordsWithIdentifier: 2 })],
+        ['derived', byIdentifier({ recordsWithIdentifier: 2 })],
+      ],
+      alsoCarrying: [['w-1', byIdentifier({})]],
+    })
+  })
+
+  it("should say a stored resource under the derived id is another patient's record", () => {
+    // Arrange
+    const tyra = knownAs([[stored(P_7), byIdentifier({})]])
+    const strangersUnderDerivedId = stored({
+      ...weightOf('Patient/p-9'),
+      id: 'derived',
+      identifier: [],
+    })
+
+    // Act
+    const graded = gradeCandidatesByIdentifier({
+      query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
+      candidatesCarryingIdentifier: [],
+      storedUnderDerivedId: Option.some(strangersUnderDerivedId),
+      storedPatientsMatchedToPatientOfQuery: Option.some(tyra),
+    })
+
+    // Assert
+    expect(graded.map(({ basis }) => basis)).toEqual([
+      byIdentifier({ evidenceOfDifferentEntities: Option.some(MatchBasis.OfDifferentPatients()) }),
+    ])
+  })
+
+  it('should tell no exact match apart by its patient when nothing is known of the patient of the query', () => {
+    // Arrange
+    const strangers = stored(weightOf('Patient/p-9'))
+
+    // Act
+    const bases = basesOf([strangers], Option.none())
+
+    // Assert
+    expect(bases).toEqual([byIdentifier({})])
+  })
+
+  it('should say what the names of each of several Patients carrying one number agree with the query on, so only the one named as it is probable', () => {
+    // Arrange
+    const sharingNumber = (id: string, name: readonly object[]): FhirResourceWithId =>
+      stored({ ...P_7, id, name, birthDate: '1980-02-03' })
+    const ann = sharingNumber('ann', [{ family: 'Brown', given: ['Ann'] }])
+    const beth = sharingNumber('beth', [{ family: 'Brown', given: ['Beth'] }])
+    const unnamed = sharingNumber('unnamed', [])
+
+    // Act
+    const graded = gradeCandidatesByIdentifier({
+      query: MatchQuery.fromResource(ann),
+      candidatesCarryingIdentifier: [ann, beth, unnamed],
+      storedUnderDerivedId: Option.none(),
+      storedPatientsMatchedToPatientOfQuery: Option.none(),
+    })
+
+    // Assert
+    expect(
+      graded.map(({ resource, basis }) => [resource.id, basis, MatchBasis.gradeOf(basis)])
+    ).toEqual([
+      [
+        'ann',
+        byIdentifier({
+          recordsWithIdentifier: 3,
+          nameAgreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
+        }),
+        'probable',
+      ],
+      [
+        'beth',
+        byIdentifier({
+          recordsWithIdentifier: 3,
+          nameAgreement: Option.some(HumanNameAgreement.FamilyOnly()),
+        }),
+        'possible',
+      ],
+      ['unnamed', byIdentifier({ recordsWithIdentifier: 3 }), 'possible'],
+    ])
+  })
+
+  it('should grade the only Patient carrying the number certain though its name agrees with the query on nothing', () => {
+    // Arrange
+    const query = stored({
+      ...P_7,
+      id: 'query',
+      name: [{ family: 'Brown', given: ['Ann'] }],
+      birthDate: '1980-02-03',
+    })
+    const renamed = stored({
+      ...P_7,
+      name: [{ family: 'Green', given: ['Zoe'] }],
+      birthDate: '1980-02-03',
+    })
+
+    // Act
+    const graded = gradeCandidatesByIdentifier({
+      query: MatchQuery.fromResource(query),
+      candidatesCarryingIdentifier: [renamed],
+      storedUnderDerivedId: Option.none(),
+      storedPatientsMatchedToPatientOfQuery: Option.none(),
+    })
+
+    // Assert
+    expect(graded.map(({ basis }) => [basis, MatchBasis.gradeOf(basis)])).toEqual([
+      [byIdentifier({}), 'certain'],
+    ])
+  })
+})
+
+describe('gradeCandidates', () => {
+  const ANN_BROWN = { family: 'Brown', given: ['Ann'] }
+  const BORN = '1980-02-03'
+  const query = MatchQuery.fromResource(
+    stored({ ...P_7, id: 'query', name: [ANN_BROWN], birthDate: BORN })
+  )
+  const storedPatient = (fields: object): FhirResourceWithId =>
+    stored({ resourceType: 'Patient', ...fields })
+  /** A search that found `resource` by name only, its names agreeing on `nameAgreement`. */
+  const foundByName = (
+    resource: FhirResourceWithId,
+    nameAgreement: HumanNameAgreement.Type
+  ): ResourceMatch.SearchResult =>
+    ResourceMatch.FuzzyMatches({
+      matches: [{ resource, basis: MatchBasis.ByNameOnly({ nameAgreement }) }],
+    })
+  const literalGradeAndBasisOf = (match: ResourceMatch.Type): string =>
+    `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)} ${match.basis._tag}`
+
+  it('should hold a stored resource under the derived id that the search also found by name once, as a match by identifier', () => {
+    // Arrange
+    const underDerivedId = storedPatient({ id: 'p-1', name: [ANN_BROWN], birthDate: BORN })
+
+    // Act
+    const graded = gradeCandidates({
+      query,
+      searchResult: foundByName(underDerivedId, HumanNameAgreement.FamilyAndGiven()),
+      storedUnderDerivedId: Option.some(underDerivedId),
+      storedPatientsMatchedToPatientOfQuery: Option.none(),
+    })
+
+    // Assert
+    expect(graded.map(literalGradeAndBasisOf)).toEqual(['Patient/p-1 certain ByIdentifier'])
+  })
+
+  it('should put the best grade first, a match by name before a match by identifier it outgrades', () => {
+    // Arrange
+    const bornAnotherDay = storedPatient({ id: 'p-1', birthDate: '1950-06-07' })
+    const namesake = storedPatient({ id: 'p-2', name: [ANN_BROWN], birthDate: BORN })
+
+    // Act
+    const graded = gradeCandidates({
+      query,
+      searchResult: foundByName(namesake, HumanNameAgreement.FamilyAndGiven()),
+      storedUnderDerivedId: Option.some(bornAnotherDay),
+      storedPatientsMatchedToPatientOfQuery: Option.none(),
+    })
+
+    // Assert
+    expect(graded.map(literalGradeAndBasisOf)).toEqual([
+      'Patient/p-2 probable ByNameOnly',
+      'Patient/p-1 possible ByIdentifier',
+    ])
+  })
+})

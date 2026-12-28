@@ -13,8 +13,8 @@
  *
  * @packageDocumentation
  */
-import type { FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr } from 'effect'
+import { type FhirResourceWithId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
+import { HashMap } from 'effect'
 
 /** One external reference beside the server resources found for its target, by identifier. */
 type Entry = readonly [
@@ -22,11 +22,14 @@ type Entry = readonly [
   resourcesFoundByIdentifier: readonly FhirResourceWithId[],
 ]
 
-/** The server resources found for the target of each external reference of an import, in the references' order. */
-type Type = readonly Entry[]
+/** The server resources found for the target of each external reference of an import, each entry under its reference's key (`LogicalReference.key`). */
+type Type = HashMap.HashMap<LogicalReference.Key, Entry>
 
 /** The external reference target candidates of `entries`: each external reference beside the resources found for its target. */
-const fromEntries = (entries: Iterable<Entry>): Type => Arr.fromIterable(entries)
+const fromEntries = (entries: Iterable<Entry>): Type =>
+  HashMap.fromIterable(
+    Array.from(entries, (entry) => [LogicalReference.key(entry[0]), entry] as const)
+  )
 
 export { fromEntries }
 export type { Entry, Type }

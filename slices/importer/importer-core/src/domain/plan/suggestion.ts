@@ -3,9 +3,9 @@
  *
  * @packageDocumentation
  */
-import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type Array as Arr, Data, type Option } from 'effect'
+import { type Array as Arr, Data, Option } from 'effect'
 
 import type * as Difference from '../differences/difference.ts'
 import type * as RecordChoice from './record-choice.ts'
@@ -20,6 +20,10 @@ import type * as RecordChoice from './record-choice.ts'
  * Which reason a record gets is `suggestRecord`'s to say. What each holds:
  * - `MatchCertain` and `MatchNotCertain`: `matches`, every server record
  *   matched to the record, each once, best grade first, as Grade gave them.
+ *   Exactly one of a `MatchCertain`'s is graded `certain`
+ *   (`ResourceMatch.onlyCertainMatchAmong`), and a `MatchNotCertain`'s hold
+ *   no such one: {@link MatchCertain} and {@link MatchNotCertain} make no
+ *   other.
  * - `MatchCertain` also: what the merge changes of the server record,
  *   found as the record is suggested, each with what has accumulated into
  *   it by then applied. `differences` are those of the record's resource
@@ -41,7 +45,41 @@ type Reason = Data.TaggedEnum<{
   NoMatch: Record<never, never>
 }>
 
-const { MatchCertain, MatchNotCertain, NamesNoPatient, NoMatch, $match } = Data.taggedEnum<Reason>()
+const {
+  MatchCertain: UncheckedMatchCertain,
+  MatchNotCertain: UncheckedMatchNotCertain,
+  NamesNoPatient,
+  NoMatch,
+  $match,
+} = Data.taggedEnum<Reason>()
+
+/**
+ * The reason of a record merged into its one certain match.
+ *
+ * @throws When `matches` hold no one certain match
+ *   (`ResourceMatch.onlyCertainMatchAmong`): a defect, since the reason
+ *   would say what its matches do not.
+ */
+const MatchCertain: typeof UncheckedMatchCertain = (parts) => {
+  if (Option.isNone(ResourceMatch.onlyCertainMatchAmong(parts.matches))) {
+    throw new Error('A MatchCertain reason whose matches hold no one certain match')
+  }
+  return UncheckedMatchCertain(parts)
+}
+
+/**
+ * The reason of a record with matches, none of them its one certain match.
+ *
+ * @throws When `matches` hold one certain match
+ *   (`ResourceMatch.onlyCertainMatchAmong`): a defect, since the reason
+ *   would say what its matches do not.
+ */
+const MatchNotCertain: typeof UncheckedMatchNotCertain = (parts) => {
+  if (Option.isSome(ResourceMatch.onlyCertainMatchAmong(parts.matches))) {
+    throw new Error('A MatchNotCertain reason whose matches hold one certain match')
+  }
+  return UncheckedMatchNotCertain(parts)
+}
 
 /** The matches a record suggested for `reason` has: those the reason holds, none for a record with no match. */
 const matchesOf: (reason: Reason) => readonly ResourceMatch.Type[] = $match({
@@ -63,14 +101,41 @@ const make = (choice: Option.Option<RecordChoice.Type>, reason: Reason): Type =>
   reason,
 })
 
+/** A reason the reviewer is asked about a record for ({@link isAskedOfReviewer}). */
+type AskedOfReviewerReason = Extract<
+  Reason,
+  { readonly _tag: 'MatchNotCertain' | 'NamesNoPatient' }
+>
+
 /**
  * Whether the reviewer is asked about a record suggested for `reason`, which
  * lists it under Needs a decision.
  */
-const isAskedOfReviewer = (reason: Reason): boolean =>
-  reason._tag === 'MatchNotCertain' || reason._tag === 'NamesNoPatient'
+const isAskedOfReviewer = (reason: Reason): reason is AskedOfReviewerReason =>
+  $match(reason, {
+    MatchCertain: () => false,
+    MatchNotCertain: () => true,
+    NamesNoPatient: () => true,
+    NoMatch: () => false,
+  })
+
+/**
+ * Whether a record suggested for `reason` keeps an import with no reviewer
+ * from writing anything: one asked of the reviewer whose answer decides
+ * which server record it merges into. A match pre-selected for it is
+ * pre-selected for a reviewer to see, and with no reviewer nobody sees it.
+ * A record that names no patient does not: it is suggested Don't add, which
+ * writes nothing of it.
+ */
+const blocksImportWithNoReviewer: (reason: Reason) => boolean = $match({
+  MatchCertain: () => false,
+  MatchNotCertain: () => true,
+  NamesNoPatient: () => false,
+  NoMatch: () => false,
+})
 
 export {
+  blocksImportWithNoReviewer,
   isAskedOfReviewer,
   make,
   MatchCertain,
@@ -79,4 +144,4 @@ export {
   NamesNoPatient,
   NoMatch,
 }
-export type { Reason, Type }
+export type { AskedOfReviewerReason, Reason, Type }

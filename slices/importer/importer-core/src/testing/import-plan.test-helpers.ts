@@ -1,5 +1,5 @@
 import { MatchBasis, MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
+import { withForbiddenId, HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   FhirResourceSchema,
@@ -136,7 +136,8 @@ const exactMatches = (
 /** A basis a match found by name takes at `grade`: every name agreeing for `probable`, the family name only for `possible`. */
 const nameBasisGraded = (grade: 'probable' | 'possible'): MatchBasis.Type =>
   MatchBasis.ByNameOnly({
-    nameAgreement: grade === 'probable' ? 'family and given' : 'family only',
+    nameAgreement:
+      grade === 'probable' ? HumanNameAgreement.FamilyAndGiven() : HumanNameAgreement.FamilyOnly(),
   })
 
 /** A search that found each of `matches`, a resource and its grade, by name, in that order. */
@@ -294,10 +295,18 @@ const sampleServer = (): CandidatesBy =>
 /** The matches a record has, which a test says it has some of. */
 const matchesHeldBy = ({
   matches,
-}: Pick<RecordWithMatches.Parts, 'matches'>): Arr.NonEmptyReadonlyArray<ResourceMatch.Type> => {
+}: Pick<RecordWithMatches.Type, 'matches'>): Arr.NonEmptyReadonlyArray<ResourceMatch.Type> => {
   if (!Arr.isNonEmptyReadonlyArray(matches)) throw new Error('The record has no match')
   return matches
 }
+
+/** What a merge into a record's certain match changes, as a test says it: nothing, unless it says what. */
+type MergeChanges = Partial<
+  Pick<
+    Extract<Suggestion.Reason, { readonly _tag: 'MatchCertain' }>,
+    'differences' | 'identifiersAdded'
+  >
+>
 
 /**
  * The reason of a record that merges into its certain match, holding
@@ -305,13 +314,8 @@ const matchesHeldBy = ({
  * says what.
  */
 const matchCertainOn = (
-  found: Pick<RecordWithMatches.Parts, 'matches'>,
-  changes: Partial<
-    Pick<
-      Extract<Suggestion.Reason, { readonly _tag: 'MatchCertain' }>,
-      'differences' | 'identifiersAdded'
-    >
-  > = {}
+  found: Pick<RecordWithMatches.Type, 'matches'>,
+  changes: MergeChanges = {}
 ): Suggestion.Reason =>
   Suggestion.MatchCertain({
     matches: matchesHeldBy(found),
@@ -320,14 +324,45 @@ const matchCertainOn = (
   })
 
 /** The reason of a record that has matches and none certain, holding `found`'s matches. */
-const matchNotCertainOn = (found: Pick<RecordWithMatches.Parts, 'matches'>): Suggestion.Reason =>
+const matchNotCertainOn = (found: Pick<RecordWithMatches.Type, 'matches'>): Suggestion.Reason =>
   Suggestion.MatchNotCertain({ matches: matchesHeldBy(found) })
 
-/** Each of `entries` as its record and its matches, which a differences memo is made from (`DifferencesMemo.make`). */
-const claimingRecordsOf = (
+/**
+ * The reason a record with `found`'s matches is suggested for, as
+ * `suggestRecord` tags it: its one certain match, which the merge changes
+ * `changes` of, matches and no one certain, or no match.
+ */
+const reasonHoldingMatchesOf = (
+  found: RecordWithMatches.Type,
+  changes: MergeChanges = {}
+): Suggestion.Reason => {
+  if (!Arr.isNonEmptyReadonlyArray(found.matches)) return Suggestion.NoMatch()
+  return Option.isSome(RecordWithMatches.certainMatchOf(found))
+    ? matchCertainOn(found, changes)
+    : matchNotCertainOn(found)
+}
+
+/**
+ * Tyra's entry from `a.har`, left undecided: two server records carry her
+ * identifier, so neither is her certain match.
+ */
+const undecidedTyraEntry = (): PlanEntry.Type => {
+  const withMatches = recordWithMatches({
+    record: tyraRecord,
+    searchResult: exactMatches(storedTyraUnder('p-1'), storedTyraUnder('p-2')),
+    serverRecordUnderDerivedId: Option.none(),
+  })
+  return PlanEntry.make(
+    withMatches.record,
+    Suggestion.make(Option.none(), matchNotCertainOn(withMatches))
+  )
+}
+
+/** Each of `entries` as its record with its matches, which a differences memo is made from (`DifferencesMemo.make`). */
+const recordsWithMatchesOf = (
   entries: readonly PlanEntry.Type[]
-): readonly Pick<RecordWithMatches.Parts, 'record' | 'matches'>[] =>
-  entries.map((entry) => ({ record: entry.record, matches: PlanEntry.matchesOf(entry) }))
+): readonly RecordWithMatches.Type[] =>
+  entries.map((entry) => RecordWithMatches.make(entry.record, PlanEntry.matchesOf(entry)))
 
 /**
  * The entry of the one record `fileSetRecords` make, suggested what
@@ -358,7 +393,7 @@ const planHolding = (
   return ImportPlan.make({
     entries,
     recordReferences,
-    differencesMemo: DifferencesMemo.make(claimingRecordsOf(entries)),
+    differencesMemo: DifferencesMemo.make(recordsWithMatchesOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
     externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
@@ -370,8 +405,8 @@ const planHolding = (
  * The sample import's plan as `suggestPlan` suggests it, built from models
  * alone but for the references between its records (`groupFileSetRecords`):
  * Tyra merges into her server record taking her gender, the prescription is
- * new, and Dr. Brown, referenced and matched by name, is in Needs a decision
- * with his one candidate.
+ * new, and Dr. Brown, matched by name, is in Needs a decision
+ * with his one match.
  */
 const samplePlan = (): ImportPlan.Type => {
   const entries = [
@@ -404,7 +439,7 @@ const samplePlan = (): ImportPlan.Type => {
   const recordReferences = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS).recordReferences
   return ImportPlan.make({
     entries,
-    differencesMemo: DifferencesMemo.make(claimingRecordsOf(entries)),
+    differencesMemo: DifferencesMemo.make(recordsWithMatchesOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
     recordReferences,
     externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
@@ -476,9 +511,9 @@ const tyraSearchResultArbitrary: fc.Arbitrary<ResourceMatch.SearchResult> = fc.o
     fc.record({
       resource: storedTyraArbitrary,
       basis: fc.constantFrom(
-        MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }),
-        MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
-        MatchBasis.ByNameOnly({ nameAgreement: 'given only' })
+        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.GivenOnly() })
       ),
     }),
     5
@@ -547,10 +582,13 @@ export {
   drBrown,
   drBrownWire,
   earlierIntoSharedTyra,
-  claimingRecordsOf,
+  recordsWithMatchesOf,
   entryOf,
   matchCertainOn,
   matchNotCertainOn,
+  nameBasisGraded,
+  reasonHoldingMatchesOf,
+  undecidedTyraEntry,
   exactMatches,
   fileSetIdOf,
   fileSetRecordOf,

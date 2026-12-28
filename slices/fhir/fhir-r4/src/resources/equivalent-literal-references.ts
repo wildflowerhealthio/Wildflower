@@ -4,8 +4,8 @@
  * name the same thing.
  *
  * @remarks
- * The caller says so in claims ({@link Claim}). A claim is a pair: a
- * literal reference, and the key of the thing it names. Two literals are
+ * The caller says so in claims (`LiteralReferenceClaim.Type`). A claim is a
+ * literal reference beside the key of the thing it names. Two literals are
  * equivalent when each is claimed under exactly one key, and it is the
  * same key. A literal claimed under two keys is equivalent to no other: it
  * is not known which thing it names. A literal nobody claims is equivalent
@@ -13,11 +13,14 @@
  *
  * @packageDocumentation
  */
-import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, HashMap, HashSet, Option, Order, pipe, Record } from 'effect'
 
-import type { ReferenceType } from '../data-types/complex/identifier-and-reference.ts'
+import {
+  referenceWithoutLiteral,
+  type ReferenceType,
+} from '../data-types/complex/identifier-and-reference.ts'
 import type { FhirResource } from './fhir-resource.ts'
+import * as LiteralReferenceClaim from './literal-reference-claim.ts'
 import * as LogicalReference from './logical-reference.ts'
 import * as ResourceReferences from './resource-references.ts'
 
@@ -31,45 +34,20 @@ import * as ResourceReferences from './resource-references.ts'
 type Type = HashMap.HashMap<string, HashSet.HashSet<string>>
 
 /**
- * A claim: one literal reference, beside the key of the thing a caller
- * says it names. The key is any string the caller gives every claim to one
- * thing and to no other thing.
- */
-type Claim = readonly [literal: string, keyOfNamed: string]
-
-/** The claims among `claims` whose literal is claimed under one key alone, one per literal. */
-const uncontested = (claims: readonly Claim[]): readonly Claim[] =>
-  pipe(
-    claims,
-    Arr.groupBy(([literal]) => literal),
-    Record.toEntries,
-    Arr.filterMap(([literal, claimsOfLiteral]) =>
-      Option.map(
-        onlyElement(Arr.dedupe(claimsOfLiteral.map(([, keyOfNamed]) => keyOfNamed))),
-        (keyOfNamed): Claim => [literal, keyOfNamed]
-      )
-    )
-  )
-
-/** The set of each key in `claims`: every literal claimed under it. */
-const setsOf = (claims: readonly Claim[]): readonly HashSet.HashSet<string>[] =>
-  pipe(
-    claims,
-    Arr.groupBy(([, keyOfNamed]) => keyOfNamed),
-    Record.toEntries,
-    Arr.map(([, claimsUnderIt]) => HashSet.fromIterable(claimsUnderIt.map(([literal]) => literal)))
-  )
-
-/**
  * The equivalent literal references `claims` make: the literals claimed
  * under one key are one set. A literal claimed under two keys is in neither
  * set, so no two sets overlap.
  */
-const make = (claims: readonly Claim[]): Type =>
-  HashMap.fromIterable(
-    setsOf(uncontested(claims)).flatMap((equivalents) =>
-      Arr.fromIterable(equivalents).map((literal) => [literal, equivalents] as const)
-    )
+const make = (claims: readonly LiteralReferenceClaim.Type[]): Type =>
+  pipe(
+    LiteralReferenceClaim.uncontested(claims),
+    LiteralReferenceClaim.literalsByKeyOfNamed,
+    Record.values,
+    Arr.flatMap((literals) => {
+      const equivalents = HashSet.fromIterable(literals)
+      return literals.map((literal) => [literal, equivalents] as const)
+    }),
+    HashMap.fromIterable
   )
 
 /**
@@ -84,7 +62,7 @@ const equivalentsOf = (
 
 /** Whether `heldReference` names its target by a type and a qualified identifier. */
 const namesByIdentifier = (heldReference: ReferenceType): boolean =>
-  Option.isSome(LogicalReference.tryFromReference({ ...heldReference, reference: null }))
+  pipe(heldReference, referenceWithoutLiteral, LogicalReference.tryFromReference, Option.isSome)
 
 /** The one spelling every literal of `equivalents` is compared under: the first of them in string order. */
 const unifiedSpellingOf = (equivalents: HashSet.HashSet<string>): Option.Option<string> =>
@@ -145,4 +123,4 @@ const withReferenceSpellingsUnified = <TResource extends FhirResource>(
   )
 
 export { equivalentsOf, make, withReferenceSpellingsUnified }
-export type { Claim, Type }
+export type { Type }

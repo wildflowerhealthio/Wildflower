@@ -75,8 +75,10 @@ interface PossibleMerge {
  * `differencesMemo` (`DifferencesMemo.differencesOf`), of the resource
  * `entry` would bring to the merge (`PlanEntry.reviewedResourceIfChosen`): its
  * edit only when the merge keeps it, so a choice offered from them takes
- * the right fields whether or not it removes the edit. From a record filed
- * under another patient the patient is always one of them
+ * the right fields whether or not it removes the edit. From a record the
+ * matcher has evidence is another patient's
+ * (`ExistingRecord.hasEvidenceOfDifferentPatients`) the patient is always
+ * one of them
  * (`DifferencesMemo.differencesFromAnotherPatient`), but for an edit, which
  * names whom the reviewer had it name.
  */
@@ -98,7 +100,7 @@ const possibleMergeOf = (
   )
   const isEdit = incomingResource !== IncomingResource.resourceOf(entry)
   const differencesOf =
-    ExistingRecord.isOfAnotherPatient(knownBy) && !isEdit
+    ExistingRecord.hasEvidenceOfDifferentPatients(knownBy) && !isEdit
       ? DifferencesMemo.differencesFromAnotherPatient
       : DifferencesMemo.differencesOf
   return Data.struct({

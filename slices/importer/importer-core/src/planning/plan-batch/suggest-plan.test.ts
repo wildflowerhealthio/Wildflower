@@ -109,7 +109,7 @@ describe('suggestPlan', () => {
     ])
   })
 
-  it('should suggest each record by its rule, Dr. Brown in Needs a decision with his one candidate', () => {
+  it('should suggest each record by its rule, Dr. Brown in Needs a decision with his one match', () => {
     // Arrange / Act
     const plan = planOf(SAMPLE_FILE_SET_RECORDS, sampleServer())
 
@@ -433,7 +433,7 @@ describe('suggestPlan', () => {
 
     // Assert
     expect(
-      plan.externalReferenceTargetMatches.map(([externalReference, matches]) => [
+      HashMap.toValues(plan.externalReferenceTargetMatches).map(([externalReference, matches]) => [
         externalReference,
         matches.map(({ resource }) => resource),
       ])

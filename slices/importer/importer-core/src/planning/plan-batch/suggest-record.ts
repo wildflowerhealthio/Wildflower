@@ -11,7 +11,7 @@ import {
   ResourceMatch,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResourceWithId, isMissingPatient } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithId, PatientSubject } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Option } from 'effect'
 
@@ -24,8 +24,8 @@ import {
   Suggestion,
   IncomingResource,
 } from '../../domain/index.ts'
-import { isSourceFile } from '../../formats/index.ts'
 import { MergeSequencesByExistingRecord } from '../../merging/index.ts'
+import { patientSubjectOfRecord } from './patient-subject-of-record.ts'
 
 /** The facts a record's suggestion is read from. */
 interface SuggestionFacts {
@@ -130,13 +130,12 @@ const suggestAskingWhichMatch = (
  *      difference fills one), the reason holding what the merge changes.
  *   2. No: Needs a decision ({@link suggestAskingWhichMatch}). Why none is
  *      certain is each match's basis to say.
- * - It has no match. Is it missing its patient (`isMissingPatient`)?
+ * - It has no match. Is it missing its patient (`patientSubjectOfRecord`)?
  *   3. Yes: Needs a decision, Don't add pre-selected, so a record no
  *      patient's view would show is written only when the reviewer says so,
  *      and a capture full of them does not hold up the import. A type that
- *      is never one patient's record is never missing one. A source file
- *      (`isSourceFile`) is not asked about: the import made it, to hold a
- *      file the reviewer picked, and most formats name no subject on it.
+ *      is never one patient's record is never missing one, and neither is
+ *      a source file.
  *   4. No: save as new.
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
@@ -151,8 +150,7 @@ const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
     )
   }
 
-  const resource = IncomingResource.resourceOf(recordWithMatches.record)
-  return isMissingPatient(resource) && !isSourceFile(resource)
+  return PatientSubject.isMissing(patientSubjectOfRecord(recordWithMatches.record))
     ? Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NamesNoPatient())
     : Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 }

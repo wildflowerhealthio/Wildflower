@@ -746,7 +746,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     selected" while nothing is chosen; "N identifier matches" for a record
     with several identity matches, "identifier match, but another patient"
     or "identifier match, but another birth date" for one whose one identity
-    match is, "names no Patient record" for a clinical
+    match is, "identifier match, but its patient is not a certain match" for
+    one whose one identity match is a record of a patient who is not
+    certainly its own, "names no Patient record" for a clinical
     record that names no patient, else "N possible
     matches" and the identity fields no match differs on; the referrers),
     and one

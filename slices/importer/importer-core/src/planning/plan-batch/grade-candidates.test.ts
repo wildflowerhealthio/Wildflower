@@ -5,7 +5,7 @@ import {
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Array as Arr, FastCheck as fc, Option } from 'effect'
+import { Array as Arr, FastCheck as fc, HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -60,15 +60,15 @@ const weightWire = {
 }
 
 /**
- * The literals of the server records matched to `incoming` by
- * `searchResult` that are another patient's, in an import that also holds
- * Tyra ({@link tyraA}) when `foundForTyra` says what the server holds of her.
+ * The server records matched to `incoming` by `searchResult`, graded, in an
+ * import that also holds Tyra ({@link tyraA}) when `foundForTyra` says what
+ * the server holds of her.
  */
-const ofAnotherPatient = (
+const matchedTo = (
   incoming: object,
   searchResult: ResourceMatch.SearchResult,
   foundForTyra: Option.Option<ResourceMatch.SearchResult> = Option.none()
-): readonly string[] => {
+): readonly ResourceMatch.Type[] => {
   const incomingRecord = fileSetRecordOf(detached(incoming), 'incoming')
   const { records, recordReferences } = groupFileSetRecords([
     ...Option.toArray(Option.as(foundForTyra, tyraA)),
@@ -88,10 +88,23 @@ const ofAnotherPatient = (
     Arr.findFirst(recordsWithMatches, (withMatches) =>
       RecordKeyed.sameKey(withMatches, incomingRecord)
     )
-  )
-    .matches.filter(({ basis }) => Option.contains(MatchBasis.toldApartByOf(basis), 'patient'))
-    .map(({ resource }) => literalReferenceOf(resource))
+  ).matches
 }
+
+/** The literals of the server records {@link matchedTo} `incoming` that are another patient's. */
+const ofAnotherPatient = (
+  incoming: object,
+  searchResult: ResourceMatch.SearchResult,
+  foundForTyra: Option.Option<ResourceMatch.SearchResult> = Option.none()
+): readonly string[] =>
+  matchedTo(incoming, searchResult, foundForTyra)
+    .filter(({ basis }) =>
+      Option.exists(
+        MatchBasis.evidenceOfDifferentEntitiesOf(basis),
+        MatchBasis.isEvidenceOfDifferentEntities('OfDifferentPatients')
+      )
+    )
+    .map(({ resource }) => literalReferenceOf(resource))
 
 /** Whether the server's weight, whose subject is `storedSubject`, is another patient's than the import's, whose subject is `incomingSubject`. */
 const isWeightOfAnother = (
@@ -177,6 +190,24 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
   ])('should give the server record when it names %s', (_, foundForTyra, storedSubject) => {
     expect(isWeightOfAnother(patientNamedBy('tyra'), storedSubject, foundForTyra)).toBe(true)
   })
+
+  it.each([
+    { howMatched: 'by her identifier, alone', foundForTyra: byIdentifier, grade: 'certain' },
+    { howMatched: 'by her family and given names', foundForTyra: byName, grade: 'probable' },
+  ])(
+    'should grade her weight $grade when the server’s names the Patient she is matched to $howMatched',
+    ({ foundForTyra, grade }) => {
+      // Act
+      const matches = matchedTo(
+        { ...weightWire, subject: patientNamedBy('tyra') },
+        exactMatches(stored({ ...weightWire, id: 'o-1', subject: { reference: 'Patient/p-1' } })),
+        Option.some(foundForTyra)
+      )
+
+      // Assert
+      expect(matches.map(ResourceMatch.gradeOf)).toEqual([grade])
+    }
+  )
 
   it('should read a record that names its Patient by the literal the import writes her under', () => {
     // Arrange
@@ -304,7 +335,7 @@ describe('gradeCandidatesOfRecord, the server record under the derived id', () =
     fc.assert(
       fc.property(tyraWithCandidatesArbitrary, (withCandidates) => {
         // Arrange — a record is never saved as new under the id of one of its matches
-        // (`PlanEntry.withIdIfSavedAsNewClearOf`), which keeps a stored record from being
+        // (`PlanEntry.idIfSavedAsNew`), which keeps a stored record from being
         // replaced only while the one under its derived id is a match
 
         // Act
@@ -339,7 +370,7 @@ describe('gradeCandidatesOfImport, the import’s external references', () => {
         recordReferences.external.map((externalReference) => [externalReference, storedPatients])
       ),
     })
-    return externalReferenceTargetMatches.map(([, matches]) =>
+    return HashMap.toValues(externalReferenceTargetMatches).map(([, matches]) =>
       matches.map(
         (match) => `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)}`
       )
@@ -405,7 +436,7 @@ describe('gradeCandidatesOfRecord', () => {
     expect(graded).toEqual([oneCertain, oneCertain])
   })
 
-  it('should grade each of several identity matches probable, one found by identifier and one under the derived id among them, and give no certain one', () => {
+  it('should grade each of several identity matches probable when its names agree with hers, one found by identifier and one under the derived id among them, and give no certain one', () => {
     // Act
     const graded = gradedFor({
       searchResult: exactMatches(storedTyraUnder('p-1')),
@@ -416,6 +447,26 @@ describe('gradeCandidatesOfRecord', () => {
     expect(graded).toEqual({
       certain: Option.none(),
       all: ['Patient/p-1 probable', 'Patient/p-2 probable'],
+    })
+  })
+
+  it('should grade one of several identity matches possible when its given name is another', () => {
+    // Arrange
+    const withAnotherGivenName = stored({
+      ...tyraWire('tyra', { name: [{ family: 'Ashford', given: ['Tess'] }] }),
+      id: 'p-2',
+    })
+
+    // Act
+    const graded = gradedFor({
+      searchResult: exactMatches(storedTyraUnder('p-1'), withAnotherGivenName),
+      serverRecordUnderDerivedId: Option.none(),
+    })
+
+    // Assert
+    expect(graded).toEqual({
+      certain: Option.none(),
+      all: ['Patient/p-1 probable', 'Patient/p-2 possible'],
     })
   })
 
@@ -440,7 +491,7 @@ describe('gradeCandidatesOfRecord', () => {
     expect(graded).toEqual([onePossible, onePossible])
   })
 
-  it('should tell a record of another patient apart only knowing the record’s patient, and give no certain match for it', () => {
+  it('should find a server record to be another patient’s only knowing the record’s patient, and give no certain match for it', () => {
     // Arrange
     const found: RecordWithCandidates.Type = {
       record: incomingRecordOfFileSetRecords([
@@ -460,17 +511,17 @@ describe('gradeCandidatesOfRecord', () => {
     const knowingPatient = recordWithMatches(found, Option.some(PATIENT_MATCHED_TO_NONE))
 
     // Assert
-    const toldApartByOf = (
+    const evidenceOfDifferentEntitiesOf = (
       withMatches: RecordWithMatches.Type
-    ): readonly Option.Option<MatchBasis.ToldApartBy>[] =>
-      withMatches.matches.map(({ basis }) => MatchBasis.toldApartByOf(basis))
+    ): readonly Option.Option<MatchBasis.EvidenceOfDifferentEntities>[] =>
+      withMatches.matches.map(({ basis }) => MatchBasis.evidenceOfDifferentEntitiesOf(basis))
     expect({
-      knowingNothing: toldApartByOf(knowingNothing),
-      knowingPatient: toldApartByOf(knowingPatient),
+      knowingNothing: evidenceOfDifferentEntitiesOf(knowingNothing),
+      knowingPatient: evidenceOfDifferentEntitiesOf(knowingPatient),
       certain: RecordWithMatches.certainMatchOf(knowingPatient),
     }).toEqual({
       knowingNothing: [Option.none()],
-      knowingPatient: [Option.some('patient')],
+      knowingPatient: [Option.some(MatchBasis.OfDifferentPatients())],
       certain: Option.none(),
     })
   })

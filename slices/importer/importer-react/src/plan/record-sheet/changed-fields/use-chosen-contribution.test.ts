@@ -7,7 +7,10 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import { matchCertainOn, recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
+import {
+  reasonHoldingMatchesOf,
+  recordWithMatches,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -50,7 +53,10 @@ const reviewOfTyra = (choice: RecordChoice.Type): Review => {
   })
   return reviewedPlanOf(
     planOfEntries([
-      PlanEntry.make(found.record, Suggestion.make(Option.some(choice), matchCertainOn(found))),
+      PlanEntry.make(
+        found.record,
+        Suggestion.make(Option.some(choice), reasonHoldingMatchesOf(found))
+      ),
     ])
   )
 }

@@ -4,18 +4,10 @@ import { Array, Effect, Either, FastCheck as fc, Layer, Option, Schema } from 'e
 import { describe, expect, it } from 'vite-plus/test'
 
 import { IdentifierAndReference } from '../data-types/index.ts'
-import {
-  FhirResourceSchema,
-  type FhirResourceWithId,
-  literalReferenceOf,
-  LogicalReference,
-  StoredResourceSchema,
-} from '../resources/index.ts'
+import { FhirResourceSchema, literalReferenceOf, LogicalReference } from '../resources/index.ts'
 import {
   FhirR4ResourcesHttpApiClient,
   gradeCandidatesByIdentifier,
-  gradeCandidates,
-  MatchBasis,
   MatchQuery,
   ResourceMatch,
 } from './index.ts'
@@ -413,7 +405,7 @@ describe('ResourceMatch.search: failures', () => {
   })
 })
 
-describe('gradeCandidatesByIdentifier', () => {
+describe('ResourceMatch.search: what the identifier stage found, graded', () => {
   /** What the query of a Patient carrying `SHOPPERS_1`, born `queryBirthDate`, finds among `stored`, graded. */
   const foundFor = async (
     queryBirthDate: string | undefined,
@@ -486,60 +478,6 @@ describe('gradeCandidatesByIdentifier', () => {
 
     // Assert
     expect(Array.zipWith([query], result, foundRefs)).toEqual([['Patient/p-1 certain exact']])
-  })
-})
-
-describe('gradeCandidates', () => {
-  const query = queryOf(
-    patientWire({ identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN })
-  )
-  const storedPatient = (fields: Omit<Wire, 'resourceType'>): FhirResourceWithId =>
-    Schema.decodeUnknownSync(StoredResourceSchema)(patientWire(fields))
-  /** A search that found `resource` by name only, its names agreeing on `nameAgreement`. */
-  const foundByName = (
-    resource: FhirResourceWithId,
-    nameAgreement: MatchBasis.NameAgreement
-  ): ResourceMatch.SearchResult =>
-    ResourceMatch.FuzzyMatches({
-      matches: [{ resource, basis: MatchBasis.ByNameOnly({ nameAgreement }) }],
-    })
-  const literalGradeAndBasisOf = (match: ResourceMatch.Type): string =>
-    `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)} ${match.basis._tag}`
-
-  it('should hold a stored resource under the derived id that the search also found by name once, as a match by identifier', () => {
-    // Arrange
-    const underDerivedId = storedPatient({ id: 'p-1', name: [ANN_BROWN], birthDate: BORN })
-
-    // Act
-    const graded = gradeCandidates({
-      query,
-      searchResult: foundByName(underDerivedId, 'family and given'),
-      storedUnderDerivedId: Option.some(underDerivedId),
-      storedPatientsMatchedToPatientOfQuery: Option.none(),
-    })
-
-    // Assert
-    expect(graded.map(literalGradeAndBasisOf)).toEqual(['Patient/p-1 certain ByIdentifier'])
-  })
-
-  it('should put the best grade first, a match by name before a match by identifier it outgrades', () => {
-    // Arrange
-    const bornAnotherDay = storedPatient({ id: 'p-1', birthDate: '1950-06-07' })
-    const namesake = storedPatient({ id: 'p-2', name: [ANN_BROWN], birthDate: BORN })
-
-    // Act
-    const graded = gradeCandidates({
-      query,
-      searchResult: foundByName(namesake, 'family and given'),
-      storedUnderDerivedId: Option.some(bornAnotherDay),
-      storedPatientsMatchedToPatientOfQuery: Option.none(),
-    })
-
-    // Assert
-    expect(graded.map(literalGradeAndBasisOf)).toEqual([
-      'Patient/p-2 probable ByNameOnly',
-      'Patient/p-1 possible ByIdentifier',
-    ])
   })
 })
 

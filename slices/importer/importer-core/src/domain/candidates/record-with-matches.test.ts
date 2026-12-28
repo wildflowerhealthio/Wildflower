@@ -48,11 +48,15 @@ describe('RecordWithMatches.certainMatchOf', () => {
     basis: MatchBasis.ByIdentifier({
       recordsWithIdentifier: 1,
       nameAgreement: Option.none(),
-      toldApartBy: Option.none(),
+      evidenceOfDifferentEntities: Option.none(),
+      gradeOfPatientMatch: Option.none(),
     }),
   })
   const certainMatchLiteralOf = (matches: readonly ResourceMatch.Type[]): Option.Option<string> =>
-    Option.map(RecordWithMatches.certainMatchOf({ matches }), literalReferenceOf)
+    Option.map(
+      RecordWithMatches.certainMatchOf(RecordWithMatches.make(tyraRecord, matches)),
+      literalReferenceOf
+    )
 
   it('should give the one match graded certain, whatever else matches', () => {
     // Arrange

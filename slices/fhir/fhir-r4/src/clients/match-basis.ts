@@ -9,29 +9,33 @@
 
 import { Data, Option } from 'effect'
 
-import type * as MatchGrade from './match-grade.ts'
-
-/**
- * What the names of a query's resource and a stored resource agree on, by
- * their type's name-matching rule (`NameAgreement.nameAgreementOfPatients`,
- * `NameAgreement.nameAgreementOfPractitioners`):
- * - `family and given`: the family names are equal and the stored name has
- *   every given name the query's has.
- * - `family only`: the family names are equal and the given names are not so
- *   covered.
- * - `given only`: the family names differ and a given name is shared.
- */
-type NameAgreement = 'family and given' | 'family only' | 'given only'
+import { HumanNameAgreement } from '../data-types/index.ts'
+import * as MatchGrade from './match-grade.ts'
 
 /**
  * What says a stored resource and a query's resource that share an
- * identifier are not of one entity: they are Patients who each state a birth
- * date, and the dates differ (`birth date`), or they are records of
- * different patients (`patient`, `areRecordsOfDifferentPatients`). Sources
- * reuse numbers, so an identifier in common does not make two people, or two
- * people's records, one.
+ * identifier are not of one entity. Sources reuse numbers, so an identifier
+ * in common does not make two people, or two people's records, one.
+ *
+ * @remarks
+ * - `BornOnDifferentDays`: they are Patients who each state a birth date,
+ *   and the dates differ (`Patient.areBornOnDifferentDays`).
+ * - `OfDifferentPatients`: they are records of different patients
+ *   (`areRecordsOfDifferentPatients`).
  */
-type ToldApartBy = 'birth date' | 'patient'
+type EvidenceOfDifferentEntities = Data.TaggedEnum<{
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  BornOnDifferentDays: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  OfDifferentPatients: Record<never, never>
+}>
+
+const {
+  BornOnDifferentDays,
+  OfDifferentPatients,
+  $is: isEvidenceOfDifferentEntities,
+  $match: matchEvidenceOfDifferentEntities,
+} = Data.taggedEnum<EvidenceOfDifferentEntities>()
 
 /**
  * Why a stored resource is a match of a query.
@@ -43,12 +47,17 @@ type ToldApartBy = 'birth date' | 'patient'
  * - `recordsWithIdentifier`: how many stored resources answer to the query's
  *   identifiers, this one among them, so at least 1. An entity has one record
  *   in the store, so with several the identifier alone does not say which of
- *   them it is.
+ *   them it is. One there is evidence against still counts: a number two
+ *   entities' records share is one a person looks at.
  * - `nameAgreement`: what its names agree with the query's on; `None` when
  *   its type has no name-matching rule, the query carries no resource, or
  *   the names agree on nothing.
- * - `toldApartBy`: what says the two are not of one entity; `None` when
- *   nothing does.
+ * - `evidenceOfDifferentEntities`: what says the two are not of one entity;
+ *   `None` when nothing does.
+ * - `gradeOfPatientMatch`: for two records that each name a patient, how
+ *   sure it is that the two patients are one (`gradeOfPatientMatchBetween`);
+ *   `None` when that was not asked, or the stored record names no stored
+ *   Patient matched to the query's patient.
  *
  * `ByNameOnly` (`ResourceMatch.search`'s name stage): the stored resource
  * answers to no identifier of the query, and its names agree with the
@@ -57,46 +66,83 @@ type ToldApartBy = 'birth date' | 'patient'
 type Type = Data.TaggedEnum<{
   ByIdentifier: {
     readonly recordsWithIdentifier: number
-    readonly nameAgreement: Option.Option<NameAgreement>
-    readonly toldApartBy: Option.Option<ToldApartBy>
+    readonly nameAgreement: Option.Option<HumanNameAgreement.Type>
+    readonly evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities>
+    readonly gradeOfPatientMatch: Option.Option<MatchGrade.Type>
   }
-  ByNameOnly: { readonly nameAgreement: NameAgreement }
+  ByNameOnly: { readonly nameAgreement: HumanNameAgreement.Type }
 }>
 
 const { ByIdentifier, ByNameOnly, $is, $match } = Data.taggedEnum<Type>()
 
 /** The grade names agreeing on `nameAgreement` give when no identifier settles it: `probable` for family and given names, else `possible`. */
-const gradeOfNameAgreement = (nameAgreement: NameAgreement): MatchGrade.Type =>
-  nameAgreement === 'family and given' ? 'probable' : 'possible'
+const gradeOfNameAgreement: (nameAgreement: HumanNameAgreement.Type) => MatchGrade.Type =
+  HumanNameAgreement.$match({
+    FamilyAndGiven: (): MatchGrade.Type => 'probable',
+    FamilyOnly: (): MatchGrade.Type => 'possible',
+    GivenOnly: (): MatchGrade.Type => 'possible',
+  })
 
 /**
  * The grade a match on `basis` takes, as FHIR's `$match` grades a candidate
- * (`MatchGrade.Type`), by the first of these that holds:
+ * (`MatchGrade.Type`).
  *
- * 1. Something tells the two apart: `possible`.
+ * A match by identifier, by the first of these that holds:
+ *
+ * 1. There is evidence the two are different entities: `possible`.
  * 2. It is the only stored resource that answers to the query's identifiers:
  *    `certain`, whatever the names say.
  * 3. The family and given names agree: `probable`.
  * 4. Else `possible`: one of several that answer to the identifiers with no
- *    such agreement, or found by name on less.
+ *    such agreement.
+ *
+ * Then, for a record that names a patient, no better than the grade of the
+ * match between the two patients (`gradeOfPatientMatch`): a record is never
+ * more surely one entity's than its patient is.
+ *
+ * A match by name only: `probable` when the family and given names agree,
+ * else `possible`.
  */
 const gradeOf: (basis: Type) => MatchGrade.Type = $match({
-  ByIdentifier: ({ toldApartBy, recordsWithIdentifier, nameAgreement }) => {
-    if (Option.isSome(toldApartBy)) return 'possible'
-    if (recordsWithIdentifier === 1) return 'certain'
-    return Option.match(nameAgreement, {
-      onNone: (): MatchGrade.Type => 'possible',
-      onSome: gradeOfNameAgreement,
+  ByIdentifier: ({
+    evidenceOfDifferentEntities,
+    recordsWithIdentifier,
+    nameAgreement,
+    gradeOfPatientMatch,
+  }) => {
+    if (Option.isSome(evidenceOfDifferentEntities)) return 'possible'
+    const gradeByIdentifierAndName: MatchGrade.Type =
+      recordsWithIdentifier === 1
+        ? 'certain'
+        : Option.match(nameAgreement, {
+            onNone: (): MatchGrade.Type => 'possible',
+            onSome: gradeOfNameAgreement,
+          })
+    return Option.match(gradeOfPatientMatch, {
+      onNone: () => gradeByIdentifierAndName,
+      onSome: (patientGrade) => MatchGrade.worseOf(gradeByIdentifierAndName, patientGrade),
     })
   },
   ByNameOnly: ({ nameAgreement }) => gradeOfNameAgreement(nameAgreement),
 })
 
-/** What tells the stored resource of a match on `basis` apart from the query's; `None` when nothing does, and for a match by name only. */
-const toldApartByOf: (basis: Type) => Option.Option<ToldApartBy> = $match({
-  ByIdentifier: ({ toldApartBy }) => toldApartBy,
-  ByNameOnly: () => Option.none(),
-})
+/** What says the stored resource of a match on `basis` and the query's are different entities; `None` when nothing does, and for a match by name only. */
+const evidenceOfDifferentEntitiesOf: (basis: Type) => Option.Option<EvidenceOfDifferentEntities> =
+  $match({
+    ByIdentifier: ({ evidenceOfDifferentEntities }) => evidenceOfDifferentEntities,
+    ByNameOnly: () => Option.none(),
+  })
 
-export { $is, $match, ByIdentifier, ByNameOnly, gradeOf, toldApartByOf }
-export type { NameAgreement, ToldApartBy, Type }
+export {
+  $is,
+  $match,
+  BornOnDifferentDays,
+  ByIdentifier,
+  ByNameOnly,
+  evidenceOfDifferentEntitiesOf,
+  gradeOf,
+  isEvidenceOfDifferentEntities,
+  matchEvidenceOfDifferentEntities,
+  OfDifferentPatients,
+}
+export type { EvidenceOfDifferentEntities, Type }

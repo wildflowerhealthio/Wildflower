@@ -115,7 +115,7 @@ const reasonsOf = (plan: ImportPlan.Type): readonly (readonly [string, string])[
     .filter(([resourceType]) => resourceType !== 'DocumentReference')
 
 describe('a LifeLabs report planned again under another health card province', () => {
-  it('should ask only about its Patient, matched by name and birth date, and merge every result', async () => {
+  it('should ask about its Patient, matched by name and birth date, and about each result, no more surely hers than that Patient is', async () => {
     // Arrange
     const runSmart = routingServer({})
     const { resources } = ImportWrite.match(
@@ -138,10 +138,10 @@ describe('a LifeLabs report planned again under another health card province', (
     // Assert
     expect(reasonsOf(planned)).toEqual([
       ['Patient', 'MatchNotCertain'],
-      ['Observation', 'MatchCertain'],
-      ['Observation', 'MatchCertain'],
-      ['Observation', 'MatchCertain'],
-      ['DiagnosticReport', 'MatchCertain'],
+      ['Observation', 'MatchNotCertain'],
+      ['Observation', 'MatchNotCertain'],
+      ['Observation', 'MatchNotCertain'],
+      ['DiagnosticReport', 'MatchNotCertain'],
     ])
   })
 })

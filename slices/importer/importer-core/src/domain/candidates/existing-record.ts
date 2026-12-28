@@ -38,13 +38,16 @@ const basisOf: (knownBy: KnownBy) => Option.Option<MatchBasis.Type> = $match({
 })
 
 /**
- * Whether an existing record known by `knownBy` is a record of another
- * patient than the incoming record: what it is a match of it on
- * ({@link basisOf}) tells the two apart by their patient
- * (`MatchBasis.toldApartByOf`).
+ * Whether what an existing record known by `knownBy` is a match of the
+ * incoming record on ({@link basisOf}) holds evidence that the two are
+ * records of different patients (`MatchBasis.OfDifferentPatients`).
+ * `false` for one the reviewer chose, which nothing matched.
  */
-const isOfAnotherPatient = (knownBy: KnownBy): boolean =>
-  basisOf(knownBy).pipe(Option.flatMap(MatchBasis.toldApartByOf), Option.contains('patient'))
+const hasEvidenceOfDifferentPatients = (knownBy: KnownBy): boolean =>
+  basisOf(knownBy).pipe(
+    Option.flatMap(MatchBasis.evidenceOfDifferentEntitiesOf),
+    Option.exists(MatchBasis.isEvidenceOfDifferentEntities('OfDifferentPatients'))
+  )
 
 /**
  * The grade of an existing record known by `knownBy`: the one what it is a
@@ -54,5 +57,5 @@ const isOfAnotherPatient = (knownBy: KnownBy): boolean =>
 const gradeIfMatched = (knownBy: KnownBy): Option.Option<MatchGrade.Type> =>
   Option.map(basisOf(knownBy), MatchBasis.gradeOf)
 
-export { basisOf, ChosenByReviewer, gradeIfMatched, isOfAnotherPatient, Matched }
+export { basisOf, ChosenByReviewer, gradeIfMatched, hasEvidenceOfDifferentPatients, Matched }
 export type { KnownBy, Type }

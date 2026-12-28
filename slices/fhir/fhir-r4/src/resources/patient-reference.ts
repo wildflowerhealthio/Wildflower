@@ -1,7 +1,7 @@
 /**
  * The reference in which a resource says whose record it is: which field of
- * each resource type holds it, a resource filed on another patient, and
- * whether a resource leaves it out.
+ * each resource type holds it, and a resource filed on another patient. What
+ * a resource says there is `PatientSubject.of`'s to read.
  *
  * @packageDocumentation
  */
@@ -9,7 +9,6 @@ import { Option } from 'effect'
 
 import type { ReferenceType } from '../data-types/complex/identifier-and-reference.ts'
 import type { FhirResource } from './fhir-resource.ts'
-import * as LogicalReference from './logical-reference.ts'
 
 /** A field R4 names a resource's patient in. */
 type PatientField = 'subject' | 'patient'
@@ -93,23 +92,6 @@ const referenceInPatientField = (resource: FhirResource): ReferenceType | null =
   return null
 }
 
-/** The reference `resource` names its patient by; `None` when it names no one ({@link namesSomeone}), or its type has no field for a patient. */
-const patientReferenceOf = (resource: FhirResource): Option.Option<ReferenceType> =>
-  Option.filter(Option.fromNullable(referenceInPatientField(resource)), namesSomeone)
-
-/**
- * Whether `reference` names someone: by a literal, or by a logical reference
- * (`LogicalReference.tryFromReference`).
- *
- * @remarks
- * A `display` alone, or an identifier with no type, system or value, can be
- * linked to no record, so it names no one. A logical reference no record
- * answers to still says who the resource is about. The type named is not
- * read: R4 lets a `subject` be a Group, a Device or a Location.
- */
-const namesSomeone = (reference: ReferenceType): boolean =>
-  reference.reference !== null || Option.isSome(LogicalReference.tryFromReference(reference))
-
 /** The field `resource`'s type names the patient it is about in ({@link PATIENT_FIELDS}); `None` for a type that names none. */
 const patientFieldOf = ({ resourceType }: FhirResource): Option.Option<PatientField> =>
   Option.fromNullable(PATIENT_FIELDS[resourceType])
@@ -122,12 +104,4 @@ const patientFieldOf = ({ resourceType }: FhirResource): Option.Option<PatientFi
 const isAboutOnePatient = ({ resourceType }: FhirResource): boolean =>
   PATIENT_FIELDS[resourceType] !== null && resourceType !== 'List'
 
-/**
- * Whether `resource` is about one patient and does not say who: it has no
- * {@link patientReferenceOf}. `false` for a type that is not always about
- * one ({@link isAboutOnePatient}).
- */
-const isMissingPatient = (resource: FhirResource): boolean =>
-  isAboutOnePatient(resource) && Option.isNone(patientReferenceOf(resource))
-
-export { isMissingPatient, patientFieldOf, patientReferenceOf, withSubject }
+export { isAboutOnePatient, patientFieldOf, referenceInPatientField, withSubject }

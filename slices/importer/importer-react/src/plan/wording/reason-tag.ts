@@ -31,10 +31,7 @@ import * as RecordText from './record-text.ts'
  * those a record is listed under Needs a decision for
  * (`Suggestion.isAskedOfReviewer`), which get a card, never a row.
  */
-type DecidedAutomaticallyReason = Exclude<
-  Suggestion.Reason,
-  { readonly _tag: 'MatchNotCertain' | 'NamesNoPatient' }
->
+type DecidedAutomaticallyReason = Exclude<Suggestion.Reason, Suggestion.AskedOfReviewerReason>
 
 /**
  * Whether `reason` is one a record decided automatically has: not listed
@@ -119,8 +116,11 @@ const reasonTagOf = (reason: DecidedAutomaticallyReason): string =>
  *
  * - none answers to an identifier of it: how many match it by name, and the
  *   identity fields none of `possibleMerges` differs on;
- * - one does: what that one is a match on, which says what tells the two
- *   apart;
+ * - one does: the evidence that it is another entity's
+ *   (`MatchBasis.evidenceOfDifferentEntitiesOf`), or, with none, that its
+ *   patient is not certainly the record's, the one other way the only
+ *   stored record that answers to an identifier is not certain
+ *   (`MatchBasis.gradeOf`);
  * - several do: how many.
  */
 const matchNotCertainReasonOf = (
@@ -141,7 +141,11 @@ const matchNotCertainReasonOf = (
   return onlyElement(basesByIdentifier).pipe(
     Option.match({
       onNone: () => DecisionReason.IdentityMatches({ count: basesByIdentifier.length }),
-      onSome: (basis) => DecisionReason.IdentityMatchToldApart({ basis }),
+      onSome: (basis) =>
+        Option.match(MatchBasis.evidenceOfDifferentEntitiesOf(basis), {
+          onSome: (evidence) => DecisionReason.IdentityMatchOfDifferentEntity({ evidence }),
+          onNone: () => DecisionReason.IdentityMatchOfPatientNotCertain(),
+        }),
     })
   )
 }

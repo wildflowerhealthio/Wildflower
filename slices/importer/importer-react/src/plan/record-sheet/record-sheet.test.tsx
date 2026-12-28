@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
 import type { RunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   Difference,
   ImportPlan,
@@ -20,6 +21,7 @@ import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/re
 // oxlint-disable import/max-dependencies -- a sheet's tests need the plan's contexts and helpers, a stubbed server and the native dialog stub, each its own module
 import {
   matchCertainOn,
+  reasonHoldingMatchesOf,
   matchNotCertainOn,
   recordWithMatches,
 } from '@wildflowerhealthio/importer-core/testing'
@@ -250,7 +252,7 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
     record: tyra,
     searchResult: fuzzyMatches({
       resource: fuzzyMatchTyra,
-      basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
+      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
     }),
     serverRecordUnderDerivedId: Option.some(storedTyra),
   })
@@ -260,7 +262,7 @@ const reviewOfTyraUnderDerivedId = (chosen: Option.Option<RecordChoice.Type>): R
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      matchCertainOn(found, { differences: TYRA_DIFFERENCES })
+      reasonHoldingMatchesOf(found, { differences: TYRA_DIFFERENCES })
     )
   )
   return reviewedPlanOf(
@@ -388,7 +390,7 @@ describe('RecordSheet', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
           ),
-          matchCertainOn(found, { differences: TYRA_DIFFERENCES })
+          reasonHoldingMatchesOf(found, { differences: TYRA_DIFFERENCES })
         )
       ),
       'Tyra'
@@ -426,7 +428,7 @@ describe('RecordSheet', () => {
             disabled: false,
             description: [
               'Suggested',
-              'Identifier match · 2 fields differ',
+              'identifier match, but another birth date',
               'Linked to it.',
               'Tyra Banks · existing record',
             ],
@@ -726,7 +728,7 @@ const reviewOfTyraFillingGaps = (): Review =>
       Option.some(
         RecordChoice.mergeFillingGaps(storedTyra, [Difference.FillsGap({ field: 'gender' })])
       ),
-      matchCertainOn(found, { differences: TYRA_DIFFERENCES })
+      reasonHoldingMatchesOf(found, { differences: TYRA_DIFFERENCES })
     )
   )
 
@@ -1096,7 +1098,7 @@ describe('RecordSheet edit', () => {
             Difference.FillsGap({ field: 'gender' }),
           ])
         ),
-        matchCertainOn(found, { differences: TYRA_DIFFERENCES })
+        reasonHoldingMatchesOf(found, { differences: TYRA_DIFFERENCES })
       )
     )
 

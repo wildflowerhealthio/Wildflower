@@ -18,6 +18,7 @@ import {
   stored,
   storedTyra,
   tyraA,
+  undecidedTyraEntry,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as ImportWrite from './import-write.ts'
@@ -66,7 +67,7 @@ describe('ImportWrite.of', () => {
       }))
     const [, prescriptionEntry] = samplePlan().entries
     const entries = [
-      undecided([tyraA]),
+      undecidedTyraEntry(),
       ...(prescriptionEntry === undefined ? [] : [prescriptionEntry]),
       undecided([drBrown]),
     ]

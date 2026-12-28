@@ -34,7 +34,8 @@ const certainlyTyra: ResourceMatch.Type = {
   basis: MatchBasis.ByIdentifier({
     recordsWithIdentifier: 1,
     nameAgreement: Option.none(),
-    toldApartBy: Option.none(),
+    evidenceOfDifferentEntities: Option.none(),
+    gradeOfPatientMatch: Option.none(),
   }),
 }
 

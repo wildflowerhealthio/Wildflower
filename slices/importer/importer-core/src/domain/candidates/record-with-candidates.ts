@@ -33,12 +33,16 @@ interface Type {
   readonly serverRecordUnderDerivedId: Option.Option<FhirResourceWithId>
 }
 
-/** `record` with nothing found: nothing by search, and nothing under its derived id. */
-const nothingFound = (record: IncomingRecord.Type): Type => ({
-  record,
-  searchResult: ResourceMatch.NothingFound(),
-  serverRecordUnderDerivedId: Option.none(),
-})
+/** `record` beside what Find candidates found for it: the fields of {@link Type}. */
+const make = (parts: Type): Type => parts
 
-export { nothingFound }
+/** `record` with nothing found: nothing by search, and nothing under its derived id. */
+const nothingFound = (record: IncomingRecord.Type): Type =>
+  make({
+    record,
+    searchResult: ResourceMatch.NothingFound(),
+    serverRecordUnderDerivedId: Option.none(),
+  })
+
+export { make, nothingFound }
 export type { Type }

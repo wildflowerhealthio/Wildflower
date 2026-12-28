@@ -172,9 +172,9 @@ const applyPlanChanged = ({
  * - `RecordEditSet`: the plan with the record edited, or its edit removed
  *   (`ImportPlan.setEdit`).
  *
- * @returns `None` when `event` changes no plan: Write asked, and an
- *   existing record picked or an edit for a record the plan holds no entry
- *   for.
+ * @returns `None` when `event` changes no plan: Write asked, an existing
+ *   record picked or an edit for a record the plan holds no entry for, and
+ *   a pick `chooseExisting` refuses.
  */
 const planChangedBy = ({
   state: {

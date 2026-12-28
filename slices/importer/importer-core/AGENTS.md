@@ -549,6 +549,7 @@ gives candidates, grading turns them into matches
   **exact matches** by identifier, **fuzzy matches** by name, best grade
   first, or nothing; never both kinds), and the server record under its
   derived id, read for every record whose provisional id is derived.
+  **`make(parts)`** holds a record beside what was found for it, and
   **`nothingFound(record)`** is the nothing-found case: nothing by search,
   nothing under the derived id.
 - **`RecordWithMatches`** (`record-with-matches.ts`) — **`Type`**, a
@@ -566,24 +567,25 @@ gives candidates, grading turns them into matches
   record, and how sure that is. A server record under the derived id that
   the search also found by name is held on what it is a match by identifier
   on. The model grades nothing: grading takes the rest of the import, so it
-  is planning's (`gradeCandidatesOfImport`). The readers below take only the fields they
-  read, so a plan entry, which holds them, is read the same way.
-  **`certainMatchOf`** is the only match graded `certain`, `None` when none
+  is planning's (`gradeCandidatesOfImport`).
+  **`certainMatchOf(recordWithMatches)`** is the only match graded `certain`, `None` when none
   is and when several are (`fhir-r4`'s `ResourceMatch.onlyCertainMatchAmong`):
   a record is merged with nobody asked on this answer, so it does not take
   the matcher's word that there is one.
   Nothing here reads a match by how it was found: a rule reads its grade.
 - **`ExternalReferenceTargetCandidates`** (`external-reference-target-candidates.ts`) —
   **`Type`**, the server resources found, by identifier, for the
-  target of each external reference of an import, not yet graded, in the
-  references' order; an **`Entry`** is `[externalReference,
+  target of each external reference of an import, not yet graded: a
+  `HashMap` of entries, each under its reference's key
+  (`LogicalReference.key`); an **`Entry`** is `[externalReference,
   resourcesFoundByIdentifier]`. A logical reference carries no
   resource to search by name with, so its target is only ever found by
   identifier. **`fromEntries(entries)`**. It is what Find external
   reference targets gives; grading reads it and nothing after does.
 - **`ExternalReferenceTargetMatches`** (`external-reference-target-matches.ts`) —
   **`Type`**, the server resources matched to the target of each external
-  reference of an import, each graded, in the references' order; an
+  reference of an import, each graded: a `HashMap` of entries, each under
+  its reference's key (`LogicalReference.key`); an
   **`Entry`** is `[externalReference, matches]`, each match a
   `ResourceMatch.Type`. Planning grades them once
   (`gradeCandidatesOfImport`), as it grades a record's candidates, and the plan
@@ -600,8 +602,9 @@ gives candidates, grading turns them into matches
   identifier or only sits under the id Place derived for the record). **`ChosenByReviewer`** is the second (nothing
   the plan read from the server offered it). **`basisOf(knownBy)`** is
   what it is a match on, `None` for one the reviewer chose;
-  **`isOfAnotherPatient(knownBy)`** whether that basis tells it apart from
-  the incoming record by its patient (`MatchBasis.toldApartByOf`); and
+  **`hasEvidenceOfDifferentPatients(knownBy)`** whether that basis holds
+  evidence that the two are records of different patients
+  (`MatchBasis.OfDifferentPatients`); and
   **`gradeIfMatched(knownBy)`** the grade its basis gives, `None` for one
   the reviewer chose.
 
@@ -652,9 +655,9 @@ gives candidates, grading turns them into matches
   match, a stranger's record under a shared number among them, names
   another thing until the reviewer says otherwise.
   Records under one provisional literal share a set, and a literal two sets
-  would claim is in neither. **`make(recordsWithMatches)`** reads of each
-  only its record and its matches
-  (**`ClaimingRecord`**), so a plan's entries serve as well. It is made
+  would claim is in neither. **`make(recordsWithMatches)`** reads each
+  record's claims (`fhir-r4`'s `LiteralReferenceClaim`), each literal that
+  names it beside its provisional literal. It is made
   once per plan, by `DifferencesMemo.make`. How two
   references compare under them is `fhir-r4`'s
   (`EquivalentLiteralReferences.withReferenceSpellingsUnified`). This `make` is not
@@ -698,7 +701,10 @@ gives candidates, grading turns them into matches
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
   (`MatchCertain`, `MatchNotCertain`, `NamesNoPatient`, `NoMatch`), with
-  its constructors.
+  its constructors. **`MatchCertain`** and **`MatchNotCertain`** throw when
+  the matches they are given contradict them: exactly one of a
+  `MatchCertain`'s is graded `certain`, and a `MatchNotCertain`'s hold no
+  such one, so a reason never says what its matches do not.
   The reason holds the matches it was reached on, and nothing else of a
   plan entry does: `MatchCertain` and `MatchNotCertain` each hold
   `matches`, every server record matched to the record, at least one, each
@@ -712,7 +718,11 @@ gives candidates, grading turns them into matches
   choice or an edit the reviewer makes since changes neither.
   **`make(choice, reason)`**; **`isAskedOfReviewer(reason)`**,
   whether the reviewer is asked about a record suggested for the reason,
-  which lists it under Needs a decision.
+  which lists it under Needs a decision (an **`AskedOfReviewerReason`**);
+  and **`blocksImportWithNoReviewer(reason)`**, whether such a record keeps
+  an import with no reviewer from writing anything: `MatchNotCertain`
+  alone, since a record that names no patient is suggested Don't add.
+  Each matches on every reason, so a new reason must be placed in both.
 - **`RecordReviewed`** (`record-reviewed.ts`) — the trait of a value that
   holds one record as reviewed. Its **`Type`** extends
   `IncomingResource.Type`, and a method under **`symbol`** answers with the
@@ -758,8 +768,9 @@ gives candidates, grading turns them into matches
   match of the record sits under it (the same type and id): a record is
   never saved as new under the id of one of its matches, since the write
   would replace that server record. Past the provisional id, each id tried
-  is derived from the one before it (`localResourceId`), and the first no
-  match sits under is taken. An entry's record and matches never change,
+  is a hash of the one before it (`deterministicNextIdByHashing`, over
+  `localResourceId` with a salt that names no identifier system), and the
+  first no match sits under is taken. An entry's record and matches never change,
   so the id is a function of the entry alone, the same on every read.
   The server record under a record's derived id is always among its
   matches, which `grade-candidates.test.ts` holds as a property, and a record
@@ -1413,19 +1424,27 @@ Suggest:
   (`IdentifierUnion.missingFrom`). A record with matches and none certain
   is asked about (`MatchNotCertain`), whatever references it: several
   server records answer to its identifiers, its one is a record of another
-  patient or a Patient born on another day, or it is matched by name only,
+  patient, of a patient who is not certainly its own, or a Patient born on
+  another day, or it is matched by name only,
   as each match's basis says. Its only match presumed to be of the same
   entity (`MatchGrade.isPresumedMatch`, `certain` or `probable`) is
   pre-selected, taking the fields that fill a gap; with several such
   matches, or only `possible` ones, it is left undecided. A record with no
-  match that is missing its patient (`fhir-r4`'s `isMissingPatient`) is
+  match that is missing its patient (`patientSubjectOfRecord`) is
   suggested not to be added (`NamesNoPatient`), and the reviewer is asked.
   Two kinds of record that name no patient are not asked about: one whose
-  type is never one patient's record (a `Binary`, an `Organization`), which
-  `isMissingPatient` answers, and a source file (`isSourceFile`), the
-  `DocumentReference` the import makes to hold a picked file, which most
-  formats name no subject on and which is kept all the same. Any other record with
-  no match is saved as new (`NoMatch`).
+  type is never one patient's record (a `Binary`, an `Organization`), and a
+  source file. Any other record with no match is saved as new (`NoMatch`).
+- **`patientSubjectOfRecord(record)`** (`patient-subject-of-record.ts`) is
+  what a record's resource says of whose record it is, as planning reads
+  it: `fhir-r4`'s `PatientSubject.of`, but for a source file
+  (`isSourceFile`), the `DocumentReference` the import makes to hold a
+  picked file, which planning reads as not about one patient, whatever
+  subject it carries. Grade compares no patient of it: it is matched by the
+  id derived from its bytes and name, so the server document there holds
+  the same file. Suggest does not ask about one that names no patient: most
+  formats name no subject on it, and it is kept all the same. Grade and
+  Suggest both read a record's patient through it.
 - **`gradeCandidatesOfImport({ recordsWithCandidates, recordKeyIndex, externalReferenceTargetCandidates })`** (`grade-candidates.ts`)
   grades every candidate of an import, once, a function of what Find gave
   alone, and gives an
@@ -1433,20 +1452,22 @@ Suggest:
   the records with matches (`RecordWithMatches.Type`s), in plan
   order; and the external reference target matches
   (`ExternalReferenceTargetMatches.Type`), the resources found for each external reference's
-  target graded with no resource and no patient to tell one apart by. It reads what Find
+  target graded with no resource and no patient to compare. It reads what Find
   candidates found for each record (`recordsWithCandidates`), the record key index
   and the external reference target candidates. It is the Grade step,
   between Find on server and Suggest, in `planImport`. The records are graded in the order one
-  depends on another. A record that names no patient is graded by what it and the server records
-  say alone, and so is a source file (`isSourceFile`), whatever subject it
-  carries: it is matched by the id derived from its bytes and name, so the
-  server document there holds the same file and nothing tells the two apart.
-  A record that names a patient is graded after those, knowing the server
-  Patients matched to that patient, which `fhir-r4`'s matcher tells a record of
-  another patient apart by (`gradeCandidatesByIdentifier`'
-  `storedPatientsMatchedToPatientOfQuery`): the matches of the record of the import
-  the reference names or, when the import holds none, the external
-  reference target matches of the identifier she is named by.
+  depends on another. A record planning reads no patient of
+  (`patientSubjectOfRecord`) is graded by what it and the server records
+  say alone. A record that names a patient is graded after those, knowing
+  the server Patients matched to that patient
+  (`gradeCandidatesByIdentifier`' `storedPatientsMatchedToPatientOfQuery`):
+  the matches of the record of the import the reference names or, when the
+  import holds none, the external reference target matches of the
+  identifier she is named by. `fhir-r4`'s matcher reads two things of
+  them: whether a server record is another patient's, and how sure it is
+  that the two records' patients are one, which the record is graded no
+  better than. So a record whose Patient is only a `probable` match is
+  `probable` at best, and is asked about beside her.
   Which record of the import a reference names is known here and nowhere in
   the matcher; the rule itself is `fhir-r4`'s. It reads what Find gave the
   record's patient, never a suggestion, so no order of the records changes
@@ -1654,8 +1675,8 @@ Beside it:
   into, and what merging into each would change. A **`PossibleMerge`**
   `{ existing, knownBy, existingWithContributionsApplied,
   differences }` holds the server record as the server holds it, which is what a choice
-  names, and how the plan knows of it. When that says it is a record of
-  another patient (`ExistingRecord.isOfAnotherPatient`), the patient is always
+  names, and how the plan knows of it. When that holds evidence that it is a record of
+  another patient (`ExistingRecord.hasEvidenceOfDifferentPatients`), the patient is always
   one of the differences but for an edit. It holds that record with what has
   accumulated into it when the entry's record's turn comes applied. Each
   record before it in merge order contributes by its entry's effective
@@ -2304,8 +2325,8 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   file-set records the plan was built from, the same resources the resolution's
   records hold; the
   caller persists the resources. A plan with records only a reviewer can
-  decide, those with matches and none certain (`MatchNotCertain`), a match
-  pre-selected or not, fails either with **`UndecidedRecords`**, naming each
+  decide (`Suggestion.blocksImportWithNoReviewer`: those with matches and
+  none certain, a match pre-selected or not) fails either with **`UndecidedRecords`**, naming each
   **`UndecidedRecord`** by its key and designation. A second run against a server holding the first run's writes
   has nothing to import, but for a `Binary`, which has no key identifier
   and is new on every import; its tests pin that the second run's every

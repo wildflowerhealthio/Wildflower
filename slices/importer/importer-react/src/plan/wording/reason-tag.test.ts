@@ -1,7 +1,9 @@
 import { MatchBasis, MatchQuery, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   Difference,
   ImportPlan,
+  PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
@@ -20,6 +22,7 @@ import {
   tyraWire,
 } from '../plan.test-helpers.ts'
 import { asRead, resolvedOf, SYSTEM } from '../record-sheet/record-sheet.test-helpers.ts'
+import { DecisionReason } from './plan-text.ts'
 import * as ReasonTag from './reason-tag.ts'
 
 /** A stored Tyra. */
@@ -32,14 +35,18 @@ const tyraByIdentifier: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
     basis: MatchBasis.ByIdentifier({
       recordsWithIdentifier: 1,
       nameAgreement: Option.none(),
-      toldApartBy: Option.none(),
+      evidenceOfDifferentEntities: Option.none(),
+      gradeOfPatientMatch: Option.none(),
     }),
   },
 ]
 
 /** A record's matches: {@link storedTyra} by family name alone. */
 const tyraByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
-  { resource: storedTyra, basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }) },
+  {
+    resource: storedTyra,
+    basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+  },
 ]
 
 /** Every reason a suggestion can give. */
@@ -120,6 +127,49 @@ describe('ReasonTag.reasonTagOf', () => {
       'Identifier match · 1 field differs',
       'Identifier match · 2 fields differ',
       'New · no match',
+    ])
+  })
+})
+
+describe('ReasonTag.decisionReasonOf', () => {
+  /** Why Tyra, whose one match is {@link storedTyra} by identifier with `parts` over a certain match's, needs a decision. */
+  const reasonOfOneIdentityMatch = (
+    parts: Partial<Extract<MatchBasis.Type, { readonly _tag: 'ByIdentifier' }>>
+  ): DecisionReason => {
+    const entry = PlanEntry.make(
+      incomingRecordOf(tyraWire(), 'Tyra'),
+      Suggestion.make(
+        Option.none(),
+        Suggestion.MatchNotCertain({
+          matches: [
+            {
+              resource: storedTyra,
+              basis: MatchBasis.ByIdentifier({
+                recordsWithIdentifier: 1,
+                nameAgreement: Option.none(),
+                evidenceOfDifferentEntities: Option.none(),
+                gradeOfPatientMatch: Option.none(),
+                ...parts,
+              }),
+            },
+          ],
+        })
+      )
+    )
+    if (!ReasonTag.isAskedEntry(entry))
+      throw new Error('A record with no certain match is asked about')
+    return ReasonTag.decisionReasonOf(entry, [])
+  }
+
+  it('says of a record’s one identity match the evidence that it is another entity’s, else that its patient is not a certain match', () => {
+    expect([
+      reasonOfOneIdentityMatch({
+        evidenceOfDifferentEntities: Option.some(MatchBasis.OfDifferentPatients()),
+      }),
+      reasonOfOneIdentityMatch({ gradeOfPatientMatch: Option.some('probable') }),
+    ]).toEqual([
+      DecisionReason.IdentityMatchOfDifferentEntity({ evidence: MatchBasis.OfDifferentPatients() }),
+      DecisionReason.IdentityMatchOfPatientNotCertain(),
     ])
   })
 })

@@ -16,15 +16,10 @@ import * as LogicalReference from '../resources/logical-reference.ts'
 import type * as ResourceType from '../resources/resource-type.ts'
 import * as TokenSearchParam from '../resources/search/token-search-param.ts'
 import type { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-client.ts'
+import * as HumanNameMatching from './human-name-matching.ts'
 import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
 import * as MatchQuery from './match-query.ts'
-import {
-  canCompareByName,
-  isMatchedByName,
-  nameAgreementBetween,
-  searchNameCandidatesOfType,
-} from './name-matching-rules.ts'
 import {
   isSearchableResourceType,
   searchByIdentifiers,
@@ -175,7 +170,7 @@ const storedCarryingIdentifiersOf = (
 
 /**
  * Whether `query` goes on to the name stage: it carries a resource that
- * says enough to be compared by name (`canCompareByName`), nothing was found
+ * says enough to be compared by name (`HumanNameMatching.canCompare`), nothing was found
  * for it by identifier, and more than certain matches were asked for.
  */
 const goesToNameStage = (
@@ -185,11 +180,11 @@ const goesToNameStage = (
 ): boolean =>
   !options.onlyCertainMatches &&
   exactMatches.length === 0 &&
-  Option.exists(query.resource, canCompareByName)
+  Option.exists(query.resource, HumanNameMatching.canCompare)
 
 /**
  * The name candidates of `queries`, by type: the stored resources worth
- * comparing by name with their resources, one `searchNameCandidatesOfType`
+ * comparing by name with their resources, one `HumanNameMatching.searchCandidatesOfType`
  * per type matched by name, with the resources of every query of the type,
  * the types {@link SEARCH_CONCURRENCY} at a time.
  */
@@ -201,10 +196,14 @@ const searchNameCandidatesByType = (
   FhirR4ResourcesHttpApiClient
 > =>
   Effect.forEach(
-    Array.dedupe(queries.map(({ resourceType }) => resourceType).filter(isMatchedByName)),
+    Array.dedupe(
+      queries
+        .map(({ resourceType }) => resourceType)
+        .filter(HumanNameMatching.isMatchedResourceType)
+    ),
     (resourceType) =>
       Effect.map(
-        searchNameCandidatesOfType(
+        HumanNameMatching.searchCandidatesOfType(
           resourceType,
           Array.filterMap(queries, ({ resource }) => resource)
         ),
@@ -215,7 +214,7 @@ const searchNameCandidatesByType = (
 
 /**
  * The resources of `nameCandidates` whose names agree with those of
- * `query`'s resource on anything (`nameAgreementBetween`), each a match by
+ * `query`'s resource on anything (`HumanNameMatching.agreementBetween`), each a match by
  * name only, best grade first; none when `query` carries no resource.
  */
 const fuzzyMatchesAmong = (
@@ -226,7 +225,7 @@ const fuzzyMatchesAmong = (
     Option.toArray(query.resource),
     Array.flatMap((queryResource) =>
       Array.filterMap(nameCandidates, (resource) =>
-        nameAgreementBetween(queryResource, resource).pipe(
+        HumanNameMatching.agreementBetween(queryResource, resource).pipe(
           Option.map((nameAgreement): Type => ({
             resource,
             basis: MatchBasis.ByNameOnly({ nameAgreement }),
@@ -281,7 +280,7 @@ const searchExactly = (
 /**
  * What each of `queries` matches in the store, as `$match` answers, in two
  * stages: by identifier for every searchable type, then by name for a query
- * of a type matched by name (`name-matching-rules.ts`) nothing was found for
+ * of a type matched by name (`human-name-matching.ts`) nothing was found for
  * by identifier.
  *
  * @param queries - The resources to match
@@ -294,13 +293,13 @@ const searchExactly = (
  * whatever grade it then takes (`gradeCandidatesByIdentifier`).
  *
  * Unless `onlyCertainMatches`, a query with no exact match that carries a
- * resource saying enough to be compared by name (`canCompareByName`) goes
+ * resource saying enough to be compared by name (`HumanNameMatching.canCompare`) goes
  * on to the name stage. Its type's name-matching rule searches its name
  * candidates, one search set per type for the whole batch, and says what
  * the names of each agree with the query's resource on, client side. One
  * whose names agree on nothing is dropped, and the rest are its fuzzy
  * matches. Only Patient and Practitioner have a rule
- * (`name-matching-rules.ts`).
+ * (`human-name-matching.ts`).
  *
  * Searches of different types run {@link SEARCH_CONCURRENCY} at a time. Any
  * failed search fails the match: it is not "no match".

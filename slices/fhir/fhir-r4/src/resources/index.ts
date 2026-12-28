@@ -15,6 +15,7 @@ export {
 export type { FhirResourceWithoutId } from './fhir-resource-without-id.ts'
 export * as EquivalentLiteralReferences from './equivalent-literal-references.ts'
 export * as LiteralReference from './literal-reference.ts'
+export * as LiteralReferenceClaim from './literal-reference-claim.ts'
 export * as LogicalReference from './logical-reference.ts'
 export { referenceNames } from './reference-names.ts'
 export * as DateSearchParam from './search/date-search-param.ts'
@@ -24,12 +25,8 @@ export * as ReferenceRewrite from './reference-rewrite.ts'
 export * as ResourceAttachments from './resource-attachments.ts'
 export * as ResourceReferences from './resource-references.ts'
 export * as ResourceType from './resource-type.ts'
-export {
-  isMissingPatient,
-  patientFieldOf,
-  patientReferenceOf,
-  withSubject,
-} from './patient-reference.ts'
+export { patientFieldOf, withSubject } from './patient-reference.ts'
+export * as PatientSubject from './patient-subject.ts'
 export * from './allergy-intolerance/index.ts'
 export * from './binary/index.ts'
 export * from './care-plan/index.ts'

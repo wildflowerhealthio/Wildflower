@@ -1,6 +1,7 @@
 import { MatchBasis, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { Array as Arr } from 'effect'
-import { Option } from 'effect'
+import { Either, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { storedBrown, storedTyra } from '../../testing/import-plan.test-helpers.ts'
@@ -11,7 +12,10 @@ import * as Suggestion from './suggestion.ts'
 
 /** A record's matches: Dr. Brown by family name alone. */
 const brownByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
-  { resource: storedBrown, basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }) },
+  {
+    resource: storedBrown,
+    basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+  },
 ]
 
 /** A record's matches: Tyra by her one identifier. */
@@ -21,7 +25,8 @@ const tyraByIdentifier: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
     basis: MatchBasis.ByIdentifier({
       recordsWithIdentifier: 1,
       nameAgreement: Option.none(),
-      toldApartBy: Option.none(),
+      evidenceOfDifferentEntities: Option.none(),
+      gradeOfPatientMatch: Option.none(),
     }),
   },
 ]
@@ -68,5 +73,46 @@ describe('Suggestion.isAskedOfReviewer', () => {
       ['NamesNoPatient', true],
       ['NoMatch', false],
     ])
+  })
+})
+
+describe('Suggestion.blocksImportWithNoReviewer', () => {
+  it('should block on a record with matches and none certain, and on no other', () => {
+    // Arrange
+    const reasons: readonly Suggestion.Reason[] = [
+      Suggestion.MatchNotCertain({ matches: brownByName }),
+      Suggestion.MatchCertain({ matches: tyraByIdentifier, differences: [], identifiersAdded: [] }),
+      Suggestion.NamesNoPatient(),
+      Suggestion.NoMatch(),
+    ]
+
+    // Act
+    const blocks = reasons.map((reason) => [
+      reason._tag,
+      Suggestion.blocksImportWithNoReviewer(reason),
+    ])
+
+    // Assert
+    expect(blocks).toEqual([
+      ['MatchNotCertain', true],
+      ['MatchCertain', false],
+      ['NamesNoPatient', false],
+      ['NoMatch', false],
+    ])
+  })
+})
+
+describe('Suggestion.MatchCertain and Suggestion.MatchNotCertain', () => {
+  it('should refuse a reason its matches contradict', () => {
+    expect({
+      certainWithNoneCertain: Either.isLeft(
+        Either.try(() =>
+          Suggestion.MatchCertain({ matches: brownByName, differences: [], identifiersAdded: [] })
+        )
+      ),
+      notCertainWithOneCertain: Either.isLeft(
+        Either.try(() => Suggestion.MatchNotCertain({ matches: tyraByIdentifier }))
+      ),
+    }).toEqual({ certainWithNoneCertain: true, notCertainWithOneCertain: true })
   })
 })

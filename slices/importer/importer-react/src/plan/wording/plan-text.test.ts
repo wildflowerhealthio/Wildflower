@@ -1,5 +1,6 @@
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { type EntryOutcome, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import {
   ExistingRecord,
@@ -141,16 +142,17 @@ const refusedOutcome = (status: string, texts: readonly string[]): EntryOutcome.
   issues: texts.map((text) => ({ severity: 'error', code: 'processing', text })),
 })
 
-/** What the only stored record that answers to an incoming record's identifier is a match of it on, told apart from it by `toldApartBy`, their names not compared. */
+/** What the only stored record that answers to an incoming record's identifier is a match of it on, with `evidenceOfDifferentEntities`, their names and patients not compared. */
 const onlyRecordWithIdentifier = ({
-  toldApartBy,
+  evidenceOfDifferentEntities,
 }: {
-  readonly toldApartBy: Option.Option<MatchBasis.ToldApartBy>
+  readonly evidenceOfDifferentEntities: Option.Option<MatchBasis.EvidenceOfDifferentEntities>
 }): MatchBasis.Type =>
   MatchBasis.ByIdentifier({
     recordsWithIdentifier: 1,
     nameAgreement: Option.none(),
-    toldApartBy,
+    evidenceOfDifferentEntities,
+    gradeOfPatientMatch: Option.none(),
   })
 
 /** A DICOM study's title, as its section is headed. */
@@ -276,15 +278,12 @@ describe('decisionMetaLine', () => {
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
 
-  it('says an identity match is about another patient, or has another birth date, by what it is a match on', () => {
+  it('says an identity match is about another patient, or has another birth date, by the evidence that it is another entity’s', () => {
     expect(
-      [
-        onlyRecordWithIdentifier({ toldApartBy: Option.some('patient') }),
-        onlyRecordWithIdentifier({ toldApartBy: Option.some('birth date') }),
-      ].map((basis) =>
+      [MatchBasis.OfDifferentPatients(), MatchBasis.BornOnDifferentDays()].map((evidence) =>
         decisionMetaLine({
           isOpen: true,
-          reason: DecisionReason.IdentityMatchToldApart({ basis }),
+          reason: DecisionReason.IdentityMatchOfDifferentEntity({ evidence }),
           referrers: 1,
         })
       )
@@ -292,6 +291,16 @@ describe('decisionMetaLine', () => {
       'Not selected · identifier match, but another patient · referenced by 1 record',
       'Not selected · identifier match, but another birth date · referenced by 1 record',
     ])
+  })
+
+  it('says an identity match is of a patient who is not a certain match', () => {
+    expect(
+      decisionMetaLine({
+        isOpen: false,
+        reason: DecisionReason.IdentityMatchOfPatientNotCertain(),
+        referrers: 0,
+      })
+    ).toBe('identifier match, but its patient is not a certain match')
   })
 
   it('says a name match is not selected, its matches, its referrers and the fields they agree on', () => {
@@ -345,7 +354,7 @@ describe('existingKicker', () => {
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
-            toldApartBy: Option.some('birth date'),
+            evidenceOfDifferentEntities: Option.some(MatchBasis.BornOnDifferentDays()),
           }),
         }),
       })
@@ -357,25 +366,27 @@ describe('existingKicker', () => {
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
         knownBy: ExistingRecord.Matched({
-          basis: MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }),
+          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
         }),
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
-          basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
+          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
         }),
       }),
       existingKicker({
         updatedOn: Option.some('2025-02-11'),
         knownBy: ExistingRecord.Matched({
-          basis: onlyRecordWithIdentifier({ toldApartBy: Option.none() }),
+          basis: onlyRecordWithIdentifier({ evidenceOfDifferentEntities: Option.none() }),
         }),
       }),
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
-          basis: onlyRecordWithIdentifier({ toldApartBy: Option.some('patient') }),
+          basis: onlyRecordWithIdentifier({
+            evidenceOfDifferentEntities: Option.some(MatchBasis.OfDifferentPatients()),
+          }),
         }),
       }),
       existingKicker({
@@ -385,7 +396,9 @@ describe('existingKicker', () => {
       existingKicker({
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
-          basis: onlyRecordWithIdentifier({ toldApartBy: Option.some('patient') }),
+          basis: onlyRecordWithIdentifier({
+            evidenceOfDifferentEntities: Option.some(MatchBasis.OfDifferentPatients()),
+          }),
         }),
       }),
     ]).toEqual([

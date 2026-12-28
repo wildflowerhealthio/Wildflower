@@ -1,40 +1,44 @@
 /**
  * Records of different patients: whether a stored record that shares an
- * identifier with a query's resource is a record of another patient than it.
- * Sources reuse numbers.
+ * identifier with a query's resource is a record of another patient than
+ * it, and how sure it is that the two records' patients are one. Sources
+ * reuse numbers.
  *
  * @packageDocumentation
  */
-import { Option } from 'effect'
-import type { ReferenceType } from '../data-types/complex/identifier-and-reference.ts'
+import { Array, Match, Option } from 'effect'
+
+import {
+  identifierEquivalence,
+  isQualifiedIdentifier,
+  type QualifiedIdentifierType,
+  type ReferenceType,
+} from '../data-types/complex/identifier-and-reference.ts'
 import type { FhirResourceWithId } from '../resources/fhir-resource-with-id.ts'
 import type { FhirResource } from '../resources/fhir-resource.ts'
-import * as LogicalReference from '../resources/logical-reference.ts'
-import { patientReferenceOf } from '../resources/patient-reference.ts'
+import * as PatientSubject from '../resources/patient-subject.ts'
 import { referenceNames } from '../resources/reference-names.ts'
 
-import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
-import type * as ResourceMatch from './resource-match.ts'
+import * as ResourceMatch from './resource-match.ts'
 
 /**
- * What `patientReference` names its patient by, when that is a type and a
- * qualified identifier, whatever literal it also carries. An identifier
- * says who the patient is wherever the record is held, so it is compared
- * before any literal.
+ * The qualified identifier `patientReference` names its patient by,
+ * whatever literal and `type` it also carries. An identifier says who the
+ * patient is wherever the record is held, so it is compared before any
+ * literal.
  */
-const logicalReferenceIfNamedByIdentifier = (
+const identifierIfNamedBy = (
   patientReference: ReferenceType
-): Option.Option<LogicalReference.Type> =>
-  LogicalReference.tryFromReference({ ...patientReference, reference: null })
+): Option.Option<QualifiedIdentifierType> =>
+  Option.filter(Option.fromNullable(patientReference.identifier), isQualifiedIdentifier)
 
 /**
- * Whether two patient references differ as written, the first of these
- * that applies:
+ * Whether two patient references differ as written:
  *
- * 1. Both give an identifier: they differ when the identifiers do.
- * 2. One gives an identifier and the other a literal alone: they differ.
- * 3. Neither gives an identifier: they differ when the literals do.
+ * - Both give an identifier: they differ when the identifiers do.
+ * - Neither gives an identifier: they differ when the literals do.
+ * - One gives an identifier and the other a literal alone: they differ.
  *
  * @remarks
  * Two literals are only compared when no identifier is. Equal ones are
@@ -46,64 +50,115 @@ const logicalReferenceIfNamedByIdentifier = (
 const patientReferencesDifferAsWritten = (
   queryPatientReference: ReferenceType,
   storedPatientReference: ReferenceType
-): boolean => {
-  const queryPatientIdentifier = logicalReferenceIfNamedByIdentifier(queryPatientReference)
-  const storedPatientIdentifier = logicalReferenceIfNamedByIdentifier(storedPatientReference)
-  if (Option.isSome(queryPatientIdentifier) && Option.isSome(storedPatientIdentifier)) {
-    return !LogicalReference.equivalence(
-      queryPatientIdentifier.value,
-      storedPatientIdentifier.value
-    )
-  }
-  if (Option.isSome(queryPatientIdentifier) || Option.isSome(storedPatientIdentifier)) {
-    return true
-  }
-  return queryPatientReference.reference !== storedPatientReference.reference
+): boolean =>
+  Match.value({
+    queryPatientIdentifier: identifierIfNamedBy(queryPatientReference),
+    storedPatientIdentifier: identifierIfNamedBy(storedPatientReference),
+  }).pipe(
+    Match.when(
+      { queryPatientIdentifier: Option.isSome, storedPatientIdentifier: Option.isSome },
+      ({ queryPatientIdentifier, storedPatientIdentifier }) =>
+        !identifierEquivalence(queryPatientIdentifier.value, storedPatientIdentifier.value)
+    ),
+    Match.when(
+      { queryPatientIdentifier: Option.isNone, storedPatientIdentifier: Option.isNone },
+      () => queryPatientReference.reference !== storedPatientReference.reference
+    ),
+    Match.orElse(() => true)
+  )
+
+/**
+ * `patientReference` naming a Patient: with `type` `Patient` when it gives
+ * none. R4 leaves `Reference.type` optional, and the field it is held in
+ * already says it is the record's patient.
+ */
+const typedAsPatientWhenUntyped = (patientReference: ReferenceType): ReferenceType =>
+  patientReference.type === null ? { ...patientReference, type: 'Patient' } : patientReference
+
+/** Those of `storedPatientsMatchedToPatientOfQuery` that `storedPatientReference` names (`referenceNames`: one by a literal, every one that carries it by an identifier). */
+const matchedStoredPatientsNamedBy = (
+  storedPatientReference: ReferenceType,
+  storedPatientsMatchedToPatientOfQuery: readonly ResourceMatch.Type[]
+): readonly ResourceMatch.Type[] => {
+  const reference = typedAsPatientWhenUntyped(storedPatientReference)
+  return storedPatientsMatchedToPatientOfQuery.filter(({ resource }) =>
+    referenceNames(reference, resource)
+  )
 }
+
+/**
+ * How sure it is that the patient of `stored`, a stored record that shares
+ * an identifier with `queryResource`, is the patient `queryResource` names:
+ * the worst grade among the stored Patients matched to the query's patient
+ * that `stored` names ({@link matchedStoredPatientsNamedBy}).
+ *
+ * Say a query's resource is a weight of Tyra's numbered W-1, and the store
+ * holds a weight numbered W-1 whose patient is `Patient/p-7`. Tyra has been
+ * matched to stored Patients, each on a basis
+ * (`storedPatientsMatchedToPatientOfQuery`). When `Patient/p-7` is one of
+ * them, this is that match's grade: `certain` when p-7 is Tyra's one record
+ * by identifier, `probable` for a namesake born the same day.
+ *
+ * @returns `None` when either record names no patient, and when `stored`
+ *   names none of the matched Patients
+ */
+const gradeOfPatientMatchBetween = (
+  queryResource: FhirResource,
+  storedPatientsMatchedToPatientOfQuery: readonly ResourceMatch.Type[],
+  stored: FhirResourceWithId
+): Option.Option<MatchGrade.Type> =>
+  Option.all([
+    PatientSubject.referenceIfNamed(PatientSubject.of(queryResource)),
+    PatientSubject.referenceIfNamed(PatientSubject.of(stored)),
+  ]).pipe(
+    Option.map(([, storedPatientReference]) =>
+      matchedStoredPatientsNamedBy(
+        storedPatientReference,
+        storedPatientsMatchedToPatientOfQuery
+      ).map(ResourceMatch.gradeOf)
+    ),
+    Option.flatMap(
+      Array.match({
+        onEmpty: () => Option.none(),
+        onNonEmpty: (grades) => Option.some(Array.max(grades, MatchGrade.bestFirst)),
+      })
+    )
+  )
 
 /**
  * Whether `stored`, a stored record that shares an identifier with
  * `queryResource`, is a record of another patient than it.
  *
- * Say a query's resource is a weight of Tyra's numbered W-1, and the store
- * holds a weight numbered W-1 whose patient is `Patient/p-7`. `stored` is
- * the store's weight, and the question is whether `Patient/p-7` is Tyra.
- * Tyra has been matched to stored Patients, each on a basis
- * (`storedPatientsMatchedToPatientOfQuery`):
- *
- * - When `stored` names some of them (`referenceNames`: one by a literal,
- *   every one that carries it by an identifier), it is hers when every one
- *   it names is presumed to be the same person (`MatchGrade.isPresumedMatch`).
- *   A `possible` match is not: a twin, born the same day with the same
- *   family name, is one, and so is a Patient under the same number born
- *   another day.
+ * - When `stored` names stored Patients matched to the query's patient
+ *   ({@link gradeOfPatientMatchBetween}), it is another patient's unless
+ *   every one it names is presumed to be the same person
+ *   (`MatchGrade.isPresumedMatch`). A `possible` match is not: a twin, born
+ *   the same day with the same family name, is one, and so is a Patient
+ *   under the same number born another day.
  * - When it names none of them, it is another patient's when the two
  *   patient references differ as written
  *   ({@link patientReferencesDifferAsWritten}).
  *
- * `false` when either names no patient.
+ * `false` when either names no patient (`PatientSubject.of`).
  */
 const areRecordsOfDifferentPatients = (
   queryResource: FhirResource,
   storedPatientsMatchedToPatientOfQuery: readonly ResourceMatch.Type[],
   stored: FhirResourceWithId
-): boolean => {
-  const queryPatientReference = patientReferenceOf(queryResource)
-  const storedPatientReference = patientReferenceOf(stored)
-  if (Option.isNone(queryPatientReference) || Option.isNone(storedPatientReference)) {
-    return false
-  }
-
-  const matchedStoredPatientsNamed = storedPatientsMatchedToPatientOfQuery.filter(({ resource }) =>
-    referenceNames(storedPatientReference.value, resource)
-  )
-  if (matchedStoredPatientsNamed.length > 0) {
-    const everyNamedPatientIsPresumedSame = matchedStoredPatientsNamed.every(({ basis }) =>
-      MatchGrade.isPresumedMatch(MatchBasis.gradeOf(basis))
+): boolean =>
+  Option.all([
+    PatientSubject.referenceIfNamed(PatientSubject.of(queryResource)),
+    PatientSubject.referenceIfNamed(PatientSubject.of(stored)),
+  ]).pipe(
+    Option.exists(([queryPatientReference, storedPatientReference]) =>
+      gradeOfPatientMatchBetween(queryResource, storedPatientsMatchedToPatientOfQuery, stored).pipe(
+        Option.match({
+          onSome: (gradeOfPatientMatch) => !MatchGrade.isPresumedMatch(gradeOfPatientMatch),
+          onNone: () =>
+            patientReferencesDifferAsWritten(queryPatientReference, storedPatientReference),
+        })
+      )
     )
-    return !everyNamedPatientIsPresumedSame
-  }
-  return patientReferencesDifferAsWritten(queryPatientReference.value, storedPatientReference.value)
-}
+  )
 
-export { areRecordsOfDifferentPatients }
+export { areRecordsOfDifferentPatients, gradeOfPatientMatchBetween }

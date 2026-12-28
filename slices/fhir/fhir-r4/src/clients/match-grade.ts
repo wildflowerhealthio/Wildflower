@@ -8,10 +8,9 @@
 import { Order } from 'effect'
 
 /**
- * A candidate's grade: `certain` (the one stored resource carrying any of
- * the query's identifiers, with nothing to tell the two apart), `probable`
- * and `possible` (it agrees with the query, more or less), and
- * `certainly-not`, which the value set holds and nothing here gives.
+ * A candidate's grade: `certain`, `probable` and `possible`, as
+ * `MatchBasis.gradeOf` gives them, and `certainly-not`, which the value set
+ * holds and nothing here gives.
  */
 type Type = 'certain' | 'probable' | 'possible' | 'certainly-not'
 
@@ -25,6 +24,9 @@ const RANK: { readonly [Grade in Type]: number } = {
 /** Grades best first: `certain`, `probable`, `possible`, `certainly-not`. */
 const bestFirst: Order.Order<Type> = Order.mapInput(Order.number, (grade: Type) => RANK[grade])
 
+/** The worse of two grades: the later of them in {@link bestFirst}. */
+const worseOf: (first: Type, second: Type) => Type = Order.max(bestFirst)
+
 /**
  * Whether a match of `grade` is presumed to be of the same entity as the
  * query: it is `certain` or `probable`. A presumed match is taken as the
@@ -34,5 +36,5 @@ const bestFirst: Order.Order<Type> = Order.mapInput(Order.number, (grade: Type) 
  */
 const isPresumedMatch = (grade: Type): boolean => grade === 'certain' || grade === 'probable'
 
-export { bestFirst, isPresumedMatch }
+export { bestFirst, isPresumedMatch, worseOf }
 export type { Type }

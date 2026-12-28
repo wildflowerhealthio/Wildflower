@@ -4,7 +4,8 @@
  * read off. A candidate by identifier answers to an identifier of the
  * query, by carrying it or by sitting under the id derived from it. Every
  * fact its grade is read off is found here: how many answer, what their
- * names agree on, and what tells two such records apart.
+ * names agree on, what says two such records are different entities, and
+ * how sure it is that their patients are one.
  *
  * @packageDocumentation
  */
@@ -12,55 +13,50 @@ import { Array, Option, pipe } from 'effect'
 
 import { type FhirResourceWithId, sameStoredResource } from '../resources/fhir-resource-with-id.ts'
 import type { FhirResource } from '../resources/fhir-resource.ts'
+import * as Patient from '../resources/patient/patient.ts'
+import * as HumanNameMatching from './human-name-matching.ts'
 import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
 import type * as MatchQuery from './match-query.ts'
-import { nameAgreementBetween } from './name-matching-rules.ts'
-import { areRecordsOfDifferentPatients } from './records-of-different-patients.ts'
+import {
+  areRecordsOfDifferentPatients,
+  gradeOfPatientMatchBetween,
+} from './records-of-different-patients.ts'
 import * as ResourceMatch from './resource-match.ts'
 
 /**
- * Whether `first` and `second` are two Patients born on different days: both
- * state a birth date, and the two differ. One that states none is born on
- * no day known to differ.
- */
-const arePatientsBornOnDifferentDays = (first: FhirResource, second: FhirResource): boolean =>
-  first.resourceType === 'Patient' &&
-  second.resourceType === 'Patient' &&
-  first.birthDate !== null &&
-  second.birthDate !== null &&
-  first.birthDate !== second.birthDate
-
-/**
- * What tells `stored`, a stored resource that answers to an identifier of
- * `query`, apart from `query`'s resource, the first of these that holds:
+ * What says `stored`, a stored resource that answers to an identifier of
+ * `query`, and `queryResource` are different entities, the first of these
+ * that holds:
  *
- * - `birth date`: the two are Patients born on different days
- *   ({@link arePatientsBornOnDifferentDays});
- * - `patient`: the caller gave the stored Patients matched to the patient
- *   `query`'s resource names, and by them `stored` is a record of another
- *   patient (`areRecordsOfDifferentPatients`).
+ * - `BornOnDifferentDays`: the two are Patients born on different days
+ *   (`Patient.areBornOnDifferentDays`);
+ * - `OfDifferentPatients`: the caller gave the stored Patients matched to
+ *   the patient `queryResource` names, and by them `stored` is a record of
+ *   another patient (`areRecordsOfDifferentPatients`).
  *
- * `None` when neither holds, and when `query` carries no resource to tell
- * apart from.
+ * `None` when neither holds.
  */
-const whatTellsApart = (
-  query: MatchQuery.Type,
+const evidenceOfDifferentEntitiesBetween = (
+  queryResource: FhirResource,
   stored: FhirResourceWithId,
   storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
-): Option.Option<MatchBasis.ToldApartBy> =>
-  Option.flatMap(query.resource, (queryResource) => {
-    if (arePatientsBornOnDifferentDays(queryResource, stored)) return Option.some('birth date')
+): Option.Option<MatchBasis.EvidenceOfDifferentEntities> => {
+  const arePatientsBornOnDifferentDays =
+    queryResource.resourceType === 'Patient' &&
+    stored.resourceType === 'Patient' &&
+    Patient.areBornOnDifferentDays(queryResource, stored)
+  if (arePatientsBornOnDifferentDays) return Option.some(MatchBasis.BornOnDifferentDays())
 
-    const isRecordOfAnotherPatient = Option.exists(
-      storedPatientsMatchedToPatientOfQuery,
-      (matchedStoredPatients) =>
-        areRecordsOfDifferentPatients(queryResource, matchedStoredPatients, stored)
-    )
-    if (isRecordOfAnotherPatient) return Option.some('patient')
+  const isRecordOfAnotherPatient = Option.exists(
+    storedPatientsMatchedToPatientOfQuery,
+    (matchedStoredPatients) =>
+      areRecordsOfDifferentPatients(queryResource, matchedStoredPatients, stored)
+  )
+  if (isRecordOfAnotherPatient) return Option.some(MatchBasis.OfDifferentPatients())
 
-    return Option.none()
-  })
+  return Option.none()
+}
 
 /**
  * The matches of `query` by identifier: every stored resource that answers
@@ -74,13 +70,16 @@ const whatTellsApart = (
  *   a derived id, or nothing is stored there
  * @param storedPatientsMatchedToPatientOfQuery - The stored Patients
  *   matched to the patient `query`'s resource names, each on its basis, by
- *   which a record of another patient is told apart; `None` when no match
- *   of `query` is to be told apart by its patient
+ *   which each match's patient is compared with the query's; `None` when
+ *   no match of `query` is to be compared by its patient
  *
  * @remarks
  * Each basis holds how many stored resources answer, what the names of this
- * one agree with the query's resource on (`nameAgreementBetween`), and what
- * tells the two apart ({@link whatTellsApart}). The grade those give is
+ * one agree with the query's resource on (`HumanNameMatching.agreementBetween`),
+ * what says the two are different entities
+ * ({@link evidenceOfDifferentEntitiesBetween}), and the grade of the match
+ * between their patients (`gradeOfPatientMatchBetween`). A query with no
+ * resource has none of the three. The grade those give is
  * `MatchBasis.gradeOf`'s to say, so a rule that lowers the grade of a
  * match by identifier is a fact found here and a line there, never a
  * caller's.
@@ -106,9 +105,20 @@ const gradeCandidatesByIdentifier = ({
     basis: MatchBasis.ByIdentifier({
       recordsWithIdentifier: answering.length,
       nameAgreement: Option.flatMap(query.resource, (queryResource) =>
-        nameAgreementBetween(queryResource, stored)
+        HumanNameMatching.agreementBetween(queryResource, stored)
       ),
-      toldApartBy: whatTellsApart(query, stored, storedPatientsMatchedToPatientOfQuery),
+      evidenceOfDifferentEntities: Option.flatMap(query.resource, (queryResource) =>
+        evidenceOfDifferentEntitiesBetween(
+          queryResource,
+          stored,
+          storedPatientsMatchedToPatientOfQuery
+        )
+      ),
+      gradeOfPatientMatch: Option.flatMap(
+        Option.all([query.resource, storedPatientsMatchedToPatientOfQuery]),
+        ([queryResource, matchedStoredPatients]) =>
+          gradeOfPatientMatchBetween(queryResource, matchedStoredPatients, stored)
+      ),
     }),
   }))
 }

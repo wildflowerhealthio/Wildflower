@@ -7,16 +7,13 @@ import {
   RecordChoice,
   RecordDesignation,
   RecordReviewed,
-  Suggestion,
   Contribution,
 } from '../../domain/index.ts'
 import {
-  entryOf,
-  matchNotCertainOn,
   samplePlan,
   stored,
   storedTyra,
-  tyraA,
+  undecidedTyraEntry,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -74,9 +71,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     const [tyra] = samplePlan().entries
     if (tyra === undefined) throw new Error('The sample plan has three records')
     const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
-    const undecided = entryOf([tyraA], (found) =>
-      Suggestion.make(Option.none(), matchNotCertainOn(found))
-    )
+    const undecided = undecidedTyraEntry()
 
     // Act
     const landedChoices = [notAdded, undecided].map(
@@ -180,10 +175,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
       HashMap.empty(),
       IncomingResource.resourceOf(tyra.entry)
     )
-    const undecidedEntry = entryOf([tyraA], (found) => ({
-      choice: Option.none(),
-      reason: matchNotCertainOn(found),
-    }))
+    const undecidedEntry = undecidedTyraEntry()
     const undecided = PlanResolution.makeLandedRecord(
       undecidedEntry,
       HashMap.empty(),

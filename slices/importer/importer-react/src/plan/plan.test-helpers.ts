@@ -1,10 +1,11 @@
+import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 /**
  * Builders for the import plan page's tests: incoming records, stored
  * resources and plan entries, built from `importer-core`'s own models.
  *
  * @packageDocumentation
  */
-import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   FhirResourceSchema,
   type FhirResourceWithId,
@@ -174,7 +175,7 @@ const fuzzyMatches = (
 /** `resource` as a `probable` fuzzy match, found by name. */
 const probableMatch = (resource: FhirResourceWithId): ResourceMatch.Type => ({
   resource,
-  basis: MatchBasis.ByNameOnly({ nameAgreement: 'family and given' }),
+  basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
 })
 
 /**
@@ -192,8 +193,8 @@ const recordFoundBySearch = (
   })
 
 /**
- * `record` as it needs a decision: fuzzy matched to `fuzzyMatchesFound`, others
- * referencing it, and suggested `suggested` (`None` to leave it undecided).
+ * `record` as it needs a decision: matched by name to `fuzzyMatchesFound`, and
+ * suggested `suggested` (`None` to leave it undecided).
  */
 const needingDecision = (
   record: IncomingRecord.Type,

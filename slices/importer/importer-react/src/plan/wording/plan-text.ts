@@ -183,16 +183,17 @@ const needsADecisionLabel = (undecided: number): string =>
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
-  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient or a Patient with another birth date, or named no Patient record.'
+  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a Patient with another birth date, or named no Patient record.'
 
 /** Why a clinical record that names no patient needs a decision, on its card and in its sheet. */
 const NAMES_NO_PATIENT = 'names no Patient record'
 
 /**
  * Why a record needs a decision, as its card's meta line says it: it has
- * several identity matches (`IdentityMatches`), its one identity match is
- * told apart from it (`IdentityMatchToldApart`, holding what that match is
- * a match on, which says by what), it is a
+ * several identity matches (`IdentityMatches`), there is evidence its one
+ * identity match is another entity's (`IdentityMatchOfDifferentEntity`,
+ * holding that evidence), its one identity match is a record of a patient
+ * who is not certainly its own (`IdentityMatchOfPatientNotCertain`), it is a
  * clinical record that names no patient (`NoPatientNamed`), or existing
  * records match it by name only (`NameMatches`,
  * with the identity fields the incoming record states that no match
@@ -200,7 +201,9 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  */
 type DecisionReason = Data.TaggedEnum<{
   IdentityMatches: { readonly count: number }
-  IdentityMatchToldApart: { readonly basis: MatchBasis.Type }
+  IdentityMatchOfDifferentEntity: { readonly evidence: MatchBasis.EvidenceOfDifferentEntities }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  IdentityMatchOfPatientNotCertain: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
@@ -208,35 +211,32 @@ type DecisionReason = Data.TaggedEnum<{
 
 const DecisionReason = Data.taggedEnum<DecisionReason>()
 
-/** What a card says tells a record's match apart from it, after "identifier match, but". */
-const TOLD_APART_TEXT: { readonly [By in MatchBasis.ToldApartBy]: string } = {
-  patient: 'another patient',
-  'birth date': 'another birth date',
-}
-
 /**
- * What a card says of a record's one match, by what it is a match on:
- * "identifier match, but another patient" for a record of another patient,
- * "identifier match, but another birth date" for a Patient born on another
- * day, "identifier match" for one by identifier that nothing tells apart,
- * and "name match" for one found by name only.
+ * What a card says of a record's one identity match there is evidence is
+ * another entity's: "identifier match, but another patient" for a record of
+ * another patient, "identifier match, but another birth date" for a Patient
+ * born on another day.
  */
-const matchToldApartText: (basis: MatchBasis.Type) => string = MatchBasis.$match({
-  ByIdentifier: ({ toldApartBy }) =>
-    Option.match(toldApartBy, {
-      onNone: () => 'identifier match',
-      onSome: (by) => `identifier match, but ${TOLD_APART_TEXT[by]}`,
-    }),
-  ByNameOnly: () => 'name match',
+const identityMatchOfDifferentEntityText: (
+  evidence: MatchBasis.EvidenceOfDifferentEntities
+) => string = MatchBasis.matchEvidenceOfDifferentEntities({
+  OfDifferentPatients: () => 'identifier match, but another patient',
+  BornOnDifferentDays: () => 'identifier match, but another birth date',
 })
+
+/** What a card says of a record's one identity match whose patient is not certainly the record's own. */
+const IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN =
+  'identifier match, but its patient is not a certain match'
 
 /**
  * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
  * referenced by 22 records · same name, birthDate". "Not selected" only
  * while nothing is chosen; "N identifier matches" for a record with several
  * identity matches, "identifier match, but another patient" or "identifier
- * match, but another birth date" for one whose identity match is told
- * apart from it, "names no Patient record" for one that names no patient,
+ * match, but another birth date" for one there is evidence is another
+ * entity's, "identifier match, but its patient is not a certain match" for
+ * one whose patient is not certainly the record's own, "names no Patient
+ * record" for one that names no patient,
  * "N possible matches" and the fields they agree on, when any, for a name
  * match; the referrers only when a record references it.
  */
@@ -257,7 +257,14 @@ const decisionMetaLine = ({
         countOf(count, 'identifier match', 'identifier matches'),
         referredText(referrers),
       ],
-      IdentityMatchToldApart: ({ basis }) => [matchToldApartText(basis), referredText(referrers)],
+      IdentityMatchOfDifferentEntity: ({ evidence }) => [
+        identityMatchOfDifferentEntityText(evidence),
+        referredText(referrers),
+      ],
+      IdentityMatchOfPatientNotCertain: () => [
+        IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN,
+        referredText(referrers),
+      ],
       NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],
       NameMatches: ({ count, sameFields }) => [
         countOf(count, 'possible match', 'possible matches'),
@@ -286,7 +293,7 @@ const updatedOnText = (date: string): string => `updated ${date}`
  * grade only when it matches the incoming record
  * (`ExistingRecord.gradeIfMatched`), so not for one the reviewer chose. A
  * record of another patient than the incoming record
- * (`ExistingRecord.isOfAnotherPatient`) says that in the grade's place.
+ * (`ExistingRecord.hasEvidenceOfDifferentPatients`) says that in the grade's place.
  */
 const existingKicker = ({
   updatedOn,
@@ -298,7 +305,7 @@ const existingKicker = ({
 }): readonly string[] => [
   'Existing',
   ...Option.toArray(Option.map(updatedOn, updatedOnText)),
-  ...(ExistingRecord.isOfAnotherPatient(knownBy)
+  ...(ExistingRecord.hasEvidenceOfDifferentPatients(knownBy)
     ? ['another patient']
     : Option.toArray(
         Option.map(ExistingRecord.gradeIfMatched(knownBy), (grade) => `${grade} match`)

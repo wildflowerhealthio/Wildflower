@@ -88,10 +88,8 @@ const unmatched = (record: IncomingRecord.Type): Type => make(record, [])
  * and when several are. A record is merged with nobody asked on this
  * answer.
  */
-const certainMatchOf = (
-  recordWithMatches: Pick<Parts, 'matches'>
-): Option.Option<FhirResourceWithId> =>
-  ResourceMatch.onlyCertainMatchAmong(recordWithMatches.matches)
+const certainMatchOf = ({ matches }: Type): Option.Option<FhirResourceWithId> =>
+  ResourceMatch.onlyCertainMatchAmong(matches)
 
 export { certainMatchOf, make, unmatched }
 export type { Parts, Type }

@@ -1,4 +1,4 @@
-import { MatchBasis, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { FhirResourceSchema, type FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type RecordWithMatches,
@@ -18,6 +18,7 @@ import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/
 import {
   matchCertainOn,
   matchNotCertainOn,
+  nameBasisGraded,
   recordWithMatches,
 } from '@wildflowerhealthio/importer-core/testing'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
@@ -539,7 +540,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
               matches: [
                 {
                   resource: storedObservation,
-                  basis: MatchBasis.ByNameOnly({ nameAgreement: 'family only' }),
+                  basis: nameBasisGraded('possible'),
                 },
               ],
             })
