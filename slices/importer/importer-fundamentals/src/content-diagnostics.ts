@@ -15,7 +15,7 @@
  *   Nothing between a decode and the write tests them: the `fhir-r4`
  *   schemas hold a choice element to one slot and nothing else. Each is a
  *   predicate in `fhir-r4` beside its data type or resource
- *   (`Period.isInOrder`, `Quantity.codeHasSystem`); this file asks whether
+ *   (`Period.isInOrder`, `Quantity.hasSystem`); this file asks whether
  *   each resource passes it.
  * - **What the import plan depends on** that FHIR does not require: a
  *   record names its patient, a fill names a prescription that is in the
@@ -27,26 +27,23 @@
  * @packageDocumentation
  */
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Duration, Period, Quantity } from '@wildflowerhealthio/fhir-r4/data-types'
+import { Duration, Period, Quantity, SimpleQuantity } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
-  ContainedResources,
+  ContainedField,
   type FhirResourceWithoutId,
-  isOfType,
-  isAboutOnePatient,
-  isMissingPatient,
+  isOfResourceType,
   LogicalReference,
   MedicationDispense,
   MedicationRequest,
   Observation,
   ObservationReferenceRange,
-  ResourceDateTimes,
-  ResourcePeriods,
-  ResourceQuantities,
+  PatientSubject,
   ResourceReferences,
-  statusOf,
+  ResourceWalk,
+  StatusField,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
-import { Array as Arr, DateTime, Match, Option, pipe } from 'effect'
+import { Array as Arr, DateTime, Match, Option, pipe, Predicate } from 'effect'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
 import * as DecodedResource from './decoded-resource.ts'
@@ -60,11 +57,17 @@ type OfType<TResourceType extends FhirResourceWithoutId['resourceType']> = Extra
   { readonly resourceType: TResourceType }
 >
 
-const isMedicationDispense = isOfType('MedicationDispense')
+const isMedicationDispense = isOfResourceType('MedicationDispense')
 
-const isMedicationRequest = isOfType('MedicationRequest')
+const isMedicationRequest = isOfResourceType('MedicationRequest')
 
-const isObservation = isOfType('Observation')
+const isObservation = isOfResourceType('Observation')
+
+/** A decoded quantity of any kind: a `SimpleQuantity` has no `comparator`. */
+type AnyQuantity = Quantity.Type | SimpleQuantity.Type
+
+const quantitiesOf: (resource: FhirResourceWithoutId) => readonly AnyQuantity[] =
+  ResourceWalk.valuesOf(Predicate.or(Quantity.is, SimpleQuantity.is))
 
 /**
  * The quantities of `resources` the quantity question looks at: those with
@@ -72,7 +75,7 @@ const isObservation = isOfType('Observation')
  * with a value or a code, which `drt-1` holds to a unit of time.
  */
 interface CheckedQuantities {
-  readonly quantitiesWithCode: readonly ResourceQuantities.AnyQuantity[]
+  readonly quantitiesWithCode: readonly AnyQuantity[]
   readonly durations: readonly Duration.Type[]
 }
 
@@ -82,7 +85,7 @@ const checkedQuantitiesOf = (resources: readonly FhirResourceWithoutId[]): Check
   const durationObjects: ReadonlySet<object> = new Set(durations)
   return {
     quantitiesWithCode: resources
-      .flatMap(ResourceQuantities.collect)
+      .flatMap(quantitiesOf)
       .filter((quantity) => quantity.code !== null && !durationObjects.has(quantity)),
     durations: durations.filter(({ value, code }) => value !== null || code !== null),
   }
@@ -93,7 +96,7 @@ const computabilityOf = ({
   quantitiesWithCode,
   durations,
 }: CheckedQuantities): readonly boolean[] => [
-  ...quantitiesWithCode.map(Quantity.codeHasSystem),
+  ...quantitiesWithCode.map(Quantity.hasSystem),
   ...durations.map(Duration.isInUnitOfTime),
 ]
 
@@ -125,7 +128,7 @@ const ofFhirInvariants: readonly ContentQuestion[] = [
     }),
     (resources) =>
       DiagnosticQuestion.countYesOrNo(
-        resources.flatMap(ResourcePeriods.collect).filter(Period.isBounded),
+        resources.flatMap(ResourceWalk.valuesOf(Period.is)).filter(Period.isBounded),
         Period.isInOrder
       )
   ),
@@ -153,8 +156,8 @@ const ofFhirInvariants: readonly ContentQuestion[] = [
     }),
     (resources) =>
       DiagnosticQuestion.countYesOrNo(
-        resources.flatMap(ContainedResources.collect),
-        ContainedResources.isTiedToContainer
+        resources.flatMap(ContainedField.collect),
+        ContainedField.isTiedToContainer
       )
   ),
   // `qty-3` and `drt-1`. Rexall stamps a day unit only on a bare duration.
@@ -289,7 +292,7 @@ const ofPlanDependencies: readonly ContentQuestion[] = [
     }),
     (resources) =>
       DiagnosticQuestion.countYesOrNo(
-        resources.flatMap((resource) => Option.toArray(statusOf(resource))),
+        resources.flatMap((resource) => Option.toArray(StatusField.codeOf(resource))),
         (status) => status !== UNKNOWN_STATUS
       )
   ),
@@ -306,11 +309,11 @@ const ofPlanDependencies: readonly ContentQuestion[] = [
     }),
     (resources) =>
       DiagnosticQuestion.countYesOrNo(
-        resources.flatMap(ResourceDateTimes.collect),
+        resources.flatMap(ResourceWalk.valuesOf(DateTime.isDateTime)),
         isInOrAfterEarliestPlausible
       )
   ),
-  // `isMissingPatient`; the plan already asks the reviewer about each such record.
+  // `PatientSubject.isMissing`; the plan already asks the reviewer about each such record.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'content/clinical-records-naming-a-patient',
@@ -319,8 +322,10 @@ const ofPlanDependencies: readonly ContentQuestion[] = [
     }),
     (resources) =>
       DiagnosticQuestion.countYesOrNo(
-        resources.filter(isAboutOnePatient),
-        (resource) => !isMissingPatient(resource)
+        resources
+          .map(PatientSubject.of)
+          .filter((patientSubject) => patientSubject._tag !== 'NotAboutOnePatient'),
+        (patientSubject) => !PatientSubject.isMissing(patientSubject)
       )
   ),
   // An implied record is a reference’s target that no file holds. References under

@@ -143,7 +143,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   says its job with `actionRequired`, `attentionNeeded` or `routine`, since
   only the format knows what is normal for its files; the import plan page
   shows a note by its job alone, never by its text or format.
-  **`ofAnsweredQuestion(answered)`** is the note a reviewer reads for an
+  **`fromUnexpectedAnswer(answered)`** is the note a reviewer reads for an
   answered diagnostic question: its question's reviewer's note as
   `AttentionNeeded`, only when the answer is unexpected
   (`DiagnosticQuestion.hasUnexpectedAnswer`) and the question has one; never
@@ -360,9 +360,8 @@ as, `fhir-r4/resources` for `FhirResourceWithoutId` and `identifiersOf` (a
 its provisional id (concrete, not generic — every format binds it, so there
 is no `TParsed` left to abstract over), for the `Patient` and `Practitioner` schemas an implied record decodes through, and for
 `ResourceReferences`, its one reference walk, the walks and predicates
-the content questions ask with (`ResourcePeriods`, `ResourceQuantities`,
-`ResourceDateTimes`, `ContainedResources`, `statusOf`, `isAboutOnePatient`,
-`isMissingPatient`, and those beside `Period`, `Quantity`, `Duration`,
+the content questions ask with (`ResourceWalk`,
+`ContainedField`, `StatusField`, `PatientField`, and those beside `Period`, `Quantity`, `Duration`,
 `MedicationRequest`, `MedicationDispense` and `Observation`),
 `fhir-r4/data-types` for `Meta` (the slot `MetaSource.stamp` writes into),
 `IdentifierAndReference`, and `HumanName`, the parts an

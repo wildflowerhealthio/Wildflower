@@ -1,14 +1,9 @@
-import { DateTime, Option, Schema } from 'effect'
+import { DateTime, Option, Predicate, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import { Period, Quantity, SimpleQuantity } from '../data-types/index.ts'
 import { FhirResourceSchema } from './fhir-resource.ts'
-import {
-  ContainedResources,
-  ResourceDateTimes,
-  ResourcePeriods,
-  ResourceQuantities,
-  statusOf,
-} from './index.ts'
+import { ContainedField, ResourceWalk, StatusField } from './index.ts'
 
 /**
  * Covers the walks over a resource's periods, quantities and date-times,
@@ -54,10 +49,10 @@ const prescription = decodeResource({
   },
 })
 
-describe('ResourcePeriods.collect', () => {
+describe('ResourceWalk.valuesOf(Period.is)', () => {
   it('reaches every period, nested in lists and backbones', () => {
     expect(
-      ResourcePeriods.collect(prescription).map(({ start, end }) => [
+      ResourceWalk.valuesOf(Period.is)(prescription).map(({ start, end }) => [
         Option.map(Option.fromNullable(start), DateTime.formatIsoDate),
         Option.map(Option.fromNullable(end), DateTime.formatIsoDate),
       ])
@@ -68,10 +63,12 @@ describe('ResourcePeriods.collect', () => {
   })
 })
 
-describe('ResourceQuantities.collect', () => {
+describe('ResourceWalk.valuesOf a quantity guard', () => {
   it('reaches every quantity, a simple quantity and a duration among them, and no coding', () => {
     expect(
-      ResourceQuantities.collect(prescription).map(({ value, unit }) => [value, unit])
+      ResourceWalk.valuesOf(Predicate.or(Quantity.is, SimpleQuantity.is))(prescription).map(
+        ({ value, unit }) => [value, unit]
+      )
     ).toEqual([
       [1, 'tablet'],
       [30, 'days'],
@@ -79,38 +76,38 @@ describe('ResourceQuantities.collect', () => {
   })
 })
 
-describe('ResourceDateTimes.collect', () => {
+describe('ResourceWalk.valuesOf(DateTime.isDateTime)', () => {
   it('reaches every date and time, nested in lists and backbones', () => {
-    expect(ResourceDateTimes.collect(prescription).map(DateTime.formatIsoDate)).toEqual([
-      '2026-03-01',
-      '2026-03-31',
-      '2026-03-01',
-      '2027-03-01',
-      '2026-03-01',
-    ])
+    expect(
+      ResourceWalk.valuesOf(DateTime.isDateTime)(prescription).map(DateTime.formatIsoDate)
+    ).toEqual(['2026-03-01', '2026-03-31', '2026-03-01', '2027-03-01', '2026-03-01'])
   })
 })
 
-describe('ContainedResources', () => {
+describe('ContainedField', () => {
   it('ties a contained resource that its container or another contained resource names, or that names its container, and not one named only by itself', () => {
-    expect(
-      ContainedResources.collect(prescription).map(ContainedResources.isTiedToContainer)
-    ).toEqual([true, true, false, true, false, false])
+    expect(ContainedField.collect(prescription).map(ContainedField.isTiedToContainer)).toEqual([
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+    ])
   })
 
   it('finds none in a Binary', () => {
     expect(
-      ContainedResources.collect(
-        decodeResource({ resourceType: 'Binary', contentType: 'text/plain' })
-      )
+      ContainedField.collect(decodeResource({ resourceType: 'Binary', contentType: 'text/plain' }))
     ).toEqual([])
   })
 })
 
-describe('statusOf', () => {
+describe('StatusField.codeOf', () => {
   it('reads the status a type has, and none of a type without one', () => {
-    expect([statusOf(prescription), statusOf(decodeResource({ resourceType: 'Patient' }))]).toEqual(
-      [Option.some('active'), Option.none()]
-    )
+    expect([
+      StatusField.codeOf(prescription),
+      StatusField.codeOf(decodeResource({ resourceType: 'Patient' })),
+    ]).toEqual([Option.some('active'), Option.none()])
   })
 })

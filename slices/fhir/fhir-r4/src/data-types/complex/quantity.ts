@@ -58,6 +58,19 @@ const fromSimpleQuantity = (
 
 type Type = typeof QuantityStruct.Type
 
+const isQuantitySchema = Schema.is(Schema.typeSchema(QuantitySchema))
+
+/**
+ * Whether a decoded value is a `Quantity`, as its schema decides; an `Age` or a
+ * `Duration`, which share its shape, is one too. The
+ * key tests only spare the schema check on the values that cannot be one, a
+ * `Coding` among them.
+ */
+const is = (value: unknown): value is Type =>
+  Predicate.hasProperty(value, 'value') &&
+  Predicate.hasProperty(value, 'unit') &&
+  isQuantitySchema(value)
+
 /**
  * The fields {@link text} reads. A decoded quantity has them, and so does one
  * still in raw wire JSON (where absence may be `undefined`), so both are
@@ -98,17 +111,10 @@ const text = (quantity: TextFields): Option.Option<string> => {
 }
 
 /**
- * Whether `quantity` names the system of its unit code, as R4's `qty-3`
- * asks; `true` when it has no code. Any quantity: a `SimpleQuantity`, an
- * `Age` or a `Duration` as well.
+ * Whether a quantity of any kind names the system its unit code is from.
+ * R4's `qty-3` asks it of a quantity that has a code.
  */
-const codeHasSystem = ({
-  code,
-  system,
-}: {
-  readonly code: string | null
-  readonly system: string | null
-}): boolean => code === null || system !== null
+const hasSystem = ({ system }: { readonly system: string | null }): boolean => system !== null
 
-export { QuantitySchema as Schema, codeHasSystem, fromSimpleQuantity, text }
+export { QuantitySchema as Schema, fromSimpleQuantity, hasSystem, is, text }
 export type { Type }

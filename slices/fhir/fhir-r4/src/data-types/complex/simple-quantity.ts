@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Predicate, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -34,4 +34,20 @@ const SimpleQuantitySchema: Schema.Schema<
 
 registerDatatypeSchema('SimpleQuantity', SimpleQuantitySchema)
 
-export { SimpleQuantitySchema as Schema }
+/** A decoded `SimpleQuantity`. */
+type Type = typeof SimpleQuantitySchema.Type
+
+const isSimpleQuantitySchema = Schema.is(Schema.typeSchema(SimpleQuantitySchema))
+
+/**
+ * Whether a decoded value is a `SimpleQuantity`, as its schema decides. The
+ * key tests only spare the schema check on the values that cannot be one, a
+ * `Coding` among them.
+ */
+const is = (value: unknown): value is Type =>
+  Predicate.hasProperty(value, 'value') &&
+  Predicate.hasProperty(value, 'unit') &&
+  isSimpleQuantitySchema(value)
+
+export { SimpleQuantitySchema as Schema, is }
+export type { Type }

@@ -1,4 +1,4 @@
-import { type Arbitrary, DateTime, Option, ParseResult, Schema } from 'effect'
+import { type Arbitrary, DateTime, Option, ParseResult, Predicate, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -49,6 +49,17 @@ registerDatatypeSchema('Period', PeriodSchema)
 /** A decoded `Period`. */
 type Type = typeof PeriodSchema.Type
 
+const isPeriodSchema = Schema.is(Schema.typeSchema(PeriodSchema))
+
+/**
+ * Whether a decoded value is a `Period`, as its schema decides. The key
+ * tests only spare the schema check on the values that cannot be one.
+ */
+const is = (value: unknown): value is Type =>
+  Predicate.hasProperty(value, 'start') &&
+  Predicate.hasProperty(value, 'end') &&
+  isPeriodSchema(value)
+
 /** A period that states both a start and an end. */
 type Bounded = Type & { readonly start: DateTime.Utc; readonly end: DateTime.Utc }
 
@@ -63,5 +74,5 @@ const isBounded = (period: Type): period is Bounded => period.start !== null && 
 const isInOrder = (period: Type): boolean =>
   !isBounded(period) || DateTime.lessThanOrEqualTo(period.start, period.end)
 
-export { PeriodSchema as Schema, isBounded, isInOrder }
+export { PeriodSchema as Schema, is, isBounded, isInOrder }
 export type { Bounded, Type }

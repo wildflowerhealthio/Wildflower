@@ -68,14 +68,13 @@ describe('Quantity.text', () => {
   })
 })
 
-describe('Quantity.codeHasSystem', () => {
-  test('a quantity with a code names its system; one with no code needs none', () => {
+describe('Quantity.hasSystem', () => {
+  test('a quantity has a system when it states one', () => {
     expect(
       [
         { value: 5, code: 'mg', system: 'http://unitsofmeasure.org' },
-        { value: 5, unit: 'tablets' },
         { value: 5, code: 'mg' },
-      ].map((wire) => Quantity.codeHasSystem(Schema.decodeUnknownSync(Quantity.Schema)(wire)))
-    ).toEqual([true, true, false])
+      ].map((wire) => Quantity.hasSystem(Schema.decodeUnknownSync(Quantity.Schema)(wire)))
+    ).toEqual([true, false])
   })
 })

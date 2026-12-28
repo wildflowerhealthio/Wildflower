@@ -52,7 +52,7 @@ const routine = (text: string): Type => Routine({ text })
  * Never `ActionRequired`: an unexpected answer says the files are not what
  * the decode was built for, not that the import writes something wrong.
  */
-const ofAnsweredQuestion = (answered: DiagnosticQuestion.Answered): Option.Option<Type> =>
+const fromUnexpectedAnswer = (answered: DiagnosticQuestion.Answered): Option.Option<Type> =>
   pipe(
     Option.liftPredicate(answered, DiagnosticQuestion.hasUnexpectedAnswer),
     Option.flatMap(({ expectation }) => expectation),
@@ -60,5 +60,5 @@ const ofAnsweredQuestion = (answered: DiagnosticQuestion.Answered): Option.Optio
     Option.map(attentionNeeded)
   )
 
-export { actionRequired, attentionNeeded, is, match, ofAnsweredQuestion, routine }
+export { actionRequired, attentionNeeded, is, match, fromUnexpectedAnswer, routine }
 export type { Type }

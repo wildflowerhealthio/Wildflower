@@ -23,14 +23,14 @@ const answeredWith = (
     null
   )
 
-describe('FileSetNote.ofAnsweredQuestion', () => {
+describe('FileSetNote.fromUnexpectedAnswer', () => {
   it('gives the reviewer’s note as AttentionNeeded only for an unexpected answer to a question with one', () => {
     const noted = datesQuestion('Some dates were misread.')
     expect([
-      FileSetNote.ofAnsweredQuestion(answeredWith(noted, [['no zone', 2]])),
-      FileSetNote.ofAnsweredQuestion(answeredWith(noted, [['date alone', 2]])),
-      FileSetNote.ofAnsweredQuestion(answeredWith(datesQuestion(), [['no zone', 2]])),
-      FileSetNote.ofAnsweredQuestion(
+      FileSetNote.fromUnexpectedAnswer(answeredWith(noted, [['no zone', 2]])),
+      FileSetNote.fromUnexpectedAnswer(answeredWith(noted, [['date alone', 2]])),
+      FileSetNote.fromUnexpectedAnswer(answeredWith(datesQuestion(), [['no zone', 2]])),
+      FileSetNote.fromUnexpectedAnswer(
         answeredWith(DiagnosticQuestion.make({ id: 'test/how', asks: 'How?', tells: 'How.' }), [
           ['anything', 1],
         ])

@@ -958,7 +958,7 @@ gives candidates, grading turns them into matches
   file set by file set: the plan's order. **`notesOf(registry, batch,
   fileSet)`** is every note of a file set: those its decode left, then
   one for each answered question whose answer is unexpected and whose
-  question has a reviewer's note (`FileSetNote.ofAnsweredQuestion`, an
+  question has a reviewer's note (`FileSetNote.fromUnexpectedAnswer`, an
   `AttentionNeeded`), then those its format's `notesAcrossFileSets` makes of
   it beside the batch's other read file sets of the format; none for a file
   set that could not be read. A note of an answered question is derived from

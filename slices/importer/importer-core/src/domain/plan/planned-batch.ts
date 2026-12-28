@@ -86,7 +86,7 @@ const otherReadFileSetsOfFormat = (
 /**
  * Every note of `fileSet` in `batch`: those its decode left, then one for
  * each of its answered questions whose answer is unexpected and whose
- * question has a reviewer's note (`FileSetNote.ofAnsweredQuestion`), then
+ * question has a reviewer's note (`FileSetNote.fromUnexpectedAnswer`), then
  * those its format makes of it beside the batch's other file sets
  * (`notesAcrossFileSets`; none for a format that states none). None for a
  * file set that could not be read.
@@ -108,7 +108,7 @@ const notesOf = (
   const others = otherReadFileSetsOfFormat(batch.fileSets, fileSet)
   return [
     ...fileSet.notes,
-    ...Arr.filterMap(fileSet.answeredQuestions, FileSetNote.ofAnsweredQuestion),
+    ...Arr.filterMap(fileSet.answeredQuestions, FileSetNote.fromUnexpectedAnswer),
     ...notesAcrossFileSets(resourcesOf(fileSet), others.map(resourcesOf)),
   ]
 }
