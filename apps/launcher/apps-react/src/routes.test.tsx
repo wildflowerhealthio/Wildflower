@@ -31,6 +31,7 @@ describe('apps route tree', () => {
       '/_auth/home/launch/$id',
       '/settings/apps/',
       '/settings/apps/$id',
+      '/settings/apps/browse',
       '/settings/apps/new',
     ])
   })
@@ -44,6 +45,7 @@ describe('apps route tree', () => {
       '/home/launch/$id',
       '/settings/apps/',
       '/settings/apps/$id',
+      '/settings/apps/browse',
       '/settings/apps/new',
     ])
   })

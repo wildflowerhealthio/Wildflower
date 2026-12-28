@@ -1,6 +1,7 @@
 packages:
   - apps/*
-  # The App Catalog: the HALO catalog's schema and the app that serves it.
+  # The App Catalog: the site that publishes the HALO catalog. Its schema is
+  # slices/app-catalog-core-js.
   - apps/app-catalog/*
   # The Assistant: a Claude chat over the patient's record.
   - apps/assistant/*

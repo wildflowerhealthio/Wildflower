@@ -5,11 +5,14 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite-plus'
 
-import base, { devAppServer } from '../../../vite.config.base.ts'
 // A relative import of the source, not `app-catalog-core-js/location`: this
 // runs while Vite loads its config, under plain Node, where a workspace package
 // resolves to its built `dist/`, which a fresh checkout doesn't have yet.
-import { CATALOG_JSON_PATH, CATALOG_PATH } from '../app-catalog-core-js/src/location.ts'
+import {
+  CATALOG_JSON_PATH,
+  CATALOG_PATH,
+} from '../../../slices/app-catalog-core-js/src/location.ts'
+import base, { devAppServer } from '../../../vite.config.base.ts'
 
 /** The committed catalog, `public/apps.json`, which Vite serves and copies as is. */
 const CATALOG_FILE = join(import.meta.dirname, 'public', CATALOG_JSON_PATH)
