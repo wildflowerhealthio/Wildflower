@@ -41,7 +41,7 @@
 //!    [`CertificateState`] with what a run observed that it is derived from,
 //!    and [`CertificateHistoryEntry`].
 //!  - `adapters` — ports implemented here, where both sides are in reach:
-//!    apps' `LaunchContextMinter` and fhir-r4's `AppLaunchMinter` from the
+//!    apps' `LaunchContextMinter` and fhir-r4's `SoftwareIdLaunchMinter` from the
 //!    authorization server's launch contexts, and the monitor's `HealthProbe` over `reqwest`; and the device certificate,
 //!    rustls-acme's order and renewal of the tunnel listener's certificate
 //!    as [`DeviceCertificateConfig`] says, which reports its state and

@@ -644,6 +644,7 @@ async fn response_types_are_the_ones_the_grant_types_imply() {
     ] {
         let mut metadata = catalog_metadata_with(&consistent);
         metadata["client_id"] = serde_json::json!(client_id);
+        metadata["software_id"] = serde_json::json!(client_id);
         let res = register(&g, &owner_token, &metadata).await;
         assert_eq!(res.status(), StatusCode::CREATED, "{client_id}");
         assert_eq!(

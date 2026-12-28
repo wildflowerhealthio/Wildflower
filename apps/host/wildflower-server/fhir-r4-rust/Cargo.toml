@@ -14,6 +14,9 @@ serde_json.workspace = true
 # path. Already in the tree transitively through axum; pinned here as a direct
 # dep for the `util` feature (`oneshot`).
 tower = { version = "0.5", features = ["util"] }
+# The CapabilityStatement override compresses its answer as HFS does its own
+# (HFS depends on tower-http 0.6 with every compression codec).
+tower-http = { version = "0.6", features = ["compression-full"] }
 # The loopback origin flows in as a typed `Url` (from `ServerRuntimeConfig`); the
 # discovery handler derives its bare origin string from it.
 url = { version = "2" }
@@ -65,6 +68,8 @@ wildflowerhealthio-ohif-server = { path = "../../../../slices/ohif-server-rust" 
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net"] }
 # The export folder the bulk-export worker's tests write to.
 tempfile = "3"
+# Unzips the CapabilityStatement the `/metadata` override compresses.
+flate2 = "1"
 
 [lints]
 workspace = true

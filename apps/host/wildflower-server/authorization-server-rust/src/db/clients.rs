@@ -481,21 +481,21 @@ mod tests {
         }
     }
 
-    /// The clients found for a `software_id` are every client registered
-    /// with it, ordered by `client_id`, and no other.
+    /// The clients found for a `software_id` are the one registered with it
+    /// and no other, and the store refuses a second client with it.
     #[test]
-    fn client_ids_with_software_id_are_the_clients_registered_with_it() {
+    fn client_ids_with_software_id_are_the_client_registered_with_it() {
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
-        for (client_id, software_id) in [
-            ("c2", Some("shared-entry")),
-            ("c1", Some("shared-entry")),
-            ("c3", Some("other-entry")),
-            ("c4", None),
+        let client_with = |client_id, software_id: Option<&str>| Client {
+            software_id: software_id.map(str::to_owned),
+            ..crate::domain::test_fake::client(client_id, &["openid"])
+        };
+        for client in [
+            client_with("c1", Some("entry")),
+            client_with("c2", Some("other-entry")),
+            client_with("c3", None),
+            client_with("c4", None),
         ] {
-            let client = Client {
-                software_id: software_id.map(str::to_owned),
-                ..crate::domain::test_fake::client(client_id, &["openid"])
-            };
             store.write(|tx| tx.insert_client(&client)).expect("insert");
         }
 
@@ -506,11 +506,17 @@ mod tests {
         };
         assert_eq!(
             [
-                client_ids_with("shared-entry"),
+                client_ids_with("entry"),
                 client_ids_with("other-entry"),
                 client_ids_with("unregistered-entry"),
             ],
-            [vec!["c1", "c2"], vec!["c3"], vec![]]
+            [vec!["c1"], vec!["c2"], vec![]]
+        );
+        assert!(
+            store
+                .write(|tx| tx.insert_client(&client_with("c5", Some("entry"))))
+                .is_err(),
+            "a second client with a software_id is refused"
         );
     }
 

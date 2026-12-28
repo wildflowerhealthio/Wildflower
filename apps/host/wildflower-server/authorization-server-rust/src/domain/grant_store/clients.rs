@@ -20,8 +20,9 @@ pub trait ClientsTx {
         -> Result<Option<Client>, AuthorizationServerError>;
 
     /// The `client_id` of every client registered with `software_id`,
-    /// ordered by `client_id`. Nothing makes a `software_id` unique, so there
-    /// may be several.
+    /// ordered by `client_id`. Registration and the store keep a
+    /// `software_id` to one client, so there is at most one; a caller that
+    /// needs exactly one still checks.
     ///
     /// # Errors
     ///

@@ -236,11 +236,10 @@ impl LaunchContextMinter {
     }
 
     /// Mint a launch for the one OAuth client registered with `software_id`
-    /// and return its `launch` value. It binds `patient` (a FHIR `Patient`
-    /// id) when given, expires five minutes from now, and works for one
-    /// `/oauth/authorize` by that client. Unless exactly one client has
-    /// `software_id`, nothing is minted and the [`SoftwareIdRefusal`] says
-    /// why.
+    /// and return its `launch` value. It binds no patient, expires five
+    /// minutes from now, and works for one `/oauth/authorize` by that
+    /// client. Unless exactly one client has `software_id` and it isn't
+    /// disabled, nothing is minted and the [`SoftwareIdRefusal`] says why.
     ///
     /// # Errors
     ///
@@ -248,15 +247,9 @@ impl LaunchContextMinter {
     pub fn mint_for_software_id(
         &self,
         software_id: &str,
-        patient: Option<&str>,
     ) -> Result<Result<String, SoftwareIdRefusal>, AuthorizationServerError> {
         self.launch_contexts
-            .mint_for_software_id(
-                software_id,
-                patient.map(str::to_owned),
-                generate_launch_nonce(),
-                Utc::now(),
-            )
+            .mint_for_software_id(software_id, generate_launch_nonce(), Utc::now())
             .map(|minted| minted.map(|launch_context| launch_context.nonce))
     }
 }

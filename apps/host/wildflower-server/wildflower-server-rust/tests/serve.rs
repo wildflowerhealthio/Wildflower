@@ -1322,10 +1322,12 @@ const HALO_APP: AppClient = AppClient {
 const HALO_APP_ID: &str = "halo-catalog-entry";
 
 /// The composition root's `$set-context` wiring: the CapabilityStatement
-/// lists it; without a token it is `401`; for an app registered with its
-/// catalog id as `software_id`, it answers a `launchID` the authorization
-/// server minted for that app's client, bound to the patient asked for,
-/// which the app's `/oauth/authorize` consumes once.
+/// lists it; without a token it is `401`; an app id no client is registered
+/// under is `404`; a second client can't be registered under a taken
+/// `software_id`; for an app registered with its catalog id as
+/// `software_id`, it answers a `launchID` the authorization server minted for
+/// that app's client, bound to no patient, which the app's
+/// `/oauth/authorize` consumes once.
 #[tokio::test(flavor = "multi_thread")]
 async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
     let server = UiServer::start().await;
@@ -1350,34 +1352,63 @@ async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
         "the CapabilityStatement lists $set-context"
     );
 
-    let registered = tunnel
-        .send(with_json(
+    let register = |client_id: &str| {
+        with_json(
             request(Method::POST, "/authorization/register")
                 .header(header::AUTHORIZATION, format!("Bearer {launcher}")),
             &serde_json::json!({
-                "client_id": HALO_APP.client_id,
+                "client_id": client_id,
                 "redirect_uris": [HALO_APP.redirect_uri],
                 "token_endpoint_auth_method": "none",
                 "client_name": "HALO App",
                 "scope": "openid system/Observation.rs",
                 "software_id": HALO_APP_ID,
             }),
+        )
+    };
+    let set_context_for = |software_id: &str| {
+        serde_json::json!({
+            "resourceType": "Parameters",
+            "parameter": [{ "name": "appID", "valueString": software_id }],
+        })
+    };
+
+    let unregistered = tunnel
+        .send(with_json(
+            request(Method::POST, "/$set-context")
+                .header(header::AUTHORIZATION, format!("Bearer {launcher}")),
+            &set_context_for(HALO_APP_ID),
         ))
         .await;
+    assert_eq!(
+        (
+            unregistered.status,
+            unregistered.json()["parameter"][0]["resource"]["issue"][0]["code"].clone()
+        ),
+        (StatusCode::NOT_FOUND, serde_json::json!("not-found")),
+        "{}",
+        unregistered.text()
+    );
+
+    let registered = tunnel.send(register(HALO_APP.client_id)).await;
     assert_eq!(
         registered.status,
         StatusCode::CREATED,
         "{}",
         registered.text()
     );
+    let second_holder = tunnel.send(register("halo-app-copy")).await;
+    assert_eq!(
+        (second_holder.status, second_holder.json()["error"].clone()),
+        (
+            StatusCode::BAD_REQUEST,
+            serde_json::json!("invalid_client_metadata")
+        ),
+        "a second client can't take the software_id: {}",
+        second_holder.text()
+    );
 
-    let set_context_body = serde_json::json!({
-        "resourceType": "Parameters",
-        "parameter": [
-            { "name": "appID", "valueString": HALO_APP_ID },
-            { "name": "patient", "valueReference": { "reference": "Patient/p1" } },
-        ],
-    });
+    let set_context_body = set_context_for(HALO_APP_ID);
     let unauthenticated = tunnel
         .send(with_json(
             request(Method::POST, "/$set-context"),
@@ -1410,7 +1441,7 @@ async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
         .expect("the launch is stored");
     assert_eq!(
         (stored.client_id(), stored.patient(), stored.consumed_at),
-        (Some(HALO_APP.client_id), Some("p1"), None)
+        (Some(HALO_APP.client_id), None, None)
     );
 
     let owner_cookie = server.sign_in_as_the_owner().await;

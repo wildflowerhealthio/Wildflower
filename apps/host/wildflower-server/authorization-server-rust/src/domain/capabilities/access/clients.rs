@@ -17,7 +17,7 @@ use crate::domain::client::registration::ClientRegistration;
 use crate::domain::client::{Client, RefreshPolicy};
 use crate::domain::essential_client::is_essential_client;
 use crate::domain::grant_store::{
-    AuthorizationCodesTx as _, AuthorizationRequestsTx as _, ClientsTx as _, GrantsTx as _,
+    AuthorizationCodesTx as _, AuthorizationRequestsTx as _, ClientsTx, GrantsTx as _,
     LaunchContextsTx as _, RefreshTokensTx as _,
 };
 use crate::domain::GrantStore;
@@ -238,15 +238,18 @@ impl<S: GrantStore> ClientsRegistrar<S> {
     ///   filled ([`ClientRegistration::fill_blanks_of`]), and a write that
     ///   would change nothing is skipped.
     ///
-    /// A registration is never widened or narrowed here.
+    /// A registration is never widened or narrowed here, and a `software_id`
+    /// is held by one client at most: `$set-context` launches the client
+    /// registered under it.
     ///
     /// # Errors
     ///
     /// [`AuthorizationServerError::ServerDefinedClient`] when the row is one
     /// the server defines;
     /// [`AuthorizationServerError::InvalidClientMetadata`] when the
-    /// registration steps outside the row's, or presents another
-    /// `software_id` than the row's. None writes anything.
+    /// registration steps outside the row's, presents another `software_id`
+    /// than the row's, or would give the client a `software_id` another
+    /// client holds. None writes anything.
     pub(crate) fn register(
         &self,
         registration: ClientRegistration,
@@ -256,6 +259,7 @@ impl<S: GrantStore> ClientsRegistrar<S> {
             .write(|tx| match tx.client_by_id(&registration.client_id)? {
                 None => {
                     let client = registration.into_new_client(now);
+                    refuse_software_id_held_by_another(tx, &client)?;
                     tx.insert_client(&client)?;
                     Ok(RegistrationOutcome::Created(client))
                 }
@@ -274,6 +278,7 @@ impl<S: GrantStore> ClientsRegistrar<S> {
                 Some(stored) => {
                     let filled = registration.fill_blanks_of(stored.clone())?;
                     if filled != stored {
+                        refuse_software_id_held_by_another(tx, &filled)?;
                         tx.set_client_name_and_software_id(
                             &filled.client_id,
                             &filled.name,
@@ -284,6 +289,27 @@ impl<S: GrantStore> ClientsRegistrar<S> {
                 }
             })
     }
+}
+
+/// Refuse `client` unless no other client holds its `software_id`, read in
+/// the caller's write scope `tx`. A client with no `software_id` passes.
+fn refuse_software_id_held_by_another(
+    tx: &mut impl ClientsTx,
+    client: &Client,
+) -> Result<(), AuthorizationServerError> {
+    let Some(software_id) = client.software_id.as_deref() else {
+        return Ok(());
+    };
+    let held_by_another = tx
+        .client_ids_with_software_id(software_id)?
+        .iter()
+        .any(|client_id| *client_id != client.client_id);
+    if held_by_another {
+        return Err(AuthorizationServerError::InvalidClientMetadata {
+            description: "software_id is registered to another client",
+        });
+    }
+    Ok(())
 }
 
 /// Delete a client — `DELETE /authorization/register/{clientId}` (RFC 7592),
@@ -822,6 +848,40 @@ mod tests {
         assert_eq!(
             registrar.store.tx().list_clients().unwrap(),
             vec![stored, server_defined]
+        );
+    }
+
+    /// A `software_id` another client holds is refused, for a new client and
+    /// for one whose blank `software_id` it would fill, and nothing is
+    /// written; a client re-registering with its own is answered as before.
+    #[test]
+    fn register_refuses_a_software_id_another_client_holds() {
+        let store = FakeGrantStore::default();
+        let holder = Client {
+            software_id: Some("catalog-entry".to_owned()),
+            ..client("holder", &["openid"])
+        };
+        let blank = client("blank", &["openid"]);
+        store.tx().upsert_client(&holder).unwrap();
+        store.tx().upsert_client(&blank).unwrap();
+        let registrar = ClientsRegistrar::new(store);
+
+        for client_id in ["newcomer", "blank"] {
+            assert_eq!(
+                registrar.register(registration_of(client_id, &["openid"]), at(NOW)),
+                Err(AuthorizationServerError::InvalidClientMetadata {
+                    description: "software_id is registered to another client",
+                }),
+                "{client_id}"
+            );
+        }
+        assert_eq!(
+            registrar.register(registration_of("holder", &["openid"]), at(NOW)),
+            Ok(RegistrationOutcome::AlreadyRegistered(holder.clone()))
+        );
+        assert_eq!(
+            registrar.store.tx().list_clients().unwrap(),
+            vec![blank, holder]
         );
     }
 

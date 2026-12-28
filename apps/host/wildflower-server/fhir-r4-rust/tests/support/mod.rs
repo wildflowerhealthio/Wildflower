@@ -1,17 +1,16 @@
 //! What the integration tests share.
 
-use wildflowerhealthio_fhir_r4::{AppLaunchMinter, MintAppLaunchError};
+use wildflowerhealthio_fhir_r4::{SoftwareIdLaunchMinter, SoftwareIdLaunchRefusal};
 
-/// An [`AppLaunchMinter`] for a server with no app registered: every
+/// An [`SoftwareIdLaunchMinter`] for a server with no client registered: every
 /// `$set-context` launch is refused for want of a client.
 pub struct NoRegisteredApps;
 
-impl AppLaunchMinter for NoRegisteredApps {
-    fn mint_app_launch(
+impl SoftwareIdLaunchMinter for NoRegisteredApps {
+    fn mint_launch_for_software_id(
         &self,
-        _app_id: &str,
-        _patient_id: Option<&str>,
-    ) -> Result<String, MintAppLaunchError> {
-        Err(MintAppLaunchError::NoClient)
+        _software_id: &str,
+    ) -> Result<String, SoftwareIdLaunchRefusal> {
+        Err(SoftwareIdLaunchRefusal::NoClient)
     }
 }

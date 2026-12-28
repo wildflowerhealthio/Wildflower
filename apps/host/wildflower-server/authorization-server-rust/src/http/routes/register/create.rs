@@ -378,6 +378,9 @@ impl ClientInformationResponse {
 /// - A client holds it and the metadata steps outside its registration, or
 ///   names another `software_id`: `400 invalid_client_metadata`, and nothing
 ///   changes. A registration is never widened here.
+/// - Another client holds the `software_id`: `400 invalid_client_metadata`,
+///   and nothing changes. `$set-context` launches the one client registered
+///   under a `software_id`.
 /// - The client is server-defined: `403 ServerDefinedClient`.
 /// - The body isn't the JSON object described: `400 invalid_client_metadata`.
 ///

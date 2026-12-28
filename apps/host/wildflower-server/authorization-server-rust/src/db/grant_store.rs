@@ -264,6 +264,61 @@ mod tests {
         );
     }
 
+    /// `0056` keeps a `software_id` to one client: on a store at `0055` that
+    /// holds one twice, the first holder by `client_id` keeps it and the
+    /// other loses it, and afterwards the store refuses a second holder.
+    #[test]
+    fn an_install_already_at_0055_keeps_each_software_id_to_one_client() {
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0055"),
+        )
+        .expect("migrate to 0055");
+        let first_two: Vec<Name> =
+            diesel::sql_query("SELECT client_id AS name FROM clients ORDER BY client_id LIMIT 2")
+                .load(&mut conn)
+                .expect("0055 has seeded clients");
+        let [first, second] = [&first_two[0].name, &first_two[1].name];
+        for client_id in [first, second] {
+            diesel::sql_query("UPDATE clients SET software_id = 'entry' WHERE client_id = ?")
+                .bind::<diesel::sql_types::Text, _>(client_id)
+                .execute(&mut conn)
+                .expect("0055 lets two clients hold one software_id");
+        }
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0056"),
+        )
+        .expect("upgrade through 0056");
+
+        let software_id_of = |conn: &mut SqliteConnection, client_id: &str| {
+            let rows: Vec<OptionalName> =
+                diesel::sql_query("SELECT software_id AS name FROM clients WHERE client_id = ?")
+                    .bind::<diesel::sql_types::Text, _>(client_id)
+                    .load(conn)
+                    .expect("read software_id");
+            rows[0].name.clone()
+        };
+        assert_eq!(
+            [
+                software_id_of(&mut conn, first),
+                software_id_of(&mut conn, second)
+            ],
+            [Some("entry".to_owned()), None]
+        );
+        assert!(
+            diesel::sql_query("UPDATE clients SET software_id = 'entry' WHERE client_id = ?")
+                .bind::<diesel::sql_types::Text, _>(second)
+                .execute(&mut conn)
+                .is_err(),
+            "a second holder of a software_id is refused"
+        );
+    }
+
     /// [`MIGRATIONS`] through `0009`, keeping only the one `0009` directory named
     /// `.0` — an install that opened while that was the only `0009`. Two
     /// directories share that version and the runner keys applied migrations by

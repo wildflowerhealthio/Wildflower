@@ -9,7 +9,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use wildflowerhealthio_fhir_r4::{
-    setup_fhir_r4, ui_login_config, AppLaunchMinter, FhirR4Config, MintAppLaunchError,
+    setup_fhir_r4, ui_login_config, FhirR4Config, SoftwareIdLaunchMinter, SoftwareIdLaunchRefusal,
 };
 
 #[tokio::main]
@@ -69,17 +69,16 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The dev binary's [`AppLaunchMinter`]: with no authorization server, no
-/// app is registered, so every `$set-context` launch is refused.
+/// The dev binary's [`SoftwareIdLaunchMinter`]: with no authorization server, no
+/// client is registered, so every `$set-context` launch is refused.
 struct NoRegisteredApps;
 
-impl AppLaunchMinter for NoRegisteredApps {
-    fn mint_app_launch(
+impl SoftwareIdLaunchMinter for NoRegisteredApps {
+    fn mint_launch_for_software_id(
         &self,
-        _app_id: &str,
-        _patient_id: Option<&str>,
-    ) -> Result<String, MintAppLaunchError> {
-        Err(MintAppLaunchError::NoClient)
+        _software_id: &str,
+    ) -> Result<String, SoftwareIdLaunchRefusal> {
+        Err(SoftwareIdLaunchRefusal::NoClient)
     }
 }
 

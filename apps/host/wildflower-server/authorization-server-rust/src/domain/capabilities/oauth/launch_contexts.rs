@@ -64,11 +64,12 @@ impl<S: GrantStore> LaunchContexts<S> {
     }
 
     /// Persist a fresh launch context `nonce` for the one client registered
-    /// with `software_id`, binding `patient` (a FHIR `Patient` id) when
-    /// given, and return it. Otherwise as [`LaunchContexts::mint`]: the same
-    /// expiry, the same prune. The client is read in the write scope the
-    /// launch is inserted in. Unless exactly one client has `software_id`,
-    /// nothing is written and the [`SoftwareIdRefusal`] says why.
+    /// with `software_id`, binding no patient, and return it. Otherwise as
+    /// [`LaunchContexts::mint`]: the same expiry, the same prune. The client
+    /// is read in the write scope the launch is inserted in. Unless exactly
+    /// one client has `software_id` and it isn't disabled, nothing is written
+    /// and the [`SoftwareIdRefusal`] says why. Registration keeps a
+    /// `software_id` to one client; the lookup still checks.
     ///
     /// The outer `Result` is the store's; the inner one is the launch's answer.
     ///
@@ -78,7 +79,6 @@ impl<S: GrantStore> LaunchContexts<S> {
     pub(crate) fn mint_for_software_id(
         &self,
         software_id: &str,
-        patient: Option<String>,
         nonce: String,
         now: DateTime<Utc>,
     ) -> Result<Result<LaunchContext, SoftwareIdRefusal>, AuthorizationServerError> {
@@ -88,7 +88,10 @@ impl<S: GrantStore> LaunchContexts<S> {
                 [] => return Ok(Err(SoftwareIdRefusal::NoClient)),
                 [_, _, ..] => return Ok(Err(SoftwareIdRefusal::SeveralClients)),
             };
-            let launch_context = LaunchContext::for_client(nonce, &client_id, patient, now);
+            if tx.is_client_disabled(&client_id)? {
+                return Ok(Err(SoftwareIdRefusal::ClientDisabled));
+            }
+            let launch_context = LaunchContext::for_client(nonce, &client_id, None, now);
             insert_pruning_expired(tx, &launch_context, now)?;
             Ok(Ok(launch_context))
         })
@@ -256,7 +259,7 @@ mod tests {
     }
 
     /// A context minted for a `software_id` is for the one client registered
-    /// with it, binds the patient, expires after the TTL, and is consumed
+    /// with it, binds no patient, expires after the TTL, and is consumed
     /// once, by that client only.
     #[test]
     fn a_context_for_a_software_id_is_for_its_one_client() {
@@ -267,22 +270,12 @@ mod tests {
         let now = Utc::now();
 
         let minted = launch_contexts
-            .mint_for_software_id(
-                "catalog-entry",
-                Some("patient-1".to_owned()),
-                "nonce-1".to_owned(),
-                now,
-            )
+            .mint_for_software_id("catalog-entry", "nonce-1".to_owned(), now)
             .expect("store")
             .expect("one client has the software_id");
         assert_eq!(
             minted,
-            LaunchContext::for_client(
-                "nonce-1".to_owned(),
-                "app",
-                Some("patient-1".to_owned()),
-                now
-            )
+            LaunchContext::for_client("nonce-1".to_owned(), "app", None, now)
         );
         assert_eq!(minted.expires_at, now + LAUNCH_CONTEXT_TTL);
 
@@ -294,7 +287,7 @@ mod tests {
         let consumed = consume(&launch_contexts, "nonce-1", "app", now)
             .unwrap()
             .expect("its own client consumes it");
-        assert_eq!(consumed.patient(), Some("patient-1"));
+        assert_eq!(consumed.patient(), None);
         assert_eq!(
             consume(&launch_contexts, "nonce-1", "app", now).unwrap(),
             Err(LaunchRefusal::AlreadyUsed),
@@ -302,32 +295,41 @@ mod tests {
         );
     }
 
-    /// Unless exactly one client has the `software_id`, the mint is refused
-    /// and writes nothing.
+    /// Unless exactly one client has the `software_id` and it isn't
+    /// disabled, the mint is refused and writes nothing. Registration keeps
+    /// a `software_id` to one client; the fake store doesn't, so the
+    /// lookup's own check is seen here.
     #[test]
-    fn a_software_id_with_no_client_or_several_mints_nothing() {
+    fn a_software_id_with_no_client_several_or_a_disabled_one_mints_nothing() {
         let store = FakeGrantStore::default();
         register_with_software_id(&store, "app", "shared-entry");
         register_with_software_id(&store, "copycat", "shared-entry");
+        register_with_software_id(&store, "disabled-app", "disabled-entry");
+        store
+            .write(|tx| tx.set_client_disabled("disabled-app", Some(Utc::now())))
+            .expect("disable");
         let launch_contexts = LaunchContexts::new(store);
         let now = Utc::now();
 
         for (software_id, refusal) in [
             ("unregistered-entry", SoftwareIdRefusal::NoClient),
             ("shared-entry", SoftwareIdRefusal::SeveralClients),
+            ("disabled-entry", SoftwareIdRefusal::ClientDisabled),
         ] {
             assert_eq!(
                 launch_contexts
-                    .mint_for_software_id(software_id, None, software_id.to_owned(), now)
+                    .mint_for_software_id(software_id, software_id.to_owned(), now)
                     .expect("store"),
                 Err(refusal),
                 "{software_id}"
             );
-            assert_eq!(
-                consume(&launch_contexts, software_id, "app", now).unwrap(),
-                Err(LaunchRefusal::Unknown),
-                "nothing was minted for {software_id}"
-            );
+            for client_id in ["app", "disabled-app"] {
+                assert_eq!(
+                    consume(&launch_contexts, software_id, client_id, now).unwrap(),
+                    Err(LaunchRefusal::Unknown),
+                    "nothing was minted for {software_id}"
+                );
+            }
         }
     }
 
