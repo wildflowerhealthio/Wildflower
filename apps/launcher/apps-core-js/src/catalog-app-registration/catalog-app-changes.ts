@@ -26,9 +26,31 @@ type FailureOf<Endpoint extends keyof RegistrationEndpoints> = Effect.Effect.Err
 const isClientNotFound = Schema.is(ClientRegistration.ClientNotFoundSchema)
 
 /**
+ * The client the server holds under `clientId`, if any: the one read that
+ * decides whether a catalog app is added. Per client, because the server's
+ * client list (`GET /authorization/clients`) carries no `software_id`; once
+ * it does, one list read can stand in for this, and nothing else here
+ * changes.
+ */
+const readStoredClient = (
+  clientId: string
+): Effect.Effect<
+  Option.Option<ClientRegistration.ClientInformation>,
+  Exclude<FailureOf<'GetClient'>, ClientRegistration.ClientNotFound>,
+  ClientRegistrationHttpApiClient
+> =>
+  Effect.flatMap(ClientRegistrationHttpApiClient, (client) =>
+    client['client-registration'].GetClient({ path: { clientId } })
+  ).pipe(
+    Effect.map(Option.some),
+    Effect.catchIf(isClientNotFound, () => Effect.succeed(Option.none()))
+  )
+
+/**
  * Where `app` stands with the server. An app that starts from its own app,
  * or whose entry carries no credentials, is decided without asking the
- * server; any other is read by its client id, a `404` reading as not added.
+ * server; any other by the client stored under its client id
+ * ({@link readStoredClient}).
  */
 const readCatalogAppStanding = (
   app: AppCatalog.App
@@ -41,11 +63,7 @@ const readCatalogAppStanding = (
   return Option.match(clientMetadataIfPreassigned(app), {
     onNone: () => Effect.succeed(CatalogAppStanding.NotAdded()),
     onSome: ({ client_id: clientId }) =>
-      Effect.flatMap(ClientRegistrationHttpApiClient, (client) =>
-        client['client-registration'].GetClient({ path: { clientId } })
-      ).pipe(
-        Effect.map(Option.some),
-        Effect.catchIf(isClientNotFound, () => Effect.succeed(Option.none())),
+      readStoredClient(clientId).pipe(
         Effect.map((storedClient) => standingOfStoredClient(app, storedClient))
       ),
   })
