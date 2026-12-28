@@ -657,25 +657,28 @@ gives candidates, grading turns them into matches
   (`EquivalentLiteralReferences.withReferenceSpellingsUnified`). This `make` is not
   exported from the folder.
 - **`DifferencesMemo`** (`differences-memo.ts`) —
-  **`Type`** `{ equivalentLiteralReferences, differencesFound,
-  differencesFoundFromAnotherPatient }`: the equivalent
-  literal references of an import's records, beside the differences found under
-  them. `differencesFound` is a kitchen-sink `WeakTupleMap` from
-  `ComparedResources`, `[incoming, existing]`, to differences, each
-  resource by identity. **`make(recordsWithMatches)`**
-  is the one place a memo is made. It makes both parts together, since
-  differences found under other equivalent literal references would be wrong.
-  **`differencesOf(memo, incoming, existing)`** reads the differences the
-  memo holds for the two resources. When it holds none, it finds them
-  (`differencesOf`) and holds them. The memo is one of the two mutable
-  values a plan holds, with `ContributionsMemo`, and that is sound. A
-  key's resources are never changed once made, and the same key always
-  gives the same differences. **`differencesFromAnotherPatient`** is the
-  same for a record filed under another patient, held apart
-  (`differencesFoundFromAnotherPatient`): the field the two name their
-  patient in is always among them, though two people named by one number
-  read alike. The index exports it for `planning/` and
-  `review/`.
+  **`Type`** `{ equivalentLiteralReferences, recordsOfAnotherPatient,
+  differencesFound }`: what an import's records are compared under, beside
+  the differences found under it. `equivalentLiteralReferences` says which
+  literals name one record. `recordsOfAnotherPatient` holds, under each
+  record's incoming resource by identity, the literal of each server record
+  matched to it that the matcher has evidence is another patient's
+  (`ExistingRecord.hasEvidenceOfDifferentPatients`). `differencesFound` is
+  a kitchen-sink `WeakTupleMap` from `ComparedResources`, `[incoming,
+  existing]`, to differences, each resource by identity.
+  **`make(recordsWithMatches)`** is the one place a memo is made. It makes
+  the parts together, since differences found under other facts would be
+  wrong. **`differencesOf(memo, incoming, existing)`** reads the differences
+  the memo holds for the two resources. When it holds none, it finds them
+  (`differencesOf`) and holds them. From a record of another patient the
+  field the two name their patient in is always among them, last, though
+  two people named by one number read alike: the memo's rule, so Suggest
+  and Review read one list. An edit is another resource than its record's
+  incoming one, so the rule never holds of it: an edit names whom the
+  reviewer had it name. The memo is one of the two mutable values a plan
+  holds, with `ContributionsMemo`, and that is sound. A key's resources are
+  never changed once made, and the same key always gives the same
+  differences. The index exports it for `planning/` and `review/`.
 
 #### `plan/` — the import plan and the batch it plans
 
@@ -1673,9 +1676,9 @@ Beside it:
   into, and what merging into each would change. A **`PossibleMerge`**
   `{ existing, knownBy, existingWithContributionsApplied,
   differences }` holds the server record as the server holds it, which is what a choice
-  names, and how the plan knows of it. When that holds evidence that it is a record of
-  another patient (`ExistingRecord.hasEvidenceOfDifferentPatients`), the patient is always
-  one of the differences but for an edit. It holds that record with what has
+  names, and how the plan knows of it. From a record the matcher has evidence is
+  another patient's, the patient is always one of the differences but for an edit
+  (`DifferencesMemo.differencesOf`'s rule). It holds that record with what has
   accumulated into it when the entry's record's turn comes applied. Each
   record before it in merge order contributes by its entry's effective
   choice and brings that entry's reviewed resource. The record itself and
