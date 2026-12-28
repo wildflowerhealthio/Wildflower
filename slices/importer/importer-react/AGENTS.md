@@ -1839,7 +1839,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   two sources number alike or a study stored with a literal subject alone,
   imported again once her Patient is merged into a stored one asking nothing
   (`plan-again-on-server.test.ts` plans a LifeLabs report again under another
-  health card province: only its Patient is asked about), the Decided
+  health card province: its Patient and each of her records are asked about), the Decided
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its
