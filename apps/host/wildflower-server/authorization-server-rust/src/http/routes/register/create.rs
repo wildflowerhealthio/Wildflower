@@ -14,7 +14,7 @@ use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::capabilities::{RegistrationOutcome, Scoped};
 use crate::domain::client::registration::{mint_client_id, ClientRegistration};
 use crate::domain::client::{AllowedGrantType, Client, ClientKind};
-use crate::domain::client_redirect::parse_redirect_uri;
+use crate::domain::client_redirect::{is_https_or_loopback, parse_redirect_uri};
 use crate::http::errors::ServerDefinedClientBody;
 use crate::http::extractors::RegistrationEndpoint;
 use crate::http::wire_representations::OAuthError;
@@ -30,8 +30,9 @@ pub(crate) struct ClientMetadata {
     /// The id to register the client under, at most 255 characters with no
     /// control characters; the server mints one when it is absent.
     client_id: Option<String>,
-    /// Where the client may send a browser back to: 1 to 20 absolute http or
-    /// https URLs without a fragment, matched exactly at
+    /// Where the client may send a browser back to: 1 to 20 absolute URLs
+    /// without a fragment, each `https`, or `http` to `localhost`,
+    /// `127.0.0.0/8` or `[::1]`, matched exactly at
     /// `/oauth/authorize`. Required even of a client that only uses the
     /// device flow.
     #[serde(default)]
@@ -63,7 +64,8 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
     /// # Errors
     ///
     /// [`AuthorizationServerError::InvalidRedirectUri`] for no redirect URI,
-    /// more than 20, or one that isn't an absolute http or https URL without a fragment;
+    /// more than 20, or one that isn't an absolute URL without a fragment,
+    /// `https` or `http` to a loopback host;
     /// [`AuthorizationServerError::InvalidClientMetadata`] for an auth method
     /// other than `none`, a `client_id`, `software_id` or `client_name` that
     /// is blank, too long or holds a control character, a `client_name` with
@@ -176,8 +178,9 @@ fn is_displayable_name(name: &str) -> bool {
 }
 
 /// The sent `redirect_uris`, each parsed by the rule `/oauth/authorize` holds a
-/// presented one to ([`parse_redirect_uri`]), and without a fragment (RFC
-/// 6749 §3.1.2).
+/// presented one to ([`parse_redirect_uri`]), without a fragment (RFC 6749
+/// §3.1.2), and `https` or `http` to a loopback host
+/// ([`is_https_or_loopback`]).
 fn redirect_uris_of(sent: &[String]) -> Result<Vec<Url>, AuthorizationServerError> {
     if sent.is_empty() || sent.len() > MAX_REDIRECT_URIS {
         return Err(AuthorizationServerError::InvalidRedirectUri {
@@ -188,10 +191,10 @@ fn redirect_uris_of(sent: &[String]) -> Result<Vec<Url>, AuthorizationServerErro
         .map(|redirect_uri| {
             parse_redirect_uri(redirect_uri)
                 .ok()
-                .filter(|url| url.fragment().is_none())
+                .filter(|url| url.fragment().is_none() && is_https_or_loopback(url))
                 .ok_or(AuthorizationServerError::InvalidRedirectUri {
-                    description: "each redirect_uri must be an absolute http or https URL \
-                                  without a fragment",
+                    description: "each redirect_uri must be an absolute https URL, or http \
+                                  to localhost, 127.0.0.0/8 or [::1], without a fragment",
                 })
         })
         .collect()

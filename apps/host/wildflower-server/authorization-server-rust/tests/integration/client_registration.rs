@@ -367,8 +367,8 @@ async fn re_registering_other_metadata_is_refused_and_changes_nothing() {
 /// is `400 invalid_client_metadata`, as is a `client_id`, `software_id` or
 /// `client_name` too long or holding a control character, a `client_name`
 /// holding a bidirectional formatting character, or a `scope` too long; a
-/// missing or malformed redirect URI, one with a fragment, or more than 20 is
-/// `400 invalid_redirect_uri`.
+/// missing or malformed redirect URI, one with a fragment, plain `http` to a
+/// host that isn't loopback, or more than 20 is `400 invalid_redirect_uri`.
 /// Nothing is stored either way.
 #[tokio::test]
 async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
@@ -419,6 +419,24 @@ async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
         (
             "redirect_uris",
             Some(serde_json::json!(["https://app.example/cb#fragment"])),
+            "invalid_redirect_uri",
+        ),
+        (
+            "redirect_uris",
+            Some(serde_json::json!(["http://app.example/cb"])),
+            "invalid_redirect_uri",
+        ),
+        (
+            "redirect_uris",
+            Some(serde_json::json!(["http://192.168.1.20/cb"])),
+            "invalid_redirect_uri",
+        ),
+        (
+            "redirect_uris",
+            Some(serde_json::json!([
+                "https://app.example/cb",
+                "http://localhost.example/cb"
+            ])),
             "invalid_redirect_uri",
         ),
         (
@@ -762,6 +780,28 @@ async fn a_caller_cannot_delete_its_own_client() {
     assert_eq!(
         body_json(res.into_body()).await,
         serde_json::json!({ "error": "OwnClient", "clientId": CATALOG_CLIENT_ID }),
+    );
+    assert!(stored_client(&db, CATALOG_CLIENT_ID).is_some());
+}
+
+/// A plain `http` redirect is registered only to a loopback host:
+/// `localhost`, an address in `127.0.0.0/8`, or `[::1]`.
+#[tokio::test]
+async fn a_loopback_http_redirect_is_registered() {
+    let (g, owner_token, db) = spin_up();
+    let mut metadata = catalog_metadata(CATALOG_CLIENT_ID);
+    metadata["redirect_uris"] = serde_json::json!([
+        "http://localhost:5173/",
+        "http://127.0.0.1:8080/cb",
+        "http://127.20.0.9/cb",
+        "http://[::1]:3000/cb",
+        "https://app.example/cb",
+    ]);
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    assert_eq!(
+        body_json(res.into_body()).await["redirect_uris"],
+        metadata["redirect_uris"]
     );
     assert!(stored_client(&db, CATALOG_CLIENT_ID).is_some());
 }

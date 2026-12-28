@@ -2479,7 +2479,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Where the client may send a browser back to: 1 to 20 absolute http or\nhttps URLs without a fragment, matched exactly at\n`/oauth/authorize`. Required even of a client that only uses the\ndevice flow."
+            "description": "Where the client may send a browser back to: 1 to 20 absolute URLs\nwithout a fragment, each `https`, or `http` to `localhost`,\n`127.0.0.0/8` or `[::1]`, matched exactly at\n`/oauth/authorize`. Required even of a client that only uses the\ndevice flow."
           },
           "grant_types": {
             "type": [

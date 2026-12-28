@@ -14,6 +14,9 @@
 //!   response carries a `registration_access_token`.
 //! - **No `PUT`.** A registration is read or deleted, never updated here.
 //! - **Public clients only.** `token_endpoint_auth_method` must be `none`.
+//! - **No plain `http` off loopback.** A redirect URI is `https`, or `http`
+//!   only to `localhost`, `127.0.0.0/8` or `[::1]`; RFC 7591 leaves this to
+//!   the server.
 //! - **An unknown client is a `404`**, not RFC 7592's `401`, which the
 //!   Owner's UI would read as its own session ending.
 

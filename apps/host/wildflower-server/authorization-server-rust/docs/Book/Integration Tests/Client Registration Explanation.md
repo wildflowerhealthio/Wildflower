@@ -77,3 +77,7 @@ Removing an app and adding it again is a delete and a registration under the sam
 ### `each_registration_route_takes_its_own_client_scope`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs each_registration_route_takes_its_own_client_scope}}
+
+### `a_loopback_http_redirect_is_registered`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_loopback_http_redirect_is_registered}}

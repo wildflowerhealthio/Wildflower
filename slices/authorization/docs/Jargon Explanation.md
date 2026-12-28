@@ -168,8 +168,11 @@ the row is created or widened only when the Owner approves — see
     anything else, or none sent (RFC 7591's default is
     `client_secret_basic`), is `400 invalid_client_metadata`.
   - **An unknown client is a `404 ClientNotFound`**, not RFC 7592's `401`.
-  - **`redirect_uris` is required**, at least one absolute http or https URL
-    without a fragment, even for a client that only uses the device flow.
+  - **`redirect_uris` is required**, 1 to 20 absolute URLs without a
+    fragment, even for a client that only uses the device flow. Each is
+    `https`, or plain `http` only to a loopback host (`localhost`,
+    `127.0.0.0/8`, `[::1]`); `/oauth/authorize` still takes any `http(s)`
+    redirect.
 
   A registered client is trusted on first use like any other. For a
   `client_id` already registered, metadata within its registration (each
