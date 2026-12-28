@@ -121,12 +121,12 @@ interface PullRequest {
   readonly isOwned: boolean
   /** What the maintainer has said of its head commit when the step starts. */
   readonly word?: Word
-  /** What she says while the step runs, just as a status starting `on` is written. */
+  /** What the maintainer says while the step runs, just as a status starting `on` is written. */
   readonly wordArriving?: { readonly word: Word; readonly on: string }
   /** The description of a failure an earlier run left on the commit. */
   readonly earlierFailure?: string
   readonly baseNow?: string
-  /** When its base was last changed; her word is of 2 January. */
+  /** When its base was last changed; the maintainer's word is of 2 January. */
   readonly baseChangedAt?: string
   /** Part of a URL whose reads fail. */
   readonly failing?: string
@@ -287,15 +287,18 @@ describe('Claude Review: who reads a commit', () => {
     { word: 'APPROVED', status: APPROVED },
     { word: 'CHANGES_REQUESTED', status: REFUSED },
     { word: 'DISMISSED', status: REFUSED },
-  ])('should have Claude read what she has $word only when labelled', ({ word, status }) => {
-    expect([
-      decide({ isOwned: true, word }, { isLabelled: true }),
-      decide({ isOwned: true, word }, { isLabelled: false }),
-    ]).toEqual([
-      { status, isRead: true },
-      { status, isRead: false },
-    ])
-  })
+  ])(
+    'should have Claude read what the maintainer has $word only when labelled',
+    ({ word, status }) => {
+      expect([
+        decide({ isOwned: true, word }, { isLabelled: true }),
+        decide({ isOwned: true, word }, { isLabelled: false }),
+      ]).toEqual([
+        { status, isRead: true },
+        { status, isRead: false },
+      ])
+    }
+  )
 
   it('should have Claude read an unowned change unasked, and an owned one only when labelled', () => {
     const reading = { status: 'pending: Claude is reading the change', isRead: true }
@@ -306,14 +309,14 @@ describe('Claude Review: who reads a commit', () => {
     ]).toEqual([
       reading,
       {
-        status: "pending: Needs ruthmarks151's approval: 1 of the files are hers",
+        status: "pending: Needs ruthmarks151's approval: 1 of the files are theirs",
         isRead: false,
       },
       reading,
     ])
   })
 
-  it('should not read again what Claude has found blocking, until she has spoken', () => {
+  it('should not read again what Claude has found blocking, until the maintainer has spoken', () => {
     const earlierFailure = 'Blocking findings: 1 against main'
     expect([
       decide({ isOwned: false, earlierFailure }, { isLabelled: true }),
@@ -333,7 +336,7 @@ describe('Claude Review: who reads a commit', () => {
     ).toEqual({ status: 'pending: Claude is reading the change', isRead: true })
   })
 
-  it('should start no review from the run her own word started', () => {
+  it('should start no review from the run an approval or refusal started', () => {
     const { isRead } = decide(
       { isOwned: false, word: 'APPROVED', baseChangedAt: '2026-01-03T00:00:00Z' },
       { isLabelled: false, eventName: 'pull_request_review' }
@@ -366,7 +369,7 @@ describe('Claude Review: the status a verdict leaves', () => {
       status: "failure: No verdict: the review didn't finish. Re-run it, or ask ruthmarks151",
     },
   ])(
-    'should be "$status" for a $verdict verdict where she has said nothing',
+    'should be "$status" for a $verdict verdict where the maintainer has said nothing',
     ({ verdict, isOwned, status }) => {
       const { statuses, isPosted } = report({ isOwned }, verdict)
       expect({ status: statuses[0], isPosted }).toEqual({ status, isPosted: verdict !== 'none' })
@@ -374,7 +377,7 @@ describe('Claude Review: the status a verdict leaves', () => {
   )
 
   it.each<Verdict>(['clean', 'blocking', 'none'])(
-    'should be her word for a %s verdict, the findings posted all the same',
+    'should be what the maintainer said for a %s verdict, the findings posted all the same',
     (verdict) => {
       const outcomeFor = (word: Word): object => {
         const { statuses, isPosted } = report({ isOwned: true, word }, verdict)
@@ -388,7 +391,7 @@ describe('Claude Review: the status a verdict leaves', () => {
     }
   )
 
-  it('should be her word when she gives it just as a pass is written', () => {
+  it('should be what the maintainer says just as a pass is written', () => {
     const { statuses } = report(
       {
         isOwned: false,
@@ -399,7 +402,7 @@ describe('Claude Review: the status a verdict leaves', () => {
     expect(statuses.slice(0, 2)).toEqual([REFUSED, 'success: Nothing blocking'])
   })
 
-  it('should not put back an approval she withdraws just as it is written', () => {
+  it('should not put back an approval withdrawn just as it is written', () => {
     const pullRequest: PullRequest = {
       isOwned: true,
       word: 'APPROVED',
@@ -411,12 +414,12 @@ describe('Claude Review: the status a verdict leaves', () => {
     ]).toEqual([REFUSED, REFUSED])
   })
 
-  it('should never show a pass on a commit she has refused', () => {
+  it('should never show a pass on a commit the maintainer has refused', () => {
     const { statuses } = report({ isOwned: false, word: 'CHANGES_REQUESTED' }, 'clean')
     expect(statuses).toEqual([REFUSED])
   })
 
-  it('should keep the record of a blocking finding on a commit she has approved', () => {
+  it('should keep the record of a blocking finding on a commit the maintainer has approved', () => {
     const { statuses } = report({ isOwned: true, word: 'APPROVED' }, 'blocking')
     expect(statuses).toEqual([APPROVED, APPROVED, BLOCKING])
   })

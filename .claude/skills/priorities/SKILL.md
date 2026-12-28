@@ -15,9 +15,9 @@ The repos are public, so CI runs on draft PRs too. Draft and assignment carry th
 
 - **Draft = not for reviewer reading.** A draft PR has a missing dependency or sits in a PR stack above an unmerged base. **Ready = review it now.**
 - **Stacks: bottom ready, the rest draft.** Only the PR whose base is `main`, with no open blockers, is ready. The PRs above it stay draft. When a base merges, the next PR is flipped to ready and assigned to `ruthmarks151`.
-- **Assigning `ruthmarks151`** (the human) to a PR asks her to review it. Every ready PR the machine opens gets that assignment.
+- **Assigning `ruthmarks151`** (the maintainer) to a PR asks them to review it. Every ready PR the machine opens gets that assignment.
 - **Assigning `ruths-machine`** (the machine account `gh` is logged in as) to a PR asks the machine to act on it:
-  - **She reviewed it recently** (a `ruthmarks151` review submitted after the PR's head commit) → address that review's comments.
+  - **The maintainer reviewed it recently** (a `ruthmarks151` review submitted after the PR's head commit) → address that review's comments.
   - **No such review** → review it with `/code-review high --comment <PR#>`.
 - **When the machine finishes an assigned PR**, it removes `ruths-machine` from the assignees and adds `ruthmarks151`.
 
@@ -55,8 +55,8 @@ gh issue list --assignee ruths-machine --state open --json number,title,url,labe
 For each **PR**, decide the action:
 
 1. Get the head commit time: `gh pr view <N> --json commits -q '.commits[-1].committedDate'`.
-2. Get her latest review: `gh api repos/wildflowerhealthio/Wildflower/pulls/<N>/reviews -q '[.[] | select(.user.login=="ruthmarks151")] | last'`.
-3. If that review was submitted **after** the head commit → **Answer review**. In scope: every comment in that review on an unresolved thread. Her own comments are the go signal and need no reaction. Also include any machine comments she reacted to, per `/answer`.
+2. Get the maintainer's latest review: `gh api repos/wildflowerhealthio/Wildflower/pulls/<N>/reviews -q '[.[] | select(.user.login=="ruthmarks151")] | last'`.
+3. If that review was submitted **after** the head commit → **Answer review**. In scope: every comment in that review on an unresolved thread. The maintainer's own comments are the go signal and need no reaction. Also include any machine comments they reacted to, per `/answer`.
 4. Otherwise → **Review** with `/code-review high --comment <N>`.
 
 Each **issue** assigned to the machine → **Implement**. It leads the backlog list in Step 3.
@@ -138,7 +138,7 @@ Keep the list short: about 5 picks, each with a one-line reason.
 - #800 (base now `main`, #790's blockers closed) → mark ready, assign ruthmarks151
 
 ## Waiting on ruthmarks151
-- 3 ready PRs assigned to her: #801, #804, #812   ← one line, context only
+- 3 ready PRs assigned: #801, #804, #812   ← one line, context only
 
 ## Backlog picks
 | Pick | Epic | Priority | State | Why |
