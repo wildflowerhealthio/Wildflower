@@ -57,6 +57,26 @@ Narrowings relative to spec FHIR `$everything`:
 - **Partial scope degrades gracefully.** A related-type search that fails (non-200 or an unreadable body) is logged and treated as _no matches_ rather than aborting; only the primary Patient read is fatal (its `401`/`403` propagates verbatim). A token that can read Patient + Observation but not MedicationRequest still gets a Bundle with the Patient and its Observations.
 - **`_count` and `Bundle.total`.** `_count` truncates the combined matched related set (the primary Patient is always included on top); `Bundle.total` reflects the returned (post-truncation) entry count, not the grand match total.
 
+## `$set-context` operation (added; HALO, system level)
+
+`POST /$set-context` is implemented locally (`src/set_context/`), mounted ahead of HFS. It is HALO's [`$set-context`](https://simplifier.net/guide/halo/Home/FHIR-Artifacts/Operation-set-context), which a launcher calls to get the `launch` value for a SMART App Launch. It takes a FHIR `Parameters` and answers one. The launch is the authorization server's, minted through the `AppLaunchMinter` port the host fills, so it is for one OAuth client, expires five minutes after it is minted, and works for one `/oauth/authorize` by that client.
+
+- **Gated on `wildflower/launch`**, the scope `POST /apps/{id}` takes, checked before the body is read. A token without it is `403`d naming only that scope, so it learns nothing about an `appID`. `wildflower/launch` is a known scope, so the `wildflower/*` resource wildcard doesn't cover it.
+- **`appID`** (a `valueString`) is the app's HALO catalog id. It names the OAuth client registered with that `software_id`. Unless exactly one client has it, nothing is minted and the answer is a `400` error `outcome`: `not-found` for none, `multiple-matches` for several.
+- **`patient`** (a `valueReference`, optional) binds the launch to that Patient: the launch context carries its id to `/oauth/authorize`. It must be `Patient/<id>`, or that after the server's FHIR base. A reference to another server, with a version, or typed other than `Patient` is refused `400` (`invalid`). Whether the Patient exists is not checked.
+- **A launch** answers `200` with `launchID` and an informational `outcome`.
+- **Every other parameter is refused**, not ignored, with a `400` (`not-supported`) naming it: HALO's `encounter`, `fhirContext`, `fhirUser`, `need_patient_banner`, `intent`, `smart_style_url`, `tenant` and `resources`, and any name HALO doesn't define. A repeated `appID` or `patient`, or a value of the wrong type, is `400` (`invalid`). A body that isn't a `Parameters` is `400` (`structure`). A launch that can't be recorded is `500` (`exception`).
+
+Where this departs from HALO's definition:
+
+- **`appID` is required.** HALO makes it optional (`0..1`; a jurisdiction may require it). Without it there is no client to bind the launch to, and this server mints no unbound launch: `400` (`required`).
+- **`resources` is not served.** HALO's transaction `Bundle` is for a launcher whose data lives outside the FHIR server. Here the data is already in this server, so a launch references it by `patient`. `resourcesResponse` is never answered.
+- **The other SMART launch parameters are not served** (`encounter`, `fhirContext`, `fhirUser`, `need_patient_banner`, `intent`, `smart_style_url`, `tenant`): the authorization server's launch contexts carry a patient only.
+- **A refusal is an HTTP error status with an output `Parameters`** holding the error `outcome`, not a bare `OperationOutcome`.
+- **Authorization is by scope, not by user.** HALO says the call is authorized at the user level. Tokens here name no user (`sub` is the client id), so the gate is the `wildflower/launch` scope.
+
+The CapabilityStatement lists the operation: `GET /metadata` is handled locally (`src/capability_statement.rs`). It reads HFS's own statement in-process and adds `set-context`, citing HALO's definition `http://fhir.infoway-inforoute.ca/io/HALO/OperationDefinition/set-context`, to `rest[0].operation`. Any answer from HFS other than a `200` is passed on as it is.
+
 ## `base_url` (the public origin, for every caller)
 
 HFS's `base_url` is the prefix of every URL it emits: search Bundle `self`/`next` links, `entry.fullUrl`, and a create's `Location`. It is the bare `public_origin`, from `FhirR4Config::public_origin`, set once when `setup_fhir_r4` builds HFS's router.
