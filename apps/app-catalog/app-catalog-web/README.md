@@ -73,8 +73,11 @@ is found it says so and offers to clear the search and filters.
 The page reads the catalog as any HALO client does: `useCatalog()`
 (`src/catalog-query.ts`) fetches `apps` under the directory the page is
 served from, so a PR preview reads its own copy, and decodes it with
-`AppCatalog.Catalog`. Until it arrives the page says it is loading; if the
-fetch fails or the document is not a catalog, it shows why, with Retry.
+`AppCatalog.Catalog`. Until it arrives the page says it is loading. If the
+read fails, the page says in plain words that the catalog could not be read,
+keeps the failure's own message under Details, and offers Retry. A failed
+fetch is tried again three times first; a body that is not JSON, or not a
+catalog, is not, since the same file would come back.
 
 ### Search rules
 
@@ -89,13 +92,17 @@ Searching and filtering are `app-catalog-core-js`'s `search` and `filter`:
   publishers.
 
 The chips' counts are over the whole catalog, so a chip never disappears
-while it is selected.
+while it is selected. A selected tag no app carries keeps a chip, at 0 apps,
+so it can be cleared; a selected publisher no app comes from is ignored.
 
 ### Where state lives
 
 The search and filters are the URL's search params, validated with Effect
 Schema, so a narrowed list is a link to share: `?q=` the typed words,
-`?tag=` the selected tags and `?publisher=` the selected publishers' ids,
-the last two as JSON arrays. Typing replaces the history entry; pressing a
-chip adds one, so Back undoes it. The search field shows what was typed
-while the URL catches up.
+`?tag=` the selected tags and `?publisher=` the selected publishers' ids.
+The page writes the router's default form, the last two as JSON arrays
+(`?tag=%5B%22fitness%22%5D`), and reads a hand-written link leniently:
+`?tag=fitness` or `?tag=fitness&tag=vitals` too, `?q=2024` as text, and a
+tag or publisher id it does not know dropped. Typing replaces the history
+entry; pressing a chip adds one, so Back undoes it. The search field shows
+what was typed while the URL catches up.
