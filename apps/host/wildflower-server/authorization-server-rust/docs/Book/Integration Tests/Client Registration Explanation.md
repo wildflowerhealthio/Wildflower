@@ -140,6 +140,12 @@ Removing an app and adding it again is a delete and a registration under the sam
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_host_ensured_client_is_never_registered_over_deleted_or_disabled}}
 
+### `the_list_names_each_client_s_software_id_and_why_the_server_keeps_it`
+
+The Owner's list is how the launcher tells, in one request, which catalog entries are added and which clients it can't add or remove. Relies on [`KeptClient::of`](<../Domain/Client Explanation.md#item-KeptClient--of>). Reads the list through [`listed_clients`](<Test Fixtures Explanation.md#item-listed_clients>) and [`find_client`](<Test Fixtures Explanation.md#item-find_client>).
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs the_list_names_each_client_s_software_id_and_why_the_server_keeps_it}}
+
 ### `a_disabled_host_ensured_client_is_enabled_at_boot`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_disabled_host_ensured_client_is_enabled_at_boot}}

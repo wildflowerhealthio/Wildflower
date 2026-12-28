@@ -57,7 +57,7 @@ The [Smoke](<../../Integration Tests/Smoke Explanation.md>), [Grant Flows](<../.
 
 ### `list_all`
 
-The list comes from the [clients reader](<../../Capabilities/Access/Clients Explanation.md>)'s [`list`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsReader--list>), as [`ClientView`](<../../Capabilities/Access/Clients Explanation.md#item-ClientView>)s. The secret's hash never leaves the server, and the essential apps (see [`is_essential_client`](<../../Domain/Client Explanation.md#item-is_essential_client>)) are marked so the list offers no switch for them.
+The list comes from the [clients reader](<../../Capabilities/Access/Clients Explanation.md>)'s [`list`](<../../Capabilities/Access/Clients Explanation.md#item-ClientsReader--list>), as [`ClientView`](<../../Capabilities/Access/Clients Explanation.md#item-ClientView>)s. The secret's hash never leaves the server, and the essential apps (see [`is_essential_client`](<../../Domain/Client Explanation.md#item-is_essential_client>)) are marked so the list offers no switch for them. **Each app also says whether the registration endpoint will refuse to register over or delete it, and why**: `kept` is `server_defined` or `host_ensured`, as the refusal names it, and is absent for an app it won't refuse. An app registered for a HALO catalog entry carries it as `softwareId`. Both are absent rather than `null`, and `PATCH` answers with the same body.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/clients/list_all.rs ClientBody}}
 
