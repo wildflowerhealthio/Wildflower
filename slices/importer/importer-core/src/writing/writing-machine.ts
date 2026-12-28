@@ -165,27 +165,19 @@ const sendAsOneTransaction = (
   )
 
 /**
- * The answer to `writeResources`. The literals it creates are read first
- * ({@link literalsAlreadyStoredAmong}): a record saved as new is written
- * with a PUT, which replaces what the server holds under its id, and the
- * id was only free when Find on server read it. When the server holds a
- * record under any of them, nothing is sent and the answer is
- * `WritingResourcesFailed` as `WouldReplaceStoredRecords`, naming them.
- * Else the resources are sent as one transaction
- * ({@link sendAsOneTransaction}).
+ * The answer to `writeResources`. When the server holds a record under a
+ * literal it creates ({@link literalsAlreadyStoredAmong}), nothing is sent
+ * and it is `WritingResourcesFailed` as `WouldReplaceStoredRecords`, naming
+ * them; else the resources are sent ({@link sendAsOneTransaction}). Why it
+ * reads first, and what the read does not close, is the Write step's rule
+ * in the importer's Pipeline Explanation.
  *
  * @remarks
- * The read and the transaction are two requests, so a record stored
- * between them is still replaced: the read narrows that window from the
- * whole review to the time between the two.
- *
- * It never fails. A read that fails is logged and answered
- * `WritingResourcesFailed` as `NotSent`: nothing was sent. Any other
- * failure, a defect or an interruption raised inside the run is logged
- * with `Effect.logError` and answered `WritingResourcesFailed` as
- * `Unanswered`: the write may have landed. So is a run that outlasts
- * {@link WRITING_RESOURCES_TIME_LIMIT}, which is interrupted: the server
- * may still commit it. A run interrupted from outside answers nothing.
+ * It never fails. A read that fails is logged and answered as `NotSent`.
+ * Any other failure, a defect, an interruption raised inside the run, or a
+ * run that outlasts {@link WRITING_RESOURCES_TIME_LIMIT} is logged and
+ * answered as `Unanswered`: the write may have landed. A run interrupted
+ * from outside answers nothing.
  */
 const handleWriteResourcesSideEffect = (
   writeResources: WriteResources

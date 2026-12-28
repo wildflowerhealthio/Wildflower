@@ -138,15 +138,10 @@ const gradeOfPatientMatchBetween = (
   )
 
 /**
- * Whether `queryResource` and `stored` each name a patient, and the two
- * patient references differ as written
- * ({@link patientReferencesDifferAsWritten}). `false` when either names no
- * patient (`PatientSubject.of`).
- *
- * @remarks
- * What says two records are of different patients when `stored` names no
- * stored Patient matched to the query's patient, so no grade says how sure
- * it is that the two patients are one ({@link gradeOfPatientMatchBetween}).
+ * Whether `queryResource` and `stored` each name a patient
+ * (`PatientSubject.of`), and the two patient references differ as written
+ * ({@link patientReferencesDifferAsWritten}). What says two records are of
+ * different patients when no grade does ({@link gradeOfPatientMatchBetween}).
  */
 const patientReferencesOfRecordsDifferAsWritten = (
   queryResource: FhirResource,

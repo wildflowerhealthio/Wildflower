@@ -1,16 +1,8 @@
 /**
  * A logical reference map: values held under logical references, two that
- * name one record being one key (`LogicalReference.key`).
- *
- * @remarks
- * A reader of a map gets each logical reference back beside its value
- * ({@link entries}, {@link map}), so the map holds the reference with the
- * value: the key it is held under is only its spelling.
- *
- * An import holds two: the server resources found for the target of each
- * of its external references, by identifier (its candidates, a
- * `Type<readonly FhirResourceWithId[]>`), and those graded once into the
- * target's matches (a `Type<readonly ResourceMatch.Type[]>`).
+ * name one record being one key (`LogicalReference.key`). It holds each
+ * reference beside its value, since a reader gets the reference back
+ * ({@link entries}, {@link map}) and the key is only its spelling.
  *
  * @packageDocumentation
  */

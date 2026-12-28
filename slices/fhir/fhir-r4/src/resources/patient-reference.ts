@@ -107,10 +107,9 @@ const patientFieldOf = ({ resourceType }: FhirResource): Option.Option<PatientFi
  * alone and gives no `type`; any other reference as it is.
  *
  * @remarks
- * R4 leaves `Reference.type` optional, and an identifier names a resource
- * of a type its field allows, so the field is what says this one names a
- * Patient. A literal says its own type, so a reference with one is left as
- * written.
+ * R4 leaves `Reference.type` optional, so the field is what says the
+ * identifier names a Patient. A literal says its own type, so a reference
+ * with one is left as written.
  */
 const typedAsPatientWhenUntyped = (patientReference: ReferenceType): ReferenceType =>
   patientReference.type === null &&

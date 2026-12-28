@@ -14,10 +14,7 @@ import { Data } from 'effect'
  * @remarks
  * - `BornOnDifferentDays`: they are Patients who each state a birth date,
  *   and the dates differ (`Patient.areBornOnDifferentDays`).
- * - `OfDifferentPatients`: they are records of different patients: the
- *   stored record names a stored Patient that is not presumed to be the
- *   query's patient, or names none matched to her and the two name their
- *   patients differently as written
+ * - `OfDifferentPatients`: they are records of different patients
  *   (`MatchBasis.evidenceOfDifferentEntitiesOf`).
  */
 type Type = Data.TaggedEnum<{

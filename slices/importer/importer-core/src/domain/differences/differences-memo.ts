@@ -28,33 +28,25 @@ type ComparedResources = readonly [incoming: FhirResource, existing: FhirResourc
 type DifferencesFound = WeakTupleMap.Type<ComparedResources, readonly Difference.Type[]>
 
 /**
- * Under each record's incoming resource (`IncomingResource.resourceOf`), by
- * identity, the literal of each server record matched to it that the
- * matcher has evidence is another patient's
- * (`ExistingRecord.hasEvidenceOfDifferentPatients`). A resource with no
- * such match is absent.
- *
- * @remarks
- * An edit of a record is another resource than its incoming one, so it is
- * under no key here: an edit names whom the reviewer had it name.
+ * Under each record's incoming resource, by identity, the literal of each
+ * server record matched to it that the matcher has evidence is another
+ * patient's (`ExistingRecord.hasEvidenceOfDifferentPatients`). An edit is
+ * another resource, so it is under no key: it names whom the reviewer had
+ * it name.
  */
 type RecordsOfAnotherPatient = ReadonlyMap<FhirResource, ReadonlySet<string>>
 
 /**
- * What an import's records are compared under, and the differences found
- * under it: the equivalent literal references of its records, which of
- * their matches are another patient's records, and `differencesFound`,
- * held by the incoming resource and the existing resource compared, each by
+ * What an import's records are compared under (their equivalent literal
+ * references, and which of their matches are another patient's records),
+ * and `differencesFound` under it, by the two resources compared, each by
  * identity.
  *
  * @remarks
  * The one mutable value a plan holds: {@link differencesOf} fills
- * `differencesFound` as it reads it. That is sound for two reasons. A key's
- * resources are never changed once made. And the same two resources
- * compared under the same two facts always give the same differences. So a
- * value found once stays right. The parts are made together
- * ({@link make}), since differences found under other facts would be wrong
- * answers.
+ * `differencesFound` as it reads it. That is sound: a key's resources never
+ * change, and the same two under the same facts give the same differences.
+ * So the parts are made together ({@link make}).
  */
 interface Type {
   readonly equivalentLiteralReferences: EquivalentLiteralReferences.Type
@@ -112,12 +104,10 @@ const withPatientAmong = (
  * there.
  *
  * @remarks
- * When `existing` is a record `memo` holds as another patient's than
- * `incoming` ({@link RecordsOfAnotherPatient}), the patient is always among
- * them ({@link withPatientAmong}): two people can share the number each is
- * named by, so the two references can read alike. `existing` is known by
- * its literal, so it is the same record with what has accumulated into it
- * applied.
+ * From a record `memo` holds as another patient's than `incoming`
+ * ({@link RecordsOfAnotherPatient}), known by its literal, the patient is
+ * always among them ({@link withPatientAmong}): two people can share the
+ * number each is named by, so the two references can read alike.
  */
 const differencesOf = (
   memo: Type,

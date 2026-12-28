@@ -37,13 +37,8 @@ import * as ResourceMatch from './resource-match.ts'
  *   (`gradeOfPatientMatch` is `None`), and the two name their patients
  *   differently as written (`patientReferencesOfRecordsDifferAsWritten`).
  *
- * `None` when neither holds.
- *
- * @remarks
- * When `stored` names a matched Patient, `gradeOfPatientMatch` says how
- * sure it is that the two patients are one, and a basis reads that the two
- * are records of different patients off that grade
- * (`MatchBasis.evidenceOfDifferentEntitiesOf`), so it is no evidence here.
+ * `None` when neither holds. A `gradeOfPatientMatch` is no evidence
+ * here: a basis reads it itself (`MatchBasis.evidenceOfDifferentEntitiesOf`).
  */
 const evidenceOfDifferentEntitiesBetween = ({
   queryResource,

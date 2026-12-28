@@ -63,9 +63,8 @@ const detailsOf = (review: Review, failure: WriteFailure.Type): readonly string[
 
 /**
  * Why the last write did not end in an import, above the write bar: its
- * message, and under it each distinct refusal when the server refused it,
- * or each record that would have replaced a stored one when it was not sent
- * for that, with the action that reads the server again.
+ * message, what it lists under it ({@link detailsOf}), and, for a write
+ * that would have replaced stored records, Read the server again.
  *
  * @remarks
  * It mounts only when a write has just failed and the import is back at the

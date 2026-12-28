@@ -145,9 +145,7 @@ const IMPLIED_SECTION_TITLE = 'Implied records'
  * Provisional ids: each decoded record beside its provisional id (`ProvisionalId.make`), a keyed
  * record's id derived from its key and a keyless one's minted, in record
  * order, none implied. A record that names its patient by an identifier
- * with no `type` is held naming a Patient by it
- * (`withPatientReferenceTyped`), so every later step reads the logical
- * reference a typed one is.
+ * with no `type` is held naming a Patient by it (`withPatientReferenceTyped`).
  *
  * @remarks
  * As a FHIR server processing a transaction bundle first decides the id
