@@ -74,6 +74,22 @@ describe('ConsumerHealthData', () => {
   })
 })
 
+describe('who receives crash reports', () => {
+  it.each([
+    ['the privacy policy', PrivacyPolicy],
+    ['the consumer health data policy', ConsumerHealthData],
+  ])('should be named alike in %s: Sentry and Anthropic', (_name, Page) => {
+    // Arrange / Act
+    render(<Page />)
+
+    // Assert
+    const main = within(screen.getByRole('main'))
+    for (const recipient of ['Sentry', 'Anthropic']) {
+      expect(main.getByText(recipient, { selector: 'li > strong' })).toBeDefined()
+    }
+  })
+})
+
 describe('Terms', () => {
   it('should title the page and link to the privacy policy and the deletion page', () => {
     // Arrange / Act
