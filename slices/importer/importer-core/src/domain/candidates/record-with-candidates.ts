@@ -22,7 +22,7 @@ import type * as IncomingRecord from '../records/incoming-record.ts'
  *
  * @remarks
  * `searchResult` is what `ResourceMatch.search` found for it: exact matches
- * by identifier, fuzzy matches by name, or nothing.
+ * by identifier, fuzzy matches by name, both, or nothing.
  * `serverRecordUnderDerivedId` is read for every record whose provisional id
  * is derived (`ProvisionalId.Derived`), whatever was found for it by
  * identifier; `None` when its id is minted or the server holds nothing there.

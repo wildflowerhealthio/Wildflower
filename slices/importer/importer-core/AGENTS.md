@@ -1370,8 +1370,8 @@ Find candidates, for the records:
     its own. There is one search result per search by
     `fhir-r4`'s contract: `ResourceMatch.search` answers every query. The
     grading, certain, probable or possible, is `ResourceMatch.search`'s own:
-    exact matches by identifier, else fuzzy matches by name for a Patient or
-    a Practitioner. Any failed search or read fails it (**`Failure`**): a
+    exact matches by identifier, and fuzzy matches by name for a Patient or
+    a Practitioner none of them may be. Any failed search or read fails it (**`Failure`**): a
     failed search is not "no match". A search or a read answered with a
     stored record the client cannot read fails it naming that record
     (**`StoredRecordUnreadable { storedLiteral }`**,

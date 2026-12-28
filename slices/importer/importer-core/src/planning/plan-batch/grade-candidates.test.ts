@@ -26,6 +26,7 @@ import {
   fileSetRecordOf,
   fuzzyMatches,
   incomingRecordOfFileSetRecords,
+  nameBasisGraded,
   noExternalReferenceTargets,
   OTHER_SOURCE,
   PATIENT_MATCHED_TO_NONE,
@@ -135,6 +136,10 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
   const byIdentifier = exactMatches(storedTyra)
   const bornAnotherDay = exactMatches(tyraBornOn('1950-06-07', 'p-1'))
   const namesakeByIdentifier = patientNamedBy('tyra-at-other', OTHER_SOURCE)
+  const byNameBesideAStranger = ResourceMatch.ExactAndFuzzyMatches({
+    resources: [tyraBornOn('1950-06-07', 'p-2')],
+    matches: [{ resource: namesake, basis: nameBasisGraded('probable') }],
+  })
 
   it.each([
     ['the literal of her name match', byName, { reference: 'Patient/p-1' }],
@@ -198,6 +203,11 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
   it.each([
     { howMatched: 'by her identifier, alone', foundForTyra: byIdentifier, grade: 'certain' },
     { howMatched: 'by her family and given names', foundForTyra: byName, grade: 'probable' },
+    {
+      howMatched: 'by her names, beside a stranger born another day who carries her number',
+      foundForTyra: byNameBesideAStranger,
+      grade: 'probable',
+    },
   ])(
     'should grade her weight $grade when the server’s names the Patient she is matched to $howMatched',
     ({ foundForTyra, grade }) => {

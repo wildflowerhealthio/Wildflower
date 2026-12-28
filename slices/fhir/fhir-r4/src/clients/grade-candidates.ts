@@ -13,7 +13,6 @@ import { Array, Option, pipe } from 'effect'
 
 import { type FhirResourceWithId, sameStoredResource } from '../resources/fhir-resource-with-id.ts'
 import type { FhirResource } from '../resources/fhir-resource.ts'
-import * as Patient from '../resources/patient/patient.ts'
 import * as EvidenceOfDifferentEntities from './evidence-of-different-entities.ts'
 import * as HumanNameMatching from './human-name-matching.ts'
 import * as MatchBasis from './match-basis.ts'
@@ -30,8 +29,9 @@ import * as ResourceMatch from './resource-match.ts'
  * `query`, and `queryResource` are different entities, the first of these
  * that holds:
  *
- * - `BornOnDifferentDays`: the two are Patients born on different days
- *   (`Patient.areBornOnDifferentDays`);
+ * - what the two say of themselves
+ *   (`EvidenceOfDifferentEntities.betweenResources`): `BornOnDifferentDays`
+ *   for two Patients born on different days;
  * - `OfDifferentPatients`: the caller gave the stored Patients matched to
  *   the patient `queryResource` names, `stored` names none of them
  *   (`gradeOfPatientMatch` is `None`), and the two name their patients
@@ -51,21 +51,17 @@ const evidenceOfDifferentEntitiesBetween = ({
   readonly arePatientsCompared: boolean
   readonly gradeOfPatientMatch: Option.Option<MatchGrade.Type>
 }): Option.Option<EvidenceOfDifferentEntities.Type> => {
-  const arePatientsBornOnDifferentDays =
-    queryResource.resourceType === 'Patient' &&
-    stored.resourceType === 'Patient' &&
-    Patient.areBornOnDifferentDays(queryResource, stored)
-  if (arePatientsBornOnDifferentDays)
-    return Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays())
-
   const namesAnUnmatchedPatientDifferently =
     arePatientsCompared &&
     Option.isNone(gradeOfPatientMatch) &&
     patientReferencesOfRecordsDifferAsWritten(queryResource, stored)
-  if (namesAnUnmatchedPatientDifferently)
-    return Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())
-
-  return Option.none()
+  return EvidenceOfDifferentEntities.betweenResources(queryResource, stored).pipe(
+    Option.orElse(() =>
+      namesAnUnmatchedPatientDifferently
+        ? Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())
+        : Option.none()
+    )
+  )
 }
 
 /**

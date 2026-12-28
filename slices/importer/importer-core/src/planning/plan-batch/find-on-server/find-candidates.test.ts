@@ -45,17 +45,20 @@ import { StoredRecordUnreadable } from './stored-record-unreadable.ts'
  */
 
 /** A search result as literal references, for a whole-value assertion: each exact match, each fuzzy match with its grade, or nothing. */
-const searchResultSummaryOf = (searchResult: ResourceMatch.SearchResult): unknown =>
-  Match.valueTags(searchResult, {
-    ExactMatches: ({ resources }) => ({ exactly: resources.map(literalReferenceOf) }),
-    FuzzyMatches: ({ matches }) => ({
-      fuzzy: matches.map((match) => [
-        literalReferenceOf(match.resource),
-        ResourceMatch.gradeOf(match),
-      ]),
-    }),
+const searchResultSummaryOf = (searchResult: ResourceMatch.SearchResult): unknown => {
+  const exactly =
+    ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult).map(literalReferenceOf)
+  const fuzzy = ResourceMatch.fuzzyMatchesOf(searchResult).map((match) => [
+    literalReferenceOf(match.resource),
+    ResourceMatch.gradeOf(match),
+  ])
+  return Match.valueTags(searchResult, {
+    ExactMatches: () => ({ exactly }),
+    FuzzyMatches: () => ({ fuzzy }),
+    ExactAndFuzzyMatches: () => ({ exactly, fuzzy }),
     NothingFound: () => 'nothing',
   })
+}
 
 /** What was found for each record as literal references, for a whole-value assertion. */
 const summaryOf = (recordsWithCandidates: readonly RecordWithCandidates.Type[]): unknown =>

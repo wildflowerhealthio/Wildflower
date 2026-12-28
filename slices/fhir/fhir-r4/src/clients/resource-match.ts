@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- both stages meet here: each one's search, the name rule, and what says an exact match is another entity
 /**
  * Matching resources against the store as FHIR's `$match` does, client side
  * and for every searchable type: queries in, one search result per query
@@ -15,6 +16,7 @@ import { isOfResourceType } from '../resources/fhir-resource.ts'
 import * as LogicalReference from '../resources/logical-reference.ts'
 import type * as ResourceType from '../resources/resource-type.ts'
 import * as TokenSearchParam from '../resources/search/token-search-param.ts'
+import * as EvidenceOfDifferentEntities from './evidence-of-different-entities.ts'
 import type { FhirR4ResourcesHttpApiClient } from './fhir-r4-resources-http-api-client.ts'
 import * as HumanNameMatching from './human-name-matching.ts'
 import * as MatchBasis from './match-basis.ts'
@@ -59,21 +61,34 @@ const onlyCertainMatchAmong = (matches: readonly Type[]): Option.Option<FhirReso
 
 /**
  * What a match found for one query: stored resources carrying one of its
- * identifiers, stored resources whose names agree with its resource's, or
- * nothing. Never both kinds: a query goes to the name stage
- * only when nothing was found for it by identifier.
+ * identifiers, stored resources whose names agree with its resource's,
+ * both, or nothing. Both only when every one found by identifier is
+ * evidently another entity: a query goes to the name stage only then, or
+ * when nothing was found for it by identifier ({@link goesToNameStage}).
  */
 type SearchResult = Data.TaggedEnum<{
   /** Stored resources carrying an identifier of the query, each once, in the order the identifier search found them. */
   ExactMatches: { readonly resources: Array.NonEmptyReadonlyArray<FhirResourceWithId> }
   /** Stored resources whose names agree with the query's resource's on something, each a match by name only, best grade first. */
   FuzzyMatches: { readonly matches: Array.NonEmptyReadonlyArray<Type> }
+  /**
+   * Both: `resources` carry an identifier of the query, as
+   * `ExactMatches`' do, and each is evidently another entity than the
+   * query's resource (`EvidenceOfDifferentEntities.betweenResources`);
+   * `matches` are none of them, and are by name only, as `FuzzyMatches`'
+   * are.
+   */
+  ExactAndFuzzyMatches: {
+    readonly resources: Array.NonEmptyReadonlyArray<FhirResourceWithId>
+    readonly matches: Array.NonEmptyReadonlyArray<Type>
+  }
   /** Nothing, by identifier or by name. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NothingFound: Record<never, never>
 }>
 
-const { ExactMatches, FuzzyMatches, NothingFound, $match } = Data.taggedEnum<SearchResult>()
+const { ExactMatches, FuzzyMatches, ExactAndFuzzyMatches, NothingFound, $match } =
+  Data.taggedEnum<SearchResult>()
 
 /** What a match is asked for, as `$match` names its parameters. */
 interface Options {
@@ -169,9 +184,17 @@ const storedCarryingIdentifiersOf = (
   )
 
 /**
- * Whether `query` goes on to the name stage: it carries a resource that
- * says enough to be compared by name (`HumanNameMatching.canCompare`), nothing was found
- * for it by identifier, and more than certain matches were asked for.
+ * Whether `query` goes on to the name stage: more than certain matches
+ * were asked for, it carries a resource that says enough to be compared by
+ * name (`HumanNameMatching.canCompare`), and nothing found for it by
+ * identifier may be its entity: nothing was found, or each of
+ * `exactMatches` is evidently another entity than its resource
+ * (`EvidenceOfDifferentEntities.betweenResources`).
+ *
+ * @remarks
+ * Sources reuse numbers. When a Patient's number is a stranger's on the
+ * server, her own record there, under another number, is found by name or
+ * not at all.
  */
 const goesToNameStage = (
   query: MatchQuery.Type,
@@ -179,8 +202,14 @@ const goesToNameStage = (
   options: Options
 ): boolean =>
   !options.onlyCertainMatches &&
-  exactMatches.length === 0 &&
-  Option.exists(query.resource, HumanNameMatching.canCompare)
+  Option.exists(
+    query.resource,
+    (queryResource) =>
+      HumanNameMatching.canCompare(queryResource) &&
+      exactMatches.every((stored) =>
+        Option.isSome(EvidenceOfDifferentEntities.betweenResources(queryResource, stored))
+      )
+  )
 
 /**
  * The name candidates of `queries`, by type: the stored resources worth
@@ -237,14 +266,19 @@ const fuzzyMatchesAmong = (
   )
 
 /**
- * The search result of one query: its exact matches if any, else its fuzzy
- * matches if any, else nothing.
+ * The search result of one query: what was found for it by identifier
+ * (`exactMatches`) and by name only (`fuzzyMatches`, none of which is one
+ * of `exactMatches`), as the case that holds what there is.
  */
 const makeSearchResult = (
   exactMatches: readonly FhirResourceWithId[],
   fuzzyMatches: readonly Type[]
 ): SearchResult => {
-  if (Array.isNonEmptyReadonlyArray(exactMatches)) return ExactMatches({ resources: exactMatches })
+  if (Array.isNonEmptyReadonlyArray(exactMatches)) {
+    return Array.isNonEmptyReadonlyArray(fuzzyMatches)
+      ? ExactAndFuzzyMatches({ resources: exactMatches, matches: fuzzyMatches })
+      : ExactMatches({ resources: exactMatches })
+  }
   if (Array.isNonEmptyReadonlyArray(fuzzyMatches)) return FuzzyMatches({ matches: fuzzyMatches })
   return NothingFound()
 }
@@ -280,8 +314,8 @@ const searchExactly = (
 /**
  * What each of `queries` matches in the store, as `$match` answers, in two
  * stages: by identifier for every searchable type, then by name for a query
- * of a type matched by name (`human-name-matching.ts`) nothing was found for
- * by identifier.
+ * of a type matched by name (`human-name-matching.ts`) that nothing found
+ * by identifier may be the entity of ({@link goesToNameStage}).
  *
  * @param queries - The resources to match
  * @param options - `onlyCertainMatches`, as `$match` takes it
@@ -292,13 +326,14 @@ const searchExactly = (
  * carrying any of a query's identifiers is one of its exact matches,
  * whatever grade it then takes (`gradeCandidatesByIdentifier`).
  *
- * Unless `onlyCertainMatches`, a query with no exact match that carries a
- * resource saying enough to be compared by name (`HumanNameMatching.canCompare`) goes
- * on to the name stage. Its type's name-matching rule searches its name
+ * Unless `onlyCertainMatches`, a query that carries a resource saying
+ * enough to be compared by name (`HumanNameMatching.canCompare`) goes on to
+ * the name stage when it has no exact match, or every exact match of it is
+ * evidently another entity. Its type's name-matching rule searches its name
  * candidates, one search set per type for the whole batch, and says what
  * the names of each agree with the query's resource on, client side. One
- * whose names agree on nothing is dropped, and the rest are its fuzzy
- * matches. Only Patient and Practitioner have a rule
+ * whose names agree on nothing is dropped, and so is one of its exact
+ * matches; the rest are its fuzzy matches. Only Patient and Practitioner have a rule
  * (`human-name-matching.ts`).
  *
  * Searches of different types run {@link SEARCH_CONCURRENCY} at a time. Any
@@ -329,31 +364,37 @@ const search = (
           ? fuzzyMatchesAmong(
               query,
               HashMap.get(nameCandidatesByType, query.resourceType).pipe(Option.getOrElse(() => []))
+            ).filter(
+              ({ resource }) =>
+                !exactMatches.some((exactMatch) => sameStoredResource(exactMatch, resource))
             )
           : []
       )
     )
   })
 
-/** The stored resources `searchResult` found exactly, by identifier; none when it found fuzzy matches or nothing. */
+/** The stored resources `searchResult` found exactly, by identifier; none when it found only fuzzy matches or nothing. */
 const resourcesFoundExactlyByIdentifierOf = (
   searchResult: SearchResult
 ): readonly FhirResourceWithId[] =>
   $match(searchResult, {
     ExactMatches: ({ resources }) => resources,
     FuzzyMatches: () => [],
+    ExactAndFuzzyMatches: ({ resources }) => resources,
     NothingFound: () => [],
   })
 
-/** The fuzzy matches of `searchResult`, best grade first; none when it found exact matches or nothing. */
+/** The fuzzy matches of `searchResult`, best grade first; none when it found only exact matches or nothing. */
 const fuzzyMatchesOf = (searchResult: SearchResult): readonly Type[] =>
   $match(searchResult, {
     ExactMatches: () => [],
     FuzzyMatches: ({ matches }) => matches,
+    ExactAndFuzzyMatches: ({ matches }) => matches,
     NothingFound: () => [],
   })
 
 export {
+  ExactAndFuzzyMatches,
   ExactMatches,
   FuzzyMatches,
   fuzzyMatchesOf,

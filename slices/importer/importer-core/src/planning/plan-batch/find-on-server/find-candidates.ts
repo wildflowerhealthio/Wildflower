@@ -126,7 +126,8 @@ const answersOf = (
  *
  * @remarks
  * The search and its grading are `ResourceMatch.search`'s own: exact matches by
- * identifier, else fuzzy matches by name for a Patient or a Practitioner.
+ * identifier, and fuzzy matches by name for a Patient or a Practitioner none
+ * of them may be.
  */
 const findCandidatesOnServer: Type<Failure, FhirR4ResourcesHttpApiClient> = (candidateQueries) =>
   Effect.all(

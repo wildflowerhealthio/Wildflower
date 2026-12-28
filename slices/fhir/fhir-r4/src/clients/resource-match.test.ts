@@ -300,6 +300,60 @@ describe('ResourceMatch.search: the name stage', () => {
     })
   })
 
+  it('should also search by name for a Patient whose every exact match was born another day, and give her own record, under another number, beside the stranger', async () => {
+    // Arrange — Ann's number is a stranger's on the server, where she is under no number
+    const query = queryOf(
+      patientWire({ identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN })
+    )
+    const server = inMemoryServer([
+      patientWire({
+        id: 'p-stranger',
+        identifier: [SHOPPERS_1],
+        name: [{ family: 'Smith', given: ['John'] }],
+        birthDate: '1950-01-01',
+      }),
+      patientWire({ id: 'p-ann', name: [ANN_BROWN], birthDate: BORN }),
+    ])
+
+    // Act
+    const { requests, result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
+
+    // Assert
+    expect({
+      searches: requests.map(({ form }) => form),
+      found: Array.zipWith([query], result, foundRefs),
+      holdsBoth: result.map(({ _tag }) => _tag),
+    }).toEqual({
+      searches: [
+        { identifier: 'https://shoppers.example/customer|1', _count: '1000' },
+        { birthdate: BORN, _count: '1000' },
+      ],
+      found: [['Patient/p-stranger possible exact', 'Patient/p-ann probable fuzzy']],
+      holdsBoth: ['ExactAndFuzzyMatches'],
+    })
+  })
+
+  it('should search nothing by name when one of several exact matches was not born another day', async () => {
+    // Arrange — one of the two carrying her number states no birth date, so it may be her
+    const query = queryOf(
+      patientWire({ identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN })
+    )
+    const server = inMemoryServer([
+      patientWire({ id: 'p-stranger', identifier: [SHOPPERS_1], birthDate: '1950-01-01' }),
+      patientWire({ id: 'p-undated', identifier: [SHOPPERS_1] }),
+      patientWire({ id: 'p-ann', name: [ANN_BROWN], birthDate: BORN }),
+    ])
+
+    // Act
+    const { requests, result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
+
+    // Assert
+    expect({
+      searches: requests.length,
+      found: result.map(({ _tag }) => _tag),
+    }).toEqual({ searches: 1, found: ['ExactMatches'] })
+  })
+
   it('should search nothing by name when every query was found by identifier', async () => {
     const query = queryOf(
       patientWire({ identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN })
