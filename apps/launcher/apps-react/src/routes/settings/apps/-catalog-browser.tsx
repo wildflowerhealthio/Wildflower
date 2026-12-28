@@ -1,5 +1,6 @@
 import { type AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
 import { CatalogReading } from '@wildflowerhealthio/apps-core-js'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ItemList, TextField, type ItemListItem } from '@wildflowerhealthio/react-tundraish'
 import { Array, Match, String } from 'effect'
 import { type JSX, useState } from 'react'
@@ -20,12 +21,39 @@ const catalogNameOf = ({ host, pathname }: URL): string =>
   String.replace(/\/$/, '')(`${host}${pathname}`)
 
 /**
+ * An app's icon, loaded from the host the catalog names, which sees the
+ * reader's IP address; it is sent no referrer. An icon that does not load as
+ * an image leaves a plain square of the same size, not the browser's broken
+ * image.
+ */
+function CatalogAppIcon({ iconUrl }: { readonly iconUrl: string }): JSX.Element {
+  const [loadFailed, setLoadFailed] = useState(false)
+  if (loadFailed) {
+    return (
+      <span
+        className={cn(styles['catalog-browser__icon'], styles['catalog-browser__icon--missing'])}
+      />
+    )
+  }
+  return (
+    <img
+      className={styles['catalog-browser__icon']}
+      src={iconUrl}
+      alt=""
+      referrerPolicy="no-referrer"
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        setLoadFailed(true)
+      }}
+    />
+  )
+}
+
+/**
  * One app of a catalog as a row: its icon, name, short description and
  * publisher, its name linking to the app's help page when it has one. The
  * row's `actions` slot, beside the link, is where adding the app goes.
- *
- * The icon loads from the host the catalog names, which sees the reader's IP
- * address; it is sent no referrer.
  */
 const catalogAppItemOf = (app: AppCatalog.App): ItemListItem => {
   const row = {
@@ -37,16 +65,7 @@ const catalogAppItemOf = (app: AppCatalog.App): ItemListItem => {
         <span className={styles['catalog-browser__publisher']}>{app.publisher.name}</span>
       </>
     ),
-    leading: (
-      <img
-        className={styles['catalog-browser__icon']}
-        src={app.iconUrl}
-        alt=""
-        referrerPolicy="no-referrer"
-        loading="lazy"
-        decoding="async"
-      />
-    ),
+    leading: <CatalogAppIcon iconUrl={app.iconUrl} />,
   }
   return app.helpUrl === undefined ? row : { ...row, href: app.helpUrl, external: true }
 }

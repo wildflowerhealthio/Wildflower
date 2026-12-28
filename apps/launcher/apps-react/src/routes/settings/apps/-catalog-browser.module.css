@@ -16,13 +16,25 @@
   font-weight: var(--font-weight-3);
 }
 
-/* The app's icon in the row's leading slot, square whatever its file's shape. */
+/*
+ * The app's icon in the row's leading slot: one fixed square for every icon,
+ * whatever its file's shape or size, large enough that an icon drawn with its
+ * own margin still reads beside a two- or three-line row. The edge shows the
+ * square where an icon's background matches the row's.
+ */
 .catalog-browser__icon {
   display: block;
-  width: var(--space-10);
-  height: var(--space-10);
+  box-sizing: border-box;
+  width: var(--space-12);
+  height: var(--space-12);
   object-fit: contain;
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-2);
+}
+
+/* Where an icon did not load as an image: a plain square in its place. */
+.catalog-browser__icon--missing {
+  background: var(--color-divider);
 }
 
 /* The short description and the publisher, each on its own line of the subtitle. */
