@@ -49,7 +49,9 @@ use url::Url;
 use wildflowerhealthio_authorization_server::domain::access_token::{
     mint_access_token, NewAccessTokenArgs,
 };
-use wildflowerhealthio_authorization_server::domain::grant_store::SigningKeysTx as _;
+use wildflowerhealthio_authorization_server::domain::grant_store::{
+    LaunchContextsTx as _, SigningKeysTx as _,
+};
 use wildflowerhealthio_authorization_server::{GrantStore, SqliteGrantStore};
 use wildflowerhealthio_request_log::domain::request_log::RequestLogFilter;
 use wildflowerhealthio_request_log::domain::RequestLogStore;
@@ -1192,10 +1194,23 @@ async fn the_tunnel_listener_serves_remote_requests_as_the_public_origin() {
     shut_down(&shutdown, serving).await;
 }
 
-/// `GET /oauth/authorize` for the seeded Plots client with `launch`, as the
-/// app's browser would reach it, carrying `session_cookie` when there is one.
-async fn authorize_plots_launch(
+/// An app's OAuth client, as its `/oauth/authorize` names it.
+struct AppClient {
+    client_id: &'static str,
+    redirect_uri: &'static str,
+}
+
+/// The seeded Plots client.
+const PLOTS: AppClient = AppClient {
+    client_id: "474e103de61f9141c4b640d59bfa130e",
+    redirect_uri: "https://plots.wildflowerhealth.io/",
+};
+
+/// `GET /oauth/authorize` for `app`'s client with `launch`, as the app's
+/// browser would reach it, carrying `session_cookie` when there is one.
+async fn authorize_launch(
     tunnel: &TunnelClient,
+    app: &AppClient,
     session_cookie: Option<&str>,
     launch: &str,
     aud: &str,
@@ -1207,13 +1222,13 @@ async fn authorize_plots_launch(
         .query_pairs_mut()
         .append_pair("response_type", "code")
         .append_pair("code_challenge_method", "S256")
-        .append_pair("client_id", "474e103de61f9141c4b640d59bfa130e")
+        .append_pair("client_id", app.client_id)
         .append_pair("scope", "openid system/Observation.rs")
         .append_pair(
             "code_challenge",
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
         )
-        .append_pair("redirect_uri", "https://plots.wildflowerhealth.io/")
+        .append_pair("redirect_uri", app.redirect_uri)
         .append_pair("state", "xyz")
         .append_pair("launch", launch)
         .append_pair("aud", aud);
@@ -1269,7 +1284,7 @@ async fn a_smart_launch_is_minted_for_its_client_and_consumed_once() {
     assert_eq!(iss, SERVER_ORIGIN);
     assert!(!launch.is_empty());
 
-    let sessionless = authorize_plots_launch(tunnel, None, &launch, &iss).await;
+    let sessionless = authorize_launch(tunnel, &PLOTS, None, &launch, &iss).await;
     assert_eq!(sessionless.status, StatusCode::FOUND);
     assert!(
         sessionless.location().starts_with("pair?next="),
@@ -1278,18 +1293,153 @@ async fn a_smart_launch_is_minted_for_its_client_and_consumed_once() {
     );
 
     let owner_cookie = server.sign_in_as_the_owner().await;
-    let parked = authorize_plots_launch(tunnel, Some(&owner_cookie), &launch, &iss).await;
+    let parked = authorize_launch(tunnel, &PLOTS, Some(&owner_cookie), &launch, &iss).await;
     assert_eq!(parked.status, StatusCode::FOUND);
     assert!(
         parked.location().ends_with("/consent"),
         "the launch parks a request for the Owner, got {}",
         parked.location()
     );
-    let replayed = authorize_plots_launch(tunnel, Some(&owner_cookie), &launch, &iss).await;
+    let replayed = authorize_launch(tunnel, &PLOTS, Some(&owner_cookie), &launch, &iss).await;
     assert_eq!(replayed.status, StatusCode::FOUND);
     assert_eq!(
         replayed.location(),
         "https://plots.wildflowerhealth.io/?error=invalid_request\
+         &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz",
+        "the launch works once"
+    );
+
+    server.shut_down().await;
+}
+
+/// A client registered for a HALO catalog app, by its `software_id`.
+const HALO_APP: AppClient = AppClient {
+    client_id: "halo-app",
+    redirect_uri: "https://halo-app.example/cb",
+};
+
+/// The HALO catalog id [`HALO_APP`] is registered for.
+const HALO_APP_ID: &str = "halo-catalog-entry";
+
+/// The composition root's `$set-context` wiring: the CapabilityStatement
+/// lists it; without a token it is `401`; for an app registered with its
+/// catalog id as `software_id`, it answers a `launchID` the authorization
+/// server minted for that app's client, bound to the patient asked for,
+/// which the app's `/oauth/authorize` consumes once.
+#[tokio::test(flavor = "multi_thread")]
+async fn set_context_mints_a_launch_for_the_client_registered_for_the_app() {
+    let server = UiServer::start().await;
+    let tunnel = &server.tunnel;
+    let launcher = client_token(
+        server.server_dir.path(),
+        SERVER_ORIGIN,
+        &[
+            "system/*.cruds".to_owned(),
+            "wildflower/*.cruds".to_owned(),
+            "wildflower/launch".to_owned(),
+        ],
+    );
+
+    let statement = tunnel.send(get("/metadata")).await.json();
+    assert!(
+        statement["rest"][0]["operation"]
+            .as_array()
+            .expect("system-level operations")
+            .iter()
+            .any(|operation| operation["name"] == "set-context"),
+        "the CapabilityStatement lists $set-context"
+    );
+
+    let registered = tunnel
+        .send(with_json(
+            request(Method::POST, "/authorization/register")
+                .header(header::AUTHORIZATION, format!("Bearer {launcher}")),
+            &serde_json::json!({
+                "client_id": HALO_APP.client_id,
+                "redirect_uris": [HALO_APP.redirect_uri],
+                "token_endpoint_auth_method": "none",
+                "client_name": "HALO App",
+                "scope": "openid system/Observation.rs",
+                "software_id": HALO_APP_ID,
+            }),
+        ))
+        .await;
+    assert_eq!(
+        registered.status,
+        StatusCode::CREATED,
+        "{}",
+        registered.text()
+    );
+
+    let set_context_body = serde_json::json!({
+        "resourceType": "Parameters",
+        "parameter": [
+            { "name": "appID", "valueString": HALO_APP_ID },
+            { "name": "patient", "valueReference": { "reference": "Patient/p1" } },
+        ],
+    });
+    let unauthenticated = tunnel
+        .send(with_json(
+            request(Method::POST, "/$set-context"),
+            &set_context_body,
+        ))
+        .await;
+    assert_eq!(unauthenticated.status, StatusCode::UNAUTHORIZED);
+
+    let answered = tunnel
+        .send(with_json(
+            request(Method::POST, "/$set-context")
+                .header(header::AUTHORIZATION, format!("Bearer {launcher}")),
+            &set_context_body,
+        ))
+        .await;
+    assert_eq!(answered.status, StatusCode::OK, "{}", answered.text());
+    let launch = answered.json()["parameter"][0]["valueString"]
+        .as_str()
+        .expect("a launchID")
+        .to_owned();
+
+    let pool = wildflowerhealthio_persistence::open_pool(
+        &server.server_dir.path().join("wildflower.sqlite"),
+    )
+    .expect("open the server's database");
+    let stored = SqliteGrantStore::new(pool)
+        .expect("grant store")
+        .read(|tx| tx.launch_context_by_nonce(&launch))
+        .expect("launch query")
+        .expect("the launch is stored");
+    assert_eq!(
+        (stored.client_id(), stored.patient(), stored.consumed_at),
+        (Some(HALO_APP.client_id), Some("p1"), None)
+    );
+
+    let owner_cookie = server.sign_in_as_the_owner().await;
+    let parked = authorize_launch(
+        tunnel,
+        &HALO_APP,
+        Some(&owner_cookie),
+        &launch,
+        SERVER_ORIGIN,
+    )
+    .await;
+    assert_eq!(parked.status, StatusCode::FOUND);
+    assert!(
+        parked.location().ends_with("/consent"),
+        "the launch parks a request for the Owner, got {}",
+        parked.location()
+    );
+    let replayed = authorize_launch(
+        tunnel,
+        &HALO_APP,
+        Some(&owner_cookie),
+        &launch,
+        SERVER_ORIGIN,
+    )
+    .await;
+    assert_eq!(replayed.status, StatusCode::FOUND);
+    assert_eq!(
+        replayed.location(),
+        "https://halo-app.example/cb?error=invalid_request\
          &error_description=This+launch+was+already+used.+Open+the+app+again.&state=xyz",
         "the launch works once"
     );

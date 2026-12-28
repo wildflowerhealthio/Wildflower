@@ -481,6 +481,39 @@ mod tests {
         }
     }
 
+    /// The clients found for a `software_id` are every client registered
+    /// with it, ordered by `client_id`, and no other.
+    #[test]
+    fn client_ids_with_software_id_are_the_clients_registered_with_it() {
+        let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
+        for (client_id, software_id) in [
+            ("c2", Some("shared-entry")),
+            ("c1", Some("shared-entry")),
+            ("c3", Some("other-entry")),
+            ("c4", None),
+        ] {
+            let client = Client {
+                software_id: software_id.map(str::to_owned),
+                ..crate::domain::test_fake::client(client_id, &["openid"])
+            };
+            store.write(|tx| tx.insert_client(&client)).expect("insert");
+        }
+
+        let client_ids_with = |software_id| {
+            store
+                .read(|tx| tx.client_ids_with_software_id(software_id))
+                .expect("query")
+        };
+        assert_eq!(
+            [
+                client_ids_with("shared-entry"),
+                client_ids_with("other-entry"),
+                client_ids_with("unregistered-entry"),
+            ],
+            [vec!["c1", "c2"], vec!["c3"], vec![]]
+        );
+    }
+
     /// Upserting an existing client updates its name and registration in
     /// place but keeps its first `registered_at`, the Owner's disable, its
     /// `software_id` and its refresh policy.

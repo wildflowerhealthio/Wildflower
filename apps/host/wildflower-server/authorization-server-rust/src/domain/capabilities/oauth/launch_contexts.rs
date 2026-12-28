@@ -172,8 +172,9 @@ mod tests {
     use chrono::Duration;
 
     use super::*;
+    use crate::domain::client::Client;
     use crate::domain::launch_context::LAUNCH_CONTEXT_TTL;
-    use crate::domain::test_fake::FakeGrantStore;
+    use crate::domain::test_fake::{client, FakeGrantStore};
 
     /// Consume `nonce` for `client_id` at `now` in `launch_contexts`' store, as
     /// `/oauth/authorize` does inside its scope.
@@ -241,6 +242,93 @@ mod tests {
             Err(LaunchRefusal::AlreadyUsed),
             "a second client is refused"
         );
+    }
+
+    /// Register a client `client_id` with `software_id` in `store`.
+    fn register_with_software_id(store: &FakeGrantStore, client_id: &str, software_id: &str) {
+        let client = Client {
+            software_id: Some(software_id.to_owned()),
+            ..client(client_id, &["openid"])
+        };
+        store
+            .write(|tx| tx.insert_client(&client))
+            .expect("insert client");
+    }
+
+    /// A context minted for a `software_id` is for the one client registered
+    /// with it, binds the patient, expires after the TTL, and is consumed
+    /// once, by that client only.
+    #[test]
+    fn a_context_for_a_software_id_is_for_its_one_client() {
+        let store = FakeGrantStore::default();
+        register_with_software_id(&store, "app", "catalog-entry");
+        register_with_software_id(&store, "other-app", "other-entry");
+        let launch_contexts = LaunchContexts::new(store);
+        let now = Utc::now();
+
+        let minted = launch_contexts
+            .mint_for_software_id(
+                "catalog-entry",
+                Some("patient-1".to_owned()),
+                "nonce-1".to_owned(),
+                now,
+            )
+            .expect("store")
+            .expect("one client has the software_id");
+        assert_eq!(
+            minted,
+            LaunchContext::for_client(
+                "nonce-1".to_owned(),
+                "app",
+                Some("patient-1".to_owned()),
+                now
+            )
+        );
+        assert_eq!(minted.expires_at, now + LAUNCH_CONTEXT_TTL);
+
+        assert_eq!(
+            consume(&launch_contexts, "nonce-1", "other-app", now).unwrap(),
+            Err(LaunchRefusal::ForAnotherApp),
+            "another client can't consume it"
+        );
+        let consumed = consume(&launch_contexts, "nonce-1", "app", now)
+            .unwrap()
+            .expect("its own client consumes it");
+        assert_eq!(consumed.patient(), Some("patient-1"));
+        assert_eq!(
+            consume(&launch_contexts, "nonce-1", "app", now).unwrap(),
+            Err(LaunchRefusal::AlreadyUsed),
+            "a replay is refused"
+        );
+    }
+
+    /// Unless exactly one client has the `software_id`, the mint is refused
+    /// and writes nothing.
+    #[test]
+    fn a_software_id_with_no_client_or_several_mints_nothing() {
+        let store = FakeGrantStore::default();
+        register_with_software_id(&store, "app", "shared-entry");
+        register_with_software_id(&store, "copycat", "shared-entry");
+        let launch_contexts = LaunchContexts::new(store);
+        let now = Utc::now();
+
+        for (software_id, refusal) in [
+            ("unregistered-entry", SoftwareIdRefusal::NoClient),
+            ("shared-entry", SoftwareIdRefusal::SeveralClients),
+        ] {
+            assert_eq!(
+                launch_contexts
+                    .mint_for_software_id(software_id, None, software_id.to_owned(), now)
+                    .expect("store"),
+                Err(refusal),
+                "{software_id}"
+            );
+            assert_eq!(
+                consume(&launch_contexts, software_id, "app", now).unwrap(),
+                Err(LaunchRefusal::Unknown),
+                "nothing was minted for {software_id}"
+            );
+        }
     }
 
     /// Minting prunes the contexts already expired, and keeps live ones.
