@@ -1,32 +1,32 @@
 import { HttpClient, HttpClientError, HttpClientResponse } from '@effect/platform'
-import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { Array, Effect, Layer, Option } from 'effect'
+import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
+import { Array, Effect, Layer, Option, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
   CatalogReading,
   type CatalogSource,
-  PUBLIC_CATALOG_SOURCE,
+  WILDFLOWER_CATALOG_SOURCE,
   catalogTransport,
   readCatalogs,
 } from '../index.ts'
 
 /** The apps of the catalog this build carries, split to stand for two catalogs. */
-const [firstApps, secondApps] = Option.match(PUBLIC_CATALOG_SOURCE.bundledCatalog, {
-  onNone: () => {
-    throw new Error('the public catalog carries no bundled copy')
-  },
-  onSome: (apps) => Array.splitAt(apps, 3),
-})
+const [firstApps, secondApps] = Array.splitAt(
+  Schema.decodeUnknownSync(AppCatalog.Catalog)(
+    Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
+  ),
+  3
+)
 
 const publicCatalog: CatalogSource = {
   baseUrl: new URL('https://catalog.example/'),
-  bundledCatalog: Option.some(secondApps),
+  bundledCatalogJson: Option.some(secondApps),
 }
 
 const serverCatalog: CatalogSource = {
   baseUrl: new URL('https://server.example/'),
-  bundledCatalog: Option.none(),
+  bundledCatalogJson: Option.none(),
 }
 
 /**
@@ -125,6 +125,19 @@ describe('readCatalogs', () => {
       { tag: 'Unreadable', baseUrl: 'https://server.example/', apps: [] },
       { tag: 'Bundled', baseUrl: 'https://catalog.example/', apps: secondApps },
     ])
+  })
+
+  it('should read a catalog as unreadable when its bundled copy does not decode', async () => {
+    const catalogWithBrokenCopy: CatalogSource = {
+      baseUrl: new URL('https://broken.example/'),
+      bundledCatalogJson: Option.some([{ name: 'No id or launchUrl' }]),
+    }
+    const readings = await readAgainst([catalogWithBrokenCopy, publicCatalog], answering({}))
+    expect(shownOf(readings)).toEqual([
+      { tag: 'Unreadable', baseUrl: 'https://broken.example/', apps: [] },
+      { tag: 'Bundled', baseUrl: 'https://catalog.example/', apps: secondApps },
+    ])
+    expect(readings[0]).toMatchObject({ readFailure: { _tag: 'RequestError' } })
   })
 
   it('should keep why the catalog could not be read', async () => {

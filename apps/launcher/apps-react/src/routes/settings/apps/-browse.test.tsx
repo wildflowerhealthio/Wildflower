@@ -1,9 +1,9 @@
 import { HttpClientError, HttpClientRequest } from '@effect/platform'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { type AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
-import { CatalogReading, PUBLIC_CATALOG_SOURCE } from '@wildflowerhealthio/apps-core-js'
-import { Array, Option } from 'effect'
+import { AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
+import { CatalogReading, WILDFLOWER_CATALOG_SOURCE } from '@wildflowerhealthio/apps-core-js'
+import { Array, Option, Schema } from 'effect'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
 
@@ -19,13 +19,17 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   }
 })
 
-import { CatalogBrowser } from './-catalog-browser.tsx'
+import { CatalogBrowser, MOST_APPS_SHOWN_PER_CATALOG } from './-catalog-browser.tsx'
 import { BrowseAppsScreen } from './browse.tsx'
 
-const bundledApps: AppCatalog.Catalog = Option.getOrThrow(PUBLIC_CATALOG_SOURCE.bundledCatalog)
+const bundledApps: AppCatalog.Catalog = Schema.decodeUnknownSync(AppCatalog.Catalog)(
+  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
+)
 
 /** Fewer apps than the bundled copy, so a page showing them shows the live catalog. */
 const liveApps: AppCatalog.Catalog = Array.take(bundledApps, 2)
+
+const WILDFLOWER_CATALOG_NAME = 'app-catalog.wildflowerhealth.io'
 
 const renderScreen = (): void => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -45,36 +49,81 @@ const listedLinks = (): readonly (string | null)[] =>
 const helpUrlsOf = (apps: AppCatalog.Catalog): readonly (string | undefined)[] =>
   apps.map(({ helpUrl }) => helpUrl)
 
+const unreachable = (): Promise<Response> => Promise.reject(new TypeError('Failed to fetch'))
+
 describe('<BrowseAppsScreen>', () => {
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
   })
 
-  test('lists the catalog the public catalog answers, and says it is live', async () => {
+  test('lists the catalog Wildflower’s catalog answers, and says it is the current list', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(Response.json(liveApps)))
     )
     renderScreen()
 
-    expect(await screen.findByText('Listed now by app-catalog.wildflowerhealth.io.')).toBeTruthy()
+    expect(
+      await screen.findByText(`The current list from ${WILDFLOWER_CATALOG_NAME}.`)
+    ).toBeTruthy()
     expect(listedLinks()).toEqual(helpUrlsOf(liveApps))
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  test('falls back to the bundled list when the catalog cannot be reached, and says so', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.reject(new TypeError('Failed to fetch')))
-    )
+  test('reads the catalog with no credentials and no Authorization header', async () => {
+    const fetchSpy = vi.fn<typeof fetch>(() => Promise.resolve(Response.json(liveApps)))
+    vi.stubGlobal('fetch', fetchSpy)
+    renderScreen()
+    await screen.findByText(`The current list from ${WILDFLOWER_CATALOG_NAME}.`)
+
+    expect(fetchSpy.mock.calls.map(([url, init]) => [url, init?.credentials])).toEqual([
+      [new URL(AppCatalog.CATALOG_URL), 'omit'],
+    ])
+    expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).has('authorization')).toBe(false)
+  })
+
+  test('falls back to the bundled list when the catalog cannot be read, and says so', async () => {
+    vi.stubGlobal('fetch', vi.fn(unreachable))
     renderScreen()
 
     expect((await screen.findByRole('status')).textContent).toContain(
-      'app-catalog.wildflowerhealth.io couldn’t be reached, so this is the list that came with this version of the launcher.'
+      `Couldn’t get the current list from ${WILDFLOWER_CATALOG_NAME}, so this is the list that came with this version of the launcher.`
     )
     expect(listedLinks()).toEqual(helpUrlsOf(bundledApps))
-    expect(screen.queryByText(/Listed now by/)).toBeNull()
+    expect(screen.queryByText(/The current list from/)).toBeNull()
+  })
+
+  test('reads the catalog again on Try again', async () => {
+    const fetchSpy = vi
+      .fn<typeof fetch>(unreachable)
+      .mockImplementationOnce(unreachable)
+      .mockImplementationOnce(() => Promise.resolve(Response.json(liveApps)))
+    vi.stubGlobal('fetch', fetchSpy)
+    renderScreen()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+
+    expect(
+      await screen.findByText(`The current list from ${WILDFLOWER_CATALOG_NAME}.`)
+    ).toBeTruthy()
+    expect(listedLinks()).toEqual(helpUrlsOf(liveApps))
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+  })
+
+  test('falls back when an app of the catalog links to a javascript: URL, and shows nothing of it', async () => {
+    const [firstApp] = liveApps
+    const hostileApps = [{ ...firstApp, name: 'Hostile app', helpUrl: 'javascript:alert(1)' }]
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json(hostileApps)))
+    )
+    renderScreen()
+
+    expect(await screen.findByRole('status')).toBeTruthy()
+    expect(listedLinks()).toEqual(helpUrlsOf(bundledApps))
+    expect(screen.queryByText('Hostile app')).toBeNull()
+    expect(document.body.innerHTML).not.toContain('javascript:')
   })
 
   test('narrows the list to the apps the search finds, and says when none match', async () => {
@@ -102,26 +151,103 @@ describe('<CatalogBrowser>', () => {
     cleanup()
   })
 
-  test('names each catalog when it shows more than one, and says which could not be read', () => {
-    const request = HttpClientRequest.get('https://server.example/apps')
+  const unreadableAt = (baseUrl: string): CatalogReading =>
+    CatalogReading.Unreadable({
+      baseUrl: new URL(baseUrl),
+      readFailure: new HttpClientError.RequestError({
+        request: HttpClientRequest.get(`${baseUrl}apps`),
+        reason: 'Transport',
+      }),
+    })
+
+  test('names each catalog by host and path when it shows more than one', () => {
     render(
       <CatalogBrowser
         catalogReadings={[
-          CatalogReading.Live({ baseUrl: PUBLIC_CATALOG_SOURCE.baseUrl, apps: liveApps }),
-          CatalogReading.Unreadable({
-            baseUrl: new URL('https://server.example/'),
-            readFailure: new HttpClientError.RequestError({ request, reason: 'Transport' }),
-          }),
+          CatalogReading.Live({ baseUrl: new URL('https://catalogs.example/a/'), apps: liveApps }),
+          unreadableAt('https://catalogs.example/b/'),
         ]}
+        isReading={false}
         readAgain={() => undefined}
       />
     )
 
     expect(screen.getAllByRole('heading').map(({ textContent }) => textContent)).toEqual([
-      'app-catalog.wildflowerhealth.io',
-      'server.example',
+      'catalogs.example/a',
+      'catalogs.example/b',
     ])
-    expect(screen.getByRole('status').textContent).toContain('server.example couldn’t be reached.')
+    expect(screen.getByRole('status').textContent).toContain(
+      'Couldn’t get the list of apps from catalogs.example/b.'
+    )
     expect(listedLinks()).toEqual(helpUrlsOf(liveApps))
+  })
+
+  test('shows no search field when the only catalog cannot be read, and Try again reads it again', () => {
+    const readAgain = vi.fn()
+    render(
+      <CatalogBrowser
+        catalogReadings={[unreadableAt('https://server.example/')]}
+        isReading={false}
+        readAgain={readAgain}
+      />
+    )
+
+    expect(screen.queryByLabelText('Search apps')).toBeNull()
+    expect(screen.getByRole('status').textContent).toContain(
+      'Couldn’t get the list of apps from server.example.'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(readAgain).toHaveBeenCalledTimes(1)
+  })
+
+  test('disables Try again while the catalogs are read again', () => {
+    render(
+      <CatalogBrowser
+        catalogReadings={[unreadableAt('https://server.example/')]}
+        isReading
+        readAgain={() => undefined}
+      />
+    )
+
+    expect(screen.getByRole('button', { name: 'Trying again…' })).toHaveProperty('disabled', true)
+  })
+
+  test('says when a catalog lists no apps', () => {
+    render(
+      <CatalogBrowser
+        catalogReadings={[
+          CatalogReading.Live({ baseUrl: new URL('https://server.example/'), apps: [] }),
+        ]}
+        isReading={false}
+        readAgain={() => undefined}
+      />
+    )
+
+    expect(screen.getByText('This catalog lists no apps.')).toBeTruthy()
+  })
+
+  test('lists at most MOST_APPS_SHOWN_PER_CATALOG apps of a catalog, and says so', () => {
+    const [firstApp] = liveApps
+    if (firstApp === undefined) throw new Error('the bundled catalog lists no app')
+    const manyApps = Array.makeBy(MOST_APPS_SHOWN_PER_CATALOG + 1, (index) => ({
+      ...firstApp,
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    }))
+    render(
+      <CatalogBrowser
+        catalogReadings={[
+          CatalogReading.Live({ baseUrl: new URL('https://server.example/'), apps: manyApps }),
+        ]}
+        isReading={false}
+        readAgain={() => undefined}
+      />
+    )
+
+    expect(
+      screen.getByText(
+        `Showing the first ${MOST_APPS_SHOWN_PER_CATALOG} of ${MOST_APPS_SHOWN_PER_CATALOG + 1}; search to find the rest.`
+      )
+    ).toBeTruthy()
+    expect(listedLinks()).toHaveLength(MOST_APPS_SHOWN_PER_CATALOG)
   })
 })
