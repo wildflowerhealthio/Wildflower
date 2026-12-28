@@ -48,16 +48,21 @@ interface ImportAsGraded {
  *   matched to the patient the record names, by which each server record's
  *   patient is compared with it; `None` for a record planning reads no
  *   patient of (`patientSubjectOfRecord`)
+ * @param isPatientOfRecordAmbiguous - Whether the record names one of
+ *   several Patients of the import, so which is not known
+ *   (`RecordKeyIndex.namesOneOfSeveralRecords`)
  */
 const gradeCandidatesOfRecord = (
   { record, searchResult, serverRecordUnderDerivedId }: RecordWithCandidates.Type,
-  serverPatientsMatchedToPatientOfRecord: Option.Option<readonly ResourceMatch.Type[]>
+  serverPatientsMatchedToPatientOfRecord: Option.Option<readonly ResourceMatch.Type[]>,
+  isPatientOfRecordAmbiguous: boolean
 ): readonly ResourceMatch.Type[] =>
   gradeCandidates({
     query: MatchQuery.fromResource(IncomingResource.resourceOf(record)),
     searchResult,
     storedUnderDerivedId: serverRecordUnderDerivedId,
     storedPatientsMatchedToPatientOfQuery: serverPatientsMatchedToPatientOfRecord,
+    isPatientOfQueryAmbiguous: isPatientOfRecordAmbiguous,
   })
 
 /** A record that names a patient, not yet graded: graded once the records that name none are. */
@@ -116,6 +121,7 @@ const gradeExternalReferenceTargetCandidates = (
         candidatesCarryingIdentifier: resourcesFoundByIdentifier,
         storedUnderDerivedId: Option.none(),
         storedPatientsMatchedToPatientOfQuery: Option.none(),
+        isPatientOfQueryAmbiguous: false,
       })
   )
 
@@ -135,7 +141,10 @@ const gradeExternalReferenceTargetCandidates = (
  * A record that names a patient is graded knowing the server Patients
  * matched to that patient ({@link serverPatientsMatchedTo}), so the records
  * that name none are graded first, by what they and the server records say
- * alone, and the rest against them. Which records name a patient is
+ * alone, and the rest against them. A record that names one of several
+ * Patients of the import, by a number they share and none owns, is told so
+ * (`RecordKeyIndex.namesOneOfSeveralRecords`): whose it is is not known, so
+ * no match of it is better than `possible`. Which records name a patient is
  * `patientSubjectOfRecord`'s to say. It reads what Find gave the record's
  * patient, never a suggestion, so no order of the records changes it.
  */
@@ -162,7 +171,7 @@ const gradeCandidatesOfImport = ({
             Either.right(
               RecordWithMatches.make(
                 recordWithCandidates.record,
-                gradeCandidatesOfRecord(recordWithCandidates, Option.none())
+                gradeCandidatesOfRecord(recordWithCandidates, Option.none(), false)
               )
             ),
           onSome: (incomingPatientReference) =>
@@ -190,7 +199,8 @@ const gradeCandidatesOfImport = ({
             externalReferenceTargetMatches,
             incomingPatientReference,
           })
-        )
+        ),
+        RecordKeyIndex.namesOneOfSeveralRecords(recordKeyIndex, incomingPatientReference)
       )
     )
   return {

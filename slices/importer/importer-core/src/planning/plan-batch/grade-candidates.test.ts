@@ -249,6 +249,58 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
   })
 })
 
+describe('gradeCandidatesOfImport, a patient number two Patients of the import carry', () => {
+  /** A Patient keyed by `key` under another source, who also carries the chart number 123. */
+  const patientCarryingChartNumber = (key: string): FileSetRecord.Type =>
+    fileSetRecordOf(
+      detached({
+        resourceType: 'Patient',
+        identifier: [
+          { system: OTHER_SOURCE, value: key },
+          { system: SOURCE, value: '123' },
+        ],
+      }),
+      key
+    )
+
+  it('should grade a server record possible, another patient’s, for a record naming its patient by that number, though the server record names its patient the same way', () => {
+    // Arrange — neither Patient owns 123, so which of them the weight names is not known
+    const incomingWeight = fileSetRecordOf(
+      detached({ ...weightWire, subject: patientNamedBy('123') }),
+      'weight'
+    )
+    const { records, recordReferences } = groupFileSetRecords([
+      patientCarryingChartNumber('first'),
+      patientCarryingChartNumber('second'),
+      incomingWeight,
+    ])
+
+    // Act
+    const { recordsWithMatches } = gradeCandidatesOfImport({
+      recordsWithCandidates: serverHolding([
+        [
+          RecordKeyed.keyOf(incomingWeight),
+          exactMatches(stored({ ...weightWire, id: 'o-1', subject: patientNamedBy('123') })),
+        ],
+      ])(records),
+      recordKeyIndex: recordReferences.recordKeyIndex,
+      externalReferenceTargetCandidates: noExternalReferenceTargets(recordReferences.external),
+    })
+
+    // Assert
+    expect(
+      recordsWithMatches
+        .filter((withMatches) => RecordKeyed.sameKey(withMatches, incomingWeight))
+        .flatMap(({ matches }) => matches)
+        .map((match) => [
+          literalReferenceOf(match.resource),
+          ResourceMatch.gradeOf(match),
+          Option.map(MatchBasis.evidenceOfDifferentEntitiesOf(match.basis), ({ _tag }) => _tag),
+        ])
+    ).toEqual([['Observation/o-1', 'possible', Option.some('OfDifferentPatients')]])
+  })
+})
+
 describe('gradeCandidatesOfImport, the two references as written', () => {
   it.each([
     ['the server’s names none', patientNamedBy('tyra'), undefined],

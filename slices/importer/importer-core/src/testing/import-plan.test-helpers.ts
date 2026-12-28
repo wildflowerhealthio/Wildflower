@@ -124,7 +124,7 @@ const recordWithMatches = (
 ): RecordWithMatches.Type =>
   RecordWithMatches.make(
     recordWithCandidates.record,
-    gradeCandidatesOfRecord(recordWithCandidates, serverPatientsMatchedToPatientOfRecord)
+    gradeCandidatesOfRecord(recordWithCandidates, serverPatientsMatchedToPatientOfRecord, false)
   )
 
 /** A search that found `resources` exactly, by identifier, in that order. */

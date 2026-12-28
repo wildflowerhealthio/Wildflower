@@ -446,12 +446,16 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`Type`** holds the key of the one record Place wrote under each
   provisional literal, the keys by identifier and by source URL, each a
   kitchen-sink `TextKeyedMap` of lists, the key of the record each logical reference
-  names (`byLogicalReference`, the record references' `named`), and
+  names (`byLogicalReference`, the record references' `named`), the
+  logical references that name one of several records and so none
+  (`ambiguousLogicalReferences`), and
   each record's key identifier by its key (`keyIdentifiers`). A caller
   hands one an index key (a literal, an identifier, a `URL`) and never the
   text it is held under, and an index key that names no record gives no
-  keys. **`make(records, named)`** makes one from the records in plan
-  order and the record references' `named`, and throws when two records
+  keys. **`make(records, named, ambiguousLogicalReferences)`** makes one from the records in plan
+  order, the record references' `named` and the logical references by an
+  identifier several records carry and none owns
+  (`ambiguousIdentifiersAmong`), and throws when two records
   share a provisional literal: a provisional literal is derived from what
   its record is keyed by or from a source file's bytes, or minted, and
   `claimPicks` sets a file picked twice aside, so that is a defect. The
@@ -462,7 +466,11 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `recordKeyIndex`), and the resolution memo reads it off its plan.
 
   **`recordKeyNamedBy(recordKeyIndex, heldReference)`** is the one record a
-  reference names, by its literal, else by its logical reference. Three
+  reference names, by its literal, else by its logical reference.
+  **`namesOneOfSeveralRecords(recordKeyIndex, heldReference)`** is whether
+  it names none because several records carry its identifier and none
+  owns it: the one reading of an ambiguous reference, which Group reads
+  for a fill's prescriptions and Grade for a record's patient. Three
   reads give what a reference names, and both `namedRecordKeysIn`
   below and the reference table (`ReferenceTable`) read them:
   **`recordKeyUnderProvisionalLiteral(recordKeyIndex, provisionalLiteral)`**,
@@ -1274,7 +1282,7 @@ each candidate graded once. Suggest gives each record its plan entry.
   that have an owner), which the plan is handed in its record references.
   It is made before the fills' subjects are settled, which reads it, and
   still holds after: no record is named by its `subject`.
-- **`settleMedicationDispenseSubjects(identifierOwners, recordKeyIndex, fileSetRecords, records)`**
+- **`settleMedicationDispenseSubjects(recordKeyIndex, fileSetRecords, records)`**
   (`settle-medication-dispense-subjects.ts`) — the records, each `MedicationDispense` on the
   person the import says it is for, the one rule of Group's that reads
   records under other keys. The fill's own file-set records come first: the
@@ -1284,7 +1292,7 @@ each candidate graded once. Suggest gives each record its plan entry.
   `authorizingPrescription` of any of them that names a `MedicationRequest` of the import
   has a file-set record naming someone, and all that do name the same
   Patient. A prescription reference by an identifier several records carry
-  and none owns (`ambiguousIdentifiersAmong`) could be any of theirs, so it
+  and none owns (`RecordKeyIndex.namesOneOfSeveralRecords`) could be any of theirs, so it
   counts as no agreement. With none, the fill keeps the `subject` the
   most prevailing file-set record to state one gives (`IncomingRecord.leastToMostPrevailing`), else has none. References are compared by who they name
   (`PersonNamed`): `InImport`, the record of the import
@@ -1467,11 +1475,15 @@ Suggest:
   them: whether a server record is another patient's, and how sure it is
   that the two records' patients are one, which the record is graded no
   better than. So a record whose Patient is only a `probable` match is
-  `probable` at best, and is asked about beside her.
+  `probable` at best, and is asked about beside her. A record that names
+  one of several Patients of the import, by a number they share and none
+  owns (`RecordKeyIndex.namesOneOfSeveralRecords`), is handed over as
+  such (`isPatientOfQueryAmbiguous`): whose it is is not known, so every
+  match of it is `possible` at best and it is asked about.
   Which record of the import a reference names is known here and nowhere in
   the matcher; the rule itself is `fhir-r4`'s. It reads what Find gave the
   record's patient, never a suggestion, so no order of the records changes
-  it. **`gradeCandidatesOfRecord(recordWithCandidates, serverPatientsMatchedToPatientOfRecord)`** is one record's matches,
+  it. **`gradeCandidatesOfRecord(recordWithCandidates, serverPatientsMatchedToPatientOfRecord, isPatientOfRecordAmbiguous)`** is one record's matches,
   as `fhir-r4`'s matcher grades everything found for a query
   (`gradeCandidates`): each server record once, best grade first.
 - **`suggestPlan(recordsWithMatches, externalReferenceTargetMatches,

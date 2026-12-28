@@ -82,13 +82,18 @@ const evidenceOfDifferentEntitiesBetween = ({
  *   matched to the patient `query`'s resource names, each on its basis, by
  *   which each match's patient is compared with the query's; `None` when
  *   no match of `query` is to be compared by its patient
+ * @param isPatientOfQueryAmbiguous - Whether the caller cannot tell which
+ *   patient `query`'s resource names: it names one of several. The match
+ *   between the two patients is then `possible` for every match, whatever
+ *   Patients were matched and however the two name their patients
  *
  * @remarks
  * Each basis holds how many stored resources answer, what the names of this
  * one agree with the query's resource on (`HumanNameMatching.agreementBetween`),
  * what says the two are different entities
  * ({@link evidenceOfDifferentEntitiesBetween}), and the grade of the match
- * between their patients (`gradeOfPatientMatchBetween`). A query with no
+ * between their patients (`gradeOfPatientMatchBetween`, or `possible`
+ * when which patient the query names is not known). A query with no
  * resource has none of the three. The grade those give is
  * `MatchBasis.gradeOf`'s to say, so a rule that lowers the grade of a
  * match by identifier is a fact found here and a line there, never a
@@ -99,11 +104,13 @@ const gradeCandidatesByIdentifier = ({
   candidatesCarryingIdentifier,
   storedUnderDerivedId,
   storedPatientsMatchedToPatientOfQuery,
+  isPatientOfQueryAmbiguous,
 }: {
   readonly query: MatchQuery.Type
   readonly candidatesCarryingIdentifier: readonly FhirResourceWithId[]
   readonly storedUnderDerivedId: Option.Option<FhirResourceWithId>
   readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
+  readonly isPatientOfQueryAmbiguous: boolean
 }): readonly ResourceMatch.Type[] => {
   const carrying = Array.dedupeWith(candidatesCarryingIdentifier, sameStoredResource)
   const answering = Array.dedupeWith(
@@ -111,11 +118,13 @@ const gradeCandidatesByIdentifier = ({
     sameStoredResource
   )
   return answering.map((stored) => {
-    const gradeOfPatientMatch = Option.flatMap(
-      Option.all([query.resource, storedPatientsMatchedToPatientOfQuery]),
-      ([queryResource, matchedStoredPatients]) =>
-        gradeOfPatientMatchBetween(queryResource, matchedStoredPatients, stored)
-    )
+    const gradeOfPatientMatch = isPatientOfQueryAmbiguous
+      ? Option.some<MatchGrade.Type>('possible')
+      : Option.flatMap(
+          Option.all([query.resource, storedPatientsMatchedToPatientOfQuery]),
+          ([queryResource, matchedStoredPatients]) =>
+            gradeOfPatientMatchBetween(queryResource, matchedStoredPatients, stored)
+        )
     return {
       resource: stored,
       basis: MatchBasis.ByIdentifier({
@@ -151,17 +160,21 @@ const gradeCandidatesByIdentifier = ({
  *   takes it
  * @param storedPatientsMatchedToPatientOfQuery - As
  *   {@link gradeCandidatesByIdentifier} takes it
+ * @param isPatientOfQueryAmbiguous - As {@link gradeCandidatesByIdentifier}
+ *   takes it
  */
 const gradeCandidates = ({
   query,
   searchResult,
   storedUnderDerivedId,
   storedPatientsMatchedToPatientOfQuery,
+  isPatientOfQueryAmbiguous,
 }: {
   readonly query: MatchQuery.Type
   readonly searchResult: ResourceMatch.SearchResult
   readonly storedUnderDerivedId: Option.Option<FhirResourceWithId>
   readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
+  readonly isPatientOfQueryAmbiguous: boolean
 }): readonly ResourceMatch.Type[] =>
   pipe(
     [
@@ -171,6 +184,7 @@ const gradeCandidates = ({
           ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
         storedUnderDerivedId,
         storedPatientsMatchedToPatientOfQuery,
+        isPatientOfQueryAmbiguous,
       }),
       ...ResourceMatch.fuzzyMatchesOf(searchResult),
     ],

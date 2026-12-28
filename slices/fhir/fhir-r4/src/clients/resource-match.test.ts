@@ -624,6 +624,7 @@ const foundRefs = (
       candidatesCarryingIdentifier: exactMatches,
       storedUnderDerivedId: Option.none(),
       storedPatientsMatchedToPatientOfQuery: Option.none(),
+      isPatientOfQueryAmbiguous: false,
     }).map(lineOf('exact')),
     ...ResourceMatch.fuzzyMatchesOf(searchResult).map(lineOf('fuzzy')),
   ]

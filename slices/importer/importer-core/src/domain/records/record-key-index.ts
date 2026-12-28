@@ -20,7 +20,7 @@ import {
   onlyElement,
   TextKeyedMap,
 } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Function, HashMap, Option } from 'effect'
+import { Array as Arr, Function, HashMap, HashSet, Option } from 'effect'
 
 import * as IncomingRecord from './incoming-record.ts'
 import * as IncomingResource from './incoming-resource.ts'
@@ -63,6 +63,11 @@ interface Type {
   readonly bySourceUrl: RecordKeysBy<URL>
   /** The key of the record each logical reference names, by `LogicalReference.key`. */
   readonly byLogicalReference: HashMap.HashMap<LogicalReference.Key, RecordKey.Type>
+  /**
+   * The logical references that name one of several records and so none:
+   * by an identifier several records carry and none owns.
+   */
+  readonly ambiguousLogicalReferences: HashSet.HashSet<LogicalReference.Key>
   /** Each record's key identifier, by its key; a record with none is absent. */
   readonly keyIdentifiers: HashMap.HashMap<
     RecordKey.Type,
@@ -143,11 +148,15 @@ const sourceUrlTextOf = ({ href }: URL): string => href
  * provisional literal, identifier and source URL that names them, and each
  * record's key identifier.
  *
+ * @param ambiguousLogicalReferences - The logical references by an
+ *   identifier several records carry and none owns
+ *
  * @throws When two records share a provisional literal ({@link onlyRecordKeyUnder}).
  */
 const make = (
   records: readonly IncomingRecord.Type[],
-  named: readonly RecordReferences.NamedRecord[]
+  named: readonly RecordReferences.NamedRecord[],
+  ambiguousLogicalReferences: HashSet.HashSet<LogicalReference.Key>
 ): Type => ({
   byProvisionalLiteral: recordKeyByProvisionalLiteral(records),
   byIdentifier: TextKeyedMap.fromGroupedEntries({
@@ -168,6 +177,7 @@ const make = (
   byLogicalReference: HashMap.fromIterable(
     named.map(({ logicalReference, key }) => [LogicalReference.key(logicalReference), key] as const)
   ),
+  ambiguousLogicalReferences,
   keyIdentifiers: HashMap.fromIterable(
     Arr.filterMap(records, (record) =>
       Option.map(
@@ -306,6 +316,18 @@ const recordKeyNamedBy = (
     )
   )
 
+/**
+ * Whether `heldReference` names one of several records of the import, so
+ * which is not known: it names none ({@link recordKeyNamedBy}), and its
+ * logical reference is by an identifier several records carry and none
+ * owns.
+ */
+const namesOneOfSeveralRecords = (recordKeyIndex: Type, heldReference: ReferenceType): boolean =>
+  Option.isNone(recordKeyNamedBy(recordKeyIndex, heldReference)) &&
+  Option.exists(LogicalReference.tryFromReference(heldReference), (unlinkedReference) =>
+    HashSet.has(recordKeyIndex.ambiguousLogicalReferences, LogicalReference.key(unlinkedReference))
+  )
+
 /** The key of the record of the import named by each reference of a resource that names one, by the reference's path. */
 type NamedRecordKeys = HashMap.HashMap<string, RecordKey.Type>
 
@@ -320,6 +342,7 @@ const namedRecordKeysIn = (recordKeyIndex: Type, resource: FhirResource): NamedR
 export {
   make,
   namedRecordKeysIn,
+  namesOneOfSeveralRecords,
   reachableFrom,
   recordKeyNamedBy,
   recordKeyNamedByLogicalReference,
