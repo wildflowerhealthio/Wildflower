@@ -2341,7 +2341,9 @@
           "allowedGrantTypes",
           "registeredAt",
           "disabledAt",
+          "softwareId",
           "essential",
+          "kept",
           "refreshPolicy"
         ],
         "properties": {
@@ -2392,16 +2394,26 @@
             "description": "Set while the client is disabled; `null` when it is enabled."
           },
           "softwareId": {
-            "type": "string",
-            "description": "The HALO catalog entry the app was registered for (RFC 7591\n`software_id`); absent when no registration named one."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The HALO catalog entry the app was registered for (RFC 7591\n`software_id`); `null` when no registration named one."
           },
           "essential": {
             "type": "boolean",
             "description": "Whether the Owner needs this app to get in (the host app's client, the\nbrowser-session client, the Launcher's or the Authorization app's);\ndisabling it is refused."
           },
           "kept": {
-            "$ref": "#/components/schemas/KeptClient",
-            "description": "Why the server keeps the app, which the registration endpoint neither\nregisters over nor deletes; absent for an app it does."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KeptClient",
+                "description": "Why the server keeps the app, which the registration endpoint neither\nregisters over nor deletes; `null` for an app it does."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "refreshPolicy": {
             "$ref": "#/components/schemas/RefreshPolicyBody",

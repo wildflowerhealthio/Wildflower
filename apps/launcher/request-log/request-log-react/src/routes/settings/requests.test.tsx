@@ -88,7 +88,9 @@ const CLIENTS = [
     allowedGrantTypes: [],
     registeredAt: '2026-06-01T00:00:00Z',
     disabledAt: null,
+    softwareId: null,
     essential: false,
+    kept: null,
     refreshPolicy: {
       idleTtlSeconds: 604800,
       maxTtlSeconds: 2592000,

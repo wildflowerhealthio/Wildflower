@@ -23,7 +23,7 @@ describe('Client.Schema', () => {
     })
   })
 
-  it('decodes a client with neither, leaving both absent', () => {
+  it('decodes a client with neither as null', () => {
     // Arrange
     const encoded = Schema.encodeSync(Client.Schema)(medicationViewer)
 
@@ -31,17 +31,34 @@ describe('Client.Schema', () => {
     const decoded = Schema.decodeUnknownSync(Client.Schema)(encoded)
 
     // Assert
-    expect(decoded).toEqual(medicationViewer)
-    expect(decoded).not.toHaveProperty('softwareId')
-    expect(decoded).not.toHaveProperty('kept')
+    expect(decoded).toEqual({ ...medicationViewer, softwareId: null, kept: null })
   })
 
-  it('refuses a reason the server does not give', () => {
+  it('keeps a reason it does not know apart from no reason, and sends it back as it came', () => {
     // Arrange
-    const encoded = { ...Schema.encodeSync(Client.Schema)(medicationViewer), kept: 'essential' }
+    const encoded = {
+      ...Schema.encodeSync(Client.Schema)(medicationViewer),
+      kept: 'pinned_by_admin',
+    }
+
+    // Act
+    const decoded = Schema.decodeUnknownSync(Client.Schema)(encoded)
+
+    // Assert
+    expect(decoded.kept).toEqual({ _tag: 'UnrecognisedKeptReason', reason: 'pinned_by_admin' })
+    expect(Schema.encodeSync(Client.Schema)(decoded)).toEqual(encoded)
+  })
+
+  it('refuses a body without either key, as the server always sends both', () => {
+    // Arrange
+    const {
+      softwareId: _softwareId,
+      kept: _kept,
+      ...withNeither
+    } = Schema.encodeSync(Client.Schema)(medicationViewer)
 
     // Act / Assert
-    expect(() => Schema.decodeUnknownSync(Client.Schema)(encoded)).toThrow()
+    expect(() => Schema.decodeUnknownSync(Client.Schema)(withNeither)).toThrow()
   })
 })
 
@@ -92,6 +109,8 @@ const medicationViewer = Schema.decodeUnknownSync(Client.Schema)({
   allowedGrantTypes: ['authorization_code', 'refresh_token'],
   registeredAt: '2026-01-15T09:30:00.000Z',
   disabledAt: null,
+  softwareId: null,
   essential: false,
+  kept: null,
   refreshPolicy: { idleTtlSeconds: 604800, maxTtlSeconds: 2592000, endsWithBrowserSession: false },
 })

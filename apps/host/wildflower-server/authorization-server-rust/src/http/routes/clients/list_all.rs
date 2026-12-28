@@ -45,18 +45,16 @@ pub(crate) struct ClientBody {
     #[schema(value_type = Option<String>, format = DateTime, required = true)]
     disabled_at: Option<DateTime<Utc>>,
     /// The HALO catalog entry the app was registered for (RFC 7591
-    /// `software_id`); absent when no registration named one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
+    /// `software_id`); `null` when no registration named one.
+    #[schema(required = true)]
     software_id: Option<String>,
     /// Whether the Owner needs this app to get in (the host app's client, the
     /// browser-session client, the Launcher's or the Authorization app's);
     /// disabling it is refused.
     essential: bool,
     /// Why the server keeps the app, which the registration endpoint neither
-    /// registers over nor deletes; absent for an app it does.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false)]
+    /// registers over nor deletes; `null` for an app it does.
+    #[schema(required = true)]
     kept: Option<KeptClient>,
     /// How long the app's refresh-token families last once it has signed in.
     refresh_policy: RefreshPolicyBody,

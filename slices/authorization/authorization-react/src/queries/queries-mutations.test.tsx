@@ -485,7 +485,9 @@ const respondedClient = {
   allowedGrantTypes: ['authorization_code'],
   registeredAt: '2026-01-15T09:30:00.000Z',
   disabledAt: null,
+  softwareId: null,
   essential: false,
+  kept: null,
   refreshPolicy: { idleTtlSeconds: 604800, maxTtlSeconds: 2592000, endsWithBrowserSession: false },
 }
 

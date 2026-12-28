@@ -1179,7 +1179,7 @@ async fn a_disabled_host_ensured_client_is_enabled_at_boot() {
 /// and why the server keeps each client the registration endpoint refuses,
 /// named as the refusal names it, whether or not the client is essential (the
 /// FHIR server UI's is kept but not essential). A client with neither, such as
-/// a SMART app the migrations seed, carries neither key.
+/// a SMART app the migrations seed, carries both as `null`.
 #[tokio::test]
 async fn the_list_names_each_client_s_software_id_and_why_the_server_keeps_it() {
     let (g, owner_token, _db) = spin_up();
@@ -1204,6 +1204,7 @@ async fn the_list_names_each_client_s_software_id_and_why_the_server_keeps_it() 
             "disabledAt": null,
             "softwareId": "catalog-entry-1",
             "essential": false,
+            "kept": null,
             "refreshPolicy": registered["refreshPolicy"],
         }),
     );
@@ -1225,6 +1226,7 @@ async fn the_list_names_each_client_s_software_id_and_why_the_server_keeps_it() 
             "allowedGrantTypes": ["authorization_code", "refresh_token"],
             "registeredAt": launcher["registeredAt"],
             "disabledAt": null,
+            "softwareId": null,
             "essential": true,
             "kept": "host_ensured",
             "refreshPolicy": {
@@ -1251,7 +1253,7 @@ async fn the_list_names_each_client_s_software_id_and_why_the_server_keeps_it() 
             (
                 Some(&Value::from(essential)),
                 Some(&Value::from(kept)),
-                None
+                Some(&Value::Null)
             ),
             "{client_id}"
         );
@@ -1262,7 +1264,7 @@ async fn the_list_names_each_client_s_software_id_and_why_the_server_keeps_it() 
             seeded_smart_app.get("kept"),
             seeded_smart_app.get("softwareId")
         ),
-        (None, None)
+        (Some(&Value::Null), Some(&Value::Null))
     );
 }
 

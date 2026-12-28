@@ -92,7 +92,9 @@ async fn list_shows_seeded_and_trusted_on_first_use_clients_without_secrets() {
             ],
             "registeredAt": tofu["registeredAt"],
             "disabledAt": null,
+            "softwareId": null,
             "essential": false,
+            "kept": null,
             "refreshPolicy": {
                 "idleTtlSeconds": 86_400,
                 "maxTtlSeconds": 604_800,

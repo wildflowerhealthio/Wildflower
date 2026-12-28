@@ -473,7 +473,7 @@ mod tests {
 
     /// The host app's own client id, one of the essential clients.
     const HOST: &str = crate::WILDFLOWER_HOST_APP_CLIENT_ID;
-    /// The browser-session client id, the other essential client.
+    /// The browser-session client id, one of the essential clients.
     const BROWSER_SESSION_CLIENT: &str = crate::BROWSER_SESSION_CLIENT_ID;
     /// The launcher's client id, one of the two the host ensures.
     const LAUNCHER: &str = crate::LAUNCHER_CLIENT_ID;
@@ -641,6 +641,8 @@ mod tests {
     /// nothing; an enable succeeds and reports it essential.
     #[test]
     fn an_essential_client_cannot_be_disabled_but_can_be_enabled() {
+        // These rows are trusted on first use, so the host app's and the
+        // browser-session client's are not kept, unlike the seeded ones.
         for (essential_client_id, kept) in [
             (HOST, None),
             (BROWSER_SESSION_CLIENT, None),
