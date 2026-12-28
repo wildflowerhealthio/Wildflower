@@ -1,16 +1,25 @@
-import { createFileRoute, useNavigate, useRouteContext } from '@tanstack/react-router'
-import { Either } from 'effect'
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { type CatalogReading, HomeScreen, listedAppOf } from '@wildflowerhealthio/apps-core-js'
+import { Either, Match, Option } from 'effect'
 import { useEffect, useRef, type JSX } from 'react'
 
-import type { RouterContext } from '../../../router-context.ts'
-import { launchApp, type LaunchContext } from './-launch.ts'
+import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
+import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
+import {
+  homeScreenQueryOptions,
+  useStoredHomeScreen,
+} from '../../../home-screen/home-screen-query.ts'
+import { useRunAuthed } from '../../../router-context.ts'
+import { encodeLaunchError } from './-launch-error.ts'
+import { launchApp, launchableAppOf, type LaunchContext } from './-launch.ts'
 
 /**
- * Launches app `id` on arrival, then gets out of the way: the tab moves to the
- * app, or back to the home screen when the launch failed (with the failure in
- * `?launchError`).
+ * Opens the home-screen entry `id` on arrival, then gets out of the way: the
+ * tab moves to the app or the bookmark's page, or back to the home screen
+ * when the launch failed (with the failure in `?launchError`).
  *
- * A home tile links here, so a tab the browser opens by itself (right-click →
+ * A tile links here, so a tab the browser opens by itself (right-click →
  * "Open in new tab") still launches. Such a tab starts with no bearer, so the
  * `_auth` gate signs it in first and returns here.
  */
@@ -20,7 +29,7 @@ function LaunchScreen({
   goHome,
 }: {
   readonly id: string
-  readonly launch: (id: string) => ReturnType<typeof launchApp>
+  readonly launch: (entryId: string) => Promise<Either.Either<void, string>>
   readonly goHome: (launchError: string) => void
 }): JSX.Element {
   // Launch once: a re-render (or StrictMode's double effect) must not mint a
@@ -36,24 +45,72 @@ function LaunchScreen({
   return <p className="text-body-2">Opening the app…</p>
 }
 
+/** What `?launchError` says when the entry can't be opened from here. */
+const NOT_ON_HOME_SCREEN = encodeLaunchError({ error: 'NotOnHomeScreen' })
+
+/** What a launch of a home-screen entry looks it up in. */
+interface HomeScreenAsRead {
+  /** The home screen, when the server keeps one this launcher can read. */
+  readonly homeScreen: Option.Option<HomeScreen.Type>
+  readonly catalogReadings: readonly CatalogReading[]
+}
+
+/**
+ * Opens the entry `entryId` of the home screen: a bookmark's page, with no
+ * server call, or a listed catalog app through `$set-context`. An entry
+ * that isn't there, or a catalog app no catalog lists or with no launch URL,
+ * goes home saying so.
+ */
+const openEntry = (
+  context: LaunchContext,
+  { homeScreen, catalogReadings }: HomeScreenAsRead,
+  entryId: string
+): Promise<Either.Either<void, string>> =>
+  Option.flatMap(homeScreen, (shown) => HomeScreen.entryById(shown, entryId)).pipe(
+    Option.flatMap((entry) =>
+      Match.value(entry).pipe(
+        Match.when({ type: 'bookmark' }, ({ url }) =>
+          Option.some(
+            Promise.resolve().then(() => {
+              context.navigate(url)
+              return Either.void
+            })
+          )
+        ),
+        Match.when({ type: 'catalog-app' }, (catalogApp) =>
+          listedAppOf(catalogReadings, catalogApp).pipe(
+            Option.flatMap(launchableAppOf),
+            Option.map((launchableApp) => launchApp(context, launchableApp))
+          )
+        ),
+        Match.exhaustive
+      )
+    ),
+    Option.getOrElse(() => Promise.resolve(Either.left(NOT_ON_HOME_SCREEN)))
+  )
+
 function LaunchRoute(): JSX.Element {
   const { id } = Route.useParams()
   const navigate = useNavigate()
-  const runAuthed = useRouteContext({
-    from: '__root__',
-    select: (context: RouterContext) => context.runAuthed,
-  })
-  const ctx: LaunchContext = {
+  const runAuthed = useRunAuthed()
+  const { data: storedHomeScreen } = useStoredHomeScreen()
+  const { data: catalogReadings } = useSuspenseQuery(
+    catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES)
+  )
+  const context: LaunchContext = {
     runAuthed,
     // Replace, so Back from the app skips this transient page.
     navigate: (url) => {
       window.location.replace(url)
     },
   }
+  const homeScreen = Option.flatMap(storedHomeScreen, ({ homeScreen: read }) =>
+    Option.getRight(read)
+  )
   return (
     <LaunchScreen
       id={id}
-      launch={(appId) => launchApp(ctx, appId)}
+      launch={(entryId) => openEntry(context, { homeScreen, catalogReadings }, entryId)}
       goHome={(launchError) => {
         void navigate({ to: '/home', search: { launchError }, replace: true })
       }}
@@ -62,7 +119,18 @@ function LaunchRoute(): JSX.Element {
 }
 
 const Route = createFileRoute('/_auth/home/launch/$id')({
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.query({
+        ...homeScreenQueryOptions(context.runAuthed),
+        staleTime: 'static',
+      }),
+      context.queryClient.query({
+        ...catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES),
+        staleTime: 'static',
+      }),
+    ]),
   component: LaunchRoute,
 })
 
-export { LaunchScreen, Route }
+export { LaunchScreen, openEntry, Route }

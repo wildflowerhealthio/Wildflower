@@ -1,7 +1,11 @@
 import { focusManager } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { CatalogReading, WILDFLOWER_CATALOG_SOURCE } from '@wildflowerhealthio/apps-core-js'
+import {
+  CatalogReading,
+  HomeScreen,
+  WILDFLOWER_CATALOG_SOURCE,
+} from '@wildflowerhealthio/apps-core-js'
 import { Match, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
@@ -20,13 +24,15 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 import {
   holdingNoClient,
+  type HomeScreenStore,
+  homeScreenStore,
   renderWithQueryClient,
   requestedUrlOf,
   type ServerAnswer,
   type ServerRequest,
   stubCatalogAndServer,
   testRunAuthed,
-} from './-browse.test-helpers.tsx'
+} from '../../../stub-server.test-helpers.tsx'
 import { CatalogBrowser } from './-catalog-browser.tsx'
 import styles from './-catalog-browser.module.css'
 
@@ -118,9 +124,7 @@ const returnsElsewhere: AppCatalog.App = {
 const renderBrowserOf = (apps: AppCatalog.Catalog): void => {
   renderWithQueryClient(
     <CatalogBrowser
-      catalogReadings={[
-        CatalogReading.Live({ baseUrl: new URL('https://catalog.example/'), apps }),
-      ]}
+      catalogReadings={[CatalogReading.Live({ baseUrl: CATALOG_BASE_URL, apps })]}
       isReading={false}
       readAgain={() => undefined}
     />
@@ -159,6 +163,30 @@ const checkedRowOf = async (name: string): Promise<ShownRow> => {
 }
 
 const ADDED_NOTE = 'Added.'
+
+/** The requests sent to the client registration endpoint, by method, path and body. */
+const registrationRequestsOf = (
+  serverRequests: readonly ServerRequest[]
+): readonly { readonly method: string; readonly path: string; readonly body: unknown }[] =>
+  serverRequests
+    .filter(({ path }) => path.startsWith('/authorization/'))
+    .map(({ method, path, body }) => ({ method, path, body }))
+
+/** The catalog the rows are read from, and their home-screen entries name. */
+const CATALOG_BASE_URL = new URL('https://catalog.example/')
+
+/** The home screen's entry for `app` of the rows' catalog. */
+const entryOf = (app: AppCatalog.App): HomeScreen.CatalogApp => ({
+  type: 'catalog-app',
+  catalog: CATALOG_BASE_URL.href,
+  id: app.id,
+})
+
+/** `answer`, with the server's `Basic` endpoints answered by `store`. */
+const keepingHomeScreen =
+  (store: HomeScreenStore, answer: ServerAnswer): ServerAnswer =>
+  (request) =>
+    Option.getOrElse(store.answer(request), () => answer(request))
 
 /** The button named `name` in the row of the app named `appName`. */
 const buttonOf = (appName: string, name: string): HTMLElement =>
@@ -264,7 +292,11 @@ describe('Browse apps rows', () => {
         { note: 'Can’t be added: its catalog entry is incomplete.', buttons: [] },
       ],
     ])
-    expect(serverRequests.map(({ method, path }) => `${method} ${path}`).toSorted()).toEqual(
+    expect(
+      registrationRequestsOf(serverRequests)
+        .map(({ method, path }) => `${method} ${path}`)
+        .toSorted()
+    ).toEqual(
       [medications, plots, assistant, derivation, strength]
         .map((app) => `GET ${pathOf(app)}`)
         .toSorted()
@@ -338,14 +370,16 @@ describe('Browse apps rows', () => {
       'read and search Observations',
       'Your server won’t ask you again whether this is a new app.',
     ])
-    expect(serverRequests.filter(({ method }) => method === 'POST')).toEqual([])
+    expect(
+      registrationRequestsOf(serverRequests).filter(({ method }) => method === 'POST')
+    ).toEqual([])
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
 
     await waitFor(() => {
       expect(shownRowOf(returnsElsewhere.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
     })
-    const [sent] = serverRequests.filter(({ method }) => method === 'POST')
+    const [sent] = registrationRequestsOf(serverRequests).filter(({ method }) => method === 'POST')
     expect(sent?.body).toEqual({
       client_id: 'returns-elsewhere',
       redirect_uris: ['https://elsewhere.example/callback', 'https://elsewhere.example/again'],
@@ -366,7 +400,9 @@ describe('Browse apps rows', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(serverRequests.filter(({ method }) => method !== 'GET')).toEqual([])
+    expect(registrationRequestsOf(serverRequests).filter(({ method }) => method !== 'GET')).toEqual(
+      []
+    )
   })
 
   test('the Add confirmation for Medication Viewer names its return host and its scopes', async () => {
@@ -394,10 +430,14 @@ describe('Browse apps rows', () => {
   })
 
   test.each([201, 200])('Add registers the app and shows it added on a %i', async (status) => {
-    const serverRequests = stubCatalogAndServer([], (request) =>
-      request.method === 'POST'
-        ? Response.json({ software_id: medications.id }, { status })
-        : holdingNoClient(request)
+    const store = homeScreenStore(Option.some(HomeScreen.make([])))
+    const serverRequests = stubCatalogAndServer(
+      [],
+      keepingHomeScreen(store, (request) =>
+        request.method === 'POST'
+          ? Response.json({ software_id: medications.id }, { status })
+          : holdingNoClient(request)
+      )
     )
     renderBrowserOf([medications])
     await checkedRowOf(medications.name)
@@ -407,7 +447,9 @@ describe('Browse apps rows', () => {
     await waitFor(() => {
       expect(shownRowOf(medications.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
     })
-    expect(serverRequests.filter(({ method }) => method === 'POST')).toEqual([
+    expect(
+      registrationRequestsOf(serverRequests).filter(({ method }) => method === 'POST')
+    ).toEqual([
       {
         method: 'POST',
         path: '/authorization/register',
@@ -423,6 +465,40 @@ describe('Browse apps rows', () => {
         },
       },
     ])
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([entryOf(medications)])))
+    })
+  })
+
+  test('an added app the home screen doesn’t show offers to put it there, one write', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
+    stubCatalogAndServer(
+      [],
+      keepingHomeScreen(
+        store,
+        holding(
+          new Map([
+            [pathOf(medications), Response.json(storedClientOf(medications, medications.id))],
+          ])
+        )
+      )
+    )
+    renderBrowserOf([medications])
+    await waitFor(() => {
+      expect(shownRowOf(medications.name)).toEqual({
+        note: 'Added, but not on your home screen.',
+        buttons: ['Add to home screen', 'Remove'],
+      })
+    })
+
+    fireEvent.click(buttonOf(medications.name, `Add ${medications.name} to home screen`))
+
+    await waitFor(() => {
+      expect(shownRowOf(medications.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
+    })
+    expect(store.storedHomeScreen()).toEqual(
+      Option.some(HomeScreen.make([entryOf(plots), entryOf(medications)]))
+    )
   })
 
   test('Add on an app added outside the catalog fills in its entry', async () => {
@@ -480,7 +556,9 @@ describe('Browse apps rows', () => {
 
       const refusal = await within(rowOf(medications.name)).findByRole('alert')
       expect(refusal.textContent).toBe(note)
-      expect(serverRequests.filter(({ method }) => method === 'POST')).toHaveLength(1)
+      expect(
+        registrationRequestsOf(serverRequests).filter(({ method }) => method === 'POST')
+      ).toHaveLength(1)
       // On the row, outside its link, and read before its buttons.
       expect(refusal.closest('a')).toBeNull()
       const [firstButton] = within(rowOf(medications.name)).getAllByRole('button')
@@ -554,7 +632,13 @@ describe('Browse apps rows', () => {
       expect(shownRowOf(medications.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
     })
     answerSecondRead.resolve(
-      holdingNoClient({ method: 'GET', path: pathOf(medications), body: undefined })
+      holdingNoClient({
+        method: 'GET',
+        path: pathOf(medications),
+        search: new URLSearchParams(),
+        headers: new Headers(),
+        body: undefined,
+      })
     )
     await new Promise((settle) => setTimeout(settle, 50))
 
@@ -563,12 +647,18 @@ describe('Browse apps rows', () => {
   })
 
   test('Remove asks first, and deletes the app only once confirmed', async () => {
-    const serverRequests = stubCatalogAndServer([], (request) =>
-      request.method === 'DELETE'
-        ? new Response(null, { status: 204 })
-        : holding(new Map([[pathOf(plots), Response.json(storedClientOf(plots, plots.id))]]))(
-            request
-          )
+    const store = homeScreenStore(
+      Option.some(HomeScreen.make([entryOf(medications), entryOf(plots)]))
+    )
+    const serverRequests = stubCatalogAndServer(
+      [],
+      keepingHomeScreen(store, (request) =>
+        request.method === 'DELETE'
+          ? new Response(null, { status: 204 })
+          : holding(new Map([[pathOf(plots), Response.json(storedClientOf(plots, plots.id))]]))(
+              request
+            )
+      )
     )
     renderBrowserOf([plots])
     await checkedRowOf(plots.name)
@@ -580,16 +670,21 @@ describe('Browse apps rows', () => {
       'Wildflower Plots will be signed out everywhere and its access removed; it can’t sign in until you add it again. Health records it saved stay on your server.'
     )
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(serverRequests.filter(({ method }) => method === 'DELETE')).toEqual([])
+    expect(
+      registrationRequestsOf(serverRequests).filter(({ method }) => method === 'DELETE')
+    ).toEqual([])
 
     removeConfirmed(plots)
 
     await waitFor(() => {
       expect(shownRowOf(plots.name)).toEqual({ note: null, buttons: ['Add'] })
     })
-    expect(serverRequests.filter(({ method }) => method === 'DELETE')).toEqual([
-      { method: 'DELETE', path: pathOf(plots), body: undefined },
-    ])
+    expect(
+      registrationRequestsOf(serverRequests).filter(({ method }) => method === 'DELETE')
+    ).toEqual([{ method: 'DELETE', path: pathOf(plots), body: undefined }])
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([entryOf(medications)])))
+    })
   })
 
   test.each([
@@ -691,7 +786,8 @@ describe('Browse apps rows', () => {
     const serverRequests = stubCatalogAndServer([], holdingNoClient)
     renderBrowserOf([medications])
     await checkedRowOf(medications.name)
-    const reads = (): number => serverRequests.filter(({ method }) => method === 'GET').length
+    const reads = (): number =>
+      registrationRequestsOf(serverRequests).filter(({ method }) => method === 'GET').length
     const refocusWindow = (): void => {
       focusManager.setFocused(false)
       focusManager.setFocused(true)

@@ -1,16 +1,34 @@
 import { type QueryClient } from '@tanstack/react-query'
-import { type BaseRouterContext } from '@wildflowerhealthio/shared-structures-react'
-import { type Effect, Layer } from 'effect'
-
+import { useRouteContext } from '@tanstack/react-router'
+import type { SignedInFhirBase } from '@wildflowerhealthio/apps-core-js'
 import {
   AppsAdminHttpApiClient,
   AppsHttpApiClient,
   ClientRegistrationHttpApiClient,
+  HomeScreenHttpApiClient,
+  SetContextHttpApiClient,
 } from '@wildflowerhealthio/apps-core-js/clients'
+import {
+  type CryptoRandom,
+  cryptoRandomLayerFromWebCrypto,
+} from '@wildflowerhealthio/kitchen-sink/crypto-random'
+import { type BaseRouterContext } from '@wildflowerhealthio/shared-structures-react'
+import { type Effect, Layer } from 'effect'
 
-type SliceServices = AppsHttpApiClient | AppsAdminHttpApiClient | ClientRegistrationHttpApiClient
+/** The services {@link sliceRuntimeLayer} provides. */
+type SliceServices =
+  | AppsAdminHttpApiClient
+  | AppsHttpApiClient
+  | ClientRegistrationHttpApiClient
+  | CryptoRandom
+  | HomeScreenHttpApiClient
+  | SetContextHttpApiClient
 
-type RuntimeLayer = Layer.Layer<SliceServices, never, never>
+/**
+ * What the slice's effects run with: its own services, and the signed-in
+ * server's FHIR base, which only the composing app knows (`SignedInFhirBase`).
+ */
+type RuntimeLayer = Layer.Layer<SliceServices | SignedInFhirBase, never, never>
 
 /**
  * Slice-local router-context shape — structurally a subset of the host
@@ -26,6 +44,11 @@ interface RouterContext {
   readonly runtimeLayer: RuntimeLayer
 }
 
+/**
+ * The slice's clients, over the composing app's `HttpClient`, which sends
+ * them to the session's server with its bearer, and the platform's Web
+ * Crypto, which mints a bookmark's id.
+ */
 const sliceRuntimeLayer: Layer.Layer<
   SliceServices,
   never,
@@ -33,8 +56,18 @@ const sliceRuntimeLayer: Layer.Layer<
 > = Layer.mergeAll(
   AppsHttpApiClient.layer,
   AppsAdminHttpApiClient.layer,
-  ClientRegistrationHttpApiClient.layer
+  ClientRegistrationHttpApiClient.layer,
+  HomeScreenHttpApiClient.layer,
+  SetContextHttpApiClient.layer,
+  cryptoRandomLayerFromWebCrypto(globalThis.crypto)
 )
 
-export { sliceRuntimeLayer }
+/**
+ * The route context's `runAuthed`. The annotated `select` keeps the result
+ * typed when the slice's router isn't registered (standalone build).
+ */
+const useRunAuthed = (): RunAuthed =>
+  useRouteContext({ from: '__root__', select: (context: RouterContext) => context.runAuthed })
+
+export { sliceRuntimeLayer, useRunAuthed }
 export type { RouterContext, RunAuthed, RuntimeLayer }

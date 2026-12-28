@@ -30,10 +30,10 @@ import {
   requestedUrlOf,
   stubCatalogAndServer,
   testRunAuthed,
-} from './-browse.test-helpers.tsx'
+} from '../../../stub-server.test-helpers.tsx'
 import { CatalogBrowser, MOST_APPS_SHOWN_PER_CATALOG } from './-catalog-browser.tsx'
 import { BrowseAppsScreen } from './browse.tsx'
-import styles from './-catalog-browser.module.css'
+import iconStyles from '../../../catalog-apps/catalog-app-icon.module.css'
 
 routeContext.runAuthed = testRunAuthed
 
@@ -266,7 +266,7 @@ describe('<CatalogBrowser>', () => {
     fireEvent.error(brokenIcon)
 
     expect(brokenRow?.querySelector('img')).toBeNull()
-    expect(brokenRow?.querySelector(`.${styles['catalog-browser__icon--missing']}`)).not.toBeNull()
+    expect(brokenRow?.querySelector(`.${iconStyles['catalog-app-icon--missing']}`)).not.toBeNull()
     expect(loadedRow?.querySelector('img')?.getAttribute('src')).toBe(liveApps[1]?.iconUrl)
   })
 

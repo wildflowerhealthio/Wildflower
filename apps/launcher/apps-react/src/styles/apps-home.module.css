@@ -8,3 +8,41 @@
   padding-block: var(--space-2);
   padding-inline: var(--space-3);
 }
+
+/*
+ * Why a launch didn't open its app, above the tiles: a plain sentence in the
+ * danger colour, and the server's own words beneath it as detail.
+ */
+.apps-home__refusal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-red-3);
+  border-radius: var(--radius-3);
+}
+
+.apps-home__refusal-message {
+  margin: 0;
+  color: var(--color-red-3);
+}
+
+.apps-home__server-said {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-5);
+  overflow-wrap: anywhere;
+}
+
+/* A state of the whole home screen in place of its tiles: its message over its one button. */
+.apps-home__state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.apps-home__state p {
+  margin: 0;
+}

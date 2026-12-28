@@ -1,4 +1,4 @@
-// oxlint-disable import/max-dependencies -- the home screen composes its tiles, their arranging, launching and the launcher's walkthrough
+// oxlint-disable import/max-dependencies -- the home screen composes its tiles, their arranging, launching, its first run and the launcher's walkthrough
 import {
   DndContext,
   KeyboardSensor,
@@ -13,46 +13,75 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { createFileRoute, useRouteContext } from '@tanstack/react-router'
-import { cn, usePreviousDistinctValue } from '@wildflowerhealthio/react-kitchen-sink'
+import {
+  type UseQueryResult,
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
+import { createFileRoute } from '@tanstack/react-router'
+import {
+  type CatalogAppStanding,
+  type CatalogReading,
+  HomeScreen,
+  setUpHomeScreen,
+  startNewHomeScreen,
+  type StoredHomeScreen,
+  WILDFLOWER_CATALOG_SOURCE,
+} from '@wildflowerhealthio/apps-core-js'
+import { EndpointMissing } from '@wildflowerhealthio/apps-core-js/http-api-definition'
+import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   AsyncErrorView,
+  ConfirmDialog,
   ErrorBanner,
   PageHeader,
   SettingsLink,
 } from '@wildflowerhealthio/react-tundraish'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Walkthrough } from '@wildflowerhealthio/walkthrough-react'
-import { useState, type JSX } from 'react'
+import { Array, Either, Match, Option, Schema } from 'effect'
+import { type JSX, useEffect, useRef, useState } from 'react'
 
-import { Either, Schema } from 'effect'
+import { AddAppDialog } from '../../../catalog-apps/add-app-dialog.tsx'
 import {
-  appsListQueryOptions,
-  useAppsListQuery,
-  useReplaceHomeScreenMutation,
-  type AppRegistration,
-} from '../../../queries.ts'
-import type { RouterContext } from '../../../router-context.ts'
+  type CatalogAppChange,
+  type CatalogEntry,
+  entryKeyOf,
+  useCatalogAppChanges,
+  useCatalogAppStandings,
+} from '../../../catalog-apps/catalog-app-changes.ts'
+import { changeFailureNoteOf } from '../../../catalog-apps/catalog-app-notes.ts'
+import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
+import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
+import { useHomeScreenChanges } from '../../../home-screen/home-screen-changes.ts'
+import {
+  HOME_SCREEN_QUERY_KEY,
+  homeScreenQueryOptions,
+  useStoredHomeScreen,
+} from '../../../home-screen/home-screen-query.ts'
+import { HomeScreenSaveNotice } from '../../../home-screen/home-screen-save-notice.tsx'
+import { useRunAuthed } from '../../../router-context.ts'
 import {
   LAUNCHER_WALKTHROUGH_STEPS,
   LauncherWalkthroughAnchor,
   ShowWalkthroughAgain,
   useHomeWalkthrough,
 } from './-home-walkthrough.ts'
-import { launchBannerError } from './-launch-error.ts'
-import { launchApp, type LaunchContext } from './-launch.ts'
-import { reorderApps } from './-reorder.ts'
-import { SortableAppTile, type LaunchPlace } from './-tiles.tsx'
+import { LaunchProblem, launchProblemOf } from './-launch-error.ts'
+import { launchApp, type LaunchableApp, type LaunchContext } from './-launch.ts'
+import { entryOfTile, HomeTile, homeTileOf, type LaunchPlace, SortableHomeTile } from './-tiles.tsx'
 import tileStyles from '../../../styles/app-tiles.module.css'
 import homeStyles from '../../../styles/apps-home.module.css'
 
 export interface HomeSearch {
   /** The base64 launch-error body (see `-launch-error.ts`) — an opaque string the
-   * banner decodes; both arms set it, so it's kept verbatim. */
+   * notice decodes; both launch paths set it, so it's kept verbatim. */
   readonly launchError?: string
   /**
    * Present (`?edit=true`) while the home screen is being arranged: tiles drag
-   * to reorder and carry a hide badge instead of launching. Settings' "Arrange
+   * to reorder and carry a remove badge instead of opening. Settings' "Arrange
    * home screen" row links here with it (`settings-fragments.ts`); the header's
    * Done drops it.
    */
@@ -68,9 +97,9 @@ export interface HomeSearch {
 const isShowWalkthroughAgain = Schema.is(ShowWalkthroughAgain)
 
 /** Validate `/home`'s search: keep a string `launchError` param (the base64 error
- * body both arms set — see the Rust launch middleware and `-launch.ts`), an
- * `edit` param of `true` (the router parses `?edit=true` to the boolean) and a
- * `walkthrough` param of `show`, drop anything else. */
+ * body both launch paths set — see `-launch.ts`), an `edit` param of `true` (the
+ * router parses `?edit=true` to the boolean) and a `walkthrough` param of
+ * `show`, drop anything else. */
 const validateHomeSearch = (search: Record<string, unknown>): HomeSearch => {
   const launchError = search['launchError']
   const walkthrough = search['walkthrough']
@@ -81,89 +110,148 @@ const validateHomeSearch = (search: Record<string, unknown>): HomeSearch => {
   }
 }
 
+/** Whether `failure`, what a request rejected with, says the server has no such endpoint. */
+const isEndpointMissing = (failure: unknown): boolean =>
+  unwrapFiberFailure(failure) instanceof EndpointMissing
+
+/** The one state a server too old for this launcher gets: nothing is written to it. */
+const ServerTooOld = (): JSX.Element => (
+  <div className={homeStyles['apps-home__state']} role="alert">
+    <p className="text-body-2">
+      This server is too old for this version of the launcher. Update the server, then come back.
+    </p>
+  </div>
+)
+
 /**
- * Owner-facing apps landing. The route `loader` warms the apps-list query
- * against the shared `QueryClient`; by the time the component renders,
- * `useAppsListQuery` resolves synchronously from cache. The router's own
- * pending UI covers the load window — no inline `<Suspense>` fallback, no
- * `<CatchBoundary>`; read failures propagate to the route's `errorComponent`,
- * {@link AppsHomeError}.
- * The home-screen `PUT`s (reorder + hide) auto-invalidate the list query;
- * catalogue management (add / remove / configure / re-enable) lives under
- * `/settings/apps`.
- *
- * The search params live in the URL, not in component state, so each change
- * to one keeps the others: a launch outcome arriving while the screen is being
- * arranged leaves `?edit` alone, and Done leaves a launch banner up.
- *
- * The launcher's walkthrough (`useHomeWalkthrough`) points at the tiles and
- * the Settings gear on a first visit, and when Settings asks for it again;
- * the loader has read the apps by then, and it waits while the screen is
- * being arranged, when the gear gives way to Done.
+ * The first run against a server that keeps no home screen: it makes the
+ * default apps ready to launch and writes the default home screen, once,
+ * saying so meanwhile. An app the server won't add shows on its tile that it
+ * needs adding; a server too old for this launcher gets {@link ServerTooOld}.
  */
-const AppsHomeScreen = (): JSX.Element => {
-  const { data: apps } = useAppsListQuery()
-  const { launchError, edit } = Route.useSearch()
-  const navigate = Route.useNavigate()
-  const walkthrough = useHomeWalkthrough()
-  return (
-    <>
-      <AppsHomeBody
-        apps={apps}
-        launchError={launchError}
-        editing={edit === true}
-        onDoneEditing={() => {
-          // Replace rather than push: Back from the home screen then returns to
-          // wherever arranging began (Settings), not into arranging again.
-          void navigate({ search: (previous) => ({ ...previous, edit: undefined }), replace: true })
+const SettingUpHomeScreen = (): JSX.Element => {
+  const runAuthed = useRunAuthed()
+  const queryClient = useQueryClient()
+  const setUp = useMutation({
+    mutationFn: () => runAuthed(setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE)),
+    onSuccess: ({ storedHomeScreen }) => {
+      queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(storedHomeScreen))
+    },
+  })
+  const { mutate: setUpOnce } = setUp
+  // Once per mount: a re-render (or StrictMode's double effect) must not set
+  // up twice. A second tab's run is answered with the first's home screen.
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    setUpOnce()
+  }, [setUpOnce])
+  if (setUp.isError && isEndpointMissing(setUp.error)) return <ServerTooOld />
+  return setUp.isError ? (
+    <div className={homeStyles['apps-home__state']}>
+      <ErrorBanner error="Couldn’t set up your home screen. Try again in a moment." />
+      <button
+        type="button"
+        className="button-2 outline"
+        onClick={() => {
+          setUp.mutate()
         }}
-        onLaunchResult={(launchResult) => {
-          // Reflect the outcome into the `?launchError` param: a failure shows the
-          // banner; a later success clears a stale one.
-          Either.match(launchResult, {
-            onLeft: (errorBody) => {
-              void navigate({ search: (previous) => ({ ...previous, launchError: errorBody }) })
-            },
-            onRight: () => {
-              if (launchError !== undefined) {
-                void navigate({ search: (previous) => ({ ...previous, launchError: undefined }) })
-              }
-            },
-          })
-        }}
-      />
-      <Walkthrough
-        steps={LAUNCHER_WALKTHROUGH_STEPS}
-        open={walkthrough.open && edit !== true}
-        onFinish={walkthrough.finish}
-        onSkip={walkthrough.skip}
-        onPostpone={walkthrough.postpone}
-      />
-    </>
+      >
+        Try again
+      </button>
+    </div>
+  ) : (
+    <p className="text-body-2" role="status">
+      Setting up your home screen…
+    </p>
   )
 }
 
-interface AppsHomeBodyProps {
-  readonly apps: readonly AppRegistration[]
-  /** The base64 launch-error body from the `?launchError` search param, if any. */
-  readonly launchError?: string
-  /**
-   * Whether the home screen is being arranged (the `?edit` search param). Off
-   * by default: tiles launch on click and can't be dragged. On, tiles drag to
-   * reorder and each carries a "Hide" badge, and the header's Settings gear
-   * gives way to Done.
-   */
-  readonly editing?: boolean
-  /** Called when Done is pressed, so the route can drop the `?edit` param. */
-  readonly onDoneEditing?: () => void
-  /**
-   * Called with the launch outcome — the encoded `?launchError` body on failure,
-   * `right` on success — so the route can reflect it into the search param.
-   */
-  readonly onLaunchResult?: (result: Either.Either<void, string>) => void
+/**
+ * A stored home screen whose text this launcher can't read: said plainly,
+ * with a way to start a new one, which replaces it once confirmed. It is
+ * never written over unasked.
+ */
+const UnreadableHomeScreen = ({
+  storedHomeScreen,
+}: {
+  readonly storedHomeScreen: StoredHomeScreen
+}): JSX.Element => {
+  const runAuthed = useRunAuthed()
+  const queryClient = useQueryClient()
+  const [confirming, setConfirming] = useState(false)
+  const startNew = useMutation({
+    mutationFn: () => runAuthed(startNewHomeScreen(storedHomeScreen, WILDFLOWER_CATALOG_SOURCE)),
+    onSuccess: (started) => {
+      queryClient.setQueryData(HOME_SCREEN_QUERY_KEY, Option.some(started))
+    },
+    onError: async () => {
+      await queryClient.invalidateQueries({ queryKey: HOME_SCREEN_QUERY_KEY })
+    },
+  })
+  return (
+    <div className={homeStyles['apps-home__state']}>
+      <ErrorBanner
+        error={
+          startNew.isError
+            ? 'Couldn’t start a new home screen. Try again in a moment.'
+            : 'Your home screen couldn’t be read: it may have been saved by a newer version of the launcher.'
+        }
+      />
+      <button
+        type="button"
+        className="button-2 outline"
+        disabled={startNew.isPending}
+        onClick={() => {
+          setConfirming(true)
+        }}
+      >
+        {startNew.isPending ? 'Starting a new home screen…' : 'Start a new home screen'}
+      </button>
+      <ConfirmDialog
+        open={confirming}
+        title="Start a new home screen?"
+        confirmLabel="Start a new home screen"
+        destructive
+        pending={false}
+        onConfirm={() => {
+          setConfirming(false)
+          startNew.mutate()
+        }}
+        onCancel={() => {
+          setConfirming(false)
+        }}
+      >
+        The home screen saved on your server will be replaced with the apps this launcher starts
+        with. Its bookmarks will be gone.
+      </ConfirmDialog>
+    </div>
+  )
 }
 
-/** Move this tab to the launch URL a launch answered with. */
+/** Why a launch or an add was refused: a plain sentence, the server's words beneath. */
+const RefusalNotice = ({
+  message,
+  serverSaid,
+}: {
+  readonly message: string
+  readonly serverSaid: Option.Option<string>
+}): JSX.Element => (
+  <div className={homeStyles['apps-home__refusal']} role="alert">
+    <p className={cn(homeStyles['apps-home__refusal-message'], 'text-body-3')}>{message}</p>
+    {serverSaid.pipe(
+      Option.map((detail) => (
+        <p key="server-said" className={homeStyles['apps-home__server-said']}>
+          Your server said: {detail}
+        </p>
+      )),
+      Option.getOrNull
+    )}
+  </div>
+)
+
+/** Move this tab to the URL that opens the app. */
 const navigateToLaunch = (url: string): void => {
   window.location.assign(url)
 }
@@ -172,12 +260,12 @@ const navigateToLaunch = (url: string): void => {
  * Launch into a new tab. The tab is opened now, inside the click, because a
  * popup blocker only lets a page open one from a user gesture — not after the
  * launch request resolves. It then follows the app's URL, or closes again when
- * the launch failed. `opener` is dropped
- * before the app loads so it can't reach back into this page.
+ * the launch failed. `opener` is dropped before the app loads so it can't
+ * reach back into this page.
  */
 const launchInNewTab = (
   runAuthed: LaunchContext['runAuthed'],
-  appId: string
+  launchableApp: LaunchableApp
 ): ReturnType<typeof launchApp> => {
   const tab = window.open('', '_blank')
   return launchApp(
@@ -192,134 +280,235 @@ const launchInNewTab = (
         tab.location.replace(url)
       },
     },
-    appId
+    launchableApp
   ).then((result) => {
     if (Either.isLeft(result)) tab?.close()
     return result
   })
 }
 
+interface HomeTilesProps {
+  readonly homeScreen: HomeScreen.Type
+  readonly catalogReadings: readonly CatalogReading[]
+  /** Whether the home screen is being arranged (the `?edit` search param). */
+  readonly editing: boolean
+  /** Called with the launch outcome, so the route can reflect it into `?launchError`. */
+  readonly onLaunchResult: (result: Either.Either<void, string>) => void
+  /** Called when a check of where an app stands finds the server has no registration endpoint. */
+  readonly onServerTooOld: () => void
+}
+
+/**
+ * The home screen's tiles, in its order, each by what its entry is and where
+ * its app stands. Arranging moves and removes tiles, each change one write;
+ * a tile that needs adding asks to add its app to the server.
+ */
+const HomeTiles = ({
+  homeScreen,
+  catalogReadings,
+  editing,
+  onLaunchResult,
+  onServerTooOld,
+}: HomeTilesProps): JSX.Element => {
+  const runAuthed = useRunAuthed()
+  const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
+  const catalogAppChanges = useCatalogAppChanges()
+  const [changeToConfirmAdding, setChangeToConfirmAdding] = useState(
+    Option.none<CatalogAppChange>()
+  )
+  // The app last added from its tile: why, if it was refused, shows above the
+  // tiles; once the add settles, focus goes to its tile.
+  const [lastAdded, setLastAdded] = useState(Option.none<CatalogEntry>())
+  const tilesRef = useRef<HTMLUListElement>(null)
+  const focusAfterAdding = useRef(Option.none<string>())
+  const addSettled = !catalogAppChanges.isChanging
+  useEffect(() => {
+    if (!addSettled || Option.isNone(focusAfterAdding.current)) return
+    const entryId = focusAfterAdding.current.value
+    focusAfterAdding.current = Option.none()
+    tilesRef.current
+      ?.querySelector<HTMLElement>(
+        `li[data-entry-id="${CSS.escape(entryId)}"] :is(a, button:not([data-action]))`
+      )
+      ?.focus()
+  }, [addSettled])
+  const tiles = Array.map(homeScreen.entries, (entry) => homeTileOf(catalogReadings, entry))
+  const standings = new Map(
+    useCatalogAppStandings(
+      Array.filterMap(tiles, (tile) =>
+        HomeTile.$is('CatalogAppTile')(tile) ? Option.some(tile.catalogEntry) : Option.none()
+      )
+    ).map(([catalogEntry, standing]) => [entryKeyOf(catalogEntry), standing] as const)
+  )
+  const standingOf = (tile: HomeTile): Option.Option<UseQueryResult<CatalogAppStanding>> =>
+    HomeTile.$is('CatalogAppTile')(tile)
+      ? Option.fromNullable(standings.get(entryKeyOf(tile.catalogEntry)))
+      : Option.none()
+  const serverTooOld = Array.some([...standings.values()], ({ error }) => isEndpointMissing(error))
+  useEffect(() => {
+    if (serverTooOld) onServerTooOld()
+  }, [serverTooOld, onServerTooOld])
+
+  const sensors = useSensors(
+    // A small activation distance lets a plain click reach the tile's link
+    // instead of being swallowed as a (zero-distance) drag.
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  )
+
+  const launchTile = (launchableApp: LaunchableApp, place: LaunchPlace): void => {
+    const launching =
+      place === 'newTab'
+        ? launchInNewTab(runAuthed, launchableApp)
+        : launchApp({ runAuthed, navigate: navigateToLaunch }, launchableApp)
+    void launching.then(onLaunchResult)
+  }
+
+  const onDragEnd = ({ active, over }: DragEndEvent): void => {
+    if (over === null || isSaving) return
+    const movedEntryId = String(active.id)
+    const toEntryId = String(over.id)
+    changeHomeScreen((current) =>
+      Option.getOrElse(
+        HomeScreen.withEntryMoved(current, { movedEntryId, toEntryId }),
+        () => current
+      )
+    )
+  }
+
+  // Once a removed tile is gone, focus goes where its remove button was: the
+  // next tile's, the last one's, or Done when no tile is left.
+  const focusAfterRemoving = useRef(
+    Option.none<{ readonly entryId: string; readonly index: number }>()
+  )
+  useEffect(() => {
+    const removal = focusAfterRemoving.current.pipe(
+      Option.filter(
+        ({ entryId }) =>
+          !Array.some(homeScreen.entries, (entry) => HomeScreen.entryIdOf(entry) === entryId)
+      )
+    )
+    if (Option.isNone(removal)) return
+    focusAfterRemoving.current = Option.none()
+    const removeButtons = tilesRef.current?.querySelectorAll<HTMLElement>('[data-action="remove"]')
+    const target =
+      removeButtons?.item(Math.min(removal.value.index, removeButtons.length - 1)) ??
+      document.querySelector<HTMLElement>('[data-action="done"]')
+    target?.focus()
+  }, [homeScreen])
+  const removeFromHomeScreen = (entryId: string): void => {
+    focusAfterRemoving.current = Array.findFirstIndex(
+      homeScreen.entries,
+      (entry) => HomeScreen.entryIdOf(entry) === entryId
+    ).pipe(Option.map((index) => ({ entryId, index })))
+    changeHomeScreen((current) => HomeScreen.withoutEntry(current, entryId))
+  }
+
+  return (
+    <>
+      <HomeScreenSaveNotice saveFailure={saveFailure} />
+      <HomeScreenSaveNotice saveFailure={catalogAppChanges.homeScreenSaveFailure} />
+      {lastAdded.pipe(
+        Option.flatMap((entry) => catalogAppChanges.failureOf(entryKeyOf(entry))),
+        Option.map(changeFailureNoteOf),
+        Option.map(({ message, serverSaid }) => (
+          <RefusalNotice key="add" message={message} serverSaid={serverSaid} />
+        )),
+        Option.getOrNull
+      )}
+      {Array.isNonEmptyReadonlyArray(tiles) ? (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext
+            items={homeScreen.entries.map(HomeScreen.entryIdOf)}
+            strategy={verticalListSortingStrategy}
+          >
+            <ul
+              ref={tilesRef}
+              className={tileStyles['app-tiles']}
+              {...walkthroughAnchor(LauncherWalkthroughAnchor.appTiles)}
+            >
+              {tiles.map((tile) => (
+                <SortableHomeTile
+                  key={HomeScreen.entryIdOf(entryOfTile(tile))}
+                  tile={tile}
+                  standing={standingOf(tile)}
+                  editing={editing}
+                  launchApp={launchTile}
+                  askToAddApp={(change) => {
+                    setChangeToConfirmAdding(Option.some(change))
+                  }}
+                  removeFromHomeScreen={removeFromHomeScreen}
+                  isSaving={isSaving || catalogAppChanges.isChanging}
+                />
+              ))}
+            </ul>
+          </SortableContext>
+        </DndContext>
+      ) : (
+        <p className="text-body-2">
+          No apps on your home screen. Browse apps in Settings to add some.
+        </p>
+      )}
+      {changeToConfirmAdding.pipe(
+        Option.map((change) => (
+          <AddAppDialog
+            key="add"
+            change={change}
+            confirmAdding={() => {
+              catalogAppChanges.addApp(change)
+              setLastAdded(Option.some(change))
+              focusAfterAdding.current = Option.some(change.app.id)
+              setChangeToConfirmAdding(Option.none())
+            }}
+            cancelAdding={() => {
+              setChangeToConfirmAdding(Option.none())
+            }}
+          />
+        )),
+        Option.getOrNull
+      )}
+    </>
+  )
+}
+
+interface AppsHomeBodyProps {
+  readonly storedHomeScreen: Option.Option<StoredHomeScreen>
+  readonly catalogReadings: readonly CatalogReading[]
+  /** The base64 launch-error body from the `?launchError` search param, if any. */
+  readonly launchError?: string
+  /**
+   * Whether the home screen is being arranged (the `?edit` search param). Off
+   * by default: tiles open on click and can't be dragged. On, tiles drag to
+   * reorder and each carries a remove badge, and the header's Settings gear
+   * gives way to Done.
+   */
+  readonly editing?: boolean
+  /** Called when Done is pressed, so the route can drop the `?edit` param. */
+  readonly onDoneEditing?: () => void
+  /**
+   * Called with the launch outcome — the encoded `?launchError` body on failure,
+   * `right` on success — so the route can reflect it into the search param.
+   */
+  readonly onLaunchResult?: (result: Either.Either<void, string>) => void
+}
+
+/**
+ * The home screen as the server keeps it: set up on a first run, said plainly
+ * when its text can't be read, or its tiles; or, on a server too old for this
+ * launcher, only that.
+ */
 const AppsHomeBody = ({
-  apps,
+  storedHomeScreen,
+  catalogReadings,
   launchError,
   editing = false,
   onDoneEditing,
   onLaunchResult,
 }: AppsHomeBodyProps): JSX.Element => {
-  const homeScreenMutation = useReplaceHomeScreenMutation()
-  // The launch rides `runAuthed` so the owner bearer is attached (the host 401s
-  // an anonymous launch) — same runner the list read uses.
-  const runAuthed = useRouteContext({
-    from: '__root__',
-    select: (context: RouterContext) => context.runAuthed,
-  })
-
-  // Hold the **full** registry order in state; the home screen renders only the
-  // enabled subset (`visible`, below). A drag moves a tile within the full list
-  // and PUTs the whole thing to `/home-screen`, so disabled apps keep their
-  // slots. `order` is purely the local UI state a server refetch can't own: the
-  // drag *sequence* and the optimistic `onHomescreen` flags (a reorder/hide that
-  // hasn't round-tripped yet). Tile *content* — name / subtitle — is
-  // never read off `order`; it's looked up live from `apps` at render (see
-  // `visible`), so a background refetch that changes only a tile's name/subtitle
-  // shows through even though the resync key below hasn't changed.
-  // Re-seed whenever the server list changes (order *or* enabled) — the
-  // home-screen PUT invalidates the list query — so an enable/disable made in
-  // the editor is reflected here too.
-  const [order, setOrder] = useState<readonly AppRegistration[]>(apps)
-  // `apps` is a fresh array each render; key the resync on the stable id +
-  // onHomescreen sequence so it runs only when the server list actually
-  // changes, not on every render. Content-only changes (name/subtitle)
-  // deliberately don't re-seed — they'd clobber an in-flight optimistic
-  // reorder/hide — and don't need to: `visible` reads content from `apps`.
-  // Re-seeded during render, so the changed list never paints with the old order.
-  const resyncKey = apps.map((app) => `${app.id}:${app.onHomescreen ? 1 : 0}`).join(' ')
-  const previousResyncKey = usePreviousDistinctValue(resyncKey)
-  if (resyncKey !== previousResyncKey) setOrder(apps)
-
-  // The enabled subset to render, in `order`'s sequence but with each tile's
-  // content taken from the live `apps` row so a background refetch's name/
-  // subtitle edits show without waiting on a resync. `order` still owns the
-  // optimistic `onHomescreen` flag (a just-hidden tile must drop out before the
-  // PUT lands), so filter on the order entry and only the *content* comes from
-  // `apps`; fall back to the order entry if an id isn't in `apps` yet (it always
-  // should be — `order` is only ever seeded/reordered from `apps`).
-  const appsById = new Map(apps.map((app) => [app.id, app]))
-  const visible = order
-    .filter((entry) => entry.onHomescreen)
-    .map((entry) => appsById.get(entry.id) ?? entry)
-
-  const sensors = useSensors(
-    // A small activation distance lets a plain click reach the tile's launch
-    // button instead of being swallowed as a (zero-distance) drag.
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  )
-
-  // The outcome (an encoded failure body, or `right` on success) is handed up
-  // so the route reflects it into the `?launchError` banner. A launch answers a
-  // URL, which moves this tab — or the new one (see `launchApp`).
-  const launch = (app: AppRegistration, place: LaunchPlace): void => {
-    const launching =
-      place === 'newTab'
-        ? launchInNewTab(runAuthed, app.id)
-        : launchApp({ runAuthed, navigate: navigateToLaunch }, app.id)
-    void launching.then((kind) => {
-      onLaunchResult?.(kind)
-    })
-  }
-
-  const onDragEnd = (event: DragEndEvent): void => {
-    const { active, over } = event
-    if (over === null) return
-    // Don't start a second home-screen write while one is in flight: both this
-    // and `disable` are optimistic with rollback to a captured `previous`, so
-    // an overlapping PUT could revert newer local state on failure.
-    if (homeScreenMutation.isPending) return
-    // Reorder within the full list (disabled apps keep their slots), then PUT the
-    // whole ordered set — the server's atomic renumber is the single writer (see
-    // the Rust `replace_home_screen`).
-    const next = reorderApps(order, String(active.id), String(over.id))
-    if (next === null) return
-    // Optimistic reorder. On failure the PUT doesn't invalidate the list (so the
-    // resync effect won't re-seed `order`), which would leave the tiles diverged
-    // from the server — so roll `order` back to its pre-drag value and surface
-    // the error in the banner below.
-    const previous = order
-    setOrder(next)
-    homeScreenMutation.mutate(
-      next.map((app) => ({ id: app.id, onHomescreen: app.onHomescreen })),
-      {
-        onError: () => {
-          setOrder(previous)
-        },
-      }
-    )
-  }
-
-  // Hide an app from the home screen: flip its `onHomescreen` to false and PUT
-  // the whole ordered list (hidden apps keep their slots). Optimistic + rollback,
-  // mirroring `onDragEnd` — on failure the PUT doesn't invalidate the list, so
-  // roll `order` back and surface the error banner. Re-showing lives in
-  // `/settings/apps`.
-  const disable = (app: AppRegistration): void => {
-    // Skip while a home-screen write is already in flight — see `onDragEnd`.
-    if (homeScreenMutation.isPending) return
-    const previous = order
-    const next = order.map((entry) =>
-      entry.id === app.id ? { ...entry, onHomescreen: false } : entry
-    )
-    setOrder(next)
-    homeScreenMutation.mutate(
-      next.map((entry) => ({ id: entry.id, onHomescreen: entry.onHomescreen })),
-      {
-        onError: () => {
-          setOrder(previous)
-        },
-      }
-    )
-  }
-
+  const launchProblem = launchProblemOf(launchError)
+  const [standingsSayTooOld, setStandingsSayTooOld] = useState(false)
+  const serverTooOld =
+    standingsSayTooOld || Option.exists(launchProblem, LaunchProblem.$is('ServerTooOld'))
   return (
     <>
       <PageHeader
@@ -329,6 +518,7 @@ const AppsHomeBody = ({
             <button
               type="button"
               className={cn('button', 'button-2', 'ghost', homeStyles['apps-home__done'])}
+              data-action="done"
               onClick={() => {
                 onDoneEditing?.()
               }}
@@ -344,47 +534,115 @@ const AppsHomeBody = ({
           )
         }
       />
-      {/* A launch that failed (the browser arm was redirected here with
-          `?launchError`; the Tauri arm set it via `onLaunchResult`). The decoded
-          body routes through the same renderer, so a `403` names the missing scopes. */}
-      <ErrorBanner error={launchBannerError(launchError)} />
-      {/* A failed home-screen reorder/hide — a `403` shows the permission surface. */}
-      <ErrorBanner error={homeScreenMutation.error} />
-      {visible.length === 0 ? (
-        <p className="text-body-2">No apps on your home screen. Add or enable apps in Settings.</p>
+      {launchProblem.pipe(
+        Option.flatMap((problem) =>
+          LaunchProblem.$match(problem, {
+            NotAllowed: ({ insufficientScope }) =>
+              Option.some(<ErrorBanner key="launch" error={insufficientScope} />),
+            Refused: ({ message, serverSaid }) =>
+              Option.some(<RefusalNotice key="launch" message={message} serverSaid={serverSaid} />),
+            ServerTooOld: () => Option.none(),
+          })
+        ),
+        Option.getOrNull
+      )}
+      {serverTooOld ? (
+        <ServerTooOld />
       ) : (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext
-            items={visible.map((app) => app.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            <ul
-              className={tileStyles['app-tiles']}
-              {...walkthroughAnchor(LauncherWalkthroughAnchor.appTiles)}
-            >
-              {visible.map((app) => (
-                <SortableAppTile
-                  key={app.id}
-                  app={app}
+        storedHomeScreen.pipe(
+          Option.map((stored) =>
+            Match.value(stored.homeScreen).pipe(
+              Match.tag('Left', () => (
+                <UnreadableHomeScreen key="unreadable" storedHomeScreen={stored} />
+              )),
+              Match.tag('Right', ({ right: homeScreen }) => (
+                <HomeTiles
+                  key="tiles"
+                  homeScreen={homeScreen}
+                  catalogReadings={catalogReadings}
                   editing={editing}
-                  onLaunch={launch}
-                  onDisable={disable}
+                  onLaunchResult={(result) => onLaunchResult?.(result)}
+                  onServerTooOld={() => {
+                    setStandingsSayTooOld(true)
+                  }}
                 />
-              ))}
-            </ul>
-          </SortableContext>
-        </DndContext>
+              )),
+              Match.exhaustive
+            )
+          ),
+          Option.getOrElse(() => <SettingUpHomeScreen key="setting-up" />)
+        )
       )}
     </>
   )
 }
 
 /**
- * Home when the apps list can't be read: the header, so Settings stays in
- * reach, over the error body. A `403` because the session lacks
- * `wildflower/Apps.r` (a browser the Owner paired with less than the launcher
- * asks for) renders through the app's ambient error renderer, which says this
- * browser isn't allowed to list apps and offers to sign in again.
+ * Owner-facing apps landing. The route `loader` reads the home screen and the
+ * catalogs into the shared `QueryClient`, so the component renders them
+ * synchronously from cache; read failures propagate to the route's
+ * `errorComponent`, {@link AppsHomeError}.
+ *
+ * The search params live in the URL, not in component state, so each change
+ * to one keeps the others: a launch outcome arriving while the screen is being
+ * arranged leaves `?edit` alone, and Done leaves a launch notice up.
+ *
+ * The launcher's walkthrough (`useHomeWalkthrough`) points at the tiles and
+ * the Settings gear on a first visit, and when Settings asks for it again;
+ * it waits while the screen is being arranged, when the gear gives way to
+ * Done.
+ */
+const AppsHomeScreen = (): JSX.Element => {
+  const { data: storedHomeScreen } = useStoredHomeScreen()
+  const { data: catalogReadings } = useSuspenseQuery(
+    catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES)
+  )
+  const { launchError, edit } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const walkthrough = useHomeWalkthrough()
+  return (
+    <>
+      <AppsHomeBody
+        storedHomeScreen={storedHomeScreen}
+        catalogReadings={catalogReadings}
+        launchError={launchError}
+        editing={edit === true}
+        onDoneEditing={() => {
+          // Replace rather than push: Back from the home screen then returns to
+          // wherever arranging began (Settings), not into arranging again.
+          void navigate({ search: (previous) => ({ ...previous, edit: undefined }), replace: true })
+        }}
+        onLaunchResult={(launchResult) => {
+          // Reflect the outcome into the `?launchError` param: a failure shows the
+          // notice; a later success clears a stale one.
+          Either.match(launchResult, {
+            onLeft: (errorBody) => {
+              void navigate({ search: (previous) => ({ ...previous, launchError: errorBody }) })
+            },
+            onRight: () => {
+              if (launchError !== undefined) {
+                void navigate({ search: (previous) => ({ ...previous, launchError: undefined }) })
+              }
+            },
+          })
+        }}
+      />
+      <Walkthrough
+        steps={LAUNCHER_WALKTHROUGH_STEPS}
+        open={walkthrough.open && edit !== true && Option.isSome(storedHomeScreen)}
+        onFinish={walkthrough.finish}
+        onSkip={walkthrough.skip}
+        onPostpone={walkthrough.postpone}
+      />
+    </>
+  )
+}
+
+/**
+ * Home when the home screen can't be read: the header, so Settings stays in
+ * reach, over the error body. A `403` because the session lacks a scope
+ * renders through the app's ambient error renderer, which names it and
+ * offers to sign in again.
  */
 const AppsHomeError = ({ error }: { readonly error: unknown }): JSX.Element => (
   <>
@@ -396,7 +654,16 @@ const AppsHomeError = ({ error }: { readonly error: unknown }): JSX.Element => (
 const Route = createFileRoute('/_auth/home/')({
   validateSearch: validateHomeSearch,
   loader: ({ context }) =>
-    context.queryClient.query({ ...appsListQueryOptions(context.runAuthed), staleTime: 'static' }),
+    Promise.all([
+      context.queryClient.query({
+        ...homeScreenQueryOptions(context.runAuthed),
+        staleTime: 'static',
+      }),
+      context.queryClient.query({
+        ...catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES),
+        staleTime: 'static',
+      }),
+    ]),
   component: AppsHomeScreen,
   errorComponent: AppsHomeError,
 })

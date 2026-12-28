@@ -1,46 +1,87 @@
+import { Option } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
-import { encodeLaunchError, launchBannerError } from './-launch-error.ts'
+import { encodeLaunchError, LaunchProblem, launchProblemOf } from './-launch-error.ts'
 
-describe('launch-error encoding', () => {
-  test('an InsufficientScope body round-trips so the banner can name the scopes', () => {
-    const body = { error: 'InsufficientScope', missingScopes: ['wildflower/Grant.d'] } as const
+describe('launchProblemOf', () => {
+  test('an InsufficientScope body round-trips so the notice can name the scopes', () => {
+    const insufficientScope = {
+      error: 'InsufficientScope',
+      missingScopes: ['wildflower/launch'],
+    } as const
 
-    // The decoded body is returned verbatim (the app's ambient renderer turns it
-    // into the AuthorizationFailure surface), not flattened to a message.
-    expect(launchBannerError(encodeLaunchError(body))).toEqual(body)
-  })
-
-  test('a non-scope tag reads as a friendly message', () => {
-    expect(launchBannerError(encodeLaunchError({ error: 'AppNotFound' }))).toBe(
-      'That app is no longer available.'
+    expect(launchProblemOf(encodeLaunchError(insufficientScope))).toEqual(
+      Option.some(LaunchProblem.NotAllowed({ insufficientScope }))
     )
   })
 
-  test('an unknown tag falls back to the generic launch message', () => {
-    expect(launchBannerError(encodeLaunchError({ error: 'Whatever' }))).toBe(
-      'That app couldn’t be launched.'
+  test('a refusal is a plain sentence naming the app, the server’s words kept as detail', () => {
+    expect([
+      launchProblemOf(
+        encodeLaunchError({
+          error: 'SetContextRefused',
+          appName: 'Wildflower Medications',
+          serverSaid: 'No app with this `appID` is registered on this server.',
+        })
+      ),
+      launchProblemOf(
+        encodeLaunchError({ error: 'SetContextRefused', appName: 'Wildflower Medications' })
+      ),
+    ]).toEqual([
+      Option.some(
+        LaunchProblem.Refused({
+          message: 'Your server wouldn’t open Wildflower Medications.',
+          serverSaid: Option.some('No app with this `appID` is registered on this server.'),
+        })
+      ),
+      Option.some(
+        LaunchProblem.Refused({
+          message: 'Your server wouldn’t open Wildflower Medications.',
+          serverSaid: Option.none(),
+        })
+      ),
+    ])
+  })
+
+  test('each other failure has its own sentence, and a server too old the page’s state', () => {
+    expect(
+      [
+        encodeLaunchError({ error: 'NotOnHomeScreen' }),
+        encodeLaunchError({ error: 'LaunchFailed', appName: 'Wildflower Plots' }),
+        encodeLaunchError({ error: 'ServerTooOld' }),
+      ].map(launchProblemOf)
+    ).toEqual([
+      Option.some(
+        LaunchProblem.Refused({
+          message: 'That app isn’t on your home screen any more.',
+          serverSaid: Option.none(),
+        })
+      ),
+      Option.some(
+        LaunchProblem.Refused({
+          message: 'Couldn’t open Wildflower Plots. Try again in a moment.',
+          serverSaid: Option.none(),
+        })
+      ),
+      Option.some(LaunchProblem.ServerTooOld()),
+    ])
+  })
+
+  test('no param is no problem; one that is not a launch-error body is the generic sentence', () => {
+    const generic = Option.some(
+      LaunchProblem.Refused({ message: 'That app couldn’t be opened.', serverSaid: Option.none() })
     )
-  })
-
-  test('no param → null; a malformed param → the generic message', () => {
-    expect(launchBannerError(undefined)).toBeNull()
-    expect(launchBannerError('')).toBeNull()
-    expect(launchBannerError('not-valid-base64-json!!')).toBe('That app couldn’t be launched.')
-  })
-
-  test('a tag naming an inherited object key still reads as the generic message', () => {
-    // The tag comes from a URL, so it must never index past the known tags into
-    // `Object.prototype` (which would hand the banner an object, not a sentence).
-    for (const error of ['__proto__', 'constructor', 'toString']) {
-      expect(launchBannerError(encodeLaunchError({ error }))).toBe('That app couldn’t be launched.')
-    }
-  })
-
-  test('base64 JSON that is not a launch-error body reads as the generic message', () => {
-    for (const value of [null, {}, { error: 42 }]) {
+    expect([undefined, ''].map(launchProblemOf)).toEqual([Option.none(), Option.none()])
+    for (const value of [
+      null,
+      {},
+      { error: 42 },
+      { error: '__proto__' },
+      { error: 'AppNotFound' },
+    ]) {
       const param = btoa(JSON.stringify(value)).replace(/=+$/, '')
-      expect(launchBannerError(param)).toBe('That app couldn’t be launched.')
+      expect(launchProblemOf(param)).toEqual(generic)
     }
+    expect(launchProblemOf('not-valid-base64-json!!')).toEqual(generic)
   })
 })

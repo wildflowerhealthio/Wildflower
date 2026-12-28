@@ -85,9 +85,10 @@
 }
 
 /* Stationary "×" badge pinned to the tile's top-right corner (cribbing the iOS
- * home-screen delete affordance). Sits outside the wiggling wrapper so it stays
- * still, and overflows the corner via negative offsets. */
-.app-tile__disable {
+ * home-screen delete affordance): removes the tile from the home screen. Sits
+ * outside the wiggling wrapper so it stays still, and overflows the corner via
+ * negative offsets. */
+.app-tile__remove {
   position: absolute;
   top: calc(-1 * var(--space-3));
   right: calc(-1 * var(--space-3));
@@ -137,4 +138,30 @@
   -webkit-box-orient: vertical;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+}
+
+/* A home-screen tile: its icon beside its text, and an action at the end
+ * when it offers one. The text takes the width left, and wraps. */
+.app-tile__body--with-icon {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-6);
+}
+
+.app-tile__body--with-icon .app-tile__head {
+  flex: 1;
+}
+
+/* Where a tile's app stands, when that isn't simply ready to open. */
+.app-tile__note {
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-5);
+  overflow-wrap: anywhere;
+}
+
+/* Beside an icon, a name wraps rather than truncating, so apps can be told apart on a phone. */
+.app-tile__body--with-icon .app-tile__name {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

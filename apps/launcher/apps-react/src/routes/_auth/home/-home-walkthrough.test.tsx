@@ -1,15 +1,27 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
+import {
+  CatalogAppStanding,
+  CatalogReading,
+  defaultAppsOf,
+  defaultHomeScreenOf,
+  HomeScreen,
+  WILDFLOWER_CATALOG_SOURCE,
+} from '@wildflowerhealthio/apps-core-js'
 import {
   readSeenWalkthrough,
   WALKTHROUGH_ANCHOR_ATTRIBUTE,
   writeSeenWalkthrough,
 } from '@wildflowerhealthio/walkthrough-core'
-import { DateTime, Layer } from 'effect'
+import { DateTime, Either, Layer, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { APPS_LIST_QUERY_KEY, type AppRegistration } from '../../../queries.ts'
+import { catalogAppStandingQueryKey } from '../../../catalog-apps/catalog-app-changes.ts'
+import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
+import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
+import { HOME_SCREEN_QUERY_KEY } from '../../../home-screen/home-screen-query.ts'
 import type { RunAuthed } from '../../../router-context.ts'
 import { routeTree } from '../../../routeTree.gen.ts'
 import {
@@ -18,7 +30,23 @@ import {
   LAUNCHER_WALKTHROUGH_STEPS,
   LAUNCHER_WALKTHROUGH_VERSION,
   LauncherWalkthroughAnchor,
+  WALKTHROUGH_APP_IDS,
 } from './-home-walkthrough.ts'
+
+const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
+  Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
+)
+const defaultApps = defaultAppsOf(bundledApps)
+const catalogBaseUrl = WILDFLOWER_CATALOG_SOURCE.baseUrl
+
+/** The home screen a first run writes. */
+const DEFAULT_HOME_SCREEN = defaultHomeScreenOf(catalogBaseUrl, defaultApps)
+
+/** A home screen of only the default apps whose catalog ids are `appIds`. */
+const homeScreenOf = (appIds: readonly string[]): HomeScreen.Type =>
+  HomeScreen.make(
+    DEFAULT_HOME_SCREEN.entries.filter((entry) => appIds.includes(HomeScreen.entryIdOf(entry)))
+  )
 
 beforeEach(() => {
   window.localStorage.clear()
@@ -40,37 +68,32 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** A home-screen app registered as `id`, its tile named `name`. */
-const appRegisteredAs = (id: string, name: string): AppRegistration => ({
-  id,
-  name,
-  onHomescreen: true,
-  url: `https://example.com/${id}`,
-  isSmart: true,
-})
-
-/** The four apps the walkthrough points at, and one it doesn't. */
-const APPS: readonly AppRegistration[] = [
-  appRegisteredAs('plots', 'Plots'),
-  appRegisteredAs('strength', 'Wildflower Strength'),
-  appRegisteredAs('medications', 'Medications'),
-  appRegisteredAs('importer', 'Importer'),
-  appRegisteredAs('synthetic-data', 'Synthetic Data Loader'),
-]
-
 /**
- * The slice's routes at `path` on a memory history, over a server whose apps
- * list is `apps`; returns the history.
+ * The slice's routes at `path` on a memory history, over a server whose home
+ * screen is `homeScreen`; returns the history.
  */
 const renderHomeAt = (
   path: string,
-  apps: readonly AppRegistration[] = APPS
+  homeScreen: HomeScreen.Type = DEFAULT_HOME_SCREEN
 ): ReturnType<typeof createMemoryHistory> => {
   const history = createMemoryHistory({ initialEntries: [path] })
-  // Home's only read is the apps list, which its loader finds already read.
-  const queryClient = new QueryClient()
-  queryClient.setQueryData(APPS_LIST_QUERY_KEY, apps)
-  const runAuthed: RunAuthed = () => Promise.reject(new Error('the apps list is already read'))
+  // Home's reads, the home screen, the catalog and where each app stands
+  // (every one added), are already in the cache, and stay current.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  queryClient.setQueryData(
+    HOME_SCREEN_QUERY_KEY,
+    Option.some({ id: 'home', versionId: '1', homeScreen: Either.right(homeScreen) })
+  )
+  queryClient.setQueryData(catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES).queryKey, [
+    CatalogReading.Live({ baseUrl: catalogBaseUrl, apps: bundledApps }),
+  ])
+  for (const { app, clientMetadata } of defaultApps) {
+    queryClient.setQueryData(
+      catalogAppStandingQueryKey({ catalogBaseUrl, app }),
+      CatalogAppStanding.Added({ clientMetadata })
+    )
+  }
+  const runAuthed: RunAuthed = () => Promise.reject(new Error('the home screen is already read'))
   const router = createRouter({
     routeTree,
     history,
@@ -123,13 +146,21 @@ if (firstStep === undefined) {
 }
 
 describe("the launcher's walkthrough", () => {
+  it('should point only at apps a first run puts on the home screen', () => {
+    expect(
+      Object.values(WALKTHROUGH_APP_IDS).filter((appId) =>
+        Option.isNone(HomeScreen.entryById(DEFAULT_HOME_SCREEN, appId))
+      )
+    ).toStrictEqual([])
+  })
+
   it("should find every step's control on a home screen with apps", async () => {
     // Arrange
     recordSeen()
 
     // Act
     renderHomeAt('/home')
-    await screen.findByRole('link', { name: 'Plots' })
+    await screen.findByRole('link', { name: 'Wildflower Plots' })
 
     // Assert
     expect(anchorsOnPage()).toStrictEqual(LAUNCHER_WALKTHROUGH_STEPS.map(({ anchor }) => anchor))
@@ -140,21 +171,21 @@ describe("the launcher's walkthrough", () => {
     recordSeen()
 
     // Act
-    renderHomeAt('/home', [appRegisteredAs('plots', 'Plots')])
-    await screen.findByRole('link', { name: 'Plots' })
+    renderHomeAt('/home', homeScreenOf([WALKTHROUGH_APP_IDS.plots]))
+    await screen.findByRole('link', { name: 'Wildflower Plots' })
 
     // Assert
     const missingAnchors = [
-      appTileAnchor('synthetic-data'),
-      appTileAnchor('importer'),
-      appTileAnchor('medications'),
+      appTileAnchor(WALKTHROUGH_APP_IDS.syntheticDataLoader),
+      appTileAnchor(WALKTHROUGH_APP_IDS.importer),
+      appTileAnchor(WALKTHROUGH_APP_IDS.medications),
     ]
     expect(anchorsOnPage()).toStrictEqual(
       LAUNCHER_WALKTHROUGH_STEPS.map(({ anchor }) => anchor).filter(
         (anchor) => !missingAnchors.includes(anchor)
       )
     )
-    expect(anchorsOnPage()).toContain(appTileAnchor('plots'))
+    expect(anchorsOnPage()).toContain(appTileAnchor(WALKTHROUGH_APP_IDS.plots))
   })
 
   it('should keep only Settings on a home screen with no apps', async () => {
@@ -162,7 +193,7 @@ describe("the launcher's walkthrough", () => {
     recordSeen()
 
     // Act
-    renderHomeAt('/home', [])
+    renderHomeAt('/home', HomeScreen.make([]))
     await screen.findByText(/No apps on your home screen/)
 
     // Assert

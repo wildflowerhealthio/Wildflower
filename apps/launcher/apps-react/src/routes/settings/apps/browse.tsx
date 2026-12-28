@@ -1,14 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { type CatalogSource, WILDFLOWER_CATALOG_SOURCE } from '@wildflowerhealthio/apps-core-js'
 import { AsyncErrorView, PageHeader, PageLoading } from '@wildflowerhealthio/react-tundraish'
 import { Match } from 'effect'
 import type { JSX } from 'react'
 
+import { useCatalogReadings } from '../../../catalog-apps/catalog-readings-query.ts'
+import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
 import { CatalogBrowser } from './-catalog-browser.tsx'
-import { useCatalogReadings } from './-catalog-readings-query.ts'
-
-/** The catalogs the launcher offers apps from: Wildflower's App Catalog. */
-const LAUNCHER_CATALOG_SOURCES: readonly CatalogSource[] = [WILDFLOWER_CATALOG_SOURCE]
 
 /**
  * `/settings/apps/browse`: the apps the launcher's catalogs list, to search.

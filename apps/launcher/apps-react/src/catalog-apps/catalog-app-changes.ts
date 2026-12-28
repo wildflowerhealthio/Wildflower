@@ -9,6 +9,7 @@ import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
   addCatalogApp,
   type CatalogAppStanding,
+  HomeScreen,
   readCatalogAppStanding,
   removeCatalogApp,
 } from '@wildflowerhealthio/apps-core-js'
@@ -16,7 +17,11 @@ import type { ClientRegistration } from '@wildflowerhealthio/apps-core-js/http-a
 import { Array, Data, Duration, HashMap, Option, pipe } from 'effect'
 import { useCallback, useState } from 'react'
 
-import { useRunAuthed } from '../../../queries.ts'
+import {
+  type HomeScreenSaveFailure,
+  useHomeScreenChanges,
+} from '../home-screen/home-screen-changes.ts'
+import { useRunAuthed } from '../router-context.ts'
 
 /**
  * One catalog's entry for one app: what a standing is a fact about, since
@@ -28,6 +33,13 @@ interface CatalogEntry {
   readonly app: AppCatalog.App
 }
 
+/** The home screen's entry for the app of `entry`. */
+const homeScreenEntryOf = ({ catalogBaseUrl, app }: CatalogEntry): HomeScreen.CatalogApp => ({
+  type: 'catalog-app',
+  catalog: catalogBaseUrl.href,
+  id: app.id,
+})
+
 /** A string naming `entry`, unique across the page's catalogs: its catalog's base URL and its id. */
 const entryKeyOf = ({ catalogBaseUrl, app }: CatalogEntry): string =>
   `${catalogBaseUrl.href} ${app.id}`
@@ -36,8 +48,8 @@ const entryKeyOf = ({ catalogBaseUrl, app }: CatalogEntry): string =>
 const catalogAppStandingQueryKey = ({ catalogBaseUrl, app }: CatalogEntry) =>
   ['catalog-app-standing', catalogBaseUrl.href, app.id] as const
 
-/** One app, and where it stands with the server as read so far. */
-type AppWithStanding = readonly [AppCatalog.App, UseQueryResult<CatalogAppStanding>]
+/** One catalog entry, and where its app stands with the server as read so far. */
+type EntryWithStanding = readonly [CatalogEntry, UseQueryResult<CatalogAppStanding>]
 
 /**
  * How long a standing read counts as current. Apps are added and removed
@@ -48,22 +60,22 @@ type AppWithStanding = readonly [AppCatalog.App, UseQueryResult<CatalogAppStandi
 const STANDING_STALE_TIME = pipe(10, Duration.seconds, Duration.toMillis)
 
 /**
- * Where each of `apps`, the entries of the catalog at `catalogBaseUrl`,
- * stands with the server, each read on its own, paired with its app.
+ * Where the app of each of `catalogEntries` stands with the server, each
+ * read on its own, paired with its entry. Browse apps and the home screen
+ * read one cache, so a change on one page shows on the other.
  */
 const useCatalogAppStandings = (
-  catalogBaseUrl: URL,
-  apps: readonly AppCatalog.App[]
-): readonly AppWithStanding[] => {
+  catalogEntries: readonly CatalogEntry[]
+): readonly EntryWithStanding[] => {
   const runAuthed = useRunAuthed()
   return useQueries({
-    queries: apps.map((app) => ({
-      queryKey: catalogAppStandingQueryKey({ catalogBaseUrl, app }),
-      queryFn: () => runAuthed(readCatalogAppStanding(app)),
+    queries: catalogEntries.map((entry) => ({
+      queryKey: catalogAppStandingQueryKey(entry),
+      queryFn: () => runAuthed(readCatalogAppStanding(entry.app)),
       staleTime: STANDING_STALE_TIME,
       refetchOnWindowFocus: true,
     })),
-    combine: (standings) => Array.zip(apps, standings),
+    combine: (standings) => Array.zip(catalogEntries, standings),
   })
 }
 
@@ -88,10 +100,16 @@ interface FocusRequest {
 
 /** What {@link useCatalogAppChanges} gives the page. */
 interface CatalogAppChanges {
+  /** Registers the app, then puts it at the end of the home screen. */
   readonly addApp: (change: CatalogAppChange) => void
+  /** Deletes the app's client, then takes it off the home screen. */
   readonly removeApp: (change: CatalogAppChange) => void
-  /** Whether an add or remove is in flight, which every other waits on. */
+  /** Puts an added app that isn't on the home screen at its end. */
+  readonly putOnHomeScreen: (entry: CatalogEntry) => void
+  /** Whether an add, a remove or a home-screen change is in flight, which every other waits on. */
   readonly isChanging: boolean
+  /** Why the last change to the home screen was not saved, if it wasn't. */
+  readonly homeScreenSaveFailure: Option.Option<HomeScreenSaveFailure>
   /** The key of the entry being added, while one is. */
   readonly entryKeyBeingAdded: Option.Option<string>
   /** The key of the entry being removed, while one is. */
@@ -125,10 +143,15 @@ const entryKeyWhilePending = ({
  * then stands, which replaces its read; a read in flight is cancelled first,
  * so it can't overwrite the answer. A failure is kept for its entry until its
  * next add or remove, and its standing is read again; nothing is retried.
+ *
+ * An add then puts the app on the home screen, and a remove takes it off, each
+ * one more write (`useHomeScreenChanges`); one that isn't saved leaves the
+ * app added or removed, and says why.
  */
 const useCatalogAppChanges = (): CatalogAppChanges => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
+  const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
   const [failures, setFailures] = useState(HashMap.empty<string, CatalogAppChangeFailure>())
   const [focusRequest, setFocusRequest] = useState(Option.none<FocusRequest>())
   // Stable, so a row's effects that call them run only when what they watch changes.
@@ -167,6 +190,9 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
     onSuccess: (standing, change) => {
       keepStanding(change, standing)
       focusOnSettling(change, 'remove')
+      changeHomeScreen((homeScreen) =>
+        HomeScreen.withCatalogApp(homeScreen, homeScreenEntryOf(change))
+      )
     },
     onError: (failure, change) => {
       keepFailure(change, CatalogAppChangeFailure.AddFailed({ failure }))
@@ -180,6 +206,9 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
     onSuccess: (standing, change) => {
       keepStanding(change, standing)
       focusOnSettling(change, 'add')
+      changeHomeScreen((homeScreen) =>
+        HomeScreen.withoutCatalogApp(homeScreen, homeScreenEntryOf(change))
+      )
     },
     onError: (failure, change) => {
       keepFailure(change, CatalogAppChangeFailure.RemoveFailed({ failure }))
@@ -194,7 +223,14 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
     removeApp: (change) => {
       removeMutation.mutate(change)
     },
-    isChanging: addMutation.isPending || removeMutation.isPending,
+    putOnHomeScreen: (entry) => {
+      setFocusRequest(Option.some({ entryKey: entryKeyOf(entry), action: 'remove' }))
+      changeHomeScreen((homeScreen) =>
+        HomeScreen.withCatalogApp(homeScreen, homeScreenEntryOf(entry))
+      )
+    },
+    isChanging: addMutation.isPending || removeMutation.isPending || isSaving,
+    homeScreenSaveFailure: saveFailure,
     entryKeyBeingAdded: entryKeyWhilePending(addMutation),
     entryKeyBeingRemoved: entryKeyWhilePending(removeMutation),
     failureOf: (entryKey) => HashMap.get(failures, entryKey),
@@ -204,5 +240,12 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
   }
 }
 
-export { CatalogAppChangeFailure, entryKeyOf, useCatalogAppChanges, useCatalogAppStandings }
-export type { AppWithStanding, CatalogAppChange, CatalogAppChanges, CatalogEntry, FocusRequest }
+export {
+  CatalogAppChangeFailure,
+  catalogAppStandingQueryKey,
+  entryKeyOf,
+  homeScreenEntryOf,
+  useCatalogAppChanges,
+  useCatalogAppStandings,
+}
+export type { CatalogAppChange, CatalogAppChanges, CatalogEntry, EntryWithStanding, FocusRequest }

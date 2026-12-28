@@ -15,16 +15,29 @@ const LauncherWalkthroughAnchor = {
   settings: 'settings',
 } as const
 
-/** The `data-walkthrough` value of the tile of the app registered as `appId`. */
+/**
+ * The `data-walkthrough` value of the tile of the catalog app whose catalog
+ * `id` is `appId`: the id is the app's for good, whatever it is called.
+ */
 const appTileAnchor = (appId: string): string => `app-tile-${appId}`
 
 /**
+ * The catalog ids, in Wildflower's App Catalog, of the apps the walkthrough
+ * points at. Each is on the home screen a first run writes.
+ */
+const WALKTHROUGH_APP_IDS = {
+  syntheticDataLoader: 'c99399a5-48ea-4bb4-8dbb-09695af3195b',
+  importer: '9373df55-dea4-4c37-9752-162cbf9d6954',
+  medications: '51a557fd-12cb-427b-8136-5150f6ae5628',
+  plots: 'a5ad037f-9814-4ffc-b8d3-9ef3ca0d0e0a',
+} as const
+
+/**
  * The launcher's walkthrough. After the tiles, it points at the tiles of the
- * apps a newcomer most likely wants, by their registration ids on a
- * Wildflower server: sample records, then their own, then two ways to read
- * them. A step whose app isn't on the home screen drops out, and with no apps
- * on the home screen, only the Settings gear is on the page, so only its step
- * shows.
+ * apps a newcomer most likely wants, by their catalog ids: sample records,
+ * then their own, then two ways to read them. A step whose app isn't on the
+ * home screen drops out, and with no apps on the home screen, only the
+ * Settings gear is on the page, so only its step shows.
  */
 const LAUNCHER_WALKTHROUGH_STEPS: ReadonlyArray<WalkthroughStep> = [
   {
@@ -33,22 +46,22 @@ const LAUNCHER_WALKTHROUGH_STEPS: ReadonlyArray<WalkthroughStep> = [
     body: 'These are the apps on your home screen. Select a tile to open its app.',
   },
   {
-    anchor: appTileAnchor('synthetic-data'),
+    anchor: appTileAnchor(WALKTHROUGH_APP_IDS.syntheticDataLoader),
     title: 'Synthetic Data Loader',
     body: 'Loads a set of made-up health records into your server, so the other apps have a realistic record to show before you add your own.',
   },
   {
-    anchor: appTileAnchor('importer'),
+    anchor: appTileAnchor(WALKTHROUGH_APP_IDS.importer),
     title: 'Importer',
     body: "Turns what your browser saw on a pharmacy, lab or patient-portal website into health records on your server. You review every record before it's saved.",
   },
   {
-    anchor: appTileAnchor('medications'),
+    anchor: appTileAnchor(WALKTHROUGH_APP_IDS.medications),
     title: 'Medications',
     body: 'Shows every prescription on your record, arranged around when your next refill is due.',
   },
   {
-    anchor: appTileAnchor('plots'),
+    anchor: appTileAnchor(WALKTHROUGH_APP_IDS.plots),
     title: 'Plots',
     body: "Charts your labs, vitals and prescribed doses together, so you can see a dose change against the numbers it's meant to move.",
   },
@@ -60,7 +73,7 @@ const LAUNCHER_WALKTHROUGH_STEPS: ReadonlyArray<WalkthroughStep> = [
   {
     anchor: LauncherWalkthroughAnchor.appTiles,
     title: 'Arrange home screen',
-    body: 'In Settings, Arrange home screen lets you drag these tiles into a new order, or hide them.',
+    body: 'In Settings, Arrange home screen lets you drag these tiles into a new order, or remove them.',
   },
   {
     anchor: LauncherWalkthroughAnchor.settings,
@@ -132,4 +145,5 @@ export {
   SHOW_WALKTHROUGH_AGAIN_SEARCH,
   ShowWalkthroughAgain,
   useHomeWalkthrough,
+  WALKTHROUGH_APP_IDS,
 }
