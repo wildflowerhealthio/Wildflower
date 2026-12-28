@@ -33,6 +33,7 @@ import {
 } from './-browse.test-helpers.tsx'
 import { CatalogBrowser, MOST_APPS_SHOWN_PER_CATALOG } from './-catalog-browser.tsx'
 import { BrowseAppsScreen } from './browse.tsx'
+import styles from './-catalog-browser.module.css'
 
 routeContext.runAuthed = testRunAuthed
 
@@ -265,7 +266,7 @@ describe('<CatalogBrowser>', () => {
     fireEvent.error(brokenIcon)
 
     expect(brokenRow?.querySelector('img')).toBeNull()
-    expect(brokenRow?.querySelector('[aria-hidden="true"] > span')).not.toBeNull()
+    expect(brokenRow?.querySelector(`.${styles['catalog-browser__icon--missing']}`)).not.toBeNull()
     expect(loadedRow?.querySelector('img')?.getAttribute('src')).toBe(liveApps[1]?.iconUrl)
   })
 

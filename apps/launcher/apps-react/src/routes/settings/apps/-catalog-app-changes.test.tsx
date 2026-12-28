@@ -1,7 +1,8 @@
+import { focusManager } from '@tanstack/react-query'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { CatalogReading, WILDFLOWER_CATALOG_SOURCE } from '@wildflowerhealthio/apps-core-js'
-import { Option, Schema } from 'effect'
+import { Match, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 // The root context the `useRouteContext` mock reads; its `runAuthed` is set
@@ -149,6 +150,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   for (const [key, descriptor] of [
     ['showModal', originalShowModal],
@@ -298,7 +300,7 @@ describe('Browse apps rows', () => {
       'metadata the server won’t take',
       400,
       { error: 'invalid_client_metadata', error_description: 'software_id differs' },
-      'Your server wouldn’t add it: its catalog entry doesn’t fit what your server allows, or what it already holds for this app. If the app is already on your server, remove it and add it again; otherwise the app’s publisher can correct the entry.Your server said: software_id differs',
+      'Your server wouldn’t add it: something already on your server conflicts with this app’s catalog entry.Your server said: software_id differs',
     ],
     [
       'a client the server defines',
@@ -333,6 +335,20 @@ describe('Browse apps rows', () => {
         firstButton !== undefined &&
           (refusal.compareDocumentPosition(firstButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
       ).toBe(true)
+      // Only the refusal takes the danger colour: the app's description keeps its own.
+      expect(
+        Array.from(
+          rowOf(medications.name).querySelectorAll(`.${styles['catalog-browser__note--failure']}`)
+        )
+      ).toEqual([refusal])
+      expect(
+        within(rowOf(medications.name)).getByText(medications.descriptionShort).className
+      ).toBe(styles['catalog-browser__description'])
+      // Focus comes back to the action refused, rather than dropping to the page.
+      await waitFor(() => {
+        expect(document.activeElement?.textContent).toBe('Add')
+      })
+      expect(rowOf(medications.name).contains(document.activeElement)).toBe(true)
       expect(serverRequests.filter(({ method }) => method === 'POST')).toHaveLength(1)
     }
   )
@@ -416,5 +432,71 @@ describe('Browse apps rows', () => {
 
     expect((await within(rowOf(plots.name)).findByRole('alert')).textContent).toBe(note)
     expect(shownRowOf(plots.name).buttons).toEqual(['Remove'])
+  })
+
+  test('after Add, focus moves to the row’s Remove; after a confirmed Remove, to its Add', async () => {
+    stubCatalogAndServer([], (request) =>
+      Match.value(request.method).pipe(
+        Match.when('POST', () =>
+          Response.json(storedClientOf(medications, medications.id), { status: 201 })
+        ),
+        Match.when('DELETE', () => new Response(null, { status: 204 })),
+        Match.orElse(() => holdingNoClient(request))
+      )
+    )
+    renderBrowserOf([medications])
+    await checkedRowOf(medications.name)
+
+    const addButton = within(rowOf(medications.name)).getByRole('button', { name: 'Add' })
+    addButton.focus()
+    fireEvent.click(addButton)
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Remove')
+    })
+    expect(rowOf(medications.name).contains(document.activeElement)).toBe(true)
+
+    fireEvent.click(within(rowOf(medications.name)).getByRole('button', { name: 'Remove' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Add')
+    })
+    expect(rowOf(medications.name).contains(document.activeElement)).toBe(true)
+  })
+
+  test('after Add leaves a row with no button, focus moves to the app’s name', async () => {
+    const withHelpPage: AppCatalog.App = { ...withoutCredentials, helpUrl: 'https://help.example/' }
+    stubCatalogAndServer([], holdingNoClient)
+    renderBrowserOf([withHelpPage])
+    await checkedRowOf(withHelpPage.name)
+
+    fireEvent.click(within(rowOf(withHelpPage.name)).getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        within(rowOf(withHelpPage.name)).getByRole('link', { name: withHelpPage.name })
+      )
+    })
+  })
+
+  test('reads a row again when the window regains focus, once its read is ten seconds old', async () => {
+    const serverRequests = stubCatalogAndServer([], holdingNoClient)
+    renderBrowserOf([medications])
+    await checkedRowOf(medications.name)
+    const reads = (): number => serverRequests.filter(({ method }) => method === 'GET').length
+    const refocusWindow = (): void => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    }
+
+    refocusWindow()
+    expect(reads()).toBe(1)
+
+    const readAt = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(readAt + 11_000)
+    refocusWindow()
+    await waitFor(() => {
+      expect(reads()).toBe(2)
+    })
+    focusManager.setFocused(undefined)
   })
 })
