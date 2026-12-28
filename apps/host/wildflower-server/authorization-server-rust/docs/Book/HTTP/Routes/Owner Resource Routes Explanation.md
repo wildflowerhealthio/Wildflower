@@ -143,7 +143,7 @@ The handler reads through the [clients reader](<../../Capabilities/Access/Client
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/http/routes/register/delete_by_id.rs handle_delete_client}}
 
-The [Client Registration](<../../Integration Tests/Client Registration Explanation.md>) tests hold these routes to registering under a presented or a minted id, reading back through the `registration_client_uri`, a registered client signing in with no change shown, filling only a seeded client's blanks, refusing metadata outside a registration or contradicting itself and the RFCs' error codes, ignoring unknown metadata, the input limits, no `PUT`, no caching, no route without a token, the delete cascade with a code, a device request and an access token outliving neither a delete nor a registration again, the caller's own client, the server-defined clients and the three scopes.
+The [Client Registration](<../../Integration Tests/Client Registration Explanation.md>) tests hold these routes to registering under a presented or a minted id, reading back through the `registration_client_uri`, a registered client signing in with no change shown, filling only a seeded client's blanks, refusing metadata outside a registration or contradicting itself and the RFCs' error codes, ignoring unknown metadata, the input limits, no `PUT`, no caching, no route without a token, the delete cascade with a code, a device request and an access token outliving neither a delete nor a registration again, the caller's own client, the server-defined clients, the clients the host ensures (and a preview of the launcher signing in under its client) and the three scopes.
 
 ## `http::routes::browser_sessions`
 

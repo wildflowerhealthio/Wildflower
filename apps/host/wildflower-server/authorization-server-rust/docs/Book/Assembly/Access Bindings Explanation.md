@@ -44,7 +44,7 @@ Disable or re-enable an app: `wildflower/Client.u`. Built over the store; it ref
 
 ### `LiveClientsRegistrar`
 
-Register an app's client at the registration endpoint: `wildflower/Client.c`. Built over the store; it never writes over a server-defined client.
+Register an app's client at the registration endpoint: `wildflower/Client.c`. Built over the store; it never writes over a server-defined client or one the host ensures.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/access.rs LiveClientsRegistrar}}
 

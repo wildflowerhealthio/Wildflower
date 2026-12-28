@@ -26,6 +26,10 @@ Sets the server up again over the same databases, as a start of a new run does, 
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs restart}}
 
+### `restart_with_launcher_url`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs restart_with_launcher_url}}
+
 ### `set_up_over`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/common.rs set_up_over}}

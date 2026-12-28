@@ -2,7 +2,7 @@
 
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/seeding.rs}}
 
-**Some rows must exist before anyone can ask for anything**: a key to sign tokens with, and the server's own clients. Seeding writes them at every boot, and is safe to run again. The signing key is inserted only when no key is active, and never rotated. The server's own clients are **upserted**: rewritten to match the code every boot, so their registrations follow the host's configuration and a store written by another build is corrected. An upsert keeps a row's registration time, any disable the Owner set, and its [refresh policy](<../Domain/Client Explanation.md#item-RefreshPolicy>): each client is inserted with its policy, and from then on only the Owner changes it. Migration `0050` gave the rows that already existed the same policies, and a test holds the two together.
+**Some rows must exist before anyone can ask for anything**: a key to sign tokens with, the server's own clients, and the clients of the Owner's way in from a browser. Seeding writes them at every boot, and is safe to run again. The signing key is inserted only when no key is active, and never rotated. The server's own clients are **upserted**: rewritten to match the code every boot, so their registrations follow the host's configuration and a store written by another build is corrected. The Launcher's and the Authorization app's clients are [ensured](<../Domain/Client Explanation.md#item-is_host_ensured_client>) instead: **inserted when missing, and otherwise widened to cover the launcher and Authorization app the host is configured with, never narrowed**, so what the Owner approved since, a preview's redirect or a launcher configured before, stays. An upsert keeps a row's registration time, any disable the Owner set, and its [refresh policy](<../Domain/Client Explanation.md#item-RefreshPolicy>): each client is inserted with its policy, and from then on only the Owner changes it. Migration `0050` gave the rows that already existed the same policies, and a test holds the two together.
 
 The bundled SMART sample apps' clients are static, so a migration seeds them instead (`0003_seed_sample_clients`). Seeding in code is kept for what depends on the running host: the configured scopes and origin, and a freshly generated key.
 
@@ -32,7 +32,27 @@ The two [essential clients](<Setup Explanation.md#the-servers-own-clients>) are 
 
 **The FHIR server's web UI signs its users in here** with the authorization-code flow, so its client follows the server's origin.
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ensure_fhir_ui_client tests="tests::seeds_the_fhir_ui_client_for_this_servers_origin tests::the_clients_seeding_owns_are_server_defined"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ensure_fhir_ui_client tests="tests::seeds_the_fhir_ui_client_for_this_servers_origin tests::the_clients_seeding_rewrites_are_server_defined"}}
+
+#### `ensure_launcher_client`
+
+**The Owner's way in from a browser is registered for the launcher the host opens.** The launcher returns from its sign-in to its own root, the folder it is served from, so the redirect is the configured URL's folder, without its query. The client id and scopes are the launcher's own, which a test reads out of its `src/sign-in.ts`.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ensure_launcher_client tests="tests::ensures_the_launcher_s_and_the_authorization_app_s_clients_where_no_row_holds_them tests::the_ensured_clients_are_the_ones_the_apps_sign_in_as"}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs LAUNCHER_SCOPES}}
+
+#### `ensure_authorization_app_client`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ensure_authorization_app_client}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs AUTHORIZATION_APP_SCOPES}}
+
+#### `ensure_registration_covers`
+
+**A boot adds to these rows and never takes from them.** A host configured with another launcher adds that launcher's root and leaves the first, as an ordinary redirect of the same client: the client id is compiled into the app, so every copy of the launcher signs in as it. Nothing is deleted at boot.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs ensure_registration_covers tests="tests::ensuring_the_launcher_s_client_only_widens_the_row tests::ensuring_a_first_wildflower_scope_tightens_the_refresh_policy"}}
 
 #### The refresh policies seeding inserts
 
@@ -43,6 +63,10 @@ Migration `0050` seeds the same policies for these clients where their rows alre
 {{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs BROWSER_SESSION_CLIENT_REFRESH_POLICY}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs FHIR_UI_REFRESH_POLICY}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs LAUNCHER_REFRESH_POLICY}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs AUTHORIZATION_APP_REFRESH_POLICY}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/seeding.rs DATA_APP_REFRESH_POLICY}}
 

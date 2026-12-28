@@ -196,7 +196,9 @@ the row is created or widened only when the Owner approves — see
   `response_types` other than `code` for the `authorization_code` grant and
   none without it, or `offline_access` without `refresh_token`. A
   server-defined client is read here but never registered over or deleted
-  (`403 ServerDefinedClient`), and no caller deletes its own client (`403
+  (`403 ServerDefinedClient`), nor is the Launcher's or the Authorization
+  app's client, which the host ensures at every boot (`403
+  HostEnsuredClient`), and no caller deletes its own client (`403
   OwnClient`). The routes take `wildflower/Client.c`, `.r` and `.d`, which
   the Owner's browser sessions, the Launcher, the Server API Console and any
   client approved on first use with `wildflower/*.cruds` hold.
@@ -232,6 +234,21 @@ recovered; while the browser-session client is disabled that way,
 `essential`, and the "Trusted Apps" list offers them no switch. The rule lives
 in one place, `is_essential_client`, which the client reader and disabler
 share.
+
+### Host-ensured client
+
+A client the host ensures at every boot: the Launcher's
+(`LAUNCHER_CLIENT_ID`) and the Wildflower Authorization app's
+(`AUTHORIZATION_APP_CLIENT_ID`), the Owner's way in from a browser. Boot
+inserts each when no row holds it, and otherwise widens the row to return to
+the root of the launcher or Authorization app the server is configured with
+and to allow the app's own scopes, never narrowing it. The registration
+endpoint refuses to register over or delete either (`403
+HostEnsuredClient`). Each stays [trusted on first use](#trust-on-first-use),
+not server-defined, so a copy of the app served elsewhere, such as a PR
+preview, still signs in under the same client through the Owner's warning.
+The rule lives in one place, `is_host_ensured_client`, which the registrar
+and the deleter share.
 
 ### Trust on first use
 
