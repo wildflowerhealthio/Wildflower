@@ -21,6 +21,7 @@ use crate::domain::grant_store::{
     LaunchContextsTx as _, RefreshTokensTx as _,
 };
 use crate::domain::host_ensured_client::is_host_ensured_client;
+use crate::domain::kept_client::KeptClient;
 use crate::domain::GrantStore;
 use crate::ports::{OwnerApproval, Revocation};
 
@@ -63,7 +64,8 @@ pub(crate) fn clients_deleter_scopes() -> Vec<Scope> {
 
 /// A registered client as the Owner's "Trusted apps" list shows it — the stored
 /// row plus whether it is essential (see [`is_essential_client`]), which
-/// can't be disabled, so the UI offers no switch for it.
+/// can't be disabled, so the UI offers no switch for it, and why the server
+/// keeps it, if it does (see [`KeptClient`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ClientView {
     /// The client's stored registration, disabled or not.
@@ -73,6 +75,20 @@ pub(crate) struct ClientView {
     /// Authorization app's), without which the Owner has no way in. An
     /// essential client can't be disabled.
     pub(crate) essential: bool,
+    /// Why the server keeps the client, which the registration endpoint
+    /// neither registers over nor deletes; `None` for one it does.
+    pub(crate) kept: Option<KeptClient>,
+}
+
+impl From<Client> for ClientView {
+    /// `client`, marked essential or not and kept or not.
+    fn from(client: Client) -> Self {
+        ClientView {
+            essential: is_essential_client(&client.client_id),
+            kept: KeptClient::of(&client),
+            client,
+        }
+    }
 }
 
 /// Read access to registered clients — `GET /authorization/clients` and
@@ -89,16 +105,13 @@ impl<S: GrantStore> ClientsReader<S> {
     }
 
     /// Every registered client, ordered by `client_id`, disabled ones included,
-    /// each marked essential or not.
+    /// each marked essential or not and kept or not.
     pub(crate) fn list(&self) -> Result<Vec<ClientView>, AuthorizationServerError> {
         Ok(self
             .store
             .read(|tx| tx.list_clients())?
             .into_iter()
-            .map(|client| ClientView {
-                essential: is_essential_client(&client.client_id),
-                client,
-            })
+            .map(ClientView::from)
             .collect())
     }
 
@@ -153,8 +166,7 @@ impl<S: GrantStore> ClientsUpdater<S> {
         client_id: &str,
         stamp: Option<DateTime<Utc>>,
     ) -> Result<ClientView, AuthorizationServerError> {
-        let essential = is_essential_client(client_id);
-        if essential && stamp.is_some() {
+        if is_essential_client(client_id) && stamp.is_some() {
             return Err(AuthorizationServerError::EssentialClient {
                 client_id: client_id.to_owned(),
             });
@@ -177,7 +189,7 @@ impl<S: GrantStore> ClientsUpdater<S> {
                 Err(not_found())
             }
         })?;
-        Ok(ClientView { client, essential })
+        Ok(client.into())
     }
 
     /// Replace `client_id`'s refresh policy in one write scope and return the
@@ -202,10 +214,7 @@ impl<S: GrantStore> ClientsUpdater<S> {
             }
             tx.client_by_id(client_id)?.ok_or_else(not_found)
         })?;
-        Ok(ClientView {
-            client,
-            essential: is_essential_client(client_id),
-        })
+        Ok(client.into())
     }
 }
 
@@ -466,6 +475,8 @@ mod tests {
     const HOST: &str = crate::WILDFLOWER_HOST_APP_CLIENT_ID;
     /// The browser-session client id, the other essential client.
     const BROWSER_SESSION_CLIENT: &str = crate::BROWSER_SESSION_CLIENT_ID;
+    /// The launcher's client id, one of the two the host ensures.
+    const LAUNCHER: &str = crate::LAUNCHER_CLIENT_ID;
 
     /// A updater over a fresh fake seeded with `rows`; tests reach the fake
     /// through its `store` field to arrange and observe rows.
@@ -513,35 +524,47 @@ mod tests {
         updater.set_disabled_at(client_id, None)
     }
 
-    /// The list returns every client in `client_id` order and marks only the
+    /// The list returns every client in `client_id` order, marks only the
     /// host app, the browser-session client and the host-ensured clients
-    /// essential.
+    /// essential, and marks each client the server keeps with why: the
+    /// server-defined ones, essential or not, and the launcher's, which the
+    /// host ensures.
     #[test]
-    fn list_flags_only_the_essential_clients() {
+    fn list_flags_the_essential_and_the_kept_clients() {
         let store = FakeGrantStore::default();
-        for id in [
-            "b-app",
-            HOST,
-            BROWSER_SESSION_CLIENT,
-            "a-app",
-            crate::LAUNCHER_CLIENT_ID,
+        let server_defined = |id: &str| Client {
+            registration_source: RegistrationSource::ServerDefined,
+            ..client(id, &["openid"])
+        };
+        for row in [
+            client("b-app", &["openid"]),
+            server_defined(HOST),
+            server_defined(BROWSER_SESSION_CLIENT),
+            server_defined("c-server-app"),
+            client(LAUNCHER, &["openid"]),
+            client("a-app", &["openid"]),
         ] {
-            store.tx().upsert_client(&client(id, &["openid"])).unwrap();
+            store.tx().upsert_client(&row).unwrap();
         }
 
         let listed = ClientsReader::new(store).list().unwrap();
-        let summary: Vec<(&str, bool)> = listed
+        let summary: Vec<(&str, bool, Option<KeptClient>)> = listed
             .iter()
-            .map(|view| (view.client.client_id.as_str(), view.essential))
+            .map(|view| (view.client.client_id.as_str(), view.essential, view.kept))
             .collect();
         assert_eq!(
             summary,
             vec![
-                (crate::LAUNCHER_CLIENT_ID, true),
-                ("a-app", false),
-                ("b-app", false),
-                (HOST, true),
-                (BROWSER_SESSION_CLIENT, true)
+                (LAUNCHER, true, Some(KeptClient::HostEnsured)),
+                ("a-app", false, None),
+                ("b-app", false, None),
+                ("c-server-app", false, Some(KeptClient::ServerDefined)),
+                (HOST, true, Some(KeptClient::ServerDefined)),
+                (
+                    BROWSER_SESSION_CLIENT,
+                    true,
+                    Some(KeptClient::ServerDefined)
+                ),
             ]
         );
     }
@@ -561,7 +584,8 @@ mod tests {
             disable(&updater, "app", NOW),
             Ok(ClientView {
                 client: disabled.clone(),
-                essential: false
+                essential: false,
+                kept: None
             })
         );
         assert_eq!(stored(&updater, "app"), disabled);
@@ -570,7 +594,8 @@ mod tests {
             enable(&updater, "app"),
             Ok(ClientView {
                 client: registered.clone(),
-                essential: false
+                essential: false,
+                kept: None
             })
         );
         assert_eq!(stored(&updater, "app"), registered);
@@ -616,11 +641,14 @@ mod tests {
     /// nothing; an enable succeeds and reports it essential.
     #[test]
     fn an_essential_client_cannot_be_disabled_but_can_be_enabled() {
-        for essential_client_id in [
-            HOST,
-            BROWSER_SESSION_CLIENT,
-            crate::LAUNCHER_CLIENT_ID,
-            crate::AUTHORIZATION_APP_CLIENT_ID,
+        for (essential_client_id, kept) in [
+            (HOST, None),
+            (BROWSER_SESSION_CLIENT, None),
+            (crate::LAUNCHER_CLIENT_ID, Some(KeptClient::HostEnsured)),
+            (
+                crate::AUTHORIZATION_APP_CLIENT_ID,
+                Some(KeptClient::HostEnsured),
+            ),
         ] {
             let essential_client = client(essential_client_id, &["openid"]);
             let updater = updater_with(std::slice::from_ref(&essential_client));
@@ -642,7 +670,8 @@ mod tests {
                 enable(&updater, essential_client_id),
                 Ok(ClientView {
                     client: essential_client,
-                    essential: true
+                    essential: true,
+                    kept
                 })
             );
         }
@@ -679,6 +708,7 @@ mod tests {
                         let expected = ClientView {
                             client: Client { disabled_at, ..row.clone() },
                             essential: false,
+                            kept: None,
                         };
                         prop_assert_eq!(result, Ok(expected));
                     }
@@ -721,7 +751,8 @@ mod tests {
                 updater.set_refresh_policy(&row.client_id, refresh_policy),
                 Ok(ClientView {
                     client: changed.clone(),
-                    essential
+                    essential,
+                    kept: None
                 })
             );
             assert_eq!(stored(&updater, &row.client_id), changed);

@@ -20,9 +20,14 @@ import * as RefreshPolicy from './refresh-policy.ts'
  * - `disabledAt` is when the Owner disabled the client, and `null` while it's
  *   enabled. While it's set, `/oauth/authorize` and `/oauth/token` refuse the
  *   client.
+ * - `softwareId` is the HALO catalog entry the client was registered for, and
+ *   absent when no registration named one.
  * - `essential` marks a client the Owner can't lose without being stuck — the
- *   Wildflower host app's and the browser-session client — which can't be
- *   disabled.
+ *   Wildflower host app's, the browser-session client, the Launcher's and the
+ *   Authorization app's — which can't be disabled.
+ * - `kept` says why the server keeps the client, which the registration
+ *   endpoint won't register over or delete: `server_defined` or
+ *   `host_ensured`. Absent for a client it will.
  * - `refreshPolicy` is how long the client's sign-ins last once it has signed
  *   in ({@link RefreshPolicy.Schema}).
  */
@@ -35,7 +40,9 @@ const ClientSchema = Schema.Struct({
   allowedGrantTypes: Schema.Array(Schema.String),
   registeredAt: Schema.DateTimeUtc,
   disabledAt: Schema.NullOr(Schema.DateTimeUtc),
+  softwareId: Schema.optional(Schema.String),
   essential: Schema.Boolean,
+  kept: Schema.optional(Schema.Literal('server_defined', 'host_ensured')),
   refreshPolicy: RefreshPolicy.Schema,
 })
 
