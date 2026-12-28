@@ -61,9 +61,9 @@ pub struct FhirR4Routers {
 }
 
 impl FhirR4Routers {
-    /// Store the Owner `Person` (`Person/`[`OWNER_PERSON_ID`]) unless the
-    /// store holds one, for the host to await before it serves. One that is
-    /// stored is left as it is; a deleted one is stored again.
+    /// Store the Owner `Person` (`Person/`[`OWNER_PERSON_ID`]) if the store
+    /// has never held one, for the host to await before it serves. One that
+    /// is stored is left as it is, and one that was deleted is left deleted.
     ///
     /// # Errors
     ///
