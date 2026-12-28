@@ -3,8 +3,8 @@ import {
   ImportDiagnostics,
   ImportDiagnosticsText,
 } from '@wildflowerhealthio/importer-core/domain'
+import { useCopyToClipboard } from '@wildflowerhealthio/react-kitchen-sink'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
-import { Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 
 import { FoldLine } from '../fold-line.tsx'
@@ -22,12 +22,6 @@ import styles from './import-diagnostics-section.module.css'
 interface ImportDiagnosticsSectionProps {
   /** The batch's file sets, whose answered questions the diagnostics sum. */
   readonly fileSets: readonly FileSet.Type[]
-}
-
-/** How the last Copy ended, and the text it tried to copy. */
-interface CopyOutcome {
-  readonly text: string
-  readonly isCopied: boolean
 }
 
 /**
@@ -52,22 +46,9 @@ const ImportDiagnosticsSection = ({ fileSets }: ImportDiagnosticsSectionProps): 
   const handleToggleFold = (): void => {
     setUnfolded((previous) => !previous)
   }
-  const [lastCopy, setLastCopy] = useState<Option.Option<CopyOutcome>>(Option.none())
-  const copyOutcome = Option.filter(lastCopy, ({ text }) => text === diagnosticsText)
-  const isCopied = Option.exists(copyOutcome, ({ isCopied: copied }) => copied)
+  const { outcome, copy } = useCopyToClipboard(diagnosticsText)
   const handleCopy = (): void => {
-    const text = diagnosticsText
-    // A page with no clipboard throws rather than rejects, so the write starts in a promise.
-    void Promise.resolve()
-      .then(async () => navigator.clipboard.writeText(text))
-      .then(
-        () => {
-          setLastCopy(Option.some({ text, isCopied: true }))
-        },
-        () => {
-          setLastCopy(Option.some({ text, isCopied: false }))
-        }
-      )
+    void copy()
   }
   return (
     <section aria-label={IMPORT_DIAGNOSTICS_TITLE} className={styles['import-diagnostics-section']}>
@@ -81,20 +62,14 @@ const ImportDiagnosticsSection = ({ fileSets }: ImportDiagnosticsSectionProps): 
           <p className={styles['import-diagnostics-section__purpose']}>
             {IMPORT_DIAGNOSTICS_PURPOSE}
           </p>
-          {copyOutcome.pipe(
-            Option.filter(({ isCopied: copied }) => !copied),
-            Option.map(() => (
-              <Notice key="copy-refused" tone="danger">
-                {COPY_IMPORT_DIAGNOSTICS_REFUSED}
-              </Notice>
-            )),
-            Option.getOrNull
-          )}
+          {outcome === 'refused' ? (
+            <Notice tone="danger">{COPY_IMPORT_DIAGNOSTICS_REFUSED}</Notice>
+          ) : null}
           <button type="button" className="button-3 outline" onClick={handleCopy}>
-            {isCopied ? COPIED_IMPORT_DIAGNOSTICS_LABEL : COPY_IMPORT_DIAGNOSTICS_LABEL}
+            {outcome === 'copied' ? COPIED_IMPORT_DIAGNOSTICS_LABEL : COPY_IMPORT_DIAGNOSTICS_LABEL}
           </button>
           <p role="status" className="sr-only">
-            {isCopied ? IMPORT_DIAGNOSTICS_COPIED_ANNOUNCEMENT : ''}
+            {outcome === 'copied' ? IMPORT_DIAGNOSTICS_COPIED_ANNOUNCEMENT : ''}
           </p>
           <pre className={styles['import-diagnostics-section__text']}>{diagnosticsText}</pre>
         </div>
