@@ -1365,9 +1365,9 @@ async fn the_owner_signs_in_with_a_code_and_is_served_on_the_cookie() {
     let patients = server.page_get("/Patient", Some(&owner_cookie)).await;
     assert_eq!(patients.status, StatusCode::OK);
     assert_eq!(patients.json()["resourceType"], "Bundle");
-    // Gap: which session wins beside the FHIR web UI's `hfs_session` needs a
-    // UI session, which no test signs in (its code redemption goes out
-    // through the relay); `session_cookie_bearer`'s own tests cover it.
+    // Gap: which session wins beside the FHIR web UI's `__Host-hfs_session`
+    // needs a UI session, which no test signs in (its code redemption goes
+    // out through the relay); `session_cookie_bearer`'s own tests cover it.
 
     let owner_token = owner_cookie
         .split_once('=')

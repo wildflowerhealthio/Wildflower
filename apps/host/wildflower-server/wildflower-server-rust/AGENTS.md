@@ -161,17 +161,17 @@ only it composes. Rust-only, no `-core`.
     cookie and no `Authorization`: the browser session's
     `__Host-browser_session`, whose value is the token `/oauth/sign-in`
     issued to the browser-session client, or the FHIR web UI's
-    `hfs_session`, which names a UI session holding a bearer. The inner
+    `__Host-hfs_session`, which names a UI session holding a bearer. The inner
     router, under both listeners, is wrapped in one cookie→bearer layer per
     cookie, the UI's outermost
     (`http/middleware/session_cookie_bearer.rs`'s
     `present_session_cookie_bearers`): a request from the server's origin with
-    no `Authorization` gets a live session's bearer, `hfs_session`'s when it
-    carries both, unless it sends `Wildflower-Session: browser`
+    no `Authorization` gets a live session's bearer, `__Host-hfs_session`'s
+    when it carries both, unless it sends `Wildflower-Session: browser`
     (the authorization server's `SESSION_HEADER` and
     `BROWSER_SESSION_HEADER_VALUE`), when it gets the browser
-    session's bearer or none, never `hfs_session`'s; a browser session cookie
-    it accepts has its use recorded with the authorization server
+    session's bearer or none, never `__Host-hfs_session`'s; a browser session
+    cookie it accepts has its use recorded with the authorization server
     (`standing_browser_session`, then `record_browser_session_cookie_use`,
     which moves the session's last-seen time at most once every five
     minutes); a browser session cookie whose token has expired or been

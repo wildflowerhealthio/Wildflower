@@ -1,7 +1,7 @@
 //! fhir-r4-rust is a thin embedding of [HeliosSoftware/hfs](https://github.com/HeliosSoftware/hfs)
 //! as the FHIR R4 backend. It opens a sqlite store, serves HFS's Axum router
 //! at the server's root (FHIR base = origin), overrides the SMART discovery doc with a
-//! SMART-App-Launch-shaped one, adds the `$everything` operation HFS lacks,
+//! SMART-App-Launch-shaped one, serves its own instance-level `$everything`,
 //! mounts HFS's web UI at `/ui` with its sign-in against the authorization server, and
 //! (optionally) wires HFS's bearer-JWT auth + SMART v2 scope policy through
 //! the host's access-token verifier, run in process.
@@ -30,7 +30,7 @@ use helios_rest::{create_app_with_auth_bulk_and_settings, ServerConfig};
 use tower::{Layer, Service};
 use wildflowerhealthio_scopes::{Permission, Scope};
 
-use crate::auth::build_auth;
+use crate::auth::{build_auth, ui_session_token_provider};
 use crate::bulk_export::bulk_export_bundle;
 use crate::patient_everything::{patient_everything_handler, EverythingState};
 use crate::smart_configuration::{smart_configuration_handler, SmartConfigState};
@@ -119,9 +119,10 @@ pub fn is_fhir_r4_route(method: &Method, path: &str) -> bool {
 /// - `/.well-known/smart-configuration` is handled locally so we can
 ///   advertise the SMART App Launch grant + the authorization server's authorize/token URLs,
 ///   which HFS's built-in (Backend-Services-shaped) discovery doc doesn't.
-/// - `/Patient/{id}/$everything` implements the FHIR `$everything`
-///   operation HFS doesn't ship, by delegating back into HFS's `read` + indexed
-///   `subject=` searches in-process (see [`patient_everything`]).
+/// - `/Patient/{id}/$everything` implements the instance-level FHIR
+///   `$everything` operation in place of HFS's, by delegating back into HFS's
+///   `read` + indexed `subject=` searches in-process (see
+///   [`patient_everything`]).
 ///
 /// When `access_token_verifier` is `Some`, HFS auth is enabled: each bearer
 /// is verified through it, in process (signature, expiry, `iss` and `aud`,
@@ -142,8 +143,8 @@ pub fn is_fhir_r4_route(method: &Method, path: &str) -> bool {
 /// `ui_sessions` holds the web UI's signed-in sessions (built from
 /// [`ui_login_config`] by the host, which shares it with the middleware in
 /// front of this router): the UI's login runs against it, and HFS takes a
-/// same-site request carrying its `hfs_session` cookie and no `Authorization`
-/// as the session's bearer.
+/// request from the server's origin carrying its session cookie and no
+/// `Authorization` as the session's bearer.
 ///
 /// HFS's `base_url`, the prefix of every URL it emits (Bundle links,
 /// `fullUrl`s, `Location`), is [`FhirR4Config::public_origin`]'s FHIR base, so a
@@ -215,6 +216,7 @@ where
     let hfs_auth_enabled = access_token_verifier.is_some();
     let (auth_config, auth_state) =
         build_auth(access_token_verifier, &server_origin, ui_sessions.clone());
+    let ui_session_token_provider = ui_session_token_provider(auth_state.as_deref());
     // The web UI's per-user settings (`/_user/settings`), which also track its
     // bulk-export jobs, live in the health data's own sqlite file, in HFS's
     // `user_settings` table; so do the export jobs themselves.
@@ -283,7 +285,10 @@ where
         spec_dir,
         &server_origin,
         auth_config.outbound_provider(),
-        ui_sessions,
+        helios_ui::LoginRuntime {
+            sessions: ui_sessions,
+            provider: ui_session_token_provider,
+        },
         ui_settings_store,
     );
 
@@ -301,8 +306,8 @@ where
 static UI_MOUNT: Mutex<()> = Mutex::new(());
 
 /// Mount HFS's web UI (`helios-ui`) at `/ui` over `fhir_api`, which serves
-/// every request the UI's routes don't claim, with its interactive login over
-/// `ui_sessions` and its per-user settings in `ui_settings_store`. Without a
+/// every request the UI's routes don't claim, with its interactive login
+/// `ui_login` and its per-user settings in `ui_settings_store`. Without a
 /// settings store the UI turns its bulk export and import pages off.
 ///
 /// The UI's conformance pages call the server's own FHIR API over HTTP, at
@@ -313,15 +318,13 @@ fn mount_ui(
     spec_dir: &std::path::Path,
     server_origin: &str,
     outbound_auth: Arc<dyn helios_auth::outbound::OutboundAuthProvider>,
-    ui_sessions: Arc<SessionStore>,
+    ui_login: helios_ui::LoginRuntime,
     ui_settings_store: Arc<dyn SettingsStore>,
 ) -> Router {
     let _serialized = UI_MOUNT
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    helios_ui::set_interactive_login(helios_ui::LoginRuntime {
-        sessions: ui_sessions,
-    });
+    helios_ui::set_interactive_login(ui_login);
     // The Home dashboard never refreshes itself (#1078).
     helios_ui::set_dashboard_refresh(helios_ui::DashboardRefresh {
         moving_secs: u32::MAX,
