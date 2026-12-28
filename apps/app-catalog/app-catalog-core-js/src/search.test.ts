@@ -11,6 +11,22 @@ const anyQuery = fc.oneof(
   fc.array(fc.string({ minLength: 1 })).map((parts) => parts.join(' '))
 )
 
+/** A letter of a word, plain, and as written: with an accent or without. */
+const letter = fc
+  .tuple(
+    fc.constantFrom('a', 'c', 'e', 'i', 'n', 'o', 'u', 'y', 'A', 'C', 'E', 'I', 'N', 'O', 'U', 'Y'),
+    fc.constantFrom('', '\u0300', '\u0301', '\u0302', '\u0308', '\u0327')
+  )
+  .map(([plain, accent]) => ({ plain, written: `${plain}${accent}`.normalize('NFC') }))
+
+/** A name of one to four words, as written and with its accents left off. */
+const accentedName = fc
+  .array(fc.array(letter, { minLength: 3, maxLength: 8 }), { minLength: 1, maxLength: 4 })
+  .map((words) => ({
+    written: words.map((letters) => letters.map(({ written }) => written).join('')).join(' '),
+    plain: words.map((letters) => letters.map(({ plain }) => plain).join('')).join(' '),
+  }))
+
 describe('search', () => {
   it('should find only apps of the catalog, in the catalog order', () => {
     fc.assert(
@@ -44,6 +60,38 @@ describe('search', () => {
           const nameWord = nameWords[wordIndex % nameWords.length]
           const query = upperCase ? nameWord.toUpperCase() : nameWord.toLowerCase()
           expect(search(catalog, query)).toContain(app)
+        }
+      ),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('should find an app by its name with the accents left off, in any case', () => {
+    fc.assert(
+      fc.property(anyCatalog, accentedName, fc.boolean(), (others, name, upperCase) => {
+        const app = appWith({ id: 'c4b3a291-8f7e-4d6c-9b5a-4f3e2d1c0b9a', name: name.written })
+        const query = upperCase ? name.plain.toUpperCase() : name.plain.toLowerCase()
+        expect(search([...others, app], query)).toContain(app)
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+
+  it('should find an app by every word of its name, in any order', () => {
+    fc.assert(
+      fc.property(
+        anyCatalog,
+        anyApp.chain((app) => {
+          const nameWords = app.name.split(' ')
+          return fc
+            .shuffledSubarray(nameWords, {
+              minLength: nameWords.length,
+              maxLength: nameWords.length,
+            })
+            .map((shuffledWords) => ({ app, query: shuffledWords.join(' ') }))
+        }),
+        (others, { app, query }) => {
+          expect(search([...others, app], query)).toContain(app)
         }
       ),
       { numRuns: numRunsFor({ base: 100 }) }
