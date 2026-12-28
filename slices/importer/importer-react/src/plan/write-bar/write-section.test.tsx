@@ -373,6 +373,41 @@ describe('WriteSection', () => {
     }).toEqual({ says: true, names: ['Weight'], askedToReadAgain: 1 })
   })
 
+  it('names each of two records with one title that a write would have replaced a stored record with, with no React warning', () => {
+    const twoWeights = reviewedPlanOf(
+      planOfEntries(
+        ['first weight', 'second weight'].map((designation) =>
+          PlanEntry.make(
+            incomingRecordOf(
+              { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
+              designation
+            ),
+            Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+          )
+        )
+      )
+    )
+    const literalsCreated =
+      twoWeights.write._tag === 'Ready' ? twoWeights.write.literalsCreated : []
+    if (!Arr.isNonEmptyReadonlyArray(literalsCreated)) {
+      throw new Error('The plan saves its records as new')
+    }
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    renderSection(twoWeights, {
+      writeFailure: Option.some(
+        WriteFailure.WouldReplaceStoredRecords({ literalReferences: literalsCreated })
+      ),
+    })
+
+    expect({
+      names: within(screen.getByRole('alert'))
+        .getAllByRole('listitem')
+        .map(({ textContent }) => textContent),
+      warnings: consoleError.mock.calls,
+    }).toEqual({ names: ['Weight', 'Weight'], warnings: [] })
+  })
+
   it('says why the write failed, the settings not applied and the choices not kept above Import, only when there are', () => {
     const failure = WriteFailure.Unanswered()
     const readAgainFailure = Option.some(PlanningFailure.FilesNotRead())

@@ -28,22 +28,34 @@ const focusOnMount = (element: HTMLElement | null): void => {
   element?.focus()
 }
 
+/** One line listed under a write failure's message: its `text`, under a `key` no other line of the list has. */
+interface Detail {
+  readonly key: string
+  readonly text: string
+}
+
 /**
  * The title of each record `review` saves as new under one of
  * `literalReferences` ({@link rowTitleOf}), in plan order: the records a
- * write would have replaced a stored record with.
+ * write would have replaced a stored record with. Each is keyed by the
+ * literal reference its record is saved under, since two records can have
+ * one title.
  */
 const titlesOfRecordsSavedAsNewUnder = (
   review: Review,
   literalReferences: readonly string[]
-): readonly string[] =>
-  OnePerRecord.inOrder(review.resolution)
-    .filter((resolved) =>
-      Option.exists(PlanResolution.createdOf(resolved), (created) =>
-        literalReferences.includes(literalReferenceOf(created))
-      )
+): readonly Detail[] =>
+  OnePerRecord.inOrder(review.resolution).flatMap((resolved) =>
+    PlanResolution.createdOf(resolved).pipe(
+      Option.map(literalReferenceOf),
+      Option.filter((literalReference) => literalReferences.includes(literalReference)),
+      Option.map((literalReference) => ({
+        key: literalReference,
+        text: rowTitleOf(review.readAt, resolved),
+      })),
+      Option.toArray
     )
-    .map((resolved) => rowTitleOf(review.readAt, resolved))
+  )
 
 /**
  * What `failure` lists under its message: each distinct refusal when the
@@ -51,13 +63,15 @@ const titlesOfRecordsSavedAsNewUnder = (
  * replaced a stored one when it was not sent for that, and nothing
  * otherwise.
  */
-const detailsOf = (review: Review, failure: WriteFailure.Type): readonly string[] =>
+const detailsOf = (review: Review, failure: WriteFailure.Type): readonly Detail[] =>
   Match.value(failure).pipe(
-    Match.tag('Refused', ({ outcomes }) => refusalMessagesOf(outcomes)),
+    Match.tag('Refused', ({ outcomes }) =>
+      refusalMessagesOf(outcomes).map((message) => ({ key: message, text: message }))
+    ),
     Match.tag('WouldReplaceStoredRecords', ({ literalReferences }) =>
       titlesOfRecordsSavedAsNewUnder(review, literalReferences)
     ),
-    Match.tag('NotSent', 'Unanswered', (): readonly string[] => []),
+    Match.tag('NotSent', 'Unanswered', (): readonly Detail[] => []),
     Match.exhaustive
   )
 
@@ -90,8 +104,8 @@ const WriteFailureNotice = ({ review, failure }: WriteFailureNoticeProps): JSX.E
       details={
         details.length === 0 ? undefined : (
           <ul className={styles['write-failure-notice__details']}>
-            {details.map((detail) => (
-              <li key={detail}>{detail}</li>
+            {details.map(({ key, text }) => (
+              <li key={key}>{text}</li>
             ))}
           </ul>
         )
