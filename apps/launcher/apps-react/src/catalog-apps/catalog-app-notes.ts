@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { CatalogAppStanding } from '@wildflowerhealthio/apps-core-js'
+import { CatalogAppStanding, HomeScreenChangedElsewhere } from '@wildflowerhealthio/apps-core-js'
 import { ClientRegistration } from '@wildflowerhealthio/apps-core-js/http-api-definition'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
@@ -102,6 +102,11 @@ const addFailureNoteOf = (failure: unknown): ChangeFailureNote =>
 /** Why a remove failed with `failure`, for the Owner. */
 const removeFailureNoteOf = (failure: unknown): ChangeFailureNote =>
   Match.value(unwrapFiberFailure(failure)).pipe(
+    Match.when(Match.instanceOf(HomeScreenChangedElsewhere), () =>
+      noDetail(
+        'Couldn’t remove it: your home screen was changed in another tab or on another device. Try again.'
+      )
+    ),
     Match.when(isServerDefinedClient, () =>
       noDetail('This app can’t be removed here: your server sets it up itself.')
     ),

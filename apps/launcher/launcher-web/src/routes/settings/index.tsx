@@ -56,7 +56,7 @@ function SettingsIndex({
 }): JSX.Element {
   return (
     <>
-      <PageHeader title="Settings" backHref="/home" backLabel="Apps" />
+      <PageHeader title="Settings" backHref="/home" backLabel="Back to home screen" />
       <ItemList items={[...sliceSettingsItems, ...appSettingsItems, ...legalSettingsItems]} />
     </>
   )

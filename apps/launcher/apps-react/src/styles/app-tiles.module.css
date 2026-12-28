@@ -165,3 +165,8 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* In edit mode the face is the drag handle; it leaves room at its end for the remove badge, so a long name never runs under it. */
+.app-tile__handle {
+  padding-inline-end: calc(var(--space-6) + 1.5rem);
+}

@@ -101,7 +101,7 @@ describe('launchApp', () => {
     ])
   })
 
-  test.each([400, 403, 404, 409, 413, 415, 500])(
+  test.each([400, 403, 409, 413, 415, 500])(
     'a %i refusal goes nowhere, and says what the server’s outcome said',
     async (status) => {
       const { result, navigatedTo } = await launchAgainst(
@@ -128,6 +128,32 @@ describe('launchApp', () => {
       )
     }
   )
+
+  test('an app not added (404) goes nowhere, and reads plainly, not as the server’s words', async () => {
+    const { result, navigatedTo } = await launchAgainst(
+      answering(
+        404,
+        parametersOf({
+          name: 'outcome',
+          resource: {
+            resourceType: 'OperationOutcome',
+            issue: [
+              {
+                severity: 'error',
+                code: 'not-found',
+                details: { text: 'No app with this `appID` is registered on this server.' },
+              },
+            ],
+          },
+        })
+      )
+    )
+
+    expect(navigatedTo).toEqual([])
+    expect(result).toEqual(
+      Either.left(LaunchProblem.NotAdded({ appName: 'Wildflower Medications' }))
+    )
+  })
 
   test('a sign-in without wildflower/launch goes nowhere, naming the scope', async () => {
     const { result, navigatedTo } = await launchAgainst(

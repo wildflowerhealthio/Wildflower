@@ -71,12 +71,19 @@ const tileNameOf: (tile: HomeTile) => string = HomeTile.$match({
   CatalogAppTile: ({ catalogEntry }) => catalogEntry.app.name,
 })
 
-/** What a tile's remove button names it by: an app no catalog lists, by its last-known name or as this app. */
-const removalNameOf: (tile: HomeTile) => string = HomeTile.$match({
-  BookmarkTile: ({ bookmark }) => bookmark.name,
-  UnavailableTile: ({ catalogApp }) => Option.getOrElse(catalogApp.name, () => 'this app'),
-  CatalogAppTile: ({ catalogEntry }) => catalogEntry.app.name,
-})
+/**
+ * What a tile is named by for a screen reader, in its remove button and as
+ * a sortable item: an app no catalog lists by its last-known name, or, with
+ * none, by its place on the home screen (`position`, from 1), so no two
+ * share a name.
+ */
+const spokenNameOf = (tile: HomeTile, position: number): string =>
+  HomeTile.$match(tile, {
+    BookmarkTile: ({ bookmark }) => bookmark.name,
+    UnavailableTile: ({ catalogApp }) =>
+      Option.getOrElse(catalogApp.name, () => `the unlisted app in place ${position}`),
+    CatalogAppTile: ({ catalogEntry }) => catalogEntry.app.name,
+  })
 
 /** Where a click on a launch tile opens the app. */
 type LaunchPlace = 'here' | 'newTab'
@@ -255,6 +262,8 @@ const CatalogAppTileFace = ({
 /** Props for {@link SortableHomeTile}. */
 interface SortableHomeTileProps {
   readonly tile: HomeTile
+  /** The tile's place on the home screen, from 1. */
+  readonly position: number
   /** Where the tile's catalog app stands, for a listed catalog app; none for any other tile. */
   readonly standing: Option.Option<UseQueryResult<CatalogAppStanding>>
   /**
@@ -288,6 +297,7 @@ interface SortableHomeTileProps {
  */
 const SortableHomeTile = ({
   tile,
+  position,
   standing,
   editing,
   launchApp,
@@ -296,11 +306,17 @@ const SortableHomeTile = ({
 }: SortableHomeTileProps): JSX.Element => {
   const entryKey = HomeScreen.entryKeyOf(entryOfTile(tile))
   const name = tileNameOf(tile)
-  const removalLabel = `Remove ${removalNameOf(tile)} from home screen`
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: entryKey,
-    disabled: !editing,
-  })
+  const spokenName = spokenNameOf(tile, position)
+  const removalLabel = `Remove ${spokenName} from home screen`
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: entryKey, disabled: !editing })
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition: transition ?? undefined,
@@ -365,19 +381,25 @@ const SortableHomeTile = ({
         isDragging ? tileStyles['app-tile--dragging'] : null
       )}
       data-entry-key={entryKey}
-      {...attributes}
-      {...listeners}
     >
       {editing ? (
         <>
-          {/* The wiggle lives on this inner wrapper, not the <li>: the drag
-           * transform dnd-kit writes to the <li>'s inline style would otherwise
-           * be clobbered by the animation's `transform`. Suppress it mid-drag. */}
+          {/* The face is the drag handle, and the remove badge stands beside
+           * it, so the sortable's keyboard sensor never takes the badge's
+           * Enter or Space. The wiggle lives here, not on the <li>: the drag
+           * transform dnd-kit writes to the <li>'s inline style would
+           * otherwise be clobbered by the animation's `transform`. Suppress
+           * it mid-drag. */}
           <div
+            ref={setActivatorNodeRef}
             className={cn(
               faceClassName(false),
+              tileStyles['app-tile__handle'],
               !isDragging ? tileStyles['app-tile--wiggle'] : null
             )}
+            {...attributes}
+            {...listeners}
+            aria-label={spokenName}
           >
             {editFace}
           </div>
@@ -400,5 +422,5 @@ const SortableHomeTile = ({
   )
 }
 
-export { entryOfTile, HomeTile, launchPlaceFor, makeHomeTile, SortableHomeTile }
+export { entryOfTile, HomeTile, launchPlaceFor, makeHomeTile, SortableHomeTile, spokenNameOf }
 export type { LaunchPlace, SortableHomeTileProps }

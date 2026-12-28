@@ -18,7 +18,8 @@ import { Array, Data, Duration, HashMap, Option, pipe } from 'effect'
 import { useCallback, useState } from 'react'
 
 import {
-  type HomeScreenSaveFailure,
+  HomeScreenSaveFailure,
+  saveFailureOf,
   useHomeScreenChanges,
 } from '../home-screen/home-screen-changes.ts'
 import { useRunAuthed } from '../router-context.ts'
@@ -99,8 +100,13 @@ interface FocusRequest {
 interface CatalogAppChanges {
   /** Registers the app, then puts it at the end of the home screen. */
   readonly addApp: (change: CatalogAppChange) => void
-  /** Deletes the app's client, then takes it off the home screen. */
+  /** Takes the app off the home screen, then deletes its client. */
   readonly removeApp: (change: CatalogAppChange) => void
+  /**
+   * What the last add or remove did that the Owner should know, when its
+   * app was added or removed but the home screen wasn't changed to match.
+   */
+  readonly homeScreenFollowUp: Option.Option<string>
   /** Puts an added app that isn't on the home screen at its end. */
   readonly putOnHomeScreen: (entry: CatalogEntry) => void
   /** Whether an add, a remove or a home-screen change is in flight, which every other waits on. */
@@ -129,11 +135,24 @@ interface CatalogAppChanges {
 const entryKeyWhilePending = ({
   isPending,
   variables,
-}: UseMutationResult<CatalogAppStanding, Error, CatalogAppChange>): Option.Option<string> =>
+}: Pick<
+  UseMutationResult<unknown, Error, CatalogAppChange>,
+  'isPending' | 'variables'
+>): Option.Option<string> =>
   Option.fromNullable(variables).pipe(
     Option.filter(() => isPending),
     Option.map(entryKeyOf)
   )
+
+/** Why the home screen wasn't changed to match an app added or removed, in words. */
+const homeScreenNotChangedBecause: (failure: HomeScreenSaveFailure) => string =
+  HomeScreenSaveFailure.$match({
+    ChangedElsewhere: () =>
+      'Your home screen wasn’t changed because it was changed in another tab or on another device.',
+    FromNewerLauncher: () => 'Your home screen wasn’t changed because it can’t be read right now.',
+    Damaged: () => 'Your home screen wasn’t changed because it can’t be read right now.',
+    Failed: () => 'Your home screen wasn’t changed. Try again in a moment.',
+  })
 
 /**
  * Adding and removing catalog apps, one at a time. Each answers where the app
@@ -141,14 +160,23 @@ const entryKeyWhilePending = ({
  * so it can't overwrite the answer. A failure is kept for its entry until its
  * next add or remove, and its standing is read again; nothing is retried.
  *
- * An add then puts the app on the home screen, and a remove takes it off, each
- * one more write (`useHomeScreenChanges`); one that isn't saved leaves the
- * app added or removed, and says why.
+ * Each is two writes, ordered so a failure halfway leaves the less
+ * surprising state: an add registers the app, then puts it on the home
+ * screen; a remove takes it off the home screen, then deletes its client,
+ * so a tile is never left for an app that is gone. When the home screen
+ * can't be changed (saved by a newer launcher, damaged, changed elsewhere),
+ * an add still adds the app, and a remove still removes it when the home
+ * screen can't be read, and {@link CatalogAppChanges.homeScreenFollowUp}
+ * says so; a remove whose home-screen write fails otherwise removes nothing.
  */
 const useCatalogAppChanges = (): CatalogAppChanges => {
   const runAuthed = useRunAuthed()
   const queryClient = useQueryClient()
-  const { changeHomeScreen, isSaving, saveFailure } = useHomeScreenChanges()
+  // Two parts on the one queue: what follows an add or a remove reports
+  // through `homeScreenFollowUp`, Add to home screen through its own failure.
+  const followUpChanges = useHomeScreenChanges()
+  const { changeHomeScreen, isSaving, saveFailure: putOnHomeScreenFailure } = useHomeScreenChanges()
+  const [homeScreenFollowUp, setHomeScreenFollowUp] = useState(Option.none<string>())
   const [failures, setFailures] = useState(HashMap.empty<string, CatalogAppChangeFailure>())
   const [focusRequest, setFocusRequest] = useState(Option.none<FocusRequest>())
   // Stable, so a row's effects that call them run only when what they watch changes.
@@ -183,13 +211,24 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
 
   const addMutation = useMutation({
     mutationFn: ({ clientMetadata }: CatalogAppChange) => runAuthed(addCatalogApp(clientMetadata)),
-    onMutate: startChange,
-    onSuccess: (standing, change) => {
+    onMutate: async (change) => {
+      setHomeScreenFollowUp(Option.none())
+      await startChange(change)
+    },
+    onSuccess: async (standing, change) => {
       keepStanding(change, standing)
       focusOnSettling(change, 'remove')
-      changeHomeScreen((homeScreen) =>
-        HomeScreen.withCatalogApp(homeScreen, homeScreenEntryOf(change))
-      )
+      await followUpChanges
+        .changeHomeScreenAsync((homeScreen) =>
+          HomeScreen.withCatalogApp(homeScreen, homeScreenEntryOf(change))
+        )
+        .catch((failure: unknown) => {
+          setHomeScreenFollowUp(
+            Option.some(
+              `${change.app.name} was added to your server. ${homeScreenNotChangedBecause(saveFailureOf(failure))}`
+            )
+          )
+        })
     },
     onError: (failure, change) => {
       keepFailure(change, CatalogAppChangeFailure.AddFailed({ failure }))
@@ -197,14 +236,41 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
     },
   })
   const removeMutation = useMutation({
-    mutationFn: ({ clientMetadata }: CatalogAppChange) =>
-      runAuthed(removeCatalogApp(clientMetadata)),
-    onMutate: startChange,
-    onSuccess: (standing, change) => {
+    mutationFn: async (change: CatalogAppChange) => {
+      const homeScreenUnchanged = await followUpChanges
+        .changeHomeScreenAsync((homeScreen) =>
+          HomeScreen.withoutCatalogApp(homeScreen, homeScreenEntryOf(change))
+        )
+        .then(
+          () => Option.none<HomeScreenSaveFailure>(),
+          (failure: unknown) => {
+            const saveFailure = saveFailureOf(failure)
+            // Only a home screen that can't be read lets the app go regardless.
+            if (
+              HomeScreenSaveFailure.$is('FromNewerLauncher')(saveFailure) ||
+              HomeScreenSaveFailure.$is('Damaged')(saveFailure)
+            ) {
+              return Option.some(saveFailure)
+            }
+            throw failure
+          }
+        )
+      const standing = await runAuthed(removeCatalogApp(change.clientMetadata))
+      return { standing, homeScreenUnchanged }
+    },
+    onMutate: async (change) => {
+      setHomeScreenFollowUp(Option.none())
+      await startChange(change)
+    },
+    onSuccess: ({ standing, homeScreenUnchanged }, change) => {
       keepStanding(change, standing)
       focusOnSettling(change, 'add')
-      changeHomeScreen((homeScreen) =>
-        HomeScreen.withoutCatalogApp(homeScreen, homeScreenEntryOf(change))
+      setHomeScreenFollowUp(
+        Option.map(
+          homeScreenUnchanged,
+          (saveFailure) =>
+            `${change.app.name} was removed from your server. ${homeScreenNotChangedBecause(saveFailure)}`
+        )
       )
     },
     onError: (failure, change) => {
@@ -227,7 +293,8 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
       )
     },
     isChanging: addMutation.isPending || removeMutation.isPending || isSaving,
-    homeScreenSaveFailure: saveFailure,
+    homeScreenSaveFailure: putOnHomeScreenFailure,
+    homeScreenFollowUp,
     entryKeyBeingAdded: entryKeyWhilePending(addMutation),
     entryKeyBeingRemoved: entryKeyWhilePending(removeMutation),
     failureOf: (entryKey) => HashMap.get(failures, entryKey),

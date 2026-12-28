@@ -60,7 +60,8 @@ import {
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
 import { LaunchProblem, rememberLaunchProblem } from './-launch-error.ts'
-import { AppsHomeBody, AppsHomeError } from './index.tsx'
+import { makeHomeTile } from './-tiles.tsx'
+import { AppsHomeBody, AppsHomeError, dragAnnouncementsOf } from './index.tsx'
 
 routeContext.runAuthed = testRunAuthed
 
@@ -505,7 +506,11 @@ describe('tiles', () => {
     stubCatalogAndServer([], server(store))
     renderWithQueryClient(<HomeUnderTest />)
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove this app from home screen' }))
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Remove the unlisted app in place 2 from home screen',
+      })
+    )
 
     await waitFor(() => {
       expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([entryOf(medications)])))
@@ -596,5 +601,129 @@ describe('a launch that didn’t open its app', () => {
 
     await screen.findByRole('link', { name: 'Wildflower Medications' })
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('a launch problem’s life', () => {
+  const plotsKey = HomeScreen.entryKeyOf(entryOf(plots))
+
+  test('an app not added reads plainly, offers to add it, and the add clears the notice', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
+    stubCatalogAndServer([], server(store, [plots]))
+    renderWithQueryClient(
+      <>
+        <RememberingLaunchProblem
+          entryKey={plotsKey}
+          problem={LaunchProblem.NotAdded({ appName: 'Wildflower Plots' })}
+        />
+        <HomeUnderTest launchError={plotsKey} />
+      </>
+    )
+
+    const notice = await screen.findByRole('alert')
+    expect(notice.querySelector('p')?.textContent).toBe(
+      'Wildflower Plots isn’t added to your server yet.'
+    )
+    fireEvent.click(await within(notice).findByRole('button', { name: 'Add Wildflower Plots' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
+
+    await screen.findByRole('link', { name: 'Wildflower Plots' })
+    expect(screen.queryByText(/isn’t added to your server yet/)).toBeNull()
+  })
+
+  test('a refusal can be dismissed, and does not come back from the URL', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(medications)])))
+    stubCatalogAndServer([], server(store))
+    const medicationsKey = HomeScreen.entryKeyOf(entryOf(medications))
+    renderWithQueryClient(
+      <>
+        <RememberingLaunchProblem
+          entryKey={medicationsKey}
+          problem={LaunchProblem.Refused({
+            message: 'Your server wouldn’t open Wildflower Medications.',
+            serverSaid: Option.none(),
+          })}
+        />
+        <HomeUnderTest launchError={medicationsKey} />
+      </>
+    )
+
+    fireEvent.click(
+      within(await screen.findByRole('alert')).getByRole('button', { name: 'Dismiss' })
+    )
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+  })
+})
+
+describe('tiles for a screen reader', () => {
+  test('outside edit mode, a tile is a list item holding its link, no sortable and no extra tab stop', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(medications)])))
+    stubCatalogAndServer([], server(store))
+    renderWithQueryClient(<HomeUnderTest />)
+
+    const link = await screen.findByRole('link', { name: 'Wildflower Medications' })
+    const tile = link.closest('li')
+    expect([
+      tile?.getAttribute('role'),
+      tile?.getAttribute('tabindex'),
+      tile?.getAttribute('aria-roledescription'),
+      screen.queryAllByRole('button', { name: /Wildflower Medications/ }).length,
+    ]).toEqual([null, null, null, 0])
+  })
+
+  test('in edit mode, each tile’s handle is named for its app, and the remove control stands outside it', async () => {
+    const store = homeScreenStore(
+      Option.some(HomeScreen.make([entryOf(medications), entryOf(plots)]))
+    )
+    stubCatalogAndServer([], server(store))
+    renderWithQueryClient(<HomeUnderTest editing />)
+
+    const handle = await screen.findByRole('button', { name: 'Wildflower Medications' })
+    const remove = screen.getByRole('button', {
+      name: 'Remove Wildflower Medications from home screen',
+    })
+    expect([handle.getAttribute('aria-roledescription'), handle.contains(remove)]).toEqual([
+      'sortable',
+      false,
+    ])
+
+    // Enter on the remove control is its own: it starts no drag, and its click removes.
+    fireEvent.keyDown(remove, { key: 'Enter', code: 'Enter' })
+    expect(handle.getAttribute('aria-pressed')).not.toBe('true')
+    fireEvent.click(remove)
+    await waitFor(() => {
+      expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([entryOf(plots)])))
+    })
+  })
+
+  test('a move is announced with the apps’ names', () => {
+    const tiles = [entryOf(medications), entryOf(plots)].map((entry) =>
+      makeHomeTile(liveBundled, entry)
+    )
+    const [medicationsKey, plotsKey] = [entryOf(medications), entryOf(plots)].map(
+      HomeScreen.entryKeyOf
+    )
+    const announcements = dragAnnouncementsOf(tiles)
+    const active = {
+      id: plotsKey ?? '',
+      data: { current: undefined },
+      rect: { current: { initial: null, translated: null } },
+    }
+    const over = {
+      id: medicationsKey ?? '',
+      rect: { width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 },
+      disabled: false,
+      data: { current: undefined },
+    }
+    expect([
+      announcements.onDragStart({ active }),
+      announcements.onDragEnd({ active, over }),
+    ]).toEqual([
+      'Picked up Wildflower Plots.',
+      'Wildflower Plots moved before Wildflower Medications.',
+    ])
   })
 })

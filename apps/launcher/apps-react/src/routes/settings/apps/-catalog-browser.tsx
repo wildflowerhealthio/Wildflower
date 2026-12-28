@@ -27,6 +27,7 @@ import {
   changeFailureNoteOf,
   readIsForbidden,
 } from '../../../catalog-apps/catalog-app-notes.ts'
+import { HomeScreenFollowUpNote } from '../../../catalog-apps/home-screen-follow-up-note.tsx'
 import { homeScreenQueryOptions } from '../../../home-screen/home-screen-query.ts'
 import { HomeScreenSaveNotice } from '../../../home-screen/home-screen-save-notice.tsx'
 import { useRunAuthed } from '../../../router-context.ts'
@@ -542,6 +543,7 @@ function CatalogBrowser({
         Adding an app here lets it sign in to your server and puts it on your home screen.
       </p>
       <HomeScreenSaveNotice saveFailure={catalogAppChanges.homeScreenSaveFailure} />
+      <HomeScreenFollowUpNote followUp={catalogAppChanges.homeScreenFollowUp} />
       {hasAppsToSearch ? (
         <search>
           <TextField

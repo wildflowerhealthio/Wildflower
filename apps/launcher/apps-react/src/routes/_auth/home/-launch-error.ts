@@ -18,6 +18,8 @@ type LaunchProblem = Data.TaggedEnum<{
   NotAllowed: { readonly insufficientScope: typeof InsufficientScopeSchema.Type }
   /** A plain sentence, and the server's own words beneath it as detail, when it gave any. */
   Refused: { readonly message: string; readonly serverSaid: Option.Option<string> }
+  /** The app isn't added to the server: its tile offers to add it. */
+  NotAdded: { readonly appName: string }
 }>
 const LaunchProblem = Data.taggedEnum<LaunchProblem>()
 
@@ -33,6 +35,9 @@ const makeLaunchProblem = (appName: string, failure: unknown): LaunchProblem =>
   Match.value(unwrapFiberFailure(failure)).pipe(
     Match.when(isInsufficientScopeBody, (insufficientScope) =>
       LaunchProblem.NotAllowed({ insufficientScope })
+    ),
+    Match.when(Match.instanceOf(SetContext.AppNotRegistered), () =>
+      LaunchProblem.NotAdded({ appName })
     ),
     Match.when(Match.instanceOf(SetContext.SetContextRefused), ({ outcomeText }) =>
       LaunchProblem.Refused({
@@ -55,6 +60,11 @@ const rememberLaunchProblem = (
   queryClient.setQueryData(launchProblemQueryKey(entryKey), problem)
 }
 
+/** Forgets the launch problem kept for the entry `entryKey`: dismissed, or mended. */
+const forgetLaunchProblem = (queryClient: QueryClient, entryKey: string): void => {
+  queryClient.removeQueries({ queryKey: launchProblemQueryKey(entryKey), exact: true })
+}
+
 /**
  * The launch problem this page kept for the entry `entryKey`, from
  * `?launchError`; none for no key, or a key it kept nothing for.
@@ -70,6 +80,7 @@ const useLaunchProblem = (entryKey: string | undefined): Option.Option<LaunchPro
 }
 
 export {
+  forgetLaunchProblem,
   LaunchProblem,
   makeLaunchProblem,
   NOT_ON_HOME_SCREEN,

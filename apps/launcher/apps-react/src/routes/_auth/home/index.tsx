@@ -1,6 +1,8 @@
 // oxlint-disable import/max-dependencies -- the home screen composes its tiles, their arranging, launching, its first run and the launcher's walkthrough
 import {
+  type Announcements,
   DndContext,
+  type UniqueIdentifier,
   KeyboardSensor,
   PointerSensor,
   closestCenter,
@@ -42,7 +44,7 @@ import {
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Walkthrough } from '@wildflowerhealthio/walkthrough-react'
 import { Array, Either, Match, Option, Schema } from 'effect'
-import { type JSX, useEffect, useRef, useState } from 'react'
+import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { AddAppDialog } from '../../../catalog-apps/add-app-dialog.tsx'
 import {
@@ -56,6 +58,7 @@ import {
 import { changeFailureNoteOf } from '../../../catalog-apps/catalog-app-notes.ts'
 import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
 import { LAUNCHER_CATALOG_SOURCES } from '../../../catalog-apps/catalog-sources.ts'
+import { HomeScreenFollowUpNote } from '../../../catalog-apps/home-screen-follow-up-note.tsx'
 import { useHomeScreenChanges } from '../../../home-screen/home-screen-changes.ts'
 import {
   HOME_SCREEN_QUERY_KEY,
@@ -76,7 +79,8 @@ import {
   ShowWalkthroughAgain,
   useHomeWalkthrough,
 } from './-home-walkthrough.ts'
-import { rememberLaunchProblem, useLaunchProblem } from './-launch-error.ts'
+import type { LaunchProblem } from './-launch-error.ts'
+import { forgetLaunchProblem, rememberLaunchProblem, useLaunchProblem } from './-launch-error.ts'
 import { launchApp, type LaunchableApp, type LaunchContext } from './-launch.ts'
 import {
   entryOfTile,
@@ -84,6 +88,7 @@ import {
   makeHomeTile,
   type LaunchPlace,
   SortableHomeTile,
+  spokenNameOf,
 } from './-tiles.tsx'
 import tileStyles from '../../../styles/app-tiles.module.css'
 import homeStyles from '../../../styles/apps-home.module.css'
@@ -258,13 +263,15 @@ const DamagedHomeScreen = ({
   )
 }
 
-/** Why a launch or an add was refused: a plain sentence, the server's words beneath. */
+/** Why a launch or an add was refused: a plain sentence, the server's words beneath, and what to do above nothing. */
 const RefusalNotice = ({
   message,
   serverSaid,
+  children,
 }: {
   readonly message: string
   readonly serverSaid: Option.Option<string>
+  readonly children?: ReactNode
 }): JSX.Element => (
   <div className={homeStyles['apps-home__refusal']} role="alert">
     <p className={cn(homeStyles['apps-home__refusal-message'], 'text-body-3')}>{message}</p>
@@ -276,8 +283,62 @@ const RefusalNotice = ({
       )),
       Option.getOrNull
     )}
+    {children === undefined ? null : (
+      <div className={homeStyles['apps-home__refusal-actions']}>{children}</div>
+    )}
   </div>
 )
+
+/**
+ * Why the last launch of a tile didn't open its app, with Dismiss, and, for
+ * an app not added to the server, a way to add it (`addApp`, once where the
+ * app stands is known).
+ */
+const LaunchProblemNotice = ({
+  problem,
+  addApp,
+  dismiss,
+}: {
+  readonly problem: LaunchProblem
+  readonly addApp: Option.Option<() => void>
+  readonly dismiss: () => void
+}): JSX.Element => {
+  const dismissButton = (
+    <button type="button" className="button-3 outline" onClick={dismiss}>
+      Dismiss
+    </button>
+  )
+  return Match.value(problem).pipe(
+    Match.tag('NotAllowed', ({ insufficientScope }) => (
+      <div className={homeStyles['apps-home__state']}>
+        <ErrorBanner error={insufficientScope} />
+        {dismissButton}
+      </div>
+    )),
+    Match.tag('Refused', ({ message, serverSaid }) => (
+      <RefusalNotice message={message} serverSaid={serverSaid}>
+        {dismissButton}
+      </RefusalNotice>
+    )),
+    Match.tag('NotAdded', ({ appName }) => (
+      <RefusalNotice
+        message={`${appName} isn’t added to your server yet.`}
+        serverSaid={Option.none()}
+      >
+        {addApp.pipe(
+          Option.map((add) => (
+            <button key="add" type="button" className="button-3 filled" onClick={add}>
+              Add {appName}
+            </button>
+          )),
+          Option.getOrNull
+        )}
+        {dismissButton}
+      </RefusalNotice>
+    )),
+    Match.exhaustive
+  )
+}
 
 /** Move this tab to the URL that opens the app. */
 const navigateToLaunch = (url: string): void => {
@@ -320,9 +381,12 @@ interface HomeTilesProps {
   readonly catalogReadings: readonly CatalogReading[]
   /** Whether the home screen is being arranged (the `?edit` search param). */
   readonly editing: boolean
+  /** The key of the entry whose last launch didn't open its app, from `?launchError`. */
+  readonly launchError: string | undefined
   /**
    * Called with the key of the entry whose launch didn't open its app, its
-   * problem already kept, or with none once a launch opened its app.
+   * problem already kept, or with none once a launch opened its app or its
+   * problem was dismissed or mended.
    */
   readonly onLaunchResult: (failedEntryKey: Option.Option<string>) => void
 }
@@ -338,6 +402,7 @@ const HomeTiles = ({
   homeScreen,
   catalogReadings,
   editing,
+  launchError,
   onLaunchResult,
 }: HomeTilesProps): JSX.Element => {
   const runAuthed = useRunAuthed()
@@ -372,6 +437,11 @@ const HomeTiles = ({
   const tiles = Array.map(HomeScreen.knownEntriesOf(homeScreen), (entry) =>
     makeHomeTile(catalogReadings, entry)
   )
+  const launchProblem = useLaunchProblem(launchError)
+  const dismissLaunchProblem = (): void => {
+    if (launchError !== undefined) forgetLaunchProblem(queryClient, launchError)
+    onLaunchResult(Option.none())
+  }
   const standings = new Map(
     useCatalogAppStandings(
       Array.filterMap(tiles, (tile) =>
@@ -383,6 +453,22 @@ const HomeTiles = ({
     HomeTile.$is('CatalogAppTile')(tile)
       ? Option.fromNullable(standings.get(entryKeyOf(tile.catalogEntry)))
       : Option.none()
+
+  /** The change that adds the app of the entry `entryKey`, once its standing says it isn't added. */
+  const changeToAddFor = (entryKey: string | undefined): Option.Option<CatalogAppChange> =>
+    Array.findFirst(tiles, (tile) => HomeScreen.entryKeyOf(entryOfTile(tile)) === entryKey).pipe(
+      Option.flatMap((tile) =>
+        HomeTile.$is('CatalogAppTile')(tile)
+          ? Option.fromNullable(standings.get(entryKeyOf(tile.catalogEntry))?.data).pipe(
+              Option.flatMap((standing) =>
+                standing._tag === 'NotAdded' || standing._tag === 'AddedOutsideCatalog'
+                  ? Option.some({ ...tile.catalogEntry, clientMetadata: standing.clientMetadata })
+                  : Option.none()
+              )
+            )
+          : Option.none()
+      )
+    )
 
   const sensors = useSensors(
     // A small activation distance lets a plain click reach the tile's link
@@ -466,6 +552,22 @@ const HomeTiles = ({
     <>
       <HomeScreenSaveNotice saveFailure={saveFailure} />
       <HomeScreenSaveNotice saveFailure={catalogAppChanges.homeScreenSaveFailure} />
+      {launchProblem.pipe(
+        Option.map((problem) => (
+          <LaunchProblemNotice
+            key="launch"
+            problem={problem}
+            addApp={changeToAddFor(launchError).pipe(
+              Option.map((change) => () => {
+                setChangeToConfirmAdding(Option.some(change))
+              })
+            )}
+            dismiss={dismissLaunchProblem}
+          />
+        )),
+        Option.getOrNull
+      )}
+      <HomeScreenFollowUpNote followUp={catalogAppChanges.homeScreenFollowUp} />
       {lastAdded.pipe(
         Option.flatMap((entry) => catalogAppChanges.failureOf(entryKeyOf(entry))),
         Option.map(changeFailureNoteOf),
@@ -475,7 +577,15 @@ const HomeTiles = ({
         Option.getOrNull
       )}
       {Array.isNonEmptyReadonlyArray(tiles) ? (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={onDragEnd}
+          accessibility={{
+            announcements: dragAnnouncementsOf(tiles),
+            screenReaderInstructions: { draggable: DRAG_INSTRUCTIONS },
+          }}
+        >
           <SortableContext
             items={tiles.map((tile) => HomeScreen.entryKeyOf(entryOfTile(tile)))}
             strategy={verticalListSortingStrategy}
@@ -485,10 +595,11 @@ const HomeTiles = ({
               className={tileStyles['app-tiles']}
               {...walkthroughAnchor(LauncherWalkthroughAnchor.appTiles)}
             >
-              {tiles.map((tile) => (
+              {tiles.map((tile, index) => (
                 <SortableHomeTile
                   key={HomeScreen.entryKeyOf(entryOfTile(tile))}
                   tile={tile}
+                  position={index + 1}
                   standing={standingOf(tile)}
                   editing={editing}
                   launchApp={launchTile}
@@ -513,6 +624,7 @@ const HomeTiles = ({
             key="add"
             change={change}
             confirmAdding={() => {
+              if (entryKeyOfCatalogEntry(change) === launchError) dismissLaunchProblem()
               catalogAppChanges.addApp(change)
               setLastAdded(Option.some(change))
               focusAfterAdding.current = Option.some(entryKeyOfCatalogEntry(change))
@@ -527,6 +639,38 @@ const HomeTiles = ({
       )}
     </>
   )
+}
+
+/** How a screen reader is told to move a tile with the keyboard. */
+const DRAG_INSTRUCTIONS =
+  'To move this tile, press Space or Enter to pick it up, the arrow keys to move it, and Space or Enter again to put it down, or Escape to leave it where it was.'
+
+/** What a screen reader hears as a tile of `tiles` is moved, each named as the Owner sees it. */
+const dragAnnouncementsOf = (tiles: readonly HomeTile[]): Announcements => {
+  const indexOf = (key: UniqueIdentifier): number =>
+    tiles.findIndex((tile) => HomeScreen.entryKeyOf(entryOfTile(tile)) === String(key))
+  const nameOf = (key: UniqueIdentifier): string => {
+    const index = indexOf(key)
+    return Array.get(tiles, index).pipe(
+      Option.map((tile) => spokenNameOf(tile, index + 1)),
+      Option.getOrElse(() => 'This tile')
+    )
+  }
+  /** Where `activeKey`'s tile goes relative to `overKey`'s, in words. */
+  const placeOf = (activeKey: UniqueIdentifier, overKey: UniqueIdentifier): string =>
+    `${indexOf(activeKey) < indexOf(overKey) ? 'after' : 'before'} ${nameOf(overKey)}`
+  return {
+    onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
+    onDragOver: ({ active, over }) =>
+      over === null || over.id === active.id
+        ? `${nameOf(active.id)} is where it was.`
+        : `${nameOf(active.id)} is ${placeOf(active.id, over.id)}.`,
+    onDragEnd: ({ active, over }) =>
+      over === null || over.id === active.id
+        ? `${nameOf(active.id)} was put down where it was.`
+        : `${nameOf(active.id)} moved ${placeOf(active.id, over.id)}.`,
+    onDragCancel: ({ active }) => `${nameOf(active.id)} was left where it was.`,
+  }
 }
 
 /** The home-screen key of the app of `catalogEntry`. */
@@ -568,7 +712,6 @@ const AppsHomeBody = ({
   onDoneEditing,
   onLaunchResult,
 }: AppsHomeBodyProps): JSX.Element => {
-  const launchProblem = useLaunchProblem(launchError)
   return (
     <>
       <PageHeader
@@ -594,20 +737,6 @@ const AppsHomeBody = ({
           )
         }
       />
-      {launchProblem.pipe(
-        Option.map((problem) =>
-          Match.value(problem).pipe(
-            Match.tag('NotAllowed', ({ insufficientScope }) => (
-              <ErrorBanner key="launch" error={insufficientScope} />
-            )),
-            Match.tag('Refused', ({ message, serverSaid }) => (
-              <RefusalNotice key="launch" message={message} serverSaid={serverSaid} />
-            )),
-            Match.exhaustive
-          )
-        ),
-        Option.getOrNull
-      )}
       {serverHasWhatTheLauncherNeeds ? (
         storedHomeScreen.pipe(
           Option.map((stored) =>
@@ -618,6 +747,7 @@ const AppsHomeBody = ({
                   homeScreen={homeScreen}
                   catalogReadings={catalogReadings}
                   editing={editing}
+                  launchError={launchError}
                   onLaunchResult={(failedEntryKey) => onLaunchResult?.(failedEntryKey)}
                 />
               )),
@@ -741,4 +871,4 @@ const Route = createFileRoute('/_auth/home/')({
 // `AppsHomeBody`, `AppsHomeError` and `validateHomeSearch` are exported for
 // unit tests (the body renders independently of the route loader); grouped
 // with `Route` into one declaration for `import/group-exports`.
-export { AppsHomeBody, AppsHomeError, Route, validateHomeSearch }
+export { AppsHomeBody, AppsHomeError, dragAnnouncementsOf, Route, validateHomeSearch }

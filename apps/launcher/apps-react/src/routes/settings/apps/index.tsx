@@ -106,7 +106,13 @@ const AppsListBody = ({ storedHomeScreen, catalogReadings }: AppsListBodyProps):
             className="button-1 ghost"
             aria-label="Add bookmark"
             title="Add bookmark"
+            // A tap target of at least 44px each way, whatever the glyph's size.
             style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minWidth: '44px',
+              minHeight: '44px',
               fontWeight: 500,
               fontSize: 'var(--font-size-5)',
               color: 'var(--button-color-foreground)',

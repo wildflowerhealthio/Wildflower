@@ -51,6 +51,12 @@ interface HomeScreenChanges {
    * read again, and {@link saveFailure} says why.
    */
   readonly changeHomeScreen: (change: HomeScreenChange, onSaved?: () => void) => void
+  /**
+   * Makes `change` as {@link changeHomeScreen} does, answering the home
+   * screen as saved, or failing with why it wasn't, for a caller that does
+   * something next either way.
+   */
+  readonly changeHomeScreenAsync: (change: HomeScreenChange) => Promise<StoredHomeScreen>
   /** Whether any change to the home screen is being saved on this page. */
   readonly isSaving: boolean
   /** Why this hook's last change was not saved, until its next one. */
@@ -138,13 +144,20 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
   })
   const changesInFlight = useIsMutating({ mutationKey: [HOME_SCREEN_CHANGES] })
   return {
+    // `mutateAsync`, not `mutate`'s callbacks, so `onSaved` runs even when
+    // the change unmounts the part that made it (a bookmark's page, once the
+    // bookmark is removed).
     changeHomeScreen: (change, onSaved) => {
-      mutation.mutate(change, { onSuccess: () => onSaved?.() })
+      void mutation.mutateAsync(change).then(
+        () => onSaved?.(),
+        () => undefined
+      )
     },
+    changeHomeScreenAsync: (change) => mutation.mutateAsync(change),
     isSaving: changesInFlight > 0,
     saveFailure: Option.fromNullable(mutation.error).pipe(Option.map(saveFailureOf)),
   }
 }
 
-export { HomeScreenSaveFailure, useHomeScreenChanges }
+export { HomeScreenSaveFailure, saveFailureOf, useHomeScreenChanges }
 export type { HomeScreenChange, HomeScreenChanges }

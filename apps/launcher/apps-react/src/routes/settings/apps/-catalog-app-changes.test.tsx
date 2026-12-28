@@ -689,17 +689,22 @@ describe('Browse apps rows', () => {
     ['OwnClient', 'This app can’t be removed here: it’s the app you’re using now.'],
     ['InsufficientScope', 'Your sign-in here isn’t allowed to remove apps from your server.'],
   ])('Remove refused as %s says the app can’t be removed here, and why', async (error, note) => {
-    stubCatalogAndServer([], (request) =>
-      request.method === 'DELETE'
-        ? Response.json(
-            error === 'InsufficientScope'
-              ? { error, missingScopes: ['wildflower/Client.d'] }
-              : { error, clientId: clientIdOf(plots) },
-            { status: 403 }
-          )
-        : holding(new Map([[pathOf(plots), Response.json(storedClientOf(plots, plots.id))]]))(
-            request
-          )
+    stubCatalogAndServer(
+      [],
+      keepingHomeScreen(
+        homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)]))),
+        (request) =>
+          request.method === 'DELETE'
+            ? Response.json(
+                error === 'InsufficientScope'
+                  ? { error, missingScopes: ['wildflower/Client.d'] }
+                  : { error, clientId: clientIdOf(plots) },
+                { status: 403 }
+              )
+            : holding(new Map([[pathOf(plots), Response.json(storedClientOf(plots, plots.id))]]))(
+                request
+              )
+      )
     )
     renderBrowserOf([plots])
     await checkedRowOf(plots.name)
@@ -707,7 +712,8 @@ describe('Browse apps rows', () => {
     removeConfirmed(plots)
 
     expect((await within(rowOf(plots.name)).findByRole('alert')).textContent).toBe(note)
-    expect(shownRowOf(plots.name).buttons).toEqual(['Remove'])
+    // Off the home screen first, then refused by the server: the app stays added, and can go back.
+    expect(shownRowOf(plots.name).buttons).toEqual(['Add to home screen', 'Remove'])
   })
 
   test('after Add, focus moves to the row’s Remove; after a confirmed Remove, to its Add', async () => {
@@ -800,5 +806,121 @@ describe('Browse apps rows', () => {
       expect(reads()).toBe(2)
     })
     focusManager.setFocused(undefined)
+  })
+})
+
+describe('Browse apps over a home screen this launcher can’t change', () => {
+  /** A home screen whose text is damaged. */
+  const damaged = homeScreenStore(
+    Option.some({
+      resourceType: 'Basic',
+      code: { coding: [{ system: 'https://launcher.wildflowerhealth.io', code: 'home-screen' }] },
+      subject: { reference: 'https://server.example/Person/owner' },
+      extension: [{ url: 'https://launcher.wildflowerhealth.io/home-screen', valueString: '{' }],
+      id: 'home',
+      meta: { versionId: '1' },
+    })
+  )
+
+  test('adds the app, offers nothing for the home screen, and says the home screen wasn’t changed', async () => {
+    const serverRequests = stubCatalogAndServer(
+      [],
+      keepingHomeScreen(damaged, (request) =>
+        request.method === 'POST'
+          ? Response.json({ software_id: medications.id }, { status: 201 })
+          : holdingNoClient(request)
+      )
+    )
+    renderBrowserOf([medications])
+    await checkedRowOf(medications.name)
+
+    addConfirmed(medications)
+
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'Wildflower Medications was added to your server. Your home screen wasn’t changed because it can’t be read right now.'
+    )
+    expect(shownRowOf(medications.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
+    expect(
+      serverRequests.filter(({ path }) => path.startsWith('/Basic') && path !== '/Basic')
+    ).toEqual([])
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('removes the app and says the home screen wasn’t changed', async () => {
+    stubCatalogAndServer(
+      [],
+      keepingHomeScreen(damaged, (request) =>
+        request.method === 'DELETE'
+          ? new Response(null, { status: 204 })
+          : holding(new Map([[pathOf(plots), Response.json(storedClientOf(plots, plots.id))]]))(
+              request
+            )
+      )
+    )
+    renderBrowserOf([plots])
+    await checkedRowOf(plots.name)
+
+    removeConfirmed(plots)
+
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'Wildflower Plots was removed from your server. Your home screen wasn’t changed because it can’t be read right now.'
+    )
+    expect(shownRowOf(plots.name)).toEqual({ note: null, buttons: ['Add'] })
+  })
+})
+
+describe('Remove’s two writes', () => {
+  test('take the app off the home screen first, then remove it from the server', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
+    const serverRequests = stubCatalogAndServer(
+      [],
+      keepingHomeScreen(store, (request) =>
+        request.method === 'DELETE'
+          ? new Response(null, { status: 204 })
+          : holding(new Map([[pathOf(plots), Response.json(storedClientOf(plots, plots.id))]]))(
+              request
+            )
+      )
+    )
+    renderBrowserOf([plots])
+    await checkedRowOf(plots.name)
+
+    removeConfirmed(plots)
+
+    await waitFor(() => {
+      expect(shownRowOf(plots.name)).toEqual({ note: null, buttons: ['Add'] })
+    })
+    expect(
+      serverRequests
+        .filter(({ method }) => method === 'PUT' || method === 'DELETE')
+        .map(({ method }) => method)
+    ).toEqual(['PUT', 'DELETE'])
+  })
+
+  test('remove nothing when the home screen was changed elsewhere first', async () => {
+    const store = homeScreenStore(Option.some(HomeScreen.make([entryOf(plots)])))
+    const serverRequests = stubCatalogAndServer(
+      [],
+      keepingHomeScreen(store, (request) =>
+        request.method === 'DELETE'
+          ? new Response(null, { status: 204 })
+          : holding(new Map([[pathOf(plots), Response.json(storedClientOf(plots, plots.id))]]))(
+              request
+            )
+      )
+    )
+    renderBrowserOf([plots])
+    await checkedRowOf(plots.name)
+    await waitFor(() => {
+      expect(serverRequests.some(({ path }) => path === '/Basic')).toBe(true)
+    })
+    store.changeElsewhere(HomeScreen.make([entryOf(plots), entryOf(medications)]))
+
+    removeConfirmed(plots)
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Couldn’t remove it: your home screen was changed in another tab or on another device. Try again.'
+    )
+    expect(serverRequests.filter(({ method }) => method === 'DELETE')).toEqual([])
   })
 })
