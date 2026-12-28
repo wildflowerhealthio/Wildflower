@@ -14,7 +14,7 @@ import {
   fileSetRecordOf,
   detached,
   entryOf,
-  matchCertainOn,
+  reasonHoldingMatchesOf,
   storedTyra,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
@@ -47,7 +47,7 @@ const tyraWith = (
   overrides: Partial<FileSetRecord.Type> = {}
 ): PlanEntry.Type =>
   entryOf([fileSetRecordOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)], () =>
-    Suggestion.make(choice, matchCertainOn({ matches: [certainlyTyra] }))
+    Suggestion.make(choice, reasonHoldingMatchesOf({ matches: [certainlyTyra] }))
   )
 
 /** Merge into Tyra's server record, taking `fieldsTaken`. */

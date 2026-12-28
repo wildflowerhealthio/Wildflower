@@ -6,7 +6,7 @@ import { Array as Arr, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  matchNotCertainOn,
+  reasonHoldingMatchesOf,
   storedBrown,
   storedTyra,
   storedTyraUnder,
@@ -43,7 +43,7 @@ describe('PlanEntry.idIfSavedAsNew', () => {
       Suggestion.make(
         Option.some(RecordChoice.SaveAsNewRecord()),
         Arr.isNonEmptyReadonlyArray(withMatches.matches)
-          ? matchNotCertainOn(withMatches)
+          ? reasonHoldingMatchesOf(withMatches)
           : Suggestion.NoMatch()
       )
     )

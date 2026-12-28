@@ -13,7 +13,7 @@ import {
 import {
   drBrown,
   entryOf,
-  matchNotCertainOn,
+  reasonHoldingMatchesOf,
   samplePlan,
   stored,
   storedTyra,
@@ -63,7 +63,7 @@ describe('ImportWrite.of', () => {
     const undecided = (fileSetRecords: readonly FileSetRecord.Type[]): PlanEntry.Type =>
       entryOf(fileSetRecords, (found) => ({
         choice: Option.none(),
-        reason: matchNotCertainOn(found),
+        reason: reasonHoldingMatchesOf(found),
       }))
     const [, prescriptionEntry] = samplePlan().entries
     const entries = [

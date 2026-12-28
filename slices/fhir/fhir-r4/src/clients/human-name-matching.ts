@@ -162,6 +162,34 @@ const searchPractitionersByFamily = (
   })
 
 /**
+ * Whether the Patient `query` can be compared by name and birth date with
+ * any stored Patient: it states a birth date and has a name with a family
+ * name (`Patient.hasComparableName`).
+ *
+ * @remarks
+ * Two Patients' names are compared only when they are born the same day
+ * ({@link nameAgreementOfPatientsBornOnSameDay}): a name alone is too
+ * common to match two people on. So a Patient who states no birth date
+ * agrees with no stored Patient, and nothing is fetched for her.
+ */
+const canComparePatientByNameAndBirthDate = (query: MatchQuery.ResourceOf<'Patient'>): boolean =>
+  query.birthDate !== null && Patient.hasComparableName(query)
+
+/**
+ * What the names of the stored Patient `stored` agree with `query`'s on
+ * (`Patient.nameAgreementBetween`) when the two are born on the same day
+ * (`Patient.areBornOnSameDay`); `None` when they are not, or the names
+ * agree on nothing.
+ */
+const nameAgreementOfPatientsBornOnSameDay = (
+  query: MatchQuery.ResourceOf<'Patient'>,
+  stored: MatchQuery.ResourceOf<'Patient'>
+): Option.Option<HumanNameAgreement.Type> =>
+  Patient.areBornOnSameDay(query, stored)
+    ? Patient.nameAgreementBetween(query, stored)
+    : Option.none()
+
+/**
  * Every {@link MatchedResourceType}'s {@link Rule}. A type
  * without a row is matched by identifier only.
  */
@@ -170,12 +198,12 @@ const rulesByType: {
 } = {
   Patient: makeRule('Patient', {
     searchNameCandidates: searchPatientsBornOn,
-    canCompareByName: Patient.canCompareByName,
-    nameAgreement: Patient.nameAgreementBetween,
+    canCompareByName: canComparePatientByNameAndBirthDate,
+    nameAgreement: nameAgreementOfPatientsBornOnSameDay,
   }),
   Practitioner: makeRule('Practitioner', {
     searchNameCandidates: searchPractitionersByFamily,
-    canCompareByName: Practitioner.canCompareByName,
+    canCompareByName: Practitioner.hasComparableName,
     nameAgreement: Practitioner.nameAgreementBetween,
   }),
 }

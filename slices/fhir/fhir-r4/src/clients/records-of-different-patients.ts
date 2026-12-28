@@ -107,16 +107,15 @@ const gradeOfPatientMatchBetween = (
   storedPatientsMatchedToPatientOfQuery: readonly ResourceMatch.Type[],
   stored: FhirResourceWithId
 ): Option.Option<MatchGrade.Type> =>
-  Option.all([
+  Option.zipWith(
     PatientSubject.referenceIfNamed(PatientSubject.of(queryResource)),
     PatientSubject.referenceIfNamed(PatientSubject.of(stored)),
-  ]).pipe(
-    Option.map(([, storedPatientReference]) =>
+    (_queryPatientReference, storedPatientReference) =>
       matchedStoredPatientsNamedBy(
         storedPatientReference,
         storedPatientsMatchedToPatientOfQuery
       ).map(ResourceMatch.gradeOf)
-    ),
+  ).pipe(
     Option.flatMap(
       Array.match({
         onEmpty: () => Option.none(),
@@ -146,11 +145,10 @@ const areRecordsOfDifferentPatients = (
   storedPatientsMatchedToPatientOfQuery: readonly ResourceMatch.Type[],
   stored: FhirResourceWithId
 ): boolean =>
-  Option.all([
+  Option.zipWith(
     PatientSubject.referenceIfNamed(PatientSubject.of(queryResource)),
     PatientSubject.referenceIfNamed(PatientSubject.of(stored)),
-  ]).pipe(
-    Option.exists(([queryPatientReference, storedPatientReference]) =>
+    (queryPatientReference, storedPatientReference) =>
       gradeOfPatientMatchBetween(queryResource, storedPatientsMatchedToPatientOfQuery, stored).pipe(
         Option.match({
           onSome: (gradeOfPatientMatch) => !MatchGrade.isPresumedMatch(gradeOfPatientMatch),
@@ -158,7 +156,6 @@ const areRecordsOfDifferentPatients = (
             patientReferencesDifferAsWritten(queryPatientReference, storedPatientReference),
         })
       )
-    )
-  )
+  ).pipe(Option.getOrElse(() => false))
 
 export { areRecordsOfDifferentPatients, gradeOfPatientMatchBetween }

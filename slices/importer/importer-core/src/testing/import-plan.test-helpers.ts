@@ -292,55 +292,22 @@ const sampleServer = (): CandidatesBy =>
     [RecordKeyed.keyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
   ])
 
-/** The matches a record has, which a test says it has some of. */
-const matchesHeldBy = ({
-  matches,
-}: Pick<RecordWithMatches.Type, 'matches'>): Arr.NonEmptyReadonlyArray<ResourceMatch.Type> => {
-  if (!Arr.isNonEmptyReadonlyArray(matches)) throw new Error('The record has no match')
-  return matches
-}
-
-/** What a merge into a record's certain match changes, as a test says it: nothing, unless it says what. */
-type MergeChanges = Partial<
-  Pick<
-    Extract<Suggestion.Reason, { readonly _tag: 'MatchCertain' }>,
-    'differences' | 'identifiersAdded'
-  >
->
-
-/**
- * The reason of a record that merges into its certain match, holding
- * `found`'s matches, and what the merge changes: nothing, unless a test
- * says what.
- */
-const matchCertainOn = (
-  found: Pick<RecordWithMatches.Type, 'matches'>,
-  changes: MergeChanges = {}
-): Suggestion.Reason =>
-  Suggestion.MatchCertain({
-    matches: matchesHeldBy(found),
-    differences: changes.differences ?? [],
-    identifiersAdded: changes.identifiersAdded ?? [],
-  })
-
-/** The reason of a record that has matches and none certain, holding `found`'s matches. */
-const matchNotCertainOn = (found: Pick<RecordWithMatches.Type, 'matches'>): Suggestion.Reason =>
-  Suggestion.MatchNotCertain({ matches: matchesHeldBy(found) })
-
 /**
  * The reason a record with `found`'s matches is suggested for, as
- * `suggestRecord` tags it: its one certain match, which the merge changes
- * `changes` of, matches and no one certain, or no match.
+ * `suggestRecord` tags it (`Suggestion.reasonForMatches`): its one certain
+ * match, which the merge changes `changes` of (nothing, unless a test says
+ * what), matches and no one certain, or no match.
  */
 const reasonHoldingMatchesOf = (
-  found: RecordWithMatches.Type,
-  changes: MergeChanges = {}
-): Suggestion.Reason => {
-  if (!Arr.isNonEmptyReadonlyArray(found.matches)) return Suggestion.NoMatch()
-  return Option.isSome(RecordWithMatches.certainMatchOf(found))
-    ? matchCertainOn(found, changes)
-    : matchNotCertainOn(found)
-}
+  { matches }: Pick<RecordWithMatches.Type, 'matches'>,
+  changes: Partial<Omit<Parameters<typeof Suggestion.MatchCertain>[0], 'matches'>> = {}
+): Suggestion.Reason =>
+  Arr.isNonEmptyReadonlyArray(matches)
+    ? Suggestion.reasonForMatches(matches, () => ({
+        differences: changes.differences ?? [],
+        identifiersAdded: changes.identifiersAdded ?? [],
+      }))
+    : Suggestion.NoMatch()
 
 /**
  * Tyra's entry from `a.har`, left undecided: two server records carry her
@@ -354,7 +321,7 @@ const undecidedTyraEntry = (): PlanEntry.Type => {
   })
   return PlanEntry.make(
     withMatches.record,
-    Suggestion.make(Option.none(), matchNotCertainOn(withMatches))
+    Suggestion.make(Option.none(), reasonHoldingMatchesOf(withMatches))
   )
 }
 
@@ -418,7 +385,7 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.make('gender'),
           })
         ),
-        matchCertainOn(found)
+        reasonHoldingMatchesOf(found)
       )
     ),
     entryOf([prescription], () =>
@@ -432,7 +399,7 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.empty(),
           })
         ),
-        matchNotCertainOn(found)
+        reasonHoldingMatchesOf(found)
       )
     ),
   ]
@@ -584,8 +551,6 @@ export {
   earlierIntoSharedTyra,
   recordsWithMatchesOf,
   entryOf,
-  matchCertainOn,
-  matchNotCertainOn,
   nameBasisGraded,
   reasonHoldingMatchesOf,
   undecidedTyraEntry,

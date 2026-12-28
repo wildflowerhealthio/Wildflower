@@ -24,7 +24,7 @@ import {
   fuzzyMatches,
   fileSetRecordOf,
   detached,
-  matchNotCertainOn,
+  reasonHoldingMatchesOf,
   drBrownWire,
   SOURCE,
   stored,
@@ -408,7 +408,7 @@ describe('suggestRecord, an identity match of another patient', () => {
 
     // Assert
     expect(suggestion).toEqual(
-      Suggestion.make(Option.none(), matchNotCertainOn(facts.recordWithMatches))
+      Suggestion.make(Option.none(), reasonHoldingMatchesOf(facts.recordWithMatches))
     )
   })
 })
@@ -504,7 +504,7 @@ describe('suggestRecord, one reason per rule', () => {
     const { reason } = suggestRecord(facts)
 
     // Assert
-    expect(reason).toEqual(matchNotCertainOn(facts.recordWithMatches))
+    expect(reason).toEqual(reasonHoldingMatchesOf(facts.recordWithMatches))
   })
 
   it('should give rule 3, a clinical record that names no patient, the reason NamesNoPatient', () => {
@@ -526,7 +526,7 @@ describe('suggestRecord, one reason per rule', () => {
     const { reason } = suggestRecord(facts)
 
     // Assert
-    expect(reason).toEqual(matchNotCertainOn(facts.recordWithMatches))
+    expect(reason).toEqual(reasonHoldingMatchesOf(facts.recordWithMatches))
   })
 
   it('should give rule 4, a record nothing matches that names its patient or needs none, the reason NoMatch', () => {

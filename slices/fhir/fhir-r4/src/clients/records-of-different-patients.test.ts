@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { HumanNameAgreement } from '../data-types/index.ts'
 import type { FhirResourceWithId } from '../resources/index.ts'
-import { MatchBasis } from './index.ts'
+import { MatchBasis, EvidenceOfDifferentEntities } from './index.ts'
 import { byIdentifier, knownAs, P_7, SHOPPERS_1, stored, weightOf } from './match.test-helpers.ts'
 import {
   areRecordsOfDifferentPatients,
@@ -30,7 +30,7 @@ describe('areRecordsOfDifferentPatients', () => {
     { basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }) },
     {
       basis: byIdentifier({
-        evidenceOfDifferentEntities: Option.some(MatchBasis.BornOnDifferentDays()),
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays()),
       }),
     },
   ])(
@@ -81,7 +81,9 @@ describe('areRecordsOfDifferentPatients', () => {
             p8,
             byIdentifier({
               recordsWithIdentifier: 2,
-              evidenceOfDifferentEntities: Option.some(MatchBasis.BornOnDifferentDays()),
+              evidenceOfDifferentEntities: Option.some(
+                EvidenceOfDifferentEntities.BornOnDifferentDays()
+              ),
             }),
           ],
         ]),

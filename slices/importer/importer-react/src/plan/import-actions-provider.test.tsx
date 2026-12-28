@@ -12,7 +12,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import { matchCertainOn } from '@wildflowerhealthio/importer-core/testing'
+import { reasonHoldingMatchesOf } from '@wildflowerhealthio/importer-core/testing'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -87,7 +87,10 @@ const laterEditedIntoSharedPlan = (): {
     )
     return PlanEntry.make(
       found.record,
-      Suggestion.make(Option.some(RecordChoice.mergeTakingNoField(shared)), matchCertainOn(found))
+      Suggestion.make(
+        Option.some(RecordChoice.mergeTakingNoField(shared)),
+        reasonHoldingMatchesOf(found)
+      )
     )
   }
   const earlierEntry = entryFrom('a.har')

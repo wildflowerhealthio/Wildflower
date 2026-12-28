@@ -3,7 +3,7 @@ import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { HumanNameAgreement } from '../data-types/index.ts'
-import { MatchBasis, MatchGrade } from './index.ts'
+import { MatchBasis, MatchGrade, EvidenceOfDifferentEntities } from './index.ts'
 
 describe('MatchBasis.gradeOf', () => {
   it.each([
@@ -121,14 +121,20 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
     expect([
       MatchBasis.evidenceOfDifferentEntitiesOf(
         byIdentifier({
-          evidenceOfDifferentEntities: Option.some(MatchBasis.OfDifferentPatients()),
+          evidenceOfDifferentEntities: Option.some(
+            EvidenceOfDifferentEntities.OfDifferentPatients()
+          ),
         })
       ),
       MatchBasis.evidenceOfDifferentEntitiesOf(byIdentifier({})),
       MatchBasis.evidenceOfDifferentEntitiesOf(
         MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() })
       ),
-    ]).toEqual([Option.some(MatchBasis.OfDifferentPatients()), Option.none(), Option.none()])
+    ]).toEqual([
+      Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+      Option.none(),
+      Option.none(),
+    ])
   })
 })
 
@@ -156,9 +162,9 @@ const nameAgreementArbitrary: fc.Arbitrary<HumanNameAgreement.Type> = fc.constan
   HumanNameAgreement.GivenOnly()
 )
 
-const evidenceArbitrary: fc.Arbitrary<MatchBasis.EvidenceOfDifferentEntities> = fc.constantFrom(
-  MatchBasis.BornOnDifferentDays(),
-  MatchBasis.OfDifferentPatients()
+const evidenceArbitrary: fc.Arbitrary<EvidenceOfDifferentEntities.Type> = fc.constantFrom(
+  EvidenceOfDifferentEntities.BornOnDifferentDays(),
+  EvidenceOfDifferentEntities.OfDifferentPatients()
 )
 
 /** The grades a match takes: `certainly-not` is given by nothing. */

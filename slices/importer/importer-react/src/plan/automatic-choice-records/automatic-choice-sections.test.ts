@@ -16,8 +16,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { type FormatKind, formatKinds } from '@wildflowerhealthio/importer-core/formats'
 import {
-  matchCertainOn,
-  matchNotCertainOn,
+  reasonHoldingMatchesOf,
   nameBasisGraded,
   recordWithMatches,
 } from '@wildflowerhealthio/importer-core/testing'
@@ -183,14 +182,14 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
     MatchNotCertain: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing, other] }),
       suggest: (found: RecordWithMatches.Type) =>
-        Suggestion.make(Option.none(), matchNotCertainOn(found)),
+        Suggestion.make(Option.none(), reasonHoldingMatchesOf(found)),
     },
     MatchCertain: {
       searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
       suggest: (found: RecordWithMatches.Type) =>
         Suggestion.make(
           Option.some(RecordChoice.mergeFillingGaps(existing, differences)),
-          matchCertainOn(found, { differences })
+          reasonHoldingMatchesOf(found, { differences })
         ),
     },
     NamesNoPatient: {
@@ -536,7 +535,7 @@ describe('automaticChoiceSectionsOf, a file set’s notes and settings', () => {
         ? Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         : Suggestion.make(
             Option.none(),
-            matchNotCertainOn({
+            reasonHoldingMatchesOf({
               matches: [
                 {
                   resource: storedObservation,

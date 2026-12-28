@@ -11,7 +11,7 @@ import {
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
-import { matchCertainOn } from '@wildflowerhealthio/importer-core/testing'
+import { reasonHoldingMatchesOf } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Data, Option } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -74,7 +74,7 @@ const editedMergePlan = (): ImportPlan.Type => {
       Option.some(
         RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
       ),
-      matchCertainOn(found, { differences: [Difference.FillsGap({ field: 'gender' })] })
+      reasonHoldingMatchesOf(found, { differences: [Difference.FillsGap({ field: 'gender' })] })
     )
   )
   return ImportPlan.setEdit(

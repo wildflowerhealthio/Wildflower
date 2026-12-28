@@ -1,4 +1,9 @@
-import { MatchBasis, MatchQuery, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  MatchBasis,
+  MatchQuery,
+  type ResourceMatch,
+  EvidenceOfDifferentEntities,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   Difference,
@@ -51,8 +56,8 @@ const tyraByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
 
 /** Every reason a suggestion can give. */
 const REASONS: readonly Suggestion.Reason[] = [
-  Suggestion.MatchNotCertain({ matches: tyraByName }),
-  Suggestion.MatchCertain({ matches: tyraByIdentifier, differences: [], identifiersAdded: [] }),
+  Suggestion.reasonForMatches(tyraByName, () => ({ differences: [], identifiersAdded: [] })),
+  Suggestion.reasonForMatches(tyraByIdentifier, () => ({ differences: [], identifiersAdded: [] })),
   Suggestion.NamesNoPatient(),
   Suggestion.NoMatch(),
 ]
@@ -111,8 +116,15 @@ describe('ReasonTag.reasonTagOf', () => {
     const identityMatch = (
       differences: readonly Difference.Type[],
       identifiersAdded: readonly (typeof chart)[]
-    ): ReasonTag.DecidedAutomaticallyReason =>
-      Suggestion.MatchCertain({ matches: tyraByIdentifier, differences, identifiersAdded })
+    ): ReasonTag.DecidedAutomaticallyReason => {
+      const reason = Suggestion.reasonForMatches(tyraByIdentifier, () => ({
+        differences,
+        identifiersAdded,
+      }))
+      if (!ReasonTag.isDecided(reason))
+        throw new Error('One certain match is decided automatically')
+      return reason
+    }
     expect(
       [
         identityMatch([], []),
@@ -140,8 +152,8 @@ describe('ReasonTag.decisionReasonOf', () => {
       incomingRecordOf(tyraWire(), 'Tyra'),
       Suggestion.make(
         Option.none(),
-        Suggestion.MatchNotCertain({
-          matches: [
+        Suggestion.reasonForMatches(
+          [
             {
               resource: storedTyra,
               basis: MatchBasis.ByIdentifier({
@@ -153,7 +165,8 @@ describe('ReasonTag.decisionReasonOf', () => {
               }),
             },
           ],
-        })
+          () => ({ differences: [], identifiersAdded: [] })
+        )
       )
     )
     if (!ReasonTag.isAskedEntry(entry))
@@ -164,11 +177,13 @@ describe('ReasonTag.decisionReasonOf', () => {
   it('says of a record’s one identity match the evidence that it is another entity’s, else that its patient is not a certain match', () => {
     expect([
       reasonOfOneIdentityMatch({
-        evidenceOfDifferentEntities: Option.some(MatchBasis.OfDifferentPatients()),
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
       }),
       reasonOfOneIdentityMatch({ gradeOfPatientMatch: Option.some('probable') }),
     ]).toEqual([
-      DecisionReason.IdentityMatchOfDifferentEntity({ evidence: MatchBasis.OfDifferentPatients() }),
+      DecisionReason.IdentityMatchOfDifferentEntity({
+        evidence: EvidenceOfDifferentEntities.OfDifferentPatients(),
+      }),
       DecisionReason.IdentityMatchOfPatientNotCertain(),
     ])
   })

@@ -604,7 +604,7 @@ gives candidates, grading turns them into matches
   what it is a match on, `None` for one the reviewer chose;
   **`hasEvidenceOfDifferentPatients(knownBy)`** whether that basis holds
   evidence that the two are records of different patients
-  (`MatchBasis.OfDifferentPatients`); and
+  (`EvidenceOfDifferentEntities.OfDifferentPatients`); and
   **`gradeIfMatched(knownBy)`** the grade its basis gives, `None` for one
   the reviewer chose.
 
@@ -701,10 +701,12 @@ gives candidates, grading turns them into matches
   when the record is left undecided; **`Reason`**, a closed tagged enum
   with one reason per rule of `suggestRecord`, in rule order
   (`MatchCertain`, `MatchNotCertain`, `NamesNoPatient`, `NoMatch`), with
-  its constructors. **`MatchCertain`** and **`MatchNotCertain`** throw when
-  the matches they are given contradict them: exactly one of a
-  `MatchCertain`'s is graded `certain`, and a `MatchNotCertain`'s hold no
-  such one, so a reason never says what its matches do not.
+  its constructors. **`reasonForMatches(matches, changesOfMergeInto)`** is
+  the one way a `MatchCertain` or a `MatchNotCertain` is made (a
+  **`ReasonHoldingMatches`**): `MatchCertain` when exactly one of `matches`
+  is graded `certain`, holding what `changesOfMergeInto` gives of that one
+  (**`MergeChanges`**), else `MatchNotCertain`. So a reason never says what
+  its matches do not.
   The reason holds the matches it was reached on, and nothing else of a
   plan entry does: `MatchCertain` and `MatchNotCertain` each hold
   `matches`, every server record matched to the record, at least one, each

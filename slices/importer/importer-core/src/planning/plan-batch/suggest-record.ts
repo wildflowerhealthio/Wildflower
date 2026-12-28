@@ -13,7 +13,7 @@ import {
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithId, PatientSubject } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Option } from 'effect'
+import { Array as Arr, Match, Option } from 'effect'
 
 import {
   type ContributionsMemo,
@@ -78,46 +78,35 @@ const identifiersAddedTo = (
   )
 
 /**
- * Merge into `certainMatch`, the record's certain match, taking only the
- * fields that fill a gap, for a reason that holds what the merge changes:
- * its differences ({@link differencesFor}) and the identifiers it adds
- * ({@link identifiersAddedTo}).
+ * The choice suggested for a record with matches, for `reason`:
+ *
+ * - `MatchCertain`: merge into its certain match
+ *   (`RecordWithMatches.certainMatchOf`), taking only the fields that fill
+ *   a gap among the differences the reason holds.
+ * - `MatchNotCertain`: its only match presumed to be of the same entity
+ *   (`MatchGrade.isPresumedMatch`) is pre-selected, taking only the fields
+ *   that fill a gap; with several such matches, or none, it is left
+ *   undecided.
  */
-const suggestMergeIntoCertainMatch = (
+const choiceSuggestedFor = (
   facts: SuggestionFacts,
-  matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>,
-  certainMatch: FhirResourceWithId
-): Suggestion.Type => {
-  const differences = differencesFor(facts, certainMatch)
-  return Suggestion.make(
-    Option.some(RecordChoice.mergeFillingGaps(certainMatch, differences)),
-    Suggestion.MatchCertain({
-      matches,
-      differences,
-      identifiersAdded: identifiersAddedTo(facts, certainMatch),
+  reason: Suggestion.MatchCertain | Suggestion.MatchNotCertain
+): Option.Option<RecordChoice.Type> =>
+  Match.value(reason).pipe(
+    Match.tagsExhaustive({
+      MatchCertain: ({ differences }) =>
+        Option.map(RecordWithMatches.certainMatchOf(facts.recordWithMatches), (certainMatch) =>
+          RecordChoice.mergeFillingGaps(certainMatch, differences)
+        ),
+      MatchNotCertain: ({ matches }) =>
+        onlyElement(
+          matches.filter((match) => MatchGrade.isPresumedMatch(ResourceMatch.gradeOf(match)))
+        ).pipe(
+          Option.map(({ resource: presumedMatch }) =>
+            RecordChoice.mergeFillingGaps(presumedMatch, differencesFor(facts, presumedMatch))
+          )
+        ),
     })
-  )
-}
-
-/**
- * Needs a decision: the record has matches and none is certain. Its only
- * match presumed to be of the same entity (`MatchGrade.isPresumedMatch`) is
- * pre-selected, taking only the fields that fill a gap; with several such
- * matches, or none, it is left undecided.
- */
-const suggestAskingWhichMatch = (
-  facts: SuggestionFacts,
-  matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
-): Suggestion.Type =>
-  Suggestion.make(
-    onlyElement(
-      matches.filter((match) => MatchGrade.isPresumedMatch(ResourceMatch.gradeOf(match)))
-    ).pipe(
-      Option.map(({ resource: presumedMatch }) =>
-        RecordChoice.mergeFillingGaps(presumedMatch, differencesFor(facts, presumedMatch))
-      )
-    ),
-    Suggestion.MatchNotCertain({ matches })
   )
 
 /**
@@ -128,7 +117,7 @@ const suggestAskingWhichMatch = (
  *   (`RecordWithMatches.certainMatchOf`)?
  *   1. Yes: merge into it, taking the fields that fill a gap (none when no
  *      difference fills one), the reason holding what the merge changes.
- *   2. No: Needs a decision ({@link suggestAskingWhichMatch}). Why none is
+ *   2. No: Needs a decision ({@link choiceSuggestedFor}). Why none is
  *      certain is each match's basis to say.
  * - It has no match. Is it missing its patient (`patientSubjectOfRecord`)?
  *   3. Yes: Needs a decision, Don't add pre-selected, so a record no
@@ -142,12 +131,11 @@ const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   const { recordWithMatches } = facts
   const { matches } = recordWithMatches
   if (Arr.isNonEmptyReadonlyArray(matches)) {
-    return RecordWithMatches.certainMatchOf(recordWithMatches).pipe(
-      Option.match({
-        onSome: (certainMatch) => suggestMergeIntoCertainMatch(facts, matches, certainMatch),
-        onNone: () => suggestAskingWhichMatch(facts, matches),
-      })
-    )
+    const reason = Suggestion.reasonForMatches(matches, (certainMatch) => ({
+      differences: differencesFor(facts, certainMatch),
+      identifiersAdded: identifiersAddedTo(facts, certainMatch),
+    }))
+    return Suggestion.make(choiceSuggestedFor(facts, reason), reason)
   }
 
   return PatientSubject.isMissing(patientSubjectOfRecord(recordWithMatches.record))

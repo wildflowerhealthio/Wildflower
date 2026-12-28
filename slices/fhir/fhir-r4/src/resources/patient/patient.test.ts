@@ -494,12 +494,12 @@ describe('Patient.demographics', () => {
 describe('Patient.nameAgreementBetween', () => {
   test.each([
     {
-      rule: 'family, every given and birth date equal agree on family and given',
+      rule: 'family and every given equal agree on family and given',
       stored: patient([{ family: 'Brown', given: ['Ann', 'Marie'] }], '1980-02-03'),
       agreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
     },
     {
-      rule: 'family and birth date equal with other givens agree on the family only',
+      rule: 'family equal with other givens agree on the family only',
       stored: patient([{ family: 'Brown', given: ['Beth'] }], '1980-02-03'),
       agreement: Option.some(HumanNameAgreement.FamilyOnly()),
     },
@@ -509,7 +509,7 @@ describe('Patient.nameAgreementBetween', () => {
       agreement: Option.none(),
     },
     {
-      rule: 'another family sharing a given name and the birth date agree on a given only',
+      rule: 'another family sharing a given name agree on a given only',
       stored: patient([{ family: 'Smith', given: ['Beth', 'Ann'] }], '1980-02-03'),
       agreement: Option.some(HumanNameAgreement.GivenOnly()),
     },
@@ -517,16 +517,6 @@ describe('Patient.nameAgreementBetween', () => {
       rule: 'a text name written family first is read so',
       stored: patient([{ text: 'Brown, Ann Marie' }], '1980-02-03'),
       agreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
-    },
-    {
-      rule: 'another birth date agrees on nothing',
-      stored: patient([{ family: 'Brown', given: ['Ann'] }], '1980-02-04'),
-      agreement: Option.none(),
-    },
-    {
-      rule: 'no stored birth date agrees on nothing',
-      stored: patient([{ family: 'Brown', given: ['Ann'] }], null),
-      agreement: Option.none(),
     },
     {
       rule: 'case, accents and whitespace are ignored',
@@ -564,11 +554,13 @@ describe('Patient.nameAgreementBetween', () => {
     )
   })
 
-  test('should find no agreement for a query with no birth date', () => {
+  test('should read nothing but the names: two Patients who state no birth date agree as their names do', () => {
     const query = patient([{ family: 'Brown', given: ['Ann'] }], null)
-    const stored = patient([{ family: 'Brown', given: ['Ann'] }], null)
+    const stored = patient([{ family: 'Brown', given: ['Ann'] }], '1980-02-04')
 
-    expect(Patient.nameAgreementBetween(query, stored)).toEqual(Option.none())
+    expect(Patient.nameAgreementBetween(query, stored)).toEqual(
+      Option.some(HumanNameAgreement.FamilyAndGiven())
+    )
   })
 
   test('should take the most any query name agrees on', () => {
@@ -587,19 +579,49 @@ describe('Patient.nameAgreementBetween', () => {
   })
 })
 
-describe('Patient.areBornOnDifferentDays', () => {
+describe('Patient.areBornOnDifferentDays and Patient.areBornOnSameDay', () => {
   test.each([
     {
       stated: 'two different birth dates',
       first: '1980-02-03',
       second: '1980-02-04',
-      expected: true,
+      expected: { different: true, same: false },
     },
-    { stated: 'the same birth date', first: '1980-02-03', second: '1980-02-03', expected: false },
-    { stated: 'a birth date on one alone', first: '1980-02-03', second: null, expected: false },
-    { stated: 'no birth date', first: null, second: null, expected: false },
-  ])('gives $expected for two Patients stating $stated', ({ first, second, expected }) => {
-    expect(Patient.areBornOnDifferentDays(patient([], first), patient([], second))).toBe(expected)
+    {
+      stated: 'the same birth date',
+      first: '1980-02-03',
+      second: '1980-02-03',
+      expected: { different: false, same: true },
+    },
+    {
+      stated: 'a birth date on one alone',
+      first: '1980-02-03',
+      second: null,
+      expected: { different: false, same: false },
+    },
+    {
+      stated: 'no birth date',
+      first: null,
+      second: null,
+      expected: { different: false, same: false },
+    },
+  ])('reads two Patients stating $stated', ({ first, second, expected }) => {
+    const [firstPatient, secondPatient] = [patient([], first), patient([], second)]
+
+    expect({
+      different: Patient.areBornOnDifferentDays(firstPatient, secondPatient),
+      same: Patient.areBornOnSameDay(firstPatient, secondPatient),
+    }).toEqual(expected)
+  })
+})
+
+describe('Patient.hasComparableName', () => {
+  test('holds of a Patient with a family name, structured or read from text, and of no other', () => {
+    expect(
+      [[{ family: 'Brown' }], [{ text: 'Ann Brown' }], [{ given: ['Ann'] }], []].map((name) =>
+        Patient.hasComparableName(patient(name, null))
+      )
+    ).toEqual([true, true, false, false])
   })
 })
 

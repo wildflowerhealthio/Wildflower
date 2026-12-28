@@ -11,7 +11,10 @@ import {
   type PossibleMerge,
   possibleMergesOfRecord,
 } from '@wildflowerhealthio/importer-core/review'
-import { matchCertainOn, recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
+import {
+  reasonHoldingMatchesOf,
+  recordWithMatches,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -63,7 +66,10 @@ const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntr
   })
   const suggested = PlanEntry.make(
     found.record,
-    Suggestion.make(Option.some(RecordChoice.mergeTakingNoField(same)), matchCertainOn(found))
+    Suggestion.make(
+      Option.some(RecordChoice.mergeTakingNoField(same)),
+      reasonHoldingMatchesOf(found)
+    )
   )
   return Option.match(chosen, {
     onNone: () => suggested,

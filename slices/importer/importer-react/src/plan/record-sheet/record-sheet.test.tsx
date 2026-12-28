@@ -20,9 +20,7 @@ import {
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 // oxlint-disable import/max-dependencies -- a sheet's tests need the plan's contexts and helpers, a stubbed server and the native dialog stub, each its own module
 import {
-  matchCertainOn,
   reasonHoldingMatchesOf,
-  matchNotCertainOn,
   recordWithMatches,
 } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
@@ -501,7 +499,7 @@ describe('RecordSheet', () => {
               foundByName.record,
               Suggestion.make(
                 Option.some(RecordChoice.mergeTakingNoField(storedTyra)),
-                matchNotCertainOn(foundByName)
+                reasonHoldingMatchesOf(foundByName)
               )
             ),
             RecordChoice.SaveAsNewRecord()
@@ -663,7 +661,7 @@ describe('RecordSheet', () => {
       reviewOfMatch(weight, storedWeight, (found) =>
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedWeight)),
-          matchCertainOn(found)
+          reasonHoldingMatchesOf(found)
         )
       ),
       'Weight'
@@ -1271,7 +1269,7 @@ describe('RecordSheet edit', () => {
       reviewOfMatch(tyra, storedAsRead, (found) =>
         Suggestion.make(
           Option.some(RecordChoice.mergeTakingNoField(storedAsRead)),
-          matchCertainOn(found)
+          reasonHoldingMatchesOf(found)
         )
       ),
       'Tyra'

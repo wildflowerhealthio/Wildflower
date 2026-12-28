@@ -30,8 +30,7 @@ import {
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
 import {
   incomingRecordOfFileSetRecords,
-  matchCertainOn,
-  matchNotCertainOn,
+  reasonHoldingMatchesOf,
   planHolding,
   planOf,
   recordWithMatches,
@@ -206,7 +205,7 @@ const needingDecision = (
     searchResult: fuzzyMatches(...fuzzyMatchesFound),
     serverRecordUnderDerivedId: Option.none(),
   })
-  return PlanEntry.make(found.record, Suggestion.make(suggested, matchNotCertainOn(found)))
+  return PlanEntry.make(found.record, Suggestion.make(suggested, reasonHoldingMatchesOf(found)))
 }
 
 /** Tyra Banks's Patient wire, born 1990-01-02, with `fields` over it. */
@@ -331,7 +330,10 @@ const storedObservationOf = (index: number): PlanEntry.Type => {
   })
   return PlanEntry.make(
     found.record,
-    Suggestion.make(Option.some(RecordChoice.mergeTakingNoField(stored)), matchCertainOn(found))
+    Suggestion.make(
+      Option.some(RecordChoice.mergeTakingNoField(stored)),
+      reasonHoldingMatchesOf(found)
+    )
   )
 }
 

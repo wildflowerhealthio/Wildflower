@@ -11,7 +11,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
 import {
-  matchNotCertainOn,
+  reasonHoldingMatchesOf,
   recordReviewWithReferrers,
   PATIENT_MATCHED_TO_NONE,
   recordWithMatches,
@@ -257,7 +257,7 @@ describe('ManualInspectionRecordCard', () => {
     })
     const entry = PlanEntry.make(
       found.record,
-      Suggestion.make(Option.none(), matchNotCertainOn(found))
+      Suggestion.make(Option.none(), reasonHoldingMatchesOf(found))
     )
 
     // Act
@@ -302,7 +302,7 @@ describe('ManualInspectionRecordCard', () => {
     )
     const entry = PlanEntry.make(
       found.record,
-      Suggestion.make(Option.none(), matchNotCertainOn(found))
+      Suggestion.make(Option.none(), reasonHoldingMatchesOf(found))
     )
 
     // Act

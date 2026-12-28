@@ -10,32 +10,8 @@
 import { Data, Option } from 'effect'
 
 import { HumanNameAgreement } from '../data-types/index.ts'
+import type * as EvidenceOfDifferentEntities from './evidence-of-different-entities.ts'
 import * as MatchGrade from './match-grade.ts'
-
-/**
- * What says a stored resource and a query's resource that share an
- * identifier are not of one entity. Sources reuse numbers, so an identifier
- * in common does not make two people, or two people's records, one.
- *
- * @remarks
- * - `BornOnDifferentDays`: they are Patients who each state a birth date,
- *   and the dates differ (`Patient.areBornOnDifferentDays`).
- * - `OfDifferentPatients`: they are records of different patients
- *   (`areRecordsOfDifferentPatients`).
- */
-type EvidenceOfDifferentEntities = Data.TaggedEnum<{
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  BornOnDifferentDays: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  OfDifferentPatients: Record<never, never>
-}>
-
-const {
-  BornOnDifferentDays,
-  OfDifferentPatients,
-  $is: isEvidenceOfDifferentEntities,
-  $match: matchEvidenceOfDifferentEntities,
-} = Data.taggedEnum<EvidenceOfDifferentEntities>()
 
 /**
  * Why a stored resource is a match of a query.
@@ -52,8 +28,8 @@ const {
  * - `nameAgreement`: what its names agree with the query's on; `None` when
  *   its type has no name-matching rule, the query carries no resource, or
  *   the names agree on nothing.
- * - `evidenceOfDifferentEntities`: what says the two are not of one entity;
- *   `None` when nothing does.
+ * - `evidenceOfDifferentEntities`: what says the two are not of one entity
+ *   (`EvidenceOfDifferentEntities.Type`); `None` when nothing does.
  * - `gradeOfPatientMatch`: for two records that each name a patient, how
  *   sure it is that the two patients are one (`gradeOfPatientMatchBetween`);
  *   `None` when that was not asked, or the stored record names no stored
@@ -67,7 +43,7 @@ type Type = Data.TaggedEnum<{
   ByIdentifier: {
     readonly recordsWithIdentifier: number
     readonly nameAgreement: Option.Option<HumanNameAgreement.Type>
-    readonly evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities>
+    readonly evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities.Type>
     readonly gradeOfPatientMatch: Option.Option<MatchGrade.Type>
   }
   ByNameOnly: { readonly nameAgreement: HumanNameAgreement.Type }
@@ -127,22 +103,12 @@ const gradeOf: (basis: Type) => MatchGrade.Type = $match({
 })
 
 /** What says the stored resource of a match on `basis` and the query's are different entities; `None` when nothing does, and for a match by name only. */
-const evidenceOfDifferentEntitiesOf: (basis: Type) => Option.Option<EvidenceOfDifferentEntities> =
-  $match({
-    ByIdentifier: ({ evidenceOfDifferentEntities }) => evidenceOfDifferentEntities,
-    ByNameOnly: () => Option.none(),
-  })
+const evidenceOfDifferentEntitiesOf: (
+  basis: Type
+) => Option.Option<EvidenceOfDifferentEntities.Type> = $match({
+  ByIdentifier: ({ evidenceOfDifferentEntities }) => evidenceOfDifferentEntities,
+  ByNameOnly: () => Option.none(),
+})
 
-export {
-  $is,
-  $match,
-  BornOnDifferentDays,
-  ByIdentifier,
-  ByNameOnly,
-  evidenceOfDifferentEntitiesOf,
-  gradeOf,
-  isEvidenceOfDifferentEntities,
-  matchEvidenceOfDifferentEntities,
-  OfDifferentPatients,
-}
-export type { EvidenceOfDifferentEntities, Type }
+export { $is, $match, ByIdentifier, ByNameOnly, evidenceOfDifferentEntitiesOf, gradeOf }
+export type { Type }

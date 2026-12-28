@@ -7,7 +7,11 @@
  */
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import { type EntryOutcome, MatchBasis, type MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  type EntryOutcome,
+  type MatchGrade,
+  EvidenceOfDifferentEntities,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import { ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
@@ -201,7 +205,7 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  */
 type DecisionReason = Data.TaggedEnum<{
   IdentityMatches: { readonly count: number }
-  IdentityMatchOfDifferentEntity: { readonly evidence: MatchBasis.EvidenceOfDifferentEntities }
+  IdentityMatchOfDifferentEntity: { readonly evidence: EvidenceOfDifferentEntities.Type }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   IdentityMatchOfPatientNotCertain: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -217,12 +221,11 @@ const DecisionReason = Data.taggedEnum<DecisionReason>()
  * another patient, "identifier match, but another birth date" for a Patient
  * born on another day.
  */
-const identityMatchOfDifferentEntityText: (
-  evidence: MatchBasis.EvidenceOfDifferentEntities
-) => string = MatchBasis.matchEvidenceOfDifferentEntities({
-  OfDifferentPatients: () => 'identifier match, but another patient',
-  BornOnDifferentDays: () => 'identifier match, but another birth date',
-})
+const identityMatchOfDifferentEntityText: (evidence: EvidenceOfDifferentEntities.Type) => string =
+  EvidenceOfDifferentEntities.$match({
+    OfDifferentPatients: () => 'identifier match, but another patient',
+    BornOnDifferentDays: () => 'identifier match, but another birth date',
+  })
 
 /** What a card says of a record's one identity match whose patient is not certainly the record's own. */
 const IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN =

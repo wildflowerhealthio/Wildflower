@@ -1,5 +1,9 @@
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
-import { type EntryOutcome, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  type EntryOutcome,
+  MatchBasis,
+  EvidenceOfDifferentEntities,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import {
@@ -146,7 +150,7 @@ const refusedOutcome = (status: string, texts: readonly string[]): EntryOutcome.
 const onlyRecordWithIdentifier = ({
   evidenceOfDifferentEntities,
 }: {
-  readonly evidenceOfDifferentEntities: Option.Option<MatchBasis.EvidenceOfDifferentEntities>
+  readonly evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities.Type>
 }): MatchBasis.Type =>
   MatchBasis.ByIdentifier({
     recordsWithIdentifier: 1,
@@ -280,7 +284,10 @@ describe('decisionMetaLine', () => {
 
   it('says an identity match is about another patient, or has another birth date, by the evidence that it is another entity’s', () => {
     expect(
-      [MatchBasis.OfDifferentPatients(), MatchBasis.BornOnDifferentDays()].map((evidence) =>
+      [
+        EvidenceOfDifferentEntities.OfDifferentPatients(),
+        EvidenceOfDifferentEntities.BornOnDifferentDays(),
+      ].map((evidence) =>
         decisionMetaLine({
           isOpen: true,
           reason: DecisionReason.IdentityMatchOfDifferentEntity({ evidence }),
@@ -354,7 +361,9 @@ describe('existingKicker', () => {
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
-            evidenceOfDifferentEntities: Option.some(MatchBasis.BornOnDifferentDays()),
+            evidenceOfDifferentEntities: Option.some(
+              EvidenceOfDifferentEntities.BornOnDifferentDays()
+            ),
           }),
         }),
       })
@@ -385,7 +394,9 @@ describe('existingKicker', () => {
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
-            evidenceOfDifferentEntities: Option.some(MatchBasis.OfDifferentPatients()),
+            evidenceOfDifferentEntities: Option.some(
+              EvidenceOfDifferentEntities.OfDifferentPatients()
+            ),
           }),
         }),
       }),
@@ -397,7 +408,9 @@ describe('existingKicker', () => {
         updatedOn: Option.none(),
         knownBy: ExistingRecord.Matched({
           basis: onlyRecordWithIdentifier({
-            evidenceOfDifferentEntities: Option.some(MatchBasis.OfDifferentPatients()),
+            evidenceOfDifferentEntities: Option.some(
+              EvidenceOfDifferentEntities.OfDifferentPatients()
+            ),
           }),
         }),
       }),

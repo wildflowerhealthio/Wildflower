@@ -5,6 +5,7 @@
  */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { type Array as Arr, Data, Option } from 'effect'
 
 import type * as Difference from '../differences/difference.ts'
@@ -22,8 +23,8 @@ import type * as RecordChoice from './record-choice.ts'
  *   matched to the record, each once, best grade first, as Grade gave them.
  *   Exactly one of a `MatchCertain`'s is graded `certain`
  *   (`ResourceMatch.onlyCertainMatchAmong`), and a `MatchNotCertain`'s hold
- *   no such one: {@link MatchCertain} and {@link MatchNotCertain} make no
- *   other.
+ *   no such one: {@link reasonForMatches} makes both, and nothing else
+ *   does.
  * - `MatchCertain` also: what the merge changes of the server record,
  *   found as the record is suggested, each with what has accumulated into
  *   it by then applied. `differences` are those of the record's resource
@@ -45,41 +46,32 @@ type Reason = Data.TaggedEnum<{
   NoMatch: Record<never, never>
 }>
 
-const {
-  MatchCertain: UncheckedMatchCertain,
-  MatchNotCertain: UncheckedMatchNotCertain,
-  NamesNoPatient,
-  NoMatch,
-  $match,
-} = Data.taggedEnum<Reason>()
+const { MatchCertain, MatchNotCertain, NamesNoPatient, NoMatch, $match } = Data.taggedEnum<Reason>()
+
+type MatchCertain = ReturnType<typeof MatchCertain>
+type MatchNotCertain = ReturnType<typeof MatchNotCertain>
 
 /**
- * The reason of a record merged into its one certain match.
+ * The reason of a record with `matches`, as they say it: `MatchCertain`
+ * when exactly one of them is graded `certain`
+ * (`ResourceMatch.onlyCertainMatchAmong`), holding what `changesOfMergeInto`
+ * gives of that one; else `MatchNotCertain`. The one way either is made, so
+ * a reason never says what its matches do not.
  *
- * @throws When `matches` hold no one certain match
- *   (`ResourceMatch.onlyCertainMatchAmong`): a defect, since the reason
- *   would say what its matches do not.
+ * @param changesOfMergeInto - What merging the record into its certain match
+ *   changes of it; called only for a record that has one
  */
-const MatchCertain: typeof UncheckedMatchCertain = (parts) => {
-  if (Option.isNone(ResourceMatch.onlyCertainMatchAmong(parts.matches))) {
-    throw new Error('A MatchCertain reason whose matches hold no one certain match')
-  }
-  return UncheckedMatchCertain(parts)
-}
-
-/**
- * The reason of a record with matches, none of them its one certain match.
- *
- * @throws When `matches` hold one certain match
- *   (`ResourceMatch.onlyCertainMatchAmong`): a defect, since the reason
- *   would say what its matches do not.
- */
-const MatchNotCertain: typeof UncheckedMatchNotCertain = (parts) => {
-  if (Option.isSome(ResourceMatch.onlyCertainMatchAmong(parts.matches))) {
-    throw new Error('A MatchNotCertain reason whose matches hold one certain match')
-  }
-  return UncheckedMatchNotCertain(parts)
-}
+const reasonForMatches = (
+  matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>,
+  changesOfMergeInto: (
+    certainMatch: FhirResourceWithId
+  ) => Omit<Parameters<typeof MatchCertain>[0], 'matches'>
+): MatchCertain | MatchNotCertain =>
+  Option.match(ResourceMatch.onlyCertainMatchAmong(matches), {
+    onSome: (certainMatch): MatchCertain =>
+      MatchCertain({ matches, ...changesOfMergeInto(certainMatch) }),
+    onNone: () => MatchNotCertain({ matches }),
+  })
 
 /** The matches a record suggested for `reason` has: those the reason holds, none for a record with no match. */
 const matchesOf: (reason: Reason) => readonly ResourceMatch.Type[] = $match({
@@ -138,10 +130,9 @@ export {
   blocksImportWithNoReviewer,
   isAskedOfReviewer,
   make,
-  MatchCertain,
   matchesOf,
-  MatchNotCertain,
   NamesNoPatient,
   NoMatch,
+  reasonForMatches,
 }
-export type { AskedOfReviewerReason, Reason, Type }
+export type { AskedOfReviewerReason, Reason, Type, MatchCertain, MatchNotCertain }

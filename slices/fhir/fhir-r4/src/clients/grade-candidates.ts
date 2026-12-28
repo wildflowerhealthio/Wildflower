@@ -14,6 +14,7 @@ import { Array, Option, pipe } from 'effect'
 import { type FhirResourceWithId, sameStoredResource } from '../resources/fhir-resource-with-id.ts'
 import type { FhirResource } from '../resources/fhir-resource.ts'
 import * as Patient from '../resources/patient/patient.ts'
+import * as EvidenceOfDifferentEntities from './evidence-of-different-entities.ts'
 import * as HumanNameMatching from './human-name-matching.ts'
 import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
@@ -41,19 +42,21 @@ const evidenceOfDifferentEntitiesBetween = (
   queryResource: FhirResource,
   stored: FhirResourceWithId,
   storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
-): Option.Option<MatchBasis.EvidenceOfDifferentEntities> => {
+): Option.Option<EvidenceOfDifferentEntities.Type> => {
   const arePatientsBornOnDifferentDays =
     queryResource.resourceType === 'Patient' &&
     stored.resourceType === 'Patient' &&
     Patient.areBornOnDifferentDays(queryResource, stored)
-  if (arePatientsBornOnDifferentDays) return Option.some(MatchBasis.BornOnDifferentDays())
+  if (arePatientsBornOnDifferentDays)
+    return Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays())
 
   const isRecordOfAnotherPatient = Option.exists(
     storedPatientsMatchedToPatientOfQuery,
     (matchedStoredPatients) =>
       areRecordsOfDifferentPatients(queryResource, matchedStoredPatients, stored)
   )
-  if (isRecordOfAnotherPatient) return Option.some(MatchBasis.OfDifferentPatients())
+  if (isRecordOfAnotherPatient)
+    return Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())
 
   return Option.none()
 }

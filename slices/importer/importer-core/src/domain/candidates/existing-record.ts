@@ -4,7 +4,11 @@
  *
  * @packageDocumentation
  */
-import { MatchBasis, type MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  MatchBasis,
+  type MatchGrade,
+  EvidenceOfDifferentEntities,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Data, Option } from 'effect'
 
@@ -40,13 +44,13 @@ const basisOf: (knownBy: KnownBy) => Option.Option<MatchBasis.Type> = $match({
 /**
  * Whether what an existing record known by `knownBy` is a match of the
  * incoming record on ({@link basisOf}) holds evidence that the two are
- * records of different patients (`MatchBasis.OfDifferentPatients`).
+ * records of different patients (`EvidenceOfDifferentEntities.OfDifferentPatients`).
  * `false` for one the reviewer chose, which nothing matched.
  */
 const hasEvidenceOfDifferentPatients = (knownBy: KnownBy): boolean =>
   basisOf(knownBy).pipe(
     Option.flatMap(MatchBasis.evidenceOfDifferentEntitiesOf),
-    Option.exists(MatchBasis.isEvidenceOfDifferentEntities('OfDifferentPatients'))
+    Option.exists(EvidenceOfDifferentEntities.$is('OfDifferentPatients'))
   )
 
 /**

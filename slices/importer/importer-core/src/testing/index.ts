@@ -11,8 +11,6 @@
 export {
   recordsWithMatchesOf,
   incomingRecordOfFileSetRecords,
-  matchCertainOn,
-  matchNotCertainOn,
   nameBasisGraded,
   reasonHoldingMatchesOf,
   PATIENT_MATCHED_TO_NONE,

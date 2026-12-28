@@ -1,4 +1,8 @@
-import { MatchBasis, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  MatchBasis,
+  ResourceMatch,
+  EvidenceOfDifferentEntities,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResourceWithId,
   literalReferenceOf,
@@ -101,7 +105,7 @@ const ofAnotherPatient = (
     .filter(({ basis }) =>
       Option.exists(
         MatchBasis.evidenceOfDifferentEntitiesOf(basis),
-        MatchBasis.isEvidenceOfDifferentEntities('OfDifferentPatients')
+        EvidenceOfDifferentEntities.$is('OfDifferentPatients')
       )
     )
     .map(({ resource }) => literalReferenceOf(resource))
@@ -513,7 +517,7 @@ describe('gradeCandidatesOfRecord', () => {
     // Assert
     const evidenceOfDifferentEntitiesOf = (
       withMatches: RecordWithMatches.Type
-    ): readonly Option.Option<MatchBasis.EvidenceOfDifferentEntities>[] =>
+    ): readonly Option.Option<EvidenceOfDifferentEntities.Type>[] =>
       withMatches.matches.map(({ basis }) => MatchBasis.evidenceOfDifferentEntitiesOf(basis))
     expect({
       knowingNothing: evidenceOfDifferentEntitiesOf(knowingNothing),
@@ -521,7 +525,7 @@ describe('gradeCandidatesOfRecord', () => {
       certain: RecordWithMatches.certainMatchOf(knowingPatient),
     }).toEqual({
       knowingNothing: [Option.none()],
-      knowingPatient: [Option.some(MatchBasis.OfDifferentPatients())],
+      knowingPatient: [Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())],
       certain: Option.none(),
     })
   })

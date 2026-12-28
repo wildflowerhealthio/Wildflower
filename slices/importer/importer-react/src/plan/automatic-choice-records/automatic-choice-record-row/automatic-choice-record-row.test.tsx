@@ -9,7 +9,10 @@ import {
   Suggestion,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import { matchCertainOn, recordWithMatches } from '@wildflowerhealthio/importer-core/testing'
+import {
+  reasonHoldingMatchesOf,
+  recordWithMatches,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
 import { createRef } from 'react'
@@ -129,7 +132,7 @@ describe('AutomaticChoiceRecordRow', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
           ),
-          matchCertainOn(foundByIdentifier, {
+          reasonHoldingMatchesOf(foundByIdentifier, {
             differences: [Difference.FillsGap({ field: 'gender' })],
           })
         )
