@@ -11,6 +11,7 @@ import {
   ResourceReferences,
   type FhirResourceWithoutId,
   identifiersOf,
+  withPatientReferenceTyped,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, DateTime, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
@@ -143,7 +144,10 @@ const IMPLIED_SECTION_TITLE = 'Implied records'
 /**
  * Provisional ids: each decoded record beside its provisional id (`ProvisionalId.make`), a keyed
  * record's id derived from its key and a keyless one's minted, in record
- * order, none implied.
+ * order, none implied. A record that names its patient by an identifier
+ * with no `type` is held naming a Patient by it
+ * (`withPatientReferenceTyped`), so every later step reads the logical
+ * reference a typed one is.
  *
  * @remarks
  * As a FHIR server processing a transaction bundle first decides the id
@@ -157,7 +161,7 @@ const assignProvisionalIds = (
     sectionedList,
     ({ fileSetScopedKey, resource, sourceUrl }): RecordWithProvisionalId => ({
       fileSetScopedKey,
-      resource,
+      resource: withPatientReferenceTyped(resource),
       sourceUrl,
       provisionalId: ProvisionalId.make(resource, mintId),
       isImplied: false,
@@ -219,8 +223,9 @@ const implyingReferencesOf = (
  * source knows only by a printed name it keys in its own name system. Once
  * the set holds the record, every reference to it resolves to it, and the
  * review shows it as a row of its own. A reference with no `display`, a
- * literal one, an untyped identifier, a type `fhir-r4` does not model, and a
- * type whose record needs more than a reference says
+ * literal one, an untyped identifier anywhere but a record's field for its
+ * patient, a type `fhir-r4` does not model, and a type whose record needs
+ * more than a reference says
  * (`ImpliedRecord.tryFromLogicalReference`) call for none, so it is left as
  * the source wrote it.
  *

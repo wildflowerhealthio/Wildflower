@@ -177,7 +177,11 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   provisional id (`assignProvisionalIds`: `ProvisionalId.make`, none
   implied), a keyed record the id its key derives and a keyless one an
   id `mintId` mints (a random UUID unless a test injects one), in record
-  order. It adds an implied record for
+  order. A record that names its patient by an identifier with no `type`
+  is held naming a Patient by it (`fhir-r4/resources`'
+  `withPatientReferenceTyped`), so the reference is a logical reference to
+  every later step: it can call for an implied Patient, and the import plan
+  links it. It adds an implied record for
   each record the set's references name and no record of the set is
   (`impliedSectionOf`, a pipeline over the records' references,
   `ResourceReferences.collect`: each logical reference,

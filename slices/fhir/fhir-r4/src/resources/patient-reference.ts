@@ -1,14 +1,19 @@
 /**
  * The reference in which a resource says whose record it is: which field of
- * each resource type holds it, and a resource filed on another patient. What
+ * each resource type holds it, a resource filed on another patient, and the
+ * type an untyped reference there is read as. What
  * a resource says there is `PatientSubject.of`'s to read.
  *
  * @packageDocumentation
  */
 import { Option } from 'effect'
 
-import type { ReferenceType } from '../data-types/complex/identifier-and-reference.ts'
+import {
+  isQualifiedIdentifier,
+  type ReferenceType,
+} from '../data-types/complex/identifier-and-reference.ts'
 import type { FhirResource } from './fhir-resource.ts'
+import * as ResourceReferences from './resource-references.ts'
 
 /** A field R4 names a resource's patient in. */
 type PatientField = 'subject' | 'patient'
@@ -97,6 +102,45 @@ const patientFieldOf = ({ resourceType }: FhirResource): Option.Option<PatientFi
   Option.fromNullable(PATIENT_FIELDS[resourceType])
 
 /**
+ * `patientReference`, held in a resource's field for its patient, with
+ * `type` `Patient` when it names its patient by a qualified identifier
+ * alone and gives no `type`; any other reference as it is.
+ *
+ * @remarks
+ * R4 leaves `Reference.type` optional, and an identifier names a resource
+ * of a type its field allows, so the field is what says this one names a
+ * Patient. A literal says its own type, so a reference with one is left as
+ * written.
+ */
+const typedAsPatientWhenUntyped = (patientReference: ReferenceType): ReferenceType =>
+  patientReference.type === null &&
+  patientReference.reference === null &&
+  patientReference.identifier !== null &&
+  isQualifiedIdentifier(patientReference.identifier)
+    ? { ...patientReference, type: 'Patient' }
+    : patientReference
+
+/**
+ * `resource` with the reference in its field for its patient typed as a
+ * Patient when it gives no type ({@link typedAsPatientWhenUntyped}); a
+ * resource nothing changes in as itself.
+ *
+ * @remarks
+ * For a caller that looks references up as logical references
+ * (`LogicalReference.tryFromReference`), which an untyped one is not.
+ */
+const withPatientReferenceTyped = <TResource extends FhirResource>(
+  resource: TResource
+): TResource =>
+  Option.match(patientFieldOf(resource), {
+    onNone: () => resource,
+    onSome: (patientField) =>
+      ResourceReferences.mapReferences(resource, (reference, path) =>
+        path === patientField ? typedAsPatientWhenUntyped(reference) : reference
+      ),
+  })
+
+/**
  * Whether `resource`'s type is always about one patient. A `List` is not,
  * though it can name one: R4 gives it a `subject` only when everything it
  * lists shares one.
@@ -104,4 +148,11 @@ const patientFieldOf = ({ resourceType }: FhirResource): Option.Option<PatientFi
 const isAboutOnePatient = ({ resourceType }: FhirResource): boolean =>
   PATIENT_FIELDS[resourceType] !== null && resourceType !== 'List'
 
-export { isAboutOnePatient, patientFieldOf, referenceInPatientField, withSubject }
+export {
+  isAboutOnePatient,
+  patientFieldOf,
+  referenceInPatientField,
+  typedAsPatientWhenUntyped,
+  withPatientReferenceTyped,
+  withSubject,
+}

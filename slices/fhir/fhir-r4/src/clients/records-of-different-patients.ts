@@ -17,6 +17,7 @@ import {
 import type { FhirResourceWithId } from '../resources/fhir-resource-with-id.ts'
 import type { FhirResource } from '../resources/fhir-resource.ts'
 import * as LiteralReference from '../resources/literal-reference.ts'
+import { typedAsPatientWhenUntyped } from '../resources/patient-reference.ts'
 import * as PatientSubject from '../resources/patient-subject.ts'
 import { referenceNames } from '../resources/reference-names.ts'
 
@@ -84,14 +85,6 @@ const patientReferencesDifferAsWritten = (
     ),
     Match.orElse(() => true)
   )
-
-/**
- * `patientReference` naming a Patient: with `type` `Patient` when it gives
- * none. R4 leaves `Reference.type` optional, and the field it is held in
- * already says it is the record's patient.
- */
-const typedAsPatientWhenUntyped = (patientReference: ReferenceType): ReferenceType =>
-  patientReference.type === null ? { ...patientReference, type: 'Patient' } : patientReference
 
 /** Those of `storedPatientsMatchedToPatientOfQuery` that `storedPatientReference` names (`referenceNames`: one by a literal, every one that carries it by an identifier). */
 const matchedStoredPatientsNamedBy = (

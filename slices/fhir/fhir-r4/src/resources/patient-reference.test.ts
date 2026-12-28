@@ -3,10 +3,11 @@ import { describe, expect, test } from 'vite-plus/test'
 
 import {
   emptyReference,
+  makeIdentifier,
   type ReferenceType,
 } from '../data-types/complex/identifier-and-reference.ts'
-import { patientFieldOf, withSubject } from './patient-reference.ts'
-import { SAMPLE_RESOURCES } from './sample-resources.test-helpers.ts'
+import { patientFieldOf, withPatientReferenceTyped, withSubject } from './patient-reference.ts'
+import { namingPatientBy, SAMPLE_RESOURCES } from './sample-resources.test-helpers.ts'
 
 const subject: ReferenceType = {
   ...emptyReference,
@@ -39,5 +40,31 @@ describe('patientFieldOf', () => {
         ['subject', 'patient'].find((field) => field in resource) ?? null,
       ])
     )
+  })
+})
+
+describe('withPatientReferenceTyped', () => {
+  const chart = makeIdentifier(new URL('https://ehr.example/Patient'), 'p-1')
+  const byChart: ReferenceType = { ...emptyReference, identifier: chart }
+
+  for (const resource of SAMPLE_RESOURCES) {
+    test(`${resource.resourceType}: types a patient named by an identifier alone as a Patient, and changes nothing else`, () => {
+      expect(withPatientReferenceTyped(namingPatientBy(resource, byChart))).toEqual(
+        namingPatientBy(resource, { ...byChart, type: 'Patient' })
+      )
+    })
+  }
+
+  test.each<readonly [string, ReferenceType]>([
+    ['a reference that gives a type', { ...byChart, type: 'Group' }],
+    ['a literal with no type', { ...emptyReference, reference: 'Group/g-1' }],
+    ['a literal beside an identifier', { ...byChart, reference: 'Patient/p-1' }],
+    ['a display alone', { ...emptyReference, display: 'Tyra Banks' }],
+    ['an identifier with no value', { ...emptyReference, identifier: { ...chart, value: null } }],
+  ])('leaves %s as written', (_name, held) => {
+    for (const resource of SAMPLE_RESOURCES) {
+      const naming = namingPatientBy(resource, held)
+      expect(withPatientReferenceTyped(naming)).toBe(naming)
+    }
   })
 })

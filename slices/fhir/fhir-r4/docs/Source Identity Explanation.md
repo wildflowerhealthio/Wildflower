@@ -459,7 +459,10 @@ implied one's only when no file decoded it (the Group rule of the
 How a source names a person or a provider is the reference's own business. A
 logical reference states its `type`; an identifier-only reference that states
 none names nothing the plan can tell apart from an account number, and a
-`display`-only reference names no record. A source that knows a provider
+`display`-only reference names no record. The one exception is the field a
+record names its patient in: the field says the identifier names a Patient,
+so Place holds an untyped reference there as typed `Patient`
+(`withPatientReferenceTyped`). A source that knows a provider
 only by a printed name therefore writes
 `Practitioner.tryReferenceFromName(<system>, <name>)`
 (`tryReferenceWireFromName` when it builds wire): `type` Practitioner,
