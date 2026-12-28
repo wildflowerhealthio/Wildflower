@@ -110,6 +110,21 @@ pub const WILDFLOWER_HOST_APP_CLIENT_ID: &str = "c4e755b6a4c1abf2aae6d0d83f2545a
 /// it takes part in no OAuth flow, since neither sign-in nor pairing is one.
 pub const BROWSER_SESSION_CLIENT_ID: &str = "cb9bbe139845cae9654b7909d60d274f";
 
+/// `client_id` of the Wildflower Launcher, which the launcher compiles in
+/// (`CLIENT_ID` in `apps/launcher/launcher-web/src/sign-in.ts`, held equal to
+/// this by a test). Like [`AUTHORIZATION_APP_CLIENT_ID`], the host ensures it
+/// at every boot for the launcher the server is configured with, and the
+/// registration endpoint can't register over or delete it.
+pub const LAUNCHER_CLIENT_ID: &str = "03a513940b52f8c2649a5366d1a26d19";
+
+/// `client_id` of the Wildflower Authorization app, which the app compiles in
+/// (`AUTHORIZATION_CLIENT_ID` in
+/// `apps/authorization/authorization-web/src/config.ts`, held equal to this by
+/// a test). Like [`LAUNCHER_CLIENT_ID`], the host ensures it at every boot for
+/// the Authorization app the server is configured with, and the registration
+/// endpoint can't register over or delete it.
+pub const AUTHORIZATION_APP_CLIENT_ID: &str = "7277e898bee8ac81ea44788236e619a5";
+
 /// The maximal-access scopes that mark an Owner: full system FHIR access
 /// (`system/*.cruds`) **and** full Wildflower-resource access
 /// (`wildflower/*.cruds`). An Owner token covers *every* one of these, so it
@@ -283,12 +298,7 @@ pub fn setup_authorization_server(
     authorization_start_gate: Arc<dyn AuthorizationStartGate>,
     open_views_sign_in_codes: &[SameDeviceSignInCode],
 ) -> anyhow::Result<AuthorizationServer> {
-    let store = seeding::open_and_seed_store(
-        pool,
-        &config.host_app_client_scopes,
-        &config.fhir_ui_client_id,
-        &config.server_origin,
-    )?;
+    let store = seeding::open_and_seed_store(pool, config)?;
     let server_origin: Arc<str> =
         wildflowerhealthio_shared_structures::origin_string(&config.server_origin).into();
     let same_device_sign_in_codes = Arc::new(SameDeviceSignInCodes::new());

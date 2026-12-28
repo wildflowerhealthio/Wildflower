@@ -20,6 +20,7 @@ pub enum RegistrationSource {
     ServerDefined,
     /// The Owner's approvals define it: created by the first approval of an
     /// unknown client, and widened by any later approval of a request outside
-    /// it.
+    /// it. Boot-time seeding also widens the Launcher's and the Authorization
+    /// app's to the apps the host is configured with, and never narrows them.
     TrustedOnFirstUse,
 }

@@ -272,6 +272,7 @@ mod tests {
     use crate::db::SqliteGrantStore;
     use crate::domain::client::{AllowedGrantType, ClientKind};
     use crate::domain::grant_store::*;
+    use crate::seeding::{AUTHORIZATION_APP_SCOPES, LAUNCHER_SCOPES};
     use proptest::prelude::*;
 
     /// A client with every field drawn independently: public or confidential,
@@ -1079,32 +1080,17 @@ mod tests {
     /// Wildflower Authorization's client (`0031`) is a public PKCE client
     /// returning to the app's published root (its own origin, added by `0037`,
     /// and its path on `wildflowerhealth.io`), allowed exactly the scopes the
-    /// app asks for (widened by `0041`). Its id and scope string are read out of the app's
-    /// `src/config.ts`, the one place the app writes them, so the row can't
-    /// drift from it unnoticed: a scope the app asks for that the row doesn't
-    /// allow fails `/oauth/authorize`.
+    /// app asks for (widened by `0041`): the boot path's
+    /// `AUTHORIZATION_APP_SCOPES`, which `seeding`'s tests hold to the app's
+    /// `src/config.ts`, so the row can't drift from it unnoticed.
     #[test]
     fn migrations_seed_the_authorization_web_client_with_the_apps_own_scopes() {
-        const AUTHORIZATION_WEB_CONFIG_TS: &str = include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../../apps/authorization/authorization-web/src/config.ts"
-        ));
-        const AUTHORIZATION_WEB_CLIENT_ID: &str = "7277e898bee8ac81ea44788236e619a5";
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
         let client = store
-            .read(|tx| tx.client_by_id(AUTHORIZATION_WEB_CLIENT_ID))
+            .read(|tx| tx.client_by_id(crate::AUTHORIZATION_APP_CLIENT_ID))
             .expect("query (a decode failure surfaces here)")
             .expect("0031 seeds the Wildflower Authorization client");
 
-        assert!(
-            AUTHORIZATION_WEB_CONFIG_TS.contains(&format!("'{AUTHORIZATION_WEB_CLIENT_ID}'")),
-            "apps/authorization/authorization-web/src/config.ts must sign in as {AUTHORIZATION_WEB_CLIENT_ID}",
-        );
-        let scope_string = format!("'{}'", client.allowed_scopes.join(" "));
-        assert!(
-            AUTHORIZATION_WEB_CONFIG_TS.contains(&scope_string),
-            "apps/authorization/authorization-web/src/config.ts must request exactly {scope_string}",
-        );
         assert_eq!(client.name, "Wildflower Authorization");
         assert_eq!(client.kind, ClientKind::Public);
         assert!(client.secret_hash.is_none());
@@ -1118,16 +1104,7 @@ mod tests {
                     .expect("a valid absolute redirect"),
             ],
         );
-        assert_eq!(
-            client.allowed_scopes,
-            vec![
-                "openid".to_string(),
-                "wildflower/Grant.rd".to_string(),
-                "wildflower/Client.ru".to_string(),
-                "wildflower/Token.d".to_string(),
-                "wildflower/BrowserSession.rd".to_string(),
-            ],
-        );
+        assert_eq!(client.allowed_scopes, AUTHORIZATION_APP_SCOPES);
         assert_eq!(
             client.allowed_grant_types,
             vec![
@@ -1263,45 +1240,19 @@ mod tests {
     }
 
     /// The launcher's client (`0012`, narrowed by `0032`) allows exactly the
-    /// scopes the launcher asks for. The scope string is read out of the app's
-    /// `src/sign-in.ts`, the one place the app writes it: the client is trusted
-    /// on first use, so the request is what bounds it, and a row wider than the
-    /// request would be a ceiling nothing uses.
+    /// scopes the launcher asks for: the boot path's `LAUNCHER_SCOPES`, which
+    /// `seeding`'s tests hold to the app's `src/sign-in.ts`. The client is
+    /// trusted on first use, so the request is what bounds it, and a row wider
+    /// than the request would be a ceiling nothing uses.
     #[test]
     fn migrations_narrow_the_launcher_client_to_the_apps_own_scopes() {
-        const LAUNCHER_SIGN_IN_TS: &str = include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../../apps/launcher/launcher-web/src/sign-in.ts"
-        ));
-        const LAUNCHER_CLIENT_ID: &str = "03a513940b52f8c2649a5366d1a26d19";
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
         let client = store
-            .read(|tx| tx.client_by_id(LAUNCHER_CLIENT_ID))
+            .read(|tx| tx.client_by_id(crate::LAUNCHER_CLIENT_ID))
             .expect("query (a decode failure surfaces here)")
             .expect("0012 seeds the launcher client");
 
-        assert!(
-            LAUNCHER_SIGN_IN_TS.contains(&format!("'{LAUNCHER_CLIENT_ID}'")),
-            "apps/launcher/launcher-web/src/sign-in.ts must sign in as {LAUNCHER_CLIENT_ID}",
-        );
-        let scope_string = format!(
-            "const LAUNCHER_SCOPE = '{}'",
-            client.allowed_scopes.join(" ")
-        );
-        assert!(
-            LAUNCHER_SIGN_IN_TS.contains(&scope_string),
-            "apps/launcher/launcher-web/src/sign-in.ts must declare exactly {scope_string}",
-        );
-        assert_eq!(
-            client.allowed_scopes,
-            vec![
-                "launch".to_string(),
-                "launch/patient".to_string(),
-                "wildflower/launch".to_string(),
-                "system/*.cruds".to_string(),
-                "wildflower/*.cruds".to_string(),
-            ],
-        );
+        assert_eq!(client.allowed_scopes, LAUNCHER_SCOPES);
     }
 
     /// Each of the client row's custom column mappings rejects an out-of-domain

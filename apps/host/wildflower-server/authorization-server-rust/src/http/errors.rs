@@ -158,6 +158,19 @@ pub(crate) struct ServerDefinedClientBody {
     pub(crate) client_id: String,
 }
 
+/// Wire shape for `HostEnsuredClient` (403) — the named client is one the
+/// host ensures at every boot, which the registration endpoint can't register
+/// over or delete.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HostEnsuredClientBody {
+    /// Always `"HostEnsuredClient"`.
+    pub(crate) error: &'static str,
+    /// The host-ensured client the caller named: the Launcher's or the
+    /// Authorization app's.
+    pub(crate) client_id: String,
+}
+
 /// Wire shape for `OwnClient` (403) — the caller asked to delete the client
 /// its own token was issued to.
 #[derive(Debug, Serialize, ToSchema)]
@@ -254,9 +267,9 @@ impl IntoResponse for AuthorizationServerError {
     ///   approver's (`InsufficientApproverScope`), is the shared `403` listing the
     ///   scopes lacking;
     /// - a registration naming a client the server defines
-    ///   (`ServerDefinedClient`, `clientId`), or a caller deleting its own
-    ///   client (`OwnClient`, `clientId`), is a `403` of the same shape as the
-    ///   `404`s;
+    ///   (`ServerDefinedClient`, `clientId`) or the host ensures
+    ///   (`HostEnsuredClient`, `clientId`), or a caller deleting its own client
+    ///   (`OwnClient`, `clientId`), is a `403` of the same shape as the `404`s;
     /// - registration metadata the endpoint refuses (`InvalidRedirectUri`,
     ///   `InvalidClientMetadata`) is a `400` with RFC 7591 §3.2.2's body: the
     ///   `error` code and an `error_description`;
@@ -321,6 +334,14 @@ impl IntoResponse for AuthorizationServerError {
                 StatusCode::FORBIDDEN,
                 Json(ServerDefinedClientBody {
                     error: "ServerDefinedClient",
+                    client_id,
+                }),
+            )
+                .into_response(),
+            AuthorizationServerError::HostEnsuredClient { client_id } => (
+                StatusCode::FORBIDDEN,
+                Json(HostEnsuredClientBody {
+                    error: "HostEnsuredClient",
                     client_id,
                 }),
             )

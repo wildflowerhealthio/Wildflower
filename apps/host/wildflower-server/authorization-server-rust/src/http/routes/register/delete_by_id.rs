@@ -17,8 +17,10 @@ use crate::live_bindings::{LiveClientsDeleter, LiveSessionReader};
 /// launch contexts bound to it are deleted, its refresh-token families expired and its revocation epoch moved
 /// to now, so nothing it was issued works again, even for a client registered
 /// again under the id. `204 No Content`; `404` when no client has the id;
-/// `403 ServerDefinedClient` for a client the server defines, and `403
-/// OwnClient` for the client the caller's own token was issued to. Acquired
+/// `403 ServerDefinedClient` for a client the server defines, `403
+/// HostEnsuredClient` for one the host ensures (the Launcher's, the
+/// Authorization app's), and `403 OwnClient` for the client the caller's own
+/// token was issued to. Acquired
 /// through [`LiveClientsDeleter`] (scope `wildflower/Client.d`), which owns
 /// the whole cascade; the caller's client comes from
 /// `Authenticated<LiveSessionReader>`, which reads only the caller's own
@@ -30,7 +32,7 @@ use crate::live_bindings::{LiveClientsDeleter, LiveSessionReader};
     params(("clientId" = String, Path, description = "The client's `client_id`, percent-encoded")),
     responses(
         (status = 204, description = "The client is deleted, with every grant and token it held"),
-        (status = 403, description = "The client is server-defined (this body), or is the caller's own (`OwnClient`, the same shape), or the caller's token lacks `wildflower/Client.d` (the shared insufficient-scope body)", body = ServerDefinedClientBody),
+        (status = 403, description = "The client is server-defined (this body), or one the host ensures (`HostEnsuredClient`, the same shape), or is the caller's own (`OwnClient`, the same shape), or the caller's token lacks `wildflower/Client.d` (the shared insufficient-scope body)", body = ServerDefinedClientBody),
         (status = 404, description = "No client with that id", body = ClientNotFoundBody),
         (status = 500, description = "A store failed; logged, with no body"),
     ),

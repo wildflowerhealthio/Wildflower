@@ -66,6 +66,9 @@ pub mod authorization_server_error;
 // The clients the Owner can't lose without being stuck, which can't be
 // disabled.
 pub(crate) mod essential_client;
+// The clients the host ensures at every boot, which the registration endpoint
+// can't register over or delete.
+pub(crate) mod host_ensured_client;
 // One authorization request, named by the key its consent surface looks it
 // up by: the host's wire shape for a consent.
 pub mod consent_key;
