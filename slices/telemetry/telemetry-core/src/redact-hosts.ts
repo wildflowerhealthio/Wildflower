@@ -17,11 +17,11 @@ const SUBDOMAIN_LABELS = '(?:[a-z0-9-]+\\.)'
 
 /**
  * Not preceded by a label character, so a match starts on a label boundary:
- * `ruth.example` does not match inside `xruth.example`, and does in
- * `.ruth.example`. A label character that ends an escape counts as a
+ * `turing.example` does not match inside `xturing.example`, and does in
+ * `.turing.example`. A label character that ends an escape counts as a
  * boundary too: a percent-encoded octet, encoded again any number of times
  * (`%2F`, `%252F`), a `\u` escape (`\u002F`) or a backslash escape (`\n`),
- * so `https%3A%2F%2Fruth.example` matches; a match never starts on a
+ * so `https%3A%2F%2Fturing.example` matches; a match never starts on a
  * percent-encoded octet's hex digits.
  */
 const LABEL_START =
@@ -30,10 +30,10 @@ const LABEL_START =
 
 /**
  * Not followed by a label character, so a match ends on a label boundary:
- * `ruth.example` does not match the start of `ruth.examples`. A dot does end
- * one, so `ruth.example.status` and a sentence run on without a space
- * (`ruth.example.Retrying`) redact to `{host}.status` and `{host}.Retrying`;
- * so does a longer host such as `ruth.example.org`, which errs towards
+ * `turing.example` does not match the start of `turing.examples`. A dot does end
+ * one, so `turing.example.status` and a sentence run on without a space
+ * (`turing.example.Retrying`) redact to `{host}.status` and `{host}.Retrying`;
+ * so does a longer host such as `turing.example.org`, which errs towards
  * replacing too much.
  */
 const LABEL_END = '(?![a-z0-9-])'
@@ -81,9 +81,9 @@ type HostRedactor = (text: string) => string
  * @remarks
  * Hosts are matched case-insensitively, on label boundaries, with any
  * subdomains in front of them and any port after them, all of which the
- * placeholder replaces: with `ruth.example` to redact,
- * `https://API.Ruth.Example:8443/x` becomes `https://{host}/x`, while
- * `xruth.example` stays. Longer hosts are tried first.
+ * placeholder replaces: with `turing.example` to redact,
+ * `https://API.Turing.Example:8443/x` becomes `https://{host}/x`, while
+ * `xturing.example` stays. Longer hosts are tried first.
  *
  * A single-label host (`fhir`) is an ordinary word too, so it is replaced only
  * where it reads as a host: at the start of a URL's authority

@@ -1,12 +1,12 @@
 {
   "listedServers": [
     {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "relay": {
         "kind": "selfHostedWildflower",
         "baseUrl": "https://relay.example.com/"
       },
-      "tunnelName": "ruth",
+      "tunnelName": "turing",
       "launcherUrl": "https://launcher.wildflowerhealth.io/",
       "authorizationUrl": "https://authorization.wildflowerhealth.io/",
       "certificateAuthority": "letsEncrypt",
@@ -15,7 +15,7 @@
         "at": "2026-10-06T17:42:00Z"
       },
       "status": {
-        "domain": "ruth.relay.example.com",
+        "domain": "turing.relay.example.com",
         "runState": "running",
         "runningSince": "2026-10-06T17:00:00Z",
         "health": {
@@ -88,7 +88,7 @@
   ],
   "serverStatuses": {
     "runningAndReachable": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "running",
       "runningSince": "2026-10-06T17:00:00Z",
       "health": {
@@ -109,7 +109,7 @@
       }
     },
     "runningWithAPendingConsent": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "running",
       "runningSince": "2026-10-06T17:00:00Z",
       "health": {
@@ -135,7 +135,7 @@
       }
     },
     "runningAndReachableOnStaging": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "running",
       "runningSince": "2026-10-06T17:00:00Z",
       "health": {
@@ -156,7 +156,7 @@
       }
     },
     "runningAndReachableWithACachedCertificate": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "running",
       "runningSince": "2026-10-06T17:00:00Z",
       "health": {
@@ -177,7 +177,7 @@
       }
     },
     "startingUnchecked": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "starting",
       "certificate": {
         "status": "noRenewalNeeded",
@@ -190,7 +190,7 @@
       }
     },
     "startingCaUnreachable": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "starting",
       "tunnel": {
         "kind": "connecting"
@@ -205,7 +205,7 @@
       }
     },
     "runningUnreachable": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "running",
       "runningSince": "2026-10-06T17:00:00Z",
       "health": {
@@ -225,7 +225,7 @@
       }
     },
     "runningRenewalFailed": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "running",
       "runningSince": "2026-10-06T17:00:00Z",
       "certificate": {
@@ -243,7 +243,7 @@
       }
     },
     "runningCacheFailed": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "running",
       "runningSince": "2026-10-06T17:00:00Z",
       "tunnel": {
@@ -259,7 +259,7 @@
       }
     },
     "runningReconnecting": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "running",
       "runningSince": "2026-10-06T17:00:00Z",
       "health": {
@@ -281,7 +281,7 @@
       }
     },
     "runningTokenRejected": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "running",
       "runningSince": "2026-10-06T17:00:00Z",
       "health": {
@@ -302,7 +302,7 @@
       }
     },
     "runningTunnelUnknown": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "running",
       "runningSince": "2026-10-06T17:00:00Z",
       "health": {
@@ -323,7 +323,7 @@
       }
     },
     "neverRun": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "stopped",
       "certificate": {
         "status": "notIssued",
@@ -331,7 +331,7 @@
       }
     },
     "stoppedWithAnError": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "stopped",
       "lastStop": {
         "reason": "endedOnItsOwn",
@@ -349,7 +349,7 @@
       }
     },
     "stoppedByThePlatform": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "stopped",
       "lastStop": {
         "reason": "sessionEndedByPlatform",
@@ -366,7 +366,7 @@
       }
     },
     "stoppedAsItsPolicyEnded": {
-      "domain": "ruth.relay.example.com",
+      "domain": "turing.relay.example.com",
       "runState": "stopped",
       "lastStop": {
         "reason": "policyInactive",
@@ -479,22 +479,22 @@
     },
     "token": {
       "kind": "token",
-      "tunnelName": "ruth",
+      "tunnelName": "turing",
       "token": "tunnel-token"
     },
     "claimCodeWithDetails": {
       "kind": "claimCode",
       "code": "ABCD-EFGH",
       "details": {
-        "email": "ruth@example.com",
-        "tunnelName": "ruth"
+        "email": "turing@example.com",
+        "tunnelName": "turing"
       }
     },
     "claimCodeWithDetailsWithoutTunnelName": {
       "kind": "claimCode",
       "code": "ABCD-EFGH",
       "details": {
-        "email": "ruth@example.com"
+        "email": "turing@example.com"
       }
     }
   },
@@ -517,7 +517,7 @@
     },
     "invalidTunnelName": {
       "kind": "invalidTunnelName",
-      "message": "tunnel name \"Ruth\" is not a lowercase DNS label"
+      "message": "tunnel name \"Turing\" is not a lowercase DNS label"
     },
     "emptyToken": {
       "kind": "emptyToken",
@@ -553,11 +553,11 @@
     },
     "signedRequestRejected": {
       "kind": "signedRequestRejected",
-      "message": "the relay rejected the request signed as tunnel ruth: check the tunnel name and token, and that this device's clock is set correctly"
+      "message": "the relay rejected the request signed as tunnel turing: check the tunnel name and token, and that this device's clock is set correctly"
     },
     "alreadyRegistered": {
       "kind": "alreadyRegistered",
-      "message": "a server with the domain ruth.relay.example.com is already registered"
+      "message": "a server with the domain turing.relay.example.com is already registered"
     },
     "relayIdentityChanged": {
       "kind": "relayIdentityChanged",
@@ -594,39 +594,39 @@
   "launchErrors": [
     {
       "kind": "serverNotRunning",
-      "message": "the server ruth.relay.example.com isn't running"
+      "message": "the server turing.relay.example.com isn't running"
     },
     {
       "kind": "notYetProbed",
-      "message": "the server ruth.relay.example.com hasn't been reached through its relay yet"
+      "message": "the server turing.relay.example.com hasn't been reached through its relay yet"
     },
     {
       "kind": "unreachable",
-      "message": "the server ruth.relay.example.com can't be reached through its relay: the relay answered 502"
+      "message": "the server turing.relay.example.com can't be reached through its relay: the relay answered 502"
     },
     {
       "kind": "noValidCertificate",
-      "message": "the server ruth.relay.example.com has no valid certificate"
+      "message": "the server turing.relay.example.com has no valid certificate"
     },
     {
       "kind": "notRegistered",
-      "message": "no server with the domain ruth.relay.example.com is registered"
+      "message": "no server with the domain turing.relay.example.com is registered"
     },
     {
       "kind": "untrustedCertificate",
-      "message": "the server ruth.relay.example.com's certificate is from Let's Encrypt's staging CA, which browsers don't trust"
+      "message": "the server turing.relay.example.com's certificate is from Let's Encrypt's staging CA, which browsers don't trust"
     },
     {
       "kind": "tokenRejected",
-      "message": "the relay rejected the server ruth.relay.example.com's tunnel token"
+      "message": "the relay rejected the server turing.relay.example.com's tunnel token"
     },
     {
       "kind": "tunnelUnknown",
-      "message": "the relay has no tunnel for the server ruth.relay.example.com"
+      "message": "the relay has no tunnel for the server turing.relay.example.com"
     },
     {
       "kind": "nothingPending",
-      "message": "nothing is waiting for your consent on the server ruth.relay.example.com"
+      "message": "nothing is waiting for your consent on the server turing.relay.example.com"
     }
   ],
   "browserTrustedCertificateAuthorities": {
@@ -636,23 +636,23 @@
   "certificateOrderRequestErrors": [
     {
       "kind": "serverNotRunning",
-      "message": "the server ruth.relay.example.com isn't running"
+      "message": "the server turing.relay.example.com isn't running"
     },
     {
       "kind": "cachedCertificateNotRemoved",
-      "message": "the server ruth.relay.example.com's cached certificate couldn't be removed: permission denied"
+      "message": "the server turing.relay.example.com's cached certificate couldn't be removed: permission denied"
     },
     {
       "kind": "limitUsedUp",
-      "message": "the certificate authority has issued all 5 certificates it allows ruth.relay.example.com in 7 days; it issues another after 2026-10-20T17:00:00Z"
+      "message": "the certificate authority has issued all 5 certificates it allows turing.relay.example.com in 7 days; it issues another after 2026-10-20T17:00:00Z"
     },
     {
       "kind": "historyUnreadable",
-      "message": "the server ruth.relay.example.com's certificate history couldn't be read: permission denied"
+      "message": "the server turing.relay.example.com's certificate history couldn't be read: permission denied"
     },
     {
       "kind": "notRegistered",
-      "message": "no server with the domain ruth.relay.example.com is registered"
+      "message": "no server with the domain turing.relay.example.com is registered"
     }
   ],
   "duplicateCertificateLimit": {

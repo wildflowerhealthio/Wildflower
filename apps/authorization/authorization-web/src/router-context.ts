@@ -31,8 +31,8 @@ interface RouterContext {
  * against the directory above it.
  *
  * @example
- * apiRequestBaseUrl('https://ruth.wildflowerhealth.io/authorization/')
- * // → 'https://ruth.wildflowerhealth.io/'
+ * apiRequestBaseUrl('https://turing.wildflowerhealth.io/authorization/')
+ * // → 'https://turing.wildflowerhealth.io/'
  */
 const apiRequestBaseUrl = (authorizationApiUrl: string): string =>
   new URL('..', authorizationApiUrl).href

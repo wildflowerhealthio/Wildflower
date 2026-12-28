@@ -144,7 +144,7 @@ describe('ServerStatus', () => {
       golden.serverStatuses.runningAndReachable
 
     // Act
-    const decoded = [withoutStart, { domain: 'ruth.relay.example.com', runState: 'paused' }].map(
+    const decoded = [withoutStart, { domain: 'turing.relay.example.com', runState: 'paused' }].map(
       (payload) => ServerStatus.decodeEvent(payload)
     )
 
@@ -209,7 +209,7 @@ describe('listServers', () => {
     expect(Exit.isSuccess(exit)).toBe(true)
     const servers = Exit.isSuccess(exit) ? exit.value : []
     expect(servers.map((server) => server.domain)).toEqual([
-      'ruth.relay.example.com',
+      'turing.relay.example.com',
       'lab.rathole.example.com',
     ])
     expect(servers[1]?.status.runState).toBe('stopped')
@@ -307,12 +307,12 @@ describe('addServer', () => {
 
       // Act
       const { exit, seen } = await runAgainstHostAnswering(addServer({ relay, credentials }), () =>
-        Promise.resolve('ruth.relay.example.com')
+        Promise.resolve('turing.relay.example.com')
       )
 
       // Assert
       expect(seen).toEqual([{ command: 'server_add', args: { relay: entered, credentials } }])
-      expect(exit).toEqual(Exit.succeed('ruth.relay.example.com'))
+      expect(exit).toEqual(Exit.succeed('turing.relay.example.com'))
     }
   )
 
@@ -325,7 +325,7 @@ describe('addServer', () => {
       // Act
       const { seen } = await runAgainstHostAnswering(
         addServer({ relay: { kind: 'wildflowerOfficial' }, credentials }),
-        () => Promise.resolve('ruth.relay.example.com')
+        () => Promise.resolve('turing.relay.example.com')
       )
 
       // Assert
@@ -345,7 +345,7 @@ describe('addServer', () => {
       const { exit } = await runAgainstHostAnswering(
         addServer({
           relay: { kind: 'wildflowerOfficial' },
-          credentials: { kind: 'token', tunnelName: 'ruth', token: 'tunnel-token' },
+          credentials: { kind: 'token', tunnelName: 'turing', token: 'tunnel-token' },
         }),
         () => Promise.reject(error)
       )
@@ -384,14 +384,14 @@ describe('the server commands', () => {
     const runs = await Promise.all([
       runAgainstHostAnswering(
         setServerRunPolicy({
-          domain: 'ruth.relay.example.com',
+          domain: 'turing.relay.example.com',
           choice: { kind: 'for', seconds: 1800 },
         }),
         () => Promise.resolve(golden.runPolicies[2])
       ),
       runAgainstHostAnswering(
         updateServer({
-          domain: 'ruth.relay.example.com',
+          domain: 'turing.relay.example.com',
           launcherUrl: 'http://localhost:5200/app',
           authorizationUrl: 'http://localhost:5300/authorization/',
           certificateAuthority: 'letsEncryptStaging',
@@ -399,10 +399,10 @@ describe('the server commands', () => {
         () => Promise.resolve(null)
       ),
       runAgainstHostAnswering(
-        setServerCredentials({ domain: 'ruth.relay.example.com', token: 'tunnel-token' }),
+        setServerCredentials({ domain: 'turing.relay.example.com', token: 'tunnel-token' }),
         () => Promise.resolve(null)
       ),
-      runAgainstHostAnswering(removeServer({ domain: 'ruth.relay.example.com' }), () =>
+      runAgainstHostAnswering(removeServer({ domain: 'turing.relay.example.com' }), () =>
         Promise.resolve(null)
       ),
       runAgainstHostAnswering(
@@ -422,14 +422,14 @@ describe('the server commands', () => {
       [
         {
           command: 'server_set_run_policy',
-          args: { domain: 'ruth.relay.example.com', choice: { kind: 'for', seconds: 1800 } },
+          args: { domain: 'turing.relay.example.com', choice: { kind: 'for', seconds: 1800 } },
         },
       ],
       [
         {
           command: 'server_update',
           args: {
-            domain: 'ruth.relay.example.com',
+            domain: 'turing.relay.example.com',
             launcherUrl: 'http://localhost:5200/app',
             authorizationUrl: 'http://localhost:5300/authorization/',
             certificateAuthority: 'letsEncryptStaging',
@@ -439,10 +439,10 @@ describe('the server commands', () => {
       [
         {
           command: 'server_set_credentials',
-          args: { domain: 'ruth.relay.example.com', token: 'tunnel-token' },
+          args: { domain: 'turing.relay.example.com', token: 'tunnel-token' },
         },
       ],
-      [{ command: 'server_remove', args: { domain: 'ruth.relay.example.com' } }],
+      [{ command: 'server_remove', args: { domain: 'turing.relay.example.com' } }],
       [
         {
           command: 'plugin:background-service|configure_recovery',
@@ -464,30 +464,34 @@ describe('the server commands', () => {
 describe('ListedServer', () => {
   it("should replace a listed server's status, and its certificate, with a newer one", () => {
     // Arrange
-    const [ruth] = Schema.decodeUnknownSync(Schema.Array(ListedServer.Schema))(golden.listedServers)
+    const [turing] = Schema.decodeUnknownSync(Schema.Array(ListedServer.Schema))(
+      golden.listedServers
+    )
     const stopped = Schema.decodeUnknownSync(ServerStatus.Schema)(
       golden.serverStatuses.stoppedWithAnError
     )
 
     // Act
-    const updated = ListedServer.withStatus(ruth, stopped)
+    const updated = ListedServer.withStatus(turing, stopped)
 
     // Assert
     expect(updated.status).toBe(stopped)
-    expect(updated.runPolicy).toBe(ruth.runPolicy)
+    expect(updated.runPolicy).toBe(turing.runPolicy)
     expect(updated.certificate).toBe(stopped.certificate)
     expect(updated.certificate.status).toBe('expired')
   })
 
   it("should take a run's certificate state from a newer status", () => {
     // Arrange
-    const [ruth] = Schema.decodeUnknownSync(Schema.Array(ListedServer.Schema))(golden.listedServers)
+    const [turing] = Schema.decodeUnknownSync(Schema.Array(ListedServer.Schema))(
+      golden.listedServers
+    )
     const renewalFailed = Schema.decodeUnknownSync(ServerStatus.Schema)(
       golden.serverStatuses.runningRenewalFailed
     )
 
     // Act
-    const updated = ListedServer.withStatus(ruth, renewalFailed)
+    const updated = ListedServer.withStatus(turing, renewalFailed)
 
     // Assert
     expect(updated.certificate.status).toBe('renewalDue')

@@ -21,7 +21,7 @@ describe('serverUrlForRelayEntry', () => {
   })
 
   it('gives the relay problem for anything but one DNS label', () => {
-    for (const candidate of ['', '-ruth', 'ruth-', 'medication.ruth', 'ruth/x', 'a@b']) {
+    for (const candidate of ['', '-turing', 'turing-', 'medication.turing', 'turing/x', 'a@b']) {
       expect(serverUrlForRelayEntry(candidate)).toEqual(Either.left(RELAY_NAME_PROBLEM))
     }
   })

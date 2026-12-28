@@ -412,7 +412,7 @@ mod tests {
     fn records_round_trip_through_the_file() {
         let (data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
         registry
             .insert(Box::new(|_| self_hosted_record("lab")))
@@ -421,7 +421,7 @@ mod tests {
         let reopened = registry_in(data_root.path());
         assert_eq!(
             reopened.read_all().unwrap(),
-            vec![official_record("ruth"), self_hosted_record("lab")]
+            vec![official_record("turing"), self_hosted_record("lab")]
         );
     }
 
@@ -429,7 +429,7 @@ mod tests {
     fn the_file_holds_the_token_in_full() {
         let (data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
         assert!(file_text(&data_root).contains(TOKEN));
     }
@@ -441,7 +441,7 @@ mod tests {
 
         let (data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
         let metadata = fs::metadata(data_root.path().join(SERVERS_FILE_NAME)).unwrap();
         assert_eq!(metadata.permissions().mode() & 0o777, 0o600);
@@ -458,7 +458,7 @@ mod tests {
         fs::set_permissions(&temp_path, fs::Permissions::from_mode(0o644)).unwrap();
 
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
 
         let metadata = fs::metadata(data_root.path().join(SERVERS_FILE_NAME)).unwrap();
@@ -491,7 +491,7 @@ mod tests {
         )
     }
 
-    /// A version 2 `servers.json` holding `official_record("ruth")` with no
+    /// A version 2 `servers.json` holding `official_record("turing")` with no
     /// Authorization app, which version 2 doesn't store.
     fn version_2_file() -> String {
         format!(
@@ -499,7 +499,7 @@ mod tests {
               "version": 2,
               "servers": [{{
                 "relay": {{"kind": "wildflowerOfficial"}},
-                "tunnelName": "ruth",
+                "tunnelName": "turing",
                 "token": "{TOKEN}",
                 "publicSettings": {{
                   "remoteAddr": "relay.wildflowerhealth.io:2333",
@@ -516,7 +516,7 @@ mod tests {
         )
     }
 
-    /// A version 1 `servers.json` holding `official_record("ruth")`, its CA
+    /// A version 1 `servers.json` holding `official_record("turing")`, its CA
     /// stored as version 1 stores it, as `stagingCertificates`.
     fn version_1_file(staging_certificates: bool) -> String {
         format!(
@@ -524,7 +524,7 @@ mod tests {
               "version": 1,
               "servers": [{{
                 "relay": {{"kind": "wildflowerOfficial"}},
-                "tunnelName": "ruth",
+                "tunnelName": "turing",
                 "token": "{TOKEN}",
                 "publicSettings": {{
                   "remoteAddr": "relay.wildflowerhealth.io:2333",
@@ -546,20 +546,23 @@ mod tests {
         let (data_root, registry) = registry();
         fs::write(
             data_root.path().join(SERVERS_FILE_NAME),
-            version_3_file("ruth"),
+            version_3_file("turing"),
         )
         .unwrap();
-        assert_eq!(registry.read_all().unwrap(), vec![official_record("ruth")]);
+        assert_eq!(
+            registry.read_all().unwrap(),
+            vec![official_record("turing")]
+        );
     }
 
     #[test]
     fn writes_the_version_3_format() {
         let (data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
         let written: serde_json::Value = serde_json::from_str(&file_text(&data_root)).unwrap();
-        let by_hand: serde_json::Value = serde_json::from_str(&version_3_file("ruth")).unwrap();
+        let by_hand: serde_json::Value = serde_json::from_str(&version_3_file("turing")).unwrap();
         assert_eq!(written, by_hand);
     }
 
@@ -578,7 +581,7 @@ mod tests {
             registry.read_all().unwrap(),
             vec![ServerRecord {
                 authorization_url: default_authorization_url,
-                ..official_record("ruth")
+                ..official_record("turing")
             }]
         );
         assert_eq!(file_text(&data_root), version_2_file());
@@ -593,7 +596,7 @@ mod tests {
         registry.modify(Box::new(|_| Ok(()))).unwrap();
 
         let written: serde_json::Value = serde_json::from_str(&file_text(&data_root)).unwrap();
-        let version_3: serde_json::Value = serde_json::from_str(&version_3_file("ruth")).unwrap();
+        let version_3: serde_json::Value = serde_json::from_str(&version_3_file("turing")).unwrap();
         assert_eq!(written, version_3);
     }
 
@@ -613,7 +616,7 @@ mod tests {
                 registry.read_all().unwrap(),
                 vec![ServerRecord {
                     certificate_authority,
-                    ..official_record("ruth")
+                    ..official_record("turing")
                 }],
                 "stagingCertificates: {staging_certificates}"
             );
@@ -634,7 +637,7 @@ mod tests {
         registry.modify(Box::new(|_| Ok(()))).unwrap();
 
         let written: serde_json::Value = serde_json::from_str(&file_text(&data_root)).unwrap();
-        let version_3: serde_json::Value = serde_json::from_str(&version_3_file("ruth")).unwrap();
+        let version_3: serde_json::Value = serde_json::from_str(&version_3_file("turing")).unwrap();
         assert_eq!(written, version_3);
     }
 
@@ -656,7 +659,7 @@ mod tests {
     #[test]
     fn a_snake_case_file_is_refused() {
         let (data_root, registry) = registry();
-        let snake_case = version_3_file("ruth")
+        let snake_case = version_3_file("turing")
             .replace("tunnelName", "tunnel_name")
             .replace("publicSettings", "public_settings");
         fs::write(data_root.path().join(SERVERS_FILE_NAME), snake_case).unwrap();
@@ -684,18 +687,18 @@ mod tests {
     fn a_new_record_is_built_from_the_servers_registered_and_returned() {
         let (_data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
         let inserted = registry
             .insert(Box::new(|registered| {
-                assert_eq!(registered, [official_record("ruth")]);
+                assert_eq!(registered, [official_record("turing")]);
                 self_hosted_record("lab")
             }))
             .unwrap();
         assert_eq!(inserted, self_hosted_record("lab"));
         assert_eq!(
             registry.read_all().unwrap(),
-            vec![official_record("ruth"), self_hosted_record("lab")]
+            vec![official_record("turing"), self_hosted_record("lab")]
         );
     }
 
@@ -710,7 +713,7 @@ mod tests {
                 .unwrap(),
         };
         let records: Vec<ServerRecord> = [
-            ("ruth", until),
+            ("turing", until),
             ("lab", RunPolicy::Off),
             ("demo", RunPolicy::WhileOpen),
             ("clinic", RunPolicy::Always),
@@ -749,7 +752,7 @@ mod tests {
     #[test]
     fn a_stored_tunnel_name_that_is_not_a_dns_label_is_refused() {
         let (data_root, registry) = registry();
-        for tunnel_name in ["Ruth", "ru.th", "..", "admin"] {
+        for tunnel_name in ["Turing", "tur.ing", "..", "admin"] {
             fs::write(
                 data_root.path().join(SERVERS_FILE_NAME),
                 version_3_file(tunnel_name),
@@ -768,11 +771,11 @@ mod tests {
     fn a_stored_domain_that_is_not_a_dns_name_is_refused() {
         let (data_root, registry) = registry();
         for domain in ["x/../../..", "..", "Relay.example.com", ""] {
-            let file = version_3_file("ruth").replace(
+            let file = version_3_file("turing").replace(
                 r#""domain": "relay.wildflowerhealth.io""#,
                 &format!(r#""domain": "{domain}""#),
             );
-            assert_ne!(file, version_3_file("ruth"));
+            assert_ne!(file, version_3_file("turing"));
             fs::write(data_root.path().join(SERVERS_FILE_NAME), file).unwrap();
             assert!(
                 matches!(registry.read_all(), Err(RegistryError::Storage { .. })),
@@ -789,7 +792,7 @@ mod tests {
         #[serde(transparent)]
         struct Stored(#[serde(with = "StoredPublicSettings")] PublicRatholeSettings);
 
-        let public_settings = official_record("ruth").public_settings;
+        let public_settings = official_record("turing").public_settings;
         let stored = serde_json::to_value(Stored(public_settings.clone())).unwrap();
         let wire = serde_json::to_value(&public_settings).unwrap();
         let camel_case = |snake_case: &str| {
@@ -823,7 +826,7 @@ mod tests {
             Err(RegistryError::UnsupportedVersion { version: 4 })
         ));
         assert!(matches!(
-            registry.insert(Box::new(|_| official_record("ruth"))),
+            registry.insert(Box::new(|_| official_record("turing"))),
             Err(RegistryError::UnsupportedVersion { version: 4 })
         ));
         assert_eq!(file_text(&data_root), future);
@@ -833,7 +836,7 @@ mod tests {
     fn a_crash_before_the_rename_leaves_the_previous_file() {
         let (data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
         let before = file_text(&data_root);
 
@@ -847,7 +850,10 @@ mod tests {
         drop(staged);
 
         assert_eq!(file_text(&data_root), before);
-        assert_eq!(registry.read_all().unwrap(), vec![official_record("ruth")]);
+        assert_eq!(
+            registry.read_all().unwrap(),
+            vec![official_record("turing")]
+        );
 
         // The next change writes over the leftover temporary file.
         registry
@@ -855,7 +861,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             registry.read_all().unwrap(),
-            vec![official_record("ruth"), self_hosted_record("lab")]
+            vec![official_record("turing"), self_hosted_record("lab")]
         );
     }
 
@@ -863,7 +869,7 @@ mod tests {
     fn a_committed_stage_replaces_the_file() {
         let (data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
 
         let staged = registry
@@ -879,35 +885,38 @@ mod tests {
             registry.read_all().unwrap(),
             vec![self_hosted_record("lab")]
         );
-        assert!(!file_text(&data_root).contains("ruth"));
+        assert!(!file_text(&data_root).contains("turing"));
     }
 
     #[test]
     fn inserting_a_registered_domain_is_refused() {
         let (_data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
-        let mut same_domain = official_record("ruth");
+        let mut same_domain = official_record("turing");
         same_domain.certificate_authority = CertificateAuthority::LetsEncryptStaging;
 
         assert!(matches!(
             registry.insert(Box::new(|_| same_domain)),
-            Err(RegistryError::AlreadyRegistered { domain }) if domain == "ruth.relay.wildflowerhealth.io"
+            Err(RegistryError::AlreadyRegistered { domain }) if domain == "turing.relay.wildflowerhealth.io"
         ));
-        assert_eq!(registry.read_all().unwrap(), vec![official_record("ruth")]);
+        assert_eq!(
+            registry.read_all().unwrap(),
+            vec![official_record("turing")]
+        );
     }
 
     #[test]
     fn modify_keeps_what_the_change_leaves() {
         let (_data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
         registry
             .insert(Box::new(|_| self_hosted_record("lab")))
             .unwrap();
-        let mut updated = official_record("ruth");
+        let mut updated = official_record("turing");
         updated.certificate_authority = CertificateAuthority::LetsEncryptStaging;
         updated.launcher_url = Url::parse("http://localhost:5200/").unwrap();
 
@@ -929,7 +938,7 @@ mod tests {
     fn a_refused_modify_writes_nothing() {
         let (data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
         let before = file_text(&data_root);
 
@@ -948,20 +957,20 @@ mod tests {
     fn remove_drops_only_the_named_server() {
         let (_data_root, registry) = registry();
         registry
-            .insert(Box::new(|_| official_record("ruth")))
+            .insert(Box::new(|_| official_record("turing")))
             .unwrap();
         registry
             .insert(Box::new(|_| self_hosted_record("lab")))
             .unwrap();
 
-        registry.remove("ruth.relay.wildflowerhealth.io").unwrap();
+        registry.remove("turing.relay.wildflowerhealth.io").unwrap();
 
         assert_eq!(
             registry.read_all().unwrap(),
             vec![self_hosted_record("lab")]
         );
         assert!(matches!(
-            registry.remove("ruth.relay.wildflowerhealth.io"),
+            registry.remove("turing.relay.wildflowerhealth.io"),
             Err(RegistryError::NotRegistered { .. })
         ));
     }

@@ -282,16 +282,16 @@ describe('ConnectMenu', () => {
     const user = userEvent.setup()
     render(<ConnectMenu {...PROPS} />)
 
-    await connectToRelayName(user, '  Ruth-Lab ')
+    await connectToRelayName(user, '  Turing-Lab ')
 
     expect(redirectToSignInMock).toHaveBeenCalledTimes(1)
     expect(redirectToSignInMock).toHaveBeenCalledWith(
-      expect.objectContaining({ fhirBaseUrl: 'https://ruth-lab.relay.wildflowerhealth.io' }),
+      expect.objectContaining({ fhirBaseUrl: 'https://turing-lab.relay.wildflowerhealth.io' }),
       undefined
     )
   })
 
-  it.each(['', '-ruth', 'medication.ruth', 'ruth/evil.example', 'evil.example@ruth'])(
+  it.each(['', '-turing', 'medication.turing', 'turing/evil.example', 'evil.example@turing'])(
     'shows a validation message and does not launch on the relay name %j',
     async (relayName) => {
       const user = userEvent.setup()
@@ -338,9 +338,9 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
     const user = userEvent.setup()
     render(<ConnectMenu {...WILDFLOWER_PROPS} />)
 
-    await connectToRelayName(user, 'ruth')
+    await connectToRelayName(user, 'turing')
 
-    expect(connectMock).toHaveBeenCalledWith('https://ruth.relay.wildflowerhealth.io')
+    expect(connectMock).toHaveBeenCalledWith('https://turing.relay.wildflowerhealth.io')
     expect(redirectToSignInMock).not.toHaveBeenCalled()
   })
 
@@ -389,7 +389,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
     const user = userEvent.setup()
     render(<ConnectMenu {...WILDFLOWER_PROPS} />)
 
-    await connectToRelayName(user, 'ruth/evil.example')
+    await connectToRelayName(user, 'turing/evil.example')
 
     expect(within(relayForm()).getByText(/Enter your server's relay name/)).toBeDefined()
     expect(connectMock).not.toHaveBeenCalled()
@@ -399,15 +399,15 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
     const user = userEvent.setup()
     render(<ConnectMenu {...WILDFLOWER_PROPS} />)
 
-    await connectToRelayName(user, '-ruth')
+    await connectToRelayName(user, '-turing')
     expect(within(relayForm()).queryByText(/Enter your server's relay name/)).not.toBeNull()
 
     await user.clear(within(relayForm()).getByLabelText(RELAY_NAME_LABEL))
-    await connectToRelayName(user, 'ruth')
+    await connectToRelayName(user, 'turing')
 
     expect(within(relayForm()).queryByText(/Enter your server's relay name/)).toBeNull()
     expect(connectMock).toHaveBeenCalledTimes(1)
-    expect(connectMock).toHaveBeenCalledWith('https://ruth.relay.wildflowerhealth.io')
+    expect(connectMock).toHaveBeenCalledWith('https://turing.relay.wildflowerhealth.io')
   })
 
   it('shows the problem the sign-in reports, with the menu re-enabled for a retry', async () => {
@@ -486,7 +486,7 @@ describe('ConnectMenu, signing in to a Wildflower server', () => {
 })
 
 describe('ConnectMenu, what the page arrived with', () => {
-  const CHOSEN = { url: 'https://ruth.relay.wildflowerhealth.io' }
+  const CHOSEN = { url: 'https://turing.relay.wildflowerhealth.io' }
 
   /** The chosen server's "Sign in to …" button, whatever it reads right now. */
   const chosenServerButton = (): HTMLElement =>
@@ -667,7 +667,7 @@ describe('ConnectMenu, the Local Network Access hint', () => {
     const user = userEvent.setup()
     render(<ConnectMenu {...WILDFLOWER_PROPS} />)
 
-    await connectToRelayName(user, 'ruth')
+    await connectToRelayName(user, 'turing')
 
     await waitFor(() => {
       expect(screen.getByText('Could not reach the server.')).toBeDefined()

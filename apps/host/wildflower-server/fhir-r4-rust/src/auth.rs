@@ -199,7 +199,7 @@ mod tests {
     };
 
     /// This server's origin.
-    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+    const SERVER_ORIGIN: &str = "https://turing.relay.example";
 
     /// The web UI's session store, for this server.
     fn sessions() -> Arc<helios_auth::SessionStore> {

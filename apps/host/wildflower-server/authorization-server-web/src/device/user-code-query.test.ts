@@ -16,11 +16,13 @@ describe('userCodeOf', () => {
 
 describe('withoutUserCode', () => {
   test('drops the user code and keeps the rest of the address', () => {
-    expect(withoutUserCode('https://ruth.relay.example/oauth/device?user_code=WDJB-MJHT')).toBe(
-      'https://ruth.relay.example/oauth/device'
+    expect(withoutUserCode('https://turing.relay.example/oauth/device?user_code=WDJB-MJHT')).toBe(
+      'https://turing.relay.example/oauth/device'
     )
     expect(
-      withoutUserCode('https://ruth.relay.example/oauth/device?theme=dark&user_code=WDJB-MJHT#top')
-    ).toBe('https://ruth.relay.example/oauth/device?theme=dark#top')
+      withoutUserCode(
+        'https://turing.relay.example/oauth/device?theme=dark&user_code=WDJB-MJHT#top'
+      )
+    ).toBe('https://turing.relay.example/oauth/device?theme=dark#top')
   })
 })

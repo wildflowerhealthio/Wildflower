@@ -230,7 +230,7 @@ mod tests {
     use crate::domain::test_fake::{client, seed_active_signing_key, FakeGrantStore};
 
     /// The server's origin: the session token's `iss` and `aud`.
-    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+    const SERVER_ORIGIN: &str = "https://turing.relay.example";
     /// The Owner's grant in these tests, which a same-device session holds,
     /// and the browser-session client is allowed.
     const OWNER_SCOPES: [&str; 2] = ["system/*.cruds", "wildflower/*.cruds"];

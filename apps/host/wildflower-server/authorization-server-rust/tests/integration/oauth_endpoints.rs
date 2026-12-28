@@ -543,7 +543,7 @@ async fn authorize_consumes_a_smart_launch_once() {
         .mint("test-app")
         .expect("mint a launch");
     let query = smart_launch_query(&format!(
-        "launch={launch}&aud=https%3A%2F%2Fruth.relay.example"
+        "launch={launch}&aud=https%3A%2F%2Fturing.relay.example"
     ));
 
     let request_id =
@@ -656,7 +656,7 @@ async fn authorize_refuses_a_bad_smart_launch_or_aud() {
         &get_authorize(
             &g.router,
             &db.paired_browser_token,
-            &smart_launch_query("aud=https%3A%2F%2Fruth.relay.example"),
+            &smart_launch_query("aud=https%3A%2F%2Fturing.relay.example"),
         )
         .await,
     );
@@ -710,9 +710,9 @@ async fn device_authorization_happy_path() {
             "device_code": device_code,
             "user_code": user_code,
             // This server's own device page, on its origin.
-            "verification_uri": "https://ruth.relay.example/oauth/device",
+            "verification_uri": "https://turing.relay.example/oauth/device",
             "verification_uri_complete": format!(
-                "https://ruth.relay.example/oauth/device?user_code={user_code}"
+                "https://turing.relay.example/oauth/device?user_code={user_code}"
             ),
             "expires_in": 300,
             "interval": 5,

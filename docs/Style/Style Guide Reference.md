@@ -179,6 +179,7 @@ When asked "what is this for", answer with a rename table (old → new → why),
 - **Real stores on an in-memory database.** `open_in_memory_pool`; an always-allowed fake for a dependency that only answers; doubles behind `#[cfg(test)]`; shared helpers in `test_support` or a `/test` export (#149, #333).
 - **Cover the security branches** and the happy path end to end (#149).
 - **Don't over-test UI.** Where behaviour lives in a native handler, a written manual test plan is acceptable (#11, #429).
+- **Sample names pop out as samples.** Name a sample person, server or device after a great of medicine or computing whom most readers know on sight, never after a teammate. Pick a surname that is short, easy to spell, and mistakable for nothing else in the code: `turing`, not `boole`, which scans as `bool`.
 - **Tests import from the index under test** and live beside the code (#28).
 
 ## 10. Working with the maintainer

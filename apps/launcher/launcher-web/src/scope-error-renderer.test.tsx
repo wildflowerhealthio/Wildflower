@@ -66,7 +66,7 @@ const undeclaredForbidden = (): HttpClientError.ResponseError => {
 /** A signed-in session, as `main-web` holds one after a sign-in redeems. */
 const signedInStore = (): BearerAuthStateStore => {
   const store = makeBearerAuthStateStore(window.sessionStorage, 'scope-error-renderer.test.server')
-  store.writeSession({ serverUrl: 'https://ruth.wildflowerhealth.io', bearer: 'tok_narrow' })
+  store.writeSession({ serverUrl: 'https://turing.wildflowerhealth.io', bearer: 'tok_narrow' })
   store.setAuthState(AuthedExpiryUnknown())
   return store
 }
@@ -158,7 +158,7 @@ describe('step-up action', () => {
     // on to `/home`; its server stays, for the landing to sign back in to.
     expect(isAuthed(Effect.runSync(store.subscribable.get))).toBe(false)
     expect(store.bearer()).toBeUndefined()
-    expect(store.serverUrl()).toBe('https://ruth.wildflowerhealth.io')
+    expect(store.serverUrl()).toBe('https://turing.wildflowerhealth.io')
   })
 
   test('is not offered when the 403 named no scopes', async () => {

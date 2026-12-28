@@ -71,7 +71,7 @@ const NO_AUTHORIZATION_API =
 interface ServerSession {
   /** The server's SMART issuer, which `?iss=` names. */
   readonly serverUrl: string
-  /** The `wildflower_authorization_api` the server advertises, e.g. `https://ruth.wildflowerhealth.io/authorization/`. */
+  /** The `wildflower_authorization_api` the server advertises, e.g. `https://turing.wildflowerhealth.io/authorization/`. */
   readonly authorizationApiUrl: string
   readonly accessToken: string
   /**

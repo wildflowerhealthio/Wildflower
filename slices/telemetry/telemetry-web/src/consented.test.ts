@@ -490,11 +490,11 @@ describe('beforeSendSpan', () => {
       config: buildConfig,
       tags,
     })
-    redactServerHost('ruth.example')
+    redactServerHost('turing.example')
 
     const sentSpan = sentryInitOptions().beforeSendSpan?.({
       ...span,
-      description: 'connect ruth.example',
+      description: 'connect turing.example',
     })
 
     expect(sentSpan?.description).toBe('connect {host}')
@@ -526,7 +526,7 @@ describe('server host redaction', () => {
   }
 
   test.each([
-    { case: 'a host it was told to redact', redact: 'ruth.example', host: 'Ruth.Example:8443' },
+    { case: 'a host it was told to redact', redact: 'turing.example', host: 'Turing.Example:8443' },
     { case: 'the FHIR server’s host', fhirServerHost: 'fhir.example:8443', host: 'fhir.example' },
     { case: 'a relay tunnel', host: 'android-emu.relay.wildflowerhealth.io' },
   ])('replaces $case in a stack frame, keeping the script’s path', async (example) => {
@@ -552,18 +552,18 @@ describe('server host redaction', () => {
       config: buildConfig,
       tags,
     })
-    redactServerHost('ruth.example')
+    redactServerHost('turing.example')
     const options = sentryInitOptions()
 
     const sentError = await options.beforeSend?.(
       {
         type: undefined,
-        exception: { values: [{ type: 'Error', value: 'ruth.example is down' }] },
+        exception: { values: [{ type: 'Error', value: 'turing.example is down' }] },
       },
       {}
     )
     const sentTransaction = await options.beforeSendTransaction?.(
-      { type: 'transaction', transaction: 'connect Ruth.Example:8443' },
+      { type: 'transaction', transaction: 'connect Turing.Example:8443' },
       {}
     )
 
@@ -578,11 +578,11 @@ describe('server host redaction', () => {
       config: buildConfig,
       tags,
     })
-    redactServerHost('ruth.example')
+    redactServerHost('turing.example')
     const options = sentryInitOptions()
     const naming = {
       type: undefined,
-      exception: { values: [{ type: 'Error', value: 'ruth.example and other.example' }] },
+      exception: { values: [{ type: 'Error', value: 'turing.example and other.example' }] },
     }
 
     const before = await options.beforeSend?.(naming, {})

@@ -50,7 +50,7 @@ impl AppsState {
     }
 
     /// The public origin string for a launch's `{origin}` —
-    /// e.g. `https://ruth.relay.wildflowerhealth.io` (no trailing slash).
+    /// e.g. `https://turing.relay.wildflowerhealth.io` (no trailing slash).
     pub(crate) fn public_origin(&self) -> String {
         wildflowerhealthio_shared_structures::origin_string(&self.public_origin)
     }

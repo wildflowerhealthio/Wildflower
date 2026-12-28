@@ -215,7 +215,7 @@ describe('scrubEvent', () => {
         {
           op: 'http.client',
           description: 'http.client GET',
-          data: { 'server.address': 'https://ruth.example:8443', 'server.port': 8443 },
+          data: { 'server.address': 'https://turing.example:8443', 'server.port': 8443 },
         },
       ],
     }
@@ -249,7 +249,7 @@ describe('scrubEvent', () => {
   })
 
   test('reports the script a long animation frame span blames as a stack frame does', () => {
-    const scriptUrl = 'https://ruth.relay.wildflowerhealth.io/assets/index-BfXk2c1a.js?v=1#top'
+    const scriptUrl = 'https://turing.relay.wildflowerhealth.io/assets/index-BfXk2c1a.js?v=1#top'
     const event = {
       spans: [
         {
@@ -285,7 +285,7 @@ describe('scrubEvent', () => {
     const event = {
       spans: [
         { data: { 'browser.script.invoker': 'IMG#avatar.onload' } },
-        { data: { 'code.filepath': 'blob:https://ruth.example/0b7c3a2e-1f4d' } },
+        { data: { 'code.filepath': 'blob:https://turing.example/0b7c3a2e-1f4d' } },
       ],
     }
 
@@ -299,7 +299,7 @@ describe('scrubEvent', () => {
 
   test('replaces only the host in a stack frame’s script URL, and in its debug image alike', () => {
     const relayScript = 'https://android-emu.relay.wildflowerhealth.io/assets/index-BfXk2c1a.js'
-    const serverScript = 'https://Ruth.Example:8443/assets/vendor-9a8b7c.js'
+    const serverScript = 'https://Turing.Example:8443/assets/vendor-9a8b7c.js'
     const event = {
       exception: {
         values: [
@@ -310,7 +310,7 @@ describe('scrubEvent', () => {
                 { filename: relayScript, function: 'render', lineno: 1, colno: 2 },
                 { filename: serverScript, abs_path: serverScript, module: serverScript },
                 { filename: 'http://tauri.localhost/assets/index-1.js' },
-                { filename: 'https://xruth.example.org/a.js' },
+                { filename: 'https://xturing.example.org/a.js' },
               ],
             },
           },
@@ -324,7 +324,7 @@ describe('scrubEvent', () => {
       },
     }
 
-    expect(scrubEvent(event, makeHostRedactor(['ruth.example']))).toStrictEqual({
+    expect(scrubEvent(event, makeHostRedactor(['turing.example']))).toStrictEqual({
       exception: {
         values: [
           {
@@ -343,7 +343,7 @@ describe('scrubEvent', () => {
                   module: 'https://{host}/assets/vendor-9a8b7c.js',
                 },
                 { filename: 'http://tauri.localhost/assets/index-1.js' },
-                { filename: 'https://xruth.example.org/a.js' },
+                { filename: 'https://xturing.example.org/a.js' },
               ],
             },
           },
@@ -368,10 +368,10 @@ describe('scrubEvent', () => {
 
   test('scrubs the free text an error event carries, and replaces server hosts in the rest', () => {
     const event = {
-      message: 'Could not reach Ruth.Example:8443',
+      message: 'Could not reach Turing.Example:8443',
       logentry: {
         message: 'GET %s failed on %s',
-        params: ['https://ruth.example/fhir/Patient/123', 'lab.relay.wildflowerhealth.io', 3],
+        params: ['https://turing.example/fhir/Patient/123', 'lab.relay.wildflowerhealth.io', 3],
       },
       exception: {
         values: [
@@ -382,23 +382,23 @@ describe('scrubEvent', () => {
           },
           {
             type: 'Error',
-            value: 'ruth.example refused api.ruth.example; xruth.example.org is fine',
+            value: 'turing.example refused api.turing.example; xturing.example.org is fine',
           },
         ],
       },
       breadcrumbs: [
         {
           category: 'console',
-          message: 'connecting to ruth.example/fhir/Patient/123',
-          data: { arguments: ['connecting to', { server: 'RUTH.EXAMPLE' }], logger: 'console' },
+          message: 'connecting to turing.example/fhir/Patient/123',
+          data: { arguments: ['connecting to', { server: 'TURING.EXAMPLE' }], logger: 'console' },
         },
       ],
-      tags: { app: 'launcher-web', server: 'ruth.example', attempts: 2 },
-      extra: { componentStack: '\n    at Chart (https://ruth.example/assets/index-abc.js:1:2)' },
-      contexts: { react: { componentStack: 'at App (https://ruth.example/assets/a.js:3:4)' } },
+      tags: { app: 'launcher-web', server: 'turing.example', attempts: 2 },
+      extra: { componentStack: '\n    at Chart (https://turing.example/assets/index-abc.js:1:2)' },
+      contexts: { react: { componentStack: 'at App (https://turing.example/assets/a.js:3:4)' } },
     }
 
-    expect(scrubEvent(event, makeHostRedactor(['ruth.example']))).toStrictEqual({
+    expect(scrubEvent(event, makeHostRedactor(['turing.example']))).toStrictEqual({
       message: 'Could not reach {host}',
       logentry: {
         message: 'GET %s failed on %s',
@@ -410,7 +410,7 @@ describe('scrubEvent', () => {
             type: 'TypeError',
             value: 'Failed to fetch dynamically imported module: https://{host}/assets/{id}',
           },
-          { type: 'Error', value: '{host} refused {host}; xruth.example.org is fine' },
+          { type: 'Error', value: '{host} refused {host}; xturing.example.org is fine' },
         ],
       },
       breadcrumbs: [
@@ -431,16 +431,16 @@ describe('scrubEvent', () => {
       breadcrumbs: [
         {
           category: 'console',
-          data: { arguments: [{ 'ruth.example': 'running', other: ['ruth.example'] }] },
+          data: { arguments: [{ 'turing.example': 'running', other: ['turing.example'] }] },
         },
       ],
-      spans: [{ data: { 'ruth.example.status': 'up', 'url.full': 'https://ruth.example/r4' } }],
+      spans: [{ data: { 'turing.example.status': 'up', 'url.full': 'https://turing.example/r4' } }],
       tags: { 'lab.relay.wildflowerhealth.io': 'up' },
-      extra: { 'Ruth.Example:8443': { 'api.ruth.example': 1 } },
-      contexts: { 'ruth.example': { state: 'stopped' } },
+      extra: { 'Turing.Example:8443': { 'api.turing.example': 1 } },
+      contexts: { 'turing.example': { state: 'stopped' } },
     }
 
-    expect(scrubEvent(event, makeHostRedactor(['ruth.example']))).toStrictEqual({
+    expect(scrubEvent(event, makeHostRedactor(['turing.example']))).toStrictEqual({
       breadcrumbs: [
         {
           category: 'console',
@@ -456,17 +456,17 @@ describe('scrubEvent', () => {
 
   test('replaces server hosts left in span descriptions, span data and the transaction name', () => {
     const event = {
-      transaction: 'connect ruth.example',
-      contexts: { trace: { description: 'boot ruth.relay.wildflowerhealth.io', data: {} } },
+      transaction: 'connect turing.example',
+      contexts: { trace: { description: 'boot turing.relay.wildflowerhealth.io', data: {} } },
       spans: [
         {
-          description: 'resolve ruth.example:8443',
-          data: { 'rpc.service': 'ruth.example', 'url.full': 'https://ruth.example/r4' },
+          description: 'resolve turing.example:8443',
+          data: { 'rpc.service': 'turing.example', 'url.full': 'https://turing.example/r4' },
         },
       ],
     }
 
-    expect(scrubEvent(event, makeHostRedactor(['https://ruth.example:8443']))).toStrictEqual({
+    expect(scrubEvent(event, makeHostRedactor(['https://turing.example:8443']))).toStrictEqual({
       transaction: 'connect {host}',
       contexts: { trace: { description: 'boot {host}', data: {} } },
       spans: [
@@ -695,9 +695,12 @@ describe('scrubSpan', () => {
   })
 
   test('replaces the server hosts it names', () => {
-    const span = { description: 'connect ruth.example', data: { transaction: 'ruth.example:8443' } }
+    const span = {
+      description: 'connect turing.example',
+      data: { transaction: 'turing.example:8443' },
+    }
 
-    expect(scrubSpan(span, makeHostRedactor(['ruth.example']))).toStrictEqual({
+    expect(scrubSpan(span, makeHostRedactor(['turing.example']))).toStrictEqual({
       description: 'connect {host}',
       data: { transaction: '{host}' },
     })

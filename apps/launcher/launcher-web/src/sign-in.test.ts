@@ -386,7 +386,7 @@ describe('scheduleExpiry', () => {
     // Arrange — a live session in the same bearer store the entry uses.
     vi.useFakeTimers()
     const store = makeBearerAuthStateStore(window.sessionStorage, SIGNED_IN_SERVER_KEY)
-    store.writeSession({ serverUrl: 'https://ruth.wildflowerhealth.io', bearer: 'tok_hosted' })
+    store.writeSession({ serverUrl: 'https://turing.wildflowerhealth.io', bearer: 'tok_hosted' })
     store.setAuthState(AuthedUntil({ exp: 3600 }))
 
     // Act
@@ -410,7 +410,7 @@ describe('scheduleExpiry', () => {
     // scheduled and it stays authed.
     vi.useFakeTimers()
     const store = makeBearerAuthStateStore(window.sessionStorage, SIGNED_IN_SERVER_KEY)
-    store.writeSession({ serverUrl: 'https://ruth.wildflowerhealth.io', bearer: 'tok_hosted' })
+    store.writeSession({ serverUrl: 'https://turing.wildflowerhealth.io', bearer: 'tok_hosted' })
     store.setAuthState(AuthedExpiryUnknown())
 
     scheduleExpiry(store.setAuthState, undefined)

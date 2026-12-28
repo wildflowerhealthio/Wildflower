@@ -145,7 +145,7 @@ type LanguageTag = typeof LanguageTag.Type
 
 /** One way to reach an app's support: a titled email, phone number or URL. */
 const Contact = Schema.Struct({
-  /** Who or what the contact is: `Ruth Marks`, `Issues and questions`. */
+  /** Who or what the contact is: `Alan Turing`, `Issues and questions`. */
   title: Schema.NonEmptyTrimmedString.pipe(Schema.maxLength(150)),
   email: Schema.optional(
     Schema.String.pipe(Schema.maxLength(150), Schema.pattern(/^[^\s@]+@[^\s@]+$/))

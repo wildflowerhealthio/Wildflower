@@ -216,7 +216,7 @@ mod tests {
     use crate::BROWSER_SESSION_CLIENT_ID;
 
     /// The server's origin: the issuer and audience of every test token.
-    const ORIGIN: &str = "https://ruth.relay.example";
+    const ORIGIN: &str = "https://turing.relay.example";
 
     /// A token for this server, issued to `client_id` under `sid`.
     fn mint(key: &SigningKey, client_id: &str, sid: Option<&str>) -> String {

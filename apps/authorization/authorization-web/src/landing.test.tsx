@@ -79,7 +79,7 @@ describe('Landing', () => {
 
 // Helpers
 
-const SERVER_URL = 'https://ruth.wildflowerhealth.io'
+const SERVER_URL = 'https://turing.wildflowerhealth.io'
 
 /** A {@link LandingSignIn} that records what it was asked to do. */
 const recordingSignIn = (

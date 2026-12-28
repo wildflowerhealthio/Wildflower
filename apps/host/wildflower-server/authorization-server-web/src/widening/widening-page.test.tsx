@@ -17,7 +17,7 @@ import { WideningPage } from './widening-page.tsx'
  * sends.
  */
 
-const SERVER_ORIGIN = 'https://ruth.relay.example'
+const SERVER_ORIGIN = 'https://turing.relay.example'
 
 /** A request the stub server saw: its method, path and JSON body. */
 interface SeenRequest {

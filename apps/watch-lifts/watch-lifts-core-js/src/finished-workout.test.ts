@@ -10,7 +10,7 @@ const sessionWithId = (id: string): Session.Type => ({
   id,
   unit: '[lb_av]',
   barWeight: 45,
-  lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+  lifters: [{ name: 'Salk' }, { name: 'Curie' }],
   exercises: [
     {
       exerciseId: 'squat',
@@ -104,7 +104,7 @@ const exercisesBytes = (
 // held to whatever the C writes now, which the watchapp's
 // test/finished-workout-wire.test.ts holds to the decode.
 describe('decodeWatchMessage', () => {
-  /** Ruth's 5 and 4 at Squat and 5 at Deadlift. */
+  /** Salk's 5 and 4 at Squat and 5 at Deadlift. */
   const afterVersion = [
     ...Session.bytesOfId('0123456789abcdef'),
     0,
@@ -125,7 +125,7 @@ describe('decodeWatchMessage', () => {
       [0x7c, 0x0b, 255],
     ]),
   ]
-  const ruths = {
+  const salks = {
     sessionId: '0123456789abcdef',
     lifterIndex: 0,
     startedAt: STARTED_AT,
@@ -149,7 +149,7 @@ describe('decodeWatchMessage', () => {
   it('should read the message of a watch that sends no set times, each time null', () => {
     expect(withoutSetTimes).toHaveLength(72)
     expect(FinishedWorkout.decodeWatchMessage(withoutSetTimes)).toEqual({
-      ...ruths,
+      ...salks,
       setTimesByExerciseIndex: [[null, null], [null], [], [], [], []],
     })
   })
@@ -157,7 +157,7 @@ describe('decodeWatchMessage', () => {
   it('should read when each set was entered and how long it took, or that it is not known', () => {
     expect(withSetTimes).toHaveLength(216)
     expect(FinishedWorkout.decodeWatchMessage(withSetTimes)).toEqual({
-      ...ruths,
+      ...salks,
       setTimesByExerciseIndex: [
         [
           { enteredAt: STARTED_AT + 60, tookSeconds: 40 },
@@ -178,7 +178,7 @@ describe('decodeWatchMessage', () => {
     const long = Array.from({ length: 300 }, () => 0x7f)
 
     expect(FinishedWorkout.decodeWatchMessage(withHeartRate([90, 0, 9]))).toEqual({
-      ...ruths,
+      ...salks,
       setTimesByExerciseIndex,
       heartRate: { everySeconds: 5, samplesHex: '5a0009' },
     })
@@ -214,27 +214,27 @@ describe('decodeWatchMessage', () => {
 
 describe('receive', () => {
   it('should keep a workout whose session the phone sent, beside its own copy of the session', () => {
-    const ruths = decodedWorkout(MONDAY, 0)
+    const salks = decodedWorkout(MONDAY, 0)
 
-    expect(FinishedWorkout.receive(keptAfterSending(MONDAY), ruths)).toEqual({
+    expect(FinishedWorkout.receive(keptAfterSending(MONDAY), salks)).toEqual({
       kind: 'Kept',
-      kept: { sent: [MONDAY], waiting: [waitingOf(MONDAY, ruths)], written: [] },
+      kept: { sent: [MONDAY], waiting: [waitingOf(MONDAY, salks)], written: [] },
     })
   })
 
   it("should keep both lifters' workouts of one session", () => {
-    const ruths = decodedWorkout(MONDAY, 0)
-    const chloes = decodedWorkout(MONDAY, 1, [5, 5, 5, 5, 5])
-    const afterRuths = FinishedWorkout.receive(keptAfterSending(MONDAY), ruths)
-    if (afterRuths.kind !== 'Kept') {
-      throw new Error(`Not kept: ${afterRuths.kind}`)
+    const salks = decodedWorkout(MONDAY, 0)
+    const curies = decodedWorkout(MONDAY, 1, [5, 5, 5, 5, 5])
+    const afterSalks = FinishedWorkout.receive(keptAfterSending(MONDAY), salks)
+    if (afterSalks.kind !== 'Kept') {
+      throw new Error(`Not kept: ${afterSalks.kind}`)
     }
 
-    expect(FinishedWorkout.receive(afterRuths.kept, chloes)).toEqual({
+    expect(FinishedWorkout.receive(afterSalks.kept, curies)).toEqual({
       kind: 'Kept',
       kept: {
         sent: [MONDAY],
-        waiting: [waitingOf(MONDAY, ruths), waitingOf(MONDAY, chloes)],
+        waiting: [waitingOf(MONDAY, salks), waitingOf(MONDAY, curies)],
         written: [],
       },
     })
@@ -256,11 +256,11 @@ describe('receive', () => {
   })
 
   it("should find the session of a workout that arrives after the page saved another: the first's is still sent", () => {
-    const ruths = decodedWorkout(MONDAY, 0)
+    const salks = decodedWorkout(MONDAY, 0)
 
-    expect(FinishedWorkout.receive(keptAfterSending(MONDAY, WEDNESDAY), ruths)).toEqual({
+    expect(FinishedWorkout.receive(keptAfterSending(MONDAY, WEDNESDAY), salks)).toEqual({
       kind: 'Kept',
-      kept: { sent: [MONDAY, WEDNESDAY], waiting: [waitingOf(MONDAY, ruths)], written: [] },
+      kept: { sent: [MONDAY, WEDNESDAY], waiting: [waitingOf(MONDAY, salks)], written: [] },
     })
   })
 
@@ -270,11 +270,11 @@ describe('receive', () => {
       waiting: [],
       written: [{ sessionId: MONDAY.id, lifterIndex: 0 }],
     }
-    const ruths = decodedWorkout(WEDNESDAY, 0)
+    const salks = decodedWorkout(WEDNESDAY, 0)
 
-    expect(FinishedWorkout.receive(kept, ruths)).toEqual({
+    expect(FinishedWorkout.receive(kept, salks)).toEqual({
       kind: 'Kept',
-      kept: { sent: [WEDNESDAY, FRIDAY], waiting: [waitingOf(WEDNESDAY, ruths)], written: [] },
+      kept: { sent: [WEDNESDAY, FRIDAY], waiting: [waitingOf(WEDNESDAY, salks)], written: [] },
     })
   })
 
@@ -496,17 +496,17 @@ describe('decodeWaitingJson', () => {
 
 describe('markWritten', () => {
   it('should move a waiting workout to written while its session is sent', () => {
-    const ruths = decodedWorkout(MONDAY, 0)
-    const chloes = decodedWorkout(MONDAY, 1)
+    const salks = decodedWorkout(MONDAY, 0)
+    const curies = decodedWorkout(MONDAY, 1)
     const kept: FinishedWorkout.PhoneKept = {
       sent: [MONDAY],
-      waiting: [waitingOf(MONDAY, ruths), waitingOf(MONDAY, chloes)],
+      waiting: [waitingOf(MONDAY, salks), waitingOf(MONDAY, curies)],
       written: [],
     }
 
-    expect(FinishedWorkout.markWritten(kept, ruths)).toEqual({
+    expect(FinishedWorkout.markWritten(kept, salks)).toEqual({
       sent: [MONDAY],
-      waiting: [waitingOf(MONDAY, chloes)],
+      waiting: [waitingOf(MONDAY, curies)],
       written: [{ sessionId: MONDAY.id, lifterIndex: 0 }],
     })
   })
@@ -527,27 +527,27 @@ describe('markWritten', () => {
   })
 
   it('should make a late resend of the workout already written', () => {
-    const ruths = decodedWorkout(MONDAY, 0)
-    const received = FinishedWorkout.receive(keptAfterSending(MONDAY), ruths)
+    const salks = decodedWorkout(MONDAY, 0)
+    const received = FinishedWorkout.receive(keptAfterSending(MONDAY), salks)
     if (received.kind !== 'Kept') {
       throw new Error(`Not kept: ${received.kind}`)
     }
 
-    const afterWriting = FinishedWorkout.markWritten(received.kept, ruths)
+    const afterWriting = FinishedWorkout.markWritten(received.kept, salks)
 
-    expect(FinishedWorkout.receive(afterWriting, ruths)).toEqual({ kind: 'AlreadyWritten' })
+    expect(FinishedWorkout.receive(afterWriting, salks)).toEqual({ kind: 'AlreadyWritten' })
   })
 })
 
 describe('holdsWorkoutOfSession', () => {
   it('should hold a workout of a session once one is waiting or written, and of no other', () => {
-    const ruths = decodedWorkout(MONDAY, 0)
+    const salks = decodedWorkout(MONDAY, 0)
     const waiting: FinishedWorkout.PhoneKept = {
       sent: [MONDAY, WEDNESDAY],
-      waiting: [waitingOf(MONDAY, ruths)],
+      waiting: [waitingOf(MONDAY, salks)],
       written: [],
     }
-    const written = FinishedWorkout.markWritten(waiting, ruths)
+    const written = FinishedWorkout.markWritten(waiting, salks)
 
     expect([
       FinishedWorkout.holdsWorkoutOfSession(keptAfterSending(MONDAY), MONDAY.id),

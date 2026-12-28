@@ -109,7 +109,7 @@ const urlOf = (input: RequestInfo | URL): string => {
   return input instanceof URL ? input.href : input.url
 }
 
-const SERVER_URL = 'https://ruth.wildflowerhealth.io'
+const SERVER_URL = 'https://turing.wildflowerhealth.io'
 
 /** The SMART configuration a Wildflower server serves, as `fhir-r4-rust` snapshots it. */
 const wildflowerConfiguration = {

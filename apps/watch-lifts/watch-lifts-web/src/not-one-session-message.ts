@@ -14,7 +14,7 @@ const exerciseNameIn = (
     Option.match({ onNone: () => exerciseId, onSome: ({ name }) => name })
   )
 
-/** Each load a refusal names, as `Ruth's Squat (61.25 kg)`. */
+/** Each load a refusal names, as `Salk's Squat (61.25 kg)`. */
 const loadsTextOf = (
   loads: ReadonlyArray<Session.LifterLoad>,
   lifters: ReadonlyArray<WorkoutDue.PlannedLifter>

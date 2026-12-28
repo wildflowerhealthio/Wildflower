@@ -195,7 +195,7 @@ mod tests {
     };
 
     /// The server's origin: the `iss` and `aud` its own access tokens carry.
-    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+    const SERVER_ORIGIN: &str = "https://turing.relay.example";
 
     /// A revoker over a fresh fake store with a signing key, and the real
     /// revocation store it writes to.

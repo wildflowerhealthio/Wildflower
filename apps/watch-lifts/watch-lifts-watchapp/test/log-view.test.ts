@@ -336,17 +336,17 @@ describe('back in the log', () => {
   const twoEntered = [...started, ...aSet, ...aSet]
 
   it('should have the reps of a set changed from the ones entered', () => {
-    const toRuthsSet = [...started, 'select', 'down', 'select', 'up', 'select'] as const
+    const toSalksSet = [...started, 'select', 'down', 'select', 'up', 'select'] as const
 
-    expect(viewAfter(PAIR, toRuthsSet)).toBe('offers-set | set 0 0 0 4 | reps 4 | answers')
-    expect(viewAfter(PAIR, [...toRuthsSet, 'up', 'select'])).toBe(cardOf(1))
-    expect(viewAfter(PAIR, [...toRuthsSet, 'up', 'up', 'up', 'select', 'up'])).toBe(
+    expect(viewAfter(PAIR, toSalksSet)).toBe('offers-set | set 0 0 0 4 | reps 4 | answers')
+    expect(viewAfter(PAIR, [...toSalksSet, 'up', 'select'])).toBe(cardOf(1))
+    expect(viewAfter(PAIR, [...toSalksSet, 'up', 'up', 'up', 'select', 'up'])).toBe(
       'offers-set | set 0 0 0 7 | nothing | changes'
     )
-    expect(viewAfter(PAIR, [...toRuthsSet, 'hold-down', 'hold-up'])).toBe(
+    expect(viewAfter(PAIR, [...toSalksSet, 'hold-down', 'hold-up'])).toBe(
       'offers-set | set 0 0 0 4 | reps 4 | answers'
     )
-    expect(viewAfter(PAIR, [...toRuthsSet, 'down', 'back'])).toBe(
+    expect(viewAfter(PAIR, [...toSalksSet, 'down', 'back'])).toBe(
       'offers-set | set 0 0 0 4 | nothing | changes'
     )
   })
