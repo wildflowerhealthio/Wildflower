@@ -14,7 +14,7 @@ import {
   standingOfStoredClient,
   startsFromItsOwnApp,
 } from './catalog-app-standing.ts'
-import { clientMetadataIfPreassigned } from './requested-registration.ts'
+import { RequestedRegistration, requestedRegistrationOf } from './requested-registration.ts'
 
 type RegistrationEndpoints = (typeof ClientRegistrationHttpApiClient.Service)['client-registration']
 
@@ -48,9 +48,9 @@ const readStoredClient = (
 
 /**
  * Where `app` stands with the server. An app that starts from its own app,
- * or whose entry carries no credentials, is decided without asking the
- * server; any other by the client stored under its client id
- * ({@link readStoredClient}).
+ * or whose entry asks for no registration the launcher can send, is decided
+ * without asking the server; any other by the client stored under its client
+ * id ({@link readStoredClient}).
  */
 const readCatalogAppStanding = (
   app: AppCatalog.App
@@ -58,58 +58,52 @@ const readCatalogAppStanding = (
   CatalogAppStanding,
   Exclude<FailureOf<'GetClient'>, ClientRegistration.ClientNotFound>,
   ClientRegistrationHttpApiClient
-> => {
-  if (startsFromItsOwnApp(app)) return Effect.succeed(CatalogAppStanding.StartsFromItsOwnApp())
-  return Option.match(clientMetadataIfPreassigned(app), {
-    onNone: () => Effect.succeed(CatalogAppStanding.NotAdded()),
-    onSome: ({ client_id: clientId }) =>
-      readStoredClient(clientId).pipe(
-        Effect.map((storedClient) => standingOfStoredClient(app, storedClient))
-      ),
-  })
-}
+> =>
+  startsFromItsOwnApp(app)
+    ? Effect.succeed(CatalogAppStanding.StartsFromItsOwnApp())
+    : RequestedRegistration.$match(requestedRegistrationOf(app), {
+        NoneInAdvance: () => Effect.succeed(CatalogAppStanding.ConfirmedAtFirstSignIn()),
+        Incomplete: () => Effect.succeed(CatalogAppStanding.IncompleteEntry()),
+        Requested: ({ clientMetadata }) =>
+          readStoredClient(clientMetadata.client_id).pipe(
+            Effect.map((storedClient) => standingOfStoredClient(clientMetadata, storedClient))
+          ),
+      })
 
 /**
- * Adds `app`: registers the client its entry asks for (`201` new, `200`
- * already there, its blanks filled), or, for an entry carrying no
- * credentials, nothing, so its first sign-in asks the Owner.
+ * Registers the client `clientMetadata` describes (`201` new, `200` already
+ * there, its blanks filled) and answers where its app then stands.
  */
 const addCatalogApp = (
-  app: AppCatalog.App
+  clientMetadata: ClientRegistration.ClientMetadata
 ): Effect.Effect<
   CatalogAppStanding,
   FailureOf<'RegisterClient'>,
   ClientRegistrationHttpApiClient
 > =>
-  Option.match(clientMetadataIfPreassigned(app), {
-    onNone: () => Effect.succeed(CatalogAppStanding.AddedWithoutRegistration()),
-    onSome: (clientMetadata) =>
-      Effect.flatMap(ClientRegistrationHttpApiClient, (client) =>
-        client['client-registration'].RegisterClient({ payload: clientMetadata })
-      ).pipe(Effect.map((storedClient) => standingOfStoredClient(app, Option.some(storedClient)))),
-  })
+  Effect.flatMap(ClientRegistrationHttpApiClient, (client) =>
+    client['client-registration'].RegisterClient({ payload: clientMetadata })
+  ).pipe(
+    Effect.map((storedClient) => standingOfStoredClient(clientMetadata, Option.some(storedClient)))
+  )
 
 /**
- * Removes `app`: deletes the client under its client id, which signs it out
- * everywhere. A client already gone counts as removed. An entry carrying no
- * credentials was never registered, so there is nothing to delete.
+ * Deletes the client registered with `clientMetadata`, which signs its app
+ * out everywhere, and answers that the app is not added. A client already
+ * gone counts as removed.
  */
 const removeCatalogApp = (
-  app: AppCatalog.App
+  clientMetadata: ClientRegistration.ClientMetadata
 ): Effect.Effect<
   CatalogAppStanding,
   Exclude<FailureOf<'DeleteClient'>, ClientRegistration.ClientNotFound>,
   ClientRegistrationHttpApiClient
 > =>
-  Option.match(clientMetadataIfPreassigned(app), {
-    onNone: () => Effect.succeed(CatalogAppStanding.NotAdded()),
-    onSome: ({ client_id: clientId }) =>
-      Effect.flatMap(ClientRegistrationHttpApiClient, (client) =>
-        client['client-registration'].DeleteClient({ path: { clientId } })
-      ).pipe(
-        Effect.catchIf(isClientNotFound, () => Effect.void),
-        Effect.as(CatalogAppStanding.NotAdded())
-      ),
-  })
+  Effect.flatMap(ClientRegistrationHttpApiClient, (client) =>
+    client['client-registration'].DeleteClient({ path: { clientId: clientMetadata.client_id } })
+  ).pipe(
+    Effect.catchIf(isClientNotFound, () => Effect.void),
+    Effect.as(CatalogAppStanding.NotAdded({ clientMetadata }))
+  )
 
 export { addCatalogApp, readCatalogAppStanding, removeCatalogApp }

@@ -16,7 +16,12 @@ export {
   standingOfStoredClient,
   startsFromItsOwnApp,
 } from './catalog-app-registration/catalog-app-standing.ts'
-export { clientMetadataIfPreassigned } from './catalog-app-registration/requested-registration.ts'
+export {
+  RequestedRegistration,
+  requestedRegistrationOf,
+} from './catalog-app-registration/requested-registration.ts'
+export { launchUrlOf, whatAddingTrustsOf } from './catalog-app-registration/what-adding-trusts.ts'
+export type { WhatAddingTrusts } from './catalog-app-registration/what-adding-trusts.ts'
 export { CatalogReading, catalogTransport, readCatalogs } from './catalogs/catalog-reading.ts'
 export type { CatalogReadFailure, CatalogSource } from './catalogs/catalog-reading.ts'
 export { WILDFLOWER_CATALOG_SOURCE } from './catalogs/wildflower-catalog.ts'

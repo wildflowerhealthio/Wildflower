@@ -12,34 +12,35 @@ import { Array, Data, Option } from 'effect'
 
 import type { ClientRegistration } from '../http-api-definition/index.ts'
 
-/** Where one catalog app stands with the server. */
+/**
+ * Where one catalog app stands with the server. A standing that offers Add
+ * or Remove carries the metadata that Add sends, and whose client id Remove
+ * deletes.
+ */
 type CatalogAppStanding = Data.TaggedEnum<{
   /** Its scopes lack `launch`: it starts from its own app, never from the launcher. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   StartsFromItsOwnApp: Record<never, never>
   /**
-   * No client holds its client id; or, for an app whose entry carries no
-   * credentials, it hasn't been added on this page.
+   * Its entry carries no credentials: there is nothing to add in advance, and
+   * its first sign-in asks the Owner to confirm a new app.
    */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  NotAdded: Record<never, never>
-  /** A client holds its client id, registered for this catalog entry. */
+  ConfirmedAtFirstSignIn: Record<never, never>
+  /** Its entry's credentials can't be sent (see `RequestedRegistration.Incomplete`). */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  Added: Record<never, never>
+  IncompleteEntry: Record<never, never>
+  /** No client holds its client id. */
+  NotAdded: { readonly clientMetadata: ClientRegistration.ClientMetadata }
+  /** A client holds its client id, registered for this catalog entry. */
+  Added: { readonly clientMetadata: ClientRegistration.ClientMetadata }
   /**
    * A client holds its client id, registered for no catalog entry: seeded,
    * or approved at a first sign-in. Adding it fills in the entry.
    */
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  AddedOutsideCatalog: Record<never, never>
+  AddedOutsideCatalog: { readonly clientMetadata: ClientRegistration.ClientMetadata }
   /** A client holds its client id, registered for another catalog entry. */
   HeldByAnotherApp: { readonly softwareId: string }
-  /**
-   * Added on this page with no registration, its entry carrying no
-   * credentials: its first sign-in asks the Owner to confirm a new app.
-   */
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  AddedWithoutRegistration: Record<never, never>
 }>
 const CatalogAppStanding = Data.taggedEnum<CatalogAppStanding>()
 
@@ -48,25 +49,25 @@ const startsFromItsOwnApp = (app: AppCatalog.App): boolean =>
   !Array.contains(app.scopes ?? [], 'launch')
 
 /**
- * Where `app` stands, given the client the server holds under its client id,
- * if any.
+ * Where the app asking to be registered with `clientMetadata` stands, given
+ * the client the server holds under its client id, if any.
  */
 const standingOfStoredClient = (
-  app: AppCatalog.App,
+  clientMetadata: ClientRegistration.ClientMetadata,
   storedClient: Option.Option<ClientRegistration.ClientInformation>
 ): CatalogAppStanding =>
   storedClient.pipe(
     Option.map(({ software_id: registeredSoftwareId }) =>
       registeredSoftwareId.pipe(
         Option.map((softwareId) =>
-          softwareId === app.id
-            ? CatalogAppStanding.Added()
+          softwareId === clientMetadata.software_id
+            ? CatalogAppStanding.Added({ clientMetadata })
             : CatalogAppStanding.HeldByAnotherApp({ softwareId })
         ),
-        Option.getOrElse(() => CatalogAppStanding.AddedOutsideCatalog())
+        Option.getOrElse(() => CatalogAppStanding.AddedOutsideCatalog({ clientMetadata }))
       )
     ),
-    Option.getOrElse(() => CatalogAppStanding.NotAdded())
+    Option.getOrElse(() => CatalogAppStanding.NotAdded({ clientMetadata }))
   )
 
 export { CatalogAppStanding, standingOfStoredClient, startsFromItsOwnApp }

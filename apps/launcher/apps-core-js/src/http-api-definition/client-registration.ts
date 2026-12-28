@@ -30,8 +30,8 @@ import { Schema } from 'effect'
  */
 const ClientMetadataSchema = Schema.Struct({
   client_id: Schema.String,
-  /** Absent when the catalog lists none; the server then refuses the registration. */
-  redirect_uris: Schema.optionalWith(Schema.Array(Schema.String), { as: 'Option' }),
+  /** Where the client may send the Owner back after sign-in: at least one, as the server requires. */
+  redirect_uris: Schema.NonEmptyArray(Schema.String),
   grant_types: Schema.Array(AppCatalog.GrantType),
   token_endpoint_auth_method: AppCatalog.TokenEndpointAuthMethod,
   /** The name the server's consent card shows. */
@@ -45,13 +45,12 @@ type ClientMetadata = typeof ClientMetadataSchema.Type
 
 /**
  * RFC 7591 §3.2.1 client information response: the client as the server
- * stores it, which every route here answers with. Read only for what the
- * launcher uses; the server also sends its redirect URIs, grant types,
- * scope, auth method, `client_id_issued_at` and `registration_client_uri`.
+ * stores it, which every route here answers with. Read only for its
+ * `software_id`, the one field the launcher uses; the server also sends the
+ * client id, name, redirect URIs, grant types, scope, auth method,
+ * `client_id_issued_at` and `registration_client_uri`.
  */
 const ClientInformationSchema = Schema.Struct({
-  client_id: Schema.String,
-  client_name: Schema.String,
   /** The catalog entry the client was registered for; none when it was registered any other way. */
   software_id: Schema.optionalWith(Schema.String, { as: 'Option', nullable: true }),
 })
