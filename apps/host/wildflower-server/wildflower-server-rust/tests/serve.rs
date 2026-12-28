@@ -798,6 +798,52 @@ async fn a_new_server_holds_the_owner_person() {
     shut_down(&shutdown, serving).await;
 }
 
+/// What a page on another origin may read of a FHIR response's headers: HFS
+/// exposes two of its own and the host's CORS layer adds none, so `ETag` is
+/// sent but such a page cannot read it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cross_origin_fhir_read_is_sent_an_e_tag_it_is_not_shown() {
+    let server_dir = tempfile::tempdir().expect("temp server folder");
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    let person_reader = client_token(
+        server_dir.path(),
+        SERVER_ORIGIN,
+        &["user/Person.r".to_owned()],
+    );
+
+    let owner = tunnel
+        .send(
+            request(
+                Method::GET,
+                &format!("/Person/{}", wildflowerhealthio_fhir_r4::OWNER_PERSON_ID),
+            )
+            .header(header::AUTHORIZATION, format!("Bearer {person_reader}"))
+            .header(header::ORIGIN, "https://launcher.example")
+            .body(Full::default())
+            .expect("a request"),
+        )
+        .await;
+
+    assert_eq!(
+        (
+            owner.status,
+            owner.header(header::ETAG),
+            owner.header(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+            owner.header(header::ACCESS_CONTROL_EXPOSE_HEADERS),
+        ),
+        (
+            StatusCode::OK,
+            Some(r#"W/"1""#),
+            Some("https://launcher.example"),
+            Some("preference-applied,x-hfs-peek"),
+        )
+    );
+
+    shut_down(&shutdown, serving).await;
+}
+
 /// A request with no bearer is refused at every gated surface: nothing
 /// presents a credential on a caller's behalf.
 #[tokio::test(flavor = "multi_thread")]

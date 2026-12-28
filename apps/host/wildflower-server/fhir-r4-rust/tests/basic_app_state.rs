@@ -97,6 +97,7 @@ fn build_router() -> (Router, TempDb) {
 struct RequestParts<'a> {
     if_match: Option<&'a str>,
     if_none_exist: Option<&'a str>,
+    prefer: Option<&'a str>,
     bearer_token: Option<&'a str>,
     json: Option<Value>,
 }
@@ -115,6 +116,7 @@ async fn send(router: &Router, method: &str, target: &str, parts: RequestParts<'
     let RequestParts {
         if_match,
         if_none_exist,
+        prefer,
         bearer_token,
         json,
     } = parts;
@@ -127,6 +129,9 @@ async fn send(router: &Router, method: &str, target: &str, parts: RequestParts<'
     }
     if let Some(if_none_exist) = if_none_exist {
         builder = builder.header("if-none-exist", if_none_exist);
+    }
+    if let Some(prefer) = prefer {
+        builder = builder.header("prefer", prefer);
     }
     if let Some(bearer_token) = bearer_token {
         builder = builder.header(header::AUTHORIZATION, format!("Bearer {bearer_token}"));
@@ -625,6 +630,78 @@ async fn an_update_with_a_stale_if_match_answers_412_and_the_state_is_unchanged(
     assert_eq!(
         get(&router, &format!("/Basic/{id}")).await.body,
         second.body
+    );
+}
+
+/// The App State page has the server answer a create and an update with the
+/// state. HFS does so with no `Prefer` (the tests above) and with
+/// `return=representation`; `return=minimal` gets the same status, `ETag` and
+/// `Location` with no body.
+#[tokio::test]
+async fn prefer_decides_whether_a_create_and_an_update_answer_the_state() {
+    let (router, _db) = build_router();
+    let owner = absolute_owner_reference();
+    let mut answers = Vec::new();
+    for prefer in ["return=representation", "return=minimal"] {
+        let created = send(
+            &router,
+            "POST",
+            "/Basic",
+            RequestParts {
+                prefer: Some(prefer),
+                json: Some(app_state(HOME_SCREEN, Some(&owner), "first")),
+                ..RequestParts::default()
+            },
+        )
+        .await;
+        let id = created
+            .location
+            .as_deref()
+            .and_then(|location| location.strip_prefix(&format!("{FHIR_BASE}/Basic/")))
+            .and_then(|rest| rest.split('/').next())
+            .expect("an id in Location")
+            .to_owned();
+        let updated = send(
+            &router,
+            "PUT",
+            &format!("/Basic/{id}"),
+            RequestParts {
+                prefer: Some(prefer),
+                if_match: Some(r#"W/"1""#),
+                json: Some(with_id(app_state(HOME_SCREEN, Some(&owner), "second"), &id)),
+                ..RequestParts::default()
+            },
+        )
+        .await;
+        answers.push((
+            prefer,
+            (
+                created.status,
+                created.e_tag,
+                created.body["id"] == json!(id),
+            ),
+            (
+                updated.status,
+                updated.e_tag,
+                updated.body["extension"][0]["valueString"].clone(),
+            ),
+        ));
+    }
+
+    assert_eq!(
+        answers,
+        [
+            (
+                "return=representation",
+                (StatusCode::CREATED, Some(r#"W/"1""#.to_owned()), true),
+                (StatusCode::OK, Some(r#"W/"2""#.to_owned()), json!("second")),
+            ),
+            (
+                "return=minimal",
+                (StatusCode::CREATED, Some(r#"W/"1""#.to_owned()), false),
+                (StatusCode::OK, Some(r#"W/"2""#.to_owned()), Value::Null),
+            ),
+        ]
     );
 }
 
