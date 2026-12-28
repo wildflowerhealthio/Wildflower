@@ -32,10 +32,12 @@ owner can share the answers without sharing the files.
   schema does not read, each counted under its path (`dispenses[].din`) once
   per object holding it. Effect finds them: a decode with
   `onExcessProperty: 'error'` reports each, and this counts the report. A
-  union's value is read by the member that decodes it. It names nothing
-  under an unread field and no key of a map. A `Schema.declare` that wraps a
-  schema must hand the parse options on (as `OrNullAsOptional` does), or the
-  fields under it are taken as read.
+  union's value is taken as read by a member that names all its fields, else
+  by the first that fails on unread fields alone. It names nothing under an
+  unread field and no key of a map. A `Schema.declare` that wraps a schema
+  must hand the parse options on (as `OrNullAsOptional` does), or the fields
+  under it are taken as read. So are those under a schema that catches its
+  own failure, as Shoppers' `DecodableEntries` and `MalformedAsAbsent` do.
 
 ## Layering
 

@@ -58,6 +58,18 @@ const stepInto =
   }
 
 /**
+ * The step to a key `holder` does not read: the key itself, unless `holder`
+ * reads a map, whose keys are values. A map refuses a key its key schema does
+ * not accept.
+ */
+const stepToUnread =
+  (holder: SchemaAST.AST) =>
+  (key: PropertyKey): string =>
+    SchemaAST.isTypeLiteral(holder) && Arr.isNonEmptyReadonlyArray(holder.indexSignatures)
+      ? CopiedName.MAP_STEP
+      : String(key)
+
+/**
  * The steps to each unread field `issue` reports, once per object holding it.
  *
  * @param holder - The schema whose value `issue` is in, which says whether a
@@ -73,7 +85,7 @@ const unreadFieldStepsOf = (
     Match.tag('Pointer', ({ path, issue: inner }) => {
       const keys = Arr.ensure(path)
       return inner._tag === 'Unexpected'
-        ? [[...steps, ...keys.map(String)]]
+        ? [[...steps, ...keys.map(stepToUnread(holder))]]
         : unreadFieldStepsOf(inner, holder, [...steps, ...keys.map(stepInto(holder))])
     }),
     Match.tag('Composite', ({ ast, issues }) =>
@@ -99,9 +111,14 @@ const unreadFieldStepsOf = (
  * @returns No counts when `schema` reads every field
  *
  * @remarks
- * A value a union decodes is read by the first member that decodes it, so a
- * field only another member names is unread. Nothing is said of a union no
- * member decodes, nor of what a schema that catches its own failure caught.
+ * A union's value is taken as read by a member that names all its fields,
+ * else by the first member that fails on unread fields alone. So a field that
+ * the decode drops because an earlier member matched is missed when a later
+ * member names it. A filter or a transformation of a member with unread
+ * fields does not run, so it cannot rule that member out.
+ *
+ * Nothing is said of what a schema that catches its own failure caught, nor
+ * of `Schema.Struct({})`, which accepts anything.
  */
 const unreadFieldsOf = <A, I>(
   schema: Schema.Schema<A, I>,

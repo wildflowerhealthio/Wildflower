@@ -61,10 +61,10 @@ type Type = typeof QuantityStruct.Type
 const isQuantitySchema = Schema.is(Schema.typeSchema(QuantitySchema))
 
 /**
- * Whether a decoded value is a `Quantity`, as its schema decides; an `Age` or a
- * `Duration`, which share its shape, is one too. The
- * key tests only spare the schema check on the values that cannot be one, a
- * `Coding` among them.
+ * Whether a decoded value is a `Quantity`, as its schema decides; an `Age`
+ * or a `Duration`, which share its shape, is one too. The key tests only
+ * spare the schema check on the values that cannot be one, a `Coding` among
+ * them.
  */
 const is = (value: unknown): value is Type =>
   Predicate.hasProperty(value, 'value') &&

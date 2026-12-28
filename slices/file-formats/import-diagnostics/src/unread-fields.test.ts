@@ -164,6 +164,18 @@ describe('unreadFieldsOf', () => {
     ])
   })
 
+  it('never names a key a map refuses', () => {
+    const ByPhone = Schema.Struct({
+      byPhone: Schema.Record({ key: Schema.String.pipe(Schema.pattern(/^\d+$/)), value: Store }),
+    })
+    expect(
+      countsOf(ByPhone, { byPhone: { '555': { id: 's-1', fax: 'x' }, Smith: { id: 's-2' } } })
+    ).toEqual([
+      ['byPhone{}', 1],
+      ['byPhone{}.fax', 1],
+    ])
+  })
+
   it('names the unread fields under an optional value that reads null as absent', () => {
     const Dispense = Schema.Struct({ store: OrNullAsOptional(Store) })
     expect([
