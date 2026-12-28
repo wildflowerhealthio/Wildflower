@@ -12,7 +12,7 @@ import {
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
 import { Data, Match, Option } from 'effect'
-import type { CSSProperties, JSX, MouseEvent, ReactNode } from 'react'
+import { type CSSProperties, type JSX, type MouseEvent, type ReactNode, useId } from 'react'
 
 import type { CatalogAppChange, CatalogEntry } from '../../../catalog-apps/catalog-app-changes.ts'
 import { CatalogAppIcon } from '../../../catalog-apps/catalog-app-icon.tsx'
@@ -106,23 +106,40 @@ const launchPlaceFor = (click: {
   return click.ctrlKey || click.metaKey || click.shiftKey ? 'newTab' : 'here'
 }
 
-/** A tile's icon, name, and the line under it: a bookmark's subtitle, or a note on where its app stands. */
+/** The line under a tile's name: what it is (a bookmark's subtitle, an app's short description), or a note on where its app stands. */
+type TileLine = Data.TaggedEnum<{
+  Description: { readonly text: string }
+  Note: { readonly text: string }
+}>
+const TileLine = Data.taggedEnum<TileLine>()
+
+/** A tile's icon, name, and the line under it, if any, under `lineId` for a control it describes. */
 const TileFace = ({
   iconUrl,
   name,
   line,
+  lineId,
 }: {
   readonly iconUrl: Option.Option<string>
   readonly name: string
-  readonly line: Option.Option<ReactNode>
+  readonly line: Option.Option<TileLine>
+  readonly lineId?: string
 }): JSX.Element => (
   <>
     <CatalogAppIcon iconUrl={iconUrl} />
     <span className={tileStyles['app-tile__head']}>
       <span className={cn(tileStyles['app-tile__name'], 'text-body-2')}>{name}</span>
       {line.pipe(
-        Option.map((text) => (
-          <span key="line" className={tileStyles['app-tile__note']}>
+        Option.map(({ _tag, text }) => (
+          <span
+            key="line"
+            id={lineId}
+            className={cn(
+              tileStyles['app-tile__note'],
+              // A description is cut at two lines; a note is read in full.
+              _tag === 'Description' ? tileStyles['app-tile__note--clamped'] : null
+            )}
+          >
             {text}
           </span>
         )),
@@ -151,11 +168,14 @@ const LaunchLink = ({
   entryKey,
   launchableApp,
   launchApp,
+  describedBy,
   children,
 }: {
   readonly entryKey: string
   readonly launchableApp: LaunchableApp
   readonly launchApp: (launchableApp: LaunchableApp, place: LaunchPlace) => void
+  /** The id of what describes the app, heard after its name. */
+  readonly describedBy: string
   readonly children: ReactNode
 }): JSX.Element => {
   const takeOver = (event: MouseEvent<HTMLAnchorElement>): void => {
@@ -169,6 +189,9 @@ const LaunchLink = ({
       to="/home/launch/$id"
       params={{ id: entryKey }}
       className={faceClassName(true)}
+      // Named for the app alone; its description is heard after, as a description.
+      aria-label={launchableApp.app.name}
+      aria-describedby={describedBy}
       rel="nofollow noreferrer"
       onClick={takeOver}
       onAuxClick={takeOver}
@@ -203,8 +226,19 @@ const CatalogAppTileFace = ({
   askToAddApp,
 }: CatalogAppTileFaceProps): JSX.Element => {
   const { app } = catalogEntry
-  const face = (line: Option.Option<string>): JSX.Element => (
-    <TileFace iconUrl={Option.some(app.iconUrl)} name={app.name} line={line} />
+  const lineId = useId()
+  const face = (note: Option.Option<string>): JSX.Element => (
+    <TileFace
+      iconUrl={Option.some(app.iconUrl)}
+      name={app.name}
+      lineId={lineId}
+      line={Option.some(
+        Option.match(note, {
+          onNone: () => TileLine.Description({ text: app.descriptionShort }),
+          onSome: (text) => TileLine.Note({ text }),
+        })
+      )}
+    />
   )
   const stillFace = (line: string): JSX.Element => (
     <div className={faceClassName(false)} {...walkthroughAnchor(appTileAnchor(app.id))}>
@@ -219,6 +253,7 @@ const CatalogAppTileFace = ({
           entryKey={entryKey}
           launchableApp={launchableApp}
           launchApp={launchApp}
+          describedBy={lineId}
         >
           {face(Option.none())}
         </LaunchLink>
@@ -324,7 +359,11 @@ const SortableHomeTile = ({
   const viewFace = Match.value(tile).pipe(
     Match.tag('BookmarkTile', ({ bookmark }) => (
       <a href={bookmark.url} className={faceClassName(true)} rel="noreferrer">
-        <TileFace iconUrl={Option.none()} name={bookmark.name} line={bookmark.subtitle} />
+        <TileFace
+          iconUrl={Option.none()}
+          name={bookmark.name}
+          line={Option.map(bookmark.subtitle, (text) => TileLine.Description({ text }))}
+        />
       </a>
     )),
     Match.tag('UnavailableTile', () => (
@@ -368,7 +407,13 @@ const SortableHomeTile = ({
           : Option.none()
       }
       name={name}
-      line={HomeTile.$is('BookmarkTile')(tile) ? tile.bookmark.subtitle : Option.none()}
+      line={HomeTile.$match(tile, {
+        BookmarkTile: ({ bookmark }) =>
+          Option.map(bookmark.subtitle, (text) => TileLine.Description({ text })),
+        CatalogAppTile: ({ catalogEntry }) =>
+          Option.some(TileLine.Description({ text: catalogEntry.app.descriptionShort })),
+        UnavailableTile: () => Option.none(),
+      })}
     />
   )
   return (

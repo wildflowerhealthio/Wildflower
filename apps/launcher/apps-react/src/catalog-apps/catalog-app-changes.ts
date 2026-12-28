@@ -23,6 +23,7 @@ import {
   useHomeScreenChanges,
 } from '../home-screen/home-screen-changes.ts'
 import { useRunAuthed } from '../router-context.ts'
+import { catalogAppStandingQueryKey, keepStanding } from './standing-cache.ts'
 
 /**
  * One catalog's entry for one app: what a standing is a fact about, since
@@ -41,10 +42,6 @@ const homeScreenEntryOf = ({ catalogBaseUrl, app }: CatalogEntry): HomeScreen.Ca
 /** A string naming `entry`, unique across the page's catalogs: its catalog's base URL and its id. */
 const entryKeyOf = ({ catalogBaseUrl, app }: CatalogEntry): string =>
   `${catalogBaseUrl.href} ${app.id}`
-
-/** The query key of where `entry` stands with the server. */
-const catalogAppStandingQueryKey = ({ catalogBaseUrl, app }: CatalogEntry) =>
-  ['catalog-app-standing', catalogBaseUrl.href, app.id] as const
 
 /** One catalog entry, and where its app stands with the server as read so far. */
 type EntryWithStanding = readonly [CatalogEntry, UseQueryResult<CatalogAppStanding>]
@@ -194,9 +191,6 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
     setFocusRequest(Option.some({ entryKey: entryKeyOf(change), action: 'add' }))
     await queryClient.cancelQueries({ queryKey: catalogAppStandingQueryKey(change) })
   }
-  const keepStanding = (change: CatalogAppChange, standing: CatalogAppStanding): void => {
-    queryClient.setQueryData(catalogAppStandingQueryKey(change), standing)
-  }
   const keepFailure = (change: CatalogAppChange, failure: CatalogAppChangeFailure): void => {
     setFailures(HashMap.set(entryKeyOf(change), failure))
     void queryClient.invalidateQueries({ queryKey: catalogAppStandingQueryKey(change) })
@@ -216,7 +210,7 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
       await startChange(change)
     },
     onSuccess: async (standing, change) => {
-      keepStanding(change, standing)
+      keepStanding(queryClient, change, standing)
       focusOnSettling(change, 'remove')
       await followUpChanges
         .changeHomeScreenAsync((homeScreen) =>
@@ -263,7 +257,7 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
       await startChange(change)
     },
     onSuccess: ({ standing, homeScreenUnchanged }, change) => {
-      keepStanding(change, standing)
+      keepStanding(queryClient, change, standing)
       focusOnSettling(change, 'add')
       setHomeScreenFollowUp(
         Option.map(
@@ -306,7 +300,6 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
 
 export {
   CatalogAppChangeFailure,
-  catalogAppStandingQueryKey,
   entryKeyOf,
   homeScreenEntryOf,
   useCatalogAppChanges,

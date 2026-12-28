@@ -6,9 +6,7 @@ import {
   HomeScreenChangedElsewhere,
   HomeScreenText,
   saveHomeScreen,
-  setUpHomeScreen,
   type StoredHomeScreen,
-  WILDFLOWER_CATALOG_SOURCE,
 } from '@wildflowerhealthio/apps-core-js'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { Data, Effect, Option } from 'effect'
@@ -16,6 +14,7 @@ import { Data, Effect, Option } from 'effect'
 import { catalogReadingsQueryOptions } from '../catalog-apps/catalog-readings-query.ts'
 import { LAUNCHER_CATALOG_SOURCES } from '../catalog-apps/catalog-sources.ts'
 import { useRunAuthed } from '../router-context.ts'
+import { runFirstRun } from './first-run.ts'
 import { HOME_SCREEN_QUERY_KEY, homeScreenQueryOptions } from './home-screen-query.ts'
 
 /** A change to the home screen: the home screen it makes of the one there is. */
@@ -89,7 +88,7 @@ const HOME_SCREEN_CHANGES = 'home-screen-changes'
 /**
  * Changing the home screen, each change one write: over the version last
  * read (`If-Match`), or, when the server holds none yet, after the first-run
- * set-up (`setUpHomeScreen`) has written the default one. Changes from every
+ * set-up (`runFirstRun`) has written the default one. Changes from every
  * part of the page queue behind each other, each made to the home screen as
  * the one before left it, so two quick edits both land. A change shows at
  * once; one that isn't saved is taken back and the home screen read again,
@@ -120,9 +119,7 @@ const useHomeScreenChanges = (): HomeScreenChanges => {
         ...homeScreenQueryOptions(runAuthed),
         staleTime: 'static',
       })
-      const current = Option.isSome(read)
-        ? read.value
-        : (await runAuthed(setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE))).storedHomeScreen
+      const current = Option.isSome(read) ? read.value : await runFirstRun(runAuthed, queryClient)
       showStored(current)
       return runAuthed(
         Effect.gen(function* () {

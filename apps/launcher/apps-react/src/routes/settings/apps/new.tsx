@@ -5,7 +5,15 @@ import { Option } from 'effect'
 import { useState, type JSX } from 'react'
 
 import { useHomeScreenChanges } from '../../../home-screen/home-screen-changes.ts'
-import { HomeScreenSaveNotice } from '../../../home-screen/home-screen-save-notice.tsx'
+import {
+  homeScreenCanBeChanged,
+  homeScreenQueryOptions,
+  useStoredHomeScreen,
+} from '../../../home-screen/home-screen-query.ts'
+import {
+  HomeScreenSaveNotice,
+  HomeScreenUnchangeableNotice,
+} from '../../../home-screen/home-screen-save-notice.tsx'
 import { useRunAuthed } from '../../../router-context.ts'
 import { BookmarkFieldInputs, bookmarkFieldsOf, bookmarkInputOf } from './-forms.tsx'
 import formStyles from './-forms.module.css'
@@ -72,20 +80,34 @@ const NewBookmarkBody = ({ onAdded }: NewBookmarkBodyProps): JSX.Element => {
 
 const NewBookmarkScreen = (): JSX.Element => {
   const navigate = useNavigate()
+  const { data: storedHomeScreen } = useStoredHomeScreen()
+  if (!homeScreenCanBeChanged(storedHomeScreen))
+    return (
+      <>
+        <PageHeader title="Add Bookmark" backHref="/settings/apps" backLabel="Apps" />
+        <HomeScreenUnchangeableNotice storedHomeScreen={storedHomeScreen} />
+      </>
+    )
   return (
     <NewBookmarkBody
       onAdded={() => {
-        void navigate({ to: '/settings/apps' })
+        void navigate({ to: '/settings/apps', search: { focus: 'entries' } })
       }}
     />
   )
 }
 
 /**
- * The `/settings/apps/new` file route — adding a bookmark. No loader: the
- * save reads the home screen it changes.
+ * The `/settings/apps/new` file route — adding a bookmark. Its loader reads
+ * the home screen only to know whether it may be changed; the save reads it
+ * again.
  */
 const Route = createFileRoute('/settings/apps/new')({
+  loader: ({ context }) =>
+    context.queryClient.query({
+      ...homeScreenQueryOptions(context.runAuthed),
+      staleTime: 'static',
+    }),
   component: NewBookmarkScreen,
   errorComponent: ({ error }) => <AsyncErrorView error={error} title="Add Bookmark" />,
 })

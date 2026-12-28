@@ -5,12 +5,11 @@ import {
   type UseSuspenseQueryResult,
 } from '@tanstack/react-query'
 import {
+  HomeScreenText,
   readHomeScreen,
-  readServerSupport,
-  type ServerSupport,
   type StoredHomeScreen,
 } from '@wildflowerhealthio/apps-core-js'
-import type { Option } from 'effect'
+import { Option } from 'effect'
 
 import { type RunAuthed, useRunAuthed } from '../router-context.ts'
 
@@ -40,21 +39,19 @@ const useStoredHomeScreen = (): UseSuspenseQueryResult<Option.Option<StoredHomeS
   useSuspenseQuery(homeScreenQueryOptions(useRunAuthed()))
 
 /**
- * What the signed-in server advertises of what the launcher needs, read
- * once a page: a server doesn't change what it serves under a session.
+ * Whether this launcher may change the home screen `storedHomeScreen`: one
+ * it can read, or none yet (the first run writes it). One a newer launcher
+ * saved, or a damaged one, is offered no control that changes it, anywhere.
  */
-const serverSupportQueryOptions = (
-  runAuthed: RunAuthed
-): UseSuspenseQueryOptions<ServerSupport, Error, ServerSupport, readonly ['server-support']> =>
-  queryOptions({
-    queryKey: ['server-support'] as const,
-    queryFn: () => runAuthed(readServerSupport),
-    staleTime: Infinity,
+const homeScreenCanBeChanged = (storedHomeScreen: Option.Option<StoredHomeScreen>): boolean =>
+  Option.match(storedHomeScreen, {
+    onNone: () => true,
+    onSome: ({ text }) => HomeScreenText.$is('Readable')(text),
   })
 
 export {
   HOME_SCREEN_QUERY_KEY,
   homeScreenQueryOptions,
-  serverSupportQueryOptions,
+  homeScreenCanBeChanged,
   useStoredHomeScreen,
 }

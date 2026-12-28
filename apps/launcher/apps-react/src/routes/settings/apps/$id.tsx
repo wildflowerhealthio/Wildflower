@@ -5,9 +5,11 @@ import { Array, Option } from 'effect'
 import type { JSX } from 'react'
 
 import {
+  homeScreenCanBeChanged,
   homeScreenQueryOptions,
   useStoredHomeScreen,
 } from '../../../home-screen/home-screen-query.ts'
+import { HomeScreenUnchangeableNotice } from '../../../home-screen/home-screen-save-notice.tsx'
 import { BookmarkEditor } from './-bookmark-editor.tsx'
 
 /** The bookmark whose minted id is `id`, on `homeScreen`. */
@@ -28,6 +30,13 @@ const findBookmark = (
 const BookmarkScreen = ({ id }: { readonly id: string }): JSX.Element => {
   const navigate = useNavigate()
   const { data: storedHomeScreen } = useStoredHomeScreen()
+  if (!homeScreenCanBeChanged(storedHomeScreen))
+    return (
+      <>
+        <PageHeader title="Bookmark" backHref="/settings/apps" backLabel="Apps" />
+        <HomeScreenUnchangeableNotice storedHomeScreen={storedHomeScreen} />
+      </>
+    )
   return storedHomeScreen.pipe(
     Option.flatMap(({ text }) =>
       HomeScreenText.$is('Readable')(text) ? Option.some(text.homeScreen) : Option.none()
@@ -38,7 +47,7 @@ const BookmarkScreen = ({ id }: { readonly id: string }): JSX.Element => {
         key={bookmark.id}
         bookmark={bookmark}
         onDone={() => {
-          void navigate({ to: '/settings/apps' })
+          void navigate({ to: '/settings/apps', search: { focus: 'entries' } })
         }}
       />
     )),

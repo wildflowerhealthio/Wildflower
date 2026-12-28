@@ -1,3 +1,4 @@
+import { HomeScreenText, type StoredHomeScreen } from '@wildflowerhealthio/apps-core-js'
 import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
@@ -5,6 +6,7 @@ import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import { HomeScreenSaveFailure } from './home-screen-changes.ts'
+import { homeScreenCanBeChanged } from './home-screen-query.ts'
 
 /** What the Owner is told when a change to the home screen was made elsewhere first. */
 const CHANGED_ELSEWHERE_MESSAGE =
@@ -12,7 +14,7 @@ const CHANGED_ELSEWHERE_MESSAGE =
 
 /** What the Owner is told of a home screen a newer launcher saved: this build changes nothing of it. */
 const FROM_NEWER_LAUNCHER_MESSAGE =
-  'Your home screen was saved by a newer version of the launcher. Reload this page to get it.'
+  'Your home screen was saved by a newer version of the launcher. This version can’t show or change it.'
 
 /** What the Owner is told of a home screen whose text is damaged. */
 const DAMAGED_MESSAGE = 'Your saved home screen is damaged and can’t be shown.'
@@ -44,4 +46,35 @@ function HomeScreenSaveNotice({
   return <ErrorBanner error={saveFailure.pipe(Option.map(bannerErrorOf), Option.getOrNull)} />
 }
 
-export { DAMAGED_MESSAGE, FROM_NEWER_LAUNCHER_MESSAGE, HomeScreenSaveNotice }
+/**
+ * Why a page that would change `storedHomeScreen` offers no way to, as an
+ * alert in place of its form; nothing while it can be changed.
+ */
+function HomeScreenUnchangeableNotice({
+  storedHomeScreen,
+}: {
+  readonly storedHomeScreen: Option.Option<StoredHomeScreen>
+}): JSX.Element | null {
+  return homeScreenCanBeChanged(storedHomeScreen)
+    ? null
+    : storedHomeScreen.pipe(
+        Option.map(({ text }) =>
+          HomeScreenText.$is('FromNewerLauncher')(text)
+            ? FROM_NEWER_LAUNCHER_MESSAGE
+            : `${DAMAGED_MESSAGE} Open Home to start a new one.`
+        ),
+        Option.map((message) => (
+          <p key="unchangeable" className="text-body-2" role="alert">
+            {message}
+          </p>
+        )),
+        Option.getOrNull
+      )
+}
+
+export {
+  DAMAGED_MESSAGE,
+  FROM_NEWER_LAUNCHER_MESSAGE,
+  HomeScreenSaveNotice,
+  HomeScreenUnchangeableNotice,
+}
