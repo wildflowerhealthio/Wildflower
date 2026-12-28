@@ -155,7 +155,7 @@
           "Access management"
         ],
         "summary": "`PATCH /authorization/clients/{clientId}` — disable or re-enable a client,\nor replace its refresh policy; answers with the client as stored.",
-        "description": "- A disable is stamped with the server's now, whatever time is sent. A\n  disabled client is refused at `/oauth/authorize` and `/oauth/token`.\n  Idempotent (a client that already has a `disabledAt` keeps it).\n  Disabling an essential client — the host app's or the browser-session\n  client — is refused with `409 EssentialClient`.\n- A new `refreshPolicy` applies to the client's refresh-token families on\n  their next refresh.\n\nAcquired through [`LiveClientsUpdater`] (scope `wildflower/Client.u`).",
+        "description": "- A disable is stamped with the server's now, whatever time is sent. A\n  disabled client is refused at `/oauth/authorize` and `/oauth/token`.\n  Idempotent (a client that already has a `disabledAt` keeps it).\n  Disabling an essential client — the host app's, the browser-session\n  client, the Launcher's or the Authorization app's — is refused with\n  `409 EssentialClient`.\n- A new `refreshPolicy` applies to the client's refresh-token families on\n  their next refresh.\n\nAcquired through [`LiveClientsUpdater`] (scope `wildflower/Client.u`).",
         "operationId": "handle_update_client",
         "parameters": [
           {
@@ -2908,7 +2908,7 @@
           },
           "clientId": {
             "type": "string",
-            "description": "The essential client the caller tried to disable: the host app's or\nthe browser-session client."
+            "description": "The essential client the caller tried to disable: the host app's, the\nbrowser-session client, the Launcher's or the Authorization app's."
           }
         }
       },

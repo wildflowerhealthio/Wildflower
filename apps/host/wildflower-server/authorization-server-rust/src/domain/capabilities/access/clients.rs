@@ -68,8 +68,9 @@ pub(crate) fn clients_deleter_scopes() -> Vec<Scope> {
 pub(crate) struct ClientView {
     /// The client's stored registration, disabled or not.
     pub(crate) client: Client,
-    /// Whether the client is essential: the host app's own client or the
-    /// browser-session client, without which the Owner has no way in. An
+    /// Whether the client is essential: the host app's own client, the
+    /// browser-session client, or one the host ensures (the Launcher's, the
+    /// Authorization app's), without which the Owner has no way in. An
     /// essential client can't be disabled.
     pub(crate) essential: bool,
 }
@@ -461,7 +462,7 @@ mod tests {
     use crate::domain::client::{AllowedGrantType, RegistrationSource};
     use crate::domain::test_fake::{client, FakeGrantStore, RecordingOwnerApproval};
 
-    /// The host app's own client id, one of the two essential clients.
+    /// The host app's own client id, one of the essential clients.
     const HOST: &str = crate::WILDFLOWER_HOST_APP_CLIENT_ID;
     /// The browser-session client id, the other essential client.
     const BROWSER_SESSION_CLIENT: &str = crate::BROWSER_SESSION_CLIENT_ID;
@@ -513,11 +514,18 @@ mod tests {
     }
 
     /// The list returns every client in `client_id` order and marks only the
-    /// host app and the browser-session client essential.
+    /// host app, the browser-session client and the host-ensured clients
+    /// essential.
     #[test]
     fn list_flags_only_the_essential_clients() {
         let store = FakeGrantStore::default();
-        for id in ["b-app", HOST, BROWSER_SESSION_CLIENT, "a-app"] {
+        for id in [
+            "b-app",
+            HOST,
+            BROWSER_SESSION_CLIENT,
+            "a-app",
+            crate::LAUNCHER_CLIENT_ID,
+        ] {
             store.tx().upsert_client(&client(id, &["openid"])).unwrap();
         }
 
@@ -529,6 +537,7 @@ mod tests {
         assert_eq!(
             summary,
             vec![
+                (crate::LAUNCHER_CLIENT_ID, true),
                 ("a-app", false),
                 ("b-app", false),
                 (HOST, true),
@@ -607,7 +616,12 @@ mod tests {
     /// nothing; an enable succeeds and reports it essential.
     #[test]
     fn an_essential_client_cannot_be_disabled_but_can_be_enabled() {
-        for essential_client_id in [HOST, BROWSER_SESSION_CLIENT] {
+        for essential_client_id in [
+            HOST,
+            BROWSER_SESSION_CLIENT,
+            crate::LAUNCHER_CLIENT_ID,
+            crate::AUTHORIZATION_APP_CLIENT_ID,
+        ] {
             let essential_client = client(essential_client_id, &["openid"]);
             let updater = updater_with(std::slice::from_ref(&essential_client));
 

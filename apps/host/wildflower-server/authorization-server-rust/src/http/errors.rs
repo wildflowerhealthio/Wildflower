@@ -140,8 +140,8 @@ pub(crate) struct ClientNotFoundBody {
 pub(crate) struct EssentialClientBody {
     /// Always `"EssentialClient"`.
     pub(crate) error: &'static str,
-    /// The essential client the caller tried to disable: the host app's or
-    /// the browser-session client.
+    /// The essential client the caller tried to disable: the host app's, the
+    /// browser-session client, the Launcher's or the Authorization app's.
     pub(crate) client_id: String,
 }
 

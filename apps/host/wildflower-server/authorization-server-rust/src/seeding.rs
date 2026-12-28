@@ -2,12 +2,13 @@
 //! clients (the host app's client and the browser-session client), the FHIR
 //! server UI's client, and the clients of the launcher and the Authorization
 //! app the server is configured with. Safe to call on every boot — the
-//! signing key is inserted only when none exists (never rotated), the
-//! server-defined clients are re-applied as an upsert so their definitions
-//! always match the host's configuration, correcting any drift in the stored
-//! rows, and the launcher's and the Authorization app's are widened to cover
-//! their configured registrations, never narrowed. Each client is inserted
-//! with its refresh policy, which the upsert leaves as the Owner set it.
+//! signing key is inserted only when none exists (never rotated), and every
+//! client is re-applied as an upsert so its registration always matches the
+//! host's configuration, correcting any drift in the stored rows: the
+//! server-defined ones, and the Launcher's and the Authorization app's, whose
+//! registrations the host defines though they stay trusted on first use
+//! between boots. Each client is inserted with its refresh policy, which the
+//! upsert leaves as the Owner set it.
 //!
 //! The bundled SMART sample-app clients (growth-chart, medication-viewer →
 //! `my_web_app`, PRECISE-HBR) are seeded in SQL instead — migration
@@ -19,9 +20,7 @@ use anyhow::Context;
 use chrono::{Duration, Utc};
 use url::Url;
 use wildflowerhealthio_persistence::DieselPool;
-use wildflowerhealthio_scopes::{widened_scopes, Permission, Scope};
-use wildflowerhealthio_shared_structures::authorization_app::AuthorizationAppBase;
-use wildflowerhealthio_shared_structures::launcher::LauncherBase;
+use wildflowerhealthio_scopes::{Permission, Scope};
 
 use crate::db::SqliteGrantStore;
 use crate::domain::client::{
@@ -164,58 +163,70 @@ pub fn open_and_seed_store(
     Ok(store)
 }
 
-/// Ensure the Launcher's client ([`crate::LAUNCHER_CLIENT_ID`]) can sign in
-/// from the launcher the host opens at `launcher_url`, without the Owner's
-/// "new app" warning: a public client returning to that launcher's root
-/// (where its sign-in returns, under whatever folder it is served from), with
-/// [`LAUNCHER_SCOPES`] and the authorization-code and refresh grants. See
-/// [`ensure_registration_covers`] for how an existing row is treated.
+/// Define the Launcher's client ([`crate::LAUNCHER_CLIENT_ID`]) for the
+/// launcher the host opens at `launcher_url`: returning to that launcher's
+/// root ([`app_root_of`]), with [`LAUNCHER_SCOPES`]. See
+/// [`define_host_ensured_client`] for what happens to a stored row.
 fn ensure_launcher_client(tx: &mut impl ClientsTx, launcher_url: &Url) -> anyhow::Result<()> {
-    let launcher_root = LauncherBase::parse(launcher_url.as_str())
-        .context("read the launcher's root from its URL")?;
-    ensure_registration_covers(
+    define_host_ensured_client(
         tx,
-        Client {
-            client_id: crate::LAUNCHER_CLIENT_ID.to_owned(),
-            name: "Wildflower Launcher".to_owned(),
-            kind: ClientKind::Public,
-            redirect_uris: vec![launcher_root.as_url().clone()],
-            allowed_scopes: LAUNCHER_SCOPES.iter().map(|s| (*s).to_owned()).collect(),
-            allowed_grant_types: vec![
-                AllowedGrantType::AuthorizationCode,
-                AllowedGrantType::RefreshToken,
-            ],
-            secret_hash: None,
-            registered_at: Utc::now(),
-            disabled_at: None,
-            registration_source: RegistrationSource::TrustedOnFirstUse,
-            software_id: None,
+        &HostEnsuredRegistration {
+            client_id: crate::LAUNCHER_CLIENT_ID,
+            name: "Wildflower Launcher",
+            app_page: launcher_url,
+            scopes: LAUNCHER_SCOPES,
             refresh_policy: LAUNCHER_REFRESH_POLICY,
         },
     )
 }
 
-/// Ensure the Authorization app's client
-/// ([`crate::AUTHORIZATION_APP_CLIENT_ID`]) can sign in from the app the host
-/// opens at `authorization_url`, as [`ensure_launcher_client`] does the
-/// Launcher's: returning to that app's root, with [`AUTHORIZATION_APP_SCOPES`].
+/// Define the Authorization app's client
+/// ([`crate::AUTHORIZATION_APP_CLIENT_ID`]) for the app the host opens at
+/// `authorization_url`, as [`ensure_launcher_client`] does the Launcher's,
+/// with [`AUTHORIZATION_APP_SCOPES`].
 fn ensure_authorization_app_client(
     tx: &mut impl ClientsTx,
     authorization_url: &Url,
 ) -> anyhow::Result<()> {
-    let authorization_app_root = AuthorizationAppBase::parse(authorization_url.as_str())
-        .context("read the Authorization app's root from its URL")?;
-    ensure_registration_covers(
+    define_host_ensured_client(
         tx,
+        &HostEnsuredRegistration {
+            client_id: crate::AUTHORIZATION_APP_CLIENT_ID,
+            name: "Wildflower Authorization",
+            app_page: authorization_url,
+            scopes: AUTHORIZATION_APP_SCOPES,
+            refresh_policy: AUTHORIZATION_APP_REFRESH_POLICY,
+        },
+    )
+}
+
+/// The registration the host defines for one of the apps it ensures (see
+/// `domain::host_ensured_client`).
+struct HostEnsuredRegistration<'a> {
+    /// The id the app compiles in.
+    client_id: &'a str,
+    /// What the consent card calls the app, for a row boot inserts.
+    name: &'a str,
+    /// The page the host opens the app at, from the server's record.
+    app_page: &'a Url,
+    /// Exactly what the app asks for.
+    scopes: &'a [&'a str],
+    /// The policy a row boot inserts starts with.
+    refresh_policy: RefreshPolicy,
+}
+
+impl HostEnsuredRegistration<'_> {
+    /// The client as boot inserts it: public, returning only to the app's
+    /// root, allowed exactly its scopes and the authorization-code and
+    /// refresh grants, and trusted on first use, so a copy of the app served
+    /// elsewhere still reaches the Owner with a warning until the next boot.
+    fn client(&self) -> Client {
         Client {
-            client_id: crate::AUTHORIZATION_APP_CLIENT_ID.to_owned(),
-            name: "Wildflower Authorization".to_owned(),
+            client_id: self.client_id.to_owned(),
+            name: self.name.to_owned(),
             kind: ClientKind::Public,
-            redirect_uris: vec![authorization_app_root.as_url().clone()],
-            allowed_scopes: AUTHORIZATION_APP_SCOPES
-                .iter()
-                .map(|s| (*s).to_owned())
-                .collect(),
+            redirect_uris: vec![app_root_of(self.app_page)],
+            allowed_scopes: self.scopes.iter().map(|s| (*s).to_owned()).collect(),
             allowed_grant_types: vec![
                 AllowedGrantType::AuthorizationCode,
                 AllowedGrantType::RefreshToken,
@@ -225,51 +236,73 @@ fn ensure_authorization_app_client(
             disabled_at: None,
             registration_source: RegistrationSource::TrustedOnFirstUse,
             software_id: None,
-            refresh_policy: AUTHORIZATION_APP_REFRESH_POLICY,
-        },
-    )
+            refresh_policy: self.refresh_policy,
+        }
+    }
 }
 
-/// Insert `ensured` when no row holds its `client_id`. Otherwise widen the
-/// stored row by whatever of `ensured`'s redirect URIs, scopes and grant
-/// types it lacks, as an Owner's approval widens one, and write it only if
-/// that changed it. Nothing is ever taken off the row, so a redirect another
-/// configuration ensured or the Owner approved stays, and the rest of the
-/// row (its name, registration time, any disable, its `software_id`) is kept
-/// as stored. A widening that gives the row its first `wildflower/` scope
-/// tightens its refresh policy, as an approval's does
-/// ([`RefreshPolicy::after_widening`]).
-fn ensure_registration_covers(tx: &mut impl ClientsTx, ensured: Client) -> anyhow::Result<()> {
+/// The redirect an app served at `app_page` presents: the folder of its
+/// path, up to and including the last `/`, with no query or fragment. Each
+/// app returns from its sign-in to `redirectUriForRoute(href, '/',
+/// basenameOf(location.pathname))`, which is that folder; a test holds the
+/// two to one table of URLs. So `…/pr-7/?theme=dark` is `…/pr-7/`,
+/// `…/launcher/index.html` is `…/launcher/`, and `…/launcher`, with no
+/// trailing slash, is the origin's root.
+fn app_root_of(app_page: &Url) -> Url {
+    let mut root = app_page.clone();
+    root.set_query(None);
+    root.set_fragment(None);
+    let folder_end = root
+        .path()
+        .rfind('/')
+        .map_or(0, |last_slash| last_slash + 1);
+    let folder = root.path()[..folder_end].to_owned();
+    root.set_path(&folder);
+    root
+}
+
+/// Insert `registration`'s client when no row holds its id. Otherwise set
+/// the stored row's registration to exactly it, whatever was stored:
+/// redirect URIs, scopes, grant types, kind, secret and registration source.
+/// What the Owner approved for the row since the last boot (a preview's
+/// redirect) or any other launcher the host was configured with is
+/// dropped. The row is enabled again if it was disabled. Its name,
+/// registration time and `software_id` are kept, and so is its refresh
+/// policy, which only the Owner changes, except that a row given its first
+/// `wildflower/` scope here is tightened as an approval's widening would be
+/// ([`RefreshPolicy::after_widening`]). Nothing is written when the row
+/// already matches.
+fn define_host_ensured_client(
+    tx: &mut impl ClientsTx,
+    registration: &HostEnsuredRegistration<'_>,
+) -> anyhow::Result<()> {
+    let defined = registration.client();
     let Some(stored) = tx
-        .client_by_id(&ensured.client_id)
+        .client_by_id(&defined.client_id)
         .context("read the client")?
     else {
-        return tx.upsert_client(&ensured).context("insert the client");
+        return tx.upsert_client(&defined).context("insert the client");
     };
-    let mut widened = stored.clone();
-    for redirect_uri in ensured.redirect_uris {
-        if !widened.allows_redirect_uri(&redirect_uri) {
-            widened.redirect_uris.push(redirect_uri);
-        }
-    }
-    if !widened.allows_scopes(&ensured.allowed_scopes) {
-        let allowed_scopes = widened_scopes(&widened.allowed_scopes, &ensured.allowed_scopes);
-        widened.refresh_policy = widened
+    let row = Client {
+        name: stored.name.clone(),
+        registered_at: stored.registered_at,
+        disabled_at: None,
+        software_id: stored.software_id.clone(),
+        refresh_policy: stored
             .refresh_policy
-            .after_widening(&widened.allowed_scopes, &allowed_scopes);
-        widened.allowed_scopes = allowed_scopes;
-    }
-    for grant_type in ensured.allowed_grant_types {
-        if !widened.allowed_grant_types.contains(&grant_type) {
-            widened.allowed_grant_types.push(grant_type);
-        }
-    }
-    if widened == stored {
+            .after_widening(&stored.allowed_scopes, &defined.allowed_scopes),
+        ..defined
+    };
+    if row == stored {
         return Ok(());
     }
-    tx.upsert_client(&widened).context("widen the client")?;
-    if widened.refresh_policy != stored.refresh_policy {
-        tx.set_client_refresh_policy(&widened.client_id, &widened.refresh_policy)
+    tx.upsert_client(&row).context("define the client")?;
+    if stored.disabled_at.is_some() {
+        tx.set_client_disabled(&row.client_id, None)
+            .context("enable the client")?;
+    }
+    if row.refresh_policy != stored.refresh_policy {
+        tx.set_client_refresh_policy(&row.client_id, &row.refresh_policy)
             .context("tighten the client's refresh policy")?;
     }
     Ok(())
@@ -838,6 +871,8 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use wildflowerhealthio_shared_structures::authorization_app::AuthorizationAppBase;
+    use wildflowerhealthio_shared_structures::launcher::LauncherBase;
 
     /// The configuration of a server at `https://hopper.relay.example` whose
     /// host app's client is allowed `host_app_client_scopes`, its FHIR server
@@ -1440,9 +1475,9 @@ mod tests {
     }
 
     /// Where no row holds them, boot inserts the Launcher's and the
-    /// Authorization app's clients, each returning to the root of the app at
-    /// its configured URL (a folder's, for a copy served under one), with its
-    /// scopes and its refresh policy, trusted on first use.
+    /// Authorization app's clients, each returning to the folder of the app's
+    /// configured page, with its scopes and its refresh policy, trusted on
+    /// first use.
     #[test]
     fn ensures_the_launcher_s_and_the_authorization_app_s_clients_where_no_row_holds_them() {
         use diesel::RunQueryDsl as _;
@@ -1460,7 +1495,10 @@ mod tests {
         let config = AuthorizationServerConfig {
             launcher_url: Url::parse("https://launcher.wildflowerhealth.io/pr-7/?theme=dark")
                 .expect("url"),
-            authorization_url: Url::parse("https://manage.example/authorization").expect("url"),
+            authorization_url: Url::parse(
+                "https://manage.example/team/authorization/index.html?iss=x",
+            )
+            .expect("url"),
             ..config_with(&crate::default_host_app_client_scopes())
         };
         let store = open_and_seed_store(pool, &config).expect("seed store");
@@ -1501,7 +1539,7 @@ mod tests {
                 client_id: crate::AUTHORIZATION_APP_CLIENT_ID.to_owned(),
                 name: "Wildflower Authorization".to_owned(),
                 redirect_uris: vec![
-                    Url::parse("https://manage.example/authorization/").expect("url")
+                    Url::parse("https://manage.example/team/authorization/").expect("url")
                 ],
                 allowed_scopes: AUTHORIZATION_APP_SCOPES
                     .iter()
@@ -1514,13 +1552,35 @@ mod tests {
         );
     }
 
-    /// Where a row holds the Launcher's client, boot adds the configured
-    /// launcher's root to it and changes nothing else. A later boot leaves the
-    /// row as it stands, with what the Owner approved since, and a boot
-    /// configured with another launcher adds that one's root and keeps the
-    /// first.
+    /// The redirect boot registers for an app's page is the one the app
+    /// presents there. The table is shared with the launcher's
+    /// `src/sign-in-root.test.ts`, which holds the launcher's own sign-in to
+    /// it.
     #[test]
-    fn ensuring_the_launcher_s_client_only_widens_the_row() {
+    fn an_app_s_root_is_the_redirect_it_presents() {
+        #[derive(serde::Deserialize)]
+        struct AppRoot {
+            page: Url,
+            root: Url,
+        }
+        const APP_ROOTS_JSON: &str = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/app-roots.json"
+        ));
+        let app_roots: Vec<AppRoot> = serde_json::from_str(APP_ROOTS_JSON).expect("the table");
+        assert!(!app_roots.is_empty());
+        for AppRoot { page, root } in app_roots {
+            assert_eq!(app_root_of(&page), root, "{page}");
+        }
+    }
+
+    /// Where a row holds the Launcher's client, every boot sets its
+    /// registration to exactly the configured launcher's: what the Owner
+    /// approved since (a preview's redirect, another scope) and the redirects
+    /// of a launcher configured before are gone, a disable is cleared, and
+    /// the name, registration time and `software_id` are kept.
+    #[test]
+    fn every_boot_defines_the_launcher_s_registration() {
         let pool =
             wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
         let migrated = SqliteGrantStore::new(pool.clone())
@@ -1539,47 +1599,57 @@ mod tests {
                 .expect("query client")
                 .expect("ensured at boot")
         };
-        let first = seed_and_read(&launcher_at("https://apps.example/launcher?theme=dark"));
-        let mut expected = migrated;
-        expected
-            .redirect_uris
-            .push(Url::parse("https://apps.example/launcher/").expect("url"));
-        assert_eq!(first, expected);
-
-        let owner_approved = Client {
-            redirect_uris: [
-                first.redirect_uris.clone(),
-                vec![Url::parse("https://apps.example/launcher/pr-7/").expect("url")],
-            ]
-            .concat(),
-            allowed_scopes: [first.allowed_scopes.clone(), vec!["openid".to_owned()]].concat(),
-            ..first
+        let defined_for = |root: &str| Client {
+            redirect_uris: vec![Url::parse(root).expect("url")],
+            ..migrated.clone()
         };
+
+        let first = seed_and_read(&launcher_at("https://apps.example/launcher/?theme=dark"));
+        assert_eq!(first, defined_for("https://apps.example/launcher/"));
+
         let store = SqliteGrantStore::new(pool.clone()).expect("open grant store");
         store
-            .write(|tx| tx.upsert_client(&owner_approved))
-            .expect("the Owner approves a preview");
+            .write(|tx| {
+                tx.upsert_client(&Client {
+                    redirect_uris: [
+                        first.redirect_uris.clone(),
+                        vec![Url::parse("https://apps.example/launcher/pr-7/").expect("url")],
+                    ]
+                    .concat(),
+                    allowed_scopes: [first.allowed_scopes.clone(), vec!["openid".to_owned()]]
+                        .concat(),
+                    ..first.clone()
+                })?;
+                tx.set_client_disabled(crate::LAUNCHER_CLIENT_ID, Some(Utc::now()))?;
+                tx.set_client_name_and_software_id(
+                    crate::LAUNCHER_CLIENT_ID,
+                    "Wildflower Launcher",
+                    Some("launcher-entry"),
+                )
+            })
+            .expect("the Owner approves a preview, and the row is disabled");
         assert_eq!(
-            seed_and_read(&launcher_at("https://apps.example/launcher?theme=dark")),
-            owner_approved,
-            "a later boot changes nothing"
+            seed_and_read(&launcher_at("https://apps.example/launcher/")),
+            Client {
+                software_id: Some("launcher-entry".to_owned()),
+                ..defined_for("https://apps.example/launcher/")
+            },
+            "a later boot drops the preview and the scope, and enables the row"
         );
 
-        let mut expected = owner_approved;
-        expected
-            .redirect_uris
-            .push(Url::parse("https://other.example/").expect("url"));
         assert_eq!(
-            seed_and_read(&launcher_at("https://other.example")),
-            expected,
-            "another launcher's root is added and the first is kept"
+            seed_and_read(&launcher_at("https://other.example/")),
+            Client {
+                software_id: Some("launcher-entry".to_owned()),
+                ..defined_for("https://other.example/")
+            },
+            "another launcher replaces the first"
         );
     }
 
-    /// A row the boot widens to its first `wildflower/` scope gets that
-    /// widening's tighter refresh policy, as an approval's would: a week
-    /// unused, outliving the browser session, becomes two hours, ending with
-    /// it.
+    /// A row boot gives its first `wildflower/` scope gets the tighter
+    /// refresh policy an approval's widening would: a week unused, outliving
+    /// the browser session, becomes two hours, ending with it.
     #[test]
     fn ensuring_a_first_wildflower_scope_tightens_the_refresh_policy() {
         let pool =
