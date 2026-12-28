@@ -32,11 +32,13 @@ import { NewBookmarkBody } from './new.tsx'
 
 routeContext.runAuthed = testRunAuthed
 
-const medications: HomeScreen.CatalogApp = {
-  type: 'catalog-app',
-  catalog: 'https://app-catalog.wildflowerhealth.io/',
-  id: '51a557fd-12cb-427b-8136-5150f6ae5628',
-}
+const medications = HomeScreen.makeCatalogApp(
+  {
+    catalog: 'https://app-catalog.wildflowerhealth.io/',
+    id: '51a557fd-12cb-427b-8136-5150f6ae5628',
+  },
+  Option.none()
+)
 
 afterEach(() => {
   cleanup()
@@ -71,8 +73,8 @@ describe('<NewBookmarkBody>', () => {
     })
     // The bookmark's id is minted as it is made: taken from what was stored.
     const mintedId = store.storedHomeScreen().pipe(
-      Option.flatMap(({ entries }) => Option.fromNullable(entries[1])),
-      Option.map(HomeScreen.entryIdOf),
+      Option.flatMap((homeScreen) => Option.fromNullable(HomeScreen.knownEntriesOf(homeScreen)[1])),
+      Option.map(({ id }) => id),
       Option.getOrElse(() => '')
     )
     expect(store.storedHomeScreen()).toEqual(

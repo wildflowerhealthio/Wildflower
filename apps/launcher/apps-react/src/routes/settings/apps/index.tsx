@@ -3,7 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import {
   type CatalogReading,
   HomeScreen,
-  listedAppOf,
+  findListedApp,
   type StoredHomeScreen,
 } from '@wildflowerhealthio/apps-core-js'
 import {
@@ -12,7 +12,7 @@ import {
   PageHeader,
   type ItemListItem,
 } from '@wildflowerhealthio/react-tundraish'
-import { Array, Either, Match, Option } from 'effect'
+import { Array, Match, Option } from 'effect'
 import type { JSX } from 'react'
 
 import { catalogReadingsQueryOptions } from '../../../catalog-apps/catalog-readings-query.ts'
@@ -21,34 +21,64 @@ import {
   homeScreenQueryOptions,
   useStoredHomeScreen,
 } from '../../../home-screen/home-screen-query.ts'
+import {
+  DAMAGED_MESSAGE,
+  FROM_NEWER_LAUNCHER_MESSAGE,
+} from '../../../home-screen/home-screen-save-notice.tsx'
+import { unavailableAppNameOf } from '../../../home-screen/unavailable-app-name.ts'
+import { UnknownEntriesNote } from '../../../home-screen/unknown-entries-note.tsx'
 
 /** The row of one home-screen entry: a bookmark links to its page; a catalog app shows its name. */
 const entryItemOf =
   (catalogReadings: readonly CatalogReading[]) =>
-  (entry: HomeScreen.Entry): ItemListItem =>
+  (entry: HomeScreen.KnownEntry): ItemListItem =>
     Match.value(entry).pipe(
-      Match.when({ type: 'bookmark' }, ({ id, name, subtitle, url }) => ({
-        id,
-        title: name,
-        subtitle: Option.getOrElse(subtitle, () => new URL(url).host),
-        href: `/settings/apps/${id}`,
+      Match.when({ type: 'bookmark' }, (bookmark) => ({
+        id: HomeScreen.entryKeyOf(bookmark),
+        title: bookmark.name,
+        subtitle: Option.getOrElse(bookmark.subtitle, () => new URL(bookmark.url).host),
+        href: `/settings/apps/${bookmark.id}`,
       })),
       Match.when({ type: 'catalog-app' }, (catalogApp) =>
-        listedAppOf(catalogReadings, catalogApp).pipe(
+        findListedApp(catalogReadings, catalogApp).pipe(
           Option.map((app): ItemListItem => ({
-            id: catalogApp.id,
+            id: HomeScreen.entryKeyOf(catalogApp),
             title: app.name,
             subtitle: app.publisher.name,
           })),
           Option.getOrElse((): ItemListItem => ({
-            id: catalogApp.id,
-            title: 'An app no longer listed',
-            subtitle: `${new URL(catalogApp.catalog).host} no longer lists it.`,
+            id: HomeScreen.entryKeyOf(catalogApp),
+            title: unavailableAppNameOf(catalogApp),
           }))
         )
       ),
       Match.exhaustive
     )
+
+/** The home screen's entries, in its order, and how many this build doesn't show. */
+const HomeScreenEntries = ({
+  homeScreen,
+  catalogReadings,
+}: {
+  readonly homeScreen: HomeScreen.Type
+  readonly catalogReadings: readonly CatalogReading[]
+}): JSX.Element => {
+  const knownEntries = HomeScreen.knownEntriesOf(homeScreen)
+  return (
+    <>
+      {Array.isNonEmptyReadonlyArray(knownEntries) ? (
+        <ItemList
+          title="On your home screen"
+          maxLines={2}
+          items={Array.map(knownEntries, entryItemOf(catalogReadings))}
+        />
+      ) : (
+        <p className="text-body-2">Nothing is on your home screen.</p>
+      )}
+      <UnknownEntriesNote homeScreen={homeScreen} />
+    </>
+  )
+}
 
 interface AppsListBodyProps {
   readonly storedHomeScreen: Option.Option<StoredHomeScreen>
@@ -64,10 +94,6 @@ interface AppsListBodyProps {
  * tests without the route loader.
  */
 const AppsListBody = ({ storedHomeScreen, catalogReadings }: AppsListBodyProps): JSX.Element => {
-  const entries = storedHomeScreen.pipe(
-    Option.map(({ homeScreen }) => homeScreen),
-    Option.getOrElse(() => Either.right(HomeScreen.make([])))
-  )
   return (
     <>
       <PageHeader
@@ -105,24 +131,34 @@ const AppsListBody = ({ storedHomeScreen, catalogReadings }: AppsListBodyProps):
           },
         ]}
       />
-      {Match.value(entries).pipe(
-        Match.tag('Left', () => (
-          <p className="text-body-2" role="alert">
-            Your home screen couldn’t be read. Open Home to start a new one.
-          </p>
-        )),
-        Match.tag('Right', ({ right: homeScreen }) =>
-          Array.isNonEmptyReadonlyArray(homeScreen.entries) ? (
-            <ItemList
-              title="On your home screen"
-              maxLines={2}
-              items={Array.map(homeScreen.entries, entryItemOf(catalogReadings))}
-            />
-          ) : (
-            <p className="text-body-2">Nothing is on your home screen yet.</p>
+      {storedHomeScreen.pipe(
+        Option.map(({ text }) =>
+          Match.value(text).pipe(
+            Match.tag('Readable', ({ homeScreen }) => (
+              <HomeScreenEntries
+                key="entries"
+                homeScreen={homeScreen}
+                catalogReadings={catalogReadings}
+              />
+            )),
+            Match.tag('FromNewerLauncher', () => (
+              <p key="newer" className="text-body-2" role="alert">
+                {FROM_NEWER_LAUNCHER_MESSAGE}
+              </p>
+            )),
+            Match.tag('Damaged', () => (
+              <p key="damaged" className="text-body-2" role="alert">
+                {DAMAGED_MESSAGE} Open Home to start a new one.
+              </p>
+            )),
+            Match.exhaustive
           )
         ),
-        Match.exhaustive
+        Option.getOrElse(() => (
+          <p key="none" className="text-body-2">
+            Open Home to set up your home screen.
+          </p>
+        ))
       )}
     </>
   )

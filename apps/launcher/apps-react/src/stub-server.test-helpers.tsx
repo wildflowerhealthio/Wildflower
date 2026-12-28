@@ -12,7 +12,8 @@ import { render } from '@testing-library/react'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
   HomeScreen,
-  homeScreenResourceOf,
+  HomeScreenText,
+  makeHomeScreenResource,
   SignedInFhirBase,
   storedHomeScreenOf,
 } from '@wildflowerhealthio/apps-core-js'
@@ -104,7 +105,7 @@ const storedHomeScreenResource = (
   homeScreen: HomeScreen.Type,
   versionId: number
 ): Record<string, unknown> => ({
-  ...homeScreenResourceOf(SERVER_ORIGIN, homeScreen),
+  ...makeHomeScreenResource(SERVER_ORIGIN, homeScreen),
   id: 'home',
   meta: { versionId: String(versionId) },
 })
@@ -117,77 +118,177 @@ const decodeResourceJson = Schema.decodeUnknownSync(
   Schema.Record({ key: Schema.String, value: Schema.Unknown })
 )
 
-/** A server's `Basic` endpoints over one home-screen resource, and what it holds. */
+/** A stored `Basic`, read for what a search matches on. */
+const SearchedFields = Schema.Struct({
+  id: Schema.String,
+  code: Schema.optional(
+    Schema.Struct({
+      coding: Schema.Array(
+        Schema.Struct({
+          system: Schema.optional(Schema.String),
+          code: Schema.optional(Schema.String),
+        })
+      ),
+    })
+  ),
+  subject: Schema.optional(Schema.Struct({ reference: Schema.String })),
+})
+const decodeSearchedFields = Schema.decodeUnknownSync(SearchedFields)
+
+/**
+ * Whether `resource` matches the search `search`, as #2047 found the server
+ * matches: `code=<system>|<code>` against any coding; `subject` written
+ * absolute matches only that exact reference, written relative
+ * (`Person/owner`) matches any reference ending in it.
+ */
+const matchesSearch = (resource: Record<string, unknown>, search: URLSearchParams): boolean => {
+  const { code, subject } = decodeSearchedFields(resource)
+  const wantedCode = search.get('code')
+  const wantedSubject = search.get('subject')
+  const codeMatches =
+    wantedCode === null ||
+    (code?.coding ?? []).some(({ system, code: value }) => `${system}|${value}` === wantedCode)
+  const subjectMatches =
+    wantedSubject === null ||
+    (/^https?:/.test(wantedSubject)
+      ? subject?.reference === wantedSubject
+      : subject?.reference === wantedSubject ||
+        (subject?.reference.endsWith(`/${wantedSubject}`) ?? false))
+  return codeMatches && subjectMatches
+}
+
+/** A server's `Basic` endpoints, and what they hold. */
 interface HomeScreenStore {
-  /** Answers a request to `/Basic`, or `None` for any other. */
+  /** Answers a request to `/Basic…`, or `None` for any other. */
   readonly answer: (request: ServerRequest) => Option.Option<Response>
-  /** The home screen stored, as the launcher reads it; `None` before any write. */
+  /** The home screen of the resource `home`, as the launcher reads it; `None` before any write. */
   readonly storedHomeScreen: () => Option.Option<HomeScreen.Type>
-  /** Stores `homeScreen` as a later version, as another tab's write would. */
+  /** The stored resource `home` as JSON, as the server would answer it. */
+  readonly storedResource: () => Option.Option<Record<string, unknown>>
+  /** Stores `homeScreen` as a later version of `home`, as another tab's write would. */
   readonly changeElsewhere: (homeScreen: HomeScreen.Type) => void
+  /** Every write it was sent: method, path and the `If-Match` it carried, if any. */
+  readonly writes: () => readonly {
+    readonly method: string
+    readonly path: string
+    readonly ifMatch: string | null
+  }[]
 }
 
 /**
- * A home screen kept as the server keeps it: none, or `initial` (a home
- * screen, or a resource as stored) at version 1. A search finds it; a create
- * with `If-None-Exist` makes it once, and answers it after (`200`); an update
- * whose `If-Match` names an older version is `412`.
+ * `Basic` kept as PR #2047 found the server keeps it, starting with
+ * `initial` (a home screen, or a resource as stored) as `home` at version 1,
+ * or nothing:
+ *
+ * - `GET /Basic?code=…&subject=…` finds what {@link matchesSearch} matches;
+ * - `POST /Basic` creates (`201`, a new id, version 1), unless
+ *   `If-None-Exist` names a search that finds one: then `200` with it;
+ * - `PUT /Basic/{id}` stores the body as the next version (`200`), or `412`
+ *   when `If-Match` names another version; a missing `If-Match` is accepted,
+ *   so a launcher that forgot it would pass unseen but for
+ *   {@link HomeScreenStore.writes}.
  */
 const homeScreenStore = (
   initial: Option.Option<HomeScreen.Type | Record<string, unknown>>
 ): HomeScreenStore => {
-  let version = 1
-  let stored: Option.Option<Record<string, unknown>> = Option.map(initial, (homeScreenOrResource) =>
+  const stored = new Map<
+    string,
+    { readonly version: number; readonly resource: Record<string, unknown> }
+  >()
+  const writes: { method: string; path: string; ifMatch: string | null }[] = []
+  let created = 0
+  const store = (
+    id: string,
+    version: number,
+    body: Record<string, unknown>
+  ): Record<string, unknown> => {
+    const resource = { ...body, id, meta: { versionId: String(version) } }
+    stored.set(id, { version, resource })
+    return resource
+  }
+  Option.map(initial, (homeScreenOrResource) =>
     'entries' in homeScreenOrResource && globalThis.Array.isArray(homeScreenOrResource.entries)
-      ? storedHomeScreenResource(HomeScreen.make(homeScreenOrResource.entries), version)
-      : homeScreenOrResource
+      ? store('home', 1, storedHomeScreenResource(HomeScreen.make(homeScreenOrResource.entries), 1))
+      : store('home', 1, homeScreenOrResource)
   )
+  const searchset = (search: URLSearchParams): Response =>
+    json({
+      resourceType: 'Bundle',
+      type: 'searchset',
+      entry: [...stored.values()]
+        .filter(({ resource }) => matchesSearch(resource, search))
+        .map(({ resource }) => ({ resource, search: { mode: 'match' } })),
+    })
   return {
-    answer: ({ method, path, headers, body }) => {
+    answer: ({ method, path, search, headers, body }) => {
       if (!path.startsWith('/Basic')) return Option.none()
-      if (method === 'GET') {
-        return Option.some(
-          json({
-            resourceType: 'Bundle',
-            type: 'searchset',
-            entry: Option.toArray(stored).map((resource) => ({
-              resource,
-              search: { mode: 'match' },
-            })),
-          })
-        )
-      }
+      if (method === 'GET') return Option.some(searchset(search))
+      writes.push({ method, path, ifMatch: headers.get('if-match') })
       if (method === 'POST') {
+        const condition = headers.get('if-none-exist')
+        const found =
+          condition === null
+            ? undefined
+            : [...stored.values()].find(({ resource }) =>
+                matchesSearch(resource, new URLSearchParams(condition))
+              )
+        if (found !== undefined) return Option.some(json(found.resource))
+        created += 1
         return Option.some(
-          Option.match(stored, {
-            onSome: (existing) => json(existing),
-            onNone: () => {
-              const created = { ...decodeResourceJson(body), id: 'home', meta: { versionId: '1' } }
-              stored = Option.some(created)
-              return json(created, 201)
-            },
-          })
+          json(
+            store(
+              created === 1 && !stored.has('home') ? 'home' : `home-${created}`,
+              1,
+              decodeResourceJson(body)
+            ),
+            201
+          )
         )
       }
-      if (headers.get('if-match') !== `W/"${version}"`) {
+      const id = path.split('/').at(-1) ?? ''
+      const current = stored.get(id)
+      const ifMatch = headers.get('if-match')
+      if (ifMatch !== null && ifMatch !== `W/"${current?.version ?? 0}"`) {
         return Option.some(json({ resourceType: 'OperationOutcome', issue: [] }, 412))
       }
-      version += 1
-      const updated = { ...decodeResourceJson(body), meta: { versionId: String(version) } }
-      stored = Option.some(updated)
-      return Option.some(json(updated))
+      const version = (current?.version ?? 0) + 1
+      return Option.some(
+        json(store(id, version, decodeResourceJson(body)), current === undefined ? 201 : 200)
+      )
     },
     storedHomeScreen: () =>
-      Option.flatMap(stored, (resource) =>
-        Either.getRight(storedHomeScreenOf(resource)).pipe(
-          Option.flatMap(({ homeScreen }) => Either.getRight(homeScreen))
+      Option.fromNullable(stored.get('home')).pipe(
+        Option.flatMap(({ resource }) => Either.getRight(storedHomeScreenOf(resource))),
+        Option.flatMap(({ text }) =>
+          HomeScreenText.$is('Readable')(text) ? Option.some(text.homeScreen) : Option.none()
         )
       ),
+    storedResource: () =>
+      Option.fromNullable(stored.get('home')).pipe(Option.map(({ resource }) => resource)),
     changeElsewhere: (homeScreen) => {
-      version += 1
-      stored = Option.some(storedHomeScreenResource(homeScreen, version))
+      const version = (stored.get('home')?.version ?? 0) + 1
+      store('home', version, makeHomeScreenResource(SERVER_ORIGIN, homeScreen))
     },
+    writes: () => writes,
   }
+}
+
+/** What a server that has everything the launcher needs advertises. */
+const advertisingEverything = ({ path }: Pick<ServerRequest, 'path'>): Option.Option<Response> => {
+  if (path === '/.well-known/smart-configuration') {
+    return Option.some(
+      Response.json({ registration_endpoint: `${SERVER_ORIGIN}/authorization/register` })
+    )
+  }
+  if (path === '/metadata') {
+    return Option.some(
+      json({
+        resourceType: 'CapabilityStatement',
+        rest: [{ operation: [{ name: 'set-context' }] }],
+      })
+    )
+  }
+  return Option.none()
 }
 
 /** Renders `ui` in a fresh query client that retries nothing, and gives the client. */
@@ -198,6 +299,7 @@ const renderWithQueryClient = (ui: ReactNode): QueryClient => {
 }
 
 export {
+  advertisingEverything,
   holdingNoClient,
   homeScreenStore,
   renderWithQueryClient,

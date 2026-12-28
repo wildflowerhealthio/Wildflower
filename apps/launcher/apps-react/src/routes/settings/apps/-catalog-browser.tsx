@@ -4,10 +4,11 @@ import {
   type CatalogAppStanding,
   CatalogReading,
   HomeScreen,
+  HomeScreenText,
 } from '@wildflowerhealthio/apps-core-js'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ConfirmDialog, TextField } from '@wildflowerhealthio/react-tundraish'
-import { Array, Either, Match, Option, String } from 'effect'
+import { Array, Match, Option, String } from 'effect'
 import { type JSX, useEffect, useRef, useState } from 'react'
 
 import { AddAppDialog } from '../../../catalog-apps/add-app-dialog.tsx'
@@ -22,7 +23,7 @@ import {
 } from '../../../catalog-apps/catalog-app-changes.ts'
 import { CatalogAppIcon } from '../../../catalog-apps/catalog-app-icon.tsx'
 import {
-  browseNoteOf,
+  noteForBrowseRow,
   changeFailureNoteOf,
   readIsForbidden,
 } from '../../../catalog-apps/catalog-app-notes.ts'
@@ -206,7 +207,7 @@ function CatalogAppNote({
         </span>
       ),
       onNone: () =>
-        browseNoteOf(standing, onHomeScreen).pipe(
+        noteForBrowseRow(standing, onHomeScreen).pipe(
           Option.map((message) => (
             <span key="standing" className={styles['catalog-browser__note']}>
               {message}
@@ -509,13 +510,15 @@ function CatalogBrowser({
   const [query, setQuery] = useState('')
   const catalogAppChanges = useCatalogAppChanges()
   const { data: storedHomeScreen } = useQuery(homeScreenQueryOptions(useRunAuthed()))
+  // Not known while the home screen is read, or when this build can't read it.
   const onHomeScreenOf = (entry: CatalogEntry): Option.Option<boolean> =>
     Option.fromNullable(storedHomeScreen).pipe(
-      Option.map((stored) =>
-        stored.pipe(
-          Option.flatMap(({ homeScreen }) => Either.getRight(homeScreen)),
-          Option.getOrElse(() => HomeScreen.make([]))
-        )
+      Option.flatMap(
+        Option.match({
+          onNone: () => Option.some(HomeScreen.make([])),
+          onSome: ({ text }) =>
+            HomeScreenText.$is('Readable')(text) ? Option.some(text.homeScreen) : Option.none(),
+        })
       ),
       Option.map((homeScreen) => HomeScreen.showsCatalogApp(homeScreen, homeScreenEntryOf(entry)))
     )

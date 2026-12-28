@@ -9,7 +9,7 @@ import { Either, Option, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { stubCatalogAndServer, testRunAuthed } from '../../../stub-server.test-helpers.tsx'
-import { encodeLaunchError } from './-launch-error.ts'
+import { type LaunchProblem, NOT_ON_HOME_SCREEN } from './-launch-error.ts'
 import { LaunchScreen, openEntry } from './launch.$id.tsx'
 
 describe('LaunchScreen', () => {
@@ -33,12 +33,12 @@ describe('LaunchScreen', () => {
   })
 
   it('should go home carrying the failure for the banner', async () => {
-    const run = recordingRun(Either.left('eyJlcnJvciI6IkFwcE5vdEZvdW5kIn0'))
+    const run = recordingRun(Either.left(NOT_ON_HOME_SCREEN))
 
     render(<LaunchScreen id="medications" {...run.props} />)
 
     await waitFor(() => {
-      expect(run.wentHome).toEqual(['eyJlcnJvciI6IkFwcE5vdEZvdW5kIn0'])
+      expect(run.wentHome).toEqual([NOT_ON_HOME_SCREEN])
     })
   })
 })
@@ -57,18 +57,17 @@ describe('openEntry', () => {
     subtitle: Option.none(),
     url: 'https://clinic.example/book',
   }
-  const plots: HomeScreen.CatalogApp = {
-    type: 'catalog-app',
-    catalog: WILDFLOWER_CATALOG_SOURCE.baseUrl.href,
-    id: 'a5ad037f-9814-4ffc-b8d3-9ef3ca0d0e0a',
-  }
+  const plots = HomeScreen.makeCatalogApp(
+    { catalog: WILDFLOWER_CATALOG_SOURCE.baseUrl.href, id: 'a5ad037f-9814-4ffc-b8d3-9ef3ca0d0e0a' },
+    Option.none()
+  )
   const homeScreen = Option.some(HomeScreen.make([clinic, plots]))
 
   /** Opens `entryId` against a server minting `minted-launch`, giving the result, where it went and what was sent. */
   const open = async (
     entryId: string
   ): Promise<{
-    readonly result: Either.Either<void, string>
+    readonly result: Either.Either<void, LaunchProblem>
     readonly navigatedTo: readonly string[]
     readonly sent: readonly string[]
   }> => {
@@ -97,7 +96,7 @@ describe('openEntry', () => {
   })
 
   it('opens a bookmark’s page with no server call', async () => {
-    expect(await open(clinic.id)).toEqual({
+    expect(await open(HomeScreen.entryKeyOf(clinic))).toEqual({
       result: Either.void,
       navigatedTo: ['https://clinic.example/book'],
       sent: [],
@@ -105,7 +104,7 @@ describe('openEntry', () => {
   })
 
   it('launches a catalog app through $set-context', async () => {
-    expect(await open(plots.id)).toEqual({
+    expect(await open(HomeScreen.entryKeyOf(plots))).toEqual({
       result: Either.void,
       navigatedTo: [
         'https://plots.wildflowerhealth.io/?iss=https%3A%2F%2Fserver.example&launch=minted-launch',
@@ -116,7 +115,7 @@ describe('openEntry', () => {
 
   it('goes home saying so for an entry that isn’t on the home screen', async () => {
     expect(await open('not-on-it')).toEqual({
-      result: Either.left(encodeLaunchError({ error: 'NotOnHomeScreen' })),
+      result: Either.left(NOT_ON_HOME_SCREEN),
       navigatedTo: [],
       sent: [],
     })
@@ -127,17 +126,17 @@ describe('openEntry', () => {
 
 /** `LaunchScreen`'s `launch` and `goHome`, answering `result` and recording each call. */
 const recordingRun = (
-  result: Either.Either<void, string>
+  result: Either.Either<void, LaunchProblem>
 ): {
   readonly props: {
-    readonly launch: (id: string) => Promise<Either.Either<void, string>>
-    readonly goHome: (launchError: string) => void
+    readonly launch: (id: string) => Promise<Either.Either<void, LaunchProblem>>
+    readonly goHome: (problem: LaunchProblem) => void
   }
   readonly launched: string[]
-  readonly wentHome: string[]
+  readonly wentHome: LaunchProblem[]
 } => {
   const launched: string[] = []
-  const wentHome: string[] = []
+  const wentHome: LaunchProblem[] = []
   return {
     launched,
     wentHome,
@@ -146,8 +145,8 @@ const recordingRun = (
         launched.push(id)
         return Promise.resolve(result)
       },
-      goHome: (launchError) => {
-        wentHome.push(launchError)
+      goHome: (problem) => {
+        wentHome.push(problem)
       },
     },
   }

@@ -31,7 +31,8 @@ const BookmarkEditor = ({ bookmark, onDone }: BookmarkEditorProps): JSX.Element 
     setShowsProblems(Option.isNone(fields))
     if (Option.isNone(fields)) return
     changeHomeScreen(
-      (homeScreen) => HomeScreen.withBookmarkEdited(homeScreen, bookmark.id, fields.value),
+      (homeScreen) =>
+        HomeScreen.withBookmarkEdited(homeScreen, HomeScreen.entryKeyOf(bookmark), fields.value),
       onDone
     )
   }
@@ -82,7 +83,10 @@ const BookmarkEditor = ({ bookmark, onDone }: BookmarkEditorProps): JSX.Element 
         pending={false}
         onConfirm={() => {
           setConfirmingRemoval(false)
-          changeHomeScreen((homeScreen) => HomeScreen.withoutEntry(homeScreen, bookmark.id), onDone)
+          changeHomeScreen(
+            (homeScreen) => HomeScreen.withoutEntry(homeScreen, HomeScreen.entryKeyOf(bookmark)),
+            onDone
+          )
         }}
         onCancel={() => {
           setConfirmingRemoval(false)

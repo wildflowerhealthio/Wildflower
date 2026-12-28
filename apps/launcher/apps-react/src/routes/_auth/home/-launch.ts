@@ -1,12 +1,9 @@
 import type { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { launchCatalogApp } from '@wildflowerhealthio/apps-core-js'
-import { EndpointMissing, SetContext } from '@wildflowerhealthio/apps-core-js/http-api-definition'
-import { unwrapFiberFailure } from '@wildflowerhealthio/kitchen-sink'
-import { isInsufficientScopeBody } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
-import { Either, Match, Option } from 'effect'
+import { Either, Option } from 'effect'
 
 import type { RunAuthed } from '../../../router-context.ts'
-import { encodeLaunchError, type LaunchErrorBody } from './-launch-error.ts'
+import { type LaunchProblem, makeLaunchProblem } from './-launch-error.ts'
 
 /** A catalog app the launcher can open: its entry gives a launch URL. */
 interface LaunchableApp {
@@ -30,41 +27,20 @@ interface LaunchContext {
   readonly navigate: (url: string) => void
 }
 
-/** Why launching the app named `appName` failed with `failure`, as `?launchError` carries it. */
-const launchErrorBodyOf = (appName: string, failure: unknown): LaunchErrorBody =>
-  Match.value(unwrapFiberFailure(failure)).pipe(
-    Match.when(isInsufficientScopeBody, ({ missingScopes }) => ({
-      error: 'InsufficientScope' as const,
-      missingScopes,
-    })),
-    Match.when(Match.instanceOf(SetContext.SetContextRefused), ({ outcomeText }) => ({
-      error: 'SetContextRefused' as const,
-      appName,
-      ...Option.match(outcomeText, {
-        onNone: () => ({}),
-        onSome: (serverSaid) => ({ serverSaid }),
-      }),
-    })),
-    Match.when(Match.instanceOf(EndpointMissing), () => ({ error: 'ServerTooOld' as const })),
-    Match.orElse(() => ({ error: 'LaunchFailed' as const, appName }))
-  )
-
 /**
  * Launches `launchableApp` through `$set-context` and navigates to the URL
- * that opens it. A failure is not thrown: it is returned as the encoded
- * `?launchError` body for the caller to reflect into the home route's
- * search, and nothing navigates. Answers `right` once the page is
- * navigating.
+ * that opens it. A failure is not thrown: it is answered as the problem to
+ * show, and nothing navigates. Answers `right` once the page is navigating.
  */
 const launchApp = async (
   { runAuthed, navigate }: LaunchContext,
   { app, launchUrl }: LaunchableApp
-): Promise<Either.Either<void, string>> => {
+): Promise<Either.Either<void, LaunchProblem>> => {
   try {
     navigate(await runAuthed(launchCatalogApp({ appId: app.id, launchUrl })))
     return Either.void
   } catch (failure: unknown) {
-    return Either.left(encodeLaunchError(launchErrorBodyOf(app.name, failure)))
+    return Either.left(makeLaunchProblem(app.name, failure))
   }
 }
 

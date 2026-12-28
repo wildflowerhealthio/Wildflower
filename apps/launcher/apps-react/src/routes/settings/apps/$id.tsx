@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { HomeScreen } from '@wildflowerhealthio/apps-core-js'
+import { HomeScreen, HomeScreenText } from '@wildflowerhealthio/apps-core-js'
 import { AsyncErrorView, PageHeader } from '@wildflowerhealthio/react-tundraish'
-import { Option } from 'effect'
+import { Array, Option } from 'effect'
 import type { JSX } from 'react'
 
 import {
@@ -10,8 +10,15 @@ import {
 } from '../../../home-screen/home-screen-query.ts'
 import { BookmarkEditor } from './-bookmark-editor.tsx'
 
-const isBookmark = (entry: HomeScreen.Entry): entry is HomeScreen.Bookmark =>
-  entry.type === 'bookmark'
+/** The bookmark whose minted id is `id`, on `homeScreen`. */
+const findBookmark = (
+  homeScreen: HomeScreen.Type,
+  id: string
+): Option.Option<HomeScreen.Bookmark> =>
+  Array.findFirst(
+    HomeScreen.knownEntriesOf(homeScreen),
+    (entry): entry is HomeScreen.Bookmark => entry.type === 'bookmark' && entry.id === id
+  )
 
 /**
  * `/settings/apps/$id` — the page of the bookmark whose id is `id`. A
@@ -22,9 +29,10 @@ const BookmarkScreen = ({ id }: { readonly id: string }): JSX.Element => {
   const navigate = useNavigate()
   const { data: storedHomeScreen } = useStoredHomeScreen()
   return storedHomeScreen.pipe(
-    Option.flatMap(({ homeScreen }) => Option.getRight(homeScreen)),
-    Option.flatMap((homeScreen) => HomeScreen.entryById(homeScreen, id)),
-    Option.filter(isBookmark),
+    Option.flatMap(({ text }) =>
+      HomeScreenText.$is('Readable')(text) ? Option.some(text.homeScreen) : Option.none()
+    ),
+    Option.flatMap((homeScreen) => findBookmark(homeScreen, id)),
     Option.map((bookmark) => (
       <BookmarkEditor
         key={bookmark.id}

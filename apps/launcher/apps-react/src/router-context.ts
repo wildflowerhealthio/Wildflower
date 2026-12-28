@@ -4,6 +4,7 @@ import type { SignedInFhirBase } from '@wildflowerhealthio/apps-core-js'
 import {
   ClientRegistrationHttpApiClient,
   HomeScreenHttpApiClient,
+  ServerSupportHttpApiClient,
   SetContextHttpApiClient,
 } from '@wildflowerhealthio/apps-core-js/clients'
 import {
@@ -18,6 +19,7 @@ type SliceServices =
   | ClientRegistrationHttpApiClient
   | CryptoRandom
   | HomeScreenHttpApiClient
+  | ServerSupportHttpApiClient
   | SetContextHttpApiClient
 
 /**
@@ -52,6 +54,7 @@ const sliceRuntimeLayer: Layer.Layer<
 > = Layer.mergeAll(
   ClientRegistrationHttpApiClient.layer,
   HomeScreenHttpApiClient.layer,
+  ServerSupportHttpApiClient.layer,
   SetContextHttpApiClient.layer,
   cryptoRandomLayerFromWebCrypto(globalThis.crypto)
 )

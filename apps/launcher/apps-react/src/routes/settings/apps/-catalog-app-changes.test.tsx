@@ -175,12 +175,9 @@ const registrationRequestsOf = (
 /** The catalog the rows are read from, and their home-screen entries name. */
 const CATALOG_BASE_URL = new URL('https://catalog.example/')
 
-/** The home screen's entry for `app` of the rows' catalog. */
-const entryOf = (app: AppCatalog.App): HomeScreen.CatalogApp => ({
-  type: 'catalog-app',
-  catalog: CATALOG_BASE_URL.href,
-  id: app.id,
-})
+/** The home screen's entry for `app` of the rows' catalog, with its name. */
+const entryOf = (app: AppCatalog.App): HomeScreen.CatalogApp =>
+  HomeScreen.makeCatalogApp({ catalog: CATALOG_BASE_URL.href, id: app.id }, Option.some(app.name))
 
 /** `answer`, with the server's `Basic` endpoints answered by `store`. */
 const keepingHomeScreen =

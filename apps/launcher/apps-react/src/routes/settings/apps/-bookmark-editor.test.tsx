@@ -140,7 +140,7 @@ describe('<BookmarkEditor>', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Your change wasn’t saved: your home screen was changed somewhere else'
+      'Your change wasn’t saved because your home screen was changed in another tab or on another device.'
     )
     expect(onDone).toHaveBeenCalledTimes(1)
     expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([pharmacy])))

@@ -9,7 +9,7 @@ import {
   stubCatalogAndServer,
   testRunAuthed,
 } from '../../../stub-server.test-helpers.tsx'
-import { LaunchProblem, launchProblemOf } from './-launch-error.ts'
+import { LaunchProblem } from './-launch-error.ts'
 import { launchApp, launchableAppOf } from './-launch.ts'
 
 const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
@@ -41,7 +41,7 @@ const launchAgainst = async (
   answer: () => Response,
   launchUrl: string = medications.launchUrl ?? ''
 ): Promise<{
-  readonly result: Either.Either<void, string>
+  readonly result: Either.Either<void, LaunchProblem>
   readonly navigatedTo: readonly string[]
   readonly requests: readonly ServerRequest[]
 }> => {
@@ -118,14 +118,12 @@ describe('launchApp', () => {
       )
 
       expect(navigatedTo).toEqual([])
-      expect(Either.map(Either.flip(result), launchProblemOf)).toEqual(
-        Either.right(
-          Option.some(
-            LaunchProblem.Refused({
-              message: 'Your server wouldn’t open Wildflower Medications.',
-              serverSaid: Option.some(`Refused (${status}).`),
-            })
-          )
+      expect(result).toEqual(
+        Either.left(
+          LaunchProblem.Refused({
+            message: 'Your server wouldn’t open Wildflower Medications.',
+            serverSaid: Option.some(`Refused (${status}).`),
+          })
         )
       )
     }
@@ -137,23 +135,26 @@ describe('launchApp', () => {
     )
 
     expect(navigatedTo).toEqual([])
-    expect(Either.map(Either.flip(result), launchProblemOf)).toEqual(
-      Either.right(
-        Option.some(
-          LaunchProblem.NotAllowed({
-            insufficientScope: { error: 'InsufficientScope', missingScopes: ['wildflower/launch'] },
-          })
-        )
+    expect(result).toEqual(
+      Either.left(
+        LaunchProblem.NotAllowed({
+          insufficientScope: { error: 'InsufficientScope', missingScopes: ['wildflower/launch'] },
+        })
       )
     )
   })
 
-  test('a server with no $set-context is too old, and nothing navigates', async () => {
+  test('a 404 that is not the operation’s own goes nowhere, and is only this launch’s failure', async () => {
     const { result, navigatedTo } = await launchAgainst(answering(404))
 
     expect(navigatedTo).toEqual([])
-    expect(Either.map(Either.flip(result), launchProblemOf)).toEqual(
-      Either.right(Option.some(LaunchProblem.ServerTooOld()))
+    expect(result).toEqual(
+      Either.left(
+        LaunchProblem.Refused({
+          message: 'Couldn’t open Wildflower Medications. Try again in a moment.',
+          serverSaid: Option.none(),
+        })
+      )
     )
   })
 })

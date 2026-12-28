@@ -33,12 +33,9 @@ interface CatalogEntry {
   readonly app: AppCatalog.App
 }
 
-/** The home screen's entry for the app of `entry`. */
-const homeScreenEntryOf = ({ catalogBaseUrl, app }: CatalogEntry): HomeScreen.CatalogApp => ({
-  type: 'catalog-app',
-  catalog: catalogBaseUrl.href,
-  id: app.id,
-})
+/** The home screen's entry for the app of `entry`, named as its catalog lists it. */
+const homeScreenEntryOf = ({ catalogBaseUrl, app }: CatalogEntry): HomeScreen.CatalogApp =>
+  HomeScreen.makeCatalogApp({ catalog: catalogBaseUrl.href, id: app.id }, Option.some(app.name))
 
 /** A string naming `entry`, unique across the page's catalogs: its catalog's base URL and its id. */
 const entryKeyOf = ({ catalogBaseUrl, app }: CatalogEntry): string =>

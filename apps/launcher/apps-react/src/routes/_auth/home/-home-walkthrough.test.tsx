@@ -6,8 +6,9 @@ import {
   CatalogAppStanding,
   CatalogReading,
   defaultAppsOf,
-  defaultHomeScreenOf,
+  makeDefaultHomeScreen,
   HomeScreen,
+  HomeScreenText,
   WILDFLOWER_CATALOG_SOURCE,
 } from '@wildflowerhealthio/apps-core-js'
 import {
@@ -15,7 +16,7 @@ import {
   WALKTHROUGH_ANCHOR_ATTRIBUTE,
   writeSeenWalkthrough,
 } from '@wildflowerhealthio/walkthrough-core'
-import { DateTime, Either, Layer, Option, Schema } from 'effect'
+import { DateTime, Layer, Option, Schema } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { catalogAppStandingQueryKey } from '../../../catalog-apps/catalog-app-changes.ts'
@@ -40,12 +41,14 @@ const defaultApps = defaultAppsOf(bundledApps)
 const catalogBaseUrl = WILDFLOWER_CATALOG_SOURCE.baseUrl
 
 /** The home screen a first run writes. */
-const DEFAULT_HOME_SCREEN = defaultHomeScreenOf(catalogBaseUrl, defaultApps)
+const DEFAULT_HOME_SCREEN = makeDefaultHomeScreen(catalogBaseUrl, defaultApps)
 
 /** A home screen of only the default apps whose catalog ids are `appIds`. */
 const homeScreenOf = (appIds: readonly string[]): HomeScreen.Type =>
   HomeScreen.make(
-    DEFAULT_HOME_SCREEN.entries.filter((entry) => appIds.includes(HomeScreen.entryIdOf(entry)))
+    HomeScreen.knownEntriesOf(DEFAULT_HOME_SCREEN).filter(
+      (entry) => entry.type === 'catalog-app' && appIds.includes(entry.id)
+    )
   )
 
 beforeEach(() => {
@@ -82,8 +85,17 @@ const renderHomeAt = (
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   queryClient.setQueryData(
     HOME_SCREEN_QUERY_KEY,
-    Option.some({ id: 'home', versionId: '1', homeScreen: Either.right(homeScreen) })
+    Option.some({
+      id: 'home',
+      versionId: '1',
+      text: HomeScreenText.Readable({ homeScreen }),
+      resource: {},
+    })
   )
+  queryClient.setQueryData(['server-support'], {
+    advertisesRegistration: true,
+    advertisesSetContext: true,
+  })
   queryClient.setQueryData(catalogReadingsQueryOptions(LAUNCHER_CATALOG_SOURCES).queryKey, [
     CatalogReading.Live({ baseUrl: catalogBaseUrl, apps: bundledApps }),
   ])
@@ -149,7 +161,12 @@ describe("the launcher's walkthrough", () => {
   it('should point only at apps a first run puts on the home screen', () => {
     expect(
       Object.values(WALKTHROUGH_APP_IDS).filter((appId) =>
-        Option.isNone(HomeScreen.entryById(DEFAULT_HOME_SCREEN, appId))
+        Option.isNone(
+          HomeScreen.findEntry(
+            DEFAULT_HOME_SCREEN,
+            HomeScreen.catalogAppKeyOf({ catalog: catalogBaseUrl.href, id: appId })
+          )
+        )
       )
     ).toStrictEqual([])
   })

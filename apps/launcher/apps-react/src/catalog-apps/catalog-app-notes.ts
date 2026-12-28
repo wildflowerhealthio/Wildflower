@@ -71,7 +71,7 @@ const readingMessageOf = (standing: UseQueryResult<CatalogAppStanding>): Option.
  * What a Browse apps row says about its app, as read so far: where it
  * stands, and, for an added app the home screen doesn't show, that too.
  */
-const browseNoteOf = (
+const noteForBrowseRow = (
   standing: UseQueryResult<CatalogAppStanding>,
   onHomeScreen: Option.Option<boolean>
 ): Option.Option<string> =>
@@ -121,5 +121,5 @@ const changeFailureNoteOf: (failure: CatalogAppChangeFailure) => ChangeFailureNo
     RemoveFailed: ({ failure }) => removeFailureNoteOf(failure),
   })
 
-export { browseNoteOf, changeFailureNoteOf, readIsForbidden, readingMessageOf }
+export { noteForBrowseRow, changeFailureNoteOf, readIsForbidden, readingMessageOf }
 export type { ChangeFailureNote }

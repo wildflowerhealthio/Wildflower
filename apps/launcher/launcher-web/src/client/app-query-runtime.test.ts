@@ -3,9 +3,11 @@ import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import {
   addCatalogApp,
   HomeScreen,
+  HomeScreenText,
   launchCatalogApp,
   readCatalogAppStanding,
   readHomeScreen,
+  readServerSupport,
   saveHomeScreen,
   removeCatalogApp,
   RequestedRegistration,
@@ -16,7 +18,7 @@ import {
 import { makeBearerAuthStateStore } from '@wildflowerhealthio/authorization-react'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, Either, FastCheck as fc, Layer, Option, Schema } from 'effect'
+import { Effect, FastCheck as fc, Layer, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { buildRunAuthed } from '../runtime-layer.ts'
@@ -160,7 +162,8 @@ describe('apiTransport', () => {
     const storedHomeScreen = {
       id: 'home',
       versionId: '1',
-      homeScreen: Either.right(homeScreen),
+      text: HomeScreenText.Readable({ homeScreen }),
+      resource: { resourceType: 'Basic', id: 'home' },
     }
 
     // Act — the stub answers each with an empty searchset; only where they went matters.
@@ -170,15 +173,26 @@ describe('apiTransport', () => {
     await runAuthed(
       Effect.either(launchCatalogApp({ appId: 'an-app', launchUrl: 'https://app.example/launch' }))
     )
+    await runAuthed(Effect.either(readServerSupport))
 
     // Assert
+    // Each write here answers no stored resource, so the launcher reads the home screen again.
     expect(
-      recorded.map(({ url, authorization }) => ({ url: url.split('?')[0], authorization }))
+      recorded
+        .map(({ url, authorization }) => ({ url: url.split('?')[0], authorization }))
+        .toSorted((left, right) => (left.url ?? '').localeCompare(right.url ?? ''))
     ).toEqual([
+      {
+        url: 'https://ruth.relay.example/.well-known/smart-configuration',
+        authorization: 'Bearer owner-token',
+      },
+      { url: 'https://ruth.relay.example/$set-context', authorization: 'Bearer owner-token' },
+      { url: 'https://ruth.relay.example/Basic', authorization: 'Bearer owner-token' },
+      { url: 'https://ruth.relay.example/Basic', authorization: 'Bearer owner-token' },
       { url: 'https://ruth.relay.example/Basic', authorization: 'Bearer owner-token' },
       { url: 'https://ruth.relay.example/Basic', authorization: 'Bearer owner-token' },
       { url: 'https://ruth.relay.example/Basic/home', authorization: 'Bearer owner-token' },
-      { url: 'https://ruth.relay.example/$set-context', authorization: 'Bearer owner-token' },
+      { url: 'https://ruth.relay.example/metadata', authorization: 'Bearer owner-token' },
     ])
   })
 

@@ -1,12 +1,13 @@
+// oxlint-disable import/max-dependencies -- a tile composes its entry, its app's icon and standing, launching and the walkthrough's anchor
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
   type CatalogAppStanding,
-  HomeScreen,
   type CatalogReading,
-  listedAppOf,
+  findListedApp,
+  HomeScreen,
 } from '@wildflowerhealthio/apps-core-js'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { walkthroughAnchor } from '@wildflowerhealthio/walkthrough-core'
@@ -16,6 +17,7 @@ import type { CSSProperties, JSX, MouseEvent, ReactNode } from 'react'
 import type { CatalogAppChange, CatalogEntry } from '../../../catalog-apps/catalog-app-changes.ts'
 import { CatalogAppIcon } from '../../../catalog-apps/catalog-app-icon.tsx'
 import { readingMessageOf } from '../../../catalog-apps/catalog-app-notes.ts'
+import { unavailableAppNameOf } from '../../../home-screen/unavailable-app-name.ts'
 import { appTileAnchor } from './-home-walkthrough.ts'
 import { type LaunchableApp, launchableAppOf } from './-launch.ts'
 import tileStyles from '../../../styles/app-tiles.module.css'
@@ -26,7 +28,7 @@ type HomeTile = Data.TaggedEnum<{
   BookmarkTile: { readonly bookmark: HomeScreen.Bookmark }
   /** A catalog app no catalog the launcher reads lists now: it can only be removed. */
   UnavailableTile: { readonly catalogApp: HomeScreen.CatalogApp }
-  /** A catalog app its catalog lists: where it stands decides what a tap does. */
+  /** A catalog app its catalog lists: it opens, or asks to be added once known not to be. */
   CatalogAppTile: {
     readonly catalogApp: HomeScreen.CatalogApp
     readonly catalogEntry: CatalogEntry
@@ -35,14 +37,14 @@ type HomeTile = Data.TaggedEnum<{
 const HomeTile = Data.taggedEnum<HomeTile>()
 
 /** The tile of `entry`, its catalog app looked up in `catalogReadings`. */
-const homeTileOf = (
+const makeHomeTile = (
   catalogReadings: readonly CatalogReading[],
-  entry: HomeScreen.Entry
+  entry: HomeScreen.KnownEntry
 ): HomeTile =>
   Match.value(entry).pipe(
     Match.when({ type: 'bookmark' }, (bookmark) => HomeTile.BookmarkTile({ bookmark })),
     Match.when({ type: 'catalog-app' }, (catalogApp) =>
-      listedAppOf(catalogReadings, catalogApp).pipe(
+      findListedApp(catalogReadings, catalogApp).pipe(
         Option.map((app) =>
           HomeTile.CatalogAppTile({
             catalogApp,
@@ -56,16 +58,23 @@ const homeTileOf = (
   )
 
 /** The home-screen entry `tile` shows. */
-const entryOfTile: (tile: HomeTile) => HomeScreen.Entry = HomeTile.$match({
+const entryOfTile: (tile: HomeTile) => HomeScreen.KnownEntry = HomeTile.$match({
   BookmarkTile: ({ bookmark }) => bookmark,
   UnavailableTile: ({ catalogApp }) => catalogApp,
   CatalogAppTile: ({ catalogApp }) => catalogApp,
 })
 
-/** What a tile is called, in its text and its buttons' names. */
+/** What a tile is called, in its text. */
 const tileNameOf: (tile: HomeTile) => string = HomeTile.$match({
   BookmarkTile: ({ bookmark }) => bookmark.name,
-  UnavailableTile: () => 'An app no longer listed',
+  UnavailableTile: ({ catalogApp }) => unavailableAppNameOf(catalogApp),
+  CatalogAppTile: ({ catalogEntry }) => catalogEntry.app.name,
+})
+
+/** What a tile's remove button names it by: an app no catalog lists, by its last-known name or as this app. */
+const removalNameOf: (tile: HomeTile) => string = HomeTile.$match({
+  BookmarkTile: ({ bookmark }) => bookmark.name,
+  UnavailableTile: ({ catalogApp }) => Option.getOrElse(catalogApp.name, () => 'this app'),
   CatalogAppTile: ({ catalogEntry }) => catalogEntry.app.name,
 })
 
@@ -125,17 +134,19 @@ const faceClassName = (tappable: boolean): string =>
   )
 
 /**
- * A catalog app's launch target: a real link to the app's launch route, so
- * it behaves like any link — hover shows where it goes, and right-click →
- * "Open in new tab" works through the route. Clicks the page can serve itself
- * (see {@link launchPlaceFor}) are taken over, so the launch rides this
- * page's session instead of a fresh tab signing in first.
+ * A catalog app's launch target: a real link to the app's launch route, by
+ * its entry's key, so it behaves like any link — hover shows where it goes,
+ * and right-click → "Open in new tab" works through the route. Clicks the
+ * page can serve itself (see {@link launchPlaceFor}) are taken over, so the
+ * launch rides this page's session instead of a fresh tab signing in first.
  */
 const LaunchLink = ({
+  entryKey,
   launchableApp,
   launchApp,
   children,
 }: {
+  readonly entryKey: string
   readonly launchableApp: LaunchableApp
   readonly launchApp: (launchableApp: LaunchableApp, place: LaunchPlace) => void
   readonly children: ReactNode
@@ -149,7 +160,7 @@ const LaunchLink = ({
   return (
     <Link
       to="/home/launch/$id"
-      params={{ id: launchableApp.app.id }}
+      params={{ id: entryKey }}
       className={faceClassName(true)}
       rel="nofollow noreferrer"
       onClick={takeOver}
@@ -163,6 +174,7 @@ const LaunchLink = ({
 
 /** Props for {@link CatalogAppTileFace}. */
 interface CatalogAppTileFaceProps {
+  readonly entryKey: string
   readonly catalogEntry: CatalogEntry
   readonly standing: UseQueryResult<CatalogAppStanding>
   readonly launchApp: (launchableApp: LaunchableApp, place: LaunchPlace) => void
@@ -170,13 +182,14 @@ interface CatalogAppTileFaceProps {
 }
 
 /**
- * A listed catalog app's tile, by where its app stands: added, it opens the
- * app; not added (or added outside the catalog), a tap asks to add it; while
- * that is being checked, or when it can't be added here, it says so and a tap
- * does nothing. A check that failed leaves it to open, and the launch says
- * what is wrong.
+ * A listed catalog app's tile. It opens the app at once, whatever is known
+ * of where it stands: the launch itself says what is wrong. Once its
+ * standing is known to be not added (or added outside the catalog), a tap
+ * asks to add it; once known that it can't be added here, it says so and a
+ * tap does nothing. A standing read again keeps the last one meanwhile.
  */
 const CatalogAppTileFace = ({
+  entryKey,
   catalogEntry,
   standing,
   launchApp,
@@ -194,13 +207,16 @@ const CatalogAppTileFace = ({
   const launchFace = (): JSX.Element =>
     launchableAppOf(app).pipe(
       Option.map((launchableApp) => (
-        <LaunchLink key="launch" launchableApp={launchableApp} launchApp={launchApp}>
+        <LaunchLink
+          key="launch"
+          entryKey={entryKey}
+          launchableApp={launchableApp}
+          launchApp={launchApp}
+        >
           {face(Option.none())}
         </LaunchLink>
       )),
-      Option.getOrElse(() =>
-        stillFace('Can’t be opened from here: its catalog entry gives no address to open.')
-      )
+      Option.getOrElse(() => stillFace('This app can’t be opened from the launcher.'))
     )
   const addFace = (clientMetadata: CatalogAppChange['clientMetadata']): JSX.Element => (
     <button
@@ -215,23 +231,24 @@ const CatalogAppTileFace = ({
       {face(Option.some('Not added to your server yet. Tap to add it.'))}
     </button>
   )
-  return Match.value(standing).pipe(
-    Match.when({ status: 'pending' }, () => stillFace('Checking…')),
-    Match.when({ status: 'error' }, launchFace),
-    Match.when({ status: 'success' }, ({ data }) =>
-      Match.value(data).pipe(
+  return Option.fromNullable(standing.data).pipe(
+    Option.map((knownStanding) =>
+      Match.value(knownStanding).pipe(
         Match.tag('Added', launchFace),
         Match.tag('NotAdded', 'AddedOutsideCatalog', ({ clientMetadata }) =>
           addFace(clientMetadata)
         ),
         Match.orElse(() =>
           stillFace(
-            Option.getOrElse(readingMessageOf(standing), () => 'Can’t be opened from here.')
+            Option.getOrElse(
+              readingMessageOf(standing),
+              () => 'This app can’t be opened from the launcher.'
+            )
           )
         )
       )
     ),
-    Match.exhaustive
+    Option.getOrElse(launchFace)
   )
 }
 
@@ -250,10 +267,8 @@ interface SortableHomeTileProps {
   readonly launchApp: (launchableApp: LaunchableApp, place: LaunchPlace) => void
   /** Asks the Owner to confirm adding the tile's app to the server. */
   readonly askToAddApp: (change: CatalogAppChange) => void
-  /** Takes the entry off the home screen; an app stays added to the server. */
-  readonly removeFromHomeScreen: (entryId: string) => void
-  /** Whether a change to the home screen is being saved, which removing waits on. */
-  readonly isSaving: boolean
+  /** Takes the entry found by `entryKey` off the home screen; an app stays added to the server. */
+  readonly removeFromHomeScreen: (entryKey: string) => void
 }
 
 /**
@@ -269,7 +284,7 @@ interface SortableHomeTileProps {
  *
  * In view mode a bookmark is a plain link to its page, with no server call; a
  * catalog app is as {@link CatalogAppTileFace} says; an app no catalog lists
- * any more shows that, with Remove.
+ * any more says so, with Remove. Changes queue, so nothing here waits on one.
  */
 const SortableHomeTile = ({
   tile,
@@ -278,67 +293,46 @@ const SortableHomeTile = ({
   launchApp,
   askToAddApp,
   removeFromHomeScreen,
-  isSaving,
 }: SortableHomeTileProps): JSX.Element => {
-  const entryId = HomeScreen.entryIdOf(entryOfTile(tile))
+  const entryKey = HomeScreen.entryKeyOf(entryOfTile(tile))
   const name = tileNameOf(tile)
+  const removalLabel = `Remove ${removalNameOf(tile)} from home screen`
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: entryId,
+    id: entryKey,
     disabled: !editing,
   })
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition: transition ?? undefined,
   }
-  const removeButton = (
-    <button
-      type="button"
-      className={tileStyles['app-tile__remove']}
-      data-action="remove"
-      aria-label={`Remove ${name} from home screen`}
-      disabled={isSaving}
-      onClick={() => {
-        removeFromHomeScreen(entryId)
-      }}
-    >
-      <span aria-hidden="true">×</span>
-    </button>
-  )
-  const unavailableFace = (catalogApp: HomeScreen.CatalogApp): JSX.Element => (
-    <div className={faceClassName(false)}>
-      <TileFace
-        iconUrl={Option.none()}
-        name={name}
-        line={Option.some(`${new URL(catalogApp.catalog).host} no longer lists it.`)}
-      />
-      {editing ? null : (
-        <button
-          type="button"
-          className="button-3 outline accent-red"
-          data-action="remove"
-          aria-label={`Remove ${name} from home screen`}
-          disabled={isSaving}
-          onClick={() => {
-            removeFromHomeScreen(entryId)
-          }}
-        >
-          Remove
-        </button>
-      )}
-    </div>
-  )
   const viewFace = Match.value(tile).pipe(
     Match.tag('BookmarkTile', ({ bookmark }) => (
       <a href={bookmark.url} className={faceClassName(true)} rel="noreferrer">
         <TileFace iconUrl={Option.none()} name={bookmark.name} line={bookmark.subtitle} />
       </a>
     )),
-    Match.tag('UnavailableTile', ({ catalogApp }) => unavailableFace(catalogApp)),
+    Match.tag('UnavailableTile', () => (
+      <div className={faceClassName(false)}>
+        <TileFace iconUrl={Option.none()} name={name} line={Option.none()} />
+        <button
+          type="button"
+          className="button-3 outline accent-red"
+          data-action="remove"
+          aria-label={removalLabel}
+          onClick={() => {
+            removeFromHomeScreen(entryKey)
+          }}
+        >
+          Remove
+        </button>
+      </div>
+    )),
     Match.tag('CatalogAppTile', ({ catalogEntry }) =>
       standing.pipe(
         Option.map((catalogAppStanding) => (
           <CatalogAppTileFace
             key="catalog-app"
+            entryKey={entryKey}
             catalogEntry={catalogEntry}
             standing={catalogAppStanding}
             launchApp={launchApp}
@@ -370,7 +364,7 @@ const SortableHomeTile = ({
         editing ? tileStyles['app-tile--editing'] : null,
         isDragging ? tileStyles['app-tile--dragging'] : null
       )}
-      data-entry-id={entryId}
+      data-entry-key={entryKey}
       {...attributes}
       {...listeners}
     >
@@ -387,7 +381,17 @@ const SortableHomeTile = ({
           >
             {editFace}
           </div>
-          {removeButton}
+          <button
+            type="button"
+            className={tileStyles['app-tile__remove']}
+            data-action="remove"
+            aria-label={removalLabel}
+            onClick={() => {
+              removeFromHomeScreen(entryKey)
+            }}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
         </>
       ) : (
         viewFace
@@ -396,5 +400,5 @@ const SortableHomeTile = ({
   )
 }
 
-export { entryOfTile, HomeTile, homeTileOf, launchPlaceFor, SortableHomeTile }
+export { entryOfTile, HomeTile, launchPlaceFor, makeHomeTile, SortableHomeTile }
 export type { LaunchPlace, SortableHomeTileProps }
