@@ -123,9 +123,9 @@ the row is created or widened only when the Owner approves — see
 
 - **Owner management:** `GET /authorization/clients` lists every row (never the
   secret hash) with an `essential` flag, its `refreshPolicy`, its
-  `softwareId` when it has one, and `kept` for a client the registration
-  endpoint refuses: `server_defined` or `host_ensured`, as the refusal
-  names it.
+  `softwareId`, and `kept`, why the registration endpoint refuses it:
+  `server_defined` or `host_ensured`, as the refusal names it. Each is
+  `null` when there is nothing to say.
   `PATCH /authorization/clients/:clientId` takes one of two bodies and answers
   with the updated row. `{ "refreshPolicy": … }` replaces the whole policy,
   each limit in seconds between one and the ceiling, or `null`.
