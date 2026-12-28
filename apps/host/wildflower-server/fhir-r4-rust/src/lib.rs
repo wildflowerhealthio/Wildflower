@@ -2,17 +2,20 @@
 //! as the FHIR R4 backend. It opens a sqlite store, serves HFS's Axum router
 //! at the server's root (FHIR base = origin), overrides the SMART discovery doc with a
 //! SMART-App-Launch-shaped one, serves its own instance-level `$everything`,
-//! mounts HFS's web UI at `/ui` with its sign-in against the authorization server,
+//! adds HALO's `$set-context`, which mints a SMART App Launch, and lists it in
+//! HFS's CapabilityStatement, mounts HFS's web UI at `/ui` with its sign-in against the authorization server,
 //! (optionally) wires HFS's bearer-JWT auth + SMART v2 scope policy through
 //! the host's access-token verifier, run in process, and stores the Owner
 //! `Person` when the host asks.
 
 mod auth;
 mod bulk_export;
+mod capability_statement;
 mod config;
 mod delegate;
 mod owner_person;
 mod patient_everything;
+mod set_context;
 mod smart_configuration;
 
 use std::convert::Infallible;
@@ -23,7 +26,7 @@ use anyhow::Context;
 use axum::extract::{DefaultBodyLimit, Request};
 use axum::http::Method;
 use axum::response::IntoResponse;
-use axum::routing::{get, Route, Router};
+use axum::routing::{get, post, Route, Router};
 use helios_auth::{LoginConfig, SessionStore};
 use helios_persistence::backends::local_fs::LocalFsOutputStore;
 use helios_persistence::backends::sqlite::{SqliteBackend, SqliteBackendConfig};
@@ -36,13 +39,16 @@ use wildflowerhealthio_scopes::{Permission, Scope};
 
 use crate::auth::{build_auth, ui_session_token_provider};
 use crate::bulk_export::bulk_export_bundle;
+use crate::capability_statement::{capability_statement_handler, CapabilityStatementState};
 use crate::patient_everything::{patient_everything_handler, EverythingState};
+use crate::set_context::{set_context_handler, SetContextState};
 use crate::smart_configuration::{smart_configuration_handler, SmartConfigState};
 
 pub use crate::auth::{AccessTokenVerifier, AccessTokenVerifyError, VerifiedAccessToken};
 pub use crate::bulk_export::BulkExportWorker;
 pub use crate::config::FhirR4Config;
 pub use crate::owner_person::OWNER_PERSON_ID;
+pub use crate::set_context::app_launch_minter::{AppLaunchMinter, MintAppLaunchError};
 
 const MAX_FHIR_BODY_BYTES: usize = 1024 * 1024 * 1024; // 1 GiB
 
@@ -154,7 +160,7 @@ fn sql_export_dir(bulk_export_dir: &Path) -> anyhow::Result<String> {
 /// Build the FHIR R4 [`Router`], opening the sqlite backend and initializing
 /// its schema.
 ///
-/// The router serves HFS at the root with two overrides mounted ahead of it:
+/// The router serves HFS at the root with four overrides mounted ahead of it:
 /// - `/.well-known/smart-configuration` is handled locally so we can
 ///   advertise the SMART App Launch grant + the authorization server's authorize/token URLs,
 ///   which HFS's built-in (Backend-Services-shaped) discovery doc doesn't.
@@ -162,6 +168,10 @@ fn sql_export_dir(bulk_export_dir: &Path) -> anyhow::Result<String> {
 ///   `$everything` operation in place of HFS's, by delegating back into HFS's
 ///   `read` + indexed `subject=` searches in-process (see
 ///   [`patient_everything`]).
+/// - `POST /$set-context` implements HALO's `$set-context`, minting each
+///   launch through `app_launch_minter` (see [`set_context`]).
+/// - `/metadata` is HFS's CapabilityStatement, read from HFS in-process, with
+///   `$set-context` added to its operations (see [`capability_statement`]).
 ///
 /// When `access_token_verifier` is `Some`, HFS auth is enabled: each bearer
 /// is verified through it, in process (signature, expiry, `iss` and `aud`,
@@ -185,6 +195,9 @@ fn sql_export_dir(bulk_export_dir: &Path) -> anyhow::Result<String> {
 /// request from the server's origin carrying its session cookie and no
 /// `Authorization` as the session's bearer.
 ///
+/// `app_launch_minter` mints the launches `$set-context` answers: in the app,
+/// the host's adapter over the authorization server's launch contexts.
+///
 /// HFS's `base_url`, the prefix of every URL it emits (Bundle links,
 /// `fullUrl`s, `Location`), is [`FhirR4Config::public_origin`]'s FHIR base, so a
 /// client that pages by following `next` lands on the public origin.
@@ -198,6 +211,7 @@ fn sql_export_dir(bulk_export_dir: &Path) -> anyhow::Result<String> {
 pub fn setup_fhir_r4<Gate>(
     config: &FhirR4Config,
     access_token_verifier: Option<Arc<dyn AccessTokenVerifier>>,
+    app_launch_minter: Arc<dyn AppLaunchMinter>,
     ui_sessions: Arc<SessionStore>,
     fhir_api_gate: Gate,
 ) -> anyhow::Result<FhirR4Routers>
@@ -296,9 +310,10 @@ where
         Some(ui_settings_store.clone()),
     );
 
-    // Specific routes win over fallback: our SMART App Launch discovery doc and
-    // the `$everything` operation intercept their paths; every other FHIR path
-    // falls through to HFS.
+    // Specific routes win over fallback: our SMART App Launch discovery doc,
+    // the `$everything` and `$set-context` operations and the
+    // CapabilityStatement intercept their paths; every other FHIR path falls
+    // through to HFS.
     let smart_config_route = Router::new()
         .route(
             "/.well-known/smart-configuration",
@@ -319,9 +334,26 @@ where
             fhir_base: server_origin.clone(),
         });
 
+    let set_context_route = Router::new()
+        .route("/$set-context", post(set_context_handler))
+        .with_state(SetContextState {
+            app_launch_minter,
+            fhir_base: server_origin.clone(),
+        });
+
+    // The CapabilityStatement is HFS's, read in-process, so it holds a clone
+    // of `hfs_router` too.
+    let capability_statement_route = Router::new()
+        .route("/metadata", get(capability_statement_handler))
+        .with_state(CapabilityStatementState {
+            hfs_router: hfs_router.clone(),
+        });
+
     let hfs_router_for_delegation = hfs_router.clone();
     let fhir_api = smart_config_route
         .merge(patient_everything_route)
+        .merge(set_context_route)
+        .merge(capability_statement_route)
         .fallback_service(hfs_router)
         .layer(DefaultBodyLimit::max(MAX_FHIR_BODY_BYTES))
         .layer(fhir_api_gate);

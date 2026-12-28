@@ -23,6 +23,7 @@ use wildflowerhealthio_tunnel::{TunnelDaemon, TunnelStream};
 
 use crate::adapters::access_token_verifier::AuthorizationServerAccessTokenVerifier;
 use crate::adapters::acme_certificate::{RunningCertificate, RunningCertificateControl};
+use crate::adapters::app_launch_minter::AuthorizationServerAppLaunchMinter;
 use crate::adapters::authorization_start_limit::AuthorizationStartLimit;
 use crate::adapters::health_probe::ReqwestHealthProbe;
 use crate::adapters::launch_context_minter::AuthorizationServerLaunchContextMinter;
@@ -351,6 +352,11 @@ pub async fn set_up(
         Some(Arc::new(AuthorizationServerAccessTokenVerifier {
             verifier: authorization_server.in_process_token_verifier.clone(),
         })),
+        // `$set-context` mints each launch through the authorization server,
+        // for the client registered for the app, as `POST /apps/{id}` does.
+        Arc::new(AuthorizationServerAppLaunchMinter {
+            launch_context_minter: authorization_server.launch_context_minter.clone(),
+        }),
         ui_sessions.clone(),
         authorization_server_auth_middleware(
             authorization_server.state.clone(),

@@ -5,6 +5,8 @@
 //!
 //! - [`access_token_verifier`] — fhir-r4's `AccessTokenVerifier`, from the
 //!   authorization server's token verifier.
+//! - [`app_launch_minter`] — fhir-r4's `AppLaunchMinter`, from the
+//!   authorization server's launch contexts.
 //! - [`acme_certificate`] — the tunnel listener's device certificate, ordered
 //!   from an ACME CA and renewed by rustls-acme, and the state a run publishes
 //!   and a stopped server's cache holds.
@@ -20,6 +22,7 @@
 
 pub(crate) mod access_token_verifier;
 pub(crate) mod acme_certificate;
+pub(crate) mod app_launch_minter;
 pub(crate) mod authorization_start_limit;
 pub(crate) mod certificate_history;
 pub(crate) mod health_probe;
