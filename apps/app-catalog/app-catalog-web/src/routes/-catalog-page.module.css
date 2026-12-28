@@ -8,8 +8,11 @@
   min-height: 100vh;
 }
 
+/* Full width up to the content's, so filtering the list never narrows the page. */
 .catalog-page__main {
   flex: 1;
+  box-sizing: border-box;
+  width: 100%;
   max-width: var(--content-max-width);
   margin: 0 auto;
   padding: var(--space-13) var(--page-padding-x);
