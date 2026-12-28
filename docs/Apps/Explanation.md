@@ -5,11 +5,14 @@ user's PHI can and can't go when they launch one.
 
 ## What an app is
 
-An app is a thing the user launches from the homescreen: a registry row naming a
-web page and the template that launches it. Whether it is a
-[SMART app](#smart-apps), which earns its own bearer for the API, decides how it
-reaches the patient's data; every app reaches the FHIR server at the server's
-public origin.
+An app is a thing the user launches from the homescreen. On the launcher's
+homescreen it is an app of a HALO catalog, or a bookmark the Owner made (see
+[The launcher's homescreen](#the-launchers-homescreen)); the server also keeps
+a registry of apps, each row naming a web page and the template that launches
+it, which the rest of this page describes and the launcher no longer reads.
+Whether it is a [SMART app](#smart-apps), which earns its own bearer for the
+API, decides how it reaches the patient's data; every app reaches the FHIR
+server at the server's public origin.
 
 The homescreen is the server's **launcher**, a web page (the hosted
 `launcher-web` at <https://launcher.wildflowerhealth.io> unless the server's
@@ -55,16 +58,39 @@ In **debug builds only** each first-party app additionally gets an `<id>-dev`
 row bound to that app's vite dev-server port (pinned once in
 `dev-app-ports.json`, which the Rust seed embeds and the vite
 configs read through the shared `devAppServer` helper in the root
-`vite.config.base.ts`), so a developer's local build is what the tile launches.
+`vite.config.base.ts`), so a developer's local build is what the row launches.
 Those rows are a runtime seed (`apps-rust/src/dev_seed.rs`), never a migration —
 migrations run unconditionally, so a migration-seeded dev row would exist in
 release databases too.
 
-A dev tile launches whatever is serving the port — the vite (or preview) server
+The launcher's homescreen lists catalog apps, so it shows no dev rows. A dev
+row launches whatever is serving the port — the vite (or preview) server
 when it is up, nothing when it is down. Each SMART dev row has its own OAuth
 client (the authorization server's `seed_dev_app_clients`) whose id equals the dev app id and
 whose redirect URI, `http://localhost:{port}` plus the app's callback path, is
 what `/authorize` matches.
+
+## The launcher's homescreen
+
+On a Wildflower server the launcher keeps its homescreen on the server as
+[SMART App State](https://hl7.org/fhir/smart-app-launch/STU2.1/app-state.html):
+one `Basic` with the code `https://launcher.wildflowerhealth.io|home-screen`
+and the subject `<FHIR base>/Person/owner`, holding an ordered list of catalog
+apps (a catalog and the app's `id` in it) and bookmarks (a name, an optional
+subtitle and an `https` URL). Each change is one write over the version read
+(`If-Match`), so a change made on another device first is never overwritten.
+Its first run against a server adds every app of the catalog the launcher ships
+with that it can launch, as Add does, and writes that list. Any app holding a
+wildcard scope can read and write this resource (#2039).
+
+A catalog app's tile launches through HALO's `$set-context`: the launcher
+posts the app's catalog `id` as `appID`, the server mints a launch for the
+client registered for that `id`, and the tab goes to the catalog entry's
+`launchUrl` with `iss` (the FHIR base) and that `launch` added, nothing else.
+A refusal stays on the homescreen with the server's outcome. A bookmark is a
+plain link. A server without `$set-context` or the client registration
+endpoint is shown as too old for the launcher, and nothing is written to it.
+`apps-core-js` and `apps-react` in `apps/launcher/` hold the details.
 
 ## SMART apps
 
@@ -161,10 +187,10 @@ so an under-scoped caller gets a `403 { error: "InsufficientScope", missingScope
   its own `/oauth/authorize`: its authorization code carries only what both its
   approval and the launching browser's session allow (see the authorization
   [Jargon Explanation](../../slices/authorization/docs/Jargon%20Explanation.md)).
-- Every launch rides the same bearer gate: the launcher launches through the
-  typed client with its bearer. The launch answers `200 { url }` to every
-  caller, and the page navigates the tab there — a redirect would be followed
-  invisibly by `fetch` rather than moving the tab. A home tile is a real link to the
+- Every launch rides the same bearer gate: a registry launch answers
+  `200 { url }` to every caller, and `$set-context` answers its `launchID`, and
+  the page navigates the tab there — a redirect would be followed invisibly by
+  `fetch` rather than moving the tab. A launcher home tile is a real link to the
   launcher's launch route (`/home/launch/{id}`): a plain click launches in place, and
   a ctrl/cmd/shift or middle click opens the new tab inside the click (so no
   popup blocker stops it) and launches into it on this page's session. A tab
