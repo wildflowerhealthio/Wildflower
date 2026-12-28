@@ -9,10 +9,13 @@ import {
   RecordChoice,
   RecordKeyed,
   OnePerRecord,
+  Suggestion,
 } from '../../domain/index.ts'
 import {
+  detached,
   drBrown,
   entryOf,
+  fileSetRecordOf,
   reasonHoldingMatchesOf,
   samplePlan,
   stored,
@@ -26,8 +29,8 @@ import * as PlanResolution from './plan-resolution.ts'
 
 /**
  * Covers the write over a resolved plan: blocked by the records with no
- * choice, ready with each written resource once in plan order, and nothing
- * to import.
+ * choice, ready with each written resource once in plan order, the literals
+ * it creates under a derived id, and nothing to import.
  */
 
 /**
@@ -111,10 +114,35 @@ describe('ImportWrite.of', () => {
     // Assert
     expect(
       ImportWrite.match(write, {
-        Ready: ({ literalsCreated }) => literalsCreated,
+        Ready: ({ derivedLiteralsCreated }) => derivedLiteralsCreated,
         Blocked: () => null,
       })
     ).toEqual([`MedicationRequest/${PlanEntry.idIfSavedAsNew(prescription)}`])
+  })
+
+  it('should not name the literal of a record with no identifier saved as new, whose id is minted, among those it creates under a derived id', () => {
+    // Arrange — a Binary has no identifier, so its provisional id is minted
+    const binary = entryOf(
+      [fileSetRecordOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary')],
+      () => Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+    )
+
+    // Act
+    const write = ImportWrite.of(resolutionOf([binary], [null]))
+
+    // Assert
+    expect(
+      ImportWrite.match(write, {
+        Ready: ({ resources, derivedLiteralsCreated }) => ({
+          written: resources.map(literalReferenceOf),
+          derivedLiteralsCreated,
+        }),
+        Blocked: () => null,
+      })
+    ).toEqual({
+      written: [`Binary/${PlanEntry.idIfSavedAsNew(binary)}`],
+      derivedLiteralsCreated: [],
+    })
   })
 
   it('should throw on two different resources written under one literal reference', () => {

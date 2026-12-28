@@ -31,7 +31,10 @@ describe('ImportMachine: an event for a phase the import is not at', () => {
     // Arrange
     const {
       destination: { waitingOn: write },
-    } = WritingMachine.startWritingResources({ resources: [storedTyra], literalsCreated: [] })
+    } = WritingMachine.startWritingResources({
+      resources: [storedTyra],
+      derivedLiteralsCreated: [],
+    })
     const events = [
       DONT_ADD_PRESCRIPTION,
       WRITE_ASKED,

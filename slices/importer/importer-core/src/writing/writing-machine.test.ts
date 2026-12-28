@@ -24,7 +24,7 @@ const { Event, SideEffect } = WritingMachine
 /** The Writing machine waiting on the write of Tyra, as it starts. */
 const { destination: WAITING_ON_WRITE } = WritingMachine.startWritingResources({
   resources: [storedTyra],
-  literalsCreated: [],
+  derivedLiteralsCreated: [],
 })
 
 /** The write of Tyra. */
@@ -38,7 +38,7 @@ describe('WritingMachine.startWritingResources', () => {
     // Arrange / Act
     const { destination, sideEffects } = WritingMachine.startWritingResources({
       resources: [storedTyra],
-      literalsCreated: [],
+      derivedLiteralsCreated: [],
     })
 
     // Assert
@@ -48,9 +48,14 @@ describe('WritingMachine.startWritingResources', () => {
       waitsOnWhatItGave: destination.waitingOn === sideEffects[0],
     }).toEqual({
       destination: {
-        waitingOn: SideEffect.WriteResources({ resources: [storedTyra], literalsCreated: [] }),
+        waitingOn: SideEffect.WriteResources({
+          resources: [storedTyra],
+          derivedLiteralsCreated: [],
+        }),
       },
-      sideEffects: [SideEffect.WriteResources({ resources: [storedTyra], literalsCreated: [] })],
+      sideEffects: [
+        SideEffect.WriteResources({ resources: [storedTyra], derivedLiteralsCreated: [] }),
+      ],
       waitsOnWhatItGave: true,
     })
   })
@@ -84,7 +89,7 @@ describe('WritingMachine.apply', () => {
 
   it('should change nothing for the answer to a write it does not wait on, though equal to the one it does', () => {
     // Arrange
-    const other = SideEffect.WriteResources({ resources: [storedTyra], literalsCreated: [] })
+    const other = SideEffect.WriteResources({ resources: [storedTyra], derivedLiteralsCreated: [] })
 
     // Act
     const outcomes = [
@@ -147,7 +152,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     // Arrange — Tyra saved as new under an id the server holds nothing under
     const write = SideEffect.WriteResources({
       resources: [storedTyra],
-      literalsCreated: [literalReferenceOf(storedTyra)],
+      derivedLiteralsCreated: [literalReferenceOf(storedTyra)],
     })
 
     // Act
@@ -168,7 +173,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     // Arrange — Tyra and Dr. Brown saved as new; the server now holds a record under Tyra's id
     const write = SideEffect.WriteResources({
       resources: [storedTyra, storedBrown],
-      literalsCreated: [literalReferenceOf(storedTyra), literalReferenceOf(storedBrown)],
+      derivedLiteralsCreated: [literalReferenceOf(storedTyra), literalReferenceOf(storedBrown)],
     })
 
     // Act
@@ -197,7 +202,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     const { layer, logSink } = LoggingLayerTest.make()
     const write = SideEffect.WriteResources({
       resources: [storedTyra],
-      literalsCreated: [literalReferenceOf(storedTyra)],
+      derivedLiteralsCreated: [literalReferenceOf(storedTyra)],
     })
 
     // Act
@@ -226,7 +231,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     const { layer, logSink } = LoggingLayerTest.make()
     const write = SideEffect.WriteResources({
       resources: [storedTyra],
-      literalsCreated: [literalReferenceOf(storedTyra)],
+      derivedLiteralsCreated: [literalReferenceOf(storedTyra)],
     })
 
     // Act
@@ -255,7 +260,7 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
     const { layer, logSink } = LoggingLayerTest.make()
     const write = SideEffect.WriteResources({
       resources: [storedTyra],
-      literalsCreated: [literalReferenceOf(storedTyra)],
+      derivedLiteralsCreated: [literalReferenceOf(storedTyra)],
     })
 
     // Act — the server never answers the read
@@ -332,7 +337,10 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
       storedTyra.resourceType === 'Patient'
         ? { ...storedTyra, name: storedTyra.name.map((name) => ({ ...name, family: '' })) }
         : storedTyra
-    const write = SideEffect.WriteResources({ resources: [blankFamily], literalsCreated: [] })
+    const write = SideEffect.WriteResources({
+      resources: [blankFamily],
+      derivedLiteralsCreated: [],
+    })
 
     // Act
     const { exit, requests } = await exitAgainst(

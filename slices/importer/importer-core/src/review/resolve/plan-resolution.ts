@@ -15,6 +15,7 @@ import {
 import { Data, HashMap, Match, Option, pipe } from 'effect'
 
 import {
+  IncomingRecord,
   IncomingResource,
   type OnePerRecord,
   PlanEntry,
@@ -187,6 +188,23 @@ const createdOf = ({ outcome }: ResolvedRecord): Option.Option<FhirResourceWithI
   })
 
 /**
+ * The new record `resolved`'s record is saved as ({@link createdOf}), when
+ * its record's provisional id is derived; `None` when it is minted.
+ *
+ * @remarks
+ * Any import of the same record derives the same id, so the server may
+ * come to hold a record under it, or under the id after it
+ * (`PlanEntry.idIfSavedAsNew`). A minted id is this import's alone: what
+ * the server holds under it is what an earlier write of this import put
+ * there.
+ */
+const createdUnderDerivedIdOf = (resolved: ResolvedRecord): Option.Option<FhirResourceWithId> =>
+  Option.filter(
+    createdOf(resolved),
+    () => IncomingRecord.provisionalIdOf(resolved.entry.record)._tag === 'Derived'
+  )
+
+/**
  * Every record of a plan resolved: one resolved record per record, in plan
  * order, each found by its record's key (`OnePerRecord.Type`).
  */
@@ -349,6 +367,7 @@ const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord =>
 export {
   contributionIfMerged,
   createdOf,
+  createdUnderDerivedIdOf,
   idIfWrittenOrLinked,
   isSavedAsNew,
   labelOf,

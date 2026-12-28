@@ -25,18 +25,18 @@ import * as WriteFailure from './write-failure.ts'
 
 /**
  * What a write sends: the `resources` of one transaction, and
- * `literalsCreated`, the literal references of those it creates, the
- * records saved as new (`ImportWrite.Type`'s `Ready`).
+ * `derivedLiteralsCreated`, the literal references of those it creates
+ * under a derived id (`ImportWrite.Type`'s `Ready`).
  */
 interface Write {
   readonly resources: readonly FhirResourceWithId[]
-  readonly literalsCreated: readonly string[]
+  readonly derivedLiteralsCreated: readonly string[]
 }
 
 /**
  * A thing for the Writing machine to do. `WriteResources`: send `resources`
  * as one transaction, unless the server holds a record under one of
- * `literalsCreated`.
+ * `derivedLiteralsCreated`.
  */
 type SideEffect = Data.TaggedEnum<{
   WriteResources: Write
@@ -72,9 +72,9 @@ type Outcome = Machine.Outcome<State, SideEffect, void, WriteFailure.Type>
 /** The Writing machine started writing `write`, and the write to run. */
 const startWritingResources = ({
   resources,
-  literalsCreated,
+  derivedLiteralsCreated,
 }: Write): Machine.Transition<State, SideEffect> => {
-  const writeResources = SideEffect.WriteResources({ resources, literalsCreated })
+  const writeResources = SideEffect.WriteResources({ resources, derivedLiteralsCreated })
   return { destination: { waitingOn: writeResources }, sideEffects: [writeResources] }
 }
 
@@ -137,19 +137,19 @@ const WRITING_RESOURCES_TIME_LIMIT = Duration.minutes(10)
 const READING_LITERALS_CREATED_TIME_LIMIT = Duration.minutes(5)
 
 /**
- * Those of `literalsCreated` the server holds a record under, in their
+ * Those of `derivedLiteralsCreated` the server holds a record under, in their
  * order, from one batch of reads (`readInBatch`); nothing is read for none.
  */
 const literalsAlreadyStoredAmong = (
-  literalsCreated: readonly string[]
+  derivedLiteralsCreated: readonly string[]
 ): Effect.Effect<
   readonly string[],
   BatchSubmitFailure | BatchReadFailure,
   FhirR4ResourcesHttpApiClient
 > =>
-  Arr.isNonEmptyReadonlyArray(literalsCreated)
-    ? Effect.map(readInBatch(literalsCreated), (storedIfAny) =>
-        Arr.zip(literalsCreated, storedIfAny).flatMap(([literal, stored]) =>
+  Arr.isNonEmptyReadonlyArray(derivedLiteralsCreated)
+    ? Effect.map(readInBatch(derivedLiteralsCreated), (storedIfAny) =>
+        Arr.zip(derivedLiteralsCreated, storedIfAny).flatMap(([literal, stored]) =>
           Option.isSome(stored) ? [literal] : []
         )
       )
@@ -205,7 +205,7 @@ const sendAsOneTransaction = (
 const handleWriteResourcesSideEffect = (
   writeResources: WriteResources
 ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
-  literalsAlreadyStoredAmong(writeResources.literalsCreated).pipe(
+  literalsAlreadyStoredAmong(writeResources.derivedLiteralsCreated).pipe(
     Effect.timeout(READING_LITERALS_CREATED_TIME_LIMIT),
     Effect.matchCauseEffect({
       onFailure: (cause) =>

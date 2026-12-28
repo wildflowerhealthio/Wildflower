@@ -16,15 +16,17 @@ import * as PlanResolution from './plan-resolution.ts'
  * or `Blocked` by the records that have no choice, in plan order.
  *
  * @remarks
- * `literalsCreated` are the literal references of the `resources` the write
- * creates, those of the records saved as new (`PlanResolution.createdOf`),
- * in plan order: the server is to hold nothing under any of them, and a
- * write of them replaces what it does hold.
+ * `derivedLiteralsCreated` are the literal references of the `resources`
+ * the write creates under a derived id, those of the records saved as new
+ * under one (`PlanResolution.createdUnderDerivedIdOf`), in plan order: the
+ * server is to hold nothing under any of them, and a write of them
+ * replaces what it does hold. A record created under its minted id is not
+ * among them.
  */
 type Type = Data.TaggedEnum<{
   Ready: {
     readonly resources: readonly FhirResourceWithId[]
-    readonly literalsCreated: readonly string[]
+    readonly derivedLiteralsCreated: readonly string[]
   }
   Blocked: { readonly undecided: Arr.NonEmptyReadonlyArray<RecordKey.Type> }
 }>
@@ -75,9 +77,10 @@ const of = (resolution: PlanResolution.Type): Type => {
         resources: deduplicateThrowingOnReferenceCollision(
           Arr.filterMap(resolvedInPlanOrder, PlanResolution.writtenOf)
         ),
-        literalsCreated: Arr.filterMap(resolvedInPlanOrder, PlanResolution.createdOf).map(
-          literalReferenceOf
-        ),
+        derivedLiteralsCreated: Arr.filterMap(
+          resolvedInPlanOrder,
+          PlanResolution.createdUnderDerivedIdOf
+        ).map(literalReferenceOf),
       })
 }
 

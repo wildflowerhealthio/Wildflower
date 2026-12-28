@@ -61,6 +61,21 @@ const newObservation = PlanEntry.make(
 
 const ready = reviewedPlanOf(planOfEntries([newObservation]))
 
+/**
+ * A new Observation under a derived id, suggested to be saved as new: a
+ * record whose literal a write reads before it sends.
+ */
+const newObservationUnderDerivedId = (designation: string): PlanEntry.Type =>
+  PlanEntry.make(
+    incomingRecordOf(
+      { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
+      designation,
+      'a.har',
+      { _tag: 'Derived', id: `derived-${designation}` }
+    ),
+    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+  )
+
 /** The picked files of a capture whose settings were not applied: the one the plans' records come from. */
 const CAPTURE_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash> = [
   emptyPickedFile(0, 'a.har'),
@@ -347,16 +362,18 @@ describe('WriteSection', () => {
   })
 
   it('names the record a write would have replaced a stored record with, and reads the server again when asked', () => {
-    const literalsCreated = ready.write._tag === 'Ready' ? ready.write.literalsCreated : []
-    if (!Arr.isNonEmptyReadonlyArray(literalsCreated)) {
-      throw new Error('The ready plan saves its record as new')
+    const oneWeight = reviewedPlanOf(planOfEntries([newObservationUnderDerivedId('weight')]))
+    const derivedLiteralsCreated =
+      oneWeight.write._tag === 'Ready' ? oneWeight.write.derivedLiteralsCreated : []
+    if (!Arr.isNonEmptyReadonlyArray(derivedLiteralsCreated)) {
+      throw new Error('The plan saves its record as new under a derived id')
     }
     const askToReadAgain = vi.fn<() => void>()
 
     renderInPlanContexts(
-      sectionOf(ready, {
+      sectionOf(oneWeight, {
         writeFailure: Option.some(
-          WriteFailure.WouldReplaceStoredRecords({ literalReferences: literalsCreated })
+          WriteFailure.WouldReplaceStoredRecords({ literalReferences: derivedLiteralsCreated })
         ),
       }),
       { actions: { askToReadAgain } }
@@ -375,28 +392,18 @@ describe('WriteSection', () => {
 
   it('names each of two records with one title that a write would have replaced a stored record with, with no React warning', () => {
     const twoWeights = reviewedPlanOf(
-      planOfEntries(
-        ['first weight', 'second weight'].map((designation) =>
-          PlanEntry.make(
-            incomingRecordOf(
-              { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
-              designation
-            ),
-            Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
-          )
-        )
-      )
+      planOfEntries(['first weight', 'second weight'].map(newObservationUnderDerivedId))
     )
-    const literalsCreated =
-      twoWeights.write._tag === 'Ready' ? twoWeights.write.literalsCreated : []
-    if (!Arr.isNonEmptyReadonlyArray(literalsCreated)) {
-      throw new Error('The plan saves its records as new')
+    const derivedLiteralsCreated =
+      twoWeights.write._tag === 'Ready' ? twoWeights.write.derivedLiteralsCreated : []
+    if (!Arr.isNonEmptyReadonlyArray(derivedLiteralsCreated)) {
+      throw new Error('The plan saves its records as new under derived ids')
     }
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     renderSection(twoWeights, {
       writeFailure: Option.some(
-        WriteFailure.WouldReplaceStoredRecords({ literalReferences: literalsCreated })
+        WriteFailure.WouldReplaceStoredRecords({ literalReferences: derivedLiteralsCreated })
       ),
     })
 

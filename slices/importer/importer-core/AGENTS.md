@@ -1978,8 +1978,10 @@ read through the import's record key index (`RecordKeyIndex`,
   every tag); **`idIfWrittenOrLinked(resolved)`**, the id it is written
   under or links to, `None` for `DontAdd`, `Open` and `Unneeded`; and
   **`writtenOf(resolved)`**, what is written for it, `None` but for
-  `Create` and `Update`; and **`createdOf(resolved)`**, the new record it
-  is saved as, `None` but for `Create`. Totals and the write map over that list; nothing
+  `Create` and `Update`; **`createdOf(resolved)`**, the new record it
+  is saved as, `None` but for `Create`; and
+  **`createdUnderDerivedIdOf(resolved)`**, that record when its record's
+  provisional id is derived, `None` when it is minted. Totals and the write map over that list; nothing
   joins it by key. **`makeResolvedRecord(landed, written)`** makes one by
   one exhaustive match on what its entry's choice makes of its resolved
   resource: saved as new is `Create`, writing its new record; merged into
@@ -2003,11 +2005,12 @@ read through the import's record key index (`RecordKeyIndex`,
   **`contributionIfMerged(landed)`** and **`isSavedAsNew(landed)`** read
   its landed choice. A resolved record's id, when it is written or
   linked, is its entry's (`PlanEntry.idIfAdded`).
-- **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources, literalsCreated }`, one transaction, each
+- **`ImportWrite`** (`import-write.ts`) — **`Ready`** `{ resources, derivedLiteralsCreated }`, one transaction, each
   resource once in plan order (records that merge into one server record
   share its one write), beside the literal references of the resources it
-  creates, those of the records saved as new (`PlanResolution.createdOf`),
-  under which the server is to hold nothing, or **`Blocked`** `{ undecided }`, the keys
+  creates under a derived id (`PlanResolution.createdUnderDerivedIdOf`),
+  under which the server is to hold nothing (a record created under its
+  minted id is not among them, since no other import writes under that id), or **`Blocked`** `{ undecided }`, the keys
   of the records with no choice, in plan order. **`of(resolution)`** is
   the one way to build one. It deduplicates by literal reference and
   throws on a reference collision
@@ -2124,8 +2127,8 @@ write did not end in an import. The folder imports no other folder of the packag
 
 Its state is `{ waitingOn }`, the `WriteResources` it waits on. Its start
 is **`startWritingResources(write)`**, of a **`Write`**
-`{ resources, literalsCreated }`. Its side effect is
-`WriteResources { resources, literalsCreated }`, which runs Write.
+`{ resources, derivedLiteralsCreated }`. Its side effect is
+`WriteResources { resources, derivedLiteralsCreated }`, which runs Write.
 
 Its events:
 
@@ -2134,7 +2137,7 @@ Its events:
   end in an import.
 
 Its handler, **`handleWriteResourcesSideEffect(writeResources)`**, first
-reads the literals the write creates, in one batch (`readInBatch`). A
+reads the derived literals the write creates, in one batch (`readInBatch`). A
 record saved as new is written with a PUT, which replaces what the server
 holds under its id, and that id was only free when Find on server read it.
 When the server holds a record under any of them, it sends nothing and

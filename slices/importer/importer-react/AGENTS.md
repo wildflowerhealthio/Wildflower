@@ -1629,7 +1629,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   not known whether the records were written. A transaction never sent (a
   resource that does not encode) is `NotSent`, and the page says the
   records could not be sent to the server. One not sent because the server
-  holds a record under a literal the write creates is
+  holds a record under a derived literal the write creates is
   `WouldReplaceStoredRecords`, and the page says the server now holds a
   record where one would be saved as new. Any `2xx` answer but a
   `202 Accepted` is the import done, since the transaction landed whole. Nothing

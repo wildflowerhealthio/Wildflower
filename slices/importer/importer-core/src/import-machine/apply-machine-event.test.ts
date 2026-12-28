@@ -909,7 +909,7 @@ describe('ImportMachine: the Review machine and the Writing machine: writing', (
         SideEffect.WritingMachine({
           sideEffect: WritingMachine.SideEffect.WriteResources({
             resources: write._tag === 'Ready' ? write.resources : [],
-            literalsCreated: write._tag === 'Ready' ? write.literalsCreated : [],
+            derivedLiteralsCreated: write._tag === 'Ready' ? write.derivedLiteralsCreated : [],
           }),
         }),
       ],
