@@ -771,6 +771,33 @@ async fn the_request_log_records_forwarded_requests_behind_its_scope() {
     shut_down(&shutdown, serving).await;
 }
 
+/// `set_up` stores the Owner `Person` before the server serves: a new
+/// server's first FHIR request reads it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_server_holds_the_owner_person() {
+    let server_dir = tempfile::tempdir().expect("temp server folder");
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    let person_reader = client_token(
+        server_dir.path(),
+        SERVER_ORIGIN,
+        &["user/Person.r".to_owned()],
+    );
+
+    let owner = tunnel
+        .send(get_with_bearer(
+            &format!("/Person/{}", wildflowerhealthio_fhir_r4::OWNER_PERSON_ID),
+            &person_reader,
+        ))
+        .await;
+
+    assert_eq!(owner.status, StatusCode::OK);
+    assert_eq!(owner.json()["meta"]["versionId"], "1");
+
+    shut_down(&shutdown, serving).await;
+}
+
 /// A request with no bearer is refused at every gated surface: nothing
 /// presents a credential on a caller's behalf.
 #[tokio::test(flavor = "multi_thread")]
