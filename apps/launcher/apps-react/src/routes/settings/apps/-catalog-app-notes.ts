@@ -30,8 +30,12 @@ const REGISTRATION_REFUSAL_MESSAGES: Readonly<
 > = {
   invalid_redirect_uri:
     'Your server wouldn’t add it: its catalog entry gives an address your server won’t send a sign-in back to. The app’s publisher can correct the entry.',
+  // One code for two causes the launcher can't tell apart: another client
+  // holds this entry's id, or the client under this app's id was registered
+  // with less than the entry asks for. So no advice; the server's own words
+  // follow as detail.
   invalid_client_metadata:
-    'Your server wouldn’t add it: its catalog entry doesn’t fit what your server allows, or what it already holds for this app. If the app is already on your server, remove it and add it again; otherwise the app’s publisher can correct the entry.',
+    'Your server wouldn’t add it: something already on your server conflicts with this app’s catalog entry.',
 }
 
 /** What the row says about where its app stands, if anything. */
