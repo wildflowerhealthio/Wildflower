@@ -36,8 +36,8 @@ interface ServerPresetGroup {
 
 /**
  * One DNS label: letters, digits and hyphens, not starting or ending with a
- * hyphen — so `ruth` and `ruth-lab` pass, and `-ruth`, `ruth-` and
- * `medication.ruth` do not.
+ * hyphen — so `banting` and `banting-lab` pass, and `-banting`, `banting-` and
+ * `medication.banting` do not.
  */
 const RELAY_NAME = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i
 

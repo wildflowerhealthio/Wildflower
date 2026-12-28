@@ -20,23 +20,23 @@ describe('rootSearchOptions', () => {
 
   it('should keep ?server= on a navigation that does not mention it', async () => {
     // Arrange — signed in against a named server, on the home screen.
-    const router = mountAt('/home?server=https%3A%2F%2Fruth.wildflowerhealth.io')
+    const router = mountAt('/home?server=https%3A%2F%2Flovelace.wildflowerhealth.io')
 
     // Act — an in-app navigation that sets no search of its own.
     await router.goToSettings()
 
     // Assert — the address still names the server, so a reload stays on it.
-    expect(router.search()).toEqual({ server: 'https://ruth.wildflowerhealth.io' })
+    expect(router.search()).toEqual({ server: 'https://lovelace.wildflowerhealth.io' })
   })
 
   it('should put ?server= on the links the router builds', async () => {
     // Arrange / Act — a link like a home tile's launch link.
-    mountAt('/home?server=https%3A%2F%2Fruth.wildflowerhealth.io')
+    mountAt('/home?server=https%3A%2F%2Flovelace.wildflowerhealth.io')
 
     // Assert — a new tab opened from it targets the same server.
     await waitFor(() => {
       expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(
-        '/settings?server=https%3A%2F%2Fruth.wildflowerhealth.io'
+        '/settings?server=https%3A%2F%2Flovelace.wildflowerhealth.io'
       )
     })
   })

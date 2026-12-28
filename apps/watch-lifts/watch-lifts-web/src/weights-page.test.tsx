@@ -34,7 +34,7 @@ describe('WeightsPage', () => {
 
     // Assert
     expect(shownSettings()).toStrictEqual(SAVED)
-    expect(weightInput("Chloe's Deadlift weight, lbs").value).toBe('205')
+    expect(weightInput("Curie's Deadlift weight, lbs").value).toBe('205')
   })
 
   // An installed watchapp from before the lifters had names opens the page
@@ -57,7 +57,7 @@ describe('WeightsPage', () => {
     const navigate = renderPage(
       `${PhoneSettings.configurationUrl(PAGE_URL, SAVED, [])}&${ReturnTarget.PARAM}=${encodeURIComponent(returnTo)}`
     )
-    const squat = weightInput("Ruth's Squat weight, lbs")
+    const squat = weightInput("Salk's Squat weight, lbs")
     const secondName = nameInput("Second lifter's name")
 
     // Act
@@ -72,7 +72,7 @@ describe('WeightsPage', () => {
     expect(url.startsWith(returnTo)).toBe(true)
     const handedBack = PhoneSettings.decodeResponse(url.slice(returnTo.length))
     expect(handedBack).toStrictEqual({
-      lifterNames: ['Ruth', 'Zoë'],
+      lifterNames: ['Salk', 'Zoë'],
       weights: [[135, 110, 95, 75, 185], SAVED.weights[1]],
       sessionId: handedBack.sessionId,
     })
@@ -105,18 +105,18 @@ describe('WeightsPage', () => {
 
     // Act
     await user.clear(firstName)
-    await user.type(firstName, 'Ruth')
+    await user.type(firstName, 'Salk')
 
     // Assert
-    expect(weightInput("Ruth's Squat weight, lbs").value).toBe('60')
+    expect(weightInput("Salk's Squat weight, lbs").value).toBe('60')
   })
 
   it('should name every bad weight and save nothing', async () => {
     // Arrange
     const user = userEvent.setup()
     const navigate = renderPage(PhoneSettings.configurationUrl(PAGE_URL, SAVED, []))
-    const bench = weightInput("Chloe's Bench Press weight, lbs")
-    const deadlift = weightInput("Ruth's Deadlift weight, lbs")
+    const bench = weightInput("Curie's Bench Press weight, lbs")
+    const deadlift = weightInput("Salk's Deadlift weight, lbs")
 
     // Act
     await user.clear(bench)
@@ -128,10 +128,10 @@ describe('WeightsPage', () => {
     // Assert
     expect(navigate).not.toHaveBeenCalled()
     const alert = screen.getByRole('alert')
-    expect(alert.textContent).toContain("Chloe's Bench Press, Ruth's Deadlift")
+    expect(alert.textContent).toContain("Curie's Bench Press, Salk's Deadlift")
     expect(bench.getAttribute('aria-invalid')).toBe('true')
     expect(deadlift.getAttribute('aria-invalid')).toBe('true')
-    expect(weightInput("Ruth's Squat weight, lbs").getAttribute('aria-invalid')).toBe('false')
+    expect(weightInput("Salk's Squat weight, lbs").getAttribute('aria-invalid')).toBe('false')
   })
 
   it('should ask for a name left blank and save nothing', async () => {
@@ -170,7 +170,7 @@ describe('WeightsPage', () => {
 const PAGE_URL = 'https://watch-lifts.wildflowerhealth.io/'
 
 const SAVED: LiftSettings.Type = {
-  lifterNames: ['Ruth', 'Chloe'],
+  lifterNames: ['Salk', 'Curie'],
   weights: [
     [115, 110, 95, 75, 185],
     [120, 90, 85, 60, 205],

@@ -92,7 +92,7 @@ mod tests {
             ),
             (
                 ServerChangeError::Registry(RegistryError::NotRegistered {
-                    domain: "ruth.relay.example.com".to_owned(),
+                    domain: "turing.relay.example.com".to_owned(),
                 }),
                 "notRegistered",
             ),

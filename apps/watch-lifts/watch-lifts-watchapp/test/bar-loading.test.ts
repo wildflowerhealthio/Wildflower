@@ -76,7 +76,7 @@ const watchLoadings = (
     id: '0123456789abcdef',
     unit,
     barWeight,
-    lifters: [{ name: 'Ruth' }],
+    lifters: [{ name: 'Salk' }],
     exercises: [
       { exerciseId: 'squat', name: 'Squat', planned: [{ load: barWeight, sets: 5, reps: 5 }] },
     ],

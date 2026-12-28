@@ -188,7 +188,7 @@ For shared libraries (React, etc.), use peer dependencies:
 
 ## Git Workflow
 
-1. Create a feature branch named `username/description` (e.g., `ruthmarks/add-fhir-server`)
+1. Create a feature branch named `username/description` (e.g., `turing/add-fhir-server`)
 2. Make focused, incremental changes
 3. Write descriptive commit messages
 4. Run `vp run ready` before committing

@@ -10,7 +10,7 @@ import {
 import * as DuplicateCertificateLimit from './duplicate-certificate-limit.ts'
 import { HostCommandFailed, TauriInvoke } from './host-commands.ts'
 
-const DOMAIN = 'ruth.relay.example.com'
+const DOMAIN = 'turing.relay.example.com'
 
 /** One invoke the fake host saw. */
 interface SeenInvoke {

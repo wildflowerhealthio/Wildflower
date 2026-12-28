@@ -119,13 +119,13 @@ describe('main.tsx', () => {
 
       // Act
       await importEntry(
-        `/watch-lifts/?weights=${encodeURIComponent('{"lifterNames":["Ruth","Chloe"],"weights":[[1,2,3,4,5],[6,7,8,9,10]]}')}`
+        `/watch-lifts/?weights=${encodeURIComponent('{"lifterNames":["Salk","Curie"],"weights":[[1,2,3,4,5],[6,7,8,9,10]]}')}`
       )
       await userEvent.click(await screen.findByRole('button', { name: 'Type the weights instead' }))
 
       // Assert
       const deadlift = await screen.findByRole<HTMLInputElement>('textbox', {
-        name: "Chloe's Deadlift weight, lbs",
+        name: "Curie's Deadlift weight, lbs",
       })
       expect(deadlift.value).toBe('10')
     },

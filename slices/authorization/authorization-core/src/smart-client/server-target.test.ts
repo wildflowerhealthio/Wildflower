@@ -170,14 +170,14 @@ describe('searchAfterArrivingLaunch', () => {
     // Arrange — the base opening a server's launcher, on a link that also
     // carried another server
     const search = `?server=${encodeURIComponent('https://other.example')}&iss=${encodeURIComponent(
-      'https://ruth.wildflowerhealth.io'
+      'https://hopper.wildflowerhealth.io'
     )}&launch=nonce-1&tab=logs`
 
     // Act
     const settled = new URLSearchParams(searchAfterArrivingLaunch(search))
 
     // Assert
-    expect(settled.get(SERVER_QUERY_PARAM)).toBe('https://ruth.wildflowerhealth.io')
+    expect(settled.get(SERVER_QUERY_PARAM)).toBe('https://hopper.wildflowerhealth.io')
     expect(settled.has('iss')).toBe(false)
     expect(settled.has('launch')).toBe(false)
     expect(settled.get('tab')).toBe('logs')
@@ -186,14 +186,14 @@ describe('searchAfterArrivingLaunch', () => {
   it('points the page at the server a standalone launch names', () => {
     // Act / Assert — `iss` alone
     expect(
-      searchAfterArrivingLaunch(`?iss=${encodeURIComponent('https://ruth.wildflowerhealth.io/')}`)
-    ).toBe(`?server=${encodeURIComponent('https://ruth.wildflowerhealth.io')}`)
+      searchAfterArrivingLaunch(`?iss=${encodeURIComponent('https://hopper.wildflowerhealth.io/')}`)
+    ).toBe(`?server=${encodeURIComponent('https://hopper.wildflowerhealth.io')}`)
   })
 
   it('leaves a load that is no launch as it is', () => {
     // Arrange — a lone `launch` names no server; a return leg is never a launch
     const loneLaunch = `?server=${encodeURIComponent('https://other.example')}&launch=nonce-1`
-    const returnLeg = `?iss=${encodeURIComponent('https://ruth.wildflowerhealth.io')}&code=c&state=s`
+    const returnLeg = `?iss=${encodeURIComponent('https://hopper.wildflowerhealth.io')}&code=c&state=s`
 
     // Act / Assert
     expect(searchAfterArrivingLaunch(loneLaunch)).toBe(loneLaunch)

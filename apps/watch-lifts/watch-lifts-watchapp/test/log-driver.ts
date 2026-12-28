@@ -75,7 +75,7 @@ const PAIR: Session.Type = {
   id: '0123456789abcdef',
   unit: '[lb_av]',
   barWeight: 45,
-  lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+  lifters: [{ name: 'Salk' }, { name: 'Curie' }],
   exercises: [
     { exerciseId: 'squat', name: 'Squat', planned: [twoSets, twoSets] },
     { exerciseId: 'bench-press', name: 'Bench Press', planned: [twoSets, twoSets] },
@@ -87,7 +87,7 @@ const NEW_SESSION: Session.Type = { ...PAIR, id: 'fedcba9876543210' }
 
 const ALONE: Session.Type = {
   ...PAIR,
-  lifters: [{ name: 'Ruth' }],
+  lifters: [{ name: 'Salk' }],
   exercises: [
     { exerciseId: 'squat', name: 'Squat', planned: [twoSets] },
     { exerciseId: 'bench-press', name: 'Bench Press', planned: [twoSets] },

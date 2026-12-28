@@ -9,7 +9,7 @@
 //!
 //! ```json
 //! {
-//!   "domain": "ruth.relay.example.com",
+//!   "domain": "turing.relay.example.com",
 //!   "runState": "starting" | "running" | "stopped",
 //!   "lastStop": {
 //!     "reason": "policyInactive" | "replaced" | "removed" | "stoppedForRestart"
@@ -325,7 +325,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::domain::{CertificateAuthority, RegistryError, RunPolicyChoice, ServerChangeError};
 
-    pub(crate) const RUTH: &str = "ruth.relay.example.com";
+    pub(crate) const TURING: &str = "turing.relay.example.com";
     pub(crate) const LAB: &str = "lab.rathole.example.com";
 
     fn at(minute: u32) -> DateTime<Utc> {
@@ -385,7 +385,7 @@ pub(crate) mod tests {
     pub(crate) fn golden_statuses() -> Vec<(&'static str, ServerStatus)> {
         // A status whose run reported its certificate's state carries it.
         let status = |unit_status: UnitStatus<ServerDetail>| ServerStatus {
-            domain: RUTH.to_owned(),
+            domain: TURING.to_owned(),
             certificate: ServerStatus::run_certificate(&unit_status)
                 .expect("the run's certificate state")
                 .clone(),
@@ -401,7 +401,7 @@ pub(crate) mod tests {
         };
         // Any other carries what the cache says.
         let with_cached = |unit_status, certificate| ServerStatus {
-            domain: RUTH.to_owned(),
+            domain: TURING.to_owned(),
             unit_status,
             certificate,
         };
@@ -765,10 +765,10 @@ pub(crate) mod tests {
     fn the_first_read_sends_every_status() {
         let mut tracker = ServerStatusTracker::new();
         let changed = tracker.changed_statuses(&statuses([
-            (RUTH, running_and_reachable()),
+            (TURING, running_and_reachable()),
             (LAB, UnitStatus::never_run()),
         ]));
-        assert_eq!(domains(&changed), [LAB, RUTH]);
+        assert_eq!(domains(&changed), [LAB, TURING]);
         assert_eq!(changed[1].1, running_and_reachable());
     }
 
@@ -776,18 +776,18 @@ pub(crate) mod tests {
     fn only_the_servers_whose_status_changed_are_sent() {
         let mut tracker = ServerStatusTracker::new();
         tracker.changed_statuses(&statuses([
-            (RUTH, UnitStatus::never_run()),
+            (TURING, UnitStatus::never_run()),
             (LAB, UnitStatus::never_run()),
         ]));
 
         let changed = tracker.changed_statuses(&statuses([
-            (RUTH, running_and_reachable()),
+            (TURING, running_and_reachable()),
             (LAB, UnitStatus::never_run()),
         ]));
-        assert_eq!(domains(&changed), [RUTH]);
+        assert_eq!(domains(&changed), [TURING]);
 
         let changed = tracker.changed_statuses(&statuses([
-            (RUTH, running_and_reachable()),
+            (TURING, running_and_reachable()),
             (LAB, UnitStatus::never_run()),
         ]));
         assert!(changed.is_empty());
@@ -797,15 +797,15 @@ pub(crate) mod tests {
     fn a_removed_server_is_forgotten_and_sent_whole_if_it_comes_back() {
         let mut tracker = ServerStatusTracker::new();
         tracker.changed_statuses(&statuses([
-            (RUTH, UnitStatus::never_run()),
+            (TURING, UnitStatus::never_run()),
             (LAB, stopped_with_an_error()),
         ]));
 
-        let changed = tracker.changed_statuses(&statuses([(RUTH, UnitStatus::never_run())]));
+        let changed = tracker.changed_statuses(&statuses([(TURING, UnitStatus::never_run())]));
         assert!(changed.is_empty(), "a removal sends nothing");
 
         let changed = tracker.changed_statuses(&statuses([
-            (RUTH, UnitStatus::never_run()),
+            (TURING, UnitStatus::never_run()),
             (LAB, stopped_with_an_error()),
         ]));
         assert_eq!(domains(&changed), [LAB]);

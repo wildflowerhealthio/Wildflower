@@ -456,7 +456,7 @@ mod tests {
     use wildflowerhealthio_unit_runner::{RunStop, StopReason, UnitStatus};
 
     use super::*;
-    use crate::domain::server_status::tests::{statuses, LAB, RUTH};
+    use crate::domain::server_status::tests::{statuses, LAB, TURING};
 
     /// A phone's coalescer, which only notifies until the app comes to the
     /// foreground.
@@ -519,13 +519,13 @@ mod tests {
     fn a_new_request_notifies_once() {
         let mut coalescer = notifying();
         let first = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(None)),
         ]));
-        assert_eq!(summary(&first.posted), [(RUTH, oauth_key("a"))]);
+        assert_eq!(summary(&first.posted), [(TURING, oauth_key("a"))]);
 
         let again = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(None)),
         ]));
         assert!(again.posted.is_empty());
@@ -534,19 +534,19 @@ mod tests {
     #[test]
     fn a_newer_request_notifies_while_the_earlier_one_waits() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
 
-        let newer = coalescer.record(&statuses([(RUTH, running_with(Some(device("CODE"))))]));
-        assert_eq!(summary(&newer.posted), [(RUTH, device_key("CODE"))]);
+        let newer = coalescer.record(&statuses([(TURING, running_with(Some(device("CODE"))))]));
+        assert_eq!(summary(&newer.posted), [(TURING, device_key("CODE"))]);
     }
 
     #[test]
     fn a_request_that_comes_back_once_a_newer_one_is_decided_does_not_notify_again() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("b"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("b"))))]));
 
-        let back = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        let back = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
         assert!(back.posted.is_empty());
     }
 
@@ -554,35 +554,35 @@ mod tests {
     fn a_request_never_newest_before_notifies_when_it_comes_back() {
         let mut coalescer = notifying();
         // "a" was requested first, but "b" came before the server reported.
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("b"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("b"))))]));
 
-        let back = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        assert_eq!(summary(&back.posted), [(RUTH, oauth_key("a"))]);
+        let back = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        assert_eq!(summary(&back.posted), [(TURING, oauth_key("a"))]);
     }
 
     #[test]
     fn a_request_seen_before_a_restart_does_not_notify_again() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
         assert!(coalescer
-            .record(&statuses([(RUTH, UnitStatus::never_run())]))
+            .record(&statuses([(TURING, UnitStatus::never_run())]))
             .posted
             .is_empty());
 
-        let restarted = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        let restarted = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
         assert!(restarted.posted.is_empty());
     }
 
     #[test]
     fn nothing_pending_forgets_the_requests_notified_for() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        coalescer.record(&statuses([(RUTH, running_with(None))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(None))]));
 
         // A decided or expired request never comes back; this one stands in
         // to show the server forgot it.
-        let again = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        assert_eq!(summary(&again.posted), [(RUTH, oauth_key("a"))]);
+        let again = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        assert_eq!(summary(&again.posted), [(TURING, oauth_key("a"))]);
     }
 
     #[test]
@@ -590,66 +590,66 @@ mod tests {
         let mut coalescer = notifying();
         for index in 0..=NOTIFIED_PER_SERVER {
             coalescer.record(&statuses([(
-                RUTH,
+                TURING,
                 running_with(Some(oauth(&index.to_string()))),
             )]));
         }
 
-        let kept = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("1"))))]));
+        let kept = coalescer.record(&statuses([(TURING, running_with(Some(oauth("1"))))]));
         assert!(kept.posted.is_empty());
-        let forgotten = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("0"))))]));
-        assert_eq!(summary(&forgotten.posted), [(RUTH, oauth_key("0"))]);
+        let forgotten = coalescer.record(&statuses([(TURING, running_with(Some(oauth("0"))))]));
+        assert_eq!(summary(&forgotten.posted), [(TURING, oauth_key("0"))]);
     }
 
     #[test]
     fn a_removed_server_is_forgotten() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
         coalescer.record(&statuses([]));
 
-        let added_again = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        assert_eq!(summary(&added_again.posted), [(RUTH, oauth_key("a"))]);
+        let added_again = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        assert_eq!(summary(&added_again.posted), [(TURING, oauth_key("a"))]);
     }
 
     #[test]
     fn a_request_that_comes_back_withdraws_the_newer_one_s_notification() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("b"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("b"))))]));
 
-        let back = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        assert_eq!(back.withdrawn, [RUTH]);
-        let still = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        let back = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        assert_eq!(back.withdrawn, [TURING]);
+        let still = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
         assert_eq!(still, ConsentNotificationChanges::default());
     }
 
     #[test]
     fn nothing_pending_withdraws_the_notification_once() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
 
-        let settled = coalescer.record(&statuses([(RUTH, running_with(None))]));
-        assert_eq!(settled.withdrawn, [RUTH]);
-        let still = coalescer.record(&statuses([(RUTH, running_with(None))]));
+        let settled = coalescer.record(&statuses([(TURING, running_with(None))]));
+        assert_eq!(settled.withdrawn, [TURING]);
+        let still = coalescer.record(&statuses([(TURING, running_with(None))]));
         assert!(still.withdrawn.is_empty());
     }
 
     #[test]
     fn a_run_not_reporting_keeps_the_notification() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
 
-        let restarting = coalescer.record(&statuses([(RUTH, UnitStatus::never_run())]));
+        let restarting = coalescer.record(&statuses([(TURING, UnitStatus::never_run())]));
         assert!(restarting.withdrawn.is_empty());
     }
 
     #[test]
     fn a_removed_server_s_notification_is_withdrawn() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
 
         let removed = coalescer.record(&statuses([]));
-        assert_eq!(removed.withdrawn, [RUTH]);
+        assert_eq!(removed.withdrawn, [TURING]);
     }
 
     fn oauth_decidable_in_requesting_browser(id: &str) -> OwnerPrompt {
@@ -664,7 +664,7 @@ mod tests {
     fn a_request_decidable_in_its_browser_does_not_notify() {
         let mut coalescer = notifying();
         let changes = coalescer.record(&statuses([(
-            RUTH,
+            TURING,
             running_with(Some(oauth_decidable_in_requesting_browser("a"))),
         )]));
         assert_eq!(changes, ConsentNotificationChanges::default());
@@ -673,32 +673,32 @@ mod tests {
     #[test]
     fn a_request_decidable_in_its_browser_withdraws_an_older_notification() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
 
         let newer = coalescer.record(&statuses([(
-            RUTH,
+            TURING,
             running_with(Some(oauth_decidable_in_requesting_browser("b"))),
         )]));
         assert!(newer.posted.is_empty());
-        assert_eq!(newer.withdrawn, [RUTH]);
+        assert_eq!(newer.withdrawn, [TURING]);
     }
 
     #[test]
     fn a_request_decidable_in_its_browser_does_not_notify_when_it_comes_back() {
         let mut coalescer = notifying();
         coalescer.record(&statuses([(
-            RUTH,
+            TURING,
             running_with(Some(oauth_decidable_in_requesting_browser("a"))),
         )]));
-        let newer = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("b"))))]));
-        assert_eq!(summary(&newer.posted), [(RUTH, oauth_key("b"))]);
+        let newer = coalescer.record(&statuses([(TURING, running_with(Some(oauth("b"))))]));
+        assert_eq!(summary(&newer.posted), [(TURING, oauth_key("b"))]);
 
         let back = coalescer.record(&statuses([(
-            RUTH,
+            TURING,
             running_with(Some(oauth_decidable_in_requesting_browser("a"))),
         )]));
         assert!(back.posted.is_empty());
-        assert_eq!(back.withdrawn, [RUTH], "b's notification goes");
+        assert_eq!(back.withdrawn, [TURING], "b's notification goes");
     }
 
     /// A request its browser hands to the Owner ("Ask the server's owner")
@@ -707,13 +707,13 @@ mod tests {
     fn a_request_raised_for_the_owner_notifies_once() {
         let mut coalescer = notifying();
         coalescer.record(&statuses([(
-            RUTH,
+            TURING,
             running_with(Some(oauth_decidable_in_requesting_browser("a"))),
         )]));
 
-        let raised = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        assert_eq!(summary(&raised.posted), [(RUTH, oauth_key("a"))]);
-        let again = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        let raised = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        assert_eq!(summary(&raised.posted), [(TURING, oauth_key("a"))]);
+        let again = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
         assert_eq!(again, ConsentNotificationChanges::default());
     }
 
@@ -721,23 +721,23 @@ mod tests {
     fn on_the_desktop_each_request_that_notifies_opens() {
         let mut coalescer = ConsentNotificationCoalescer::new(ConsentOpening::AsNotified);
         let start = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (
                 LAB,
                 running_with(Some(oauth_decidable_in_requesting_browser("b"))),
             ),
         ]));
-        assert_eq!(summary(&start.posted), [(RUTH, oauth_key("a"))]);
+        assert_eq!(summary(&start.posted), [(TURING, oauth_key("a"))]);
         assert_eq!(start.opened, start.posted);
 
         let later = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("c")))),
+            (TURING, running_with(Some(oauth("c")))),
             (
                 LAB,
                 running_with(Some(oauth_decidable_in_requesting_browser("b"))),
             ),
         ]));
-        assert_eq!(summary(&later.opened), [(RUTH, oauth_key("c"))]);
+        assert_eq!(summary(&later.opened), [(TURING, oauth_key("c"))]);
     }
 
     /// The app comes to the foreground with the servers' statuses
@@ -777,32 +777,32 @@ mod tests {
         let arrived = come_to_foreground(
             &mut coalescer,
             &statuses([
-                (RUTH, UnitStatus::never_run()),
+                (TURING, UnitStatus::never_run()),
                 (LAB, UnitStatus::never_run()),
             ]),
-            &[RUTH, LAB],
+            &[TURING, LAB],
         );
         assert_eq!(arrived, ConsentNotificationChanges::default());
         coalescer.record(&statuses([
-            (RUTH, not_reporting(RunState::Starting)),
+            (TURING, not_reporting(RunState::Starting)),
             (LAB, not_reporting(RunState::Starting)),
         ]));
 
         let reported = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(Some(oauth("b")))),
         ]));
         assert_eq!(summary(&reported.opened), [(LAB, oauth_key("b"))]);
         assert_eq!(
             summary(&reported.posted),
-            [(RUTH, oauth_key("a"))],
+            [(TURING, oauth_key("a"))],
             "one opens per arrival, the first in domain order"
         );
         let later = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("c")))),
+            (TURING, running_with(Some(oauth("c")))),
             (LAB, running_with(Some(oauth("b")))),
         ]));
-        assert_eq!(summary(&later.posted), [(RUTH, oauth_key("c"))]);
+        assert_eq!(summary(&later.posted), [(TURING, oauth_key("c"))]);
         assert!(later.opened.is_empty());
     }
 
@@ -811,28 +811,28 @@ mod tests {
         let mut coalescer = notifying();
         let arrived = come_to_foreground(
             &mut coalescer,
-            &statuses([(RUTH, running_with(Some(oauth("a"))))]),
-            &[RUTH],
+            &statuses([(TURING, running_with(Some(oauth("a"))))]),
+            &[TURING],
         );
-        assert_eq!(summary(&arrived.opened), [(RUTH, oauth_key("a"))]);
+        assert_eq!(summary(&arrived.opened), [(TURING, oauth_key("a"))]);
         assert!(arrived.posted.is_empty() && arrived.withdrawn.is_empty());
-        let decided = coalescer.record(&statuses([(RUTH, running_with(None))]));
+        let decided = coalescer.record(&statuses([(TURING, running_with(None))]));
         assert!(decided.withdrawn.is_empty(), "nothing was announced");
     }
 
     #[test]
     fn on_a_phone_a_server_not_on_its_way_up_at_an_arrival_notifies() {
         let mut coalescer = notifying();
-        // RUTH is off at the arrival; the Owner turns it on later.
+        // TURING is off at the arrival; the Owner turns it on later.
         come_to_foreground(
             &mut coalescer,
-            &statuses([(RUTH, UnitStatus::never_run())]),
+            &statuses([(TURING, UnitStatus::never_run())]),
             &[],
         );
-        coalescer.record(&statuses([(RUTH, not_reporting(RunState::Starting))]));
+        coalescer.record(&statuses([(TURING, not_reporting(RunState::Starting))]));
 
-        let turned_on = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        assert_eq!(summary(&turned_on.posted), [(RUTH, oauth_key("a"))]);
+        let turned_on = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        assert_eq!(summary(&turned_on.posted), [(TURING, oauth_key("a"))]);
         assert!(turned_on.opened.is_empty());
     }
 
@@ -841,15 +841,18 @@ mod tests {
         let mut coalescer = notifying();
         come_to_foreground(
             &mut coalescer,
-            &statuses([(RUTH, UnitStatus::never_run())]),
-            &[RUTH],
+            &statuses([(TURING, UnitStatus::never_run())]),
+            &[TURING],
         );
-        coalescer.record(&statuses([(RUTH, not_reporting(RunState::Starting))]));
-        coalescer.record(&statuses([(RUTH, stopped_for(StopReason::EndedOnItsOwn))]));
-        coalescer.record(&statuses([(RUTH, not_reporting(RunState::Starting))]));
+        coalescer.record(&statuses([(TURING, not_reporting(RunState::Starting))]));
+        coalescer.record(&statuses([(
+            TURING,
+            stopped_for(StopReason::EndedOnItsOwn),
+        )]));
+        coalescer.record(&statuses([(TURING, not_reporting(RunState::Starting))]));
 
-        let restarted = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        assert_eq!(summary(&restarted.posted), [(RUTH, oauth_key("a"))]);
+        let restarted = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        assert_eq!(summary(&restarted.posted), [(TURING, oauth_key("a"))]);
         assert!(restarted.opened.is_empty());
     }
 
@@ -860,17 +863,17 @@ mod tests {
         // brings, and reports nothing while it does.
         come_to_foreground(
             &mut coalescer,
-            &statuses([(RUTH, not_reporting(RunState::Running))]),
-            &[RUTH],
+            &statuses([(TURING, not_reporting(RunState::Running))]),
+            &[TURING],
         );
         coalescer.record(&statuses([(
-            RUTH,
+            TURING,
             stopped_for(StopReason::StoppedForRestart),
         )]));
-        coalescer.record(&statuses([(RUTH, not_reporting(RunState::Starting))]));
+        coalescer.record(&statuses([(TURING, not_reporting(RunState::Starting))]));
 
-        let restarted = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        assert_eq!(summary(&restarted.opened), [(RUTH, oauth_key("a"))]);
+        let restarted = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        assert_eq!(summary(&restarted.opened), [(TURING, oauth_key("a"))]);
         assert!(restarted.posted.is_empty());
     }
 
@@ -880,13 +883,13 @@ mod tests {
         come_to_foreground(
             &mut coalescer,
             &statuses([
-                (RUTH, UnitStatus::never_run()),
+                (TURING, UnitStatus::never_run()),
                 (LAB, UnitStatus::never_run()),
             ]),
-            &[RUTH, LAB],
+            &[TURING, LAB],
         );
         let first = coalescer.record(&statuses([
-            (RUTH, not_reporting(RunState::Starting)),
+            (TURING, not_reporting(RunState::Starting)),
             (
                 LAB,
                 running_with(Some(oauth_decidable_in_requesting_browser("b"))),
@@ -894,17 +897,17 @@ mod tests {
         ]));
         assert_eq!(first, ConsentNotificationChanges::default());
         coalescer.record(&statuses([
-            (RUTH, running_with(None)),
+            (TURING, running_with(None)),
             (LAB, running_with(None)),
         ]));
 
         let later = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(Some(oauth("c")))),
         ]));
         assert_eq!(
             summary(&later.posted),
-            [(LAB, oauth_key("c")), (RUTH, oauth_key("a"))]
+            [(LAB, oauth_key("c")), (TURING, oauth_key("a"))]
         );
         assert!(later.opened.is_empty());
     }
@@ -912,14 +915,14 @@ mod tests {
     #[test]
     fn on_a_phone_an_arrival_after_a_background_start_opens_the_request_notified_latest() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
         let running = statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(Some(oauth("b")))),
         ]);
         coalescer.record(&running);
 
-        let arrived = come_to_foreground(&mut coalescer, &running, &[RUTH, LAB]);
+        let arrived = come_to_foreground(&mut coalescer, &running, &[TURING, LAB]);
         assert_eq!(summary(&arrived.opened), [(LAB, oauth_key("b"))]);
         assert!(arrived.posted.is_empty() && arrived.withdrawn.is_empty());
         assert_eq!(
@@ -932,14 +935,14 @@ mod tests {
     #[test]
     fn on_a_phone_each_arrival_opens_the_announced_request_again() {
         let mut coalescer = notifying();
-        let running = statuses([(RUTH, running_with(Some(oauth("a"))))]);
+        let running = statuses([(TURING, running_with(Some(oauth("a"))))]);
         coalescer.record(&running);
-        let first = come_to_foreground(&mut coalescer, &running, &[RUTH]);
-        assert_eq!(summary(&first.opened), [(RUTH, oauth_key("a"))]);
+        let first = come_to_foreground(&mut coalescer, &running, &[TURING]);
+        assert_eq!(summary(&first.opened), [(TURING, oauth_key("a"))]);
 
         // The Owner closed its view without deciding, and left again.
-        let again = come_to_foreground(&mut coalescer, &running, &[RUTH]);
-        assert_eq!(summary(&again.opened), [(RUTH, oauth_key("a"))]);
+        let again = come_to_foreground(&mut coalescer, &running, &[TURING]);
+        assert_eq!(summary(&again.opened), [(TURING, oauth_key("a"))]);
     }
 
     #[test]
@@ -947,24 +950,24 @@ mod tests {
         let mut coalescer = notifying();
         come_to_foreground(
             &mut coalescer,
-            &statuses([(RUTH, UnitStatus::never_run())]),
-            &[RUTH],
+            &statuses([(TURING, UnitStatus::never_run())]),
+            &[TURING],
         );
-        let running = statuses([(RUTH, running_with(Some(oauth("a"))))]);
+        let running = statuses([(TURING, running_with(Some(oauth("a"))))]);
         assert_eq!(
             summary(&coalescer.record(&running).opened),
-            [(RUTH, oauth_key("a"))]
+            [(TURING, oauth_key("a"))]
         );
 
-        let returned = come_to_foreground(&mut coalescer, &running, &[RUTH]);
-        assert_eq!(summary(&returned.opened), [(RUTH, oauth_key("a"))]);
+        let returned = come_to_foreground(&mut coalescer, &running, &[TURING]);
+        assert_eq!(summary(&returned.opened), [(TURING, oauth_key("a"))]);
     }
 
     #[test]
     fn on_a_phone_an_arrival_with_nothing_surfaced_and_nothing_on_its_way_up_opens_nothing() {
         let mut coalescer = notifying();
         let running = statuses([
-            (RUTH, running_with(None)),
+            (TURING, running_with(None)),
             (
                 LAB,
                 running_with(Some(oauth_decidable_in_requesting_browser("a"))),
@@ -973,17 +976,17 @@ mod tests {
         coalescer.record(&running);
 
         assert_eq!(
-            come_to_foreground(&mut coalescer, &running, &[RUTH, LAB]),
+            come_to_foreground(&mut coalescer, &running, &[TURING, LAB]),
             ConsentNotificationChanges::default()
         );
         let later = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("b")))),
+            (TURING, running_with(Some(oauth("b")))),
             (
                 LAB,
                 running_with(Some(oauth_decidable_in_requesting_browser("a"))),
             ),
         ]));
-        assert_eq!(summary(&later.posted), [(RUTH, oauth_key("b"))]);
+        assert_eq!(summary(&later.posted), [(TURING, oauth_key("b"))]);
         assert!(later.opened.is_empty());
     }
 
@@ -991,14 +994,14 @@ mod tests {
     fn on_a_phone_an_arrival_opens_no_request_decided_or_on_a_removed_server() {
         let mut coalescer = notifying();
         coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(Some(oauth("b")))),
         ]));
-        let decided = statuses([(RUTH, running_with(None))]);
+        let decided = statuses([(TURING, running_with(None))]);
         coalescer.record(&decided);
 
         assert_eq!(
-            come_to_foreground(&mut coalescer, &decided, &[RUTH]),
+            come_to_foreground(&mut coalescer, &decided, &[TURING]),
             ConsentNotificationChanges::default()
         );
     }
@@ -1006,23 +1009,23 @@ mod tests {
     #[test]
     fn on_a_phone_an_arrival_opens_no_request_the_server_no_longer_has_newest() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
         coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(Some(oauth("c")))),
         ]));
         coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("b")))),
+            (TURING, running_with(Some(oauth("b")))),
             (LAB, running_with(Some(oauth("c")))),
         ]));
-        // "b" is decided, and "a" is RUTH's newest again.
+        // "b" is decided, and "a" is TURING's newest again.
         let running = statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(Some(oauth("c")))),
         ]);
         coalescer.record(&running);
 
-        let arrived = come_to_foreground(&mut coalescer, &running, &[RUTH, LAB]);
+        let arrived = come_to_foreground(&mut coalescer, &running, &[TURING, LAB]);
         assert_eq!(summary(&arrived.opened), [(LAB, oauth_key("c"))]);
     }
 
@@ -1030,13 +1033,13 @@ mod tests {
     fn on_a_phone_an_arrival_opens_the_request_of_a_run_that_stopped_or_is_stopping() {
         for not_reporting in [UnitStatus::never_run(), not_reporting(RunState::Running)] {
             let mut coalescer = notifying();
-            coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-            let away = statuses([(RUTH, not_reporting)]);
+            coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+            let away = statuses([(TURING, not_reporting)]);
             coalescer.record(&away);
 
-            let arrived = come_to_foreground(&mut coalescer, &away, &[RUTH]);
-            assert_eq!(summary(&arrived.opened), [(RUTH, oauth_key("a"))]);
-            let restarted = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+            let arrived = come_to_foreground(&mut coalescer, &away, &[TURING]);
+            assert_eq!(summary(&arrived.opened), [(TURING, oauth_key("a"))]);
+            let restarted = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
             assert_eq!(
                 restarted,
                 ConsentNotificationChanges::default(),
@@ -1048,12 +1051,12 @@ mod tests {
     #[test]
     fn on_a_phone_an_arrival_opens_no_request_on_a_server_it_doesn_t_run() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        // The Owner turned RUTH off while the app was away.
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        // The Owner turned TURING off while the app was away.
         let arrived = come_to_foreground(
             &mut coalescer,
             &statuses([
-                (RUTH, UnitStatus::never_run()),
+                (TURING, UnitStatus::never_run()),
                 (LAB, UnitStatus::never_run()),
             ]),
             &[LAB],
@@ -1061,7 +1064,7 @@ mod tests {
         assert!(arrived.opened.is_empty());
 
         let started = coalescer.record(&statuses([
-            (RUTH, UnitStatus::never_run()),
+            (TURING, UnitStatus::never_run()),
             (LAB, running_with(Some(oauth("b")))),
         ]));
         assert_eq!(summary(&started.opened), [(LAB, oauth_key("b"))]);
@@ -1070,19 +1073,19 @@ mod tests {
     #[test]
     fn on_a_phone_an_arrival_that_opens_a_request_awaits_no_first_report() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
         let arrived = come_to_foreground(
             &mut coalescer,
             &statuses([
-                (RUTH, running_with(Some(oauth("a")))),
+                (TURING, running_with(Some(oauth("a")))),
                 (LAB, UnitStatus::never_run()),
             ]),
-            &[RUTH, LAB],
+            &[TURING, LAB],
         );
-        assert_eq!(summary(&arrived.opened), [(RUTH, oauth_key("a"))]);
+        assert_eq!(summary(&arrived.opened), [(TURING, oauth_key("a"))]);
 
         let started = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(Some(oauth("b")))),
         ]));
         assert_eq!(summary(&started.posted), [(LAB, oauth_key("b"))]);
@@ -1094,17 +1097,17 @@ mod tests {
         let mut coalescer = notifying();
         come_to_foreground(
             &mut coalescer,
-            &statuses([(RUTH, UnitStatus::never_run())]),
-            &[RUTH],
+            &statuses([(TURING, UnitStatus::never_run())]),
+            &[TURING],
         );
 
-        // RUTH's first report comes in with the next arrival.
+        // TURING's first report comes in with the next arrival.
         let arrived = come_to_foreground(
             &mut coalescer,
-            &statuses([(RUTH, running_with(Some(oauth("a"))))]),
-            &[RUTH],
+            &statuses([(TURING, running_with(Some(oauth("a"))))]),
+            &[TURING],
         );
-        assert_eq!(summary(&arrived.opened), [(RUTH, oauth_key("a"))]);
+        assert_eq!(summary(&arrived.opened), [(TURING, oauth_key("a"))]);
         assert!(arrived.posted.is_empty());
     }
 
@@ -1113,30 +1116,30 @@ mod tests {
         let mut coalescer = notifying();
         come_to_foreground(
             &mut coalescer,
-            &statuses([(RUTH, UnitStatus::never_run())]),
-            &[RUTH],
+            &statuses([(TURING, UnitStatus::never_run())]),
+            &[TURING],
         );
-        coalescer.record(&statuses([(RUTH, not_reporting(RunState::Starting))]));
+        coalescer.record(&statuses([(TURING, not_reporting(RunState::Starting))]));
 
-        // The app left the foreground before RUTH's first report.
+        // The app left the foreground before TURING's first report.
         coalescer.end_arrival_wait();
-        let reported = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
-        assert_eq!(summary(&reported.posted), [(RUTH, oauth_key("a"))]);
+        let reported = coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
+        assert_eq!(summary(&reported.posted), [(TURING, oauth_key("a"))]);
         assert!(reported.opened.is_empty());
     }
 
     #[test]
     fn on_a_phone_a_request_decidable_in_its_browser_does_not_open_at_an_arrival() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
         let running = statuses([(
-            RUTH,
+            TURING,
             running_with(Some(oauth_decidable_in_requesting_browser("b"))),
         )]);
         coalescer.record(&running);
 
         assert_eq!(
-            come_to_foreground(&mut coalescer, &running, &[RUTH]),
+            come_to_foreground(&mut coalescer, &running, &[TURING]),
             ConsentNotificationChanges::default(),
             "nor does the request under it"
         );
@@ -1145,20 +1148,20 @@ mod tests {
     #[test]
     fn on_the_desktop_an_arrival_opens_nothing_more_than_its_statuses_notify() {
         let mut coalescer = ConsentNotificationCoalescer::new(ConsentOpening::AsNotified);
-        let running = statuses([(RUTH, running_with(Some(oauth("a"))))]);
+        let running = statuses([(TURING, running_with(Some(oauth("a"))))]);
         coalescer.record(&running);
         assert_eq!(
-            come_to_foreground(&mut coalescer, &running, &[RUTH]),
+            come_to_foreground(&mut coalescer, &running, &[TURING]),
             ConsentNotificationChanges::default()
         );
 
         come_to_foreground(
             &mut coalescer,
-            &statuses([(RUTH, UnitStatus::never_run())]),
-            &[RUTH],
+            &statuses([(TURING, UnitStatus::never_run())]),
+            &[TURING],
         );
-        let reported = coalescer.record(&statuses([(RUTH, running_with(Some(oauth("b"))))]));
-        assert_eq!(summary(&reported.posted), [(RUTH, oauth_key("b"))]);
+        let reported = coalescer.record(&statuses([(TURING, running_with(Some(oauth("b"))))]));
+        assert_eq!(summary(&reported.posted), [(TURING, oauth_key("b"))]);
         assert_eq!(reported.opened, reported.posted, "it opens as it notifies");
     }
 
@@ -1166,12 +1169,12 @@ mod tests {
     fn each_server_notifies_for_its_own_request() {
         let mut coalescer = notifying();
         let requests = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(Some(oauth("a")))),
         ]));
         assert_eq!(
             summary(&requests.posted),
-            [(LAB, oauth_key("a")), (RUTH, oauth_key("a"))]
+            [(LAB, oauth_key("a")), (TURING, oauth_key("a"))]
         );
     }
 
@@ -1179,13 +1182,13 @@ mod tests {
     fn each_server_with_a_request_pending_counts_once() {
         let mut coalescer = notifying();
         coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(Some(device("WXYZ-1234")))),
         ]));
         assert_eq!(coalescer.pending_server_count(), 2);
 
         coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("b")))),
+            (TURING, running_with(Some(oauth("b")))),
             (LAB, running_with(Some(device("WXYZ-1234")))),
         ]));
         assert_eq!(coalescer.pending_server_count(), 2, "a newer request");
@@ -1195,18 +1198,18 @@ mod tests {
     fn a_server_counts_until_nothing_is_pending_or_it_is_removed() {
         let mut coalescer = notifying();
         coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (LAB, running_with(Some(oauth("b")))),
         ]));
 
         let settled = coalescer.record(&statuses([
-            (RUTH, running_with(None)),
+            (TURING, running_with(None)),
             (LAB, running_with(Some(oauth("b")))),
         ]));
-        assert_eq!(settled.withdrawn, [RUTH]);
+        assert_eq!(settled.withdrawn, [TURING]);
         assert_eq!(coalescer.pending_server_count(), 1);
 
-        let removed = coalescer.record(&statuses([(RUTH, running_with(None))]));
+        let removed = coalescer.record(&statuses([(TURING, running_with(None))]));
         assert_eq!(removed.withdrawn, [LAB]);
         assert_eq!(coalescer.pending_server_count(), 0);
     }
@@ -1214,9 +1217,9 @@ mod tests {
     #[test]
     fn a_run_not_reporting_keeps_its_server_counted() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, running_with(Some(oauth("a"))))]));
+        coalescer.record(&statuses([(TURING, running_with(Some(oauth("a"))))]));
 
-        let stopped = coalescer.record(&statuses([(RUTH, UnitStatus::never_run())]));
+        let stopped = coalescer.record(&statuses([(TURING, UnitStatus::never_run())]));
         assert!(stopped.withdrawn.is_empty());
         assert_eq!(coalescer.pending_server_count(), 1);
     }
@@ -1224,7 +1227,7 @@ mod tests {
     #[test]
     fn a_run_not_reporting_from_the_start_does_not_count() {
         let mut coalescer = notifying();
-        coalescer.record(&statuses([(RUTH, UnitStatus::never_run())]));
+        coalescer.record(&statuses([(TURING, UnitStatus::never_run())]));
         assert_eq!(coalescer.pending_server_count(), 0);
     }
 
@@ -1233,33 +1236,33 @@ mod tests {
         let mut coalescer = notifying();
         come_to_foreground(
             &mut coalescer,
-            &statuses([(RUTH, UnitStatus::never_run())]),
-            &[RUTH],
+            &statuses([(TURING, UnitStatus::never_run())]),
+            &[TURING],
         );
         let start = coalescer.record(&statuses([
-            (RUTH, running_with(Some(oauth("a")))),
+            (TURING, running_with(Some(oauth("a")))),
             (
                 LAB,
                 running_with(Some(oauth_decidable_in_requesting_browser("b"))),
             ),
         ]));
         assert!(start.posted.is_empty());
-        assert_eq!(summary(&start.opened), [(RUTH, oauth_key("a"))]);
+        assert_eq!(summary(&start.opened), [(TURING, oauth_key("a"))]);
         assert_eq!(coalescer.pending_server_count(), 2);
     }
 
     #[test]
     fn the_notification_names_the_client_and_the_server_and_opens_the_consent() {
         let request = ConsentRequest {
-            domain: RUTH.to_owned(),
+            domain: TURING.to_owned(),
             pending_consent: oauth("a").into(),
         };
         assert_eq!(
             request.notification(),
             LocalNotification {
-                id: format!("consent-request:{RUTH}"),
+                id: format!("consent-request:{TURING}"),
                 title: "Access request".to_owned(),
-                body: format!("Lifting wants access to {RUTH}"),
+                body: format!("Lifting wants access to {TURING}"),
             }
         );
     }
@@ -1269,7 +1272,7 @@ mod tests {
     #[test]
     fn a_browser_pairing_s_notification_names_the_remote_browser() {
         let request = ConsentRequest {
-            domain: RUTH.to_owned(),
+            domain: TURING.to_owned(),
             pending_consent: OwnerPrompt::BrowserPairing {
                 user_code: "WXYZ-BCDF".to_owned(),
                 browser_name: "Firefox on Linux".to_owned(),
@@ -1279,9 +1282,9 @@ mod tests {
         assert_eq!(
             request.notification(),
             LocalNotification {
-                id: format!("consent-request:{RUTH}"),
+                id: format!("consent-request:{TURING}"),
                 title: "Sign-in request".to_owned(),
-                body: format!("Firefox on Linux, a remote browser, wants to sign in to {RUTH}"),
+                body: format!("Firefox on Linux, a remote browser, wants to sign in to {TURING}"),
             }
         );
     }
@@ -1291,7 +1294,7 @@ mod tests {
     #[test]
     fn a_session_widening_s_notification_names_the_remote_browser() {
         let request = ConsentRequest {
-            domain: RUTH.to_owned(),
+            domain: TURING.to_owned(),
             pending_consent: OwnerPrompt::SessionWidening {
                 id: "widen-1".to_owned(),
                 browser_name: "Firefox on Linux".to_owned(),
@@ -1301,9 +1304,9 @@ mod tests {
         assert_eq!(
             request.notification(),
             LocalNotification {
-                id: format!("consent-request:{RUTH}"),
+                id: format!("consent-request:{TURING}"),
                 title: "Access request".to_owned(),
-                body: format!("Firefox on Linux, a remote browser, wants more access to {RUTH}"),
+                body: format!("Firefox on Linux, a remote browser, wants more access to {TURING}"),
             }
         );
     }
@@ -1317,7 +1320,7 @@ mod tests {
         .notification()
         .hash_id_for_plugin();
         assert_eq!(
-            server_of_consent_notification(posted, [RUTH, LAB]),
+            server_of_consent_notification(posted, [TURING, LAB]),
             Some(LAB)
         );
 
@@ -1327,7 +1330,7 @@ mod tests {
             body: String::new(),
         };
         assert_eq!(
-            server_of_consent_notification(stop.hash_id_for_plugin(), [RUTH, LAB]),
+            server_of_consent_notification(stop.hash_id_for_plugin(), [TURING, LAB]),
             None
         );
     }

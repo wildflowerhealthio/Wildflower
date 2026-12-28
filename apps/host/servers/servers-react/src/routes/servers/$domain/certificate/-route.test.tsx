@@ -4,7 +4,7 @@ import { DateTime } from 'effect'
 import { describe, expect, it, vi } from 'vite-plus/test'
 
 import {
-  listedWithRuthStatus,
+  listedWithTuringStatus,
   openTab,
   renderServerPage,
   sectionTitled,
@@ -56,8 +56,8 @@ describe("the server page's Certificate tab", () => {
     async (statusName, text, failure) => {
       // Act
       renderServerPage({
-        domain: 'ruth.relay.example.com',
-        servers: listedWithRuthStatus(golden.serverStatuses[statusName]),
+        domain: 'turing.relay.example.com',
+        servers: listedWithTuringStatus(golden.serverStatuses[statusName]),
       })
       await openTab('Certificate')
 
@@ -74,7 +74,7 @@ describe("the server page's Certificate tab", () => {
     const { held } = golden.listedServers[0].certificate
 
     // Act
-    renderServerPage({ domain: 'ruth.relay.example.com' })
+    renderServerPage({ domain: 'turing.relay.example.com' })
     await openTab('Certificate')
 
     // Assert
@@ -91,14 +91,14 @@ describe("the server page's Certificate tab", () => {
     // Arrange
     const host = hostWith({
       servers: () =>
-        Promise.resolve(listedWithRuthStatus(golden.serverStatuses.runningRenewalFailed)),
+        Promise.resolve(listedWithTuringStatus(golden.serverStatuses.runningRenewalFailed)),
       answers: { server_update: () => Promise.resolve(null) },
     })
     const user = userEvent.setup()
     renderBase({
       invoke: host.invoke,
       storage: storageAnswered({ crashReports: false, performance: false }),
-      path: '/servers/ruth.relay.example.com/default-apps',
+      path: '/servers/turing.relay.example.com/default-apps',
     })
 
     // Act
@@ -115,7 +115,7 @@ describe("the server page's Certificate tab", () => {
     expect(host.seen).toContainEqual({
       command: 'server_update',
       args: {
-        domain: 'ruth.relay.example.com',
+        domain: 'turing.relay.example.com',
         launcherUrl: 'https://launcher.example.com/',
         authorizationUrl: DEFAULT_AUTHORIZATION_URL,
         certificateAuthority: 'letsEncrypt',
@@ -126,8 +126,8 @@ describe("the server page's Certificate tab", () => {
   it('should show the issuer, and no validity or fingerprint, while no certificate is held', async () => {
     // Act
     renderServerPage({
-      domain: 'ruth.relay.example.com',
-      servers: listedWithRuthStatus(golden.serverStatuses.neverRun),
+      domain: 'turing.relay.example.com',
+      servers: listedWithTuringStatus(golden.serverStatuses.neverRun),
     })
     await openTab('Certificate')
 
@@ -179,7 +179,10 @@ describe("the server page's Certificate tab", () => {
     ],
   ] as const)('should describe %s as the last error', async (_, status, text) => {
     // Act
-    renderServerPage({ domain: 'ruth.relay.example.com', servers: listedWithRuthStatus(status) })
+    renderServerPage({
+      domain: 'turing.relay.example.com',
+      servers: listedWithTuringStatus(status),
+    })
     await openTab('Certificate')
 
     // Assert
@@ -196,8 +199,8 @@ describe("the server page's Certificate tab", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: Date.parse(retryAfter) - 60_000 })
     try {
       renderServerPage({
-        domain: 'ruth.relay.example.com',
-        servers: listedWithRuthStatus(golden.serverStatuses.runningUnreachable),
+        domain: 'turing.relay.example.com',
+        servers: listedWithTuringStatus(golden.serverStatuses.runningUnreachable),
       })
       await openTab('Certificate')
       expect(await screen.findByText(`${said}.`)).toBeDefined()
@@ -217,7 +220,7 @@ describe("the server page's Certificate tab", () => {
   it('should show the certificate state of each server-status event', async () => {
     // Arrange
     const events = fakeEvents()
-    renderServerPage({ domain: 'ruth.relay.example.com', events })
+    renderServerPage({ domain: 'turing.relay.example.com', events })
     await openTab('Certificate')
     await screen.findByRole('heading', { name: 'Certificate' })
 
@@ -236,10 +239,10 @@ describe("the server page's Certificate tab", () => {
 })
 
 describe("the Certificate tab's certificate order", () => {
-  const DOMAIN = 'ruth.relay.example.com'
+  const DOMAIN = 'turing.relay.example.com'
   const UNREACHABLE = "This server can't be reached until its certificate arrives."
 
-  /** The Certificate tab of a host listing ruth with `status`, whose duplicate-certificate limit is `limit`. */
+  /** The Certificate tab of a host listing turing with `status`, whose duplicate-certificate limit is `limit`. */
   const renderCertificateTab = ({
     status,
     limit = null,
@@ -255,7 +258,7 @@ describe("the Certificate tab's certificate order", () => {
       domain: DOMAIN,
       tab: 'certificate',
       events,
-      servers: listedWithRuthStatus(status),
+      servers: listedWithTuringStatus(status),
       answers: {
         server_duplicate_certificate_limit: () => Promise.resolve(limit),
         ...answers,

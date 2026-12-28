@@ -12,26 +12,26 @@ describe('searchSettledFrom', () => {
   it('should drop the authorization server’s iss (RFC 9207) from a return leg', () => {
     // Act
     const settled = searchSettledFrom(
-      '?server=https%3A%2F%2Fruth.wildflowerhealth.io&code=abc&state=xyz' +
-        '&iss=https%3A%2F%2Fruth.wildflowerhealth.io'
+      '?server=https%3A%2F%2Fturing.wildflowerhealth.io&code=abc&state=xyz' +
+        '&iss=https%3A%2F%2Fturing.wildflowerhealth.io'
     )
 
     // Assert — the reloaded page keeps its target and reads no launch
-    expect(settled).toBe('?server=https%3A%2F%2Fruth.wildflowerhealth.io')
+    expect(settled).toBe('?server=https%3A%2F%2Fturing.wildflowerhealth.io')
     expect(arrivingSmartLaunchFrom(settled)).toStrictEqual(Option.none())
   })
 
   it('should turn a SMART launch into the server its iss names', () => {
     // Act / Assert
-    expect(searchSettledFrom('?iss=https%3A%2F%2Fruth.wildflowerhealth.io&launch=xyz')).toBe(
-      '?server=https%3A%2F%2Fruth.wildflowerhealth.io'
+    expect(searchSettledFrom('?iss=https%3A%2F%2Fturing.wildflowerhealth.io&launch=xyz')).toBe(
+      '?server=https%3A%2F%2Fturing.wildflowerhealth.io'
     )
   })
 
   it('should leave an ordinary load as it arrived', () => {
     // Act / Assert
-    expect(searchSettledFrom('?server=https%3A%2F%2Fruth.wildflowerhealth.io')).toBe(
-      '?server=https%3A%2F%2Fruth.wildflowerhealth.io'
+    expect(searchSettledFrom('?server=https%3A%2F%2Fturing.wildflowerhealth.io')).toBe(
+      '?server=https%3A%2F%2Fturing.wildflowerhealth.io'
     )
     expect(searchSettledFrom('')).toBe('')
   })

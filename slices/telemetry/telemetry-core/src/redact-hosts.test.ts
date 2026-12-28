@@ -17,12 +17,12 @@ describe('makeHostRedactor', () => {
     },
     {
       case: 'a relay tunnel at the end of a sentence',
-      text: 'Could not reach ruth.relay.wildflowerhealth.io.',
+      text: 'Could not reach babbage.relay.wildflowerhealth.io.',
       redacted: 'Could not reach {host}.',
     },
     {
       case: 'a relay tunnel in front of more labels',
-      text: 'ruth.relay.wildflowerhealth.io.example.org',
+      text: 'babbage.relay.wildflowerhealth.io.example.org',
       redacted: '{host}.example.org',
     },
   ])('replaces $case with no hosts to redact', ({ text, redacted }) => {
@@ -41,22 +41,22 @@ describe('makeHostRedactor', () => {
   test.each([
     {
       case: 'the host as written',
-      text: 'Failed to fetch ruth.example',
+      text: 'Failed to fetch babbage.example',
       redacted: 'Failed to fetch {host}',
     },
     {
       case: 'the host with another port',
-      text: 'https://ruth.example:9999/fhir/Patient',
+      text: 'https://babbage.example:9999/fhir/Patient',
       redacted: 'https://{host}/fhir/Patient',
     },
     {
       case: 'the host in another case',
-      text: 'https://RUTH.Example/assets/index.js',
+      text: 'https://BABBAGE.Example/assets/index.js',
       redacted: 'https://{host}/assets/index.js',
     },
     {
       case: 'a subdomain of the host',
-      text: 'https://api.ruth.example/r4',
+      text: 'https://api.babbage.example/r4',
       redacted: 'https://{host}/r4',
     },
     {
@@ -71,57 +71,59 @@ describe('makeHostRedactor', () => {
     },
     {
       case: 'the host after a dot',
-      text: 'cookie for .ruth.example and ...ruth.example',
+      text: 'cookie for .babbage.example and ...babbage.example',
       redacted: 'cookie for .{host} and ...{host}',
     },
     {
       case: 'the host in a percent-encoded URL',
-      text: 'iss=https%3A%2F%2Fruth.example%2Fr4',
+      text: 'iss=https%3A%2F%2Fbabbage.example%2Fr4',
       redacted: 'iss=https%3A%2F%2F{host}%2Fr4',
     },
     {
       case: 'the host in a twice percent-encoded URL',
-      text: 'next=https%253A%252F%252FRuth.Example%253A8443%252Fr4',
+      text: 'next=https%253A%252F%252FBabbage.Example%253A8443%252Fr4',
       redacted: 'next=https%253A%252F%252F{host}%253A8443%252Fr4',
     },
     {
       case: 'the host after a backslash escape',
-      text: String.raw`"reach\nruth.example\u002Fruth.example"`,
+      text: String.raw`"reach\nbabbage.example\u002Fbabbage.example"`,
       redacted: String.raw`"reach\n{host}\u002F{host}"`,
     },
     {
       case: 'the host run on into more labels',
-      text: 'ruth.example.status ruth.example.Retrying ruth.example.org',
+      text: 'babbage.example.status babbage.example.Retrying babbage.example.org',
       redacted: '{host}.status {host}.Retrying {host}.org',
     },
     {
       case: 'the host in quotes, backticks and brackets',
-      text: '"ruth.example" `ruth.example` (ruth.example:8443)',
+      text: '"babbage.example" `babbage.example` (babbage.example:8443)',
       redacted: '"{host}" `{host}` ({host})',
     },
   ])('replaces $case', ({ text, redacted }) => {
     expect(
-      makeHostRedactor(['ruth.example:8443', 'https://fhir.example:8443', 'dotted.example.'])(text)
+      makeHostRedactor(['babbage.example:8443', 'https://fhir.example:8443', 'dotted.example.'])(
+        text
+      )
     ).toBe(redacted)
   })
 
   test('replaces a relay tunnel in a percent-encoded URL', () => {
-    expect(makeHostRedactor([])('to=https%3A%2F%2Fruth.relay.wildflowerhealth.io%2Fx')).toBe(
+    expect(makeHostRedactor([])('to=https%3A%2F%2Fbabbage.relay.wildflowerhealth.io%2Fx')).toBe(
       'to=https%3A%2F%2F{host}%2Fx'
     )
   })
 
-  test.each(['xruth.example', 'ruth.examples', 'xruth.example.org', 'ruth-example'])(
+  test.each(['xbabbage.example', 'babbage.examples', 'xbabbage.example.org', 'babbage-example'])(
     'leaves %s, which only contains the host to redact, as written',
     (text) => {
-      expect(makeHostRedactor(['ruth.example'])(text)).toBe(text)
+      expect(makeHostRedactor(['babbage.example'])(text)).toBe(text)
     }
   )
 
   test('tries the longer host first', () => {
-    const redactHosts = makeHostRedactor(['ruth.example', 'ruth.example.org'])
+    const redactHosts = makeHostRedactor(['babbage.example', 'babbage.example.org'])
 
-    expect(redactHosts('ruth.example.org:8443 and ruth.example')).toBe('{host} and {host}')
+    expect(redactHosts('babbage.example.org:8443 and babbage.example')).toBe('{host} and {host}')
   })
 
   test('ignores kept hosts and input it cannot read as a host', () => {
@@ -177,7 +179,7 @@ describe('makeHostRedactor', () => {
   )
 
   test('escapes the host it is given', () => {
-    expect(makeHostRedactor(['ruth.example'])('ruthxexample')).toBe('ruthxexample')
+    expect(makeHostRedactor(['babbage.example'])('babbagexexample')).toBe('babbagexexample')
   })
 
   test('property: redacting twice is the same as redacting once', () => {

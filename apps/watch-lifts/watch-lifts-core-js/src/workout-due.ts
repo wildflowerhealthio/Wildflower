@@ -235,8 +235,8 @@ const cutToBytes = (text: string, maxBytes: number): string => {
  * shows the first `Session.LIFTER_NAME_BYTES` bytes: each lifter's best
  * {@link Patient.watchNames} entry when those are told apart there, else
  * their next, and so on down the lists; and when no entries are, the best
- * name cut short with the lifter's place in the session after it, `Ruth 1`
- * and `Ruth 2`.
+ * name cut short with the lifter's place in the session after it, `Salk 1`
+ * and `Salk 2`.
  */
 const watchNamesOf = (lifters: ReadonlyArray<PlannedLifter>): ReadonlyArray<string> => {
   const choiceCount = Math.max(...lifters.map(({ patient }) => patient.watchNames.length))

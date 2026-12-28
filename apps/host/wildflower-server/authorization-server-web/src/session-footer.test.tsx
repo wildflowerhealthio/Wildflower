@@ -14,7 +14,7 @@ import { SESSION_QUERY_KEY } from './session-query.ts'
  * with `status` and `body`, through the real runner, client and decoders.
  */
 
-const SERVER_ORIGIN = 'https://ruth.relay.example'
+const SERVER_ORIGIN = 'https://fleming.relay.example'
 
 const EXPIRES_AT = '2026-10-17T16:00:00.000Z'
 

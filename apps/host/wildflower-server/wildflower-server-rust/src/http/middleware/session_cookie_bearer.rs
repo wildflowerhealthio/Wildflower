@@ -363,7 +363,7 @@ mod tests {
     use wildflowerhealthio_shared_structures::launcher::LauncherBase;
     use wildflowerhealthio_token_revocation::RevocationStore;
 
-    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+    const SERVER_ORIGIN: &str = "https://curie.relay.example";
     const SIBLING_ORIGIN: &str = "https://evil.relay.example";
 
     /// A cookie the layer guards, as the tests send it: the layer's config,

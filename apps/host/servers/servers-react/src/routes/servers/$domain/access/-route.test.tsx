@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  listedWithRuthStatus,
+  listedWithTuringStatus,
   openTab,
   openTabName,
   renderServerPage,
@@ -20,7 +20,7 @@ import {
 setUpEachBaseTest()
 
 describe("the server page's Access tab", () => {
-  const RUTH = 'ruth.relay.example.com'
+  const TURING = 'turing.relay.example.com'
   const LAB = 'lab.rathole.example.com'
 
   describe('a pending request', () => {
@@ -28,8 +28,8 @@ describe("the server page's Access tab", () => {
       // Arrange
       const user = userEvent.setup()
       const host = renderServerPage({
-        domain: 'ruth.relay.example.com',
-        servers: listedWithRuthStatus(golden.serverStatuses.runningWithAPendingConsent),
+        domain: 'turing.relay.example.com',
+        servers: listedWithTuringStatus(golden.serverStatuses.runningWithAPendingConsent),
         answers: { server_open_pending_consent: () => Promise.resolve(null) },
       })
       await screen.findByRole('heading', { name: 'Access' })
@@ -42,7 +42,7 @@ describe("the server page's Access tab", () => {
       expect(access.textContent).toContain('Pending request')
       expect(access.textContent).toContain('Lifting wants access.')
       expect(host.seen.filter(({ command }) => command === 'server_open_pending_consent')).toEqual([
-        { command: 'server_open_pending_consent', args: { domain: 'ruth.relay.example.com' } },
+        { command: 'server_open_pending_consent', args: { domain: 'turing.relay.example.com' } },
       ])
     })
 
@@ -51,8 +51,8 @@ describe("the server page's Access tab", () => {
       const user = userEvent.setup()
       const nothingPending = golden.launchErrors[8]
       renderServerPage({
-        domain: 'ruth.relay.example.com',
-        servers: listedWithRuthStatus(golden.serverStatuses.runningWithAPendingConsent),
+        domain: 'turing.relay.example.com',
+        servers: listedWithTuringStatus(golden.serverStatuses.runningWithAPendingConsent),
         answers: { server_open_pending_consent: () => Promise.reject(nothingPending) },
       })
       await screen.findByRole('heading', { name: 'Access' })
@@ -71,9 +71,9 @@ describe("the server page's Access tab", () => {
       // Arrange
       const events = fakeEvents()
       renderServerPage({
-        domain: RUTH,
+        domain: TURING,
         tab: 'access',
-        servers: listedWithRuthStatus(golden.serverStatuses.runningWithAPendingConsent),
+        servers: listedWithTuringStatus(golden.serverStatuses.runningWithAPendingConsent),
         events,
       })
       expect(await screen.findByText('Lifting wants access.')).toBeDefined()
@@ -95,9 +95,9 @@ describe("the server page's Access tab", () => {
     it('should say none waits for a server with nothing waiting', async () => {
       // Act
       renderServerPage({
-        domain: 'ruth.relay.example.com',
+        domain: 'turing.relay.example.com',
         tab: 'access',
-        servers: listedWithRuthStatus(golden.serverStatuses.runningAndReachable),
+        servers: listedWithTuringStatus(golden.serverStatuses.runningAndReachable),
       })
 
       // Assert
@@ -109,8 +109,8 @@ describe("the server page's Access tab", () => {
       // Arrange
       const events = fakeEvents()
       renderServerPage({
-        domain: 'ruth.relay.example.com',
-        servers: listedWithRuthStatus(golden.serverStatuses.runningAndReachable),
+        domain: 'turing.relay.example.com',
+        servers: listedWithTuringStatus(golden.serverStatuses.runningAndReachable),
         events,
       })
       expect(await openTabName()).toBe('Status')
@@ -137,8 +137,8 @@ describe("the server page's Access tab", () => {
       const events = fakeEvents()
       const nothingPending = golden.launchErrors[8]
       renderServerPage({
-        domain: RUTH,
-        servers: listedWithRuthStatus(golden.serverStatuses.runningWithAPendingConsent),
+        domain: TURING,
+        servers: listedWithTuringStatus(golden.serverStatuses.runningWithAPendingConsent),
         answers: { server_open_pending_consent: () => Promise.reject(nothingPending) },
         events,
       })
@@ -172,7 +172,7 @@ describe("the server page's Access tab", () => {
     renderBase({
       invoke: host.invoke,
       storage: storageAnswered({ crashReports: false, performance: false }),
-      path: `/servers/${RUTH}/access`,
+      path: `/servers/${TURING}/access`,
     })
     const open = await screen.findByRole('button', { name: 'Open Authorization app' })
     const row = open.closest('li')
@@ -183,7 +183,7 @@ describe("the server page's Access tab", () => {
 
     // Assert
     expect(host.seen.filter(({ command }) => command === 'server_open_authorization_app')).toEqual([
-      { command: 'server_open_authorization_app', args: { domain: RUTH } },
+      { command: 'server_open_authorization_app', args: { domain: TURING } },
     ])
     await waitFor(() => {
       expect(row?.textContent).toContain(golden.launchErrors[2].message)
