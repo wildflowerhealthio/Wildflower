@@ -615,16 +615,6 @@ describe('Patient.areBornOnDifferentDays and Patient.areBornOnSameDay', () => {
   })
 })
 
-describe('Patient.hasComparableName', () => {
-  test('holds of a Patient with a family name, structured or read from text, and of no other', () => {
-    expect(
-      [[{ family: 'Brown' }], [{ text: 'Ann Brown' }], [{ given: ['Ann'] }], []].map((name) =>
-        Patient.hasComparableName(patient(name, null))
-      )
-    ).toEqual([true, true, false, false])
-  })
-})
-
 const patient = (name: readonly object[], birthDate: string | null): Patient.Type =>
   Schema.decodeUnknownSync(Patient.Schema)({
     resourceType: 'Patient',

@@ -134,17 +134,17 @@ person to pick files or start over.
 A step's operations are in the folder of the machine that runs them. The
 values it hands on are in `domain/` when another machine knows them:
 
-| Step           | Its operations                                                                                                    | The values it hands on                                                                         |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Batch          | `planning/read-files/claim-picks.ts`                                                                              | none of its own                                                                                |
-| Decode         | `planning/read-files/read-picked-files.ts`                                                                        | none of its own                                                                                |
-| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                                                         | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                               |
-| Group          | `planning/plan-batch/group-file-set-records.ts`, `settle-medication-dispense-subjects.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)                          |
-| Find on server | `planning/plan-batch/find-on-server/`                                                                             | `RecordWithCandidates`, `ExternalReferenceTargetCandidates` (`domain/candidates/`)             |
-| Grade          | `planning/plan-batch/grade-candidates.ts`                                                                         | `RecordWithMatches`, `ExternalReferenceTargetMatches`, `ExistingRecord` (`domain/candidates/`) |
-| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`                                                        | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                                       |
-| Resolve        | `review/resolve/`                                                                                                 | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                              |
-| Write          | the Writing machine's handler (`writing/writing-machine.ts`)                                                      | `WriteFailure` (`writing/`)                                                                    |
+| Step           | Its operations                                                                                                    | The values it hands on                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Batch          | `planning/read-files/claim-picks.ts`                                                                              | none of its own                                                                     |
+| Decode         | `planning/read-files/read-picked-files.ts`                                                                        | none of its own                                                                     |
+| Place          | `planning/read-files/place-decoded.ts`, `file-sets-of.ts`                                                         | `FileSetRecord` (`domain/records/`), `FileSet` (`domain/batch/`)                    |
+| Group          | `planning/plan-batch/group-file-set-records.ts`, `settle-medication-dispense-subjects.ts`, `locate-references.ts` | `RecordKey`, `IncomingRecord`, `RecordReferences` (`domain/records/`)               |
+| Find on server | `planning/plan-batch/find-on-server/`                                                                             | `RecordWithCandidates`, `LogicalReferenceMap` (`domain/candidates/`)                |
+| Grade          | `planning/plan-batch/grade-candidates.ts`                                                                         | `RecordWithMatches`, `LogicalReferenceMap`, `ExistingRecord` (`domain/candidates/`) |
+| Suggest        | `planning/plan-batch/suggest-plan.ts`, `suggest-record.ts`                                                        | `Suggestion`, `PlanEntry`, `ImportPlan` (`domain/plan/`)                            |
+| Resolve        | `review/resolve/`                                                                                                 | `PlanResolution`, `ImportWrite`, `PlanTotals` (`review/resolve/`)                   |
+| Write          | the Writing machine's handler (`writing/writing-machine.ts`)                                                      | `WriteFailure` (`writing/`)                                                         |
 
 `planning/read-files/read-picked-files.ts` composes Batch, Decode and Place
 into the read of a batch (`BatchAsRead`, `domain/plan/`), and
@@ -573,26 +573,20 @@ gives candidates, grading turns them into matches
   a record is merged with nobody asked on this answer, so it does not take
   the matcher's word that there is one.
   Nothing here reads a match by how it was found: a rule reads its grade.
-- **`ExternalReferenceTargetCandidates`** (`external-reference-target-candidates.ts`) —
-  **`Type`**, the server resources found, by identifier, for the
-  target of each external reference of an import, not yet graded: a
-  `HashMap` of entries, each under its reference's key
-  (`LogicalReference.key`); an **`Entry`** is `[externalReference,
-  resourcesFoundByIdentifier]`. A logical reference carries no
-  resource to search by name with, so its target is only ever found by
-  identifier. **`fromEntries(entries)`**. It is what Find external
-  reference targets gives; grading reads it and nothing after does.
-- **`ExternalReferenceTargetMatches`** (`external-reference-target-matches.ts`) —
-  **`Type`**, the server resources matched to the target of each external
-  reference of an import, each graded: a `HashMap` of entries, each under
-  its reference's key (`LogicalReference.key`); an
-  **`Entry`** is `[externalReference, matches]`, each match a
-  `ResourceMatch.Type`. Planning grades them once
-  (`gradeCandidatesOfImport`), as it grades a record's candidates, and the plan
-  holds them. **`fromEntries(entries)`**; **`matchesOf`**, those of one
-  external reference; and **`certainMatches`**, each external reference
-  that has a certain match beside it (`ResourceMatch.onlyCertainMatchAmong`),
-  the server record a reference to its target lands on.
+- **`LogicalReferenceMap`** (`logical-reference-map.ts`) —
+  **`Type<Value>`**, values held under logical references, two that name
+  one record being one key (`LogicalReference.key`). It holds each
+  reference beside its value, so a reader gets the reference back.
+  **`fromEntries(entries)`**; **`get`**, the value under one reference;
+  **`entries`**; and **`map(logicalReferenceMap, transform)`**, the same
+  references with what `transform` makes of each value. An import holds
+  two, each under its external references. Find external reference targets
+  gives a `Type<readonly FhirResourceWithId[]>`: the server resources found
+  for each target, by identifier, since a logical reference carries no
+  resource to search by name with. Planning grades them once
+  (`gradeCandidatesOfImport`), as it grades a record's candidates, into a
+  `Type<readonly ResourceMatch.Type[]>`, the external reference target
+  matches the plan holds.
 - **`ExistingRecord`** (`existing-record.ts`) — an existing record an incoming record could merge
   into: **`Type`** `{ resource, knownBy }`, its server resource and how the
   plan knows of it, a **`KnownBy`**: for a reason the matcher gives, or
@@ -897,7 +891,7 @@ gives candidates, grading turns them into matches
   both memos, and a read again makes new ones.
   `externalReferenceTargetMatches` holds each external reference beside the
   server resources matched to its target, each graded, one entry per `recordReferences`'
-  external reference (`ExternalReferenceTargetMatches`). **`make(plan)`** takes the whole
+  external reference (a `LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>`). **`make(plan)`** takes the whole
   `Type`. Its caller keeps one rule: `differencesMemo` is the memo made from
   the records with matches the entries were suggested from (`DifferencesMemo.make`).
   Outside tests, `suggestPlan` is where a plan is made.
@@ -1406,7 +1400,8 @@ Both:
   answers)`** (`assign-answers.ts`) — assign each answer to the record or
   external reference whose query it answers, by position. The first gives
   what was found for each record (`RecordWithCandidates.Type`), in plan
-  order. The second gives the `ExternalReferenceTargetCandidates`. A finder that gives
+  order. The second gives each external reference's candidates
+  (`LogicalReferenceMap.Type<readonly FhirResourceWithId[]>`). A finder that gives
   more or fewer answers than queries is a defect, not a failure: it dies
   (`Effect.dieMessage`) naming the finder and the two counts, and never
   pairs a shorter list.
@@ -1453,7 +1448,7 @@ Suggest:
   **`ImportAsGraded`** `{ recordsWithMatches, externalReferenceTargetMatches }`:
   the records with matches (`RecordWithMatches.Type`s), in plan
   order; and the external reference target matches
-  (`ExternalReferenceTargetMatches.Type`), the resources found for each external reference's
+  (`LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>`), the resources found for each external reference's
   target graded with no resource and no patient to compare. It reads what Find
   candidates found for each record (`recordsWithCandidates`), the record key index
   and the external reference target candidates. It is the Grade step,
@@ -2040,7 +2035,7 @@ read through the import's record key index (`RecordKeyIndex`,
   URL a source served it at, so a `Binary` not added goes back to its
   source URL. An external reference lands on its certain match, the only
   server record that carries its identifier, read off the plan's
-  external reference target matches (`ExternalReferenceTargetMatches.certainMatches`).
+  external reference target matches (`ResourceMatch.onlyCertainMatchAmong`).
 - **`resolvePlanThrough(memo, plan)`** (`resolve-plan.ts`) — the plan
   resolved through `memo`. It resolves at the memo's instant, the instant
   a stub's name is read at. What it gives depends on that instant and the

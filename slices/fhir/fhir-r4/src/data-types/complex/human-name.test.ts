@@ -543,6 +543,21 @@ describe('partsOf', () => {
 // Helpers
 
 /** `iso` as a `DateTime`, failing the test when it does not parse. */
+describe('hasComparable', () => {
+  it('should hold of names with a family name among them, structured or read from text, and of no others', () => {
+    expect(
+      [
+        [{ family: 'Brown' }],
+        [{ text: 'Ann Brown' }],
+        [{ text: 'DR J BROWN' }],
+        [{ given: ['Solo'] }, { family: 'Brown' }],
+        [{ given: ['Ann'] }],
+        [],
+      ].map((names) => HumanName.hasComparable(names))
+    ).toEqual([true, true, true, true, false, false])
+  })
+})
+
 describe('comparablesOf', () => {
   it('should read a text-only name as given names then a family, and drop a name with no family', () => {
     const names = [{ text: ' Dr. Ann  Marie Brown ' }, { given: ['Solo'] }, {}]

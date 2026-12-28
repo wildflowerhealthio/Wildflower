@@ -54,6 +54,7 @@ export {
   familySearchWordsOf,
   firstInitialsAgree,
   givenNamesCovered,
+  hasComparable,
 } from './human-name-comparable.ts'
 export type { Comparable } from './human-name-comparable.ts'
 export { currentName, displayName } from './human-name-display.ts'

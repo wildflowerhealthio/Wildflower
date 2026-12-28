@@ -21,8 +21,7 @@ import {
   RecordWithMatches,
   ContributionsMemo,
   DifferencesMemo,
-  ExternalReferenceTargetCandidates,
-  ExternalReferenceTargetMatches,
+  LogicalReferenceMap,
   FileSetRecord,
   type IncomingRecord,
   RecordKey,
@@ -213,14 +212,14 @@ type CandidatesBy = (
 /** What Find external reference targets gives for an import's external references, read without a server. */
 type ExternalReferenceTargetsBy = (
   externalReferences: readonly LogicalReference.Type[]
-) => ExternalReferenceTargetCandidates.Type
+) => LogicalReferenceMap.Type<readonly FhirResourceWithId[]>
 
 /** Find candidates with nothing found for any record. */
 const nothingFoundFor: CandidatesBy = (records) => records.map(RecordWithCandidates.nothingFound)
 
 /** Find external reference targets with nothing found for any external reference. */
 const noExternalReferenceTargets: ExternalReferenceTargetsBy = (externalReferences) =>
-  ExternalReferenceTargetCandidates.fromEntries(
+  LogicalReferenceMap.fromEntries(
     externalReferences.map((externalReference) => [externalReference, []])
   )
 
@@ -362,7 +361,7 @@ const planHolding = (
     recordReferences,
     differencesMemo: DifferencesMemo.make(recordsWithMatchesOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
-    externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
+    externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })
@@ -409,7 +408,7 @@ const samplePlan = (): ImportPlan.Type => {
     differencesMemo: DifferencesMemo.make(recordsWithMatchesOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
     recordReferences,
-    externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
+    externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })

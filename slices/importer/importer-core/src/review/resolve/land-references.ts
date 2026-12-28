@@ -5,25 +5,32 @@
  *
  * @packageDocumentation
  */
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { HashMap } from 'effect'
+import { Array as Arr, HashMap, Iterable, Option } from 'effect'
 
-import { ExternalReferenceTargetMatches, OnePerRecord, type PlanEntry } from '../../domain/index.ts'
+import { LogicalReferenceMap, OnePerRecord, type PlanEntry } from '../../domain/index.ts'
 import type * as ReferenceTable from './reference-table.ts'
 import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
  * The link of each external reference, by `LogicalReference.key`: the
  * literal of the certain match of the record it names
- * (`ExternalReferenceTargetMatches.certainMatches`); absent when it has none.
+ * (`ResourceMatch.onlyCertainMatchAmong`), the server record a reference to
+ * its target lands on; absent when it has none.
  */
 const externalLinksOf = (
-  externalReferenceTargetMatches: ExternalReferenceTargetMatches.Type
+  externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
 ): HashMap.HashMap<LogicalReference.Key, string> =>
   HashMap.fromIterable(
-    ExternalReferenceTargetMatches.certainMatches(externalReferenceTargetMatches).map(
-      ([externalReference, certainMatch]) =>
-        [LogicalReference.key(externalReference), literalReferenceOf(certainMatch)] as const
+    Iterable.filterMap(
+      LogicalReferenceMap.entries(externalReferenceTargetMatches),
+      ([externalReference, matches]) =>
+        Option.map(
+          ResourceMatch.onlyCertainMatchAmong(matches),
+          (certainMatch) =>
+            [LogicalReference.key(externalReference), literalReferenceOf(certainMatch)] as const
+        )
     )
   )
 
@@ -51,7 +58,7 @@ const externalLinksOf = (
  */
 const landReferences = (
   memo: ResolutionMemo.Type,
-  externalReferenceTargetMatches: ExternalReferenceTargetMatches.Type,
+  externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>,
   entries: OnePerRecord.Type<PlanEntry.Type>
 ): ReferenceTable.Type => ({
   recordKeyIndex: memo.recordKeyIndex,

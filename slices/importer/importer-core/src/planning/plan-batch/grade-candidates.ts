@@ -15,12 +15,15 @@ import {
   type ResourceMatch,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
-import { LogicalReference, PatientSubject } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResourceWithId,
+  LogicalReference,
+  PatientSubject,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Either, HashMap, Option } from 'effect'
 
 import {
-  type ExternalReferenceTargetCandidates,
-  ExternalReferenceTargetMatches,
+  LogicalReferenceMap,
   IncomingResource,
   type RecordKey,
   RecordKeyed,
@@ -33,7 +36,7 @@ import { patientSubjectOfRecord } from './patient-subject-of-record.ts'
 /** An import with every match of it graded: its records with matches, in plan order, and its external references' matches. */
 interface ImportAsGraded {
   readonly recordsWithMatches: readonly RecordWithMatches.Type[]
-  readonly externalReferenceTargetMatches: ExternalReferenceTargetMatches.Type
+  readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
 }
 
 /**
@@ -78,15 +81,17 @@ const serverPatientsMatchedTo = ({
 }: {
   readonly recordKeyIndex: RecordKeyIndex.Type
   readonly recordsNamingNoPatient: HashMap.HashMap<RecordKey.Type, RecordWithMatches.Type>
-  readonly externalReferenceTargetMatches: ExternalReferenceTargetMatches.Type
+  readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
   readonly incomingPatientReference: ReferenceType
 }): readonly ResourceMatch.Type[] =>
   RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, incomingPatientReference).pipe(
     Option.flatMap((key) => HashMap.get(recordsNamingNoPatient, key)),
     Option.map(({ matches }) => matches),
     Option.orElse(() =>
-      Option.map(LogicalReference.tryFromReference(incomingPatientReference), (externalReference) =>
-        ExternalReferenceTargetMatches.matchesOf(externalReferenceTargetMatches, externalReference)
+      Option.flatMap(
+        LogicalReference.tryFromReference(incomingPatientReference),
+        (externalReference) =>
+          LogicalReferenceMap.get(externalReferenceTargetMatches, externalReference)
       )
     ),
     Option.getOrElse(() => [])
@@ -101,19 +106,17 @@ const serverPatientsMatchedTo = ({
  * entity's.
  */
 const gradeExternalReferenceTargetCandidates = (
-  externalReferenceTargetCandidates: ExternalReferenceTargetCandidates.Type
-): ExternalReferenceTargetMatches.Type =>
-  HashMap.map(
+  externalReferenceTargetCandidates: LogicalReferenceMap.Type<readonly FhirResourceWithId[]>
+): LogicalReferenceMap.Type<readonly ResourceMatch.Type[]> =>
+  LogicalReferenceMap.map(
     externalReferenceTargetCandidates,
-    ([externalReference, resourcesFoundByIdentifier]): ExternalReferenceTargetMatches.Entry => [
-      externalReference,
+    (resourcesFoundByIdentifier, externalReference) =>
       gradeCandidatesByIdentifier({
         query: MatchQuery.fromLogicalReference(externalReference),
         candidatesCarryingIdentifier: resourcesFoundByIdentifier,
         storedUnderDerivedId: Option.none(),
         storedPatientsMatchedToPatientOfQuery: Option.none(),
-      }),
-    ]
+      })
   )
 
 /**
@@ -143,7 +146,9 @@ const gradeCandidatesOfImport = ({
 }: {
   readonly recordsWithCandidates: readonly RecordWithCandidates.Type[]
   readonly recordKeyIndex: RecordKeyIndex.Type
-  readonly externalReferenceTargetCandidates: ExternalReferenceTargetCandidates.Type
+  readonly externalReferenceTargetCandidates: LogicalReferenceMap.Type<
+    readonly FhirResourceWithId[]
+  >
 }): ImportAsGraded => {
   const externalReferenceTargetMatches = gradeExternalReferenceTargetCandidates(
     externalReferenceTargetCandidates

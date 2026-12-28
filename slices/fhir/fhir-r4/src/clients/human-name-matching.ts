@@ -164,7 +164,7 @@ const searchPractitionersByFamily = (
 /**
  * Whether the Patient `query` can be compared by name and birth date with
  * any stored Patient: it states a birth date and has a name with a family
- * name (`Patient.hasComparableName`).
+ * name (`HumanName.hasComparable`).
  *
  * @remarks
  * Two Patients' names are compared only when they are born the same day
@@ -173,7 +173,7 @@ const searchPractitionersByFamily = (
  * agrees with no stored Patient, and nothing is fetched for her.
  */
 const canComparePatientByNameAndBirthDate = (query: MatchQuery.ResourceOf<'Patient'>): boolean =>
-  query.birthDate !== null && Patient.hasComparableName(query)
+  query.birthDate !== null && HumanName.hasComparable(query.name)
 
 /**
  * What the names of the stored Patient `stored` agree with `query`'s on
@@ -203,7 +203,7 @@ const rulesByType: {
   }),
   Practitioner: makeRule('Practitioner', {
     searchNameCandidates: searchPractitionersByFamily,
-    canCompareByName: Practitioner.hasComparableName,
+    canCompareByName: ({ name }) => HumanName.hasComparable(name),
     nameAgreement: Practitioner.nameAgreementBetween,
   }),
 }

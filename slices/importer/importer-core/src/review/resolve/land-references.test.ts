@@ -8,7 +8,7 @@ import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  ExternalReferenceTargetCandidates,
+  LogicalReferenceMap,
   type ImportPlan,
   OnePerRecord,
   RecordChoice,
@@ -269,9 +269,7 @@ describe('landReferences, a logical reference naming no record of the import', (
       count
     )
     const plan = planWith([prescription], [], nothingFoundFor, () =>
-      ExternalReferenceTargetCandidates.fromEntries([
-        [tyraReference, resourcesFoundExactlyByIdentifier],
-      ])
+      LogicalReferenceMap.fromEntries([[tyraReference, resourcesFoundExactlyByIdentifier]])
     )
 
     // Act

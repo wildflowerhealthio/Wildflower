@@ -10,7 +10,7 @@ import type { FileSetRecord } from '../../domain/index.ts'
 import {
   Difference,
   DifferencesMemo,
-  ExternalReferenceTargetCandidates,
+  LogicalReferenceMap,
   ImportPlan,
   IncomingRecord,
   IncomingResource,
@@ -407,7 +407,7 @@ describe('suggestPlan', () => {
         [weight],
         serverHolding([[RecordKeyed.keyOf(weight), exactMatches(storedWeight)]]),
         (external) =>
-          ExternalReferenceTargetCandidates.fromEntries(
+          LogicalReferenceMap.fromEntries(
             external.map((externalReference) => [externalReference, [tyraOfBothSources]])
           )
       )
@@ -426,7 +426,7 @@ describe('suggestPlan', () => {
 
     // Act
     const plan = planOf([prescription, drBrown], nothingFoundFor, (external) =>
-      ExternalReferenceTargetCandidates.fromEntries(
+      LogicalReferenceMap.fromEntries(
         external.map((externalReference) => [externalReference, [storedTyra]])
       )
     )

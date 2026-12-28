@@ -221,14 +221,14 @@ Two independent finders, one for the records and one for the references that poi
 #### Find external reference targets
 
 - **Takes**: the external references.
-- **Gives**: the server resources found for the target of each external reference, by identifier (`ExternalReferenceTargetCandidates`).
+- **Gives**: the server resources found for the target of each external reference, by identifier (`LogicalReferenceMap.Type<readonly FhirResourceWithId[]>`).
 - **Parts**: `buildExternalReferenceTargetQueries` builds each external reference's query: the search for its target. A `FindExternalReferenceTargets.Type` answers them (`ExternalReferenceTargetAnswers`). `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` searches by identifier only (`ResourceMatch.searchExactly`). `assignExternalReferenceTargetAnswers` assigns each answer to its external reference.
 - **Rule**: an external reference carries no resource to compare by name, so its target is only ever found exactly, by identifier.
 
 ### Grade
 
 - **Takes**: the records with candidates, the external reference target candidates, and the record key index.
-- **Gives**: one record with matches per incoming record (`RecordWithMatches`), and the matches of each external reference's target (`ExternalReferenceTargetMatches`).
+- **Gives**: one record with matches per incoming record (`RecordWithMatches`), and the matches of each external reference's target (`LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>`).
 - **Folder**: `planning/plan-batch/`, `gradeCandidatesOfImport` (`grade-candidates.ts`).
 - **Rule**: every candidate is graded once, here, and nothing after reads a candidate. Grade asks the server nothing and draws nothing: it is a function of what the two finders gave alone.
 - **Rule**: records are graded in the order one depends on another: a record that names no patient first, then a record that names one, knowing what was found for that patient. Which records name a patient is one function's to say (`patientSubjectOfRecord`). An external reference carries no resource and names no patient, so nothing says a match of it is another entity's.
@@ -336,7 +336,7 @@ Where a reference lands, by the target of the record it names:
 
 A target is all of a record's choice that resolving another record reads.
 
-An external reference names no record of the import, so it has no target. It lands on its certain match, the only server record that carries its identifier (`ExternalReferenceTargetMatches.certainMatches`). With several or none, it stays as it is.
+An external reference names no record of the import, so it has no target. It lands on its certain match, the only server record that carries its identifier (`ResourceMatch.onlyCertainMatchAmong`). With several or none, it stays as it is.
 
 What is written for a record:
 

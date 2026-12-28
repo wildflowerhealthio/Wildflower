@@ -22,7 +22,7 @@ import {
   fileSetRecordsOf,
   ContributionsMemo,
   DifferencesMemo,
-  ExternalReferenceTargetMatches,
+  LogicalReferenceMap,
   FileSet,
   ImportPlan,
   RecordReviewed,
@@ -195,7 +195,7 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
     differencesMemo: DifferencesMemo.make(recordsWithMatchesOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
     recordReferences,
-    externalReferenceTargetMatches: ExternalReferenceTargetMatches.fromEntries(
+    externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })

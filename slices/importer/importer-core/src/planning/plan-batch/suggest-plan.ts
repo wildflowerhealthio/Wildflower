@@ -5,11 +5,13 @@
  *
  * @packageDocumentation
  */
+import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+
 import {
   ContributionsMemo,
   DifferencesMemo,
-  type ExternalReferenceTargetMatches,
   ImportPlan,
+  type LogicalReferenceMap,
   PlanEntry,
   type RecordReferences,
   type RecordWithMatches,
@@ -50,7 +52,7 @@ import { suggestRecord } from './suggest-record.ts'
  */
 const suggestPlan = (
   recordsWithMatches: readonly RecordWithMatches.Type[],
-  externalReferenceTargetMatches: ExternalReferenceTargetMatches.Type,
+  externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>,
   recordReferences: RecordReferences.Type
 ): ImportPlan.Type => {
   const differencesMemo = DifferencesMemo.make(recordsWithMatches)

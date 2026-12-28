@@ -1,3 +1,4 @@
+import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 /**
  * An import plan: one entry per record of an import, over every file that
  * brought it, each holding a choice suggested from what the server holds and
@@ -12,7 +13,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashSet, Option, pipe } from 'effect'
 
-import type * as ExternalReferenceTargetMatches from '../candidates/external-reference-target-matches.ts'
+import type * as LogicalReferenceMap from '../candidates/logical-reference-map.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
 import type * as RecordKey from '../records/record-key.ts'
@@ -48,7 +49,7 @@ interface Type {
   readonly recordReferences: RecordReferences.Type
   readonly differencesMemo: DifferencesMemo.Type
   readonly contributionsMemo: ContributionsMemo.Type
-  readonly externalReferenceTargetMatches: ExternalReferenceTargetMatches.Type
+  readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
 }
 
 /**

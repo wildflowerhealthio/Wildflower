@@ -43,6 +43,10 @@ const comparableOf = (name: Named): Option.Option<Comparable> =>
 const comparablesOf = (names: readonly Named[]): readonly Comparable[] =>
   Arr.filterMap(names, comparableOf)
 
+/** Whether any name of `names` can be compared with another's ({@link comparableOf}): one with a family name. */
+const hasComparable = (names: readonly Named[]): boolean =>
+  Arr.isNonEmptyReadonlyArray(comparablesOf(names))
+
 /**
  * Whether `word` can find the names it is part of: not a doctor's title, a
  * credential or a generational suffix ({@link isTitleCredentialOrSuffix}),
@@ -86,5 +90,6 @@ export {
   familySearchWordsOf,
   firstInitialsAgree,
   givenNamesCovered,
+  hasComparable,
 }
 export type { Comparable, Named }

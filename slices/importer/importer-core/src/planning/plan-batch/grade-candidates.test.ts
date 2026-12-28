@@ -13,7 +13,7 @@ import { Array as Arr, FastCheck as fc, HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  ExternalReferenceTargetCandidates,
+  LogicalReferenceMap,
   FileSetRecord,
   RecordKeyed,
   type RecordWithCandidates,
@@ -370,7 +370,7 @@ describe('gradeCandidatesOfImport, the import’s external references', () => {
     const { externalReferenceTargetMatches } = gradeCandidatesOfImport({
       recordsWithCandidates: serverHolding([])(records),
       recordKeyIndex: recordReferences.recordKeyIndex,
-      externalReferenceTargetCandidates: ExternalReferenceTargetCandidates.fromEntries(
+      externalReferenceTargetCandidates: LogicalReferenceMap.fromEntries(
         recordReferences.external.map((externalReference) => [externalReference, storedPatients])
       ),
     })

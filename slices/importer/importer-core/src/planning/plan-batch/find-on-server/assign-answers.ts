@@ -5,9 +5,10 @@
  *
  * @packageDocumentation
  */
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect } from 'effect'
 
-import { ExternalReferenceTargetCandidates, RecordWithCandidates } from '../../../domain/index.ts'
+import { LogicalReferenceMap, RecordWithCandidates } from '../../../domain/index.ts'
 import type * as CandidateAnswers from './candidate-answers.ts'
 import type * as CandidateQueries from './candidate-queries.ts'
 import type * as ExternalReferenceTargetAnswers from './external-reference-target-answers.ts'
@@ -69,13 +70,13 @@ const assignCandidateAnswers = (
 const assignExternalReferenceTargetAnswers = (
   externalReferenceTargetQueries: ExternalReferenceTargetQueries.Type,
   answers: ExternalReferenceTargetAnswers.Type
-): Effect.Effect<ExternalReferenceTargetCandidates.Type> =>
+): Effect.Effect<LogicalReferenceMap.Type<readonly FhirResourceWithId[]>> =>
   assignInOrder(
     'Find external reference targets',
     externalReferenceTargetQueries,
     answers,
     ({ externalReference }, resourcesFoundByIdentifier) =>
       [externalReference, resourcesFoundByIdentifier] as const
-  ).pipe(Effect.map(ExternalReferenceTargetCandidates.fromEntries))
+  ).pipe(Effect.map(LogicalReferenceMap.fromEntries))
 
 export { assignCandidateAnswers, assignExternalReferenceTargetAnswers }

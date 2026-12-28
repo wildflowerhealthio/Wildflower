@@ -338,16 +338,6 @@ describe('Practitioner.nameAgreementBetween', () => {
   })
 })
 
-describe('Practitioner.hasComparableName', () => {
-  test('holds of a Practitioner with a family name, structured or read from text, and of no other', () => {
-    expect(
-      [[{ family: 'Brown' }], [{ text: 'DR J BROWN' }], [{ given: ['Ann'] }], []].map((name) =>
-        Practitioner.hasComparableName(practitioner(name))
-      )
-    ).toEqual([true, true, false, false])
-  })
-})
-
 const practitioner = (name: readonly object[]): Practitioner.Type =>
   Schema.decodeUnknownSync(Practitioner.Schema)({ resourceType: 'Practitioner', name })
 

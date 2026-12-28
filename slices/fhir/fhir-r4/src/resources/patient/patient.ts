@@ -1,4 +1,4 @@
-import { Array as Arr, DateTime, Effect, Match, Option, Schema } from 'effect'
+import { DateTime, Effect, Match, Option, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -278,10 +278,6 @@ const areBornOnDifferentDays = (first: Type, second: Type): boolean =>
 const areBornOnSameDay = (first: Type, second: Type): boolean =>
   first.birthDate !== null && first.birthDate === second.birthDate
 
-/** Whether `patient` has a name that can be compared with another's (`HumanName.comparablesOf`): one with a family name. */
-const hasComparableName = (patient: Type): boolean =>
-  Arr.isNonEmptyReadonlyArray(HumanName.comparablesOf(patient.name))
-
 /**
  * What a patient's name agrees with a stored one on: `FamilyAndGiven` when
  * the family names are equal and the stored name has every given name the
@@ -318,7 +314,6 @@ export {
   areBornOnDifferentDays,
   areBornOnSameDay,
   demographics,
-  hasComparableName,
   nameAgreementBetween,
   PatientSchema as Schema,
 }

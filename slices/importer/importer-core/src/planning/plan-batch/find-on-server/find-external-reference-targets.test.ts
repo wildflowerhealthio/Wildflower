@@ -1,10 +1,14 @@
 import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
-import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResourceWithId,
+  LogicalReference,
+  literalReferenceOf,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { Cause, Effect, Exit, HashMap, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import type { ExternalReferenceTargetCandidates } from '../../../domain/index.ts'
+import type { LogicalReferenceMap } from '../../../domain/index.ts'
 import {
   detached,
   NAMES,
@@ -36,7 +40,9 @@ const answersSummaryOf = (answers: ExternalReferenceTargetAnswers.Type): unknown
   answers.map((resources) => resources.map(literalReferenceOf))
 
 /** External reference target candidates as keys and literal references, for a whole-value assertion. */
-const exactMatchesSummaryOf = (exactMatches: ExternalReferenceTargetCandidates.Type): unknown =>
+const exactMatchesSummaryOf = (
+  exactMatches: LogicalReferenceMap.Type<readonly FhirResourceWithId[]>
+): unknown =>
   HashMap.toValues(exactMatches).map(([externalReference, resourcesFoundExactlyByIdentifier]) => ({
     externalReference: LogicalReference.key(externalReference),
     resourcesFoundExactlyByIdentifier: resourcesFoundExactlyByIdentifier.map(literalReferenceOf),

@@ -213,10 +213,6 @@ const tryReferenceWireFromName = (system: string, name: string): Option.Option<F
 /** A `Practitioner` on, or bound for, the server: one with an `id`. */
 type WithId = Type & { readonly id: string }
 
-/** Whether `practitioner` has a name that can be compared with another's (`HumanName.comparablesOf`): one with a family name. */
-const hasComparableName = (practitioner: Type): boolean =>
-  Arr.isNonEmptyReadonlyArray(HumanName.comparablesOf(practitioner.name))
-
 /**
  * What a practitioner's name agrees with a stored one on: `FamilyAndGiven`
  * when the family names are equal and the stored name has every given name
@@ -249,7 +245,6 @@ const nameAgreementBetween = (query: Type, stored: Type): Option.Option<HumanNam
   HumanNameAgreement.mostBetween(query.name, stored.name, agreementOfNames)
 
 export {
-  hasComparableName,
   nameAgreementBetween,
   nameIdentifier,
   PractitionerSchema as Schema,

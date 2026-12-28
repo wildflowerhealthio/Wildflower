@@ -4,11 +4,7 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { DateTime, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import {
-  ExternalReferenceTargetCandidates,
-  type FileSetRecord,
-  RecordReferences,
-} from '../../domain/index.ts'
+import { LogicalReferenceMap, type FileSetRecord, RecordReferences } from '../../domain/index.ts'
 import * as PlanResolution from '../../review/resolve/plan-resolution.ts'
 import {
   derivedId,
@@ -506,7 +502,7 @@ describe('groupFileSetRecords, who a fill is for', () => {
       [prescription('rx-1', TYRA, 'status.har'), history],
       nothingFoundFor,
       (externalReferences) =>
-        ExternalReferenceTargetCandidates.fromEntries(
+        LogicalReferenceMap.fromEntries(
           externalReferences.map((externalReference) => [
             externalReference,
             externalReference.resourceType === 'Patient'
