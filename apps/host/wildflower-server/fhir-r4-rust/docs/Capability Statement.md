@@ -78,7 +78,7 @@ A client may keep [SMART App State](https://hl7.org/fhir/smart-app-launch/STU2.1
 
 A client can rely on:
 
-- **Create.** `POST /Basic` answers `201` with the state as sent plus a server-made `id` and `meta.versionId` `"1"`, an `ETag` of `W/"1"`, and a `Location`. An `id` or `meta.versionId` in the request is replaced, not refused.
+- **Create.** `POST /Basic` answers `201` with the state as sent plus a server-made `id` and `meta.versionId` `"1"`, an `ETag` of `W/"1"`, and a `Location`. An `id` or `meta.versionId` in the request is replaced, not refused. A create or an update sent with `Prefer: return=minimal` answers the same status and headers with no body; with `return=representation` or no `Prefer`, the state.
 - **The state text comes back as sent.** A top-level extension's `valueString` round-trips byte for byte. The App State page's 256 KB limit on a create's body is not applied: the only limit is the FHIR API's own, 1 GiB a request.
 - **Search by code and subject.** `GET /Basic?code=<system>|<code>&subject=<reference>` finds one subject's state of that code, so two states of one subject are told apart by `code`. `code` alone finds that code's state for every subject and for none; `subject:missing=true` finds only state with no subject.
 - **Versions.** An `ETag` is `W/"<meta.versionId>"`. `PUT /Basic/<id>` with the current `If-Match` answers `200` with the next version; with a stale one, `412`, and the state is unchanged. `DELETE /Basic/<id>` with the current `If-Match` answers `204` with no body, after which a read answers `410` and no search finds the state; with a stale one, `412`, and the state is kept. Once state is deleted, an update or a delete that carries `If-Match` answers `412`.
@@ -99,7 +99,7 @@ A client cannot rely on:
 - **`If-Match` being required.** HFS's `require_if_match` covers every resource type and is off. An update without the header replaces the state, a delete without it deletes, and an update without it to a deleted state's id stores the state again (`201`). Only a client that always sends the header is protected from another's write, and only from clients that do the same.
 - **`code` and `subject` staying as created.** An update that changes either is stored (`200`); the page has it refused with `412`.
 - **Access control.** HFS gates `Basic` by SMART v2 scope like any other type and nothing narrows it to an app's own state: a token holding `system/*` or `user/*` reads and writes every app's state, and `system/*.rs` reads it (#2039). The page's own scope, `Basic.cuds`, reaches everything but a read by id. A scope narrowed to one state code (`Basic.cuds?code=…`) reaches nothing, and neither does a `patient/` scope, since tokens name no patient.
-- **Reading the `ETag` header from a page on another origin.** The server's CORS policy exposes no response headers (`wildflower-server-rust`'s `api_cors_layer`), so such a page builds the tag from the body's `meta.versionId`.
+- **Reading the `ETag` header from a page on another origin.** A FHIR response exposes only HFS's own `preference-applied` and `x-hfs-peek` to such a page (`Access-Control-Expose-Headers`; `wildflower-server-rust`'s `api_cors_layer` adds none), so it is sent `ETag` and `Location` but cannot read them, and builds the tag from the body's `meta.versionId` (`wildflower-server-rust`'s `a_cross_origin_fhir_read_is_sent_an_e_tag_it_is_not_shown`).
 
 ## The Owner `Person`
 
