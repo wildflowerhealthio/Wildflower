@@ -62,9 +62,15 @@ the host runs, in
   version of the launcher, and names each catalog by host and path when it
   shows more than one. Each row reads where its app stands and offers Add or
   Remove by it (`-catalog-app-changes.ts`, `-catalog-app-notes.ts`), one
-  change at a time; Remove asks first, and a refusal shows on the row, outside the
-  name's link and before the buttons, as an alert, in the Owner's words, the
-  server's `error_description` beneath as detail, never retried. Adding there does not put an app on the homescreen, which still
+  change at a time; a read counts as current for ten seconds and is redone
+  when the window regains focus. Remove asks first, and a refusal shows on
+  the row, outside the name's link and before the buttons, as an alert in
+  the danger colour (the row's other text keeps its own), in the Owner's
+  words, the server's `error_description` beneath as detail, never retried.
+  When a change settles, focus moves to the row's remaining action, or its
+  name's link. The rows are the page's own markup, not `ItemList`: the name
+  wraps instead of truncating, and below 768px the buttons sit under the
+  text. Adding there does not put an app on the homescreen, which still
   comes from the app registry, and the page says so. Browsing loads each app's icon from the host the
   catalog names, which sees the reader's IP address; icons are sent no
   referrer, and one that does not load as an image leaves a plain square. It has no tag chips: the launcher has no toggle chip. The
