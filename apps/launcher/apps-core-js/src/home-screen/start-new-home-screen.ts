@@ -9,7 +9,7 @@ import { Effect, Option, type ParseResult } from 'effect'
 import type { CatalogSource } from '../catalogs/catalog-reading.ts'
 import type { HomeScreenHttpApiClient } from '../clients/index.ts'
 import type { SignedInFhirBase } from '../signed-in-fhir-base.ts'
-import { bundledDefaultAppsOf, defaultHomeScreenOf } from './default-home-screen.ts'
+import { bundledDefaultAppsOf, makeDefaultHomeScreen } from './default-home-screen.ts'
 import type { StoredHomeScreen } from './home-screen-resource.ts'
 import { saveHomeScreen } from './save-home-screen.ts'
 
@@ -31,7 +31,7 @@ const startNewHomeScreen = (
   Effect.flatMap(bundledDefaultAppsOf(catalogSource), (defaultApps) =>
     saveHomeScreen(
       Option.some(storedHomeScreen),
-      defaultHomeScreenOf(catalogSource.baseUrl, defaultApps)
+      makeDefaultHomeScreen(catalogSource.baseUrl, defaultApps)
     )
   )
 

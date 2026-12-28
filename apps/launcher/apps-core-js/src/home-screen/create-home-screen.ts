@@ -4,26 +4,23 @@
  * once make one home screen, and the second is answered with the first's.
  */
 
-import { Data, Effect, type ParseResult } from 'effect'
+import { Data, Effect } from 'effect'
 
 import { HomeScreenHttpApiClient } from '../clients/index.ts'
 import { HomeScreenEndpoints } from '../http-api-definition/index.ts'
-import type { SignedInFhirBase } from '../signed-in-fhir-base.ts'
-import { signedInFhirBaseUrl } from '../signed-in-fhir-base.ts'
+import { type SignedInFhirBase, signedInFhirBaseUrl } from '../signed-in-fhir-base.ts'
 import {
-  homeScreenResourceOf,
   homeScreenSearchOf,
+  makeHomeScreenResource,
   type StoredHomeScreen,
-  storedHomeScreenOf,
 } from './home-screen-resource.ts'
 import type * as HomeScreen from './home-screen.ts'
+import { storedHomeScreenAfterWrite } from './read-home-screen.ts'
 
 type CreateHomeScreen = (typeof HomeScreenHttpApiClient.Service)['home-screen']['CreateHomeScreen']
 
 /** Why a create of the home screen failed: the request, or an answer that is not a stored `Basic`. */
-type CreateHomeScreenFailure =
-  | Effect.Effect.Error<ReturnType<CreateHomeScreen>>
-  | ParseResult.ParseError
+type CreateHomeScreenFailure = Effect.Effect.Error<ReturnType<CreateHomeScreen>>
 
 /** What a create of the home screen did. */
 type HomeScreenCreation = Data.TaggedEnum<{
@@ -53,9 +50,9 @@ const createHomeScreen = (
         'if-none-exist': new URLSearchParams(homeScreenSearchOf(fhirBaseUrl)).toString(),
         prefer: HomeScreenEndpoints.RETURN_REPRESENTATION,
       },
-      payload: homeScreenResourceOf(fhirBaseUrl, homeScreen),
+      payload: makeHomeScreenResource(fhirBaseUrl, homeScreen),
     })
-    const storedHomeScreen = yield* storedHomeScreenOf(answer.resource)
+    const storedHomeScreen = yield* storedHomeScreenAfterWrite(answer.resource)
     return answer._tag === 'Created'
       ? HomeScreenCreation.Created({ storedHomeScreen })
       : HomeScreenCreation.Found({ storedHomeScreen })

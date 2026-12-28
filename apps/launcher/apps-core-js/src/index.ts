@@ -29,32 +29,37 @@ export { createHomeScreen, HomeScreenCreation } from './home-screen/create-home-
 export {
   bundledDefaultAppsOf,
   defaultAppsOf,
-  defaultHomeScreenOf,
+  makeDefaultHomeScreen,
 } from './home-screen/default-home-screen.ts'
 export type { DefaultApp } from './home-screen/default-home-screen.ts'
 export * as HomeScreen from './home-screen/home-screen.ts'
 export {
   HOME_SCREEN_PAYLOAD_VERSION,
-  HomeScreenPayload,
+  HomeScreenText,
+  homeScreenTextOf,
+  readHomeScreenText,
 } from './home-screen/home-screen-payload.ts'
 export {
   HOME_SCREEN_CODE,
   HOME_SCREEN_EXTENSION_URL,
-  homeScreenResourceOf,
   homeScreenSearchOf,
   LAUNCHER_ORIGIN,
+  makeHomeScreenResource,
   ownerReferenceOf,
+  rewriteHomeScreenResource,
   storedHomeScreenOf,
   versionTagOf,
 } from './home-screen/home-screen-resource.ts'
-export type { StoredHomeScreen } from './home-screen/home-screen-resource.ts'
-export { listedAppOf } from './home-screen/listed-app.ts'
-export { readHomeScreen } from './home-screen/read-home-screen.ts'
+export type { ResourceJson, StoredHomeScreen } from './home-screen/home-screen-resource.ts'
+export { findListedApp } from './home-screen/listed-app.ts'
+export { readHomeScreen, storedHomeScreenAfterWrite } from './home-screen/read-home-screen.ts'
 export { replaceHomeScreen } from './home-screen/replace-home-screen.ts'
 export { HomeScreenChangedElsewhere, saveHomeScreen } from './home-screen/save-home-screen.ts'
 export { setUpHomeScreen } from './home-screen/set-up-home-screen.ts'
 export { startNewHomeScreen } from './home-screen/start-new-home-screen.ts'
 export { launchCatalogApp } from './launch/launch-catalog-app.ts'
-export { launchTargetOf } from './launch/launch-target.ts'
+export { makeLaunchTarget } from './launch/launch-target.ts'
 export type { LaunchTargetParts } from './launch/launch-target.ts'
+export { hasWhatTheLauncherNeeds, readServerSupport } from './server-support.ts'
+export type { ServerSupport } from './server-support.ts'
 export { SignedInFhirBase, signedInFhirBaseUrl } from './signed-in-fhir-base.ts'

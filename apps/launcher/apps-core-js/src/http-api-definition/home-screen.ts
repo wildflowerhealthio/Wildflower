@@ -13,8 +13,6 @@
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from '@effect/platform'
 import { Schema } from 'effect'
 
-import { answeredWithAnyBody } from './endpoint-missing.ts'
-
 /** A resource sent as FHIR JSON. */
 const ResourcePayloadSchema = Schema.Record({ key: Schema.String, value: Schema.Unknown }).pipe(
   HttpApiSchema.withEncoding({ kind: 'Json', contentType: 'application/fhir+json' })
@@ -55,6 +53,20 @@ const FoundSchema = Schema.transform(
   }
 )
 type ConditionalCreateAnswer = typeof CreatedSchema.Type | typeof FoundSchema.Type
+
+/**
+ * An answer read from any body at all, as text, as `encoded`: for a status
+ * whose meaning is the status alone, whatever the server sent with it.
+ */
+const answeredWithAnyBody = <A, const Encoded>(
+  answer: Schema.Schema<A, Encoded>,
+  encoded: Encoded
+): Schema.Schema<A, string> =>
+  Schema.transform(Schema.String, answer, {
+    strict: true,
+    decode: () => encoded,
+    encode: () => '',
+  }).pipe(HttpApiSchema.withEncoding({ kind: 'Text' }))
 
 /**
  * `412` to an update: the resource's stored version is no longer the one

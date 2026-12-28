@@ -19,7 +19,7 @@ interface LaunchTargetParts {
  * launch `launchId`: `iss` and `launch` added after any query the launch URL
  * already has, which is kept as written, and before its fragment.
  */
-const launchTargetOf = ({ launchUrl, fhirBaseUrl, launchId }: LaunchTargetParts): string => {
+const makeLaunchTarget = ({ launchUrl, fhirBaseUrl, launchId }: LaunchTargetParts): string => {
   const launchTarget = new URL(launchUrl)
   const launchParameters = new URLSearchParams({ iss: fhirBaseUrl, launch: launchId }).toString()
   launchTarget.search =
@@ -29,5 +29,5 @@ const launchTargetOf = ({ launchUrl, fhirBaseUrl, launchId }: LaunchTargetParts)
   return launchTarget.href
 }
 
-export { launchTargetOf }
+export { makeLaunchTarget }
 export type { LaunchTargetParts }

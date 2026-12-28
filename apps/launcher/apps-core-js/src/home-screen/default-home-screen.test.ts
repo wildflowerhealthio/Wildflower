@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   defaultAppsOf,
-  defaultHomeScreenOf,
+  makeDefaultHomeScreen,
   HomeScreen,
   WILDFLOWER_CATALOG_SOURCE,
 } from '../index.ts'
@@ -14,7 +14,7 @@ const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
 )
 
 describe('defaultAppsOf', () => {
-  it('is every bundled app the launcher can launch, in the catalog’s order', () => {
+  it('is every bundled app of Wildflower’s the launcher can launch, in the catalog’s order', () => {
     expect(defaultAppsOf(bundledApps).map(({ app }) => app.name)).toEqual([
       'Wildflower Medications',
       'Wildflower Plots',
@@ -24,9 +24,20 @@ describe('defaultAppsOf', () => {
       'Wildflower Importer',
       'Wildflower Synthetic Data Loader',
       'Wildflower Imaging (OHIF)',
-      'SMART - PreciseHBR calculator',
-      'Medication Viewer',
     ])
+  })
+
+  it('leaves out another publisher’s app, however launchable', () => {
+    const [medications] = bundledApps
+    if (medications === undefined) throw new Error('the bundled catalog is empty')
+    expect(
+      defaultAppsOf([
+        {
+          ...medications,
+          publisher: { id: 'e875df0c-0b0d-4279-88db-099ce6e4c059', name: 'Wildflower Health' },
+        },
+      ])
+    ).toEqual([])
   })
 
   it('leaves out an app with no credentials, or ones it can’t send', () => {
@@ -50,15 +61,16 @@ describe('defaultAppsOf', () => {
   })
 })
 
-describe('defaultHomeScreenOf', () => {
-  it('shows each default app as an app of its catalog', () => {
+describe('makeDefaultHomeScreen', () => {
+  it('shows each default app as an app of its catalog, with its name', () => {
     const defaultApps = defaultAppsOf(bundledApps)
-    expect(defaultHomeScreenOf(WILDFLOWER_CATALOG_SOURCE.baseUrl, defaultApps)).toEqual(
+    expect(makeDefaultHomeScreen(WILDFLOWER_CATALOG_SOURCE.baseUrl, defaultApps)).toEqual(
       HomeScreen.make(
         defaultApps.map(({ app }) => ({
           type: 'catalog-app',
           catalog: 'https://app-catalog.wildflowerhealth.io/',
           id: app.id,
+          name: Option.some(app.name),
         }))
       )
     )

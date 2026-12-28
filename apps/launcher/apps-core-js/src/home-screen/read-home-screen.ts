@@ -3,7 +3,7 @@
  * App State page gives: `GET /Basic?code=<system>|home-screen&subject=<FHIR base>/Person/owner`.
  */
 
-import { Array, Effect, Option, Order, type ParseResult } from 'effect'
+import { Array, Effect, Either, Option, Order, type ParseResult } from 'effect'
 
 import { HomeScreenHttpApiClient } from '../clients/index.ts'
 import type { SignedInFhirBase } from '../signed-in-fhir-base.ts'
@@ -54,4 +54,30 @@ const readHomeScreen: Effect.Effect<
   return Option.fromNullable(homeScreen)
 })
 
-export { readHomeScreen }
+/**
+ * The home screen a write left stored, from the write's answer, or, when the
+ * answer holds no stored `Basic` (a server that ignores `Prefer`, a body
+ * lost on the way), by reading it again: a write that landed is never taken
+ * for one that didn't.
+ */
+const storedHomeScreenAfterWrite = (
+  answer: unknown
+): Effect.Effect<
+  StoredHomeScreen,
+  Effect.Effect.Error<typeof readHomeScreen>,
+  HomeScreenHttpApiClient | SignedInFhirBase
+> =>
+  Either.match(storedHomeScreenOf(answer), {
+    onRight: Effect.succeed,
+    onLeft: (unreadableAnswer) =>
+      readHomeScreen.pipe(
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.fail(unreadableAnswer),
+            onSome: Effect.succeed,
+          })
+        )
+      ),
+  })
+
+export { readHomeScreen, storedHomeScreenAfterWrite }

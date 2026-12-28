@@ -4,19 +4,18 @@
  * tab or on another device, is never written over.
  */
 
-import { Effect, type ParseResult } from 'effect'
+import { Effect } from 'effect'
 
 import { HomeScreenHttpApiClient } from '../clients/index.ts'
 import { HomeScreenEndpoints } from '../http-api-definition/index.ts'
 import type { SignedInFhirBase } from '../signed-in-fhir-base.ts'
-import { signedInFhirBaseUrl } from '../signed-in-fhir-base.ts'
 import {
-  homeScreenResourceOf,
+  rewriteHomeScreenResource,
   type StoredHomeScreen,
-  storedHomeScreenOf,
   versionTagOf,
 } from './home-screen-resource.ts'
 import type * as HomeScreen from './home-screen.ts'
+import { storedHomeScreenAfterWrite } from './read-home-screen.ts'
 
 type UpdateHomeScreen = (typeof HomeScreenHttpApiClient.Service)['home-screen']['UpdateHomeScreen']
 
@@ -26,15 +25,16 @@ type UpdateHomeScreen = (typeof HomeScreenHttpApiClient.Service)['home-screen'][
  */
 type ReplaceHomeScreenFailure =
   | Effect.Effect.Error<ReturnType<UpdateHomeScreen>>
-  | ParseResult.ParseError
+  | Effect.Effect.Error<ReturnType<typeof storedHomeScreenAfterWrite>>
 
 /**
- * Replaces the stored home screen `storedHomeScreen` with `homeScreen`, only
- * if the server still holds the version read, and answers the version
- * written. Fails with `VersionChanged` when the server holds a later one.
+ * Replaces the home screen in `storedHomeScreen` with `homeScreen`, only if
+ * the server still holds the version read, and answers the version written.
+ * Only the home screen's text changes: the resource is sent back as read.
+ * Fails with `VersionChanged` when the server holds a later one.
  */
 const replaceHomeScreen = (
-  storedHomeScreen: Pick<StoredHomeScreen, 'id' | 'versionId'>,
+  storedHomeScreen: StoredHomeScreen,
   homeScreen: HomeScreen.Type
 ): Effect.Effect<
   StoredHomeScreen,
@@ -42,7 +42,6 @@ const replaceHomeScreen = (
   HomeScreenHttpApiClient | SignedInFhirBase
 > =>
   Effect.gen(function* () {
-    const fhirBaseUrl = yield* signedInFhirBaseUrl
     const client = yield* HomeScreenHttpApiClient
     const written = yield* client['home-screen'].UpdateHomeScreen({
       path: { id: storedHomeScreen.id },
@@ -50,9 +49,9 @@ const replaceHomeScreen = (
         'if-match': versionTagOf(storedHomeScreen),
         prefer: HomeScreenEndpoints.RETURN_REPRESENTATION,
       },
-      payload: { ...homeScreenResourceOf(fhirBaseUrl, homeScreen), id: storedHomeScreen.id },
+      payload: rewriteHomeScreenResource(storedHomeScreen, homeScreen),
     })
-    return yield* storedHomeScreenOf(written)
+    return yield* storedHomeScreenAfterWrite(written)
   })
 
 export { replaceHomeScreen }

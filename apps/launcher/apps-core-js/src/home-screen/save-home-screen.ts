@@ -17,7 +17,7 @@ import {
 } from './create-home-screen.ts'
 import type { StoredHomeScreen } from './home-screen-resource.ts'
 import type * as HomeScreen from './home-screen.ts'
-import { replaceHomeScreen, type ReplaceHomeScreenFailure } from './replace-home-screen.ts'
+import { replaceHomeScreen } from './replace-home-screen.ts'
 
 /**
  * The home screen changed since the launcher read it (another tab, another
@@ -37,9 +37,7 @@ const saveHomeScreen = (
   homeScreen: HomeScreen.Type
 ): Effect.Effect<
   StoredHomeScreen,
-  | HomeScreenChangedElsewhere
-  | CreateHomeScreenFailure
-  | Exclude<ReplaceHomeScreenFailure, HomeScreenEndpoints.VersionChanged>,
+  HomeScreenChangedElsewhere | CreateHomeScreenFailure,
   HomeScreenHttpApiClient | SignedInFhirBase
 > =>
   Option.match(current, {

@@ -105,6 +105,11 @@ describe('public/apps.json', () => {
     }
   })
 
+  it('should publish Wildflower’s apps under the publisher id the launcher sets up', () => {
+    const catalog = decodeCatalog()
+    expect(wildflowerPublisherOf(catalog)?.id).toBe(AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID)
+  })
+
   it("should serve every Wildflower app's icon from the site", () => {
     const catalog = decodeCatalog()
     const wildflowerApps = catalog.filter(

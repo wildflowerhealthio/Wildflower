@@ -15,7 +15,7 @@ import type * as HomeScreen from './home-screen.ts'
  * the catalog no longer lists it, the launcher reads no such catalog, or it
  * can read neither the catalog nor a copy of it.
  */
-const listedAppOf = (
+const findListedApp = (
   catalogReadings: readonly CatalogReading[],
   catalogApp: Pick<HomeScreen.CatalogApp, 'catalog' | 'id'>
 ): Option.Option<AppCatalog.App> =>
@@ -30,4 +30,4 @@ const listedAppOf = (
     Option.flatMap(Array.findFirst((app) => app.id === catalogApp.id))
   )
 
-export { listedAppOf }
+export { findListedApp }

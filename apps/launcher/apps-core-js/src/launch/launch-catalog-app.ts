@@ -8,14 +8,13 @@ import { Effect } from 'effect'
 
 import { SetContextHttpApiClient } from '../clients/index.ts'
 import { type SignedInFhirBase, signedInFhirBaseUrl } from '../signed-in-fhir-base.ts'
-import { launchTargetOf } from './launch-target.ts'
+import { makeLaunchTarget } from './launch-target.ts'
 
 type SetContext = (typeof SetContextHttpApiClient.Service)['set-context']['SetContext']
 
 /**
  * Why a launch was not minted: the server's refusal (`SetContextRefused`,
- * `InsufficientScope`), no `$set-context` on the server (`EndpointMissing`),
- * or the request failing.
+ * `InsufficientScope`), or the request failing.
  */
 type SetContextFailure = Effect.Effect.Error<ReturnType<SetContext>>
 
@@ -36,7 +35,7 @@ const launchCatalogApp = ({
     const fhirBaseUrl = yield* signedInFhirBaseUrl
     const client = yield* SetContextHttpApiClient
     const { launchId } = yield* client['set-context'].SetContext({ payload: { appId } })
-    return launchTargetOf({ launchUrl, fhirBaseUrl, launchId })
+    return makeLaunchTarget({ launchUrl, fhirBaseUrl, launchId })
   })
 
 export { launchCatalogApp }

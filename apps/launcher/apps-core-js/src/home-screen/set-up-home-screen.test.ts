@@ -2,12 +2,11 @@ import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { EndpointMissing } from '../http-api-definition/index.ts'
 import {
   defaultAppsOf,
-  defaultHomeScreenOf,
-  HomeScreenCreation,
-  homeScreenResourceOf,
+  makeDefaultHomeScreen,
+  HomeScreenText,
+  makeHomeScreenResource,
   setUpHomeScreen,
   WILDFLOWER_CATALOG_SOURCE,
 } from '../index.ts'
@@ -22,11 +21,11 @@ const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
   Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
 )
 const defaultApps = defaultAppsOf(bundledApps)
-const defaultHomeScreen = defaultHomeScreenOf(WILDFLOWER_CATALOG_SOURCE.baseUrl, defaultApps)
+const defaultHomeScreen = makeDefaultHomeScreen(WILDFLOWER_CATALOG_SOURCE.baseUrl, defaultApps)
 
 /** The stored resource a create of the default home screen answers with. */
 const storedDefault = {
-  ...homeScreenResourceOf(SERVER_ORIGIN, defaultHomeScreen),
+  ...makeHomeScreenResource(SERVER_ORIGIN, defaultHomeScreen),
   id: 'home',
   meta: { versionId: '1' },
 }
@@ -43,6 +42,12 @@ const clientIdOf = (body: unknown): Option.Option<string> =>
     Option.map(({ client_id: clientId }) => clientId)
   )
 
+/** The `software_id` a registration's body names. */
+const softwareIdOf = (body: unknown): Option.Option<string> =>
+  Schema.decodeUnknownOption(Schema.Struct({ software_id: Schema.String }))(body).pipe(
+    Option.map(({ software_id: softwareId }) => softwareId)
+  )
+
 /** What each request was, in order. */
 const sent = (requests: readonly SeenRequest[]): readonly string[] =>
   requests.map(({ method, url }) => `${method} ${url.replace(SERVER_ORIGIN, '')}`)
@@ -53,16 +58,20 @@ describe('setUpHomeScreen', () => {
       setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE),
       registeringEvery
     )
-    expect(outcome).toEqual(
-      Either.right(
-        HomeScreenCreation.Created({
-          storedHomeScreen: {
-            id: 'home',
-            versionId: '1',
-            homeScreen: Either.right(defaultHomeScreen),
-          },
-        })
-      )
+    expect(
+      Either.map(outcome, ({ _tag, storedHomeScreen: { id, versionId, text } }) => ({
+        _tag,
+        id,
+        versionId,
+        text,
+      }))
+    ).toEqual(
+      Either.right({
+        _tag: 'Created',
+        id: 'home',
+        versionId: '1',
+        text: HomeScreenText.Readable({ homeScreen: defaultHomeScreen }),
+      })
     )
     expect(sent(requests)).toEqual([
       ...defaultApps.map(() => 'POST /authorization/register'),
@@ -102,15 +111,27 @@ describe('setUpHomeScreen', () => {
     expect(Either.map(outcome, ({ _tag }) => _tag)).toEqual(Either.right('Found'))
   })
 
-  it('writes nothing to a server with no registration endpoint, failing as too old', async () => {
-    const { outcome, requests } = await runAgainstServer(
+  it('registers only Wildflower’s apps, from the copy this build carries, whatever is published since', async () => {
+    const { requests } = await runAgainstServer(
       setUpHomeScreen(WILDFLOWER_CATALOG_SOURCE),
-      () => ({
-        status: 404,
-        text: 'Not Found',
-      })
+      registeringEvery
     )
-    expect(outcome).toEqual(Either.left(new EndpointMissing()))
-    expect(sent(requests)).toEqual(['POST /authorization/register'])
+    expect(
+      requests
+        .filter(({ url }) => url.endsWith('/authorization/register'))
+        .map(({ body }) => softwareIdOf(body))
+    ).toEqual(
+      bundledApps
+        .filter(({ publisher }) => publisher.id === AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID)
+        .filter(({ scopes }) => scopes?.includes('launch') === true)
+        .map(({ id }) => Option.some(id))
+    )
+    expect(
+      requests.some(({ body }) =>
+        ['Medication Viewer', 'SMART - PreciseHBR calculator'].some((name) =>
+          JSON.stringify(body ?? '').includes(name)
+        )
+      )
+    ).toBe(false)
   })
 })

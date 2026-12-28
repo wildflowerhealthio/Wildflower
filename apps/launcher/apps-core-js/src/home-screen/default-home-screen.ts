@@ -1,7 +1,8 @@
 /**
  * The home screen the launcher writes on its first run against a server:
- * every app of the catalog it ships with that it can launch, in the
- * catalog's order.
+ * Wildflower's own apps in the catalog it ships with, each it can launch, in
+ * the catalog's order. Other publishers' apps are added through Browse apps,
+ * which asks first.
  */
 
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
@@ -23,13 +24,14 @@ interface DefaultApp {
 }
 
 /**
- * The apps of `apps` the default home screen shows: each that starts from
+ * The apps of `apps` the default home screen shows: each Wildflower Health
+ * publishes (`AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID`) that starts from
  * the launcher (its scopes have `launch`) and whose entry carries
  * credentials the launcher can register, in `apps`' order.
  */
 const defaultAppsOf = (apps: readonly AppCatalog.App[]): readonly DefaultApp[] =>
   Array.filterMap(apps, (app) =>
-    startsFromItsOwnApp(app)
+    app.publisher.id !== AppCatalog.WILDFLOWER_HEALTH_PUBLISHER_ID || startsFromItsOwnApp(app)
       ? Option.none()
       : RequestedRegistration.$match(requestedRegistrationOf(app), {
           NoneInAdvance: () => Option.none(),
@@ -52,18 +54,16 @@ const bundledDefaultAppsOf = ({
       Effect.map(Schema.decodeUnknown(AppCatalog.Catalog)(catalogJson), defaultAppsOf),
   })
 
-/** The home screen showing `defaultApps`, the apps of the catalog at `catalogBaseUrl`. */
-const defaultHomeScreenOf = (
+/** The home screen showing `defaultApps`, the apps of the catalog at `catalogBaseUrl`, each with its name. */
+const makeDefaultHomeScreen = (
   catalogBaseUrl: URL,
   defaultApps: readonly DefaultApp[]
 ): HomeScreen.Type =>
   HomeScreen.make(
-    Array.map(defaultApps, ({ app }): HomeScreen.Entry => ({
-      type: 'catalog-app',
-      catalog: catalogBaseUrl.href,
-      id: app.id,
-    }))
+    Array.map(defaultApps, ({ app }) =>
+      HomeScreen.makeCatalogApp({ catalog: catalogBaseUrl.href, id: app.id }, Option.some(app.name))
+    )
   )
 
-export { bundledDefaultAppsOf, defaultAppsOf, defaultHomeScreenOf }
+export { bundledDefaultAppsOf, defaultAppsOf, makeDefaultHomeScreen }
 export type { DefaultApp }

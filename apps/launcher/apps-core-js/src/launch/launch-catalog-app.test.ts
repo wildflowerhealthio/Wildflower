@@ -1,7 +1,7 @@
 import { Either, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { EndpointMissing, SetContext } from '../http-api-definition/index.ts'
+import { SetContext } from '../http-api-definition/index.ts'
 import { launchCatalogApp } from '../index.ts'
 import { runAgainstServer, SERVER_ORIGIN, type StubAnswer } from '../test-server.test-helpers.ts'
 
@@ -121,7 +121,7 @@ describe('launchCatalogApp', () => {
     )
   })
 
-  it('fails as EndpointMissing for a 404 that is not the operation’s own', async () => {
+  it('fails, with nothing to say, for a 404 that is not the operation’s own', async () => {
     const answers: readonly StubAnswer[] = [
       { status: 404 },
       { status: 404, text: 'Not Found' },
@@ -138,8 +138,11 @@ describe('launchCatalogApp', () => {
         runAgainstServer(launchOf('https://medications.wildflowerhealth.io/'), () => answer)
       )
     )
-    expect(outcomes.map(({ outcome }) => outcome)).toEqual(
-      answers.map(() => Either.left(new EndpointMissing()))
-    )
+    expect(
+      outcomes.map(
+        ({ outcome }) =>
+          Either.isLeft(outcome) && !(outcome.left instanceof SetContext.SetContextRefused)
+      )
+    ).toEqual(answers.map(() => true))
   })
 })

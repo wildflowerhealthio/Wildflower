@@ -4,7 +4,7 @@ import { Effect, Either, Layer, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ClientRegistrationHttpApiClient } from '../clients/index.ts'
-import { type ClientRegistration, EndpointMissing } from '../http-api-definition/index.ts'
+import type { ClientRegistration } from '../http-api-definition/index.ts'
 import {
   addCatalogApp,
   CatalogAppStanding,
@@ -358,18 +358,12 @@ describe('removeCatalogApp', () => {
   })
 })
 
-describe('a server with no registration endpoint', () => {
-  it('fails each call as EndpointMissing when its 404 is not ClientNotFound', async () => {
-    const noSuchEndpoint = { status: 404 }
-    const outcomes = await Promise.all([
-      runAgainst(readCatalogAppStanding(medications), noSuchEndpoint),
-      runAgainst(addCatalogApp(medicationsMetadata), noSuchEndpoint),
-      runAgainst(removeCatalogApp(medicationsMetadata), noSuchEndpoint),
-    ])
-    expect(outcomes.map(({ outcome }) => outcome)).toEqual([
-      Either.left(new EndpointMissing()),
-      Either.left(new EndpointMissing()),
-      Either.left(new EndpointMissing()),
-    ])
+describe('a 404 that is not ClientNotFound', () => {
+  it('is a failed read, not an app that isn’t added', async () => {
+    const { outcome } = await runAgainst(readCatalogAppStanding(medications), {
+      status: 404,
+      body: { resourceType: 'OperationOutcome', issue: [] },
+    })
+    expect(Either.isLeft(outcome)).toBe(true)
   })
 })

@@ -1,19 +1,21 @@
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
-import { Either, Option, ParseResult, Schema } from 'effect'
+import { Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
   defaultAppsOf,
-  defaultHomeScreenOf,
+  makeDefaultHomeScreen,
   HomeScreenChangedElsewhere,
-  homeScreenResourceOf,
+  HomeScreenText,
+  makeHomeScreenResource,
   startNewHomeScreen,
   type StoredHomeScreen,
+  storedHomeScreenOf,
   WILDFLOWER_CATALOG_SOURCE,
 } from '../index.ts'
 import { runAgainstServer, SERVER_ORIGIN } from '../test-server.test-helpers.ts'
 
-const defaultHomeScreen = defaultHomeScreenOf(
+const defaultHomeScreen = makeDefaultHomeScreen(
   WILDFLOWER_CATALOG_SOURCE.baseUrl,
   defaultAppsOf(
     Schema.decodeUnknownSync(AppCatalog.Catalog)(
@@ -22,14 +24,15 @@ const defaultHomeScreen = defaultHomeScreenOf(
   )
 )
 
-/** A stored home screen whose text did not decode. */
-const unreadable: StoredHomeScreen = {
-  id: 'home',
-  versionId: '6',
-  homeScreen: Either.left(
-    new ParseResult.ParseError({ issue: new ParseResult.Forbidden(Schema.String.ast, 1) })
-  ),
-}
+/** A stored home screen whose text is damaged. */
+const unreadable: StoredHomeScreen = Either.getOrThrow(
+  storedHomeScreenOf({
+    ...makeHomeScreenResource(SERVER_ORIGIN, defaultHomeScreen),
+    extension: [{ url: 'https://launcher.wildflowerhealth.io/home-screen', valueString: '{' }],
+    id: 'home',
+    meta: { versionId: '6' },
+  })
+)
 
 describe('startNewHomeScreen', () => {
   it('replaces the unreadable home screen with the default one, over the version read, registering nothing', async () => {
@@ -38,14 +41,17 @@ describe('startNewHomeScreen', () => {
       () => ({
         status: 200,
         body: {
-          ...homeScreenResourceOf(SERVER_ORIGIN, defaultHomeScreen),
+          ...makeHomeScreenResource(SERVER_ORIGIN, defaultHomeScreen),
           id: 'home',
           meta: { versionId: '7' },
         },
       })
     )
-    expect(outcome).toEqual(
-      Either.right({ id: 'home', versionId: '7', homeScreen: Either.right(defaultHomeScreen) })
+    expect(Either.map(outcome, ({ versionId, text }) => ({ versionId, text }))).toEqual(
+      Either.right({
+        versionId: '7',
+        text: HomeScreenText.Readable({ homeScreen: defaultHomeScreen }),
+      })
     )
     expect(requests.map(({ method, url, headers }) => [method, url, headers['if-match']])).toEqual([
       ['PUT', `${SERVER_ORIGIN}/Basic/home`, 'W/"6"'],

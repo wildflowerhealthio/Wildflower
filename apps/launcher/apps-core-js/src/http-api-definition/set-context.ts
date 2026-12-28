@@ -9,15 +9,13 @@
  * The statuses are the server's: `400` for the request, `403` for a disabled
  * app or a token without `wildflower/launch` (`InsufficientScope`), `404`
  * for an app no client is registered for, `409` for several, `413`, `415`,
- * `500`. A `404` with no `Parameters` is `EndpointMissing`.
+ * `500`.
  */
 
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from '@effect/platform'
 import { operationOutcomeTextOf } from '@wildflowerhealthio/fhir-r4/clients'
 import { InsufficientScopeSchema } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Array, Option, ParseResult, Schema } from 'effect'
-
-import { EndpointMissingSchema } from './endpoint-missing.ts'
 
 /** The `Parameters` resource as `$set-context` answers it, read for its parameters' names, strings and resources. */
 const ParametersJson = Schema.Struct({
@@ -118,7 +116,6 @@ const httpApiGroup = HttpApiGroup.make('set-context', { topLevel: false }).add(
     .addError(InsufficientScopeSchema, { status: 403 })
     .addError(SetContextRefusedSchema, { status: 403 })
     .addError(SetContextRefusedSchema, { status: 404 })
-    .addError(EndpointMissingSchema, { status: 404 })
     .addError(SetContextRefusedSchema, { status: 409 })
     .addError(SetContextRefusedSchema, { status: 413 })
     .addError(SetContextRefusedSchema, { status: 415 })

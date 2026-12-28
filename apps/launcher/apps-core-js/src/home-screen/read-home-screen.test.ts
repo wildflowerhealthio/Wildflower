@@ -1,15 +1,17 @@
 import { Either, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { HomeScreen, homeScreenResourceOf, readHomeScreen } from '../index.ts'
+import { HomeScreen, HomeScreenText, makeHomeScreenResource, readHomeScreen } from '../index.ts'
 import { runAgainstServer, SERVER_ORIGIN } from '../test-server.test-helpers.ts'
 
 const medications = HomeScreen.make([
-  {
-    type: 'catalog-app',
-    catalog: 'https://app-catalog.wildflowerhealth.io/',
-    id: '51a557fd-12cb-427b-8136-5150f6ae5628',
-  },
+  HomeScreen.makeCatalogApp(
+    {
+      catalog: 'https://app-catalog.wildflowerhealth.io/',
+      id: '51a557fd-12cb-427b-8136-5150f6ae5628',
+    },
+    Option.none()
+  ),
 ])
 
 /** A searchset holding `resources`, as the server answers a search. */
@@ -22,10 +24,22 @@ const searchsetOf = (resources: readonly object[]): object => ({
 
 /** A stored home-screen resource holding `homeScreen`, as resource `id` at `versionId`. */
 const storedResource = (id: string, versionId: string, homeScreen = medications): object => ({
-  ...homeScreenResourceOf(SERVER_ORIGIN, homeScreen),
+  ...makeHomeScreenResource(SERVER_ORIGIN, homeScreen),
   id,
   meta: { versionId },
 })
+
+/** What `readHomeScreen` answered, by id, version and what its text holds. */
+const shownOf = (
+  outcome: Either.Either<
+    Option.Option<{ id: string; versionId: string; text: HomeScreenText }>,
+    unknown
+  >
+): unknown =>
+  Either.map(
+    outcome,
+    Option.map(({ id, versionId, text }) => ({ id, versionId, text }))
+  )
 
 describe('readHomeScreen', () => {
   it('searches by the launcher’s code and the Owner as an absolute reference', async () => {
@@ -64,9 +78,13 @@ describe('readHomeScreen', () => {
       status: 200,
       body: searchsetOf([storedResource('home', '4')]),
     }))
-    expect(outcome).toEqual(
+    expect(shownOf(outcome)).toEqual(
       Either.right(
-        Option.some({ id: 'home', versionId: '4', homeScreen: Either.right(medications) })
+        Option.some({
+          id: 'home',
+          versionId: '4',
+          text: HomeScreenText.Readable({ homeScreen: medications }),
+        })
       )
     )
   })
@@ -86,23 +104,27 @@ describe('readHomeScreen', () => {
     ])
   })
 
-  it('answers a home screen whose text does not decode, keeping why', async () => {
-    const unreadable = {
+  it('answers a home screen a newer launcher wrote, or a damaged one, as such', async () => {
+    const withText = (valueString: string): object => ({
       ...storedResource('home', '3'),
-      extension: [
-        { url: 'https://launcher.wildflowerhealth.io/home-screen', valueString: '{"version":2}' },
-      ],
-    }
-    const { outcome } = await runAgainstServer(readHomeScreen, () => ({
-      status: 200,
-      body: searchsetOf([unreadable]),
-    }))
-    expect(
-      Either.map(
-        outcome,
-        Option.map(({ id, homeScreen }) => ({ id, decodes: Either.isRight(homeScreen) }))
+      extension: [{ url: 'https://launcher.wildflowerhealth.io/home-screen', valueString }],
+    })
+    const outcomes = await Promise.all(
+      [withText('{"version":2}'), withText('{')].map((resource) =>
+        runAgainstServer(readHomeScreen, () => ({ status: 200, body: searchsetOf([resource]) }))
       )
-    ).toEqual(Either.right(Option.some({ id: 'home', decodes: false })))
+    )
+    expect(
+      outcomes.map(({ outcome }) =>
+        Either.map(
+          outcome,
+          Option.map(({ text }) => text._tag)
+        )
+      )
+    ).toEqual([
+      Either.right(Option.some('FromNewerLauncher')),
+      Either.right(Option.some('Damaged')),
+    ])
   })
 
   it('reads past a searchset entry that is not a match', async () => {

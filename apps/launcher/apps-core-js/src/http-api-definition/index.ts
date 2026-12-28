@@ -2,9 +2,9 @@ import { HttpApi } from '@effect/platform'
 import * as AppsAdmin from './apps-admin.ts'
 import * as Apps from './apps.ts'
 import * as ClientRegistration from './client-registration.ts'
-import { EndpointMissing } from './endpoint-missing.ts'
 import * as HomeScreenEndpoints from './home-screen.ts'
 import * as Schemas from './schemas.ts'
+import * as ServerSupport from './server-support.ts'
 import * as SetContext from './set-context.ts'
 
 /**
@@ -39,6 +39,9 @@ const HomeScreenApi = HttpApi.make('HomeScreenApi').add(HomeScreenEndpoints.http
 /** HALO's `$set-context`, which mints a catalog app's launch. See {@link SetContext}. */
 const SetContextApi = HttpApi.make('SetContextApi').add(SetContext.httpApiGroup)
 
+/** What the signed-in server advertises it serves. See {@link ServerSupport}. */
+const ServerSupportApi = HttpApi.make('ServerSupportApi').add(ServerSupport.httpApiGroup)
+
 export {
   AppsApi,
   AppsAdminApi,
@@ -46,10 +49,11 @@ export {
   AppsAdmin,
   ClientRegistration,
   ClientRegistrationApi,
-  EndpointMissing,
   HomeScreenApi,
   HomeScreenEndpoints,
   Schemas,
+  ServerSupport,
+  ServerSupportApi,
   SetContext,
   SetContextApi,
 }

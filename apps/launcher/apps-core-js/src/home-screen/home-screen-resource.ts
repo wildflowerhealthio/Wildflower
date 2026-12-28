@@ -15,9 +15,9 @@
 
 import { sectionUrl } from '@wildflowerhealthio/branding-core'
 import { ResourceWrite } from '@wildflowerhealthio/fhir-r4/clients'
-import { Array, Either, type ParseResult, Schema } from 'effect'
+import { Array, Either, Option, type ParseResult, Schema } from 'effect'
 
-import { HomeScreenPayload } from './home-screen-payload.ts'
+import { HomeScreenText, homeScreenTextOf, readHomeScreenText } from './home-screen-payload.ts'
 import * as HomeScreen from './home-screen.ts'
 
 /** The launcher's published origin, `https://launcher.wildflowerhealth.io`: the system of the codes it keeps state under. */
@@ -46,75 +46,74 @@ const homeScreenSearchOf = (
   subject: ownerReferenceOf(fhirBaseUrl),
 })
 
-const hasHomeScreenExtensionUrl = Schema.is(
-  Schema.Struct({ url: Schema.Literal(HOME_SCREEN_EXTENSION_URL) })
+/** An extension, read for its URL and its text; its other fields are kept as read. */
+const ExtensionJson = Schema.Struct(
+  { url: Schema.String, valueString: Schema.optional(Schema.Unknown) },
+  HomeScreen.KeptProperties
 )
+const decodeExtension = Schema.decodeUnknownOption(ExtensionJson)
+const decodeExtensions = Schema.decodeUnknownOption(Schema.Array(Schema.Unknown))
 
-/** The extension that holds the home screen, its text decoded. */
-const HomeScreenExtension = Schema.Struct({
-  url: Schema.Literal(HOME_SCREEN_EXTENSION_URL),
-  valueString: HomeScreenPayload,
-})
+/** Whether `extension` is the one that holds the home screen. */
+const isHomeScreenExtension = (extension: unknown): boolean =>
+  decodeExtension(extension).pipe(Option.exists(({ url }) => url === HOME_SCREEN_EXTENSION_URL))
 
-/**
- * A resource's extensions, read for the home screen: exactly one extension
- * has {@link HOME_SCREEN_EXTENSION_URL}, and its text decodes. The others are
- * left unread.
- */
-const HomeScreenFromExtensions = Schema.transform(
-  Schema.Array(Schema.Unknown),
-  Schema.Tuple(HomeScreenExtension),
-  {
-    strict: false,
-    decode: Array.filter(hasHomeScreenExtensionUrl),
-    encode: (homeScreenExtensions) => homeScreenExtensions,
-  }
-).pipe(
-  Schema.transform(Schema.typeSchema(HomeScreen.Schema), {
-    strict: true,
-    decode: ([{ valueString: homeScreen }]) => homeScreen,
-    encode: (homeScreen) => [{ url: HOME_SCREEN_EXTENSION_URL, valueString: homeScreen }] as const,
-  })
-)
+/** What the extensions `extensions` hold of the home screen: exactly one must hold its text. */
+const homeScreenTextIn = (extensions: readonly unknown[]): HomeScreenText => {
+  const homeScreenExtensions = Array.filterMap(extensions, (extension) =>
+    decodeExtension(extension).pipe(Option.filter(({ url }) => url === HOME_SCREEN_EXTENSION_URL))
+  )
+  return homeScreenExtensions.length === 1
+    ? readHomeScreenText(homeScreenExtensions[0]?.valueString)
+    : HomeScreenText.Damaged({
+        reason: `${homeScreenExtensions.length} extensions ${HOME_SCREEN_EXTENSION_URL}`,
+      })
+}
+
+/** A resource as JSON: what the server stores, every field kept. */
+type ResourceJson = typeof HomeScreen.KeptProperties.Type
 
 /**
  * A stored home-screen resource as the server answers it: the fields that
- * say which stored version it is. Its extensions are read apart, so text
- * that does not decode still leaves the resource to replace.
+ * say which stored version it is, and everything else, kept as read.
  */
-const StoredResourceJson = Schema.Struct({
-  resourceType: Schema.Literal('Basic'),
-  id: Schema.NonEmptyString,
-  meta: Schema.Struct({ versionId: Schema.NonEmptyString }),
-  extension: Schema.optionalWith(Schema.Array(Schema.Unknown), { default: () => [] }),
-})
+const StoredResourceJson = Schema.Struct(
+  {
+    resourceType: Schema.Literal('Basic'),
+    id: Schema.NonEmptyString,
+    meta: Schema.Struct({ versionId: Schema.NonEmptyString }, HomeScreen.KeptProperties),
+    extension: Schema.optionalWith(Schema.Array(Schema.Unknown), { default: () => [] }),
+  },
+  HomeScreen.KeptProperties
+)
 
-/** The home screen the server holds: which resource and version, and what it says. */
+/** The home screen the server holds: which resource and version, what its text holds, and the resource as read. */
 interface StoredHomeScreen {
   readonly id: string
   /** The stored version, `meta.versionId`. */
   readonly versionId: string
-  /** The home screen, or why its text does not decode. */
-  readonly homeScreen: Either.Either<HomeScreen.Type, ParseResult.ParseError>
+  /** What the home screen's text holds. */
+  readonly text: HomeScreenText
+  /** The resource as the server answered it, which a write changes only the home screen's text of. */
+  readonly resource: ResourceJson
 }
 
 const decodeStoredResource = Schema.decodeUnknownEither(StoredResourceJson)
-const decodeHomeScreenFromExtensions = Schema.decodeUnknownEither(HomeScreenFromExtensions)
-const encodeHomeScreenAsExtensions = Schema.encodeSync(HomeScreenFromExtensions)
 
 /**
  * The home screen a stored resource holds. Fails only when `resource` is not
- * a stored `Basic` (no `id` or `meta.versionId`); text that does not decode
- * is kept as the reason, in {@link StoredHomeScreen.homeScreen}.
+ * a stored `Basic` (no `id` or `meta.versionId`); text this build can't read
+ * is said so in {@link StoredHomeScreen.text}.
  */
 const storedHomeScreenOf = (
   resource: unknown
 ): Either.Either<StoredHomeScreen, ParseResult.ParseError> =>
   decodeStoredResource(resource).pipe(
-    Either.map(({ id, meta: { versionId }, extension }): StoredHomeScreen => ({
-      id,
-      versionId,
-      homeScreen: decodeHomeScreenFromExtensions(extension),
+    Either.map((storedResource): StoredHomeScreen => ({
+      id: storedResource.id,
+      versionId: storedResource.meta.versionId,
+      text: homeScreenTextIn(storedResource.extension),
+      resource: Schema.encodeSync(StoredResourceJson)(storedResource),
     }))
   )
 
@@ -122,25 +121,69 @@ const storedHomeScreenOf = (
 const versionTagOf = ({ versionId }: Pick<StoredHomeScreen, 'versionId'>): string =>
   ResourceWrite.weakETagOf(versionId)
 
+/** The extension that holds `homeScreen`'s text. */
+const homeScreenExtensionOf = (homeScreen: HomeScreen.Type): ResourceJson => ({
+  url: HOME_SCREEN_EXTENSION_URL,
+  valueString: homeScreenTextOf(homeScreen),
+})
+
 /** The `Basic` resource that keeps `homeScreen` on the server at `fhirBaseUrl`, as JSON, with no id: a create's body. */
-const homeScreenResourceOf = (
+const makeHomeScreenResource = (
   fhirBaseUrl: string,
   homeScreen: HomeScreen.Type
 ): ResourceWrite.ResourceJson => ({
   resourceType: 'Basic',
   code: { coding: [{ system: LAUNCHER_ORIGIN, code: HOME_SCREEN_CODE }] },
   subject: { reference: ownerReferenceOf(fhirBaseUrl) },
-  extension: encodeHomeScreenAsExtensions(homeScreen),
+  extension: [homeScreenExtensionOf(homeScreen)],
 })
+
+/**
+ * The stored resource of `storedHomeScreen` holding `homeScreen`: an
+ * update's body. Only the home screen's text changes; every other field and
+ * extension stays as read, and the home screen's one extension stands where
+ * the first stood (or last, when there was none).
+ */
+const rewriteHomeScreenResource = (
+  storedHomeScreen: StoredHomeScreen,
+  homeScreen: HomeScreen.Type
+): ResourceWrite.ResourceJson => {
+  const storedExtensions = decodeExtensions(storedHomeScreen.resource['extension']).pipe(
+    Option.getOrElse((): readonly unknown[] => [])
+  )
+  const firstHomeScreenExtension = Array.findFirstIndex(storedExtensions, isHomeScreenExtension)
+  const extensions = Array.filter(
+    storedExtensions,
+    (extension, index) =>
+      !isHomeScreenExtension(extension) || Option.contains(firstHomeScreenExtension, index)
+  )
+  const rewritten = Array.findFirstIndex(extensions, isHomeScreenExtension).pipe(
+    Option.match({
+      onNone: () => Array.append(extensions, homeScreenExtensionOf(homeScreen)),
+      onSome: (index) =>
+        Array.modify(extensions, index, (extension) => ({
+          ...decodeExtension(extension).pipe(Option.getOrElse(() => ({}))),
+          valueString: homeScreenTextOf(homeScreen),
+        })),
+    })
+  )
+  return {
+    ...storedHomeScreen.resource,
+    resourceType: 'Basic',
+    id: storedHomeScreen.id,
+    extension: rewritten,
+  }
+}
 
 export {
   HOME_SCREEN_CODE,
   HOME_SCREEN_EXTENSION_URL,
-  homeScreenResourceOf,
   homeScreenSearchOf,
   LAUNCHER_ORIGIN,
+  makeHomeScreenResource,
   ownerReferenceOf,
+  rewriteHomeScreenResource,
   storedHomeScreenOf,
   versionTagOf,
 }
-export type { StoredHomeScreen }
+export type { ResourceJson, StoredHomeScreen }

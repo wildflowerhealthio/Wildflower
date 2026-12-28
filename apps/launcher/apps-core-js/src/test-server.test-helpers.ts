@@ -10,6 +10,7 @@ import { Effect, Layer } from 'effect'
 import {
   ClientRegistrationHttpApiClient,
   HomeScreenHttpApiClient,
+  ServerSupportHttpApiClient,
   SetContextHttpApiClient,
 } from './clients/index.ts'
 import { SignedInFhirBase } from './index.ts'
@@ -38,6 +39,7 @@ interface StubAnswer {
 type StubServices =
   | ClientRegistrationHttpApiClient
   | HomeScreenHttpApiClient
+  | ServerSupportHttpApiClient
   | SetContextHttpApiClient
   | SignedInFhirBase
 
@@ -92,6 +94,7 @@ const runAgainstServer = async <A, E>(
         Layer.mergeAll(
           ClientRegistrationHttpApiClient.layer,
           HomeScreenHttpApiClient.layer,
+          ServerSupportHttpApiClient.layer,
           SetContextHttpApiClient.layer
         ).pipe(Layer.provide(server))
       ),
