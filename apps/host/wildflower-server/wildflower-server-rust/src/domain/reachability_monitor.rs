@@ -232,7 +232,7 @@ mod tests {
     }
 
     fn health_url() -> Url {
-        Url::parse("https://ruth.relay.example/health").expect("health URL")
+        Url::parse("https://curie.relay.example/health").expect("health URL")
     }
 
     fn failing_report() -> HealthReport {

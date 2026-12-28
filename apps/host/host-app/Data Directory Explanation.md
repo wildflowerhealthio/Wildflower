@@ -59,7 +59,7 @@ configuration only, never whether a server is up:
   "servers": [
     {
       "relay": { "kind": "wildflowerOfficial" },
-      "tunnelName": "ruth",
+      "tunnelName": "turing",
       "token": "<the tunnel's token>",
       "publicSettings": {
         "remoteAddr": "relay.wildflowerhealth.io:2333",

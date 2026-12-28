@@ -167,7 +167,7 @@ mod tests {
 
     use super::*;
 
-    const DOMAIN: &str = "ruth.relay.example.com";
+    const DOMAIN: &str = "turing.relay.example.com";
     const OTHER_DOMAIN: &str = "lab.relay.example.com";
 
     const EVERY_PLATFORM_REASON: [PlatformStopReason; 10] = [
@@ -254,9 +254,9 @@ mod tests {
     fn every_session_end_by_the_platform_notifies_under_the_server_s_id() {
         for platform_reason in EVERY_PLATFORM_REASON {
             let notification = stop_saying(StopCause::EndedByPlatform(platform_reason));
-            assert_eq!(notification.id, "server-stopped:ruth.relay.example.com");
+            assert_eq!(notification.id, "server-stopped:turing.relay.example.com");
             assert!(
-                notification.body.starts_with("ruth.relay.example.com: "),
+                notification.body.starts_with("turing.relay.example.com: "),
                 "{notification:?}"
             );
         }
@@ -269,9 +269,9 @@ mod tests {
                 PlatformStopReason::PlatformExpiration
             )),
             LocalNotification {
-                id: "server-stopped:ruth.relay.example.com".to_owned(),
+                id: "server-stopped:turing.relay.example.com".to_owned(),
                 title: "Wildflower server paused".to_owned(),
-                body: "ruth.relay.example.com: iOS ended the background window.".to_owned(),
+                body: "turing.relay.example.com: iOS ended the background window.".to_owned(),
             }
         );
     }
@@ -283,16 +283,16 @@ mod tests {
                 "failed to bind to 127.0.0.1:8080: Address already in use".to_owned()
             )),
             LocalNotification {
-                id: "server-stopped:ruth.relay.example.com".to_owned(),
+                id: "server-stopped:turing.relay.example.com".to_owned(),
                 title: "Wildflower server stopped".to_owned(),
                 body:
-                    "ruth.relay.example.com: failed to bind to 127.0.0.1:8080: Address already in use"
+                    "turing.relay.example.com: failed to bind to 127.0.0.1:8080: Address already in use"
                         .to_owned(),
             }
         );
         assert_eq!(
             stop_saying(StopCause::Ended).body,
-            "ruth.relay.example.com: The server stopped."
+            "turing.relay.example.com: The server stopped."
         );
     }
 
@@ -414,7 +414,7 @@ mod tests {
         assert_eq!(
             ids,
             [
-                "server-stopped:ruth.relay.example.com",
+                "server-stopped:turing.relay.example.com",
                 "server-stopped:lab.relay.example.com"
             ]
         );

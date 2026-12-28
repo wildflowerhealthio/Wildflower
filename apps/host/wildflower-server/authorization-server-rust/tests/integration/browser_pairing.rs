@@ -160,7 +160,7 @@ async fn a_browser_pairs_and_holds_a_day_long_session_with_the_approved_scopes()
         })
     );
 
-    let (status, cookies) = poll_status(&g, &started.pairing_code, "Ruth's laptop").await;
+    let (status, cookies) = poll_status(&g, &started.pairing_code, "Hopper's laptop").await;
     assert_eq!(status, "pending");
     assert!(cookies.is_empty(), "no cookie while pending");
 
@@ -180,7 +180,7 @@ async fn a_browser_pairs_and_holds_a_day_long_session_with_the_approved_scopes()
     assert_eq!(res.status(), StatusCode::OK);
     let card = body_json(res.into_body()).await;
     assert_eq!(card["kind"], "browser");
-    assert_eq!(card["deviceName"], "Ruth's laptop", "the poll renamed it");
+    assert_eq!(card["deviceName"], "Hopper's laptop", "the poll renamed it");
     assert_eq!(card["clientId"], BROWSER_SESSION_CLIENT_ID);
     assert_eq!(
         card["startingScopes"],
@@ -203,7 +203,7 @@ async fn a_browser_pairs_and_holds_a_day_long_session_with_the_approved_scopes()
     assert_eq!(body_json(res.into_body()).await["status"], "approved");
     assert_eq!(owner_prompt(&db), None);
 
-    let (status, cookies) = poll_status(&g, &started.pairing_code, "Ruth's laptop").await;
+    let (status, cookies) = poll_status(&g, &started.pairing_code, "Hopper's laptop").await;
     assert_eq!(status, "approved");
     let session_token = paired_session_token(&cookies);
     let claims = decode_jwt_payload(&session_token);
@@ -219,7 +219,7 @@ async fn a_browser_pairs_and_holds_a_day_long_session_with_the_approved_scopes()
         .expect("read")
         .expect("the paired session is stored");
     assert_eq!(session.kind.as_ref(), "paired");
-    assert_eq!(session.name.as_deref(), Some("Ruth's laptop"));
+    assert_eq!(session.name.as_deref(), Some("Hopper's laptop"));
     assert_eq!(session.scopes, ["wildflower/launch", "system/Patient.rs"]);
     assert_eq!(session.expires_at - session.created_at, Duration::hours(24));
 

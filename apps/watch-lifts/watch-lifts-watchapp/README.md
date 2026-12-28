@@ -201,7 +201,7 @@ rest, so it is the lifters' to choose by who starts. Everything else follows:
 - A lifter who goes twice running is waited for until the other has as many.
 - A lifter alone takes every turn.
 - A lifter with more sets than the other finishes them alone. Deadlift at 1x5
-  for one and 3x5 for the other goes Ruth, Chloe, Chloe, Chloe.
+  for one and 3x5 for the other goes Salk, Curie, Curie, Curie.
 - At an exercise one lifter's planned workout lacks, the other lifts alone.
 - When nobody has a set left at the exercise, the turn is at the next one, and
   the lifters are asked which to do.

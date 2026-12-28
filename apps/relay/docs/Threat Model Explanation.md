@@ -78,7 +78,7 @@ assumes.
 | Stolen `tunnels.db` or admin key          | Impersonate any device's tunnel to rathole. Visitors' TLS still fails without the device's certificate. Re-token every tunnel.                                                  |
 | Stolen noise key                          | A rogue relay devices accept. Rotate the key; every device must re-pin.                                                                                                         |
 | Compromised `main` or `relay` environment | Controls the binary and its secrets on the next push. Equivalent to the operator.                                                                                               |
-| Claim-code guessing                       | 31^8 space, rate-limited, 15-minute window, one code per tunnel.                                                                                                                |
+| Claim-code guessing                       | 31^8 space, rate-limited, valid at most ten days, one code per tunnel.                                                                                                          |
 | Flooding                                  | Connection cap and hello timeout protect the process; a device's tunnel can still be kept busy.                                                                                 |
 | Stock rathole instead of wildflower-relay | No PROXY header, so a visitor can forge its address; the device grants nothing on it ([Stock Rathole Server How-To](../../../docs/Relay/Stock%20Rathole%20Server%20How-To.md)). |
 

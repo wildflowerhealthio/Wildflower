@@ -377,7 +377,7 @@ describe('anonymizeUrl', () => {
     },
     {
       label: 'a percent-encoded domain',
-      url: '/servers/ruth%2Erelay',
+      url: '/servers/babbage%2Erelay',
       expected: '/servers/{id}',
     },
     {
@@ -402,12 +402,12 @@ describe('anonymizeUrl', () => {
     },
     {
       label: 'a personal subdomain',
-      url: 'https://ruth.wildflowerhealth.io/launcher/',
+      url: 'https://babbage.wildflowerhealth.io/launcher/',
       expected: 'https://{host}/launcher/',
     },
     {
       label: 'a custom domain and its port',
-      url: 'https://health.ruthmarks.example:8443/fhir/R4/metadata',
+      url: 'https://health.babbage.example:8443/fhir/R4/metadata',
       expected: 'https://{host}/fhir/R4/metadata',
     },
     {
@@ -471,7 +471,7 @@ describe('anonymizeHost', () => {
   test.each([
     { label: 'a relay host', host: 'android-emu.relay.wildflowerhealth.io', expected: '{host}' },
     { label: 'a host and port', host: 'fhir.example:8443', expected: '{host}' },
-    { label: 'an origin', host: 'https://ruth.wildflowerhealth.io', expected: 'https://{host}' },
+    { label: 'an origin', host: 'https://babbage.wildflowerhealth.io', expected: 'https://{host}' },
     { label: 'a kept host and port', host: 'localhost:5173', expected: 'localhost:5173' },
     {
       label: 'a kept origin',
@@ -527,7 +527,7 @@ describe('anonymizeUrlsInText', () => {
   test('reads a URL without the punctuation around it, and keeps the punctuation', () => {
     expect(
       anonymizeUrlsInText(
-        'see (https://wildflowerhealth.io/servers). Then "https://ruth.example/Patient/1", or <Patient/2>!'
+        'see (https://wildflowerhealth.io/servers). Then "https://babbage.example/Patient/1", or <Patient/2>!'
       )
     ).toBe(
       'see (https://wildflowerhealth.io/servers). Then "https://{host}/Patient/{id}", or <Patient/{id}>!'

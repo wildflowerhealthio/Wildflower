@@ -329,12 +329,12 @@ describe('the settings route’s Telemetry row', () => {
 describe('the settings route’s Manage access row', () => {
   /** The SMART configuration a Wildflower server serves, as `fhir-r4-rust` snapshots it. */
   const smartConfiguration = {
-    issuer: 'https://ruth.wildflowerhealth.io',
-    authorization_endpoint: 'https://ruth.wildflowerhealth.io/oauth/authorize',
-    token_endpoint: 'https://ruth.wildflowerhealth.io/oauth/token',
+    issuer: 'https://lovelace.wildflowerhealth.io',
+    authorization_endpoint: 'https://lovelace.wildflowerhealth.io/oauth/authorize',
+    token_endpoint: 'https://lovelace.wildflowerhealth.io/oauth/token',
     management_endpoint:
-      'https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fruth.wildflowerhealth.io',
-    wildflower_authorization_api: 'https://ruth.wildflowerhealth.io/authorization/',
+      'https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Flovelace.wildflowerhealth.io',
+    wildflower_authorization_api: 'https://lovelace.wildflowerhealth.io/authorization/',
     capabilities: ['wildflower-server'],
   }
 
@@ -363,7 +363,7 @@ describe('the settings route’s Manage access row', () => {
     // Arrange
     const requested: string[] = []
     renderWithSource({
-      serverUrl: () => 'https://ruth.wildflowerhealth.io',
+      serverUrl: () => 'https://lovelace.wildflowerhealth.io',
       discovery: BrowserSignIn.discoveryLayerFromWindow({
         fetch: (input) => {
           requested.push(input instanceof Request ? input.url : input.toString())
@@ -379,7 +379,9 @@ describe('the settings route’s Manage access row', () => {
     // Assert
     expect(link.getAttribute('href')).toBe(smartConfiguration.management_endpoint)
     expect(link.getAttribute('target')).toBe('_blank')
-    expect(requested).toEqual(['https://ruth.wildflowerhealth.io/.well-known/smart-configuration'])
+    expect(requested).toEqual([
+      'https://lovelace.wildflowerhealth.io/.well-known/smart-configuration',
+    ])
   })
 
   test('is absent with no server signed in to', async () => {

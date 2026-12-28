@@ -76,7 +76,7 @@ describe('fromJson', () => {
   })
 
   const withWeights = (weights: string): string =>
-    `{"lifterNames":["Ruth","Chloe"],"weights":${weights}}`
+    `{"lifterNames":["Salk","Curie"],"weights":${weights}}`
 
   it.each([
     ['a weight over 999', withWeights('[[1000,50,50,50,85],[65,55,55,45,85]]')],
@@ -84,12 +84,12 @@ describe('fromJson', () => {
     ['a fractional weight', withWeights('[[62.5,50,50,50,85],[65,55,55,45,85]]')],
     ['a weight as text', withWeights('[["60",50,50,50,85],[65,55,55,45,85]]')],
     ['a short row', withWeights('[[60,50,50,50],[65,55,55,45,85]]')],
-    ['one lifter', '{"lifterNames":["Ruth"],"weights":[[60,50,50,50,85]]}'],
-    ['no weights', '{"lifterNames":["Ruth","Chloe"]}'],
-    ['an empty name', '{"lifterNames":["Ruth",""],"weights":[[60,50,50,50,85],[65,55,55,45,85]]}'],
+    ['one lifter', '{"lifterNames":["Salk"],"weights":[[60,50,50,50,85]]}'],
+    ['no weights', '{"lifterNames":["Salk","Curie"]}'],
+    ['an empty name', '{"lifterNames":["Salk",""],"weights":[[60,50,50,50,85],[65,55,55,45,85]]}'],
     [
       'a name with a space after it',
-      '{"lifterNames":["Ruth ","Chloe"],"weights":[[60,50,50,50,85],[65,55,55,45,85]]}',
+      '{"lifterNames":["Salk ","Curie"],"weights":[[60,50,50,50,85],[65,55,55,45,85]]}',
     ],
     ['text that is not JSON', 'weights'],
   ])('should refuse %s', (_, json) => {

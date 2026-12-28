@@ -170,11 +170,14 @@ mod tests {
     #[test]
     fn a_tunnel_host_decodes_its_name_as_a_tunnel_name() {
         let tunnel_host: TunnelHost = serde_json::from_str(
-            r#"{"tunnel_name":"ruth","public_host":"ruth.relay.example.com"}"#,
+            r#"{"tunnel_name":"turing","public_host":"turing.relay.example.com"}"#,
         )
         .unwrap();
-        assert_eq!(tunnel_host.tunnel_name, TunnelName::parse("ruth").unwrap());
-        for name in ["Ruth", "admin", "ru.th"] {
+        assert_eq!(
+            tunnel_host.tunnel_name,
+            TunnelName::parse("turing").unwrap()
+        );
+        for name in ["Turing", "admin", "tur.ing"] {
             let json = format!(r#"{{"tunnel_name":"{name}","public_host":"x"}}"#);
             assert!(serde_json::from_str::<TunnelHost>(&json).is_err(), "{json}");
         }
@@ -183,13 +186,13 @@ mod tests {
     #[test]
     fn a_claimed_tunnel_is_one_flat_object_that_round_trips() {
         let claimed = ClaimedTunnel {
-            tunnel_name: TunnelName::parse("ruth").unwrap(),
+            tunnel_name: TunnelName::parse("turing").unwrap(),
             token: "a-token".to_owned(),
             rathole_settings: example(),
         };
         let json = serde_json::to_value(&claimed).unwrap();
         let mut expected: serde_json::Value = serde_json::from_str(EXAMPLE_JSON).unwrap();
-        expected["tunnel_name"] = "ruth".into();
+        expected["tunnel_name"] = "turing".into();
         expected["token"] = "a-token".into();
         assert_eq!(json, expected);
         assert_eq!(
@@ -212,26 +215,26 @@ mod tests {
         let request = ClaimRequest {
             code: "ABCD-EFGH".to_owned(),
             details: Some(ClaimDetails {
-                email: "ruth@example.com".to_owned(),
-                tunnel_name: Some("ruth".to_owned()),
+                email: "turing@example.com".to_owned(),
+                tunnel_name: Some("turing".to_owned()),
             }),
         };
         assert_eq!(
             serde_json::to_value(&request).unwrap(),
             serde_json::json!({
                 "code": "ABCD-EFGH",
-                "details": { "email": "ruth@example.com", "tunnel_name": "ruth" },
+                "details": { "email": "turing@example.com", "tunnel_name": "turing" },
             })
         );
         assert_eq!(
             serde_json::from_str::<ClaimRequest>(
-                r#"{"code":"ABCD-EFGH","details":{"email":"ruth@example.com"}}"#
+                r#"{"code":"ABCD-EFGH","details":{"email":"turing@example.com"}}"#
             )
             .unwrap(),
             ClaimRequest {
                 code: "ABCD-EFGH".to_owned(),
                 details: Some(ClaimDetails {
-                    email: "ruth@example.com".to_owned(),
+                    email: "turing@example.com".to_owned(),
                     tunnel_name: None,
                 }),
             }
@@ -246,7 +249,7 @@ mod tests {
         );
         let debug = format!("{request:?}");
         assert!(!debug.contains("ABCD"), "{debug}");
-        assert!(debug.contains("ruth@example.com"), "{debug}");
+        assert!(debug.contains("turing@example.com"), "{debug}");
     }
 
     #[test]

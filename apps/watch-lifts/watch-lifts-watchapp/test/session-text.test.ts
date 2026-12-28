@@ -40,7 +40,7 @@ const SESSION: Session.Type = {
   id: '0123456789abcdef',
   unit: '[lb_av]',
   barWeight: 45,
-  lifters: [{ name: 'Ruth' }],
+  lifters: [{ name: 'Salk' }],
   exercises: [{ exerciseId: 'squat', name: 'Squat', planned: [{ load: 60, sets: 5, reps: 5 }] }],
 }
 

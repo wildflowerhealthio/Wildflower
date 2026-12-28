@@ -2,7 +2,8 @@
 //! [`AccessTokenVerifier`] port the host fills in process, the provider that
 //! turns a verified token into HFS's [`Principal`], and the
 //! `(AuthConfig, AuthMiddlewareState)` pair HFS's
-//! [`helios_rest::create_app_with_auth`] expects.
+//! [`helios_rest::create_app_with_auth`] expects, with the provider HFS's web
+//! UI verifies a signed-in session's token through.
 
 use std::sync::Arc;
 
@@ -11,6 +12,7 @@ use chrono::{DateTime, Utc};
 use helios_audit::{sinks::NullSink, AuditSink, ExclusionFilter};
 use helios_auth::error::AuthError;
 use helios_auth::{AuthConfig, AuthProvider, Principal, ScopeSet, SessionStore};
+use helios_rest::extractors::TrustedProxies;
 use helios_rest::AuthMiddlewareState;
 
 /// What a verified access token says about its bearer, as far as HFS reads
@@ -86,6 +88,23 @@ impl AuthProvider for VerifyingBearerProvider {
     }
 }
 
+/// HFS's bearer provider when no verifier is given: nothing can verify a
+/// token, so every one is refused.
+struct NoVerifierProvider;
+
+#[async_trait]
+impl AuthProvider for NoVerifierProvider {
+    async fn authenticate(&self, _authorization_header: &str) -> Result<Principal, AuthError> {
+        Err(AuthError::ValidationError(
+            "this server verifies no access tokens".to_owned(),
+        ))
+    }
+
+    fn name(&self) -> &str {
+        "no-access-token-verifier"
+    }
+}
+
 /// HFS's principal for a verified token. HFS reads its subject, issuer and
 /// scopes; it carries no tenant (FHIR is served at a fixed root), no SMART
 /// launch context (our tokens name no `patient`, so HFS refuses a `patient/`
@@ -113,8 +132,9 @@ fn principal(verified: VerifiedAccessToken) -> Principal {
 /// its `iss` and `aud`; HFS's config records it, and the verifier checks it.
 /// See `docs/Origins/Explanation.md`.
 ///
-/// `ui_sessions` is the web UI's session store: HFS treats a same-site request
-/// carrying its session cookie and no `Authorization` as the session's bearer.
+/// `ui_sessions` is the web UI's session store: HFS treats a request from the
+/// server's origin carrying its session cookie and no `Authorization` as the
+/// session's bearer.
 pub(crate) fn build_auth(
     verifier: Option<Arc<dyn AccessTokenVerifier>>,
     server_origin: &str,
@@ -143,9 +163,27 @@ pub(crate) fn build_auth(
         // FHIR is mounted at a fixed prefix with no tenant path segment.
         tenant_url_routing: false,
         sessions: Some(ui_sessions),
+        public_base_url: server_origin.to_string(),
+        // No proxy is trusted, so HFS reads no forwarding header. It finds no
+        // peer address either: the tunnel listener attaches its own visitor
+        // type, not the `ConnectInfo<SocketAddr>` HFS looks for.
+        trusted_proxies: TrustedProxies::default(),
     });
 
     (config, Some(state))
+}
+
+/// The provider HFS's web UI verifies a signed-in session's access token
+/// through, before its pages show that session anything: the one `auth_state`
+/// gates the FHIR API with, so the UI and the API judge a token alike. With
+/// HFS auth off there is none, and the UI is told every token is refused.
+pub(crate) fn ui_session_token_provider(
+    auth_state: Option<&AuthMiddlewareState>,
+) -> Arc<dyn AuthProvider> {
+    auth_state.map_or_else(
+        || Arc::new(NoVerifierProvider) as Arc<dyn AuthProvider>,
+        |auth_state| auth_state.provider.clone(),
+    )
 }
 
 #[cfg(test)]
@@ -155,10 +193,13 @@ mod tests {
     use helios_auth::error::AuthError;
     use helios_auth::AuthProvider;
 
-    use super::{build_auth, AccessTokenVerifier, AccessTokenVerifyError, VerifiedAccessToken};
+    use super::{
+        build_auth, ui_session_token_provider, AccessTokenVerifier, AccessTokenVerifyError,
+        VerifiedAccessToken,
+    };
 
     /// This server's origin.
-    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+    const SERVER_ORIGIN: &str = "https://salk.relay.example";
 
     /// The web UI's session store, for this server.
     fn sessions() -> Arc<helios_auth::SessionStore> {
@@ -225,10 +266,47 @@ mod tests {
         // `iss` = `aud` = the server's origin; see `docs/Origins/Explanation.md`.
         assert_eq!(config.expected_issuer.as_deref(), Some(SERVER_ORIGIN));
         assert_eq!(config.expected_audience.as_deref(), Some(SERVER_ORIGIN));
+        let state = state.expect("auth state");
         assert!(
-            state.expect("auth state").sessions.is_some(),
+            state.sessions.is_some(),
             "HFS must take a signed-in UI session as its bearer"
         );
+        assert_eq!(
+            state.public_base_url, SERVER_ORIGIN,
+            "HFS must take a session cookie only from the server's origin"
+        );
+    }
+
+    /// The web UI verifies a session's token through the provider the FHIR
+    /// API is gated with.
+    #[tokio::test]
+    async fn the_ui_verifies_a_session_token_as_the_api_does() {
+        let verifier = fixed(Ok(verified()));
+        let (_config, state) = build_auth(Some(verifier.clone()), SERVER_ORIGIN, sessions());
+
+        let principal = ui_session_token_provider(state.as_deref())
+            .authenticate("Bearer the-session-token")
+            .await
+            .expect("a verified token is accepted");
+
+        assert_eq!(
+            *verifier.tokens.lock().expect("tokens"),
+            ["the-session-token"]
+        );
+        assert_eq!(principal.subject, "app");
+    }
+
+    /// With no verifier, the web UI is told every session's token is refused.
+    #[tokio::test]
+    async fn without_a_verifier_the_ui_is_told_every_token_is_refused() {
+        let (_config, state) = build_auth(None, SERVER_ORIGIN, sessions());
+
+        assert!(matches!(
+            ui_session_token_provider(state.as_deref())
+                .authenticate("Bearer t")
+                .await,
+            Err(AuthError::ValidationError(_))
+        ));
     }
 
     /// The bearer's token goes to the verifier, and a verified token becomes

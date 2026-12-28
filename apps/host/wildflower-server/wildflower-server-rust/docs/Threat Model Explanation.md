@@ -21,9 +21,10 @@ here.
 4. **The tunnel front.** Every host the request names must be the server's
    domain, as an `https` origin, or the answer is `421`; `Forwarded` and
    `X-Forwarded-*` are dropped. Outside every layer but CORS.
-5. **The cookie-to-bearer layer.** `__Host-browser_session` and `hfs_session`
-   become `Authorization: Bearer` only when the request's `Origin` is the
-   server's own; a write with a cookie and a foreign origin is `403`.
+5. **The cookie-to-bearer layer.** `__Host-browser_session` and
+   `__Host-hfs_session` become `Authorization: Bearer` only when the
+   request's `Origin` is the server's own; a write with a cookie and a
+   foreign origin is `403`.
 6. **The bearer gate** (`require_valid_bearer_token`) in front of FHIR, apps,
    databases, request log and OHIF; the authorization server gates its own
    routes. Discovery documents are the only unauthenticated paths.

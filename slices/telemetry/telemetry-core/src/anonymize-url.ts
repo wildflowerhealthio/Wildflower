@@ -297,7 +297,7 @@ const parseHost = (host: string): URL | undefined => {
 
 /**
  * The hostname of `host` (see `parseHost`), lower-cased and without a
- * trailing dot (`ruth.example.` names `ruth.example`), when telemetry
+ * trailing dot (`babbage.example.` names `babbage.example`), when telemetry
  * replaces it; `undefined` for a kept hostname ({@link KEPT_HOSTNAMES}),
  * which telemetry reports as written, and for input that names no host.
  */

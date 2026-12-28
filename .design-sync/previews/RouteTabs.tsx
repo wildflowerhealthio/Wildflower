@@ -32,7 +32,7 @@ const panels: Record<ServerTab, readonly { id: string; title: string; subtitle: 
   ],
   relay: [
     { id: 'relay', title: 'Relay', subtitle: 'Wildflower relay' },
-    { id: 'tunnel', title: 'Tunnel name', subtitle: 'ruth-laptop' },
+    { id: 'tunnel', title: 'Tunnel name', subtitle: 'turing-laptop' },
   ],
   certificate: [
     { id: 'status', title: 'Status', subtitle: 'Valid.' },

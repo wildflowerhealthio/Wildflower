@@ -316,7 +316,7 @@ mod tests {
     use crate::pending_consent_badge::tests::RecordedCounts;
     use crate::test_statuses::not_reporting;
 
-    const RUTH: &str = "ruth.relay.example.com";
+    const TURING: &str = "turing.relay.example.com";
 
     /// The requests announced, the domains whose announcement was
     /// withdrawn, and the requests opened, each in order; how many times the
@@ -380,9 +380,9 @@ mod tests {
             .collect()
     }
 
-    /// The servers' statuses with [`RUTH`] running, the request `newest`
+    /// The servers' statuses with [`TURING`] running, the request `newest`
     /// the newest waiting there, if any.
-    fn ruth_waiting_on(newest: Option<&str>) -> UnitStatuses<ServerDetail> {
+    fn turing_waiting_on(newest: Option<&str>) -> UnitStatuses<ServerDetail> {
         let detail = ServerDetail {
             health: None,
             tunnel: None,
@@ -398,7 +398,7 @@ mod tests {
             certificate_control: None,
         };
         [(
-            UnitId::new(RUTH),
+            UnitId::new(TURING),
             UnitStatus {
                 run_state: RunState::Running,
                 running_since: None,
@@ -412,11 +412,11 @@ mod tests {
         ConsentKey::AuthorizationCode { id: id.to_owned() }
     }
 
-    /// The servers' statuses with [`RUTH`]'s run running and reporting
+    /// The servers' statuses with [`TURING`]'s run running and reporting
     /// nothing, as while it starts, or stops for the restart a return brings
     /// on iOS.
-    fn ruth_not_reporting() -> UnitStatuses<ServerDetail> {
-        [(UnitId::new(RUTH), not_reporting(RunState::Running))].into()
+    fn turing_not_reporting() -> UnitStatuses<ServerDetail> {
+        [(UnitId::new(TURING), not_reporting(RunState::Running))].into()
     }
 
     /// Yield to the notifier, on the test's one thread, until it is waiting
@@ -459,14 +459,14 @@ mod tests {
         }
     }
 
-    /// The servers the unit runner runs: [`RUTH`].
-    fn ruth_to_run() -> BTreeSet<UnitId> {
-        [UnitId::new(RUTH)].into()
+    /// The servers the unit runner runs: [`TURING`].
+    fn turing_to_run() -> BTreeSet<UnitId> {
+        [UnitId::new(TURING)].into()
     }
 
     #[tokio::test]
     async fn each_new_request_is_announced_once_and_one_seen_before_is_not() {
-        let (statuses_tx, statuses_rx) = watch::channel(ruth_waiting_on(Some("a")));
+        let (statuses_tx, statuses_rx) = watch::channel(turing_waiting_on(Some("a")));
         let (_arrivals_tx, arrivals_rx) = watch::channel(arrived(0));
         let recorded = RecordedRequests::default();
         let (_taps_tx, taps_rx) = watch::channel(0);
@@ -476,7 +476,7 @@ mod tests {
             statuses_rx,
             arrivals_rx,
             taps_rx,
-            ruth_to_run,
+            turing_to_run,
             ConsentOpening::AsNotified,
         ));
         for _ in 0..10 {
@@ -486,10 +486,10 @@ mod tests {
 
         // A newer request arrives, and is decided: "a" comes back, but was
         // announced already, and "b"'s announcement is withdrawn.
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("b"))).await;
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("a"))).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("b"))).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("a"))).await;
         assert_eq!(recorded.count(), 2);
-        assert_eq!(*recorded.1.lock().unwrap(), [RUTH]);
+        assert_eq!(*recorded.1.lock().unwrap(), [TURING]);
         drop(statuses_tx);
         notifying.await.unwrap();
 
@@ -497,13 +497,13 @@ mod tests {
         assert_eq!(recorded.opened_keys(), [oauth("a"), oauth("b")]);
         assert_eq!(
             recorded.0.lock().unwrap()[1].notification().body,
-            format!("Lifting wants access to {RUTH}")
+            format!("Lifting wants access to {TURING}")
         );
     }
 
     #[tokio::test]
     async fn on_a_phone_the_request_waiting_at_start_opens_and_a_later_one_notifies() {
-        let (statuses_tx, statuses_rx) = watch::channel(ruth_waiting_on(Some("a")));
+        let (statuses_tx, statuses_rx) = watch::channel(turing_waiting_on(Some("a")));
         // The first window opened before the notifications started.
         let (_arrivals_tx, arrivals_rx) = watch::channel(arrived(1));
         let recorded = RecordedRequests::default();
@@ -514,7 +514,7 @@ mod tests {
             statuses_rx,
             arrivals_rx,
             taps_rx,
-            ruth_to_run,
+            turing_to_run,
             ConsentOpening::OnArrival,
         ));
         for _ in 0..10 {
@@ -523,7 +523,7 @@ mod tests {
         assert_eq!(recorded.opened_keys(), [oauth("a")]);
         assert!(recorded.keys().is_empty());
 
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("b"))).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("b"))).await;
         drop(statuses_tx);
         notifying.await.unwrap();
 
@@ -534,7 +534,7 @@ mod tests {
     #[tokio::test]
     async fn on_a_phone_the_first_request_a_server_starting_at_start_reports_opens() {
         let (statuses_tx, statuses_rx) =
-            watch::channel([(UnitId::new(RUTH), UnitStatus::never_run())].into());
+            watch::channel([(UnitId::new(TURING), UnitStatus::never_run())].into());
         // The first window opened before the notifications started.
         let (_arrivals_tx, arrivals_rx) = watch::channel(arrived(1));
         let recorded = RecordedRequests::default();
@@ -545,14 +545,14 @@ mod tests {
             statuses_rx,
             arrivals_rx,
             taps_rx,
-            ruth_to_run,
+            turing_to_run,
             ConsentOpening::OnArrival,
         ));
         let_it_read().await;
 
-        send_and_let_it_read(&statuses_tx, ruth_not_reporting()).await;
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("a"))).await;
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("b"))).await;
+        send_and_let_it_read(&statuses_tx, turing_not_reporting()).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("a"))).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("b"))).await;
         drop(statuses_tx);
         notifying.await.unwrap();
 
@@ -562,7 +562,7 @@ mod tests {
 
     #[tokio::test]
     async fn on_a_phone_each_return_opens_the_announced_request() {
-        let (statuses_tx, statuses_rx) = watch::channel(ruth_waiting_on(None));
+        let (statuses_tx, statuses_rx) = watch::channel(turing_waiting_on(None));
         let (arrivals_tx, arrivals_rx) = watch::channel(arrived(0));
         let recorded = RecordedRequests::default();
         let (_taps_tx, taps_rx) = watch::channel(0);
@@ -572,11 +572,11 @@ mod tests {
             statuses_rx,
             arrivals_rx,
             taps_rx,
-            ruth_to_run,
+            turing_to_run,
             ConsentOpening::OnArrival,
         ));
         let_it_read().await;
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("a"))).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("a"))).await;
         assert_eq!(recorded.keys(), [oauth("a")]);
         assert!(
             recorded.opened_keys().is_empty(),
@@ -589,9 +589,9 @@ mod tests {
 
         // Back with the server's run asked to stop for a restart, as on iOS:
         // "a" opens again, its open waiting for the new run to report it.
-        send_and_let_it_read(&statuses_tx, ruth_not_reporting()).await;
+        send_and_let_it_read(&statuses_tx, turing_not_reporting()).await;
         return_and_let_it_read(&arrivals_tx).await;
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("a"))).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("a"))).await;
         drop(statuses_tx);
         notifying.await.unwrap();
 
@@ -601,7 +601,7 @@ mod tests {
 
     /// On a phone, notify and open through `recorded` from the statuses
     /// `statuses_rx` holds and the arrivals `arrivals_rx` holds, with the
-    /// taps `taps_rx` holds, the unit runner running [`RUTH`].
+    /// taps `taps_rx` holds, the unit runner running [`TURING`].
     fn notify_on_a_phone(
         recorded: &RecordedRequests,
         statuses_rx: watch::Receiver<UnitStatuses<ServerDetail>>,
@@ -614,7 +614,7 @@ mod tests {
             statuses_rx,
             arrivals_rx,
             taps_rx,
-            ruth_to_run,
+            turing_to_run,
             ConsentOpening::OnArrival,
         ))
     }
@@ -622,8 +622,8 @@ mod tests {
     #[tokio::test]
     async fn on_a_phone_leaving_the_foreground_ends_the_arrival_s_wait_and_every_waiting_open() {
         let (statuses_tx, statuses_rx) =
-            watch::channel([(UnitId::new(RUTH), UnitStatus::never_run())].into());
-        // RUTH is on its way up as the app starts in the foreground.
+            watch::channel([(UnitId::new(TURING), UnitStatus::never_run())].into());
+        // TURING is on its way up as the app starts in the foreground.
         let (arrivals_tx, arrivals_rx) = watch::channel(arrived(1));
         let (_taps_tx, taps_rx) = watch::channel(0);
         let recorded = RecordedRequests::default();
@@ -633,7 +633,7 @@ mod tests {
         arrivals_tx.send_modify(|foreground| foreground.in_foreground = false);
         let_it_read().await;
         assert_eq!(recorded.3.load(Ordering::SeqCst), 1);
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("a"))).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("a"))).await;
         drop(statuses_tx);
         notifying.await.unwrap();
 
@@ -644,7 +644,7 @@ mod tests {
     #[tokio::test]
     async fn on_a_phone_a_tap_ends_the_arrival_s_wait() {
         let (statuses_tx, statuses_rx) =
-            watch::channel([(UnitId::new(RUTH), UnitStatus::never_run())].into());
+            watch::channel([(UnitId::new(TURING), UnitStatus::never_run())].into());
         let (_arrivals_tx, arrivals_rx) = watch::channel(arrived(1));
         let (taps_tx, taps_rx) = watch::channel(0);
         let recorded = RecordedRequests::default();
@@ -655,7 +655,7 @@ mod tests {
         // does.
         taps_tx.send_modify(|taps| *taps += 1);
         let_it_read().await;
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("a"))).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("a"))).await;
         drop(statuses_tx);
         notifying.await.unwrap();
 
@@ -665,7 +665,7 @@ mod tests {
 
     #[tokio::test]
     async fn on_android_an_arrival_a_tap_brings_opens_nothing() {
-        let (statuses_tx, statuses_rx) = watch::channel(ruth_waiting_on(Some("a")));
+        let (statuses_tx, statuses_rx) = watch::channel(turing_waiting_on(Some("a")));
         let (arrivals_tx, arrivals_rx) = watch::channel(arrived(0));
         let (_taps_tx, taps_rx) = watch::channel(0);
         let recorded = RecordedRequests::default();
@@ -690,7 +690,7 @@ mod tests {
 
     #[tokio::test]
     async fn on_a_phone_an_arrival_read_with_a_tap_ready_opens_nothing() {
-        let (statuses_tx, statuses_rx) = watch::channel(ruth_waiting_on(Some("a")));
+        let (statuses_tx, statuses_rx) = watch::channel(turing_waiting_on(Some("a")));
         let (arrivals_tx, arrivals_rx) = watch::channel(arrived(0));
         let (taps_tx, taps_rx) = watch::channel(0);
         let recorded = RecordedRequests::default();
@@ -716,7 +716,7 @@ mod tests {
 
     #[tokio::test]
     async fn on_a_phone_an_arrival_goes_before_a_status_change_ready_with_it() {
-        let (statuses_tx, statuses_rx) = watch::channel(ruth_waiting_on(None));
+        let (statuses_tx, statuses_rx) = watch::channel(turing_waiting_on(None));
         let (arrivals_tx, arrivals_rx) = watch::channel(arrived(0));
         let (_taps_tx, taps_rx) = watch::channel(0);
         let recorded = RecordedRequests::default();
@@ -724,7 +724,7 @@ mod tests {
         let_it_read().await;
 
         // "a" lands as the app returns, before the notifier reads either.
-        statuses_tx.send(ruth_waiting_on(Some("a"))).unwrap();
+        statuses_tx.send(turing_waiting_on(Some("a"))).unwrap();
         arrive_in_the_foreground(&arrivals_tx);
         let_it_read().await;
         drop(statuses_tx);
@@ -739,7 +739,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_arrivals_closing_stops_the_notifications() {
-        let (_statuses_tx, statuses_rx) = watch::channel(ruth_waiting_on(None));
+        let (_statuses_tx, statuses_rx) = watch::channel(turing_waiting_on(None));
         let (arrivals_tx, arrivals_rx) = watch::channel(arrived(0));
         let (_taps_tx, taps_rx) = watch::channel(0);
         let notifying = tokio::spawn(notify_and_open_consent_requests(
@@ -748,7 +748,7 @@ mod tests {
             statuses_rx,
             arrivals_rx,
             taps_rx,
-            ruth_to_run,
+            turing_to_run,
             ConsentOpening::OnArrival,
         ));
 
@@ -762,7 +762,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_badge_counts_a_server_while_a_request_is_pending_on_it_through_a_stopped_run() {
-        let (statuses_tx, statuses_rx) = watch::channel(ruth_waiting_on(None));
+        let (statuses_tx, statuses_rx) = watch::channel(turing_waiting_on(None));
         let (_arrivals_tx, arrivals_rx) = watch::channel(arrived(0));
         let (_taps_tx, taps_rx) = watch::channel(0);
         let recorded = RecordedRequests::default();
@@ -773,7 +773,7 @@ mod tests {
             statuses_rx,
             arrivals_rx,
             taps_rx,
-            ruth_to_run,
+            turing_to_run,
             ConsentOpening::AsNotified,
         ));
         let_it_read().await;
@@ -781,27 +781,27 @@ mod tests {
         // The first statuses clear a badge left from before.
         assert_eq!(badge.shown(), [0]);
 
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("a"))).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("a"))).await;
         assert_eq!(badge.shown(), [0, 1]);
 
         // A newer request is announced, and leaves the count as it is, so
         // the badge isn't set again.
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(Some("b"))).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(Some("b"))).await;
         assert_eq!(recorded.keys(), [oauth("a"), oauth("b")]);
         assert_eq!(badge.shown(), [0, 1]);
 
         // The run stops with "b" pending: its notification stays, and so
         // does the badge.
-        send_and_let_it_read(&statuses_tx, ruth_not_reporting()).await;
+        send_and_let_it_read(&statuses_tx, turing_not_reporting()).await;
         assert!(recorded.1.lock().unwrap().is_empty());
         assert_eq!(badge.shown(), [0, 1]);
 
         // Started again, the run reports nothing pending: the notification
         // is withdrawn and the badge clears.
-        send_and_let_it_read(&statuses_tx, ruth_waiting_on(None)).await;
+        send_and_let_it_read(&statuses_tx, turing_waiting_on(None)).await;
         drop(statuses_tx);
         notifying.await.unwrap();
-        assert_eq!(*recorded.1.lock().unwrap(), [RUTH]);
+        assert_eq!(*recorded.1.lock().unwrap(), [TURING]);
         assert_eq!(badge.shown(), [0, 1, 0]);
     }
 }

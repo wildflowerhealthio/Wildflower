@@ -28,8 +28,8 @@ describe('make', () => {
   it("should list the first lifter's exercises in order, then any only the second has", () => {
     // Act
     const session = makeFor([
-      lifterWith('Ruth', [fiveByFive('squat', pounds(60)), fiveByFive('row', pounds(50))]),
-      lifterWith('Chloe', [
+      lifterWith('Salk', [fiveByFive('squat', pounds(60)), fiveByFive('row', pounds(50))]),
+      lifterWith('Curie', [
         fiveByFive('curl', pounds(20)),
         { ...fiveByFive('squat', pounds(62.5)), sets: 3 },
       ]),
@@ -40,7 +40,7 @@ describe('make', () => {
       id: ID,
       unit: '[lb_av]',
       barWeight: 45,
-      lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+      lifters: [{ name: 'Salk' }, { name: 'Curie' }],
       exercises: [
         {
           exerciseId: 'squat',
@@ -58,12 +58,12 @@ describe('make', () => {
 
   it('should make a session of one lifter in kilograms', () => {
     expect(
-      makeFor([lifterWith('Ruth', [fiveByFive('squat', kilograms(42.5))])], kilograms(20))
+      makeFor([lifterWith('Salk', [fiveByFive('squat', kilograms(42.5))])], kilograms(20))
     ).toEqual({
       id: ID,
       unit: 'kg',
       barWeight: 20,
-      lifters: [{ name: 'Ruth' }],
+      lifters: [{ name: 'Salk' }],
       exercises: [
         { exerciseId: 'squat', name: 'squat', planned: [{ load: 42.5, sets: 5, reps: 5 }] },
       ],
@@ -78,7 +78,7 @@ describe('make', () => {
   })
 
   it('should refuse lifters with no exercise between them', () => {
-    expect(makeFor([lifterWith('Ruth', []), lifterWith('Chloe', [])])).toEqual({
+    expect(makeFor([lifterWith('Salk', []), lifterWith('Curie', [])])).toEqual({
       kind: 'NoExerciseOrTooMany',
       exerciseIds: [],
     })
@@ -86,11 +86,11 @@ describe('make', () => {
 
   it('should refuse more exercises than the watch holds, naming them all', () => {
     // Arrange: four each, one shared, so seven between them.
-    const ruths = ['a', 'b', 'c', 'd'].map((id) => fiveByFive(id, pounds(60)))
-    const chloes = ['d', 'e', 'f', 'g'].map((id) => fiveByFive(id, pounds(60)))
+    const salks = ['a', 'b', 'c', 'd'].map((id) => fiveByFive(id, pounds(60)))
+    const curies = ['d', 'e', 'f', 'g'].map((id) => fiveByFive(id, pounds(60)))
 
     // Act
-    const refusal = makeFor([lifterWith('Ruth', ruths), lifterWith('Chloe', chloes)])
+    const refusal = makeFor([lifterWith('Salk', salks), lifterWith('Curie', curies)])
 
     // Assert
     expect(refusal).toEqual({
@@ -102,15 +102,15 @@ describe('make', () => {
   it("should refuse loads in another unit than the bar's, naming every one", () => {
     expect(
       makeFor([
-        lifterWith('Ruth', [fiveByFive('squat', kilograms(40)), fiveByFive('row', pounds(50))]),
-        lifterWith('Chloe', [fiveByFive('squat', kilograms(45))]),
+        lifterWith('Salk', [fiveByFive('squat', kilograms(40)), fiveByFive('row', pounds(50))]),
+        lifterWith('Curie', [fiveByFive('squat', kilograms(45))]),
       ])
     ).toEqual({
       kind: 'MixedUnits',
       barUnit: '[lb_av]',
       loads: [
-        { lifterName: 'Ruth', exerciseId: 'squat', load: kilograms(40) },
-        { lifterName: 'Chloe', exerciseId: 'squat', load: kilograms(45) },
+        { lifterName: 'Salk', exerciseId: 'squat', load: kilograms(40) },
+        { lifterName: 'Curie', exerciseId: 'squat', load: kilograms(45) },
       ],
     })
   })
@@ -119,7 +119,7 @@ describe('make', () => {
     expect(
       makeFor(
         [
-          lifterWith('Ruth', [
+          lifterWith('Salk', [
             fiveByFive('squat', kilograms(61.25)),
             fiveByFive('row', kilograms(42.5)),
           ]),
@@ -128,7 +128,7 @@ describe('make', () => {
       )
     ).toEqual({
       kind: 'LoadNotInHalves',
-      loads: [{ lifterName: 'Ruth', exerciseId: 'squat', load: kilograms(61.25) }],
+      loads: [{ lifterName: 'Salk', exerciseId: 'squat', load: kilograms(61.25) }],
     })
   })
 
@@ -143,13 +143,13 @@ describe('make', () => {
   ])('should refuse %s, naming the lifter and the exercise', (_, change) => {
     expect(
       makeFor([
-        lifterWith('Ruth', [fiveByFive('squat', pounds(60))]),
-        lifterWith('Chloe', [
+        lifterWith('Salk', [fiveByFive('squat', pounds(60))]),
+        lifterWith('Curie', [
           fiveByFive('squat', pounds(65)),
           { ...fiveByFive('row', pounds(55)), ...change },
         ]),
       ])
-    ).toEqual({ kind: 'PastACap', lifterName: 'Chloe', exerciseId: 'row' })
+    ).toEqual({ kind: 'PastACap', lifterName: 'Curie', exerciseId: 'row' })
   })
 
   it.each([
@@ -157,7 +157,7 @@ describe('make', () => {
     ['over the heaviest load', pounds(1000)],
     ['negative', pounds(-1)],
   ])('should refuse a bar whose weight is %s', (_, barWeight) => {
-    expect(makeFor([lifterWith('Ruth', [fiveByFive('squat', pounds(60))])], barWeight)).toEqual({
+    expect(makeFor([lifterWith('Salk', [fiveByFive('squat', pounds(60))])], barWeight)).toEqual({
       kind: 'BarWeightNotSendable',
       barWeight,
     })
@@ -175,8 +175,8 @@ describe('makeOfRecords', () => {
 
   it("should keep each lifter's Patient and each planned exercise's request, in the session make makes", () => {
     // Arrange
-    const ruth = [ofRecord(fiveByFive('squat', kilograms(60)), 'request-1')]
-    const chloe = [
+    const salk = [ofRecord(fiveByFive('squat', kilograms(60)), 'request-1')]
+    const curie = [
       ofRecord(fiveByFive('row', kilograms(40)), 'request-2'),
       ofRecord(fiveByFive('squat', kilograms(62.5)), 'request-3'),
     ]
@@ -186,8 +186,8 @@ describe('makeOfRecords', () => {
       id: ID,
       barWeight: kilograms(20),
       lifters: [
-        { lifter: { name: 'Ruth', patientId: 'patient-1' }, plannedExercises: ruth },
-        { lifter: { name: 'Chloe', patientId: 'patient-2' }, plannedExercises: chloe },
+        { lifter: { name: 'Salk', patientId: 'patient-1' }, plannedExercises: salk },
+        { lifter: { name: 'Curie', patientId: 'patient-2' }, plannedExercises: curie },
       ],
     })
 
@@ -197,8 +197,8 @@ describe('makeOfRecords', () => {
       unit: 'kg',
       barWeight: 20,
       lifters: [
-        { name: 'Ruth', patientId: 'patient-1' },
-        { name: 'Chloe', patientId: 'patient-2' },
+        { name: 'Salk', patientId: 'patient-1' },
+        { name: 'Curie', patientId: 'patient-2' },
       ],
       exercises: [
         {
@@ -225,7 +225,7 @@ describe('makeOfRecords', () => {
         barWeight: pounds(45),
         lifters: [
           {
-            lifter: { name: 'Ruth', patientId: 'patient-1' },
+            lifter: { name: 'Salk', patientId: 'patient-1' },
             plannedExercises: [ofRecord(fiveByFive('squat', kilograms(61.25)), 'request-1')],
           },
         ],
@@ -233,7 +233,7 @@ describe('makeOfRecords', () => {
     ).toEqual({
       kind: 'MixedUnits',
       barUnit: '[lb_av]',
-      loads: [{ lifterName: 'Ruth', exerciseId: 'squat', load: kilograms(61.25) }],
+      loads: [{ lifterName: 'Salk', exerciseId: 'squat', load: kilograms(61.25) }],
     })
   })
 })
@@ -244,7 +244,7 @@ describe('decode', () => {
     unit: 'kg',
     barWeight: 20,
     lifters: [
-      { name: 'Ruth', patientId: 'patient-1' },
+      { name: 'Salk', patientId: 'patient-1' },
       { name: 'Zoë', patientId: 'patient-2' },
     ],
     exercises: [
@@ -274,7 +274,7 @@ describe('decode', () => {
   it('should read back a session that names no record', () => {
     const typed: Session.Type = {
       ...SESSION,
-      lifters: [{ name: 'Ruth' }, { name: 'Zoë' }],
+      lifters: [{ name: 'Salk' }, { name: 'Zoë' }],
       exercises: [
         { exerciseId: 'squat', name: 'Squat', planned: [{ load: 60, sets: 5, reps: 5 }, null] },
       ],
@@ -306,7 +306,7 @@ describe('decode', () => {
     ],
     [
       'a Patient id that is empty',
-      { ...SESSION, lifters: [{ name: 'Ruth', patientId: '' }, { name: 'Zoë' }] },
+      { ...SESSION, lifters: [{ name: 'Salk', patientId: '' }, { name: 'Zoë' }] },
     ],
     ['no exercises', { ...SESSION, exercises: [] }],
     [
@@ -380,8 +380,8 @@ describe('isId', () => {
 
 describe('isSameLifterNameOnWatch', () => {
   it.each([
-    ['the same name', 'Ruth', 'Ruth', true],
-    ['two names', 'Ruth', 'Chloe', false],
+    ['the same name', 'Salk', 'Salk', true],
+    ['two names', 'Salk', 'Curie', false],
     [
       'names alike for the eleven bytes the watch shows',
       'Christopher Lee',
@@ -420,7 +420,7 @@ describe('toWatchMessage', () => {
     id: ID,
     unit: 'kg',
     barWeight: 20,
-    lifters: [{ name: 'Ruth' }, { name: 'Zoë' }],
+    lifters: [{ name: 'Salk' }, { name: 'Zoë' }],
     exercises: [
       {
         exerciseId: 'squat',
@@ -452,7 +452,7 @@ describe('toWatchMessage', () => {
         [1],
         [40, 0],
         [2, 2],
-        field('Ruth', 12),
+        field('Salk', 12),
         field('Zoë', 12),
         field('Squat', 20),
         [85, 0, 5, 5],
@@ -488,9 +488,9 @@ describe('toWatchMessage', () => {
   })
 
   it('should leave a NUL out of a name', () => {
-    const lifters = [{ name: 'Ru\u0000th' }]
+    const lifters = [{ name: 'Sa\u0000lk' }]
     expect(Session.toWatchMessage({ ...session, lifters }).Session.slice(14, 26)).toEqual(
-      field('Ruth', 12)
+      field('Salk', 12)
     )
   })
 
@@ -530,7 +530,7 @@ describe('toWatchMessage', () => {
 })
 
 describe('the sessions sent', () => {
-  const SQUAT_SESSION = makeFor([lifterWith('Ruth', [fiveByFive('squat', pounds(60))])])
+  const SQUAT_SESSION = makeFor([lifterWith('Salk', [fiveByFive('squat', pounds(60))])])
   if ('kind' in SQUAT_SESSION) {
     throw new Error(`Not a session: ${SQUAT_SESSION.kind}`)
   }

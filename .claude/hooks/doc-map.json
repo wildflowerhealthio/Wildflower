@@ -40,7 +40,7 @@
       "tools": "edit",
       "pattern": "(^|/)(deny\\.toml|Cargo\\.lock)$",
       "docs": [
-        "docs/Dependencies/Rust Dependency Alerts Explanation.md — cargo-deny vs Dependabot alerts, the helios serde pin and the alerts it blocks; drop a deny.toml ignore when cargo-deny reports advisory-not-detected"
+        "docs/Dependencies/Rust Dependency Alerts Explanation.md — cargo-deny vs Dependabot alerts, what holds crates in place (the helios crates, Tauri) and what each open alert waits on; drop a deny.toml ignore when cargo-deny reports advisory-not-detected"
       ]
     },
     {

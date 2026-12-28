@@ -57,7 +57,7 @@ const SESSION: Session.Type = {
   id: '0123456789abcdef',
   unit: '[lb_av]',
   barWeight: 45,
-  lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+  lifters: [{ name: 'Salk' }, { name: 'Curie' }],
   exercises: [
     { exerciseId: 'squat', name: 'Squat', planned: [fiveByFive(60), fiveByFive(102.5)] },
     { exerciseId: 'row', name: 'Bent Over Row', planned: [null, fiveByFive(55)] },
@@ -248,7 +248,7 @@ describe('the words of a rest', () => {
   const aloneAfterOneSet = [`start ${STARTED_AT}`, `enter 5 ${SET_ENTERED_AT}`]
   const ALONE: Session.Type = {
     ...SESSION,
-    lifters: [{ name: 'Ruth' }],
+    lifters: [{ name: 'Salk' }],
     exercises: [{ exerciseId: 'squat', name: 'Squat', planned: [fiveByFive(60)] }],
   }
 
