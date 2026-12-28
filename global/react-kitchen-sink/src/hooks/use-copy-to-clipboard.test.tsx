@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 import { useCopyToClipboard } from './use-copy-to-clipboard.ts'
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -26,6 +27,33 @@ describe('useCopyToClipboard', () => {
       changed: result.current.outcome,
       wrote: writeText.mock.calls,
     }).toEqual({ before: 'idle', copied: 'copied', changed: 'idle', wrote: [['first']] })
+  })
+
+  it('should say copied for as long as asked, counted again from each copy', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('navigator', { clipboard: { writeText: async (): Promise<void> => {} } })
+    const { result } = renderHook(() => useCopyToClipboard('text', { copiedForMs: 1000 }))
+    const standing = (): readonly [string, number] => [
+      result.current.outcome,
+      result.current.copies,
+    ]
+    const wait = (ms: number): void => {
+      act(() => {
+        vi.advanceTimersByTime(ms)
+      })
+    }
+
+    await act(async () => result.current.copy())
+    wait(900)
+    await act(async () => result.current.copy())
+    wait(900)
+    const shortOfTheSecond = standing()
+    wait(100)
+
+    expect({ shortOfTheSecond, after: standing() }).toEqual({
+      shortOfTheSecond: ['copied', 2],
+      after: ['idle', 2],
+    })
   })
 
   it.each([
