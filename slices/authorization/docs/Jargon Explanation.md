@@ -222,16 +222,18 @@ Both are [essential clients](#essential-client), which can't be disabled.
 
 A client the Owner can't lose without being stuck: the
 [Wildflower host app](#wildflower-host-app)'s, which is how
-the Owner reaches the server at all, and the browser-session client
+the Owner reaches the server at all, the browser-session client
 (`BROWSER_SESSION_CLIENT_ID`), which every [browser session](#browser-session)'s
-token is issued to. Disabling either would leave the Owner no way in, so a
+token is issued to, and the two [host-ensured clients](#host-ensured-client),
+the Launcher's and the Authorization app's. Disabling any would leave the
+Owner no way in, so a
 `PATCH /authorization/clients/:clientId` that sets a `disabledAt` on one is
 refused with a `409 EssentialClient`, and nothing is written. Re-enabling one
 stays allowed, so an essential client disabled out of band (direct SQL) can be
 recovered; while the browser-session client is disabled that way,
 `/oauth/sign-in` signs no browser in and `/oauth/pair` starts no
-[browser pairing](#browser-pairing). `GET /authorization/clients` flags both
-`essential`, and the "Trusted Apps" list offers them no switch. The rule lives
+[browser pairing](#browser-pairing). `GET /authorization/clients` flags each
+`essential`, and the "Trusted Apps" list offers it no switch. The rule lives
 in one place, `is_essential_client`, which the client reader and disabler
 share.
 
@@ -239,16 +241,21 @@ share.
 
 A client the host ensures at every boot: the Launcher's
 (`LAUNCHER_CLIENT_ID`) and the Wildflower Authorization app's
-(`AUTHORIZATION_APP_CLIENT_ID`), the Owner's way in from a browser. Boot
-inserts each when no row holds it, and otherwise widens the row to return to
-the root of the launcher or Authorization app the server is configured with
-and to allow the app's own scopes, never narrowing it. The registration
-endpoint refuses to register over or delete either (`403
-HostEnsuredClient`). Each stays [trusted on first use](#trust-on-first-use),
-not server-defined, so a copy of the app served elsewhere, such as a PR
-preview, still signs in under the same client through the Owner's warning.
-The rule lives in one place, `is_host_ensured_client`, which the registrar
-and the deleter share.
+(`AUTHORIZATION_APP_CLIENT_ID`), the Owner's way in from a browser. Every
+boot sets each row's registration to exactly what the host defines: one
+redirect, the folder of the page the server is configured to open the app
+at (what the app presents when opened there), the app's own scopes, and the
+authorization-code and refresh grants. It inserts a missing row, enables a
+disabled one, drops what an approval added since the last boot, and widens
+the scopes with no approval when a build asks for more. Both are
+[essential](#essential-client), so `PATCH` can't disable them (`409
+EssentialClient`), and the registration endpoint refuses to register over or
+delete either, with or without a row (`403 HostEnsuredClient`). Between boots
+each is [trusted on first use](#trust-on-first-use), not server-defined, so a
+copy of the app served elsewhere, such as a PR preview, still signs in under
+the same client through the Owner's warning, and the approval lasts until
+the server next starts. The rule lives in one place, `is_host_ensured_client`,
+which the registrar, the deleter and `is_essential_client` share.
 
 ### Trust on first use
 

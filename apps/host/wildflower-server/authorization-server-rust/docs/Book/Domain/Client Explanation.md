@@ -19,7 +19,7 @@ That warning is the **presented client change**: what approving the request woul
 
 Every client also has a **refresh policy**: how long its [refresh families](<Refresh Token Explanation.md>) last once it has signed in. **The registration says what an app may ask for; the policy says how long a yes keeps working.** Three settings: an idle limit, a maximum lifetime, and whether a family ends when the [browser session](<Browser Session Explanation.md>) that minted it expires. The browser session decides who may start things; the policy decides how long an app that has already started keeps going. The Authorization app's families last half an hour unused and end with their session; a data app's outlive the session for up to a month; FHIR Sync for Pebble, which only writes, lasts a year. The policy is set when the client is registered (by a migration, by boot-time seeding, or, from its scopes, by the Owner's first approval or the registration endpoint) and afterwards only the Owner changes it.
 
-Two clients the Owner can't switch off at all, because they are how the Owner gets in: they are **essential**. Two more are how the Owner gets in from a browser, the Launcher's and the Authorization app's: **the host ensures them** at every boot, for the launcher and the Authorization app the server is configured with, and the registration endpoint can't register over or delete them. They stay trusted on first use, so a copy of either app served at another address still signs in under the same client, with the Owner's warning.
+Four clients the Owner can't switch off at all, because they are how the Owner gets in: they are **essential**. Two of them, the Launcher's and the Authorization app's, are how the Owner gets in from a browser: **the host ensures them**, defining their registrations at every boot for the launcher and the Authorization app the server is configured with, and the registration endpoint can't register over or delete them. Between boots they are trusted on first use, so a copy of either app served at another address still signs in under the same client, with the Owner's warning, until the next boot.
 
 ## `domain::client`
 
@@ -157,15 +157,15 @@ The scope half of the change.
 
 ## `domain::essential_client`
 
-The host app's client is how the Owner reaches the server at all, and the browser-session client is how a browser on the Owner's device signs in as the Owner. {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsUpdater}} refuses to disable either, and the Owner's list of clients flags both.
+The host app's client is how the Owner reaches the server at all, the browser-session client is how a browser on the Owner's device signs in as the Owner, and the Launcher's and the Authorization app's are how the Owner works in a browser. {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsUpdater}} refuses to disable either, and the Owner's list of clients flags both.
 
 ### `is_essential_client`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/essential_client.rs is_essential_client tests="tests::only_the_host_app_s_and_the_browser_session_clients_are_essential"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/essential_client.rs is_essential_client tests="tests::only_the_owner_s_ways_in_are_essential"}}
 
 ## `domain::host_ensured_client`
 
-[Seeding](<../Assembly/Seeding Explanation.md#item-ensure_launcher_client>) gives each of these clients the registration of the app the server is configured with at every boot, adding to the row and never taking from it. {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar}} and {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter}} refuse both, by id, so no holder of a `wildflower/Client.*` scope can remove the Owner's way in. A server-defined registration would refuse a request outside it, and so would turn away a preview of the launcher signing in under its own client; these are not server-defined.
+[Seeding](<../Assembly/Seeding Explanation.md#item-define_host_ensured_client>) sets each of these clients to the registration of the app the server is configured with at every boot, and enables it. They are also [essential](#item-is_essential_client), so no one disables them. {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar}} and {{#code-link apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter}} refuse both, by id, so no holder of a `wildflower/Client.*` scope can remove the Owner's way in. A server-defined registration would refuse a request outside it, and so would turn away a preview of the launcher signing in under its own client; these are not server-defined, so an Owner's approval may widen one until the next boot.
 
 ### `is_host_ensured_client`
 
