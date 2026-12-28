@@ -20,6 +20,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 import {
   holdingNoClient,
   renderWithQueryClient,
+  requestedUrlOf,
   type ServerAnswer,
   type ServerRequest,
   stubCatalogAndServer,
@@ -213,6 +214,13 @@ describe('Browse apps rows', () => {
         .map((app) => `GET ${pathOf(app)}`)
         .toSorted()
     )
+    // Every request went to the server: none of the rows' reads reaches a catalog.
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => requestedUrlOf(input).origin)
+        .every((origin) => origin === 'https://server.example')
+    ).toBe(true)
   })
 
   test.each([201, 200])('Add registers the app and shows it added on a %i', async (status) => {
@@ -316,7 +324,15 @@ describe('Browse apps rows', () => {
 
       fireEvent.click(within(rowOf(medications.name)).getByRole('button', { name: 'Add' }))
 
-      expect((await within(rowOf(medications.name)).findByRole('alert')).textContent).toBe(note)
+      const refusal = await within(rowOf(medications.name)).findByRole('alert')
+      expect(refusal.textContent).toBe(note)
+      // On the row, outside its link, and read before its buttons.
+      expect(refusal.closest('a')).toBeNull()
+      const [firstButton] = within(rowOf(medications.name)).getAllByRole('button')
+      expect(
+        firstButton !== undefined &&
+          (refusal.compareDocumentPosition(firstButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      ).toBe(true)
       expect(serverRequests.filter(({ method }) => method === 'POST')).toHaveLength(1)
     }
   )

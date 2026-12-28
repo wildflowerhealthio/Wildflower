@@ -148,23 +148,65 @@ interface CatalogAppRow {
 }
 
 /**
+ * An app's icon, loaded from the host the catalog names, which sees the
+ * reader's IP address; it is sent no referrer. An icon that does not load as
+ * an image leaves a plain square of the same size, not the browser's broken
+ * image.
+ */
+function CatalogAppIcon({ iconUrl }: { readonly iconUrl: string }): JSX.Element {
+  const [loadFailed, setLoadFailed] = useState(false)
+  if (loadFailed) {
+    return (
+      <span
+        className={cn(styles['catalog-browser__icon'], styles['catalog-browser__icon--missing'])}
+      />
+    )
+  }
+  return (
+    <img
+      className={styles['catalog-browser__icon']}
+      src={iconUrl}
+      alt=""
+      referrerPolicy="no-referrer"
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        setLoadFailed(true)
+      }}
+    />
+  )
+}
+
+/**
  * One app of a catalog as a row: its icon, name, short description and
  * publisher, with a note on where it stands or why its last change failed,
- * its name linking to the app's help page when it has one, and beside the
- * link what the row offers (`CatalogAppActions`). A failed change tints the
- * row.
+ * and beside them what the row offers (`CatalogAppActions`). A failed change
+ * tints the row.
  *
- * The icon loads from the host the catalog names, which sees the reader's IP
- * address; it is sent no referrer.
+ * Only the name links to the app's help page, when it has one, so the note
+ * is never part of a link: the row itself is static.
  */
 const catalogAppItemOf = (
   app: AppCatalog.App,
   { standing, catalogAppChanges, askToRemoveApp }: CatalogAppRow
 ): ItemListItem => {
   const note = catalogAppNoteOf(standing, catalogAppChanges.failureOf(app.id))
-  const row = {
+  return {
     id: app.id,
-    title: app.name,
+    title: Option.fromNullable(app.helpUrl).pipe(
+      Option.map((helpUrl) => (
+        <a
+          key="help"
+          className={styles['catalog-browser__help-link']}
+          href={helpUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {app.name}
+        </a>
+      )),
+      Option.getOrElse(() => app.name)
+    ),
     subtitle: (
       <>
         <span className={styles['catalog-browser__description']}>{app.descriptionShort}</span>
@@ -175,16 +217,7 @@ const catalogAppItemOf = (
         )}
       </>
     ),
-    leading: (
-      <img
-        className={styles['catalog-browser__icon']}
-        src={app.iconUrl}
-        alt=""
-        referrerPolicy="no-referrer"
-        loading="lazy"
-        decoding="async"
-      />
-    ),
+    leading: <CatalogAppIcon iconUrl={app.iconUrl} />,
     actions: (
       <CatalogAppActions
         app={app}
@@ -195,7 +228,6 @@ const catalogAppItemOf = (
     ),
     tone: Option.exists(note, CatalogAppNote.$is('ChangeFailed')) ? 'danger' : 'neutral',
   } satisfies ItemListItem
-  return app.helpUrl === undefined ? row : { ...row, href: app.helpUrl, external: true }
 }
 
 /** Props for {@link FoundApps}. */

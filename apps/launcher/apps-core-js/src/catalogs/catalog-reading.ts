@@ -48,11 +48,18 @@ type CatalogReading = Data.TaggedEnum<{
 const CatalogReading = Data.taggedEnum<CatalogReading>()
 
 /**
- * How a catalog is fetched: `fetch` with no credentials, so it carries no
- * cookies, and never the session's bearer, which belongs to the server, not
- * to a catalog on another origin.
+ * How a catalog is fetched: a CORS simple request, so a static host that
+ * refuses preflights (GitHub Pages answers `OPTIONS` with 405) still answers.
+ * `fetch` with no credentials, so no cookies and never the session's bearer,
+ * which belongs to the server, not to a catalog on another origin; and no
+ * headers at all, so not the `traceparent` and `b3` headers `HttpClient`
+ * propagates from every request's span by default.
  */
-const catalogTransport: Layer.Layer<HttpClient.HttpClient> = FetchHttpClient.layer.pipe(
+const catalogTransport: Layer.Layer<HttpClient.HttpClient> = Layer.effect(
+  HttpClient.HttpClient,
+  Effect.map(HttpClient.HttpClient, HttpClient.withTracerPropagation(false))
+).pipe(
+  Layer.provide(FetchHttpClient.layer),
   Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { credentials: 'omit' }))
 )
 
