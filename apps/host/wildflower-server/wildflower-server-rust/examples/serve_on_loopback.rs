@@ -76,10 +76,11 @@ async fn main() -> anyhow::Result<()> {
     let runner_args = parse_runner_args(&shared_config, std::env::args().skip(1))?;
     let origin = Url::parse(&format!("https://{}", runner_args.domain))
         .with_context(|| format!("--domain {} names no origin", runner_args.domain))?;
-    let loopback_address = SocketAddr::from((Ipv4Addr::LOCALHOST, runner_args.port));
-    let listener = TcpListener::bind(loopback_address)
+    let requested_address = SocketAddr::from((Ipv4Addr::LOCALHOST, runner_args.port));
+    let listener = TcpListener::bind(requested_address)
         .await
-        .with_context(|| format!("listen on {loopback_address}; another --port may be free"))?;
+        .with_context(|| format!("listen on {requested_address}; another --port may be free"))?;
+    let loopback_address = listener.local_addr().context("the listener's address")?;
 
     std::fs::create_dir_all(&runner_args.data_dir)
         .with_context(|| format!("create {}", runner_args.data_dir.display()))?;
@@ -116,7 +117,7 @@ async fn main() -> anyhow::Result<()> {
         certificate_pem_path.display()
     );
     println!();
-    let owner_sign_in = OwnerSignIn {
+    let owner_sign_in = OwnerSignInLinks {
         origin: &origin,
         authorization_url: &runner_args.authorization_url,
         sign_in_code_minter: &sign_in_code_minter,
@@ -313,8 +314,11 @@ async fn hand_over(
         visitor.peer_addr()?,
         visitor.local_addr()?,
     )?;
-    let (visitor_rx, visitor_tx) = visitor.into_split();
-    let tunnel_stream = tokio::io::join(Cursor::new(proxy_header).chain(visitor_rx), visitor_tx);
+    let (visitor_reader, visitor_writer) = visitor.into_split();
+    let tunnel_stream = tokio::io::join(
+        Cursor::new(proxy_header).chain(visitor_reader),
+        visitor_writer,
+    );
     tunnel_stream_tx
         .send(Box::new(tunnel_stream))
         .await
@@ -338,13 +342,13 @@ fn enter_presses() -> mpsc::Receiver<()> {
 /// The Owner's same-device sign-in, as the host's Authorization button opens
 /// it: a code the host mints signs a browser in, which goes on to the
 /// Authorization app pointed at the server.
-struct OwnerSignIn<'a> {
+struct OwnerSignInLinks<'a> {
     origin: &'a Url,
     authorization_url: &'a Url,
     sign_in_code_minter: &'a SameDeviceSignInCodeMinter,
 }
 
-impl OwnerSignIn<'_> {
+impl OwnerSignInLinks<'_> {
     /// Mint a sign-in code and print the link that redeems it.
     fn print_link(&self) {
         let mut next = self.authorization_url.clone();
