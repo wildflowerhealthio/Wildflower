@@ -92,7 +92,7 @@ describe('<BookmarkScreen>', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
 
     await waitFor(() => {
-      expect(navigatedTo).toEqual([{ to: '/settings/apps' }])
+      expect(navigatedTo).toEqual([{ to: '/settings/apps', search: { focus: 'entries' } }])
     })
     expect(store.storedHomeScreen()).toEqual(Option.some(HomeScreen.make([])))
   })

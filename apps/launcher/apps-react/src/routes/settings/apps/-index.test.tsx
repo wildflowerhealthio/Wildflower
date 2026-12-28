@@ -58,7 +58,13 @@ afterEach(() => {
 
 describe('<AppsListBody>', () => {
   test('links to Browse apps, and offers to add a bookmark', () => {
-    render(<AppsListBody storedHomeScreen={storedWith([])} catalogReadings={catalogReadings} />)
+    render(
+      <AppsListBody
+        storedHomeScreen={storedWith([])}
+        catalogReadings={catalogReadings}
+        serverHasWhatTheLauncherNeeds={Option.some(true)}
+      />
+    )
 
     expect([
       screen.getByRole('link', { name: /Browse apps/ }).getAttribute('href'),
@@ -86,6 +92,7 @@ describe('<AppsListBody>', () => {
           { type: 'unknown-entry', json: { type: 'folder' } },
         ])}
         catalogReadings={catalogReadings}
+        serverHasWhatTheLauncherNeeds={Option.some(true)}
       />
     )
 
@@ -109,7 +116,11 @@ describe('<AppsListBody>', () => {
       storedText(HomeScreenText.Damaged({ reason: 'not JSON' })),
     ].map((storedHomeScreen) => {
       const { unmount } = render(
-        <AppsListBody storedHomeScreen={storedHomeScreen} catalogReadings={catalogReadings} />
+        <AppsListBody
+          storedHomeScreen={storedHomeScreen}
+          catalogReadings={catalogReadings}
+          serverHasWhatTheLauncherNeeds={Option.some(true)}
+        />
       )
       const text = screen.getByText(/home screen/i, { selector: 'p:not(.text-body-3)' }).textContent
       unmount()
@@ -117,8 +128,57 @@ describe('<AppsListBody>', () => {
     })
     expect(shown).toEqual([
       'Open Home to set up your home screen.',
-      'Your home screen was saved by a newer version of the launcher. Reload this page to get it.',
+      'Your home screen was saved by a newer version of the launcher. This version can’t show or change it.',
       'Your saved home screen is damaged and can’t be shown. Open Home to start a new one.',
     ])
+  })
+
+  test('offers no way to add a bookmark to a home screen it can’t change', () => {
+    const offered = [
+      storedText(HomeScreenText.FromNewerLauncher({ version: 2 })),
+      storedText(HomeScreenText.Damaged({ reason: 'not JSON' })),
+    ].map((storedHomeScreen) => {
+      const { unmount } = render(
+        <AppsListBody
+          storedHomeScreen={storedHomeScreen}
+          catalogReadings={catalogReadings}
+          serverHasWhatTheLauncherNeeds={Option.some(true)}
+        />
+      )
+      const addLink = screen.queryByRole('link', { name: 'Add bookmark' })
+      unmount()
+      return addLink
+    })
+    expect(offered).toEqual([null, null])
+  })
+
+  test('says a server without what the launcher needs needs an update, in place of its apps', () => {
+    render(
+      <AppsListBody
+        storedHomeScreen={storedWith([clinic])}
+        catalogReadings={catalogReadings}
+        serverHasWhatTheLauncherNeeds={Option.some(false)}
+      />
+    )
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Your server needs an update before the launcher can show your apps. Update it, then reload this page.'
+    )
+    expect(screen.queryAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/settings',
+    ])
+  })
+
+  test('coming back from a bookmark, puts focus on the home screen’s entries', () => {
+    render(
+      <AppsListBody
+        storedHomeScreen={storedWith([clinic])}
+        catalogReadings={catalogReadings}
+        serverHasWhatTheLauncherNeeds={Option.some(true)}
+        focusesEntries
+      />
+    )
+
+    expect(document.activeElement?.textContent).toBe('On your home screen')
   })
 })

@@ -93,16 +93,24 @@ the host runs, in
   - **What the server serves** (`server-support.ts`): `readServerSupport`
     reads the SMART configuration's `registration_endpoint` and the
     CapabilityStatement's `set-context` operation; a server advertising
-    both has what the launcher needs. Read once a page; a call that fails
-    later is only that call's failure.
+    both has what the launcher needs. Read once a page
+    (`apps-react`'s `server-support-query.ts`); a yes is remembered in the
+    tab's `sessionStorage` for that FHIR base, a no is asked again on the
+    next load. A call that fails later is only that call's failure.
   - `apps-react` is the home screen and the `/settings/apps` pages. The
     home screen (`routes/_auth/home/`) shows the stored home screen's tiles
-    in its order. A server that doesn't advertise what the launcher needs
-    gets one state saying it needs an update, and nothing is written. A
-    first run says "Adding Wildflower’s starting apps to your server…"; a home
-    screen a newer launcher saved is read-only, with Reload; a damaged one
-    offers Start a new home screen, which asks first. A catalog app's tile
-    takes its name and icon from the catalog and opens at once
+    in its order as soon as it is read, without waiting on what the server
+    advertises; only the first run waits on that. A server that doesn't
+    advertise what the launcher needs gets one state saying it needs an
+    update, the same on Settings → Apps and Browse apps, and nothing is
+    read of its apps or written. A first run (`home-screen/first-run.ts`,
+    wherever it starts) says "Adding Wildflower’s starting apps to your
+    server…" and forgets every app standing read before it. One rule,
+    `homeScreenCanBeChanged`, decides whether any page offers to change the
+    home screen: one a newer launcher saved shows only that, with a quiet
+    "Check for a newer version"; a damaged one offers Start a new home
+    screen, which asks first. A catalog app's tile takes its name, icon and
+    short description (cut at two lines) from the catalog and opens at once
     (`-launch.ts`, here or in a new tab, or through `/home/launch/$id` keyed
     by the entry's key); once its app is known not to be added, a tap asks
     to add it with Add's confirmation; an app no catalog lists offers Remove.
@@ -116,7 +124,10 @@ the host runs, in
     elsewhere first is re-read and the Owner told. Arranging and Settings say
     how many entries from a newer launcher are hidden. Settings → Apps lists
     the home screen's entries under Browse apps; its "+" adds a bookmark, and
-    a bookmark's page edits or removes it. Browse apps
+    a bookmark's page edits or removes it, focus then going to the list's
+    heading. Removing a tile in edit mode is announced in a live region of
+    its own (dnd-kit's takes only drag announcements); Dismiss on a launch
+    notice puts focus back on its tile. Browse apps
     (`/settings/apps/browse`) lists each catalog's apps with search, at most
     `MOST_APPS_SHOWN_PER_CATALOG` of a catalog at once; each row reads where
     its entry stands (keyed by the catalog's base URL and the entry's id,
