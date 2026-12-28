@@ -54,4 +54,34 @@ mod tests {
             Some("authorization")
         );
     }
+
+    /// This layer exposes no response header, so of a response only it covers
+    /// a page on another origin reads the CORS-safelisted ones: not `ETag`,
+    /// and not `Location`. (A FHIR response also carries what HFS exposes.)
+    #[tokio::test]
+    async fn a_cross_origin_page_is_shown_no_e_tag_header() {
+        let router = axum::Router::new()
+            .route(
+                "/Basic/b1",
+                axum::routing::get(|| async { ([("etag", "W/\"1\"")], "{}") }),
+            )
+            .layer(api_cors_layer());
+        let read = axum::http::Request::get("/Basic/b1")
+            .header("origin", "https://launcher.example")
+            .body(axum::body::Body::empty())
+            .expect("request");
+        let response = router.oneshot(read).await.expect("response");
+        assert!(response.headers().contains_key("etag"));
+        assert_eq!(
+            response
+                .headers()
+                .get("access-control-allow-origin")
+                .and_then(|value| value.to_str().ok()),
+            Some("https://launcher.example")
+        );
+        assert!(response
+            .headers()
+            .get("access-control-expose-headers")
+            .is_none());
+    }
 }

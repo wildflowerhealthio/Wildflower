@@ -72,6 +72,54 @@ Two limits worth noting:
 - **Write-time indexing / no automatic reindex.** HFS indexes on create/update, so only resources written **after** the SearchParameter set is in place are searchable. This embedding is local-first and pre-release with no production stores, so we rely on the **fresh-store assumption**: existing dev stores predate any real data and are recreated, so no one-time backfill is shipped. The same holds across HFS releases: opening a store migrates its schema (`SqliteBackend::init_schema`), but an index row keeps the values the release that wrote it computed until its resource is written again. HFS has a `$reindex` operation for an existing store, which this embedding does not wire: `POST /$reindex` answers `501`.
 - **`data_dir: None` is no longer used.** The historical narrowing where the backend opened with `data_dir: None` (only a ~9-parameter `_id`/`_lastUpdated` fallback index, so `subject`/`name`/`code`/compartment searches returned nothing) no longer applies.
 
+## App state as `Basic`
+
+A client may keep [SMART App State](https://hl7.org/fhir/smart-app-launch/STU2.1/app-state.html) here as `Basic` resources. Nothing is mounted for it: HFS serves `Basic` like any other resource type, so this section is what HFS answers, each item pinned by a test in `tests/basic_app_state.rs`. The discovery document does not list `smart-app-state`: that capability promises access control the server does not have (#2039).
+
+A client can rely on:
+
+- **Create.** `POST /Basic` answers `201` with the state as sent plus a server-made `id` and `meta.versionId` `"1"`, an `ETag` of `W/"1"`, and a `Location`. An `id` or `meta.versionId` in the request is replaced, not refused. A create or an update sent with `Prefer: return=minimal` answers the same status and headers with no body; with `return=representation` or no `Prefer`, the state.
+- **The state text comes back as sent.** A top-level extension's `valueString` round-trips byte for byte. The App State page's 256 KB limit on a create's body is not applied: the only limit is the FHIR API's own, 1 GiB a request.
+- **Search by code and subject.** `GET /Basic?code=<system>|<code>&subject=<reference>` finds one subject's state of that code, so two states of one subject are told apart by `code`. `code` alone finds that code's state for every subject and for none; `subject:missing=true` finds only state with no subject.
+- **Versions.** An `ETag` is `W/"<meta.versionId>"`. `PUT /Basic/<id>` with the current `If-Match` answers `200` with the next version; with a stale one, `412`, and the state is unchanged. `DELETE /Basic/<id>` with the current `If-Match` answers `204` with no body, after which a read answers `410` and no search finds the state; with a stale one, `412`, and the state is kept. Once state is deleted, an update or a delete that carries `If-Match` answers `412`.
+- **One state per code and subject, if the client asks.** `POST /Basic` with `If-None-Exist: code=…&subject=…` answers `200` with the state already stored and creates nothing.
+
+**Store and search `subject` as an absolute reference**, `<FHIR base>/Person/owner`, as the App State page requires. HFS stores a reference as written and matches the two search forms differently:
+
+| Stored `subject.reference`           | `subject=Person/owner` | `subject=<FHIR base>/Person/owner` |
+| ------------------------------------ | ---------------------- | ---------------------------------- |
+| `Person/owner`                       | found                  | not found                          |
+| `<FHIR base>/Person/owner`           | found                  | found                              |
+| `https://other.example/Person/owner` | found                  | not found                          |
+
+The absolute search matches the whole URL; the relative one matches the type and id on any server. State stored with a relative reference is invisible to a client that searches as the page says.
+
+A client cannot rely on:
+
+- **`If-Match` being required.** HFS's `require_if_match` covers every resource type and is off. An update without the header replaces the state, a delete without it deletes, and an update without it to a deleted state's id stores the state again (`201`). Only a client that always sends the header is protected from another's write, and only from clients that do the same.
+- **`code` and `subject` staying as created.** An update that changes either is stored (`200`); the page has it refused with `412`.
+- **Access control.** HFS gates `Basic` by SMART v2 scope like any other type and nothing narrows it to an app's own state: a token holding `system/*` or `user/*` reads and writes every app's state, and `system/*.rs` reads it (#2039). The page's own scope, `Basic.cuds`, reaches everything but a read by id. A scope narrowed to one state code (`Basic.cuds?code=…`) reaches nothing, and neither does a `patient/` scope, since tokens name no patient.
+- **Reading the `ETag` header from a page on another origin.** A FHIR response exposes only HFS's own `preference-applied` and `x-hfs-peek` to such a page (`Access-Control-Expose-Headers`; `wildflower-server-rust`'s `api_cors_layer` adds none), so it is sent `ETag` and `Location` but cannot read them, and builds the tag from the body's `meta.versionId` (`wildflower-server-rust`'s `a_cross_origin_fhir_read_is_sent_an_e_tag_it_is_not_shown`).
+
+## The Owner `Person`
+
+A token names no user: its `sub` is the client. A resource that must name one, such as app state's `Basic.subject`, names the Owner `Person`, whose logical id is `owner` on every server (`OWNER_PERSON_ID`), so a client learns it from nothing but the FHIR base: `<FHIR base>/Person/owner`. `FhirR4Routers::ensure_owner_person`, which the host awaits in `set_up` before it serves, stores it if the store has never held a `Person/owner`: one a client has written is left as it is, and one that was deleted is left deleted (`tests/owner_person.rs`; `wildflower-server-rust`'s `a_new_server_holds_the_owner_person`). The step tells the two apart by reading it: the store answers a deleted resource as gone and one never stored as absent. App state keeps naming a deleted Owner and is still found by that subject, since HFS does not check that a reference's target is stored. It is an ordinary resource: any token with a `Person` write scope can change or delete it.
+
+The server stores it with nothing but a narrative that says what it is:
+
+```json
+{
+  "resourceType": "Person",
+  "id": "owner",
+  "text": {
+    "status": "generated",
+    "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">The owner of this server. The server stores this record so that apps can keep their settings under one subject.</div>"
+  }
+}
+```
+
+It is part of the health data, so someone looking through the record meets it: in a `Person` search (`GET /Person`, which is what the web UI's Resources page runs), in the history of the type and of the whole server (`GET /Person/_history`, `GET /_history`), and in a system-level `$export`. It links to no `Patient`, so a Patient or Group `$export` leaves it out, and `Patient/{id}/$everything` returns no `Person` at all.
+
 ## Auth is off unless a verifier is given
 
 When `setup_fhir_r4` is given an `AccessTokenVerifier`, HFS auth is enabled: `VerifyingBearerProvider` in `src/auth.rs` hands each bearer to it, maps the verified token to HFS's `Principal` (subject, issuer, `jti`, expiry and SMART v2 scopes, the fields HFS reads), and HFS gates each FHIR operation against those scopes. A rejected token is an authentication failure; a verifier that can't decide (its keys or revocation records unreadable) is an internal error, so the request is refused, never admitted. In the app the host fills the port with the authorization server's own token verifier, run in process: the same check its gates run — signature against the stored keys, `iss` and `aud` both the server's origin (`FhirR4Config::public_origin`), and revocation, both the per-`jti` denylist and the per-subject epoch. Validating a token never calls the server over HTTP: HFS fetches no JWKS. When no verifier is given, the FHIR surface is unauthenticated, and HFS refuses, `403`, a write that a browser marks as coming from another origin.
