@@ -16,8 +16,81 @@
   font-weight: var(--font-weight-3);
 }
 
+/* The apps of one catalog: one card, its rows split by hairlines. */
+.catalog-browser__apps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--card-color-background);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+}
+
 /*
- * The app's icon in the row's leading slot: one fixed square for every icon,
+ * One app: its icon beside its text, and what the row offers under the text
+ * (narrow, the default) or at the row's end (from 768px, as `RecordRow`
+ * moves its choice), so on a phone the text keeps the whole width beside the
+ * icon.
+ */
+.catalog-browser__app {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'icon text'
+    '. actions';
+  gap: var(--space-3) var(--space-5);
+  align-items: start;
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.catalog-browser__app:last-child {
+  border-bottom: 0;
+}
+
+.catalog-browser__app-text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* The app's name, whole: it wraps rather than truncating, so apps can be told apart. */
+.catalog-browser__app-name {
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  color: var(--color-foreground);
+  overflow-wrap: anywhere;
+}
+
+/* What the row offers, after the text in reading order; nothing goes below it. */
+.catalog-browser__app-actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.catalog-browser__app-actions:empty {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .catalog-browser__app {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'icon text actions';
+    align-items: center;
+  }
+
+  .catalog-browser__app-actions {
+    justify-content: flex-end;
+  }
+}
+
+/*
+ * The app's icon beside its text: one fixed square for every icon,
  * whatever its file's shape or size, large enough that an icon drawn with its
  * own margin still reads beside a two- or three-line row. The edge shows the
  * square where an icon's background matches the row's.
@@ -30,6 +103,7 @@
   object-fit: contain;
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-2);
+  grid-area: icon;
 }
 
 /* Where an icon did not load as an image: a plain square in its place. */
@@ -37,10 +111,14 @@
   background: var(--color-divider);
 }
 
-/* The short description and the publisher, each on its own line of the subtitle. */
+/* The short description and the publisher, each on its own line in the row's mono detail type. */
 .catalog-browser__description,
 .catalog-browser__publisher {
   display: block;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-2);
+  color: var(--color-neutral-4);
+  overflow-wrap: anywhere;
 }
 
 .catalog-browser__publisher {
@@ -72,25 +150,21 @@
   margin: 0;
 }
 
-/* A row's Add and Remove side by side, for an app added outside the catalog. */
-.catalog-browser__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
 /* While a row's app is being looked up on the server, in place of its buttons. */
 .catalog-browser__checking {
   color: var(--color-neutral-5);
   white-space: nowrap;
 }
 
-/* Where the row's app stands, or why its last add or remove failed, beneath its publisher. */
+/*
+ * Where the row's app stands, or why its last add or remove failed, beneath
+ * its publisher. Only a refusal takes the danger colour; the app's own text
+ * keeps its colours.
+ */
 .catalog-browser__note {
   display: block;
   margin-top: var(--space-1);
-  font-family: var(--font-sans);
+  font-size: var(--font-size-2);
   color: var(--color-foreground);
 }
 
@@ -103,6 +177,7 @@
   display: block;
   font-family: var(--font-mono);
   color: var(--color-neutral-5);
+  overflow-wrap: anywhere;
 }
 
 /* The app's name, linking to its help page: the only link on the row. */

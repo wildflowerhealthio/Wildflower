@@ -2,14 +2,9 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { type AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
 import { CatalogAppStanding, CatalogReading } from '@wildflowerhealthio/apps-core-js'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import {
-  ConfirmDialog,
-  ItemList,
-  TextField,
-  type ItemListItem,
-} from '@wildflowerhealthio/react-tundraish'
+import { ConfirmDialog, TextField } from '@wildflowerhealthio/react-tundraish'
 import { Array, Match, Option, Predicate, String } from 'effect'
-import { type JSX, useState } from 'react'
+import { type JSX, useEffect, useRef, useState } from 'react'
 
 import {
   type CatalogAppChanges,
@@ -72,6 +67,7 @@ function CatalogAppActions({
     <button
       type="button"
       className="button-3 outline"
+      data-action="add"
       disabled={isChanging}
       onClick={() => {
         addApp(app)
@@ -84,6 +80,7 @@ function CatalogAppActions({
     <button
       type="button"
       className="button-3 outline accent-red"
+      data-action="remove"
       disabled={isChanging}
       onClick={() => {
         askToRemoveApp(app)
@@ -109,10 +106,10 @@ function CatalogAppActions({
       </button>
     )),
     Match.when({ status: 'success' }, ({ data: shownStanding }) => (
-      <span className={styles['catalog-browser__actions']}>
+      <>
         {offersAdd(shownStanding) ? addButton : null}
         {offersRemove(shownStanding) ? removeButton : null}
-      </span>
+      </>
     )),
     Match.exhaustive
   )
@@ -140,22 +137,16 @@ const CatalogAppNoteLine = ({ note }: { readonly note: CatalogAppNote }): JSX.El
     ),
   })
 
-/** What a catalog app's row knows beyond the app: where it stands, and the page's changes. */
-interface CatalogAppRow {
-  readonly standing: UseQueryResult<CatalogAppStanding>
-  readonly catalogAppChanges: CatalogAppChanges
-  readonly askToRemoveApp: (app: AppCatalog.App) => void
-}
-
 /**
  * An app's icon, loaded from the host the catalog names, which sees the
  * reader's IP address; it is sent no referrer. An icon that does not load as
  * an image leaves a plain square of the same size, not the browser's broken
- * image.
+ * image. The failure is remembered for the URL that failed, so a row whose
+ * icon URL changes tries the new one.
  */
 function CatalogAppIcon({ iconUrl }: { readonly iconUrl: string }): JSX.Element {
-  const [loadFailed, setLoadFailed] = useState(false)
-  if (loadFailed) {
+  const [failedIconUrl, setFailedIconUrl] = useState(Option.none<string>())
+  if (Option.contains(failedIconUrl, iconUrl)) {
     return (
       <span
         className={cn(styles['catalog-browser__icon'], styles['catalog-browser__icon--missing'])}
@@ -171,63 +162,98 @@ function CatalogAppIcon({ iconUrl }: { readonly iconUrl: string }): JSX.Element 
       loading="lazy"
       decoding="async"
       onError={() => {
-        setLoadFailed(true)
+        setFailedIconUrl(Option.some(iconUrl))
       }}
     />
   )
 }
 
+/** Props for {@link CatalogAppRow}. */
+interface CatalogAppRowProps {
+  readonly app: AppCatalog.App
+  readonly standing: UseQueryResult<CatalogAppStanding>
+  readonly catalogAppChanges: CatalogAppChanges
+  readonly askToRemoveApp: (app: AppCatalog.App) => void
+}
+
 /**
- * One app of a catalog as a row: its icon, name, short description and
- * publisher, with a note on where it stands or why its last change failed,
- * and beside them what the row offers (`CatalogAppActions`). A failed change
- * tints the row.
+ * One app of a catalog as a row: its icon beside its name, short
+ * description, publisher and a note on where it stands or why its last
+ * change failed, then what the row offers (`CatalogAppActions`): beside the
+ * text from 768px, under it below. The name wraps rather than truncating,
+ * since a catalog is for telling apps apart.
  *
  * Only the name links to the app's help page, when it has one, so the note
- * is never part of a link: the row itself is static.
+ * is never part of a link. When a change to the app settles, focus moves to
+ * the action the change asked for, as the button pressed is gone or was
+ * disabled meanwhile.
+ *
+ * The page's own markup rather than `ItemList`: an `ItemList` row truncates
+ * its title to one line and keeps its actions beside the text at every
+ * width, which leaves a phone's row a column of single words.
  */
-const catalogAppItemOf = (
-  app: AppCatalog.App,
-  { standing, catalogAppChanges, askToRemoveApp }: CatalogAppRow
-): ItemListItem => {
+function CatalogAppRow({
+  app,
+  standing,
+  catalogAppChanges,
+  askToRemoveApp,
+}: CatalogAppRowProps): JSX.Element {
+  const rowRef = useRef<HTMLLIElement>(null)
   const note = catalogAppNoteOf(standing, catalogAppChanges.failureOf(app.id))
-  return {
-    id: app.id,
-    title: Option.fromNullable(app.helpUrl).pipe(
-      Option.map((helpUrl) => (
-        <a
-          key="help"
-          className={styles['catalog-browser__help-link']}
-          href={helpUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {app.name}
-        </a>
-      )),
-      Option.getOrElse(() => app.name)
-    ),
-    subtitle: (
-      <>
+  const { focusRequest, forgetFocusRequest, isChanging } = catalogAppChanges
+  const settled = !isChanging && standing.status !== 'pending' && !standing.isFetching
+  const requestedAction = focusRequest.pipe(
+    Option.filter(({ appId }) => appId === app.id && settled),
+    Option.map(({ action }) => action),
+    Option.getOrNull
+  )
+  useEffect(() => {
+    if (requestedAction === null) return
+    const row = rowRef.current
+    const target =
+      row?.querySelector<HTMLElement>(`button[data-action="${requestedAction}"]`) ??
+      row?.querySelector<HTMLElement>('button') ??
+      row?.querySelector<HTMLElement>('a')
+    target?.focus()
+    forgetFocusRequest()
+  }, [requestedAction, forgetFocusRequest])
+  return (
+    <li ref={rowRef} className={styles['catalog-browser__app']}>
+      <CatalogAppIcon iconUrl={app.iconUrl} />
+      <div className={styles['catalog-browser__app-text']}>
+        <span className={styles['catalog-browser__app-name']}>
+          {Option.fromNullable(app.helpUrl).pipe(
+            Option.map((helpUrl) => (
+              <a
+                key="help"
+                className={styles['catalog-browser__help-link']}
+                href={helpUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {app.name}
+              </a>
+            )),
+            Option.getOrElse(() => app.name)
+          )}
+        </span>
         <span className={styles['catalog-browser__description']}>{app.descriptionShort}</span>
         <span className={styles['catalog-browser__publisher']}>{app.publisher.name}</span>
         {note.pipe(
           Option.map((shownNote) => <CatalogAppNoteLine key="note" note={shownNote} />),
           Option.getOrNull
         )}
-      </>
-    ),
-    leading: <CatalogAppIcon iconUrl={app.iconUrl} />,
-    actions: (
-      <CatalogAppActions
-        app={app}
-        standing={standing}
-        catalogAppChanges={catalogAppChanges}
-        askToRemoveApp={askToRemoveApp}
-      />
-    ),
-    tone: Option.exists(note, CatalogAppNote.$is('ChangeFailed')) ? 'danger' : 'neutral',
-  } satisfies ItemListItem
+      </div>
+      <div className={styles['catalog-browser__app-actions']}>
+        <CatalogAppActions
+          app={app}
+          standing={standing}
+          catalogAppChanges={catalogAppChanges}
+          askToRemoveApp={askToRemoveApp}
+        />
+      </div>
+    </li>
+  )
 }
 
 /** Props for {@link FoundApps}. */
@@ -269,12 +295,17 @@ function FoundApps({
           Showing the first {MOST_APPS_SHOWN_PER_CATALOG} of {apps.length}; search to find the rest.
         </p>
       ) : null}
-      <ItemList
-        items={shownAppsWithStandings.map(([app, standing]) =>
-          catalogAppItemOf(app, { standing, catalogAppChanges, askToRemoveApp })
-        )}
-        maxLines={null}
-      />
+      <ul className={styles['catalog-browser__apps']}>
+        {shownAppsWithStandings.map(([app, standing]) => (
+          <CatalogAppRow
+            key={app.id}
+            app={app}
+            standing={standing}
+            catalogAppChanges={catalogAppChanges}
+            askToRemoveApp={askToRemoveApp}
+          />
+        ))}
+      </ul>
     </>
   )
 }
