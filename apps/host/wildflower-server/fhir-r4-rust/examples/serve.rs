@@ -41,6 +41,7 @@ async fn main() -> anyhow::Result<()> {
         // No host gate in front: these drive HFS and the UI directly.
         tower::layer::util::Identity::new(),
     )?;
+    routers.ensure_owner_person().await?;
     // Runs `$export`'s jobs for as long as the dev server runs.
     tokio::spawn(
         routers

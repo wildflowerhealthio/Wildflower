@@ -2,14 +2,16 @@
 //! as the FHIR R4 backend. It opens a sqlite store, serves HFS's Axum router
 //! at the server's root (FHIR base = origin), overrides the SMART discovery doc with a
 //! SMART-App-Launch-shaped one, adds the `$everything` operation HFS lacks,
-//! mounts HFS's web UI at `/ui` with its sign-in against the authorization server, and
+//! mounts HFS's web UI at `/ui` with its sign-in against the authorization server,
 //! (optionally) wires HFS's bearer-JWT auth + SMART v2 scope policy through
-//! the host's access-token verifier, run in process.
+//! the host's access-token verifier, run in process, and stores the Owner
+//! `Person` when the host asks.
 
 mod auth;
 mod bulk_export;
 mod config;
 mod delegate;
+mod owner_person;
 mod patient_everything;
 mod smart_configuration;
 
@@ -25,6 +27,7 @@ use helios_auth::{LoginConfig, SessionStore};
 use helios_persistence::backends::local_fs::LocalFsOutputStore;
 use helios_persistence::backends::sqlite::{SqliteBackend, SqliteBackendConfig};
 use helios_persistence::core::SettingsStore;
+use helios_persistence::tenant::{TenantContext, TenantId, TenantPermissions};
 use helios_rest::fhir_types::is_valid_resource_type;
 use helios_rest::{create_app_with_auth_bulk_and_settings, ServerConfig};
 use tower::{Layer, Service};
@@ -38,6 +41,7 @@ use crate::smart_configuration::{smart_configuration_handler, SmartConfigState};
 pub use crate::auth::{AccessTokenVerifier, AccessTokenVerifyError, VerifiedAccessToken};
 pub use crate::bulk_export::BulkExportWorker;
 pub use crate::config::FhirR4Config;
+pub use crate::owner_person::OWNER_PERSON_ID;
 
 const MAX_FHIR_BODY_BYTES: usize = 1024 * 1024 * 1024; // 1 GiB
 
@@ -50,6 +54,23 @@ pub struct FhirR4Routers {
     pub augmented_fhir_r4_router: Router,
     pub raw_hfs_router: Router,
     pub bulk_export_worker: BulkExportWorker,
+    /// The store both routers serve from.
+    sqlite_backend: Arc<SqliteBackend>,
+    /// The tenant HFS serves every request as: FHIR is at a fixed root.
+    served_tenant: TenantContext,
+}
+
+impl FhirR4Routers {
+    /// Store the Owner `Person` (`Person/`[`OWNER_PERSON_ID`]) unless the
+    /// store holds one, for the host to await before it serves. One that is
+    /// stored is left as it is; a deleted one is stored again.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the store can't be read or written.
+    pub async fn ensure_owner_person(&self) -> anyhow::Result<()> {
+        owner_person::ensure_stored(&self.sqlite_backend, &self.served_tenant).await
+    }
 }
 
 /// Paths the gate passed to [`setup_fhir_r4`] must let through without a
@@ -212,6 +233,10 @@ where
     };
 
     let bulk_export_config = server_config.bulk_export.clone();
+    let served_tenant = TenantContext::new(
+        TenantId::new(&server_config.default_tenant),
+        TenantPermissions::full_access(),
+    );
     let hfs_auth_enabled = access_token_verifier.is_some();
     let (auth_config, auth_state) =
         build_auth(access_token_verifier, &server_origin, ui_sessions.clone());
@@ -240,7 +265,10 @@ where
         // fhir-r4-rust today; the authorization server gating layer above us handles
         // owner/admin access auditing separately.
         None,
-        Some(bulk_export_bundle(sqlite_backend, export_output_store)),
+        Some(bulk_export_bundle(
+            sqlite_backend.clone(),
+            export_output_store,
+        )),
         // Bulk submit is not wired.
         None,
         Some(ui_settings_store.clone()),
@@ -291,6 +319,8 @@ where
         augmented_fhir_r4_router: fhir_api_with_ui,
         raw_hfs_router: hfs_router_for_delegation,
         bulk_export_worker,
+        sqlite_backend,
+        served_tenant,
     })
 }
 
