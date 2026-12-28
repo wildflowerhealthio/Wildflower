@@ -1,0 +1,36 @@
+.catalog-browser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.catalog-browser__catalog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.catalog-browser__catalog-name {
+  margin: 0;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-3);
+}
+
+/* The app's icon in the row's leading slot, square whatever its file's shape. */
+.catalog-browser__icon {
+  display: block;
+  width: var(--space-10);
+  height: var(--space-10);
+  object-fit: contain;
+  border-radius: var(--radius-2);
+}
+
+/* The short description and the publisher, each on its own line of the subtitle. */
+.catalog-browser__description,
+.catalog-browser__publisher {
+  display: block;
+}
+
+.catalog-browser__publisher {
+  color: var(--color-neutral-5);
+}
