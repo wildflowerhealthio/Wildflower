@@ -1625,8 +1625,9 @@ Beside it:
   record, as a health card province changing a Patient's identifier does.
   Don't add is kept as it is, and so is Save as new, but for a record read
   again with a match it lacked, whatever its grade (`PlanEntry.matchesOf`):
-  a write that got no answer may have landed it, so saving it as new could
-  write a second copy. The other exception is a record only the reviewer's
+  the reviewer chose Save as new with that server record never offered, and
+  it may be the record itself, landed by a write that got no answer. The
+  other exception is a record only the reviewer's
   edit names a patient of (`onlyEditNamesPatient`): saving it as new without
   the edit, which is not kept, would write it on no patient. In either case the choice is not kept, the entry has `onto`'s
   suggestion, and its key is in `keysOfChoicesNotKept`. A kept merge can be

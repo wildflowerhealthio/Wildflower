@@ -93,9 +93,8 @@ const existingRecordAsReadAgain = (
  *   keeps only those that differ from that record with what has accumulated
  *   into it applied (`possibleMergeOf`).
  * - Save as new is kept as it is, unless the record read again has a
- *   match it lacked ({@link hasNewMatch}): saved as new, it
- *   would be a second copy of that server record, so the reviewer decides
- *   again and it is `None`. It is `None` too for a record only its edit,
+ *   match it lacked ({@link hasNewMatch}): the reviewer chose with that
+ *   server record never offered, so they decide again and it is `None`. It is `None` too for a record only its edit,
  *   which is not kept, names a patient of ({@link onlyEditNamesPatient}).
  * - Don't add is kept as it is.
  */
@@ -126,8 +125,8 @@ const keptChoiceOf = (
       )
     }),
     Match.tag('SaveAsNewRecord', () => {
-      const mayAlreadyBeOnServer = hasNewMatch(earlierEntry, entryReadAgain)
-      if (mayAlreadyBeOnServer) return Option.none()
+      const hasMatchNotYetOffered = hasNewMatch(earlierEntry, entryReadAgain)
+      if (hasMatchNotYetOffered) return Option.none()
 
       const editNotKept = RecordReviewed.editIfAny(earlierEntry)
       const resourceReadAgain = IncomingResource.resourceOf(entryReadAgain)
@@ -144,9 +143,9 @@ const keptChoiceOf = (
 
 /**
  * Whether `entryReadAgain`'s record has a match `earlierEntry`'s lacked
- * (`PlanEntry.matchesOf`), whatever its grade: a server
- * record the earlier read did not match it to, as a write that got no
- * answer but landed leaves.
+ * (`PlanEntry.matchesOf`), whatever its grade: a server record the
+ * reviewer was not offered when they chose. A write that got no answer but
+ * landed leaves one, and so does a namesake stored since.
  */
 const hasNewMatch = (earlierEntry: PlanEntry.Type, entryReadAgain: PlanEntry.Type): boolean => {
   const earlierMatches = new Set(
@@ -192,8 +191,9 @@ const onlyEditNamesPatient = ({
  * for example.
  *
  * Don't add is kept as it is, and so is Save as new, but for two records.
- * One is read again with a match it lacked: a write that got no
- * answer may have landed it, so saving it as new could write a second copy.
+ * One is read again with a match it lacked, whatever its grade: the
+ * reviewer chose Save as new with that server record never offered, and it
+ * may be the record itself, landed by a write that got no answer.
  * The other names a patient only in the reviewer's edit, which is not kept:
  * saving it as new would write it on no patient. That choice is not kept,
  * the entry has `onto`'s suggestion, and its key is in
