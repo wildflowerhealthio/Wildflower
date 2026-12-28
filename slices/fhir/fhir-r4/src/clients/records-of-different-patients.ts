@@ -16,6 +16,7 @@ import {
 } from '../data-types/complex/identifier-and-reference.ts'
 import type { FhirResourceWithId } from '../resources/fhir-resource-with-id.ts'
 import type { FhirResource } from '../resources/fhir-resource.ts'
+import * as LiteralReference from '../resources/literal-reference.ts'
 import * as PatientSubject from '../resources/patient-subject.ts'
 import { referenceNames } from '../resources/reference-names.ts'
 
@@ -34,18 +35,35 @@ const identifierIfNamedBy = (
   Option.filter(Option.fromNullable(patientReference.identifier), isQualifiedIdentifier)
 
 /**
+ * Whether the literals of two patient references name different resources
+ * (`LiteralReference.nameSameResource`: the same base, type and id,
+ * whatever version either pins). A reference with no literal names a
+ * different resource from any.
+ */
+const literalsNameDifferentResources = (
+  queryPatientReference: ReferenceType,
+  storedPatientReference: ReferenceType
+): boolean =>
+  Option.zipWith(
+    Option.fromNullable(queryPatientReference.reference),
+    Option.fromNullable(storedPatientReference.reference),
+    (queryLiteral, storedLiteral) => !LiteralReference.nameSameResource(queryLiteral, storedLiteral)
+  ).pipe(Option.getOrElse(() => true))
+
+/**
  * Whether two patient references differ as written:
  *
  * - Both give an identifier: they differ when the identifiers do.
- * - Neither gives an identifier: they differ when the literals do.
+ * - Neither gives an identifier: they differ when their literals name
+ *   different resources ({@link literalsNameDifferentResources}).
  * - One gives an identifier and the other a literal alone: they differ.
  *
  * @remarks
- * Two literals are only compared when no identifier is. Equal ones are
- * then the one sign that the two name one patient: a caller that writes a
- * Patient under an id derived from her identifier (`localResourceId`)
- * names her by the same literal each time, so a record it stored earlier
- * carries the literal its query's resource does.
+ * Two literals are only compared when no identifier is. Two that name one
+ * resource are then the one sign that the two name one patient: a caller
+ * that writes a Patient under an id derived from her identifier
+ * (`localResourceId`) names her by the same literal each time, so a record
+ * it stored earlier carries the literal its query's resource does.
  */
 const patientReferencesDifferAsWritten = (
   queryPatientReference: ReferenceType,
@@ -62,7 +80,7 @@ const patientReferencesDifferAsWritten = (
     ),
     Match.when(
       { queryPatientIdentifier: Option.isNone, storedPatientIdentifier: Option.isNone },
-      () => queryPatientReference.reference !== storedPatientReference.reference
+      () => literalsNameDifferentResources(queryPatientReference, storedPatientReference)
     ),
     Match.orElse(() => true)
   )

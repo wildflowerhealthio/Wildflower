@@ -95,7 +95,7 @@ describe('areRecordsOfDifferentPatients', () => {
     expect(different).toEqual({ oneCarriesIt: false, oneOfTwoIsOnlyPossiblyHer: true })
   })
 
-  it('should compare the two patient references as written when the stored record names none of the stored Patients matched to her', () => {
+  it('should compare the two patient references by the resource their literals name when the stored record names none of the stored Patients matched to her', () => {
     // Arrange
     const tyra = knownAs([])
 
@@ -111,10 +111,25 @@ describe('areRecordsOfDifferentPatients', () => {
         tyra,
         stored(weightOf('Patient/p-7'))
       ),
+      sameResourceAtAVersion: areRecordsOfDifferentPatients(
+        stored(weightOf('Patient/p-7')),
+        tyra,
+        stored(weightOf('Patient/p-7/_history/2'))
+      ),
+      sameIdOnAnotherServer: areRecordsOfDifferentPatients(
+        stored(weightOf('Patient/p-7')),
+        tyra,
+        stored(weightOf('https://elsewhere.example/fhir/Patient/p-7'))
+      ),
     }
 
     // Assert
-    expect(different).toEqual({ anotherLiteral: true, sameLiteral: false })
+    expect(different).toEqual({
+      anotherLiteral: true,
+      sameLiteral: false,
+      sameResourceAtAVersion: false,
+      sameIdOnAnotherServer: true,
+    })
   })
 
   it('should compare two patients named by an identifier by that identifier, whatever literal either also carries, and take an identifier and a literal alone for different patients', () => {

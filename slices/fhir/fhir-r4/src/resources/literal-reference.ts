@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { Option } from 'effect'
+import { Equivalence, Option } from 'effect'
 
 import * as ResourceType from './resource-type.ts'
 
@@ -58,5 +58,27 @@ const parse = (literal: string): Option.Option<Type> =>
     )
   )
 
-export { parse }
+/**
+ * Whether the literals `first` and `second` name the same resource: both
+ * read by R4's grammar ({@link parse}) with the same base, type and id,
+ * whatever version either pins. Two literals the grammar does not read
+ * both of (a `urn:`, a `#fragment`) name the same resource only when they
+ * are written alike.
+ *
+ * @remarks
+ * A relative literal and an absolute one never name the same resource
+ * here: the server the relative one is held on is not known to be the
+ * absolute one's.
+ */
+const nameSameResource = (first: string, second: string): boolean =>
+  Option.zipWith(
+    parse(first),
+    parse(second),
+    (firstNamed, secondNamed) =>
+      Option.getEquivalence(Equivalence.string)(firstNamed.base, secondNamed.base) &&
+      firstNamed.resourceType === secondNamed.resourceType &&
+      firstNamed.id === secondNamed.id
+  ).pipe(Option.getOrElse(() => first === second))
+
+export { nameSameResource, parse }
 export type { Type }
