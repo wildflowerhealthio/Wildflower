@@ -19,7 +19,12 @@ interface FilterChipProps {
   readonly toggle: () => void
 }
 
-/** One choice to narrow the list by: a button, pressed while selected, with its app count. */
+/**
+ * One choice to narrow the list by: a button, pressed while selected,
+ * showing its label and app count. A screen reader hears one hidden phrase
+ * instead, "Fitness, 3 apps": hidden pieces beside visible ones read with
+ * stray spaces ("Fitness , 3 apps") in Chromium.
+ */
 const FilterChip = ({ label, appCount, selected, toggle }: FilterChipProps): JSX.Element => (
   <button
     type="button"
@@ -27,7 +32,11 @@ const FilterChip = ({ label, appCount, selected, toggle }: FilterChipProps): JSX
     aria-pressed={selected}
     onClick={toggle}
   >
-    {label} <span className={styles['search-controls__chip-count']}>{appCount}</span>
+    <span aria-hidden="true">{label}</span>
+    <span aria-hidden="true" className={styles['search-controls__chip-count']}>
+      {appCount}
+    </span>
+    <span className="sr-only">{`${label}, ${appCount} ${appCount === 1 ? 'app' : 'apps'}`}</span>
   </button>
 )
 

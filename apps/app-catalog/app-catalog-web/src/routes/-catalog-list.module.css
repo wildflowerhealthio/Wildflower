@@ -21,10 +21,15 @@
 }
 
 .catalog-list__icon {
-  grid-row: 1 / span 4;
+  grid-row: 1 / span 3;
   width: 100%;
   aspect-ratio: 1;
   border-radius: var(--radius-2);
+}
+
+/* A fourth row only for an app with tags, so one without keeps no empty row. */
+.catalog-list__app:has(.catalog-list__tags) .catalog-list__icon {
+  grid-row: 1 / span 4;
 }
 
 .catalog-list__name {

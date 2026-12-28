@@ -4,16 +4,41 @@ import {
   filter,
   publishersOf,
   search,
+  type TagCount,
   tagsOf,
 } from '@wildflowerhealthio/app-catalog-core-js'
 import { CATALOG_JSON_PATH } from '@wildflowerhealthio/app-catalog-core-js/location'
-import { PageBodyError, PageLoading } from '@wildflowerhealthio/react-tundraish'
-import { Array, Schema } from 'effect'
+import { PageLoading } from '@wildflowerhealthio/react-tundraish'
+import { Array, pipe, Schema } from 'effect'
 import type { JSX } from 'react'
 
 import { useCatalog } from '../catalog-query.ts'
 import { CatalogList } from './-catalog-list.tsx'
+import { CatalogReadError } from './-catalog-read-error.tsx'
 import { SearchControls } from './-search-controls.tsx'
+
+/**
+ * `?q=` as text. The router reads a value that looks like a number or a
+ * boolean (`?q=2024`, `?q=true`) as one, so those are taken back as text.
+ */
+const QueryParam = Schema.transform(
+  Schema.Union(Schema.String, Schema.Number, Schema.Boolean),
+  Schema.String,
+  { strict: true, decode: (value) => String(value), encode: (text) => text }
+)
+
+/**
+ * A param holding one value or several (`?tag=fitness`, a repeated key, or
+ * the JSON array the router writes), as those of its values `member`
+ * decodes. The others are dropped, so a mistyped or stale link still opens.
+ */
+const listParamOf = <A, I>(member: Schema.Schema<A, I>): Schema.Schema<readonly A[], unknown> =>
+  Schema.transform(Schema.Unknown, Schema.Array(Schema.typeSchema(member)), {
+    strict: true,
+    decode: (param) =>
+      Array.filterMap(Array.ensure(param), (value) => Schema.decodeUnknownOption(member)(value)),
+    encode: (values) => values,
+  })
 
 /**
  * What the catalog list is narrowed by, kept in the URL so a narrowed list
@@ -21,12 +46,31 @@ import { SearchControls } from './-search-controls.tsx'
  */
 const CatalogSearch = Schema.Struct({
   /** The words typed into the search field. */
-  q: Schema.optional(Schema.String),
+  q: Schema.optional(QueryParam),
   /** The selected tags, every one of which an app must carry. */
-  tag: Schema.optional(Schema.Array(AppCatalog.Tag)),
+  tag: Schema.optional(listParamOf(AppCatalog.Tag)),
   /** The ids of the selected publishers, one of which an app must come from. */
-  publisher: Schema.optional(Schema.Array(Schema.UUID)),
+  publisher: Schema.optional(listParamOf(Schema.UUID)),
 })
+
+/**
+ * The tags to offer as chips: those the catalog's apps carry, then each
+ * selected tag no app carries, at no apps, so its chip can clear it.
+ */
+const offeredTagCountsOf = (
+  catalog: AppCatalog.Catalog,
+  selectedTags: readonly AppCatalog.Tag[]
+): readonly TagCount[] => {
+  const tagCounts = tagsOf(catalog)
+  return Array.appendAll(
+    tagCounts,
+    pipe(
+      selectedTags,
+      Array.filter((selectedTag) => !Array.some(tagCounts, ({ tag }) => tag === selectedTag)),
+      Array.map((tag) => ({ tag, appCount: 0 }))
+    )
+  )
+}
 
 /**
  * `values` with `value` added, or taken out if it is there already;
@@ -41,15 +85,20 @@ const toggledIn = <A,>(values: readonly A[], value: A): readonly A[] | undefined
 
 /** The catalog's apps under the search field and filter chips, narrowed by the URL's search. */
 function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }): JSX.Element {
-  const { q: query = '', tag: tags = [], publisher: publisherIds = [] } = Route.useSearch()
+  const { q: query = '', tag: tags = [], publisher: selectedPublisherIds = [] } = Route.useSearch()
   const navigate = Route.useNavigate()
+  const publisherCounts = publishersOf(catalog)
+  // A publisher no app comes from has no chip to clear it with, so it is not applied.
+  const publisherIds = Array.filter(selectedPublisherIds, (publisherId) =>
+    Array.some(publisherCounts, ({ publisher }) => publisher.id === publisherId)
+  )
   const selectedFilters = { tags, publisherIds }
   return (
     <>
       <SearchControls
         query={query}
-        tagCounts={tagsOf(catalog)}
-        publisherCounts={publishersOf(catalog)}
+        tagCounts={offeredTagCountsOf(catalog, tags)}
+        publisherCounts={publisherCounts}
         selectedFilters={selectedFilters}
         changeQuery={(typedQuery) => {
           void navigate({
@@ -81,15 +130,14 @@ function SearchableCatalog({ catalog }: { readonly catalog: AppCatalog.Catalog }
 
 /**
  * The catalog once it has loaded, searchable; until then, that it is
- * loading, or why it could not be loaded.
+ * loading, or why it could not be read.
  */
 function CatalogRead(): JSX.Element {
   const catalogQuery = useCatalog()
   if (catalogQuery.isPending) return <PageLoading message="Loading the catalog…" />
   if (catalogQuery.isError) {
     return (
-      <PageBodyError
-        title="The catalog could not be loaded"
+      <CatalogReadError
         error={catalogQuery.error}
         retry={() => {
           void catalogQuery.refetch()
