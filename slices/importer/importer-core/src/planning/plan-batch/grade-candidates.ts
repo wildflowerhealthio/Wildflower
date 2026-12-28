@@ -48,21 +48,21 @@ interface ImportAsGraded {
  *   matched to the patient the record names, by which each server record's
  *   patient is compared with it; `None` for a record planning reads no
  *   patient of (`patientSubjectOfRecord`)
- * @param isPatientOfRecordAmbiguous - Whether the record names one of
+ * @param recordNamesOneOfSeveralPatients - Whether the record names one of
  *   several Patients of the import, so which is not known
  *   (`RecordKeyIndex.namesOneOfSeveralRecords`)
  */
 const gradeCandidatesOfRecord = (
   { record, searchResult, serverRecordUnderDerivedId }: RecordWithCandidates.Type,
   serverPatientsMatchedToPatientOfRecord: Option.Option<readonly ResourceMatch.Type[]>,
-  isPatientOfRecordAmbiguous: boolean
+  recordNamesOneOfSeveralPatients: boolean
 ): readonly ResourceMatch.Type[] =>
   gradeCandidates({
     query: MatchQuery.fromResource(IncomingResource.resourceOf(record)),
     searchResult,
     storedUnderDerivedId: serverRecordUnderDerivedId,
     storedPatientsMatchedToPatientOfQuery: serverPatientsMatchedToPatientOfRecord,
-    isPatientOfQueryAmbiguous: isPatientOfRecordAmbiguous,
+    queryNamesOneOfSeveralPatients: recordNamesOneOfSeveralPatients,
   })
 
 /** A record that names a patient, not yet graded: graded once the records that name none are. */
@@ -121,7 +121,7 @@ const gradeExternalReferenceTargetCandidates = (
         candidatesCarryingIdentifier: resourcesFoundByIdentifier,
         storedUnderDerivedId: Option.none(),
         storedPatientsMatchedToPatientOfQuery: Option.none(),
-        isPatientOfQueryAmbiguous: false,
+        queryNamesOneOfSeveralPatients: false,
       })
   )
 

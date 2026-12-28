@@ -23,7 +23,7 @@ describe('gradeCandidatesByIdentifier', () => {
       candidatesCarryingIdentifier: exactMatches,
       storedUnderDerivedId: Option.none(),
       storedPatientsMatchedToPatientOfQuery,
-      isPatientOfQueryAmbiguous: false,
+      queryNamesOneOfSeveralPatients: false,
     }).map(({ basis }) => basis)
 
   it("should count another patient's record among those that answer, so her own record beside it is not certain", () => {
@@ -113,7 +113,7 @@ describe('gradeCandidatesByIdentifier', () => {
         candidatesCarryingIdentifier: exactMatches,
         storedUnderDerivedId: Option.some(storedUnderDerivedId),
         storedPatientsMatchedToPatientOfQuery: Option.none(),
-        isPatientOfQueryAmbiguous: false,
+        queryNamesOneOfSeveralPatients: false,
       }).map(({ resource, basis }) => [resource.id, basis])
 
     // Act
@@ -149,7 +149,7 @@ describe('gradeCandidatesByIdentifier', () => {
       candidatesCarryingIdentifier: [],
       storedUnderDerivedId: Option.some(strangersUnderDerivedId),
       storedPatientsMatchedToPatientOfQuery: Option.some(tyra),
-      isPatientOfQueryAmbiguous: false,
+      queryNamesOneOfSeveralPatients: false,
     })
 
     // Assert
@@ -170,7 +170,7 @@ describe('gradeCandidatesByIdentifier', () => {
       candidatesCarryingIdentifier: [namedAlike],
       storedUnderDerivedId: Option.none(),
       storedPatientsMatchedToPatientOfQuery: Option.some([]),
-      isPatientOfQueryAmbiguous: true,
+      queryNamesOneOfSeveralPatients: true,
     })
 
     // Assert
@@ -214,7 +214,7 @@ describe('gradeCandidatesByIdentifier', () => {
       candidatesCarryingIdentifier: [ann, beth, unnamed],
       storedUnderDerivedId: Option.none(),
       storedPatientsMatchedToPatientOfQuery: Option.none(),
-      isPatientOfQueryAmbiguous: false,
+      queryNamesOneOfSeveralPatients: false,
     })
 
     // Assert
@@ -261,7 +261,7 @@ describe('gradeCandidatesByIdentifier', () => {
       candidatesCarryingIdentifier: [renamed],
       storedUnderDerivedId: Option.none(),
       storedPatientsMatchedToPatientOfQuery: Option.none(),
-      isPatientOfQueryAmbiguous: false,
+      queryNamesOneOfSeveralPatients: false,
     })
 
     // Assert
@@ -300,7 +300,7 @@ describe('gradeCandidates', () => {
       searchResult: foundByName(underDerivedId, HumanNameAgreement.FamilyAndGiven()),
       storedUnderDerivedId: Option.some(underDerivedId),
       storedPatientsMatchedToPatientOfQuery: Option.none(),
-      isPatientOfQueryAmbiguous: false,
+      queryNamesOneOfSeveralPatients: false,
     })
 
     // Assert
@@ -318,7 +318,7 @@ describe('gradeCandidates', () => {
       searchResult: foundByName(namesake, HumanNameAgreement.FamilyAndGiven()),
       storedUnderDerivedId: Option.some(bornAnotherDay),
       storedPatientsMatchedToPatientOfQuery: Option.none(),
-      isPatientOfQueryAmbiguous: false,
+      queryNamesOneOfSeveralPatients: false,
     })
 
     // Assert
