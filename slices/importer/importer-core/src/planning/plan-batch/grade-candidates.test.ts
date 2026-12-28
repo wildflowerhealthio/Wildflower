@@ -137,8 +137,8 @@ describe('gradeCandidatesOfImport, the import holding the record’s Patient', (
   const bornAnotherDay = exactMatches(tyraBornOn('1950-06-07', 'p-1'))
   const namesakeByIdentifier = patientNamedBy('tyra-at-other', OTHER_SOURCE)
   const byNameBesideAStranger = ResourceMatch.ExactAndFuzzyMatches({
-    resources: [tyraBornOn('1950-06-07', 'p-2')],
-    matches: [{ resource: namesake, basis: nameBasisGraded('probable') }],
+    candidatesCarryingIdentifier: [tyraBornOn('1950-06-07', 'p-2')],
+    matchesByNameOnly: [{ resource: namesake, basis: nameBasisGraded('probable') }],
   })
 
   it.each([

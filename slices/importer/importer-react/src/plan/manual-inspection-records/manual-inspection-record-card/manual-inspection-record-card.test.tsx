@@ -252,7 +252,9 @@ describe('ManualInspectionRecordCard', () => {
       })
     const found = recordWithMatches({
       record: tyra,
-      searchResult: ResourceMatch.ExactMatches({ resources: [carrying('s-3'), carrying('s-4')] }),
+      searchResult: ResourceMatch.ExactMatches({
+        candidatesCarryingIdentifier: [carrying('s-3'), carrying('s-4')],
+      }),
       serverRecordUnderDerivedId: Option.none(),
     })
     const entry = PlanEntry.make(
@@ -295,7 +297,9 @@ describe('ManualInspectionRecordCard', () => {
           { ...wire, subject: { reference: 'Patient/tyra' } },
           'Observation/o-1'
         ),
-        searchResult: ResourceMatch.ExactMatches({ resources: [hers, strangers] }),
+        searchResult: ResourceMatch.ExactMatches({
+          candidatesCarryingIdentifier: [hers, strangers],
+        }),
         serverRecordUnderDerivedId: Option.none(),
       },
       Option.some(PATIENT_MATCHED_TO_NONE)

@@ -301,7 +301,7 @@ const searchResultFor = (
     ...(isRecordOf(record, generatedOtherPatient) ? server.otherPatientExactMatches : []),
   ]
   if (Arr.isNonEmptyReadonlyArray(patients)) {
-    return ResourceMatch.ExactMatches({ resources: patients })
+    return ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: patients })
   }
   if (server.brownFound && isRecordOf(record, generatedBrown)) {
     return fuzzyMatches([storedBrown, 'probable'])

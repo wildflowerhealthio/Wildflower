@@ -121,7 +121,7 @@ const generatedBatchOf = (
         'Tyra'
       ),
       searchResult: ResourceMatch.ExactMatches({
-        resources: [
+        candidatesCarryingIdentifier: [
           storedOf({
             ...personWire('Patient', 'pat', 'Tyra', 'Banks'),
             id: 's-pat',
@@ -137,7 +137,7 @@ const generatedBatchOf = (
         'Dr Ames'
       ),
       searchResult: ResourceMatch.ExactMatches({
-        resources: [
+        candidatesCarryingIdentifier: [
           storedOf({
             ...personWire('Practitioner', 'ames', 'Ann', `Ames${nameSuffix}`),
             id: 's-ames',
@@ -159,7 +159,9 @@ const generatedBatchOf = (
         'cole',
         'Dr Cole'
       ),
-      searchResult: ResourceMatch.ExactMatches({ resources: [sharedPractitioner] }),
+      searchResult: ResourceMatch.ExactMatches({
+        candidatesCarryingIdentifier: [sharedPractitioner],
+      }),
     },
     {
       fileSetRecord: fileSetRecordOf(
@@ -169,7 +171,9 @@ const generatedBatchOf = (
         'dunn',
         'Dr Dunn'
       ),
-      searchResult: ResourceMatch.ExactMatches({ resources: [sharedPractitioner] }),
+      searchResult: ResourceMatch.ExactMatches({
+        candidatesCarryingIdentifier: [sharedPractitioner],
+      }),
     },
     {
       fileSetRecord: fileSetRecordOf(
@@ -188,7 +192,7 @@ const generatedBatchOf = (
           `U${index}`
         ),
         searchResult: ResourceMatch.FuzzyMatches({
-          matches: Arr.map(
+          matchesByNameOnly: Arr.map(
             Arr.append(
               index < 2 ? [sharedPatient] : [],
               storedOf({

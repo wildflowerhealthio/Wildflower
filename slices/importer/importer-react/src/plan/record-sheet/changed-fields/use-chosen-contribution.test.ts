@@ -48,7 +48,7 @@ const storedTyra = storedOf({
 const reviewOfTyra = (choice: RecordChoice.Type): Review => {
   const found = recordWithMatches({
     record: tyra,
-    searchResult: ResourceMatch.ExactMatches({ resources: [storedTyra] }),
+    searchResult: ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: [storedTyra] }),
     serverRecordUnderDerivedId: Option.none(),
   })
   return reviewedPlanOf(

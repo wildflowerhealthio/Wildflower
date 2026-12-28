@@ -180,12 +180,12 @@ const entryOf = (shape: RecordShape, index: number): PlanEntry.Type => {
   const differences = shape.differs ? [Difference.FillsGap({ field: 'language' })] : []
   const { searchResult, suggest } = {
     MatchNotCertain: {
-      searchResult: ResourceMatch.ExactMatches({ resources: [existing, other] }),
+      searchResult: ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: [existing, other] }),
       suggest: (found: RecordWithMatches.Type) =>
         Suggestion.make(Option.none(), reasonHoldingMatchesOf(found)),
     },
     MatchCertain: {
-      searchResult: ResourceMatch.ExactMatches({ resources: [existing] }),
+      searchResult: ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: [existing] }),
       suggest: (found: RecordWithMatches.Type) =>
         Suggestion.make(
           Option.some(RecordChoice.mergeFillingGaps(existing, differences)),

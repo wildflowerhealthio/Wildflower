@@ -164,12 +164,13 @@ const storedOf = (fields: object): FhirResourceWithId =>
 /** A search that found `resources` exactly, by identifier. */
 const exactMatches = (
   ...resources: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
-): ResourceMatch.SearchResult => ResourceMatch.ExactMatches({ resources })
+): ResourceMatch.SearchResult =>
+  ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: resources })
 
 /** A search that found `matches` by name. */
 const fuzzyMatches = (
   ...matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
-): ResourceMatch.SearchResult => ResourceMatch.FuzzyMatches({ matches })
+): ResourceMatch.SearchResult => ResourceMatch.FuzzyMatches({ matchesByNameOnly: matches })
 
 /** `resource` as a `probable` fuzzy match, found by name. */
 const probableMatch = (resource: FhirResourceWithId): ResourceMatch.Type => ({
@@ -325,7 +326,7 @@ const storedObservationOf = (index: number): PlanEntry.Type => {
   const stored = storedOf({ ...observationWire(index), id: `s-${index}` })
   const found = recordWithMatches({
     record: incomingRecordOf(observationWire(index), `Observation/same-${index}`),
-    searchResult: ResourceMatch.ExactMatches({ resources: [stored] }),
+    searchResult: ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: [stored] }),
     serverRecordUnderDerivedId: Option.none(),
   })
   return PlanEntry.make(

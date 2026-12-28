@@ -285,7 +285,7 @@ describe('gradeCandidates', () => {
     nameAgreement: HumanNameAgreement.Type
   ): ResourceMatch.SearchResult =>
     ResourceMatch.FuzzyMatches({
-      matches: [{ resource, basis: MatchBasis.ByNameOnly({ nameAgreement }) }],
+      matchesByNameOnly: [{ resource, basis: MatchBasis.ByNameOnly({ nameAgreement }) }],
     })
   const literalGradeAndBasisOf = (match: ResourceMatch.Type): string =>
     `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)} ${match.basis._tag}`

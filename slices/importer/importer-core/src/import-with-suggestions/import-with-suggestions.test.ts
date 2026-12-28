@@ -143,7 +143,7 @@ const oneNamesake =
         CandidateAnswers.makeRecordAnswer({
           searchResult:
             IncomingResource.resourceTypeOf(record) === 'Patient'
-              ? ResourceMatch.FuzzyMatches({ matches: [match] })
+              ? ResourceMatch.FuzzyMatches({ matchesByNameOnly: [match] })
               : ResourceMatch.NothingFound(),
           serverRecordUnderDerivedId: Option.none(),
         })
@@ -157,7 +157,7 @@ const twoNamesakes: FindCandidates.Type<never, never> = (candidateQueries) =>
       CandidateAnswers.makeRecordAnswer({
         searchResult:
           IncomingResource.resourceTypeOf(record) === 'Patient'
-            ? ResourceMatch.FuzzyMatches({ matches: [namesake('p-1'), namesake('p-2')] })
+            ? ResourceMatch.FuzzyMatches({ matchesByNameOnly: [namesake('p-1'), namesake('p-2')] })
             : ResourceMatch.NothingFound(),
         serverRecordUnderDerivedId: Option.none(),
       })

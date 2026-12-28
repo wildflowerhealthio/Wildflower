@@ -48,7 +48,7 @@ const stored = storedOf({ ...tyraWire(), id: 's-1' })
 /** Tyra found by identifier as `stored`. */
 const foundByIdentifier = recordWithMatches({
   record: tyra,
-  searchResult: ResourceMatch.ExactMatches({ resources: [stored] }),
+  searchResult: ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: [stored] }),
   serverRecordUnderDerivedId: Option.none(),
 })
 

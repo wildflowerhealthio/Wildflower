@@ -67,20 +67,22 @@ const onlyCertainMatchAmong = (matches: readonly Type[]): Option.Option<FhirReso
  * when nothing was found for it by identifier ({@link goesToNameStage}).
  */
 type SearchResult = Data.TaggedEnum<{
-  /** Stored resources carrying an identifier of the query, each once, in the order the identifier search found them. */
-  ExactMatches: { readonly resources: Array.NonEmptyReadonlyArray<FhirResourceWithId> }
-  /** Stored resources whose names agree with the query's resource's on something, each a match by name only, best grade first. */
-  FuzzyMatches: { readonly matches: Array.NonEmptyReadonlyArray<Type> }
+  /** `candidatesCarryingIdentifier`: the stored resources carrying an identifier of the query, each once, in the order the identifier search found them, not yet graded (`gradeCandidatesByIdentifier`). */
+  ExactMatches: {
+    readonly candidatesCarryingIdentifier: Array.NonEmptyReadonlyArray<FhirResourceWithId>
+  }
+  /** `matchesByNameOnly`: the stored resources whose names agree with the query's resource's on something, each a match on that (`MatchBasis.ByNameOnly`), best grade first. */
+  FuzzyMatches: { readonly matchesByNameOnly: Array.NonEmptyReadonlyArray<Type> }
   /**
-   * Both: `resources` carry an identifier of the query, as
-   * `ExactMatches`' do, and each is evidently another entity than the
-   * query's resource (`EvidenceOfDifferentEntities.betweenResources`);
-   * `matches` are none of them, and are by name only, as `FuzzyMatches`'
-   * are.
+   * Both: `candidatesCarryingIdentifier` as `ExactMatches` holds them, each
+   * evidently another entity than the query's resource
+   * (`EvidenceOfDifferentEntities.betweenResources`), and
+   * `matchesByNameOnly` as `FuzzyMatches` holds them, none of them one of
+   * those candidates.
    */
   ExactAndFuzzyMatches: {
-    readonly resources: Array.NonEmptyReadonlyArray<FhirResourceWithId>
-    readonly matches: Array.NonEmptyReadonlyArray<Type>
+    readonly candidatesCarryingIdentifier: Array.NonEmptyReadonlyArray<FhirResourceWithId>
+    readonly matchesByNameOnly: Array.NonEmptyReadonlyArray<Type>
   }
   /** Nothing, by identifier or by name. */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -276,10 +278,14 @@ const makeSearchResult = (
 ): SearchResult => {
   if (Array.isNonEmptyReadonlyArray(exactMatches)) {
     return Array.isNonEmptyReadonlyArray(fuzzyMatches)
-      ? ExactAndFuzzyMatches({ resources: exactMatches, matches: fuzzyMatches })
-      : ExactMatches({ resources: exactMatches })
+      ? ExactAndFuzzyMatches({
+          candidatesCarryingIdentifier: exactMatches,
+          matchesByNameOnly: fuzzyMatches,
+        })
+      : ExactMatches({ candidatesCarryingIdentifier: exactMatches })
   }
-  if (Array.isNonEmptyReadonlyArray(fuzzyMatches)) return FuzzyMatches({ matches: fuzzyMatches })
+  if (Array.isNonEmptyReadonlyArray(fuzzyMatches))
+    return FuzzyMatches({ matchesByNameOnly: fuzzyMatches })
   return NothingFound()
 }
 
@@ -378,9 +384,9 @@ const resourcesFoundExactlyByIdentifierOf = (
   searchResult: SearchResult
 ): readonly FhirResourceWithId[] =>
   $match(searchResult, {
-    ExactMatches: ({ resources }) => resources,
+    ExactMatches: ({ candidatesCarryingIdentifier }) => candidatesCarryingIdentifier,
     FuzzyMatches: () => [],
-    ExactAndFuzzyMatches: ({ resources }) => resources,
+    ExactAndFuzzyMatches: ({ candidatesCarryingIdentifier }) => candidatesCarryingIdentifier,
     NothingFound: () => [],
   })
 
@@ -388,8 +394,8 @@ const resourcesFoundExactlyByIdentifierOf = (
 const fuzzyMatchesOf = (searchResult: SearchResult): readonly Type[] =>
   $match(searchResult, {
     ExactMatches: () => [],
-    FuzzyMatches: ({ matches }) => matches,
-    ExactAndFuzzyMatches: ({ matches }) => matches,
+    FuzzyMatches: ({ matchesByNameOnly }) => matchesByNameOnly,
+    ExactAndFuzzyMatches: ({ matchesByNameOnly }) => matchesByNameOnly,
     NothingFound: () => [],
   })
 

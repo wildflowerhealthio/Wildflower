@@ -130,7 +130,8 @@ const recordWithMatches = (
 /** A search that found `resources` exactly, by identifier, in that order. */
 const exactMatches = (
   ...resources: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
-): ResourceMatch.SearchResult => ResourceMatch.ExactMatches({ resources })
+): ResourceMatch.SearchResult =>
+  ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: resources })
 
 /** A basis a match found by name takes at `grade`: every name agreeing for `probable`, the family name only for `possible`. */
 const nameBasisGraded = (grade: 'probable' | 'possible'): MatchBasis.Type =>
@@ -144,7 +145,7 @@ const fuzzyMatches = (
   ...matches: Arr.NonEmptyReadonlyArray<readonly [FhirResourceWithId, 'probable' | 'possible']>
 ): ResourceMatch.SearchResult =>
   ResourceMatch.FuzzyMatches({
-    matches: Arr.map(matches, ([resource, grade]) => ({
+    matchesByNameOnly: Arr.map(matches, ([resource, grade]) => ({
       resource,
       basis: nameBasisGraded(grade),
     })),
@@ -471,7 +472,7 @@ const storedTyraArbitrary: fc.Arbitrary<FhirResourceWithId> = fc
 const tyraSearchResultArbitrary: fc.Arbitrary<ResourceMatch.SearchResult> = fc.oneof(
   fc.constant(ResourceMatch.NothingFound()),
   nonEmptyArrayOf(storedTyraArbitrary, 3).map((resources) =>
-    ResourceMatch.ExactMatches({ resources })
+    ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: resources })
   ),
   nonEmptyArrayOf(
     fc.record({
@@ -485,7 +486,7 @@ const tyraSearchResultArbitrary: fc.Arbitrary<ResourceMatch.SearchResult> = fc.o
     5
   ).map((matches) =>
     ResourceMatch.FuzzyMatches({
-      matches: Arr.sortWith(matches, ResourceMatch.gradeOf, MatchGrade.bestFirst),
+      matchesByNameOnly: Arr.sortWith(matches, ResourceMatch.gradeOf, MatchGrade.bestFirst),
     })
   )
 )

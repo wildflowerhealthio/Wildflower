@@ -147,7 +147,7 @@ describe('assignCandidateAnswers', () => {
     const recordsWithCandidates = Effect.runSync(
       assignCandidateAnswers(candidateQueries, [
         CandidateAnswers.makeRecordAnswer({
-          searchResult: ResourceMatch.ExactMatches({ resources: [storedTyra] }),
+          searchResult: ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: [storedTyra] }),
           serverRecordUnderDerivedId: Option.none(),
         }),
         CandidateAnswers.makeRecordAnswer({

@@ -55,7 +55,7 @@ const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntr
   const found = recordWithMatches({
     record: tyra,
     searchResult: ResourceMatch.FuzzyMatches({
-      matches: [
+      matchesByNameOnly: [
         {
           resource: withPhone,
           basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
