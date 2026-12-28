@@ -110,6 +110,23 @@ impl ClientsTx for SqliteGrantTx<'_> {
             .map_err(|e| AuthorizationServerError::infrastructure("client_by_id failed", e))
     }
 
+    /// The ids of the clients whose `software_id` is `software_id`, ordered
+    /// by `client_id`.
+    fn client_ids_with_software_id(
+        &mut self,
+        software_id: &str,
+    ) -> Result<Vec<String>, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        clients::table
+            .filter(clients::software_id.eq(software_id))
+            .order(clients::client_id.asc())
+            .select(clients::client_id)
+            .load(conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure("client_ids_with_software_id failed", e)
+            })
+    }
+
     /// One read of the client's `disabled_at`; a client with no row reads as
     /// enabled.
     fn is_client_disabled(&mut self, client_id: &str) -> Result<bool, AuthorizationServerError> {

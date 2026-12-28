@@ -124,6 +124,17 @@ pub enum LaunchRefusal {
     Expired,
 }
 
+/// Why no launch was minted for the client registered with a
+/// `software_id`: a launch is for one client, so it is minted only when
+/// exactly one client has that `software_id`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SoftwareIdRefusal {
+    /// No client is registered with the `software_id`.
+    NoClient,
+    /// More than one client is registered with the `software_id`.
+    SeveralClients,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

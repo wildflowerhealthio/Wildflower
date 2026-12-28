@@ -7,8 +7,8 @@
 use chrono::{DateTime, Utc};
 
 use crate::domain::authorization_server_error::AuthorizationServerError;
-use crate::domain::grant_store::LaunchContextsTx;
-use crate::domain::launch_context::{LaunchContext, LaunchRefusal};
+use crate::domain::grant_store::{ClientsTx, LaunchContextsTx};
+use crate::domain::launch_context::{LaunchContext, LaunchRefusal, SoftwareIdRefusal};
 use crate::domain::GrantStore;
 
 /// Mint launch contexts. Generic over the store port so it's unit-testable
@@ -63,6 +63,37 @@ impl<S: GrantStore> LaunchContexts<S> {
         self.insert_and_prune_expired(LaunchContext::for_server_launcher(nonce, now), now)
     }
 
+    /// Persist a fresh launch context `nonce` for the one client registered
+    /// with `software_id`, binding `patient` (a FHIR `Patient` id) when
+    /// given, and return it. Otherwise as [`LaunchContexts::mint`]: the same
+    /// expiry, the same prune. The client is read in the write scope the
+    /// launch is inserted in. Unless exactly one client has `software_id`,
+    /// nothing is written and the [`SoftwareIdRefusal`] says why.
+    ///
+    /// The outer `Result` is the store's; the inner one is the launch's answer.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] on a store failure.
+    pub(crate) fn mint_for_software_id(
+        &self,
+        software_id: &str,
+        patient: Option<String>,
+        nonce: String,
+        now: DateTime<Utc>,
+    ) -> Result<Result<LaunchContext, SoftwareIdRefusal>, AuthorizationServerError> {
+        self.store.write(|tx| {
+            let client_id = match tx.client_ids_with_software_id(software_id)?.as_slice() {
+                [client_id] => client_id.clone(),
+                [] => return Ok(Err(SoftwareIdRefusal::NoClient)),
+                [_, _, ..] => return Ok(Err(SoftwareIdRefusal::SeveralClients)),
+            };
+            let launch_context = LaunchContext::for_client(nonce, &client_id, patient, now);
+            insert_pruning_expired(tx, &launch_context, now)?;
+            Ok(Ok(launch_context))
+        })
+    }
+
     /// Insert `launch_context`, deleting the contexts expired at `now` in the
     /// same scope, and return it.
     fn insert_and_prune_expired(
@@ -70,12 +101,21 @@ impl<S: GrantStore> LaunchContexts<S> {
         launch_context: LaunchContext,
         now: DateTime<Utc>,
     ) -> Result<LaunchContext, AuthorizationServerError> {
-        self.store.write(|tx| {
-            tx.delete_launch_contexts_expired_by(now)?;
-            tx.insert_launch_context(&launch_context)
-        })?;
+        self.store
+            .write(|tx| insert_pruning_expired(tx, &launch_context, now))?;
         Ok(launch_context)
     }
+}
+
+/// Insert `launch_context` in the caller's write scope `tx`, deleting the
+/// contexts expired at `now` first.
+fn insert_pruning_expired(
+    tx: &mut impl LaunchContextsTx,
+    launch_context: &LaunchContext,
+    now: DateTime<Utc>,
+) -> Result<(), AuthorizationServerError> {
+    tx.delete_launch_contexts_expired_by(now)?;
+    tx.insert_launch_context(launch_context)
 }
 
 /// Consume the launch `nonce` for `client_id` at `now`, in the caller's write
