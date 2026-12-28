@@ -12,6 +12,19 @@ import type * as Difference from '../differences/difference.ts'
 import type * as RecordChoice from './record-choice.ts'
 
 /**
+ * What the merge a `MatchCertain` suggests changes of the server record,
+ * found as the record is suggested, each with what has accumulated into it
+ * by then applied: `differences`, those of the record's resource from it,
+ * and `identifiersAdded`, those the resource carries and it lacks
+ * (`IdentifierUnion.missingFrom`). A choice or an edit the reviewer makes
+ * since changes neither.
+ */
+interface MergeChanges {
+  readonly differences: readonly Difference.Type[]
+  readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
+}
+
+/**
  * Why a record is suggested what it is. Every record has exactly one
  * reason, by what its matches' grades say and nothing else of them. The
  * reason holds the matches it was reached on, and nothing else of a plan
@@ -25,19 +38,13 @@ import type * as RecordChoice from './record-choice.ts'
  *   (`ResourceMatch.onlyCertainMatchAmong`), and a `MatchNotCertain`'s hold
  *   no such one: {@link reasonForMatches} makes both, and nothing else
  *   does.
- * - `MatchCertain` also: what the merge changes of the server record,
- *   found as the record is suggested, each with what has accumulated into
- *   it by then applied. `differences` are those of the record's resource
- *   from it, and `identifiersAdded` those the resource carries and it
- *   lacks (`IdentifierUnion.missingFrom`). A choice or an edit the
- *   reviewer makes since changes neither.
+ * - `MatchCertain` also: what the merge changes of the server record
+ *   ({@link MergeChanges}).
  * - `NamesNoPatient` and `NoMatch`: nothing.
  */
 type Reason = Data.TaggedEnum<{
-  MatchCertain: {
+  MatchCertain: MergeChanges & {
     readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
-    readonly differences: readonly Difference.Type[]
-    readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
   }
   MatchNotCertain: { readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -63,9 +70,7 @@ type MatchNotCertain = ReturnType<typeof MatchNotCertain>
  */
 const reasonForMatches = (
   matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>,
-  changesOfMergeInto: (
-    certainMatch: FhirResourceWithId
-  ) => Omit<Parameters<typeof MatchCertain>[0], 'matches'>
+  changesOfMergeInto: (certainMatch: FhirResourceWithId) => MergeChanges
 ): MatchCertain | MatchNotCertain =>
   Option.match(ResourceMatch.onlyCertainMatchAmong(matches), {
     onSome: (certainMatch): MatchCertain =>
@@ -135,4 +140,4 @@ export {
   NoMatch,
   reasonForMatches,
 }
-export type { AskedOfReviewerReason, Reason, Type, MatchCertain, MatchNotCertain }
+export type { AskedOfReviewerReason, MatchCertain, MatchNotCertain, MergeChanges, Reason, Type }

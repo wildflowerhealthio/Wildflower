@@ -7,7 +7,7 @@
  */
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, HashMap, Iterable, Option } from 'effect'
+import { HashMap, Iterable, Option } from 'effect'
 
 import { LogicalReferenceMap, OnePerRecord, type PlanEntry } from '../../domain/index.ts'
 import type * as ReferenceTable from './reference-table.ts'

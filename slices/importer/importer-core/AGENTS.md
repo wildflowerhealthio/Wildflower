@@ -696,8 +696,8 @@ gives candidates, grading turns them into matches
   with one reason per rule of `suggestRecord`, in rule order
   (`MatchCertain`, `MatchNotCertain`, `NamesNoPatient`, `NoMatch`), with
   its constructors. **`reasonForMatches(matches, changesOfMergeInto)`** is
-  the one way a `MatchCertain` or a `MatchNotCertain` is made (a
-  **`ReasonHoldingMatches`**): `MatchCertain` when exactly one of `matches`
+  the one way a `MatchCertain` or a `MatchNotCertain` is made:
+  `MatchCertain` when exactly one of `matches`
   is graded `certain`, holding what `changesOfMergeInto` gives of that one
   (**`MergeChanges`**), else `MatchNotCertain`. So a reason never says what
   its matches do not.
