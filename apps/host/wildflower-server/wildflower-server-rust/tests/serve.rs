@@ -38,7 +38,7 @@ use hyper_util::rt::TokioIo;
 use rustls::pki_types::{CertificateDer, ServerName};
 use rustls_acme::caches::DirCache;
 use rustls_acme::CertCache;
-use serde_json::Value;
+use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
@@ -766,6 +766,61 @@ async fn the_request_log_records_forwarded_requests_behind_its_scope() {
             .await
             .status,
         StatusCode::UNAUTHORIZED
+    );
+
+    shut_down(&shutdown, serving).await;
+}
+
+/// The FHIR server's tenant administration, console and SQL-on-FHIR are not
+/// this server's to offer, whatever the token: it keeps one tenant, and an app
+/// reads records through the FHIR API under its scopes.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_fhir_servers_admin_console_and_sql_surfaces_are_not_served() {
+    let server_dir = tempfile::tempdir().expect("temp server folder");
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    let every_fhir_scope = client_token(
+        server_dir.path(),
+        SERVER_ORIGIN,
+        &["system/*.cruds".to_owned()],
+    );
+    let with_bearer = |method: Method, path: &str| {
+        request(method, path).header(header::AUTHORIZATION, format!("Bearer {every_fhir_scope}"))
+    };
+
+    for (method, path) in [
+        (Method::GET, "/admin/tenants"),
+        (Method::DELETE, "/admin/tenants/another"),
+        (Method::GET, "/console/metrics/resource-counts"),
+    ] {
+        let response = tunnel
+            .send(
+                with_bearer(method.clone(), path)
+                    .body(Full::default())
+                    .expect("a request"),
+            )
+            .await;
+        assert_eq!(response.status, StatusCode::NOT_FOUND, "{method} {path}");
+    }
+
+    let family_names = json!({
+        "resourceType": "ViewDefinition",
+        "status": "active",
+        "resource": "Patient",
+        "select": [{ "column": [{ "name": "family", "path": "name.family.first()" }] }],
+    });
+    let queried = tunnel
+        .send(with_json(
+            with_bearer(Method::POST, "/$sql-run?_format=json"),
+            &family_names,
+        ))
+        .await;
+    assert_eq!(
+        queried.status,
+        StatusCode::NOT_IMPLEMENTED,
+        "{}",
+        queried.text()
     );
 
     shut_down(&shutdown, serving).await;

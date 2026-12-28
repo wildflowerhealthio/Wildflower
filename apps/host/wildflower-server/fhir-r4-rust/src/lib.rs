@@ -90,7 +90,9 @@ pub const UNAUTHENTICATED_FHIR_PATHS: &[&str] = &[
 
 /// First path segments HFS serves that are neither a resource type nor a
 /// `$operation`: the web UI and its per-user settings, the server-level
-/// interactions, and the bulk-data, admin, console and subscription surfaces.
+/// interactions, and the bulk-data and subscription surfaces. HFS's tenant
+/// administration (`admin`) and console (`console`) are left out: this server
+/// keeps one tenant and offers neither.
 const FHIR_ROOT_SEGMENTS: &[&str] = &[
     "ui",
     "_user",
@@ -104,8 +106,6 @@ const FHIR_ROOT_SEGMENTS: &[&str] = &[
     "export-status",
     "bulk-submit-file",
     "bulk-submit-status",
-    "admin",
-    "console",
     "ws",
 ];
 
@@ -230,6 +230,9 @@ where
         max_body_size: MAX_FHIR_BODY_BYTES,
         cors_origins: "*".to_string(),
         cors_headers: "*".to_string(),
+        // SQL-on-FHIR (`$sql-run`, `$sql-export`) is not offered: an app
+        // reads records through the FHIR API, under its scopes.
+        sof_enabled: false,
         ..ServerConfig::default()
     };
 
@@ -456,8 +459,6 @@ mod tests {
             (Method::GET, "/metadata"),
             (Method::GET, "/_history"),
             (Method::GET, "/export-status/job-1"),
-            (Method::GET, "/admin/tenants"),
-            (Method::GET, "/console/metrics/uptime"),
             (Method::GET, "/.well-known/smart-configuration"),
             (Method::GET, "/.well-known/bulk-submit-jwks.json"),
             (Method::GET, "/ui"),
@@ -485,6 +486,8 @@ mod tests {
             (Method::GET, "/apps"),
             (Method::GET, "/fhir-r4/Patient"),
             (Method::GET, "/NotAResourceType/x"),
+            (Method::GET, "/admin/tenants"),
+            (Method::GET, "/console/metrics/uptime"),
         ];
         for (method, path) in not_fhir {
             assert!(
