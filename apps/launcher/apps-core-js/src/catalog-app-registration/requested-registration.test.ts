@@ -4,7 +4,11 @@ import { Array, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ClientRegistration } from '../http-api-definition/index.ts'
-import { clientMetadataIfPreassigned, WILDFLOWER_CATALOG_SOURCE } from '../index.ts'
+import {
+  RequestedRegistration,
+  requestedRegistrationOf,
+  WILDFLOWER_CATALOG_SOURCE,
+} from '../index.ts'
 
 /** The catalog this build carries: every entry is a real one. */
 const bundledApps = Schema.decodeUnknownSync(AppCatalog.Catalog)(
@@ -39,62 +43,67 @@ const anyApp: fc.Arbitrary<AppCatalog.App> = fc
     }
   })
 
-describe('clientMetadataIfPreassigned', () => {
+/** What `requestedRegistrationOf` gives, with the metadata as it goes on the wire. */
+const encodedRequestOf = (app: AppCatalog.App): unknown =>
+  RequestedRegistration.$match(requestedRegistrationOf(app), {
+    NoneInAdvance: () => 'NoneInAdvance',
+    Incomplete: () => 'Incomplete',
+    Requested: ({ clientMetadata }) => encodeClientMetadata(clientMetadata),
+  })
+
+/** What an entry asks for, written out from its fields as the server reads them. */
+const expectedRequestOf = (app: AppCatalog.App): unknown => {
+  const credentials = app.preassignedCredentials
+  if (credentials === undefined) return 'NoneInAdvance'
+  if (credentials.redirectUris === undefined) return 'Incomplete'
+  return {
+    client_id: credentials.clientId,
+    redirect_uris: credentials.redirectUris,
+    grant_types: credentials.grantTypes,
+    token_endpoint_auth_method: credentials.tokenEndpointAuthMethod,
+    client_name: app.name,
+    ...(app.scopes === undefined ? {} : { scope: app.scopes.join(' ') }),
+    software_id: app.id,
+  }
+}
+
+describe('requestedRegistrationOf', () => {
   it('asks for the registration a catalog entry carries, as RFC 7591 metadata', () => {
     const medications = bundledApps.find(({ name }) => name === 'Wildflower Medications')
-    expect(medications).toBeDefined()
-    if (medications === undefined) return
+    if (medications === undefined) throw new Error('the bundled catalog has no Medications')
 
-    expect(clientMetadataIfPreassigned(medications).pipe(Option.map(encodeClientMetadata))).toEqual(
-      Option.some({
-        client_id: '9769f8b274370708d0d3ebb2e3e59b7c',
-        redirect_uris: ['https://medications.wildflowerhealth.io/'],
-        grant_types: ['authorization_code', 'refresh_token'],
-        token_endpoint_auth_method: 'none',
-        client_name: 'Wildflower Medications',
-        scope:
-          'launch openid fhirUser system/MedicationRequest.rs system/Medication.rs system/Patient.rs',
-        software_id: medications.id,
-      })
-    )
+    expect(encodedRequestOf(medications)).toEqual({
+      client_id: '9769f8b274370708d0d3ebb2e3e59b7c',
+      redirect_uris: ['https://medications.wildflowerhealth.io/'],
+      grant_types: ['authorization_code', 'refresh_token'],
+      token_endpoint_auth_method: 'none',
+      client_name: 'Wildflower Medications',
+      scope:
+        'launch openid fhirUser system/MedicationRequest.rs system/Medication.rs system/Patient.rs',
+      software_id: medications.id,
+    })
   })
 
-  it('copies every field from the entry, and asks for nothing when it carries no credentials', () => {
+  it('copies every field from the entry, and asks for nothing it can’t send', () => {
     fc.assert(
       fc.property(anyApp, (app) => {
-        const expected = Option.fromNullable(app.preassignedCredentials).pipe(
-          Option.map((credentials) => ({
-            client_id: credentials.clientId,
-            ...(credentials.redirectUris === undefined
-              ? {}
-              : { redirect_uris: credentials.redirectUris }),
-            grant_types: credentials.grantTypes,
-            token_endpoint_auth_method: credentials.tokenEndpointAuthMethod,
-            client_name: app.name,
-            ...(app.scopes === undefined ? {} : { scope: app.scopes.join(' ') }),
-            software_id: app.id,
-          }))
-        )
-        expect(clientMetadataIfPreassigned(app).pipe(Option.map(encodeClientMetadata))).toEqual(
-          expected
-        )
+        expect(encodedRequestOf(app)).toEqual(expectedRequestOf(app))
       }),
       { numRuns: numRunsFor({ base: 100 }) }
     )
   })
 
-  it('keeps every scope apart, so splitting the scope string gives the entry’s scopes back', () => {
-    fc.assert(
-      fc.property(anyApp, (app) => {
-        const scopes = clientMetadataIfPreassigned(app).pipe(
-          Option.flatMap(({ scope }) => scope),
-          Option.map((scope) => (scope === '' ? [] : scope.split(' ')))
-        )
-        expect(scopes).toEqual(
-          app.preassignedCredentials === undefined ? Option.none() : Option.fromNullable(app.scopes)
-        )
-      }),
-      { numRuns: numRunsFor({ base: 100 }) }
-    )
-  })
+  it.each(['.', '..'])(
+    'reads a client id of %j, which would rewrite the endpoint’s path, as incomplete',
+    (clientId) => {
+      const [app] = bundledApps
+      if (app?.preassignedCredentials === undefined) throw new Error('no app with credentials')
+      expect(
+        encodedRequestOf({
+          ...app,
+          preassignedCredentials: { ...app.preassignedCredentials, clientId },
+        })
+      ).toBe('Incomplete')
+    }
+  )
 })

@@ -4,6 +4,8 @@ import {
   addCatalogApp,
   readCatalogAppStanding,
   removeCatalogApp,
+  RequestedRegistration,
+  requestedRegistrationOf,
   WILDFLOWER_CATALOG_SOURCE,
 } from '@wildflowerhealthio/apps-core-js'
 import { makeBearerAuthStateStore } from '@wildflowerhealthio/authorization-react'
@@ -116,15 +118,18 @@ describe('apiTransport', () => {
     const [catalogApp] = Schema.decodeUnknownSync(AppCatalog.Catalog)(
       Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
     )
-    const clientId = catalogApp?.preassignedCredentials?.clientId
-    if (catalogApp === undefined || clientId === undefined) {
-      throw new Error('the bundled catalog lists no app carrying credentials first')
+    if (catalogApp === undefined) throw new Error('the bundled catalog lists no app')
+    const registration = requestedRegistrationOf(catalogApp)
+    if (!RequestedRegistration.$is('Requested')(registration)) {
+      throw new Error('the bundled catalog’s first app asks for no registration')
     }
+    const { clientMetadata } = registration
+    const clientId = clientMetadata.client_id
 
     // Act — the stub answers none as the endpoint would; only where they went matters.
     await runAuthed(Effect.either(readCatalogAppStanding(catalogApp)))
-    await runAuthed(Effect.either(addCatalogApp(catalogApp)))
-    await runAuthed(Effect.either(removeCatalogApp(catalogApp)))
+    await runAuthed(Effect.either(addCatalogApp(clientMetadata)))
+    await runAuthed(Effect.either(removeCatalogApp(clientMetadata)))
 
     // Assert
     expect(recorded).toEqual([

@@ -55,6 +55,7 @@ const assistant = appNamed('Wildflower Assistant')
 const derivation = appNamed('Wildflower Derivation')
 const strength = appNamed('Wildflower Strength')
 const pebble = appNamed('FHIR Sync for Pebble')
+const medicationViewer = appNamed('Medication Viewer')
 const { preassignedCredentials: _medicationsCredentials, ...medicationsFields } = medications
 const withoutCredentials: AppCatalog.App = {
   ...medicationsFields,
@@ -87,6 +88,32 @@ const holding =
       ? answer.clone()
       : holdingNoClient(request)
   }
+
+/** A catalog app whose credentials list no redirect URI. */
+const withoutRedirectUris: AppCatalog.App = {
+  ...medications,
+  id: '5d0c6b8e-2f4a-4b1c-9e7d-3a5b6c7d8e9f',
+  name: 'An app with no return address',
+  preassignedCredentials: {
+    clientId: 'no-return-address',
+    grantTypes: ['authorization_code'],
+    tokenEndpointAuthMethod: 'none',
+  },
+}
+
+/** A catalog app whose sign-ins return to a host other than the one it starts from. */
+const returnsElsewhere: AppCatalog.App = {
+  ...medications,
+  id: '3c9e1f0a-7b2d-4c5e-8f61-0a2b3c4d5e6f',
+  name: 'An app that returns elsewhere',
+  scopes: ['launch', 'openid', 'system/Observation.rs'],
+  preassignedCredentials: {
+    clientId: 'returns-elsewhere',
+    grantTypes: ['authorization_code'],
+    tokenEndpointAuthMethod: 'none',
+    redirectUris: ['https://elsewhere.example/callback', 'https://elsewhere.example/again'],
+  },
+}
 
 const renderBrowserOf = (apps: AppCatalog.Catalog): void => {
   renderWithQueryClient(
@@ -133,6 +160,22 @@ const checkedRowOf = async (name: string): Promise<ShownRow> => {
 
 const ADDED_NOTE = 'Added.'
 
+/** The button named `name` in the row of the app named `appName`. */
+const buttonOf = (appName: string, name: string): HTMLElement =>
+  within(rowOf(appName)).getByRole('button', { name })
+
+/** Presses Add on the row of `app`, then Add in the confirmation it opens. */
+const addConfirmed = (app: AppCatalog.App): void => {
+  fireEvent.click(buttonOf(app.name, `Add ${app.name}`))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add' }))
+}
+
+/** Presses Remove on the row of `app`, then Remove in the confirmation it opens. */
+const removeConfirmed = (app: AppCatalog.App): void => {
+  fireEvent.click(buttonOf(app.name, `Remove ${app.name}`))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+}
+
 // jsdom does not implement the native <dialog>; stub the two methods `Dialog`
 // drives, and put the originals back after each test.
 const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
@@ -174,7 +217,7 @@ describe('Browse apps rows', () => {
         ])
       )
     )
-    renderBrowserOf([
+    const shownApps = [
       medications,
       plots,
       assistant,
@@ -182,13 +225,13 @@ describe('Browse apps rows', () => {
       strength,
       pebble,
       withoutCredentials,
-    ])
+      withoutRedirectUris,
+    ]
+    renderBrowserOf(shownApps)
 
     expect(
       await Promise.all(
-        [medications, plots, assistant, derivation, strength, pebble, withoutCredentials].map(
-          async ({ name }) => [name, await checkedRowOf(name)] as const
-        )
+        shownApps.map(async ({ name }) => [name, await checkedRowOf(name)] as const)
       )
     ).toEqual([
       [medications.name, { note: null, buttons: ['Add'] }],
@@ -196,20 +239,30 @@ describe('Browse apps rows', () => {
       [
         assistant.name,
         {
-          note: 'Already on your server, but not added from this catalog.',
+          note: 'On your server already, added outside this catalog.',
           buttons: ['Add', 'Remove'],
         },
       ],
       [
         derivation.name,
         {
-          note: 'Can’t be added: another app on your server already uses its sign-in.',
+          note: 'Can’t be added: another app on your server already uses this app’s ID.',
           buttons: [],
         },
       ],
       [strength.name, { note: 'Couldn’t check whether it’s added.', buttons: ['Try again'] }],
-      [pebble.name, { note: 'Starts from its own app, not from the launcher.', buttons: [] }],
-      [withoutCredentials.name, { note: null, buttons: ['Add'] }],
+      [pebble.name, { note: 'Can’t be added here: it connects from its own app.', buttons: [] }],
+      [
+        withoutCredentials.name,
+        {
+          note: 'Nothing to add in advance: the first time it signs in, your server will ask you to confirm it.',
+          buttons: [],
+        },
+      ],
+      [
+        withoutRedirectUris.name,
+        { note: 'Can’t be added: its catalog entry is incomplete.', buttons: [] },
+      ],
     ])
     expect(serverRequests.map(({ method, path }) => `${method} ${path}`).toSorted()).toEqual(
       [medications, plots, assistant, derivation, strength]
@@ -225,16 +278,131 @@ describe('Browse apps rows', () => {
     ).toBe(true)
   })
 
+  test('name the app in each button, for a reader who hears only the button', async () => {
+    stubCatalogAndServer(
+      [],
+      holding(
+        new Map([
+          [pathOf(assistant), Response.json(storedClientOf(assistant, undefined))],
+          [pathOf(strength), Response.json({}, { status: 500 })],
+        ])
+      )
+    )
+    renderBrowserOf([assistant, strength])
+    await checkedRowOf(assistant.name)
+    await checkedRowOf(strength.name)
+
+    expect(
+      screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))
+    ).toEqual([
+      `Add ${assistant.name}`,
+      `Remove ${assistant.name}`,
+      `Try again for ${strength.name}`,
+    ])
+  })
+
+  test('say a read refused for permission is not allowed here, with no Try again', async () => {
+    stubCatalogAndServer([], () =>
+      Response.json(
+        { error: 'InsufficientScope', missingScopes: ['wildflower/Client.r'] },
+        { status: 403 }
+      )
+    )
+    renderBrowserOf([medications])
+
+    expect(await checkedRowOf(medications.name)).toEqual({
+      note: 'Your sign-in here isn’t allowed to see which apps are added.',
+      buttons: [],
+    })
+  })
+
+  test('Add asks first, showing where the app returns you and what it may ask for, and sends exactly that once confirmed', async () => {
+    const serverRequests = stubCatalogAndServer([], (request) =>
+      request.method === 'POST'
+        ? Response.json({ software_id: returnsElsewhere.id }, { status: 201 })
+        : holdingNoClient(request)
+    )
+    renderBrowserOf([returnsElsewhere])
+    await checkedRowOf(returnsElsewhere.name)
+
+    fireEvent.click(buttonOf(returnsElsewhere.name, `Add ${returnsElsewhere.name}`))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading').textContent).toBe(`Add ${returnsElsewhere.name}?`)
+    expect(Array.from(dialog.querySelectorAll('p, li'), ({ textContent }) => textContent)).toEqual([
+      'After you sign in to it, it will send you back to:',
+      'elsewhere.example',
+      'It starts from medications.wildflowerhealth.io, which isn’t one of these.',
+      'It will be able to ask for:',
+      'know how the app was launched',
+      'confirm who you are',
+      'read and search Observations',
+      'Your server won’t ask you again whether this is a new app.',
+    ])
+    expect(serverRequests.filter(({ method }) => method === 'POST')).toEqual([])
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => {
+      expect(shownRowOf(returnsElsewhere.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
+    })
+    const [sent] = serverRequests.filter(({ method }) => method === 'POST')
+    expect(sent?.body).toEqual({
+      client_id: 'returns-elsewhere',
+      redirect_uris: ['https://elsewhere.example/callback', 'https://elsewhere.example/again'],
+      grant_types: ['authorization_code'],
+      token_endpoint_auth_method: 'none',
+      client_name: returnsElsewhere.name,
+      scope: 'launch openid system/Observation.rs',
+      software_id: returnsElsewhere.id,
+    })
+  })
+
+  test('Cancel in the Add confirmation sends nothing', async () => {
+    const serverRequests = stubCatalogAndServer([], holdingNoClient)
+    renderBrowserOf([medications])
+    await checkedRowOf(medications.name)
+
+    fireEvent.click(buttonOf(medications.name, `Add ${medications.name}`))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(serverRequests.filter(({ method }) => method !== 'GET')).toEqual([])
+  })
+
+  test('the Add confirmation for Medication Viewer names its return host and its scopes', async () => {
+    stubCatalogAndServer([], holdingNoClient)
+    renderBrowserOf([medicationViewer])
+    await checkedRowOf(medicationViewer.name)
+
+    fireEvent.click(buttonOf(medicationViewer.name, `Add ${medicationViewer.name}`))
+
+    expect(
+      Array.from(
+        screen.getByRole('dialog').querySelectorAll('p, li'),
+        ({ textContent }) => textContent
+      )
+    ).toEqual([
+      'After you sign in to it, it will send you back to:',
+      'mitre.github.io',
+      'It will be able to ask for:',
+      'know how the app was launched',
+      'confirm who you are',
+      'link to your patient record',
+      'read all medical record types',
+      'Your server won’t ask you again whether this is a new app.',
+    ])
+  })
+
   test.each([201, 200])('Add registers the app and shows it added on a %i', async (status) => {
     const serverRequests = stubCatalogAndServer([], (request) =>
       request.method === 'POST'
-        ? Response.json(storedClientOf(medications, medications.id), { status })
+        ? Response.json({ software_id: medications.id }, { status })
         : holdingNoClient(request)
     )
     renderBrowserOf([medications])
     await checkedRowOf(medications.name)
 
-    fireEvent.click(within(rowOf(medications.name)).getByRole('button', { name: 'Add' }))
+    addConfirmed(medications)
 
     await waitFor(() => {
       expect(shownRowOf(medications.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
@@ -266,27 +434,11 @@ describe('Browse apps rows', () => {
     renderBrowserOf([assistant])
     await checkedRowOf(assistant.name)
 
-    fireEvent.click(within(rowOf(assistant.name)).getByRole('button', { name: 'Add' }))
+    addConfirmed(assistant)
 
     await waitFor(() => {
       expect(shownRowOf(assistant.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
     })
-  })
-
-  test('Add on an app carrying no credentials sends nothing, and says its first sign-in will ask', async () => {
-    const serverRequests = stubCatalogAndServer([], holdingNoClient)
-    renderBrowserOf([withoutCredentials])
-    await checkedRowOf(withoutCredentials.name)
-
-    fireEvent.click(within(rowOf(withoutCredentials.name)).getByRole('button', { name: 'Add' }))
-
-    await waitFor(() => {
-      expect(shownRowOf(withoutCredentials.name)).toEqual({
-        note: 'Added. The first time it signs in, your server will say it has never been seen before and ask you to confirm it.',
-        buttons: [],
-      })
-    })
-    expect(serverRequests).toEqual([])
   })
 
   test.each<[string, number, object, string]>([
@@ -294,13 +446,13 @@ describe('Browse apps rows', () => {
       'an address the server won’t return to',
       400,
       { error: 'invalid_redirect_uri', error_description: 'each redirect_uri must be https' },
-      'Your server wouldn’t add it: its catalog entry gives an address your server won’t send a sign-in back to. The app’s publisher can correct the entry.Your server said: each redirect_uri must be https',
+      'Your server wouldn’t add it: its catalog entry doesn’t give a safe address to return you to after signing in. The app’s publisher can correct the entry. Your server said: each redirect_uri must be https',
     ],
     [
       'metadata the server won’t take',
       400,
       { error: 'invalid_client_metadata', error_description: 'software_id differs' },
-      'Your server wouldn’t add it: something already on your server conflicts with this app’s catalog entry.Your server said: software_id differs',
+      'Your server wouldn’t add it: something already on your server conflicts with this app’s catalog entry. Your server said: software_id differs',
     ],
     [
       'a client the server defines',
@@ -312,7 +464,7 @@ describe('Browse apps rows', () => {
       'a token without the scope',
       403,
       { error: 'InsufficientScope', missingScopes: ['wildflower/Client.c'] },
-      'This browser isn’t allowed to add apps to your server.',
+      'Your sign-in here isn’t allowed to add apps to your server.',
     ],
     ['a server error', 500, {}, 'Couldn’t add it. Try again in a moment.'],
   ])(
@@ -324,10 +476,11 @@ describe('Browse apps rows', () => {
       renderBrowserOf([medications])
       await checkedRowOf(medications.name)
 
-      fireEvent.click(within(rowOf(medications.name)).getByRole('button', { name: 'Add' }))
+      addConfirmed(medications)
 
       const refusal = await within(rowOf(medications.name)).findByRole('alert')
       expect(refusal.textContent).toBe(note)
+      expect(serverRequests.filter(({ method }) => method === 'POST')).toHaveLength(1)
       // On the row, outside its link, and read before its buttons.
       expect(refusal.closest('a')).toBeNull()
       const [firstButton] = within(rowOf(medications.name)).getAllByRole('button')
@@ -335,21 +488,15 @@ describe('Browse apps rows', () => {
         firstButton !== undefined &&
           (refusal.compareDocumentPosition(firstButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
       ).toBe(true)
-      // Only the refusal takes the danger colour: the app's description keeps its own.
+      // The alert is the refusal alone: the app's description is not part of it.
+      expect(within(rowOf(medications.name)).getAllByRole('alert')).toEqual([refusal])
       expect(
-        Array.from(
-          rowOf(medications.name).querySelectorAll(`.${styles['catalog-browser__note--failure']}`)
-        )
-      ).toEqual([refusal])
-      expect(
-        within(rowOf(medications.name)).getByText(medications.descriptionShort).className
-      ).toBe(styles['catalog-browser__description'])
+        refusal.contains(within(rowOf(medications.name)).getByText(medications.descriptionShort))
+      ).toBe(false)
       // Focus comes back to the action refused, rather than dropping to the page.
       await waitFor(() => {
-        expect(document.activeElement?.textContent).toBe('Add')
+        expect(document.activeElement).toBe(buttonOf(medications.name, `Add ${medications.name}`))
       })
-      expect(rowOf(medications.name).contains(document.activeElement)).toBe(true)
-      expect(serverRequests.filter(({ method }) => method === 'POST')).toHaveLength(1)
     }
   )
 
@@ -363,23 +510,56 @@ describe('Browse apps rows', () => {
     )
     renderBrowserOf([medications, plots])
     await checkedRowOf(plots.name)
+    await checkedRowOf(medications.name)
 
-    fireEvent.click(within(rowOf(medications.name)).getByRole('button', { name: 'Add' }))
+    addConfirmed(medications)
 
     await waitFor(() => {
       expect(
         screen
           .getAllByRole('button')
-          .map((button) => [button.textContent, button.hasAttribute('disabled')])
+          .map((button) => [button.getAttribute('aria-label'), button.hasAttribute('disabled')])
       ).toEqual([
-        ['Adding…', true],
-        ['Remove', true],
+        [`Adding ${medications.name}…`, true],
+        [`Remove ${plots.name}`, true],
       ])
     })
-    answerAdd.resolve(Response.json(storedClientOf(medications, medications.id), { status: 201 }))
+    answerAdd.resolve(Response.json({ software_id: medications.id }, { status: 201 }))
     await waitFor(() => {
       expect(shownRowOf(medications.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
     })
+  })
+
+  test('a read in flight when Add is pressed can’t overwrite what Add answers', async () => {
+    const answerSecondRead = Promise.withResolvers<Response>()
+    let reads = 0
+    stubCatalogAndServer([], (request) => {
+      if (request.method === 'POST') {
+        return Response.json({ software_id: medications.id }, { status: 201 })
+      }
+      reads += 1
+      return reads === 1 ? holdingNoClient(request) : answerSecondRead.promise
+    })
+    renderBrowserOf([medications])
+    await checkedRowOf(medications.name)
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11_000)
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+    await waitFor(() => {
+      expect(reads).toBe(2)
+    })
+
+    addConfirmed(medications)
+    await waitFor(() => {
+      expect(shownRowOf(medications.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
+    })
+    answerSecondRead.resolve(
+      holdingNoClient({ method: 'GET', path: pathOf(medications), body: undefined })
+    )
+    await new Promise((settle) => setTimeout(settle, 50))
+
+    expect(shownRowOf(medications.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
+    focusManager.setFocused(undefined)
   })
 
   test('Remove asks first, and deletes the app only once confirmed', async () => {
@@ -393,17 +573,16 @@ describe('Browse apps rows', () => {
     renderBrowserOf([plots])
     await checkedRowOf(plots.name)
 
-    fireEvent.click(within(rowOf(plots.name)).getByRole('button', { name: 'Remove' }))
+    fireEvent.click(buttonOf(plots.name, `Remove ${plots.name}`))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('heading').textContent).toBe('Remove Wildflower Plots?')
     expect(within(dialog).getByText(/signed out everywhere/).textContent).toBe(
-      'Wildflower Plots will be signed out everywhere, and won’t be able to sign in to your server until you add it again. What it saved on your server stays.'
+      'Wildflower Plots will be signed out everywhere and its access removed; it can’t sign in until you add it again. Health records it saved stay on your server.'
     )
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(serverRequests.filter(({ method }) => method === 'DELETE')).toEqual([])
 
-    fireEvent.click(within(rowOf(plots.name)).getByRole('button', { name: 'Remove' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    removeConfirmed(plots)
 
     await waitFor(() => {
       expect(shownRowOf(plots.name)).toEqual({ note: null, buttons: ['Add'] })
@@ -416,10 +595,16 @@ describe('Browse apps rows', () => {
   test.each([
     ['ServerDefinedClient', 'This app can’t be removed here: your server sets it up itself.'],
     ['OwnClient', 'This app can’t be removed here: it’s the app you’re using now.'],
+    ['InsufficientScope', 'Your sign-in here isn’t allowed to remove apps from your server.'],
   ])('Remove refused as %s says the app can’t be removed here, and why', async (error, note) => {
     stubCatalogAndServer([], (request) =>
       request.method === 'DELETE'
-        ? Response.json({ error, clientId: clientIdOf(plots) }, { status: 403 })
+        ? Response.json(
+            error === 'InsufficientScope'
+              ? { error, missingScopes: ['wildflower/Client.d'] }
+              : { error, clientId: clientIdOf(plots) },
+            { status: 403 }
+          )
         : holding(new Map([[pathOf(plots), Response.json(storedClientOf(plots, plots.id))]]))(
             request
           )
@@ -427,8 +612,7 @@ describe('Browse apps rows', () => {
     renderBrowserOf([plots])
     await checkedRowOf(plots.name)
 
-    fireEvent.click(within(rowOf(plots.name)).getByRole('button', { name: 'Remove' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    removeConfirmed(plots)
 
     expect((await within(rowOf(plots.name)).findByRole('alert')).textContent).toBe(note)
     expect(shownRowOf(plots.name).buttons).toEqual(['Remove'])
@@ -437,9 +621,7 @@ describe('Browse apps rows', () => {
   test('after Add, focus moves to the row’s Remove; after a confirmed Remove, to its Add', async () => {
     stubCatalogAndServer([], (request) =>
       Match.value(request.method).pipe(
-        Match.when('POST', () =>
-          Response.json(storedClientOf(medications, medications.id), { status: 201 })
-        ),
+        Match.when('POST', () => Response.json({ software_id: medications.id }, { status: 201 })),
         Match.when('DELETE', () => new Response(null, { status: 204 })),
         Match.orElse(() => holdingNoClient(request))
       )
@@ -447,35 +629,62 @@ describe('Browse apps rows', () => {
     renderBrowserOf([medications])
     await checkedRowOf(medications.name)
 
-    const addButton = within(rowOf(medications.name)).getByRole('button', { name: 'Add' })
-    addButton.focus()
-    fireEvent.click(addButton)
+    addConfirmed(medications)
     await waitFor(() => {
-      expect(document.activeElement?.textContent).toBe('Remove')
+      expect(document.activeElement).toBe(buttonOf(medications.name, `Remove ${medications.name}`))
     })
-    expect(rowOf(medications.name).contains(document.activeElement)).toBe(true)
 
-    fireEvent.click(within(rowOf(medications.name)).getByRole('button', { name: 'Remove' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+    removeConfirmed(medications)
     await waitFor(() => {
-      expect(document.activeElement?.textContent).toBe('Add')
+      expect(document.activeElement).toBe(buttonOf(medications.name, `Add ${medications.name}`))
     })
-    expect(rowOf(medications.name).contains(document.activeElement)).toBe(true)
   })
 
-  test('after Add leaves a row with no button, focus moves to the app’s name', async () => {
-    const withHelpPage: AppCatalog.App = { ...withoutCredentials, helpUrl: 'https://help.example/' }
-    stubCatalogAndServer([], holdingNoClient)
+  test('after a refused Add leaves a row with no button, focus moves to the app’s name', async () => {
+    const withHelpPage = { ...derivation, helpUrl: 'https://help.example/' }
+    let refused = false
+    stubCatalogAndServer([], (request) => {
+      if (request.method === 'POST') {
+        refused = true
+        return Response.json(
+          { error: 'invalid_client_metadata', error_description: 'software_id differs' },
+          { status: 400 }
+        )
+      }
+      // Read again after the refusal, the client turns out to be another app's.
+      return refused ? Response.json({ software_id: medications.id }) : holdingNoClient(request)
+    })
     renderBrowserOf([withHelpPage])
     await checkedRowOf(withHelpPage.name)
 
-    fireEvent.click(within(rowOf(withHelpPage.name)).getByRole('button', { name: 'Add' }))
+    addConfirmed(withHelpPage)
 
     await waitFor(() => {
       expect(document.activeElement).toBe(
         within(rowOf(withHelpPage.name)).getByRole('link', { name: withHelpPage.name })
       )
     })
+    expect(shownRowOf(withHelpPage.name).buttons).toEqual([])
+  })
+
+  test('a search that hides the row while its change is in flight drops the focus it asked for', async () => {
+    const answerAdd = Promise.withResolvers<Response>()
+    stubCatalogAndServer([], (request) =>
+      request.method === 'POST' ? answerAdd.promise : holdingNoClient(request)
+    )
+    renderBrowserOf([medications, plots])
+    await checkedRowOf(medications.name)
+
+    addConfirmed(medications)
+    const searchField = screen.getByLabelText('Search apps')
+    searchField.focus()
+    fireEvent.change(searchField, { target: { value: 'plots' } })
+    answerAdd.resolve(Response.json({ software_id: medications.id }, { status: 201 }))
+    fireEvent.change(searchField, { target: { value: '' } })
+    await checkedRowOf(medications.name)
+    await new Promise((settle) => setTimeout(settle, 50))
+
+    expect(document.activeElement).toBe(searchField)
   })
 
   test('reads a row again when the window regains focus, once its read is ten seconds old', async () => {

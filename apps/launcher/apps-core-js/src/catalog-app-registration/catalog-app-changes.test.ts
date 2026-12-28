@@ -12,6 +12,8 @@ import {
   removeCatalogApp,
   standingOfStoredClient,
   startsFromItsOwnApp,
+  RequestedRegistration,
+  requestedRegistrationOf,
   WILDFLOWER_CATALOG_SOURCE,
 } from '../index.ts'
 
@@ -33,6 +35,15 @@ const medicationsWithoutCredentials: AppCatalog.App = {
   ...medicationsWithoutCredentialsFields,
   registrationModes: [],
 }
+/** Medications with credentials that list no redirect URI. */
+const withoutRedirectUris: AppCatalog.App = {
+  ...medications,
+  preassignedCredentials: {
+    clientId: 'no-redirects',
+    grantTypes: ['refresh_token', 'authorization_code'],
+    tokenEndpointAuthMethod: 'none',
+  },
+}
 /** An app whose client id is URL-shaped, as trust on first use admits. */
 const urlShapedClientIdApp: AppCatalog.App = {
   ...medications,
@@ -42,6 +53,19 @@ const urlShapedClientIdApp: AppCatalog.App = {
     tokenEndpointAuthMethod: 'none',
     redirectUris: ['https://app.example/cb'],
   },
+}
+
+/** The metadata `app`'s entry asks to be registered with; it must ask for some. */
+function metadataOf(app: AppCatalog.App): ClientRegistration.ClientMetadata {
+  return RequestedRegistration.$match(requestedRegistrationOf(app), {
+    NoneInAdvance: () => {
+      throw new Error(`${app.name} asks for no registration`)
+    },
+    Incomplete: () => {
+      throw new Error(`${app.name}'s entry is incomplete`)
+    },
+    Requested: ({ clientMetadata }) => clientMetadata,
+  })
 }
 
 /** Where the stub server answers: the launcher's transport sends every relative request there. */
@@ -107,6 +131,9 @@ const clientInformation = (softwareId: string | undefined): Record<string, unkno
     'https://server.example/authorization/register/9769f8b274370708d0d3ebb2e3e59b7c',
 })
 
+/** The metadata Medications' entry asks to be registered with. */
+const medicationsMetadata = metadataOf(medications)
+
 const MEDICATIONS_CLIENT_URL = `${SERVER_ORIGIN}/authorization/register/9769f8b274370708d0d3ebb2e3e59b7c`
 
 describe('startsFromItsOwnApp', () => {
@@ -121,19 +148,18 @@ describe('startsFromItsOwnApp', () => {
 describe('standingOfStoredClient', () => {
   const stored = (
     softwareId: Option.Option<string>
-  ): Option.Option<ClientRegistration.ClientInformation> =>
-    Option.some({ client_id: 'id', client_name: 'name', software_id: softwareId })
+  ): Option.Option<ClientRegistration.ClientInformation> => Option.some({ software_id: softwareId })
 
   it('reads each client the server may hold under the app’s client id', () => {
     expect([
-      standingOfStoredClient(medications, Option.none()),
-      standingOfStoredClient(medications, stored(Option.some(medications.id))),
-      standingOfStoredClient(medications, stored(Option.none())),
-      standingOfStoredClient(medications, stored(Option.some(pebble.id))),
+      standingOfStoredClient(medicationsMetadata, Option.none()),
+      standingOfStoredClient(medicationsMetadata, stored(Option.some(medications.id))),
+      standingOfStoredClient(medicationsMetadata, stored(Option.none())),
+      standingOfStoredClient(medicationsMetadata, stored(Option.some(pebble.id))),
     ]).toEqual([
-      CatalogAppStanding.NotAdded(),
-      CatalogAppStanding.Added(),
-      CatalogAppStanding.AddedOutsideCatalog(),
+      CatalogAppStanding.NotAdded({ clientMetadata: medicationsMetadata }),
+      CatalogAppStanding.Added({ clientMetadata: medicationsMetadata }),
+      CatalogAppStanding.AddedOutsideCatalog({ clientMetadata: medicationsMetadata }),
       CatalogAppStanding.HeldByAnotherApp({ softwareId: pebble.id }),
     ])
   })
@@ -145,7 +171,9 @@ describe('readCatalogAppStanding', () => {
       status: 200,
       body: clientInformation(medications.id),
     })
-    expect(outcome).toEqual(Either.right(CatalogAppStanding.Added()))
+    expect(outcome).toEqual(
+      Either.right(CatalogAppStanding.Added({ clientMetadata: medicationsMetadata }))
+    )
     expect(requests).toEqual([{ method: 'GET', url: MEDICATIONS_CLIENT_URL, body: undefined }])
   })
 
@@ -159,17 +187,51 @@ describe('readCatalogAppStanding', () => {
       body: { ...clientInformation(undefined), software_id: null },
     })
     expect([absent.outcome, nulled.outcome]).toEqual([
-      Either.right(CatalogAppStanding.AddedOutsideCatalog()),
-      Either.right(CatalogAppStanding.AddedOutsideCatalog()),
+      Either.right(CatalogAppStanding.AddedOutsideCatalog({ clientMetadata: medicationsMetadata })),
+      Either.right(CatalogAppStanding.AddedOutsideCatalog({ clientMetadata: medicationsMetadata })),
     ])
   })
+
+  it('reads a stored client by its software_id alone, whatever else it lacks', async () => {
+    const { outcome } = await runAgainst(readCatalogAppStanding(medications), {
+      status: 200,
+      body: { software_id: medications.id },
+    })
+    expect(outcome).toEqual(
+      Either.right(CatalogAppStanding.Added({ clientMetadata: medicationsMetadata }))
+    )
+  })
+
+  it.each(['.', '..'])(
+    'sends nothing for a client id of %j, which would rewrite the path',
+    async (clientId) => {
+      const { outcome, requests } = await runAgainst(
+        readCatalogAppStanding({
+          ...medications,
+          preassignedCredentials: {
+            clientId,
+            grantTypes: ['authorization_code'],
+            tokenEndpointAuthMethod: 'none',
+            redirectUris: ['https://app.example/cb'],
+          },
+        }),
+        { status: 500 }
+      )
+      expect({ outcome, requests }).toEqual({
+        outcome: Either.right(CatalogAppStanding.IncompleteEntry()),
+        requests: [],
+      })
+    }
+  )
 
   it('reads a 404 as not added', async () => {
     const { outcome } = await runAgainst(readCatalogAppStanding(medications), {
       status: 404,
       body: { error: 'ClientNotFound', clientId: '9769f8b274370708d0d3ebb2e3e59b7c' },
     })
-    expect(outcome).toEqual(Either.right(CatalogAppStanding.NotAdded()))
+    expect(outcome).toEqual(
+      Either.right(CatalogAppStanding.NotAdded({ clientMetadata: medicationsMetadata }))
+    )
   })
 
   it('fails with any other refusal, decoded', async () => {
@@ -191,25 +253,31 @@ describe('readCatalogAppStanding', () => {
     ])
   })
 
-  it('asks the server nothing about an app that starts from its own app, or carries no credentials', async () => {
+  it('asks the server nothing about an app that starts from its own app, carries no credentials, or has an incomplete entry', async () => {
     const ownApp = await runAgainst(readCatalogAppStanding(pebble), { status: 500 })
     const noCredentials = await runAgainst(readCatalogAppStanding(medicationsWithoutCredentials), {
       status: 500,
     })
-    expect([ownApp, noCredentials]).toEqual([
+    const incomplete = await runAgainst(readCatalogAppStanding(withoutRedirectUris), {
+      status: 500,
+    })
+    expect([ownApp, noCredentials, incomplete]).toEqual([
       { outcome: Either.right(CatalogAppStanding.StartsFromItsOwnApp()), requests: [] },
-      { outcome: Either.right(CatalogAppStanding.NotAdded()), requests: [] },
+      { outcome: Either.right(CatalogAppStanding.ConfirmedAtFirstSignIn()), requests: [] },
+      { outcome: Either.right(CatalogAppStanding.IncompleteEntry()), requests: [] },
     ])
   })
 })
 
 describe('addCatalogApp', () => {
   it.each([201, 200])('registers the app and reads it as added on a %i', async (status) => {
-    const { outcome, requests } = await runAgainst(addCatalogApp(medications), {
+    const { outcome, requests } = await runAgainst(addCatalogApp(medicationsMetadata), {
       status,
       body: clientInformation(medications.id),
     })
-    expect(outcome).toEqual(Either.right(CatalogAppStanding.Added()))
+    expect(outcome).toEqual(
+      Either.right(CatalogAppStanding.Added({ clientMetadata: medicationsMetadata }))
+    )
     expect(requests).toEqual([
       {
         method: 'POST',
@@ -228,23 +296,16 @@ describe('addCatalogApp', () => {
     ])
   })
 
-  it('adds an app carrying no credentials with no request', async () => {
-    const { outcome, requests } = await runAgainst(addCatalogApp(medicationsWithoutCredentials), {
-      status: 500,
-    })
-    expect({ outcome, requests }).toEqual({
-      outcome: Either.right(CatalogAppStanding.AddedWithoutRegistration()),
-      requests: [],
-    })
-  })
-
   it.each([
     [400, { error: 'invalid_redirect_uri', error_description: 'each redirect_uri must be https' }],
     [400, { error: 'invalid_client_metadata', error_description: 'software_id differs' }],
     [403, { error: 'ServerDefinedClient', clientId: '9769f8b274370708d0d3ebb2e3e59b7c' }],
     [403, { error: 'InsufficientScope', missingScopes: ['wildflower/Client.c'] }],
   ])('fails with the server’s %i refusal, decoded, and sends it once', async (status, body) => {
-    const { outcome, requests } = await runAgainst(addCatalogApp(medications), { status, body })
+    const { outcome, requests } = await runAgainst(addCatalogApp(medicationsMetadata), {
+      status,
+      body,
+    })
     const decoded =
       'error_description' in body
         ? { ...body, error_description: Option.some(body.error_description) }
@@ -254,7 +315,7 @@ describe('addCatalogApp', () => {
   })
 
   it('reads a refusal with no error_description as having none', async () => {
-    const { outcome } = await runAgainst(addCatalogApp(medications), {
+    const { outcome } = await runAgainst(addCatalogApp(medicationsMetadata), {
       status: 400,
       body: { error: 'invalid_client_metadata' },
     })
@@ -266,35 +327,33 @@ describe('addCatalogApp', () => {
 
 describe('removeCatalogApp', () => {
   it('deletes the client under the app’s client id', async () => {
-    const { outcome, requests } = await runAgainst(removeCatalogApp(medications), { status: 204 })
-    expect(outcome).toEqual(Either.right(CatalogAppStanding.NotAdded()))
+    const { outcome, requests } = await runAgainst(removeCatalogApp(medicationsMetadata), {
+      status: 204,
+    })
+    expect(outcome).toEqual(
+      Either.right(CatalogAppStanding.NotAdded({ clientMetadata: medicationsMetadata }))
+    )
     expect(requests).toEqual([{ method: 'DELETE', url: MEDICATIONS_CLIENT_URL, body: undefined }])
   })
 
   it('reads a client already gone as removed', async () => {
-    const { outcome } = await runAgainst(removeCatalogApp(medications), {
+    const { outcome } = await runAgainst(removeCatalogApp(medicationsMetadata), {
       status: 404,
       body: { error: 'ClientNotFound', clientId: '9769f8b274370708d0d3ebb2e3e59b7c' },
     })
-    expect(outcome).toEqual(Either.right(CatalogAppStanding.NotAdded()))
+    expect(outcome).toEqual(
+      Either.right(CatalogAppStanding.NotAdded({ clientMetadata: medicationsMetadata }))
+    )
   })
 
   it.each([
     { error: 'ServerDefinedClient', clientId: '9769f8b274370708d0d3ebb2e3e59b7c' },
     { error: 'OwnClient', clientId: '9769f8b274370708d0d3ebb2e3e59b7c' },
   ])('fails with the server’s $error refusal, decoded', async (body) => {
-    const { outcome } = await runAgainst(removeCatalogApp(medications), { status: 403, body })
-    expect(outcome).toEqual(Either.left(body))
-  })
-
-  it('deletes nothing for an app carrying no credentials', async () => {
-    const { outcome, requests } = await runAgainst(
-      removeCatalogApp(medicationsWithoutCredentials),
-      { status: 500 }
-    )
-    expect({ outcome, requests }).toEqual({
-      outcome: Either.right(CatalogAppStanding.NotAdded()),
-      requests: [],
+    const { outcome } = await runAgainst(removeCatalogApp(medicationsMetadata), {
+      status: 403,
+      body,
     })
+    expect(outcome).toEqual(Either.left(body))
   })
 })
