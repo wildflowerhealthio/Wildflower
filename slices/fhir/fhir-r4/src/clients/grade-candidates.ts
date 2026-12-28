@@ -20,8 +20,8 @@ import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
 import type * as MatchQuery from './match-query.ts'
 import {
-  areRecordsOfDifferentPatients,
   gradeOfPatientMatchBetween,
+  patientReferencesOfRecordsDifferAsWritten,
 } from './records-of-different-patients.ts'
 import * as ResourceMatch from './resource-match.ts'
 
@@ -33,16 +33,29 @@ import * as ResourceMatch from './resource-match.ts'
  * - `BornOnDifferentDays`: the two are Patients born on different days
  *   (`Patient.areBornOnDifferentDays`);
  * - `OfDifferentPatients`: the caller gave the stored Patients matched to
- *   the patient `queryResource` names, and by them `stored` is a record of
- *   another patient (`areRecordsOfDifferentPatients`).
+ *   the patient `queryResource` names, `stored` names none of them
+ *   (`gradeOfPatientMatch` is `None`), and the two name their patients
+ *   differently as written (`patientReferencesOfRecordsDifferAsWritten`).
  *
  * `None` when neither holds.
+ *
+ * @remarks
+ * When `stored` names a matched Patient, `gradeOfPatientMatch` says how
+ * sure it is that the two patients are one, and a basis reads that the two
+ * are records of different patients off that grade
+ * (`MatchBasis.evidenceOfDifferentEntitiesOf`), so it is no evidence here.
  */
-const evidenceOfDifferentEntitiesBetween = (
-  queryResource: FhirResource,
-  stored: FhirResourceWithId,
-  storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
-): Option.Option<EvidenceOfDifferentEntities.Type> => {
+const evidenceOfDifferentEntitiesBetween = ({
+  queryResource,
+  stored,
+  arePatientsCompared,
+  gradeOfPatientMatch,
+}: {
+  readonly queryResource: FhirResource
+  readonly stored: FhirResourceWithId
+  readonly arePatientsCompared: boolean
+  readonly gradeOfPatientMatch: Option.Option<MatchGrade.Type>
+}): Option.Option<EvidenceOfDifferentEntities.Type> => {
   const arePatientsBornOnDifferentDays =
     queryResource.resourceType === 'Patient' &&
     stored.resourceType === 'Patient' &&
@@ -50,12 +63,11 @@ const evidenceOfDifferentEntitiesBetween = (
   if (arePatientsBornOnDifferentDays)
     return Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays())
 
-  const isRecordOfAnotherPatient = Option.exists(
-    storedPatientsMatchedToPatientOfQuery,
-    (matchedStoredPatients) =>
-      areRecordsOfDifferentPatients(queryResource, matchedStoredPatients, stored)
-  )
-  if (isRecordOfAnotherPatient)
+  const namesAnUnmatchedPatientDifferently =
+    arePatientsCompared &&
+    Option.isNone(gradeOfPatientMatch) &&
+    patientReferencesOfRecordsDifferAsWritten(queryResource, stored)
+  if (namesAnUnmatchedPatientDifferently)
     return Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())
 
   return Option.none()
@@ -103,27 +115,31 @@ const gradeCandidatesByIdentifier = ({
     [...carrying, ...Option.toArray(storedUnderDerivedId)],
     sameStoredResource
   )
-  return answering.map((stored) => ({
-    resource: stored,
-    basis: MatchBasis.ByIdentifier({
-      recordsWithIdentifier: answering.length,
-      nameAgreement: Option.flatMap(query.resource, (queryResource) =>
-        HumanNameMatching.agreementBetween(queryResource, stored)
-      ),
-      evidenceOfDifferentEntities: Option.flatMap(query.resource, (queryResource) =>
-        evidenceOfDifferentEntitiesBetween(
-          queryResource,
-          stored,
-          storedPatientsMatchedToPatientOfQuery
-        )
-      ),
-      gradeOfPatientMatch: Option.flatMap(
-        Option.all([query.resource, storedPatientsMatchedToPatientOfQuery]),
-        ([queryResource, matchedStoredPatients]) =>
-          gradeOfPatientMatchBetween(queryResource, matchedStoredPatients, stored)
-      ),
-    }),
-  }))
+  return answering.map((stored) => {
+    const gradeOfPatientMatch = Option.flatMap(
+      Option.all([query.resource, storedPatientsMatchedToPatientOfQuery]),
+      ([queryResource, matchedStoredPatients]) =>
+        gradeOfPatientMatchBetween(queryResource, matchedStoredPatients, stored)
+    )
+    return {
+      resource: stored,
+      basis: MatchBasis.ByIdentifier({
+        recordsWithIdentifier: answering.length,
+        nameAgreement: Option.flatMap(query.resource, (queryResource) =>
+          HumanNameMatching.agreementBetween(queryResource, stored)
+        ),
+        evidenceOfDifferentEntities: Option.flatMap(query.resource, (queryResource) =>
+          evidenceOfDifferentEntitiesBetween({
+            queryResource,
+            stored,
+            arePatientsCompared: Option.isSome(storedPatientsMatchedToPatientOfQuery),
+            gradeOfPatientMatch,
+          })
+        ),
+        gradeOfPatientMatch,
+      }),
+    }
+  })
 }
 
 /**

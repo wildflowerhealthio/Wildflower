@@ -57,7 +57,7 @@ const claimsOf = ({
  * one per file set)
  * and by the literal of each of its matches graded `certain` or `probable`,
  * however it was found: the grade the matcher takes a stored Patient to be
- * a record's patient on (`areRecordsOfDifferentPatients`), so a reference to
+ * a record's patient on (`MatchBasis.evidenceOfDifferentEntitiesOf`), so a reference to
  * one is no difference from a reference to the record. A `possible` match
  * names another thing until the reviewer says otherwise, a stranger's
  * record under a shared number among them. A literal two records claim,

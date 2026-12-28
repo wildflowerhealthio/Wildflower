@@ -122,7 +122,7 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
       MatchBasis.evidenceOfDifferentEntitiesOf(
         byIdentifier({
           evidenceOfDifferentEntities: Option.some(
-            EvidenceOfDifferentEntities.OfDifferentPatients()
+            EvidenceOfDifferentEntities.BornOnDifferentDays()
           ),
         })
       ),
@@ -131,9 +131,24 @@ describe('MatchBasis.evidenceOfDifferentEntitiesOf', () => {
         MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() })
       ),
     ]).toEqual([
-      Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+      Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays()),
       Option.none(),
       Option.none(),
+    ])
+  })
+
+  it("should take two records for different patients' when their patients are only possibly one, and not when they are presumed one", () => {
+    expect(
+      GRADES_GIVEN.map((gradeOfPatientMatch) => [
+        gradeOfPatientMatch,
+        MatchBasis.evidenceOfDifferentEntitiesOf(
+          byIdentifier({ gradeOfPatientMatch: Option.some(gradeOfPatientMatch) })
+        ),
+      ])
+    ).toEqual([
+      ['certain', Option.none()],
+      ['probable', Option.none()],
+      ['possible', Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())],
     ])
   })
 })
@@ -168,11 +183,9 @@ const evidenceArbitrary: fc.Arbitrary<EvidenceOfDifferentEntities.Type> = fc.con
 )
 
 /** The grades a match takes: `certainly-not` is given by nothing. */
-const gradeArbitrary: fc.Arbitrary<MatchGrade.Type> = fc.constantFrom(
-  'certain',
-  'probable',
-  'possible'
-)
+const GRADES_GIVEN: readonly MatchGrade.Type[] = ['certain', 'probable', 'possible']
+
+const gradeArbitrary: fc.Arbitrary<MatchGrade.Type> = fc.constantFrom(...GRADES_GIVEN)
 
 /** The parts of any basis by identifier: one to five answering, the names agreeing on anything or nothing, with or without evidence of different entities, the patients compared or not. */
 const byIdentifierArbitrary = fc.record({

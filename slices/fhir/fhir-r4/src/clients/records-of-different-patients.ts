@@ -1,8 +1,8 @@
 /**
- * Records of different patients: whether a stored record that shares an
- * identifier with a query's resource is a record of another patient than
- * it, and how sure it is that the two records' patients are one. Sources
- * reuse numbers.
+ * Records of different patients: how sure it is that the patient of a
+ * stored record that shares an identifier with a query's resource is the
+ * patient the query's resource names, and whether the two name their
+ * patients differently when nothing says how sure. Sources reuse numbers.
  *
  * @packageDocumentation
  */
@@ -108,7 +108,9 @@ const matchedStoredPatientsNamedBy = (
  * matched to stored Patients, each on a basis
  * (`storedPatientsMatchedToPatientOfQuery`). When `Patient/p-7` is one of
  * them, this is that match's grade: `certain` when p-7 is Tyra's one record
- * by identifier, `probable` for a namesake born the same day.
+ * by identifier, `probable` for a namesake born the same day, `possible`
+ * for a twin, born the same day with the same family name, and for a
+ * Patient under the same number born another day.
  *
  * @returns `None` when either record names no patient, and when `stored`
  *   names none of the matched Patients
@@ -136,37 +138,24 @@ const gradeOfPatientMatchBetween = (
   )
 
 /**
- * Whether `stored`, a stored record that shares an identifier with
- * `queryResource`, is a record of another patient than it.
+ * Whether `queryResource` and `stored` each name a patient, and the two
+ * patient references differ as written
+ * ({@link patientReferencesDifferAsWritten}). `false` when either names no
+ * patient (`PatientSubject.of`).
  *
- * - When `stored` names stored Patients matched to the query's patient
- *   ({@link gradeOfPatientMatchBetween}), it is another patient's unless
- *   every one it names is presumed to be the same person
- *   (`MatchGrade.isPresumedMatch`). A `possible` match is not: a twin, born
- *   the same day with the same family name, is one, and so is a Patient
- *   under the same number born another day.
- * - When it names none of them, it is another patient's when the two
- *   patient references differ as written
- *   ({@link patientReferencesDifferAsWritten}).
- *
- * `false` when either names no patient (`PatientSubject.of`).
+ * @remarks
+ * What says two records are of different patients when `stored` names no
+ * stored Patient matched to the query's patient, so no grade says how sure
+ * it is that the two patients are one ({@link gradeOfPatientMatchBetween}).
  */
-const areRecordsOfDifferentPatients = (
+const patientReferencesOfRecordsDifferAsWritten = (
   queryResource: FhirResource,
-  storedPatientsMatchedToPatientOfQuery: readonly ResourceMatch.Type[],
   stored: FhirResourceWithId
 ): boolean =>
   Option.zipWith(
     PatientSubject.referenceIfNamed(PatientSubject.of(queryResource)),
     PatientSubject.referenceIfNamed(PatientSubject.of(stored)),
-    (queryPatientReference, storedPatientReference) =>
-      gradeOfPatientMatchBetween(queryResource, storedPatientsMatchedToPatientOfQuery, stored).pipe(
-        Option.match({
-          onSome: (gradeOfPatientMatch) => !MatchGrade.isPresumedMatch(gradeOfPatientMatch),
-          onNone: () =>
-            patientReferencesDifferAsWritten(queryPatientReference, storedPatientReference),
-        })
-      )
+    patientReferencesDifferAsWritten
   ).pipe(Option.getOrElse(() => false))
 
-export { areRecordsOfDifferentPatients, gradeOfPatientMatchBetween }
+export { gradeOfPatientMatchBetween, patientReferencesOfRecordsDifferAsWritten }

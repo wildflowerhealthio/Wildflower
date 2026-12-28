@@ -73,6 +73,32 @@ describe('gradeCandidatesByIdentifier', () => {
     ])
   })
 
+  it("should hold only the grade for a record whose patient is only possibly the query's patient, and read it as another patient's", () => {
+    // Arrange
+    const tyra = knownAs([
+      [stored(P_7), MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() })],
+    ])
+    const possiblyHers = stored(weightOf('Patient/p-7'))
+
+    // Act
+    const bases = basesOf([possiblyHers], Option.some(tyra))
+
+    // Assert
+    expect(
+      bases.map((basis) => [
+        basis,
+        MatchBasis.evidenceOfDifferentEntitiesOf(basis),
+        MatchBasis.gradeOf(basis),
+      ])
+    ).toEqual([
+      [
+        byIdentifier({ gradeOfPatientMatch: Option.some('possible') }),
+        Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+        'possible',
+      ],
+    ])
+  })
+
   it('should say which stored resource sits under the derived id without carrying the identifier, alone or among several', () => {
     // Arrange
     const carrying = stored(weightOf('Patient/tyra'))
