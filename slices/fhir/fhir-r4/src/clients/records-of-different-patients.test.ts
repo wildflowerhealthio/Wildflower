@@ -45,7 +45,7 @@ describe('patientReferencesOfRecordsDifferAsWritten', () => {
     })
   })
 
-  it('should compare two patients named by an identifier by that identifier, whatever literal or type either also carries, and take an identifier and a literal alone for different patients', () => {
+  it('should compare two patients named by an identifier by that identifier, whatever literal or type either also carries, and an identifier and a literal alone by the literal both give, different when one gives none', () => {
     // Arrange
     const byShoppers1 = { type: 'Patient', identifier: SHOPPERS_1 }
     const untyped = (value: string): object => ({ identifier: { ...SHOPPERS_1, value } })
@@ -64,6 +64,14 @@ describe('patientReferencesOfRecordsDifferAsWritten', () => {
         weightNaming(byShoppers1),
         weightNaming({ reference: 'Patient/p-7' })
       ),
+      identifierBesideTheLiteralTheOtherGives: patientReferencesOfRecordsDifferAsWritten(
+        weightNaming({ reference: 'Patient/p-7' }),
+        weightNaming({ ...byShoppers1, reference: 'Patient/p-7' })
+      ),
+      identifierBesideAnotherLiteral: patientReferencesOfRecordsDifferAsWritten(
+        weightNaming({ reference: 'Patient/tyra' }),
+        weightNaming({ ...byShoppers1, reference: 'Patient/p-7' })
+      ),
       anotherUntypedIdentifier: patientReferencesOfRecordsDifferAsWritten(
         weightNaming(byShoppers1),
         weightNaming(untyped('another'))
@@ -79,6 +87,8 @@ describe('patientReferencesOfRecordsDifferAsWritten', () => {
       sameIdentifier: false,
       anotherIdentifier: true,
       identifierAndLiteral: true,
+      identifierBesideTheLiteralTheOtherGives: false,
+      identifierBesideAnotherLiteral: true,
       anotherUntypedIdentifier: true,
       sameUntypedIdentifier: false,
     })

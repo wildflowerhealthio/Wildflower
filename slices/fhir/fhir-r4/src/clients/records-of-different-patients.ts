@@ -6,7 +6,7 @@
  *
  * @packageDocumentation
  */
-import { Array, Match, Option } from 'effect'
+import { Array, Option } from 'effect'
 
 import {
   identifierEquivalence,
@@ -55,35 +55,30 @@ const literalsNameDifferentResources = (
  * Whether two patient references differ as written:
  *
  * - Both give an identifier: they differ when the identifiers do.
- * - Neither gives an identifier: they differ when their literals name
- *   different resources ({@link literalsNameDifferentResources}).
- * - One gives an identifier and the other a literal alone: they differ.
+ * - Else they differ when their literals name different resources
+ *   ({@link literalsNameDifferentResources}), so an identifier on one side
+ *   and no literal on the other differ.
  *
  * @remarks
- * Two literals are only compared when no identifier is. Two that name one
- * resource are then the one sign that the two name one patient: a caller
- * that writes a Patient under an id derived from her identifier
- * (`localResourceId`) names her by the same literal each time, so a record
- * it stored earlier carries the literal its query's resource does.
+ * Two literals that name one resource are a sign that the two name one
+ * patient, whichever side also gives an identifier: a caller that writes a
+ * Patient under an id derived from her identifier (`localResourceId`)
+ * names her by the same literal each time, so a record it stored earlier
+ * carries the literal its query's resource does.
  */
 const patientReferencesDifferAsWritten = (
   queryPatientReference: ReferenceType,
   storedPatientReference: ReferenceType
 ): boolean =>
-  Match.value({
-    queryPatientIdentifier: identifierIfNamedBy(queryPatientReference),
-    storedPatientIdentifier: identifierIfNamedBy(storedPatientReference),
-  }).pipe(
-    Match.when(
-      { queryPatientIdentifier: Option.isSome, storedPatientIdentifier: Option.isSome },
-      ({ queryPatientIdentifier, storedPatientIdentifier }) =>
-        !identifierEquivalence(queryPatientIdentifier.value, storedPatientIdentifier.value)
-    ),
-    Match.when(
-      { queryPatientIdentifier: Option.isNone, storedPatientIdentifier: Option.isNone },
-      () => literalsNameDifferentResources(queryPatientReference, storedPatientReference)
-    ),
-    Match.orElse(() => true)
+  Option.zipWith(
+    identifierIfNamedBy(queryPatientReference),
+    identifierIfNamedBy(storedPatientReference),
+    (queryPatientIdentifier, storedPatientIdentifier) =>
+      !identifierEquivalence(queryPatientIdentifier, storedPatientIdentifier)
+  ).pipe(
+    Option.getOrElse(() =>
+      literalsNameDifferentResources(queryPatientReference, storedPatientReference)
+    )
   )
 
 /** Those of `storedPatientsMatchedToPatientOfQuery` that `storedPatientReference` names (`referenceNames`: one by a literal, every one that carries it by an identifier). */
