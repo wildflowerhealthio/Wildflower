@@ -9,8 +9,8 @@ pub use std::sync::Arc;
 pub use tokio::sync::watch;
 pub use wildflowerhealthio_authorization_server::{
     setup_authorization_server, AdmitEveryAuthorizationStart, AuthorizationServer,
-    AuthorizationServerConfig, AuthorizationStartGate, BROWSER_SESSION_CLIENT_ID,
-    WILDFLOWER_HOST_APP_CLIENT_ID,
+    AuthorizationServerConfig, AuthorizationStartGate, AUTHORIZATION_APP_CLIENT_ID,
+    BROWSER_SESSION_CLIENT_ID, LAUNCHER_CLIENT_ID, WILDFLOWER_HOST_APP_CLIENT_ID,
 };
 
 /// A refresh policy with no limit of its own and no tie to a browser
@@ -135,6 +135,7 @@ pub fn spin_up_with_authorization_start_gate(
         pending_consent_tx,
         authorization_start_gate,
         &[],
+        LAUNCHER_URL,
     );
     let mut db = TestDb {
         pool,
@@ -156,26 +157,38 @@ pub fn restart(
     db: &TestDb,
     open_views_sign_in_codes: &[SameDeviceSignInCode],
 ) -> AuthorizationServer {
+    restart_with_launcher_url(db, open_views_sign_in_codes, LAUNCHER_URL)
+}
+
+/// [`restart`], with the host opening the server's launches in the launcher
+/// at `launcher_url`, as after the Owner chose another launcher.
+pub fn restart_with_launcher_url(
+    db: &TestDb,
+    open_views_sign_in_codes: &[SameDeviceSignInCode],
+    launcher_url: &str,
+) -> AuthorizationServer {
     set_up_over(
         db.pool.clone(),
         db.revocation_conn.clone(),
         watch::channel::<Option<OwnerPrompt>>(None).0,
         Arc::new(AdmitEveryAuthorizationStart),
         open_views_sign_in_codes,
+        launcher_url,
     )
 }
 
 /// Set up the authorization server over `pool` and the revocation database
 /// `revocation_conn`, publishing its Owner prompt on `pending_consent_tx`,
 /// asking `authorization_start_gate` whether a request may start an
-/// authorization request, and keeping the sessions
-/// `open_views_sign_in_codes` signed in.
+/// authorization request, keeping the sessions `open_views_sign_in_codes`
+/// signed in, and opening launches in the launcher at `launcher_url`.
 fn set_up_over(
     pool: DieselPool,
     revocation_conn: Connection,
     pending_consent_tx: watch::Sender<Option<OwnerPrompt>>,
     authorization_start_gate: Arc<dyn AuthorizationStartGate>,
     open_views_sign_in_codes: &[SameDeviceSignInCode],
+    launcher_url: &str,
 ) -> AuthorizationServer {
     let config = AuthorizationServerConfig {
         server_origin: Url::parse(SERVER_ORIGIN).expect("SERVER_ORIGIN is a valid URL"),
@@ -185,7 +198,7 @@ fn set_up_over(
         launcher_base: LauncherBase::parse(LAUNCHER_BASE).expect("LAUNCHER_BASE is a valid URL"),
         authorization_app_base: AuthorizationAppBase::parse(AUTHORIZATION_APP_BASE)
             .expect("AUTHORIZATION_APP_BASE is a valid URL"),
-        launcher_url: Url::parse(LAUNCHER_URL).expect("LAUNCHER_URL is a valid URL"),
+        launcher_url: Url::parse(launcher_url).expect("the launcher URL is a valid URL"),
         authorization_url: Url::parse(AUTHORIZATION_URL).expect("AUTHORIZATION_URL is a valid URL"),
     };
     let revocation_store =
