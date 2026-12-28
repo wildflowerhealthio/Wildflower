@@ -771,11 +771,10 @@ async fn the_request_log_records_forwarded_requests_behind_its_scope() {
     shut_down(&shutdown, serving).await;
 }
 
-/// The FHIR server's tenant administration, console and SQL-on-FHIR are not
-/// this server's to offer, whatever the token: it keeps one tenant, and an app
-/// reads records through the FHIR API under its scopes.
+/// The FHIR server's tenant administration and console are not this server's
+/// to offer, whatever the token: it keeps one tenant.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_fhir_servers_admin_console_and_sql_surfaces_are_not_served() {
+async fn the_fhir_servers_admin_and_console_surfaces_are_not_served() {
     let server_dir = tempfile::tempdir().expect("temp server folder");
     let shutdown = CancellationToken::new();
     let (tunnel, _handles, serving) =
@@ -804,24 +803,92 @@ async fn the_fhir_servers_admin_console_and_sql_surfaces_are_not_served() {
         assert_eq!(response.status, StatusCode::NOT_FOUND, "{method} {path}");
     }
 
-    let family_names = json!({
+    shut_down(&shutdown, serving).await;
+}
+
+/// A view of every Patient's family name, for the SQL-on-FHIR operations.
+fn family_names() -> Value {
+    json!({
         "resourceType": "ViewDefinition",
+        "name": "family_names",
         "status": "active",
         "resource": "Patient",
         "select": [{ "column": [{ "name": "family", "path": "name.family.first()" }] }],
-    });
-    let queried = tunnel
+    })
+}
+
+/// System history takes a scope for every resource type, and a SQL-on-FHIR
+/// query one for the type it reads.
+#[tokio::test(flavor = "multi_thread")]
+async fn history_and_sql_answer_only_a_token_that_may_read_what_they_read() {
+    let server_dir = tempfile::tempdir().expect("temp server folder");
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+
+    let (ok, accepted, forbidden) = (StatusCode::OK, StatusCode::ACCEPTED, StatusCode::FORBIDDEN);
+    for (scope, expected) in [
+        ("openid", (forbidden, forbidden, forbidden)),
+        ("system/Observation.rs", (forbidden, forbidden, forbidden)),
+        ("system/Patient.rs", (forbidden, ok, accepted)),
+        ("system/*.rs", (ok, ok, accepted)),
+    ] {
+        let bearer = client_token(server_dir.path(), SERVER_ORIGIN, &[scope.to_owned()]);
+        let post_view = |path: &str| {
+            with_json(
+                request(Method::POST, path)
+                    .header(header::AUTHORIZATION, format!("Bearer {bearer}"))
+                    .header("prefer", "respond-async"),
+                &family_names(),
+            )
+        };
+        let history = tunnel.send(get_with_bearer("/_history", &bearer)).await;
+        let queried = tunnel.send(post_view("/$sql-run?_format=json")).await;
+        let export = tunnel.send(post_view("/$sql-export")).await;
+        assert_eq!(
+            (history.status, queried.status, export.status),
+            expected,
+            "{scope}: {} / {} / {}",
+            history.text(),
+            queried.text(),
+            export.text()
+        );
+    }
+
+    shut_down(&shutdown, serving).await;
+}
+
+/// `$sql-export` keeps its files in the server's own folder.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sql_export_is_kept_in_the_servers_folder() {
+    let server_dir = tempfile::tempdir().expect("temp server folder");
+    let shutdown = CancellationToken::new();
+    let (tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    let bearer = client_token(
+        server_dir.path(),
+        SERVER_ORIGIN,
+        &["system/*.rs".to_owned()],
+    );
+
+    let export = tunnel
         .send(with_json(
-            with_bearer(Method::POST, "/$sql-run?_format=json"),
-            &family_names,
+            request(Method::POST, "/$sql-export")
+                .header(header::AUTHORIZATION, format!("Bearer {bearer}"))
+                .header("prefer", "respond-async"),
+            &family_names(),
         ))
         .await;
-    assert_eq!(
-        queried.status,
-        StatusCode::NOT_IMPLEMENTED,
-        "{}",
-        queried.text()
-    );
+    assert_eq!(export.status, StatusCode::ACCEPTED, "{}", export.text());
+
+    let sql_exports = server_dir.path().join("fhir-exports").join("sql");
+    tokio::time::timeout(LIFECYCLE_TIMEOUT, async {
+        while !sql_exports.is_dir() || walk_files(&sql_exports).is_empty() {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .expect("the export's files appear in the server's folder");
 
     shut_down(&shutdown, serving).await;
 }
