@@ -3,138 +3,119 @@
  * does the schema that decodes it not read?
  *
  * @remarks
- * Every wire schema here is a plain struct, so a field it does not name is
- * dropped on decode and nothing says so. An unread field may be the real
- * start date or the days of supply the decode works out some other way.
+ * A field a wire schema does not name is dropped on decode and nothing says
+ * so. An unread field may be the real start date or the days of supply the
+ * decode works out some other way.
+ *
+ * Effect answers it: decoded with `onExcessProperty: 'error'`, a body fails
+ * with an `Unexpected` issue at the path of every field its schema does not
+ * name. This file turns those issues into counts.
  *
  * The answer names each unread field by its path, with array positions left
- * out (`dispenses[].din`), and counts the objects holding it. It does not
- * descend into an unread field, so it names nothing under a field the
- * schema knows nothing of, and it names no key of an object the schema
- * reads as a map from keys to values, since such keys are values: a path
- * passes through one as `{}`. Each path is bounded as any name copied from
- * a file is (`CopiedName.fieldPathWordOf`).
- *
- * One function serves every JSON source: the check for a response kind is
- * this, given that kind's schema.
+ * out (`dispenses[].din`), and counts the objects holding it. It names
+ * nothing under an unread field, and no key of an object the schema reads as
+ * a map from keys to values, since such keys are values: a path passes
+ * through one as `{}`. Each path is bounded as any name copied from a file
+ * is (`CopiedName.fieldPathWordOf`).
  *
  * @packageDocumentation
  */
-import { Array as Arr, Match, type Schema, SchemaAST } from 'effect'
+import { Array as Arr, Either, Match, Option, ParseResult, type Schema, SchemaAST } from 'effect'
 
 import * as CopiedName from './copied-name.ts'
 import * as DiagnosticQuestion from './diagnostic-question.ts'
 
-/** Whether `json` is a parsed JSON object: not `null` and not an array. */
-const isJsonObject = (json: unknown): json is Readonly<Record<string, unknown>> =>
-  typeof json === 'object' && json !== null && !Array.isArray(json)
+/** The steps from a body to one of its fields, as `CopiedName.fieldPathWordOf` takes them. */
+type Steps = readonly string[]
 
 /**
- * The shapes `ast` may take on its encoded side, through every union,
- * suspension, refinement and transformation (its `from`). A suspension met
- * again within one expansion, a union that holds itself, adds nothing.
+ * Whether `issue` is of unread fields and nothing else, so the schema it is
+ * from decodes the value once those are let go. A union's is, when one
+ * member's is.
  */
-const shapesOf = (
-  ast: SchemaAST.AST,
-  suspensionsMet: ReadonlySet<SchemaAST.AST> = new Set()
-): readonly SchemaAST.AST[] =>
-  Match.value(ast).pipe(
-    Match.tag('Union', ({ types }) => types.flatMap((type) => shapesOf(type, suspensionsMet))),
-    Match.tag('Suspend', (suspension) =>
-      suspensionsMet.has(suspension)
-        ? []
-        : shapesOf(suspension.f(), new Set([...suspensionsMet, suspension]))
+const isOnlyOfUnreadFields = (issue: ParseResult.ParseIssue): boolean =>
+  Match.value(issue).pipe(
+    Match.tag('Unexpected', () => true),
+    Match.tag('Pointer', 'Refinement', 'Transformation', ({ issue: inner }) =>
+      isOnlyOfUnreadFields(inner)
     ),
-    Match.tag('Refinement', 'Transformation', ({ from }) => shapesOf(from, suspensionsMet)),
-    Match.orElse((shape) => [shape])
+    Match.tag('Composite', ({ ast, issues }) =>
+      SchemaAST.isUnion(ast)
+        ? Arr.ensure(issues).some(isOnlyOfUnreadFields)
+        : Arr.ensure(issues).every(isOnlyOfUnreadFields)
+    ),
+    Match.orElse(() => false)
   )
 
-/**
- * Whether a shape reads any value whole, so nothing under it is unread: a
- * declared type, `unknown`, `any` or `object`.
- */
-const readsWhole = (shape: SchemaAST.AST): boolean =>
-  SchemaAST.isDeclaration(shape) ||
-  SchemaAST.isUnknownKeyword(shape) ||
-  SchemaAST.isAnyKeyword(shape) ||
-  SchemaAST.isObjectKeyword(shape)
-
-/** The schemas of the field `key`, from every struct among `typeLiterals` that names it. */
-const fieldSchemasOf = (
-  typeLiterals: readonly SchemaAST.TypeLiteral[],
-  key: string
-): readonly SchemaAST.AST[] =>
-  typeLiterals.flatMap(({ propertySignatures }) =>
-    propertySignatures.filter(({ name }) => name === key).map(({ type }) => type)
-  )
-
-/** The schemas of a map's values, from every shape among `typeLiterals` that reads an object as a map from string keys. */
-const mapValueSchemasOf = (
-  typeLiterals: readonly SchemaAST.TypeLiteral[]
-): readonly SchemaAST.AST[] =>
-  typeLiterals.flatMap(({ indexSignatures }) =>
-    indexSignatures
-      .filter(({ parameter }) => !SchemaAST.isSymbolKeyword(parameter))
-      .map(({ type }) => type)
-  )
-
-/** The schemas of an array's elements, from every tuple or array shape among `tuples`. */
-const elementSchemasOf = (tuples: readonly SchemaAST.TupleType[]): readonly SchemaAST.AST[] =>
-  tuples.flatMap(({ elements, rest }) => [
-    ...elements.map(({ type }) => type),
-    ...rest.map(({ type }) => type),
-  ])
-
-/**
- * The path of every field of `json`, reached by `steps`, that none of
- * `schemas` reads, once per object holding it.
- */
-const unreadPathsOf = (
-  schemas: readonly SchemaAST.AST[],
-  json: unknown,
-  steps: readonly string[]
-): readonly Arr.NonEmptyReadonlyArray<string>[] => {
-  const shapes = schemas.flatMap((schema) => shapesOf(schema))
-  if (shapes.some(readsWhole)) return []
-  if (Array.isArray(json)) {
-    const elementSchemas = elementSchemasOf(shapes.filter(SchemaAST.isTupleType))
-    return json.flatMap((element: unknown) =>
-      unreadPathsOf(elementSchemas, element, [...steps, CopiedName.ARRAY_STEP])
-    )
+/** The step into the value `holder` reads under `key`: an array's element, a map's value or a struct's field. */
+const stepInto =
+  (holder: SchemaAST.AST) =>
+  (key: PropertyKey): string => {
+    if (typeof key === 'number') return CopiedName.ARRAY_STEP
+    const isFieldOfStruct =
+      SchemaAST.isTypeLiteral(holder) && holder.propertySignatures.some(({ name }) => name === key)
+    return isFieldOfStruct ? String(key) : CopiedName.MAP_STEP
   }
-  const typeLiterals = shapes.filter(SchemaAST.isTypeLiteral)
-  if (!isJsonObject(json) || !Arr.isNonEmptyReadonlyArray(typeLiterals)) return []
-  const mapValueSchemas = mapValueSchemasOf(typeLiterals)
-  return Object.entries(json).flatMap(([key, value]) => {
-    const schemasOfField = fieldSchemasOf(typeLiterals, key)
-    if (Arr.isNonEmptyReadonlyArray(schemasOfField))
-      return unreadPathsOf(schemasOfField, value, [...steps, key])
-    if (Arr.isNonEmptyReadonlyArray(mapValueSchemas))
-      return unreadPathsOf(mapValueSchemas, value, [...steps, CopiedName.MAP_STEP])
-    return [Arr.append(steps, key)]
-  })
-}
+
+/**
+ * The steps to each unread field `issue` reports, once per object holding it.
+ *
+ * @param holder - The schema whose value `issue` is in, which says whether a
+ *   key on the way is a field's name or a map's key
+ * @param steps - The steps to that value
+ */
+const unreadFieldStepsOf = (
+  issue: ParseResult.ParseIssue,
+  holder: SchemaAST.AST,
+  steps: Steps
+): readonly Steps[] =>
+  Match.value(issue).pipe(
+    Match.tag('Pointer', ({ path, issue: inner }) => {
+      const keys = Arr.ensure(path)
+      return inner._tag === 'Unexpected'
+        ? [[...steps, ...keys.map(String)]]
+        : unreadFieldStepsOf(inner, holder, [...steps, ...keys.map(stepInto(holder))])
+    }),
+    Match.tag('Composite', ({ ast, issues }) =>
+      SchemaAST.isUnion(ast)
+        ? Option.match(Arr.findFirst(Arr.ensure(issues), isOnlyOfUnreadFields), {
+            onNone: () => [],
+            onSome: (ofMemberRead) => unreadFieldStepsOf(ofMemberRead, ast, steps),
+          })
+        : Arr.ensure(issues).flatMap((inner) => unreadFieldStepsOf(inner, ast, steps))
+    ),
+    Match.tag('Refinement', 'Transformation', ({ issue: inner }) =>
+      unreadFieldStepsOf(inner, holder, steps)
+    ),
+    Match.orElse(() => [])
+  )
 
 /**
  * The fields of `json` that `schema` does not read, each counted under its
  * path (`CopiedName.fieldPathWordOf`) once per object holding it.
  *
- * @param schema - The schema that decodes `json`; its encoded side is read,
- *   each transformation's `from`
+ * @param schema - The schema that decodes `json`, without waiting on anything
  * @param json - A parsed JSON body
- * @returns No counts when `schema` reads every field, or describes no
- *   object `json` holds
+ * @returns No counts when `schema` reads every field
  *
  * @remarks
- * A key any member of a union names is read, and its value is read by
- * every member that names it. A map's keys are never named. An optional or
- * nullable field is read whether or not it is present; a field `json`
- * leaves out is not this question's concern.
+ * A value a union decodes is read by the first member that decodes it, so a
+ * field only another member names is unread. Nothing is said of a union no
+ * member decodes, nor of what a schema that catches its own failure caught.
  */
-const unreadFieldsOf = <A, I, R>(
-  schema: Schema.Schema<A, I, R>,
+const unreadFieldsOf = <A, I>(
+  schema: Schema.Schema<A, I>,
   json: unknown
 ): DiagnosticQuestion.Answer =>
-  DiagnosticQuestion.countByWord(unreadPathsOf([schema.ast], json, []), CopiedName.fieldPathWordOf)
+  DiagnosticQuestion.countByWord(
+    Either.match(
+      ParseResult.decodeUnknownEither(schema, { errors: 'all', onExcessProperty: 'error' })(json),
+      {
+        onLeft: (issue) => unreadFieldStepsOf(issue, schema.ast, []),
+        onRight: (): readonly Steps[] => [],
+      }
+    ),
+    CopiedName.fieldPathWordOf
+  )
 
 export { unreadFieldsOf }

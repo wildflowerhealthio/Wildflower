@@ -30,10 +30,12 @@ owner can share the answers without sharing the files.
 - `src/unread-fields.ts` — the one generic question's answer:
   **`unreadFieldsOf(schema, json)`**, the fields of a parsed JSON body that a
   schema does not read, each counted under its path (`dispenses[].din`) once
-  per object holding it. It walks the schema's encoded side beside the JSON,
-  through unions (a key any member names is read), suspensions, refinements
-  and transformations; it names nothing under an unread field and no key of
-  a map, and a declared value (`Schema.declare`, `unknown`) is read whole.
+  per object holding it. Effect finds them: a decode with
+  `onExcessProperty: 'error'` reports each, and this counts the report. A
+  union's value is read by the member that decodes it. It names nothing
+  under an unread field and no key of a map. A `Schema.declare` that wraps a
+  schema must hand the parse options on (as `OrNullAsOptional` does), or the
+  fields under it are taken as read.
 
 ## Layering
 

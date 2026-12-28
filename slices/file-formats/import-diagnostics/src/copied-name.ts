@@ -16,8 +16,6 @@
  *
  * @packageDocumentation
  */
-import { Array as Arr } from 'effect'
-
 /** The word a name outside the bound is counted under. */
 const OTHER = 'other'
 
@@ -53,9 +51,12 @@ const isShowableKey = (key: string): boolean =>
 /** Whether `step` passes into an array's elements or a map's values rather than naming a key. */
 const isIntoContainer = (step: string): boolean => step === ARRAY_STEP || step === MAP_STEP
 
-/** `path` written one step further: `dispenses` then `[]` is `dispenses[]`, then `din` is `dispenses[].din`. */
-const withStep = (path: string, step: string): string =>
-  isIntoContainer(step) ? `${path}${step}` : `${path}.${step}`
+/** Whether an answer may show `step` in a field path. */
+const isShowableStep = (step: string): boolean => isIntoContainer(step) || isShowableKey(step)
+
+/** `steps` as one path, a dot before each key but the first: `['dispenses', '[]', 'din']` is `dispenses[].din`. */
+const pathOf = (steps: readonly string[]): string =>
+  steps.map((step, index) => (index === 0 || isIntoContainer(step) ? step : `.${step}`)).join('')
 
 /** The word a status or flag word copied from a file is counted under: itself when an answer may show it, else {@link OTHER}. */
 const statusWordOf = (word: string): string => (isShowableStatusWord(word) ? word : OTHER)
@@ -68,10 +69,9 @@ const statusWordOf = (word: string): string => (isShowableStatusWord(word) ? wor
  * @param steps - The path from the outermost object, one step per key
  *   (`'dispenses'`), array (`'[]'`) or map (`'{}'`) passed through
  */
-const fieldPathWordOf = (steps: Arr.NonEmptyReadonlyArray<string>): string => {
-  const keys = steps.filter((step) => !isIntoContainer(step))
-  const path = Arr.reduce(Arr.tailNonEmpty(steps), Arr.headNonEmpty(steps), withStep)
-  return keys.every(isShowableKey) && path.length <= MAXIMUM_PATH_LENGTH ? path : OTHER
+const fieldPathWordOf = (steps: readonly string[]): string => {
+  const path = pathOf(steps)
+  return steps.every(isShowableStep) && path.length <= MAXIMUM_PATH_LENGTH ? path : OTHER
 }
 
 export { ARRAY_STEP, fieldPathWordOf, MAP_STEP, OTHER, statusWordOf }

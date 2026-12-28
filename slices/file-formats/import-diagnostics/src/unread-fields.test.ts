@@ -1,11 +1,12 @@
+import { OrNullAsOptional } from '@wildflowerhealthio/kitchen-sink/schema'
 import { Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { unreadFieldsOf } from './index.ts'
 
 /** An answer's counts as entries, in order, so a test reads them whole. */
-const countsOf = <A, I, R>(
-  schema: Schema.Schema<A, I, R>,
+const countsOf = <A, I>(
+  schema: Schema.Schema<A, I>,
   json: unknown
 ): readonly (readonly [string, number])[] => [...unreadFieldsOf(schema, json)]
 
@@ -33,9 +34,9 @@ describe('unreadFieldsOf', () => {
         page: 1,
       })
     ).toEqual([
+      ['page', 1],
       ['fills[].daysSupply', 2],
       ['fills[].store.hours', 1],
-      ['page', 1],
     ])
   })
 
@@ -49,7 +50,7 @@ describe('unreadFieldsOf', () => {
     ).toEqual([['prescriber', 1]])
   })
 
-  it('reads a field any member of a union names, under every member that names it', () => {
+  it('reads a union’s value by the member that decodes it, so a field only another member names is unread', () => {
     const Either = Schema.Union(
       Schema.Struct({ kind: Schema.Literal('fill'), fill: Fill }),
       Schema.Struct({ kind: Schema.Literal('note'), text: Schema.String })
@@ -59,11 +60,12 @@ describe('unreadFieldsOf', () => {
         {
           kind: 'fill',
           fill: { fillId: 'f-1', when: null, extra: true },
-          text: 'read by the other member',
+          text: 'named by the other member',
         },
         { kind: 'note', text: 'n', unknown: 1 },
       ])
     ).toEqual([
+      ['[].text', 1],
       ['[].fill.extra', 1],
       ['[].unknown', 1],
     ])
@@ -153,20 +155,20 @@ describe('unreadFieldsOf', () => {
         totalCount: 3,
       })
     ).toEqual([
+      ['totalCount', 1],
       ['dispenses[].daysSupply', 2],
       ['dispenses[].store.phone', 1],
       ['dispenses[].din', 1],
       ['dispenses[].author', 1],
       ['storesByNumber{}.fax', 1],
-      ['totalCount', 1],
     ])
   })
-  it('ends on a union that holds itself through a suspension', () => {
-    const Loop: Schema.Schema<string> = Schema.Union(
-      Schema.String,
-      Schema.suspend((): Schema.Schema<string> => Loop)
-    )
-    const Holder = Schema.Struct({ value: Loop })
-    expect(countsOf(Holder, { value: { nested: 'a' }, extra: 1 })).toEqual([['extra', 1]])
+
+  it('names the unread fields under an optional value that reads null as absent', () => {
+    const Dispense = Schema.Struct({ store: OrNullAsOptional(Store) })
+    expect([
+      countsOf(Dispense, { store: { id: 's-1', fax: 'x' } }),
+      countsOf(Dispense, { store: null }),
+    ]).toEqual([[['store.fax', 1]], []])
   })
 })

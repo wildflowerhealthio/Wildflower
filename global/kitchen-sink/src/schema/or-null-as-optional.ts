@@ -15,9 +15,9 @@ const OrNullAsOptionalWithDefault = <A, I, ADefault extends A | null>(
     Schema.declare<null | A, undefined | I, [Schema.Schema<A, I, never>]>([innerSchema], {
       decode: (s) => {
         const decodeInner = Schema.decodeUnknown(s)
-        return (input): Effect.Effect<A | null, ParseResult.ParseIssue, never> => {
+        return (input, options): Effect.Effect<A | null, ParseResult.ParseIssue, never> => {
           if (input == undefined) return Effect.succeed(null)
-          return decodeInner(input).pipe(
+          return decodeInner(input, options).pipe(
             Effect.map((i) => i ?? null),
             Effect.mapError((e) => e.issue)
           )
@@ -25,9 +25,12 @@ const OrNullAsOptionalWithDefault = <A, I, ADefault extends A | null>(
       },
       encode: (s) => {
         const encodeInner = Schema.encodeUnknown(s)
-        return (input: unknown): Effect.Effect<I | undefined, ParseResult.ParseIssue, never> => {
+        return (
+          input: unknown,
+          options
+        ): Effect.Effect<I | undefined, ParseResult.ParseIssue, never> => {
           if (input == null) return Effect.succeed(undefined)
-          return encodeInner(input).pipe(
+          return encodeInner(input, options).pipe(
             Effect.map((i) => i ?? undefined),
             Effect.mapError((e) => e.issue)
           )
