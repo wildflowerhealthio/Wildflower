@@ -18,7 +18,9 @@ app: it has no OAuth client, no homescreen tile and no dev tile.
   its origin, and `CATALOG_URL`).
   Beside it, how a reader finds apps in a catalog: `search` by typed words,
   `filter` by tag and publisher, and `tagsOf` and `publishersOf`, the choices
-  with their app counts. The package's `./location` subpath holds the
+  with their app counts; and `scopePhraseOf`, an app's scope in the words
+  `scopes-core` gives it, as the authorization server's pages compose them.
+  The package's `./location` subpath holds the
   catalog's paths under its origin (`CATALOG_PATH`, `CATALOG_JSON_PATH`) as
   plain strings, so a page or a build step can name them without the schema.
   No React, no DOM.
