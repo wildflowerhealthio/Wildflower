@@ -555,7 +555,8 @@ gives candidates, grading turns them into matches
   candidates found for one record: the incoming record, what `fhir-r4`'s
   `ResourceMatch.search` found for it (a `ResourceMatch.SearchResult`:
   **exact matches** by identifier, **fuzzy matches** by name, best grade
-  first, or nothing; never both kinds), and the server record under its
+  first, both, or nothing; both only when every exact match is evidently
+  another entity), and the server record under its
   derived id, read for every record whose provisional id is derived.
   **`make(parts)`** holds a record beside what was found for it, and
   **`nothingFound(record)`** is the nothing-found case: nothing by search,
