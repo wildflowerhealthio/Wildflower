@@ -1,7 +1,7 @@
 //! The Owner `Person` (`Person/owner`): `FhirR4Routers::ensure_owner_person`
-//! stores it once, leaves one a client has written as it is, and stores a
-//! deleted one again. Driven through the real router `setup_fhir_r4` builds,
-//! with HFS auth off.
+//! stores it once, leaves one a client has written as it is, and leaves a
+//! deleted one deleted. Also where a client meets it. Driven through the real
+//! router `setup_fhir_r4` builds, with HFS auth off.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -108,6 +108,19 @@ fn owner_person_target() -> String {
     format!("/Person/{OWNER_PERSON_ID}")
 }
 
+/// The ids of the resources a search or history `Bundle` lists.
+fn ids_in(bundle: &Value) -> Vec<Value> {
+    bundle["entry"]
+        .as_array()
+        .map(|entries| {
+            entries
+                .iter()
+                .map(|entry| entry["resource"]["id"].clone())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 #[tokio::test]
 async fn ensuring_stores_the_owner_person_a_new_store_lacks() {
     let (routers, _db) = build_routers();
@@ -126,6 +139,10 @@ async fn ensuring_stores_the_owner_person_a_new_store_lacks() {
                 "resourceType": "Person",
                 "id": "owner",
                 "meta": { "versionId": "1", "lastUpdated": owner["meta"]["lastUpdated"] },
+                "text": {
+                    "status": "generated",
+                    "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">The owner of this server. The server stores this record so that apps can keep their settings under one subject.</div>",
+                },
             })
         )
     );
@@ -155,21 +172,76 @@ async fn ensuring_leaves_an_owner_person_a_client_wrote_as_it_is() {
     assert_eq!(owner, written);
 }
 
+/// The delete is the owner's or an app's own act, so a boot does not undo it.
+/// A read tells a deleted resource (`410`) from one never stored (`404`), and
+/// the boot step stores only the second.
 #[tokio::test]
-async fn ensuring_stores_a_deleted_owner_person_again() {
+async fn ensuring_leaves_a_deleted_owner_person_deleted() {
     let (routers, _db) = build_routers();
     let router = &routers.augmented_fhir_r4_router;
     routers.ensure_owner_person().await.expect("ensured");
     let (deleted, _) = send(router, "DELETE", &owner_person_target(), None).await;
     assert_eq!(deleted, StatusCode::NO_CONTENT);
-    let (while_deleted, _) = send(router, "GET", &owner_person_target(), None).await;
-    assert_eq!(while_deleted, StatusCode::GONE);
 
     routers.ensure_owner_person().await.expect("ensured again");
 
-    let (status, owner) = send(router, "GET", &owner_person_target(), None).await;
-    assert_eq!(
-        (status, &owner["id"], &owner["meta"]["versionId"]),
-        (StatusCode::OK, &json!("owner"), &json!("3"))
-    );
+    let (status, _) = send(router, "GET", &owner_person_target(), None).await;
+    assert_eq!(status, StatusCode::GONE);
+}
+
+/// HFS does not check that a reference's target is stored, so app state keeps
+/// naming an Owner that was deleted, and a search by that subject finds it.
+#[tokio::test]
+async fn app_state_names_a_deleted_owner_person_and_is_found_by_it() {
+    let (routers, _db) = build_routers();
+    let router = &routers.augmented_fhir_r4_router;
+    routers.ensure_owner_person().await.expect("ensured");
+    let (deleted, _) = send(router, "DELETE", &owner_person_target(), None).await;
+    assert_eq!(deleted, StatusCode::NO_CONTENT);
+    let owner_reference = format!("https://fhir.example/Person/{OWNER_PERSON_ID}");
+
+    let (created, state) = send(
+        router,
+        "POST",
+        "/Basic",
+        Some(json!({
+            "resourceType": "Basic",
+            "code": { "coding": [{ "system": "https://launcher.example", "code": "home-screen" }] },
+            "subject": { "reference": owner_reference },
+        })),
+    )
+    .await;
+    assert_eq!(created, StatusCode::CREATED, "{state}");
+
+    let (_, found) = send(
+        router,
+        "GET",
+        &format!("/Basic?subject={owner_reference}"),
+        None,
+    )
+    .await;
+    assert_eq!(ids_in(&found), vec![state["id"].clone()]);
+}
+
+/// Where someone looking through the record meets the Owner `Person`: a
+/// `Person` search, and the history of the type and of the whole server.
+#[tokio::test]
+async fn a_person_search_and_the_histories_list_the_owner_person() {
+    let (routers, _db) = build_routers();
+    let router = &routers.augmented_fhir_r4_router;
+    routers.ensure_owner_person().await.expect("ensured");
+
+    for target in [
+        "/Person",
+        "/Person/owner/_history",
+        "/Person/_history",
+        "/_history",
+    ] {
+        let (status, bundle) = send(router, "GET", target, None).await;
+        assert_eq!(
+            (status, ids_in(&bundle)),
+            (StatusCode::OK, vec![json!("owner")]),
+            "{target}"
+        );
+    }
 }

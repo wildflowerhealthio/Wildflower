@@ -656,6 +656,8 @@ async fn an_update_with_no_if_match_replaces_the_state() {
         ),
         (StatusCode::OK, Some(r#"W/"2""#), Some("second"))
     );
+    let stored = get(&router, &format!("/Basic/{id}")).await;
+    assert_eq!(stored.body, updated.body);
 }
 
 /// The App State page has an update that changes `code` or `subject` refused
@@ -845,21 +847,29 @@ async fn an_update_with_no_if_match_stores_deleted_state_again() {
     );
 }
 
-/// Takes the bearer token's text as the scope it grants, so a test names the
-/// scope it sends.
-struct ScopeAsToken;
+/// Takes the bearer token's text as the client it was issued to and the scope
+/// it grants, `<client> <scope>`, so a test names both in what it sends.
+struct ClientAndScopeAsToken;
 
-impl AccessTokenVerifier for ScopeAsToken {
+impl AccessTokenVerifier for ClientAndScopeAsToken {
     fn verify(&self, token: &str) -> Result<VerifiedAccessToken, AccessTokenVerifyError> {
+        let (client, scope) = token
+            .split_once(' ')
+            .ok_or_else(|| AccessTokenVerifyError::Rejected("no scope".to_owned()))?;
         Ok(VerifiedAccessToken {
-            subject: "an-app".to_owned(),
+            subject: client.to_owned(),
             issuer: FHIR_BASE.to_owned(),
             jti: None,
             expires_at: chrono::DateTime::from_timestamp(4_000_000_000, 0).expect("a time"),
-            scope: Some(token.to_owned()),
+            scope: Some(scope.to_owned()),
         })
     }
 }
+
+/// The client that stores the state the scope test reaches for.
+const STORING_CLIENT: &str = "the-launcher";
+/// The client that reaches for it.
+const ANOTHER_CLIENT: &str = "another-app";
 
 /// What a token holding one scope is answered for each interaction on state.
 #[derive(Debug, PartialEq)]
@@ -898,25 +908,28 @@ impl Reach {
     };
 }
 
-/// What `scope` reaches of app state another client stored.
+/// What [`ANOTHER_CLIENT`] holding `scope` reaches of app state
+/// [`STORING_CLIENT`] stored.
 async fn reach_of(router: &Router, scope: &str) -> Reach {
+    let storing_clients_token = format!("{STORING_CLIENT} system/*.cruds");
+    let another_clients_token = format!("{ANOTHER_CLIENT} {scope}");
     let with_scope = || RequestParts {
-        bearer_token: Some(scope),
+        bearer_token: Some(&another_clients_token),
         ..RequestParts::default()
     };
-    let another_clients = send(
+    let stored = send(
         router,
         "POST",
         "/Basic",
         RequestParts {
-            bearer_token: Some("system/*.cruds"),
+            bearer_token: Some(&storing_clients_token),
             json: Some(app_state(HOME_SCREEN, None, "{}")),
             ..RequestParts::default()
         },
     )
     .await;
-    assert_eq!(another_clients.status, StatusCode::CREATED);
-    let id = another_clients.body["id"].as_str().expect("an id");
+    assert_eq!(stored.status, StatusCode::CREATED);
+    let id = stored.body["id"].as_str().expect("an id");
     let target = format!("/Basic/{id}");
 
     let create = send(
@@ -959,12 +972,13 @@ async fn reach_of(router: &Router, scope: &str) -> Reach {
 }
 
 /// HFS gates `Basic` by SMART v2 scope like any other type, and nothing else
-/// stands in front of it: a wildcard scope reaches every app's state. The
-/// tokens name no patient, so a `patient/` scope reaches nothing, and HFS
-/// refuses a scope narrowed to one state code (`?code=`) outright.
+/// stands in front of it: state one client stored is reached by another
+/// client's token on its scope alone, so a wildcard scope reaches every app's
+/// state. The tokens name no patient, so a `patient/` scope reaches nothing,
+/// and HFS refuses a scope narrowed to one state code (`?code=`) outright.
 #[tokio::test]
-async fn a_wildcard_scope_or_a_basic_scope_reaches_another_client_s_state() {
-    let (routers, _db) = build_routers(Some(Arc::new(ScopeAsToken)));
+async fn what_each_scope_reaches_of_another_client_s_state() {
+    let (routers, _db) = build_routers(Some(Arc::new(ClientAndScopeAsToken)));
     let router = &routers.augmented_fhir_r4_router;
     let unauthenticated = get(router, "/Basic").await;
     assert_eq!(unauthenticated.status, StatusCode::UNAUTHORIZED);

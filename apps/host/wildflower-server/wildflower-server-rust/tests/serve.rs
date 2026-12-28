@@ -1637,6 +1637,15 @@ async fn a_bulk_export_runs_and_its_files_download() {
     .await
     .expect("the export finishes in time");
 
+    // A system-level export holds the Owner `Person` the server stores.
+    assert!(
+        manifest["output"]
+            .as_array()
+            .expect("output files")
+            .iter()
+            .any(|file| file["type"] == "Person"),
+        "a Person file, in {manifest}"
+    );
     let patient_file_url = manifest["output"]
         .as_array()
         .expect("output files")
