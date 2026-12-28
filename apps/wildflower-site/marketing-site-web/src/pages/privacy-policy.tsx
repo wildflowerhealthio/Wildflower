@@ -23,7 +23,7 @@ const EMAIL = 'ruthmarks151@gmail.com'
  */
 function PrivacyPolicy(): JSX.Element {
   return (
-    <PolicyPage title="Privacy policy" updated="2026-10-18">
+    <PolicyPage title="Privacy policy" updated="2026-12-28">
       <PolicySection title="In short">
         <ul>
           <li>
@@ -205,7 +205,8 @@ function PrivacyPolicy(): JSX.Element {
           <li>
             <strong>Crash reports</strong> describe an error. A report can include anything the app
             had loaded at the time, including names, medications, results, record ids and server
-            addresses.
+            addresses. Claude, an AI assistant made by Anthropic, may read a report to help me find
+            and fix the error.
           </li>
           <li>
             <strong>Performance data</strong> is timings: how long pages and requests take, and the
@@ -218,8 +219,10 @@ function PrivacyPolicy(): JSX.Element {
           </li>
           <li>
             The apps don&rsquo;t attach user details, cookies or request headers, and Sentry is set
-            not to store the network address a report arrives from. So a report is tied to you only
-            by whatever record contents it happens to carry.
+            not to store the network address a report arrives from. Sentry does work out an
+            approximate location from that address, such as your city, and keeps it with what the
+            app sent. Beyond that, a report is tied to you only by whatever record contents it
+            happens to carry.
           </li>
         </ul>
         <p>
@@ -272,6 +275,14 @@ function PrivacyPolicy(): JSX.Element {
             <a href="https://sentry.io/privacy/">Sentry&rsquo;s privacy policy</a>.
           </li>
           <li>
+            <strong>Anthropic</strong>, in the United States, makes Claude, the AI assistant that
+            helps me find and fix errors. When Claude reads a report from Sentry, Anthropic receives
+            what it reads. My account is set not to let Anthropic train its models on it, and
+            Anthropic deletes it within 30 days. The exception is anything its safety checks flag,
+            which it may keep for longer and use to improve those checks and its models. See{' '}
+            <a href="https://www.anthropic.com/legal/privacy">Anthropic&rsquo;s privacy policy</a>.
+          </li>
+          <li>
             <strong>GitHub Pages</strong> hosts the website and may log each visit&rsquo;s network
             address. See the{' '}
             <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">
@@ -318,14 +329,14 @@ function PrivacyPolicy(): JSX.Element {
             answering them.
           </li>
           <li>
-            <strong>Transfers.</strong> Sentry and the relay server are in the United States. Sentry
-            is certified under the EU-US Data Privacy Framework, with its UK extension and the
-            Swiss-US framework.
+            <strong>Transfers.</strong> Sentry, Anthropic and the relay server are in the United
+            States. Sentry is certified under the EU-US Data Privacy Framework, with its UK
+            extension and the Swiss-US framework.
           </li>
           <li>
             <strong>Retention.</strong> As the cards above say: 30 days for anything sent to Sentry,
-            until deleted for tunnel details, 24 hours for the relay&rsquo;s connection log, and
-            until you ask for emails.
+            up to 30 days more for what Claude read of it, until deleted for tunnel details, 24
+            hours for the relay&rsquo;s connection log, and until you ask for emails.
           </li>
           <li>
             <strong>Your rights.</strong> To access the data I hold about you, to have it corrected
