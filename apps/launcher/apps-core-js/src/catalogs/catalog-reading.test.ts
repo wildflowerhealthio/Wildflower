@@ -157,14 +157,25 @@ describe('catalogTransport', () => {
     vi.unstubAllGlobals()
   })
 
-  it('should fetch a catalog with no credentials and no Authorization header', async () => {
+  it('should fetch a catalog as a CORS simple request: a GET with no credentials and no headers', async () => {
     const fetchSpy = vi.fn<typeof fetch>(() => Promise.resolve(jsonResponse(firstApps)))
     vi.stubGlobal('fetch', fetchSpy)
     await readAgainst([serverCatalog], catalogTransport)
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     const [url, init] = fetchSpy.mock.calls[0] ?? []
-    expect(url).toEqual(new URL('https://server.example/apps'))
-    expect(init?.credentials).toBe('omit')
-    expect(new Headers(init?.headers).has('authorization')).toBe(false)
+    // No header at all, so none outside the CORS safelist: no `authorization`,
+    // and none of Effect's trace propagation (`traceparent`, `b3`), any of which
+    // would send a preflight a static catalog host refuses.
+    expect({
+      url,
+      method: init?.method,
+      credentials: init?.credentials,
+      headerNames: [...new Headers(init?.headers).keys()],
+    }).toEqual({
+      url: new URL('https://server.example/apps'),
+      method: 'GET',
+      credentials: 'omit',
+      headerNames: [],
+    })
   })
 })

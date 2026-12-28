@@ -71,16 +71,25 @@ describe('<BrowseAppsScreen>', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  test('reads the catalog with no credentials and no Authorization header', async () => {
+  test('reads the catalog as a CORS simple request: a GET with no credentials and no headers', async () => {
     const fetchSpy = vi.fn<typeof fetch>(() => Promise.resolve(Response.json(liveApps)))
     vi.stubGlobal('fetch', fetchSpy)
     renderScreen()
     await screen.findByText(`The current list from ${WILDFLOWER_CATALOG_NAME}.`)
 
-    expect(fetchSpy.mock.calls.map(([url, init]) => [url, init?.credentials])).toEqual([
-      [new URL(AppCatalog.CATALOG_URL), 'omit'],
+    // No header at all: no `authorization`, and none of Effect's trace
+    // propagation (`traceparent`, `b3`), which would send a preflight GitHub
+    // Pages refuses.
+    expect(
+      fetchSpy.mock.calls.map(([url, init]) => ({
+        url,
+        method: init?.method,
+        credentials: init?.credentials,
+        headerNames: [...new Headers(init?.headers).keys()],
+      }))
+    ).toEqual([
+      { url: new URL(AppCatalog.CATALOG_URL), method: 'GET', credentials: 'omit', headerNames: [] },
     ])
-    expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).has('authorization')).toBe(false)
   })
 
   test('falls back to the bundled list when the catalog cannot be read, and says so', async () => {
@@ -210,6 +219,27 @@ describe('<CatalogBrowser>', () => {
     )
 
     expect(screen.getByRole('button', { name: 'Trying again…' })).toHaveProperty('disabled', true)
+  })
+
+  test('shows a plain square where an icon does not load as an image', () => {
+    render(
+      <CatalogBrowser
+        catalogReadings={[
+          CatalogReading.Live({ baseUrl: new URL('https://server.example/'), apps: liveApps }),
+        ]}
+        isReading={false}
+        readAgain={() => undefined}
+      />
+    )
+    const [brokenRow, loadedRow] = screen.getAllByRole('listitem')
+    const brokenIcon = brokenRow?.querySelector('img')
+    if (brokenIcon === null || brokenIcon === undefined) throw new Error('the row shows no icon')
+
+    fireEvent.error(brokenIcon)
+
+    expect(brokenRow?.querySelector('img')).toBeNull()
+    expect(brokenRow?.querySelector('[aria-hidden="true"] > span')).not.toBeNull()
+    expect(loadedRow?.querySelector('img')?.getAttribute('src')).toBe(liveApps[1]?.iconUrl)
   })
 
   test('says when a catalog lists no apps', () => {
