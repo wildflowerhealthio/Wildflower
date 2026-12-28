@@ -85,7 +85,6 @@ describe('launchCatalogApp', () => {
     const refusals: readonly (readonly [number, string])[] = [
       [400, 'structure'],
       [403, 'forbidden'],
-      [404, 'not-found'],
       [409, 'multiple-matches'],
       [413, 'too-long'],
       [415, 'not-supported'],
@@ -121,6 +120,23 @@ describe('launchCatalogApp', () => {
     )
   })
 
+  it('fails as AppNotRegistered for the operation’s own 404: the app isn’t added', async () => {
+    const { outcome } = await runAgainstServer(
+      launchOf('https://medications.wildflowerhealth.io/'),
+      () => ({
+        status: 404,
+        body: parametersOf(errorOutcome('not-found', 'No app with this `appID` is registered.')),
+      })
+    )
+    expect(outcome).toEqual(
+      Either.left(
+        new SetContext.AppNotRegistered({
+          outcomeText: Option.some('No app with this `appID` is registered.'),
+        })
+      )
+    )
+  })
+
   it('fails, with nothing to say, for a 404 that is not the operation’s own', async () => {
     const answers: readonly StubAnswer[] = [
       { status: 404 },
@@ -141,7 +157,9 @@ describe('launchCatalogApp', () => {
     expect(
       outcomes.map(
         ({ outcome }) =>
-          Either.isLeft(outcome) && !(outcome.left instanceof SetContext.SetContextRefused)
+          Either.isLeft(outcome) &&
+          !(outcome.left instanceof SetContext.SetContextRefused) &&
+          !(outcome.left instanceof SetContext.AppNotRegistered)
       )
     ).toEqual(answers.map(() => true))
   })

@@ -8,7 +8,7 @@
  * Namespace module (`import { SetContext } from '@wildflowerhealthio/apps-core-js/http-api-definition'`).
  * The statuses are the server's: `400` for the request, `403` for a disabled
  * app or a token without `wildflower/launch` (`InsufficientScope`), `404`
- * for an app no client is registered for, `409` for several, `413`, `415`,
+ * for an app no client is registered for (`AppNotRegistered`), `409` for several, `413`, `415`,
  * `500`.
  */
 
@@ -108,6 +108,25 @@ const SetContextRefusedSchema = Schema.transform(
   }
 )
 
+/**
+ * `404`: no client is registered for the app's catalog `id`, so the app isn't
+ * added to the server; what the `outcome` said, if anything, is kept.
+ */
+class AppNotRegistered extends Schema.TaggedError<AppNotRegistered>()('AppNotRegistered', {
+  outcomeText: Schema.OptionFromSelf(Schema.String),
+}) {}
+
+/** {@link AppNotRegistered}, read from the `Parameters` a `404` carries. */
+const AppNotRegisteredSchema = Schema.transform(
+  SetContextRefusedSchema,
+  Schema.typeSchema(AppNotRegistered),
+  {
+    strict: true,
+    decode: ({ outcomeText }) => new AppNotRegistered({ outcomeText }),
+    encode: ({ outcomeText }) => new SetContextRefused({ outcomeText }),
+  }
+)
+
 const httpApiGroup = HttpApiGroup.make('set-context', { topLevel: false }).add(
   HttpApiEndpoint.post('SetContext', '/$set-context')
     .setPayload(SetContextRequestSchema)
@@ -115,11 +134,11 @@ const httpApiGroup = HttpApiGroup.make('set-context', { topLevel: false }).add(
     .addError(SetContextRefusedSchema, { status: 400 })
     .addError(InsufficientScopeSchema, { status: 403 })
     .addError(SetContextRefusedSchema, { status: 403 })
-    .addError(SetContextRefusedSchema, { status: 404 })
+    .addError(AppNotRegisteredSchema, { status: 404 })
     .addError(SetContextRefusedSchema, { status: 409 })
     .addError(SetContextRefusedSchema, { status: 413 })
     .addError(SetContextRefusedSchema, { status: 415 })
     .addError(SetContextRefusedSchema, { status: 500 })
 )
 
-export { httpApiGroup, SetContextRefused }
+export { AppNotRegistered, httpApiGroup, SetContextRefused }
