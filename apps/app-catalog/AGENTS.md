@@ -14,7 +14,8 @@ app: it has no OAuth client, no homescreen tile and no dev tile.
   endpoints; with their `Contact`, `Publisher`, `PreassignedCredentials` and
   `Intent`), each of HALO's conditional rules a filter naming the rule, the
   document (`Catalog`, no two apps sharing an `id`), the closed `Tag` list
-  with its `TAG_LABELS`, and where the catalog is published (`CATALOG_URL`).
+  with its `TAG_LABELS`, and where the catalog is published (`CATALOG_BASE_URL`,
+  its origin, and `CATALOG_URL`).
   Beside it, how a reader finds apps in a catalog: `search` by typed words,
   `filter` by tag and publisher, and `tagsOf` and `publishersOf`, the choices
   with their app counts. The package's `./location` subpath holds the
@@ -32,8 +33,11 @@ app: it has no OAuth client, no homescreen tile and no dev tile.
   Health's entries to `branding-core`, and `authorization-server-rust`'s
   `app_catalog_preassigns_clients_as_seeded` holds every entry's
   `preassignedCredentials` to the client its migrations seed.
-- **A page reads the catalog from `/apps`**, as any HALO client does; nothing
-  bundles a copy of it.
+- **A page reads the catalog from `/apps`**, as any HALO client does. The one
+  copy is the launcher's: `apps-core-js`'s `PUBLIC_CATALOG_SOURCE` imports
+  `public/apps.json` by path, so its build carries the file as committed and
+  shows it when the catalog cannot be read
+  ([apps/launcher/AGENTS.md](../launcher/AGENTS.md)).
 
 ## References
 
