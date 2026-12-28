@@ -25,6 +25,7 @@ export type { WhatAddingTrusts } from './catalog-app-registration/what-adding-tr
 export { CatalogReading, catalogTransport, readCatalogs } from './catalogs/catalog-reading.ts'
 export type { CatalogReadFailure, CatalogSource } from './catalogs/catalog-reading.ts'
 export { WILDFLOWER_CATALOG_SOURCE } from './catalogs/wildflower-catalog.ts'
+export { createHomeScreen, HomeScreenCreation } from './home-screen/create-home-screen.ts'
 export {
   bundledDefaultAppsOf,
   defaultAppsOf,
@@ -48,5 +49,12 @@ export {
 } from './home-screen/home-screen-resource.ts'
 export type { StoredHomeScreen } from './home-screen/home-screen-resource.ts'
 export { listedAppOf } from './home-screen/listed-app.ts'
+export { readHomeScreen } from './home-screen/read-home-screen.ts'
+export { replaceHomeScreen } from './home-screen/replace-home-screen.ts'
+export { HomeScreenChangedElsewhere, saveHomeScreen } from './home-screen/save-home-screen.ts'
+export { setUpHomeScreen } from './home-screen/set-up-home-screen.ts'
+export { startNewHomeScreen } from './home-screen/start-new-home-screen.ts'
+export { launchCatalogApp } from './launch/launch-catalog-app.ts'
 export { launchTargetOf } from './launch/launch-target.ts'
 export type { LaunchTargetParts } from './launch/launch-target.ts'
+export { SignedInFhirBase, signedInFhirBaseUrl } from './signed-in-fhir-base.ts'

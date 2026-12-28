@@ -20,6 +20,8 @@ import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { InsufficientScopeSchema } from '@wildflowerhealthio/shared-structures-core/http-api-definition'
 import { Schema } from 'effect'
 
+import { EndpointMissingSchema } from './endpoint-missing.ts'
+
 /**
  * RFC 7591 §2 client metadata, `RegisterClient`'s body: the registration a
  * catalog app asks for, in the RFC's names. `client_id` is the server's one
@@ -107,6 +109,9 @@ const ClientIdPathSchema = Schema.Struct({ clientId: Schema.StringFromUriCompone
  * - `GetClient`: the client as stored.
  * - `DeleteClient`: `204`, the client signed out everywhere and deleted with
  *   everything it held.
+ *
+ * A `404` that is not `ClientNotFound` is `EndpointMissing`: the server is
+ * older than the endpoint.
  */
 const httpApiGroup = HttpApiGroup.make('client-registration', { topLevel: false })
   .add(
@@ -117,6 +122,7 @@ const httpApiGroup = HttpApiGroup.make('client-registration', { topLevel: false 
       .addError(RegistrationRefusedSchema, { status: 400 })
       .addError(ServerDefinedClientSchema, { status: 403 })
       .addError(InsufficientScopeSchema, { status: 403 })
+      .addError(EndpointMissingSchema, { status: 404 })
   )
   .add(
     HttpApiEndpoint.get('GetClient', '/register/:clientId')
@@ -124,6 +130,7 @@ const httpApiGroup = HttpApiGroup.make('client-registration', { topLevel: false 
       .addSuccess(ClientInformationSchema)
       .addError(InsufficientScopeSchema, { status: 403 })
       .addError(ClientNotFoundSchema, { status: 404 })
+      .addError(EndpointMissingSchema, { status: 404 })
   )
   .add(
     HttpApiEndpoint.del('DeleteClient', '/register/:clientId')
@@ -133,6 +140,7 @@ const httpApiGroup = HttpApiGroup.make('client-registration', { topLevel: false 
       .addError(OwnClientSchema, { status: 403 })
       .addError(InsufficientScopeSchema, { status: 403 })
       .addError(ClientNotFoundSchema, { status: 404 })
+      .addError(EndpointMissingSchema, { status: 404 })
   )
   .prefix('/authorization')
 

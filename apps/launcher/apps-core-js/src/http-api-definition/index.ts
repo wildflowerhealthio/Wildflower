@@ -2,7 +2,10 @@ import { HttpApi } from '@effect/platform'
 import * as AppsAdmin from './apps-admin.ts'
 import * as Apps from './apps.ts'
 import * as ClientRegistration from './client-registration.ts'
+import { EndpointMissing } from './endpoint-missing.ts'
+import * as HomeScreenEndpoints from './home-screen.ts'
 import * as Schemas from './schemas.ts'
+import * as SetContext from './set-context.ts'
 
 /**
  * Read + launch surface — `ListApps` + `LaunchApp`. Carries no TS-side
@@ -27,6 +30,15 @@ const ClientRegistrationApi = HttpApi.make('ClientRegistrationApi').add(
   ClientRegistration.httpApiGroup
 )
 
+/**
+ * The FHIR server's `Basic` endpoints that keep the home screen. See
+ * {@link HomeScreenEndpoints}.
+ */
+const HomeScreenApi = HttpApi.make('HomeScreenApi').add(HomeScreenEndpoints.httpApiGroup)
+
+/** HALO's `$set-context`, which mints a catalog app's launch. See {@link SetContext}. */
+const SetContextApi = HttpApi.make('SetContextApi').add(SetContext.httpApiGroup)
+
 export {
   AppsApi,
   AppsAdminApi,
@@ -34,5 +46,10 @@ export {
   AppsAdmin,
   ClientRegistration,
   ClientRegistrationApi,
+  EndpointMissing,
+  HomeScreenApi,
+  HomeScreenEndpoints,
   Schemas,
+  SetContext,
+  SetContextApi,
 }
