@@ -3,6 +3,48 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { Client } from './index.ts'
 
+describe('Client.Schema', () => {
+  it("decodes a client's catalog entry and why the server keeps it", () => {
+    // Arrange
+    const encoded = {
+      ...Schema.encodeSync(Client.Schema)(medicationViewer),
+      softwareId: 'medications',
+      kept: 'host_ensured',
+    }
+
+    // Act
+    const decoded = Schema.decodeUnknownSync(Client.Schema)(encoded)
+
+    // Assert
+    expect(decoded).toEqual({
+      ...medicationViewer,
+      softwareId: 'medications',
+      kept: 'host_ensured',
+    })
+  })
+
+  it('decodes a client with neither, leaving both absent', () => {
+    // Arrange
+    const encoded = Schema.encodeSync(Client.Schema)(medicationViewer)
+
+    // Act
+    const decoded = Schema.decodeUnknownSync(Client.Schema)(encoded)
+
+    // Assert
+    expect(decoded).toEqual(medicationViewer)
+    expect(decoded).not.toHaveProperty('softwareId')
+    expect(decoded).not.toHaveProperty('kept')
+  })
+
+  it('refuses a reason the server does not give', () => {
+    // Arrange
+    const encoded = { ...Schema.encodeSync(Client.Schema)(medicationViewer), kept: 'essential' }
+
+    // Act / Assert
+    expect(() => Schema.decodeUnknownSync(Client.Schema)(encoded)).toThrow()
+  })
+})
+
 describe('Client.displayName', () => {
   it('names a client by the name it registered under', () => {
     // Arrange
