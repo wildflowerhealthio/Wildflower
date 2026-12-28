@@ -2139,7 +2139,9 @@ record saved as new is written with a PUT, which replaces what the server
 holds under its id, and that id was only free when Find on server read it.
 When the server holds a record under any of them, it sends nothing and
 answers `WritingResourcesFailed` as `WouldReplaceStoredRecords`, naming
-them; a read that fails is answered as `NotSent`. Else it sends the
+them; nothing has been sent while it reads, so a read that fails, dies
+or outlasts **`READING_LITERALS_CREATED_TIME_LIMIT`** (five minutes) is
+answered as `NotSent`. Else it sends the
 resources as one transaction (`persistTransactionBundle`) and answers
 `ResourcesWereWritten` when the server accepted every entry, else
 `WritingResourcesFailed` with why (`WriteFailure.fromOutcomes`). The read
@@ -2147,7 +2149,7 @@ and the transaction are two requests, so a record stored between them is
 still replaced: the read narrows that window from the whole review to the
 time between the two (#2068 makes the transaction the guard).
 **`failedAnswerTo`** answers `WritingResourcesFailed` as `Unanswered`: the
-write may have landed. A write that outlasts
+write may have landed. A transaction that outlasts
 **`WRITING_RESOURCES_TIME_LIMIT`** (ten minutes) is answered so too, never
 `Refused`: the server may still commit it. The limit is the most generous
 of the flow's, since a write given up leaves the reviewer not knowing

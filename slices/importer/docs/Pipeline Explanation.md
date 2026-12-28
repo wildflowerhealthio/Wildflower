@@ -405,7 +405,7 @@ The Writing machine waits on the server's write. Its state is the write it waits
 - **Folder**: `writing/`, the Writing machine's handler (`handleWriteResourcesSideEffect`), with `persistTransactionBundle`.
 - **Rule**: the write is one FHIR transaction. Every entry lands, or none. A record saved as new is written with a PUT, which replaces what the server holds under its id, and that id was only free when Find on server read it. So the handler first reads the literals the write creates, in one batch, and sends nothing when the server holds a record under any. The read and the transaction are two requests: a record stored between them is still replaced (#2068).
 
-A write whose handler fails or never runs is answered as `Unanswered`. So is a write that outlasts `WRITING_RESOURCES_TIME_LIMIT`, ten minutes: the server may still commit a write given up on, so it is never `Refused`.
+Nothing has been sent while the handler reads, so a read that fails, dies or outlasts `READING_LITERALS_CREATED_TIME_LIMIT`, five minutes, is answered as `NotSent`. From the send on, a write whose handler fails is answered as `Unanswered`, and so is one that never runs. So is a transaction that outlasts `WRITING_RESOURCES_TIME_LIMIT`, ten minutes: the server may still commit a write given up on, so it is never `Refused`.
 
 A write failure takes the import back to Reviewing, at the review it left (`ReviewMachine.resumeReviewing`). Nothing is resolved again. The page says why the write did not end in an import, until the next write.
 

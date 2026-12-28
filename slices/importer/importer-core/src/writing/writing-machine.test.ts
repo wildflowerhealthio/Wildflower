@@ -14,8 +14,9 @@ import * as WritingMachine from './writing-machine.ts'
 /**
  * Covers the Writing machine: how it starts, its apply event by event, and
  * its handler against an in-memory server: a write accepted, refused, or
- * with no readable answer, and an interrupted one and one that outlasts
- * its time limit logged and answered as unanswered.
+ * with no readable answer, an interrupted one and one that outlasts its
+ * time limit logged and answered as unanswered, and a read before the
+ * write that fails, dies or outlasts its own limit answered as not sent.
  */
 
 const { Event, SideEffect } = WritingMachine
@@ -204,6 +205,68 @@ describe('WritingMachine.handleWriteResourcesSideEffect', () => {
       WritingMachine.handleWriteResourcesSideEffect(write).pipe(Effect.provide(layer)),
       [],
       { ...ANSWERS_AT_ONCE, refuses: Option.some({ kind: 'read', status: 500 }) }
+    )
+
+    // Assert
+    expect({
+      exit,
+      requests,
+      logs: logSink.map(({ level, message }) => `${level} ${message}`),
+    }).toEqual({
+      exit: Exit.succeed(
+        Event.WritingResourcesFailed({ answers: write, failure: WriteFailure.NotSent() })
+      ),
+      requests: ['read Patient/p-1'],
+      logs: ['ERROR The records the import plan creates could not be read'],
+    })
+  })
+
+  it('should log and answer as NotSent, sending no write, when the read of the literals the write creates dies', async () => {
+    // Arrange
+    const { layer, logSink } = LoggingLayerTest.make()
+    const write = SideEffect.WriteResources({
+      resources: [storedTyra],
+      literalsCreated: [literalReferenceOf(storedTyra)],
+    })
+
+    // Act
+    const { exit, requests } = await exitAgainst(
+      WritingMachine.handleWriteResourcesSideEffect(write).pipe(Effect.provide(layer)),
+      [],
+      { ...ANSWERS_AT_ONCE, beforeAnswering: () => Effect.dieMessage('the line dropped') }
+    )
+
+    // Assert
+    expect({
+      exit,
+      requests,
+      logs: logSink.map(({ level, message }) => `${level} ${message}`),
+    }).toEqual({
+      exit: Exit.succeed(
+        Event.WritingResourcesFailed({ answers: write, failure: WriteFailure.NotSent() })
+      ),
+      requests: ['read Patient/p-1'],
+      logs: ['ERROR The records the import plan creates could not be read'],
+    })
+  })
+
+  it('should log and answer as NotSent, sending no write, when the read of the literals the write creates outlasts its time limit', async () => {
+    // Arrange
+    const { layer, logSink } = LoggingLayerTest.make()
+    const write = SideEffect.WriteResources({
+      resources: [storedTyra],
+      literalsCreated: [literalReferenceOf(storedTyra)],
+    })
+
+    // Act — the server never answers the read
+    const { exit, requests } = await exitAgainst(
+      Effect.gen(function* () {
+        const running = yield* Effect.fork(WritingMachine.handleWriteResourcesSideEffect(write))
+        yield* TestClock.adjust(WritingMachine.READING_LITERALS_CREATED_TIME_LIMIT)
+        return yield* Fiber.join(running)
+      }).pipe(Effect.provide(layer), Effect.provide(TestContext.TestContext)),
+      [],
+      { ...ANSWERS_AT_ONCE, beforeAnswering: () => Effect.never }
     )
 
     // Assert

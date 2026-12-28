@@ -228,7 +228,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`PlanningMachine.READING_FILES_TIME_LIMIT`, `PLANNING_BATCH_TIME_LIMIT`
     and `WritingMachine.WRITING_RESOURCES_TIME_LIMIT`), a read or a plan
     as timed out (`ReadingTimedOut`, `MatchingTimedOut`) and a write as
-    `Unanswered`, so a server that never answers does not hold the screen. After a write,
+    `Unanswered`, or `NotSent` while it still reads before sending
+    (`READING_LITERALS_CREATED_TIME_LIMIT`), so a server that never answers does not hold the screen. After a write,
     answered or rejected, the handler invalidates the
     source-file list and the server records, since it may have landed.
     Each action delivers its event through `react-kitchen-sink`'s

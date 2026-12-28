@@ -19,7 +19,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Cause, Data, Duration, Effect, Option } from 'effect'
+import { Array as Arr, Data, Duration, Effect, Option } from 'effect'
 
 import * as WriteFailure from './write-failure.ts'
 
@@ -118,7 +118,7 @@ const failedAnswerTo = (writeResources: WriteResources): Event =>
   Event.WritingResourcesFailed({ answers: writeResources, failure: WriteFailure.Unanswered() })
 
 /**
- * How long a write may run before it is given up as `Unanswered`.
+ * How long a write's transaction may run before it is given up as `Unanswered`.
  *
  * @remarks
  * A write is one transaction, which the server may take minutes to commit
@@ -128,6 +128,13 @@ const failedAnswerTo = (writeResources: WriteResources): Event =>
  * so only a server that has stopped answering reaches it.
  */
 const WRITING_RESOURCES_TIME_LIMIT = Duration.minutes(10)
+
+/**
+ * How long the read before a write may run before the write is given up
+ * as `NotSent`: one batch of reads, given as long as Find on server's reads
+ * are (`PLANNING_BATCH_TIME_LIMIT`).
+ */
+const READING_LITERALS_CREATED_TIME_LIMIT = Duration.minutes(5)
 
 /**
  * Those of `literalsCreated` the server holds a record under, in their
@@ -153,15 +160,30 @@ const literalsAlreadyStoredAmong = (
  * resources sent as one transaction (`persistTransactionBundle`).
  * `ResourcesWereWritten` when the server accepted every entry. Else
  * `WritingResourcesFailed`, with why (`WriteFailure.fromOutcomes`).
+ *
+ * @remarks
+ * It never fails. A defect, an interruption raised inside the run, or a
+ * run that outlasts {@link WRITING_RESOURCES_TIME_LIMIT} is logged and
+ * answered as `Unanswered` ({@link failedAnswerTo}): the write may have
+ * landed.
  */
 const sendAsOneTransaction = (
   writeResources: WriteResources
 ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
-  Effect.map(persistTransactionBundle(writeResources.resources), (outcomes) =>
-    Option.match(WriteFailure.fromOutcomes(outcomes), {
-      onNone: () => Event.ResourcesWereWritten({ answers: writeResources }),
-      onSome: (failure) => Event.WritingResourcesFailed({ answers: writeResources, failure }),
-    })
+  persistTransactionBundle(writeResources.resources).pipe(
+    Effect.map((outcomes) =>
+      Option.match(WriteFailure.fromOutcomes(outcomes), {
+        onNone: () => Event.ResourcesWereWritten({ answers: writeResources }),
+        onSome: (failure) => Event.WritingResourcesFailed({ answers: writeResources, failure }),
+      })
+    ),
+    Effect.timeout(WRITING_RESOURCES_TIME_LIMIT),
+    Effect.catchAllCause((cause) =>
+      Effect.as(
+        Effect.logError('The import plan could not be written', cause),
+        failedAnswerTo(writeResources)
+      )
+    )
   )
 
 /**
@@ -173,23 +195,22 @@ const sendAsOneTransaction = (
  * in the importer's Pipeline Explanation.
  *
  * @remarks
- * It never fails. A read that fails is logged and answered as `NotSent`.
- * Any other failure, a defect, an interruption raised inside the run, or a
- * run that outlasts {@link WRITING_RESOURCES_TIME_LIMIT} is logged and
- * answered as `Unanswered`: the write may have landed. A run interrupted
- * from outside answers nothing.
+ * It never fails. Nothing has been sent while it reads, so a read that
+ * fails, dies, is interrupted from inside or outlasts
+ * {@link READING_LITERALS_CREATED_TIME_LIMIT} is logged and answered as
+ * `NotSent`. From the send on, what goes wrong is `Unanswered`
+ * ({@link sendAsOneTransaction}). A run interrupted from outside answers
+ * nothing.
  */
 const handleWriteResourcesSideEffect = (
   writeResources: WriteResources
 ): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
   literalsAlreadyStoredAmong(writeResources.literalsCreated).pipe(
-    Effect.matchEffect({
-      onFailure: (readFailure) =>
+    Effect.timeout(READING_LITERALS_CREATED_TIME_LIMIT),
+    Effect.matchCauseEffect({
+      onFailure: (cause) =>
         Effect.as(
-          Effect.logError(
-            'The records the import plan creates could not be read',
-            Cause.fail(readFailure)
-          ),
+          Effect.logError('The records the import plan creates could not be read', cause),
           Event.WritingResourcesFailed({
             answers: writeResources,
             failure: WriteFailure.NotSent(),
@@ -206,14 +227,7 @@ const handleWriteResourcesSideEffect = (
               })
             )
           : sendAsOneTransaction(writeResources),
-    }),
-    Effect.timeout(WRITING_RESOURCES_TIME_LIMIT),
-    Effect.catchAllCause((cause) =>
-      Effect.as(
-        Effect.logError('The import plan could not be written', cause),
-        failedAnswerTo(writeResources)
-      )
-    )
+    })
   )
 
 export {
@@ -221,6 +235,7 @@ export {
   Event,
   failedAnswerTo,
   handleWriteResourcesSideEffect,
+  READING_LITERALS_CREATED_TIME_LIMIT,
   SideEffect,
   startWritingResources,
   WRITING_RESOURCES_TIME_LIMIT,
