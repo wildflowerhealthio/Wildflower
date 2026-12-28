@@ -101,7 +101,22 @@ A client cannot rely on:
 
 ## The Owner `Person`
 
-A token names no user: its `sub` is the client. A resource that must name one, such as app state's `Basic.subject`, names the Owner `Person`, whose logical id is `owner` on every server (`OWNER_PERSON_ID`), so a client learns it from nothing but the FHIR base: `<FHIR base>/Person/owner`. `FhirR4Routers::ensure_owner_person`, which the host awaits in `set_up` before it serves, stores `{ "resourceType": "Person", "id": "owner" }` unless the store holds a `Person/owner`: one a client has written is left as it is, and a deleted one is stored again (`tests/owner_person.rs`; `wildflower-server-rust`'s `a_new_server_holds_the_owner_person`). It is an ordinary resource: any token with a `Person` write scope can change or delete it.
+A token names no user: its `sub` is the client. A resource that must name one, such as app state's `Basic.subject`, names the Owner `Person`, whose logical id is `owner` on every server (`OWNER_PERSON_ID`), so a client learns it from nothing but the FHIR base: `<FHIR base>/Person/owner`. `FhirR4Routers::ensure_owner_person`, which the host awaits in `set_up` before it serves, stores it if the store has never held a `Person/owner`: one a client has written is left as it is, and one that was deleted is left deleted (`tests/owner_person.rs`; `wildflower-server-rust`'s `a_new_server_holds_the_owner_person`). The step tells the two apart by reading it: the store answers a deleted resource as gone and one never stored as absent. App state keeps naming a deleted Owner and is still found by that subject, since HFS does not check that a reference's target is stored. It is an ordinary resource: any token with a `Person` write scope can change or delete it.
+
+The server stores it with nothing but a narrative that says what it is:
+
+```json
+{
+  "resourceType": "Person",
+  "id": "owner",
+  "text": {
+    "status": "generated",
+    "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">The owner of this server. The server stores this record so that apps can keep their settings under one subject.</div>"
+  }
+}
+```
+
+It is part of the health data, so someone looking through the record meets it: in a `Person` search (`GET /Person`, which is what the web UI's Resources page runs), in the history of the type and of the whole server (`GET /Person/_history`, `GET /_history`), and in a system-level `$export`. It links to no `Patient`, so a Patient or Group `$export` leaves it out, and `Patient/{id}/$everything` returns no `Person` at all.
 
 ## Auth is off unless a verifier is given
 
