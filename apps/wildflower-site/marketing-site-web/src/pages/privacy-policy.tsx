@@ -329,9 +329,9 @@ function PrivacyPolicy(): JSX.Element {
             answering them.
           </li>
           <li>
-            <strong>Transfers.</strong> Sentry, Anthropic and the relay server are in the United
-            States. Sentry is certified under the EU-US Data Privacy Framework, with its UK
-            extension and the Swiss-US framework.
+            <strong>Transfers.</strong> Sentry and Anthropic are in the United States. The relay
+            server is in Toronto, Canada. Sentry is certified under the EU-US Data Privacy
+            Framework, with its UK extension and the Swiss-US framework.
           </li>
           <li>
             <strong>Retention.</strong> As the cards above say: 30 days for anything sent to Sentry,
