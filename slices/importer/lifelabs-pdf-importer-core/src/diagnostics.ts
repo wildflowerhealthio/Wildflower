@@ -378,8 +378,8 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
         isPrintedTogetherInRisingOrder
       )
   ),
-  // `fhir/wire/shared.ts` reads a status starting `FINAL` as final and any other as unknown;
-  // the content question about statuses tells the reviewer.
+  // `fhir/wire/shared.ts` reads a status starting `FINAL` as final and any other as unknown.
+  // No reviewer note: `unknown` is a status R4 has, so such a report imports as it is.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'lifelabs/reports-are-final',
