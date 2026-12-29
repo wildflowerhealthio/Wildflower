@@ -29,8 +29,10 @@ import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode
 import { FhirJson, ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
 import {
   Coding,
+  DateTimeInstantFromSelfSchema,
   Duration,
   Extension,
+  type FhirDateTime,
   FhirString,
   type IdentifierAndReference,
   SimpleQuantity,
@@ -486,14 +488,14 @@ const fillsShareTheirPrescriptionsId: RecordsQuestion = DecodeDiagnosticQuestion
   }
 )
 
-/** Decodes a decoded extension's `valueDateTime` slot: the instant it holds, if it holds one. */
-const decodeDateTime = Schema.decodeUnknownOption(Schema.DateTimeUtcFromSelf)
+/** Reads a decoded `dateTime` slot, an extension's `valueDateTime` too: the instant it holds; `None` for a date alone or an empty slot. */
+const decodeInstant = Schema.decodeUnknownOption(DateTimeInstantFromSelfSchema)
 
 /** The fill's estimated pick-up time, from the `estimated-pick-up` extension promotion leaves. */
-const estimatedPickUpOf = (fill: Fill): Option.Option<DateTime.Utc> =>
+const estimatedPickUpOf = (fill: Fill): Option.Option<DateTime.DateTime> =>
   pipe(
     Arr.findFirst(fill.extension, Extension.hasUrl(CarebookExtension.DispenseEstimatedPickUp)),
-    Option.flatMap(({ valueDateTime }) => decodeDateTime(valueDateTime))
+    Option.flatMap(({ valueDateTime }) => decodeInstant(valueDateTime))
   )
 
 // The capture's `whenHandedOver` was byte-equal to the `estimated-pick-up` extension.
@@ -507,7 +509,7 @@ const handOverTimesAreTheEstimate: RecordsQuestion = DecodeDiagnosticQuestion.an
     DecodeDiagnosticQuestion.countYesOrNo(
       Arr.filterMap(recordsOf(responses).filter(isFill), (fill) =>
         Option.all({
-          handedOver: Option.fromNullable(fill.whenHandedOver),
+          handedOver: decodeInstant(fill.whenHandedOver),
           estimated: estimatedPickUpOf(fill),
         })
       ),
@@ -516,7 +518,7 @@ const handOverTimesAreTheEstimate: RecordsQuestion = DecodeDiagnosticQuestion.an
 )
 
 /** The six-hour band of the day, read as UTC, that `instant` falls in. */
-const utcHourBandOf = (instant: DateTime.Utc): string =>
+const utcHourBandOf = (instant: DateTime.DateTime): string =>
   Match.value(DateTime.getPartUtc(instant, 'hours')).pipe(
     Match.when(
       (hour) => hour < 6,
@@ -533,11 +535,11 @@ const utcHourBandOf = (instant: DateTime.Utc): string =>
     Match.orElse(() => '18 to 23')
   )
 
-/** How many of `instants` fall in each six-hour band of the day, read as UTC; an absent one is not looked at. */
+/** How many of `dateTimes` fall in each six-hour band of the day, read as UTC; an absent one, or a date alone, is not looked at. */
 const countByUtcHourBand = (
-  instants: readonly (DateTime.Utc | null)[]
+  dateTimes: readonly (FhirDateTime.Type | null)[]
 ): DecodeDiagnosticQuestion.Answer =>
-  DecodeDiagnosticQuestion.countByWord(Arr.filter(instants, Predicate.isNotNull), utcHourBandOf)
+  DecodeDiagnosticQuestion.countByWord(Arr.filter(dateTimes, DateTime.isDateTime), utcHourBandOf)
 
 // Every dialect timestamp says `+00:00`; the pharmacy's zone is in
 // `medication-processor-timezone`, carried and never applied.
