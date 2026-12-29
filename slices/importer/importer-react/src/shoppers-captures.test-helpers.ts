@@ -34,15 +34,15 @@ interface Household {
   readonly prescription: StatusBody | null
   readonly historyFills: readonly HistoryFill[]
   /** Whether the customers response has the people under `customer`, or at its top level: the portal sends either. */
-  readonly isUnderCustomer: boolean
+  readonly listsPeopleUnderCustomer: boolean
 }
 
 const householdOf = (
   firstName: string,
   brandName: string,
-  isUnderCustomer: boolean
+  listsPeopleUnderCustomer: boolean
 ): Household => ({
-  isUnderCustomer,
+  listsPeopleUnderCustomer,
   patientId: `${firstName}-patient`,
   firstName,
   prescription: {
@@ -71,10 +71,10 @@ const captureOf = ({
   firstName,
   prescription,
   historyFills,
-  isUnderCustomer,
+  listsPeopleUnderCustomer,
 }: Household): PickedFile.NamedBytes => {
   const patients = [{ id: patientId, firstName }]
-  const customers: typeof CustomerPayload.Encoded = isUnderCustomer
+  const customers: typeof CustomerPayload.Encoded = listsPeopleUnderCustomer
     ? { customer: { patients } }
     : { patients }
   const history: typeof HistoryPayload.Encoded = { dispenses: historyFills }

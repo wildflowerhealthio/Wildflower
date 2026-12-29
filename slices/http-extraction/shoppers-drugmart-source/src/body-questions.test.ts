@@ -344,6 +344,17 @@ describe('shoppers/people-by-id', () => {
     expect(answered.every(DecodeDiagnosticQuestion.hasUnexpectedAnswer)).toBe(true)
   })
 
+  it('counts the people the import takes, where a body lists people in both places', () => {
+    const [ada, sam] = [{ id: 'person-1' }, { patientId: 'person-2' }]
+    expect(
+      [
+        { customer: { patients: [ada] }, patients: [sam] },
+        { customer: { patients: [sam] }, patients: [ada] },
+        { customer: { patients: [] }, patients: [ada] },
+      ].map((body) => countsOf(CustomerResponseKind, 'shoppers/people-by-id', body))
+    ).toEqual([[['a text id', 1]], [['no id', 1]], [['a text id', 1]]])
+  })
+
   it('expects a text id', () => {
     const answered = askedOf(CustomerResponseKind, 'shoppers/people-by-id', {
       patients: [{ id: 'person-1' }],
@@ -361,24 +372,38 @@ describe('shoppers/people-by-id', () => {
 })
 
 describe('shoppers/fields-not-read', () => {
-  it('names the fields of a person with no id, and of what sits beside the people', () => {
+  it('names the fields of a person with no id, and what sits beside the people', () => {
     expect(
       new Map(
         countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
           accountInfo: { email: 'holder@example.com' },
           patients: [{ patientId: 'person-1', firstName: 'Ada', birthDate: '1990-01-01' }],
-          careMembers: [{ id: 'person-2', relationship: 'child' }],
-          caregivers: null,
+          careMembers: ['person-2'],
         })
       )
     ).toEqual(
       new Map([
-        ['customers.accountInfo.email', 1],
-        ['customers.careMembers[].relationship', 1],
+        ['customers.accountInfo', 1],
+        ['customers.careMembers', 1],
         ['customers.patients[].birthDate', 1],
         ['customers.patients[].patientId', 1],
       ])
     )
+  })
+
+  it('names the list or the customer the people were not taken from', () => {
+    const [ada, sam] = [{ id: 'person-1' }, { id: 'person-2' }]
+    expect(
+      [
+        { customer: { patients: [ada] }, patients: [sam] },
+        { customer: { patients: [ada] }, patients: 'elsewhere' },
+        { customer: { email: 'holder@example.com' }, patients: [ada] },
+      ].map((body) => countsOf(CustomerResponseKind, 'shoppers/fields-not-read', body))
+    ).toEqual([
+      [['customers.patients', 1]],
+      [['customers.patients', 1]],
+      [['customers.customer', 1]],
+    ])
   })
 
   it('names each unread field under its feed, inside every fill of a numeric-keyed wrapper', () => {
@@ -460,11 +485,12 @@ describe('shoppers/fields-not-read', () => {
     expect([
       countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
         'Ada Okafor': 1,
+        Okafor: 1,
         '4165550100': 1,
       }),
       countsOf(CustomerResponseKind, 'shoppers/fields-not-read', ['Ada']),
       countsOf(CustomerResponseKind, 'shoppers/fields-not-read', 'Ada'),
-    ]).toEqual([[['other', 2]], [], []])
+    ]).toEqual([[['other', 3]], [], []])
   })
 
   it('counts a body each of whose fields its kind reads as one', () => {
