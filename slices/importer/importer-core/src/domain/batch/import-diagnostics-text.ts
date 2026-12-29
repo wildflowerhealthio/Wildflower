@@ -9,11 +9,27 @@
  * path a schema names) or copied from a file through `CopiedName`. No file
  * name, record or value reaches it, since none is in the diagnostics.
  *
+ * Every unexpected answer comes first, whatever its format, so a reader
+ * finds what does not fit before what does.
+ *
  * @packageDocumentation
  */
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { Option } from 'effect'
 
 import type * as ImportDiagnostics from './import-diagnostics.ts'
+
+/**
+ * The text in its parts, in order: what opens it, the unexpected answers
+ * when there are any, and the rest. Joined as they are, they are the text
+ * ({@link of}), so a page can set the unexpected answers apart and still
+ * show what is copied.
+ */
+interface Parts {
+  readonly opening: string
+  readonly unexpectedAnswers: Option.Option<string>
+  readonly otherAnswers: string
+}
 
 /** The text's first line. */
 const HEADING = 'Wildflower import diagnostics: counts only, with no record contents.'
@@ -24,32 +40,71 @@ const answerText = (answer: DiagnosticQuestion.Answer): string =>
     ? 'nothing looked at'
     : [...answer].map(([word, count]) => `${word} ${count}`).join(', ')
 
-/** One question's lines: its id, marked when its answer is unexpected, what it asks, and its answer. */
-const questionLines = (answered: DiagnosticQuestion.Answered): readonly string[] => [
-  DiagnosticQuestion.hasUnexpectedAnswer(answered)
-    ? `${answered.id} (unexpected answer)`
-    : answered.id,
-  `  ${answered.asks}`,
-  `  ${answerText(answered.answer)}`,
-]
+/** One unexpected answer's lines: its question's id and format, what it asks, then its unexpected counts apart from the expected ones. */
+const unexpectedAnswerLines = (
+  format: string,
+  answered: DiagnosticQuestion.Answered
+): readonly string[] => {
+  const unexpected = DiagnosticQuestion.unexpectedCountsOf(answered)
+  const expected = new Map([...answered.answer].filter(([word]) => !unexpected.has(word)))
+  return [
+    '',
+    `${answered.id} (${format})`,
+    `  ${answered.asks}`,
+    `  unexpected: ${answerText(unexpected)}`,
+    ...(expected.size === 0 ? [] : [`  expected: ${answerText(expected)}`]),
+  ]
+}
+
+/** How many answers are unexpected, in words. */
+const unexpectedAnswersText = (count: number): string =>
+  count === 1 ? '1 unexpected answer' : `${count} unexpected answers`
 
 /** How many groups of files a format read, in words. */
 const readFileSetsText = (count: number): string =>
   count === 1 ? '1 group of files' : `${count} groups of files`
 
-/** One format's lines: its kind and how many groups of files it read, then each question. */
-const formatLines = ({
+/** One format's lines: its kind and how many groups of files it read, then each question whose answer is not unexpected. */
+const otherAnswersLines = ({
   format,
   readFileSetCount,
   answeredDiagnosticQuestions,
 }: ImportDiagnostics.FormatDiagnostics): readonly string[] => [
   '',
   `${format}: ${readFileSetsText(readFileSetCount)}`,
-  ...answeredDiagnosticQuestions.flatMap(questionLines),
+  ...answeredDiagnosticQuestions
+    .filter((answered) => !DiagnosticQuestion.hasUnexpectedAnswer(answered))
+    .flatMap(({ id, asks, answer }) => [id, `  ${asks}`, `  ${answerText(answer)}`]),
 ]
 
-/** `diagnostics` as plain text: a heading, then each format's questions and answers. */
-const of = (diagnostics: ImportDiagnostics.Type): string =>
-  [HEADING, ...diagnostics.flatMap(formatLines)].join('\n')
+/** `diagnostics` as the {@link Parts} of their text. */
+const partsOf = (diagnostics: ImportDiagnostics.Type): Parts => {
+  const unexpectedAnswers = diagnostics.flatMap(({ format, answeredDiagnosticQuestions }) =>
+    answeredDiagnosticQuestions
+      .filter(DiagnosticQuestion.hasUnexpectedAnswer)
+      .map((answered) => unexpectedAnswerLines(format, answered))
+  )
+  const otherAnswers = diagnostics.flatMap(otherAnswersLines)
+  return unexpectedAnswers.length === 0
+    ? {
+        opening: `${HEADING}\n\nNo unexpected answers\n`,
+        unexpectedAnswers: Option.none(),
+        otherAnswers: otherAnswers.join('\n'),
+      }
+    : {
+        opening: `${HEADING}\n\n`,
+        unexpectedAnswers: Option.some(
+          [unexpectedAnswersText(unexpectedAnswers.length), ...unexpectedAnswers.flat()].join('\n')
+        ),
+        otherAnswers: ['', '', 'Other answers', ...otherAnswers].join('\n'),
+      }
+}
 
-export { of }
+/** `diagnostics` as plain text: its {@link Parts} joined. */
+const of = (diagnostics: ImportDiagnostics.Type): string => {
+  const { opening, unexpectedAnswers, otherAnswers } = partsOf(diagnostics)
+  return [opening, ...Option.toArray(unexpectedAnswers), otherAnswers].join('')
+}
+
+export { of, partsOf }
+export type { Parts }

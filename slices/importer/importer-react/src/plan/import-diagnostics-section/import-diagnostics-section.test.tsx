@@ -20,24 +20,25 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** A capture whose decode answered one question: two `yes`. */
+/** A question answered with two `yes`, expecting nothing. */
+const ANSWERED_FILLS_AGREE = DiagnosticQuestion.ask(
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'test/fills-agree',
+      asks: 'Does each fill agree across the two feeds?',
+      tells: 'Whether the merge keeps the right fill.',
+    }),
+    () => new Map([[DiagnosticQuestion.YES, 2]])
+  ),
+  null
+)
+
+/** A capture whose decode answered one question: {@link ANSWERED_FILLS_AGREE}. */
 const ANSWERED_CAPTURE = readUnderDefaultSettings(
   { format: 'har', pickedFiles: [emptyPickedFile(0, 'a.har')] },
   [],
   [],
-  [
-    DiagnosticQuestion.ask(
-      DiagnosticQuestion.answerable(
-        DiagnosticQuestion.make({
-          id: 'test/fills-agree',
-          asks: 'Does each fill agree across the two feeds?',
-          tells: 'Whether the merge keeps the right fill.',
-        }),
-        () => new Map([[DiagnosticQuestion.YES, 2]])
-      ),
-      null
-    ),
-  ]
+  [ANSWERED_FILLS_AGREE]
 )
 
 /** The text the section shows and copies for {@link ANSWERED_CAPTURE}. */
@@ -85,6 +86,60 @@ describe('ImportDiagnosticsSection', () => {
       copyLabel: COPIED_IMPORT_DIAGNOSTICS_LABEL,
       announced: IMPORT_DIAGNOSTICS_COPIED_ANNOUNCEMENT,
       refusedShown: false,
+    })
+  })
+
+  it('highlights the unexpected answers and nothing else, in the text it copies', async () => {
+    // Arrange
+    const asked = DiagnosticQuestion.make({
+      id: 'test/dates-read',
+      asks: 'Does each date read?',
+      tells: 'Whether a date is lost.',
+      expecting: { only: [DiagnosticQuestion.YES] },
+    })
+    const capture = readUnderDefaultSettings(
+      { format: 'har', pickedFiles: [emptyPickedFile(0, 'a.har')] },
+      [],
+      [],
+      [
+        ANSWERED_FILLS_AGREE,
+        DiagnosticQuestion.ask(
+          DiagnosticQuestion.answerable(
+            asked,
+            () =>
+              new Map([
+                [DiagnosticQuestion.YES, 5],
+                [DiagnosticQuestion.NO, 3],
+              ])
+          ),
+          null
+        ),
+      ]
+    )
+    render(<ImportDiagnosticsSection fileSets={[capture]} />)
+
+    // Act
+    await userEvent.click(
+      screen.getByRole('button', { name: new RegExp(IMPORT_DIAGNOSTICS_TITLE) })
+    )
+    const highlighted = screen.getByText(/test\/dates-read/)
+
+    // Assert
+    expect({
+      element: highlighted.tagName,
+      highlighted: highlighted.textContent,
+      shown: highlighted.parentElement?.textContent,
+    }).toEqual({
+      element: 'MARK',
+      highlighted: [
+        '1 unexpected answer',
+        '',
+        'test/dates-read (har)',
+        '  Does each date read?',
+        '  unexpected: no 3',
+        '  expected: yes 5',
+      ].join('\n'),
+      shown: ImportDiagnosticsText.of(ImportDiagnostics.of({ fileSets: [capture] })),
     })
   })
 

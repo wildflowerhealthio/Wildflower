@@ -36,3 +36,14 @@
   background: var(--color-sunken);
   border-radius: var(--radius-3);
 }
+
+/* The answers the decode was not built for, set apart from the rest. */
+.import-diagnostics-section__unexpected-answers {
+  display: block;
+  padding: var(--space-4);
+  font-weight: var(--font-weight-2);
+  color: var(--color-warning-foreground);
+  background: var(--color-warning-background);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-3);
+}

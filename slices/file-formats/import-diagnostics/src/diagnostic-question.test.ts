@@ -135,6 +135,17 @@ describe('DiagnosticQuestion.hasUnexpectedAnswer', () => {
     })
   })
 
+  it('gives apart the counts under words the question did not expect', () => {
+    expect([
+      ...DiagnosticQuestion.unexpectedCountsOf(
+        answeredWith([
+          ['date alone', 4],
+          ['no zone', 1],
+        ])
+      ),
+    ]).toEqual([['no zone', 1]])
+  })
+
   it('reads the expectation make gives', () => {
     expect(question.expectation).toEqual(
       Option.some({

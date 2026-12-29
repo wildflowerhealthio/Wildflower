@@ -121,7 +121,7 @@ describe('ImportDiagnostics.of', () => {
 })
 
 describe('ImportDiagnosticsText.of', () => {
-  it('writes each format’s questions, their counts and which answers are unexpected', () => {
+  it('writes every unexpected answer first, its unexpected counts apart, then each format’s other answers', () => {
     expect(
       ImportDiagnosticsText.of([
         {
@@ -144,15 +144,37 @@ describe('ImportDiagnosticsText.of', () => {
       [
         'Wildflower import diagnostics: counts only, with no record contents.',
         '',
-        'dicom: 1 group of files',
-        'test/status-words (unexpected answer)',
+        '1 unexpected answer',
+        '',
+        'test/status-words (dicom)',
         '  Which status words does the portal write?',
-        '  Filled 2, other 2',
+        '  unexpected: other 2',
+        '  expected: Filled 2',
+        '',
+        'Other answers',
+        '',
+        'dicom: 1 group of files',
         '',
         'har: 2 groups of files',
         'test/status-words',
         '  Which status words does the portal write?',
         '  nothing looked at',
+      ].join('\n')
+    )
+  })
+
+  it('says there are none when no answer is unexpected', () => {
+    expect(
+      ImportDiagnosticsText.of([
+        { format: 'har', readFileSetCount: 1, answeredDiagnosticQuestions: [] },
+      ])
+    ).toEqual(
+      [
+        'Wildflower import diagnostics: counts only, with no record contents.',
+        '',
+        'No unexpected answers',
+        '',
+        'har: 1 group of files',
       ].join('\n')
     )
   })

@@ -160,9 +160,26 @@ const sumById = (answered: readonly Answered[]): readonly Answered[] =>
     ),
   }))
 
-/** Whether `answered` counts anything under a word its question did not expect. */
-const hasUnexpectedAnswer = ({ expectation, answer }: Answered): boolean =>
-  Option.exists(expectation, ({ only }) => [...answer.keys()].some((word) => !only.includes(word)))
+/** The counts of an answer whose words its question did not expect; none when it expects nothing. */
+const unexpectedCountsOf = ({ expectation, answer }: Answered): Answer =>
+  Option.match(expectation, {
+    onNone: () => new Map(),
+    onSome: ({ only }) => new Map([...answer].filter(([word]) => !only.includes(word))),
+  })
 
-export { answerable, ask, countByWord, countYesOrNo, hasUnexpectedAnswer, make, NO, sumById, YES }
+/** Whether `answered` counts anything under a word its question did not expect. */
+const hasUnexpectedAnswer = (answered: Answered): boolean => unexpectedCountsOf(answered).size > 0
+
+export {
+  answerable,
+  ask,
+  countByWord,
+  countYesOrNo,
+  hasUnexpectedAnswer,
+  make,
+  NO,
+  sumById,
+  unexpectedCountsOf,
+  YES,
+}
 export type { Answer, Answerable, Answered, Expectation, Type }

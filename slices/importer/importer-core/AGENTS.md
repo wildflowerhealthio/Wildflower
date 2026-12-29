@@ -540,10 +540,13 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   whole: the sums are only of what each file set answered.
 - **`ImportDiagnosticsText`** (`import-diagnostics-text.ts`) — the
   diagnostics as plain text for the files' owner to copy and share
-  (**`of(diagnostics)`**): a heading, then per format its kind and how many
-  groups of files it read, and per question its id, marked `(unexpected
-  answer)` when `DiagnosticQuestion.hasUnexpectedAnswer`, what it asks, and
-  its words and counts, or `nothing looked at`. It may be seen by anyone, so
+  (**`of(diagnostics)`**): a heading; every unexpected answer
+  (`DiagnosticQuestion.hasUnexpectedAnswer`), whatever its format, its
+  unexpected counts apart from the expected ones; then per format its kind,
+  how many groups of files it read, and each other question's id, what it
+  asks, and its words and counts, or `nothing looked at`.
+  **`partsOf(diagnostics)`** is the same text in its parts, for a page to
+  set the unexpected answers apart. It may be seen by anyone, so
   it holds what the code wrote, words a question copied from a file through
   `CopiedName`, and the counts: no file name, record or value is in the
   diagnostics to reach it.

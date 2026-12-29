@@ -5,6 +5,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { useCopyToClipboard } from '@wildflowerhealthio/react-kitchen-sink'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
+import { Option } from 'effect'
 import { type JSX, useMemo, useState } from 'react'
 
 import { FoldLine } from '../fold-line.tsx'
@@ -27,7 +28,8 @@ interface ImportDiagnosticsSectionProps {
 /**
  * The batch's import diagnostics, in one card: a fold line titled Import
  * diagnostics, folded by default, and under it, once unfolded, what they
- * are for, a Copy button and their text (`ImportDiagnosticsText`).
+ * are for, a Copy button and their text (`ImportDiagnosticsText`), its
+ * unexpected answers highlighted.
  *
  * @remarks
  * The text holds counts under words the code wrote or bounded, never a
@@ -39,14 +41,12 @@ interface ImportDiagnosticsSectionProps {
  */
 const ImportDiagnosticsSection = ({ fileSets }: ImportDiagnosticsSectionProps): JSX.Element => {
   const [isUnfolded, setUnfolded] = useState(false)
-  const diagnosticsText = useMemo(
-    () => ImportDiagnosticsText.of(ImportDiagnostics.of({ fileSets })),
-    [fileSets]
-  )
+  const diagnostics = useMemo(() => ImportDiagnostics.of({ fileSets }), [fileSets])
+  const { opening, unexpectedAnswers, otherAnswers } = ImportDiagnosticsText.partsOf(diagnostics)
   const handleToggleFold = (): void => {
     setUnfolded((previous) => !previous)
   }
-  const { outcome, copy } = useCopyToClipboard(diagnosticsText)
+  const { outcome, copy } = useCopyToClipboard(ImportDiagnosticsText.of(diagnostics))
   const handleCopy = (): void => {
     void copy()
   }
@@ -71,7 +71,21 @@ const ImportDiagnosticsSection = ({ fileSets }: ImportDiagnosticsSectionProps): 
           <p role="status" className="sr-only">
             {outcome === 'copied' ? IMPORT_DIAGNOSTICS_COPIED_ANNOUNCEMENT : ''}
           </p>
-          <pre className={styles['import-diagnostics-section__text']}>{diagnosticsText}</pre>
+          <pre className={styles['import-diagnostics-section__text']}>
+            {opening}
+            {unexpectedAnswers.pipe(
+              Option.map((unexpectedText) => (
+                <mark
+                  key="unexpected-answers"
+                  className={styles['import-diagnostics-section__unexpected-answers']}
+                >
+                  {unexpectedText}
+                </mark>
+              )),
+              Option.getOrNull
+            )}
+            {otherAnswers}
+          </pre>
         </div>
       ) : null}
     </section>

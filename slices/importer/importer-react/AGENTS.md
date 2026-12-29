@@ -300,7 +300,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     once unfolded, one line saying what they are for and that they hold no
     record contents, a **Copy diagnostics** button, and their text
     (`importer-core`'s `ImportDiagnosticsText.of(ImportDiagnostics.of(…))`,
-    wrapped to the card), which is what Copy copies. Copied, the button
+    wrapped to the card), which is what Copy copies, its unexpected answers
+    first and highlighted (a `mark`, from `ImportDiagnosticsText.partsOf`). Copied, the button
     reads **Copied**, as the relay's Copy buttons do, and a `role="status"` line says so to a
     screen reader; refused, a danger `Notice` above the button says to
     select the text and copy it by hand. Either is said only while the
