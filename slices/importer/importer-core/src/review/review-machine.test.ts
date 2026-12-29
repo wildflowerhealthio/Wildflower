@@ -17,6 +17,7 @@ import {
   exactMatches,
   fileSetRecordOf,
   laterIntoSharedTyra,
+  OTHER_SOURCE,
   prescription,
   samplePlan,
   sampleServer,
@@ -28,6 +29,16 @@ import {
   tyraA,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
+import {
+  fromClinic,
+  fromLab,
+  fromPharmacy,
+  labResult,
+  pharmacyIntoLab,
+  pharmacyResult,
+  PHONE,
+  withMerge,
+} from '../testing/incoming-merges.test-helpers.ts'
 import { prescribingImportOf } from '../testing/plan-at-scale.test-helpers.ts'
 import { BATCH_READ_AGAIN, plannedBatchOf, READ_AT } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
@@ -309,6 +320,92 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
   })
 })
 
+describe('ReviewMachine.apply: incoming records merged', () => {
+  it('should merge the one record into the other and make the edit, clearing the choices and edits not kept', () => {
+    // Arrange
+    const plan = planOf([fromLab, fromPharmacy])
+    const before = {
+      ...ReviewMachine.startReviewing(plannedBatchOf(plan)),
+      choicesNotKept: [keyOf(fromLab)],
+    }
+    const edit = Option.some(detached(tyraWire('lab-tyra', { gender: 'female', telecom: PHONE })))
+
+    // Act
+    const merged = ReviewMachine.apply({
+      state: before,
+      event: Event.IncomingRecordsMerged({
+        merged: [keyOf(fromPharmacy)],
+        prevailing: keyOf(fromLab),
+        editOfPrevailing: edit,
+      }),
+    })
+
+    // Assert
+    expect(merged).toEqual(
+      continuesAt({
+        review: reviewOf({ ...before.review, plan: withMerge(plan, fromPharmacy, fromLab, edit) }),
+        choicesNotKept: [],
+        editsNotKept: [],
+      })
+    )
+  })
+
+  it('should be unchanged by a merge into a record that is itself merged into another', () => {
+    // Arrange — the pharmacy's Tyra merged into the lab's
+    const plan = withMerge(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
+    const before = ReviewMachine.startReviewing(plannedBatchOf(plan))
+
+    // Act
+    const applied = ReviewMachine.apply({
+      state: before,
+      event: Event.IncomingRecordsMerged({
+        merged: [keyOf(fromLab)],
+        prevailing: keyOf(fromPharmacy),
+        editOfPrevailing: Option.none(),
+      }),
+    })
+
+    // Assert
+    expect(applied).toEqual(Machine.Outcome.Unchanged())
+  })
+
+  it.each([
+    {
+      event: 'a merge into an incoming record made as a choice',
+      eventOf: () =>
+        Event.ChoiceMade({
+          keys: [keyOf(fromLab)],
+          choice: RecordChoice.MergeIntoIncomingRecord({ recordMergedInto: keyOf(fromClinic) }),
+        }),
+    },
+    {
+      event: 'an edit of a record merged into another',
+      eventOf: () =>
+        Event.RecordEditSet({ key: keyOf(fromPharmacy), edit: Option.some(fromLab.resource) }),
+    },
+    {
+      event: 'a record merged into itself',
+      eventOf: () =>
+        Event.IncomingRecordsMerged({
+          merged: [keyOf(fromClinic)],
+          prevailing: keyOf(fromClinic),
+          editOfPrevailing: Option.none(),
+        }),
+    },
+  ])('should be unchanged by $event', ({ eventOf }) => {
+    // Arrange — the pharmacy's Tyra merged into the lab's
+    const before = ReviewMachine.startReviewing(
+      plannedBatchOf(withMerge(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab))
+    )
+
+    // Act
+    const applied = ReviewMachine.apply({ state: before, event: eventOf() })
+
+    // Assert
+    expect(applied).toEqual(Machine.Outcome.Unchanged())
+  })
+})
+
 describe('ReviewMachine.apply: Write asked', () => {
   it('should hand on its ready write: its resources, and the literals of those it creates', () => {
     // Arrange
@@ -460,6 +557,40 @@ describe('ReviewMachine.editsRemovedBy', () => {
     expect(removed).toEqual([[later], [later], [later], []])
   })
 
+  it('should give the key of the record merged in when two incoming records are merged, and that of the record that prevails only when the merge gives it no edit', () => {
+    // Arrange — both Tyras edited
+    const lab = keyOf(fromLab)
+    const pharmacy = keyOf(fromPharmacy)
+    const bothEdited = ImportPlan.setEdit(
+      ImportPlan.setEdit(
+        planOf([fromLab, fromPharmacy]),
+        lab,
+        Option.some(detached(tyraWire('lab-tyra', { gender: 'other' })))
+      ),
+      pharmacy,
+      Option.some(detached(tyraWire('rx-tyra', { gender: 'other' }, OTHER_SOURCE)))
+    )
+    const state = ReviewMachine.startReviewing(plannedBatchOf(bothEdited))
+
+    // Act
+    const removed = [
+      Option.none(),
+      Option.some(detached(tyraWire('lab-tyra', { gender: 'male' }))),
+    ].map((editOfPrevailing) =>
+      ReviewMachine.editsRemovedBy({
+        state,
+        event: Event.IncomingRecordsMerged({
+          merged: [pharmacy],
+          prevailing: lab,
+          editOfPrevailing,
+        }),
+      })
+    )
+
+    // Assert
+    expect(removed).toEqual([[lab, pharmacy], [pharmacy]])
+  })
+
   it('should give none for an event the machine is unchanged by, or finishes on', () => {
     // Arrange — the prescription is not in the plan of Tyra alone
     const tyraAlone = withTyraAndPrescriptionEdited(planOf([tyraA]))
@@ -558,5 +689,29 @@ describe('ReviewMachine.referrersRetargetedBy', () => {
 
     // Assert — every prescription names Tyra, and one in 20 names the Practitioner
     expect(counts).toEqual([200, 10, 200])
+  })
+
+  it('should give the referrers of the records merged into a record when its choice lands it elsewhere, and those of a record once merged', () => {
+    // Arrange — the pharmacy's Tyra merged into the lab's, each named by a result
+    const plan = pharmacyIntoLab()
+    const state = ReviewMachine.startReviewing(plannedBatchOf(plan))
+    const events = [
+      Event.ChoiceMade({ keys: [keyOf(fromLab)], choice: RecordChoice.DontAdd() }),
+      Event.RecordEditSet({ key: keyOf(fromLab), edit: Option.some(fromLab.resource) }),
+      Event.ChoiceMade({ keys: [keyOf(fromPharmacy)], choice: RecordChoice.SaveAsNewRecord() }),
+    ]
+
+    // Act
+    const retargeted = events.map((event) => {
+      const referrers = ReviewMachine.referrersRetargetedBy({ state, event })
+      return [labResult, pharmacyResult].map((result) => HashSet.has(referrers, keyOf(result)))
+    })
+
+    // Assert — whether each result, the lab's then the pharmacy's, is retargeted
+    expect(retargeted).toEqual([
+      [true, true],
+      [false, false],
+      [false, true],
+    ])
   })
 })

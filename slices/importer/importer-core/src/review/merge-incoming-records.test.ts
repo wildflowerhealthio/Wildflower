@@ -1,0 +1,1412 @@
+import { isDeepStrictEqual } from 'node:util'
+
+import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  type FhirResource,
+  type FhirResourceWithId,
+  literalReferenceOf,
+  ResourceReferences,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { Array as Arr, Either, FastCheck as fc, Option } from 'effect'
+import { describe, expect, it } from 'vite-plus/test'
+
+import {
+  type FileSetRecord,
+  ImportPlan,
+  IncomingResource,
+  OnePerRecord,
+  PlanEntry,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+  RecordReviewed,
+} from '../domain/index.ts'
+import {
+  detached,
+  exactMatches,
+  fileSetRecordOf,
+  fuzzyMatches,
+  observationWire,
+  OTHER_SOURCE,
+  serverHolding,
+  SOURCE,
+  stored,
+  tyraWire,
+} from '../testing/import-plan.test-helpers.ts'
+import {
+  entryIn,
+  fromClinic,
+  fromLab,
+  fromPharmacy,
+  labelsOf,
+  labResult,
+  patientsWrittenBy,
+  pharmacyIntoLab,
+  pharmacyResult,
+  PHONE,
+  resultOf,
+  storedTyra,
+  withMerge,
+  writtenBy,
+} from '../testing/incoming-merges.test-helpers.ts'
+import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
+import {
+  mergeCandidatesOfType,
+  recordsToMergeOf,
+  mergeIncomingRecords,
+  MergeRefusal,
+} from './merge-incoming-records.ts'
+import {
+  afterPlanStep,
+  type GeneratedImport,
+  generatedImportArbitrary,
+  generatedPlanOf,
+  mergeHeavyPlanStepArbitrary,
+  type PlanStep,
+  planStepArbitrary,
+} from './resolve/generated-import.test-helpers.ts'
+import * as ImportWrite from './resolve/import-write.ts'
+import * as PlanResolution from './resolve/plan-resolution.ts'
+import { synthesizedMergeOf } from './synthesize-merged-resource.ts'
+
+/**
+ * Covers one incoming record merged into another, from the choice to the
+ * write: which records it can be merged into, the one choice and at most one
+ * edit a merge makes, what is written and where references land for each
+ * choice of the record that prevails, and what holds of the write
+ * whatever the reviewer's steps.
+ */
+
+const keyOf = RecordKeyed.keyOf
+
+/** Each Observation `plan` writes, by the reference its subject holds. */
+const subjectsWrittenBy = (plan: ImportPlan.Type): readonly unknown[] =>
+  writtenBy(plan).flatMap((resource) =>
+    resource.resourceType === 'Observation' ? [resource.subject] : []
+  )
+
+/** The reference the subject of `fileSetRecord`'s record holds once `plan` is resolved. */
+const subjectResolvedIn = (plan: ImportPlan.Type, fileSetRecord: FileSetRecord.Type): unknown =>
+  resolvedOf(resolutionOf(plan), fileSetRecord).resolvedReferences.find(
+    ({ path }) => path === 'subject'
+  )?.reference
+
+/** The keys of the records that block `plan`'s write; none when it is ready. */
+const blockedBy = (plan: ImportPlan.Type): readonly RecordKey.Type[] =>
+  ImportWrite.match(ImportWrite.of(resolutionOf(plan)), {
+    Ready: () => [],
+    Blocked: ({ undecided }) => undecided,
+  })
+
+/** The outcome of `fileSetRecord`'s record in `plan` once resolved. */
+const outcomeIn = (plan: ImportPlan.Type, fileSetRecord: FileSetRecord.Type): unknown =>
+  resolvedOf(resolutionOf(plan), fileSetRecord).outcome
+
+describe('mergeIncomingRecords, the record that prevails saved as new', () => {
+  it('should write one Patient, under the id of the record that prevails, with the identifiers of both and the content of that one alone', () => {
+    // Arrange
+    const plan = pharmacyIntoLab()
+    const { id } = fromLab.provisionalId
+
+    // Act
+    const patients = patientsWrittenBy(plan)
+
+    // Assert
+    expect(patients).toEqual([
+      stored({
+        ...tyraWire('lab-tyra', { gender: 'female' }),
+        id,
+        identifier: [
+          { system: SOURCE, value: 'lab-tyra' },
+          { system: OTHER_SOURCE, value: 'rx-tyra' },
+        ],
+      }),
+    ])
+  })
+
+  it('should land every reference to either record on the one written', () => {
+    // Arrange
+    const plan = pharmacyIntoLab()
+
+    // Act
+    const subjects = subjectsWrittenBy(plan)
+
+    // Assert
+    const onLab = { reference: `Patient/${fromLab.provisionalId.id}`, type: 'Patient' }
+    expect(subjects).toMatchObject([onLab, onLab])
+  })
+
+  it('should count the record merged in as merged into a new record, under that record’s id, and the one that prevails as created', () => {
+    // Arrange
+    const plan = pharmacyIntoLab()
+
+    // Act
+    const outcome = outcomeIn(plan, fromPharmacy)
+
+    // Assert
+    expect({ labels: labelsOf(plan, [fromLab, fromPharmacy]), outcome }).toEqual({
+      labels: ['Create', 'MergedIntoNewRecord'],
+      outcome: { _tag: 'MergedIntoNewRecord', id: fromLab.provisionalId.id },
+    })
+  })
+})
+
+describe('mergeIncomingRecords, the record merged in goes wherever the one that prevails goes', () => {
+  it('should go into the server record the one that prevails merges into, adding its identifier and taking no field', () => {
+    // Arrange — the lab's Tyra merged into her stored record, taking her gender
+    const plan = ImportPlan.choose(
+      pharmacyIntoLab(),
+      [keyOf(fromLab)],
+      RecordChoice.mergeTakingNoField(storedTyra)
+    )
+
+    // Act
+    const patients = patientsWrittenBy(plan)
+
+    // Assert
+    expect({ labels: labelsOf(plan, [fromLab, fromPharmacy]), patients }).toEqual({
+      labels: ['Update', 'Update'],
+      patients: [
+        stored({
+          ...tyraWire('stored-tyra'),
+          id: 'p-1',
+          identifier: [
+            { system: SOURCE, value: 'stored-tyra' },
+            { system: SOURCE, value: 'lab-tyra' },
+            { system: OTHER_SOURCE, value: 'rx-tyra' },
+          ],
+        }),
+      ],
+    })
+  })
+
+  it('should link to the server record the one that prevails merges into when that record already carries its identifier', () => {
+    // Arrange — the stored Tyra carries both files’ identifiers
+    const storedWithBoth = stored({
+      ...tyraWire('lab-tyra'),
+      id: 'p-1',
+      identifier: [
+        { system: SOURCE, value: 'lab-tyra' },
+        { system: OTHER_SOURCE, value: 'rx-tyra' },
+      ],
+    })
+    const plan = ImportPlan.choose(
+      pharmacyIntoLab(),
+      [keyOf(fromLab)],
+      RecordChoice.mergeTakingNoField(storedWithBoth)
+    )
+
+    // Act
+    const labels = labelsOf(plan, [fromLab, fromPharmacy])
+
+    // Assert
+    expect({ labels, patients: patientsWrittenBy(plan) }).toEqual({
+      labels: ['LinkToExisting', 'LinkToExisting'],
+      patients: [],
+    })
+  })
+
+  it('should keep the edit of a later record into that server record, and write it with the identifier it adds', () => {
+    // Arrange — the lab's Tyra and the clinic's merged into her stored record, the clinic's edited over that merge
+    const mergedIntoStored = ImportPlan.choose(
+      planOf([fromLab, fromPharmacy, fromClinic]),
+      [keyOf(fromLab), keyOf(fromClinic)],
+      RecordChoice.mergeTakingNoField(storedTyra)
+    )
+    const clinicEdit = detached({
+      ...tyraWire('stored-tyra', { maritalStatus: { text: 'Single' } }),
+      identifier: [
+        { system: SOURCE, value: 'stored-tyra' },
+        { system: SOURCE, value: 'lab-tyra' },
+        { system: SOURCE, value: 'clinic-tyra' },
+      ],
+    })
+    const edited = ImportPlan.setEdit(mergedIntoStored, keyOf(fromClinic), Option.some(clinicEdit))
+
+    // Act — the pharmacy's Tyra merged into the lab's, so into the stored record ahead of the clinic's
+    const plan = withMerge(edited, fromPharmacy, fromLab)
+
+    // Assert
+    expect({
+      edit: RecordReviewed.editIfAny(entryIn(plan, fromClinic)),
+      patients: patientsWrittenBy(plan),
+    }).toEqual({
+      edit: Option.some(clinicEdit),
+      patients: [
+        stored({
+          ...tyraWire('stored-tyra', { maritalStatus: { text: 'Single' } }),
+          id: 'p-1',
+          identifier: [
+            { system: SOURCE, value: 'stored-tyra' },
+            { system: SOURCE, value: 'lab-tyra' },
+            { system: OTHER_SOURCE, value: 'rx-tyra' },
+            { system: SOURCE, value: 'clinic-tyra' },
+          ],
+        }),
+      ],
+    })
+  })
+
+  it('should not be added when the one that prevails is not, a reference to it landing on its own stub', () => {
+    // Arrange
+    const plan = ImportPlan.choose(pharmacyIntoLab(), [keyOf(fromLab)], RecordChoice.DontAdd())
+    const pharmacyAloneNotAdded = ImportPlan.choose(
+      planOf([fromLab, fromPharmacy, labResult, pharmacyResult]),
+      [keyOf(fromLab), keyOf(fromPharmacy)],
+      RecordChoice.DontAdd()
+    )
+
+    // Act
+    const subjects = [labResult, pharmacyResult].map((result) => subjectResolvedIn(plan, result))
+
+    // Assert
+    expect({ labels: labelsOf(plan, [fromLab, fromPharmacy]), subjects }).toEqual({
+      labels: ['DontAdd', 'DontAdd'],
+      subjects: [labResult, pharmacyResult].map((result) =>
+        subjectResolvedIn(pharmacyAloneNotAdded, result)
+      ),
+    })
+  })
+
+  it('should be undecided while the one that prevails is, blocking the write on both', () => {
+    // Arrange — the server holds a Patient the lab's Tyra may be, so she is asked of the reviewer
+    const suggested = planOf(
+      [fromLab, fromPharmacy],
+      serverHolding([[keyOf(fromLab), fuzzyMatches([storedTyra, 'possible'])]])
+    )
+
+    // Act
+    const plan = withMerge(suggested, fromPharmacy, fromLab)
+
+    // Assert
+    expect({
+      isUndecided: [fromLab, fromPharmacy].map((fileSetRecord) =>
+        ImportPlan.isUndecided(plan, entryIn(plan, fileSetRecord))
+      ),
+      labels: labelsOf(plan, [fromLab, fromPharmacy]),
+      blockedBy: blockedBy(plan),
+    }).toEqual({
+      isUndecided: [true, true],
+      labels: ['Open', 'Open'],
+      blockedBy: [keyOf(fromLab), keyOf(fromPharmacy)],
+    })
+  })
+})
+
+describe('mergeIncomingRecords, a chain of merges', () => {
+  /** The pharmacy's Tyra merged into the lab's, then the lab's into the clinic's. */
+  const pharmacyIntoLabIntoClinic = (): ImportPlan.Type =>
+    withMerge(
+      withMerge(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab),
+      fromLab,
+      fromClinic
+    )
+
+  it('should follow a chain to its end: one Patient under the clinic’s id, with all three identifiers', () => {
+    // Arrange
+    const plan = pharmacyIntoLabIntoClinic()
+
+    // Act
+    const prevailing = [fromPharmacy, fromLab, fromClinic].map((fileSetRecord) =>
+      Option.map(ImportPlan.prevailingEntryOf(plan, entryIn(plan, fileSetRecord)), keyOf)
+    )
+
+    // Assert
+    expect({
+      prevailing,
+      labels: labelsOf(plan, [fromLab, fromPharmacy, fromClinic]),
+      identifiers: patientsWrittenBy(plan).map(({ id, identifier }) => ({
+        id,
+        values: identifier?.map(({ value }) => value),
+      })),
+    }).toEqual({
+      prevailing: [fromClinic, fromClinic, fromClinic].map((record) => Option.some(keyOf(record))),
+      labels: ['MergedIntoNewRecord', 'MergedIntoNewRecord', 'Create'],
+      identifiers: [
+        { id: fromClinic.provisionalId.id, values: ['clinic-tyra', 'lab-tyra', 'rx-tyra'] },
+      ],
+    })
+  })
+
+  it('should give a record back to the one it was merged into once that one’s merge is undone', () => {
+    // Arrange
+    const plan = pharmacyIntoLabIntoClinic()
+
+    // Act
+    const undone = ImportPlan.choose(plan, [keyOf(fromLab)], RecordChoice.SaveAsNewRecord())
+
+    // Assert
+    expect({
+      prevailing: Option.map(
+        ImportPlan.prevailingEntryOf(undone, entryIn(undone, fromPharmacy)),
+        keyOf
+      ),
+      labels: labelsOf(undone, [fromLab, fromPharmacy, fromClinic]),
+    }).toEqual({
+      prevailing: Option.some(keyOf(fromLab)),
+      labels: ['Create', 'MergedIntoNewRecord', 'Create'],
+    })
+  })
+})
+
+describe('mergeIncomingRecords, the choice and the edit it makes', () => {
+  it('should refuse a record that is itself merged into another as the one that prevails, naming it, so the plan stays as it is', () => {
+    // Arrange — the pharmacy's Tyra merged into the lab's
+    const plan = withMerge(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab)
+
+    // Act
+    const mergedPlan = mergeIncomingRecords(plan, {
+      merged: [keyOf(fromClinic)],
+      prevailing: keyOf(fromPharmacy),
+      editOfPrevailing: Option.none(),
+    })
+
+    // Assert
+    expect(mergedPlan).toEqual(
+      Either.left(MergeRefusal.RecordIsMerged({ record: keyOf(fromPharmacy) }))
+    )
+  })
+
+  it('should merge several records at once into the one that prevails: one Patient, under its id, with every identifier', () => {
+    // Arrange
+    const plan = planOf([fromLab, fromPharmacy, fromClinic, labResult, pharmacyResult])
+
+    // Act
+    const mergedPlan = Either.getOrThrow(
+      mergeIncomingRecords(plan, {
+        merged: [keyOf(fromPharmacy), keyOf(fromClinic)],
+        prevailing: keyOf(fromLab),
+        editOfPrevailing: Option.none(),
+      })
+    )
+
+    // Assert
+    expect({
+      labels: labelsOf(mergedPlan, [fromLab, fromPharmacy, fromClinic]),
+      patients: patientsWrittenBy(mergedPlan).map(({ id, identifier }) => [
+        id,
+        identifier.map(({ value }) => value),
+      ]),
+    }).toEqual({
+      labels: ['Create', 'MergedIntoNewRecord', 'MergedIntoNewRecord'],
+      patients: [[fromLab.provisionalId.id, ['lab-tyra', 'rx-tyra', 'clinic-tyra']]],
+    })
+  })
+
+  it('should merge none of several records when one is refused, naming that record', () => {
+    // Arrange — the server holds the clinic's Tyra
+    const plan = planOf(
+      [fromLab, fromPharmacy, fromClinic],
+      serverHolding([[keyOf(fromClinic), exactMatches(storedTyra)]])
+    )
+
+    // Act
+    const mergedPlan = mergeIncomingRecords(plan, {
+      merged: [keyOf(fromPharmacy), keyOf(fromClinic)],
+      prevailing: keyOf(fromLab),
+      editOfPrevailing: Option.none(),
+    })
+
+    // Assert
+    expect(mergedPlan).toEqual(
+      Either.left(MergeRefusal.GoesToServerRecord({ record: keyOf(fromClinic) }))
+    )
+  })
+
+  it('should refuse a merge of no record into the one that prevails', () => {
+    const plan = planOf([fromLab, fromPharmacy])
+
+    expect(
+      mergeIncomingRecords(plan, {
+        merged: [],
+        prevailing: keyOf(fromLab),
+        editOfPrevailing: Option.none(),
+      })
+    ).toEqual(Either.left(MergeRefusal.NotTwoRecordsOfOneType({ record: keyOf(fromLab) })))
+  })
+
+  it('should make the edit given that of the record that prevails, written with the identifiers of the record merged in', () => {
+    // Arrange — the reviewer moves the pharmacy's phone number over by hand
+    const edit = detached(tyraWire('lab-tyra', { gender: 'female', telecom: PHONE }))
+
+    // Act
+    const plan = withMerge(
+      planOf([fromLab, fromPharmacy]),
+      fromPharmacy,
+      fromLab,
+      Option.some(edit)
+    )
+
+    // Assert
+    expect({
+      edit: RecordReviewed.editIfAny(entryIn(plan, fromLab)),
+      patients: patientsWrittenBy(plan),
+    }).toEqual({
+      edit: Option.some(edit),
+      patients: [
+        stored({
+          ...tyraWire('lab-tyra', { gender: 'female', telecom: PHONE }),
+          id: fromLab.provisionalId.id,
+          identifier: [
+            { system: SOURCE, value: 'lab-tyra' },
+            { system: OTHER_SOURCE, value: 'rx-tyra' },
+          ],
+        }),
+      ],
+    })
+  })
+
+  it('should clear the edit the record that prevails holds when none is given', () => {
+    // Arrange
+    const edit = detached(tyraWire('lab-tyra', { gender: 'other' }))
+    const edited = ImportPlan.setEdit(
+      planOf([fromLab, fromPharmacy]),
+      keyOf(fromLab),
+      Option.some(edit)
+    )
+
+    // Act
+    const plan = withMerge(edited, fromPharmacy, fromLab)
+
+    // Assert
+    expect(
+      [edited, plan].map((asEdited) => RecordReviewed.isEdited(entryIn(asEdited, fromLab)))
+    ).toEqual([true, false])
+  })
+
+  it('should remove the edit a merge gave a record that prevails undecided once a server record is chosen for it', () => {
+    // Arrange — the server holds a Patient the lab's Tyra may be, so she is asked of the reviewer
+    const undecided = planOf(
+      [fromLab, fromPharmacy],
+      serverHolding([[keyOf(fromLab), fuzzyMatches([storedTyra, 'possible'])]])
+    )
+    const merged = withMerge(
+      undecided,
+      fromPharmacy,
+      fromLab,
+      Option.some(detached(tyraWire('lab-tyra', { gender: 'female', telecom: PHONE })))
+    )
+
+    // Act — saved as new, then the server record instead
+    const savedAsNew = ImportPlan.choose(merged, [keyOf(fromLab)], RecordChoice.SaveAsNewRecord())
+    const intoServerRecord = ImportPlan.choose(
+      merged,
+      [keyOf(fromLab)],
+      RecordChoice.mergeTakingNoField(storedTyra)
+    )
+
+    // Assert — the edit stands over her own resource, and not over the server record's
+    expect(
+      [merged, savedAsNew, intoServerRecord].map((plan) =>
+        RecordReviewed.isEdited(entryIn(plan, fromLab))
+      )
+    ).toEqual([true, true, false])
+    expect(ImportPlan.keysWithEditRemoved({ before: merged, after: intoServerRecord })).toEqual([
+      keyOf(fromLab),
+    ])
+  })
+
+  it('should remove the edit of the record merged in', () => {
+    // Arrange
+    const edited = ImportPlan.setEdit(
+      planOf([fromLab, fromPharmacy]),
+      keyOf(fromPharmacy),
+      Option.some(detached(tyraWire('rx-tyra', { gender: 'other' }, OTHER_SOURCE)))
+    )
+
+    // Act
+    const plan = withMerge(edited, fromPharmacy, fromLab)
+
+    // Assert
+    expect({
+      wasEdited: RecordReviewed.isEdited(entryIn(edited, fromPharmacy)),
+      isEdited: RecordReviewed.isEdited(entryIn(plan, fromPharmacy)),
+      keysWithEditRemoved: ImportPlan.keysWithEditRemoved({ before: edited, after: plan }),
+    }).toEqual({ wasEdited: true, isEdited: false, keysWithEditRemoved: [keyOf(fromPharmacy)] })
+  })
+
+  it.each([
+    {
+      refused: 'a record into itself',
+      merged: fromPharmacy,
+      prevailing: fromPharmacy,
+      named: fromPharmacy,
+    },
+    {
+      refused: 'a record into one of another type',
+      merged: labResult,
+      prevailing: fromLab,
+      named: labResult,
+    },
+    {
+      refused: 'a record the plan does not hold',
+      merged: fromClinic,
+      prevailing: fromLab,
+      named: fromClinic,
+    },
+    {
+      refused: 'a record into one the plan does not hold',
+      merged: fromLab,
+      prevailing: fromClinic,
+      named: fromClinic,
+    },
+  ])(
+    'should refuse to merge $refused, as not two records of one type, naming the record',
+    ({ merged, prevailing, named }) => {
+      // Arrange
+      const plan = planOf([fromLab, fromPharmacy, labResult, pharmacyResult])
+
+      // Act
+      const mergedPlan = mergeIncomingRecords(plan, {
+        merged: [keyOf(merged)],
+        prevailing: keyOf(prevailing),
+        editOfPrevailing: Option.none(),
+      })
+
+      // Assert
+      expect(mergedPlan).toEqual(
+        Either.left(MergeRefusal.NotTwoRecordsOfOneType({ record: keyOf(named) }))
+      )
+    }
+  )
+
+  it('should refuse to merge a record with an identity match on the server that may be its own, which goes to that server record', () => {
+    // Arrange — the server holds the pharmacy's Tyra
+    const plan = planOf(
+      [fromLab, fromPharmacy],
+      serverHolding([[keyOf(fromPharmacy), exactMatches(storedTyra)]])
+    )
+
+    // Act
+    const mergedPlan = mergeIncomingRecords(plan, {
+      merged: [keyOf(fromPharmacy)],
+      prevailing: keyOf(fromLab),
+      editOfPrevailing: Option.none(),
+    })
+
+    // Assert
+    expect(mergedPlan).toEqual(
+      Either.left(MergeRefusal.GoesToServerRecord({ record: keyOf(fromPharmacy) }))
+    )
+  })
+})
+
+describe('mergeIncomingRecords and mergeCandidatesOfType, who can be merged', () => {
+  /** A fourth Tyra, from a hospital, keyed by `hospital-tyra` in a system of its own. */
+  const fromHospital = fileSetRecordOf(
+    detached(tyraWire('hospital-tyra', {}, 'https://hospital.example/id')),
+    'tyra',
+    'hospital.har'
+  )
+  /** The lab's and clinic's Tyras free, the pharmacy's held by the server, the hospital's merged into the lab's. */
+  const planOfFour = (): ImportPlan.Type =>
+    withMerge(
+      planOf(
+        [fromLab, fromPharmacy, fromClinic, fromHospital],
+        serverHolding([[keyOf(fromPharmacy), exactMatches(storedTyra)]])
+      ),
+      fromHospital,
+      fromLab
+    )
+
+  it('should refuse every pair of records the list does not let be ticked together, for the reason the list gives, and merge every other', () => {
+    // Arrange
+    const plan = planOfFour()
+    const keys = [fromLab, fromPharmacy, fromClinic, fromHospital].map(keyOf)
+    const candidates = mergeCandidatesOfType(plan, 'Patient')
+    /** Why the list does not let the record under `key` be ticked: its line's reason, or that it is merged and so not listed. */
+    const refusalByList = (key: RecordKey.Type): Option.Option<MergeRefusal> =>
+      Arr.findFirst(candidates, ({ entry }) => RecordKeyed.sameKey(entry, key)).pipe(
+        Option.match({
+          onNone: () => Option.some(MergeRefusal.RecordIsMerged({ record: key })),
+          onSome: ({ refusalIfMerged }) => refusalIfMerged,
+        })
+      )
+    const pairs = keys.flatMap((prevailing) =>
+      keys.filter((merged) => merged !== prevailing).map((merged) => ({ prevailing, merged }))
+    )
+
+    // Act
+    const refusals = pairs.map(({ prevailing, merged }) =>
+      Either.getLeft(
+        mergeIncomingRecords(plan, {
+          prevailing,
+          merged: [merged],
+          editOfPrevailing: Option.none(),
+        })
+      )
+    )
+
+    // Assert — the record that prevails is looked at first
+    expect(refusals).toEqual(
+      pairs.map(({ prevailing, merged }) =>
+        Option.orElse(refusalByList(prevailing), () => refusalByList(merged))
+      )
+    )
+    expect(refusals.filter(Option.isNone)).toHaveLength(2)
+  })
+
+  it('should refuse a record with an identity match on the server that may be its own as the one that prevails', () => {
+    const mergedPlan = mergeIncomingRecords(planOfFour(), {
+      merged: [keyOf(fromClinic)],
+      prevailing: keyOf(fromPharmacy),
+      editOfPrevailing: Option.none(),
+    })
+
+    expect(mergedPlan).toEqual(
+      Either.left(MergeRefusal.GoesToServerRecord({ record: keyOf(fromPharmacy) }))
+    )
+  })
+
+  it('should refuse a record already merged into another as one to merge, naming it', () => {
+    const mergedPlan = mergeIncomingRecords(planOfFour(), {
+      merged: [keyOf(fromHospital)],
+      prevailing: keyOf(fromClinic),
+      editOfPrevailing: Option.none(),
+    })
+
+    expect(mergedPlan).toEqual(
+      Either.left(MergeRefusal.RecordIsMerged({ record: keyOf(fromHospital) }))
+    )
+  })
+})
+
+describe('mergeIncomingRecords, an implied record that prevails or is on a chain', () => {
+  /** Tyra as the lab only implies her: nothing of the import names her. */
+  const impliedByLab = fileSetRecordOf(fromLab.resource, 'tyra#placeholder', 'lifelabs.pdf', {
+    isImplied: true,
+  })
+
+  /** A Patient implied by the clinic keyed by `ghost`, which nothing names. */
+  const impliedGhost = fileSetRecordOf(
+    detached(tyraWire('ghost')),
+    'ghost#placeholder',
+    'clinic.har',
+    { isImplied: true }
+  )
+
+  it('should write the server record an implied record that prevails goes into, with its identifier, the merged record’s and its edit', () => {
+    // Arrange — the implied Tyra merged into her stored record, then the pharmacy's merged into her with an edit stating her gender and phone
+    const edit = detached(tyraWire('lab-tyra', { gender: 'female', telecom: PHONE }))
+    const plan = withMerge(
+      ImportPlan.choose(
+        planOf([impliedByLab, fromPharmacy]),
+        [keyOf(impliedByLab)],
+        RecordChoice.mergeTakingNoField(storedTyra)
+      ),
+      fromPharmacy,
+      impliedByLab,
+      Option.some(edit)
+    )
+
+    // Act
+    const patients = patientsWrittenBy(plan)
+
+    // Assert
+    expect({
+      labels: labelsOf(plan, [impliedByLab, fromPharmacy]),
+      patients: patients.map(({ id, gender, telecom, identifier }) => ({
+        id,
+        gender,
+        phones: telecom.map(({ value }) => value),
+        identifiers: identifier
+          .map(({ value }) => value)
+          .toSorted((left, right) => String(left).localeCompare(String(right))),
+      })),
+    }).toEqual({
+      labels: ['Update', 'Update'],
+      patients: [
+        {
+          id: 'p-1',
+          gender: 'female',
+          phones: ['555-0100'],
+          identifiers: ['lab-tyra', 'rx-tyra', 'stored-tyra'],
+        },
+      ],
+    })
+  })
+
+  it('should keep an implied record in the middle of a chain a decoded record is on, its identifier written', () => {
+    // Arrange — the pharmacy's Tyra merged into the implied ghost, and the ghost into the clinic's Tyra
+    const plan = withMerge(
+      withMerge(planOf([fromPharmacy, impliedGhost, fromClinic]), fromPharmacy, impliedGhost),
+      impliedGhost,
+      fromClinic
+    )
+
+    // Act
+    const patients = patientsWrittenBy(plan)
+
+    // Assert
+    expect({
+      labels: labelsOf(plan, [fromPharmacy, impliedGhost, fromClinic]),
+      identifiers: patients.map(({ id, identifier }) => [
+        id,
+        identifier
+          .map(({ value }) => value)
+          .toSorted((left, right) => String(left).localeCompare(String(right))),
+      ]),
+    }).toEqual({
+      labels: ['MergedIntoNewRecord', 'MergedIntoNewRecord', 'Create'],
+      identifiers: [[fromClinic.provisionalId.id, ['clinic-tyra', 'ghost', 'rx-tyra']]],
+    })
+  })
+
+  it('should keep every implied record on a chain from a decoded record to an implied one, their identifiers written under the last', () => {
+    // Arrange — the pharmacy's Tyra merged into the implied ghost, and the ghost into the implied Tyra of the lab
+    const plan = withMerge(
+      withMerge(planOf([fromPharmacy, impliedGhost, impliedByLab]), fromPharmacy, impliedGhost),
+      impliedGhost,
+      impliedByLab
+    )
+
+    // Act
+    const patients = patientsWrittenBy(plan)
+
+    // Assert
+    expect({
+      labels: labelsOf(plan, [fromPharmacy, impliedGhost, impliedByLab]),
+      identifiers: patients.map(({ id, identifier }) => [
+        id,
+        identifier
+          .map(({ value }) => value)
+          .toSorted((left, right) => String(left).localeCompare(String(right))),
+      ]),
+    }).toEqual({
+      labels: ['MergedIntoNewRecord', 'MergedIntoNewRecord', 'Create'],
+      identifiers: [[impliedByLab.provisionalId.id, ['ghost', 'lab-tyra', 'rx-tyra']]],
+    })
+  })
+
+  it('should leave out an implied record merged into another that no kept record names or is merged into', () => {
+    // Arrange — the implied ghost merged into the implied Tyra, beside the pharmacy's Tyra
+    const plan = withMerge(
+      planOf([impliedByLab, impliedGhost, fromPharmacy]),
+      impliedGhost,
+      impliedByLab
+    )
+
+    // Act
+    const labels = labelsOf(plan, [impliedByLab, impliedGhost, fromPharmacy])
+
+    // Assert
+    expect({
+      labels,
+      identifiers: patientsWrittenBy(plan).map(({ identifier }) =>
+        identifier.map(({ value }) => value)
+      ),
+    }).toEqual({ labels: ['Unneeded', 'Unneeded', 'Create'], identifiers: [['rx-tyra']] })
+  })
+
+  it('should count a left-out record merged into a new record unneeded with it, though it would add no identifier', () => {
+    // Arrange — two implied Patients nothing names: one carrying two identifiers, one keyed by the second of them, merged into the first
+    const impliedWithCard = fileSetRecordOf(
+      detached({
+        ...tyraWire('rx-tyra', {}, OTHER_SOURCE),
+        identifier: [
+          { system: OTHER_SOURCE, value: 'rx-tyra' },
+          { system: OTHER_SOURCE, value: 'rx-card' },
+        ],
+      }),
+      'tyra#placeholder',
+      'rexall.har',
+      { isImplied: true }
+    )
+    const impliedCard = fileSetRecordOf(
+      detached(tyraWire('rx-card', {}, OTHER_SOURCE)),
+      'rx-card#placeholder',
+      'clinic.har',
+      { isImplied: true }
+    )
+    const plan = withMerge(planOf([impliedWithCard, impliedCard]), impliedCard, impliedWithCard)
+
+    // Act
+    const labels = labelsOf(plan, [impliedWithCard, impliedCard])
+
+    // Assert
+    expect(labels).toEqual(['Unneeded', 'Unneeded'])
+  })
+})
+
+describe('mergeCandidatesOfType', () => {
+  it('should offer every record of the type merged into no other, a person once, in merge order', () => {
+    // Arrange — the pharmacy's Tyra merged into the lab's
+    const plan = withMerge(
+      planOf([fromLab, fromPharmacy, fromClinic, labResult]),
+      fromPharmacy,
+      fromLab
+    )
+
+    // Act
+    const offered = mergeCandidatesOfType(plan, 'Patient').map(({ entry }) => keyOf(entry))
+
+    // Assert
+    expect(offered).toEqual([keyOf(fromLab), keyOf(fromClinic)])
+  })
+
+  it('should offer a record with an identity match on the server that may be its own, but not to be merged', () => {
+    // Arrange — the server holds the pharmacy's Tyra
+    const plan = planOf(
+      [fromLab, fromPharmacy],
+      serverHolding([[keyOf(fromPharmacy), exactMatches(storedTyra)]])
+    )
+
+    // Act
+    const candidates = mergeCandidatesOfType(plan, 'Patient').map(({ entry, refusalIfMerged }) => [
+      keyOf(entry),
+      refusalIfMerged,
+    ])
+
+    // Assert
+    expect(candidates).toEqual([
+      [keyOf(fromLab), Option.none()],
+      [
+        keyOf(fromPharmacy),
+        Option.some(MergeRefusal.GoesToServerRecord({ record: keyOf(fromPharmacy) })),
+      ],
+    ])
+  })
+
+  it('should let a record be merged whose identifier is evidently a stranger’s on the server', () => {
+    // Arrange — the server holds the pharmacy's number for a Patient born another day
+    const storedStranger = stored({
+      ...tyraWire('rx-tyra', { birthDate: '1950-01-01' }, OTHER_SOURCE),
+      id: 'stranger',
+    })
+    const plan = planOf(
+      [fromLab, fromPharmacy],
+      serverHolding([[keyOf(fromPharmacy), exactMatches(storedStranger)]])
+    )
+
+    // Act
+    const merged = withMerge(plan, fromPharmacy, fromLab)
+
+    // Assert
+    expect({
+      refusals: mergeCandidatesOfType(plan, 'Patient').map(
+        ({ refusalIfMerged }) => refusalIfMerged
+      ),
+      addedUnder: ImportPlan.idIfAdded(merged, entryIn(merged, fromPharmacy)),
+    }).toEqual({
+      refusals: [Option.none(), Option.none()],
+      addedUnder: Option.some(fromLab.provisionalId.id),
+    })
+  })
+
+  it('should not let a record be merged that has an identity match while which patient it names is only unknown', () => {
+    // Arrange — two Patients of the import carry the card number both results name theirs by, and the server holds the first result
+    const CARD = { system: OTHER_SOURCE, value: 'shared-card' }
+    const withCard = (value: string): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached(tyraWire(value, { identifier: [{ system: SOURCE, value }, CARD] })),
+        value,
+        `${value}.har`
+      )
+    const firstResult = resultOf('first-result', CARD.system, CARD.value)
+    const secondResult = resultOf('second-result', CARD.system, CARD.value)
+    const plan = planOf(
+      [withCard('lab-tyra'), withCard('clinic-tyra'), firstResult, secondResult],
+      serverHolding([
+        [
+          keyOf(firstResult),
+          exactMatches(
+            stored({
+              ...observationWire,
+              id: 'o-1',
+              identifier: [{ system: SOURCE, value: 'first-result' }],
+            })
+          ),
+        ],
+      ])
+    )
+
+    // Act
+    const candidates = mergeCandidatesOfType(plan, 'Observation').map(
+      ({ entry, refusalIfMerged }) => [keyOf(entry), refusalIfMerged]
+    )
+
+    // Assert
+    expect(candidates).toEqual([
+      [
+        keyOf(firstResult),
+        Option.some(MergeRefusal.GoesToServerRecord({ record: keyOf(firstResult) })),
+      ],
+      [keyOf(secondResult), Option.none()],
+    ])
+  })
+})
+
+describe('recordsToMergeOf', () => {
+  it('should make the first in merge order prevail, a decoded record before an implied one, whatever order the keys come in', () => {
+    const impliedByLab = fileSetRecordOf(fromLab.resource, 'tyra#placeholder', 'lifelabs.pdf', {
+      isImplied: true,
+    })
+    const plan = planOf([impliedByLab, fromPharmacy, fromClinic])
+
+    expect(
+      recordsToMergeOf(plan, [keyOf(fromClinic), keyOf(impliedByLab), keyOf(fromPharmacy)])
+    ).toEqual(
+      Option.some({
+        prevailing: keyOf(fromPharmacy),
+        merged: [keyOf(fromClinic), keyOf(impliedByLab)],
+      })
+    )
+  })
+
+  it('should give none for fewer than two records of the plan', () => {
+    const plan = planOf([fromLab, fromPharmacy])
+
+    expect([
+      recordsToMergeOf(plan, [keyOf(fromLab)]),
+      recordsToMergeOf(plan, [keyOf(fromLab), keyOf(fromClinic)]),
+    ]).toEqual([Option.none(), Option.none()])
+  })
+})
+
+describe('mergeIncomingRecords, implied records', () => {
+  it('should write an implied record nothing names once a decoded record is merged into it', () => {
+    // Arrange — the lab only implies Tyra, and no record of the import names her
+    const impliedByLab = fileSetRecordOf(fromLab.resource, 'tyra#placeholder', 'lifelabs.pdf', {
+      isImplied: true,
+    })
+    const suggested = planOf([impliedByLab, fromPharmacy])
+
+    // Act
+    const plan = withMerge(suggested, fromPharmacy, impliedByLab)
+
+    // Assert
+    expect({
+      before: labelsOf(suggested, [impliedByLab, fromPharmacy]),
+      after: labelsOf(plan, [impliedByLab, fromPharmacy]),
+    }).toEqual({
+      before: ['Unneeded', 'Create'],
+      after: ['Create', 'MergedIntoNewRecord'],
+    })
+  })
+
+  it('should add the identifiers of an implied record merged into a new record once a record kept names it', () => {
+    // Arrange — the lab implies a Patient keyed by `ghost`, its result names her by it, and she is merged into the pharmacy's Tyra
+    const impliedGhost = fileSetRecordOf(
+      detached(tyraWire('ghost')),
+      'ghost#placeholder',
+      'lifelabs.pdf',
+      { isImplied: true }
+    )
+    const ghostResult = resultOf('ghost-result', SOURCE, 'ghost')
+    const plan = withMerge(
+      planOf([fromPharmacy, impliedGhost, ghostResult]),
+      impliedGhost,
+      fromPharmacy
+    )
+
+    // Act
+    const patients = patientsWrittenBy(plan)
+
+    // Assert
+    expect({
+      labels: labelsOf(plan, [fromPharmacy, impliedGhost]),
+      identifiers: patients.map(({ id, identifier }) => [id, identifier.map(({ value }) => value)]),
+      subjects: subjectsWrittenBy(plan),
+    }).toMatchObject({
+      labels: ['Create', 'MergedIntoNewRecord'],
+      identifiers: [[fromPharmacy.provisionalId.id, ['rx-tyra', 'ghost']]],
+      subjects: [{ reference: `Patient/${fromPharmacy.provisionalId.id}` }],
+    })
+  })
+
+  it('should keep an implied record merged into a kept record though nothing names it, its identifier added', () => {
+    // Arrange — two implied Patients nothing names: one keyed by `ghost`, one by an identifier the pharmacy's Tyra carries as well
+    const impliedGhost = fileSetRecordOf(
+      detached(tyraWire('ghost')),
+      'ghost#placeholder',
+      'lifelabs.pdf',
+      { isImplied: true }
+    )
+    const impliedRx = fileSetRecordOf(
+      detached(tyraWire('rx-card', {}, OTHER_SOURCE)),
+      'rx-card#placeholder',
+      'clinic.har',
+      { isImplied: true }
+    )
+    const pharmacyWithCard = fileSetRecordOf(
+      detached({
+        ...tyraWire('rx-tyra', {}, OTHER_SOURCE),
+        identifier: [
+          { system: OTHER_SOURCE, value: 'rx-tyra' },
+          { system: OTHER_SOURCE, value: 'rx-card' },
+        ],
+      }),
+      'tyra',
+      'rexall.har'
+    )
+    const plan = withMerge(
+      withMerge(
+        planOf([pharmacyWithCard, impliedGhost, impliedRx]),
+        impliedGhost,
+        pharmacyWithCard
+      ),
+      impliedRx,
+      pharmacyWithCard
+    )
+
+    // Act
+    const labels = labelsOf(plan, [pharmacyWithCard, impliedGhost, impliedRx])
+
+    // Assert
+    expect({
+      labels,
+      identifiers: patientsWrittenBy(plan).map(({ identifier }) =>
+        identifier.map(({ value }) => value)
+      ),
+    }).toEqual({
+      labels: ['Create', 'MergedIntoNewRecord', 'MergedIntoNewRecord'],
+      identifiers: [['rx-tyra', 'rx-card', 'ghost']],
+    })
+  })
+
+  it('should leave out an implied record only the merged record’s own resource names, while the merge makes no edit', () => {
+    // Arrange — the pharmacy's Tyra names Dr. Brown, whom the pharmacy only implies, and the lab's names no one
+    const NAMES = 'https://pharmacy.example/practitioner-name'
+    const drBrown = fileSetRecordOf(
+      detached({
+        resourceType: 'Practitioner',
+        identifier: [{ system: NAMES, value: 'Dr. Brown' }],
+        name: [{ text: 'Dr. Brown' }],
+      }),
+      'dr-brown#placeholder',
+      'rexall.har',
+      { isImplied: true }
+    )
+    const pharmacyNamingBrown = fileSetRecordOf(
+      detached(
+        tyraWire(
+          'rx-tyra',
+          {
+            generalPractitioner: [
+              { type: 'Practitioner', identifier: { system: NAMES, value: 'Dr. Brown' } },
+            ],
+          },
+          OTHER_SOURCE
+        )
+      ),
+      'tyra',
+      'rexall.har'
+    )
+    const suggested = planOf([fromLab, pharmacyNamingBrown, drBrown])
+
+    // Act
+    const plan = withMerge(suggested, pharmacyNamingBrown, fromLab)
+
+    // Assert
+    expect([suggested, plan].map((asChosen) => labelsOf(asChosen, [drBrown]))).toEqual([
+      ['Create'],
+      ['Unneeded'],
+    ])
+  })
+
+  it('should write an implied record the merged record names once the synthesis moves that reference into the edit of the record that prevails', () => {
+    // Arrange — as above: only the pharmacy's Tyra names Dr. Brown
+    const NAMES = 'https://pharmacy.example/practitioner-name'
+    const drBrown = fileSetRecordOf(
+      detached({
+        resourceType: 'Practitioner',
+        identifier: [{ system: NAMES, value: 'Dr. Brown' }],
+        name: [{ text: 'Dr. Brown' }],
+      }),
+      'dr-brown#placeholder',
+      'rexall.har',
+      { isImplied: true }
+    )
+    const generalPractitioner = [
+      { type: 'Practitioner', identifier: { system: NAMES, value: 'Dr. Brown' } },
+    ]
+    const pharmacyNamingBrown = fileSetRecordOf(
+      detached(tyraWire('rx-tyra', { generalPractitioner }, OTHER_SOURCE)),
+      'tyra',
+      'rexall.har'
+    )
+    const suggested = planOf([fromLab, pharmacyNamingBrown, drBrown])
+    const recordsToMerge = { prevailing: keyOf(fromLab), merged: [keyOf(pharmacyNamingBrown)] }
+
+    // Act — merged with the synthesized record as the edit
+    const { synthesized } = Either.getOrThrow(synthesizedMergeOf(suggested, recordsToMerge))
+    const plan = Either.getOrThrow(
+      mergeIncomingRecords(suggested, {
+        ...recordsToMerge,
+        editOfPrevailing: Option.some(synthesized),
+      })
+    )
+
+    // Assert — the lab's Tyra is written naming him, so he is written too
+    expect({
+      drBrown: labelsOf(plan, [drBrown]),
+      namedByTyra: patientsWrittenBy(plan).map((patient) => patient.generalPractitioner.length),
+    }).toEqual({ drBrown: ['Create'], namedByTyra: [1] })
+  })
+
+  it('should keep an implied record the assigner of a merged record’s identifier names, which the new record’s write names', () => {
+    // Arrange — the pharmacy's identifier names its assigner, the pharmacy, which it only implies
+    const ORGS = 'https://registry.example/org'
+    const rexall = fileSetRecordOf(
+      detached({
+        resourceType: 'Organization',
+        identifier: [{ system: ORGS, value: 'rexall' }],
+        name: 'Rexall',
+      }),
+      'rexall#placeholder',
+      'rexall.har',
+      { isImplied: true }
+    )
+    const assignedByRexall = fileSetRecordOf(
+      detached({
+        ...tyraWire('rx-tyra', {}, OTHER_SOURCE),
+        identifier: [
+          {
+            system: OTHER_SOURCE,
+            value: 'rx-tyra',
+            assigner: { type: 'Organization', identifier: { system: ORGS, value: 'rexall' } },
+          },
+        ],
+      }),
+      'tyra',
+      'rexall.har'
+    )
+    const suggested = planOf([fromLab, assignedByRexall, rexall])
+
+    // Act
+    const plan = withMerge(suggested, assignedByRexall, fromLab)
+
+    // Assert
+    expect({
+      labels: labelsOf(plan, [fromLab, assignedByRexall, rexall]),
+      identifiers: patientsWrittenBy(plan).flatMap(({ identifier }) =>
+        (identifier ?? []).map(({ value, assigner }) => [value, assigner?.reference ?? 'none'])
+      ),
+    }).toEqual({
+      labels: ['Create', 'MergedIntoNewRecord', 'Create'],
+      identifiers: [
+        ['lab-tyra', 'none'],
+        ['rx-tyra', `Organization/${rexall.provisionalId.id}`],
+      ],
+    })
+  })
+})
+
+/** Every qualified identifier `resources` carry, as one text each. */
+const identifierTextsOf = (resources: readonly FhirResource[]): readonly string[] =>
+  resources
+    .flatMap(MatchQuery.qualifiedIdentifiersOf)
+    .map(({ system, value }) => `${system.href}|${value}`)
+
+/**
+ * The plan of `generated` after `steps`, and after them each record a
+ * decision is waited on (`ImportPlan.keysToDecide`) saved as new or not
+ * added by turns, so the records merged into it are decided with it.
+ */
+const plansAfter = (
+  generated: GeneratedImport,
+  steps: readonly PlanStep[]
+): { readonly plan: ImportPlan.Type; readonly decided: ImportPlan.Type } => {
+  const plan = steps.reduce(afterPlanStep, generatedPlanOf(generated))
+  const decided = ImportPlan.keysToDecide(plan).reduce(
+    (decidedSoFar, key, index) =>
+      ImportPlan.choose(
+        decidedSoFar,
+        [key],
+        index % 2 === 0 ? RecordChoice.SaveAsNewRecord() : RecordChoice.DontAdd()
+      ),
+    plan
+  )
+  return { plan, decided }
+}
+
+/**
+ * The resource `resolved`'s record is written or linked as in `plan`: the
+ * one `written` holds under the id it is added under, else, for a link,
+ * the server record the choice that decides it merges into.
+ */
+const resourceWrittenOrLinkedFor = (
+  plan: ImportPlan.Type,
+  written: readonly FhirResourceWithId[],
+  resolved: PlanResolution.ResolvedRecord
+): Option.Option<FhirResource> =>
+  Option.flatMap(PlanResolution.idIfWrittenOrLinked(resolved), (id) => {
+    const literal = IncomingResource.literalReferenceUnder(resolved, id)
+    return Option.orElse(
+      Option.fromNullable(written.find((resource) => literalReferenceOf(resource) === literal)),
+      () =>
+        Option.flatMap(ImportPlan.prevailingChoiceOf(plan, resolved.entry), (choice) =>
+          choice._tag === 'MergeIntoExistingRecord' ? Option.some(choice.existing) : Option.none()
+        )
+    )
+  })
+
+/** The labels of the records that are added, written or linked. */
+const ADDED_LABELS: readonly PlanResolution.Label[] = [
+  'Create',
+  'Update',
+  'MergedIntoNewRecord',
+  'LinkToExisting',
+]
+
+/**
+ * The top-level fields `edit` changes from `resource`, the record's own,
+ * beside their values as edited: each that holds no reference, but the id
+ * and the identifiers, which Resolve rewrites.
+ */
+const fieldsEditChanges = (
+  resource: FhirResource,
+  edit: FhirResource
+): Readonly<Record<string, unknown>> => {
+  const withReferences = new Set(
+    [resource, edit].flatMap((held) =>
+      ResourceReferences.collect(held).map(({ path }) => path.split(/[.[]/)[0])
+    )
+  )
+  const own = new Map<string, unknown>(Object.entries(resource))
+  return Object.fromEntries(
+    Object.entries(edit).filter(
+      ([field, value]) =>
+        !['id', 'identifier'].includes(field) &&
+        !withReferences.has(field) &&
+        !isDeepStrictEqual(value, own.get(field))
+    )
+  )
+}
+
+/** The reviewer's steps, and steps that mostly merge incoming records, two or three at once. */
+const STEP_ARBITRARIES = [
+  { steps: 'the reviewer’s steps', stepArbitrary: planStepArbitrary },
+  {
+    steps: 'steps that mostly merge incoming records, two or three at once',
+    stepArbitrary: mergeHeavyPlanStepArbitrary,
+  },
+]
+
+describe('An import with merges between incoming records, whatever the reviewer’s steps', () => {
+  it.each(STEP_ARBITRARIES)(
+    'should never hold an edit of a record merged into another, and block the write exactly on the records nothing is decided for, while a decision is waited on, over $steps',
+    ({ stepArbitrary }) => {
+      fc.assert(
+        fc.property(
+          generatedImportArbitrary,
+          fc.array(stepArbitrary, { maxLength: 12 }),
+          (generated, steps) => {
+            // Act
+            const { plan } = plansAfter(generated, steps)
+
+            // Assert
+            const isBlocked = ImportWrite.of(resolutionOf(plan))._tag === 'Blocked'
+            expect({
+              mergedAndEdited: plan.entries
+                .filter(
+                  (entry) =>
+                    RecordReviewed.isMergedIntoIncoming(entry) && RecordReviewed.isEdited(entry)
+                )
+                .map(keyOf),
+              blockedBy: blockedBy(plan),
+              isBlocked,
+            }).toEqual({
+              mergedAndEdited: [],
+              blockedBy: plan.entries
+                .filter((entry) => ImportPlan.isUndecided(plan, entry))
+                .map(keyOf),
+              isBlocked: ImportPlan.keysToDecide(plan).length > 0,
+            })
+          }
+        ),
+        { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
+      )
+    }
+  )
+
+  it.each(STEP_ARBITRARIES)(
+    'should write one resource per literal, every record due, naming no record of the import that is not written, each added record’s identifiers on what it is written or linked as, and an edit of a record saved as new as made, over $steps',
+    ({ stepArbitrary }) => {
+      fc.assert(
+        fc.property(
+          generatedImportArbitrary,
+          fc.array(stepArbitrary, { maxLength: 12 }),
+          (generated, steps) => {
+            // Arrange
+            const { decided } = plansAfter(generated, steps)
+
+            // Act
+            const resolution = resolutionOf(decided)
+            const written = writtenBy(decided)
+
+            // Assert
+            const literals = written.map(literalReferenceOf)
+            const resolvedInPlanOrder = OnePerRecord.inOrder(resolution)
+            // The literals that name a record of the import. A capture can name one it did not bring, as `obs-ghost` can.
+            const ofTheImport = new Set(
+              decided.entries.flatMap((entry) => [
+                ...entry.record.provisionalLiterals,
+                IncomingResource.literalReferenceUnder(entry, PlanEntry.idIfSavedAsNew(entry)),
+              ])
+            )
+            const named = written.flatMap((resource) =>
+              ResourceReferences.collect(resource).flatMap(({ reference }) =>
+                Option.toArray(Option.fromNullable(reference.reference))
+              )
+            )
+            const identifiersLost = resolvedInPlanOrder
+              .filter((resolved) => ADDED_LABELS.includes(PlanResolution.labelOf(resolved)))
+              .flatMap((resolved) => {
+                const carried = identifierTextsOf(
+                  Option.toArray(resourceWrittenOrLinkedFor(decided, written, resolved))
+                )
+                return identifierTextsOf([RecordReviewed.reviewedResourceOf(resolved)])
+                  .filter((identifier) => !carried.includes(identifier))
+                  .map((identifier) => `${resolved.entry.record.designation}: ${identifier}`)
+              })
+            const editsNotWritten = resolvedInPlanOrder.flatMap((resolved) =>
+              Option.match(
+                Option.all([
+                  RecordReviewed.editIfAny(resolved),
+                  PlanResolution.createdOf(resolved),
+                ]),
+                {
+                  onNone: () => [],
+                  onSome: ([edit, created]) => {
+                    const asEdited = fieldsEditChanges(IncomingResource.resourceOf(resolved), edit)
+                    const writtenFields = new Map<string, unknown>(Object.entries(created))
+                    const asWritten = Object.fromEntries(
+                      Object.keys(asEdited).map((field) => [field, writtenFields.get(field)])
+                    )
+                    return isDeepStrictEqual(asEdited, asWritten)
+                      ? []
+                      : [resolved.entry.record.designation]
+                  },
+                }
+              )
+            )
+            expect({
+              isBlocked: blockedBy(decided).length > 0,
+              repeated: literals.filter((literal, index) => literals.indexOf(literal) !== index),
+              dueNotWritten: resolvedInPlanOrder.flatMap((resolved) =>
+                Option.toArray(PlanResolution.writtenOf(resolved))
+                  .map(literalReferenceOf)
+                  .filter((literal) => !literals.includes(literal))
+              ),
+              namedNotWritten: named.filter(
+                (literal) => ofTheImport.has(literal) && !literals.includes(literal)
+              ),
+              identifiersLost,
+              editsNotWritten,
+            }).toEqual({
+              isBlocked: false,
+              repeated: [],
+              dueNotWritten: [],
+              namedNotWritten: [],
+              identifiersLost: [],
+              editsNotWritten: [],
+            })
+          }
+        ),
+        { numRuns: numRunsFor({ base: 40, minimum: 10 }) }
+      )
+    }
+  )
+})
