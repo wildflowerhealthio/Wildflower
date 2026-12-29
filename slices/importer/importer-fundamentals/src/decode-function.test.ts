@@ -1,5 +1,9 @@
 import { IdentifierAndReference, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  Observation,
+  Patient,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -132,6 +136,40 @@ describe('DecodeFunction.make', () => {
       unreadableFiles: [],
       unreadableFileSets: [],
     })
+  })
+
+  it('answers the content questions of a record that names its patient by an identifier with no type as one naming a Patient', async () => {
+    const result = Schema.decodeUnknownSync(withForbiddenId(Observation.Schema))({
+      resourceType: 'Observation',
+      status: 'final',
+      code: { text: 'Glucose' },
+      subject: { identifier: { system: `${BASE_URL}/Patient`, value: 'p-1' } },
+    })
+    const decodeResult = DecodeFunction.make({
+      format: 'test',
+      decodeFileSet: (pickedFiles) =>
+        Effect.succeed({
+          pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
+          sectionedList: SectionedList.make([
+            Section.make('results', [
+              { fileSetScopedKey: 'result', resource: result, sourceUrl: Option.none() },
+            ]),
+          ]),
+          notes: [],
+          asOfTimes: [],
+          answeredQuestions: [],
+        }),
+    })
+
+    const decoded = await Effect.runPromise(decodeResult([pickedFile(0, 'a.bin', [1])], null))
+
+    const answers = new Map(
+      decoded.fileSets
+        .flatMap(({ answeredQuestions }) => answeredQuestions)
+        .map(({ id, answer }) => [id, [...answer]])
+    )
+    expect(answers.get('content/clinical-records-naming-a-patient')).toEqual([['yes', 1]])
+    expect(answers.get('content/references-by-target')).toEqual([['Observation.subject', 1]])
   })
 
   it('keeps a set that rejects apart, every file of it, leaving its neighbours decoded', async () => {

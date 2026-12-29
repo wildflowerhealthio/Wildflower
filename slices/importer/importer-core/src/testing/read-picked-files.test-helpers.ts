@@ -176,6 +176,7 @@ const registryReadingABinary: ReadRegistry<never> = fakeRegistryOf({
           ]),
           notes: [],
           asOfTimes: [],
+          answeredQuestions: [],
         }),
     }),
   },

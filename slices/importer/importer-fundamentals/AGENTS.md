@@ -290,7 +290,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   import knows which picks were read together. To each set it reads it
   appends the content questions' answers (`ContentDiagnostics.questions`),
   answered from the
-  set's records' resources, so no format writes or forgets them. It returns each set apart, with its picked
+  set's records' resources, each naming its patient as Place holds it
+  (`withPatientReferenceTyped`), so no format writes or forgets them. It returns each set apart, with its picked
   files and its records under their file-set-scoped keys, because `importer-core`'s Place
   step builds each set's source files and batch-scoped keys and sets its records'
   `meta.source`.
@@ -361,7 +362,7 @@ its provisional id (concrete, not generic — every format binds it, so there
 is no `TParsed` left to abstract over), for the `Patient` and `Practitioner` schemas an implied record decodes through, and for
 `ResourceReferences`, its one reference walk, the walks and predicates
 the content questions ask with (`ResourceWalk`,
-`ContainedField`, `StatusField`, `PatientField`, and those beside `Period`, `Quantity`, `Duration`,
+`ContainedField`, `StatusField`, `PatientSubject`, and those beside `Period`, `Quantity`, `Duration`,
 `MedicationRequest`, `MedicationDispense` and `Observation`),
 `fhir-r4/data-types` for `Meta` (the slot `MetaSource.stamp` writes into),
 `IdentifierAndReference`, and `HumanName`, the parts an

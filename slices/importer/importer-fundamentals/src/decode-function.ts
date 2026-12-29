@@ -22,6 +22,7 @@
  * @packageDocumentation
  */
 
+import { withPatientReferenceTyped } from '@wildflowerhealthio/fhir-r4/resources'
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import type { ParseResult } from 'effect'
 import { Array as Arr, Effect, Either } from 'effect'
@@ -121,11 +122,18 @@ const groupFiles = <P extends PickedFile.Type>(
 /**
  * `fileSet` with the content questions answered from its records'
  * resources and appended to its answered questions.
+ *
+ * @remarks
+ * Each resource is read as Place holds it, naming a Patient where it names
+ * its patient by an identifier with no `type` (`withPatientReferenceTyped`),
+ * so an answer counts the references the import plan links.
  */
 const withContentAnswers = <P extends PickedFile.Type>(
   fileSet: DecodedFileSet.Type<P>
 ): DecodedFileSet.Type<P> => {
-  const resources = SectionedList.rows(fileSet.sectionedList).map(({ resource }) => resource)
+  const resources = SectionedList.rows(fileSet.sectionedList).map(({ resource }) =>
+    withPatientReferenceTyped(resource)
+  )
   return {
     ...fileSet,
     answeredQuestions: [
