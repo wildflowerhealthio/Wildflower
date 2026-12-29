@@ -26,18 +26,19 @@ that hands back a hand-written positioned-text document.
   line, consecutive grid rows 9pt apart never do); `column.ts` names the grid's
   column bands by `x` (section 0 · group ~14 · test name ~28 · flag ~255 ·
   result/comment ~283 · reference range ~391 · unit ~485 · lab licence ~586),
-  and `isNearAnEdge` says a run sits within three points of a band's edge;
+  and `neighbourIfNearEdge` gives the column across a band's edge when a run
+  sits within three points of it;
   `page-header.ts` is the per-page header shape, its `get` accessor,
   `fromLines`, and the `LABELS` it knows (`isLabel`);
   `page-footer.ts` reads the status line and footer notes, and the
   `Page n of N` index the parse ignores (`pageIndexFromLines`);
   `page-parts.ts` (`split`) cuts one page into header / grid body
   / footer, keeping the header's and footer's lines beside what it reads
-  from them, and whether the page is US Letter, the size its footer line
-  is measured on; `grid.ts` (`Grid`) is the mutable per-report grid accumulator
+  from them, and the page's width and height; `grid.ts` (`Grid`) is the mutable per-report grid accumulator
   (`create` / `read` / `freeze`, opaque state) fed line by line (section →
   group → row → comment), each line's kind its leftmost cell's column
-  (`lineKindOf`); `printed-text.ts` holds the shared `fast-check` text
+  (`lineKindOf`), and `cellsReadByColumn` gives the cells of a line whose
+  column decides what is read; `printed-text.ts` holds the shared `fast-check` text
   primitives the model arbitraries use.
 - `src/models/` — **the report model, one namespace per shape** (`Patient`,
   `Lab`, `LabNumber`, `TestTableRow`, `Group`, `Section`, `Report`). Each
@@ -116,13 +117,14 @@ that hands back a hand-written positioned-text document.
   its province's health card system, which `fhir-ca-infoway` declares. A leaf
   module so the
   importer and the FHIR synthesis import it without a cycle.
-- `src/diagnostics.ts` — **the format's diagnostic questions**: fifteen
+- `src/diagnostics.ts` — **the format's diagnostic questions**: seventeen
   questions about the page's layout and what its printed text means, each
   an `Answerable<Read>`, `Read` being what the decode holds before it
   writes FHIR: the pages as `pagePartsOf` cut them, once, and the parsed
   reports. `ask` answers them all. An answer copies a word from a report
   only from a flag of one to three capital letters and from a status line
-  of one status word (`CopiedName.statusWordOf`) and `RESULTS`; header
+  of one status word (`CopiedName.statusWordOf`) and `RESULTS`, and gives a page's size in
+  points; header
   labels the parser does not know and units are counted without their
   text, under words written there.
 - `src/decode.ts` — **`decodeLifeLabsPdf`** (one picked file's decode, a

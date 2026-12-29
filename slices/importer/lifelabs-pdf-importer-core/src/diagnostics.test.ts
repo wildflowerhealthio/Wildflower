@@ -1,4 +1,5 @@
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { SectionedList } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Document, Page, Run } from '@wildflowerhealthio/positioned-text'
 import { DateTime, Effect, FastCheck as fc, Option } from 'effect'
@@ -166,8 +167,9 @@ const samplePages = layoutReport(sample)
 
 describe('lifelabs/cells-sit-inside-their-columns', () => {
   const id = 'lifelabs/cells-sit-inside-their-columns'
+  const WELL_INSIDE = 'well inside its column'
 
-  it('counts each run of the grid body: no for one within three points of a column edge, a test name read as a group heading included', () => {
+  it('counts each run read by its column: one within three points of an edge under the column it is read as and the one it nearly is', () => {
     const resultNearTheRangeColumn = withRun(samplePages, '8.0', (printed) => [
       { ...printed, x: 386 },
     ])
@@ -178,7 +180,28 @@ describe('lifelabs/cells-sit-inside-their-columns', () => {
       answerOf(id, documentOf(resultNearTheRangeColumn)),
       answerOf(id, documentOf(nameNearTheGroupColumn)),
       answerOfReports(id, [{ ...sample, sections: [] }]),
-    ]).toEqual([yesAndNo(13, 0), yesAndNo(12, 1), yesAndNo(12, 1), NOTHING_LOOKED_AT])
+    ]).toEqual([
+      new Map([[WELL_INSIDE, 13]]),
+      new Map([
+        [WELL_INSIDE, 12],
+        ['read as range, nearly result', 1],
+      ]),
+      new Map([
+        [WELL_INSIDE, 12],
+        ['read as group, nearly name', 1],
+      ]),
+      NOTHING_LOOKED_AT,
+    ])
+  })
+
+  it('leaves out the runs of a comment after its first, which no column is read from', () => {
+    const withComment = withRunsAdded(
+      samplePages,
+      runAt('Follicular:', 283, 230),
+      runAt('77-921', 384, 230)
+    )
+
+    expect(answerOf(id, documentOf(withComment))).toEqual(new Map([[WELL_INSIDE, 14]]))
   })
 })
 
@@ -240,23 +263,65 @@ describe('lifelabs/header-labels-are-known', () => {
   })
 })
 
-describe('lifelabs/pages-are-letter-with-a-clear-footer', () => {
-  const id = 'lifelabs/pages-are-letter-with-a-clear-footer'
+describe('lifelabs/footer-lines', () => {
+  const id = 'lifelabs/footer-lines'
 
-  it('counts each page: no for a page of another size, or one with a result row in the footer band', () => {
-    const a4 = samplePages.map((page) => ({ ...page, width: 595, height: 842 }))
-    const rowInTheFooter = withRunsAdded(
-      samplePages,
-      runAt('Sodium', 28, 716),
-      runAt('140', 283, 716)
+  it('counts each line of the footer band under what it is, only one laid out as a row with a value unexpected', () => {
+    const footer = documentOf([
+      pageWithNoGrid(
+        1,
+        runAt('Lab No:', 213, 15),
+        runAt(sample.labNo, 250, 13),
+        runAt('Lab - 5687: LifeLabs', 14, 716),
+        runAt('Page 1 of 1', 269, 728),
+        runAt('FINAL RESULTS', 14, 740),
+        runAt('This report is confidential.', 28, 752),
+        runAt('Printed for the patient', 300, 764)
+      ),
+    ])
+    const rowInTheFooter = documentOf(
+      withRunsAdded(samplePages, runAt('Sodium', 28, 716), runAt('140', 283, 716))
     )
+    const question = questionOf(id)
+
+    expect({
+      footer: answerOf(id, footer),
+      row: answerOf(id, rowInTheFooter).get('a name and a value'),
+      unexpected: [footer, rowInTheFooter].map((document) =>
+        DiagnosticQuestion.hasUnexpectedAnswer(DiagnosticQuestion.ask(question, readOf(document)))
+      ),
+      noPages: answerOf(id, documentOf([])),
+    }).toEqual({
+      footer: new Map([
+        ['footer note', 1],
+        ['page number', 1],
+        ['status line', 1],
+        ['text at the name column', 1],
+        ['other text', 1],
+      ]),
+      row: 1,
+      unexpected: [false, true],
+      noPages: NOTHING_LOOKED_AT,
+    })
+  })
+})
+
+describe('lifelabs/page-sizes', () => {
+  const id = 'lifelabs/page-sizes'
+
+  it('counts each page under its size to the nearest point', () => {
+    const a4 = samplePages.map((page) => ({ ...page, width: 595.28, height: 841.89 }))
 
     expect([
-      answerOf(id, documentOf(samplePages)),
-      answerOf(id, documentOf(a4)),
-      answerOf(id, documentOf(rowInTheFooter)),
+      answerOf(id, documentOf([...samplePages, ...a4])),
       answerOf(id, documentOf([])),
-    ]).toEqual([yesAndNo(1, 0), yesAndNo(0, 1), yesAndNo(0, 1), NOTHING_LOOKED_AT])
+    ]).toEqual([
+      new Map([
+        ['612 × 792 points', 1],
+        ['595 × 842 points', 1],
+      ]),
+      NOTHING_LOOKED_AT,
+    ])
   })
 })
 
@@ -431,6 +496,64 @@ describe('lifelabs/patients-are-identified', () => {
   })
 })
 
+describe('lifelabs/patient-ids-of-one-person', () => {
+  const id = 'lifelabs/patient-ids-of-one-person'
+  const reportsOf = (
+    ...patients: readonly Partial<Report.Type['patient']>[]
+  ): readonly Report.Type[] =>
+    patients.map((patient, index) => ({
+      ...sample,
+      labNo: LabNumber.make(`2024-JJ000000${index}`),
+      patient: { ...sample.patient, ...patient },
+    }))
+
+  it('counts each person by whether their reports print one patient id, a reissued card being the same person’s', () => {
+    const reissued = '1234-567-890 CD'
+
+    expect([
+      answerOfReports(id, reportsOf({ patientId: 'P1' }, { patientId: 'P1' })),
+      answerOfReports(
+        id,
+        reportsOf({ patientId: 'P1' }, { patientId: 'P2', healthCardNumber: reissued })
+      ),
+      answerOfReports(id, reportsOf({ patientId: 'P1' }, { patientId: 'P1' }, { patientId: 'P2' })),
+      answerOfReports(
+        id,
+        reportsOf(
+          { patientId: 'P1', healthCardNumber: '' },
+          { patientId: 'P2', healthCardNumber: '' },
+          { patientId: 'P3', healthCardNumber: '', name: 'OKAFOR, LEE' }
+        )
+      ),
+      answerOfReports(id, []),
+    ]).toEqual([
+      new Map([['the same on every report', 1]]),
+      new Map([['different on every report', 1]]),
+      new Map([['different on some reports', 1]]),
+      new Map([
+        ['different on every report', 1],
+        ['the same on every report', 1],
+      ]),
+      NOTHING_LOOKED_AT,
+    ])
+  })
+
+  it('is unexpected of the reports whose one person the decode writes as several Patients', () => {
+    const reports = reportsOf({ patientId: 'P1' }, { patientId: 'P2' }, { patientId: 'P3' })
+
+    const decoded = Effect.runSync(decodeLifeLabsPdfDocument(layoutDocument(reports), SETTINGS))
+
+    expect({
+      patients: SectionedList.rows(decoded.sectionedList).filter(
+        ({ resource }) => resource.resourceType === 'Patient'
+      ).length,
+      unexpected: decoded.answeredDiagnosticQuestions
+        .filter(DiagnosticQuestion.hasUnexpectedAnswer)
+        .map((answered) => answered.id),
+    }).toEqual({ patients: 3, unexpected: [id] })
+  })
+})
+
 describe('lifelabs/flag-words', () => {
   const id = 'lifelabs/flag-words'
 
@@ -525,7 +648,7 @@ describe('Diagnostics.ask', () => {
       'lifelabs/cells-sit-inside-their-columns',
       'lifelabs/header-labels-are-found',
       'lifelabs/header-labels-are-known',
-      'lifelabs/pages-are-letter-with-a-clear-footer',
+      'lifelabs/footer-lines',
       'lifelabs/lab-numbers-are-printed-once',
     ]
     fc.assert(

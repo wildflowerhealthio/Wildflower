@@ -145,6 +145,20 @@ const comment = (state: State, text: string): void => {
 const lineKindOf = (line: Table.Line): Option.Option<Column.Column> =>
   Option.map(Arr.head(line.cells), Column.fromCell)
 
+/**
+ * The cells of `line` whose column decides what the grid reads: every cell of
+ * a heading or a row, and the leftmost alone of a comment or licence line,
+ * whose text is read whole wherever its other cells sit.
+ */
+const cellsReadByColumn = (line: Table.Line): readonly Table.Cell[] =>
+  Option.match(lineKindOf(line), {
+    onNone: () => [],
+    onSome: (kind) =>
+      kind === 'section' || kind === 'group' || kind === 'name'
+        ? line.cells
+        : line.cells.slice(0, 1),
+  })
+
 /** Feed one page's grid lines into the grid. */
 const read = (state: State, body: readonly Table.Line[]): void => {
   for (const line of body) {
@@ -214,5 +228,5 @@ const freezeSection = (section: SectionBuilder): Section.Type => ({
 /** Read the accumulated grid out as the report's immutable sections. */
 const freeze = (state: State): readonly Section.Type[] => state.sections.map(freezeSection)
 
-export { create, freeze, lineKindOf, read }
+export { cellsReadByColumn, create, freeze, lineKindOf, read }
 export type { State }

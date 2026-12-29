@@ -11,8 +11,8 @@
  *
  * Nearly everything a lab report prints is about a person. An answer copies
  * a word only from a flag of the flag's shape and from a status line of one
- * status word; everything else, header labels and units included, is
- * counted under a word written here.
+ * status word, and a number only from the page's size; everything else,
+ * header labels and units included, is counted under a word written here.
  *
  * @packageDocumentation
  */
@@ -94,9 +94,53 @@ const labelsFoundOn = (page: PageParts.Type): readonly boolean[] => {
 /** The word a run at a label column that the parser does not know is counted under; its text may be a value. */
 const UNKNOWN_LABEL = 'unknown label'
 
-/** Whether a footer line is printed where a result row would be, rather than a note. */
-const isResultRowInFooter = (line: Table.Line): boolean =>
-  isRowLine(line) && !PageFooter.isNote(line)
+/** The word a run of the grid is counted under when no other column is near. */
+const WELL_INSIDE = 'well inside its column'
+
+/** The word a run of the grid is counted under: the column it is read as, and the one it nearly is. */
+const columnPlacementWordOf = (cell: Table.Cell): string =>
+  Option.match(Column.neighbourIfNearEdge(cell), {
+    onNone: () => WELL_INSIDE,
+    onSome: (neighbour) => `read as ${Column.fromCell(cell)}, nearly ${neighbour}`,
+  })
+
+/** A page's size to the nearest point: `612 × 792 points` for US Letter. */
+const pageSizeWordOf = ({ width, height }: PageParts.Type): string =>
+  `${Math.round(width)} × ${Math.round(height)} points`
+
+/** The columns that hold what a result row says of its test. */
+const VALUE_COLUMNS: ReadonlySet<Column.Column> = new Set(['flag', 'result', 'range', 'unit'])
+
+/** Whether `line` would read as a result row that says something of its test. */
+const isRowWithValue = (line: Table.Line): boolean =>
+  isRowLine(line) && line.cells.some((cell) => VALUE_COLUMNS.has(Column.fromCell(cell)))
+
+/** The words a footer line that is no result is counted under. */
+const FOOTER_NOTE = 'footer note'
+const PAGE_NUMBER = 'page number'
+const STATUS_LINE = 'status line'
+const NAME_COLUMN_TEXT = 'text at the name column'
+const OTHER_TEXT = 'other text'
+
+/** The word a footer line laid out as a result row is counted under. */
+const ROW_WITH_VALUE = 'a name and a value'
+
+/** The word a footer line is counted under: what the footer prints there, or how it is laid out. */
+const footerLineWordOf = (line: Table.Line): string =>
+  Match.value(line).pipe(
+    Match.when(PageFooter.isNote, () => FOOTER_NOTE),
+    Match.when(
+      (printed) => Option.isSome(PageFooter.pageIndexFromLines([printed])),
+      () => PAGE_NUMBER
+    ),
+    Match.when(
+      (printed) => PageFooter.statusFromLines([printed]) !== '',
+      () => STATUS_LINE
+    ),
+    Match.when(isRowWithValue, () => ROW_WITH_VALUE),
+    Match.when(isRowLine, () => NAME_COLUMN_TEXT),
+    Match.orElse(() => OTHER_TEXT)
+  )
 
 /** A page that prints a `Lab No`: where it sits among such pages, and the page index its footer prints. */
 interface LabNumberPage {
@@ -139,19 +183,19 @@ const layoutQuestions: readonly LifeLabsQuestion[] = [
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'lifelabs/cells-sit-inside-their-columns',
-      asks: 'Does each run of the results grid start well inside one of its columns?',
+      asks: 'Does each run the grid reads by its column start well inside it, and if not, which column is it nearly in?',
       tells:
-        'One near an edge may be a result in the range column, a unit in the result, or a test name read as a group heading.',
+        'One near an edge may be a result in the range column, a unit in the result, or a test name read as a group heading. The runs of a comment after its first are left out: no column is read from them.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [WELL_INSIDE],
         reviewerNote:
-          'This report is laid out differently from those the importer was built on, so check each result against the PDF.',
+          'Some text of this report is printed between two columns and may be read in the wrong one, so check its results against the PDF.',
       },
     }),
     ({ pages }) =>
-      DiagnosticQuestion.countYesOrNo(
-        pages.flatMap(({ body }) => body.flatMap(({ cells }) => cells)),
-        (cell) => !Column.isNearAnEdge(cell)
+      DiagnosticQuestion.countByWord(
+        pages.flatMap(({ body }) => body.flatMap(Grid.cellsReadByColumn)),
+        columnPlacementWordOf
       )
   ),
   // `document/page-header.ts` finds a field by its label as a run of its own.
@@ -182,19 +226,29 @@ const layoutQuestions: readonly LifeLabsQuestion[] = [
   // `document/page-parts.ts` takes everything from y 715 down as the footer.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
-      id: 'lifelabs/pages-are-letter-with-a-clear-footer',
-      asks: 'Is each page US Letter with no result row at or below the footer line?',
-      tells: 'Results in the footer band are dropped.',
+      id: 'lifelabs/footer-lines',
+      asks: 'What is each line at or below the footer line?',
+      tells:
+        'Everything there is dropped but the status: a name and a value may be a result, or a sentence printed at the name column in several runs.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [FOOTER_NOTE, PAGE_NUMBER, STATUS_LINE, NAME_COLUMN_TEXT, OTHER_TEXT],
         reviewerNote: 'Results near the bottom of a page of this report may be missing.',
       },
     }),
     ({ pages }) =>
-      DiagnosticQuestion.countYesOrNo(
-        pages,
-        ({ isUsLetter, footerLines }) => isUsLetter && !footerLines.some(isResultRowInFooter)
+      DiagnosticQuestion.countByWord(
+        pages.flatMap(({ footerLines }) => footerLines),
+        footerLineWordOf
       )
+  ),
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'lifelabs/page-sizes',
+      asks: 'What size is each page?',
+      tells:
+        'Whether the columns and the footer line, at fixed distances from the left and top of the page, suit the paper: they were measured taking it to be US Letter, 612 × 792 points.',
+    }),
+    ({ pages }) => DiagnosticQuestion.countByWord(pages, pageSizeWordOf)
   ),
   // `document/grid.ts` makes a row of any line whose leftmost cell is in the name column.
   DiagnosticQuestion.answerable(
@@ -316,6 +370,22 @@ const resultKindOf = (result: string): string =>
     Match.orElse(() => 'other text')
   )
 
+/** What joins the reports of one person, as printed: spacing, hyphens and an Ontario card's version code left out. */
+const personOf = ({ patient }: Report.Type): string =>
+  patient.healthCardNumber === ''
+    ? `${patient.name}, ${patient.dateOfBirth}`
+    : patient.healthCardNumber.replaceAll(/[\s-]/g, '').replace(/[A-Z]{1,2}$/i, '')
+
+const SAME_PATIENT_ID = 'the same on every report'
+
+/** The word a person is counted under: how the patient ids their reports print repeat. */
+const patientIdWordOf = (reportsOfPerson: readonly Report.Type[]): string =>
+  Match.value(new Set(reportsOfPerson.map(({ patient }) => patient.patientId)).size).pipe(
+    Match.when(1, () => SAME_PATIENT_ID),
+    Match.when(reportsOfPerson.length, () => 'different on every report'),
+    Match.orElse(() => 'different on some reports')
+  )
+
 /** About what the printed text means. */
 const meaningQuestions: readonly LifeLabsQuestion[] = [
   // `fhir/dates.ts` reads `Mon D YYYY[ HH:MM]` and drops anything else.
@@ -404,6 +474,22 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
         reports,
         ({ patient }) => patient.patientId !== '' || patient.healthCardNumber !== ''
       )
+  ),
+  // `fhir/wire/patient.ts` keys a patient by the patient id before the health card number.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'lifelabs/patient-ids-of-one-person',
+      asks: 'Is each person’s patient id the same on every report, taking reports with one health card number, or with one name and birth date where none is printed, as one person’s?',
+      tells:
+        'A person whose patient id differs between reports becomes a patient for each id. One that differs on every report numbers the visit, not the person.',
+      expecting: {
+        only: [SAME_PATIENT_ID],
+        reviewerNote:
+          'This file prints more than one patient ID for what looks like the same person, so they are listed as more than one patient.',
+      },
+    }),
+    ({ reports }) =>
+      DiagnosticQuestion.countByWord(Object.values(Arr.groupBy(reports, personOf)), patientIdWordOf)
   ),
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({

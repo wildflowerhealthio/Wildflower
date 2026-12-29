@@ -1,3 +1,5 @@
+import { Array as Arr, Option, pipe } from 'effect'
+
 import type * as Table from './table.ts'
 
 /**
@@ -36,6 +38,9 @@ const fromCell = (cell: Table.Cell): Column => {
   return 'licence'
 }
 
+/** The columns, left to right. */
+const COLUMNS: readonly Column[] = [...BAND_EDGES.map(([column]) => column), 'licence']
+
 /**
  * How near, in page points, a cell's left edge may sit to an edge between two
  * bands before it could as well be the neighbouring column's: each column
@@ -43,9 +48,19 @@ const fromCell = (cell: Table.Cell): Column => {
  */
 const EDGE_MARGIN = 3
 
-/** Whether a cell's left edge sits within {@link EDGE_MARGIN} of an edge between two bands. */
-const isNearAnEdge = (cell: Table.Cell): boolean =>
-  BAND_EDGES.some(([, edge]) => Math.abs(cell.x - edge) < EDGE_MARGIN)
+/**
+ * The column `cell` could as well be in: the one across the band edge its
+ * left edge sits within {@link EDGE_MARGIN} of, or `None` for a cell well
+ * inside its own.
+ */
+const neighbourIfNearEdge = (cell: Table.Cell): Option.Option<Column> =>
+  pipe(
+    BAND_EDGES,
+    Arr.findFirstIndex(([, edge]) => Math.abs(cell.x - edge) < EDGE_MARGIN),
+    Option.flatMap((index) =>
+      Arr.findFirst(COLUMNS.slice(index, index + 2), (column) => column !== fromCell(cell))
+    )
+  )
 
-export { fromCell, isNearAnEdge }
+export { fromCell, neighbourIfNearEdge }
 export type { Column }

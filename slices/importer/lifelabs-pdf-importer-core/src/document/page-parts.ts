@@ -21,14 +21,13 @@ import * as Table from './table.ts'
 /** The top edge at or below which a line belongs to the footer, in page points. */
 const FOOTER_Y = 715
 
-/** US Letter, in page points: the page {@link FOOTER_Y} is measured on. */
-const US_LETTER = { width: 612, height: 792 } as const
-
 /** One page split into the three regions the dialect reads. */
 interface Type {
   readonly pageNumber: number
-  /** Whether the page is US Letter, to the nearest point, the size {@link FOOTER_Y} is measured on. */
-  readonly isUsLetter: boolean
+  /** The page's width, in page points. */
+  readonly width: number
+  /** The page's height, in page points. */
+  readonly height: number
   /** The lines above the grid heading, or above the footer on a page with none. */
   readonly headerLines: readonly Table.Line[]
   readonly header: PageHeader.Type
@@ -57,8 +56,8 @@ const split = (page: Page.Type): Type => {
   const footerLines = lines.filter((line) => line.y >= FOOTER_Y)
   return {
     pageNumber: page.pageNumber,
-    isUsLetter:
-      Math.round(page.width) === US_LETTER.width && Math.round(page.height) === US_LETTER.height,
+    width: page.width,
+    height: page.height,
     headerLines,
     header: PageHeader.fromLines(headerLines),
     body,
