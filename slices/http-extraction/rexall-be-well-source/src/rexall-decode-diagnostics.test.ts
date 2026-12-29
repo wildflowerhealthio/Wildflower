@@ -181,6 +181,7 @@ describe('the sample capture', () => {
           ['profile.data.createdOn', 1],
           ['profile.data.updatedOn', 1],
           ['profile.data.identifiers.reportingGuid', 1],
+          ['every field read', 4],
         ],
         'rexall/lists-are-whole': [['yes', 1]],
         'rexall/list-totals-and-entries': [['equal', 1]],
