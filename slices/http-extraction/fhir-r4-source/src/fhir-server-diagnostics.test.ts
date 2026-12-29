@@ -119,6 +119,13 @@ describe('fhir-server/search-entries-by-type', () => {
     ])
   })
 
+  it('counts the other entries of a page with one that is no object', () => {
+    const page = { ...searchPage([], []), entry: [{ resource: observation({}) }, null, 'x'] }
+    expect([countsOf(searchEntriesByType, page), countsOf(observationsStateAStatus, page)]).toEqual(
+      [[['Observation', 1]], [['yes', 1]]]
+    )
+  })
+
   it('looks at nothing in a single Observation', () => {
     expect(countsOf(searchEntriesByType, observation({}))).toEqual([])
   })

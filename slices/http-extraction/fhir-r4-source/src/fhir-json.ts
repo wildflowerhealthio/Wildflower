@@ -17,18 +17,24 @@ import { Array as Arr, Option, pipe, Schema } from 'effect'
 /** What is read of any resource: its type. */
 const Typed = Schema.Struct({ resourceType: Schema.String })
 
-/** What is read of a Bundle: its entries' resources. */
+/** What is read of a Bundle: its entries, each read on its own ({@link BundleEntry}). */
 const Bundle = Schema.Struct({
   resourceType: Schema.Literal('Bundle'),
-  entry: Schema.optionalWith(
-    Schema.Array(Schema.Struct({ resource: Schema.optional(Schema.Unknown) })),
-    { default: () => [] }
-  ),
+  entry: Schema.optionalWith(Schema.Array(Schema.Unknown), { default: () => [] }),
 })
+
+/** What is read of a Bundle's entry: its resource. */
+const BundleEntry = Schema.Struct({ resource: Schema.optional(Schema.Unknown) })
 
 const decodeTyped = Schema.decodeUnknownOption(Typed)
 
 const decodeBundle = Schema.decodeUnknownOption(Bundle)
+
+const decodeBundleEntry = Schema.decodeUnknownOption(BundleEntry)
+
+/** The resource a Bundle's `entry` holds, if any; an entry that is no object holds none. */
+const resourceOfEntry = (entry: unknown): Option.Option<unknown> =>
+  Option.flatMapNullable(decodeBundleEntry(entry), ({ resource }) => resource)
 
 /** The type `json` names, as the file wrote it, if it is a resource: an object with a string `resourceType`. */
 const resourceTypeOf = (json: unknown): Option.Option<string> =>
@@ -47,9 +53,7 @@ const showableTypeOf = (resource: unknown): string =>
 
 /** The resources `json`'s entries hold, if it is a Bundle; an entry with none left out. */
 const bundledResourcesIn = (json: unknown): Option.Option<readonly unknown[]> =>
-  Option.map(decodeBundle(json), ({ entry }) =>
-    Arr.filterMap(entry, ({ resource }) => Option.fromNullable(resource))
-  )
+  Option.map(decodeBundle(json), ({ entry }) => Arr.filterMap(entry, resourceOfEntry))
 
 /** The resources of `resourceType` in `json`: among a Bundle's, or `json` itself. */
 const resourcesOfTypeIn = (resourceType: ResourceType.Type, json: unknown): readonly unknown[] =>
