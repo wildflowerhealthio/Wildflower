@@ -112,12 +112,12 @@ describe('unreadFieldsOf', () => {
     ])
   })
 
-  it('reads nothing under a declared value, and counts nothing for a value the schema does not describe as an object', () => {
+  it('reads nothing under a declared value, and counts nothing for a value the schema rejects', () => {
     expect([
       countsOf(Schema.Struct({ raw: Schema.Unknown }), { raw: { anything: 1 } }),
       countsOf(Schema.String, { not: 'a string' }),
       countsOf(Fill, 'not an object'),
-    ]).toEqual([[], [], []])
+    ]).toEqual([[['every field read', 1]], [], []])
   })
 
   it('names the fields a wire schema shaped like a pharmacy history does not read', () => {
@@ -181,6 +181,6 @@ describe('unreadFieldsOf', () => {
     expect([
       countsOf(Dispense, { store: { id: 's-1', fax: 'x' } }),
       countsOf(Dispense, { store: null }),
-    ]).toEqual([[['store.fax', 1]], []])
+    ]).toEqual([[['store.fax', 1]], [['every field read', 1]]])
   })
 })

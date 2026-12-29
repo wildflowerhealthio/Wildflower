@@ -31,7 +31,8 @@ owner can share the answers without sharing the files.
 - `src/unread-fields.ts` — the one generic question's answer:
   **`unreadFieldsOf(schema, json)`**, the fields of a parsed JSON body that a
   schema does not read, each counted under its path (`dispenses[].din`) once
-  per object holding it. Effect finds them: a decode with
+  per object holding it, or the body once under `every field read`. Effect
+  finds them: a decode with
   `onExcessProperty: 'error'` reports each, and this counts the report. A
   union's value is taken as read by a member that names all its fields, else
   by the first that fails on unread fields alone. It names nothing under an

@@ -102,13 +102,18 @@ const unreadFieldStepsOf = (
     Match.orElse(() => [])
   )
 
+/** The word a body is counted under when its schema reads every field of it. */
+const EVERY_FIELD_READ = 'every field read'
+
 /**
  * The fields of `json` that `schema` does not read, each counted under its
- * path (`CopiedName.fieldPathWordOf`) once per object holding it.
+ * path (`CopiedName.fieldPathWordOf`) once per object holding it, or the
+ * body once under `every field read` when there are none.
  *
  * @param schema - The schema that decodes `json`, without waiting on anything
  * @param json - A parsed JSON body
- * @returns No counts when `schema` reads every field
+ * @returns No counts when `schema` rejects `json` for something other than
+ *   unread fields and reports none, so nothing can be said of its fields
  *
  * @remarks
  * A union's value is taken as read by a member that names all its fields,
@@ -128,11 +133,12 @@ const unreadFieldsOf = <A, I>(
     Either.match(
       ParseResult.decodeUnknownEither(schema, { errors: 'all', onExcessProperty: 'error' })(json),
       {
-        onLeft: (issue) => unreadFieldStepsOf(issue, schema.ast, []),
-        onRight: (): readonly Steps[] => [],
+        onLeft: (issue) =>
+          unreadFieldStepsOf(issue, schema.ast, []).map(CopiedName.fieldPathWordOf),
+        onRight: () => [EVERY_FIELD_READ],
       }
     ),
-    CopiedName.fieldPathWordOf
+    (word) => word
   )
 
 export { unreadFieldsOf }
