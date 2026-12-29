@@ -21,7 +21,8 @@ rather than a copy, and what it writes is what the response kinds read.
   person, the holder included, and nothing for the account itself. The
   portal has sent the people two ways, as `customer.patients` and as a
   top-level `patients` beside `accountInfo`, whose email and phone are not
-  read, since nothing there says whose they are. When a `customer`'s
+  read, since nothing there says whose they are. Where both list people,
+  the `customer`'s are taken. When a `customer`'s
   `patients` holds exactly one entry, a person, the account's email
   and phone join that person's `telecom` (each once); with any other entry
   beside them (another person, or one that does not decode), they are
@@ -120,8 +121,7 @@ rather than a copy, and what it writes is what the response kinds read.
   kind's `shoppers/accounts-managing-one-person` (`managesOnePerson`, the
   rule that gives the account's email and phone to its one person) and
   `shoppers/people-by-id` (whether each person has a text `id`, which
-  one the decode keeps does; `LooseCustomerPayload` reads the others, and
-  names the fields of what the source reads nothing of).
+  one the decode keeps does; `LooseCustomerPayload` reads the others).
   `fieldsNotReadIn` answers `fields-not-read` for a kind: its paths start
   with the feed (`prescription-status`, `prescription-history`,
   `customers`), or, for a body the kind cannot read, with

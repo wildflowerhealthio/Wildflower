@@ -61,13 +61,17 @@ type SourcePatient = typeof SourcePatient.Type
 /** The payload with the people at the top level, beside an `accountInfo`. */
 const PeopleAtTheTop = Schema.Struct({ patients: DecodableEntries(SourcePatient) })
 
-/** The payload with the account, its contact email and phone and its people under `customer`. */
+/**
+ * The payload with the account, its contact email and phone and its people
+ * under `customer`, and any people it lists at the top level beside it.
+ */
 const PeopleUnderCustomer = Schema.Struct({
   customer: Schema.Struct({
     email: MalformedAsAbsent(Schema.String),
     phoneNumber: MalformedAsAbsent(Schema.String),
     patients: Schema.optionalWith(DecodableEntries(SourcePatient), { nullable: true }),
   }),
+  patients: MalformedAsAbsent(DecodableEntries(SourcePatient)),
 })
 
 /**
@@ -86,7 +90,7 @@ const PeopleUnderCustomer = Schema.Struct({
  * is not a {@link SourcePatient} (no `id`, an `id` that is not a string, or
  * not an object at all) is counted, not decoded, and never fails the payload.
  */
-const CustomerPayload = Schema.Union(PeopleAtTheTop, PeopleUnderCustomer)
+const CustomerPayload = Schema.Union(PeopleUnderCustomer, PeopleAtTheTop)
 
 type CustomerPayload = typeof CustomerPayload.Type
 
@@ -96,11 +100,24 @@ interface Account {
   readonly people: DecodedEntries<SourcePatient>
 }
 
-/** The {@link Account} of either shape of the payload. */
-const accountOf = (payload: CustomerPayload): Account =>
-  'customer' in payload
-    ? { contact: payload.customer, people: payload.customer.patients ?? noEntries }
-    : { contact: {}, people: payload.patients }
+/** Whether a list holds any entry, one that does not decode among them. */
+const holdsEntries = ({ decoded, undecodable }: DecodedEntries<unknown>): boolean =>
+  decoded.length + undecodable > 0
+
+/**
+ * The {@link Account} of either shape of the payload: the people under
+ * `customer`, with its email and phone, else those at the top level, with
+ * neither.
+ */
+const accountOf = (payload: CustomerPayload): Account => {
+  const atTheTop: Account = { contact: {}, people: payload.patients ?? noEntries }
+  if (!('customer' in payload)) return atTheTop
+  const underCustomer: Account = {
+    contact: payload.customer,
+    people: payload.customer.patients ?? noEntries,
+  }
+  return holdsEntries(underCustomer.people) ? underCustomer : atTheTop
+}
 
 const decodeCustomer = Schema.decode(Schema.parseJson(CustomerPayload))
 const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
@@ -217,30 +234,26 @@ const LoosePerson = Schema.Struct({
   id: Schema.optional(Schema.Unknown),
 })
 
-/** Something of the payload the source reads nothing of, whose fields the fields-not-read question names. */
-const LooseUnread = Schema.Struct({ id: Schema.optional(Schema.Unknown) })
-
 /** {@link CustomerPayload}, any person it lists read as a {@link LoosePerson}. */
 const LooseCustomerPayload = Schema.Union(
-  Schema.Struct({
-    accountInfo: MalformedAsAbsent(LooseUnread),
-    patients: DecodableEntries(LoosePerson),
-    careMembers: MalformedAsAbsent(DecodableEntries(LooseUnread)),
-    caregivers: MalformedAsAbsent(DecodableEntries(LooseUnread)),
-  }),
   Schema.Struct({
     customer: Schema.Struct({
       ...PeopleUnderCustomer.fields.customer.fields,
       patients: Schema.optionalWith(DecodableEntries(LoosePerson), { nullable: true }),
     }),
-  })
+    patients: MalformedAsAbsent(DecodableEntries(LoosePerson)),
+  }),
+  Schema.Struct({ patients: DecodableEntries(LoosePerson) })
 )
 
-/** The people either shape lists, whatever their `id`s. */
+/** The people {@link accountOf} takes, whatever their `id`s. */
 const loosePeopleOf = (
   payload: typeof LooseCustomerPayload.Type
-): DecodedEntries<typeof LoosePerson.Type> =>
-  ('customer' in payload ? payload.customer.patients : payload.patients) ?? noEntries
+): DecodedEntries<typeof LoosePerson.Type> => {
+  const atTheTop = payload.patients ?? noEntries
+  const underCustomer = 'customer' in payload ? (payload.customer.patients ?? noEntries) : noEntries
+  return holdsEntries(underCustomer) ? underCustomer : atTheTop
+}
 
 /** The word of a person the decode keeps. */
 const HAS_AN_ID = 'a text id'
@@ -255,13 +268,13 @@ const personIdWordOf = ({ id }: typeof LoosePerson.Type): string =>
 
 /** The customers kind's questions about each body it claims. */
 const customerBodyQuestions: readonly BodyQuestion[] = [
-  // The account's email and phone join the one person's `telecom`.
+  // Under `customer`, the account's email and phone join the one person's `telecom`.
   answerableFromPayload(
     DecodeDiagnosticQuestion.make({
       id: 'shoppers/accounts-managing-one-person',
       asks: 'Does each account manage exactly one person?',
       tells:
-        'How often the account’s email and phone are written on the one person it manages, who may be the account holder’s child.',
+        'How often the account’s email and phone are written on the one person it manages, who may be the account holder’s child. They are only where the portal sends them under `customer`.',
     }),
     CustomerPayload,
     (payload) =>
@@ -306,7 +319,7 @@ const customerUrl = new RegExp(
  * Entity for the Shoppers customers XHR: one bespoke JSON object carrying the
  * account and the people it manages, synthesized into a demographic `Patient`
  * per `patients[]` entry and nothing else: the account is not a
- * person, so it is no Patient. When `patients` lists exactly one entry, and it
+ * person, so it is no Patient. When a `customer`'s `patients` lists exactly one entry, and it
  * is a person, the account's email and phone are theirs too and join their
  * `telecom`; with any other entry beside them, nothing says whose they are, so
  * they are dropped. This entity — not {@link PrescriptionResponseKind} — owns

@@ -109,10 +109,20 @@ interface FeedBody<A, I> {
   readonly asRead?: (json: unknown) => unknown
 }
 
-/** Every field at the top of `json`, as the paths of a body of `feed` its kind could not read. */
+/** A key as a portal writes a field's name, and not as a person's: starting in lower case. */
+const FIELD_NAME_START = /^[a-z]/
+
+/**
+ * Every field at the top of `json`, as the paths of a body of `feed` its
+ * kind could not read. No schema says the body is a struct and not a map, so
+ * a key that starts like a person's name counts as `other`; a one-word name
+ * in lower case would be shown.
+ */
 const fieldsOfUnreadable = (feed: string, json: unknown): DecodeDiagnosticQuestion.Answer =>
   DecodeDiagnosticQuestion.countByWord(Predicate.isRecord(json) ? Object.keys(json) : [], (key) =>
-    CopiedName.fieldPathWordOf([`unreadable-${feed}`, key])
+    FIELD_NAME_START.test(key)
+      ? CopiedName.fieldPathWordOf([`unreadable-${feed}`, key])
+      : CopiedName.OTHER
   )
 
 /**

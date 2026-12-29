@@ -361,20 +361,19 @@ describe('shoppers/people-by-id', () => {
 })
 
 describe('shoppers/fields-not-read', () => {
-  it('names the fields of a person with no id, and of what sits beside the people', () => {
+  it('names the fields of a person with no id, and what sits beside the people', () => {
     expect(
       new Map(
         countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
           accountInfo: { email: 'holder@example.com' },
           patients: [{ patientId: 'person-1', firstName: 'Ada', birthDate: '1990-01-01' }],
-          careMembers: [{ id: 'person-2', relationship: 'child' }],
-          caregivers: null,
+          careMembers: ['person-2'],
         })
       )
     ).toEqual(
       new Map([
-        ['customers.accountInfo.email', 1],
-        ['customers.careMembers[].relationship', 1],
+        ['customers.accountInfo', 1],
+        ['customers.careMembers', 1],
         ['customers.patients[].birthDate', 1],
         ['customers.patients[].patientId', 1],
       ])
@@ -460,11 +459,12 @@ describe('shoppers/fields-not-read', () => {
     expect([
       countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
         'Ada Okafor': 1,
+        Okafor: 1,
         '4165550100': 1,
       }),
       countsOf(CustomerResponseKind, 'shoppers/fields-not-read', ['Ada']),
       countsOf(CustomerResponseKind, 'shoppers/fields-not-read', 'Ada'),
-    ]).toEqual([[['other', 2]], [], []])
+    ]).toEqual([[['other', 3]], [], []])
   })
 
   it('counts a body each of whose fields its kind reads as one', () => {

@@ -154,11 +154,36 @@ describe('CustomerResponseKind', () => {
       expect(parse({ patients: people })).toHaveLength(1)
     })
 
-    it('reads the list at the top level where a `customer` beside it has none', () => {
-      const patients = [{ id: 'pt-uuid-1' }]
-      expect([parse({ customer: {}, patients }), parse({ customer: null, patients })]).toEqual([
-        [expect.objectContaining({ resourceType: 'Patient' })],
-        [expect.objectContaining({ resourceType: 'Patient' })],
+    it('takes the people of a `customer` over a list beside it, and the list where it has none', () => {
+      const [ada, sam] = [{ id: 'pt-ada' }, { id: 'pt-sam' }]
+      const underCustomer = (patients?: unknown): object => ({
+        phoneNumber: '4165550100',
+        patients,
+      })
+      const patientOf = (id: string, telecom: readonly object[] = []): Patient.Type =>
+        decodePatient({
+          resourceType: 'Patient',
+          identifier: [{ system: ShoppersIdentifierSystem.PatientId, value: id }],
+          telecom,
+        })
+      const adaWithThePhone = patientOf('pt-ada', [{ system: 'phone', value: '4165550100' }])
+
+      expect(
+        [
+          { customer: underCustomer([ada]), patients: [] },
+          { customer: underCustomer([ada]), patients: [ada] },
+          { customer: underCustomer([ada]), patients: [sam] },
+          { customer: underCustomer([]), patients: [sam] },
+          { customer: underCustomer(), patients: [sam] },
+          { customer: null, patients: [sam] },
+        ].map(parse)
+      ).toStrictEqual([
+        [adaWithThePhone],
+        [adaWithThePhone],
+        [adaWithThePhone],
+        [patientOf('pt-sam')],
+        [patientOf('pt-sam')],
+        [patientOf('pt-sam')],
       ])
     })
 
