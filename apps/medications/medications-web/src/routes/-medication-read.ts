@@ -23,7 +23,7 @@ import {
   patientScopeOf,
   usePathPatientChoice,
 } from '@wildflowerhealthio/smart-app-react'
-import { Match } from 'effect'
+import { DateTime, Match } from 'effect'
 import { useCallback, useMemo } from 'react'
 
 import { usePageState } from '../router-context.ts'
@@ -65,7 +65,10 @@ const viewsByPages = new WeakMap<readonly MedicationRequestPage[], readonly Medi
 const viewsOf = (pages: readonly MedicationRequestPage[]): readonly MedicationView[] => {
   const cached = viewsByPages.get(pages)
   if (cached !== undefined) return cached
-  const views = medicationRequestsToMedicationViews(pages.flatMap((page) => page.items))
+  const views = medicationRequestsToMedicationViews(
+    DateTime.zoneMakeLocal(),
+    pages.flatMap((page) => page.items)
+  )
   viewsByPages.set(pages, views)
   return views
 }
