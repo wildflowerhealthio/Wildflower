@@ -27,7 +27,7 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
 - `src/fhir-server-response-kind.ts` — `FhirServerResponseKind.make({ name,
   url, readRecords, bodyQuestions })`, the one way a kind here is built: it
   declares its `UrlMatch.UrlMatcher` (from `FhirServerUrlMatches`), how it
-  reads the server's records off a body, and the diagnostic questions asked
+  reads the server's records off a body, and the decode diagnostic questions asked
   of a body it claims.
   `tryRecognize` is a `PROTOCOL`-tier claim on whatever the matcher claims;
   `parse` is one linear `Effect`: the root the same matcher yields for the
@@ -65,7 +65,7 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   holds only while each rewrite returns a `Reference`. `rexall-be-well-source`
   detaches carebook's searchset with it, and `har-importer-core` reads
   `sourceUrlIfTypeCannotHoldIdentifiers`. Two predicates read what
-  detaching did, for the diagnostic questions: `namesByServerKey(baseUrl,
+  detaching did, for the decode diagnostic questions: `namesByServerKey(baseUrl,
   reference)`, whether a reference is one detaching made logical (its key
   system compared as a parsed URL), and `namesServerRecordByUrl(baseUrl,
   literal)`, whether a literal under the base URL is the server URL of a
@@ -78,14 +78,14 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   the first that matches yields: the root the request's records were
   detached under.
 - `src/fhir-json.ts` — **`FhirJson`**, exported: FHIR JSON as a file holds
-  it, before any schema decodes it, read only as far as a diagnostic
+  it, before any schema decodes it, read only as far as a decode diagnostic
   question needs. `resourceTypesIn(json)` is the type of each resource in a
   body, a Bundle's included; `bundledResourcesIn(json)` a Bundle's
   resources; `resourcesOfTypeIn(type, json)` the resources of a type in a
   body, a Bundle's or the body itself; `showableTypeOf(resource)` its type
   when R4 defines it, else `other`. The type as the file wrote it never
   leaves the module. `har-importer-core` reads unclaimed bodies with it too.
-- `src/fhir-server-diagnostics.ts` — the FHIR server's diagnostic
+- `src/fhir-server-decode-diagnostics.ts` — the FHIR server's decode diagnostic
   questions. Asked of a body each kind claims (its `bodyQuestions`):
   `fhir-server/fields-not-read` (`fieldsNotReadInEach(type, schema)`, each
   resource of the kind's type the body holds, through `unreadFieldsOf`,
@@ -122,8 +122,8 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
 Pure like a `-core`: no DOM, no `fs`, no React. Depends on
 `http-extraction-fundamentals` (`HttpResponseKind`, `UrlMatch`, `Specificity`,
 `RecognizedUrlData`), `fhir-r4` (resources, and the reference and attachment
-walks `ServerRecord` detaches through), `import-diagnostics` (the
-`DiagnosticQuestion` its questions are, and `unreadFieldsOf`), `effect`, and
+walks `ServerRecord` detaches through), `decode-diagnostics` (the
+`DecodeDiagnosticQuestion` its questions are, and `unreadFieldsOf`), `effect`, and
 `kitchen-sink` — nothing else. In
 particular it must **never** import anything from `slices/importer` (whose
 `har-importer-core` consumes this package's `fhirR4Source.responseKinds`).

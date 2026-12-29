@@ -1,4 +1,4 @@
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -35,24 +35,24 @@ describe('SourceDescriptor.make', () => {
   })
 
   it('should keep the source’s questions, without freezing their Options or its kinds’', () => {
-    const question = DiagnosticQuestion.answerable(
-      DiagnosticQuestion.make({
+    const question = DecodeDiagnosticQuestion.answerable(
+      DecodeDiagnosticQuestion.make({
         id: 'sample/responses',
         asks: 'How many responses?',
         tells: 'The responses.',
-        expecting: { only: [DiagnosticQuestion.YES] },
+        expecting: { only: [DecodeDiagnosticQuestion.YES] },
       }),
       (responses: readonly SourceDescriptor.ResponseResources<unknown>[]) =>
-        DiagnosticQuestion.countYesOrNo(responses, () => true)
+        DecodeDiagnosticQuestion.countYesOrNo(responses, () => true)
     )
-    const bodyQuestion = DiagnosticQuestion.answerable(
-      DiagnosticQuestion.make({
+    const bodyQuestion = DecodeDiagnosticQuestion.answerable(
+      DecodeDiagnosticQuestion.make({
         id: 'sample/bodies',
         asks: 'How many bodies?',
         tells: 'The bodies.',
-        expecting: { only: [DiagnosticQuestion.YES] },
+        expecting: { only: [DecodeDiagnosticQuestion.YES] },
       }),
-      (json: unknown) => DiagnosticQuestion.countYesOrNo([json], () => true)
+      (json: unknown) => DecodeDiagnosticQuestion.countYesOrNo([json], () => true)
     )
 
     const source = SourceDescriptor.make<unknown>({

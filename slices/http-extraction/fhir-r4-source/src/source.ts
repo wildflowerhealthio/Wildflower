@@ -1,7 +1,7 @@
 import type { FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 
-import { ofFhirRecords } from './fhir-server-diagnostics.ts'
+import { ofFhirRecords } from './fhir-server-decode-diagnostics.ts'
 import { fhirR4ResponseKinds } from './response-kinds.ts'
 
 /**

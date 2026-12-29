@@ -1,3 +1,4 @@
+import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
  * One file set as its format decoded it: the picked files read together, and
  * the records read out of them, before Place readies them for the
@@ -13,7 +14,6 @@ import {
   identifiersOf,
   withPatientReferenceTyped,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, DateTime, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
 import type * as DecodedRecord from './decoded-record.ts'
@@ -73,7 +73,7 @@ interface Type<P extends PickedFile.Type = PickedFile.Type> {
    * its format's own, as its `decodeFileSet` gives them, then the content
    * questions, which `DecodeFunction.make` answers and appends.
    */
-  readonly answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
+  readonly answeredDecodeDiagnosticQuestions: readonly DecodeDiagnosticQuestion.Answered[]
 }
 
 /**

@@ -14,8 +14,8 @@ consumer slices.
 
 ## Package roles
 
-- **[`import-diagnostics`](./import-diagnostics/AGENTS.md)** — the vocabulary
-  for import diagnostics: a `DiagnosticQuestion` asks one thing about the
+- **[`decode-diagnostics`](./decode-diagnostics/AGENTS.md)** — the vocabulary
+  for decode diagnostics: a `DecodeDiagnosticQuestion` asks one thing about the
   files a decode was given and is answered with counts, never a value from a
   file; `CopiedName` bounds a word copied from a file into an answer, and
   `unreadFieldsOf` counts the fields of a JSON body its schema does not read.

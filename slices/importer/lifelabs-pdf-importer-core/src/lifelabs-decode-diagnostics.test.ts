@@ -1,12 +1,12 @@
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Document, Page, Run } from '@wildflowerhealthio/positioned-text'
 import { DateTime, Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { decodeLifeLabsPdfDocument } from './decode.ts'
-import * as Diagnostics from './diagnostics.ts'
 import * as PageHeader from './document/page-header.ts'
+import * as LifeLabsDecodeDiagnostics from './lifelabs-decode-diagnostics.ts'
 import * as LabNumber from './models/lab-number.ts'
 import { arbitrary as reportArbitrary } from './models/report-arbitrary.ts'
 import * as Report from './models/report.ts'
@@ -95,7 +95,7 @@ const documentOf = (pages: readonly Page.Type[]): Document.Type => ({
 })
 
 /** What the decode holds of `document`: its pages as the parser cuts them, the reports they read to, and Ontario's health cards. */
-const readOf = (document: Document.Type): Diagnostics.Read => {
+const readOf = (document: Document.Type): LifeLabsDecodeDiagnostics.Read => {
   const pages = Report.pagePartsOf(document)
   return {
     pages,
@@ -105,27 +105,29 @@ const readOf = (document: Document.Type): Diagnostics.Read => {
 }
 
 /** The question `id`. */
-const questionOf = (id: string): Diagnostics.LifeLabsQuestion => {
-  const question = Diagnostics.questions.find((candidate) => candidate.id === id)
+const questionOf = (id: string): LifeLabsDecodeDiagnostics.LifeLabsQuestion => {
+  const question = LifeLabsDecodeDiagnostics.questions.find((candidate) => candidate.id === id)
   if (question === undefined) throw new Error(`no LifeLabs question ${id}`)
   return question
 }
 
 /** The answer the question `id` gives of `document`, as the decode asks it. */
-const answerOf = (id: string, document: Document.Type): DiagnosticQuestion.Answer =>
+const answerOf = (id: string, document: Document.Type): DecodeDiagnosticQuestion.Answer =>
   questionOf(id).answerOf(readOf(document))
 
 /** The answer the question `id` gives of `reports`, printed. */
-const answerOfReports = (id: string, reports: readonly Report.Type[]): DiagnosticQuestion.Answer =>
-  answerOf(id, layoutDocument(reports))
+const answerOfReports = (
+  id: string,
+  reports: readonly Report.Type[]
+): DecodeDiagnosticQuestion.Answer => answerOf(id, layoutDocument(reports))
 
-const yesAndNo = (yes: number, no: number): DiagnosticQuestion.Answer =>
+const yesAndNo = (yes: number, no: number): DecodeDiagnosticQuestion.Answer =>
   new Map([
-    ...(yes > 0 ? [[DiagnosticQuestion.YES, yes] as const] : []),
-    ...(no > 0 ? [[DiagnosticQuestion.NO, no] as const] : []),
+    ...(yes > 0 ? [[DecodeDiagnosticQuestion.YES, yes] as const] : []),
+    ...(no > 0 ? [[DecodeDiagnosticQuestion.NO, no] as const] : []),
   ])
 
-const NOTHING_LOOKED_AT: DiagnosticQuestion.Answer = new Map()
+const NOTHING_LOOKED_AT: DecodeDiagnosticQuestion.Answer = new Map()
 
 /** `pages` with each run `text` prints changed by `change`, or split into several runs. */
 const withRun = (
@@ -197,7 +199,7 @@ describe('lifelabs/cells-sit-inside-their-columns', () => {
   })
 
   it('counts as near one 2.9 points from an edge, not 3.1, and as read alike one the other column would read the same', () => {
-    const at = (text: string, x: number): DiagnosticQuestion.Answer =>
+    const at = (text: string, x: number): DecodeDiagnosticQuestion.Answer =>
       answerOf(id, documentOf(withRun(samplePages, text, (printed) => [{ ...printed, x }])))
     const headingInTwoRuns = withRunsAdded(
       samplePages,
@@ -335,7 +337,9 @@ describe('lifelabs/footer-lines', () => {
       footer: answerOf(id, footer),
       row: answerOf(id, rowInTheFooter).get('a name and a value'),
       unexpected: [footer, rowInTheFooter].map((document) =>
-        DiagnosticQuestion.hasUnexpectedAnswer(DiagnosticQuestion.ask(question, readOf(document)))
+        DecodeDiagnosticQuestion.hasUnexpectedAnswer(
+          DecodeDiagnosticQuestion.ask(question, readOf(document))
+        )
       ),
       noPages: answerOf(id, documentOf([])),
     }).toEqual({
@@ -355,7 +359,7 @@ describe('lifelabs/footer-lines', () => {
 
 describe('lifelabs/footer-lines, sharing a line', () => {
   it('counts a row with any value that shares the line of the status or the page number as a name and a value', () => {
-    const footerOf = (...runs: readonly Run.Type[]): DiagnosticQuestion.Answer =>
+    const footerOf = (...runs: readonly Run.Type[]): DecodeDiagnosticQuestion.Answer =>
       answerOf(
         'lifelabs/footer-lines',
         documentOf([
@@ -798,7 +802,7 @@ describe('lifelabs/rows-by-kind-of-result', () => {
   })
 })
 
-describe('Diagnostics.ask', () => {
+describe('LifeLabsDecodeDiagnostics.ask', () => {
   it('property: a report as the print lays it out answers every layout question as expected', () => {
     const layoutIds = [
       'lifelabs/cells-sit-inside-their-columns',
@@ -816,12 +820,12 @@ describe('Diagnostics.ask', () => {
           selector: ({ labNo }) => labNo,
         }),
         (reports) => {
-          const answered = Diagnostics.ask(readOf(layoutDocument(reports)))
+          const answered = LifeLabsDecodeDiagnostics.ask(readOf(layoutDocument(reports)))
 
           expect(
             answered
               .filter(({ id }) => layoutIds.includes(id))
-              .filter(DiagnosticQuestion.hasUnexpectedAnswer)
+              .filter(DecodeDiagnosticQuestion.hasUnexpectedAnswer)
               .map(({ id }) => id)
           ).toEqual([])
         }
@@ -861,7 +865,7 @@ describe('Diagnostics.ask', () => {
       ),
     ]
 
-    const words = Diagnostics.ask(readOf(documentOf(pages))).flatMap(({ answer }) => [
+    const words = LifeLabsDecodeDiagnostics.ask(readOf(documentOf(pages))).flatMap(({ answer }) => [
       ...answer.keys(),
     ])
 
@@ -881,6 +885,8 @@ describe('Diagnostics.ask', () => {
 
     const decoded = Effect.runSync(decodeLifeLabsPdfDocument(document, SETTINGS))
 
-    expect(decoded.answeredDiagnosticQuestions).toEqual(Diagnostics.ask(readOf(document)))
+    expect(decoded.answeredDecodeDiagnosticQuestions).toEqual(
+      LifeLabsDecodeDiagnostics.ask(readOf(document))
+    )
   })
 })

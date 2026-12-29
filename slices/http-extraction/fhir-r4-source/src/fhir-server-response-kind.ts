@@ -1,3 +1,4 @@
+import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
  * A FHIR server's response kind, declared: the URLs it claims and how it reads
  * the server's records off a body, every record detached under the server's
@@ -16,7 +17,6 @@ import {
   Specificity,
   type UrlMatch,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
-import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Effect, Option, ParseResult, pipe, Schema } from 'effect'
 
 import * as ServerRecord from './server-record.ts'
@@ -31,8 +31,8 @@ interface Definition<TResource extends FhirResource> {
   readonly readRecords: (
     body: string
   ) => Effect.Effect<readonly TResource[], ParseResult.ParseError>
-  /** The diagnostic questions answered from a body the kind claims, as parsed JSON (`fhir-server-diagnostics.ts`). */
-  readonly bodyQuestions: readonly DiagnosticQuestion.Answerable<unknown>[]
+  /** The decode diagnostic questions answered from a body the kind claims, as parsed JSON (`fhir-server-decode-diagnostics.ts`). */
+  readonly bodyQuestions: readonly DecodeDiagnosticQuestion.Answerable<unknown>[]
 }
 
 /**

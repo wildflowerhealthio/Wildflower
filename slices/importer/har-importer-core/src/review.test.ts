@@ -1,10 +1,10 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import {
   HttpResponseKind,
   type RecognizedUrlData,
   Specificity,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeExtractionInput } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Effect, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -57,18 +57,19 @@ describe('preview', () => {
       response,
       pickKindName: Option.none(),
       outcome: { _tag: 'noPick' },
-      bodyDiagnosticAnswers: [],
+      bodyDecodeDiagnosticAnswers: [],
     })
   })
 
   it('answers the kind’s body questions from the body, even where the parse fails', () => {
-    const isObject = DiagnosticQuestion.answerable(
-      DiagnosticQuestion.make({
+    const isObject = DecodeDiagnosticQuestion.answerable(
+      DecodeDiagnosticQuestion.make({
         id: 'sample/objects',
         asks: 'Is it an object?',
         tells: 'Objects.',
       }),
-      (json: unknown) => DiagnosticQuestion.countYesOrNo([json], (body) => typeof body === 'object')
+      (json: unknown) =>
+        DecodeDiagnosticQuestion.countYesOrNo([json], (body) => typeof body === 'object')
     )
     const failing = HttpResponseKind.make({
       name: 'Failing',
@@ -87,7 +88,7 @@ describe('preview', () => {
 
     expect([
       previewed?.outcome._tag,
-      previewed?.bodyDiagnosticAnswers.map(({ id, answer }) => [id, [...answer]]),
+      previewed?.bodyDecodeDiagnosticAnswers.map(({ id, answer }) => [id, [...answer]]),
     ]).toEqual(['parseError', [['sample/objects', [['yes', 1]]]]])
   })
 })

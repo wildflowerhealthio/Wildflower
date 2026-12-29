@@ -1,4 +1,4 @@
-import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { deepFreeze } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type Option } from 'effect'
 
@@ -26,7 +26,7 @@ import type * as HttpResponseKind from './http-response-kind.ts'
  *   by. Consumers share this array by reference.
  * - `mergeResources`: optional; see {@link ResourceMerge}. Absent, two
  *   resources sharing an identity are both written, and the later one wins.
- * - `questions`: the source's diagnostic questions about its resources,
+ * - `questions`: the source's decode diagnostic questions about its resources,
  *   answered from each response it claimed; see {@link ResponseResources}.
  */
 interface SourceDescriptor<TParsed> {
@@ -34,7 +34,7 @@ interface SourceDescriptor<TParsed> {
   readonly display: { readonly title: string; readonly description: string }
   readonly responseKinds: readonly HttpResponseKind.HttpResponseKind<TParsed>[]
   readonly mergeResources?: ResourceMerge<TParsed>
-  readonly questions: readonly DiagnosticQuestion.Answerable<
+  readonly questions: readonly DecodeDiagnosticQuestion.Answerable<
     readonly ResponseResources<TParsed>[]
   >[]
 }
@@ -42,7 +42,7 @@ interface SourceDescriptor<TParsed> {
 /**
  * One response a source's kind claimed and the resources it parsed from it,
  * before `mergeResources` makes one record of two feeds' accounts: what a
- * source's diagnostic questions are answered from, one per response, in
+ * source's decode diagnostic questions are answered from, one per response, in
  * archive order.
  *
  * @remarks

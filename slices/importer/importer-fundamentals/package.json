@@ -29,8 +29,8 @@
   "devDependencies": {
     "@types/fhir": "catalog:",
     "@types/node": "catalog:",
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
-    "@wildflowerhealthio/import-diagnostics": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "effect": "catalog:",
     "typescript": "catalog:",
@@ -39,8 +39,8 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
-    "@wildflowerhealthio/import-diagnostics": "workspace:*",
     "effect": "catalog:"
   }
 }
