@@ -1,3 +1,4 @@
+import type { SmartRuntime } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { SmartAppRoot } from '@wildflowerhealthio/smart-app-react'
 import { useState, type JSX } from 'react'
 
@@ -6,6 +7,13 @@ import { smartAppTelemetry, smartRegistration } from './config.ts'
 import type { PageServices } from './session-page.tsx'
 import { WeightsPage } from './weights-page.tsx'
 import styles from './app-root.module.css'
+
+/** The app's in-browser demo, loaded with its FHIR server only when it is opened. */
+const openDemo = async (): Promise<SmartRuntime> => {
+  const { openPublishedDemo } =
+    await import('@wildflowerhealthio/synthetic-data-published-snapshot/open-demo')
+  return openPublishedDemo()
+}
 
 /** Props for {@link AppRoot}. */
 interface AppRootProps {
@@ -55,6 +63,7 @@ function AppRoot({ page, search }: AppRootProps): JSX.Element {
           registration={smartRegistration}
           telemetry={smartAppTelemetry}
           search={search}
+          openDemo={openDemo}
         >
           <App page={page} />
         </SmartAppRoot>

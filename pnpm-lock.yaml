@@ -720,6 +720,9 @@ importers:
       '@wildflowerhealthio/smart-app-react':
         specifier: workspace:*
         version: link:../../../slices/smart-app-react
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/telemetry-core':
         specifier: workspace:*
         version: link:../../../slices/telemetry/telemetry-core
@@ -3258,6 +3261,9 @@ importers:
       '@wildflowerhealthio/strength-record':
         specifier: workspace:*
         version: link:../../../slices/strength/strength-record
+      '@wildflowerhealthio/synthetic-data-published-snapshot':
+        specifier: workspace:*
+        version: link:../../../slices/synthetic-data/synthetic-data-published-snapshot
       '@wildflowerhealthio/watch-lifts-core-js':
         specifier: workspace:*
         version: link:../watch-lifts-core-js

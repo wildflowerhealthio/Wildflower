@@ -28,7 +28,9 @@ differs is below.
 - `app-root.tsx` — `SmartAppRoot` as `watchLifts` around `App`, under a line
   that swaps it for the weights table (`WeightsPage`). The shell stays
   mounted, hidden, under the table: it reads the sign-in's return out of the
-  URL once.
+  URL once. Its `openDemo` opens the app on a FHIR server in the page holding
+  the published synthetic patients (`synthetic-data-published-snapshot/open-demo`,
+  loaded only then), as every SMART app's does.
 - `app.tsx` — completes the handshake under `SmartHandshakeGate`, which
   provides the runtime every read runs on (`useRunSmart`). There is no router:
   nothing here reads a route context.
