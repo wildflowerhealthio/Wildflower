@@ -375,7 +375,7 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     const onNoDay = await screen.findByRole('region', { name: 'Values on no day' })
     expect(
-      await within(onNoDay).findByText(/until \w{3} \d{1,2} \w{3} 2026 \d\d:\d\d, no start/u)
+      await within(onNoDay).findByText(/until Fri 20 Nov 2026 \d\d:\d\d, no start/u)
     ).toBeDefined()
   })
 
