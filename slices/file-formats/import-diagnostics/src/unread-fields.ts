@@ -33,16 +33,16 @@ type Steps = readonly string[]
  * from decodes the value once those are let go. A union's is, when one
  * member's is.
  */
-const isOnlyOfUnreadFields = (issue: ParseResult.ParseIssue): boolean =>
+const isIssueCausedByUnexpectedKeys = (issue: ParseResult.ParseIssue): boolean =>
   Match.value(issue).pipe(
     Match.tag('Unexpected', () => true),
     Match.tag('Pointer', 'Refinement', 'Transformation', ({ issue: inner }) =>
-      isOnlyOfUnreadFields(inner)
+      isIssueCausedByUnexpectedKeys(inner)
     ),
     Match.tag('Composite', ({ ast, issues }) =>
       SchemaAST.isUnion(ast)
-        ? Arr.ensure(issues).some(isOnlyOfUnreadFields)
-        : Arr.ensure(issues).every(isOnlyOfUnreadFields)
+        ? Arr.ensure(issues).some(isIssueCausedByUnexpectedKeys)
+        : Arr.ensure(issues).every(isIssueCausedByUnexpectedKeys)
     ),
     Match.orElse(() => false)
   )
@@ -90,7 +90,7 @@ const unreadFieldStepsOf = (
     }),
     Match.tag('Composite', ({ ast, issues }) =>
       SchemaAST.isUnion(ast)
-        ? Option.match(Arr.findFirst(Arr.ensure(issues), isOnlyOfUnreadFields), {
+        ? Option.match(Arr.findFirst(Arr.ensure(issues), isIssueCausedByUnexpectedKeys), {
             onNone: () => [],
             onSome: (ofMemberRead) => unreadFieldStepsOf(ofMemberRead, ast, steps),
           })
