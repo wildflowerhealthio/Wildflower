@@ -31,6 +31,7 @@ import {
   MergeSequence,
 } from '../domain/index.ts'
 import { MergeSequencesByRecordMergedInto, accumulatedIntoRecordsOfEach } from '../merging/index.ts'
+import { otherRecordCollidingWith } from './colliding-record.ts'
 import * as IncomingMerges from './incoming-merges.ts'
 
 /**
@@ -175,7 +176,9 @@ const newRecordsToMergeInto = (
  * Where `chosenInto`, the entry of the incoming record `entry`'s choice
  * merges it into, sends that record: into itself while it is saved as new,
  * else into the record it merges into, a server record or another new one,
- * standing in for it. `None` when it is not added or not decided.
+ * standing in for it. `None` when it is not added or not decided, and when
+ * `entry`'s may not go where it does: a server record another record's id
+ * collides with (`otherRecordCollidingWith`), which a pick refuses too.
  *
  * @param existing - The existing records `entry`'s record could merge into,
  *   which say how the plan knows of a server record
@@ -194,14 +197,18 @@ const whereChosenIntoGoes = (
     newRecordToMergeInto(plan, incomingMerges, entry, savedAsNew)
   )
   const standingIn = Option.orElse(newRecord, () =>
-    Option.map(ImportPlan.recordMergedIntoOf(plan, chosenInto), (serverRecord) =>
-      pipe(
-        Arr.findFirst(existing, ({ into }) => sameStoredResource(into, serverRecord)),
-        Option.getOrElse(() =>
-          existingToMergeInto({
-            resource: serverRecord,
-            knownBy: ExistingRecord.ChosenByReviewer(),
-          })
+    ImportPlan.recordMergedIntoOf(plan, chosenInto).pipe(
+      Option.filter((serverRecord) =>
+        Option.isNone(otherRecordCollidingWith(plan, RecordKeyed.keyOf(entry), serverRecord))
+      ),
+      Option.map((serverRecord) =>
+        Arr.findFirst(existing, ({ into }) => sameStoredResource(into, serverRecord)).pipe(
+          Option.getOrElse(() =>
+            existingToMergeInto({
+              resource: serverRecord,
+              knownBy: ExistingRecord.ChosenByReviewer(),
+            })
+          )
         )
       )
     )

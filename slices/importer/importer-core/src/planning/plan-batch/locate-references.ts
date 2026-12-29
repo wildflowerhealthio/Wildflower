@@ -80,8 +80,8 @@ const identifiersCarriedBy = (record: IncomingRecord.Type): readonly IdentifierO
  * decoded, the implied records are out
  * (`FileSetMember.isImplied`). Then the one left is the owner, and several
  * left leave it with none, even when one of them is keyed by that identifier: a
- * reference to it stays logical until two incoming records can be merged
- * (#1470).
+ * reference to it stays logical, though the reviewer merges those records
+ * into one (#1470).
  */
 const ownerAmong = (
   onRecords: Arr.NonEmptyReadonlyArray<IdentifierOnRecord>

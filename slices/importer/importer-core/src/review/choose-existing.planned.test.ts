@@ -1,7 +1,13 @@
 import { Array as Arr, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, PlanEntry, type RecordKey, RecordKeyed } from '../domain/index.ts'
+import {
+  ImportPlan,
+  PlanEntry,
+  RecordChoice,
+  type RecordKey,
+  RecordKeyed,
+} from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets, planImport } from '../planning/index.ts'
 import {
   derivedId,
@@ -17,7 +23,9 @@ import {
   sourceFileFormat,
 } from '../testing/plan-import.test-helpers.ts'
 import { plannedBatchOf } from '../testing/planned-batch.test-helpers.ts'
-import { otherRecordCollidingWith } from './choose-existing.ts'
+import { chooseExisting, chooseIncoming } from './choose-existing.ts'
+import { otherRecordCollidingWith } from './colliding-record.ts'
+import { possibleMergesOf, possibleMergesOfRecord } from './possible-merges.ts'
 import * as ReviewMachine from './review-machine.ts'
 
 /**
@@ -117,5 +125,24 @@ describe('an existing record picked under another record’s derived id', () => 
         (entry) => ImportPlan.idIfAdded(picked.destination.review.plan, entry)
       ),
     }).toEqual({ collidingRecord: Option.none(), tyraAddedUnder: Option.some(tyraDerivedId) })
+  })
+
+  it('should not offer the server record to a record merged into the one whose id collides with it, which then stands to be saved as new again', async () => {
+    // Arrange — Ada merged into Tyra, then Tyra into her own record on the server
+    const { plan, tyra, ada } = await planOfTyraAndAda()
+    const adaIntoTyra = Option.getOrThrow(chooseIncoming(plan, ada, tyra))
+    const tyraOntoServer = Option.getOrThrow(chooseExisting(adaIntoTyra, tyra, tyraSinceWritten))
+
+    // Act
+    const offeredToAda = possibleMergesOfRecord(possibleMergesOf(tyraOntoServer), ada)
+    const tyraAsNewAgain = ImportPlan.choose(tyraOntoServer, [tyra], RecordChoice.SaveAsNewRecord())
+
+    // Assert
+    expect({
+      offeredToAda: offeredToAda.map(({ into }) => into.id),
+      adaAddedUnder: Option.flatMap(ImportPlan.get(tyraAsNewAgain, ada), (entry) =>
+        ImportPlan.idIfAdded(tyraAsNewAgain, entry)
+      ),
+    }).toEqual({ offeredToAda: [], adaAddedUnder: Option.some(tyraDerivedId) })
   })
 })

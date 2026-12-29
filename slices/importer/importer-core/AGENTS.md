@@ -1673,7 +1673,7 @@ Beside it:
   then it keeps the edit. Through `ImportPlan.choose`, a pick that changes
   what the record contributes also removes the edit of each later record
   into the same existing record.
-  **`otherRecordCollidingWith(plan, key, picked)`** is the entry of
+  **`otherRecordCollidingWith(plan, key, picked)`** (`colliding-record.ts`) is the entry of
   another record of the plan than the one under `key` whose id collides
   with `picked`'s: it would be saved as new under `picked`'s id
   (`PlanEntry.idIfSavedAsNew`, the same type), so merging into `picked`
@@ -1722,8 +1722,9 @@ Beside it:
   kept in merge order: `keepNext` decides each entry (`decideEntriesInMergeOrder`). Each
   record's differences are then those of the plan returned, whose ids if
   saved as new and differences memo are `onto`'s. A merge into an incoming
-  record is kept as it is, unless its own record is read again with an
-  identity match, or the plan read again has no record under its key. It is
+  record is kept as it is, unless its own record is read again with a match
+  it lacked or an identity match that may be its own, or the plan read again
+  has no record under its key. It is
   kept though the other record is no longer saved as new: it is not in force
   then, and the reviewer decides again. A reviewer's edit is not
   kept, since it was made over the record as `from` read it: the key of
@@ -2722,7 +2723,8 @@ Planning's and Review's steps and names no machine.
   by stays logical.** When the records left by `identifierOwnersOf`'s rule are
   several decoded records carrying the identifier, whether or not one is
   keyed by it, the reference names none of them, links to nothing and asks
-  the server for nothing, until two incoming records can be merged (#1470).
+  the server for nothing, though the reviewer merges those records into one
+  (#1470).
 - **Server-record matching across imports has three gaps.** A
   DICOM source file's `gridfsFileId` extension does not follow the source
   file to another id; a `Binary`, which has no key identifier, is minted new

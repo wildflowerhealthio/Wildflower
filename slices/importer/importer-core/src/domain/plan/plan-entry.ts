@@ -123,15 +123,20 @@ const matchesOf = (entry: Type): readonly ResourceMatch.Type[] =>
 
 /**
  * Whether a server record matched to `entry`'s record by identifier may be
- * its own: nothing says the two are different entities
- * (`MatchBasis.evidenceOfDifferentEntitiesOf`). Such a record goes to the
- * server record, never into another incoming one.
+ * its own: no evidence says the two are different entities
+ * (`evidenceOfDifferentEntities`). Such a record goes to the server record,
+ * never into another incoming one.
+ *
+ * @remarks
+ * A match whose patient is only not known to be the record's own
+ * (`gradeOfPatientMatch` `possible`) may be its own still, so this does not
+ * read `MatchBasis.evidenceOfDifferentEntitiesOf`, which counts that as
+ * evidence.
  */
 const hasIdentityMatchThatMayBeItsOwn = (entry: Type): boolean =>
   matchesOf(entry).some(
     ({ basis }) =>
-      MatchBasis.$is('ByIdentifier')(basis) &&
-      Option.isNone(MatchBasis.evidenceOfDifferentEntitiesOf(basis))
+      MatchBasis.$is('ByIdentifier')(basis) && Option.isNone(basis.evidenceOfDifferentEntities)
   )
 
 /**

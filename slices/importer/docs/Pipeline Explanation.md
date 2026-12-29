@@ -300,7 +300,7 @@ The reviewer's events:
 - `ChoiceMade`: a choice made for the records under some keys (`ImportPlan.choose`).
 - `ChoicesReset`: the records under some keys back to their suggestions (`ImportPlan.reset`).
 - `ExistingRecordPicked`: a server record picked for one record to merge into (`chooseExisting`). The merge takes the fields that fill a gap in the picked record, with what has accumulated into it applied, read off the resource the record brings to it. It changes nothing when the plan holds no entry for the record.
-- `IncomingRecordPicked`: another record of the import picked for one record to merge into (`chooseIncoming`), taking the fields that fill a gap in it. It must be of the same type and saved as new, so a merge never goes into a record that is itself merged. It changes nothing for a record with an identity match on the server, which is where that record goes.
+- `IncomingRecordPicked`: another record of the import picked for one record to merge into (`chooseIncoming`), taking the fields that fill a gap in it. It must be of the same type and saved as new, so a merge never goes into a record that is itself merged. It changes nothing for a record with an identity match on the server that may be its own, which is where that record goes.
 - `RecordEditSet`: one record edited to the reviewer's own resource, or its edit removed (`ImportPlan.setEdit`). It changes nothing when the plan holds no entry for the record.
 - `WriteAsked`: Write asked.
 
@@ -444,7 +444,7 @@ Keeping choices has four rules:
 
 - Only a reviewer's choice is kept, never a suggestion. A reviewer's edit is not kept: it was made over the record as read under the settings before. The key of each record edited is among the edits not kept, and the page says how many there are.
 - Don't add is kept as it is, and so is Save as new, with two exceptions. A record read again with a match it lacked, whatever its grade: the reviewer chose Save as new with that server record never offered, and it may be the record itself, landed by a write that got no answer. A record only the reviewer's edit names a patient of (`onlyEditNamesPatient`): the edit is not kept, so saving it as new would write it on no patient. Either choice is not kept, the entry has the new plan's suggestion, and its key is among the choices not kept.
-- A kept merge goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
+- A kept merge goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ. A merge into another incoming record is kept as it is, unless the record read again has a match it lacked or an identity match that may be its own, or the other record is no longer in the plan.
 - A choice whose record is no longer in the plan is not kept. Its key is among the choices not kept, and the page says how many there are. A setting that changes a record's key makes it another record.
 
 A settings change at Writing sets the named file sets' settings for the review a failed write goes back to, and reads nothing again. At any other phase there is no file set to set, and it changes nothing.
@@ -521,7 +521,7 @@ The contract a format implements, and the placing of one file set, are in `impor
 ## Known gaps
 
 - **Minted ids are drawn again on every read.** A read again of its file set gives a resource with no key identifier a new provisional id.
-- **Two incoming records that are the same thing cannot be merged.** A reference by an identifier several of them carry names none, even when one of them is keyed by it, stays as it is, and the server is not asked about it (#1470).
+- **No two incoming records that are the same thing are suggested as one.** The reviewer merges them by hand. A reference by an identifier several of them carry names none, even when one of them is keyed by it, stays as it is, and the server is not asked about it, though the reviewer merges those records (#1470).
 - **The server is read at Find on server and not checked again at Write.** A server that changes during the review is not noticed.
 
 ## Further Reading

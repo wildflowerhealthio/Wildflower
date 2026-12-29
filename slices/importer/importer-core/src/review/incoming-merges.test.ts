@@ -28,6 +28,7 @@ import {
   drBrown,
   exactMatches,
   fileSetRecordOf,
+  fuzzyMatches,
   mergeTakingNoField,
   NAMES,
   observationWire,
@@ -239,6 +240,40 @@ describe('chooseIncoming', () => {
     expect(
       Option.map(picked, (chosen) => ImportPlan.idIfAdded(chosen, entryIn(chosen, fromPharmacy)))
     ).toEqual(Option.some(Option.some(fromLab.provisionalId.id)))
+  })
+
+  it('should not merge a record with an identity match into another while which patient it names is only unknown', () => {
+    // Arrange — two Patients of the import carry the card number both results name theirs by, and the server holds the first result
+    const CARD = { system: OTHER_SOURCE, value: 'shared-card' }
+    const withCard = (value: string): FileSetRecord.Type =>
+      fileSetRecordOf(
+        detached(tyraWire(value, { identifier: [{ system: SOURCE, value }, CARD] })),
+        value,
+        `${value}.har`
+      )
+    const firstResult = resultOf('first-result', CARD.system, CARD.value)
+    const secondResult = resultOf('second-result', CARD.system, CARD.value)
+    const plan = planOf(
+      [withCard('lab-tyra'), withCard('clinic-tyra'), firstResult, secondResult],
+      serverHolding([
+        [
+          keyOf(firstResult),
+          exactMatches(
+            stored({
+              ...observationWire,
+              id: 'o-1',
+              identifier: [{ system: SOURCE, value: 'first-result' }],
+            })
+          ),
+        ],
+      ])
+    )
+
+    // Act
+    const picked = chooseIncoming(plan, keyOf(firstResult), keyOf(secondResult))
+
+    // Assert
+    expect(picked).toEqual(Option.none())
   })
 
   it('should not merge a record into one of another type', () => {
@@ -799,6 +834,15 @@ describe('keepChoices of a merge into an incoming record', () => {
       onto: planOf(
         [fromLab, fromPharmacy],
         serverHolding([[keyOf(fromPharmacy), exactMatches(storedTyra)]])
+      ),
+      isKept: false,
+      isUndecided: false,
+    },
+    {
+      read: 'with a match by name it was never offered',
+      onto: planOf(
+        [fromLab, fromPharmacy],
+        serverHolding([[keyOf(fromPharmacy), fuzzyMatches([storedTyra, 'probable'])]])
       ),
       isKept: false,
       isUndecided: false,

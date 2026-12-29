@@ -5,45 +5,15 @@
  * @packageDocumentation
  */
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Option } from 'effect'
+import { Option } from 'effect'
 
-import {
-  ImportPlan,
-  IncomingResource,
-  PlanEntry,
-  type RecordKey,
-  RecordKeyed,
-} from '../domain/index.ts'
+import { ImportPlan, type RecordKey } from '../domain/index.ts'
+import { otherRecordCollidingWith } from './colliding-record.ts'
 import {
   mergeFillingGaps,
   possibleMergeIntoPicked,
   possibleMergeIntoPickedIncoming,
 } from './possible-merges.ts'
-
-/**
- * The entry of another record of `plan` than the one under `key` whose id
- * collides with `picked`'s: a record of `picked`'s type that would be saved
- * as new under `picked`'s id (`PlanEntry.idIfSavedAsNew`). `None` for
- * nearly every server record.
- *
- * @remarks
- * Merging into `picked` beside it would write two resources under one
- * literal reference, which `ImportWrite.of` throws on. Such a server
- * record is taken to be that record's own, written since Find candidates
- * ran.
- */
-const otherRecordCollidingWith = (
-  plan: ImportPlan.Type,
-  key: RecordKey.Type,
-  picked: FhirResourceWithId
-): Option.Option<PlanEntry.Type> =>
-  Arr.findFirst(
-    plan.entries,
-    (entry) =>
-      !RecordKeyed.sameKey(entry, key) &&
-      IncomingResource.resourceTypeOf(entry) === picked.resourceType &&
-      PlanEntry.idIfSavedAsNew(entry) === picked.id
-  )
 
 /**
  * `plan` with the record under `key` merged into `existing`, a server
@@ -56,7 +26,7 @@ const otherRecordCollidingWith = (
  * the record's turn comes is applied to it first.
  *
  * A pick of a server record another record's id collides with
- * ({@link otherRecordCollidingWith}) is refused: merging into it would
+ * (`otherRecordCollidingWith`) is refused: merging into it would
  * leave that record to be saved as new over it, or beside it as a second
  * record of one entity. The page says why before a reviewer can make it.
  *
@@ -94,4 +64,4 @@ const chooseIncoming = (
     ImportPlan.choose(plan, [key], mergeFillingGaps(possibleMerge))
   )
 
-export { chooseExisting, chooseIncoming, otherRecordCollidingWith }
+export { chooseExisting, chooseIncoming }

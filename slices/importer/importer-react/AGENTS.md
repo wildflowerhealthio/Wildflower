@@ -1331,9 +1331,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     does not open it. `ManualInspectionRecords` asks the hook before it shows
     nothing, so this holds while no record needs a decision. The lists it shows are
     computed once per search and selection,
-    not per keystroke. A third
-    group, "Other imported records", picking which would merge two incoming
-    records, is #1470 and not built.
+    not per keystroke.
   - `existing-picker/use-existing-record-search.ts` — `useExistingRecordSearch`, the
     picker's records: the search field's text, searched once typing pauses
     300ms (`useDebouncedCallback`), through TanStack Query and

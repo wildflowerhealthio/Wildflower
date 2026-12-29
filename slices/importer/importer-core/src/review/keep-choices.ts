@@ -98,7 +98,8 @@ const existingRecordAsReadAgain = (
  *   server record never offered, so they decide again and it is `None`. It is `None` too for a record only its edit,
  *   which is not kept, names a patient of ({@link onlyEditNamesPatient}).
  * - A merge into an incoming record is kept as it is, unless the record
- *   read again has an identity match on the server that may be its own
+ *   read again has a match it lacked, as for Save as new, or an identity
+ *   match on the server that may be its own
  *   (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`), which is where it goes,
  *   or the plan read again holds no record under its key. It is kept though
  *   the other record is no longer saved as new: the merge is not in force
@@ -134,7 +135,8 @@ const keptChoiceOf = (
     }),
     Match.tag('MergeIntoIncomingRecord', ({ into }) => {
       const goesToServerRecord = PlanEntry.hasIdentityMatchThatMayBeItsOwn(entryReadAgain)
-      return goesToServerRecord || !ImportPlan.has(readAgain, into)
+      const hasMatchNotYetOffered = hasNewMatch(earlierEntry, entryReadAgain)
+      return goesToServerRecord || hasMatchNotYetOffered || !ImportPlan.has(readAgain, into)
         ? Option.none()
         : Option.some(reviewerChoice)
     }),
@@ -205,8 +207,8 @@ const onlyEditNamesPatient = ({
  * for example.
  *
  * A merge into an incoming record is kept, unless its own record is read
- * again with an identity match that may be its own, or the other record is
- * no longer in the plan. Don't add is kept as it is, and so is Save as new, but for two
+ * again with a match it lacked or with an identity match that may be its
+ * own, or the other record is no longer in the plan. Don't add is kept as it is, and so is Save as new, but for two
  * records.
  * One is read again with a match it lacked, whatever its grade: the
  * reviewer chose Save as new with that server record never offered, and it
