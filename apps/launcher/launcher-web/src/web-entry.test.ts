@@ -108,7 +108,7 @@ describe('serverSessionAtBoot', () => {
     // Act
     const session = serverSessionAtBoot(
       NO_SIGN_IN,
-      `?server=${encodeURIComponent(RUTH_SERVER_URL)}`,
+      `?server=${encodeURIComponent(LOVELACE_SERVER_URL)}`,
       tabOnTheDemo()
     )
 
@@ -121,7 +121,7 @@ describe('serverSessionAtBoot', () => {
     const signedIn: Session = {
       accessToken: 'tok_hosted',
       scope: 'system/*.cruds',
-      smartServer: WildflowerServer.make({ fhirBaseUrl: RUTH_SERVER_URL }),
+      smartServer: WildflowerServer.make({ fhirBaseUrl: LOVELACE_SERVER_URL }),
       expiresInSeconds: 3600,
       patient: undefined,
       returnTo: '/settings',
@@ -137,7 +137,7 @@ describe('serverSessionAtBoot', () => {
     // Assert
     expect(session).toEqual(
       Option.some({
-        serverUrl: RUTH_SERVER_URL,
+        serverUrl: LOVELACE_SERVER_URL,
         bearer: 'tok_hosted',
         expiresInSeconds: 3600,
         returnTo: '/settings',
