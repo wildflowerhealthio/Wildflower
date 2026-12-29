@@ -157,7 +157,7 @@ const DEMO = {
   address: IN_PROCESS_BASE_URL.href,
   button: DEMO_COPY.presetLabel,
   launchedOn: 'App launched on the-demo’s-patient, one runtime',
-  line: DEMO_COPY.lineText,
+  line: 'This is a demo with made-up records. Changes are kept until this tab closes or refreshes.',
   leave: 'Leave the demo',
 }
 
@@ -168,7 +168,7 @@ const EMPTY_SERVER = {
   address: EMPTY_IN_PROCESS_BASE_URL.href,
   button: EMPTY_SERVER_COPY.presetLabel,
   launchedOn: 'App launched on nobody, one runtime',
-  line: EMPTY_SERVER_COPY.lineText,
+  line: 'This server started with no records. Changes are kept until this tab closes or refreshes.',
   leave: 'Leave this server',
 }
 

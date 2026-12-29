@@ -48,8 +48,8 @@ interface RouterContext extends BaseRouterContext.RouterContextWith<SliceService
   /**
    * Which kind of server this tree was built for. The auth-gated routes read
    * it to send a reader to the routes that kind serves
-   * (`session/auth-gated-route-options.ts`), and the plain SMART Home reads
-   * its FHIR base. See `RenderAppOptions.serverKind`.
+   * (`session/auth-gated-route-options.ts`), and `/fhir-home` reads
+   * the server from it. See `RenderAppOptions.serverKind`.
    */
   readonly serverKind: ServerKind
 }

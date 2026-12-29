@@ -3,7 +3,8 @@
 The launcher: the web app that manages a Wildflower server, published at
 <https://launcher.wildflowerhealth.io/>. Its entry, `main-web` (`src/main-web.tsx`), hands
 `session/consented-entry-root.tsx`'s `ConsentedEntryRoot` a `bootApp` that
-redeems any sign-in and then calls `app-root.tsx`'s `buildAppTree`
+redeems any sign-in, or opens a server inside the page, and then calls
+`app-root.tsx`'s `buildAppTree`
 (`RenderAppOptions`). It runs cross-origin to its API server and signs in by
 SMART redirect (`sign-in.ts`), including when opened with a SMART launch, as
 the base opens a server's launcher.
@@ -27,16 +28,18 @@ the base opens a server's launcher.
   and reopens the dialog. The module-level colour-scheme listener is not
   telemetry, and runs before an answer.
 - **The session is the server and its bearer, together.** authorization-react's
-  `makeBearerAuthStateStore`, over the tab's `sessionStorage`, holds it: a
-  sign-in writes both with `writeSession` (the redirect flow in `bootApp`, the
-  only sign-in). The bearer
+  `makeBearerAuthStateStore`, over the tab's `sessionStorage`, holds it:
+  `bootApp` writes both with `writeSession`, from the session `web-entry.ts`'s
+  `serverSessionAtBoot` finds (a redeemed redirect sign-in, the only kind, or a
+  server inside the page, which has no bearer). The bearer
   lives in page memory and goes on `Unauthed`; the server is kept under
   `web-entry.ts`'s `SIGNED_IN_SERVER_KEY`, so a reload or the expiry bounce
   back to the landing signs back in to it. Every API request reads both
   lazily (`client/app-query-runtime.ts`'s `apiTransport`): it goes to the
   session's server with its bearer, and fails before any sign-in. `?server=`
-  and a launch's `iss` choose only where the landing signs in
-  (`web-entry.ts`'s `chosenServerUrl`). The settings screen's Logout row
+  and a launch's `iss` choose only which server the page opens
+  (`web-entry.ts`'s `chosenServerUrl`): the landing signs in to it, or boot
+  opens it when it is inside the page. The settings screen's Logout row
   (`web-entry.ts`'s `logoutSettingsItem`) revokes the bearer at the session's
   server and clears the tab's `sessionStorage`. A 403 renders in place
   (`scope-error-surface.tsx`); one for `wildflower/Apps.r` alone, which a
@@ -75,8 +78,7 @@ the base opens a server's launcher.
   does not list the `wildflower-server` capability). `sign-in.ts`'s
   `serverKindForSession` turns the redeemed session into
   `session/server-kind.ts`'s `ServerKind.PlainSmart`, carrying the FHIR base
-  and the token response's `patient`; every other load passes
-  `ServerKind.Wildflower()`. For `PlainSmart` the one page is its
+  and the token response's `patient`. For `PlainSmart` the one page is its
   Home, at `/fhir-home` (`routes/fhir-home.tsx`), which offers no way to
   Settings, and the `_auth` and `/settings` gates redirect there
   (`session/home-path.ts`'s `homePathFor`) before any loader runs, so nothing
@@ -90,6 +92,19 @@ the base opens a server's launcher.
   (with the session's patient) for one of the launcher's FHIR bases, a
   standalone `?iss=` launch for any other. The list is static; the page calls
   nothing on the server.
+- **The servers inside the page are only an address here.** The landing's menu
+  offers `smart-app-react`'s demo and empty server
+  (`IN_PROCESS_SERVER_PRESET_GROUPS`) before its own presets. The launcher runs
+  neither and loads none of their code: `/fhir-home` shows
+  `ServerKind.InProcess`'s Home, which calls nothing, and each tile opens the
+  app on the app's own server of that kind, so apps share no records and Home
+  says so. There is no sign-in: `startSignIn` yields the page's own URL with
+  `?server=`, and `serverSessionAtBoot` opens the server that names, or the one
+  the tab was using after a reload or Back from an app. A link to a real server
+  beats a remembered demo, and so does a sign-in that failed. Home's way out is
+  `web-entry.ts`'s `leaveServer`, as Logout's is. No test runs `bootApp` itself:
+  after changing it, press each in the built page, reload, and leave. Tests:
+  `web-entry.test.ts`, `routes/index.test.tsx`, `routes/fhir-home.test.tsx`.
 
 - **Access is managed in Wildflower Authorization**
   (`apps/authorization/authorization-web`), not here. The settings screen's

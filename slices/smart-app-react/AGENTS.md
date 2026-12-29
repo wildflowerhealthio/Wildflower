@@ -106,7 +106,8 @@ the read-status lines, as does `synthetic-data-react`'s screen, and they and
 the Assistant pick the patient with the patient choice; `apps/fhir-sync-pebble/fhir-sync-pebble-web` mounts
 `SmartAppRoot` too, but is only ever opened standalone;
 `apps/launcher/launcher-web`'s landing uses only `ConnectMenu`, with
-`target: 'wildflower'`.
+`target: 'wildflower'` and `IN_PROCESS_SERVER_PRESET_GROUPS`. It runs neither
+server inside the page: `inProcessServerAt` tells its boot which one was picked.
 
 ## Booting an app
 

@@ -1,5 +1,10 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { AuthedUntil, type AuthState, Unauthed } from '@wildflowerhealthio/react-kitchen-sink'
+import {
+  AuthedExpiryUnknown,
+  AuthedUntil,
+  type AuthState,
+  Unauthed,
+} from '@wildflowerhealthio/react-kitchen-sink'
 import { Effect, Equal, FastCheck as fc } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
@@ -13,6 +18,9 @@ const read = (store: {
 const SERVER_URL_KEY = 'test.signed-in-server'
 
 const RUTH_SERVER_URL = 'https://ruth.relay.wildflowerhealth.io'
+
+/** A server that asks for no sign-in, so issues no bearer. */
+const OPEN_SERVER_URL = 'https://open.example.org/fhir'
 
 /** An in-memory stand-in for the tab's `sessionStorage`. */
 const memoryStorage = (): Pick<Storage, 'getItem' | 'setItem'> => {
@@ -47,6 +55,21 @@ describe('makeBearerAuthStateStore', () => {
     expect(store.serverUrl()).toBe(RUTH_SERVER_URL)
     expect(store.bearer()).toBe('tok_silent')
     expect(Equal.equals(read(store), Unauthed())).toBe(true)
+  })
+
+  test('a session on a server that issued no bearer holds the server alone', () => {
+    // Arrange — an earlier session's bearer is still held.
+    const store = freshStore()
+    store.writeSession({ serverUrl: RUTH_SERVER_URL, bearer: 'tok_earlier' })
+
+    // Act
+    store.writeSession({ serverUrl: OPEN_SERVER_URL, bearer: undefined })
+    store.setAuthState(AuthedExpiryUnknown())
+
+    // Assert
+    expect(store.serverUrl()).toBe(OPEN_SERVER_URL)
+    expect(store.bearer()).toBeUndefined()
+    expect(Equal.equals(read(store), AuthedExpiryUnknown())).toBe(true)
   })
 
   test('the server outlives a reload, the bearer does not', () => {
