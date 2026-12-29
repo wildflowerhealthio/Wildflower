@@ -62,6 +62,7 @@ describe('dateSpellingOf', () => {
       '2026-10-02T09:15:00 EST',
       '2026-10-02T00:00:00z',
       '2026-13-45',
+      '2026-02-30',
     ]
     expect(values.map(dateSpellingOf)).toEqual(values.map(() => 'other'))
   })

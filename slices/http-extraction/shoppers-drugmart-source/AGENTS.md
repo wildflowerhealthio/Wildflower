@@ -129,9 +129,8 @@ rather than a copy, and what it writes is what the response kinds read.
   fill both hold agree: the merge keeps the status feed's). From the
   resources with the merge applied (`mergedResourcesOf`): the supply,
   quantity, DIN, dating and previous-prescription questions;
-  two dates are compared by their day in UTC (`dayInUtcOf`), a time of day
-  also as the day before where a clock in Canada still reads it
-  (`canBeOneDay`). Only questions
+  two dates are compared by the day each names (`dayNamedBy`), a time of day
+  by the one it reads at the offset it was written with. Only questions
   the source is built for carry an expectation; the shortcuts it is known to
   take (dating by the latest fill, the supply from two dates) and what
   ordinary fills vary in (late refills, partial fills) have none.

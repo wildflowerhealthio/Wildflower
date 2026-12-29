@@ -39,9 +39,9 @@ import {
 import {
   dateSpellingOf,
   statedDatesOf,
-  dateTimeOf,
   decodesAsDateTime,
   firstDateTime,
+  startOfDateTime,
   wholeDaysBetween,
 } from '../dates.ts'
 import { DecodableEntries, noEntries } from '../lenient-schemas.ts'
@@ -176,11 +176,14 @@ const UCUM_SYSTEM = 'http://unitsofmeasure.org'
 
 /**
  * The whole days from `lastFillDate` to `nextFillDate`, negative when the next
- * is before the last; `None` unless both decode as date-times.
+ * is before the last; `None` unless both decode as `dateTime`s.
  */
 const daysToNextFillOf = (rx: SourcePrescription): Option.Option<number> =>
   Option.map(
-    Option.all({ lastFill: dateTimeOf(rx.lastFillDate), nextFill: dateTimeOf(rx.nextFillDate) }),
+    Option.all({
+      lastFill: startOfDateTime(rx.lastFillDate),
+      nextFill: startOfDateTime(rx.nextFillDate),
+    }),
     ({ lastFill, nextFill }) => wholeDaysBetween(lastFill, nextFill)
   )
 

@@ -3,6 +3,7 @@ import { Array as Arr, DateTime, Match, Option, pipe } from 'effect'
 import {
   CodeableConcept,
   Coding,
+  FhirDateTime,
   HumanName,
   type IdentifierAndReference,
   IdentifierTypeCoding,
@@ -72,29 +73,36 @@ const nonEmpty = (text: string): Option.Option<string> =>
 const dayIn = (timeZone: DateTime.TimeZone, instant: DateTime.DateTime): string =>
   DateTime.formatIsoDate(DateTime.setZone(instant, timeZone))
 
-/** The day an instant falls on in `timeZone` ({@link dayIn}); `None` when it is absent. */
-const instantDayText = (
+/**
+ * A FHIR `dateTime` as the day it names: a date alone as written, an instant
+ * as the day it falls on in `timeZone` ({@link dayIn}).
+ */
+const dayOf = (timeZone: DateTime.TimeZone, dateTime: FhirDateTime.Type): string =>
+  DateTime.isDateTime(dateTime) ? dayIn(timeZone, dateTime) : dateTime
+
+/** The day `dateTime` names ({@link dayOf}); `None` when it is absent. */
+const dayTextIfStated = (
   timeZone: DateTime.TimeZone,
-  instant: NullishOr<DateTime.Utc>
+  dateTime: NullishOr<FhirDateTime.Type>
 ): Option.Option<string> =>
-  Option.map(Option.fromNullable(instant), (present) => dayIn(timeZone, present))
+  Option.map(Option.fromNullable(dateTime), (stated) => dayOf(timeZone, stated))
 
 /**
  * A DiagnosticReport's `effective[x]` as the days it names in `timeZone`:
- * the instant's day, or the period's start and end days, one day when they
- * fall on the same one.
+ * the `dateTime`'s day, or the period's start and end days, one day when
+ * they name the same one.
  */
 const effectiveText = (
   timeZone: DateTime.TimeZone,
-  effectiveDateTime: NullishOr<DateTime.Utc>,
+  effectiveDateTime: NullishOr<FhirDateTime.Type>,
   effectivePeriod: NullishOr<typeof Period.Schema.Type>
 ): string =>
   pipe(
-    instantDayText(timeZone, effectiveDateTime),
+    dayTextIfStated(timeZone, effectiveDateTime),
     Option.orElse(() =>
       Option.map(Option.fromNullable(effectivePeriod), ({ start, end }) =>
         Arr.dedupe(
-          Arr.getSomes([instantDayText(timeZone, start), instantDayText(timeZone, end)])
+          Arr.getSomes([dayTextIfStated(timeZone, start), dayTextIfStated(timeZone, end)])
         ).join(' – ')
       )
     ),
@@ -102,16 +110,13 @@ const effectiveText = (
   )
 
 /**
- * A FHIR `dateTime` as the day it names: a date as written, an instant as the
- * day it falls on in `timeZone` ({@link dayIn}); empty for none.
+ * A FHIR `dateTime` still in its wire text as the day it names
+ * ({@link dayOf}); empty for none, or for text that is no `dateTime`.
  */
-const dayText = (timeZone: DateTime.TimeZone, dateTime: NullishOr<string>): string =>
-  Option.fromNullable(dateTime).pipe(
-    Option.flatMap((text) =>
-      text.includes('T')
-        ? Option.map(DateTime.make(text), (instant) => dayIn(timeZone, instant))
-        : Option.some(text)
-    ),
+const dayText = (timeZone: DateTime.TimeZone, wireDateTime: NullishOr<string>): string =>
+  Option.fromNullable(wireDateTime).pipe(
+    Option.flatMap(FhirDateTime.tryFromWire),
+    Option.map((dateTime) => dayOf(timeZone, dateTime)),
     Option.getOrElse(() => '')
   )
 

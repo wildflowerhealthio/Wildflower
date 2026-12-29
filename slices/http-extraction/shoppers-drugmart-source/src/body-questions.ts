@@ -41,7 +41,7 @@ const answerableFromPayload = <A, I>(
   )
 }
 
-// `dates.ts` reads a date alone as midnight UTC and leaves out what it cannot read.
+// `dates.ts` keeps a date alone as one and leaves out what it cannot read.
 const howDatesAreWritten = DecodeDiagnosticQuestion.make({
   id: 'shoppers/how-dates-are-written',
   asks: 'How are dates written?',

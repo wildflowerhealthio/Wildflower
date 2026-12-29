@@ -105,7 +105,7 @@ describe('shoppers/fills-agree-across-feeds', () => {
     expect(DecodeDiagnosticQuestion.hasUnexpectedAnswer(answered)).toBe(true)
   })
 
-  it('compares only what both feeds state, and a time of day as the day it can be in Canada', () => {
+  it('compares only what both feeds state, and a time of day by the day it reads at its offset', () => {
     const agreementOf = (inStatusFeed: object, inHistoryFeed: object): readonly unknown[] =>
       countsOf('shoppers/fills-agree-across-feeds', [
         statusFeedOfLatestFill(inStatusFeed),
@@ -331,7 +331,7 @@ describe('shoppers/prescriptions-dated-by-their-first-fill', () => {
     ]).toEqual([[['yes', 1]], [['no', 1]]])
   })
 
-  it('compares the days in UTC, not the instants', () => {
+  it('compares the days, not the instants', () => {
     expect(
       countsOf('shoppers/prescriptions-dated-by-their-first-fill', [
         statusFeed('rx-1', { lastFillDate: '2026-03-01T15:00:00Z' }),
@@ -340,7 +340,7 @@ describe('shoppers/prescriptions-dated-by-their-first-fill', () => {
     ).toEqual([['yes', 1]])
   })
 
-  it('counts an evening that is the next day in UTC as the day it can be in Canada', () => {
+  it('counts an evening that is the next day in UTC on the day it reads at its offset', () => {
     expect(
       countsOf('shoppers/prescriptions-dated-by-their-first-fill', [
         statusFeed('rx-1', { lastFillDate: '2026-03-01T21:00:00-05:00' }),
