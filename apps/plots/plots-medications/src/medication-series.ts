@@ -175,9 +175,10 @@ const doseRegimensToSeries = (regimens: readonly DoseRegimen[]): readonly Medica
  * so nothing is lost after that step.
  */
 const medicationRequestsToSeries = (
+  timeZone: DateTime.TimeZone,
   requests: readonly MedicationRequestWithId[]
 ): SeriesSource.Reading<MedicationSeries> => {
-  const { regimens, undated, dropped } = medicationRequestsToDoseRegimens(requests)
+  const { regimens, undated, dropped } = medicationRequestsToDoseRegimens(timeZone, requests)
   return { series: doseRegimensToSeries(regimens), undated, dropped }
 }
 

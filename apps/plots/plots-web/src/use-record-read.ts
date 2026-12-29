@@ -16,7 +16,7 @@ import {
   pagedQueryStatusOf,
   useFetchEveryPage,
 } from '@wildflowerhealthio/react-kitchen-sink'
-import type { Effect } from 'effect'
+import { DateTime, type Effect } from 'effect'
 import { useMemo } from 'react'
 
 /**
@@ -211,7 +211,7 @@ const useRecordRead = (patientId: string | null): RecordRead => {
   const observations = sourceReadings.observations.resources
   const medicationRequests = sourceReadings.medicationRequests.resources
   const reading = useMemo(
-    () => readRecord({ observations, medicationRequests }),
+    () => readRecord(DateTime.zoneMakeLocal(), { observations, medicationRequests }),
     [observations, medicationRequests]
   )
   if (progress.kind !== 'read') return progress

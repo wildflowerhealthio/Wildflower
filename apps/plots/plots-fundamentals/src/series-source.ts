@@ -1,4 +1,5 @@
 import { deepFreeze } from '@wildflowerhealthio/kitchen-sink'
+import type { DateTime } from 'effect'
 
 import type * as Series from './series.ts'
 
@@ -37,7 +38,8 @@ interface Reading<TSeries extends Series.Series> {
  * - `groups`: the catalogue headings this source files series under, in
  *   panel order.
  * - `read`: the record's resources → the source's series, with its
- *   {@link Reading} accounting.
+ *   {@link Reading} accounting. A date the record states with no time is
+ *   placed by its day, month or year in the viewer's `timeZone`.
  * - `seriesIdOf` / `parseSeriesId`: the source's key grammar and its exact
  *   inverse. `parseSeriesId` never throws and reads only ids `seriesIdOf`
  *   could have written, so an id that parses is already canonical.
@@ -64,7 +66,7 @@ interface SeriesSource<TResources, TKey, TSeries extends Series.Series> {
   readonly name: string
   readonly idPrefix: string
   readonly groups: readonly SeriesGroup[]
-  readonly read: (resources: TResources) => Reading<TSeries>
+  readonly read: (timeZone: DateTime.TimeZone, resources: TResources) => Reading<TSeries>
   readonly seriesIdOf: (key: TKey) => string
   readonly parseSeriesId: (id: string) => TKey | null
   readonly groupIdOf: (series: TSeries) => string
