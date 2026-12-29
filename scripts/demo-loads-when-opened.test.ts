@@ -10,6 +10,9 @@ import { describe, expect, test } from 'vite-plus/test'
  * Read off the source of every app whose root is given a demo: each module its
  * `main.tsx` loads as the page boots, through the app and every workspace
  * package it imports, each at the `source` its `package.json` exports.
+ *
+ * Wildflower Authorization is not a SMART app under that root: its boot opens a
+ * server of its own inside the page, by the same rule.
  */
 
 /** This folder, from the repository root: every path below is from there. */
@@ -155,5 +158,31 @@ describe.each(appRootsWithADemo)('the page of %s, before its demo is opened', (a
     expect(
       [...loadedWithTheDemo].some((path) => path.includes('/fhir-r4-in-process-server/'))
     ).toBe(true)
+  })
+})
+
+describe('the page of Wildflower Authorization, before a server inside it is opened', () => {
+  const authorizationSource = 'apps/authorization/authorization-web/src/'
+  const serverInsideThePage = [
+    `${authorizationSource}in-process-authorization-server.ts`,
+    `${authorizationSource}demo-access-records.ts`,
+  ]
+
+  test('loads neither its server nor the demo’s records, nor any in-page FHIR server', async () => {
+    const loadedAtBoot = await modulesLoadedWith(`${authorizationSource}main.tsx`)
+    expect(loadedAtBoot).toContain(`${authorizationSource}boot.ts`)
+    expect(
+      [...loadedAtBoot].filter(
+        (path) => isTheDemosServer(path) || serverInsideThePage.includes(path)
+      )
+    ).toEqual([])
+  })
+
+  test('reaches both only when the boot opens a server', async () => {
+    const bootSource = `${authorizationSource}boot.ts`
+    const openedOnRequest = await specifiersIn(bootSource, LOADED_ON_REQUEST)
+    expect(
+      new Set(openedOnRequest.map((specifier) => resolvedFrom(bootSource, specifier)))
+    ).toEqual(new Set(serverInsideThePage))
   })
 })
