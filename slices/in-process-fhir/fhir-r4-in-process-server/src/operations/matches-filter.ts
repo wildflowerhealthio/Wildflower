@@ -1,4 +1,4 @@
-import type { DateSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
+import { DateSearchParam } from '@wildflowerhealthio/fhir-r4/resources'
 import { DateTime, Option } from 'effect'
 
 import type * as SearchParameter from '../entities/search-parameter.ts'
@@ -11,6 +11,7 @@ import {
   readReferences,
   readStrings,
   ReferenceValue,
+  SERVER_TIME_ZONE,
 } from './parameter-values.ts'
 
 /**
@@ -54,8 +55,11 @@ const referenceNames = (
       url === reference || (ID_MAYBE_WITH_TYPE.test(reference) && url.endsWith(`/${reference}`)),
   })
 
+/** A searched date and the period it denotes in {@link SERVER_TIME_ZONE}. */
+type SearchedPeriod = DateSearchParam.Type & DateSearchParam.Bounds
+
 /** A date prefix's comparison of the searched period with a resource's (R4 § search.html#prefix). */
-type DateComparison = (searched: DateSearchParam.Type, period: Period) => boolean
+type DateComparison = (searched: SearchedPeriod, period: Period) => boolean
 
 /** `bound`'s test, or `true` for a bound a period leaves open. */
 const openOr = (
@@ -82,7 +86,7 @@ const TO_THE_MINUTE = /T\d{2}:\d{2}(?:Z|[+-])/u
 /** How far `ap` reaches past each side of a searched date, by how precisely the date is written: HFS's margins. */
 const approximateMarginOf = ({
   value,
-}: DateSearchParam.Type): Partial<DateTime.DateTime.PartsForMath> => {
+}: SearchedPeriod): Partial<DateTime.DateTime.PartsForMath> => {
   if (value.length === 'YYYY'.length) return { years: 1 }
   if (value.length === 'YYYY-MM'.length) return { months: 1 }
   if (value.length === 'YYYY-MM-DD'.length) return { days: 1 }
@@ -155,10 +159,12 @@ const matchesValue = (
       readStrings(parameter, resource).some((text) =>
         foldedText(text).startsWith(foldedText(start))
       ),
-    Date: ({ date }) =>
-      readPeriods(parameter, resource).some((period) =>
-        DATE_COMPARISONS[Option.getOrElse(date.prefix, () => 'eq' as const)](date, period)
-      ),
+    Date: ({ date }) => {
+      const searched = { ...date, ...DateSearchParam.boundsIn(SERVER_TIME_ZONE, date) }
+      return readPeriods(parameter, resource).some((period) =>
+        DATE_COMPARISONS[Option.getOrElse(date.prefix, () => 'eq' as const)](searched, period)
+      )
+    },
   })
 
 /**
