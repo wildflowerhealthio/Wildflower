@@ -14,31 +14,31 @@ import { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import { CopiedName } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Option, pipe, Schema } from 'effect'
 
-/** What is read of any resource: its type. */
-const Typed = Schema.Struct({ resourceType: Schema.String })
+/** The part of any resource read here: its type. */
+const ResourceTypedObjectSchema = Schema.Struct({ resourceType: Schema.String })
 
-/** What is read of a Bundle: its entries, each read on its own ({@link BundleEntry}). */
-const Bundle = Schema.Struct({
+/** The part of a Bundle read here: its entries, each read on its own ({@link LooseBundleEntrySchema}). */
+const LooseBundleSchema = Schema.Struct({
   resourceType: Schema.Literal('Bundle'),
   entry: Schema.optionalWith(Schema.Array(Schema.Unknown), { default: () => [] }),
 })
 
-/** What is read of a Bundle's entry: its resource. */
-const BundleEntry = Schema.Struct({ resource: Schema.optional(Schema.Unknown) })
+/** The part of a Bundle's entry read here: its resource. */
+const LooseBundleEntrySchema = Schema.Struct({ resource: Schema.optional(Schema.Unknown) })
 
-const decodeTyped = Schema.decodeUnknownOption(Typed)
+const decodeResourceTypedObject = Schema.decodeUnknownOption(ResourceTypedObjectSchema)
 
-const decodeBundle = Schema.decodeUnknownOption(Bundle)
+const decodeLooseBundle = Schema.decodeUnknownOption(LooseBundleSchema)
 
-const decodeBundleEntry = Schema.decodeUnknownOption(BundleEntry)
+const decodeLooseBundleEntry = Schema.decodeUnknownOption(LooseBundleEntrySchema)
 
-/** The resource a Bundle's `entry` holds, if any; an entry that is no object holds none. */
-const resourceOfEntry = (entry: unknown): Option.Option<unknown> =>
-  Option.flatMapNullable(decodeBundleEntry(entry), ({ resource }) => resource)
+/** The resource `entry` holds, if it is a Bundle's entry holding one; one that is no object is not. */
+const resourceIfEntry = (entry: unknown): Option.Option<unknown> =>
+  Option.flatMapNullable(decodeLooseBundleEntry(entry), ({ resource }) => resource)
 
 /** The type `json` names, as the file wrote it, if it is a resource: an object with a string `resourceType`. */
-const resourceTypeOf = (json: unknown): Option.Option<string> =>
-  Option.map(decodeTyped(json), ({ resourceType }) => resourceType)
+const resourceTypeIfAny = (json: unknown): Option.Option<string> =>
+  Option.map(decodeResourceTypedObject(json), ({ resourceType }) => resourceType)
 
 /**
  * The type of `resource` as an answer may show it: its type when R4 defines
@@ -46,19 +46,19 @@ const resourceTypeOf = (json: unknown): Option.Option<string> =>
  */
 const showableTypeOf = (resource: unknown): string =>
   pipe(
-    resourceTypeOf(resource),
+    resourceTypeIfAny(resource),
     Option.filter(ResourceType.is),
     Option.getOrElse(() => CopiedName.OTHER)
   )
 
 /** The resources `json`'s entries hold, if it is a Bundle; an entry with none left out. */
 const bundledResourcesIn = (json: unknown): Option.Option<readonly unknown[]> =>
-  Option.map(decodeBundle(json), ({ entry }) => Arr.filterMap(entry, resourceOfEntry))
+  Option.map(decodeLooseBundle(json), ({ entry }) => Arr.filterMap(entry, resourceIfEntry))
 
 /** The resources of `resourceType` in `json`: among a Bundle's, or `json` itself. */
 const resourcesOfTypeIn = (resourceType: ResourceType.Type, json: unknown): readonly unknown[] =>
   Option.getOrElse(bundledResourcesIn(json), () => [json]).filter((resource) =>
-    Option.contains(resourceTypeOf(resource), resourceType)
+    Option.contains(resourceTypeIfAny(resource), resourceType)
   )
 
 /**
@@ -67,7 +67,7 @@ const resourcesOfTypeIn = (resourceType: ResourceType.Type, json: unknown): read
  * its resources'. None if `json` is no resource.
  */
 const resourceTypesIn = (json: unknown): readonly string[] =>
-  Option.isSome(resourceTypeOf(json))
+  Option.isSome(resourceTypeIfAny(json))
     ? [json, ...Option.getOrElse(bundledResourcesIn(json), () => [])].map(showableTypeOf)
     : []
 
