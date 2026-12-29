@@ -155,14 +155,14 @@ const dispenseWire = (dispense: SourceHistoryDispense): Record<string, unknown> 
 }
 
 /** What the history-shape question reads of a body: its `dispenses`, as written. */
-const StatedFills = Schema.Struct({
+const LooseStatedFills = Schema.Struct({
   dispenses: Schema.optionalWith(Schema.NullOr(Schema.Array(Schema.Unknown)), { exact: true }),
 })
 
-const decodeStatedFills = Schema.decodeUnknownOption(StatedFills)
+const decodeLooseStatedFills = Schema.decodeUnknownOption(LooseStatedFills)
 
 /** The word for how a history body states its fills: `a list`, `null`, or `absent`. */
-const fillsStatementWordOf = ({ dispenses }: typeof StatedFills.Type): string =>
+const fillsStatementWordOf = ({ dispenses }: typeof LooseStatedFills.Type): string =>
   Match.value(dispenses).pipe(
     Match.when(undefined, () => 'absent'),
     Match.when(null, () => 'null'),
@@ -181,7 +181,7 @@ const historyStatesItsFills: BodyQuestion = DecodeDiagnosticQuestion.answerable(
   }),
   (json) =>
     DecodeDiagnosticQuestion.countByWord(
-      Option.toArray(decodeStatedFills(json)),
+      Option.toArray(decodeLooseStatedFills(json)),
       fillsStatementWordOf
     )
 )

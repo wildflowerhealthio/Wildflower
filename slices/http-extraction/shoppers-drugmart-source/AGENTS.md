@@ -126,7 +126,7 @@ rather than a copy, and what it writes is what the response kinds read.
   `shoppers/fills-of-another-product` (whether the two feeds' DINs for a
   fill both hold agree: the merge keeps the status feed's). From the
   resources with the merge applied (`mergedResourcesOf`): the supply,
-  quantity, DIN, dating, previous-prescription and supply-length questions;
+  quantity, DIN, dating and previous-prescription questions;
   two dates are compared by their day in UTC (`dayInUtcOf`). Only questions
   the source is built for carry an expectation; the shortcuts it is known to
   take (dating by the latest fill, the supply from two dates) and what
