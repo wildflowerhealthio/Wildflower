@@ -49,7 +49,6 @@ const sample: Report.Type = {
     dateOfBirth: 'Aug 13 1981',
     healthCardNumber: '1234567890 AB',
     phone: '(416) 555-0100',
-    patientId: '',
   },
   orderedBy: 'HAMILTON-REYES DR. SAM',
   copyTo: ['NGUYEN DR. LEE'],

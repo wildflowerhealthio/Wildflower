@@ -1,5 +1,4 @@
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
-import { SectionedList } from '@wildflowerhealthio/importer-fundamentals'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { Document, Page, Run } from '@wildflowerhealthio/positioned-text'
 import { DateTime, Effect, FastCheck as fc, Option } from 'effect'
@@ -51,7 +50,6 @@ const sample: Report.Type = {
     dateOfBirth: 'Aug 13 1981',
     healthCardNumber: '1234567890 AB',
     phone: '',
-    patientId: '',
   },
   orderedBy: 'HAMILTON-REYES DR. SAM',
   copyTo: [],
@@ -573,99 +571,42 @@ describe('lifelabs/reports-are-final', () => {
 describe('lifelabs/patients-are-identified', () => {
   const id = 'lifelabs/patients-are-identified'
 
-  it('counts each report: yes printing a patient id or a health card number', () => {
-    const byPatientId = {
-      ...sample,
-      labNo: LabNumber.make('2024-JJ0000001'),
-      patient: { ...sample.patient, healthCardNumber: '', patientId: 'P1' },
-    }
-    const neither = {
+  it('counts each report: yes printing a health card number', () => {
+    const noCard = {
       ...sample,
       labNo: LabNumber.make('2024-JJ0000002'),
       patient: { ...sample.patient, healthCardNumber: '' },
     }
 
     expect([
-      answerOfReports(id, [sample, byPatientId]),
-      answerOfReports(id, [neither]),
+      answerOfReports(id, [sample, noCard]),
+      answerOfReports(id, [noCard]),
       answerOfReports(id, []),
-    ]).toEqual([yesAndNo(2, 0), yesAndNo(0, 1), NOTHING_LOOKED_AT])
+    ]).toEqual([yesAndNo(1, 1), yesAndNo(0, 1), NOTHING_LOOKED_AT])
   })
 })
 
-describe('lifelabs/patient-ids-of-one-person', () => {
-  const id = 'lifelabs/patient-ids-of-one-person'
-  const reportsOf = (
-    ...patients: readonly Partial<Report.Type['patient']>[]
-  ): readonly Report.Type[] =>
-    patients.map((patient, index) => ({
-      ...sample,
-      labNo: LabNumber.make(`2024-JJ000000${index}`),
-      patient: { ...sample.patient, ...patient },
-    }))
+describe('lifelabs/patient-id-is-the-lab-number', () => {
+  const id = 'lifelabs/patient-id-is-the-lab-number'
+  const PRINTED = '2024JJ6330780'
 
-  it('counts each person with several reports printing a patient id by whether it is one id, a reissued card being the same person’s', () => {
-    const reissued = '1234-567-890 CD'
+  it('counts each page printing both: yes for the lab number with its hyphen or without, no for another number', () => {
+    const printing = (text: string): Document.Type =>
+      documentOf(withRun(samplePages, PRINTED, (printed) => [{ ...printed, text }]))
 
     expect([
-      answerOfReports(id, reportsOf({ patientId: 'P1' }, { patientId: 'P1' })),
-      answerOfReports(
-        id,
-        reportsOf({ patientId: 'P1' }, { patientId: 'P2', healthCardNumber: reissued })
-      ),
-      answerOfReports(id, reportsOf({ patientId: 'P1' }, { patientId: 'P1' }, { patientId: 'P2' })),
-      answerOfReports(
-        id,
-        reportsOf(
-          { patientId: 'P1', healthCardNumber: '' },
-          { patientId: 'P2', healthCardNumber: '' },
-          { patientId: 'P3', healthCardNumber: '', name: 'OKAFOR, LEE' }
-        )
-      ),
-      answerOfReports(
-        id,
-        reportsOf(
-          { patientId: 'P1' },
-          { patientId: '' },
-          { patientId: 'P9', healthCardNumber: '9' }
-        )
-      ),
-      answerOfReports(
-        id,
-        reportsOf(
-          ...['P1', 'P2'].map((patientId) => ({
-            patientId,
-            healthCardNumber: '',
-            name: '',
-            dateOfBirth: '',
-          }))
-        )
-      ),
-      answerOfReports(id, []),
+      answerOf(id, documentOf(samplePages)),
+      answerOf(id, printing('2024-JJ6330780')),
+      answerOf(id, printing('P-77')),
+      answerOf(id, documentOf(withoutRun(samplePages, PRINTED))),
+      answerOf(id, documentOf([])),
     ]).toEqual([
-      new Map([['the same on every report', 1]]),
-      new Map([['different on every report', 1]]),
-      new Map([['different on some reports', 1]]),
-      new Map([['different on every report', 1]]),
-      NOTHING_LOOKED_AT,
+      yesAndNo(1, 0),
+      yesAndNo(1, 0),
+      yesAndNo(0, 1),
       NOTHING_LOOKED_AT,
       NOTHING_LOOKED_AT,
     ])
-  })
-
-  it('is unexpected of the reports whose one person the decode writes as several Patients', () => {
-    const reports = reportsOf({ patientId: 'P1' }, { patientId: 'P2' }, { patientId: 'P3' })
-
-    const decoded = Effect.runSync(decodeLifeLabsPdfDocument(layoutDocument(reports), SETTINGS))
-
-    expect({
-      patients: SectionedList.rows(decoded.sectionedList).filter(
-        ({ resource }) => resource.resourceType === 'Patient'
-      ).length,
-      unexpected: decoded.answeredDiagnosticQuestions
-        .filter(DiagnosticQuestion.hasUnexpectedAnswer)
-        .map((answered) => answered.id),
-    }).toEqual({ patients: 3, unexpected: [id] })
   })
 })
 

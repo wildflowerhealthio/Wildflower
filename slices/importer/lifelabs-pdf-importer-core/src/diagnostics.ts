@@ -414,48 +414,24 @@ const resultKindOf = (result: string): string =>
     Match.orElse(() => 'other text')
   )
 
-/**
- * What joins the reports of one person, as printed: the health card number,
- * less spacing, hyphens and an Ontario card's version code, else the name and
- * birth date; `None` for a report that prints neither whole.
- */
-const personIfPrinted = ({ patient }: Report.Type): Option.Option<string> => {
-  if (patient.healthCardNumber !== '')
-    return Option.some(
-      patient.healthCardNumber.replaceAll(/[\s-]/g, '').replace(/[A-Z]{1,2}$/i, '')
-    )
-  return patient.name !== '' && patient.dateOfBirth !== ''
-    ? Option.some(`${patient.name}, ${patient.dateOfBirth}`)
-    : Option.none()
+/** What a page's header prints beside `Patient ID:` and `Lab No:`. */
+interface PrintedIds {
+  readonly patientId: string
+  readonly labNumber: string
 }
 
-/** The patient ids each person's reports print, of each person with more than one report printing one. */
-const patientIdsByPerson = (reports: readonly Report.Type[]): readonly (readonly string[])[] =>
-  Object.values(
-    Arr.groupBy(
-      Arr.filterMap(reports, (report) =>
-        report.patient.patientId === ''
-          ? Option.none()
-          : Option.map(personIfPrinted(report), (person) => ({
-              person,
-              patientId: report.patient.patientId,
-            }))
-      ),
-      ({ person }) => person
-    )
-  )
-    .filter((printings) => printings.length > 1)
-    .map((printings) => printings.map(({ patientId }) => patientId))
+/** The ids of each page that prints both. */
+const printedIdsOf = (pages: readonly PageParts.Type[]): readonly PrintedIds[] =>
+  pages
+    .map(({ header }) => ({
+      patientId: PageHeader.get(header, 'Patient ID:'),
+      labNumber: PageHeader.get(header, 'Lab No:'),
+    }))
+    .filter(({ patientId, labNumber }) => patientId !== '' && labNumber !== '')
 
-const SAME_PATIENT_ID = 'the same on every report'
-
-/** The word a person is counted under: how the patient ids their reports print repeat. */
-const patientIdWordOf = (patientIds: readonly string[]): string =>
-  Match.value(new Set(patientIds).size).pipe(
-    Match.when(1, () => SAME_PATIENT_ID),
-    Match.when(patientIds.length, () => 'different on every report'),
-    Match.orElse(() => 'different on some reports')
-  )
+/** Whether a page's `Patient ID` is its `Lab No`, hyphens aside. */
+const isLabNumberAgain = ({ patientId, labNumber }: PrintedIds): boolean =>
+  patientId.replaceAll('-', '') === labNumber.replaceAll('-', '')
 
 /** About what the printed text means. */
 const meaningQuestions: readonly LifeLabsQuestion[] = [
@@ -531,35 +507,27 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
     ({ reports }) =>
       DiagnosticQuestion.countYesOrNo(reports, (report) => reportStatus(report) === 'final')
   ),
-  // `fhir/wire/patient.ts` keys a patient with no identifier by printed name and birth date.
+  // `fhir/wire/patient.ts` keys a patient with no health card number by printed name and birth date.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'lifelabs/patients-are-identified',
-      asks: 'Does each report print a patient id or a health card number?',
+      asks: 'Does each report print a health card number?',
       tells:
-        'A patient with neither is keyed by printed name and birth date, so two people whose details are blank or masked alike become one.',
+        'A patient without one is keyed by printed name and birth date, so two people whose details are blank or masked alike become one, and a person with one on some reports only becomes two.',
       expecting: { only: [DiagnosticQuestion.YES] },
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countYesOrNo(
-        reports,
-        ({ patient }) => patient.patientId !== '' || patient.healthCardNumber !== ''
-      )
+      DiagnosticQuestion.countYesOrNo(reports, ({ patient }) => patient.healthCardNumber !== '')
   ),
-  // `fhir/wire/patient.ts` keys a patient by the patient id before the health card number.
+  // `models/patient.ts` leaves the `Patient ID` out as the `Lab No` printed again.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
-      id: 'lifelabs/patient-ids-of-one-person',
-      asks: 'Is the patient id of each person with several the same on every report that prints one, taking reports with one health card number, or with one name and birth date where none is printed, as one person’s?',
-      tells:
-        'A person whose patient id differs between reports becomes a patient for each id. One that differs on every report numbers the visit, not the person.',
-      expecting: {
-        only: [SAME_PATIENT_ID],
-        reviewerNote:
-          'This file prints more than one patient ID for what looks like the same person, so they are listed as more than one patient.',
-      },
+      id: 'lifelabs/patient-id-is-the-lab-number',
+      asks: 'Is each page’s `Patient ID` its `Lab No`, hyphens aside?',
+      tells: 'Any other may number the patient after all, and the import leaves it out.',
+      expecting: { only: [DiagnosticQuestion.YES] },
     }),
-    ({ reports }) => DiagnosticQuestion.countByWord(patientIdsByPerson(reports), patientIdWordOf)
+    ({ pages }) => DiagnosticQuestion.countYesOrNo(printedIdsOf(pages), isLabNumberAgain)
   ),
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({

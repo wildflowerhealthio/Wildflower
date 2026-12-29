@@ -82,14 +82,14 @@ that hands back a hand-written positioned-text document.
   whitespace collapsed, also its `display`), and Place adds one
   implied Practitioner per name across the document
   (`DecodedFileSet.recordsWithProvisionalIdsOf`). The
-  keys: the Patient's printed `Patient ID`, else its `HC #` in the settings'
+  keys: the Patient's `HC #` in the settings'
   province's health card system (decoded by `fhir-ca-infoway`'s
   `HealthCardIdentifier.FromPrinted`, spaces and hyphens stripped: an Ontario
   number's ten digits, its version code in Ontario Health's version-code
   extension, so a reissued card keys the same Patient; a British Columbia
   PHN's ten digits; an `Other` number as printed), else
-  `<name>, <date of birth>` as printed (`patientKeyOf`, the other printed
-  identifiers behind the key); the `DiagnosticReport`'s
+  `<name>, <date of birth>` as printed (`patientKeyOf`; the printed `Patient ID` is
+  the `Lab No` without its hyphen, so it is read nowhere); the `DiagnosticReport`'s
   `Lab No` (`reportKeyOf`); a result row's
   `<Lab No>/<section>/<test name>/<ordinal>` (`observationKeyOf`).
   An `HC #` that is not the chosen province's shape fails the synthesis with
@@ -111,7 +111,7 @@ that hands back a hand-written positioned-text document.
 - `src/source-system.ts` — **`LIFELABS_SYSTEM`** and
   **`LifeLabsIdentifierSystem`**: the source file's coding system, and the
   identifier systems the synthesis keys its records and references in — the
-  printed `Lab No` and `Patient ID`, and the Wildflower-minted
+  printed `Lab No`, and the Wildflower-minted
   name-and-birth-date, result and practitioner-name systems for what the
   report prints no number for (the last keys the implied Practitioners
   Place adds). The health card number is not among them: it is written in
