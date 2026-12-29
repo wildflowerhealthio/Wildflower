@@ -1,3 +1,4 @@
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -25,6 +26,7 @@ import {
 import { plannedBatchOf } from '../testing/planned-batch.test-helpers.ts'
 import { chooseExisting, chooseIncoming } from './choose-existing.ts'
 import { otherRecordCollidingWith } from './colliding-record.ts'
+import { keepChoices } from './keep-choices.ts'
 import { possibleMergesOf, possibleMergesOfRecord } from './possible-merges.ts'
 import * as ReviewMachine from './review-machine.ts'
 
@@ -51,11 +53,16 @@ const keyUnder = (plan: ImportPlan.Type, id: string): RecordKey.Type =>
   )
 
 describe('an existing record picked under another record’s derived id', () => {
-  /** Tyra and Ada planned against an empty server, so both are saved as new, and the keys of the two. */
+  /**
+   * Tyra and Ada planned against an empty server, so both are saved as new,
+   * the keys of the two, and the plan of the same two against a server
+   * holding `onServer`.
+   */
   const planOfTyraAndAda = async (): Promise<{
     readonly plan: ImportPlan.Type
     readonly tyra: RecordKey.Type
     readonly ada: RecordKey.Type
+    readonly planAgainst: (onServer: readonly FhirResourceWithId[]) => Promise<ImportPlan.Type>
   }> => {
     const fileSetRecords = await Effect.runPromise(
       placedFileSetRecordsOf(
@@ -66,15 +73,22 @@ describe('an existing record picked under another record’s derived id', () => 
         ])
       )
     )
-    const { result: plan } = await runAgainst(
-      planImport(
-        fileSetRecords,
-        FindCandidates.findCandidatesOnServer,
-        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
-      ),
-      []
-    )
+    const planAgainst = async (
+      onServer: readonly FhirResourceWithId[]
+    ): Promise<ImportPlan.Type> => {
+      const { result } = await runAgainst(
+        planImport(
+          fileSetRecords,
+          FindCandidates.findCandidatesOnServer,
+          FindExternalReferenceTargets.findExternalReferenceTargetsOnServer
+        ),
+        onServer
+      )
+      return result
+    }
+    const plan = await planAgainst([])
     return {
+      planAgainst,
       plan,
       tyra: keyUnder(plan, tyraDerivedId),
       ada: keyUnder(plan, derivedId('Patient', 'ada')),
@@ -127,7 +141,29 @@ describe('an existing record picked under another record’s derived id', () => 
     }).toEqual({ collidingRecord: Option.none(), tyraAddedUnder: Option.some(tyraDerivedId) })
   })
 
-  it('should not offer the server record to a record merged into the one whose id collides with it, which then stands to be saved as new again', async () => {
+  it('should not keep a merge into a server record that, read again, sits under the id another record would be saved as new under', async () => {
+    // Arrange — Tyra's own record matched, and Ada merged into it; then it is deleted from the server
+    const { tyra, ada, planAgainst } = await planOfTyraAndAda()
+    const from = await planAgainst([tyraSinceWritten])
+    const adaMerged = Option.getOrThrow(chooseExisting(from, ada, tyraSinceWritten))
+    const onto = await planAgainst([])
+
+    // Act
+    const { plan, keysOfChoicesNotKept } = keepChoices({ from: adaMerged, onto })
+
+    // Assert — each is written under her own id
+    expect({
+      keysOfChoicesNotKept,
+      addedUnder: [tyra, ada].map((key) =>
+        Option.flatMap(ImportPlan.get(plan, key), (entry) => ImportPlan.idIfAdded(plan, entry))
+      ),
+    }).toEqual({
+      keysOfChoicesNotKept: [ada],
+      addedUnder: [Option.some(tyraDerivedId), Option.some(derivedId('Patient', 'ada'))],
+    })
+  })
+
+  it('should not offer the server record to a record merged into the one whose id collides with it', async () => {
     // Arrange — Ada merged into Tyra, then Tyra into her own record on the server
     const { plan, tyra, ada } = await planOfTyraAndAda()
     const adaIntoTyra = Option.getOrThrow(chooseIncoming(plan, ada, tyra))

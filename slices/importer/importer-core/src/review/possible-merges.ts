@@ -177,8 +177,9 @@ const newRecordsToMergeInto = (
  * merges it into, sends that record: into itself while it is saved as new,
  * else into the record it merges into, a server record or another new one,
  * standing in for it. `None` when it is not added or not decided, and when
- * `entry`'s may not go where it does: a server record another record's id
- * collides with (`otherRecordCollidingWith`), which a pick refuses too.
+ * `entry`'s record may not merge into the server record it goes to, since
+ * another record's id collides with it (`otherRecordCollidingWith`): a pick
+ * of it is refused too.
  *
  * @param existing - The existing records `entry`'s record could merge into,
  *   which say how the plan knows of a server record
@@ -220,7 +221,8 @@ const whereChosenIntoGoes = (
  * Every record `entry`'s could merge into, each once: the existing ones
  * (`PlanEntry.existingRecordsToMergeInto`), and, for a choice that merges it into an
  * incoming record, that one, last. When that one now merges into another
- * record, the other is offered first in its place.
+ * record, the other is offered first in its place, if `entry`'s may merge
+ * into it ({@link whereChosenIntoGoes}).
  */
 const recordsToMergeInto = (
   plan: ImportPlan.Type,

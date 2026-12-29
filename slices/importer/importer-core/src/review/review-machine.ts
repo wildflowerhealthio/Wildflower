@@ -115,8 +115,8 @@ const applyReadAgainStarted = ({ state }: { readonly state: State }): State => (
  * - The reviewer's choices are kept on its plan (`keepChoices`). A choice
  *   made while the read again ran is kept too.
  * - A choice for a record the new plan holds no entry for is not kept, nor
- *   is a Save as new for a record read again with an identity match it
- *   lacked. Its key is among the choices not kept.
+ *   is one the record read again no longer allows (`keepChoices`), such as
+ *   Save as new for one with a match it lacked. Its key is among the choices not kept.
  * - No edit is kept: the key of each record the reviewer edited is among
  *   the edits not kept.
  * - The review is the new batch's (`reviewOf`), with a new resolution

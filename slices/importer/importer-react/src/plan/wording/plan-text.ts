@@ -1417,10 +1417,11 @@ const editsNotKeptLine = (edits: number): string =>
 
 /**
  * Said, above the write bar, of the reviewer's choices a read again could
- * not keep: a record's key changed, the server now holds a record the
- * reviewer chose to save as new, or such a record names no patient without
- * its edit. "2 choices were not kept when
- * the files were read again under the new settings."
+ * not keep: a record's key changed, a record saved as new or merged into
+ * another of the import now matches one on the server, another record's id
+ * now collides with the server record chosen, or a record saved as new
+ * names no patient without its edit. "2 choices were not kept when the
+ * files were read again under the new settings."
  */
 const choicesNotKeptLine = (choices: number): string =>
   `${countOf(choices, 'choice')} ${choices === 1 ? 'was' : 'were'} not kept when the files were read again under the new settings.`

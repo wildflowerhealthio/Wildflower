@@ -128,9 +128,10 @@ const matchesOf = (entry: Type): readonly ResourceMatch.Type[] =>
  * never into another incoming one.
  *
  * @remarks
- * A match whose patient is only not known to be the record's own
- * (`gradeOfPatientMatch` `possible`) may be its own still, so this does not
- * read `MatchBasis.evidenceOfDifferentEntitiesOf`, which counts that as
+ * A match whose patient is graded only `possible` (`gradeOfPatientMatch`)
+ * may be its own still: that is the grade when which patient the record
+ * names is not known, as well as when the stored patient is evidently
+ * someone else. The grade does not say which, so this does not read `MatchBasis.evidenceOfDifferentEntitiesOf`, which counts that as
  * evidence.
  */
 const hasIdentityMatchThatMayBeItsOwn = (entry: Type): boolean =>
