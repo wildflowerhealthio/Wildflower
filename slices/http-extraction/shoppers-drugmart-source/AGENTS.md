@@ -105,6 +105,8 @@ rather than a copy, and what it writes is what the response kinds read.
   `answerableFromPayload`, which answers one from a body through a kind's
   payload schema. Each kind's `bodyQuestions` answer them from its own
   schema, beside its own: the prescription-status kind's
+  `shoppers/supply-lengths` (the days from the last fill to the
+  next, asked before `supplyDaysPerFillOf` drops a span under a day),
   `shoppers/fill-status-words` (the six words `dispenseStatus` maps, any
   other as `other`, none as `none`; no reviewer note, since R4 has the
   status `unknown` and the fill imports with it) and `shoppers/prescription-status-words`
@@ -121,8 +123,8 @@ rather than a copy, and what it writes is what the response kinds read.
 - `src/source-questions.ts` — `shoppersSourceQuestions`, the source's
   `questions`. From each response's resources before the merge, fills tied
   by `recordKeyOf` and told apart by `isFromHistoryFeed`:
-  `shoppers/fills-agree-across-feeds` (quantity and the hand-over day in
-  UTC, the last copy of each feed), `shoppers/fill-ids-name-one-fill` and
+  `shoppers/fills-agree-across-feeds` (quantity and the
+  hand-over day, of those both state, the last copy of each feed), `shoppers/fill-ids-name-one-fill` and
   `shoppers/fills-of-another-product` (whether the two feeds' DINs for a
   fill both hold agree: the merge keeps the status feed's). From the
   resources with the merge applied (`mergedResourcesOf`): the supply,
