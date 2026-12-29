@@ -17,7 +17,7 @@ interface WhatAddingTrusts {
   readonly returnHosts: Array.NonEmptyReadonlyArray<string>
   /** The host the app starts from, when none of `returnHosts` is it. */
   readonly launchHostIfElsewhere: Option.Option<string>
-  /** Each scope the app may ask for, in words, in its order. */
+  /** What the app may ask for, in words, each once, in its scopes' order. */
   readonly scopePhrases: readonly string[]
 }
 
@@ -39,7 +39,7 @@ const whatAddingTrustsOf = (
       Option.filter((launchHost) => !Array.contains(returnHosts, launchHost))
     ),
     scopePhrases: clientMetadata.scope.pipe(
-      Option.map((scope) => Array.map(String.split(scope, ' '), scopePhraseOf)),
+      Option.map((scope) => Array.dedupe(Array.map(String.split(scope, ' '), scopePhraseOf))),
       Option.getOrElse(() => [])
     ),
   }

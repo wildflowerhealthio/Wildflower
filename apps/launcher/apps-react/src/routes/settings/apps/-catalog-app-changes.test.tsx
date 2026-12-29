@@ -1,8 +1,9 @@
-import { focusManager } from '@tanstack/react-query'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
 import { CatalogReading, WILDFLOWER_CATALOG_SOURCE } from '@wildflowerhealthio/apps-core-js'
 import { Match, Option, Schema } from 'effect'
+import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 // The root context the `useRouteContext` mock reads; its `runAuthed` is set
@@ -335,7 +336,7 @@ describe('Browse apps rows', () => {
       'It will be able to ask for:',
       'know how the app was launched',
       'confirm who you are',
-      'read and search Observations',
+      'read and search Observations, for everyone on your server',
       'Your server won’t ask you again whether this is a new app.',
     ])
     expect(serverRequests.filter(({ method }) => method === 'POST')).toEqual([])
@@ -388,7 +389,7 @@ describe('Browse apps rows', () => {
       'know how the app was launched',
       'confirm who you are',
       'link to your patient record',
-      'read all medical record types',
+      'read all medical record types, for one person',
       'Your server won’t ask you again whether this is a new app.',
     ])
   })
@@ -499,6 +500,107 @@ describe('Browse apps rows', () => {
       })
     }
   )
+
+  test.each([
+    ['Add', false, { note: ADDED_NOTE, buttons: ['Remove'] }],
+    ['Remove', true, { note: null, buttons: ['Add'] }],
+  ])(
+    '%s whose answer is lost shows what the server then holds, not a failure',
+    async (action, isHeldBefore, shownAfter) => {
+      let isHeld = isHeldBefore
+      stubCatalogAndServer([], (request) => {
+        if (request.method !== 'GET') {
+          isHeld = !isHeldBefore
+          return Response.json({}, { status: 502 })
+        }
+        return isHeld
+          ? Response.json(storedClientOf(medications, medications.id))
+          : holdingNoClient(request)
+      })
+      renderBrowserOf([medications])
+      await checkedRowOf(medications.name)
+
+      if (action === 'Add') addConfirmed(medications)
+      else removeConfirmed(medications)
+
+      await waitFor(() => {
+        expect(shownRowOf(medications.name)).toEqual(shownAfter)
+      })
+      expect(within(rowOf(medications.name)).queryByRole('alert')).toBeNull()
+    }
+  )
+
+  test('an entry the catalog has changed is added with what it now asks for', async () => {
+    const serverRequests = stubCatalogAndServer([], (request) =>
+      request.method === 'POST'
+        ? Response.json({ software_id: returnsElsewhere.id }, { status: 201 })
+        : holdingNoClient(request)
+    )
+    const changedEntry: AppCatalog.App = {
+      ...returnsElsewhere,
+      scopes: ['launch', 'system/Patient.rs'],
+    }
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const browserOf = (app: AppCatalog.App): JSX.Element => (
+      <QueryClientProvider client={queryClient}>
+        <CatalogBrowser
+          catalogReadings={[
+            CatalogReading.Live({ baseUrl: new URL('https://catalog.example/'), apps: [app] }),
+          ]}
+          isReading={false}
+          readAgain={() => undefined}
+        />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(browserOf(returnsElsewhere))
+    await checkedRowOf(returnsElsewhere.name)
+
+    rerender(browserOf(changedEntry))
+    await checkedRowOf(changedEntry.name)
+    addConfirmed(changedEntry)
+
+    await waitFor(() => {
+      expect(shownRowOf(changedEntry.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
+    })
+    expect(serverRequests.find(({ method }) => method === 'POST')?.body).toMatchObject({
+      scope: 'launch system/Patient.rs',
+    })
+  })
+
+  test('a read started while an app is added can’t overwrite what Add answers', async () => {
+    const answerAdd = Promise.withResolvers<Response>()
+    const answerSecondRead = Promise.withResolvers<Response>()
+    let reads = 0
+    stubCatalogAndServer([], (request) => {
+      if (request.method === 'POST') return answerAdd.promise
+      reads += 1
+      return reads === 1 ? holdingNoClient(request) : answerSecondRead.promise
+    })
+    renderBrowserOf([medications])
+    await checkedRowOf(medications.name)
+
+    addConfirmed(medications)
+    await waitFor(() => {
+      expect(buttonOf(medications.name, `Adding ${medications.name}…`)).toBeDefined()
+    })
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11_000)
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+    await waitFor(() => {
+      expect(reads).toBe(2)
+    })
+    answerAdd.resolve(Response.json({ software_id: medications.id }, { status: 201 }))
+    await waitFor(() => {
+      expect(shownRowOf(medications.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
+    })
+    answerSecondRead.resolve(
+      holdingNoClient({ method: 'GET', path: pathOf(medications), body: undefined })
+    )
+    await new Promise((settle) => setTimeout(settle, 50))
+
+    expect(shownRowOf(medications.name)).toEqual({ note: ADDED_NOTE, buttons: ['Remove'] })
+    focusManager.setFocused(undefined)
+  })
 
   test('while an app is added, every other Add and Remove waits', async () => {
     const answerAdd = Promise.withResolvers<Response>()

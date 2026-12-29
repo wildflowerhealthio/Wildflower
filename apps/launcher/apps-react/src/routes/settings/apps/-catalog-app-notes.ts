@@ -107,5 +107,16 @@ const changeFailureNoteOf: (failure: CatalogAppChangeFailure) => ChangeFailureNo
     RemoveFailed: ({ failure }) => removeFailureNoteOf(failure),
   })
 
-export { changeFailureNoteOf, readIsForbidden, readingMessageOf }
+/**
+ * Whether `standing` shows that a change that failed took effect all the
+ * same: the server made it, and only its answer was lost.
+ */
+const tookEffect = (
+  failure: CatalogAppChangeFailure,
+  standing: UseQueryResult<CatalogAppStanding>
+): boolean =>
+  standing.data !== undefined &&
+  CatalogAppStanding.$is(failure._tag === 'AddFailed' ? 'Added' : 'NotAdded')(standing.data)
+
+export { changeFailureNoteOf, readIsForbidden, readingMessageOf, tookEffect }
 export type { ChangeFailureNote }

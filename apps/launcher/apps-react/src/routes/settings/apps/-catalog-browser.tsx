@@ -14,7 +14,12 @@ import {
   useCatalogAppChanges,
   useCatalogAppStandings,
 } from './-catalog-app-changes.ts'
-import { changeFailureNoteOf, readIsForbidden, readingMessageOf } from './-catalog-app-notes.ts'
+import {
+  changeFailureNoteOf,
+  readIsForbidden,
+  readingMessageOf,
+  tookEffect,
+} from './-catalog-app-notes.ts'
 import styles from './-catalog-browser.module.css'
 
 /**
@@ -140,8 +145,9 @@ interface CatalogAppNoteProps {
 
 /**
  * A row's note beneath its publisher: why its last change failed, as an
- * alert, the server's own words after it as detail; otherwise where its app
- * stands, once read.
+ * alert, the server's own words after it as detail, unless the app's
+ * standing shows the change took effect; otherwise where its app stands,
+ * once read.
  */
 function CatalogAppNote({
   entryKey,
@@ -149,6 +155,7 @@ function CatalogAppNote({
   catalogAppChanges,
 }: CatalogAppNoteProps): JSX.Element | null {
   return catalogAppChanges.failureOf(entryKey).pipe(
+    Option.filter((failure) => !tookEffect(failure, standing)),
     Option.map(changeFailureNoteOf),
     Option.match({
       onSome: ({ message, serverSaid }) => (

@@ -32,9 +32,13 @@ interface CatalogEntry {
 const entryKeyOf = ({ catalogBaseUrl, app }: CatalogEntry): string =>
   `${catalogBaseUrl.href} ${app.id}`
 
-/** The query key of where `entry` stands with the server. */
+/**
+ * The query key of where `entry` stands with the server. It holds the whole
+ * app, not its id alone: a standing carries the metadata Add sends, so an
+ * entry the catalog has since changed is another read.
+ */
 const catalogAppStandingQueryKey = ({ catalogBaseUrl, app }: CatalogEntry) =>
-  ['catalog-app-standing', catalogBaseUrl.href, app.id] as const
+  ['catalog-app-standing', catalogBaseUrl.href, app] as const
 
 /** One app, and where it stands with the server as read so far. */
 type AppWithStanding = readonly [AppCatalog.App, UseQueryResult<CatalogAppStanding>]
@@ -122,9 +126,10 @@ const entryKeyWhilePending = ({
 
 /**
  * Adding and removing catalog apps, one at a time. Each answers where the app
- * then stands, which replaces its read; a read in flight is cancelled first,
- * so it can't overwrite the answer. A failure is kept for its entry until its
- * next add or remove, and its standing is read again; nothing is retried.
+ * then stands, which replaces its read; a read in flight is cancelled as the
+ * change starts and again before its answer is kept, so it can't overwrite
+ * the answer. A failure is kept for its entry until its next add or remove,
+ * and its standing is read again; nothing is retried.
  */
 const useCatalogAppChanges = (): CatalogAppChanges => {
   const runAuthed = useRunAuthed()
@@ -146,8 +151,14 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
     setFocusRequest(Option.some({ entryKey: entryKeyOf(change), action: 'add' }))
     await queryClient.cancelQueries({ queryKey: catalogAppStandingQueryKey(change) })
   }
-  const keepStanding = (change: CatalogAppChange, standing: CatalogAppStanding): void => {
-    queryClient.setQueryData(catalogAppStandingQueryKey(change), standing)
+  const keepStanding = async (
+    change: CatalogAppChange,
+    standing: CatalogAppStanding
+  ): Promise<void> => {
+    const queryKey = catalogAppStandingQueryKey(change)
+    // The window regaining focus starts reads during the change too.
+    await queryClient.cancelQueries({ queryKey })
+    queryClient.setQueryData(queryKey, standing)
   }
   const keepFailure = (change: CatalogAppChange, failure: CatalogAppChangeFailure): void => {
     setFailures(HashMap.set(entryKeyOf(change), failure))
@@ -164,8 +175,8 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
   const addMutation = useMutation({
     mutationFn: ({ clientMetadata }: CatalogAppChange) => runAuthed(addCatalogApp(clientMetadata)),
     onMutate: startChange,
-    onSuccess: (standing, change) => {
-      keepStanding(change, standing)
+    onSuccess: async (standing, change) => {
+      await keepStanding(change, standing)
       focusOnSettling(change, 'remove')
     },
     onError: (failure, change) => {
@@ -177,8 +188,8 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
     mutationFn: ({ clientMetadata }: CatalogAppChange) =>
       runAuthed(removeCatalogApp(clientMetadata)),
     onMutate: startChange,
-    onSuccess: (standing, change) => {
-      keepStanding(change, standing)
+    onSuccess: async (standing, change) => {
+      await keepStanding(change, standing)
       focusOnSettling(change, 'add')
     },
     onError: (failure, change) => {
