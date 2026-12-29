@@ -79,8 +79,8 @@ function LeftOutOnDay({
       {leftOut.undecodedStoredCount > 0 && (
         <p className="text-body-3">
           {formatCount(leftOut.undecodedStoredCount, 'entry', 'entries')} among the values on the
-          server could not be read at all; {leftOut.undecodedStoredCount === 1 ? 'it' : 'they'}{' '}
-          could be of any day, this one too.
+          server could not be read; {leftOut.undecodedStoredCount === 1 ? 'it' : 'they'} could be of
+          any day, this one too.
         </p>
       )}
     </section>
