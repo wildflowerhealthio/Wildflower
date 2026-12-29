@@ -26,11 +26,13 @@ import {
 import { CopiedName, DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Match, Option, pipe, Schema } from 'effect'
+import { Array as Arr, Function, Match, Option, pipe, Schema } from 'effect'
 
 import type { PreviewedResponse } from './review.ts'
 
 type FhirPreview = PreviewedResponse<FhirResourceWithoutId>
+
+type FhirSource = SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>
 
 /** A question about the archive: answered from every response's preview, in archive order. */
 type ArchiveQuestion = DiagnosticQuestion.Answerable<readonly FhirPreview[]>
@@ -56,10 +58,11 @@ interface ClaimedResponse {
 /** The responses a kind claimed, in archive order. */
 const claimedResponsesOf = (previews: readonly FhirPreview[]): readonly ClaimedResponse[] =>
   Arr.filterMap(previews, ({ response, pickKindName, outcome }) =>
-    Option.map(
-      Option.all({ kindName: pickKindName, fared: faredOf(outcome) }),
-      ({ kindName, fared }) => ({ kindName, status: response.status, fared })
-    )
+    Option.zipWith(pickKindName, faredOf(outcome), (kindName, fared) => ({
+      kindName,
+      status: response.status,
+      fared,
+    }))
   )
 
 /** The class of an HTTP status, `2xx` to `5xx`; any other (a HAR's `0` for no response) is {@link CopiedName.OTHER}. */
@@ -114,10 +117,14 @@ const PARSES_UNLABELLED = 'JSON, not labelled JSON'
 const LABELLED_BUT_DOES_NOT_PARSE = 'labelled JSON, but does not parse'
 const NOT_JSON = 'not JSON'
 
+/** The JSON `response`'s body holds, read as every JSON kind reads it: a browser's page around the JSON included. */
+const jsonIn = (response: Extraction.HttpResponseDataInput): Option.Option<unknown> =>
+  JsonFromResponse.parsed(HttpResponse.make(response))
+
 /** The word a response's body is counted under: whether it parses as JSON, beside whether its content type says it is. */
 const jsonBodyWordOf = (response: Extraction.HttpResponseDataInput): string =>
   Match.value({
-    parses: Option.isSome(JsonFromResponse.parsed(HttpResponse.make(response))),
+    parses: Option.isSome(jsonIn(response)),
     isLabelled: isLabelledJson(response),
   }).pipe(
     Match.when({ parses: true, isLabelled: true }, () => LABELLED_AND_PARSES),
@@ -127,13 +134,9 @@ const jsonBodyWordOf = (response: Extraction.HttpResponseDataInput): string =>
     Match.exhaustive
   )
 
-/** The responses whose body the archive holds; one absent, or empty (a 204's, a 304's), left out. */
-const responsesWithBodyIn = (
-  previews: readonly FhirPreview[]
-): readonly Extraction.HttpResponseDataInput[] =>
-  previews
-    .map(({ response }) => response)
-    .filter(({ body, bodyAbsent }) => !bodyAbsent && body.length > 0)
+/** Whether the archive holds `response`'s body: neither absent nor empty (a 204's, a 304's). */
+const hasBody = ({ body, bodyAbsent }: Extraction.HttpResponseDataInput): boolean =>
+  !bodyAbsent && body.length > 0
 
 const leadingText = new TextDecoder()
 
@@ -148,15 +151,22 @@ const mayHoldJson = (response: Extraction.HttpResponseDataInput): boolean =>
  * none.
  */
 const unclaimedResourceTypesOf = (previews: readonly FhirPreview[]): readonly string[] =>
-  previews
-    .filter(({ outcome }) => outcome._tag === 'noPick')
-    .flatMap(({ response }) =>
-      response.bodyAbsent || !mayHoldJson(response)
-        ? []
-        : Option.toArray(JsonFromResponse.parsed(HttpResponse.make(response))).flatMap(
-            FhirJson.resourceTypesIn
-          )
-    )
+  pipe(
+    previews,
+    Arr.filter(({ outcome }) => outcome._tag === 'noPick'),
+    Arr.map(({ response }) => response),
+    Arr.filter((response) => hasBody(response) && mayHoldJson(response)),
+    Arr.filterMap(jsonIn),
+    Arr.flatMap(FhirJson.resourceTypesIn)
+  )
+
+/** The resources a response's kind read from it; `None` when it read none, having failed or not been asked. */
+const readResourcesOf = ({
+  outcome,
+}: FhirPreview): Option.Option<readonly FhirResourceWithoutId[]> =>
+  outcome._tag === 'resources'
+    ? Option.some(outcome.resources.map(({ resource }) => resource))
+    : Option.none()
 
 const isSameResource: (left: FhirResourceWithoutId, right: FhirResourceWithoutId) => boolean =
   Schema.equivalence(FhirResourceSchema)
@@ -170,42 +180,46 @@ interface HeldRecord {
 
 /** The source of the kind that claimed `previewed`, if one did. */
 const claimingSourceIn =
-  (sources: readonly SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>[]) =>
-  (
-    previewed: FhirPreview
-  ): Option.Option<SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>> =>
-    Option.flatMap(previewed.pickKindName, (kindName) =>
-      SourceDescriptor.findByKindName(sources, kindName)
-    )
+  (sources: readonly FhirSource[]) =>
+  ({ pickKindName }: FhirPreview): Option.Option<FhirSource> =>
+    Option.flatMap(pickKindName, (kindName) => SourceDescriptor.findByKindName(sources, kindName))
 
 /**
- * The keyed records the responses of sources with no `mergeResources` held,
- * each under its identity, `(resourceType, identifier[0].system,
- * identifier[0].value)`: the records of which the import plan writes the
- * later where two share one.
+ * The keyed records one response held, each under its identity,
+ * `(resourceType, identifier[0].system, identifier[0].value)`.
+ */
+const heldRecordsOf = (previewed: FhirPreview): readonly HeldRecord[] =>
+  pipe(
+    readResourcesOf(previewed),
+    Option.getOrElse((): readonly FhirResourceWithoutId[] => []),
+    Arr.filterMap((resource) =>
+      Option.map(DecodedResource.keyOf(resource), ({ system, value }) => ({
+        identity: `${resource.resourceType} ${system}|${value}`,
+        responseId: previewed.response.id,
+        resource,
+      }))
+    )
+  )
+
+/**
+ * The keyed records the responses of sources with no `mergeResources` held:
+ * the records of which the import plan writes the later where two share one
+ * identity.
  */
 const heldRecordsWithoutMerge = (
-  sources: readonly SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>[],
+  sources: readonly FhirSource[],
   previews: readonly FhirPreview[]
 ): readonly HeldRecord[] =>
-  previews
-    .filter((previewed) =>
+  pipe(
+    previews,
+    Arr.filter((previewed) =>
       Option.exists(
         claimingSourceIn(sources)(previewed),
         ({ mergeResources }) => mergeResources === undefined
       )
-    )
-    .flatMap(({ response, outcome }) =>
-      outcome._tag === 'resources'
-        ? Arr.filterMap(outcome.resources, ({ resource }) =>
-            Option.map(DecodedResource.keyOf(resource), ({ system, value }) => ({
-              identity: `${resource.resourceType} ${system}|${value}`,
-              responseId: response.id,
-              resource,
-            }))
-          )
-        : []
-    )
+    ),
+    Arr.flatMap(heldRecordsOf)
+  )
 
 /** The records held by more than one response, each identity's copies in archive order. */
 const recordsHeldTwiceOf = (
@@ -226,9 +240,7 @@ const copiesAgree = ([first, ...rest]: Arr.NonEmptyReadonlyArray<HeldRecord>): b
  * @param sources - The registered sources: a response's source decides
  *   whether its records merge
  */
-const archiveQuestionsOf = (
-  sources: readonly SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>[]
-): readonly ArchiveQuestion[] => [
+const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQuestion[] => [
   // No kind reads the HTTP status; an error body at a claimed URL is a parse error.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
@@ -260,10 +272,7 @@ const archiveQuestionsOf = (
       tells: 'The FHIR a portal serves that no response kind reads.',
     }),
     (previews) =>
-      DiagnosticQuestion.countByWord(
-        unclaimedResourceTypesOf(previews),
-        (resourceType) => resourceType
-      )
+      DiagnosticQuestion.countByWord(unclaimedResourceTypesOf(previews), Function.identity)
   ),
   // `merge-shared-resources.ts`: with no merge, the later of two records under one key is written.
   DiagnosticQuestion.answerable(
@@ -292,7 +301,6 @@ const archiveQuestionsOf = (
         contentTypeWordOf
       )
   ),
-  // `JsonFromResponse.parsed` is how every JSON kind reads a body, a browser's page around the JSON included.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'har/bodies-parse-as-json',
@@ -301,33 +309,44 @@ const archiveQuestionsOf = (
         'A body labelled JSON that does not parse was cut short or altered in the capture, or is no JSON; any record in it is lost.',
       expecting: { only: [LABELLED_AND_PARSES, PARSES_UNLABELLED, NOT_JSON] },
     }),
-    (previews) => DiagnosticQuestion.countByWord(responsesWithBodyIn(previews), jsonBodyWordOf)
+    (previews) =>
+      DiagnosticQuestion.countByWord(
+        previews.map(({ response }) => response).filter(hasBody),
+        jsonBodyWordOf
+      )
   ),
 ]
 
+/** What a source's questions read of one response: its request beside the resources read from it, if its kind read it. */
+const responseResourcesOf = (
+  previewed: FhirPreview
+): Option.Option<SourceDescriptor.ResponseResources<FhirResourceWithoutId>> =>
+  Option.map(readResourcesOf(previewed), (resources) => ({
+    url: previewed.response.url,
+    method: previewed.response.method,
+    resources,
+  }))
+
 /**
- * The responses a kind of `source` claimed and parsed, each beside the
- * resources it held: what the source's questions are answered from.
- * `None` when no kind of `source` claimed a response, so it is asked
- * nothing.
+ * `source`'s questions, answered from the responses its kinds claimed and
+ * read; none when its kinds claimed no response.
  */
-const responsesOfSource = (
-  sources: readonly SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>[],
-  source: SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>,
+const askAboutSource = (
+  sources: readonly FhirSource[],
+  source: FhirSource,
   previews: readonly FhirPreview[]
-): Option.Option<readonly SourceDescriptor.ResponseResources<FhirResourceWithoutId>[]> =>
+): readonly DiagnosticQuestion.Answered[] =>
   pipe(
-    previews.filter((previewed) =>
+    previews,
+    Arr.filter((previewed) =>
       Option.exists(claimingSourceIn(sources)(previewed), (claiming) => claiming === source)
     ),
     Option.liftPredicate(Arr.isNonEmptyReadonlyArray),
-    Option.map((claimed) =>
-      claimed.flatMap(({ response: { url, method }, outcome }) =>
-        outcome._tag === 'resources'
-          ? [{ url, method, resources: outcome.resources.map(({ resource }) => resource) }]
-          : []
-      )
-    )
+    Option.map(Arr.filterMap(responseResourcesOf)),
+    Option.map((responses) =>
+      source.questions.map((question) => DiagnosticQuestion.ask(question, responses))
+    ),
+    Option.getOrElse((): readonly DiagnosticQuestion.Answered[] => [])
   )
 
 /**
@@ -341,20 +360,12 @@ const responsesOfSource = (
  *   the merge
  */
 const askAboutArchive = (
-  sources: readonly SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>[],
+  sources: readonly FhirSource[],
   previews: readonly FhirPreview[]
 ): readonly DiagnosticQuestion.Answered[] => [
   ...archiveQuestionsOf(sources).map((question) => DiagnosticQuestion.ask(question, previews)),
   ...DiagnosticQuestion.sumById(previews.flatMap(({ bodyAnswers }) => bodyAnswers)),
-  ...sources.flatMap((source) =>
-    pipe(
-      responsesOfSource(sources, source, previews),
-      Option.map((responses) =>
-        source.questions.map((question) => DiagnosticQuestion.ask(question, responses))
-      ),
-      Option.getOrElse((): readonly DiagnosticQuestion.Answered[] => [])
-    )
-  ),
+  ...sources.flatMap((source) => askAboutSource(sources, source, previews)),
 ]
 
 export { askAboutArchive }
