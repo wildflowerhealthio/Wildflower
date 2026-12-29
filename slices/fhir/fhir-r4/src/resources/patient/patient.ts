@@ -268,16 +268,13 @@ const demographics = (patient: Type): Effect.Effect<Demographics> =>
 
 /**
  * SKETCH (#1567). The day `patient` was born, when their birth date names a
- * whole one; `None` when it is missing or partial. The one reading of a
- * birth date that matching uses: {@link areBornOnDifferentDays} and
- * {@link areBornOnSameDay} read both dates through it, so both are false
- * when either is `None`.
+ * whole one; `None` when it is missing or partial. {@link areBornOnDifferentDays}
+ * and {@link areBornOnSameDay} read both dates through it, and matching reads
+ * a birth date no other way.
  *
  * @remarks
  * Today every birth date that decodes names a whole day, so this is the
- * birth date when there is one. With #2072, which decodes `1980` and
- * `1980-05` too, it is the birth date when `FhirDate.precisionOf` it is
- * `day`.
+ * birth date when there is one.
  */
 declare const wholeBirthDateOf: (patient: Type) => Option.Option<NonNullable<Type['birthDate']>>
 

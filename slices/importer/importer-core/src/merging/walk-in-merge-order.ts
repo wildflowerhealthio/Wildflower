@@ -33,18 +33,6 @@ interface EntryWithAccumulatedMergeSequences {
 }
 
 /**
- * SKETCH (#1470). What `decideEntriesInMergeOrder` hands `decideEntry` in
- * place of `accumulatedIntoRecords` alone: the entries decided so far too, so
- * that a suggestion can read whether a record ahead is saved as new. A
- * suggested merge into one then counts among what has accumulated, which a
- * merge into an incoming record does not today.
- */
-interface DecidedAhead {
-  readonly accumulatedIntoRecords: MergeSequencesByRecordMergedInto.Type
-  readonly entriesAhead: HashMap.HashMap<RecordKey.Type, PlanEntry.Type>
-}
-
-/**
  * One step of a walk in merge order. It takes what has accumulated into
  * records when `value`'s turn comes, and gives what has accumulated once
  * `value` is passed, beside what the walk gives for `value`.
@@ -123,6 +111,10 @@ const walkInMergeOrder = <A extends FileSetMember.Type, B>(
  * itself. That is so of a merge into an existing record alone: which other
  * incoming records are saved as new is not known while they are decided, so
  * a merge into one adds nothing here.
+ *
+ * SKETCH (#1470). `decideEntry` is handed the entries decided so far too,
+ * which say what is saved as new ahead of `value`. A merge into one of those
+ * then does add to what has accumulated.
  */
 const decideEntriesInMergeOrder = <A extends FileSetMember.Type>(
   contributionsMemo: ContributionsMemo.Type,

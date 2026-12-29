@@ -46,21 +46,7 @@ type Reason = Data.TaggedEnum<{
   MatchCertain: MergeChanges & {
     readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
   }
-  /** SKETCH (#1470). Holds the incoming matches it was reached on too; at least one of the two lists is not empty. */
-  MatchNotCertain: {
-    readonly matches: readonly ResourceMatch.Type[]
-    readonly incomingMatches: readonly IncomingMatch.Type[]
-  }
-  /**
-   * SKETCH (#1470). The record is the same person as one ahead of it in the
-   * import, which is saved as new, and merges into it with nobody asked. It
-   * holds what the merge changes of that record, as `MatchCertain` does of a
-   * server record.
-   */
-  SameAsIncomingRecord: MergeChanges & {
-    readonly into: RecordKey.Type
-    readonly incomingMatches: Arr.NonEmptyReadonlyArray<IncomingMatch.Type>
-  }
+  MatchNotCertain: { readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NamesNoPatient: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant

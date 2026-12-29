@@ -50,19 +50,7 @@ type Type = Data.TaggedEnum<{
     readonly evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities.Type>
     readonly gradeOfPatientMatch: Option.Option<MatchGrade.Type>
   }
-  ByNameOnly: {
-    readonly nameAgreement: HumanNameAgreement.Type
-    /**
-     * SKETCH (#1567). What the two birth dates say: `SameDay` for two equal
-     * whole days, `NotKnownToDiffer` when either states no whole one,
-     * `NotCompared` for Practitioners. Two whole days that differ are no
-     * match, so there is no case for them.
-     *
-     * `gradeOf` gives `NotKnownToDiffer` no better than `possible`: a parent
-     * and a child can share a name.
-     */
-    readonly birthDates: 'SameDay' | 'NotKnownToDiffer' | 'NotCompared'
-  }
+  ByNameOnly: { readonly nameAgreement: HumanNameAgreement.Type }
 }>
 
 const { ByIdentifier, ByNameOnly, $is, $match } = Data.taggedEnum<Type>()

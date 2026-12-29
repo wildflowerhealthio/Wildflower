@@ -35,15 +35,6 @@ interface Parts {
    * and this holds what that step gave.
    */
   readonly matches: readonly ResourceMatch.Type[]
-  /**
-   * SKETCH (#1470). Every other person of the import matched to the record,
-   * each once, best grade first. None for a record that is no person's.
-   *
-   * @remarks
-   * If A is among B's, B is among A's, on the same basis. Which of the two
-   * is asked about is `suggestRecord`'s to say.
-   */
-  readonly incomingMatches: readonly IncomingMatch.Type[]
 }
 
 /**

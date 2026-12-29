@@ -214,6 +214,17 @@ const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
     ? Option.some(PlanEntry.idIfSavedAsNew(entry))
     : Option.map(recordMergedIntoOf(plan, entry), ({ id }) => id)
 
+/**
+ * SKETCH (#1470). The entry of `plan` whose record is saved as new under
+ * `literalReference`; `None` for a server record's. How a match says it is
+ * another record of the import (`PlanEntry.matchesOf`): the page then shows
+ * that record as it is reviewed now, not as it was when matched.
+ */
+declare const entrySavedAsNewUnder: (
+  plan: Type,
+  literalReference: string
+) => Option.Option<PlanEntry.Type>
+
 /** What `entry`'s record contributes to the record it merges into, through the memo `plan` holds (`ContributionsMemo.contributionIfMergeOf`, {@link entryMergedIntoOf}). */
 const contributionIfMergeOf = (
   plan: Type,

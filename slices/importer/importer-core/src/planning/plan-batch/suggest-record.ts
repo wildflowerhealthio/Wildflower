@@ -95,6 +95,28 @@ const choiceSuggestedFor = (
   )
 
 /**
+ * SKETCH (#1470). The matches of the record among the records ahead of it: a
+ * match for each record saved as new, and each server record something ahead
+ * goes into, that the record answers to by identifier or by name. Each is
+ * matched as it stands when the record's turn comes, with what has gone into
+ * it applied, by the matcher's own rules (`gradeCandidates`). None for a
+ * record that is no Patient or Practitioner.
+ *
+ * @remarks
+ * Joined to the record's own matches before the rules below are read, each
+ * record once, so those rules do not change. A record certain of a server
+ * record and of one saved as new ahead of it is certain of neither
+ * (`onlyCertainMatchAmong`), and is asked about. Two things are read of where a certain match
+ * came from:
+ *
+ * - One saved as new is merged into by its key
+ *   (`RecordChoice.MergeIntoIncomingRecord`).
+ * - A server record that answers only by what the records ahead bring to it
+ *   is offered and not selected.
+ */
+declare const matchesAheadOf: (facts: SuggestionFacts) => readonly ResourceMatch.Type[]
+
+/**
  * The suggestion for one record, by what its matches' grades say and
  * nothing else of them (`Suggestion.Reason`):
  *
@@ -111,18 +133,6 @@ const choiceSuggestedFor = (
  *      is never one patient's record is never missing one, and neither is
  *      a source file.
  *   4. No: save as new.
- *
- * SKETCH (#1470). Between 1 and 2, for a record with no certain match on the
- * server that has incoming matches:
- *
- * - One graded `certain` has a certain match on the server
- *   (`IncomingMatch.certainMatchOfOther`), wherever it is in the import:
- *   Needs a decision, that server record offered.
- * - Else one graded `certain` is ahead of it and saved as new: merge into
- *   it, taking the fields that fill a gap (`SameAsIncomingRecord`).
- * - Else any is ahead of it, at any grade: Needs a decision.
- * - Else every one is behind it: as if it had none. Each of those is
- *   suggested, or asked about, when its own turn comes.
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   const { recordWithMatches } = facts
