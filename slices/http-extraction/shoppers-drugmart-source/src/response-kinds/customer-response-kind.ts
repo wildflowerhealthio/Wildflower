@@ -1,3 +1,4 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { type WithoutId, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
@@ -5,9 +6,23 @@ import {
   JsonFromResponse,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
-import { Array as Arr, Effect, type ParseResult, RegExp as EffectRegExp, Schema } from 'effect'
+import {
+  Array as Arr,
+  Effect,
+  identity,
+  Match,
+  type ParseResult,
+  RegExp as EffectRegExp,
+  Schema,
+} from 'effect'
 
-import { DecodableEntries, MalformedAsAbsent } from '../lenient-schemas.ts'
+import { answerableFromPayload, type BodyQuestion, fieldsNotReadIn } from '../body-questions.ts'
+import {
+  DecodableEntries,
+  type DecodedEntries,
+  MalformedAsAbsent,
+  noEntries,
+} from '../lenient-schemas.ts'
 import { portalGetMatcher, SHOPPERS_API_BASE_URL } from '../portal-url.ts'
 import { ShoppersIdentifierSystem } from '../shoppers.ts'
 
@@ -26,7 +41,7 @@ const SourceAddress = Schema.Struct({
 type SourceAddress = typeof SourceAddress.Type
 
 /**
- * One managed person under an account (`customer.patients[]`). `id` is required
+ * One managed person under an account (`patients[]`). `id` is required
  * — the key of the demographic Patient this becomes, and the id `subject`
  * references resolve to. Every other field is optional, and one that is `null`
  * or malformed (a `phoneNumber` sent as a number, say) reads as absent
@@ -43,18 +58,11 @@ const SourcePatient = Schema.Struct({
 
 type SourcePatient = typeof SourcePatient.Type
 
-/**
- * Just-enough schema for one bespoke (non-FHIR) customers payload: the people
- * the account manages, and the account's contact email and phone. The
- * account's other fields (its `pcid`, name and address) are not read: an
- * account is not a person, and every person it manages, the holder included,
- * is one of `patients`. The email and phone read as absent when `null` or
- * malformed, as {@link SourcePatient}'s fields do. `patients` decodes entry by
- * entry ({@link DecodableEntries}): an entry that is not a
- * {@link SourcePatient} (no `id`, an `id` that is not a string, or not an
- * object at all) is counted, not decoded, and never fails the payload.
- */
-const CustomerPayload = Schema.Struct({
+/** The payload with the people at the top level, beside an `accountInfo`. */
+const PeopleAtTheTop = Schema.Struct({ patients: DecodableEntries(SourcePatient) })
+
+/** The payload with the account, its contact email and phone and its people under `customer`. */
+const PeopleUnderCustomer = Schema.Struct({
   customer: Schema.Struct({
     email: MalformedAsAbsent(Schema.String),
     phoneNumber: MalformedAsAbsent(Schema.String),
@@ -62,7 +70,37 @@ const CustomerPayload = Schema.Struct({
   }),
 })
 
+/**
+ * Just-enough schema for one bespoke (non-FHIR) customers payload: the people
+ * the account manages, and the account's contact email and phone.
+ *
+ * @remarks
+ * The portal has sent both shapes. {@link PeopleAtTheTop} is known from a
+ * real capture's field names alone, and it lists people in `careMembers` and
+ * `caregivers` too, so nothing says who the account's email and phone reach:
+ * they are not read from it. A body with neither a `customer` nor a list of
+ * `patients`, such as an error, is no payload.
+ *
+ * The account's other fields are not read: an account is not a person.
+ * `patients` decodes entry by entry ({@link DecodableEntries}): an entry that
+ * is not a {@link SourcePatient} (no `id`, an `id` that is not a string, or
+ * not an object at all) is counted, not decoded, and never fails the payload.
+ */
+const CustomerPayload = Schema.Union(PeopleAtTheTop, PeopleUnderCustomer)
+
 type CustomerPayload = typeof CustomerPayload.Type
+
+/** What the source reads of an account: how to reach it, where that is known, and the people it manages. */
+interface Account {
+  readonly contact: SourceContact
+  readonly people: DecodedEntries<SourcePatient>
+}
+
+/** The {@link Account} of either shape of the payload. */
+const accountOf = (payload: CustomerPayload): Account =>
+  'customer' in payload
+    ? { contact: payload.customer, people: payload.customer.patients ?? noEntries }
+    : { contact: {}, people: payload.patients }
 
 const decodeCustomer = Schema.decode(Schema.parseJson(CustomerPayload))
 const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
@@ -166,6 +204,95 @@ const demographicPatientOf = (
   decodePatient(patientWire(patient, alsoReachedAt))
 
 /**
+ * Whether an account manages exactly one person: its `patients` list holds
+ * one entry, and that entry decoded. Only then are the account's email and
+ * phone surely that person's.
+ */
+const managesOnePerson = ({ decoded, undecodable }: DecodedEntries<SourcePatient>): boolean =>
+  decoded.length === 1 && undecodable === 0
+
+/** A {@link SourcePatient} whatever its `id`, so one the decode drops is still looked at. */
+const LoosePerson = Schema.Struct({
+  ...SourcePatient.fields,
+  id: Schema.optional(Schema.Unknown),
+})
+
+/** Something of the payload the source reads nothing of, whose fields the fields-not-read question names. */
+const LooseUnread = Schema.Struct({ id: Schema.optional(Schema.Unknown) })
+
+/** {@link CustomerPayload}, any person it lists read as a {@link LoosePerson}. */
+const LooseCustomerPayload = Schema.Union(
+  Schema.Struct({
+    accountInfo: MalformedAsAbsent(LooseUnread),
+    patients: DecodableEntries(LoosePerson),
+    careMembers: MalformedAsAbsent(DecodableEntries(LooseUnread)),
+    caregivers: MalformedAsAbsent(DecodableEntries(LooseUnread)),
+  }),
+  Schema.Struct({
+    customer: Schema.Struct({
+      ...PeopleUnderCustomer.fields.customer.fields,
+      patients: Schema.optionalWith(DecodableEntries(LoosePerson), { nullable: true }),
+    }),
+  })
+)
+
+/** The people either shape lists, whatever their `id`s. */
+const loosePeopleOf = (
+  payload: typeof LooseCustomerPayload.Type
+): DecodedEntries<typeof LoosePerson.Type> =>
+  ('customer' in payload ? payload.customer.patients : payload.patients) ?? noEntries
+
+/** The word of a person the decode keeps. */
+const HAS_AN_ID = 'a text id'
+
+/** The word a person is counted under by their `id`: only one that is text keys a Patient. */
+const personIdWordOf = ({ id }: typeof LoosePerson.Type): string =>
+  Match.value(id).pipe(
+    Match.when(Match.string, () => HAS_AN_ID),
+    Match.when(undefined, () => 'no id'),
+    Match.orElse(() => 'an id that is not text')
+  )
+
+/** The customers kind's questions about each body it claims. */
+const customerBodyQuestions: readonly BodyQuestion[] = [
+  // The account's email and phone join the one person's `telecom`.
+  answerableFromPayload(
+    DecodeDiagnosticQuestion.make({
+      id: 'shoppers/accounts-managing-one-person',
+      asks: 'Does each account manage exactly one person?',
+      tells:
+        'How often the account’s email and phone are written on the one person it manages, who may be the account holder’s child.',
+    }),
+    CustomerPayload,
+    (payload) =>
+      DecodeDiagnosticQuestion.countYesOrNo([accountOf(payload).people], managesOnePerson)
+  ),
+  // `DecodableEntries` drops a person with no string `id`; only a log line counts them.
+  answerableFromPayload(
+    DecodeDiagnosticQuestion.make({
+      id: 'shoppers/people-by-id',
+      asks: 'What does each person an account manages have for an id: text, something else, or nothing, or are they no record at all?',
+      tells:
+        'Any but the first is dropped, and their prescriptions name a patient no record stands for. For one with no id, the fields not read name what they have instead.',
+      expecting: {
+        only: [HAS_AN_ID],
+        reviewerNote:
+          'Someone this pharmacy account manages could not be read, so their prescriptions may not name them.',
+      },
+    }),
+    LooseCustomerPayload,
+    (payload) => {
+      const { decoded, undecodable } = loosePeopleOf(payload)
+      return DecodeDiagnosticQuestion.countByWord(
+        [...decoded.map(personIdWordOf), ...Array.from({ length: undecodable }, () => 'no record')],
+        identity
+      )
+    }
+  ),
+  fieldsNotReadIn({ feed: 'customers', payloadSchema: LooseCustomerPayload }),
+]
+
+/**
  * The exact customers XHR URL (`customerUrlOf`), anchored and pinned to
  * {@link SHOPPERS_API_BASE_URL} + full path with an optional query;
  * `[^/?#]+(?:\?|$)` keeps the uuid a single segment (so `…/pcid/<uuid>/toasts`
@@ -178,7 +305,7 @@ const customerUrl = new RegExp(
 /**
  * Entity for the Shoppers customers XHR: one bespoke JSON object carrying the
  * account and the people it manages, synthesized into a demographic `Patient`
- * per `customer.patients[]` entry and nothing else: the account is not a
+ * per `patients[]` entry and nothing else: the account is not a
  * person, so it is no Patient. When `patients` lists exactly one entry, and it
  * is a person, the account's email and phone are theirs too and join their
  * `telecom`; with any other entry beside them, nothing says whose they are, so
@@ -193,18 +320,14 @@ const CustomerResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithou
   HttpResponseKind.make({
     name: 'CustomerResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(customerUrl)),
-    bodyQuestions: [],
+    bodyQuestions: customerBodyQuestions,
     parse: (response) =>
       Effect.gen(function* () {
-        const { customer } = yield* decodeCustomer(JsonFromResponse.asText(response))
-
-        const { decoded: sourcePatients, undecodable } = customer.patients ?? {
-          decoded: [],
-          undecodable: 0,
-        }
-        // The account's contact details are surely a person's only when it lists just them.
-        const accountContacts: readonly SourceContact[] =
-          sourcePatients.length === 1 && undecodable === 0 ? [customer] : []
+        const { contact, people } = accountOf(
+          yield* decodeCustomer(JsonFromResponse.asText(response))
+        )
+        const { decoded: sourcePatients, undecodable } = people
+        const accountContacts: readonly SourceContact[] = managesOnePerson(people) ? [contact] : []
         const patients = yield* Effect.forEach(sourcePatients, (patient) =>
           demographicPatientOf(patient, accountContacts)
         )

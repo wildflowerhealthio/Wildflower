@@ -179,6 +179,7 @@ export {
   make,
   NO,
   sumById,
+  sumOfAnswers,
   unexpectedCountsOf,
   YES,
 }

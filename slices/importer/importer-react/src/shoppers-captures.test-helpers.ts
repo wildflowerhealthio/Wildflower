@@ -33,9 +33,16 @@ interface Household {
   readonly firstName: string
   readonly prescription: StatusBody | null
   readonly historyFills: readonly HistoryFill[]
+  /** Whether the customers response has the people under `customer`, or at its top level: the portal sends either. */
+  readonly isUnderCustomer: boolean
 }
 
-const householdOf = (firstName: string, brandName: string): Household => ({
+const householdOf = (
+  firstName: string,
+  brandName: string,
+  isUnderCustomer: boolean
+): Household => ({
+  isUnderCustomer,
   patientId: `${firstName}-patient`,
   firstName,
   prescription: {
@@ -55,8 +62,8 @@ const householdOf = (firstName: string, brandName: string): Household => ({
   ],
 })
 
-const ADA = householdOf('Ada', 'Amoxil')
-const GRACE = householdOf('Grace', 'Lipitor')
+const ADA = householdOf('Ada', 'Amoxil', true)
+const GRACE = householdOf('Grace', 'Lipitor', false)
 
 /** A capture of `household`'s portal session: the customers, status (when it has one) and history bodies. */
 const captureOf = ({
@@ -64,10 +71,12 @@ const captureOf = ({
   firstName,
   prescription,
   historyFills,
+  isUnderCustomer,
 }: Household): PickedFile.NamedBytes => {
-  const customers: typeof CustomerPayload.Encoded = {
-    customer: { patients: [{ id: patientId, firstName }] },
-  }
+  const patients = [{ id: patientId, firstName }]
+  const customers: typeof CustomerPayload.Encoded = isUnderCustomer
+    ? { customer: { patients } }
+    : { patients }
   const history: typeof HistoryPayload.Encoded = { dispenses: historyFills }
   const exchanges = [
     { url: customerUrlOf(`${firstName}-account`), body: customers },

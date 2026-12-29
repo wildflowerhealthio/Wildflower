@@ -19,7 +19,7 @@ owner can share the answers without sharing the files.
   counts things under `yes` and `no`, `yes` first; `countByWord(things,
   wordOf)` counts them under the words `wordOf` gives, in the order each
   first appears. `sumById(answered)` gives each question once, by `id`, its
-  answers from several file sets summed. `unexpectedCountsOf` is the counts of an
+  answers from several file sets summed, and `sumOfAnswers` adds two answers. `unexpectedCountsOf` is the counts of an
   answer under words its question did not expect, and `hasUnexpectedAnswer` says an
   answer counts something under a word its question did not expect.
 - `src/copied-name.ts` — **`CopiedName`**: the bound on a word copied
@@ -39,7 +39,7 @@ owner can share the answers without sharing the files.
   unread field and no key of a map. A `Schema.declare` that wraps a schema
   must hand the parse options on (as `OrNullAsOptional` does), or the fields
   under it are taken as read. So are those under a schema that catches its
-  own failure, as Shoppers' `DecodableEntries` and `MalformedAsAbsent` do.
+  own failure.
   Each path may start with given steps (`['Patient']` for
   `Patient.name[].x`).
 
@@ -52,7 +52,7 @@ writes the content questions and a file set's answers in it, and
 binding states its own questions in its package (`dicom-importer-core`'s
 `DicomDecodeDiagnostics`). `http-extraction-fundamentals` carries an HTTP source's
 questions (a response kind's `bodyQuestions`, a source's `questions`),
-`fhir-r4-source` states the FHIR server's, and `har-importer-core` the archive's
+`fhir-r4-source` states the FHIR server's, `rexall-be-well-source` Rexall's, and `har-importer-core` the archive's
 and answers them all.
 
 ## An answer holds no value from a file

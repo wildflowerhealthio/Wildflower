@@ -152,6 +152,13 @@ describe('askAboutArchive', () => {
         ],
       ],
       [
+        'har/claimed-responses-are-read',
+        [
+          ['yes', 4],
+          ['no', 2],
+        ],
+      ],
+      [
         'har/unclaimed-fhir-by-type',
         [
           ['Bundle', 1],
@@ -160,6 +167,7 @@ describe('askAboutArchive', () => {
       ],
       // The portal's two accounts merge, so only the FHIR server's are compared.
       ['har/records-read-twice-agree', [['no', 1]]],
+      ['har/records-read-twice-differ-in', [['Patient.name[].family', 1]]],
       ['har/responses-by-content-type', [['application/json', 10]]],
       // The stylesheet, labelled JSON as every response here is; the absent body is not looked at.
       [
@@ -181,7 +189,7 @@ describe('askAboutArchive', () => {
   })
 
   it('counts a record two responses hold alike as agreeing', () => {
-    const [, , , twice] = answersOf([
+    const [, , , , twice, differIn] = answersOf([
       makeExtractionInput({ id: 'r-a', url: `${ROOT}/Patient/p-1`, body: patientBody('Okafor') }),
       makeExtractionInput({
         id: 'r-b',
@@ -189,7 +197,10 @@ describe('askAboutArchive', () => {
         body: patientBody('Okafor'),
       }),
     ])
-    expect(twice).toEqual(['har/records-read-twice-agree', [['yes', 1]]])
+    expect([twice, differIn]).toEqual([
+      ['har/records-read-twice-agree', [['yes', 1]]],
+      ['har/records-read-twice-differ-in', []],
+    ])
   })
 
   it('asks the archive’s questions of an archive no kind claims, and no source’s', () => {
@@ -198,8 +209,10 @@ describe('askAboutArchive', () => {
     ).toEqual([
       ['har/claimed-responses-by-status', []],
       ['har/claimed-responses-by-outcome', []],
+      ['har/claimed-responses-are-read', []],
       ['har/unclaimed-fhir-by-type', []],
       ['har/records-read-twice-agree', []],
+      ['har/records-read-twice-differ-in', []],
       ['har/responses-by-content-type', [['application/json', 1]]],
       ['har/bodies-parse-as-json', [['labelled JSON, but does not parse', 1]]],
     ])
@@ -269,7 +282,7 @@ describe('askAboutArchive', () => {
 
   it('reads an unclaimed body as JSON only where its content type or first byte says JSON', () => {
     const resource = '{"resourceType":"Patient"}'
-    const [, , unclaimed] = answersOf([
+    const [, , , unclaimed] = answersOf([
       makeExtractionInput({
         id: 'r-1',
         url: `${PORTAL}/a`,

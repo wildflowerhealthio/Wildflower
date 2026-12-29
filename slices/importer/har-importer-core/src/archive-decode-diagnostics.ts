@@ -7,8 +7,8 @@ import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode
  * Answered from the previews as `preview` gave them, before
  * `mergeSharedResources` makes one record of two feeds' accounts and before
  * a repeated record is dropped. A word is a status class, a kind's name, an
- * outcome, a content type or an R4 resource type, written in code; never a
- * URL.
+ * outcome, a content type, an R4 resource type or the path of a field a
+ * schema names; never a URL.
  *
  * @packageDocumentation
  */
@@ -29,6 +29,7 @@ import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Function, Match, Option, pipe, Schema } from 'effect'
 
+import { differingFieldsOf } from './differing-fields.ts'
 import type { PreviewedResponse } from './review.ts'
 
 type FhirPreview = PreviewedResponse<FhirResourceWithoutId>
@@ -38,10 +39,13 @@ type FhirSource = SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>
 /** A question about the archive: answered from every response's preview, in archive order. */
 type ArchiveQuestion = DecodeDiagnosticQuestion.Answerable<readonly FhirPreview[]>
 
+/** The word of a claimed response its kind read. */
+const READ = 'read'
+
 /** How a claimed response fared: its kind read it, could not parse it, or had no body to read. */
 const faredOf = (outcome: FhirPreview['outcome']): Option.Option<string> =>
   Match.value(outcome).pipe(
-    Match.tag('resources', () => Option.some('read')),
+    Match.tag('resources', () => Option.some(READ)),
     Match.tag('parseError', () => Option.some('not parsed')),
     Match.tag('bodyAbsent', () => Option.some('no body')),
     // A duplicate, or a response no kind claimed, went to no kind.
@@ -238,6 +242,13 @@ const recordsHeldTwiceOf = (
 const copiesAgree = ([first, ...rest]: Arr.NonEmptyReadonlyArray<HeldRecord>): boolean =>
   rest.every(({ resource }) => isSameResource(first.resource, resource))
 
+/** The fields any copy of one record differs from the first in, each once. */
+const fieldsCopiesDifferIn = ([
+  first,
+  ...rest
+]: Arr.NonEmptyReadonlyArray<HeldRecord>): readonly string[] =>
+  Arr.dedupe(rest.flatMap(({ resource }) => differingFieldsOf(first.resource, resource)))
+
 /**
  * The archive's own questions, about every response whichever source
  * claimed it.
@@ -267,6 +278,21 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
     }),
     (previews) => DecodeDiagnosticQuestion.countByWord(claimedResponsesOf(previews), faredWordOf)
   ),
+  // No reviewer's note: `har-importer.ts` notes each response that failed.
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
+      id: 'har/claimed-responses-are-read',
+      asks: 'Is each claimed response read by the kind that claimed it?',
+      tells:
+        'Any other had no body, or one its kind could not parse, and nothing in it is imported. The outcomes by kind say which.',
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
+    }),
+    (previews) =>
+      DecodeDiagnosticQuestion.countYesOrNo(
+        claimedResponsesOf(previews),
+        ({ fared }) => fared === READ
+      )
+  ),
   // Every FHIR read no kind claims gets the same routine note as a stylesheet.
   DecodeDiagnosticQuestion.answerable(
     DecodeDiagnosticQuestion.make({
@@ -289,6 +315,21 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
       DecodeDiagnosticQuestion.countYesOrNo(
         recordsHeldTwiceOf(heldRecordsWithoutMerge(sources, previews)),
         copiesAgree
+      )
+  ),
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
+      id: 'har/records-read-twice-differ-in',
+      asks: 'Which fields differ between the copies of a record that two responses hold?',
+      tells:
+        'Whether copies that disagree differ in what a server restamps on each read (`meta`) or in what the record says. Each field counts the records it differs in; nothing under a contained resource is named.',
+    }),
+    (previews) =>
+      DecodeDiagnosticQuestion.countByWord(
+        recordsHeldTwiceOf(heldRecordsWithoutMerge(sources, previews)).flatMap(
+          fieldsCopiesDifferIn
+        ),
+        Function.identity
       )
   ),
   DecodeDiagnosticQuestion.answerable(

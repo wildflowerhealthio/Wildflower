@@ -1,4 +1,8 @@
-import { CopiedName } from '@wildflowerhealthio/decode-diagnostics'
+import {
+  CopiedName,
+  DecodeDiagnosticQuestion,
+  unreadFieldsOf,
+} from '@wildflowerhealthio/decode-diagnostics'
 /**
  * FHIR JSON as a file holds it, before any schema decodes it: which
  * resources are in it, and of which types.
@@ -71,4 +75,29 @@ const resourceTypesIn = (json: unknown): readonly string[] =>
     ? [json, ...Option.getOrElse(bundledResourcesIn(json), () => [])].map(showableTypeOf)
     : []
 
-export { bundledResourcesIn, resourcesOfTypeIn, resourceTypesIn, showableTypeOf }
+/**
+ * The fields `schema` does not read of each resource of `resourceType` in
+ * `json`, summed: every path under the type (`Patient.name[].nickname`), and
+ * a resource read whole once under `every field read`. No counts when `json`
+ * holds no such resource.
+ */
+const unreadFieldsOfTypeIn = <A, I>(
+  resourceType: ResourceType.Type,
+  schema: Schema.Schema<A, I>,
+  json: unknown
+): DecodeDiagnosticQuestion.Answer =>
+  Arr.reduce(
+    resourcesOfTypeIn(resourceType, json).map((resource) =>
+      unreadFieldsOf(schema, resource, [resourceType])
+    ),
+    new Map(),
+    DecodeDiagnosticQuestion.sumOfAnswers
+  )
+
+export {
+  bundledResourcesIn,
+  resourcesOfTypeIn,
+  resourceTypesIn,
+  showableTypeOf,
+  unreadFieldsOfTypeIn,
+}

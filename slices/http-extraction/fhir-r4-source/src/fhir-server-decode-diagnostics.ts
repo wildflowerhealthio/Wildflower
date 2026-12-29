@@ -1,8 +1,4 @@
-import {
-  CopiedName,
-  DecodeDiagnosticQuestion,
-  unreadFieldsOf,
-} from '@wildflowerhealthio/decode-diagnostics'
+import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
  * The decode diagnostic questions of a FHIR server capture: what the response kinds
  * here assume of a real server's bodies and records.
@@ -176,24 +172,10 @@ const fieldsNotRead = DecodeDiagnosticQuestion.make({
 const fieldsNotReadInEach = <A, I>(
   resourceType: ResourceType.Type,
   schema: Schema.Schema<A, I>
-): BodyQuestion => {
-  const fieldsNotReadBySchema = DecodeDiagnosticQuestion.answerable(
-    fieldsNotRead,
-    (resource: unknown) => unreadFieldsOf(schema, resource, [resourceType])
+): BodyQuestion =>
+  DecodeDiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+    FhirJson.unreadFieldsOfTypeIn(resourceType, schema, json)
   )
-  return DecodeDiagnosticQuestion.answerable(fieldsNotRead, (json) =>
-    pipe(
-      DecodeDiagnosticQuestion.sumById(
-        FhirJson.resourcesOfTypeIn(resourceType, json).map((resource) =>
-          DecodeDiagnosticQuestion.ask(fieldsNotReadBySchema, resource)
-        )
-      ),
-      Arr.head,
-      Option.map(({ answer }) => answer),
-      Option.getOrElse((): DecodeDiagnosticQuestion.Answer => new Map())
-    )
-  )
-}
 
 /** The word of a reference to the server's own record, written `Type/id` or `<root>/Type/id`. */
 const RELATIVE_OR_UNDER_ROOT = 'relative or under the server’s root'
