@@ -39,10 +39,11 @@ offers the same choices; this package re-exports its preset groups.
   (`autoConnect`). Either target shows the problem the page arrived with
   (`arrivalProblem`), and takes the preset groups to show (`presetGroups`) in
   place of its own.
-- `IN_PROCESS_SERVER_PRESET_GROUPS`, `inProcessServerAt(fhirBaseUrl)` and
-  `InProcessServerLine({ server, leaveServer })` — the servers inside the page
-  as a menu lists them, the one at an address, and the line above a page open on
-  one. An app gets all three from `SmartAppRoot`; they are exported for a page
+- `IN_PROCESS_SERVER_PRESET_GROUPS`, `inProcessServerAt(fhirBaseUrl)`,
+  `EMPTY_SERVER` and `InProcessServerLine({ server, leaveServer })` — the servers
+  inside the page as a menu lists them, the one at an address, the one that
+  starts with no records, and the line above a page open on one. An app gets all
+  of it from `SmartAppRoot`; they are exported for a page
   that mounts `ConnectMenu` itself. See
   [The servers inside the page](#the-servers-inside-the-page).
 - `openSmartAppPage(import.meta.url)`, its `SmartAppPage` (`history`,
@@ -108,6 +109,8 @@ the Assistant pick the patient with the patient choice; `apps/fhir-sync-pebble/f
 `apps/launcher/launcher-web`'s landing uses only `ConnectMenu`, with
 `target: 'wildflower'` and `IN_PROCESS_SERVER_PRESET_GROUPS`. It runs neither
 server inside the page: `inProcessServerAt` tells its boot which one was picked.
+`apps/authorization/authorization-web` mounts `ConnectMenu` the same way, but
+its boot opens a server of its own inside the page.
 
 ## Booting an app
 
@@ -367,6 +370,12 @@ launch patient, if any, this package knows nothing about.
 **empty server**, at `EMPTY_IN_PROCESS_BASE_URL`, starts with no records, and
 the root opens it itself (`emptyServerSmartRuntime`), so an app passes nothing
 for it.
+
+Wildflower Authorization mounts `ConnectMenu` without the root and uses only the
+two addresses, the menu groups and the line: what answers there is the
+authorization API, not FHIR, and its own boot opens it. See
+[apps/authorization/AGENTS.md](../../apps/authorization/AGENTS.md). The rest of
+this section is about apps under `SmartAppRoot`.
 
 - **Nothing about the way in is their own.** The connect menu offers them as
   its first two preset groups, "Demo in this browser" and "Empty server in this

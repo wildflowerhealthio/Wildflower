@@ -66,14 +66,16 @@ const NO_AUTHORIZATION_API =
 /**
  * The page's session with the server it manages: the server, the base of its
  * authorization API as its SMART configuration advertises it, and the bearer
- * the sign-in redeemed.
+ * its requests carry. A server inside the page has a session too, though nobody
+ * signs in to it: `boot.ts` makes it up, with no bearer.
  */
 interface ServerSession {
   /** The server's SMART issuer, which `?iss=` names. */
   readonly serverUrl: string
   /** The `wildflower_authorization_api` the server advertises, e.g. `https://ruth.wildflowerhealth.io/authorization/`. */
   readonly authorizationApiUrl: string
-  readonly accessToken: string
+  /** The bearer the sign-in redeemed; `None` for an open server, which issues none. */
+  readonly accessToken: Option.Option<string>
   /**
    * The in-app path the sign-in was started to reach, unsanitised; see
    * {@link inAppReturnPath}. `undefined` when none was named.
@@ -187,7 +189,7 @@ const serverSessionFor = (
     Effect.map((authorizationApiUrl) => ({
       serverUrl: session.smartServer.fhirBaseUrl,
       authorizationApiUrl,
-      accessToken: session.accessToken,
+      accessToken: Option.some(session.accessToken),
       returnTo: session.returnTo,
     }))
   )

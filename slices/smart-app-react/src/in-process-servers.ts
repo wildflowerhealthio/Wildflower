@@ -13,8 +13,9 @@ import {
 import { Array as Arr, type Option } from 'effect'
 
 /**
- * A FHIR server that runs inside the page: a server like any other, at an
- * address of its own, which is all that says which was picked.
+ * A server that runs inside the page: a server like any other, at an address of
+ * its own, which is all that says which was picked. It answers FHIR, except in
+ * Wildflower Authorization, where it answers the authorization API.
  */
 interface InProcessServer {
   readonly fhirBaseUrl: FhirBaseUrl
