@@ -1468,10 +1468,6 @@
           "manufacturer": {
             "display": "Apotex Inc"
           },
-          "meta": {
-            "lastUpdated": "2026-11-04T21:16:30+00:00",
-            "versionId": "5"
-          },
           "resourceType": "Medication",
           "status": "active",
           "text": {
@@ -1709,10 +1705,6 @@
           "manufacturer": {
             "display": "Teva Canada Limited"
           },
-          "meta": {
-            "lastUpdated": "2026-11-15T16:58:52+00:00",
-            "versionId": "6"
-          },
           "resourceType": "Medication",
           "status": "active",
           "text": {
@@ -1949,10 +1941,6 @@
           ],
           "manufacturer": {
             "display": "Teva Canada Limited"
-          },
-          "meta": {
-            "lastUpdated": "2026-06-15T19:51:19+00:00",
-            "versionId": "3"
           },
           "resourceType": "Medication",
           "status": "active",
