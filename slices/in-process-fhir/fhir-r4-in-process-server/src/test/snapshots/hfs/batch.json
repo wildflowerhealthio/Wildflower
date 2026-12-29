@@ -704,20 +704,20 @@
           "type": "batch-response",
           "entry": [
             {
-              "resource": {
-                "resourceType": "Patient",
-                "id": "addressed",
-                "meta": {
-                  "versionId": "1",
-                  "lastUpdated": "<time>"
-                }
-              },
-              "fullUrl": "https://fhir.example/Patient/addressed",
               "response": {
-                "status": "201 Created",
-                "location": "Patient/addressed/_history/1",
-                "etag": "W/\"1\"",
-                "lastModified": "<time>"
+                "status": "400 Bad Request",
+                "outcome": {
+                  "resourceType": "OperationOutcome",
+                  "issue": [
+                    {
+                      "severity": "error",
+                      "code": "invalid",
+                      "details": {
+                        "text": "Resource ID in body (another) does not match URL (Patient/addressed)"
+                      }
+                    }
+                  ]
+                }
               }
             }
           ]
@@ -756,20 +756,20 @@
           "type": "batch-response",
           "entry": [
             {
-              "resource": {
-                "resourceType": "Patient",
-                "id": "addressed",
-                "meta": {
-                  "versionId": "2",
-                  "lastUpdated": "<time>"
-                }
-              },
-              "fullUrl": "https://fhir.example/Patient/addressed",
               "response": {
-                "status": "200 OK",
-                "location": "Patient/addressed/_history/2",
-                "etag": "W/\"2\"",
-                "lastModified": "<time>"
+                "status": "400 Bad Request",
+                "outcome": {
+                  "resourceType": "OperationOutcome",
+                  "issue": [
+                    {
+                      "severity": "error",
+                      "code": "invalid",
+                      "details": {
+                        "text": "Resource ID in body (not_an_id) does not match URL (Patient/addressed)"
+                      }
+                    }
+                  ]
+                }
               }
             }
           ]
@@ -808,21 +808,20 @@
           "type": "batch-response",
           "entry": [
             {
-              "resource": {
-                "resourceType": "Patient",
-                "active": true,
-                "id": "addressed",
-                "meta": {
-                  "versionId": "3",
-                  "lastUpdated": "<time>"
-                }
-              },
-              "fullUrl": "https://fhir.example/Patient/addressed",
               "response": {
-                "status": "200 OK",
-                "location": "Patient/addressed/_history/3",
-                "etag": "W/\"3\"",
-                "lastModified": "<time>"
+                "status": "400 Bad Request",
+                "outcome": {
+                  "resourceType": "OperationOutcome",
+                  "issue": [
+                    {
+                      "severity": "error",
+                      "code": "required",
+                      "details": {
+                        "text": "PUT Patient/addressed requires the resource to carry an id matching the URL; it has none"
+                      }
+                    }
+                  ]
+                }
               }
             }
           ]
