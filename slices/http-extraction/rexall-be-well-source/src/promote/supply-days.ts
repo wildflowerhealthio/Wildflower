@@ -26,8 +26,15 @@ const UCUM_DAY_UNIT: Pick<Quantity.Type, 'unit' | 'system' | 'code'> = {
  * of any kind. A quantity that names its own unit is the source speaking for
  * itself, and is never overwritten.
  */
-const isBareQuantity = ({ value, unit, code }: Quantity.Type): boolean =>
-  value !== null && unit === null && code === null
+const isBareQuantity = ({
+  value,
+  unit,
+  code,
+}: {
+  readonly value: number | null
+  readonly unit: string | null
+  readonly code: string | null
+}): boolean => value !== null && unit === null && code === null
 
 /** A bare supply duration, read as the days it is. */
 const withDayUnit = (quantity: Quantity.Type): Quantity.Type =>
@@ -42,4 +49,4 @@ const withSupplyDurationInDays = (
       Option.fromNullable(expectedSupplyDuration).pipe(Option.map(withDayUnit), Option.getOrNull),
   })
 
-export { withDayUnit, withSupplyDurationInDays }
+export { isBareQuantity, withDayUnit, withSupplyDurationInDays }

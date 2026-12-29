@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-source": "workspace:*",
     "@wildflowerhealthio/fhir-stu3-as-r4": "workspace:*",
@@ -40,6 +41,7 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-source": "workspace:*",
     "@wildflowerhealthio/fhir-stu3-as-r4": "workspace:*",

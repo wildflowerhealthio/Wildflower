@@ -125,3 +125,25 @@ describe('ServerRecord.namesServerRecordByUrl', () => {
     expect(ServerRecord.namesServerRecordByUrl(base, literal)).toBe(named)
   })
 })
+
+describe('ServerRecord.serverIdOf', () => {
+  test('reads back the id a record was keyed by, under its own type’s system, and none for a record with no key', () => {
+    const base = 'https://fhir.example/R4'
+    const keyed = ServerRecord.withServerIdsAsKeys(base)(
+      decodeResource({
+        resourceType: 'Patient',
+        id: 'pat-1',
+        identifier: [{ system: 'https://hospital.example/mrn', value: 'MRN-1' }],
+      })
+    )
+    const keyless = ServerRecord.withServerIdsAsKeys(base)(
+      decodeResource({ resourceType: 'Patient' })
+    )
+    expect([
+      ServerRecord.serverIdOf(base, keyed),
+      ServerRecord.serverIdOf('https://FHIR.example:443/R4', keyed),
+      ServerRecord.serverIdOf('https://other.example/R4', keyed),
+      ServerRecord.serverIdOf(base, keyless),
+    ]).toEqual([Option.some('pat-1'), Option.some('pat-1'), Option.none(), Option.none()])
+  })
+})
