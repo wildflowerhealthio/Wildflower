@@ -16,8 +16,9 @@
  *
  * @packageDocumentation
  */
+import { HealthCardIdentifier, type HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import { CopiedName, DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
-import { Array as Arr, Match, Option, pipe } from 'effect'
+import { Array as Arr, Match, Option, pipe, Schema } from 'effect'
 
 import * as Column from './document/column.ts'
 import * as Grid from './document/grid.ts'
@@ -29,15 +30,16 @@ import { parsePrintedDate } from './fhir/dates.ts'
 import { parseResultValue } from './fhir/result-value.ts'
 import { ucumCodeFor } from './fhir/units.ts'
 import { reportStatus } from './fhir/wire/shared.ts'
-import type * as LabNumber from './models/lab-number.ts'
 import * as Report from './models/report.ts'
 import type * as TestTableRow from './models/test-table-row.ts'
 
-/** What the decode still holds when it asks: the pages as the parser cut them, and the reports they read to. */
+/** What the decode still holds when it asks: the pages as the parser cut them, the reports they read to, and the province their health cards are read by. */
 interface Read {
   /** The document's pages in page order, as `Report.pagePartsOf` cuts them. */
   readonly pages: readonly PageParts.Type[]
   readonly reports: readonly Report.Type[]
+  /** The province the import's settings name, whose rule reads a printed `HC #`. */
+  readonly healthCardProvince: HealthCardProvince.Type
 }
 
 /** A LifeLabs question: answered from the cut pages and the parsed reports. */
@@ -124,10 +126,10 @@ const VALUE_COLUMNS: ReadonlySet<Column.Column> = new Set(['flag', 'result', 'ra
 
 /**
  * Whether a footer line holds a result row with something said of its test,
- * on its own or sharing the line of the status or the page index.
+ * on its own or sharing the line of a note, the status or the page index.
  */
 const holdsRowWithValue = (line: Table.Line): boolean => {
-  const besides = { ...line, cells: PageFooter.cellsBesideStatusAndIndex(line) }
+  const besides = { ...line, cells: PageFooter.cellsBesideFooterText(line) }
   return (
     isRowLine(besides) && besides.cells.some((cell) => VALUE_COLUMNS.has(Column.fromCell(cell)))
   )
@@ -146,8 +148,8 @@ const ROW_WITH_VALUE = 'a name and a value'
 /** The word a footer line is counted under: what the footer prints there, or how it is laid out. */
 const footerLineWordOf = (line: Table.Line): string =>
   Match.value(line).pipe(
-    Match.when(PageFooter.isNote, () => FOOTER_NOTE),
     Match.when(holdsRowWithValue, () => ROW_WITH_VALUE),
+    Match.when(PageFooter.isNote, () => FOOTER_NOTE),
     Match.when(
       (printed) => Option.isSome(PageFooter.pageIndexFromLines([printed])),
       () => PAGE_NUMBER
@@ -163,7 +165,7 @@ const footerLineWordOf = (line: Table.Line): string =>
 /** A page that prints a `Lab No`: where it sits among such pages, and the page index its footer prints. */
 interface LabNumberPage {
   readonly position: number
-  readonly labNumber: LabNumber.Type
+  readonly labNumber: Report.Type['labNo']
   readonly printedIndex: Option.Option<number>
 }
 
@@ -380,8 +382,9 @@ const ONE_WORD_STATUS = /^([A-Z]+) RESULTS$/
 
 /**
  * The word a report's status line is counted under: `none` when it prints
- * none, the line itself when it is one status word
- * (`CopiedName.statusWordOf`) and `RESULTS`, else `other`.
+ * none, the line itself when it is one of `PageFooter.REPORT_STATUS_WORDS`
+ * and `RESULTS`, else `other`. A list and not a shape: a test's name printed
+ * in the footer, such as `HIV RESULTS`, can be read as the status.
  */
 const statusLineWordOf = (status: string): string =>
   Match.value(status).pipe(
@@ -389,7 +392,7 @@ const statusLineWordOf = (status: string): string =>
     Match.orElse((printed) =>
       pipe(
         Option.fromNullable(ONE_WORD_STATUS.exec(printed)?.[1]),
-        Option.filter((qualifier) => CopiedName.statusWordOf(qualifier) !== CopiedName.OTHER),
+        Option.filter((word) => PageFooter.REPORT_STATUS_WORDS.includes(word)),
         Option.match({ onNone: () => CopiedName.OTHER, onSome: () => printed })
       )
     )
@@ -414,20 +417,31 @@ const resultKindOf = (result: string): string =>
     Match.orElse(() => 'other text')
   )
 
-/** A health card number as one person's reports share it: spacing, hyphens and an Ontario version code left out. */
-const cardNumberOf = ({ patient }: Report.Type): string =>
-  patient.healthCardNumber.replaceAll(/[\s-]/g, '').replace(/[A-Z]{1,2}$/i, '')
+/** A birth date beside the health card number it is printed with, the number as the import keys a patient by it. */
+interface CardBirthDate {
+  readonly cardNumber: string
+  readonly dateOfBirth: string
+}
+
+/** The health card number and birth date of each report that prints both, the number read by the province's rule: only Ontario's drops a version code. */
+const cardBirthDatesOf = ({ reports, healthCardProvince }: Read): readonly CardBirthDate[] => {
+  const readCard = Schema.decodeOption(HealthCardIdentifier.FromPrinted(healthCardProvince))
+  return Arr.filterMap(
+    reports.filter(({ patient }) => patient.dateOfBirth !== ''),
+    ({ patient: { healthCardNumber, dateOfBirth } }) =>
+      Option.map(readCard(healthCardNumber), ({ value }) => ({ cardNumber: value, dateOfBirth }))
+  )
+}
 
 /** The birth dates printed under each health card number, of the reports that print both. */
-const birthDatesByCard = (reports: readonly Report.Type[]): readonly ReadonlySet<string>[] =>
-  Object.values(
-    Arr.groupBy(
-      reports.filter(
-        ({ patient }) => patient.healthCardNumber !== '' && patient.dateOfBirth !== ''
-      ),
-      cardNumberOf
-    )
-  ).map((sharing) => new Set(sharing.map(({ patient }) => patient.dateOfBirth)))
+const birthDatesByCard = (read: Read): readonly ReadonlySet<string>[] =>
+  Object.values(Arr.groupBy(cardBirthDatesOf(read), ({ cardNumber }) => cardNumber)).map(
+    (sharing) => new Set(sharing.map(({ dateOfBirth }) => dateOfBirth))
+  )
+
+/** Whether the name and birth date that key a patient with no health card number are both there to tell people apart. */
+const hasNameAndBirthDate = ({ patient }: Report.Type): boolean =>
+  patient.name !== '' && Option.isSome(parsePrintedDate(patient.dateOfBirth))
 
 /** What a page's header prints beside `Patient ID:` and `Lab No:`. */
 interface PrintedIds {
@@ -534,6 +548,25 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
     ({ reports }) =>
       DiagnosticQuestion.countYesOrNo(reports, ({ patient }) => patient.healthCardNumber !== '')
   ),
+  // `fhir/wire/patient.ts` keys a patient by whatever of the two is printed, even neither.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'lifelabs/patients-without-a-card-have-name-and-birth-date',
+      asks: 'Does each report with no health card number print a name and a birth date that reads?',
+      tells:
+        'Where not, every report alike in what it does print is one patient, whoever it is about.',
+      expecting: {
+        only: [DiagnosticQuestion.YES],
+        reviewerNote:
+          'A report here prints no health card number and is missing a name or a birth date, so one patient may hold the results of more than one person.',
+      },
+    }),
+    ({ reports }) =>
+      DiagnosticQuestion.countYesOrNo(
+        reports.filter(({ patient }) => patient.healthCardNumber === ''),
+        hasNameAndBirthDate
+      )
+  ),
   // `fhir/to-fhir.ts` writes one Patient for every report with one health card number.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
@@ -546,8 +579,7 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
           'This file prints more than one birth date under one health card number, so one patient may hold the results of more than one person.',
       },
     }),
-    ({ reports }) =>
-      DiagnosticQuestion.countYesOrNo(birthDatesByCard(reports), ({ size }) => size === 1)
+    (read) => DiagnosticQuestion.countYesOrNo(birthDatesByCard(read), ({ size }) => size === 1)
   ),
   // `models/patient.ts` leaves the `Patient ID` out as the `Lab No` printed again.
   DiagnosticQuestion.answerable(

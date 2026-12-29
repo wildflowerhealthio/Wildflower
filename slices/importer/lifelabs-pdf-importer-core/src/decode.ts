@@ -73,7 +73,7 @@ const decodeLifeLabsPdfDocument = (
       ...decoded,
       notes: [...pagesWithoutLabNo.map(pageWithoutLabNoNote), ...decoded.notes],
       answeredDiagnosticQuestions: [
-        ...Diagnostics.ask({ pages, reports }),
+        ...Diagnostics.ask({ pages, reports, healthCardProvince: settings.healthCardProvince }),
         ...decoded.answeredDiagnosticQuestions,
       ],
     }

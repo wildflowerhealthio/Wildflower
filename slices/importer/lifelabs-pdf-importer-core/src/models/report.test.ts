@@ -297,4 +297,14 @@ describe('Report.tryFromDocument', () => {
 
     expect(error._tag).toBe('UnrecognizedLifeLabsDocument')
   })
+
+  it('reads the status of a report, not a test named like one above it in the footer', () => {
+    const [page] = layoutReport(sample)
+    if (page === undefined) throw new Error('the sample prints a page')
+    const testName = { text: 'DRUG SCREEN RESULTS', x: 28, y: 716, width: 95, fontSize: 9.94 }
+
+    const reports = run(document([{ ...page, runs: [testName, ...page.runs] }]))
+
+    expect(reports.map(({ status }) => status)).toEqual(['FINAL RESULTS'])
+  })
 })

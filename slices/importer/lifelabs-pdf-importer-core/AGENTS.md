@@ -32,7 +32,7 @@ that hands back a hand-written positioned-text document.
   `fromLines`, and the `LABELS` it knows (`isLabel`);
   `page-footer.ts` reads the status line and footer notes, and the
   `Page n of N` index the parse ignores (`pageIndexFromLines`), and the cells
-  that share a line with either (`cellsBesideStatusAndIndex`);
+  that share a line with any of them (`cellsBesideFooterText`);
   `page-parts.ts` (`split`) cuts one page into header / grid body
   / footer, keeping the header's and footer's lines beside what it reads
   from them, and the page's width and height; `grid.ts` (`Grid`) is the mutable per-report grid accumulator
@@ -118,13 +118,13 @@ that hands back a hand-written positioned-text document.
   its province's health card system, which `fhir-ca-infoway` declares. A leaf
   module so the
   importer and the FHIR synthesis import it without a cycle.
-- `src/diagnostics.ts` — **the format's diagnostic questions**: nineteen
+- `src/diagnostics.ts` — **the format's diagnostic questions**: twenty
   questions about the page's layout and what its printed text means, each
   an `Answerable<Read>`, `Read` being what the decode holds before it
-  writes FHIR: the pages as `pagePartsOf` cut them, once, and the parsed
-  reports. `ask` answers them all. An answer copies a word from a report
+  writes FHIR: the pages as `pagePartsOf` cut them, once, the parsed
+  reports, and the settings' health card province. `ask` answers them all. An answer copies a word from a report
   only from a flag on a list written there and from a status line
-  of one status word (`CopiedName.statusWordOf`) and `RESULTS`, and gives a page's size in
+  of one status word (`PageFooter.REPORT_STATUS_WORDS`) and `RESULTS`, and gives a page's size in
   points; header
   labels the parser does not know and units are counted without their
   text, under words written there.

@@ -94,10 +94,14 @@ const documentOf = (pages: readonly Page.Type[]): Document.Type => ({
   pages,
 })
 
-/** What the decode holds of `document`: its pages as the parser cuts them, and the reports they read to. */
+/** What the decode holds of `document`: its pages as the parser cuts them, the reports they read to, and Ontario's health cards. */
 const readOf = (document: Document.Type): Diagnostics.Read => {
   const pages = Report.pagePartsOf(document)
-  return { pages, reports: Effect.runSync(Report.tryFromPageParts(pages)).reports }
+  return {
+    pages,
+    reports: Effect.runSync(Report.tryFromPageParts(pages)).reports,
+    healthCardProvince: SETTINGS.healthCardProvince,
+  }
 }
 
 /** The question `id`. */
@@ -372,12 +376,32 @@ describe('lifelabs/footer-lines, sharing a line', () => {
       footerOf(runAt('Sodium', 28, 738), runAt('135 - 145', 391, 738)),
       footerOf(runAt('Sodium', 28, 738), runAt('mmol/L', 485, 738)),
       footerOf(runAt('DRUG SCREEN RESULTS', 28, 738), runAt('NEGATIVE', 283, 738)),
+      footerOf(
+        runAt('Lab - 5687: LifeLabs', 14, 716),
+        runAt('Sodium', 28, 718),
+        runAt('140', 283, 718)
+      ),
       footerOf(...pageNumber, runAt('Confidential', 28, 738)),
       footerOf(runAt('Confidential', 28, 738), runAt('Report Page 1 of 2', 269, 738)),
     ]).toEqual([
-      ...Array.from({ length: 5 }, () => nameAndValue),
+      ...Array.from({ length: 6 }, () => nameAndValue),
       ...Array.from({ length: 2 }, () => new Map([['page number', 1]])),
     ])
+  })
+
+  it('counts a note printed in several runs as a footer note', () => {
+    const noteInRuns = pageWithNoGrid(
+      1,
+      runAt('Lab No:', 213, 15),
+      runAt(sample.labNo, 250, 13),
+      runAt('Lab - 5687:', 14, 716),
+      runAt('LifeLabs, 100 International Blvd.,', 70, 716),
+      runAt('Toronto, Ontario.', 290, 716)
+    )
+
+    expect(answerOf('lifelabs/footer-lines', documentOf([noteInRuns]))).toEqual(
+      new Map([['footer note', 1]])
+    )
   })
 })
 
@@ -603,10 +627,54 @@ describe('lifelabs/cards-have-one-birth-date', () => {
     expect([
       answerOfReports(id, reportsOf({}, { healthCardNumber: reissued })),
       answerOfReports(id, reportsOf({}, { healthCardNumber: reissued, dateOfBirth: 'May 2 1960' })),
-      answerOfReports(id, reportsOf({}, { healthCardNumber: '9', dateOfBirth: 'May 2 1960' })),
+      answerOfReports(
+        id,
+        reportsOf({}, { healthCardNumber: '9876543210', dateOfBirth: 'May 2 1960' })
+      ),
       answerOfReports(id, reportsOf({}, { dateOfBirth: '' })),
       answerOfReports(id, reportsOf({ healthCardNumber: '' })),
     ]).toEqual([yesAndNo(1, 0), yesAndNo(0, 1), yesAndNo(2, 0), yesAndNo(1, 0), NOTHING_LOOKED_AT])
+  })
+
+  it('reads the number as the import does: trailing letters are a version code in Ontario, part of the number elsewhere', () => {
+    const read = readOf(
+      layoutDocument([
+        { ...sample, patient: { ...sample.patient, healthCardNumber: '1234567890 AB' } },
+        {
+          ...sample,
+          labNo: LabNumber.make('2024-JJ0000001'),
+          patient: {
+            ...sample.patient,
+            healthCardNumber: '1234567890 CD',
+            dateOfBirth: 'May 2 1960',
+          },
+        },
+      ])
+    )
+
+    expect([
+      questionOf(id).answerOf({ ...read, healthCardProvince: 'ON' }),
+      questionOf(id).answerOf({ ...read, healthCardProvince: 'Other' }),
+    ]).toEqual([yesAndNo(0, 1), yesAndNo(2, 0)])
+  })
+})
+
+describe('lifelabs/patients-without-a-card-have-name-and-birth-date', () => {
+  const id = 'lifelabs/patients-without-a-card-have-name-and-birth-date'
+
+  it('counts each report with no health card number: no when its name is missing or its birth date is missing or masked', () => {
+    const withoutCard = (patient: Partial<Report.Type['patient']>): Report.Type => ({
+      ...sample,
+      patient: { ...sample.patient, healthCardNumber: '', ...patient },
+    })
+
+    expect([
+      answerOfReports(id, [withoutCard({})]),
+      answerOfReports(id, [withoutCard({ name: '' })]),
+      answerOfReports(id, [withoutCard({ dateOfBirth: '' })]),
+      answerOfReports(id, [withoutCard({ dateOfBirth: 'Xxx 00 0000' })]),
+      answerOfReports(id, [sample]),
+    ]).toEqual([yesAndNo(1, 0), yesAndNo(0, 1), yesAndNo(0, 1), yesAndNo(0, 1), NOTHING_LOOKED_AT])
   })
 })
 
@@ -661,13 +729,13 @@ describe('lifelabs/flag-words', () => {
 describe('lifelabs/status-lines', () => {
   const id = 'lifelabs/status-lines'
 
-  it('counts each report under its status line when it is one word and RESULTS, none when it prints none, else other', () => {
+  it('counts each report under its status line when it is one known status word and RESULTS, none when it prints none, else other, a test name included', () => {
     const reports = [
       'FINAL RESULTS',
       'PARTIAL RESULTS',
       'AMENDED FINAL RESULTS',
       '',
-      `${'A'.repeat(40)} RESULTS`,
+      'HIV RESULTS',
     ].map((status, index) => ({
       ...sample,
       labNo: LabNumber.make(`2024-JJ000000${index}`),
