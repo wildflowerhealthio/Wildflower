@@ -1,6 +1,6 @@
 import { Array as Arr, DateTime, Option, Order, String as Str } from 'effect'
 
-import { endOfPartialDate } from './partial-date.ts'
+import * as FhirDateTime from '../base/fhir-date-time.ts'
 
 /*
  * The display name of a person's `HumanName`s, apart from the `HumanName`
@@ -14,8 +14,8 @@ import { endOfPartialDate } from './partial-date.ts'
  * The fields a name's display text is read from. A decoded `HumanName` has them
  * (`null` when absent, `given` defaulting to `[]`), and so does a name decoded
  * loosely from raw wire JSON (where absence is `undefined` and `period.end` is
- * still a string), so a reader working on either picks and renders a name by
- * the same rule.
+ * the wire string, as a decoded date alone also is), so a reader working on
+ * either picks and renders a name by the same rule.
  */
 interface Displayable {
   readonly use?: string | null | undefined
@@ -59,34 +59,27 @@ const renderName = (name: Displayable): string => {
         .join(' ')
 }
 
+/** The zone `now` is read in: its own when it has one, else UTC. */
+const timeZoneOf = (now: DateTime.DateTime): DateTime.TimeZone =>
+  DateTime.isZoned(now) ? now.zone : DateTime.zoneMakeOffset(0)
+
 /**
- * Whether a `period.end` written as `end` has passed at `now`, or `None` when
- * `end` does not parse as a date.
+ * Whether `name`'s period has ended by `now`. No end, or a wire end that is
+ * no FHIR `dateTime`, is not taken as ended.
  *
  * @remarks
  * A FHIR `Period.end` is inclusive to its precision: `2024-06-01` runs to the
  * end of that day, `2020-05` to the end of May, `2020` to the end of the year.
- * So a date or partial date has passed once `now` is after the last instant it
- * covers ({@link endOfPartialDate}, taken in UTC); a full `dateTime` has passed
- * once `now` is after it.
+ * So the period has ended once `now` is after the last instant its end covers
+ * ({@link FhirDateTime.endIn}), a date alone read in `now`'s zone.
  */
-const hasPassed = (end: string, now: DateTime.DateTime): Option.Option<boolean> =>
-  endOfPartialDate(end).pipe(
-    Option.orElse(() => DateTime.make(end)),
-    Option.map((lastInstant) => DateTime.lessThan(lastInstant, now))
+const hasEndedAt = (name: Displayable, now: DateTime.DateTime): boolean =>
+  Option.fromNullable(name.period?.end).pipe(
+    Option.flatMap((end) =>
+      DateTime.isDateTime(end) ? Option.some(end) : FhirDateTime.tryFromWire(end)
+    ),
+    Option.exists((end) => DateTime.lessThan(FhirDateTime.endIn(timeZoneOf(now), end), now))
   )
-
-/**
- * Whether `name`'s period has ended by `now`. No end, or one that does not parse
- * as a date, is not taken as ended. A decoded `DateTime` end is the last instant
- * the period covers, so it has ended once `now` is after it.
- */
-const hasEndedAt = (name: Displayable, now: DateTime.DateTime): boolean => {
-  const end = name.period?.end
-  if (end === null || end === undefined) return false
-  if (DateTime.isDateTime(end)) return DateTime.lessThan(end, now)
-  return Option.getOrElse(hasPassed(end, now), () => false)
-}
 
 /** Whether `name` is still in use at `now`: not a former name, and not ended by `now`. */
 const isCurrentAt =
@@ -134,7 +127,8 @@ const currentName = <TName extends Displayable>(
  * renders to anything.
  *
  * @param names - The person's names in record order, e.g. `Patient.name`
- * @param now - The instant "current" is judged at; defaults to the clock
+ * @param now - The instant "current" is judged at, in the viewer's zone
+ *   when it has one; defaults to the device's clock and zone
  * @returns The chosen name's text, trimmed and single-spaced, or `null`
  *
  * @remarks
@@ -148,8 +142,8 @@ const currentName = <TName extends Displayable>(
  *    renders blank is never chosen.
  * 2. Of the rest, a name still in use at `now` is preferred: not `old` or
  *    `maiden`, and without a `period.end` that has passed — an `end` counts to
- *    the end of the day, month or year it names, and one that does not parse
- *    as a date is not taken as ended. Among those, `official` beats `usual`
+ *    the end of the day, month or year it names in `now`'s zone (UTC when it
+ *    has none), and one that is no FHIR `dateTime` is not taken as ended. Among those, `official` beats `usual`
  *    beats a name with no `use` beats `nickname`, `temp` and `anonymous`, and
  *    record order breaks a tie.
  * 3. When no name is current, the first that renders in record order is shown
@@ -160,7 +154,7 @@ const currentName = <TName extends Displayable>(
  */
 const displayName = (
   names: readonly Displayable[],
-  now: DateTime.DateTime = DateTime.unsafeNow()
+  now: DateTime.DateTime = DateTime.setZone(DateTime.unsafeNow(), DateTime.zoneMakeLocal())
 ): string | null => Option.getOrNull(Option.map(currentName(names, now), renderName))
 
 export { currentName, displayName }

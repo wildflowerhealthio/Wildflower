@@ -67,11 +67,14 @@ type RegimenDisposition =
   | { readonly _tag: 'Dropped' }
 
 /** Sort one request into a regimen or the counter it moves — see {@link RegimenDisposition}. */
-const regimenDispositionOf = (request: MedicationRequestWithId): RegimenDisposition => {
+const regimenDispositionOf = (
+  timeZone: DateTime.TimeZone,
+  request: MedicationRequestWithId
+): RegimenDisposition => {
   if (EXCLUDED_REGIMEN_STATUSES.has(request.status)) return { _tag: 'Dropped' }
   const regimenDose = regimenDoseOf(request)
   if (regimenDose === null) return { _tag: 'Dropped' }
-  const regimenStart = regimenStartOf(request)
+  const regimenStart = regimenStartOf(timeZone, request)
   if (regimenStart === null) return { _tag: 'Undated' }
   const displayName = displayNameOf(request)
   return {
@@ -83,20 +86,24 @@ const regimenDispositionOf = (request: MedicationRequestWithId): RegimenDisposit
       normalizedName: normalizeName(displayName),
       status: request.status,
       start: regimenStart,
-      end: regimenEndOf(request, regimenStart),
+      end: regimenEndOf(timeZone, request, regimenStart),
     },
   }
 }
 
 /**
- * Read one decoded `MedicationRequest` as a {@link DoseRegimen}.
+ * Read one decoded `MedicationRequest` as a {@link DoseRegimen}, a date alone
+ * read in `timeZone`.
  *
  * @returns `null` for a status in {@link EXCLUDED_REGIMEN_STATUSES}, a request
  *   with no readable dose ({@link regimenDoseOf}), or one with no start
  *   ({@link regimenStartOf})
  */
-const medicationRequestToDoseRegimen = (request: MedicationRequestWithId): DoseRegimen | null => {
-  const disposition = regimenDispositionOf(request)
+const medicationRequestToDoseRegimen = (
+  timeZone: DateTime.TimeZone,
+  request: MedicationRequestWithId
+): DoseRegimen | null => {
+  const disposition = regimenDispositionOf(timeZone, request)
   return disposition._tag === 'Regimen' ? disposition.regimen : null
 }
 
@@ -116,16 +123,18 @@ interface DoseRegimenBatch {
 /**
  * Read a bundle's worth of requests as {@link DoseRegimen}s, counting what
  * cannot be read so the UI can say so rather than silently shrinking. Every
- * request moves at most one counter.
+ * request moves at most one counter. A regimen dated by a date alone starts
+ * and ends with that day, month or year in `timeZone`, the viewer's.
  */
 const medicationRequestsToDoseRegimens = (
+  timeZone: DateTime.TimeZone,
   requests: readonly MedicationRequestWithId[]
 ): DoseRegimenBatch => {
   const regimens: DoseRegimen[] = []
   let undated = 0
   let dropped = 0
   for (const request of requests) {
-    const disposition = regimenDispositionOf(request)
+    const disposition = regimenDispositionOf(timeZone, request)
     switch (disposition._tag) {
       case 'Regimen':
         regimens.push(disposition.regimen)

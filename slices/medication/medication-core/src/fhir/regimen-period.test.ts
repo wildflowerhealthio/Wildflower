@@ -7,6 +7,9 @@ import { medicationRequestWithIdArb } from './medication-request-arbitrary.ts'
 import { regimenEndOf, regimenStartOf } from './regimen-period.ts'
 import { base, decode } from './test-helpers.ts'
 
+const UTC = DateTime.zoneMakeOffset(0)
+const TORONTO = DateTime.zoneUnsafeMakeNamed('America/Toronto')
+
 const at = (iso: string): DateTime.Utc => DateTime.unsafeMake(iso)
 
 /** A request authored on 1 January 2026, overlaid with `overrides` as wire JSON. */
@@ -17,11 +20,20 @@ describe('regimenStartOf', () => {
   test('is the validity period start, else authoredOn, else null', () => {
     expect(
       regimenStartOf(
+        UTC,
         januaryRequest({ dispenseRequest: { validityPeriod: { start: '2026-02-01T00:00:00Z' } } })
       )
     ).toEqual(at('2026-02-01T00:00:00Z'))
-    expect(regimenStartOf(januaryRequest({}))).toEqual(at('2026-01-01T00:00:00Z'))
-    expect(regimenStartOf(januaryRequest({ authoredOn: undefined }))).toBeNull()
+    expect(regimenStartOf(UTC, januaryRequest({}))).toEqual(at('2026-01-01T00:00:00Z'))
+    expect(regimenStartOf(UTC, januaryRequest({ authoredOn: undefined }))).toBeNull()
+  })
+
+  test('starts a regimen dated by a day alone with that day in the zone it is read in', () => {
+    const request = januaryRequest({ authoredOn: '2026-01-01' })
+    expect([regimenStartOf(UTC, request), regimenStartOf(TORONTO, request)]).toEqual([
+      at('2026-01-01T00:00:00Z'),
+      at('2026-01-01T05:00:00Z'),
+    ])
   })
 })
 
@@ -31,9 +43,9 @@ describe('regimenEndOf', () => {
   test('never precedes the regimen start', () => {
     fc.assert(
       fc.property(medicationRequestWithIdArb, (request) => {
-        const regimenStart = regimenStartOf(request)
+        const regimenStart = regimenStartOf(UTC, request)
         if (regimenStart === null) return
-        const regimenEnd = regimenEndOf(request, regimenStart)
+        const regimenEnd = regimenEndOf(UTC, request, regimenStart)
         if (regimenEnd === null) return
         expect(regimenEnd.epochMillis).toBeGreaterThanOrEqual(regimenStart.epochMillis)
       }),
@@ -48,12 +60,15 @@ describe('regimenEndOf', () => {
         expectedSupplyDuration: { value: 30, code: 'd' },
       },
     })
-    expect(regimenEndOf(request, januaryFirst)).toEqual(at('2026-06-01T00:00:00Z'))
+    expect(regimenEndOf(UTC, request, januaryFirst)).toEqual(at('2026-06-01T00:00:00Z'))
   })
 
-  test('counts a date-only validity end through that whole day, in UTC', () => {
+  test('counts a date-only validity end through that whole day in the zone it is read in', () => {
     const request = januaryRequest({ dispenseRequest: { validityPeriod: { end: '2026-03-31' } } })
-    expect(regimenEndOf(request, januaryFirst)).toEqual(at('2026-03-31T23:59:59.999Z'))
+    expect([
+      regimenEndOf(UTC, request, januaryFirst),
+      regimenEndOf(TORONTO, request, januaryFirst),
+    ]).toEqual([at('2026-03-31T23:59:59.999Z'), at('2026-04-01T03:59:59.999Z')])
   })
 
   test('without a validity end, is when the first fill and every repeat have run out', () => {
@@ -64,13 +79,13 @@ describe('regimenEndOf', () => {
       },
     })
     // Three 30-day fills from 1 January: 90 days.
-    expect(regimenEndOf(request, januaryFirst)).toEqual(at('2026-04-01T00:00:00Z'))
+    expect(regimenEndOf(UTC, request, januaryFirst)).toEqual(at('2026-04-01T00:00:00Z'))
   })
 
   test('with no stated or estimated end, is open while active and the start otherwise', () => {
-    expect(regimenEndOf(januaryRequest({ status: 'active' }), januaryFirst)).toBeNull()
+    expect(regimenEndOf(UTC, januaryRequest({ status: 'active' }), januaryFirst)).toBeNull()
     for (const status of ['completed', 'stopped', 'on-hold'] as const) {
-      expect(regimenEndOf(januaryRequest({ status }), januaryFirst)).toEqual(januaryFirst)
+      expect(regimenEndOf(UTC, januaryRequest({ status }), januaryFirst)).toEqual(januaryFirst)
     }
   })
 
@@ -80,6 +95,8 @@ describe('regimenEndOf', () => {
         validityPeriod: { start: '2026-05-01T00:00:00Z', end: '2026-04-01T00:00:00Z' },
       },
     })
-    expect(regimenEndOf(request, at('2026-05-01T00:00:00Z'))).toEqual(at('2026-05-01T00:00:00Z'))
+    expect(regimenEndOf(UTC, request, at('2026-05-01T00:00:00Z'))).toEqual(
+      at('2026-05-01T00:00:00Z')
+    )
   })
 })

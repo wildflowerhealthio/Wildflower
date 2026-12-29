@@ -200,12 +200,12 @@
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/when-requested",
-          "valueDateTime": "2026-10-16T16:06:09.000Z"
+          "valueDateTime": "2026-10-16T16:06:09.000+00:00"
         },
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/estimated-pick-up",
-          "valueDateTime": "2026-10-16T16:58:52.000Z"
+          "valueDateTime": "2026-10-16T16:58:52.000+00:00"
         },
         {
           "extension": [],
@@ -312,8 +312,8 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-10-16T16:58:52.000Z",
-      "whenPrepared": "2026-10-16T16:06:09.000Z"
+      "whenHandedOver": "2026-10-16T16:58:52.000+00:00",
+      "whenPrepared": "2026-10-16T16:06:09.000+00:00"
     },
     {
       "authorizingPrescription": [
@@ -343,12 +343,12 @@
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/when-requested",
-          "valueDateTime": "2026-05-16T18:54:53.000Z"
+          "valueDateTime": "2026-05-16T18:54:53.000+00:00"
         },
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/estimated-pick-up",
-          "valueDateTime": "2026-05-16T19:51:19.000Z"
+          "valueDateTime": "2026-05-16T19:51:19.000+00:00"
         },
         {
           "extension": [],
@@ -455,8 +455,8 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-05-16T19:51:19.000Z",
-      "whenPrepared": "2026-05-16T18:54:53.000Z"
+      "whenHandedOver": "2026-05-16T19:51:19.000+00:00",
+      "whenPrepared": "2026-05-16T18:54:53.000+00:00"
     },
     {
       "authorizingPrescription": [
@@ -486,12 +486,12 @@
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/when-requested",
-          "valueDateTime": "2026-10-05T18:39:36.000Z"
+          "valueDateTime": "2026-10-05T18:39:36.000+00:00"
         },
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/estimated-pick-up",
-          "valueDateTime": "2026-10-05T21:16:30.000Z"
+          "valueDateTime": "2026-10-05T21:16:30.000+00:00"
         },
         {
           "extension": [],
@@ -598,11 +598,11 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-10-05T21:16:30.000Z",
-      "whenPrepared": "2026-10-05T18:39:36.000Z"
+      "whenHandedOver": "2026-10-05T21:16:30.000+00:00",
+      "whenPrepared": "2026-10-05T18:39:36.000+00:00"
     },
     {
-      "authoredOn": "2026-01-04T14:19:33.000Z",
+      "authoredOn": "2026-01-04T14:19:33.000+00:00",
       "basedOn": [],
       "category": [
         {
@@ -721,7 +721,7 @@
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationrequest/extension/estimated-pick-up",
-          "valueDateTime": "2026-10-05T21:16:30.000Z"
+          "valueDateTime": "2026-10-05T21:16:30.000+00:00"
         },
         {
           "extension": [],
@@ -843,7 +843,7 @@
       "supportingInformation": []
     },
     {
-      "authoredOn": "2026-06-13T14:27:43.000Z",
+      "authoredOn": "2026-06-13T14:27:43.000+00:00",
       "basedOn": [],
       "category": [
         {
@@ -962,7 +962,7 @@
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationrequest/extension/estimated-pick-up",
-          "valueDateTime": "2026-10-16T16:58:52.000Z"
+          "valueDateTime": "2026-10-16T16:58:52.000+00:00"
         },
         {
           "extension": [],
@@ -1084,7 +1084,7 @@
       "supportingInformation": []
     },
     {
-      "authoredOn": "2026-04-14T13:14:08.000Z",
+      "authoredOn": "2026-04-14T13:14:08.000+00:00",
       "basedOn": [],
       "category": [
         {
@@ -1203,7 +1203,7 @@
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationrequest/extension/estimated-pick-up",
-          "valueDateTime": "2026-05-16T19:51:19.000Z"
+          "valueDateTime": "2026-05-16T19:51:19.000+00:00"
         },
         {
           "extension": [],

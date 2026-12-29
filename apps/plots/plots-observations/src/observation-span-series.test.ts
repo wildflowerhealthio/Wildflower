@@ -2,11 +2,13 @@ import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import { HealthActivity } from '@wildflowerhealthio/fhir-sync-pebble-core/pkjs'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { SpanSeries } from '@wildflowerhealthio/plots-fundamentals'
-import { FastCheck as fc, Schema } from 'effect'
+import { DateTime, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { parseObservationSeriesId } from './observation-series-key.ts'
 import { observationsToSeries } from './observation-series.ts'
+
+const UTC = DateTime.zoneMakeOffset(0)
 
 const RUNS = numRunsFor({ base: 100 })
 
@@ -47,7 +49,7 @@ const HOUR = 3600
 
 describe('observationsToSeries — spans', () => {
   test('a night of Pebble activities is one span series, a span per activity', () => {
-    const { series, undated, dropped } = observationsToSeries([
+    const { series, undated, dropped } = observationsToSeries(UTC, [
       pebbleActivity(HealthActivityType.Sleep, NIGHT, NIGHT + 8 * HOUR),
       pebbleActivity(HealthActivityType.RestfulSleep, NIGHT + 2 * HOUR, NIGHT + 3 * HOUR),
       pebbleActivity(HealthActivityType.Walk, NIGHT + 9 * HOUR, NIGHT + 10 * HOUR),
@@ -76,6 +78,7 @@ describe('observationsToSeries — spans', () => {
   test('each activity FHIR Sync for Pebble writes keeps its own category and lane colour', () => {
     const activityTypes = Object.values(HealthActivityType)
     const { series } = observationsToSeries(
+      UTC,
       activityTypes.map((activityType, index) =>
         pebbleActivity(activityType, NIGHT + index * HOUR, NIGHT + index * HOUR + 60)
       )
@@ -107,6 +110,7 @@ describe('observationsToSeries — spans', () => {
         ),
         (drafts) => {
           const { series, dropped } = observationsToSeries(
+            UTC,
             drafts.map(({ activityType, start, length }) =>
               pebbleActivity(activityType, start, start + length)
             )
@@ -146,7 +150,7 @@ describe('observationsToSeries — spans', () => {
       ],
       ['without a code', { ...sleep, effectivePeriod, code: { coding: [] } }],
     ])('%s', (_, wire) => {
-      expect(observationsToSeries([decodeObservation(wire)])).toEqual({
+      expect(observationsToSeries(UTC, [decodeObservation(wire)])).toEqual({
         series: [],
         undated: 0,
         dropped: 1,

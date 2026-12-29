@@ -4,10 +4,12 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import type { MedicationRequestWithId } from '@wildflowerhealthio/medication-core/fhir'
 import { medicationSource } from '@wildflowerhealthio/plots-medications'
 import { observationSource } from '@wildflowerhealthio/plots-observations'
-import { FastCheck as fc, Schema } from 'effect'
+import { DateTime, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { CATALOG_GROUPS, SERIES_SOURCES, readRecord, seriesKindOfId } from './series-sources.ts'
+
+const UTC = DateTime.zoneMakeOffset(0)
 
 const RUNS = numRunsFor({ base: 200 })
 
@@ -132,8 +134,8 @@ describe('readRecord', () => {
       glucose('mg/dL', null),
       decodeObservation({ resourceType: 'Observation', status: 'final', code: { text: 'Note' } }),
     ]
-    const expected = observationSource.read(observations)
-    const reading = readRecord({ observations, medicationRequests: [] })
+    const expected = observationSource.read(UTC, observations)
+    const reading = readRecord(UTC, { observations, medicationRequests: [] })
     expect(reading.filed).toEqual(
       expected.series.map((series) => ({ groupId: observationSource.groupIdOf(series), series }))
     )
@@ -155,9 +157,9 @@ describe('readRecord', () => {
       metformin('mr-undated', { authoredOn: undefined }),
       metformin('mr-cancelled', { status: 'cancelled' }),
     ]
-    const observationReading = observationSource.read(observations)
-    const medicationReading = medicationSource.read(medicationRequests)
-    const reading = readRecord({ observations, medicationRequests })
+    const observationReading = observationSource.read(UTC, observations)
+    const medicationReading = medicationSource.read(UTC, medicationRequests)
+    const reading = readRecord(UTC, { observations, medicationRequests })
     expect(reading.filed).toEqual([
       ...observationReading.series.map((series) => ({ groupId: 'laboratory', series })),
       ...medicationReading.series.map((series) => ({ groupId: 'medications', series })),

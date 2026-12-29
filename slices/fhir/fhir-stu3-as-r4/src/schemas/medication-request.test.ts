@@ -4,6 +4,7 @@ import { Arbitrary, Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
+  DateTimeSchema,
   Duration,
   IdentifierAndReference,
   Period,
@@ -208,7 +209,7 @@ const safeStu3Request: fc.Arbitrary<typeof MedicationRequest.Schema.Type> = fc
     intent: Arbitrary.make(MedicationRequest.IntentSchema),
     subject: Arbitrary.make(IdentifierAndReference.ReferenceSchema),
     context: Arbitrary.make(Schema.NullOr(IdentifierAndReference.ReferenceSchema)),
-    authoredOn: Arbitrary.make(Schema.NullOr(Schema.DateTimeUtc)),
+    authoredOn: Arbitrary.make(Schema.NullOr(DateTimeSchema)),
     requester: safeRequesterArb,
     dispenseRequest: fc.option(Arbitrary.make(MedicationRequest.DispenseRequestSchema), {
       nil: null,
@@ -235,7 +236,7 @@ const safeR4Request: fc.Arbitrary<typeof R4MedicationRequest.Schema.Type> = fc
     intent: Arbitrary.make(MedicationRequest.IntentSchema),
     subject: Arbitrary.make(IdentifierAndReference.ReferenceSchema),
     encounter: Arbitrary.make(Schema.NullOr(IdentifierAndReference.ReferenceSchema)),
-    authoredOn: Arbitrary.make(Schema.NullOr(Schema.DateTimeUtc)),
+    authoredOn: Arbitrary.make(Schema.NullOr(DateTimeSchema)),
     requester: Arbitrary.make(Schema.NullOr(IdentifierAndReference.ReferenceSchema)),
     dispenseRequest: fc.option(safeR4DispenseRequest, { nil: null }),
   })

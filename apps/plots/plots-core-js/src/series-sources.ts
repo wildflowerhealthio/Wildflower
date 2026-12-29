@@ -11,6 +11,7 @@ import {
   type ObservationSeriesKey,
   observationSource,
 } from '@wildflowerhealthio/plots-observations'
+import type { DateTime } from 'effect'
 
 /**
  * The domain sources the viewer plots, in the order their catalogue groups
@@ -60,10 +61,11 @@ interface RecordReading {
 
 /** Read one source's resources and file each series under the group the source names. */
 const readSource = <TResources, TKey, TSeries extends Series.Series>(
+  timeZone: DateTime.TimeZone,
   source: SeriesSource.SeriesSource<TResources, TKey, TSeries>,
   resources: TResources
 ): RecordReading => {
-  const reading = source.read(resources)
+  const reading = source.read(timeZone, resources)
   return {
     filed: reading.series.map((series) => ({ groupId: source.groupIdOf(series), series })),
     undated: reading.undated,
@@ -71,11 +73,15 @@ const readSource = <TResources, TKey, TSeries extends Series.Series>(
   }
 }
 
-/** Read a patient's record through every source in {@link SERIES_SOURCES}. */
-const readRecord = (resources: RecordResources): RecordReading => {
+/**
+ * Read a patient's record through every source in {@link SERIES_SOURCES}. A
+ * date the record states with no time is placed by its day, month or year in
+ * `timeZone`, the viewer's.
+ */
+const readRecord = (timeZone: DateTime.TimeZone, resources: RecordResources): RecordReading => {
   const readings = [
-    readSource(observationSource, resources.observations),
-    readSource(medicationSource, resources.medicationRequests),
+    readSource(timeZone, observationSource, resources.observations),
+    readSource(timeZone, medicationSource, resources.medicationRequests),
   ]
   return {
     filed: readings.flatMap((reading) => reading.filed),

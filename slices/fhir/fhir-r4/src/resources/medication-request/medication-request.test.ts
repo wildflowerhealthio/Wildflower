@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vite-plus/test'
 
 import { atMostOnePopulatedSlot } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   CodeableConcept,
@@ -277,7 +278,7 @@ describe('FhirR4MedicationRequest', () => {
       fc.property(
         overrideArb({
           doNotPerform: Schema.NullOr(Schema.Boolean),
-          authoredOn: Schema.NullOr(Schema.DateTimeUtc),
+          authoredOn: Schema.NullOr(DateTimeSchema),
           language: Schema.NullOr(Code),
           implicitRules: Schema.NullOr(Schema.URL),
           meta: Schema.NullOr(Meta.Schema),

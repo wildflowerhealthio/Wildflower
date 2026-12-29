@@ -14,6 +14,8 @@ import { medicationRequestWithIdArb } from './medication-request-arbitrary.ts'
 import type { MedicationRequestWithId } from './medication-request-with-id.ts'
 import { amortizableRexallRequest, base, decodeWithId } from './test-helpers.ts'
 
+const UTC = DateTime.zoneMakeOffset(0)
+
 const RUNS = numRunsFor({ base: 50 })
 
 /** A metformin request, overlaid with `overrides` as wire JSON. */
@@ -56,7 +58,7 @@ describe('medicationRequestToDoseRegimen', () => {
     fc.assert(
       fc.property(medicationRequestWithIdArb, (request) => {
         if (EXCLUDED_REGIMEN_STATUSES.has(request.status)) {
-          expect(medicationRequestToDoseRegimen(request)).toBeNull()
+          expect(medicationRequestToDoseRegimen(UTC, request)).toBeNull()
         }
       }),
       { numRuns: RUNS }
@@ -75,7 +77,7 @@ describe('medicationRequestToDoseRegimen', () => {
   test("a regimen carries its request's id and status, and never ends before it starts", () => {
     fc.assert(
       fc.property(medicationRequestWithIdArb, (request) => {
-        const regimen = medicationRequestToDoseRegimen(request)
+        const regimen = medicationRequestToDoseRegimen(UTC, request)
         if (regimen === null) return
         expect(regimen.requestId).toBe(request.id)
         expect(regimen.status).toBe(request.status)
@@ -88,7 +90,7 @@ describe('medicationRequestToDoseRegimen', () => {
   })
 
   test('reads the first dose, its unit, the normalized name and the period', () => {
-    expect(medicationRequestToDoseRegimen(metformin({}))).toEqual({
+    expect(medicationRequestToDoseRegimen(UTC, metformin({}))).toEqual({
       requestId: 'mr-metformin',
       name: 'Metformin 500 mg tablet',
       normalizedName: 'metformin tablet',
@@ -104,7 +106,9 @@ describe('medicationRequestToDoseRegimen', () => {
   })
 
   test('reads a carebook import with no dosage instruction as 10 mg/day, amortized', () => {
-    expect(medicationRequestToDoseRegimen(decodeWithId(amortizableRexallRequest))).toMatchObject({
+    expect(
+      medicationRequestToDoseRegimen(UTC, decodeWithId(amortizableRexallRequest))
+    ).toMatchObject({
       requestId: 'mr-vyvanse',
       status: 'completed',
       amount: 10,
@@ -117,8 +121,8 @@ describe('medicationRequestToDoseRegimen', () => {
   })
 
   test('yields nothing without a readable dose or a start', () => {
-    expect(medicationRequestToDoseRegimen(metformin({ dosageInstruction: [] }))).toBeNull()
-    expect(medicationRequestToDoseRegimen(metformin({ authoredOn: undefined }))).toBeNull()
+    expect(medicationRequestToDoseRegimen(UTC, metformin({ dosageInstruction: [] }))).toBeNull()
+    expect(medicationRequestToDoseRegimen(UTC, metformin({ authoredOn: undefined }))).toBeNull()
   })
 })
 
@@ -126,7 +130,7 @@ describe('medicationRequestsToDoseRegimens', () => {
   test('every request lands in exactly one of regimens, undated or dropped', () => {
     fc.assert(
       fc.property(fc.array(medicationRequestWithIdArb, { maxLength: 4 }), (requests) => {
-        const { regimens, undated, dropped } = medicationRequestsToDoseRegimens(requests)
+        const { regimens, undated, dropped } = medicationRequestsToDoseRegimens(UTC, requests)
         expect(regimens.length + undated + dropped).toBe(requests.length)
       }),
       { numRuns: RUNS }
@@ -134,7 +138,7 @@ describe('medicationRequestsToDoseRegimens', () => {
   })
 
   test('counts an excluded status or a missing dose as dropped, and a missing start as undated', () => {
-    const doseRegimenBatch = medicationRequestsToDoseRegimens([
+    const doseRegimenBatch = medicationRequestsToDoseRegimens(UTC, [
       metformin({ id: 'mr-usable' }),
       metformin({ id: 'mr-cancelled', status: 'cancelled' }),
       metformin({ id: 'mr-no-dose', dosageInstruction: [] }),

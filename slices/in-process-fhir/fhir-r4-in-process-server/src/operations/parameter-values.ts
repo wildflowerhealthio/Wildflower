@@ -1,6 +1,5 @@
 import { DateSearchParam, LiteralReference } from '@wildflowerhealthio/fhir-r4/resources'
-import type { DateTime } from 'effect'
-import { Array as Arr, Data, Option, pipe, Record as Rec, Schema } from 'effect'
+import { Array as Arr, Data, DateTime, Option, pipe, Record as Rec, Schema } from 'effect'
 
 import type * as SearchParameter from '../entities/search-parameter.ts'
 import * as StoredResource from '../entities/stored-resource.ts'
@@ -174,12 +173,15 @@ const readStrings = (
 
 const decodeDateSearchValue = Schema.decodeOption(DateSearchParam.Schema)
 
-/** The period a `date`, `dateTime` or `instant` names: its precision's whole span. */
+/** The zone the server reads a date written with no time in. It has no viewer, so UTC. */
+const SERVER_TIME_ZONE = DateTime.zoneMakeOffset(0)
+
+/** The period a `date`, `dateTime` or `instant` names: its precision's whole span, in {@link SERVER_TIME_ZONE}. */
 const periodOfDate = (date: string): Option.Option<Period> =>
-  Option.map(decodeDateSearchValue(date), ({ lowerBound, upperBound }) => ({
-    lowerBound: Option.some(lowerBound),
-    upperBound: Option.some(upperBound),
-  }))
+  Option.map(decodeDateSearchValue(date), (searchValue) => {
+    const { lowerBound, upperBound } = DateSearchParam.boundsIn(SERVER_TIME_ZONE, searchValue)
+    return { lowerBound: Option.some(lowerBound), upperBound: Option.some(upperBound) }
+  })
 
 /** The periods `parameter` reads on `resource`. */
 const readPeriods = (
@@ -213,4 +215,5 @@ export {
   readReferences,
   readStrings,
   ReferenceValue,
+  SERVER_TIME_ZONE,
 }

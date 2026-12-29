@@ -10,6 +10,7 @@ import {
 } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Age,
   Annotation,
@@ -160,9 +161,7 @@ describe('FhirR4Condition', () => {
     expect(decoded.stage[0]?.assessment[0]?.reference).toBe('Observation/spirometry-1')
     expect(decoded.evidence[0]?.detail[0]?.reference).toBe('Observation/o-1')
     expect(decoded.note[0]?.text).toBe('no attacks since 2019')
-    expect(decoded.recordedDate && DateTime.formatIso(decoded.recordedDate)).toBe(
-      '2015-03-02T14:00:00.000Z'
-    )
+    expect(decoded.recordedDate).toEqual(DateTime.unsafeMake('2015-03-02T14:00:00.000Z'))
     // Encode also emits the defaulted fields, so compare only what the wire set
     expect(Schema.encodeSync(Condition.Schema)(decoded)).toMatchObject(wire)
   })
@@ -328,7 +327,7 @@ describe('FhirR4Condition', () => {
     fc.assert(
       fc.property(
         overrideArb({
-          recordedDate: Schema.NullOr(Schema.DateTimeUtc),
+          recordedDate: Schema.NullOr(DateTimeSchema),
           language: Schema.NullOr(Code),
           implicitRules: Schema.NullOr(Schema.URL),
           meta: Schema.NullOr(Meta.Schema),
@@ -343,7 +342,7 @@ describe('FhirR4Condition', () => {
     fc.assert(
       fc.property(
         atMostOnePopulatedSlot({
-          onsetDateTime: Schema.NullOr(Schema.DateTimeUtc),
+          onsetDateTime: Schema.NullOr(DateTimeSchema),
           onsetAge: Schema.NullOr(Age.Schema),
           onsetPeriod: Schema.NullOr(Period.Schema),
           onsetRange: Schema.NullOr(Range.Schema),
@@ -359,7 +358,7 @@ describe('FhirR4Condition', () => {
     fc.assert(
       fc.property(
         atMostOnePopulatedSlot({
-          abatementDateTime: Schema.NullOr(Schema.DateTimeUtc),
+          abatementDateTime: Schema.NullOr(DateTimeSchema),
           abatementAge: Schema.NullOr(Age.Schema),
           abatementPeriod: Schema.NullOr(Period.Schema),
           abatementRange: Schema.NullOr(Range.Schema),
@@ -375,7 +374,7 @@ describe('FhirR4Condition', () => {
     {
       prefix: 'onset',
       slots: atLeastTwoPopulatedSlots({
-        onsetDateTime: Schema.DateTimeUtc,
+        onsetDateTime: DateTimeSchema,
         onsetAge: Age.Schema,
         onsetPeriod: Period.Schema,
         onsetRange: Range.Schema,
@@ -385,7 +384,7 @@ describe('FhirR4Condition', () => {
     {
       prefix: 'abatement',
       slots: atLeastTwoPopulatedSlots({
-        abatementDateTime: Schema.DateTimeUtc,
+        abatementDateTime: DateTimeSchema,
         abatementAge: Age.Schema,
         abatementPeriod: Period.Schema,
         abatementRange: Range.Schema,

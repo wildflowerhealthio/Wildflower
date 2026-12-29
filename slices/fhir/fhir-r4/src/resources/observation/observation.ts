@@ -15,15 +15,16 @@ import {
 } from '../../data-types/base/choice-element-passthrough-fields.ts'
 import * as ChoiceElementSet from '../../data-types/base/choice-element-set.ts'
 import * as DomainResource from '../../data-types/base/domain-resource.ts'
+import { InstantSchema } from '../../data-types/base/primitives.ts'
 import * as Annotation from '../../data-types/complex/annotation.ts'
 import * as CodeableConcept from '../../data-types/complex/codeable-concept.ts'
-import * as IdentifierAndReference from '../../data-types/complex/identifier-and-reference.ts'
 // Registration barrel — imported for the side effect of running every complex
 // datatype's `registerDatatypeSchema` so `value[x] / effective[x]` slots (here
 // {Ratio, SampledData, SimpleQuantity, Timing}) round-trip. One import instead
 // of hand-listing each module; `data-types/register-all.test.ts` asserts the
 // barrel is complete, so a forgotten registration fails CI, not just encode.
 import '../../data-types/register-all.ts'
+import * as IdentifierAndReference from '../../data-types/complex/identifier-and-reference.ts'
 import * as ObservationComponent from './observation-component.ts'
 import * as ObservationReferenceRange from './observation-reference-range.ts'
 
@@ -291,7 +292,7 @@ const ObservationStruct = Schema.extend(
         mutableEncoded(Schema.Array(Schema.suspend(() => CodeableConcept.Schema))),
         { default: (): readonly (typeof CodeableConcept.Schema.Type)[] => [] }
       ),
-      issued: OrNullAsOptional(Schema.DateTimeUtc),
+      issued: OrNullAsOptional(InstantSchema),
       method: OrNullAsOptional(Schema.suspend(() => CodeableConcept.Schema)),
       note: Schema.optionalWith(
         mutableEncoded(Schema.Array(Schema.suspend(() => Annotation.Schema))),

@@ -9,6 +9,8 @@ const encode = Schema.encodeSync(DateSearchParam.Schema)
 const decodeEither = Schema.decodeUnknownEither(DateSearchParam.Schema)
 
 const instant = (iso: string): DateTime.Utc => DateTime.unsafeMake(iso)
+const UTC = DateTime.zoneMakeOffset(0)
+const TORONTO = DateTime.zoneUnsafeMakeNamed('America/Toronto')
 
 describe('DateSearchParam', () => {
   it.each([
@@ -56,11 +58,9 @@ describe('DateSearchParam', () => {
 
       // Assert — the absent prefix stays absent (the spec reads it as `eq`),
       // and the literal is kept verbatim so no precision is invented.
-      expect(decoded).toSchemaEqual(DateSearchParam.Schema, {
-        prefix: Option.none(),
-        value: wire,
-        lowerBound: instant(lowerBound),
-        upperBound: instant(upperBound),
+      expect({ decoded, bounds: DateSearchParam.boundsIn(UTC, decoded) }).toEqual({
+        decoded: { prefix: Option.none(), value: wire },
+        bounds: { lowerBound: instant(lowerBound), upperBound: instant(upperBound) },
       })
     }
   )
@@ -73,11 +73,12 @@ describe('DateSearchParam', () => {
 
       // Assert — the spec places no precision constraint on prefixes; `ge2026`
       // means "on or after the start of 2026".
-      expect(decoded).toSchemaEqual(DateSearchParam.Schema, {
-        prefix: Option.some(prefix),
-        value: '2026',
-        lowerBound: instant('2026-01-01T00:00:00.000Z'),
-        upperBound: instant('2026-12-31T23:59:59.999Z'),
+      expect({ decoded, bounds: DateSearchParam.boundsIn(UTC, decoded) }).toEqual({
+        decoded: { prefix: Option.some(prefix), value: '2026' },
+        bounds: {
+          lowerBound: instant('2026-01-01T00:00:00.000Z'),
+          upperBound: instant('2026-12-31T23:59:59.999Z'),
+        },
       })
       expect(encode(decoded)).toBe(`${prefix}2026`)
     }
@@ -93,11 +94,9 @@ describe('DateSearchParam', () => {
     const decoded = decode(wire)
 
     // Assert
-    expect(decoded).toSchemaEqual(DateSearchParam.Schema, {
-      prefix: Option.none(),
-      value: wire,
-      lowerBound: instant(`${wire}-01T00:00:00.000Z`),
-      upperBound: instant(lastInstant),
+    expect({ decoded, bounds: DateSearchParam.boundsIn(UTC, decoded) }).toEqual({
+      decoded: { prefix: Option.none(), value: wire },
+      bounds: { lowerBound: instant(`${wire}-01T00:00:00.000Z`), upperBound: instant(lastInstant) },
     })
   })
 
@@ -106,11 +105,12 @@ describe('DateSearchParam', () => {
     const decoded = decode('ge2026-07-27T14:27+05:00')
 
     // Assert — the period is the same wall-clock minute, expressed in UTC.
-    expect(decoded).toSchemaEqual(DateSearchParam.Schema, {
-      prefix: Option.some('ge' as const),
-      value: '2026-07-27T14:27+05:00',
-      lowerBound: instant('2026-07-27T09:27:00.000Z'),
-      upperBound: instant('2026-07-27T09:27:59.999Z'),
+    expect({ decoded, bounds: DateSearchParam.boundsIn(UTC, decoded) }).toEqual({
+      decoded: { prefix: Option.some('ge' as const), value: '2026-07-27T14:27+05:00' },
+      bounds: {
+        lowerBound: instant('2026-07-27T09:27:00.000Z'),
+        upperBound: instant('2026-07-27T09:27:59.999Z'),
+      },
     })
   })
 
@@ -119,11 +119,12 @@ describe('DateSearchParam', () => {
     const decoded = decode('2026-06-30T23:59:60Z')
 
     // Assert
-    expect(decoded).toSchemaEqual(DateSearchParam.Schema, {
-      prefix: Option.none(),
-      value: '2026-06-30T23:59:60Z',
-      lowerBound: instant('2026-06-30T23:59:59.999Z'),
-      upperBound: instant('2026-06-30T23:59:59.999Z'),
+    expect({ decoded, bounds: DateSearchParam.boundsIn(UTC, decoded) }).toEqual({
+      decoded: { prefix: Option.none(), value: '2026-06-30T23:59:60Z' },
+      bounds: {
+        lowerBound: instant('2026-06-30T23:59:59.999Z'),
+        upperBound: instant('2026-06-30T23:59:59.999Z'),
+      },
     })
   })
 
@@ -137,6 +138,8 @@ describe('DateSearchParam', () => {
     { reason: 'a timezone-less time', wire: 'ge2026-07-27T14:27:30' },
     { reason: 'an hour with no minutes', wire: '2026-07-27T14Z' },
     { reason: 'a non-date string', wire: 'yesterday' },
+    { reason: 'a day its month does not have', wire: '2026-02-30' },
+    { reason: 'a time on a day its month does not have', wire: '2026-02-30T14:27Z' },
   ])('should reject $reason', ({ wire }) => {
     // Act
     const result = decodeEither(wire)
@@ -167,9 +170,31 @@ describe('DateSearchParam', () => {
     )
   })
 
+  it('should bound a date alone by its day in the zone it is read in, and a time by its own offset', () => {
+    // Act
+    const bounds = ['2026-01-15', '2026-01-15T12:00:00Z'].map((wire) =>
+      DateSearchParam.boundsIn(TORONTO, decode(wire))
+    )
+
+    // Assert — Toronto is five hours behind UTC in January.
+    expect(bounds).toEqual([
+      {
+        lowerBound: instant('2026-01-15T05:00:00.000Z'),
+        upperBound: instant('2026-01-16T04:59:59.999Z'),
+      },
+      {
+        lowerBound: instant('2026-01-15T12:00:00.000Z'),
+        upperBound: instant('2026-01-15T12:00:00.999Z'),
+      },
+    ])
+  })
+
   it('should keep the lower bound at or before the upper bound', () => {
     fc.assert(
-      fc.property(Arbitrary.make(DateSearchParam.Schema), ({ lowerBound, upperBound }) => {
+      fc.property(Arbitrary.make(DateSearchParam.Schema), (searchValue) => {
+        // Act
+        const { lowerBound, upperBound } = DateSearchParam.boundsIn(UTC, searchValue)
+
         // Assert
         expect(DateTime.lessThanOrEqualTo(lowerBound, upperBound)).toBe(true)
       }),

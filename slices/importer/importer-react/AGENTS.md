@@ -1415,10 +1415,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     reads as its code, the day of its `effective[x]` in the same time zone
     (a period's start and end days, one day when they are the same), how
     many results it lists, and its status
-    (`Laboratory report · 2026-08-13 · 2 results · final`); its decode holds
-    `effective[x]` as an instant, so a date written without a time is its
-    UTC midnight and reads as the day before west of UTC (LifeLabs, the
-    only format that makes one, writes an instant). A
+    (`Laboratory report · 2026-08-13 · 2 results · final`); a date written
+    without a time reads as written, and an instant as its day in that time
+    zone. A
     ServiceRequest reads as its `code`, else as its first identifier typed
     an accession number (`fhir-r4`'s `IdentifierTypeCoding.AccessionNumber`,
     HL7 v2-0203 `ACSN`, whatever its system): `Accession 12345`.

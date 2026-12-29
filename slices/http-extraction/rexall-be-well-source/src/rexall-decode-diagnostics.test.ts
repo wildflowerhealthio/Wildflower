@@ -611,7 +611,11 @@ describe('rexall/prepared-hours-in-utc', () => {
         captureOf(BAND_EDGES.map((whenPrepared) => ({ ...linkedFill, whenPrepared })))
       ),
       recordCountsOf('rexall/prepared-hours-in-utc', captureOf([bareFill, refillPrescription])),
-    ]).toEqual([BAND_EDGE_COUNTS, []])
+      recordCountsOf(
+        'rexall/prepared-hours-in-utc',
+        captureOf([{ ...linkedFill, whenPrepared: '2024-03-27' }])
+      ),
+    ]).toEqual([BAND_EDGE_COUNTS, [], []])
   })
 })
 

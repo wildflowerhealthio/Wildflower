@@ -44,6 +44,8 @@ import {
   PlotsPageWalkthroughAnchor,
 } from './plots-walkthrough.ts'
 
+const UTC = DateTime.zoneMakeOffset(0)
+
 // Only the handshake is stubbed: the page reads are the real `fhir-r4-react/smart`
 // ones, on the handshake's real runtime, over a stub transport that answers
 // from a table of FHIR responses. So decoding — an Observation, a
@@ -173,7 +175,7 @@ const seriesOf = (
   observations: readonly unknown[],
   medicationRequests: readonly unknown[]
 ): readonly { readonly id: string; readonly label: string }[] =>
-  readRecord({
+  readRecord(UTC, {
     observations: observations.map((wire) => Schema.decodeUnknownSync(Observation.Schema)(wire)),
     medicationRequests: medicationRequests.map((wire) =>
       Schema.decodeUnknownSync(withMandatoryId(MedicationRequest.Schema))(wire)

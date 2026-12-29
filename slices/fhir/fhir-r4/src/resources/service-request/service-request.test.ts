@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import { atMostOnePopulatedSlot } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import { CodeableConcept, IdentifierAndReference, Meta, Period } from '../../data-types/index.ts'
 import { SearchParams } from './search-params.ts'
 import * as ServiceRequest from './service-request.ts'
@@ -218,7 +219,7 @@ describe('FhirR4ServiceRequest', () => {
     fc.assert(
       fc.property(
         atMostOnePopulatedSlot({
-          occurrenceDateTime: Schema.NullOr(Schema.DateTimeUtc),
+          occurrenceDateTime: Schema.NullOr(DateTimeSchema),
           occurrencePeriod: Schema.NullOr(Period.Schema),
         }),
         (override) => roundTrip({ ...sampleServiceRequest, ...override })

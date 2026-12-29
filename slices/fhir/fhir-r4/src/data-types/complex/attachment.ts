@@ -12,13 +12,13 @@ import { Code } from '../base/code.ts'
 import { registerDatatypeSchema } from '../base/datatype-registry.ts'
 import * as Element from '../base/element.ts'
 import * as FhirString from '../base/fhir-string.ts'
-import { UriSchema } from '../base/primitives.ts'
+import { DateTimeSchema, UriSchema } from '../base/primitives.ts'
 
 const AttachmentStruct = mutableEncoded(
   StructNoContext({
     ...Element.fields,
     contentType: OrNullAsOptional(Code),
-    creation: OrNullAsOptional(Schema.DateTimeUtc),
+    creation: OrNullAsOptional(DateTimeSchema),
     data: OrNullAsOptional(Schema.String),
     // R4 `url`, which may be relative (`Binary/<id>`), so a string, not a `URL`.
     url: OrNullAsOptional(UriSchema),

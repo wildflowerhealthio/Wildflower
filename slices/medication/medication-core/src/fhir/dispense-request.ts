@@ -1,4 +1,8 @@
-import { Extension, WildflowerExtension } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  Extension,
+  FhirDateTime,
+  WildflowerExtension,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import type { MedicationRequest } from '@wildflowerhealthio/fhir-r4/resources'
 import { supplyDurationToParts } from '@wildflowerhealthio/fhir-utility'
 import { nextFillDate } from '@wildflowerhealthio/medication-calendar-core'
@@ -32,7 +36,8 @@ const repeatsAvailableOf = (request: MedicationRequest.Type): number | null =>
   )
 
 /**
- * Estimated next-fill date as an ISO instant: `authoredOn` advanced by
+ * Estimated next-fill date as an ISO instant: `authoredOn` (a date alone from
+ * the start of its day, month or year in `timeZone`) advanced by
  * `dispenseRequest.expectedSupplyDuration` (when the current supply runs out).
  * `null` when either is absent, or `medication-calendar-core`'s `nextFillDate`
  * — which does the date math — fails with any `NextFillDateFailure` (an
@@ -42,14 +47,19 @@ const repeatsAvailableOf = (request: MedicationRequest.Type): number | null =>
  * `dispenseRequest.validityPeriod.end` is the *authorization* expiry in R4, not
  * a fill date, so it is deliberately not a fallback.
  */
-const nextFillDateOf = (request: MedicationRequest.Type): string | null =>
+const nextFillDateOf = (
+  timeZone: DateTime.TimeZone,
+  request: MedicationRequest.Type
+): string | null =>
   pipe(
     Option.all({
       authored: Option.fromNullable(request.authoredOn),
       supply: Option.fromNullable(request.dispenseRequest?.expectedSupplyDuration),
     }),
     Option.flatMap(({ authored, supply }) =>
-      Either.getRight(nextFillDate(DateTime.formatIso(authored), supply))
+      Either.getRight(
+        nextFillDate(DateTime.formatIso(FhirDateTime.startIn(timeZone, authored)), supply)
+      )
     ),
     Option.getOrNull
   )

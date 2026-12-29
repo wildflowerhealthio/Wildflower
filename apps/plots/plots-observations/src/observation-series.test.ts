@@ -1,6 +1,8 @@
 import {
   Code,
   CodeableConcept,
+  DateTimeSchema,
+  FhirDateTime,
   Period,
   type Quantity,
   type SampledData,
@@ -18,6 +20,8 @@ import {
   type ObservationPointSeries,
   observationsToSeries,
 } from './observation-series.ts'
+
+const UTC = DateTime.zoneMakeOffset(0)
 
 const RUNS = numRunsFor({ base: 100 })
 
@@ -84,7 +88,7 @@ const at = (iso: string): DateTime.Utc => DateTime.unsafeMake(iso)
 const readPointSeries = (
   observations: readonly (typeof Observation.Schema.Type)[]
 ): SeriesSource.Reading<ObservationPointSeries> => {
-  const reading = observationsToSeries(observations)
+  const reading = observationsToSeries(UTC, observations)
   return {
     ...reading,
     series: reading.series.map((series) => {
@@ -95,13 +99,18 @@ const readPointSeries = (
 }
 
 const instantArb = Arbitrary.make(Schema.DateTimeUtc)
+const dateTimeArb = Arbitrary.make(DateTimeSchema)
 const periodArb = Arbitrary.make(Period.Schema)
+
+/** Where a `dateTime` slot places a reading in UTC: the first instant it covers; `null` when absent. */
+const startOrNull = (dateTime: FhirDateTime.Type | null | undefined): DateTime.Utc | null =>
+  dateTime === null || dateTime === undefined ? null : FhirDateTime.startIn(UTC, dateTime)
 const statusArb = Arbitrary.make(Observation.StatusSchema)
 
 describe('observationsToSeries', () => {
   describe('effective-time precedence', () => {
     const slots = fc.record({
-      effectiveDateTime: fc.option(instantArb, { nil: null }),
+      effectiveDateTime: fc.option(dateTimeArb, { nil: null }),
       effectivePeriod: fc.option(periodArb, { nil: null }),
       effectiveInstant: fc.option(instantArb, { nil: null }),
       issued: fc.option(instantArb, { nil: null }),
@@ -112,8 +121,8 @@ describe('observationsToSeries', () => {
         fc.property(slots, (times) => {
           const observation = { ...shell, ...times, valueQuantity: quantity(5, 'mmol/L', null) }
           const expected =
-            times.effectiveDateTime ??
-            times.effectivePeriod?.start ??
+            startOrNull(times.effectiveDateTime) ??
+            startOrNull(times.effectivePeriod?.start) ??
             times.effectiveInstant ??
             times.issued ??
             null
@@ -128,6 +137,22 @@ describe('observationsToSeries', () => {
         }),
         { numRuns: RUNS }
       )
+    })
+
+    test('a reading dated by a day alone is placed at the start of that day in the zone it is read in', () => {
+      const observation = {
+        ...shell,
+        effectiveDateTime: Schema.decodeSync(DateTimeSchema)('2024-01-15'),
+        valueQuantity: quantity(5, 'mmol/L', null),
+      }
+      const timesIn = (timeZone: DateTime.TimeZone): readonly DateTime.Utc[] =>
+        observationsToSeries(timeZone, [observation]).series.flatMap((series) =>
+          series.kind === 'points' ? series.points.map((point) => point.time) : []
+        )
+      expect({
+        utc: timesIn(UTC),
+        toronto: timesIn(DateTime.zoneUnsafeMakeNamed('America/Toronto')),
+      }).toEqual({ utc: [at('2024-01-15T00:00:00Z')], toronto: [at('2024-01-15T05:00:00Z')] })
     })
 
     test('a period without a start falls through to the next slot, it does not win empty', () => {
@@ -800,7 +825,7 @@ describe('observationsToSeries', () => {
       // slots are spread onto it the way the effective-time property does.
       // Each is absent half the time, so "only `issued`" comes up often.
       const slots = fc.record({
-        effectiveDateTime: fc.option(instantArb, { nil: null, freq: 2 }),
+        effectiveDateTime: fc.option(dateTimeArb, { nil: null, freq: 2 }),
         effectivePeriod: fc.option(periodArb, { nil: null, freq: 2 }),
         effectiveInstant: fc.option(instantArb, { nil: null, freq: 2 }),
         issued: fc.option(instantArb, { nil: null, freq: 2 }),
@@ -809,8 +834,8 @@ describe('observationsToSeries', () => {
       fc.assert(
         fc.property(slots, (times) => {
           const expected =
-            times.effectivePeriod?.start ??
-            times.effectiveDateTime ??
+            startOrNull(times.effectivePeriod?.start) ??
+            startOrNull(times.effectiveDateTime) ??
             times.effectiveInstant ??
             null
           const { series, undated } = readPointSeries([{ ...observation, ...times }])

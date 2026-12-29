@@ -25,7 +25,11 @@
  * @packageDocumentation
  */
 import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
-import { CanadianCodingSystem, CodeableConcept } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  CanadianCodingSystem,
+  CodeableConcept,
+  type FhirDateTime,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResourceWithoutId,
   FhirResourceSchema,
@@ -34,9 +38,9 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, DateTime, Equal, identity, Option, pipe, Schema } from 'effect'
+import { Array as Arr, Data, DateTime, Equal, identity, Option, Order, pipe, Schema } from 'effect'
 
-import { canBeOneDay, wholeDaysBetween } from './dates.ts'
+import { dayNamedBy, startInUtc, wholeDaysBetween } from './dates.ts'
 import { isFromHistoryFeed, mergedResourcesOf, recordKeyOf } from './merge-resources.ts'
 import { prescriptionNumberOf } from './shoppers.ts'
 
@@ -94,9 +98,6 @@ const fillCopiesOf = (responses: readonly ShoppersResponse[]): readonly FillCopy
       }))
   )
 
-/** The day `instant` falls on in UTC, as `2026-10-02`: how two feeds' dates are compared. */
-const dayInUtcOf = (instant: DateTime.Utc): string => DateTime.formatIsoDate(instant)
-
 /** A fill both feeds hold, as the last copy each gave of it. */
 interface FillInBothFeeds {
   readonly statusFeedCopy: Fill
@@ -129,6 +130,10 @@ const agreementOn = <A>(
 ): Option.Option<boolean> =>
   Option.zipWith(Option.fromNullable(inStatusFeed), Option.fromNullable(inHistoryFeed), agree)
 
+/** Whether `left` and `right` name one day ({@link dayNamedBy}). */
+const nameOneDay = (left: FhirDateTime.Type, right: FhirDateTime.Type): boolean =>
+  dayNamedBy(left) === dayNamedBy(right)
+
 /**
  * Whether the two feeds agree on the quantity and the day a fill was handed
  * over, of those both state; `None` when they state neither.
@@ -139,7 +144,7 @@ const feedsAgreeOn = ({
 }: FillInBothFeeds): Option.Option<boolean> => {
   const agreements = Arr.getSomes([
     agreementOn(statusFeedCopy.quantity?.value, historyFeedCopy.quantity?.value, Object.is),
-    agreementOn(statusFeedCopy.whenHandedOver, historyFeedCopy.whenHandedOver, canBeOneDay),
+    agreementOn(statusFeedCopy.whenHandedOver, historyFeedCopy.whenHandedOver, nameOneDay),
   ])
   return Option.liftPredicate(agreements, Arr.isNonEmptyReadonlyArray).pipe(
     Option.map((stated) => stated.every(identity))
@@ -182,7 +187,7 @@ const ofResponseResources: readonly SourceQuestion[] = [
       id: 'shoppers/fills-agree-across-feeds',
       asks: 'Does each fill in both feeds have the same quantity and hand-over day in each, of those both state?',
       tells:
-        'Where they differ, the history feed’s value is discarded unseen. A time of day near midnight can be a day off its date in UTC, so it agrees with either day.',
+        'Where they differ, the history feed’s value is discarded unseen. A time of day is on the day it reads at its offset; an evening written in UTC is on the day after.',
       expecting: {
         only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
@@ -271,11 +276,11 @@ const mergedPrescriptionsOf = (
 const supplyDaysOf = ({ dispenseRequest }: Prescription): Option.Option<number> =>
   Option.fromNullable(dispenseRequest?.expectedSupplyDuration?.value)
 
-/** The hand-over instants of `fills`, earliest first. */
-const handOversOf = (fills: readonly Fill[]): readonly DateTime.Utc[] =>
+/** When each of `fills` was handed over, earliest first, a date alone by its start in UTC. */
+const handOversOf = (fills: readonly Fill[]): readonly FhirDateTime.Type[] =>
   Arr.sort(
     Arr.filterMap(fills, ({ whenHandedOver }) => Option.fromNullable(whenHandedOver)),
-    DateTime.Order
+    Order.mapInput(DateTime.Order, startInUtc)
   )
 
 /**
@@ -286,7 +291,7 @@ const daysBetweenLatestFillsOf = (fills: readonly Fill[]): Option.Option<number>
   const handOvers = handOversOf(fills.filter(({ status }) => status === 'completed'))
   return Option.map(
     Option.all([Arr.get(handOvers, handOvers.length - 2), Arr.last(handOvers)]),
-    ([previous, latest]) => wholeDaysBetween(previous, latest)
+    ([previous, latest]) => wholeDaysBetween(startInUtc(previous), startInUtc(latest))
   )
 }
 
@@ -333,8 +338,8 @@ const dinsOf = (resources: readonly FhirResourceWithoutId[]): readonly string[] 
 
 /** A prescription's date beside its earliest fill's. */
 interface DateAndEarliestFill {
-  readonly authoredOn: DateTime.Utc
-  readonly earliestFill: DateTime.Utc
+  readonly authoredOn: FhirDateTime.Type
+  readonly earliestFill: FhirDateTime.Type
 }
 
 /** A prescription's date beside its earliest fill's, a cancelled one aside, where both are known. */
@@ -453,9 +458,7 @@ const ofResources: readonly SourceQuestion[] = [
     (responses) =>
       DecodeDiagnosticQuestion.countYesOrNo(
         Arr.filterMap(mergedPrescriptionsOf(responses), dateAndEarliestFillOf),
-        ({ authoredOn, earliestFill }) =>
-          dayInUtcOf(authoredOn) <= dayInUtcOf(earliestFill) ||
-          canBeOneDay(authoredOn, earliestFill)
+        ({ authoredOn, earliestFill }) => dayNamedBy(authoredOn) <= dayNamedBy(earliestFill)
       )
   ),
   // `requestStatus` writes `stopped` for a prescription flagged `expired` or `archived`.

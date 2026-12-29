@@ -1,7 +1,14 @@
 import { Schema } from 'effect'
 
 import * as FhirString from './fhir-string.ts'
-import { DateSchema, IdSchema, InstantSchema, TimeSchema, UriSchema } from './primitives.ts'
+import {
+  DateSchema,
+  DateTimeSchema,
+  IdSchema,
+  InstantSchema,
+  TimeSchema,
+  UriSchema,
+} from './primitives.ts'
 
 /**
  * Base names of FHIR R4 data types, used in choice-element field
@@ -123,7 +130,7 @@ const baseSchemas = {
   boolean: Schema.Boolean,
   canonical: UriSchema,
   date: DateSchema,
-  dateTime: Schema.DateTimeUtc,
+  dateTime: DateTimeSchema,
   decimal: Schema.Finite,
   id: IdSchema,
   instant: InstantSchema,

@@ -10,6 +10,7 @@ import {
 } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Age,
   Annotation,
@@ -172,7 +173,7 @@ describe('FhirR4Procedure', () => {
     const { start } = Schema.decodeUnknownSync(Schema.typeSchema(Period.Schema))(
       decoded.performedPeriod
     )
-    expect(start && DateTime.formatIso(start)).toBe('2026-09-30T22:00:00.000Z')
+    expect(start).toEqual(DateTime.unsafeMake('2026-09-30T22:00:00.000Z'))
     // Encode also emits the defaulted fields, so compare only what the wire set
     expect(Schema.encodeSync(Procedure.Schema)(decoded)).toMatchObject(wire)
   })
@@ -234,9 +235,8 @@ describe('FhirR4Procedure', () => {
     })
   })
 
-  test('performedPeriod bounds re-encode as UTC instants, not the wire literal', () => {
-    // Arrange — an offset-bearing start and a date-only end, which re-encodes
-    // as the last instant of its day
+  test('performedPeriod bounds re-encode at the precision and offset they were written', () => {
+    // Arrange — a start at an offset and an end dated by its day
     const wire = {
       ...Schema.encodeSync(Procedure.Schema)(sampleProcedure),
       performedPeriod: { start: '2026-09-30T18:00:00-04:00', end: '2026-09-30' },
@@ -249,8 +249,8 @@ describe('FhirR4Procedure', () => {
 
     // Assert
     expect(reEncoded.performedPeriod).toMatchObject({
-      start: '2026-09-30T22:00:00.000Z',
-      end: '2026-09-30T23:59:59.999Z',
+      start: '2026-09-30T18:00:00.000-04:00',
+      end: '2026-09-30',
     })
   })
 
@@ -370,7 +370,7 @@ describe('FhirR4Procedure', () => {
     fc.assert(
       fc.property(
         atMostOnePopulatedSlot({
-          performedDateTime: Schema.NullOr(Schema.DateTimeUtc),
+          performedDateTime: Schema.NullOr(DateTimeSchema),
           performedPeriod: Schema.NullOr(Period.Schema),
           performedString: Schema.NullOr(FhirString.Schema),
           performedAge: Schema.NullOr(Age.Schema),
@@ -386,7 +386,7 @@ describe('FhirR4Procedure', () => {
     {
       prefix: 'performed',
       slots: atLeastTwoPopulatedSlots({
-        performedDateTime: Schema.DateTimeUtc,
+        performedDateTime: DateTimeSchema,
         performedPeriod: Period.Schema,
         performedString: FhirString.Schema,
         performedAge: Age.Schema,

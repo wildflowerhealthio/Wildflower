@@ -8,6 +8,8 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import '../../data-types/register-all.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   ChoiceElementSet,
@@ -17,7 +19,6 @@ import {
   filterForExclusiveChoiceElementSet,
   IdentifierAndReference,
 } from '../../data-types/index.ts'
-import '../../data-types/register-all.ts'
 import * as AllergyIntoleranceReaction from './allergy-intolerance-reaction.ts'
 
 const allergyIntoleranceJsonSchema = {
@@ -156,10 +157,10 @@ const AllergyIntoleranceStruct = Schema.extend(
         'onset',
         ChoiceElementSet.FhirR4SetChoices['AllergyIntolerance.onset[x]']
       ),
-      recordedDate: OrNullAsOptional(Schema.DateTimeUtc),
+      recordedDate: OrNullAsOptional(DateTimeSchema),
       recorder: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
       asserter: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
-      lastOccurrence: OrNullAsOptional(Schema.DateTimeUtc),
+      lastOccurrence: OrNullAsOptional(DateTimeSchema),
       note: Schema.optionalWith(
         mutableEncoded(Schema.Array(Schema.suspend(() => Annotation.Schema))),
         { default: (): readonly (typeof Annotation.Schema.Type)[] => [] }

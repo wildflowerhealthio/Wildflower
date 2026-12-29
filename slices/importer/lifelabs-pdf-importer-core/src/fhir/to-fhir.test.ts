@@ -403,7 +403,7 @@ describe('toFhirResources', () => {
     expect(report?.effectiveDateTime).toEqual(
       Option.getOrThrow(Option.some(report?.effectiveDateTime))
     )
-    expect(report?.effectiveDateTime?.epochMillis).toBe(Date.parse('2026-08-13T17:02:00.000Z'))
+    expect(report?.effectiveDateTime).toEqual(DateTime.unsafeMake('2026-08-13T17:02:00.000Z'))
     expect(report?.issued?.epochMillis).toBe(Date.parse('2026-08-14T22:21:00.000Z'))
     expect(report?.result).toHaveLength(3)
     expect(report?.performer.map((p) => p.display)).toEqual([

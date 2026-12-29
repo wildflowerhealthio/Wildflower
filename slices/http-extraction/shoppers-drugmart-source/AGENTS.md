@@ -78,11 +78,14 @@ rather than a copy, and what it writes is what the response kinds read.
   `PRESCRIPTION_STATUS_TYPES` are the `status.type` words the portal is known
   to send, which a decode diagnostic answer may show.
 - `src/dates.ts` — `decodesAsDateTime` / `firstDateTime` date-validation helpers
-  shared across entities, `wholeDaysBetween`, and `dateSpellingOf`: how a
-  date is written, as a `DateSpelling` word (`date alone`, `instant in UTC`,
-  …) or `other`, never the date. A value counts under a spelling only if it
-  decodes; a date and time with no zone is read as if in UTC, so a time near
-  midnight can land on another day.
+  shared across entities, by `fhir-r4`'s `FhirDateTime.tryFromWire` (a date
+  alone stays one); `startOfDateTime`, the instant a fill's days are counted
+  from; `dayNamedBy`, the day a date or a time of day names, a time by its own
+  offset; `wholeDaysBetween`; and `dateSpellingOf`: how a date is written, as
+  a `DateSpelling` word (`date alone`, `instant in UTC`, …) or `other`, never
+  the date. A value counts under a spelling only if it decodes; a date and
+  time with no zone is read as if in UTC, so a time near midnight can land on
+  another day.
 - `src/response-kinds.ts` — `shoppersDrugMartResponseKinds` (internal, the
   descriptor's `responseKinds`): the three kinds as
   `HttpResponseKind<FhirResourceWithoutId>`, each writing its records detached:
@@ -129,9 +132,8 @@ rather than a copy, and what it writes is what the response kinds read.
   fill both hold agree: the merge keeps the status feed's). From the
   resources with the merge applied (`mergedResourcesOf`): the supply,
   quantity, DIN, dating and previous-prescription questions;
-  two dates are compared by their day in UTC (`dayInUtcOf`), a time of day
-  also as the day before where a clock in Canada still reads it
-  (`canBeOneDay`). Only questions
+  two dates are compared by the day each names (`dayNamedBy`), a time of day
+  by the one it reads at the offset it was written with. Only questions
   the source is built for carry an expectation; the shortcuts it is known to
   take (dating by the latest fill, the supply from two dates) and what
   ordinary fills vary in (late refills, partial fills) have none.

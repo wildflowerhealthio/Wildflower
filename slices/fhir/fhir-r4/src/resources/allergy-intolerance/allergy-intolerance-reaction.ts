@@ -8,6 +8,7 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import { Annotation, BackboneElement, CodeableConcept, FhirString } from '../../data-types/index.ts'
 
 /**
@@ -22,7 +23,7 @@ const AllergyIntoleranceReactionStruct = mutableEncoded(
     substance: OrNullAsOptional(Schema.suspend(() => CodeableConcept.Schema)),
     manifestation: mutableEncoded(Schema.Array(Schema.suspend(() => CodeableConcept.Schema))),
     description: FhirString.Optional,
-    onset: OrNullAsOptional(Schema.DateTimeUtc),
+    onset: OrNullAsOptional(DateTimeSchema),
     severity: OrNullAsOptional(SeveritySchema),
     exposureRoute: OrNullAsOptional(Schema.suspend(() => CodeableConcept.Schema)),
     note: Schema.optionalWith(

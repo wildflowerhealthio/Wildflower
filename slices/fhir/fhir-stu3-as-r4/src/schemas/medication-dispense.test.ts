@@ -4,6 +4,7 @@ import { Arbitrary, Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
+  DateTimeSchema,
   IdentifierAndReference,
   Quantity,
   SimpleQuantity,
@@ -92,8 +93,8 @@ describe('Stu3MedicationDispense', () => {
     fc.assert(
       fc.property(
         overrideArb({
-          whenPrepared: Schema.NullOr(Schema.DateTimeUtc),
-          whenHandedOver: Schema.NullOr(Schema.DateTimeUtc),
+          whenPrepared: Schema.NullOr(DateTimeSchema),
+          whenHandedOver: Schema.NullOr(DateTimeSchema),
         }),
         (override) => roundTrip({ ...sample, ...override })
       ),
@@ -162,8 +163,8 @@ const safeR4Dispense: fc.Arbitrary<typeof R4MedicationDispense.Schema.Type> = fc
     ),
     quantity: Arbitrary.make(Schema.NullOr(SimpleQuantity.Schema)).map(widen),
     daysSupply: Arbitrary.make(Schema.NullOr(SimpleQuantity.Schema)).map(widen),
-    whenPrepared: Arbitrary.make(Schema.NullOr(Schema.DateTimeUtc)),
-    whenHandedOver: Arbitrary.make(Schema.NullOr(Schema.DateTimeUtc)),
+    whenPrepared: Arbitrary.make(Schema.NullOr(DateTimeSchema)),
+    whenHandedOver: Arbitrary.make(Schema.NullOr(DateTimeSchema)),
   })
   .map((over) => ({ ...R4MedicationDispense.empty, ...over }))
 
@@ -177,7 +178,7 @@ describe('MedicationDispense.R4FromStu3Schema', () => {
           context: Schema.NullOr(IdentifierAndReference.ReferenceSchema),
           quantity: Schema.NullOr(SimpleQuantity.Schema),
           daysSupply: Schema.NullOr(SimpleQuantity.Schema),
-          whenHandedOver: Schema.NullOr(Schema.DateTimeUtc),
+          whenHandedOver: Schema.NullOr(DateTimeSchema),
         }),
         (override) => stu3ToR4ToStu3({ ...sample, ...override })
       ),

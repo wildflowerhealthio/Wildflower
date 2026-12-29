@@ -1,3 +1,4 @@
+import { DateTimeSchema, FhirDateTime } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import type { PointSeries, SeriesSource, SpanSeries } from '@wildflowerhealthio/plots-fundamentals'
 import { DateTime, Option, Schema } from 'effect'
@@ -45,7 +46,7 @@ type ObservationResource = Observation.Type
 
 // The `value[x]` / `effective[x]` choice slots type as `any` on a decoded
 // resource, and each union below absorbs a wire-vs-decoded asymmetry
-// (`uri` → `URL`, `dateTime` → `DateTime.Utc`). Both traps, and why the fix is
+// (`uri` → `URL`, `instant` → `DateTime.Utc`, `dateTime` → `FhirDateTime`). Both traps, and why the fix is
 // to re-decode through a permissive local schema rather than read `any`, are
 // fhir-r4's Consumer Gotchas Reference; `medication-core/fhir` does the same.
 const nullableString = Schema.optional(Schema.NullOr(Schema.String))
@@ -61,6 +62,9 @@ const nullableUri = Schema.optional(
 )
 const nullableInstant = Schema.optional(
   Schema.NullOr(Schema.Union(Schema.DateTimeUtc, Schema.DateTimeUtcFromSelf))
+)
+const nullableDateTime = Schema.optional(
+  Schema.NullOr(Schema.Union(DateTimeSchema, Schema.typeSchema(DateTimeSchema)))
 )
 
 const CodingView = Schema.Struct({
@@ -112,9 +116,9 @@ const ObservationView = Schema.Struct({
   status: nullableString,
   code: Schema.optional(Schema.NullOr(ConceptView)),
   category: Schema.optional(Schema.NullOr(Schema.Array(ConceptView))),
-  effectiveDateTime: nullableInstant,
+  effectiveDateTime: nullableDateTime,
   effectivePeriod: Schema.optional(
-    Schema.NullOr(Schema.Struct({ start: nullableInstant, end: nullableInstant }))
+    Schema.NullOr(Schema.Struct({ start: nullableDateTime, end: nullableDateTime }))
   ),
   effectiveInstant: nullableInstant,
   issued: nullableInstant,
@@ -201,9 +205,17 @@ const conceptLabel = (
 /** A decoded observation, as {@link ObservationView} reads it. */
 type ObservationValue = Schema.Schema.Type<typeof ObservationView>
 
+/** The first instant `dateTime` covers in `timeZone` (`FhirDateTime.startIn`), or `null` when it is absent. */
+const startOrNullIn = (
+  timeZone: DateTime.TimeZone,
+  dateTime: FhirDateTime.Type | null | undefined
+): DateTime.Utc | null =>
+  dateTime === null || dateTime === undefined ? null : FhirDateTime.startIn(timeZone, dateTime)
+
 /**
  * The instant a scalar reading is plotted at, in FHIR's own order of
- * specificity.
+ * specificity. A time stated as a date alone is plotted at the start of its
+ * day, month or year in `timeZone`.
  *
  * @returns `null` when the resource dates itself in none of the slots
  *
@@ -211,16 +223,20 @@ type ObservationValue = Schema.Schema.Type<typeof ObservationView>
  * `issued` is last because it is when the result was *released*, not observed
  * — a usable fallback, never a preference over a stated effective time.
  */
-const effectiveTime = (observation: ObservationValue): DateTime.Utc | null =>
-  observation.effectiveDateTime ??
-  observation.effectivePeriod?.start ??
+const effectiveTime = (
+  timeZone: DateTime.TimeZone,
+  observation: ObservationValue
+): DateTime.Utc | null =>
+  startOrNullIn(timeZone, observation.effectiveDateTime) ??
+  startOrNullIn(timeZone, observation.effectivePeriod?.start) ??
   observation.effectiveInstant ??
   observation.issued ??
   null
 
 /**
  * The instant a `valueSampledData`'s first sample was taken, which every later
- * sample is offset from.
+ * sample is offset from; a start stated as a date alone is the start of its
+ * day, month or year in `timeZone`.
  *
  * @returns `null` when the resource states no effective time
  *
@@ -230,9 +246,12 @@ const effectiveTime = (observation: ObservationValue): DateTime.Utc | null =>
  * stated start, and a release time is not one — a SampledData dated only by
  * `issued` is `undated`.
  */
-const sampledDataStart = (observation: ObservationValue): DateTime.Utc | null =>
-  observation.effectivePeriod?.start ??
-  observation.effectiveDateTime ??
+const sampledDataStart = (
+  timeZone: DateTime.TimeZone,
+  observation: ObservationValue
+): DateTime.Utc | null =>
+  startOrNullIn(timeZone, observation.effectivePeriod?.start) ??
+  startOrNullIn(timeZone, observation.effectiveDateTime) ??
   observation.effectiveInstant ??
   null
 
@@ -390,11 +409,17 @@ interface Reading {
  * value and components yields both — neither is silently lost. Every sample
  * of a SampledData takes its slot's first reference range, as a scalar does.
  */
-const readingsOf = (observation: ObservationValue): readonly Reading[] => {
+const readingsOf = (
+  timeZone: DateTime.TimeZone,
+  observation: ObservationValue
+): readonly Reading[] => {
   const concept = observation.code ?? null
   const outerKey = concept === null ? null : conceptKey(concept)
   const outerLabel = concept === null || outerKey === null ? null : conceptLabel(concept, outerKey)
-  const times = { scalar: effectiveTime(observation), sampled: sampledDataStart(observation) }
+  const times = {
+    scalar: effectiveTime(timeZone, observation),
+    sampled: sampledDataStart(timeZone, observation),
+  }
   const readings: Reading[] = []
 
   const push = (
@@ -466,6 +491,8 @@ interface SpanReading {
 /**
  * The span a coded-value observation states: its `valueCodeableConcept` held
  * from `effectivePeriod.start` to `.end`, in the series keyed by its `code`.
+ * An end stated as a date alone runs through that day, month or year in
+ * `timeZone`, as a start begins with it.
  *
  * @returns `null` unless the observation has a usable `code`, a coded value
  *   and a period with both ends, the end not before the start — a coded value
@@ -477,13 +504,14 @@ interface SpanReading {
  * and names the span's category: its label (`Sleeping`) and the lane colour
  * {@link spanCategoryOf} gives it.
  */
-const spanOf = (observation: ObservationValue): SpanReading | null => {
+const spanOf = (timeZone: DateTime.TimeZone, observation: ObservationValue): SpanReading | null => {
   const concept = observation.code ?? null
   const key = concept === null ? null : conceptKey(concept)
   const valueConcept = observation.valueCodeableConcept ?? null
   const valueKey = valueConcept === null ? null : conceptKey(valueConcept)
-  const start = observation.effectivePeriod?.start ?? null
-  const end = observation.effectivePeriod?.end ?? null
+  const start = startOrNullIn(timeZone, observation.effectivePeriod?.start)
+  const statedEnd = observation.effectivePeriod?.end ?? null
+  const end = statedEnd === null ? null : FhirDateTime.endIn(timeZone, statedEnd)
   if (concept === null || key === null || valueConcept === null || valueKey === null) return null
   if (start === null || end === null || end.epochMillis < start.epochMillis) return null
   return {
@@ -577,6 +605,7 @@ const seriesOfGroups = <TMeta, TItem, TSeries>(
  * writes lands in one series, its spans told apart by their value coding.
  */
 const observationsToSeries = (
+  timeZone: DateTime.TimeZone,
   observations: readonly ObservationResource[]
 ): SeriesSource.Reading<ObservationSeries> => {
   const pointGroups = new Map<string, SeriesGroup<Reading, PointSeries.Point>>()
@@ -596,9 +625,9 @@ const observationsToSeries = (
       dropped += 1
       continue
     }
-    const readings = readingsOf(observation)
+    const readings = readingsOf(timeZone, observation)
     if (readings.length === 0) {
-      const spanReading = spanOf(observation)
+      const spanReading = spanOf(timeZone, observation)
       if (spanReading === null) {
         dropped += 1
         continue

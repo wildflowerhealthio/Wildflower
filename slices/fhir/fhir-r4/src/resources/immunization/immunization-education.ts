@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import type { Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -10,15 +10,15 @@ import type * as FhirR4 from 'fhir/r4.d.ts'
 
 import * as BackboneElement from '../../data-types/base/backbone-element.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
-import { UriSchema } from '../../data-types/base/primitives.ts'
+import { DateTimeSchema, UriSchema } from '../../data-types/base/primitives.ts'
 
 const ImmunizationEducationStruct = mutableEncoded(
   StructNoContext({
     ...BackboneElement.fields,
     documentType: FhirString.Optional,
     reference: OrNullAsOptional(UriSchema),
-    publicationDate: OrNullAsOptional(Schema.DateTimeUtc),
-    presentationDate: OrNullAsOptional(Schema.DateTimeUtc),
+    publicationDate: OrNullAsOptional(DateTimeSchema),
+    presentationDate: OrNullAsOptional(DateTimeSchema),
   })
 )
 

@@ -8,6 +8,8 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import '../../data-types/register-all.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   ChoiceElementSet,
@@ -17,7 +19,6 @@ import {
   filterForExclusiveChoiceElementSet,
   IdentifierAndReference,
 } from '../../data-types/index.ts'
-import '../../data-types/register-all.ts'
 import * as ConditionEvidence from './condition-evidence.ts'
 import * as ConditionStage from './condition-stage.ts'
 
@@ -141,7 +142,7 @@ const ConditionStruct = Schema.extend(
         'abatement',
         ChoiceElementSet.FhirR4SetChoices['Condition.abatement[x]']
       ),
-      recordedDate: OrNullAsOptional(Schema.DateTimeUtc),
+      recordedDate: OrNullAsOptional(DateTimeSchema),
       recorder: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
       asserter: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
       stage: Schema.optionalWith(mutableEncoded(Schema.Array(ConditionStage.Schema)), {

@@ -1,3 +1,4 @@
+import { FhirDateTime } from '@wildflowerhealthio/fhir-r4/data-types'
 import { DateTime, Option, pipe } from 'effect'
 
 import type { Medication } from '../medication.ts'
@@ -13,14 +14,19 @@ import { storeLinkOf, type StoreLink } from './store-link.ts'
  * Map a decoded FHIR `MedicationRequest` onto this package's
  * {@link Medication} value the matchers consume. The medication's `id` is the
  * request's server `id`, so it stays the same key however a page is ordered.
+ * An `authoredOn` written as a date alone is the first instant of its day,
+ * month or year in `timeZone`.
  */
-const medicationRequestToMedication = (request: MedicationRequestWithId): Medication => ({
+const medicationRequestToMedication = (
+  timeZone: DateTime.TimeZone,
+  request: MedicationRequestWithId
+): Medication => ({
   id: request.id,
   displayName: displayNameOf(request),
   status: request.status,
   authoredOn: pipe(
     Option.fromNullable(request.authoredOn),
-    Option.map(DateTime.formatIso),
+    Option.map((authoredOn) => DateTime.formatIso(FhirDateTime.startIn(timeZone, authoredOn))),
     Option.getOrUndefined
   ),
 })
@@ -59,28 +65,38 @@ interface MedicationView {
 const hasRefill = (view: MedicationView): boolean =>
   view.repeatsAllowed !== null && view.repeatsAllowed > 0 && (view.repeatsAvailable ?? 0) > 0
 
-/** Build the rich {@link MedicationView} for one request. */
-const medicationRequestToMedicationView = (request: MedicationRequestWithId): MedicationView => ({
-  medication: medicationRequestToMedication(request),
+/** Build the rich {@link MedicationView} for one request, its dates alone read in `timeZone`. */
+const medicationRequestToMedicationView = (
+  timeZone: DateTime.TimeZone,
+  request: MedicationRequestWithId
+): MedicationView => ({
+  medication: medicationRequestToMedication(timeZone, request),
   din: dinOf(request),
   description: descriptionOf(request),
   requester: requesterOf(request),
   note: noteOf(request),
   repeatsAllowed: repeatsAllowedOf(request),
   repeatsAvailable: repeatsAvailableOf(request),
-  nextFillDate: nextFillDateOf(request),
+  nextFillDate: nextFillDateOf(timeZone, request),
   storeLink: storeLinkOf(request),
 })
 
-/** Map a bundle's worth of requests to {@link Medication}s, in order. */
+/** Map a bundle's worth of requests to {@link Medication}s, in order, their dates alone read in `timeZone`. */
 const medicationRequestsToMedications = (
+  timeZone: DateTime.TimeZone,
   requests: readonly MedicationRequestWithId[]
-): readonly Medication[] => requests.map(medicationRequestToMedication)
+): readonly Medication[] =>
+  requests.map((request) => medicationRequestToMedication(timeZone, request))
 
-/** Map a bundle's worth of requests to rich {@link MedicationView}s, in order. */
+/**
+ * Map a bundle's worth of requests to rich {@link MedicationView}s, in order,
+ * their dates alone read in `timeZone`, the viewer's.
+ */
 const medicationRequestsToMedicationViews = (
+  timeZone: DateTime.TimeZone,
   requests: readonly MedicationRequestWithId[]
-): readonly MedicationView[] => requests.map(medicationRequestToMedicationView)
+): readonly MedicationView[] =>
+  requests.map((request) => medicationRequestToMedicationView(timeZone, request))
 
 export {
   hasRefill,

@@ -40,6 +40,7 @@ import {
   throughWire,
 } from '../test-helpers.ts'
 import * as TrainingPlanDefinition from '../training-plan-definition/training-plan-definition.ts'
+import * as WorkoutProcedure from '../workout-procedure/workout-procedure.ts'
 import * as ExerciseRequest from './exercise-request.ts'
 
 const RUNS = numRunsFor({ base: 100 })
@@ -430,7 +431,7 @@ describe('ExerciseRequest.attemptsAt', () => {
     const inStarted = exerciseSetObservationAt({
       exerciseRequest: squat,
       workoutProcedure: started,
-      start: DateTime.addDuration(started.performedPeriod.start, '3 minutes'),
+      start: DateTime.addDuration(WorkoutProcedure.startOf(started), '3 minutes'),
       reps: 5,
     })
 

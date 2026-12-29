@@ -1,24 +1,35 @@
 import { CopiedName } from '@wildflowerhealthio/decode-diagnostics'
-import { Array as Arr, DateTime, Duration, Match, Option, Schema } from 'effect'
-
-const decodeDateTime = Schema.decodeUnknownOption(Schema.DateTimeUtc)
+import { FhirDateTime } from '@wildflowerhealthio/fhir-r4/data-types'
+import { Array as Arr, DateTime, Duration, Match, Option } from 'effect'
 
 /**
- * True iff `value` decodes as a FHIR R4 date-time (so it can ride a wire slot).
- * A date-only string (`YYYY-MM-DD`, which the portal uses for fill/dispense
- * dates) decodes as midnight UTC, so it passes; a malformed one does not, and
- * the caller omits just that slot rather than failing the whole resource decode.
+ * True iff `value` decodes as a FHIR R4 `dateTime` (so it can ride a wire slot).
+ * A date alone (`YYYY-MM-DD`, which the portal uses for fill/dispense dates)
+ * is one, and stays a date alone; a malformed value is not, and the caller
+ * omits just that slot rather than failing the whole resource decode.
  */
 const decodesAsDateTime = (value: string | undefined): value is string =>
-  value != null && Option.isSome(decodeDateTime(value))
+  value != null && Option.isSome(FhirDateTime.tryFromWire(value))
 
-/** The first of `values` that decodes as a FHIR date-time, else `undefined`. */
+/** The first of `values` that decodes as a FHIR `dateTime`, else `undefined`. */
 const firstDateTime = (...values: Array<string | undefined>): string | undefined =>
   values.find(decodesAsDateTime)
 
-/** `value` as the instant it decodes to (see {@link decodesAsDateTime}), else `None`. */
-const dateTimeOf = (value: string | undefined): Option.Option<DateTime.Utc> =>
-  value == null ? Option.none() : decodeDateTime(value)
+/** UTC, which has every day 24 hours long: the zone two dates are counted apart in. */
+const UTC = DateTime.zoneMakeOffset(0)
+
+/** The instant `dateTime` starts at: its own, or the start of a date alone in UTC. */
+const startInUtc = (dateTime: FhirDateTime.Type): DateTime.Utc =>
+  FhirDateTime.startIn(UTC, dateTime)
+
+/**
+ * The instant `value` starts at: its own when it states a time, the start of
+ * its day, month or year in UTC when it is a date alone, so two dates alone
+ * are whole days apart. `None` when it is no `dateTime`
+ * (see {@link decodesAsDateTime}).
+ */
+const startOfDateTime = (value: string | undefined): Option.Option<DateTime.Utc> =>
+  Option.fromNullable(value).pipe(Option.flatMap(FhirDateTime.tryFromWire), Option.map(startInUtc))
 
 /** The days from `earlier` to `later`, rounded to whole days; negative when `later` is before `earlier`. */
 const wholeDaysBetween = (earlier: DateTime.DateTime, later: DateTime.DateTime): number =>
@@ -26,7 +37,7 @@ const wholeDaysBetween = (earlier: DateTime.DateTime, later: DateTime.DateTime):
 
 /** The code words a date is counted under by how it is written ({@link dateSpellingOf}). */
 const DateSpelling = {
-  /** `2026-10-02`, which {@link decodesAsDateTime} reads as midnight UTC. */
+  /** `2026-10-02`, which stays a date alone. */
   DateAlone: 'date alone',
   /** `2026-10-02T00:00:00Z`. */
   InstantInUtc: 'instant in UTC',
@@ -45,29 +56,17 @@ const statedDatesOf = (values: readonly (string | null | undefined)[]): readonly
     Option.filter(Option.fromNullable(value), (written) => written.trim() !== '')
   )
 
-/** Whether `instant` is midnight in UTC, as a date alone reads. */
-const isMidnightInUtc = (instant: DateTime.Utc): boolean =>
-  instant.epochMillis % Duration.toMillis(Duration.days(1)) === 0
-
-/** The furthest a clock in Canada is behind UTC: Pacific standard time. */
-const FURTHEST_BEHIND_UTC = Duration.hours(8)
-
 /**
- * The calendar days `instant` can be, as `2026-10-02`: midnight in UTC is a
- * date alone, and is its own day; a time of day is its day in UTC or, where
- * a clock in Canada still reads the day before, that one.
+ * The day `dateTime` names, as `2026-10-02`: a date alone is its own, and a
+ * time of day is on the day it reads at the offset it was written with.
+ *
+ * @remarks
+ * A time written in UTC, or with no zone, says nothing of the clock it was
+ * read on, so it names its day in UTC: an evening in Canada written that way
+ * names the day after.
  */
-const daysItCanBe = (instant: DateTime.Utc): readonly string[] =>
-  isMidnightInUtc(instant)
-    ? [DateTime.formatIsoDate(instant)]
-    : [
-        DateTime.formatIsoDate(instant),
-        DateTime.formatIsoDate(DateTime.subtractDuration(instant, FURTHEST_BEHIND_UTC)),
-      ]
-
-/** Whether `left` and `right` can be one calendar day ({@link daysItCanBe}). */
-const canBeOneDay = (left: DateTime.Utc, right: DateTime.Utc): boolean =>
-  Arr.intersection(daysItCanBe(left), daysItCanBe(right)).length > 0
+const dayNamedBy = (dateTime: FhirDateTime.Type): string =>
+  DateTime.isDateTime(dateTime) ? DateTime.formatIsoDate(dateTime) : dateTime
 
 /** A calendar date alone. */
 const DATE_ALONE = /^\d{4}-\d{2}-\d{2}$/
@@ -112,12 +111,13 @@ const dateSpellingOf = (value: string): string => {
 }
 
 export {
-  canBeOneDay,
   DateSpelling,
   dateSpellingOf,
-  dateTimeOf,
+  dayNamedBy,
   decodesAsDateTime,
   firstDateTime,
+  startInUtc,
+  startOfDateTime,
   statedDatesOf,
   wholeDaysBetween,
 }

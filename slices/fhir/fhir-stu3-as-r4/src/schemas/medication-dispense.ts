@@ -8,9 +8,10 @@ import {
 
 import {
   ChoiceElementSet,
-  filterForExclusiveChoiceElementSet,
   choiceElementSetPassthroughFields,
   DomainResource,
+  DateTimeSchema,
+  filterForExclusiveChoiceElementSet,
   IdentifierAndReference,
   Quantity,
   SimpleQuantity,
@@ -65,8 +66,8 @@ const MedicationDispenseStruct = Schema.extend(
       authorizingPrescription: referenceArray,
       quantity: OrNullAsOptional(Schema.suspend(() => SimpleQuantity.Schema)),
       daysSupply: OrNullAsOptional(Schema.suspend(() => SimpleQuantity.Schema)),
-      whenPrepared: OrNullAsOptional(Schema.DateTimeUtc),
-      whenHandedOver: OrNullAsOptional(Schema.DateTimeUtc),
+      whenPrepared: OrNullAsOptional(DateTimeSchema),
+      whenHandedOver: OrNullAsOptional(DateTimeSchema),
     })
   )
 ).pipe(

@@ -9,12 +9,13 @@ import {
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
 import * as BackboneElement from '../../data-types/base/backbone-element.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import * as IdentifierAndReference from '../../data-types/complex/identifier-and-reference.ts'
 
 const ImmunizationReactionStruct = mutableEncoded(
   StructNoContext({
     ...BackboneElement.fields,
-    date: OrNullAsOptional(Schema.DateTimeUtc),
+    date: OrNullAsOptional(DateTimeSchema),
     detail: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
     reported: OrNullAsOptional(Schema.Boolean),
   })

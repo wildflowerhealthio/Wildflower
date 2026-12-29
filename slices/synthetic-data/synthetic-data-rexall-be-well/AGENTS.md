@@ -53,9 +53,9 @@ dev dependencies only. Never imports a `-react`, `-node` or `-tauri` package.
 ## Rules
 
 - **Bodies are built encoded.** The generator writes `.Encoded` values
-  directly instead of encoding decoded ones: `Schema.DateTimeUtc` encodes as
-  `…000Z`, and the dialect writes every timestamp `+00:00`
-  (`carebookTimestampOf`).
+  directly instead of encoding decoded ones: an instant encodes with
+  milliseconds (`…000Z`), and the dialect writes every timestamp to the
+  second at `+00:00` (`carebookTimestampOf`).
 - **The dialect is spelled once.** A URL, extension or system the source
   package names is imported from it. The literals written here (the
   `input-source` value `Sync`, the pharmacy's `America/Toronto` zone, the

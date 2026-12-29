@@ -1,6 +1,6 @@
 import { AnnotateArrayWithArbitrary } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, Either, FastCheck as fc, Schema } from 'effect'
+import { Arbitrary, DateTime, Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import {
@@ -200,7 +200,7 @@ describe('Medication.R4FromStu3Schema', () => {
     })
 
     expect(r4.batch?.lotNumber).toBe('LOT-1')
-    expect(r4.batch?.expirationDate?.toJSON()).toBe('2027-01-31T00:00:00.000Z')
+    expect(r4.batch?.expirationDate).toEqual(DateTime.unsafeMake('2027-01-31T00:00:00.000Z'))
   })
 
   test('decoding a package with no batch gives no R4 batch', () => {

@@ -1,7 +1,6 @@
 export { AnnotateArrayWithArbitrary } from './annotate-array-with-arbitrary.ts'
 export { extendObjectSchemas } from './extend-object-schemas.ts'
 export { PermissivePassthrough } from './permissive-passthrough.ts'
-export { TimelessDateFromString } from './timeless-date-from-string.ts'
 export { StructNoContext } from './struct-no-context.ts'
 export type { FieldNoContext, FieldsNoContext } from './struct-no-context.ts'
 export { modifyIfDecodes } from './modify-if-decodes.ts'

@@ -3,12 +3,13 @@ import { DateTime, Effect, Match, Option, Schema } from 'effect'
 import {
   OrNullAsOptional,
   StructNoContext,
-  TimelessDateFromString,
   mutableEncoded,
 } from '@wildflowerhealthio/kitchen-sink/schema'
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import * as FhirDate from '../../data-types/base/fhir-date.ts'
+import { DateSchema } from '../../data-types/base/primitives.ts'
 import {
   Address,
   AdministrativeGender,
@@ -150,7 +151,7 @@ const PatientStruct = Schema.extend(
         mutableEncoded(Schema.Array(Schema.suspend(() => Address.Schema))),
         { default: (): readonly (typeof Address.Schema.Type)[] => [] }
       ),
-      birthDate: OrNullAsOptional(TimelessDateFromString),
+      birthDate: OrNullAsOptional(DateSchema),
       communication: Schema.optionalWith(
         mutableEncoded(Schema.Array(PatientCommunication.Schema)),
         { default: (): readonly (typeof PatientCommunication.Schema.Type)[] => [] }
@@ -237,7 +238,7 @@ interface Demographics {
   readonly family: Option.Option<string>
   /** The given names joined by a space. */
   readonly given: Option.Option<string>
-  readonly birthDate: Option.Option<typeof TimelessDateFromString.Type>
+  readonly birthDate: Option.Option<FhirDate.Type>
 }
 
 /** Whether `name` states a family or a given name, the parts demographics are read from. */
@@ -268,15 +269,24 @@ const demographics = (patient: Type): Effect.Effect<Demographics> =>
 
 /**
  * Whether `first` and `second` are born on different days: both state a
- * birth date, and the two differ. One that states none is born on no day
- * known to differ.
+ * birth date, and no day is in both (`FhirDate.haveDayInCommon`), so `1980`
+ * and `1980-03-05` are not known to differ. One that states none is born on
+ * no day known to differ.
  */
 const areBornOnDifferentDays = (first: Type, second: Type): boolean =>
-  first.birthDate !== null && second.birthDate !== null && first.birthDate !== second.birthDate
+  first.birthDate !== null &&
+  second.birthDate !== null &&
+  !FhirDate.haveDayInCommon(first.birthDate, second.birthDate)
 
-/** Whether `first` and `second` are born on the same day: both state a birth date, and the two are equal. */
+/**
+ * Whether `first` and `second` are born on the same day: both state a birth
+ * date to the day, and the two are equal. A year or a month alone names no
+ * one day, so two of them are not known to be the same.
+ */
 const areBornOnSameDay = (first: Type, second: Type): boolean =>
-  first.birthDate !== null && first.birthDate === second.birthDate
+  first.birthDate !== null &&
+  FhirDate.precisionOf(first.birthDate) === 'day' &&
+  first.birthDate === second.birthDate
 
 /**
  * What a patient's name agrees with a stored one on: `FamilyAndGiven` when

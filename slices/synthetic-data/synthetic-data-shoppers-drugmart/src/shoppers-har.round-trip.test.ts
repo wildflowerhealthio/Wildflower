@@ -1,3 +1,4 @@
+import { FhirDateTime } from '@wildflowerhealthio/fhir-r4/data-types'
 import type {
   FhirResource,
   MedicationDispense,
@@ -36,6 +37,8 @@ import { describe, expect, test } from 'vite-plus/test'
 
 import * as ShoppersHar from './shoppers-har.ts'
 import { type ShoppersCase, shoppersCaseArbitrary } from './test-helpers.ts'
+
+const UTC = DateTime.zoneMakeOffset(0)
 
 /**
  * Generated family accounts' Shoppers HARs through the real HAR importer
@@ -179,8 +182,11 @@ const prescriptionsOf = ({ patients }: ShoppersCase): readonly PatientPrescripti
 const isoDateOn = (asOf: DateTime.Utc, days: number): string =>
   DateTime.formatIsoDate(DateTime.add(DateTime.startOf(asOf, 'day'), { days }))
 
-const isoDateOf = (instant: DateTime.Utc | null | undefined): string | null =>
-  instant === null || instant === undefined ? null : DateTime.formatIsoDate(instant)
+/** The UTC day `dateTime` starts on, as the story writes its days. */
+const isoDateOf = (dateTime: FhirDateTime.Type | null | undefined): string | null =>
+  dateTime === null || dateTime === undefined
+    ? null
+    : DateTime.formatIsoDate(FhirDateTime.startIn(UTC, dateTime))
 
 /**
  * The imported request for `each`: its patient's, dated (the importer's
@@ -448,7 +454,7 @@ describe(
     test('property: medication-core amortizes a daily dose over each prescription that states its supply', async () => {
       await assertRoundTrip(({ asOf, shoppersCase }, imported) => {
         const prescriptions = prescriptionsOf(shoppersCase)
-        const batch = medicationRequestsToDoseRegimens(imported.requests)
+        const batch = medicationRequestsToDoseRegimens(UTC, imported.requests)
         // A request with no supply states no dose either, so it plots nothing.
         const withSupply = prescriptions.filter(({ expected }) => supplyDaysOf(expected) !== null)
         expect({ undated: batch.undated, dropped: batch.dropped }).toEqual({

@@ -9,6 +9,8 @@ import {
   expectChoiceElementGuardFailure,
 } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
+import * as FhirDateTime from '../../data-types/base/fhir-date-time.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Attachment,
   CodeableConcept,
@@ -271,8 +273,8 @@ describe('FhirR4Consent', () => {
     }
   )
 
-  test('dateTime and verificationDate re-encode as UTC instants, not the wire literal', () => {
-    // Arrange — an offset-bearing dateTime and a date-only verification date
+  test('dateTime and verificationDate re-encode at the precision and offset they were written', () => {
+    // Arrange — a dateTime at an offset and a verification dated by its day
     const wire = {
       ...Schema.encodeSync(Consent.Schema)(sampleConsent),
       dateTime: '2026-12-01T05:00:00-05:00',
@@ -286,8 +288,8 @@ describe('FhirR4Consent', () => {
 
     // Assert
     expect(reEncoded).toMatchObject({
-      dateTime: '2026-12-01T10:00:00.000Z',
-      verification: [{ verified: true, verificationDate: '2026-12-01T00:00:00.000Z' }],
+      dateTime: '2026-12-01T05:00:00.000-05:00',
+      verification: [{ verified: true, verificationDate: '2026-12-01' }],
     })
   })
 
@@ -365,7 +367,7 @@ describe('FhirR4Consent', () => {
     fc.assert(
       fc.property(
         overrideArb({
-          dateTime: Schema.NullOr(Schema.DateTimeUtc),
+          dateTime: Schema.NullOr(DateTimeSchema),
           policy: Schema.Array(ConsentPolicy.Schema).pipe(
             AnnotateArrayWithArbitrary({ maxLength: 2 })
           ),
@@ -519,7 +521,7 @@ describe('FhirR4Consent', () => {
       expect(result._tag).toBe('Left')
     })
 
-    test('the period re-encodes as UTC instants', () => {
+    test('the period names the instant its offset says', () => {
       // Arrange
       const wire = {
         ...Schema.encodeSync(Consent.Schema)(sampleConsent),
@@ -531,7 +533,9 @@ describe('FhirR4Consent', () => {
 
       // Assert
       const start = decoded.provision?.period?.start
-      expect(start && DateTime.formatIso(start)).toBe('2026-12-01T10:00:00.000Z')
+      expect(
+        start && DateTime.formatIso(FhirDateTime.startIn(DateTime.zoneMakeOffset(0), start))
+      ).toBe('2026-12-01T10:00:00.000Z')
     })
   })
 })

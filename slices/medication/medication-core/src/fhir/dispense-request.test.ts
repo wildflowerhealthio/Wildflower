@@ -12,6 +12,8 @@ import {
 } from './dispense-request.ts'
 import { base, CAREBOOK_REPEATS_AVAILABLE_EXTENSIONS, decode } from './test-helpers.ts'
 
+const UTC = DateTime.zoneMakeOffset(0)
+
 describe('repeatsAllowedOf / repeatsAvailableOf', () => {
   it('should read the total and the Wildflower remaining-repeats extension', () => {
     fc.assert(
@@ -99,12 +101,13 @@ describe('nextFillDateOf', () => {
         validityPeriod: { start: '2026-06-01T00:00:00Z', end: '2026-09-01T00:00:00Z' },
       },
     })
-    expect(nextFillDateOf(request)).toBeNull()
+    expect(nextFillDateOf(UTC, request)).toBeNull()
   })
 
   test('estimates next fill as authoredOn + expectedSupplyDuration', () => {
     const at = (supply: Record<string, unknown>, authoredOn?: string): string | null =>
       nextFillDateOf(
+        UTC,
         decode({
           ...base,
           ...(authoredOn === undefined ? {} : { authoredOn }),

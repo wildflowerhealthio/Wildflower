@@ -4,6 +4,7 @@ import { Arbitrary, Either, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { Code } from '../../data-types/base/code.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   CodeableConcept,
@@ -154,12 +155,12 @@ describe('FhirR4List', () => {
     )
   })
 
-  // `date` and `entry.date` are R4 `dateTime`s, decoded to the instant they
-  // name: an offset is folded into UTC and a date-only value widened to
-  // midnight UTC (see the Consumer Gotchas Reference).
+  // `date` and `entry.date` are R4 `dateTime`s, decoded to what the wire
+  // said: an instant keeps its offset and a date alone stays one (see the
+  // Consumer Gotchas Reference).
   test.each([
-    { wire: '2026-09-30T18:00:00-04:00', reEncoded: '2026-09-30T22:00:00.000Z' },
-    { wire: '2026-09-30', reEncoded: '2026-09-30T00:00:00.000Z' },
+    { wire: '2026-09-30T18:00:00-04:00', reEncoded: '2026-09-30T18:00:00.000-04:00' },
+    { wire: '2026-09-30', reEncoded: '2026-09-30' },
   ])('date and entry.date $wire re-encode as $reEncoded', ({ wire, reEncoded }) => {
     // Arrange
     const shell = Schema.encodeSync(List.Schema)(sampleList)
@@ -282,7 +283,7 @@ describe('FhirR4List', () => {
       fc.property(
         overrideArb({
           title: Schema.NullOr(FhirString.Schema),
-          date: Schema.NullOr(Schema.DateTimeUtc),
+          date: Schema.NullOr(DateTimeSchema),
           language: Schema.NullOr(Code),
           implicitRules: Schema.NullOr(Schema.URL),
           meta: Schema.NullOr(Meta.Schema),
@@ -312,7 +313,7 @@ describe('FhirR4List', () => {
           overrideArb({
             flag: Schema.NullOr(CodeableConcept.Schema),
             deleted: Schema.NullOr(Schema.Boolean),
-            date: Schema.NullOr(Schema.DateTimeUtc),
+            date: Schema.NullOr(DateTimeSchema),
             item: IdentifierAndReference.ReferenceSchema,
           }),
           (override) => roundTrip(withEntry({ ...sampleEntry, ...override }))

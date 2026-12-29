@@ -1,6 +1,6 @@
 import { WildflowerExtension } from '@wildflowerhealthio/fhir-r4/data-types'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { FastCheck as fc } from 'effect'
+import { DateTime, FastCheck as fc } from 'effect'
 import { describe, expect, it, test } from 'vite-plus/test'
 
 import { medicationRequestWithIdArb } from './medication-request-arbitrary.ts'
@@ -19,6 +19,8 @@ import {
   rexallRequest,
 } from './test-helpers.ts'
 
+const UTC = DateTime.zoneMakeOffset(0)
+
 /** A bare request — nothing but the required elements and an `id`. */
 const bare = { ...base, id: 'mr-bare' }
 
@@ -32,7 +34,7 @@ describe('medicationRequestToMedication', () => {
       authoredOn: '2024-01-02T03:04:05Z',
       medicationCodeableConcept: { text: 'Abilify 5 mg', coding: [{ display: 'aripiprazole' }] },
     })
-    const med = medicationRequestToMedication(request)
+    const med = medicationRequestToMedication(UTC, request)
     expect(med.id).toBe('mr1')
     expect(med.displayName).toBe('Abilify 5 mg')
     expect(med.status).toBe('active')
@@ -40,7 +42,7 @@ describe('medicationRequestToMedication', () => {
   })
 
   test('uses a generic name when the request names no medication', () => {
-    const med = medicationRequestToMedication(decodeWithId(bare))
+    const med = medicationRequestToMedication(UTC, decodeWithId(bare))
     expect(med.displayName).toBe('Unknown medication')
     expect(med.authoredOn).toBeUndefined()
   })
@@ -48,7 +50,7 @@ describe('medicationRequestToMedication', () => {
   it('should key the medication by the request id', () => {
     fc.assert(
       fc.property(medicationRequestWithIdArb, (request) => {
-        expect(medicationRequestToMedication(request).id).toBe(request.id)
+        expect(medicationRequestToMedication(UTC, request).id).toBe(request.id)
       }),
       { numRuns: RUNS }
     )
@@ -71,8 +73,8 @@ describe('medicationRequestsToMedications', () => {
       )
     fc.assert(
       fc.property(requestsAndOrder, ([requests, reordered]) => {
-        const medications = medicationRequestsToMedications(requests)
-        const reorderedMedications = medicationRequestsToMedications(reordered)
+        const medications = medicationRequestsToMedications(UTC, requests)
+        const reorderedMedications = medicationRequestsToMedications(UTC, reordered)
         expect(medications.map((medication) => medication.id)).toEqual(
           requests.map((request) => request.id)
         )
@@ -94,16 +96,16 @@ describe('medicationRequestsToMedicationViews', () => {
     const requests = [rexallRequest, bare, prePromotionShoppersRequest].map((request) =>
       decodeWithId(request)
     )
-    const views = medicationRequestsToMedicationViews(requests)
+    const views = medicationRequestsToMedicationViews(UTC, requests)
     expect(views.map((view) => view.medication.id)).toEqual(['mr-din', 'mr-bare', 'mr-pre-sdm'])
-    const reversed = medicationRequestsToMedicationViews(requests.toReversed())
+    const reversed = medicationRequestsToMedicationViews(UTC, requests.toReversed())
     expect(reversed.map((view) => view.medication.id)).toEqual(['mr-pre-sdm', 'mr-bare', 'mr-din'])
   })
 })
 
 describe('medicationRequestToMedicationView', () => {
   test('extracts DIN, description, prescriber, note and both repeat counts', () => {
-    const view = medicationRequestToMedicationView(decodeWithId(rexallRequest))
+    const view = medicationRequestToMedicationView(UTC, decodeWithId(rexallRequest))
     expect(view.medication.displayName).toBe('Atorvastatin 20 mg tablet')
     expect(view.din).toBe('02241497')
     expect(view.description).toBe('20 mg - Tablet')
@@ -117,7 +119,7 @@ describe('medicationRequestToMedicationView', () => {
   })
 
   test('leaves every field null when the request carries none of them', () => {
-    const view = medicationRequestToMedicationView(decodeWithId(bare))
+    const view = medicationRequestToMedicationView(UTC, decodeWithId(bare))
     expect(view.din).toBeNull()
     expect(view.description).toBeNull()
     expect(view.requester).toBeNull()
@@ -132,14 +134,17 @@ describe('medicationRequestToMedicationView', () => {
     // A resource in a vendor shape shows only what R4 itself carries; the vendor
     // shapes are not read around. Its description is the dialect's narrative (a
     // copy of the drug name), never the carebook description extension.
-    const rexall = medicationRequestToMedicationView(decodeWithId(prePromotionRexallRequest))
+    const rexall = medicationRequestToMedicationView(UTC, decodeWithId(prePromotionRexallRequest))
     expect(rexall.din).toBeNull()
     expect(rexall.description).toBe('Atorvastatin 20 mg tablet')
     expect(rexall.storeLink).toBeNull()
     expect(rexall.repeatsAvailable).toBeNull()
     expect(rexall.repeatsAllowed).toBe(3)
 
-    const shoppers = medicationRequestToMedicationView(decodeWithId(prePromotionShoppersRequest))
+    const shoppers = medicationRequestToMedicationView(
+      UTC,
+      decodeWithId(prePromotionShoppersRequest)
+    )
     expect(shoppers.medication.displayName).toBe('LIPITOR')
     expect(shoppers.din).toBeNull()
     expect(shoppers.description).toBeNull()
@@ -153,6 +158,7 @@ describe('hasRefill', () => {
     fc.assert(
       fc.property(fc.option(fc.nat(5)), fc.option(fc.nat(5)), (allowed, available) => {
         const view = medicationRequestToMedicationView(
+          UTC,
           decodeWithId({
             ...bare,
             dispenseRequest: {

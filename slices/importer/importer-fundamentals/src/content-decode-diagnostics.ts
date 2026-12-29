@@ -28,7 +28,13 @@ import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics
  * @packageDocumentation
  */
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Duration, Period, Quantity, SimpleQuantity } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  Duration,
+  FhirDate,
+  Period,
+  Quantity,
+  SimpleQuantity,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   ContainedField,
   type FhirResourceWithoutId,
@@ -77,10 +83,6 @@ const isMedicationDispense = isOfResourceType('MedicationDispense')
 const isMedicationRequest = isOfResourceType('MedicationRequest')
 
 const isObservation = isOfResourceType('Observation')
-
-const isPatient = isOfResourceType('Patient')
-
-const isPractitioner = isOfResourceType('Practitioner')
 
 /** A decoded quantity of any kind: a `SimpleQuantity` has no `comparator`. */
 type AnyQuantity = Quantity.Type | SimpleQuantity.Type
@@ -229,19 +231,25 @@ const ofFhirInvariants: readonly ResourceQuestion[] = [
 /** The earliest year a plausible date can be in. */
 const EARLIEST_PLAUSIBLE_YEAR = 1900
 
-/** The year of each date and time `resource` holds, in UTC. */
-const yearsOfDateTimes = (resource: FhirResourceWithoutId): readonly number[] =>
-  ResourceWalk.valuesOf(DateTime.isDateTime)(resource).map(DateTime.getPartUtc('year'))
-
 /**
- * The year `resource` states its patient or practitioner was born in: a
- * birth date decodes to the text the file wrote, so {@link yearsOfDateTimes}
- * does not see it.
+ * Whether `value` is the text of a date to the day, which a date alone
+ * decodes to, a birth date among them. A year or a month alone is left out:
+ * the walk sees no element names, and `1042` may as well be a store's number.
  */
-const birthYearsOf = (resource: FhirResourceWithoutId): readonly number[] =>
-  (isPatient(resource) || isPractitioner(resource)) && resource.birthDate !== null
-    ? [Number(resource.birthDate.slice(0, 4))]
-    : []
+const isDayAlone = (value: unknown): value is FhirDate.Type =>
+  Predicate.isString(value) && FhirDate.is(value) && FhirDate.precisionOf(value) === 'day'
+
+/** Every date to the day that a resource holds, with a time or without one. */
+const datesToTheDayOf: (
+  resource: FhirResourceWithoutId
+) => readonly (DateTime.DateTime | FhirDate.Type)[] = ResourceWalk.valuesOf(
+  Predicate.or(DateTime.isDateTime, isDayAlone)
+)
+
+/** Whether `date` is in {@link EARLIEST_PLAUSIBLE_YEAR} or after, an instant by its year in UTC. */
+const isInOrAfterEarliestPlausibleYear = (date: DateTime.DateTime | FhirDate.Type): boolean =>
+  (DateTime.isDateTime(date) ? DateTime.getPartUtc(date, 'year') : Number(date.slice(0, 4))) >=
+  EARLIEST_PLAUSIBLE_YEAR
 
 /** Whether `reference`'s literal names a resource its holder contains (`#<id>`). */
 const isContainedLiteral = ({ reference }: IdentifierAndReference.ReferenceType): boolean =>
@@ -342,7 +350,7 @@ const ofPlanDependencies: readonly ResourceQuestion[] = [
   DecodeDiagnosticQuestion.answerable(
     DecodeDiagnosticQuestion.make({
       id: 'content/date-times-are-plausible',
-      asks: 'Is each date and time, and each birth date, in 1900 or later?',
+      asks: 'Is each date written to the day, with or without a time, in 1900 or later?',
       tells:
         'One before 1900 was read in the wrong format or field, such as an empty date read as zero.',
       expecting: {
@@ -352,8 +360,8 @@ const ofPlanDependencies: readonly ResourceQuestion[] = [
     }),
     (resources) =>
       DecodeDiagnosticQuestion.countYesOrNo(
-        resources.flatMap((resource) => [...yearsOfDateTimes(resource), ...birthYearsOf(resource)]),
-        (year) => year >= EARLIEST_PLAUSIBLE_YEAR
+        resources.flatMap(datesToTheDayOf),
+        isInOrAfterEarliestPlausibleYear
       )
   ),
   // `PatientSubject.isMissing`; the plan already asks the reviewer about each such record.

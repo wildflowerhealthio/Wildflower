@@ -10,6 +10,7 @@ import {
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
 import * as BackboneElement from '../base/backbone-element.ts'
+import { InstantSchema } from '../base/primitives.ts'
 import * as Resource from '../base/resource.ts'
 import { IdentifierSchema } from '../complex/identifier-and-reference.ts'
 
@@ -144,7 +145,7 @@ const EntryResponseStruct = mutableEncoded(
     status: Schema.String,
     location: OrNullAsOptional(Schema.String),
     etag: OrNullAsOptional(Schema.String),
-    lastModified: OrNullAsOptional(Schema.DateTimeUtc),
+    lastModified: OrNullAsOptional(InstantSchema),
     outcome: OrNullAsOptional(OperationOutcomeStruct),
   })
 )

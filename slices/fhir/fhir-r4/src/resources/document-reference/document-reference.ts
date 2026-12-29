@@ -10,6 +10,7 @@ import type * as FhirR4 from 'fhir/r4.d.ts'
 
 import * as DomainResource from '../../data-types/base/domain-resource.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
+import { InstantSchema } from '../../data-types/base/primitives.ts'
 import * as CodeableConcept from '../../data-types/complex/codeable-concept.ts'
 import * as IdentifierAndReference from '../../data-types/complex/identifier-and-reference.ts'
 import * as DocumentReferenceContent from './document-reference-content.ts'
@@ -153,7 +154,7 @@ const DocumentReferenceStruct = Schema.extend(
       type: OrNullAsOptional(Schema.suspend(() => CodeableConcept.Schema)),
       category: codeableConceptArray,
       subject: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
-      date: OrNullAsOptional(Schema.DateTimeUtc),
+      date: OrNullAsOptional(InstantSchema),
       author: referenceArray,
       authenticator: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
       custodian: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),

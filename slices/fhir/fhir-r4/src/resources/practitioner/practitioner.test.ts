@@ -1,12 +1,10 @@
-import {
-  AnnotateArrayWithArbitrary,
-  TimelessDateFromString,
-} from '@wildflowerhealthio/kitchen-sink/schema'
+import { AnnotateArrayWithArbitrary } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Arbitrary, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { Code } from '../../data-types/base/code.ts'
+import { DateSchema } from '../../data-types/base/primitives.ts'
 import {
   Address,
   AdministrativeGender,
@@ -69,6 +67,17 @@ describe('FhirR4Practitioner', () => {
       Schema.decodeUnknownSync(Practitioner.Schema)({ resourceType: 'Practitioner' })
     ).toSchemaEqual(Practitioner.Schema, { ...samplePractitioner, id: null })
   })
+
+  test.each(['1980', '1980-05', '1980-05-17'])(
+    'keeps a birthDate of %j at the precision it was written',
+    (birthDate) => {
+      const decoded = Schema.decodeUnknownSync(Practitioner.Schema)({
+        resourceType: 'Practitioner',
+        birthDate,
+      })
+      expect(Schema.encodeSync(Practitioner.Schema)(decoded).birthDate).toBe(birthDate)
+    }
+  )
 
   test('property: identifier[] round-trips', () => {
     fc.assert(
@@ -135,7 +144,7 @@ describe('FhirR4Practitioner', () => {
         overrideArb({
           active: Schema.NullOr(Schema.Boolean),
           gender: Schema.NullOr(AdministrativeGender),
-          birthDate: Schema.NullOr(TimelessDateFromString),
+          birthDate: Schema.NullOr(DateSchema),
           language: Schema.NullOr(Code),
           implicitRules: Schema.NullOr(Schema.URL),
           meta: Schema.NullOr(Meta.Schema),
