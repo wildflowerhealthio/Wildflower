@@ -1,24 +1,21 @@
 import { Bundle, type WithoutId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
-import { type HttpResponseKind, UrlMatch } from '@wildflowerhealthio/http-extraction-fundamentals'
+import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Schema } from 'effect'
 
+import {
+  fieldsNotReadInEach,
+  observationsByStatus,
+  observationsStateAStatus,
+  searchEntriesByType,
+  searchPagesByPlace,
+} from '../fhir-server-decode-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
+import * as FhirServerUrlMatches from '../fhir-server-url-matches.ts'
 
 const ObservationBundle = Bundle.Schema(Observation.Schema)
 const decode = Schema.decode(Schema.parseJson(ObservationBundle))
 const isObservation = Schema.is(Observation.Schema)
-
-/**
- * `…://host/Observation?…`. The `mustHaveQuery` boundary keeps the
- * list pattern disjoint from `ObservationResponseKind` (`/Observation/<id>`),
- * so order in the source's response kinds is not load-bearing.
- */
-const observationListUrl = UrlMatch.make({
-  verb: ['GET'],
-  segments: [UrlMatch.literal('Observation')],
-  end: 'mustHaveQuery',
-})
 
 /**
  * A FHIR R4 `Observation` search, `…/Observation?…`: the searchset's
@@ -30,7 +27,7 @@ const ObservationListResponseKind: HttpResponseKind.HttpResponseKind<
   WithoutId<typeof Observation.Schema.Type>
 > = FhirServerResponseKind.make({
   name: 'ObservationListResponseKind',
-  url: observationListUrl,
+  url: FhirServerUrlMatches.observationList,
   readRecords: (body) =>
     Effect.gen(function* () {
       const bundle = yield* decode(body)
@@ -44,6 +41,13 @@ const ObservationListResponseKind: HttpResponseKind.HttpResponseKind<
       }
       return resources
     }),
+  bodyQuestions: [
+    searchPagesByPlace,
+    searchEntriesByType,
+    observationsStateAStatus,
+    observationsByStatus,
+    fieldsNotReadInEach('Observation', Observation.Schema),
+  ],
 })
 
 export { ObservationListResponseKind }

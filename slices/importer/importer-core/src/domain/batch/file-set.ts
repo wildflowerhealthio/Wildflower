@@ -5,7 +5,7 @@
  * @packageDocumentation
  */
 
-import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import {
   type FileImporter,
   type FileSetNote,
@@ -49,7 +49,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
     readonly settings: FormatSettings[K]
     readonly records: readonly FileSetRecord.Type[]
     readonly notes: readonly FileSetNote.Type[]
-    readonly answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
+    readonly answeredDecodeDiagnosticQuestions: readonly DecodeDiagnosticQuestion.Answered[]
   }
   Unreadable: {
     readonly id: FileSetId.Type<K>
@@ -91,14 +91,14 @@ const read = <K extends FormatKind>({
   settings,
   records,
   notes,
-  answeredDiagnosticQuestions,
+  answeredDecodeDiagnosticQuestions,
 }: {
   readonly format: K
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
   readonly settings: FormatSettings[K]
   readonly records: readonly FileSetRecord.Type[]
   readonly notes: readonly FileSetNote.Type[]
-  readonly answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
+  readonly answeredDecodeDiagnosticQuestions: readonly DecodeDiagnosticQuestion.Answered[]
 }): Of<K> => {
   const fileSet: OfOneFormat<K> = Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Read'>>(
     'Read'
@@ -109,7 +109,7 @@ const read = <K extends FormatKind>({
     settings,
     records,
     notes,
-    answeredDiagnosticQuestions,
+    answeredDecodeDiagnosticQuestions,
   })
   return fileSet
 }

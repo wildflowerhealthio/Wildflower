@@ -372,11 +372,15 @@ const planHolding = (
 }
 
 /**
- * The sample import's plan as `suggestPlan` suggests it, built from models
- * alone but for the references between its records (`groupFileSetRecords`):
- * Tyra merges into her server record taking her gender, the prescription is
- * new, and Dr. Brown, matched by name, is in Needs a decision
- * with his one match.
+ * The sample import's plan, built from models alone but for the references
+ * between its records (`groupFileSetRecords`): Tyra merges into her server
+ * record taking her gender, the prescription is new, and Dr. Brown, matched
+ * by name, is in Needs a decision with his one match.
+ *
+ * @remarks
+ * As `suggestPlan` suggests it, but for Dr. Brown's match, which is
+ * suggested here and which `suggestPlan` leaves to the reviewer: so a test
+ * has a record that both needs a decision and has one in force.
  */
 const samplePlan = (): ImportPlan.Type => {
   const entries = [

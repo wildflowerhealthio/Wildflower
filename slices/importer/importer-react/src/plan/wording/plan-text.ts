@@ -576,24 +576,24 @@ const sameAsExistingLine = (records: number): string => `${records} same as exis
 /** The line of a file set's routine notes folded away: "6 routine notes". */
 const routineNotesLine = (notes: number): string => countOf(notes, 'routine note')
 
-/** The title of the plan page's folded import diagnostics. */
-const IMPORT_DIAGNOSTICS_TITLE = 'Import diagnostics'
+/** The title of the plan page's folded decode diagnostics. */
+const DECODE_DIAGNOSTICS_TITLE = 'Decode diagnostics'
 
-/** What the import diagnostics are for, above their Copy button. */
-const IMPORT_DIAGNOSTICS_PURPOSE =
+/** What the decode diagnostics are for, above their Copy button. */
+const DECODE_DIAGNOSTICS_PURPOSE =
   'Share these counts of how well the importer read your files with Wildflower’s developers; they hold no record contents.'
 
-/** The action that copies the import diagnostics' text. */
-const COPY_IMPORT_DIAGNOSTICS_LABEL = 'Copy diagnostics'
+/** The action that copies the decode diagnostics' text. */
+const COPY_DECODE_DIAGNOSTICS_LABEL = 'Copy decode diagnostics'
 
 /** The Copy button once the text it shows is on the clipboard. */
-const COPIED_IMPORT_DIAGNOSTICS_LABEL = 'Copied'
+const COPIED_DECODE_DIAGNOSTICS_LABEL = 'Copied'
 
-/** What a screen reader hears once the import diagnostics are on the clipboard. */
-const IMPORT_DIAGNOSTICS_COPIED_ANNOUNCEMENT = 'Import diagnostics copied.'
+/** What a screen reader hears once the decode diagnostics are on the clipboard. */
+const DECODE_DIAGNOSTICS_COPIED_ANNOUNCEMENT = 'Decode diagnostics copied.'
 
-/** What the page says above Copy when the clipboard refuses the import diagnostics. */
-const COPY_IMPORT_DIAGNOSTICS_REFUSED = 'Couldn’t copy. Select the text below and copy it yourself.'
+/** What the page says above Copy when the clipboard refuses the decode diagnostics. */
+const COPY_DECODE_DIAGNOSTICS_REFUSED = 'Couldn’t copy. Select the text below and copy it yourself.'
 
 /** The action that unfolds what a fold line folds. */
 const SHOW_LABEL = 'Show'
@@ -1455,12 +1455,12 @@ export {
   recordFromFileText,
   THIS_RECORD_VALUE_LABEL,
   ADDS_IDENTIFIER_LEAD,
-  COPIED_IMPORT_DIAGNOSTICS_LABEL,
-  COPY_IMPORT_DIAGNOSTICS_LABEL,
-  COPY_IMPORT_DIAGNOSTICS_REFUSED,
-  IMPORT_DIAGNOSTICS_COPIED_ANNOUNCEMENT,
-  IMPORT_DIAGNOSTICS_PURPOSE,
-  IMPORT_DIAGNOSTICS_TITLE,
+  COPIED_DECODE_DIAGNOSTICS_LABEL,
+  COPY_DECODE_DIAGNOSTICS_LABEL,
+  COPY_DECODE_DIAGNOSTICS_REFUSED,
+  DECODE_DIAGNOSTICS_COPIED_ANNOUNCEMENT,
+  DECODE_DIAGNOSTICS_PURPOSE,
+  DECODE_DIAGNOSTICS_TITLE,
   applySettingsToAllLabel,
   CANCEL_IMPORT_LABEL,
   CANCEL_LABEL,

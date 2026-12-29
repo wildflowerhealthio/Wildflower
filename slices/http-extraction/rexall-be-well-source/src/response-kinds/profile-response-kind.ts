@@ -2,7 +2,7 @@ import { type WithoutId, withForbiddenId } from '@wildflowerhealthio/fhir-r4/dat
 import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
-  extractJson,
+  JsonFromResponse,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Option, RegExp as EffectRegExp, pipe, Schema, String as Str } from 'effect'
@@ -89,9 +89,10 @@ const ProfileResponseKind: HttpResponseKind.HttpResponseKind<
 > = HttpResponseKind.make({
   name: 'ProfileResponseKind',
   tryRecognize: recognizePortal(tunnelGetMatcher(profileUrl)),
+  bodyQuestions: [],
   parse: (response) =>
     Effect.gen(function* () {
-      const profile = yield* decodeProfile(extractJson(response.text()))
+      const profile = yield* decodeProfile(JsonFromResponse.asText(response))
       const patient = yield* decodePatient(patientWire(profile))
       return [patient]
     }),

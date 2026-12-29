@@ -519,8 +519,8 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `Read`
   holds its records (the file-set records it brings, its source files first, in plan
   order), the notes its decode left, and what its decode's diagnostic
-  questions answered about it (`answeredDiagnosticQuestions`, each a
-  `DiagnosticQuestion.Answered`); `Unreadable` holds why: its
+  questions answered about it (`answeredDecodeDiagnosticQuestions`, each a
+  `DecodeDiagnosticQuestion.Answered`); `Unreadable` holds why: its
   format's decode rejected it, or Place could not finish it. An unreadable
   file set keeps its settings because a setting may be why. **`Of<K>`** is
   a file set of a format among `K`, one member per format; **`Type`** is
@@ -531,19 +531,19 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   them apart, and
   **`recordsOf`** is a file set's records, none when it could not be read.
   `fileSetsOf` makes them (see `planning/read-files/`).
-- **`ImportDiagnostics`** (`import-diagnostics.ts`) — a batch's import
+- **`DecodeDiagnostics`** (`decode-diagnostics.ts`) — a batch's decode
   diagnostics: per format that claimed a file, those with a file set first,
   in plan order, how many of its file sets were read (`readFileSetCount`),
   how many could not be (`unreadableFileSetCount`), how many of its files are
   in none (`unreadableFileCount`), and the answered questions of those read,
-  each question once with its answers summed (`DiagnosticQuestion.sumById`),
-  a **`FormatDiagnostics`**. **`of({ fileSets, unreadableFiles })`** makes them; a
+  each question once with its answers summed (`DecodeDiagnosticQuestion.sumById`),
+  a **`FormatDecodeDiagnostics`**. **`of({ fileSets, unreadableFiles })`** makes them; a
   file set that could not be read, or a file in none, answered nothing. Nothing is asked of a batch as a
   whole: the sums are only of what each file set answered.
-- **`ImportDiagnosticsText`** (`import-diagnostics-text.ts`) — the
+- **`DecodeDiagnosticsText`** (`decode-diagnostics-text.ts`) — the
   diagnostics as plain text for the files' owner to copy and share
   (**`of(diagnostics)`**): a heading; every unexpected answer
-  (`DiagnosticQuestion.hasUnexpectedAnswer`), whatever its format, its
+  (`DecodeDiagnosticQuestion.hasUnexpectedAnswer`), whatever its format, its
   unexpected counts apart from the expected ones; then per format its kind,
   how many groups of files it read and could not, how many files in no group
   it could not, and each other question's id, what it
@@ -832,8 +832,8 @@ gives candidates, grading turns them into matches
   **`existingRecordsToMergeInto(entry)`** is every `ExistingRecord` the entry's
   record could merge into, each stored resource once (`sameStoredResource`, the
   first one listed). First come the record's matches
-  (`PlanEntry.matchesOf`), best grade first, `possible`
-  ones included though no suggestion pre-selects them.
+  (`PlanEntry.matchesOf`), best grade first, those no suggestion
+  pre-selects included.
   Last comes the existing record the reviewer's own choice (`chosen`)
   merges into, when no match is it: `ChosenByReviewer`.
 - **`Contribution`** (`contribution.ts`) — **`Type`**, what one incoming
@@ -1488,10 +1488,9 @@ Suggest:
   server records answer to its identifiers, its one is a record of another
   patient, of a patient who is not certainly its own, or a Patient born on
   another day, or it is matched by name only,
-  as each match's basis says. Its only match presumed to be of the same
-  entity (`MatchGrade.isPresumedMatch`, `certain` or `probable`) is
-  pre-selected, taking the fields that fill a gap; with several such
-  matches, or only `possible` ones, it is left undecided. A record with no
+  as each match's basis says. It is left undecided, whatever its matches'
+  grades: picking one is how the reviewer confirms it, and the import waits
+  until they do. A record with no
   match that is missing its patient (`patientSubjectOfRecord`) is
   suggested not to be added (`NamesNoPatient`), and the reviewer is asked.
   Two kinds of record that name no patient are not asked about: one whose
@@ -2468,7 +2467,7 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   records hold; the
   caller persists the resources. A plan with records only a reviewer can
   decide (`Suggestion.blocksImportWithNoReviewer`: those with matches and
-  none certain, a match pre-selected or not) fails either with **`UndecidedRecords`**, naming each
+  none certain) fails either with **`UndecidedRecords`**, naming each
   **`UndecidedRecord`** by its key and designation. A second run against a server holding the first run's writes
   has nothing to import, but for a `Binary`, which has no key identifier
   and is new on every import; its tests pin that the second run's every
@@ -2667,8 +2666,8 @@ registry lists), `fhir-r4` (the `FhirResource` types, and from `fhir-r4/resource
 import plan keys, walks and names records by, and `ReferenceRewrite` and
 `ResourceAttachments`, by which the reference table makes references and
 attachment URLs literal),
-`import-diagnostics` (`DiagnosticQuestion`, the answers a file set holds and
-the batch's import diagnostics sum),
+`decode-diagnostics` (`DecodeDiagnosticQuestion`, the answers a file set holds and
+the batch's decode diagnostics sum),
 `kitchen-sink` (`onlyElement`, `groupInOrder`, `dedupeInOrderBy`, `WeakTupleMap`, `TextKeyedMap`, `Machine`, and its test helpers), and
 `effect`. The import plan reads `fhir-r4/clients` for its match and diff
 vocabulary (`ResourceMatch`, `MatchGrade`, `MatchQuery`, `IdentifierUnion`,

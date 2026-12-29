@@ -84,17 +84,19 @@ Part of the offline FHIR HAR importer epic (#489).
   candidate once the import has graded it.
 - **Keeping choices**: the reviewer's choices on a plan kept on the plan of
   the same batch read again under other settings (`keepChoices`).
-- **Diagnostic question**: one thing asked about the files a decode was
+- **Decode diagnostic question**: one thing asked about the files a decode was
   given, which no file format promises, answered with counts under words,
-  never a value from a file (`import-diagnostics`' `DiagnosticQuestion`). It
+  never a value from a file (`decode-diagnostics`' `DecodeDiagnosticQuestion`). It
   may state an expectation: the only words the decode is built for, and the
   reviewer's note when the answer counts under another. A file set holds
-  what its decode's questions answered about it (`answeredDiagnosticQuestions`): its
+  what its decode's questions answered about it (`answeredDecodeDiagnosticQuestions`): its
   format's own and the content questions every decode is asked
-  (`ContentDiagnostics`).
-- **Import diagnostics**: every file set's answered questions, by format,
-  each question's answers summed (`ImportDiagnostics`), and their text, which
-  the files' owner can copy from the import plan page and share.
+  (`ContentDecodeDiagnostics`).
+- **Decode diagnostics**: every file set's answered questions, by format,
+  each question's answers summed (`DecodeDiagnostics`), and their text, which
+  the files' owner can copy from the import plan page and share. They say
+  how well a decode read its files. Always say _decode_ with _diagnostics_: the
+  files themselves are often medical diagnostics.
 
 A batch holds picks, each file once: a pick whose bytes are an earlier
 pick's is a duplicate, read by no format. Each format claims its picks
@@ -323,6 +325,7 @@ sits above `http-extraction` and below every binding.
   `web-trace-core` for the HAR codec and the source-file coding constants only —
   the `meta.source` stamping and the source-file mint are `importer-core`'s
   Place step — plus `http-extraction-fundamentals` (extraction + recognition),
+  `decode-diagnostics` (the archive's decode diagnostic questions),
   `fhir-r4-source` (the pool),
   `importer-fundamentals` (the contract), and `fhir-r4` (resources). It
   re-derives none of them.

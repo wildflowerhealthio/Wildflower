@@ -32,6 +32,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
@@ -42,6 +43,7 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",

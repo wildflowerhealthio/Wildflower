@@ -4478,7 +4478,7 @@ importers:
         specifier: 'catalog:'
         version: 1.11.1(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
 
-  slices/file-formats/import-diagnostics:
+  slices/file-formats/decode-diagnostics:
     devDependencies:
       '@types/node':
         specifier: ^26
@@ -4564,6 +4564,9 @@ importers:
       '@wildflowerhealthio/http-extraction-fundamentals':
         specifier: workspace:*
         version: link:../http-extraction-fundamentals
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -4588,6 +4591,9 @@ importers:
       '@types/node':
         specifier: ^26
         version: 26.6.12
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -4684,9 +4690,9 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/import-diagnostics':
+      '@wildflowerhealthio/decode-diagnostics':
         specifier: workspace:*
-        version: link:../../file-formats/import-diagnostics
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
@@ -4774,6 +4780,9 @@ importers:
       '@wildflowerhealthio/http-extraction-fundamentals':
         specifier: workspace:*
         version: link:../../http-extraction/http-extraction-fundamentals
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
@@ -4825,9 +4834,9 @@ importers:
       '@wildflowerhealthio/har-importer-core':
         specifier: workspace:*
         version: link:../har-importer-core
-      '@wildflowerhealthio/import-diagnostics':
+      '@wildflowerhealthio/decode-diagnostics':
         specifier: workspace:*
-        version: link:../../file-formats/import-diagnostics
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals
@@ -4867,9 +4876,9 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
-      '@wildflowerhealthio/import-diagnostics':
+      '@wildflowerhealthio/decode-diagnostics':
         specifier: workspace:*
-        version: link:../../file-formats/import-diagnostics
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -4945,9 +4954,9 @@ importers:
       '@wildflowerhealthio/http-archive':
         specifier: workspace:*
         version: link:../../file-formats/http-archive
-      '@wildflowerhealthio/import-diagnostics':
+      '@wildflowerhealthio/decode-diagnostics':
         specifier: workspace:*
-        version: link:../../file-formats/import-diagnostics
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/importer-core':
         specifier: workspace:*
         version: link:../importer-core
@@ -5026,6 +5035,9 @@ importers:
       '@wildflowerhealthio/fhir-r4':
         specifier: workspace:*
         version: link:../../fhir/fhir-r4
+      '@wildflowerhealthio/decode-diagnostics':
+        specifier: workspace:*
+        version: link:../../file-formats/decode-diagnostics
       '@wildflowerhealthio/importer-fundamentals':
         specifier: workspace:*
         version: link:../importer-fundamentals

@@ -1,5 +1,5 @@
 /**
- * The schema layer's one generic diagnostic question: which fields of a JSON body
+ * The schema layer's one generic decode diagnostic question: which fields of a JSON body
  * does the schema that decodes it not read?
  *
  * @remarks
@@ -23,7 +23,7 @@
 import { Array as Arr, Either, Match, Option, ParseResult, type Schema, SchemaAST } from 'effect'
 
 import * as CopiedName from './copied-name.ts'
-import * as DiagnosticQuestion from './diagnostic-question.ts'
+import * as DecodeDiagnosticQuestion from './decode-diagnostic-question.ts'
 
 /** The steps from a body to one of its fields, as `CopiedName.fieldPathWordOf` takes them. */
 type Steps = readonly string[]
@@ -112,6 +112,9 @@ const EVERY_FIELD_READ = 'every field read'
  *
  * @param schema - The schema that decodes `json`, without waiting on anything
  * @param json - A parsed JSON body
+ * @param stepsToJson - The steps each path starts with, where `json` sits
+ *   in something larger (`['Patient']` for `Patient.name[].x`); none by
+ *   default
  * @returns No counts when `schema` rejects `json` for something other than
  *   unread fields and reports none, so nothing can be said of its fields
  *
@@ -127,14 +130,15 @@ const EVERY_FIELD_READ = 'every field read'
  */
 const unreadFieldsOf = <A, I>(
   schema: Schema.Schema<A, I>,
-  json: unknown
-): DiagnosticQuestion.Answer =>
-  DiagnosticQuestion.countByWord(
+  json: unknown,
+  stepsToJson: Steps = []
+): DecodeDiagnosticQuestion.Answer =>
+  DecodeDiagnosticQuestion.countByWord(
     Either.match(
       ParseResult.decodeUnknownEither(schema, { errors: 'all', onExcessProperty: 'error' })(json),
       {
         onLeft: (issue) =>
-          unreadFieldStepsOf(issue, schema.ast, []).map(CopiedName.fieldPathWordOf),
+          unreadFieldStepsOf(issue, schema.ast, stepsToJson).map(CopiedName.fieldPathWordOf),
         onRight: () => [EVERY_FIELD_READ],
       }
     ),

@@ -1,3 +1,4 @@
+import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
 /**
  * Builders for the import plan page's tests: incoming records, stored
@@ -11,7 +12,6 @@ import {
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import {
   type RecordWithMatches,
   type ImportPlan,
@@ -266,13 +266,13 @@ const DEFAULT_SETTINGS: {
 /**
  * The file set of `format` and `pickedFiles` read under its format's default
  * settings, bringing `records`, noting `notes` and answering
- * `answeredDiagnosticQuestions`, nothing unless given.
+ * `answeredDecodeDiagnosticQuestions`, nothing unless given.
  */
 const readUnderDefaultSettings = <K extends FormatKind>(
   { format, pickedFiles }: FileSetFiles<K>,
   records: readonly FileSetRecord.Type[],
   notes: readonly FileSetNote.Type[] = [],
-  answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[] = []
+  answeredDecodeDiagnosticQuestions: readonly DecodeDiagnosticQuestion.Answered[] = []
 ): FileSet.Of<K> =>
   FileSet.read({
     format,
@@ -280,7 +280,7 @@ const readUnderDefaultSettings = <K extends FormatKind>(
     settings: DEFAULT_SETTINGS[format].defaultSettings,
     records,
     notes,
-    answeredDiagnosticQuestions,
+    answeredDecodeDiagnosticQuestions,
   })
 
 /**

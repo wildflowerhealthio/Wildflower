@@ -140,7 +140,7 @@ function decodeKeyedByZone(): DecodeFunction.Type<
             ]),
             notes: [],
             asOfTimes: [],
-            answeredDiagnosticQuestions: [],
+            answeredDecodeDiagnosticQuestions: [],
           })
     },
   })

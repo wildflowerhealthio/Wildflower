@@ -67,7 +67,7 @@ carrying the one `ImagingStudy` its files make up.
   the offset the chosen zone has at the study's date and time (midday when
   the time does not read).
 - `src/fhir/to-fhir.ts` — what a header writes is stated once, for the
-  synthesis and the diagnostic questions alike: **`patientDetailsWireOf`**
+  synthesis and the decode diagnostic questions alike: **`patientDetailsWireOf`**
   (the `Patient`'s name parts, gender and birth date, as written),
   **`seriesDetailsWireOf`** (a series' modality, description and body
   part), **`representativeOf`** (the study's first file in study order, the
@@ -178,8 +178,8 @@ carrying the one `ImagingStudy` its files make up.
   modality and date alone."); `Routine` for an absent
   `AccessionNumber` and — for a study of more than one file — what each file
   contributed. Its `asOfTimes` are each file's StudyDate+Time
-  (`dicomInstantOrStartOfDay`). Its `answeredDiagnosticQuestions` are the DICOM
-  questions (`study-diagnostics.ts`) asked of the study's files in study
+  (`dicomInstantOrStartOfDay`). Its `answeredDecodeDiagnosticQuestions` are the DICOM
+  questions (`dicom-decode-diagnostics.ts`) asked of the study's files in study
   order and its settings, whether or not they name a patient. Those times
   and every `started` it emits are resolved against `settings.timeZone`,
   which the settings type keeps to a zone the runtime resolves. A study that
@@ -196,9 +196,9 @@ carrying the one `ImagingStudy` its files make up.
   `meta.source` names are both read back off what it returns. The study-level
   resources' `meta.source` names the set's smallest source file id; per-file
   provenance is the per-instance `gridfsFileId` (`dicom-importer.ts`).
-- `src/study-diagnostics.ts` — **`StudyDiagnostics.questions`**, the DICOM
-  format's own diagnostic questions (`import-diagnostics`'
-  `DiagnosticQuestion.Answerable` over one study's files in study order and
+- `src/dicom-decode-diagnostics.ts` — **`DicomDecodeDiagnostics.questions`**, the DICOM
+  format's own decode diagnostic questions (`decode-diagnostics`'
+  `DecodeDiagnosticQuestion.Answerable` over one study's files in study order and
   the settings it is decoded under), answered from the parsed headers the
   synthesis reads and drops, and the header reader's own findings: how many
   files state a Timezone Offset From UTC, and whether each stated offset is
@@ -247,8 +247,8 @@ carrying the one `ImagingStudy` its files make up.
 
 ## Layering
 
-- **Depends on**: `dicom` (DICOM tag parsing), `import-diagnostics`
-  (`DiagnosticQuestion`, `CopiedName`), `importer-fundamentals`
+- **Depends on**: `dicom` (DICOM tag parsing), `decode-diagnostics`
+  (`DecodeDiagnosticQuestion`, `CopiedName`), `importer-fundamentals`
   (`DecodeFunction.make`, the `FileImporter` contract, the `PickedFile`
   vocabulary, `DecodedFileSet`, `DecodedResource.keyOf`), `fhir-r4` (resource
   types, `LogicalReference` and identity), `effect`

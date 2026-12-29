@@ -5,6 +5,9 @@ import * as PageHeader from '../document/page-header.ts'
  * label.
  *
  * @remarks
+ * The block's `Patient ID:` is left out: it is the report's `Lab No` without
+ * its hyphen, and says nothing of the patient.
+ *
  * The fast-check `arbitrary` that lays a patient block out for tests lives in
  * the sibling `patient-arbitrary.ts` (test-only, so `fast-check` stays out of
  * the production bundle).
@@ -26,8 +29,6 @@ interface Type {
   readonly healthCardNumber: string
   /** The `Patient's Phone:` value, or `''`. */
   readonly phone: string
-  /** The `Patient ID:` value, or `''`. */
-  readonly patientId: string
 }
 
 /** Read the patient block off a page header. */
@@ -38,7 +39,6 @@ const fromPageHeader = (header: PageHeader.Type): Type => ({
   dateOfBirth: PageHeader.get(header, 'Date of Birth:'),
   healthCardNumber: PageHeader.get(header, 'HC #:'),
   phone: PageHeader.get(header, "Patient's Phone:"),
-  patientId: PageHeader.get(header, 'Patient ID:'),
 })
 
 export { fromPageHeader }

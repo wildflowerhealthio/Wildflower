@@ -1,3 +1,4 @@
+import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
  * A FHIR server's response kind, declared: the URLs it claims and how it reads
  * the server's records off a body, every record detached under the server's
@@ -11,13 +12,13 @@ import {
   type HttpMethod,
   type HttpResponse,
   HttpResponseKind,
+  JsonFromResponse,
   type RecognizedUrlData,
   Specificity,
   type UrlMatch,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Option, ParseResult, pipe, Schema } from 'effect'
 
-import { extractJson } from './extract-json.ts'
 import * as ServerRecord from './server-record.ts'
 
 /** What a FHIR server's response kind declares. */
@@ -30,6 +31,8 @@ interface Definition<TResource extends FhirResource> {
   readonly readRecords: (
     body: string
   ) => Effect.Effect<readonly TResource[], ParseResult.ParseError>
+  /** The decode diagnostic questions answered from a body the kind claims, as parsed JSON (`fhir-server-decode-diagnostics.ts`). */
+  readonly bodyQuestions: readonly DecodeDiagnosticQuestion.Answerable<unknown>[]
 }
 
 /**
@@ -82,6 +85,7 @@ const make = <TResource extends FhirResource>({
   name,
   url,
   readRecords,
+  bodyQuestions,
 }: Definition<TResource>): HttpResponseKind.HttpResponseKind<WithoutId<TResource>> =>
   HttpResponseKind.make({
     name,
@@ -91,10 +95,11 @@ const make = <TResource extends FhirResource>({
         // Which server: the root the kind's URL yields for this response.
         const root = yield* claimedRootOf(url, response)
         // What it served: the body's records, as the server wrote them.
-        const served = yield* readRecords(extractJson(response.text()))
+        const served = yield* readRecords(JsonFromResponse.asText(response))
         // Each record detached under that root.
         return served.map(ServerRecord.withServerIdsAsKeys(root))
       }),
+    bodyQuestions,
   })
 
 export { make }

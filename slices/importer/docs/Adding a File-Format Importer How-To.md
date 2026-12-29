@@ -65,7 +65,7 @@ sections (`SectionedList`) of records, each a `DecodedRecord`
 `{ fileSetScopedKey, resource, sourceUrl }` with its resource **detached**,
 notes, each a `FileSetNote` (see **Notes, not silence** below),
 `asOfTimes` (see **Every time it is as of** below), and the
-answers to the format's own diagnostic questions (see **Diagnostic
+answers to the format's own decode diagnostic questions (see **Decode diagnostic
 questions** below; `[]` for a format that states none). `sourceUrl` is `Option.none()` unless a source served the
 record at a URL that is the only thing naming it (a FHIR server's `Binary`).
 It is generic in the picked files `P` it is given and hands back those same
@@ -77,7 +77,7 @@ const decodeMyFormat = <P extends PickedFile.Type>(
   pickedFiles: Arr.NonEmptyReadonlyArray<P>,
   settings: MySettings
 ): Effect.Effect<DecodedFileSet.Type<P>, ParseResult.ParseError> => …
-// { pickedFiles: pickedFiles.map(DecodedFileSet.unidentified), sectionedList, notes, asOfTimes, answeredDiagnosticQuestions }
+// { pickedFiles: pickedFiles.map(DecodedFileSet.unidentified), sectionedList, notes, asOfTimes, answeredDecodeDiagnosticQuestions }
 // each section:
 //   Section.make(
 //     title,
@@ -94,7 +94,7 @@ Write each resource detached (`fhir-r4`'s `FhirResourceWithoutId`): no
 linked to your other resources by logical reference by their key
 (`LogicalReference.makeEncodedReference`). Key a record by a real identifier
 the file prints, in that identifier's own system (LifeLabs keys a report by
-its `Lab No`, a Patient by its `Patient ID` or health card number, the latter
+its `Lab No`, a Patient by its health card number,
 decoded with `fhir-ca-infoway`'s `HealthCardIdentifier.FromPrinted` rather
 than in a system of your own, so a number that is not its province's shape
 fails the decode); where the
@@ -243,14 +243,14 @@ Five obligations:
   See the
   [Source Identity Explanation](../../fhir/fhir-r4/docs/Source%20Identity%20Explanation.md#the-import-plan).
 
-### Diagnostic questions
+### Decode diagnostic questions
 
 A decode written against sample files depends on things no format
 promises: a date is written one way, two feeds agree, a status word is one
-it knows. State each as a `DiagnosticQuestion`
-(`slices/file-formats/import-diagnostics`) in the format's own package, in a
+it knows. State each as a `DecodeDiagnosticQuestion`
+(`slices/file-formats/decode-diagnostics`) in the format's own package, in a
 file of its own, and give their answers as the file set's
-`answeredDiagnosticQuestions`:
+`answeredDecodeDiagnosticQuestions`:
 
 - **Answer from what still holds the fact.** A question is an
   `Answerable<Read>`, and the format chooses `Read`: a response body before
@@ -258,8 +258,15 @@ file of its own, and give their answers as the file set's
   answers "which fields does the schema not read?"), a lab report's text,
   the resources before two feeds merge. DICOM asks its questions of a
   study's parsed headers, which the synthesis drops, and the settings it
-  decodes under (`dicom-importer-core`'s `study-diagnostics.ts`). Answer each with
-  `DiagnosticQuestion.ask(question, read)` inside `decodeFileSet`.
+  decodes under (`dicom-importer-core`'s `dicom-decode-diagnostics.ts`). Answer each with
+  `DecodeDiagnosticQuestion.ask(question, read)` inside `decodeFileSet`.
+- **An HTTP source states its questions where it reads.** A response kind's
+  `bodyQuestions` are answered from one body as parsed JSON, and a
+  `SourceDescriptor`'s `questions` from each response it claimed, its
+  request beside its resources, before its merge (`ResponseResources`,
+  `http-extraction-fundamentals`); the HAR
+  binding asks both, beside its own questions about the archive
+  (`har-importer-core`'s `archive-decode-diagnostics.ts`).
 - **Counts under words, never values.** Count with `countYesOrNo` or
   `countByWord`. A word is the question's own, or a status or flag word
   copied from the file through `CopiedName.statusWordOf`, and only from a
@@ -272,7 +279,7 @@ file of its own, and give their answers as the file set's
   an `AttentionNeeded` line in the file set's section. A shortcut the decode
   is known to take has no expectation: its count is for a developer.
 - **Not the content questions.** `DecodeFunction.make` answers the questions
-  about any decode's finished resources (`ContentDiagnostics`) and appends
+  about any decode's finished resources (`ContentDecodeDiagnostics`) and appends
   them; a format writes none of them.
 
 ## 2. The settings

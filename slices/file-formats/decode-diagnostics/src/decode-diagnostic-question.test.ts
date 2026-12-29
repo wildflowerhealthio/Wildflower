@@ -2,9 +2,9 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { DiagnosticQuestion } from './index.ts'
+import { DecodeDiagnosticQuestion } from './index.ts'
 
-const question = DiagnosticQuestion.make({
+const question = DecodeDiagnosticQuestion.make({
   id: 'test/dates-are-written-one-way',
   asks: 'How are dates written?',
   tells: 'Whether the decode reads every date.',
@@ -13,21 +13,21 @@ const question = DiagnosticQuestion.make({
 
 const answeredWith = (
   counts: readonly (readonly [string, number])[]
-): DiagnosticQuestion.Answered =>
-  DiagnosticQuestion.ask(
-    DiagnosticQuestion.answerable(question, () => new Map(counts)),
+): DecodeDiagnosticQuestion.Answered =>
+  DecodeDiagnosticQuestion.ask(
+    DecodeDiagnosticQuestion.answerable(question, () => new Map(counts)),
     null
   )
 
 const wordsArbitrary = fc.array(fc.constantFrom('date alone', 'instant in UTC', 'no zone'))
 
-describe('DiagnosticQuestion.countYesOrNo', () => {
+describe('DecodeDiagnosticQuestion.countYesOrNo', () => {
   it('counts the things that pass under yes and the rest under no, yes first, leaving out a word nothing fell under', () => {
     expect([
-      DiagnosticQuestion.countYesOrNo([3, 8, 1, 9], (n) => n > 2),
-      DiagnosticQuestion.countYesOrNo([3, 8], (n) => n > 2),
-      DiagnosticQuestion.countYesOrNo([1], (n) => n > 2),
-      DiagnosticQuestion.countYesOrNo([], (n: number) => n > 2),
+      DecodeDiagnosticQuestion.countYesOrNo([3, 8, 1, 9], (n) => n > 2),
+      DecodeDiagnosticQuestion.countYesOrNo([3, 8], (n) => n > 2),
+      DecodeDiagnosticQuestion.countYesOrNo([1], (n) => n > 2),
+      DecodeDiagnosticQuestion.countYesOrNo([], (n: number) => n > 2),
     ]).toEqual([
       new Map([
         ['yes', 3],
@@ -40,19 +40,21 @@ describe('DiagnosticQuestion.countYesOrNo', () => {
   })
 })
 
-describe('DiagnosticQuestion.countByWord', () => {
+describe('DecodeDiagnosticQuestion.countByWord', () => {
   it('counts each word in the order it first appears, even a word that reads as a number', () => {
-    expect([...DiagnosticQuestion.countByWord(['b', 'a', 'b', '7'], (word) => word)]).toEqual([
-      ['b', 2],
-      ['a', 1],
-      ['7', 1],
-    ])
+    expect([...DecodeDiagnosticQuestion.countByWord(['b', 'a', 'b', '7'], (word) => word)]).toEqual(
+      [
+        ['b', 2],
+        ['a', 1],
+        ['7', 1],
+      ]
+    )
   })
 
   it('property: the counts add up to the things looked at, and every count is above zero', () => {
     fc.assert(
       fc.property(wordsArbitrary, (words) => {
-        const counts = [...DiagnosticQuestion.countByWord(words, (word) => word).values()]
+        const counts = [...DecodeDiagnosticQuestion.countByWord(words, (word) => word).values()]
         expect({
           total: counts.reduce((sum, count) => sum + count, 0),
           allAboveZero: counts.every((count) => count > 0),
@@ -63,10 +65,10 @@ describe('DiagnosticQuestion.countByWord', () => {
   })
 })
 
-describe('DiagnosticQuestion.sumById', () => {
-  const other = DiagnosticQuestion.ask(
-    DiagnosticQuestion.answerable(
-      DiagnosticQuestion.make({ id: 'test/other', asks: 'Other?', tells: 'Other.' }),
+describe('DecodeDiagnosticQuestion.sumById', () => {
+  const other = DecodeDiagnosticQuestion.ask(
+    DecodeDiagnosticQuestion.answerable(
+      DecodeDiagnosticQuestion.make({ id: 'test/other', asks: 'Other?', tells: 'Other.' }),
       () => new Map([['yes', 1]])
     ),
     null
@@ -74,7 +76,7 @@ describe('DiagnosticQuestion.sumById', () => {
 
   it('gives each question once, in the order it first appears, its answers summed word by word', () => {
     expect(
-      DiagnosticQuestion.sumById([
+      DecodeDiagnosticQuestion.sumById([
         answeredWith([['date alone', 2]]),
         other,
         answeredWith([
@@ -96,11 +98,11 @@ describe('DiagnosticQuestion.sumById', () => {
     fc.assert(
       fc.property(fc.array(wordsArbitrary, { minLength: 1 }), (fileSets) => {
         const answered = fileSets.map((words) =>
-          answeredWith([...DiagnosticQuestion.countByWord(words, (word) => word)])
+          answeredWith([...DecodeDiagnosticQuestion.countByWord(words, (word) => word)])
         )
-        const summed = DiagnosticQuestion.sumById(answered)
+        const summed = DecodeDiagnosticQuestion.sumById(answered)
         expect(summed.map(({ answer }) => new Map(answer))).toEqual([
-          DiagnosticQuestion.countByWord(fileSets.flat(), (word) => word),
+          DecodeDiagnosticQuestion.countByWord(fileSets.flat(), (word) => word),
         ])
       }),
       { numRuns: numRunsFor({ base: 100 }) }
@@ -108,25 +110,25 @@ describe('DiagnosticQuestion.sumById', () => {
   })
 })
 
-describe('DiagnosticQuestion.hasUnexpectedAnswer', () => {
+describe('DecodeDiagnosticQuestion.hasUnexpectedAnswer', () => {
   it('is true only when an expectation is stated and something counts under a word outside it', () => {
-    const unexpecting = DiagnosticQuestion.ask(
-      DiagnosticQuestion.answerable(
-        DiagnosticQuestion.make({ id: 'test/no-expectation', asks: 'How?', tells: 'How.' }),
+    const unexpecting = DecodeDiagnosticQuestion.ask(
+      DecodeDiagnosticQuestion.answerable(
+        DecodeDiagnosticQuestion.make({ id: 'test/no-expectation', asks: 'How?', tells: 'How.' }),
         () => new Map([['anything', 4]])
       ),
       null
     )
     expect({
-      expectedOnly: DiagnosticQuestion.hasUnexpectedAnswer(answeredWith([['date alone', 4]])),
-      nothingLookedAt: DiagnosticQuestion.hasUnexpectedAnswer(answeredWith([])),
-      unexpectedWord: DiagnosticQuestion.hasUnexpectedAnswer(
+      expectedOnly: DecodeDiagnosticQuestion.hasUnexpectedAnswer(answeredWith([['date alone', 4]])),
+      nothingLookedAt: DecodeDiagnosticQuestion.hasUnexpectedAnswer(answeredWith([])),
+      unexpectedWord: DecodeDiagnosticQuestion.hasUnexpectedAnswer(
         answeredWith([
           ['date alone', 4],
           ['no zone', 1],
         ])
       ),
-      noExpectation: DiagnosticQuestion.hasUnexpectedAnswer(unexpecting),
+      noExpectation: DecodeDiagnosticQuestion.hasUnexpectedAnswer(unexpecting),
     }).toEqual({
       expectedOnly: false,
       nothingLookedAt: false,
@@ -137,7 +139,7 @@ describe('DiagnosticQuestion.hasUnexpectedAnswer', () => {
 
   it('gives apart the counts under words the question did not expect', () => {
     expect([
-      ...DiagnosticQuestion.unexpectedCountsOf(
+      ...DecodeDiagnosticQuestion.unexpectedCountsOf(
         answeredWith([
           ['date alone', 4],
           ['no zone', 1],

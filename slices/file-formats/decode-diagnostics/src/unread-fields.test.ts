@@ -7,8 +7,9 @@ import { unreadFieldsOf } from './index.ts'
 /** An answer's counts as entries, in order, so a test reads them whole. */
 const countsOf = <A, I>(
   schema: Schema.Schema<A, I>,
-  json: unknown
-): readonly (readonly [string, number])[] => [...unreadFieldsOf(schema, json)]
+  json: unknown,
+  stepsToJson: readonly string[] = []
+): readonly (readonly [string, number])[] => [...unreadFieldsOf(schema, json, stepsToJson)]
 
 const Store = Schema.Struct({ id: Schema.String, name: Schema.optional(Schema.String) })
 
@@ -182,5 +183,9 @@ describe('unreadFieldsOf', () => {
       countsOf(Dispense, { store: { id: 's-1', fax: 'x' } }),
       countsOf(Dispense, { store: null }),
     ]).toEqual([[['store.fax', 1]], [['every field read', 1]]])
+  })
+
+  it('starts each path with the steps it is given', () => {
+    expect(countsOf(Store, { id: 's-1', fax: 'x' }, ['Store'])).toEqual([['Store.fax', 1]])
   })
 })

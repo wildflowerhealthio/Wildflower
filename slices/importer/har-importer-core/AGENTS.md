@@ -68,7 +68,8 @@ shell's shared `persistTransactionBundle`.
   yielded nothing, each by its job for the reviewer (`FileSetNote`): no kind
   matched and a duplicate are `Routine`; a parse failure, an absent body and
   a `Binary` read served as its raw content, which parses to no record, are
-  `AttentionNeeded`. Place
+  `AttentionNeeded`. Its `answeredDecodeDiagnosticQuestions` are `archive-decode-diagnostics.ts`'s
+  `askAboutArchive` over the previews before the merge. Place
   places the records and puts them under the source-file section described
   above. Never fails: a malformed source file comes back as that file's
   `unreadableFileSets` entry, leaving the batch's other files reviewable. File-set-scoped
@@ -78,10 +79,39 @@ shell's shared `persistTransactionBundle`.
 - `src/review.ts` — the **HAR preview pipeline**: `preview(pool, responses)`
   routes each response to its top-specificity kind (`Extraction.routeTo` —
   there are no per-response overrides) and parses through it
-  (`Extraction.parseWith`). A previewed
-  response keeps its response ref and the name of the kind it routed to. Every
+  (`Extraction.parseWith`), answering the kind's body questions beside the
+  parse (`Extraction.answerDecodeDiagnosticQuestions`, `bodyDecodeDiagnosticAnswers`), whether it reads or
+  fails. A previewed
+  response keeps its response and the name of the kind it routed to. Every
   non-resource outcome is folded to data so one bad response cannot abort the
-  archive's decode. Consumed by the importer's `decodeFileSet`.
+  archive's decode. Consumed by the importer's `decodeFileSet`. A
+  response's source, for the merge and the questions, is
+  `SourceDescriptor.findByKindName` of the kind that claimed it; a test
+  pins that kind names are unique across `fhirSources`.
+- `src/archive-decode-diagnostics.ts` — **`askAboutArchive(sources, previews)`**,
+  what a HAR decode answers about its archive, from the previews before
+  `mergeSharedResources`: first the archive's own questions,
+  `har/claimed-responses-by-status` (by status class, expecting `2xx`),
+  `har/claimed-responses-by-outcome` (`<kind name>: read`, `not parsed`,
+  `no body`), `har/unclaimed-fhir-by-type` (the R4 resource types of the
+  JSON bodies no kind claimed, a Bundle's entries included, read with
+  `fhir-r4-source`'s `FhirJson`; a body is read as JSON only when its
+  content type or first byte says JSON),
+  `har/records-read-twice-agree` (for a source with no `mergeResources`,
+  whose later record the import plan writes),
+  `har/responses-by-content-type` (every response, claimed or not; only a
+  type or family listed in the module is named) and
+  `har/bodies-parse-as-json` (each body present, whether it parses beside
+  whether it is labelled JSON; one labelled JSON that does not parse is
+  unexpected, and a media, script or stylesheet body is not read); then every kind's body
+  questions, each summed across the archive's responses
+  (`DecodeDiagnosticQuestion.sumById`); then each source's questions, from each
+  response it claimed and parsed beside its records
+  (`SourceDescriptor.ResponseResources`), for a source that claimed a
+  response. A
+  word is a status class, a kind's name, an outcome, a listed content type or
+  an R4 resource type,
+  never a URL.
 - `src/merge-shared-resources.ts` — **`mergeSharedResources`**, where a
   source's `mergeResources` runs. Over the whole preview, for each source that
   gives one, the detached records sharing a key,
@@ -93,9 +123,9 @@ shell's shared `persistTransactionBundle`.
 - `src/decode-har.ts` — **`decodeHar`** (the byte-level parse step) and
   `toInput`. `HttpArchive.LogFromHarJson` (`http-archive`) decodes the
   archive into an `HttpArchive.Log`; each `HttpArchive.Entry` is restated
-  field-for-field as an `Extraction.Input` via `toInput`. Restated explicitly,
+  field-for-field as an `Extraction.HttpResponseDataInput` via `toInput`. Restated explicitly,
   not passed through, so a drift between `HttpArchive.Entry` and
-  `Extraction.Input` is a compile error here — the one seam the two packages
+  `Extraction.HttpResponseDataInput` is a compile error here — the one seam the two packages
   (neither of which imports the other) meet.
   Requires nothing and writes nothing; fails only with a `ParseError` on a
   malformed file.
@@ -121,11 +151,12 @@ shell's shared `persistTransactionBundle`.
 
 Depends on `http-archive` (the HAR format + `HttpArchive` projection it decodes
 through), `importer-fundamentals` (the contract), `http-extraction-fundamentals`
-(`Extraction.Input`), `fhir-r4-source` and the portal sources
-(the pool), `web-trace-core`
+(`Extraction.HttpResponseDataInput`), `decode-diagnostics` (the archive's questions),
+`fhir-r4-source` (the pool, and `FhirJson` for unclaimed bodies) and the
+portal sources (the pool), `web-trace-core`
 (`sha256Base64` from `capture`, and the trace-side codec constants the source file
 codec still shares — transitional until #578 dissolves that slice), `fhir-r4`
-(resources), and `effect`. Never imports `importer-react`.
+(resources), `kitchen-sink` (`groupInOrder`), and `effect`. Never imports `importer-react`.
 
 ## Guardrails
 

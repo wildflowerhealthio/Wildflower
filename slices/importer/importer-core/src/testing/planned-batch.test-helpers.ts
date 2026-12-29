@@ -75,7 +75,7 @@ const reportReadUnder = (settings: FormatSettings['lifelabs-pdf']): FileSet.Type
     settings,
     records: [],
     notes: [],
-    answeredDiagnosticQuestions: [],
+    answeredDecodeDiagnosticQuestions: [],
   })
 
 /** A batch as read, but for when: the report read under the default settings. */

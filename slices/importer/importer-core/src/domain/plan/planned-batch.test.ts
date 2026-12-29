@@ -1,6 +1,6 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { makeDicomSettings, sharedStudyNote } from '@wildflowerhealthio/dicom-importer-core'
 import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { FileSetNote, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
 import { Array as Arr, DateTime, Effect, Layer, Option, ParseResult, Schema } from 'effect'
@@ -117,18 +117,21 @@ describe('notesOf', () => {
 
 describe('notesOf, with answered questions', () => {
   /** A question expecting only `yes`, with a reviewer's note when `reviewerNote` is given. */
-  const yesQuestion = (id: string, reviewerNote?: string): DiagnosticQuestion.Type =>
-    DiagnosticQuestion.make({
+  const yesQuestion = (id: string, reviewerNote?: string): DecodeDiagnosticQuestion.Type =>
+    DecodeDiagnosticQuestion.make({
       id,
       asks: 'Is each one so?',
       tells: 'Whether each one is so.',
-      expecting: { only: [DiagnosticQuestion.YES], reviewerNote },
+      expecting: { only: [DecodeDiagnosticQuestion.YES], reviewerNote },
     })
 
   /** `question` answered `no` once. */
-  const answeredNo = (question: DiagnosticQuestion.Type): DiagnosticQuestion.Answered =>
-    DiagnosticQuestion.ask(
-      DiagnosticQuestion.answerable(question, () => new Map([[DiagnosticQuestion.NO, 1]])),
+  const answeredNo = (question: DecodeDiagnosticQuestion.Type): DecodeDiagnosticQuestion.Answered =>
+    DecodeDiagnosticQuestion.ask(
+      DecodeDiagnosticQuestion.answerable(
+        question,
+        () => new Map([[DecodeDiagnosticQuestion.NO, 1]])
+      ),
       null
     )
 
@@ -143,7 +146,7 @@ describe('notesOf, with answered questions', () => {
       settings: first.settings,
       records: first.records,
       notes: first.notes,
-      answeredDiagnosticQuestions: [
+      answeredDecodeDiagnosticQuestions: [
         answeredNo(yesQuestion('test/noted', 'Some records are not so.')),
         answeredNo(yesQuestion('test/unnoted')),
       ],

@@ -1,5 +1,6 @@
+import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
- * The DICOM format's own diagnostic questions, about a study's files,
+ * The DICOM format's own decode diagnostic questions, about a study's files,
  * answered from their parsed headers and the settings the study is decoded
  * under.
  *
@@ -17,7 +18,6 @@
  * @packageDocumentation
  */
 import { type DicomHeader, Modality, SpecificCharacterSet } from '@wildflowerhealthio/dicom'
-import { CopiedName, DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Equal, Match, Option, Order, Utils } from 'effect'
 
 import { readsAsClockTime, statedOffsetMatchesZone } from './fhir/dates.ts'
@@ -153,34 +153,34 @@ const isRunWithNoGap = (instanceNumbers: Arr.NonEmptyReadonlyArray<number>): boo
   Arr.dedupe(instanceNumbers).length
 
 /** Every DICOM question, each asked of one study's files and its settings. */
-const questions: readonly DiagnosticQuestion.Answerable<StudyAndSettings>[] = [
+const questions: readonly DecodeDiagnosticQuestion.Answerable<StudyAndSettings>[] = [
   // The header reader reads (0008,0201); `fhir/dates.ts` reads a study time in the settings' zone.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/files-stating-a-utc-offset',
       asks: 'Does each file state a Timezone Offset From UTC?',
       tells: 'How often files carry their own offset, which the decode does not use.',
     }),
     ({ files }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         files,
         ({ header }) => header.timezoneOffsetFromUtc !== undefined
       )
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/stated-offsets-match-the-chosen-zone',
       asks: 'Does each offset a file states match the chosen time zone on the study’s date?',
       tells:
         'Where not, the study’s time is read in a zone the files say is wrong, and may be hours off.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
           'These images state a time zone that differs from the one chosen, so the study’s time may be hours off.',
       },
     }),
     ({ files, settings }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         Arr.filterMap(files, ({ header }) =>
           statedOffsetMatchesZone(
             {
@@ -196,49 +196,49 @@ const questions: readonly DiagnosticQuestion.Answerable<StudyAndSettings>[] = [
   ),
   // `fhir/to-fhir.ts` keys a Patient ID with no universal issuer in one system for every hospital.
   // No expectation: most studies name no universal issuer.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/patient-ids-have-an-issuer',
       asks: 'What issues each study’s Patient ID: a universal issuer, a local one, or none?',
       tells:
         'With no universal issuer, two hospitals’ patients with one number, or two anonymized studies, become one patient.',
     }),
     ({ files }) =>
-      DiagnosticQuestion.countByWord(
+      DecodeDiagnosticQuestion.countByWord(
         Option.toArray(issuedPatientIdOf(files)),
         patientIdIssuerWordOf
       )
   ),
   // `fhir/to-fhir.ts` writes the `Patient` from the study's representative file.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/files-agree-on-the-patient',
       asks: 'Do the files of each study agree on the patient’s name, birth date and sex?',
       tells: 'Where not, the first file’s are written and the rest unseen.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
           'The images of a study disagree about the patient’s name, birth date or sex; the first image’s are used.',
       },
     }),
     ({ files }) =>
-      DiagnosticQuestion.countYesOrNo(agreementsOnThePatient(files), (agrees) => agrees)
+      DecodeDiagnosticQuestion.countYesOrNo(agreementsOnThePatient(files), (agrees) => agrees)
   ),
   // `specific-character-set.ts` (`dicom`) decodes as Latin-1 under the default repertoire.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/undeclared-text-is-ascii',
       asks: 'Is each file that declares no character set plain ASCII in the text the import writes?',
       tells:
         'Any other is read as Latin-1, and a UTF-8 name is mangled, perhaps in the patient’s key.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
           'Some text in these images may be garbled, because the images do not say how their text is encoded.',
       },
     }),
     ({ files }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         files.filter(
           ({ header }) =>
             header.specificCharacterSetTerm === SpecificCharacterSet.DEFAULT_REPERTOIRE_TERM
@@ -247,76 +247,79 @@ const questions: readonly DiagnosticQuestion.Answerable<StudyAndSettings>[] = [
       )
   ),
   // `fhir/dates.ts` reads `HHMM[SS[.F]]`; hour-only and `HH:MM:SS` read as absent.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/how-study-times-are-written',
       asks: 'How does each file write its study time: hours and minutes or longer, hours alone, with colons, absent, or something else?',
       tells: 'Any but the first and absent drops the study’s time and keeps its date.',
       expecting: { only: [StudyTimeWord.hoursAndMinutes, StudyTimeWord.absent] },
     }),
     ({ files }) =>
-      DiagnosticQuestion.countByWord(files, ({ header }) => studyTimeWordOf(header.studyTime))
+      DecodeDiagnosticQuestion.countByWord(files, ({ header }) => studyTimeWordOf(header.studyTime))
   ),
   // `fhir/to-fhir.ts` counts an instance per file.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/instances-are-picked-once',
       asks: 'Is each SOP Instance UID in one file of the study?',
       tells: 'The same image picked twice counts as two instances.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
     ({ files }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         Object.values(Arr.groupBy(files, ({ header }) => header.sopInstanceUid)),
         (filesOfOneInstance) => filesOfOneInstance.length === 1
       )
   ),
   // Every file is counted as an image; a report’s content is never read.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/files-by-modality',
       asks: 'Which modalities do files carry?',
       tells:
         'How many files are structured reports, documents, key objects or presentation states, whose content is not read.',
     }),
     ({ files }) =>
-      DiagnosticQuestion.countByWord(files, ({ header }) => modalityWordOf(header.modality))
+      DecodeDiagnosticQuestion.countByWord(files, ({ header }) => modalityWordOf(header.modality))
   ),
   // `fhir/to-fhir.ts` describes a series by its first file.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/series-files-agree',
       asks: 'Do the files of each series agree on modality, description and body part?',
       tells: 'Where not, the first file’s are written.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
     ({ files }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         studySeries(files).flatMap(agreementsOnTheSeries),
         (agrees) => agrees
       )
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/series-have-no-gaps',
       asks: 'Of the series whose files all state an instance number, are each one’s numbers a run with no gap?',
       tells:
         'A gap suggests part of the study was picked; a later partial pick replaces the earlier one.',
     }),
     ({ files }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         Arr.filterMap(studySeries(files), instanceNumbersOf),
         isRunWithNoGap
       )
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'dicom/files-with-parser-warnings',
       asks: 'Does each file parse without a warning?',
       tells: 'How many files the parser read with a warning, which no note reports.',
     }),
     ({ files }) =>
-      DiagnosticQuestion.countYesOrNo(files, ({ header }) => header.parserWarnings.length === 0)
+      DecodeDiagnosticQuestion.countYesOrNo(
+        files,
+        ({ header }) => header.parserWarnings.length === 0
+      )
   ),
 ]
 
