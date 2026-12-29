@@ -1,9 +1,11 @@
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Effect, Option, type ParseResult, pipe } from 'effect'
 
 import type { HttpMethod } from './http-method.ts'
 import type * as HttpResponseKind from './http-response-kind.ts'
 import type { RecognizedUrlData } from './http-response-kind.ts'
 import * as HttpResponse from './http-response.ts'
+import * as JsonFromResponse from './json-from-response.ts'
 
 /**
  * One archived response to extract from, as a plain struct — everything an
@@ -29,7 +31,7 @@ import * as HttpResponse from './http-response.ts'
  * {@link recognize}, and a matcher built via `UrlMatch.make` never claims a
  * request whose method is not one of its declared verbs.
  */
-interface Input extends HttpResponse.Data {
+interface HttpResponseDataInput extends HttpResponse.Data {
   readonly bodyAbsent: boolean
 }
 
@@ -115,7 +117,7 @@ interface RecognizedResponse<K> {
  */
 const recognize = <K extends Recognizes>(
   recognizers: readonly K[],
-  responses: readonly Input[]
+  responses: readonly HttpResponseDataInput[]
 ): readonly RecognizedResponse<K>[] =>
   responses.map((response) => ({
     ref: { id: response.id, url: response.url },
@@ -150,7 +152,7 @@ const LATIN1 = new TextDecoder('latin1')
  * pass entirely — an un-captured body is its own fact and two absent-body
  * entries at the same URL are not "the same response captured twice".
  */
-const dedupeKeyOf = (response: Input): string => {
+const dedupeKeyOf = (response: HttpResponseDataInput): string => {
   const method = Option.match(response.method, {
     onNone: () => 'absent',
     onSome: (verb) => verb,
@@ -174,7 +176,9 @@ const dedupeKeyOf = (response: Input): string => {
  * and skips {@link parseWith} for a duplicate, so the write set carries each
  * `(url, method, body)` once.
  */
-const findDuplicates = (responses: readonly Input[]): ReadonlyMap<string, ResponseRef> => {
+const findDuplicates = (
+  responses: readonly HttpResponseDataInput[]
+): ReadonlyMap<string, ResponseRef> => {
   const firstByKey = new Map<string, ResponseRef>()
   const dupByResponseId = new Map<string, ResponseRef>()
   for (const response of responses) {
@@ -202,7 +206,7 @@ const findDuplicates = (responses: readonly Input[]): ReadonlyMap<string, Respon
  */
 const parseWith = <TParsed>(
   kind: Pick<HttpResponseKind.HttpResponseKind<TParsed>, 'parse'>,
-  response: Input
+  response: HttpResponseDataInput
 ): Effect.Effect<ParseOutcome<TParsed>> =>
   response.bodyAbsent
     ? Effect.succeed({ _tag: 'bodyAbsent' })
@@ -214,5 +218,36 @@ const parseWith = <TParsed>(
         })
       )
 
-export { dedupeKeyOf, findDuplicates, parseWith, recognize, routeTo }
-export type { Input, ParseOutcome, RecognitionCandidate, RecognizedResponse, ResponseRef }
+/**
+ * Ask `kind`'s body questions of one response it claimed, beside
+ * {@link parseWith}: answered from the body read as JSON
+ * (`JsonFromResponse.parsed`), whether `parse` reads it or fails.
+ *
+ * @param kind - The chosen response kind (only its `bodyQuestions` are read)
+ * @param response - The response it claimed
+ * @returns Each body question with its answer from this one body; none
+ *   for a kind with no body questions (the body is not read), an absent
+ *   body, or one that is not JSON
+ */
+const answerDiagnosticQuestions = (
+  kind: Pick<HttpResponseKind.HttpResponseKind<unknown>, 'bodyQuestions'>,
+  response: HttpResponseDataInput
+): readonly DiagnosticQuestion.Answered[] =>
+  response.bodyAbsent || kind.bodyQuestions.length === 0
+    ? []
+    : pipe(
+        JsonFromResponse.parsed(HttpResponse.make(response)),
+        Option.map((json) =>
+          kind.bodyQuestions.map((question) => DiagnosticQuestion.ask(question, json))
+        ),
+        Option.getOrElse((): readonly DiagnosticQuestion.Answered[] => [])
+      )
+
+export { answerDiagnosticQuestions, dedupeKeyOf, findDuplicates, parseWith, recognize, routeTo }
+export type {
+  HttpResponseDataInput,
+  ParseOutcome,
+  RecognitionCandidate,
+  RecognizedResponse,
+  ResponseRef,
+}

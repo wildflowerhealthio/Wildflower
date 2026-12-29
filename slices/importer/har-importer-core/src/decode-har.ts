@@ -4,18 +4,18 @@ import { HttpArchive } from '@wildflowerhealthio/http-archive'
 import type { Extraction } from '@wildflowerhealthio/http-extraction-fundamentals'
 
 /**
- * One source file entry as the structural {@link Extraction.Input} the recognizer
+ * One source file entry as the structural {@link Extraction.HttpResponseDataInput} the recognizer
  * consumes.
  *
  * @param entry - An entry read out of the HTTP Source file
- * @returns The same eight fields, typed as an `Extraction.Input`
+ * @returns The same eight fields, typed as an `Extraction.HttpResponseDataInput`
  *
  * @remarks
  * Restated field-for-field rather than passed through, so a drift in either
  * shape is a compile error here — the one seam the two packages (neither of
  * which imports the other) meet.
  */
-const toInput = (entry: HttpArchive.Entry): Extraction.Input => ({
+const toInput = (entry: HttpArchive.Entry): Extraction.HttpResponseDataInput => ({
   id: entry.id,
   url: entry.url,
   // `HttpArchive.Entry` carries the wire `HarMethodValue` (the seven verbs
@@ -40,13 +40,13 @@ const utf8 = new TextDecoder()
  * reads — the read half's only step, with nothing written.
  *
  * @param fileBytes - The bytes of a `.har` file (UTF-8 JSON)
- * @returns The source file's entries as `Extraction.Input`s, failing only with a
+ * @returns The source file's entries as `Extraction.HttpResponseDataInput`s, failing only with a
  *   `ParseError` when the bytes are not a well-formed HTTP Source file; requires
  *   nothing, so the write client is unreachable from a decode by construction
  */
 const decodeHar = (
   fileBytes: Uint8Array
-): Effect.Effect<readonly Extraction.Input[], ParseResult.ParseError> =>
+): Effect.Effect<readonly Extraction.HttpResponseDataInput[], ParseResult.ParseError> =>
   Schema.decodeUnknown(HttpArchive.LogFromHarJson)(utf8.decode(fileBytes)).pipe(
     Effect.map((log) => log.entries.map(toInput))
   )

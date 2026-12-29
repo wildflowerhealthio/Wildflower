@@ -83,6 +83,7 @@ const SimpleResponseKind: HttpResponseKind.HttpResponseKind<typeof SimpleSchema.
       recognizeMatching(/\/people\/\d+$/, { specificity: Specificity.PORTAL })(url),
     parse: (response) =>
       Effect.map(Schema.decode(Schema.parseJson(SimpleSchema))(response.text()), (data) => [data]),
+    bodyQuestions: [],
   })
 
 const AnotherSchema = Schema.Struct({ id: Schema.String })
@@ -94,6 +95,7 @@ const AnotherResponseKind: HttpResponseKind.HttpResponseKind<typeof AnotherSchem
       recognizeMatching(/\/items\//, { specificity: Specificity.PROTOCOL })(url),
     parse: (response) =>
       Effect.map(Schema.decode(Schema.parseJson(AnotherSchema))(response.text()), (data) => [data]),
+    bodyQuestions: [],
   })
 
 /**
@@ -156,6 +158,7 @@ const echoResponseKind = (
               bytes: response.bytes(),
             },
           ]),
+    bodyQuestions: [],
   })
 
 /** The body an {@link echoResponseKind} refuses to parse. */
@@ -164,10 +167,12 @@ const POISON_BODY = 'POISON'
 /** Fixed instant, so a generated response never depends on the clock. */
 const EXTRACTION_STARTED_AT = DateTime.unsafeMake('2026-02-02T00:00:00.000Z')
 
-/** Build an {@link Extraction.Input}, defaulting everything a test doesn't set. */
+/** Build an {@link Extraction.HttpResponseDataInput}, defaulting everything a test doesn't set. */
 const makeExtractionInput = (
-  overrides: Partial<Omit<Extraction.Input, 'body'>> & { readonly body?: string | Uint8Array } = {}
-): Extraction.Input => ({
+  overrides: Partial<Omit<Extraction.HttpResponseDataInput, 'body'>> & {
+    readonly body?: string | Uint8Array
+  } = {}
+): Extraction.HttpResponseDataInput => ({
   id: overrides.id ?? 'req-1',
   url: overrides.url ?? 'https://example.com/alpha/1',
   method: overrides.method ?? Option.some('GET'),

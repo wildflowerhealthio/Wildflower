@@ -14,7 +14,7 @@ type ExpectedOutcome = 'alpha' | 'beta' | 'parseFailure' | 'unmatched' | 'bodyAb
 /** A generated response paired with the bucket it must end up in. */
 interface Scenario {
   readonly outcome: ExpectedOutcome
-  readonly response: Extraction.Input
+  readonly response: Extraction.HttpResponseDataInput
 }
 
 /**

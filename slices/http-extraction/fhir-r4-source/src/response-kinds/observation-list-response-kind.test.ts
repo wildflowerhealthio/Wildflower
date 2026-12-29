@@ -29,7 +29,7 @@ const makeResponse = (body: string): HttpResponse.HttpResponse =>
  * Build the WebView JSON-viewer wrapper around a raw FHIR JSON
  * payload (see the sibling `patient-response-kind.test.ts` for the full
  * rationale): mobile WebViews render `application/json` inside an
- * HTML-escaped `<pre>`, which `extractJson` strips before decoding.
+ * HTML-escaped `<pre>`, which `JsonFromResponse.asText` strips before decoding.
  */
 const wrappedHtml = (rawJson: string): string => {
   const escaped = rawJson.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

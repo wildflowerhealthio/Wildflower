@@ -112,6 +112,9 @@ const EVERY_FIELD_READ = 'every field read'
  *
  * @param schema - The schema that decodes `json`, without waiting on anything
  * @param json - A parsed JSON body
+ * @param stepsToJson - The steps each path starts with, where `json` sits
+ *   in something larger (`['Patient']` for `Patient.name[].x`); none by
+ *   default
  * @returns No counts when `schema` rejects `json` for something other than
  *   unread fields and reports none, so nothing can be said of its fields
  *
@@ -127,14 +130,15 @@ const EVERY_FIELD_READ = 'every field read'
  */
 const unreadFieldsOf = <A, I>(
   schema: Schema.Schema<A, I>,
-  json: unknown
+  json: unknown,
+  stepsToJson: Steps = []
 ): DiagnosticQuestion.Answer =>
   DiagnosticQuestion.countByWord(
     Either.match(
       ParseResult.decodeUnknownEither(schema, { errors: 'all', onExcessProperty: 'error' })(json),
       {
         onLeft: (issue) =>
-          unreadFieldStepsOf(issue, schema.ast, []).map(CopiedName.fieldPathWordOf),
+          unreadFieldStepsOf(issue, schema.ast, stepsToJson).map(CopiedName.fieldPathWordOf),
         onRight: () => [EVERY_FIELD_READ],
       }
     ),

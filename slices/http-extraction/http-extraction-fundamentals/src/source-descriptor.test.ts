@@ -1,5 +1,8 @@
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as HttpResponseKind from './http-response-kind.ts'
 import * as SourceDescriptor from './source-descriptor.ts'
 import { SimpleResponseKind } from './test-helpers.ts'
 
@@ -14,6 +17,7 @@ describe('SourceDescriptor.make', () => {
       display,
       responseKinds: [SimpleResponseKind],
       mergeResources,
+      questions: [],
     })
 
     expect(source.mergeResources).toBe(mergeResources)
@@ -24,8 +28,68 @@ describe('SourceDescriptor.make', () => {
       name: 'sample',
       display,
       responseKinds: [SimpleResponseKind],
+      questions: [],
     })
 
     expect(source).not.toHaveProperty('mergeResources')
+  })
+
+  it('should keep the source’s questions, without freezing their Options or its kinds’', () => {
+    const question = DiagnosticQuestion.answerable(
+      DiagnosticQuestion.make({
+        id: 'sample/responses',
+        asks: 'How many responses?',
+        tells: 'The responses.',
+        expecting: { only: [DiagnosticQuestion.YES] },
+      }),
+      (responses: readonly SourceDescriptor.ResponseResources<unknown>[]) =>
+        DiagnosticQuestion.countYesOrNo(responses, () => true)
+    )
+    const bodyQuestion = DiagnosticQuestion.answerable(
+      DiagnosticQuestion.make({
+        id: 'sample/bodies',
+        asks: 'How many bodies?',
+        tells: 'The bodies.',
+        expecting: { only: [DiagnosticQuestion.YES] },
+      }),
+      (json: unknown) => DiagnosticQuestion.countYesOrNo([json], () => true)
+    )
+
+    const source = SourceDescriptor.make<unknown>({
+      name: 'sample',
+      display,
+      responseKinds: [
+        HttpResponseKind.make({ ...SimpleResponseKind, bodyQuestions: [bodyQuestion] }),
+      ],
+      questions: [question],
+    })
+
+    // A question holds `Option`s, which are shared and must stay unfrozen.
+    expect([
+      source.questions,
+      Object.isFrozen(question.expectation),
+      Object.isFrozen(bodyQuestion.expectation),
+    ]).toEqual([[question], false, false])
+  })
+})
+
+describe('SourceDescriptor.findByKindName', () => {
+  const sourceOf = (name: string): SourceDescriptor.SourceDescriptor<unknown> =>
+    SourceDescriptor.make<unknown>({ name, display, responseKinds: [], questions: [] })
+  const people = SourceDescriptor.make<unknown>({
+    name: 'people',
+    display,
+    responseKinds: [SimpleResponseKind],
+    questions: [],
+  })
+
+  it('should find the source whose kinds hold the named kind', () => {
+    expect(
+      SourceDescriptor.findByKindName([sourceOf('empty'), people], 'SimpleResponseKind')
+    ).toEqual(Option.some(people))
+  })
+
+  it('should find none for a kind no source holds', () => {
+    expect(SourceDescriptor.findByKindName([people], 'AnotherResponseKind')).toEqual(Option.none())
   })
 })
