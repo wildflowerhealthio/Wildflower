@@ -177,7 +177,7 @@ const ofFhirInvariants: readonly ResourceQuestion[] = [
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'content/quantity-codes-have-a-system',
-      asks: 'Does each quantity with a code name its system, with a unit of time if a duration?',
+      asks: 'Does each quantity with a code name its system, and each duration have a value in a unit of time?',
       tells: 'Any other is a supply or dose in a unit nothing can compute with.',
       expecting: { only: [DiagnosticQuestion.YES] },
     }),

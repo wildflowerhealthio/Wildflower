@@ -55,10 +55,11 @@ const UCUM_SYSTEM = 'http://unitsofmeasure.org'
 const isUnitOfTime = Schema.is(Timing.UnitOfTimeSchema)
 
 /**
- * Whether `duration` keeps R4's `drt-1`: a value needs a code, and a code
- * needs the UCUM system (`code.exists() implies system = %ucum`) and, as
- * the rule's text says, to be a unit of time (`UnitsOfTime`: `d`, `wk`, …).
- * `true` for a duration with neither value nor code.
+ * Whether `duration` keeps R4's `drt-1`: a code needs the UCUM system and a
+ * value (`code.exists() implies ((system = %ucum) and value.exists())`),
+ * and, as the rule's text says, a value needs a code, which is a unit of
+ * time (`UnitsOfTime`: `d`, `wk`, …). `true` for a duration with neither
+ * value nor code.
  */
 const isInUnitOfTime = ({
   value,
@@ -68,7 +69,8 @@ const isInUnitOfTime = ({
   readonly value: number | null
   readonly code: string | null
   readonly system: string | null
-}): boolean => (code === null ? value === null : system === UCUM_SYSTEM && isUnitOfTime(code))
+}): boolean =>
+  code === null ? value === null : value !== null && system === UCUM_SYSTEM && isUnitOfTime(code)
 
 export { DurationSchema as Schema, isInUnitOfTime }
 export type { Type }
