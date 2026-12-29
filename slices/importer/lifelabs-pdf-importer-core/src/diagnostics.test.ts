@@ -240,7 +240,7 @@ describe('lifelabs/cells-sit-inside-their-columns', () => {
 describe('lifelabs/header-labels-are-found', () => {
   const id = 'lifelabs/header-labels-are-found'
 
-  it('counts each label the parser knows, on each page: yes as a run of its own, no split over runs, run on into its value or not printed', () => {
+  it('counts each label every report has something for, on each page: yes as a run of its own, no split over runs, run on into its value or not printed', () => {
     const splitLabel = withRun(samplePages, 'Date of Service:', (printed) => [
       { ...printed, text: 'Date of' },
       { ...printed, text: 'Service:', x: printed.x + 40 },
@@ -248,21 +248,22 @@ describe('lifelabs/header-labels-are-found', () => {
     const runOnLabel = withRun(samplePages, 'Reported on:', (printed) => [
       { ...printed, text: `Reported on:${sample.reportedOn}` },
     ])
-    const labelInsideAnother = withRun(samplePages, 'Age:', (printed) => [
-      { ...printed, text: 'Gestational Age:' },
-    ])
+    const missingLabel = withoutRun(samplePages, 'Ordered by:')
+    const nobodyCopied = withoutRun(samplePages, 'Copy To:')
 
     expect([
       answerOf(id, documentOf(samplePages)),
       answerOf(id, documentOf(splitLabel)),
       answerOf(id, documentOf(runOnLabel)),
-      answerOf(id, documentOf(labelInsideAnother)),
+      answerOf(id, documentOf(missingLabel)),
+      answerOf(id, documentOf(nobodyCopied)),
       answerOf(id, documentOf([])),
     ]).toEqual([
-      yesAndNo(18, 0),
-      yesAndNo(17, 1),
-      yesAndNo(17, 1),
-      yesAndNo(17, 1),
+      yesAndNo(6, 0),
+      yesAndNo(5, 1),
+      yesAndNo(5, 1),
+      yesAndNo(5, 1),
+      yesAndNo(6, 0),
       NOTHING_LOOKED_AT,
     ])
   })
@@ -370,8 +371,15 @@ describe('lifelabs/footer-lines, sharing a line', () => {
     expect([
       footerOf(...pageNumber, runAt('Sodium', 28, 738), runAt('140', 285, 738)),
       footerOf(runAt('FINAL RESULTS', 14, 740), runAt('Sodium', 28, 738), runAt('HI', 255, 738)),
+      footerOf(runAt('Sodium', 28, 738), runAt('135 - 145', 391, 738)),
+      footerOf(runAt('Sodium', 28, 738), runAt('mmol/L', 485, 738)),
+      footerOf(runAt('DRUG SCREEN RESULTS', 28, 738), runAt('NEGATIVE', 283, 738)),
       footerOf(...pageNumber, runAt('Confidential', 28, 738)),
-    ]).toEqual([nameAndValue, nameAndValue, new Map([['page number', 1]])])
+      footerOf(runAt('Confidential', 28, 738), runAt('Report Page 1 of 2', 269, 738)),
+    ]).toEqual([
+      ...Array.from({ length: 5 }, () => nameAndValue),
+      ...Array.from({ length: 2 }, () => new Map([['page number', 1]])),
+    ])
   })
 })
 

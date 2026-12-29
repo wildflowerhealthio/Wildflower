@@ -75,10 +75,23 @@ const labelCellsOf = (page: PageParts.Type): readonly Table.Cell[] => {
   )
 }
 
-/** Whether `page` prints each label the parser knows, as a run of its own: one per label. */
+/**
+ * The labels every report has something to print for. The others may be left
+ * off a report with nothing beside them, such as no one copied.
+ */
+const LABELS_OF_EVERY_REPORT = [
+  'Patient:',
+  'Lab No:',
+  'Date of Birth:',
+  'Date of Service:',
+  'Reported on:',
+  'Ordered by:',
+]
+
+/** Whether `page` prints each of {@link LABELS_OF_EVERY_REPORT} as a run of its own: one per label. */
 const labelsFoundOn = (page: PageParts.Type): readonly boolean[] => {
   const printed = new Set(headerCellsOf(page).map(({ text }) => text))
-  return [...PageHeader.LABELS].map((label) => printed.has(label))
+  return LABELS_OF_EVERY_REPORT.map((label) => printed.has(label))
 }
 
 /** The word a run at a label column that the parser does not know is counted under; its text may be a value. */
@@ -214,7 +227,7 @@ const layoutQuestions: readonly LifeLabsQuestion[] = [
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'lifelabs/header-labels-are-found',
-      asks: 'Does each page print each header label the parser knows, as a run of its own?',
+      asks: 'Does each page print each header label every report has something for, as a run of its own?',
       tells:
         'A label missing, reworded or split reads as an empty field; without `Lab No:` the page is skipped.',
       expecting: {

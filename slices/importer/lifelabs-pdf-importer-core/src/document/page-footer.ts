@@ -48,20 +48,27 @@ const pageIndexFromLines = (lines: readonly Table.Line[]): Option.Option<number>
     Option.fromNullable(PAGE_INDEX_PATTERN.exec(Table.lineText(line))?.[1]).pipe(Option.map(Number))
   )
 
-/** Whether `cells` print the page index and nothing else. */
-const isPageIndex = (cells: readonly Table.Cell[]): boolean =>
-  /^Page \d+ of \d+$/.test(cells.map(({ text }) => text).join(' '))
+/** A status as a report states one. A test can be named `DRUG SCREEN RESULTS`, so not any capitals. */
+const REPORT_STATUS_PATTERN = /^(FINAL|PARTIAL|PRELIMINARY|INTERIM|AMENDED|CORRECTED)\b.*RESULTS$/
+
+/** The fewest neighbouring cells of `cells` that print the page index between them, or none. */
+const pageIndexCellsOf = (cells: readonly Table.Cell[]): readonly Table.Cell[] =>
+  cells
+    .flatMap((_, start) =>
+      cells.slice(start).map((__, length) => cells.slice(start, start + length + 1))
+    )
+    .toSorted((a, b) => a.length - b.length)
+    .find((run) => PAGE_INDEX_PATTERN.test(run.map(({ text }) => text).join(' '))) ?? []
 
 /**
- * The cells of a footer line but for the status and the page index, in one
- * cell or several: what else was printed close enough to share their line.
+ * The cells of a footer line but for the report's status and the page index:
+ * what else was printed close enough to share their line.
  */
 const cellsBesideStatusAndIndex = (line: Table.Line): readonly Table.Cell[] => {
-  const cells = line.cells.filter(({ text }) => !STATUS_PATTERN.test(text))
-  const indexCells = cells
-    .flatMap((_, start) => cells.map((__, end) => cells.slice(start, end + 1)))
-    .find(isPageIndex)
-  return cells.filter((cell) => !(indexCells ?? []).includes(cell))
+  const indexCells = pageIndexCellsOf(line.cells)
+  return line.cells.filter(
+    (cell) => !REPORT_STATUS_PATTERN.test(cell.text) && !indexCells.includes(cell)
+  )
 }
 
 export { cellsBesideStatusAndIndex, isNote, pageIndexFromLines, statusFromLines }
