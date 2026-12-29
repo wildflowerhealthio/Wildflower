@@ -2,7 +2,6 @@ import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { deepFreeze } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, type Option } from 'effect'
 
-import { frozenQuestions } from './frozen-questions.ts'
 import type { HttpMethod } from './http-method.ts'
 import type * as HttpResponseKind from './http-response-kind.ts'
 
@@ -83,8 +82,8 @@ type ResourceMerge<TParsed> = (earlier: TParsed, later: TParsed) => TParsed
 /**
  * Same clone-and-freeze contract as `HttpResponseKind.make`, for the
  * descriptor; the kinds themselves are already frozen by that constructor,
- * and `questions` is frozen as a kind's `bodyQuestions` is
- * (`frozenQuestions`).
+ * so `deepFreeze` stops at each, and `questions` is kept as given, as a
+ * kind's `bodyQuestions` is.
  */
 const make = <TParsed>(descriptor: SourceDescriptor<TParsed>): SourceDescriptor<TParsed> =>
   Object.freeze({
@@ -99,7 +98,7 @@ const make = <TParsed>(descriptor: SourceDescriptor<TParsed>): SourceDescriptor<
         ? {}
         : { mergeResources: descriptor.mergeResources }),
     }),
-    questions: frozenQuestions(descriptor.questions),
+    questions: descriptor.questions,
   })
 
 /**

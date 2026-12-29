@@ -2,6 +2,7 @@ import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as HttpResponseKind from './http-response-kind.ts'
 import * as SourceDescriptor from './source-descriptor.ts'
 import { SimpleResponseKind } from './test-helpers.ts'
 
@@ -33,7 +34,7 @@ describe('SourceDescriptor.make', () => {
     expect(source).not.toHaveProperty('mergeResources')
   })
 
-  it('should keep the source’s questions, frozen, without freezing their Options', () => {
+  it('should keep the source’s questions, without freezing their Options or its kinds’', () => {
     const question = DiagnosticQuestion.answerable(
       DiagnosticQuestion.make({
         id: 'sample/responses',
@@ -44,20 +45,31 @@ describe('SourceDescriptor.make', () => {
       (responses: readonly SourceDescriptor.ResponseResources<unknown>[]) =>
         DiagnosticQuestion.countYesOrNo(responses, () => true)
     )
+    const bodyQuestion = DiagnosticQuestion.answerable(
+      DiagnosticQuestion.make({
+        id: 'sample/bodies',
+        asks: 'How many bodies?',
+        tells: 'The bodies.',
+        expecting: { only: [DiagnosticQuestion.YES] },
+      }),
+      (json: unknown) => DiagnosticQuestion.countYesOrNo([json], () => true)
+    )
 
     const source = SourceDescriptor.make<unknown>({
       name: 'sample',
       display,
-      responseKinds: [SimpleResponseKind],
+      responseKinds: [
+        HttpResponseKind.make({ ...SimpleResponseKind, bodyQuestions: [bodyQuestion] }),
+      ],
       questions: [question],
     })
 
     // A question holds `Option`s, which are shared and must stay unfrozen.
     expect([
       source.questions,
-      source.questions.map(Object.isFrozen),
       Object.isFrozen(question.expectation),
-    ]).toEqual([[question], [true], false])
+      Object.isFrozen(bodyQuestion.expectation),
+    ]).toEqual([[question], false, false])
   })
 })
 

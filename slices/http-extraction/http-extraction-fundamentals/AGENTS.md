@@ -24,9 +24,8 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
   navigation. `bodyQuestions` are the kind's diagnostic questions
   (`import-diagnostics`' `DiagnosticQuestion.Answerable<unknown>`), answered
   from one claimed body as parsed JSON, before `parse`'s schema drops what it
-  does not read. `make` shallow-clones and deep-freezes, but freezes each
-  question shallowly (`frozen-questions.ts`), since a question holds shared
-  `Option`s.
+  does not read. `make` shallow-clones and deep-freezes all but
+  `bodyQuestions`, kept as given, since a question holds shared `Option`s.
 - **`UrlMatch`** (`src/url-match.ts`) — the declarative URL-recognition regex
   builder a kind's `tryRecognize` is made from (`make` / `literal` / `id`,
   `pathEnd` vs `mustHaveQuery` boundaries). A `make` call returns the
@@ -71,7 +70,7 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
   feeds' accounts). Recognition and identity stay on each kind's
   `tryRecognize`; this must never grow back the deleted
   recognition-carrying `Source`'s role. `make` shallow-clones and
-  deep-freezes, freezing `questions` as a kind's `bodyQuestions` are.
+  deep-freezes, `questions` kept as given as a kind's `bodyQuestions` are.
   `findByKindName(sources, kindName)` is the source whose kinds hold the
   named one: a response's source, kind names being unique across a
   consumer's sources.

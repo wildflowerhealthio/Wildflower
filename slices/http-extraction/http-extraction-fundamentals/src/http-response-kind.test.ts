@@ -89,7 +89,7 @@ describe('HttpResponseKind.make', () => {
     expect(Object.isFrozen(made)).toBe(true)
   })
 
-  it('keeps the kind’s body questions, frozen, without freezing their Options', () => {
+  it('keeps the kind’s body questions, without freezing their Options', () => {
     const question = DiagnosticQuestion.answerable(
       DiagnosticQuestion.make({
         id: 'sample/bodies',
@@ -108,10 +108,6 @@ describe('HttpResponseKind.make', () => {
     })
 
     // A question holds `Option`s, which are shared and must stay unfrozen.
-    expect([
-      made.bodyQuestions,
-      made.bodyQuestions.map(Object.isFrozen),
-      Object.isFrozen(question.expectation),
-    ]).toEqual([[question], [true], false])
+    expect([made.bodyQuestions, Object.isFrozen(question.expectation)]).toEqual([[question], false])
   })
 })

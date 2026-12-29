@@ -2,7 +2,6 @@ import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { deepFreeze } from '@wildflowerhealthio/kitchen-sink'
 import type { Effect, Option, ParseResult } from 'effect'
 
-import { frozenQuestions } from './frozen-questions.ts'
 import type { HttpMethod } from './http-method.ts'
 import type { HttpResponse } from './http-response.ts'
 
@@ -68,8 +67,8 @@ interface HttpResponseKind<out TParsed> {
  * extra property on the caller's object.
  *
  * @remarks
- * `bodyQuestions` is frozen shallowly (`frozenQuestions`): a question
- * holds `Option`s, which `deepFreeze` must not reach.
+ * `bodyQuestions` is kept as given, outside `deepFreeze`: a question holds
+ * `Option`s, which `deepFreeze` must not reach.
  */
 const make = <TParsed>(definition: HttpResponseKind<TParsed>): HttpResponseKind<TParsed> =>
   Object.freeze({
@@ -78,7 +77,7 @@ const make = <TParsed>(definition: HttpResponseKind<TParsed>): HttpResponseKind<
       tryRecognize: definition.tryRecognize,
       parse: definition.parse,
     }),
-    bodyQuestions: frozenQuestions(definition.bodyQuestions),
+    bodyQuestions: definition.bodyQuestions,
   })
 
 export { make }
