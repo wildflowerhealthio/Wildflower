@@ -12,6 +12,7 @@ import {
   gradeCandidatesByIdentifier,
   gradeCandidates,
   MatchQuery,
+  PatientOfQuery,
   type ResourceMatch,
 } from '@wildflowerhealthio/fhir-r4/clients'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
@@ -44,25 +45,20 @@ interface ImportAsGraded {
  * once, best grade first, as the matcher grades what was found for a query
  * (`gradeCandidates`).
  *
- * @param serverPatientsMatchedToPatientOfRecord - The server Patients
- *   matched to the patient the record names, by which each server record's
- *   patient is compared with it; `None` for a record planning reads no
- *   patient of (`patientSubjectOfRecord`)
- * @param recordNamesOneOfSeveralPatients - Whether the record names one of
- *   several Patients of the import, so which is not known
- *   (`RecordKeyIndex.namesOneOfSeveralRecords`)
+ * @param patientOfRecord - What the import knows of the patient the record
+ *   names ({@link patientOfRecordNamedBy}), by which each server record's
+ *   patient is compared with it; `NotCompared` for a record planning reads
+ *   no patient of (`patientSubjectOfRecord`)
  */
 const gradeCandidatesOfRecord = (
   { record, searchResult, serverRecordUnderDerivedId }: RecordWithCandidates.Type,
-  serverPatientsMatchedToPatientOfRecord: Option.Option<readonly ResourceMatch.Type[]>,
-  recordNamesOneOfSeveralPatients: boolean
+  patientOfRecord: PatientOfQuery.Type
 ): readonly ResourceMatch.Type[] =>
   gradeCandidates({
     query: MatchQuery.fromResource(IncomingResource.resourceOf(record)),
     searchResult,
     storedUnderDerivedId: serverRecordUnderDerivedId,
-    storedPatientsMatchedToPatientOfQuery: serverPatientsMatchedToPatientOfRecord,
-    queryNamesOneOfSeveralPatients: recordNamesOneOfSeveralPatients,
+    patientOfQuery: patientOfRecord,
   })
 
 /** A record that names a patient, not yet graded: graded once the records that name none are. */
@@ -103,6 +99,24 @@ const serverPatientsMatchedTo = ({
   )
 
 /**
+ * What the import knows of the patient `incomingPatientReference` names
+ * (`PatientOfQuery`): `OneOfSeveral` when it names one of several Patients
+ * of the import, by a number they share and none owns
+ * (`RecordKeyIndex.namesOneOfSeveralRecords`), so which is not known; else
+ * `MatchedTo` the server Patients matched to the one it names
+ * ({@link serverPatientsMatchedTo}).
+ */
+const patientOfRecordNamedBy = (given: {
+  readonly recordKeyIndex: RecordKeyIndex.Type
+  readonly recordsNamingNoPatient: HashMap.HashMap<RecordKey.Type, RecordWithMatches.Type>
+  readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
+  readonly incomingPatientReference: ReferenceType
+}): PatientOfQuery.Type =>
+  RecordKeyIndex.namesOneOfSeveralRecords(given.recordKeyIndex, given.incomingPatientReference)
+    ? PatientOfQuery.OneOfSeveral()
+    : PatientOfQuery.MatchedTo({ storedPatients: serverPatientsMatchedTo(given) })
+
+/**
  * The matches of each external reference of
  * `externalReferenceTargetCandidates`: the server resources found by
  * identifier for its target, each on what it is a match on
@@ -120,8 +134,7 @@ const gradeExternalReferenceTargetCandidates = (
         query: MatchQuery.fromLogicalReference(externalReference),
         candidatesCarryingIdentifier: resourcesFoundByIdentifier,
         storedUnderDerivedId: Option.none(),
-        storedPatientsMatchedToPatientOfQuery: Option.none(),
-        queryNamesOneOfSeveralPatients: false,
+        patientOfQuery: PatientOfQuery.NotCompared(),
       })
   )
 
@@ -138,13 +151,12 @@ const gradeExternalReferenceTargetCandidates = (
  *   targets of the import's external references
  *
  * @remarks
- * A record that names a patient is graded knowing the server Patients
- * matched to that patient ({@link serverPatientsMatchedTo}), so the records
- * that name none are graded first, by what they and the server records say
- * alone, and the rest against them. A record that names one of several
- * Patients of the import, by a number they share and none owns, is told so
- * (`RecordKeyIndex.namesOneOfSeveralRecords`): whose it is is not known, so
- * no match of it is better than `possible`. Which records name a patient is
+ * A record that names a patient is graded knowing what the import knows of
+ * that patient ({@link patientOfRecordNamedBy}): the server Patients
+ * matched to them, so the records that name none are graded first, by what
+ * they and the server records say alone, and the rest against them; or
+ * that the record names one of several Patients of the import, so whose it
+ * is is not known and no match of it is better than `possible`. Which records name a patient is
  * `patientSubjectOfRecord`'s to say. It reads what Find gave the record's
  * patient, never a suggestion, so no order of the records changes it.
  */
@@ -171,7 +183,7 @@ const gradeCandidatesOfImport = ({
             Either.right(
               RecordWithMatches.make(
                 recordWithCandidates.record,
-                gradeCandidatesOfRecord(recordWithCandidates, Option.none(), false)
+                gradeCandidatesOfRecord(recordWithCandidates, PatientOfQuery.NotCompared())
               )
             ),
           onSome: (incomingPatientReference) =>
@@ -192,15 +204,12 @@ const gradeCandidatesOfImport = ({
       recordWithCandidates.record,
       gradeCandidatesOfRecord(
         recordWithCandidates,
-        Option.some(
-          serverPatientsMatchedTo({
-            recordKeyIndex,
-            recordsNamingNoPatient,
-            externalReferenceTargetMatches,
-            incomingPatientReference,
-          })
-        ),
-        RecordKeyIndex.namesOneOfSeveralRecords(recordKeyIndex, incomingPatientReference)
+        patientOfRecordNamedBy({
+          recordKeyIndex,
+          recordsNamingNoPatient,
+          externalReferenceTargetMatches,
+          incomingPatientReference,
+        })
       )
     )
   return {

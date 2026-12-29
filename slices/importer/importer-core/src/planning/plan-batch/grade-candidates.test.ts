@@ -574,7 +574,7 @@ describe('gradeCandidatesOfRecord', () => {
 
     // Act
     const knowingNothing = recordWithMatches(found)
-    const knowingPatient = recordWithMatches(found, Option.some(PATIENT_MATCHED_TO_NONE))
+    const knowingPatient = recordWithMatches(found, PATIENT_MATCHED_TO_NONE)
 
     // Assert
     const evidenceOfDifferentEntitiesOf = (

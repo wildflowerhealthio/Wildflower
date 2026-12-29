@@ -8,6 +8,7 @@ import {
   gradeCandidatesByIdentifier,
   MatchBasis,
   MatchQuery,
+  PatientOfQuery,
   ResourceMatch,
   EvidenceOfDifferentEntities,
 } from './index.ts'
@@ -16,14 +17,13 @@ import { byIdentifier, knownAs, P_7, stored, weightOf } from './match.test-helpe
 describe('gradeCandidatesByIdentifier', () => {
   const basesOf = (
     exactMatches: readonly FhirResourceWithId[],
-    storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
+    patientOfQuery: PatientOfQuery.Type
   ): readonly MatchBasis.Type[] =>
     gradeCandidatesByIdentifier({
       query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
       candidatesCarryingIdentifier: exactMatches,
       storedUnderDerivedId: Option.none(),
-      storedPatientsMatchedToPatientOfQuery,
-      queryNamesOneOfSeveralPatients: false,
+      patientOfQuery,
     }).map(({ basis }) => basis)
 
   it("should count another patient's record among those that answer, so her own record beside it is not certain", () => {
@@ -38,9 +38,15 @@ describe('gradeCandidatesByIdentifier', () => {
 
     // Act
     const graded = {
-      onlyHers: basesOf([hers], Option.some(tyra)).map(basisAndGradeOf),
-      onlyStrangers: basesOf([strangers], Option.some(tyra)).map(basisAndGradeOf),
-      both: basesOf([hers, strangers], Option.some(tyra)).map(basisAndGradeOf),
+      onlyHers: basesOf([hers], PatientOfQuery.MatchedTo({ storedPatients: tyra })).map(
+        basisAndGradeOf
+      ),
+      onlyStrangers: basesOf([strangers], PatientOfQuery.MatchedTo({ storedPatients: tyra })).map(
+        basisAndGradeOf
+      ),
+      both: basesOf([hers, strangers], PatientOfQuery.MatchedTo({ storedPatients: tyra })).map(
+        basisAndGradeOf
+      ),
     }
 
     // Assert
@@ -66,7 +72,7 @@ describe('gradeCandidatesByIdentifier', () => {
     const namesakes = stored(weightOf('Patient/p-7'))
 
     // Act
-    const bases = basesOf([namesakes], Option.some(tyra))
+    const bases = basesOf([namesakes], PatientOfQuery.MatchedTo({ storedPatients: tyra }))
 
     // Assert
     expect(bases.map((basis) => [basis, MatchBasis.gradeOf(basis)])).toEqual([
@@ -82,7 +88,7 @@ describe('gradeCandidatesByIdentifier', () => {
     const possiblyHers = stored(weightOf('Patient/p-7'))
 
     // Act
-    const bases = basesOf([possiblyHers], Option.some(tyra))
+    const bases = basesOf([possiblyHers], PatientOfQuery.MatchedTo({ storedPatients: tyra }))
 
     // Assert
     expect(
@@ -112,8 +118,7 @@ describe('gradeCandidatesByIdentifier', () => {
         query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
         candidatesCarryingIdentifier: exactMatches,
         storedUnderDerivedId: Option.some(storedUnderDerivedId),
-        storedPatientsMatchedToPatientOfQuery: Option.none(),
-        queryNamesOneOfSeveralPatients: false,
+        patientOfQuery: PatientOfQuery.NotCompared(),
       }).map(({ resource, basis }) => [resource.id, basis])
 
     // Act
@@ -148,8 +153,7 @@ describe('gradeCandidatesByIdentifier', () => {
       query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
       candidatesCarryingIdentifier: [],
       storedUnderDerivedId: Option.some(strangersUnderDerivedId),
-      storedPatientsMatchedToPatientOfQuery: Option.some(tyra),
-      queryNamesOneOfSeveralPatients: false,
+      patientOfQuery: PatientOfQuery.MatchedTo({ storedPatients: tyra }),
     })
 
     // Assert
@@ -169,8 +173,7 @@ describe('gradeCandidatesByIdentifier', () => {
       query: MatchQuery.fromResource(stored(weightOf('Patient/tyra'))),
       candidatesCarryingIdentifier: [namedAlike],
       storedUnderDerivedId: Option.none(),
-      storedPatientsMatchedToPatientOfQuery: Option.some([]),
-      queryNamesOneOfSeveralPatients: true,
+      patientOfQuery: PatientOfQuery.OneOfSeveral(),
     })
 
     // Assert
@@ -194,7 +197,7 @@ describe('gradeCandidatesByIdentifier', () => {
     const strangers = stored(weightOf('Patient/p-9'))
 
     // Act
-    const bases = basesOf([strangers], Option.none())
+    const bases = basesOf([strangers], PatientOfQuery.NotCompared())
 
     // Assert
     expect(bases).toEqual([byIdentifier({})])
@@ -213,8 +216,7 @@ describe('gradeCandidatesByIdentifier', () => {
       query: MatchQuery.fromResource(ann),
       candidatesCarryingIdentifier: [ann, beth, unnamed],
       storedUnderDerivedId: Option.none(),
-      storedPatientsMatchedToPatientOfQuery: Option.none(),
-      queryNamesOneOfSeveralPatients: false,
+      patientOfQuery: PatientOfQuery.NotCompared(),
     })
 
     // Assert
@@ -260,8 +262,7 @@ describe('gradeCandidatesByIdentifier', () => {
       query: MatchQuery.fromResource(query),
       candidatesCarryingIdentifier: [renamed],
       storedUnderDerivedId: Option.none(),
-      storedPatientsMatchedToPatientOfQuery: Option.none(),
-      queryNamesOneOfSeveralPatients: false,
+      patientOfQuery: PatientOfQuery.NotCompared(),
     })
 
     // Assert
@@ -299,8 +300,7 @@ describe('gradeCandidates', () => {
       query,
       searchResult: foundByName(underDerivedId, HumanNameAgreement.FamilyAndGiven()),
       storedUnderDerivedId: Option.some(underDerivedId),
-      storedPatientsMatchedToPatientOfQuery: Option.none(),
-      queryNamesOneOfSeveralPatients: false,
+      patientOfQuery: PatientOfQuery.NotCompared(),
     })
 
     // Assert
@@ -317,8 +317,7 @@ describe('gradeCandidates', () => {
       query,
       searchResult: foundByName(namesake, HumanNameAgreement.FamilyAndGiven()),
       storedUnderDerivedId: Option.some(bornAnotherDay),
-      storedPatientsMatchedToPatientOfQuery: Option.none(),
-      queryNamesOneOfSeveralPatients: false,
+      patientOfQuery: PatientOfQuery.NotCompared(),
     })
 
     // Assert

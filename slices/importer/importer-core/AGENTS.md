@@ -1468,8 +1468,9 @@ Suggest:
   depends on another. A record planning reads no patient of
   (`patientSubjectOfRecord`) is graded by what it and the server records
   say alone. A record that names a patient is graded after those, knowing
-  the server Patients matched to that patient
-  (`gradeCandidatesByIdentifier`' `storedPatientsMatchedToPatientOfQuery`):
+  what the import knows of that patient (`patientOfRecordNamedBy`, a
+  `fhir-r4` `PatientOfQuery`, the matcher's `patientOfQuery`). For most
+  that is `MatchedTo` the server Patients matched to that patient:
   the matches of the record of the import the reference names or, when the
   import holds none, the external reference target matches of the
   identifier she is named by. `fhir-r4`'s matcher reads two things of
@@ -1479,12 +1480,12 @@ Suggest:
   `probable` at best, and is asked about beside her. A record that names
   one of several Patients of the import, by a number they share and none
   owns (`RecordKeyIndex.namesOneOfSeveralRecords`), is handed over as
-  such (`queryNamesOneOfSeveralPatients`): whose it is is not known, so every
+  such (`OneOfSeveral`): whose it is is not known, so every
   match of it is `possible` at best and it is asked about.
   Which record of the import a reference names is known here and nowhere in
   the matcher; the rule itself is `fhir-r4`'s. It reads what Find gave the
   record's patient, never a suggestion, so no order of the records changes
-  it. **`gradeCandidatesOfRecord(recordWithCandidates, serverPatientsMatchedToPatientOfRecord, recordNamesOneOfSeveralPatients)`** is one record's matches,
+  it. **`gradeCandidatesOfRecord(recordWithCandidates, patientOfRecord)`** is one record's matches,
   as `fhir-r4`'s matcher grades everything found for a query
   (`gradeCandidates`): each server record once, best grade first.
 - **`suggestPlan(recordsWithMatches, externalReferenceTargetMatches,

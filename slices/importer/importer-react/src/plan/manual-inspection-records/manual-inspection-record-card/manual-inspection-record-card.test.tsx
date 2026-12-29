@@ -302,7 +302,7 @@ describe('ManualInspectionRecordCard', () => {
         }),
         serverRecordUnderDerivedId: Option.none(),
       },
-      Option.some(PATIENT_MATCHED_TO_NONE)
+      PATIENT_MATCHED_TO_NONE
     )
     const entry = PlanEntry.make(
       found.record,

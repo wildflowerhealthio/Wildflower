@@ -9,6 +9,7 @@ import {
   FhirR4ResourcesHttpApiClient,
   gradeCandidatesByIdentifier,
   MatchQuery,
+  PatientOfQuery,
   ResourceMatch,
 } from './index.ts'
 import { OR_VALUES_PER_SEARCH } from './search-by-type.ts'
@@ -677,8 +678,7 @@ const foundRefs = (
       query,
       candidatesCarryingIdentifier: exactMatches,
       storedUnderDerivedId: Option.none(),
-      storedPatientsMatchedToPatientOfQuery: Option.none(),
-      queryNamesOneOfSeveralPatients: false,
+      patientOfQuery: PatientOfQuery.NotCompared(),
     }).map(lineOf('exact')),
     ...ResourceMatch.fuzzyMatchesOf(searchResult).map(lineOf('fuzzy')),
   ]

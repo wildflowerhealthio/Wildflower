@@ -71,6 +71,7 @@ export { upsertResource, UnsupportedFhirResourceTypeError } from './upsert-resou
 export { gradeCandidatesByIdentifier, gradeCandidates } from './grade-candidates.ts'
 export * as EvidenceOfDifferentEntities from './evidence-of-different-entities.ts'
 export * as MatchBasis from './match-basis.ts'
+export * as PatientOfQuery from './patient-of-query.ts'
 export * as MatchGrade from './match-grade.ts'
 export * as IdentifierUnion from './identifier-union.ts'
 export * as MatchQuery from './match-query.ts'

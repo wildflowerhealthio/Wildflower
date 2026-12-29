@@ -18,6 +18,7 @@ import * as HumanNameMatching from './human-name-matching.ts'
 import * as MatchBasis from './match-basis.ts'
 import * as MatchGrade from './match-grade.ts'
 import type * as MatchQuery from './match-query.ts'
+import * as PatientOfQuery from './patient-of-query.ts'
 import {
   gradeOfPatientMatchBetween,
   patientReferencesOfRecordsDifferAsWritten,
@@ -33,9 +34,10 @@ import * as ResourceMatch from './resource-match.ts'
  *   (`EvidenceOfDifferentEntities.betweenResources`): `BornOnDifferentDays`
  *   for two Patients born on different days;
  * - `OfDifferentPatients`: the caller gave the stored Patients matched to
- *   the patient `queryResource` names, `stored` names none of them
- *   (`gradeOfPatientMatch` is `None`), and the two name their patients
- *   differently as written (`patientReferencesOfRecordsDifferAsWritten`).
+ *   the patient `queryResource` names (`PatientOfQuery.MatchedTo`),
+ *   `stored` names none of them (`gradeOfPatientMatch` is `None`), and the
+ *   two name their patients differently as written
+ *   (`patientReferencesOfRecordsDifferAsWritten`).
  *
  * `None` when neither holds. A `gradeOfPatientMatch` is no evidence
  * here: a basis reads it itself (`MatchBasis.evidenceOfDifferentEntitiesOf`).
@@ -65,6 +67,29 @@ const evidenceOfDifferentEntitiesBetween = ({
 }
 
 /**
+ * How sure it is that the patient of `stored` is the patient
+ * `queryResource` names, knowing `patientOfQuery`:
+ *
+ * - `NotCompared`: `None`, nothing is said of the two patients;
+ * - `MatchedTo`: the grade of the match between them
+ *   (`gradeOfPatientMatchBetween`), `None` when `stored` names none of the
+ *   stored Patients matched;
+ * - `OneOfSeveral`: `possible`, since which patient the query names is not
+ *   known, whatever patient `stored` names and however it names them.
+ */
+const gradeOfPatientMatchKnowing = (
+  patientOfQuery: PatientOfQuery.Type,
+  queryResource: FhirResource,
+  stored: FhirResourceWithId
+): Option.Option<MatchGrade.Type> =>
+  PatientOfQuery.$match(patientOfQuery, {
+    NotCompared: () => Option.none(),
+    MatchedTo: ({ storedPatients }) =>
+      gradeOfPatientMatchBetween(queryResource, storedPatients, stored),
+    OneOfSeveral: () => Option.some<MatchGrade.Type>('possible'),
+  })
+
+/**
  * The matches of `query` by identifier: every stored resource that answers
  * to an identifier of it, each once, with what it is a match of it on
  * (`MatchBasis.ByIdentifier`). They are `candidatesCarryingIdentifier`,
@@ -74,22 +99,16 @@ const evidenceOfDifferentEntitiesBetween = ({
  *
  * @param storedUnderDerivedId - `None` when the caller read nothing under
  *   a derived id, or nothing is stored there
- * @param storedPatientsMatchedToPatientOfQuery - The stored Patients
- *   matched to the patient `query`'s resource names, each on its basis, by
- *   which each match's patient is compared with the query's; `None` when
- *   no match of `query` is to be compared by its patient
- * @param queryNamesOneOfSeveralPatients - Whether `query`'s resource names
- *   one of several patients, so the caller cannot tell which. The match
- *   between the two patients is then `possible` for every match, whatever
- *   Patients were matched and however the two name their patients
+ * @param patientOfQuery - What the caller knows of the patient `query`'s
+ *   resource names, by which each match's patient is compared with the
+ *   query's ({@link gradeOfPatientMatchKnowing})
  *
  * @remarks
  * Each basis holds how many stored resources answer, what the names of this
  * one agree with the query's resource on (`HumanNameMatching.agreementBetween`),
  * what says the two are different entities
  * ({@link evidenceOfDifferentEntitiesBetween}), and the grade of the match
- * between their patients (`gradeOfPatientMatchBetween`, or `possible`
- * when which patient the query names is not known). A query with no
+ * between their patients ({@link gradeOfPatientMatchKnowing}). A query with no
  * resource has none of the three. The grade those give is
  * `MatchBasis.gradeOf`'s to say, so a rule that lowers the grade of a
  * match by identifier is a fact found here and a line there, never a
@@ -99,14 +118,12 @@ const gradeCandidatesByIdentifier = ({
   query,
   candidatesCarryingIdentifier,
   storedUnderDerivedId,
-  storedPatientsMatchedToPatientOfQuery,
-  queryNamesOneOfSeveralPatients,
+  patientOfQuery,
 }: {
   readonly query: MatchQuery.Type
   readonly candidatesCarryingIdentifier: readonly FhirResourceWithId[]
   readonly storedUnderDerivedId: Option.Option<FhirResourceWithId>
-  readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
-  readonly queryNamesOneOfSeveralPatients: boolean
+  readonly patientOfQuery: PatientOfQuery.Type
 }): readonly ResourceMatch.Type[] => {
   const carrying = Array.dedupeWith(candidatesCarryingIdentifier, sameStoredResource)
   const answering = Array.dedupeWith(
@@ -114,13 +131,9 @@ const gradeCandidatesByIdentifier = ({
     sameStoredResource
   )
   return answering.map((stored) => {
-    const gradeOfPatientMatch = queryNamesOneOfSeveralPatients
-      ? Option.some<MatchGrade.Type>('possible')
-      : Option.flatMap(
-          Option.all([query.resource, storedPatientsMatchedToPatientOfQuery]),
-          ([queryResource, matchedStoredPatients]) =>
-            gradeOfPatientMatchBetween(queryResource, matchedStoredPatients, stored)
-        )
+    const gradeOfPatientMatch = Option.flatMap(query.resource, (queryResource) =>
+      gradeOfPatientMatchKnowing(patientOfQuery, queryResource, stored)
+    )
     return {
       resource: stored,
       basis: MatchBasis.ByIdentifier({
@@ -132,7 +145,7 @@ const gradeCandidatesByIdentifier = ({
           evidenceOfDifferentEntitiesBetween({
             queryResource,
             stored,
-            arePatientsCompared: Option.isSome(storedPatientsMatchedToPatientOfQuery),
+            arePatientsCompared: PatientOfQuery.$is('MatchedTo')(patientOfQuery),
             gradeOfPatientMatch,
           })
         ),
@@ -154,23 +167,18 @@ const gradeCandidatesByIdentifier = ({
  * @param searchResult - What `ResourceMatch.search` found for `query`
  * @param storedUnderDerivedId - As {@link gradeCandidatesByIdentifier}
  *   takes it
- * @param storedPatientsMatchedToPatientOfQuery - As
- *   {@link gradeCandidatesByIdentifier} takes it
- * @param queryNamesOneOfSeveralPatients - As {@link gradeCandidatesByIdentifier}
- *   takes it
+ * @param patientOfQuery - As {@link gradeCandidatesByIdentifier} takes it
  */
 const gradeCandidates = ({
   query,
   searchResult,
   storedUnderDerivedId,
-  storedPatientsMatchedToPatientOfQuery,
-  queryNamesOneOfSeveralPatients,
+  patientOfQuery,
 }: {
   readonly query: MatchQuery.Type
   readonly searchResult: ResourceMatch.SearchResult
   readonly storedUnderDerivedId: Option.Option<FhirResourceWithId>
-  readonly storedPatientsMatchedToPatientOfQuery: Option.Option<readonly ResourceMatch.Type[]>
-  readonly queryNamesOneOfSeveralPatients: boolean
+  readonly patientOfQuery: PatientOfQuery.Type
 }): readonly ResourceMatch.Type[] =>
   pipe(
     [
@@ -179,8 +187,7 @@ const gradeCandidates = ({
         candidatesCarryingIdentifier:
           ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
         storedUnderDerivedId,
-        storedPatientsMatchedToPatientOfQuery,
-        queryNamesOneOfSeveralPatients,
+        patientOfQuery,
       }),
       ...ResourceMatch.fuzzyMatchesOf(searchResult),
     ],

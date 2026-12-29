@@ -1,4 +1,9 @@
-import { MatchBasis, MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  MatchBasis,
+  MatchGrade,
+  PatientOfQuery,
+  ResourceMatch,
+} from '@wildflowerhealthio/fhir-r4/clients'
 import { withForbiddenId, HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
@@ -113,18 +118,15 @@ const incomingRecordOfFileSetRecords = (
 /**
  * The record of `recordWithCandidates` beside its matches, graded as planning
  * grades one record's (`gradeCandidatesOfRecord`), knowing
- * `serverPatientsMatchedToPatientOfRecord`: `None`, unless a test says
- * which.
+ * `patientOfRecord`: `NotCompared`, unless a test says otherwise.
  */
 const recordWithMatches = (
   recordWithCandidates: RecordWithCandidates.Type,
-  serverPatientsMatchedToPatientOfRecord: Option.Option<
-    readonly ResourceMatch.Type[]
-  > = Option.none()
+  patientOfRecord: PatientOfQuery.Type = PatientOfQuery.NotCompared()
 ): RecordWithMatches.Type =>
   RecordWithMatches.make(
     recordWithCandidates.record,
-    gradeCandidatesOfRecord(recordWithCandidates, serverPatientsMatchedToPatientOfRecord, false)
+    gradeCandidatesOfRecord(recordWithCandidates, patientOfRecord)
   )
 
 /** A search that found `resources` exactly, by identifier, in that order. */
@@ -152,11 +154,11 @@ const fuzzyMatches = (
   })
 
 /**
- * The server Patients matched to a patient the server holds no match of:
- * none. A server record that names another patient than a record of hers,
- * as written, is told apart from it.
+ * A record's patient the server holds no match of: matched to no server
+ * Patient. A server record that names another patient than a record of
+ * hers, as written, is told apart from it.
  */
-const PATIENT_MATCHED_TO_NONE: readonly ResourceMatch.Type[] = []
+const PATIENT_MATCHED_TO_NONE = PatientOfQuery.MatchedTo({ storedPatients: [] })
 
 /** Tyra's Patient wire, keyed by `value` under `system`, with `fields` over it. */
 const tyraWire = (value: string, fields: object = {}, system: string = SOURCE): object => ({
