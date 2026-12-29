@@ -705,9 +705,10 @@ describe('ImporterScreen', () => {
     })
     render(<ImporterScreen />, { wrapper: withQueryClient })
 
-    // Act — imported with the merges suggested, then imported again
+    // Act — imported with every one match picked, then imported again
     await readFiles(study)
     const cards = await openCardTitles()
+    await pickTheMatchOfEachOpenCard()
     await userEvent.click(await findWriteButton())
     await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
     await readFiles(study)
@@ -725,12 +726,13 @@ describe('ImporterScreen', () => {
   })
 
   it('asks about her Patient and the results two sources number alike, and nothing once her Patient off the second is merged into the first', async () => {
-    // Arrange — Tyra and a result of hers off server B stored, then hers off server A imported, her name match and the results' merges as suggested
+    // Arrange — Tyra and a result of hers off server B stored, then hers off server A imported, her name match and the results' matches picked
     const capture = tyraBanksHar(SERVER_A, {}, { identifier: [SHARED_RESULT_NUMBER] })
     currentRunAuthed = routingServer({ stored: [storedTyraOffB, tyrasResultOffB] })
     render(<ImporterScreen />, { wrapper: withQueryClient })
     await readFiles(harOf(capture, 'a.har'))
     const cards = await openCardTitles()
+    await pickTheMatchOfEachOpenCard()
     await userEvent.click(await findWriteButton())
     await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
 
@@ -751,11 +753,13 @@ describe('ImporterScreen', () => {
   })
 
   it('asks nothing about a person’s records imported again, once her Patient is merged into a stored one', async () => {
-    // Arrange — her capture imported onto a stored Tyra Banks, the one name match selected
+    // Arrange — her capture imported onto a stored Tyra Banks, the one name match picked
     currentRunAuthed = routingServer({ stored: [namesake('s-tyra', '2026-06-02T14:00:00Z')] })
     render(<ImporterScreen />, { wrapper: withQueryClient })
     const capture = tyraBanksHar(SERVER_A)
     await readFiles(harOf(capture, 'a.har'))
+    await openCardTitles()
+    await pickTheMatchOfEachOpenCard()
     await userEvent.click(await findWriteButton())
     await userEvent.click(await screen.findByRole('button', { name: IMPORT_MORE_FILES_LABEL }))
     const patientsWrittenTo = resourceWrites('Patient').map(({ id }) => id)
@@ -772,7 +776,7 @@ describe('ImporterScreen', () => {
     expect(statusLine()).toBe(ALL_SAME_AS_EXISTING_SENTENCE)
   })
 
-  it('offers the stored Patient a capture off another server names, already selected, and writes one Patient', async () => {
+  it('offers the stored Patient a capture off another server names, not selected, and writes one Patient once it is picked', async () => {
     // Arrange — Tyra Banks imported off server A
     currentRunAuthed = routingServer({})
     render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -785,18 +789,26 @@ describe('ImporterScreen', () => {
     // Act — her capture off server B, which names her under another id
     await readFiles(harOf(tyraBanksHar(SERVER_B), 'b.har'))
 
-    // Assert — the stored Patient is a probable match, already selected
+    // Assert — the stored Patient is a probable match, not selected, and Import waits
     const card = await findManualInspectionRecordCard(
       'Select a Patient record for Tyra Banks from b.har'
     )
     expect(
-      within(card).getByText('1 name match · referenced by 2 records · same name, birthDate')
+      within(card).getByText(
+        'Not selected · 1 name match · referenced by 2 records · same name, birthDate'
+      )
     ).toBeDefined()
     const useStored = within(card).getByRole<HTMLInputElement>('radio', {
       name: USE_EXISTING_LABEL,
     })
-    expect(useStored.checked).toBe(true)
+    expect(useStored.checked).toBe(false)
     expect(within(card).getByText('probable match')).toBeDefined()
+    expect(writeButton().disabled).toBe(true)
+
+    // Act
+    await userEvent.click(useStored)
+
+    // Assert
     expect(within(card).getByText('2 records will reference this record instead.')).toBeDefined()
 
     // Act
@@ -973,6 +985,9 @@ describe('ImporterScreen', () => {
       'Select a Patient record for Tyra Banks from a.har'
     )
 
+    // Act
+    await userEvent.click(within(card).getByRole('radio', { name: USE_EXISTING_LABEL }))
+
     // Assert — the gap is filled and the overwrite is not: partly checked
     const update = (): HTMLInputElement =>
       within(card).getByRole<HTMLInputElement>('checkbox', {
@@ -1025,6 +1040,8 @@ describe('ImporterScreen', () => {
       'Select a Patient record for Tyra Banks from a.har'
     )
 
+    await userEvent.click(within(card).getByRole('radio', { name: USE_EXISTING_LABEL }))
+
     // Act
     await userEvent.click(writeButton())
 
@@ -1069,6 +1086,7 @@ describe('ImporterScreen', () => {
     const card = await findManualInspectionRecordCard(
       'Select a Patient record for Tyra Banks from a.har'
     )
+    await userEvent.click(within(card).getByRole('radio', { name: USE_EXISTING_LABEL }))
     await userEvent.click(writeButton())
     await screen.findByRole('alert')
 
@@ -3168,6 +3186,14 @@ const openCardTitles = async (): Promise<readonly string[]> => {
   return screen
     .getAllByRole('region', { name: /^Select an? /u })
     .map((card) => within(card).getByRole('heading').textContent)
+}
+
+/** Picks the one existing record each card under Needs a decision offers. */
+const pickTheMatchOfEachOpenCard = async (): Promise<void> => {
+  for (const card of screen.getAllByRole('region', { name: /^Select an? /u })) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a reviewer picks one card at a time
+    await userEvent.click(within(card).getByRole('radio', { name: USE_EXISTING_LABEL }))
+  }
 }
 
 /** Just enough of a written resource to read its `subject`. */
