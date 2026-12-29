@@ -37,7 +37,9 @@ import * as ResourceMatch from './resource-match.ts'
  *   the patient `queryResource` names (`PatientOfQuery.MatchedTo`),
  *   `stored` names none of them (`gradeOfPatientMatch` is `None`), and the
  *   two name their patients differently as written
- *   (`patientReferencesOfRecordsDifferAsWritten`).
+ *   (`patientReferencesOfRecordsDifferAsWritten`). Never for a
+ *   `patientOfQuery` that is `NotCompared` or `OneOfSeveral`: neither
+ *   says which stored Patients the query's patient is.
  *
  * `None` when neither holds. A `gradeOfPatientMatch` is no evidence
  * here: a basis reads it itself (`MatchBasis.evidenceOfDifferentEntitiesOf`).
@@ -45,18 +47,21 @@ import * as ResourceMatch from './resource-match.ts'
 const evidenceOfDifferentEntitiesBetween = ({
   queryResource,
   stored,
-  arePatientsCompared,
+  patientOfQuery,
   gradeOfPatientMatch,
 }: {
   readonly queryResource: FhirResource
   readonly stored: FhirResourceWithId
-  readonly arePatientsCompared: boolean
+  readonly patientOfQuery: PatientOfQuery.Type
   readonly gradeOfPatientMatch: Option.Option<MatchGrade.Type>
 }): Option.Option<EvidenceOfDifferentEntities.Type> => {
-  const namesAnUnmatchedPatientDifferently =
-    arePatientsCompared &&
-    Option.isNone(gradeOfPatientMatch) &&
-    patientReferencesOfRecordsDifferAsWritten(queryResource, stored)
+  const namesAnUnmatchedPatientDifferently = PatientOfQuery.$match(patientOfQuery, {
+    NotCompared: () => false,
+    MatchedTo: () =>
+      Option.isNone(gradeOfPatientMatch) &&
+      patientReferencesOfRecordsDifferAsWritten(queryResource, stored),
+    OneOfSeveral: () => false,
+  })
   return EvidenceOfDifferentEntities.betweenResources(queryResource, stored).pipe(
     Option.orElse(() =>
       namesAnUnmatchedPatientDifferently
@@ -145,7 +150,7 @@ const gradeCandidatesByIdentifier = ({
           evidenceOfDifferentEntitiesBetween({
             queryResource,
             stored,
-            arePatientsCompared: PatientOfQuery.$is('MatchedTo')(patientOfQuery),
+            patientOfQuery,
             gradeOfPatientMatch,
           })
         ),
