@@ -95,7 +95,7 @@ shell's shared `persistTransactionBundle`.
   `har/claimed-responses-by-outcome` (`<kind name>: read`, `not parsed`,
   `no body`), `har/unclaimed-fhir-by-type` (the R4 resource types of the
   JSON bodies no kind claimed, a Bundle's entries included, read with
-  `fhir-r4-source`'s `BodyResource`; a body is read as JSON only when its
+  `fhir-r4-source`'s `FhirJson`; a body is read as JSON only when its
   content type or first byte says JSON) and
   `har/records-read-twice-agree` (for a source with no `mergeResources`,
   whose later record the import plan writes); then every kind's body
@@ -146,7 +146,7 @@ shell's shared `persistTransactionBundle`.
 Depends on `http-archive` (the HAR format + `HttpArchive` projection it decodes
 through), `importer-fundamentals` (the contract), `http-extraction-fundamentals`
 (`Extraction.Input`), `import-diagnostics` (the archive's questions),
-`fhir-r4-source` (the pool, and `BodyResource` for unclaimed bodies) and the
+`fhir-r4-source` (the pool, and `FhirJson` for unclaimed bodies) and the
 portal sources (the pool), `web-trace-core`
 (`sha256Base64` from `capture`, and the trace-side codec constants the source file
 codec still shares — transitional until #578 dissolves that slice), `fhir-r4`

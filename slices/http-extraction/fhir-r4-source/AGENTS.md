@@ -76,13 +76,14 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   `binaryUrl`, each a `UrlMatch.UrlMatcher` yielding the server's root),
   and `serverRootOf(request)`, the root the claiming kind's matcher yields
   for a request: the root its records were detached under.
-- `src/body-resource.ts` — **`BodyResource`**, exported: a resource as a
-  body wrote it, read only as far as a diagnostic question needs.
-  `typeWordOf(json)` is its type when R4 defines it, else `other`;
-  `resourceTypeOf(json)` the type it names; `bundleEntriesOf(json)` a
-  Bundle's entries' resources; `resourcesOfType(type, json)` the resources
-  of a type a body holds, itself or a Bundle's entries. `har-importer-core` reads
-  unclaimed bodies with it too.
+- `src/fhir-json.ts` — **`FhirJson`**, exported: FHIR JSON as a file holds
+  it, before any schema decodes it, read only as far as a diagnostic
+  question needs. `resourceTypesIn(json)` is the type of each resource in a
+  body, a Bundle's included; `bundledResourcesIn(json)` a Bundle's
+  resources; `resourcesOfTypeIn(type, json)` the resources of a type in a
+  body, a Bundle's or the body itself; `showableTypeOf(resource)` its type
+  when R4 defines it, else `other`. The type as the file wrote it never
+  leaves the module. `har-importer-core` reads unclaimed bodies with it too.
 - `src/fhir-server-diagnostics.ts` — the FHIR server's diagnostic
   questions. Asked of a body each kind claims (its `bodyQuestions`):
   `fhir-server/fields-not-read` (`fieldsNotReadInEach(type, schema)`, each

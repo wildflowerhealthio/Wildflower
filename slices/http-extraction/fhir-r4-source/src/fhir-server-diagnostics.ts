@@ -26,7 +26,7 @@ import {
 } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Match, Option, pipe, Predicate, Schema } from 'effect'
 
-import * as BodyResource from './body-resource.ts'
+import * as FhirJson from './fhir-json.ts'
 import * as ServerRecord from './server-record.ts'
 import { serverRootOf } from './server-urls.ts'
 
@@ -102,8 +102,8 @@ const searchEntriesByType: BodyQuestion = DiagnosticQuestion.answerable(
   }),
   (json) =>
     DiagnosticQuestion.countByWord(
-      Option.getOrElse(BodyResource.bundleEntriesOf(json), () => []),
-      BodyResource.typeWordOf
+      Option.getOrElse(FhirJson.bundledResourcesIn(json), () => []),
+      FhirJson.showableTypeOf
     )
 )
 
@@ -116,7 +116,7 @@ const observationsStateAStatus: BodyQuestion = DiagnosticQuestion.answerable(
     expecting: { only: [DiagnosticQuestion.YES] },
   }),
   (json) =>
-    DiagnosticQuestion.countYesOrNo(BodyResource.resourcesOfType('Observation', json), statesStatus)
+    DiagnosticQuestion.countYesOrNo(FhirJson.resourcesOfTypeIn('Observation', json), statesStatus)
 )
 
 const fieldsNotRead = DiagnosticQuestion.make({
@@ -149,7 +149,7 @@ const fieldsNotReadInEach = <A, I>(
   return DiagnosticQuestion.answerable(fieldsNotRead, (json) =>
     pipe(
       DiagnosticQuestion.sumById(
-        BodyResource.resourcesOfType(resourceType, json).map((resource) =>
+        FhirJson.resourcesOfTypeIn(resourceType, json).map((resource) =>
           DiagnosticQuestion.ask(fieldsNotReadBySchema, resource)
         )
       ),

@@ -10,7 +10,7 @@
  *
  * @packageDocumentation
  */
-import { BodyResource } from '@wildflowerhealthio/fhir-r4-source'
+import { FhirJson } from '@wildflowerhealthio/fhir-r4-source'
 import {
   type FhirResourceWithoutId,
   FhirResourceSchema,
@@ -68,17 +68,6 @@ const statusClassOf = ({ status }: ClaimedResponse): string =>
 /** The word a claimed response is counted under by how it fared: `PatientResponseKind: read`. */
 const faredWordOf = ({ kindName, fared }: ClaimedResponse): string => `${kindName}: ${fared}`
 
-/** The words of the resources a body holds: its own type, and each of its entries', if a Bundle; none if it is no resource. */
-const resourceTypeWordsOf = (json: unknown): readonly string[] =>
-  Option.isSome(BodyResource.resourceTypeOf(json))
-    ? [
-        BodyResource.typeWordOf(json),
-        ...Option.getOrElse(BodyResource.bundleEntriesOf(json), () => []).map(
-          BodyResource.typeWordOf
-        ),
-      ]
-    : []
-
 const leadingText = new TextDecoder()
 
 /** Whether `response` may hold JSON: its content type says so, or its body starts as JSON does. */
@@ -87,18 +76,19 @@ const mayHoldJson = (response: Extraction.Input): boolean =>
   /^\s*[[{]/.test(leadingText.decode(response.body.subarray(0, 64)))
 
 /**
- * The words of the resources the bodies of the responses no kind claimed
- * hold. A body is read as JSON only when it may hold JSON
- * ({@link mayHoldJson}); one that does not, or is absent, holds none.
+ * The types of the resources the bodies of the responses no kind claimed
+ * hold, as an answer may show them. A body is read as JSON only when it may
+ * hold JSON ({@link mayHoldJson}); one that does not, or is absent, holds
+ * none.
  */
-const unclaimedResourceTypeWordsOf = (previews: readonly FhirPreview[]): readonly string[] =>
+const unclaimedResourceTypesOf = (previews: readonly FhirPreview[]): readonly string[] =>
   previews
     .filter(({ outcome }) => outcome._tag === 'noPick')
     .flatMap(({ response }) =>
       response.bodyAbsent || !mayHoldJson(response)
         ? []
         : Option.toArray(parsedJsonOf(HttpResponse.make(response).text())).flatMap(
-            resourceTypeWordsOf
+            FhirJson.resourceTypesIn
           )
     )
 
@@ -204,7 +194,10 @@ const archiveQuestionsOf = (
       tells: 'The FHIR a portal serves that no response kind reads.',
     }),
     (previews) =>
-      DiagnosticQuestion.countByWord(unclaimedResourceTypeWordsOf(previews), (word) => word)
+      DiagnosticQuestion.countByWord(
+        unclaimedResourceTypesOf(previews),
+        (resourceType) => resourceType
+      )
   ),
   // `merge-shared-resources.ts`: with no merge, the later of two records under one key is written.
   DiagnosticQuestion.answerable(
