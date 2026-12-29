@@ -8,12 +8,16 @@
  * part of its `bodyQuestions`; an archive sums one question's answers from
  * every kind's bodies by `id`. A body is read through the kind's schema,
  * so a question counts what the kind reads, and a body the kind cannot
- * read counts nothing.
+ * read counts nothing, but for the fields not read ({@link fieldsNotReadIn}).
  *
  * @packageDocumentation
  */
-import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
-import { Option, pipe, Schema } from 'effect'
+import {
+  CopiedName,
+  DecodeDiagnosticQuestion,
+  unreadFieldsOf,
+} from '@wildflowerhealthio/decode-diagnostics'
+import { identity, Option, pipe, Predicate, Schema } from 'effect'
 
 import { DateSpelling } from './dates.ts'
 import type { DecodedEntries } from './lenient-schemas.ts'
@@ -23,19 +27,18 @@ type BodyQuestion = DecodeDiagnosticQuestion.Answerable<unknown>
 
 /**
  * `question`, answered by `answerOf` from a body that decodes through
- * `payloadSchema`, as decoded and as written; a body that does not decode
- * counts nothing.
+ * `payloadSchema`; a body that does not decode counts nothing.
  */
 const answerableFromPayload = <A, I>(
   question: DecodeDiagnosticQuestion.Type,
   payloadSchema: Schema.Schema<A, I>,
-  answerOf: (payload: A, json: unknown) => DecodeDiagnosticQuestion.Answer
+  answerOf: (payload: A) => DecodeDiagnosticQuestion.Answer
 ): BodyQuestion => {
   const decodePayload = Schema.decodeUnknownOption(payloadSchema)
   return DecodeDiagnosticQuestion.answerable(question, (json) =>
     pipe(
       decodePayload(json),
-      Option.map((payload) => answerOf(payload, json)),
+      Option.map(answerOf),
       Option.getOrElse((): DecodeDiagnosticQuestion.Answer => new Map())
     )
   )
@@ -94,12 +97,45 @@ const fieldsNotRead = DecodeDiagnosticQuestion.make({
   id: 'shoppers/fields-not-read',
   asks: 'Which fields of a prescription, a fill, a history entry and a customer does no schema read?',
   tells:
-    'Whether the portal states a written date, days of supply, a fill’s own DIN or store, a history entry’s status or person, or a birth date, all of which the source works out some other way or leaves out.',
+    'A path under `unreadable-` is a field of a body its kind could not read, each of which is named: how to learn a shape the portal has changed to. The others say whether the portal states a written date, days of supply, a fill’s own DIN or store, a history entry’s status or person, or a birth date, all of which the source works out some other way or leaves out.',
 })
+
+/** The body of one feed, whose unread fields are asked about. */
+interface FeedBody<A, I> {
+  /** What each path starts with: `customers`. */
+  readonly feed: string
+  readonly payloadSchema: Schema.Schema<A, I>
+  /** The body as the fields are looked for in it; as it is by default. */
+  readonly asRead?: (json: unknown) => unknown
+}
+
+/** Every field at the top of `json`, as the paths of a body of `feed` its kind could not read. */
+const fieldsOfUnreadable = (feed: string, json: unknown): DecodeDiagnosticQuestion.Answer =>
+  DecodeDiagnosticQuestion.countByWord(Predicate.isRecord(json) ? Object.keys(json) : [], (key) =>
+    CopiedName.fieldPathWordOf([`unreadable-${feed}`, key])
+  )
+
+/**
+ * {@link fieldsNotRead}, answered from a body of `feed`: the fields
+ * `payloadSchema` does not read, or, of a body it does not decode, every
+ * field at the top.
+ */
+const fieldsNotReadIn = <A, I>({
+  feed,
+  payloadSchema,
+  asRead = identity,
+}: FeedBody<A, I>): BodyQuestion => {
+  const decodePayload = Schema.decodeUnknownOption(payloadSchema)
+  return DecodeDiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+    Option.isSome(decodePayload(json))
+      ? unreadFieldsOf(payloadSchema, asRead(json), [feed])
+      : fieldsOfUnreadable(feed, json)
+  )
+}
 
 export {
   answerableFromPayload,
-  fieldsNotRead,
+  fieldsNotReadIn,
   fillEntriesAnswerOf,
   fillEntriesDecode,
   howDatesAreWritten,

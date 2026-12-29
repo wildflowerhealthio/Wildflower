@@ -122,8 +122,11 @@ rather than a copy, and what it writes is what the response kinds read.
   `shoppers/people-by-id` (whether each person has a text `id`, which
   one the decode keeps does; `LooseCustomerPayload` reads the others, and
   names the fields of what the source reads nothing of).
-  `fields-not-read` paths start with the feed (`prescription-status`,
-  `prescription-history`, `customers`); the prescription-status body's
+  `fieldsNotReadIn` answers `fields-not-read` for a kind: its paths start
+  with the feed (`prescription-status`, `prescription-history`,
+  `customers`), or, for a body the kind cannot read, with
+  `unreadable-<feed>`, and then name every field at the top, which is how a
+  shape the portal has changed to is learned; the prescription-status body's
   `dispenses` are flattened first, as the decode flattens them, so no key of
   a numeric-keyed wrapper is named.
 - `src/source-questions.ts` — `shoppersSourceQuestions`, the source's

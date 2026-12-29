@@ -1,4 +1,4 @@
-import { DecodeDiagnosticQuestion, unreadFieldsOf } from '@wildflowerhealthio/decode-diagnostics'
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { type WithoutId, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
@@ -16,7 +16,7 @@ import {
   Schema,
 } from 'effect'
 
-import { answerableFromPayload, type BodyQuestion, fieldsNotRead } from '../body-questions.ts'
+import { answerableFromPayload, type BodyQuestion, fieldsNotReadIn } from '../body-questions.ts'
 import {
   DecodableEntries,
   type DecodedEntries,
@@ -289,9 +289,7 @@ const customerBodyQuestions: readonly BodyQuestion[] = [
       )
     }
   ),
-  answerableFromPayload(fieldsNotRead, LooseCustomerPayload, (_payload, json) =>
-    unreadFieldsOf(LooseCustomerPayload, json, ['customers'])
-  ),
+  fieldsNotReadIn({ feed: 'customers', payloadSchema: LooseCustomerPayload }),
 ]
 
 /**

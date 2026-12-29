@@ -436,11 +436,35 @@ describe('shoppers/fields-not-read', () => {
     ])
   })
 
-  it('looks at nothing in a body the kind cannot read', () => {
+  it('names every field at the top of a body the kind cannot read, one it would read among them', () => {
     expect([
-      countsOf(PrescriptionResponseKind, 'shoppers/fields-not-read', { error: 'Expired' }),
-      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', { error: 'Gone' }),
-    ]).toEqual([[], []])
+      countsOf(PrescriptionResponseKind, 'shoppers/fields-not-read', { rx: { id: 'rx-1' } }),
+      countsOf(PrescriptionHistoryResponseKind, 'shoppers/fields-not-read', {
+        dispenses: { items: [fill()] },
+      }),
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
+        account: { people: [{ id: 'person-1' }] },
+        patients: 'elsewhere',
+      }),
+    ]).toEqual([
+      [['unreadable-prescription-status.rx', 1]],
+      [['unreadable-prescription-history.dispenses', 1]],
+      [
+        ['unreadable-customers.account', 1],
+        ['unreadable-customers.patients', 1],
+      ],
+    ])
+  })
+
+  it('shows no value of a body the kind cannot read, nor a key that could be one', () => {
+    expect([
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
+        'Ada Okafor': 1,
+        '4165550100': 1,
+      }),
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', ['Ada']),
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', 'Ada'),
+    ]).toEqual([[['other', 2]], [], []])
   })
 
   it('counts a body each of whose fields its kind reads as one', () => {
