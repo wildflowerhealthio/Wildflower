@@ -319,9 +319,10 @@ const referenceWordsOf = (records: readonly ReadRecord[]): readonly string[] => 
 }
 
 /**
- * How many patients a file set's resources are records of, as a word:
+ * How many patients a file set's `Patient` resources are of, as a word:
  * `none`, `one` or `several`. Patients with one key identifier are one
- * patient; each keyless one is a patient of its own.
+ * patient; each keyless one is a patient of its own. A patient that other
+ * records name and no `Patient` resource describes is not counted.
  */
 const patientCountWordOf = (resources: readonly FhirResourceWithoutId[]): string => {
   const patients = resources.filter(({ resourceType }) => resourceType === 'Patient')
@@ -373,7 +374,7 @@ const ofPlanDependencies: readonly ResourceQuestion[] = [
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'content/patients-in-a-file-set',
-      asks: 'How many patients does the group of files hold records about: none, one or several?',
+      asks: 'How many patients have a Patient record in the group of files: none, one or several?',
       tells: 'Whether a capture of a family account or a caregiver’s session is common.',
     }),
     (resources) => DiagnosticQuestion.countByWord([resources], patientCountWordOf)
