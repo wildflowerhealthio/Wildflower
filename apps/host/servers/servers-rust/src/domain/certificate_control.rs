@@ -147,7 +147,7 @@ mod tests {
     use super::*;
     use crate::domain::golden;
 
-    const DOMAIN: &str = "ruth.relay.example.com";
+    const DOMAIN: &str = "turing.relay.example.com";
 
     fn oldest_leaves_window_at() -> DateTime<Utc> {
         Utc.with_ymd_and_hms(2026, 10, 20, 17, 0, 0).unwrap()

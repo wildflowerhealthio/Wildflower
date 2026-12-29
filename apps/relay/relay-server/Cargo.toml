@@ -101,7 +101,7 @@ socket2 = "0.6"
 # `POST /claim`'s rate limits key on. Already in the tree through axum.
 tower = { workspace = true, features = ["util"] }
 # Renders the rathole server TOML in memory, for rathole's own parser.
-toml = "0.9"
+toml = "1.1"
 tokio = { workspace = true, features = [
   "rt-multi-thread",
   "macros",

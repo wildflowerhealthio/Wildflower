@@ -18,7 +18,7 @@ const EMAIL = 'ruthmarks151@gmail.com'
  */
 function ConsumerHealthData(): JSX.Element {
   return (
-    <PolicyPage title="Consumer health data privacy policy" updated="2026-10-11">
+    <PolicyPage title="Consumer health data privacy policy" updated="2026-12-28">
       <PolicySection title="Why this page exists">
         <p>
           Some US state laws, including Washington&rsquo;s My Health My Data Act and Nevada&rsquo;s
@@ -73,6 +73,13 @@ function ConsumerHealthData(): JSX.Element {
             <strong>Sentry</strong>, a third-party error-reporting service in the United States,
             stores crash reports for me under its data processing agreement, for no purpose of its
             own, and deletes each one 30 days after it arrives.
+          </li>
+          <li>
+            <strong>Anthropic</strong>, in the United States, makes Claude, an AI assistant that may
+            read a crash report to help me find and fix the error. Anthropic receives what Claude
+            reads. My account is set not to let Anthropic train its models on it, and Anthropic
+            deletes it within 30 days, except anything its safety checks flag, which it may keep for
+            longer and use to improve those checks and its models.
           </li>
           <li>
             <strong>Google</strong> hosts the email account you reach me at.

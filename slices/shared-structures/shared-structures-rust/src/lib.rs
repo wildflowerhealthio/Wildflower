@@ -7,7 +7,7 @@ pub mod server_runtime_config;
 pub use server_runtime_config::ServerRuntimeConfig;
 
 /// Reduce a base URL to its bare origin string — `scheme://host[:port]`, no
-/// trailing slash (e.g. `https://ruth.relay.example`). The one place the
+/// trailing slash (e.g. `https://turing.relay.example`). The one place the
 /// `url::Origin::ascii_serialization` reduction is spelled, so the callers that
 /// stringify a base URL (the server's origin every token's `iss` and `aud`
 /// name, HFS's base URL) can't each render it a slightly different way. Pure

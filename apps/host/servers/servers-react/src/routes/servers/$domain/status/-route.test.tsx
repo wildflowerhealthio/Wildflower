@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   healthCheck,
   heroBadge,
-  listedWithRuthStatus,
+  listedWithTuringStatus,
   passingReport,
   renderServerPage,
   sectionTitled,
@@ -29,14 +29,18 @@ describe("the server page's Status tab", () => {
       'The relay rejected the tunnel token. Enter a new one on the Relay tab.',
       true,
     ],
-    ['runningTunnelUnknown', 'The relay has no tunnel named ruth. It may have been deleted.', true],
+    [
+      'runningTunnelUnknown',
+      'The relay has no tunnel named turing. It may have been deleted.',
+      true,
+    ],
   ] as const)(
     'should show the relay connection of a %s status as "%s", as a failure only when it is one',
     async (statusName, text, failure) => {
       // Act
       renderServerPage({
-        domain: 'ruth.relay.example.com',
-        servers: listedWithRuthStatus(golden.serverStatuses[statusName]),
+        domain: 'turing.relay.example.com',
+        servers: listedWithTuringStatus(golden.serverStatuses[statusName]),
       })
 
       // Assert
@@ -68,8 +72,8 @@ describe("the server page's Status tab", () => {
     async (statusName, text) => {
       // Act
       renderServerPage({
-        domain: 'ruth.relay.example.com',
-        servers: listedWithRuthStatus(golden.serverStatuses[statusName]),
+        domain: 'turing.relay.example.com',
+        servers: listedWithTuringStatus(golden.serverStatuses[statusName]),
       })
 
       // Assert
@@ -83,8 +87,8 @@ describe("the server page's Status tab", () => {
     async (statusName) => {
       // Act
       renderServerPage({
-        domain: 'ruth.relay.example.com',
-        servers: listedWithRuthStatus(golden.serverStatuses[statusName]),
+        domain: 'turing.relay.example.com',
+        servers: listedWithTuringStatus(golden.serverStatuses[statusName]),
       })
 
       // Assert
@@ -98,7 +102,7 @@ describe("the server page's Status tab", () => {
     const health = fakeHealth(() => Response.json(passingReport))
 
     // Act
-    renderServerPage({ domain: 'ruth.relay.example.com', health })
+    renderServerPage({ domain: 'turing.relay.example.com', health })
 
     // Assert
     expect(await screen.findByText('Its /health answers pass.')).toBeDefined()
@@ -106,13 +110,13 @@ describe("the server page's Status tab", () => {
     for (const title of ['Server', 'Connectivity', 'Fhir R4']) {
       expect(within(checks).getByText(title)).toBeDefined()
     }
-    expect(health.urls).toEqual(['https://ruth.relay.example.com/health'])
+    expect(health.urls).toEqual(['https://turing.relay.example.com/health'])
   })
 
   it('should list the checks of a failing /health from its 503', async () => {
     // Act
     renderServerPage({
-      domain: 'ruth.relay.example.com',
+      domain: 'turing.relay.example.com',
       health: fakeHealth(() =>
         Response.json(
           {
@@ -141,7 +145,7 @@ describe("the server page's Status tab", () => {
     ],
   ] as const)('should say why /health could not be read after %s', async (_, answer, shown) => {
     // Act
-    renderServerPage({ domain: 'ruth.relay.example.com', health: fakeHealth(answer) })
+    renderServerPage({ domain: 'turing.relay.example.com', health: fakeHealth(answer) })
 
     // Assert
     expect(await screen.findByText(shown)).toBeDefined()
@@ -151,7 +155,7 @@ describe("the server page's Status tab", () => {
     // Arrange
     const user = userEvent.setup()
     const health = fakeHealth(() => Response.json(passingReport))
-    renderServerPage({ domain: 'ruth.relay.example.com', health })
+    renderServerPage({ domain: 'turing.relay.example.com', health })
     await screen.findByText('Its /health answers pass.')
 
     // Act
@@ -182,7 +186,7 @@ describe("the server page's Status tab", () => {
     // Arrange
     const events = fakeEvents()
     const health = fakeHealth(() => Response.json(passingReport))
-    renderServerPage({ domain: 'ruth.relay.example.com', health, events })
+    renderServerPage({ domain: 'turing.relay.example.com', health, events })
     await screen.findByText('Its /health answers pass.')
 
     // Act
@@ -214,8 +218,8 @@ describe("the server page's Status tab", () => {
   ] as const)('should show the connection of a %s status as "%s"', async (statusName, text) => {
     // Act
     renderServerPage({
-      domain: 'ruth.relay.example.com',
-      servers: listedWithRuthStatus(golden.serverStatuses[statusName]),
+      domain: 'turing.relay.example.com',
+      servers: listedWithTuringStatus(golden.serverStatuses[statusName]),
     })
 
     // Assert
@@ -234,7 +238,10 @@ describe("the server page's Status tab", () => {
       const status = golden.serverStatuses[statusName]
 
       // Act
-      renderServerPage({ domain: 'ruth.relay.example.com', servers: listedWithRuthStatus(status) })
+      renderServerPage({
+        domain: 'turing.relay.example.com',
+        servers: listedWithTuringStatus(status),
+      })
 
       // Assert
       expect(await screen.findByRole('heading', { name: 'Connection' })).toBeDefined()
@@ -249,8 +256,8 @@ describe("the server page's Status tab", () => {
   it('should show no stop for a server that has never run', async () => {
     // Act
     renderServerPage({
-      domain: 'ruth.relay.example.com',
-      servers: listedWithRuthStatus(golden.serverStatuses.neverRun),
+      domain: 'turing.relay.example.com',
+      servers: listedWithTuringStatus(golden.serverStatuses.neverRun),
     })
 
     // Assert
@@ -263,7 +270,7 @@ describe("the server page's Status tab", () => {
   it('should mark a failing /health, and only its failing checks, as failures', async () => {
     // Act
     renderServerPage({
-      domain: 'ruth.relay.example.com',
+      domain: 'turing.relay.example.com',
       health: fakeHealth(() =>
         Response.json(
           {
@@ -285,7 +292,7 @@ describe("the server page's Status tab", () => {
 
   it('should not mark a passing /health as a failure', async () => {
     // Act
-    renderServerPage({ domain: 'ruth.relay.example.com' })
+    renderServerPage({ domain: 'turing.relay.example.com' })
 
     // Assert
     const report = (await screen.findByText('Its /health answers pass.')).closest('li')

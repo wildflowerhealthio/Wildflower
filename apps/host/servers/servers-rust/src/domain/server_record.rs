@@ -387,51 +387,51 @@ pub(crate) mod tests {
 
     #[test]
     fn only_the_run_policy_is_not_a_run_input() {
-        let ruth = official_record("ruth");
+        let turing = official_record("turing");
         let not_read_by_a_run = ServerRecord {
             run_policy: RunPolicy::Always,
-            ..ruth.clone()
+            ..turing.clone()
         };
-        assert!(!ruth.run_inputs_differ(&not_read_by_a_run));
-        let mut other_public_settings = ruth.public_settings.clone();
+        assert!(!turing.run_inputs_differ(&not_read_by_a_run));
+        let mut other_public_settings = turing.public_settings.clone();
         other_public_settings.public_key =
             "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=".to_owned();
         for read_by_a_run in [
             ServerRecord {
                 launcher_url: Url::parse("http://localhost:5200/app").unwrap(),
-                ..ruth.clone()
+                ..turing.clone()
             },
             ServerRecord {
                 authorization_url: Url::parse("http://localhost:5300/authorization/").unwrap(),
-                ..ruth.clone()
+                ..turing.clone()
             },
             ServerRecord {
                 certificate_authority: CertificateAuthority::LetsEncryptStaging,
-                ..ruth.clone()
+                ..turing.clone()
             },
             ServerRecord {
                 token: TunnelToken::new("another-token"),
-                ..ruth.clone()
+                ..turing.clone()
             },
             ServerRecord {
                 public_settings: other_public_settings,
-                ..ruth.clone()
+                ..turing.clone()
             },
             ServerRecord {
                 relay: RelayKind::Rathole,
-                ..ruth.clone()
+                ..turing.clone()
             },
             official_record("lab"),
         ] {
-            assert!(ruth.run_inputs_differ(&read_by_a_run));
+            assert!(turing.run_inputs_differ(&read_by_a_run));
         }
     }
 
     #[test]
     fn domain_is_the_tunnel_name_under_the_relay_domain() {
         assert_eq!(
-            official_record("ruth").domain(),
-            "ruth.relay.wildflowerhealth.io"
+            official_record("turing").domain(),
+            "turing.relay.wildflowerhealth.io"
         );
         assert_eq!(self_hosted_record("lab").domain(), "lab.relay.example.com");
     }
@@ -448,8 +448,8 @@ pub(crate) mod tests {
     fn a_server_s_folder_is_its_domain_under_servers() {
         let data_root = Path::new("/data/root");
         assert_eq!(
-            official_record("ruth").server_dir(data_root),
-            Path::new("/data/root/servers/ruth.relay.wildflowerhealth.io")
+            official_record("turing").server_dir(data_root),
+            Path::new("/data/root/servers/turing.relay.wildflowerhealth.io")
         );
         assert_eq!(
             self_hosted_record("lab").server_dir(data_root),
@@ -463,11 +463,11 @@ pub(crate) mod tests {
     fn a_server_s_certificate_config_is_its_ca_its_folder_and_the_install_s_account() {
         let data_root = Path::new("/data/root");
         assert_eq!(
-            official_record("ruth").device_certificate_config(data_root),
+            official_record("turing").device_certificate_config(data_root),
             DeviceCertificateConfig {
                 certificate_authority: CertificateAuthority::LetsEncrypt,
                 certificate_dir: PathBuf::from(
-                    "/data/root/servers/ruth.relay.wildflowerhealth.io/certificates"
+                    "/data/root/servers/turing.relay.wildflowerhealth.io/certificates"
                 ),
                 acme_account_dir: PathBuf::from("/data/root/acme-account"),
             }
@@ -486,13 +486,16 @@ pub(crate) mod tests {
 
     #[test]
     fn debug_redacts_the_token() {
-        let rendered = format!("{:?}", official_record("ruth"));
+        let rendered = format!("{:?}", official_record("turing"));
         assert!(!rendered.contains(TOKEN), "token leaked: {rendered}");
         assert!(
             rendered.contains(TunnelToken::REDACTED),
             "no redaction marker: {rendered}"
         );
-        assert!(rendered.contains("ruth"), "tunnel name hidden: {rendered}");
+        assert!(
+            rendered.contains("turing"),
+            "tunnel name hidden: {rendered}"
+        );
     }
 
     #[test]

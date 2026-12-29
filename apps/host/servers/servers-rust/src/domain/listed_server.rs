@@ -112,7 +112,7 @@ mod tests {
     use super::*;
     use crate::domain::fixtures::{authorization_url, launcher_url};
     use crate::domain::server_status::tests::{
-        golden, issued_certificate, running_and_reachable, stopped_with_an_error, LAB, RUTH,
+        golden, issued_certificate, running_and_reachable, stopped_with_an_error, LAB, TURING,
     };
     use crate::TunnelToken;
 
@@ -170,7 +170,7 @@ mod tests {
                     RelayKind::SelfHostedWildflower {
                         base_url: Url::parse("https://relay.example.com").unwrap(),
                     },
-                    "ruth",
+                    "turing",
                     "relay.example.com",
                 )
             },
@@ -186,7 +186,7 @@ mod tests {
     #[test]
     fn each_server_is_listed_with_its_status_as_the_golden_file_says() {
         let statuses = [
-            (UnitId::from(RUTH), running_and_reachable()),
+            (UnitId::from(TURING), running_and_reachable()),
             (UnitId::from(LAB), stopped_with_an_error()),
         ]
         .into_iter()
@@ -229,7 +229,7 @@ mod tests {
     /// A listed server's certificate is its status's.
     #[test]
     fn a_listed_server_s_certificate_is_its_status_s() {
-        let statuses = [(UnitId::from(RUTH), running_and_reachable())]
+        let statuses = [(UnitId::from(TURING), running_and_reachable())]
             .into_iter()
             .collect();
         let listed = serde_json::to_value(list(golden_records(), &statuses)).unwrap();

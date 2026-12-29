@@ -78,7 +78,7 @@ Check every input number came back with S, M, L or XL; re-run a batch that didn'
 
 ## Step 4 — Propose, then apply
 
-Report the counts per Risk and list the Snacks and Rabbit-holes (`#N [size] title`); Mainline as a count, unless the user asks. Flag a Snack that is really a decision only the maintainer can make — it is small for her, not agent work.
+Report the counts per Risk and list the Snacks and Rabbit-holes (`#N [size] title`); Mainline as a count, unless the user asks. Flag a Snack that is really a decision only the maintainer can make — it is small for them, not agent work.
 
 Ask with `AskUserQuestion` whether to apply. On yes, set each value with `setIssueFieldValue` (it leaves Priority and other fields untouched):
 

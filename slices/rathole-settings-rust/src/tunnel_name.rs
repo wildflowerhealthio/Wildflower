@@ -135,17 +135,17 @@ mod tests {
 
     #[test]
     fn serialises_as_the_bare_name() {
-        let tunnel_name = TunnelName::parse("ruth").unwrap();
-        assert_eq!(serde_json::to_string(&tunnel_name).unwrap(), r#""ruth""#);
+        let tunnel_name = TunnelName::parse("turing").unwrap();
+        assert_eq!(serde_json::to_string(&tunnel_name).unwrap(), r#""turing""#);
         assert_eq!(
-            serde_json::from_str::<TunnelName>(r#""ruth""#).unwrap(),
+            serde_json::from_str::<TunnelName>(r#""turing""#).unwrap(),
             tunnel_name
         );
     }
 
     #[test]
     fn deserialising_runs_the_same_checks() {
-        for json in [r#""Ruth""#, r#""a.b""#, r#""admin""#, r#""""#] {
+        for json in [r#""Turing""#, r#""a.b""#, r#""admin""#, r#""""#] {
             assert!(serde_json::from_str::<TunnelName>(json).is_err(), "{json}");
         }
     }

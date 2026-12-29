@@ -79,7 +79,7 @@ const SESSION: Session.Type = {
   id: '0123456789abcdef',
   unit: '[lb_av]',
   barWeight: 45,
-  lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+  lifters: [{ name: 'Salk' }, { name: 'Curie' }],
   exercises: [
     {
       exerciseId: 'squat',
@@ -1041,7 +1041,7 @@ describe('the workouts', () => {
 })
 
 describe('the heart rate', () => {
-  /** Two sets a minute apart under way, the watch on Ruth, with nothing yet read. */
+  /** Two sets a minute apart under way, the watch on Salk, with nothing yet read. */
   const UNDERWAY = [`arrive ${wireText(SESSION)}`, ...startAndEnter(2), 'changed']
   const heartRates = (count: number, first = 0): ReadonlyArray<string> =>
     Array.from(
@@ -1140,7 +1140,7 @@ describe('state_wearer_to_offer', () => {
   })
 
   it('should be nobody until somebody has said, then the one last said, by name, whatever the session', () => {
-    const swapped = asSession('00000000000000aa', ['Chloe', 'Ruth'])
+    const swapped = asSession('00000000000000aa', ['Curie', 'Salk'])
     const strangers = asSession('00000000000000bb', ['Zoë', 'Ada'])
 
     const results = runScenario([
@@ -1294,19 +1294,19 @@ describe('the rest vibration', () => {
       `start ${STARTED_AT}`,
       `enter 5 ${FIRST_SET_AT}`,
       'rest-vibration',
-      // From Chloe, with no set yet, to Ruth, resting since hers.
+      // From Curie, with no set yet, to Salk, resting since his.
       `choose 1 ${FIRST_SET_AT + 10}`,
       'rest-vibration',
       `enter 5 ${SECOND_SET_AT}`,
       `choose 0 ${now}`,
       `enter 5 ${now}`,
-      // Chloe's turn at Bench Press.
+      // Curie's turn at Bench Press.
       'turn',
       'rest-vibration',
-      // Her set fell short: two minutes more.
+      // That set fell short: two minutes more.
       `change-reps 0 1 0 160 4 ${now + 5}`,
       'rest-vibration',
-      // Without it she has none to rest from.
+      // Without it there is none to rest from.
       `take-back-set 0 1 0 160 ${now + 10}`,
       'turn',
       'rest-vibration',

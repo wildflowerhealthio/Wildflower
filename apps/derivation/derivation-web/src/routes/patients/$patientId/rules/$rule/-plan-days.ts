@@ -81,7 +81,7 @@ interface PlanDay {
 interface PlanDays {
   /** Newest first. */
   readonly days: ReadonlyArray<PlanDay>
-  /** Stored values that say no time, so fall on no day. */
+  /** Stored values that say no start time, so fall on no day. */
   readonly undated: ReadonlyArray<PlanValue>
 }
 

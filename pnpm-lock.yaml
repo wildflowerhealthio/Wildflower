@@ -278,37 +278,6 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
 
-  apps/app-catalog/app-catalog-core-js:
-    dependencies:
-      '@wildflowerhealthio/branding-core':
-        specifier: workspace:*
-        version: link:../../../slices/branding/branding-core
-      '@wildflowerhealthio/scopes-core':
-        specifier: workspace:*
-        version: link:../../../slices/scopes/scopes-core
-      effect:
-        specifier: 'catalog:'
-        version: 3.22.6
-    devDependencies:
-      '@types/node':
-        specifier: ^26
-        version: 26.6.12
-      '@wildflowerhealthio/kitchen-sink':
-        specifier: workspace:*
-        version: link:../../../global/kitchen-sink
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      typescript-7:
-        specifier: 'catalog:'
-        version: typescript@7.1.1-rc
-      vite:
-        specifier: 'catalog:'
-        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
-      vite-plus:
-        specifier: 'catalog:'
-        version: 1.11.1(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
-
   apps/app-catalog/app-catalog-web:
     dependencies:
       '@fontsource-variable/atkinson-hyperlegible-mono':
@@ -325,7 +294,7 @@ importers:
         version: 1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wildflowerhealthio/app-catalog-core-js':
         specifier: workspace:*
-        version: link:../app-catalog-core-js
+        version: link:../../../slices/app-catalog-core-js
       '@wildflowerhealthio/branding-core':
         specifier: workspace:*
         version: link:../../../slices/branding/branding-core
@@ -1519,7 +1488,7 @@ importers:
         version: 26.6.12
       '@wildflowerhealthio/app-catalog-core-js':
         specifier: workspace:*
-        version: link:../../app-catalog/app-catalog-core-js
+        version: link:../../../slices/app-catalog-core-js
       '@wildflowerhealthio/kitchen-sink':
         specifier: workspace:*
         version: link:../../../global/kitchen-sink
@@ -1576,7 +1545,7 @@ importers:
         version: 19.3.0(@types/react@19.3.4)
       '@wildflowerhealthio/app-catalog-core-js':
         specifier: workspace:*
-        version: link:../../app-catalog/app-catalog-core-js
+        version: link:../../../slices/app-catalog-core-js
       '@wildflowerhealthio/apps-core-js':
         specifier: workspace:*
         version: link:../apps-core-js
@@ -1732,7 +1701,7 @@ importers:
         version: 1.171.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@wildflowerhealthio/app-catalog-core-js':
         specifier: workspace:*
-        version: link:../../app-catalog/app-catalog-core-js
+        version: link:../../../slices/app-catalog-core-js
       '@wildflowerhealthio/apps-core-js':
         specifier: workspace:*
         version: link:../apps-core-js
@@ -4342,6 +4311,37 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
+      vite:
+        specifier: 'catalog:'
+        version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.11.1(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2(vitest@5.1.2))(esbuild@0.28.2)(jiti@2.7.0)(jsdom@31.3.0(@napi-rs/canvas@1.1.0))(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)
+
+  slices/app-catalog-core-js:
+    dependencies:
+      '@wildflowerhealthio/branding-core':
+        specifier: workspace:*
+        version: link:../branding/branding-core
+      '@wildflowerhealthio/scopes-core':
+        specifier: workspace:*
+        version: link:../scopes/scopes-core
+      effect:
+        specifier: 'catalog:'
+        version: 3.22.6
+    devDependencies:
+      '@types/node':
+        specifier: ^26
+        version: 26.6.12
+      '@wildflowerhealthio/kitchen-sink':
+        specifier: workspace:*
+        version: link:../../global/kitchen-sink
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.1.1-rc
       vite:
         specifier: 'catalog:'
         version: '@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@5.9.3)(unrun@0.2.39(synckit@0.11.12))(yaml@2.9.1)'

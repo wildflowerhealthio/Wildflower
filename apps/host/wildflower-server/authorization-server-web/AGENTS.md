@@ -170,7 +170,8 @@ Security Policy (below).
   request, and the server's cookie→bearer layer presents its token. Every
   request carries `BROWSER_SESSION_HEADER`
   (`Wildflower-Session: browser`), so a browser also holding the FHIR web
-  UI's `hfs_session` still acts in its browser session, not as the UI's user.
+  UI's `__Host-hfs_session` still acts in its browser session, not as the
+  UI's user.
 - `page-script-budget.ts` — the build plugin that fails `vp build` when a
   page's JavaScript, beside the shared React chunk, is over 150 KB gzipped.
 - `vite.config.ts` — the page inputs, `base: '/oauth/'`, the shared `react`

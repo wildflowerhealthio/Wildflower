@@ -33,17 +33,17 @@ The cues that come up on nearly every PR, in short: names carry their context an
 
 - **Branch names:** `claude/<topic>` for agent work, `<topic>-<issue>` for an issue's work, `epic/<name>` for an epic's integration branch.
 - **Draft means not ready for review.** A draft is missing a dependency or sits above an unmerged base in a stack; CI runs on both. In a stack only the bottom PR, based on `main` with its blockers closed, is ready.
-- **Assign `ruthmarks151` to request her review** on every ready PR an agent opens or flips.
+- **Assign `ruthmarks151` to request the maintainer's review** on every ready PR an agent opens or flips.
 - **An assignment to `ruths-machine` is a request for the machine to act.** If `ruthmarks151` has reviewed since the last push, address that review; otherwise review with `/code-review high --comment`. Then swap the assignment back to `ruthmarks151`.
 - **`/priorities`** lists the machine's assignments, stacked PRs ready to flip, and backlog suggestions from the epics.
 
 ## Code owners
 
-[`.github/CODEOWNERS`](./.github/CODEOWNERS) makes everything `ruthmarks151`'s except the source, tests and docs of the folders `ruths-machine` manages, which it lists with no owner. In a folder the machine manages:
+[`.github/CODEOWNERS`](./.github/CODEOWNERS) makes everything the maintainer's (`ruthmarks151`) except the source, tests and docs of the folders `ruths-machine` manages, which it lists with no owner. In a folder the machine manages:
 
 - **The machine decides** its source, tests and docs: internals, names, what other packages can see, features, UX, what is stored in a person's record, and priorities. It merges its own PR once `Required` and [`Claude Review`](./docs/CI/Claude%20Review%20Explanation.md) pass; on `main` that adds it to the [merge queue](./docs/CI/Required%20Check%20Explanation.md#the-merge-queue).
-- **`ruthmarks151` decides** every file there that isn't source, tests or docs, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to her.
-- **A PR touching any file of `ruthmarks151`'s waits for her approval,** on `main` and on `epic/*`. The machine merges nobody else's PR.
+- **`ruthmarks151` decides** every file there that isn't source, tests or docs, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to the maintainer.
+- **A PR touching any file of the maintainer's waits for their approval,** on `main` and on `epic/*`. The machine merges nobody else's PR.
 
 ## Parallel Worktrees (devcontainer)
 

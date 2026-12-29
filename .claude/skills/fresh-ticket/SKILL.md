@@ -1,6 +1,6 @@
 ---
 name: fresh-ticket
-description: Take one ticket from issue to a ready pull request through separate subagents - behaviour, placement, build, two independent readings, one fix round, a last reading - so the change extends what the code has and the maintainer can hold it in her head. Use when asked to run a fresh ticket through the pipeline, e.g. "/fresh-ticket 1556". Not for a pull request already under review, a one-line fix, or an epic.
+description: Take one ticket from issue to a ready pull request through separate subagents - behaviour, placement, build, two independent readings, one fix round, a last reading - so the change extends what the code has and the maintainer can hold it in their head. Use when asked to run a fresh ticket through the pipeline, e.g. "/fresh-ticket 1556". Not for a pull request already under review, a one-line fix, or an epic.
 ---
 
 > **⚠️ Scope:** one Wildflower ticket (`wildflowerhealthio/Wildflower`), one branch, one pull request. You manage: you pass work between stages, settle open questions and check claims. You do not design or write the code.

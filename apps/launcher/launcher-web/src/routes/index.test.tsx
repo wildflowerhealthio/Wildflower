@@ -98,20 +98,20 @@ describe('Landing', () => {
     const signIn = recordingSignIn(pendingStart)
 
     // Act
-    await mountLanding('/?server=https%3A%2F%2Fruth.example', { signIn: signIn.stub })
+    await mountLanding('/?server=https%3A%2F%2Flovelace.example', { signIn: signIn.stub })
 
     // Assert
     await waitFor(() => {
-      expect(signIn.started).toEqual(['https://ruth.example'])
+      expect(signIn.started).toEqual(['https://lovelace.example'])
     })
-    expect(redactServerHostMock).toHaveBeenCalledWith('https://ruth.example')
+    expect(redactServerHostMock).toHaveBeenCalledWith('https://lovelace.example')
   })
 
   test('signs in straight away to the server this tab last signed in to', async () => {
     // Arrange — a reload, or the expiry bounce: the settled URL names no server,
     // but the tab kept the one its last sign-in was redeemed against.
     makeBearerAuthStateStore(window.sessionStorage, SIGNED_IN_SERVER_KEY).writeSession({
-      serverUrl: 'https://ruth.relay.wildflowerhealth.io',
+      serverUrl: 'https://lovelace.relay.wildflowerhealth.io',
       bearer: 'tok_web',
     })
     const signIn = recordingSignIn(pendingStart)
@@ -121,7 +121,7 @@ describe('Landing', () => {
 
     // Assert
     await waitFor(() => {
-      expect(signIn.started).toEqual(['https://ruth.relay.wildflowerhealth.io'])
+      expect(signIn.started).toEqual(['https://lovelace.relay.wildflowerhealth.io'])
     })
   })
 
@@ -262,11 +262,11 @@ describe('Landing', () => {
   test('leaves the prompt out for a failed boot sign-in to a remote server', async () => {
     // Arrange / Act — the sign-in that failed was to a hosted server, which has
     // no such prompt.
-    await mountLanding(`/?server=${encodeURIComponent(RUTH_SERVER_URL)}`, {
+    await mountLanding(`/?server=${encodeURIComponent(LOVELACE_SERVER_URL)}`, {
       secure: true,
       bootSignInProblem: {
         reason: 'Could not reach the server.',
-        serverUrl: RUTH_SERVER_URL,
+        serverUrl: LOVELACE_SERVER_URL,
       },
     })
 
@@ -281,7 +281,7 @@ describe('Landing', () => {
     // Arrange — authed before the router mounts, which is what `main-web`'s
     // boot does after it redeems a callback.
     const store = makeBearerAuthStateStore(window.sessionStorage, SIGNED_IN_SERVER_KEY)
-    store.writeSession({ serverUrl: 'https://ruth.wildflowerhealth.io', bearer: 'tok_web' })
+    store.writeSession({ serverUrl: 'https://lovelace.wildflowerhealth.io', bearer: 'tok_web' })
     store.setAuthState(AuthedUntil({ exp: Math.floor(Date.now() / 1000) + 3600 }))
 
     // Act
@@ -302,13 +302,13 @@ describe('Landing', () => {
 
     // Act — picking a server records `?server=` in the address bar, before
     // the sign-in starts, so before the redirect leaves.
-    await pickRelayName('ruth')
+    await pickRelayName('lovelace')
 
     // Assert — the reader stays on the app's own subpath (not moved to `/`), and
     // `?server=` is now set there. A root path would point the parameter at a
     // page that is not this app.
     await waitFor(() => {
-      expect(serverUrlFromSearch(window.location.search)).toBe(RUTH_SERVER_URL)
+      expect(serverUrlFromSearch(window.location.search)).toBe(LOVELACE_SERVER_URL)
     })
     expect(window.location.pathname).toBe(appBase)
   })
@@ -320,19 +320,19 @@ describe('Landing', () => {
     await mountLanding('/', { signIn: signIn.stub })
 
     // Act
-    await pickRelayName('ruth')
+    await pickRelayName('lovelace')
 
     // Assert — an origin, its FHIR base, so its sign-in discovers there.
     await waitFor(() => {
-      expect(signIn.started).toEqual(['https://ruth.relay.wildflowerhealth.io'])
+      expect(signIn.started).toEqual(['https://lovelace.relay.wildflowerhealth.io'])
     })
     await waitFor(() => {
       expect(discovery.requested).toEqual([
-        'https://ruth.relay.wildflowerhealth.io/.well-known/smart-configuration',
+        'https://lovelace.relay.wildflowerhealth.io/.well-known/smart-configuration',
       ])
     })
     expect(serverUrlFromSearch(window.location.search)).toBe(
-      'https://ruth.relay.wildflowerhealth.io'
+      'https://lovelace.relay.wildflowerhealth.io'
     )
   })
 
@@ -481,15 +481,15 @@ describe('Landing', () => {
     const signIn = recordingSignIn(pendingStart)
 
     // Act
-    await mountLanding(`/?server=${encodeURIComponent(RUTH_SERVER_URL)}`, {
+    await mountLanding(`/?server=${encodeURIComponent(LOVELACE_SERVER_URL)}`, {
       signIn: signIn.stub,
-      ehrLaunch: unsentEhrLaunch({ serverUrl: RUTH_SERVER_URL, launch: 'nonce-1' }),
+      ehrLaunch: unsentEhrLaunch({ serverUrl: LOVELACE_SERVER_URL, launch: 'nonce-1' }),
       strict: true,
     })
 
     // Assert
     await waitFor(() => {
-      expect(signIn.started).toEqual([RUTH_SERVER_URL])
+      expect(signIn.started).toEqual([LOVELACE_SERVER_URL])
     })
     expect(signIn.launches).toEqual(['nonce-1'])
   })
@@ -499,11 +499,11 @@ describe('Landing', () => {
     const signIn = recordingSignIn(() =>
       Promise.resolve({ tag: 'Failed', reason: 'Could not reach the server.' })
     )
-    await mountLanding(`/?server=${encodeURIComponent(RUTH_SERVER_URL)}`, {
+    await mountLanding(`/?server=${encodeURIComponent(LOVELACE_SERVER_URL)}`, {
       signIn: signIn.stub,
-      ehrLaunch: unsentEhrLaunch({ serverUrl: RUTH_SERVER_URL, launch: 'nonce-1' }),
+      ehrLaunch: unsentEhrLaunch({ serverUrl: LOVELACE_SERVER_URL, launch: 'nonce-1' }),
     })
-    const retry = await screen.findByRole('button', { name: `Sign in to ${RUTH_SERVER_URL}` })
+    const retry = await screen.findByRole('button', { name: `Sign in to ${LOVELACE_SERVER_URL}` })
     await waitFor(() => {
       expect(retry.hasAttribute('disabled')).toBe(false)
     })
@@ -525,8 +525,8 @@ describe('Landing', () => {
     const signIn = recordingSignIn(() =>
       Promise.resolve({ tag: 'Failed', reason: 'Could not reach the server.' })
     )
-    const ehrLaunch = unsentEhrLaunch({ serverUrl: RUTH_SERVER_URL, launch: 'nonce-1' })
-    await mountLanding(`/?server=${encodeURIComponent(RUTH_SERVER_URL)}`, {
+    const ehrLaunch = unsentEhrLaunch({ serverUrl: LOVELACE_SERVER_URL, launch: 'nonce-1' })
+    await mountLanding(`/?server=${encodeURIComponent(LOVELACE_SERVER_URL)}`, {
       signIn: signIn.stub,
       ehrLaunch,
     })
@@ -536,7 +536,7 @@ describe('Landing', () => {
     cleanup()
 
     // Act
-    await mountLanding(`/?server=${encodeURIComponent(RUTH_SERVER_URL)}`, {
+    await mountLanding(`/?server=${encodeURIComponent(LOVELACE_SERVER_URL)}`, {
       signIn: signIn.stub,
       ehrLaunch,
     })
@@ -569,11 +569,11 @@ describe('Landing', () => {
     expect(signIn.started).toEqual([])
 
     // Act — the reader picks the relay server instead.
-    await pickRelayName('ruth')
+    await pickRelayName('lovelace')
 
     // Assert — that sign-in is a standalone one.
     await waitFor(() => {
-      expect(signIn.started).toEqual([RUTH_SERVER_URL])
+      expect(signIn.started).toEqual([LOVELACE_SERVER_URL])
     })
     expect(signIn.launches).toEqual([undefined])
   })
@@ -582,11 +582,11 @@ describe('Landing', () => {
     // Arrange / Act — the authorization server refused the launch and redirected back, and
     // `main-web`'s boot pointed `?server=` back at the server it was to.
     const signIn = recordingSignIn(pendingStart)
-    await mountLanding(`/?server=${encodeURIComponent(RUTH_SERVER_URL)}`, {
+    await mountLanding(`/?server=${encodeURIComponent(LOVELACE_SERVER_URL)}`, {
       signIn: signIn.stub,
       bootSignInProblem: {
         reason: 'The server refused the sign-in. This launch has expired. Open the app again.',
-        serverUrl: RUTH_SERVER_URL,
+        serverUrl: LOVELACE_SERVER_URL,
       },
     })
 
@@ -595,7 +595,7 @@ describe('Landing', () => {
     await waitFor(() => {
       expect(screen.getByText(/This launch has expired/)).toBeDefined()
     })
-    expect(screen.getByRole('button', { name: `Sign in to ${RUTH_SERVER_URL}` })).toBeDefined()
+    expect(screen.getByRole('button', { name: `Sign in to ${LOVELACE_SERVER_URL}` })).toBeDefined()
     expect(signIn.started).toEqual([])
   })
 
@@ -723,7 +723,7 @@ const mountLanding = async (
 }
 
 /** A relayed Wildflower server's origin. */
-const RUTH_SERVER_URL = 'https://ruth.relay.wildflowerhealth.io'
+const LOVELACE_SERVER_URL = 'https://lovelace.relay.wildflowerhealth.io'
 
 /** The menu's group names this page is driven through (`smart-app-react`'s presets). */
 const RELAY_GROUP_NAME = 'Official Wildflower Relay'

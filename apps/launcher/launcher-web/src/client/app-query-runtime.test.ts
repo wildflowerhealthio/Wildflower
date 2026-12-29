@@ -67,7 +67,7 @@ describe('apiTransport', () => {
   it("should send a request to the session's server with the session's bearer", async () => {
     // Arrange — a sign-in writes the server and the bearer together.
     const session = makeBearerAuthStateStore(memoryStorage(), 'test.signed-in-server')
-    session.writeSession({ serverUrl: 'https://ruth.relay.example', bearer: 'owner-token' })
+    session.writeSession({ serverUrl: 'https://lovelace.relay.example', bearer: 'owner-token' })
     const { runAuthed, recorded } = runnerOverSession(session)
 
     // Act
@@ -75,7 +75,7 @@ describe('apiTransport', () => {
 
     // Assert
     expect(recorded).toEqual([
-      { url: 'https://ruth.relay.example/apps', authorization: 'Bearer owner-token' },
+      { url: 'https://lovelace.relay.example/apps', authorization: 'Bearer owner-token' },
     ])
   })
 

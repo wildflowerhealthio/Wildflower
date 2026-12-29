@@ -86,10 +86,10 @@ mod tests {
     #[test]
     fn management_url_points_the_app_at_the_issuer() {
         let url = base("https://authorization.wildflowerhealth.io")
-            .management_url("https://ruth.wildflowerhealth.io");
+            .management_url("https://turing.wildflowerhealth.io");
         assert_eq!(
             url.as_str(),
-            "https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fruth.wildflowerhealth.io"
+            "https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fturing.wildflowerhealth.io"
         );
     }
 }

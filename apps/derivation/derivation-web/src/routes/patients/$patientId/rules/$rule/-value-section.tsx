@@ -1,18 +1,15 @@
 import { Derivation } from '@wildflowerhealthio/derivation-core'
+import { unreadStoredCountOf } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
 import { sourcesFoundOf } from '../../-left-out.ts'
 import type { ReadPlanReading } from '../../-stale-region.tsx'
-import { unreadSavedInReadOf } from '../../-unread-saved.ts'
 import type { ShownRule } from '../../../../../rules.tsx'
 import { madeOf, observationOfValue, type PlanValue, stateOf, storedOf } from './-plan-days.ts'
-import {
-  SavedValueProvenance,
-  type SourcesNow,
-  SourcesNowTable,
-} from './-saved-value-provenance.tsx'
+import { SavedValueProvenance } from './-saved-value-provenance.tsx'
+import { type SourcesNow, SourcesNowTable } from './-sources-now-table.tsx'
 import { StateTag } from './-state-tag.tsx'
 import { ValueComparison } from './-value-comparison.tsx'
 import { valueNameOf } from './-value-text.ts'
@@ -41,10 +38,10 @@ function ValueSection({
   const stored = storedOf(value)
   const made = madeOf(value)
   const name = valueNameOf(observationOfValue(value))
-  const unreadSavedCount = unreadSavedInReadOf(
-    read,
-    patientId,
+  const unreadSavedCount = unreadStoredCountOf(
     derivation,
+    patientId,
+    read.stored,
     Option.some(derivation.daysOf(Derivation.ASSUMED_ZONE)(observationOfValue(value)))
   )
   const sourcesNow: SourcesNow = {
