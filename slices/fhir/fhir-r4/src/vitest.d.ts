@@ -1,13 +1,9 @@
-// Import needed for module extension
 import type { Schema } from 'effect'
+// Import needed for module extension
 import 'vite-plus/test'
 
-interface CustomMatchers<R = unknown> {
-  toSchemaEqual: <A, I>(schema: Schema.Schema<A, I>, expected: A) => R
-}
-
 declare module 'vite-plus/test' {
-  // oxlint-disable-next-line typescript-eslint/no-explicit-any
-  interface Assertion<T = any> extends CustomMatchers<T> {}
-  interface AsymmetricMatchersContaining extends CustomMatchers {}
+  interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown> {
+    toSchemaEqual: <A, I>(schema: Schema.Schema<A, I>, expected: A) => R
+  }
 }
