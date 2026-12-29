@@ -62,7 +62,7 @@ const mergeTakingNoField = (existing: FhirResourceWithId): Type =>
   MergeIntoExistingRecord({ existing, fieldsTaken: HashSet.empty() })
 
 /** The existing record `choice` merges into; `None` for Save as new and Don't add. */
-const existingIfMerge = (choice: Type): Option.Option<FhirResourceWithId> =>
+const existingRecordIfMergeIntoExisting = (choice: Type): Option.Option<FhirResourceWithId> =>
   Option.liftPredicate(choice, is('MergeIntoExistingRecord')).pipe(
     Option.map(({ existing }) => existing)
   )
@@ -81,7 +81,7 @@ const equivalence: Equivalence.Equivalence<Type> = (left, right) =>
 export {
   DontAdd,
   equivalence,
-  existingIfMerge,
+  existingRecordIfMergeIntoExisting,
   is,
   match,
   MergeIntoExistingRecord,

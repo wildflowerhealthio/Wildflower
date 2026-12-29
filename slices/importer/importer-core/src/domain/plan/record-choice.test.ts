@@ -20,14 +20,14 @@ import * as RecordChoice from './record-choice.ts'
 const mergeInto = (existing: typeof storedTyra, ...fields: readonly string[]): RecordChoice.Type =>
   RecordChoice.MergeIntoExistingRecord({ existing, fieldsTaken: HashSet.fromIterable(fields) })
 
-describe('RecordChoice.existingIfMerge', () => {
+describe('RecordChoice.existingRecordIfMergeIntoExisting', () => {
   it('should give a merge’s existing record, and none for Save as new and Don’t add', () => {
     // Arrange / Act
     const existing = [
       mergeInto(storedBrown, 'gender'),
       RecordChoice.SaveAsNewRecord(),
       RecordChoice.DontAdd(),
-    ].map(RecordChoice.existingIfMerge)
+    ].map(RecordChoice.existingRecordIfMergeIntoExisting)
 
     // Assert
     expect(existing).toEqual([Option.some(storedBrown), Option.none(), Option.none()])

@@ -122,7 +122,7 @@ const tyraOf = (plan: ImportPlan.Type): PlanEntry.Type => entryAt(plan, 0)
 const mergeTaking = (entry: PlanEntry.Type, fieldsTaken: readonly string[]): RecordChoice.Type =>
   RecordChoice.MergeIntoExistingRecord({
     existing: Option.getOrThrow(
-      Option.flatMap(entry.suggestion.choice, RecordChoice.existingIfMerge)
+      Option.flatMap(entry.suggestion.choice, RecordChoice.existingRecordIfMergeIntoExisting)
     ),
     fieldsTaken: HashSet.fromIterable(fieldsTaken),
   })

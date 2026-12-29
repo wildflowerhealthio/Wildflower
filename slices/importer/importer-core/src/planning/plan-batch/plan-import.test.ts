@@ -60,7 +60,7 @@ const reasonsAndDifferencesOf = (plan: ImportPlan.Type): readonly unknown[] =>
   plan.entries.map((entry) => ({
     reason: entry.suggestion.reason._tag,
     differences: Option.map(
-      RecordReviewed.effectiveChoiceIfMerge(entry),
+      RecordReviewed.effectiveChoiceIfMergeIntoExisting(entry),
       ({ existing }) =>
         Option.getOrThrow(possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), existing))
           .differences

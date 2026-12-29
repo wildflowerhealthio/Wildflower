@@ -57,7 +57,7 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
  * (`RecordChoice.mergeFillingGaps`).
  */
 const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => {
-  const ownMerge = RecordReviewed.effectiveChoiceIfMerge(row)
+  const ownMerge = RecordReviewed.effectiveChoiceIfMergeIntoExisting(row)
   return [
     ...row.possibleMerges.map(({ possibleMerge, title }): RowChoice => {
       const choice = RecordChoice.mergeFillingGaps(

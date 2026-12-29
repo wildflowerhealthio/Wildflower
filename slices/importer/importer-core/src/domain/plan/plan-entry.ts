@@ -170,8 +170,14 @@ const idIfSavedAsNew = (entry: Type): string => {
  */
 const keepsEdit = (before: Type, after: Type): boolean =>
   Option.getEquivalence(sameStoredResource)(
-    Option.flatMap(RecordReviewed.effectiveChoiceOf(before), RecordChoice.existingIfMerge),
-    Option.flatMap(RecordReviewed.effectiveChoiceOf(after), RecordChoice.existingIfMerge)
+    Option.flatMap(
+      RecordReviewed.effectiveChoiceOf(before),
+      RecordChoice.existingRecordIfMergeIntoExisting
+    ),
+    Option.flatMap(
+      RecordReviewed.effectiveChoiceOf(after),
+      RecordChoice.existingRecordIfMergeIntoExisting
+    )
   )
 
 /**

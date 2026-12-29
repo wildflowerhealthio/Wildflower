@@ -717,7 +717,7 @@ gives candidates, grading turns them into matches
 
 - **`RecordChoice`** (`record-choice.ts`) — **`MergeIntoExistingRecord`** `{ existing,
   fieldsTaken }` (the top-level fields taken from the import),
-  **`SaveAsNewRecord`** or **`DontAdd`**; **`existingIfMerge`**
+  **`SaveAsNewRecord`** or **`DontAdd`**; **`existingRecordIfMergeIntoExisting`**
   (the existing record a choice merges into, `None` for Save as new and Don't
   add) and an
   **`equivalence`** (one server record by `fhir-r4`'s `sameStoredResource`,
@@ -770,7 +770,7 @@ gives candidates, grading turns them into matches
   - The choice: **`suggestedChoiceOf(holder)`** is the suggestion's;
     **`effectiveChoiceOf(holder)`** the choice the import makes, the
     reviewer's, else the suggestion's, `None` while neither chose;
-    **`effectiveChoiceIfMerge(holder)`** that choice when it merges the
+    **`effectiveChoiceIfMergeIntoExisting(holder)`** that choice when it merges the
     record into an existing record; **`isUndecided(holder)`** whether
     there is none; **`isChanged(holder)`** whether the reviewer chose
     other than the suggestion's choice.
@@ -826,7 +826,7 @@ gives candidates, grading turns them into matches
   made over where it starts, so `withChoice` and `withChoiceCleared` keep
   it only where it still stands: **`keepsEdit(before, after)`**, when the
   two entries' effective choices both merge into the same existing record
-  (`RecordChoice.existingIfMerge`, by `sameStoredResource`) or neither
+  (`RecordChoice.existingRecordIfMergeIntoExisting`, by `sameStoredResource`) or neither
   merges. A move among no choice, Save as new and Don't add keeps it, and
   so does one into the same existing record whatever fields it takes,
   since an edited record's own fields taken are not laid over its edit

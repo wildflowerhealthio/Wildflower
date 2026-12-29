@@ -90,7 +90,7 @@ const effectiveChoiceOf = (holder: Type): Option.Option<RecordChoice.Type> =>
  * it merges the record into an existing record; `None` for any other choice
  * and for no choice.
  */
-const effectiveChoiceIfMerge = (
+const effectiveChoiceIfMergeIntoExisting = (
   holder: Type
 ): Option.Option<Data.TaggedEnum.Value<RecordChoice.Type, 'MergeIntoExistingRecord'>> =>
   Option.filter(effectiveChoiceOf(holder), RecordChoice.is('MergeIntoExistingRecord'))
@@ -131,7 +131,7 @@ const reviewedResourceOf = (holder: Type): FhirResource =>
 
 export {
   editIfAny,
-  effectiveChoiceIfMerge,
+  effectiveChoiceIfMergeIntoExisting,
   effectiveChoiceOf,
   isAskedOfReviewer,
   isChanged,

@@ -119,7 +119,10 @@ const modifyEntries = ({
 
 /** The existing record `entry`'s effective choice merges it into; `None` for any other choice and for no choice. */
 const existingResourceIfMergeChosen = (entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>
-  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.existingIfMerge)
+  Option.flatMap(
+    RecordReviewed.effectiveChoiceOf(entry),
+    RecordChoice.existingRecordIfMergeIntoExisting
+  )
 
 /**
  * Whether `entry`'s effective choice merges it into one of
