@@ -105,6 +105,23 @@ describe('shoppers/fills-agree-across-feeds', () => {
     expect(DecodeDiagnosticQuestion.hasUnexpectedAnswer(answered)).toBe(true)
   })
 
+  it('compares only what both feeds state, and a time of day as the day it can be in Canada', () => {
+    const agreementOf = (inStatusFeed: object, inHistoryFeed: object): readonly unknown[] =>
+      countsOf('shoppers/fills-agree-across-feeds', [
+        statusFeedOfLatestFill(inStatusFeed),
+        historyFeed([historyFill('rx-1', 'disp-2', inHistoryFeed)]),
+      ])
+    const quantityDispensed = 30
+    const onTheFirst = { quantityDispensed, dispenseDate: '2026-03-01' }
+
+    expect([
+      agreementOf({ quantityDispensed, dispenseDate: '2026-03-01T21:00:00-05:00' }, onTheFirst),
+      agreementOf({ quantityDispensed, dispenseDate: '2026-03-03T21:00:00-05:00' }, onTheFirst),
+      agreementOf({ dispenseDate: '2026-03-01' }, onTheFirst),
+      agreementOf({ quantityDispensed }, { dispenseDate: '2026-03-01' }),
+    ]).toEqual([[['yes', 1]], [['no', 1]], [['yes', 1]], []])
+  })
+
   it('looks at nothing where no fill is in both feeds', () => {
     expect(
       countsOf('shoppers/fills-agree-across-feeds', [
@@ -282,6 +299,20 @@ describe('shoppers/dins-are-eight-digits', () => {
 })
 
 describe('shoppers/prescriptions-dated-by-their-first-fill', () => {
+  it('leaves a cancelled fill out of the earliest', () => {
+    expect(
+      countsOf('shoppers/prescriptions-dated-by-their-first-fill', [
+        statusFeed('rx-1', {
+          lastFillDate: '2026-03-01T00:00:00Z',
+          dispenses: [
+            { dispenseId: 'disp-1', status: 'CANCELLED', dispenseDate: '2026-01-01' },
+            { dispenseId: 'disp-2', status: 'COMPLETE', dispenseDate: '2026-03-01' },
+          ],
+        }),
+      ])
+    ).toEqual([['yes', 1]])
+  })
+
   it('counts a prescription dated by its latest of several fills as no', () => {
     expect([
       countsOf(

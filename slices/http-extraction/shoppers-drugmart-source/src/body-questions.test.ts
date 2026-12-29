@@ -91,14 +91,22 @@ describe('shoppers/how-dates-are-written', () => {
     ).toEqual([])
   })
 
-  it('looks at nothing in a body with no date, or one the kind cannot read', () => {
+  it('looks at nothing in a body with no date, a blank one, one of an entry with no id, or a body the kind cannot read', () => {
     expect([
       countsOf(PrescriptionResponseKind, 'shoppers/how-dates-are-written', prescription({})),
       countsOf(PrescriptionResponseKind, 'shoppers/how-dates-are-written', { error: 'Expired' }),
       countsOf(PrescriptionHistoryResponseKind, 'shoppers/how-dates-are-written', {
         dispenses: null,
       }),
-    ]).toEqual([[], [], []])
+      countsOf(
+        PrescriptionResponseKind,
+        'shoppers/how-dates-are-written',
+        prescription({ nextFillDate: ' ', dispenses: [fill({ dispenseDate: '' })] })
+      ),
+      countsOf(PrescriptionHistoryResponseKind, 'shoppers/how-dates-are-written', {
+        dispenses: [{ dispenseDate: '2026-01-10' }, fill({ dispenseDate: '' })],
+      }),
+    ]).toEqual([[], [], [], [], []])
   })
 })
 
@@ -308,6 +316,27 @@ describe('shoppers/fields-not-read', () => {
     expect(countsOf(CustomerResponseKind, 'shoppers/fields-not-read', body)).toEqual([
       ['customers.customer.patients[].birthDate', 1],
       ['customers.customer.patients[].address.country', 1],
+    ])
+  })
+
+  it('names the unread fields beside a malformed entry or field, and no key of a wrapper left whole', () => {
+    const malformed = fill({ quantityDispensed: '30' })
+    expect([
+      countsOf(PrescriptionHistoryResponseKind, 'shoppers/fields-not-read', {
+        dispenses: [fill({ daysSupply: 3 }), malformed],
+      }),
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
+        customer: { patients: [{ id: 'person-1', phoneNumber: 5, birthDate: '1990-01-01' }] },
+      }),
+      countsOf(
+        PrescriptionResponseKind,
+        'shoppers/fields-not-read',
+        prescription({ dispenses: [{ Lipitor: fill({}), Ativan: { quantityDispensed: 1 } }] })
+      ),
+    ]).toEqual([
+      [['prescription-history.dispenses[].daysSupply', 1]],
+      [['customers.customer.patients[].birthDate', 1]],
+      [['every field read', 1]],
     ])
   })
 

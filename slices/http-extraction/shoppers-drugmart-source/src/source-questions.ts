@@ -1,4 +1,3 @@
-import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
  * The Shoppers Drug Mart source's decode diagnostic questions about its resources,
  * answered from each response it claimed (`SourceDescriptor.questions`).
@@ -25,6 +24,7 @@ import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics
  *
  * @packageDocumentation
  */
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { CanadianCodingSystem, CodeableConcept } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResourceWithoutId,
@@ -34,9 +34,9 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, DateTime, Equal, Match, Option, pipe, Schema } from 'effect'
+import { Array as Arr, Data, DateTime, Equal, identity, Match, Option, pipe, Schema } from 'effect'
 
-import { wholeDaysBetween } from './dates.ts'
+import { canBeOneDay, wholeDaysBetween } from './dates.ts'
 import { isFromHistoryFeed, mergedResourcesOf, recordKeyOf } from './merge-resources.ts'
 import { prescriptionNumberOf } from './shoppers.ts'
 
@@ -97,19 +97,6 @@ const fillCopiesOf = (responses: readonly ShoppersResponse[]): readonly FillCopy
 /** The day `instant` falls on in UTC, as `2026-10-02`: how two feeds' dates are compared. */
 const dayInUtcOf = (instant: DateTime.Utc): string => DateTime.formatIsoDate(instant)
 
-/** A fill as both feeds state it: its quantity and the day it was handed over, in UTC. */
-interface FillAccount {
-  readonly quantity: number | null
-  readonly handedOverOn: string | null
-}
-
-/** `fill`'s {@link FillAccount}, comparable by `Equal`. */
-const fillAccountOf = ({ quantity, whenHandedOver }: Fill): FillAccount =>
-  Data.struct({
-    quantity: quantity?.value ?? null,
-    handedOverOn: whenHandedOver === null ? null : dayInUtcOf(whenHandedOver),
-  })
-
 /** A fill both feeds hold, as the last copy each gave of it. */
 interface FillInBothFeeds {
   readonly statusFeedCopy: Fill
@@ -133,6 +120,31 @@ const fillsInBothFeedsOf = (copies: readonly FillCopy[]): readonly FillInBothFee
         historyFeedCopy: lastCopyFrom(items, 'history feed'),
       })
   )
+
+/** Whether `agree` holds of a value both feeds state; `None` where either feed leaves it out. */
+const agreementOn = <A>(
+  inStatusFeed: A | null | undefined,
+  inHistoryFeed: A | null | undefined,
+  agree: (statusFeedValue: A, historyFeedValue: A) => boolean
+): Option.Option<boolean> =>
+  Option.zipWith(Option.fromNullable(inStatusFeed), Option.fromNullable(inHistoryFeed), agree)
+
+/**
+ * Whether the two feeds agree on the quantity and the day a fill was handed
+ * over, of those both state; `None` when they state neither.
+ */
+const feedsAgreeOn = ({
+  statusFeedCopy,
+  historyFeedCopy,
+}: FillInBothFeeds): Option.Option<boolean> => {
+  const agreements = Arr.getSomes([
+    agreementOn(statusFeedCopy.quantity?.value, historyFeedCopy.quantity?.value, Object.is),
+    agreementOn(statusFeedCopy.whenHandedOver, historyFeedCopy.whenHandedOver, canBeOneDay),
+  ])
+  return Option.liftPredicate(agreements, Arr.isNonEmptyReadonlyArray).pipe(
+    Option.map((stated) => stated.every(identity))
+  )
+}
 
 const isSameResource: (left: FhirResourceWithoutId, right: FhirResourceWithoutId) => boolean =
   Schema.equivalence(FhirResourceSchema)
@@ -168,8 +180,9 @@ const ofResponseResources: readonly SourceQuestion[] = [
   DecodeDiagnosticQuestion.answerable(
     DecodeDiagnosticQuestion.make({
       id: 'shoppers/fills-agree-across-feeds',
-      asks: 'Does each fill in both feeds have the same quantity and hand-over date in each?',
-      tells: 'Where they differ, the history feed’s value is discarded unseen.',
+      asks: 'Does each fill in both feeds have the same quantity and hand-over day in each, of those both state?',
+      tells:
+        'Where they differ, the history feed’s value is discarded unseen. A time of day near midnight can be a day off its date in UTC, so one within a day of the other feed’s date agrees with it.',
       expecting: {
         only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
@@ -178,9 +191,8 @@ const ofResponseResources: readonly SourceQuestion[] = [
     }),
     (responses) =>
       DecodeDiagnosticQuestion.countYesOrNo(
-        fillsInBothFeedsOf(fillCopiesOf(responses)),
-        ({ statusFeedCopy, historyFeedCopy }) =>
-          Equal.equals(fillAccountOf(statusFeedCopy), fillAccountOf(historyFeedCopy))
+        Arr.filterMap(fillsInBothFeedsOf(fillCopiesOf(responses)), feedsAgreeOn),
+        identity
       )
   ),
   // `merge-resources.ts` keeps the later of two copies from one feed.
@@ -188,11 +200,12 @@ const ofResponseResources: readonly SourceQuestion[] = [
     DecodeDiagnosticQuestion.make({
       id: 'shoppers/fill-ids-name-one-fill',
       asks: 'Are the entries under each fill id, within one feed, all alike?',
-      tells: 'Where they differ, two fills become one and the later is kept.',
+      tells:
+        'Where they differ, the later is kept: two fills that share an id, or one fill captured twice as it changed.',
       expecting: {
         only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
-          'Some fills in these files share an id but differ, so only the last of each is in the plan.',
+          'Some fills are in these files more than once and differ; the plan shows the last of each.',
       },
     }),
     (responses) =>
@@ -324,14 +337,14 @@ interface DateAndEarliestFill {
   readonly earliestFill: DateTime.Utc
 }
 
-/** A prescription's date beside its earliest fill's, where both are known. */
+/** A prescription's date beside its earliest fill's, a cancelled one aside, where both are known. */
 const dateAndEarliestFillOf = ({
   prescription,
   fills,
 }: PrescriptionWithFills): Option.Option<DateAndEarliestFill> =>
   Option.all({
     authoredOn: Option.fromNullable(prescription.authoredOn),
-    earliestFill: Arr.head(handOversOf(fills)),
+    earliestFill: Arr.head(handOversOf(fills.filter(({ status }) => status !== 'cancelled'))),
   })
 
 /** The key of the person a prescription is for. */

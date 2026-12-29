@@ -29,7 +29,7 @@ import {
   fillEntriesDecode,
   howDatesAreWritten,
 } from '../body-questions.ts'
-import { dateSpellingOf, decodesAsDateTime } from '../dates.ts'
+import { dateSpellingOf, decodesAsDateTime, statedDatesOf } from '../dates.ts'
 import { DecodableEntries, noEntries } from '../lenient-schemas.ts'
 import { portalGetMatcher, SHOPPERS_API_BASE_URL } from '../portal-url.ts'
 import {
@@ -196,8 +196,10 @@ const historyBodyQuestions: readonly BodyQuestion[] = [
   historyStatesItsFills,
   answerableFromPayload(howDatesAreWritten, HistoryPayload, (history) =>
     DecodeDiagnosticQuestion.countByWord(
-      Arr.filterMap(decodedEntriesOf(history), ({ dispenseDate }) =>
-        Option.fromNullable(dispenseDate)
+      statedDatesOf(
+        decodedEntriesOf(history)
+          .filter(({ dispenseId }) => dispenseId !== undefined)
+          .map(({ dispenseDate }) => dispenseDate)
       ),
       dateSpellingOf
     )

@@ -38,6 +38,7 @@ import {
 } from '../body-questions.ts'
 import {
   dateSpellingOf,
+  statedDatesOf,
   dateTimeOf,
   decodesAsDateTime,
   firstDateTime,
@@ -418,26 +419,30 @@ const flagsWordOf = (rx: SourcePrescription): string =>
 const fillEntriesOf = (rx: SourcePrescription): readonly SourceDispense[] =>
   (rx.dispenses ?? noEntries).decoded.filter(({ dispenseId }) => dispenseId !== undefined)
 
-/** Every date the kind reads: the prescription's three, then each fill's. */
+/** Every date the kind reads and `rx` states: the prescription's three, then each fill's. */
 const datesOf = (rx: SourcePrescription): readonly string[] =>
-  Arr.filter(
-    [
-      rx.expiryDate,
-      rx.lastFillDate,
-      rx.nextFillDate,
-      ...fillEntriesOf(rx).map(({ dispenseDate }) => dispenseDate),
-    ],
-    Predicate.isNotUndefined
-  )
+  statedDatesOf([
+    rx.expiryDate,
+    rx.lastFillDate,
+    rx.nextFillDate,
+    ...fillEntriesOf(rx).map(({ dispenseDate }) => dispenseDate),
+  ])
 
 /**
  * `json` with its `dispenses` flattened as the decode flattens them
  * ({@link flattenDispenses}), so the fields-not-read walk meets each dispense
- * and never names a key of a numeric-keyed wrapper; any other body as it is.
+ * and never names a key of a wrapper: an entry with no
+ * `dispenseId`, which may be a wrapper left whole, is left out. Any other
+ * body is as it is.
  */
 const withFlattenedDispenses = (json: unknown): unknown =>
   Predicate.isRecord(json) && Array.isArray(json['dispenses'])
-    ? { ...json, dispenses: flattenDispenses(json['dispenses']) }
+    ? {
+        ...json,
+        dispenses: flattenDispenses(json['dispenses']).filter((entry) =>
+          Predicate.hasProperty(entry, 'dispenseId')
+        ),
+      }
     : json
 
 // `dispenseStatus` maps six words; any other, or none, becomes `unknown`.

@@ -63,7 +63,7 @@ rather than a copy, and what it writes is what the response kinds read.
   writes; that side is declared, not checked, since the inner decode checks
   it. Only a decode told to refuse unread fields (`onExcessProperty:
   'error'`, as `unreadFieldsOf` tells it) checks it, so the unread fields of
-  each entry and field are reported. `noEntries` is what an absent list
+  each entry and field that decodes are reported. `noEntries` is what an absent list
   reads as.
 - `src/shoppers.ts` — the identifier/coding-system URL catalogue
   (`ShoppersIdentifierSystem`, `PRESCRIPTION_STATUS_TYPE_SYSTEM`). There is no

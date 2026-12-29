@@ -20,15 +20,20 @@ import { Array as Arr, Effect, Option, ParseResult, Schema } from 'effect'
 
 /**
  * `inner`'s encoded side as a schema that accepts any input, for a slot whose
- * decode checks it; under `onExcessProperty: 'error'`, only what `inner`
- * decodes.
+ * decode checks it; under `onExcessProperty: 'error'`, any but one `inner`
+ * decodes with fields it does not read.
+ *
+ * @remarks
+ * A malformed input is accepted there too, as the decode that follows drops
+ * it: refused, it would hide the unread fields of every entry beside it.
  */
 const declaredAs = <A, I>(inner: Schema.Schema<A, I>): Schema.Schema<I> => {
   const acceptsAnyInput = ParseResult.decodeUnknown(Schema.declare((_: unknown): _ is I => true))
   const decodeInner = ParseResult.decodeUnknown(inner)
+  const decodeIfWellFormed = Schema.decodeUnknownOption(inner)
   return Schema.declare([inner], {
     decode: () => (input, options) =>
-      options.onExcessProperty === 'error'
+      options.onExcessProperty === 'error' && Option.isSome(decodeIfWellFormed(input))
         ? Effect.zipRight(decodeInner(input, options), acceptsAnyInput(input))
         : acceptsAnyInput(input),
     encode: () => acceptsAnyInput,
