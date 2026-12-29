@@ -3,6 +3,7 @@ import {
   CanadianCodingSystem,
   CodeableConcept,
   Coding,
+  FhirDateTime,
 } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
@@ -42,6 +43,8 @@ import { describe, expect, test } from 'vite-plus/test'
 import type { RexallAccount } from './rexall-account.ts'
 import * as RexallHar from './rexall-har.ts'
 import { rexallAccountArbitrary } from './test-helpers.ts'
+
+const UTC = DateTime.zoneMakeOffset(0)
 
 /**
  * Generated stories' Rexall HARs through the real HAR importer
@@ -149,8 +152,11 @@ const assertRoundTrip = (check: (run: Run, imported: Imported) => void): Promise
 const isoDateOn = (asOf: DateTime.Utc, days: number): string =>
   DateTime.formatIsoDate(DateTime.add(DateTime.startOf(asOf, 'day'), { days }))
 
-const isoDateOf = (instant: DateTime.Utc | null | undefined): string | null =>
-  instant === null || instant === undefined ? null : DateTime.formatIsoDate(instant)
+/** The UTC day `dateTime` starts on, as the story writes its days. */
+const isoDateOf = (dateTime: FhirDateTime.Type | null | undefined): string | null =>
+  dateTime === null || dateTime === undefined
+    ? null
+    : DateTime.formatIsoDate(FhirDateTime.startIn(UTC, dateTime))
 
 /** The imported request written on `expected`'s day: a generated story writes at most one a day. */
 const requestFor = (
@@ -269,7 +275,10 @@ describe(
 
     test('property: every request amortizes to its daily dose', async () => {
       await assertRoundTrip(({ asOf, storyCase }, imported) => {
-        const { regimens, undated, dropped } = medicationRequestsToDoseRegimens(imported.requests)
+        const { regimens, undated, dropped } = medicationRequestsToDoseRegimens(
+          UTC,
+          imported.requests
+        )
         expect({ regimens: regimens.length, undated, dropped }).toEqual({
           regimens: storyCase.expected.length,
           undated: 0,

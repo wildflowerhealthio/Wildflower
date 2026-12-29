@@ -224,7 +224,7 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2023-11-09T15:06:36.000Z"
+      "whenHandedOver": "2023-11-09T15:06:36.000+00:00"
     },
     {
       "authorizingPrescription": [
@@ -254,12 +254,12 @@
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/when-requested",
-          "valueDateTime": "2024-03-27T12:37:05.000Z"
+          "valueDateTime": "2024-03-27T12:37:05.000+00:00"
         },
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationdispense/extension/estimated-pick-up",
-          "valueDateTime": "2024-03-28T20:09:56.000Z"
+          "valueDateTime": "2024-03-28T20:09:56.000+00:00"
         },
         {
           "extension": [],
@@ -366,11 +366,11 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2024-03-28T20:09:56.000Z",
-      "whenPrepared": "2024-03-27T12:37:05.000Z"
+      "whenHandedOver": "2024-03-28T20:09:56.000+00:00",
+      "whenPrepared": "2024-03-27T12:37:05.000+00:00"
     },
     {
-      "authoredOn": "2023-11-02T12:04:39.000Z",
+      "authoredOn": "2023-11-02T12:04:39.000+00:00",
       "basedOn": [],
       "category": [
         {
@@ -495,7 +495,7 @@
       "supportingInformation": []
     },
     {
-      "authoredOn": "2024-02-11T05:43:18.000Z",
+      "authoredOn": "2024-02-11T05:43:18.000+00:00",
       "basedOn": [],
       "category": [
         {
@@ -614,7 +614,7 @@
         {
           "extension": [],
           "url": "http://schemas.carebook.com/v1/fhir/medicationrequest/extension/estimated-pick-up",
-          "valueDateTime": "2024-04-03T19:46:02.000Z"
+          "valueDateTime": "2024-04-03T19:46:02.000+00:00"
         },
         {
           "extension": [],

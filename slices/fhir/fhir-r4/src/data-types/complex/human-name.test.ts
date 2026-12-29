@@ -158,6 +158,21 @@ describe('displayName', () => {
     expect(HumanName.displayName(names, instant('2024-06-02T00:00:00Z'))).toBe('Jane Doe')
   })
 
+  it('should end a name with the day its period ends on in the zone of now', () => {
+    // Arrange — 03:00 UTC on 2 June is still 1 June in Toronto
+    const names = [
+      { use: 'official', family: 'Smith', given: ['Jane'], period: { end: '2024-06-01' } },
+      { use: 'usual', family: 'Doe', given: ['Jane'] },
+    ]
+    const now = instant('2024-06-02T03:00:00Z')
+
+    // Act / Assert
+    expect({
+      inUtc: HumanName.displayName(names, now),
+      inToronto: HumanName.displayName(names, DateTime.setZone(now, TORONTO)),
+    }).toEqual({ inUtc: 'Jane Doe', inToronto: 'Jane Smith' })
+  })
+
   it('should keep a name current through the whole month or year its period ends in', () => {
     // Arrange
     const endingIn = (end: string): readonly HumanName.Displayable[] => [
@@ -659,6 +674,7 @@ describe('familySearchWordsOf', () => {
 })
 
 const instant = (iso: string): DateTime.Utc => DateTime.unsafeMake(iso)
+const TORONTO = DateTime.zoneUnsafeMakeNamed('America/Toronto')
 
 const NOW = instant('2024-06-01T00:00:00Z')
 

@@ -53,8 +53,8 @@ describe('ResourceWalk.valuesOf(Period.is)', () => {
   it('reaches every period, nested in lists and backbones', () => {
     expect(
       ResourceWalk.valuesOf(Period.is)(prescription).map(({ start, end }) => [
-        Option.map(Option.fromNullable(start), DateTime.formatIsoDate),
-        Option.map(Option.fromNullable(end), DateTime.formatIsoDate),
+        Option.fromNullable(start),
+        Option.fromNullable(end),
       ])
     ).toEqual([
       [Option.some('2026-03-01'), Option.some('2026-03-31')],
@@ -77,10 +77,10 @@ describe('ResourceWalk.valuesOf a quantity guard', () => {
 })
 
 describe('ResourceWalk.valuesOf(DateTime.isDateTime)', () => {
-  it('reaches every date and time, nested in lists and backbones', () => {
+  it('reaches every instant, and no date written alone', () => {
     expect(
-      ResourceWalk.valuesOf(DateTime.isDateTime)(prescription).map(DateTime.formatIsoDate)
-    ).toEqual(['2026-03-01', '2026-03-31', '2026-03-01', '2027-03-01', '2026-03-01'])
+      ResourceWalk.valuesOf(DateTime.isDateTime)(prescription).map(DateTime.formatIso)
+    ).toEqual(['2026-03-01T09:00:00.000Z'])
   })
 })
 

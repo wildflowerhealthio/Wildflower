@@ -5,13 +5,15 @@ import {
   type MedicationRequestWithId,
   medicationRequestsToDoseRegimens,
 } from '@wildflowerhealthio/medication-core/fhir'
-import { FastCheck as fc, Schema } from 'effect'
+import { DateTime, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, test } from 'vite-plus/test'
 
 import { MEDICATIONS_GROUP } from './medication-groups.ts'
 import { DOSE_BASES } from './medication-series-key.ts'
 import { doseRegimensToSeries, medicationRequestsToSeries } from './medication-series.ts'
 import { medicationSource } from './source.ts'
+
+const UTC = DateTime.zoneMakeOffset(0)
 
 const RUNS = numRunsFor({ base: 200 })
 
@@ -60,7 +62,7 @@ describe('medicationSource', () => {
   test('declares one Medications group and files every series under it', () => {
     expect(medicationSource.groups).toEqual([{ id: 'medications', label: 'Medications' }])
     const [series] = doseRegimensToSeries(
-      medicationRequestsToDoseRegimens([metformin('mr-1', {})]).regimens
+      medicationRequestsToDoseRegimens(UTC, [metformin('mr-1', {})]).regimens
     )
     expect(medicationSource.groupIdOf(series)).toBe(MEDICATIONS_GROUP)
   })
@@ -72,8 +74,8 @@ describe('medicationSource', () => {
       metformin('mr-cancelled', { status: 'cancelled' }),
       metformin('mr-no-dose', { dosageInstruction: [] }),
     ]
-    const regimenBatch = medicationRequestsToDoseRegimens(requests)
-    const reading = medicationSource.read(requests)
+    const regimenBatch = medicationRequestsToDoseRegimens(UTC, requests)
+    const reading = medicationSource.read(UTC, requests)
     expect(reading).toEqual({
       series: doseRegimensToSeries(regimenBatch.regimens),
       undated: 1,

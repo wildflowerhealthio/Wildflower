@@ -10,7 +10,7 @@ import {
 } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
-import { DateSchema } from '../../data-types/base/primitives.ts'
+import { DateSchema, DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   CodeableConcept,
@@ -205,9 +205,7 @@ describe('FhirR4Immunization', () => {
 
     // Assert
     expect(decoded.patient.reference).toBe('Patient/p-1')
-    expect(decoded.occurrenceDateTime && DateTime.formatIso(decoded.occurrenceDateTime)).toBe(
-      '2026-10-14T15:30:00.000Z'
-    )
+    expect(decoded.occurrenceDateTime).toEqual(DateTime.unsafeMake('2026-10-14T15:30:00.000Z'))
     expect(decoded.performer[0]?.actor.reference).toBe('Practitioner/pharm-1')
     expect(decoded.reaction[0]?.detail?.reference).toBe('Observation/sore-arm')
     expect(decoded.protocolApplied[0]?.doseNumberPositiveInt).toBe(1)
@@ -280,8 +278,8 @@ describe('FhirR4Immunization', () => {
     )
   })
 
-  test('occurrenceDateTime re-encodes as a UTC instant, not the wire literal', () => {
-    // Arrange — a date-only vaccination date, which re-encodes as midnight UTC
+  test('occurrenceDateTime written as a date alone re-encodes as that date', () => {
+    // Arrange — a vaccination dated by its day
     const wire = {
       ...Schema.encodeSync(Immunization.Schema)(sampleImmunization),
       occurrenceDateTime: '2021-05-03',
@@ -293,7 +291,7 @@ describe('FhirR4Immunization', () => {
     )
 
     // Assert
-    expect(reEncoded.occurrenceDateTime).toBe('2021-05-03T00:00:00.000Z')
+    expect(reEncoded.occurrenceDateTime).toBe('2021-05-03')
   })
 
   test('property: status round-trips', () => {
@@ -393,7 +391,7 @@ describe('FhirR4Immunization', () => {
   })
 
   test('property: shell primitives round-trip', () => {
-    const nullableDateTime = Schema.NullOr(Schema.DateTimeUtc)
+    const nullableDateTime = Schema.NullOr(DateTimeSchema)
     const nullableBoolean = Schema.NullOr(Schema.Boolean)
     fc.assert(
       fc.property(
@@ -418,7 +416,7 @@ describe('FhirR4Immunization', () => {
     fc.assert(
       fc.property(
         atMostOnePopulatedSlot({
-          occurrenceDateTime: Schema.NullOr(Schema.DateTimeUtc),
+          occurrenceDateTime: Schema.NullOr(DateTimeSchema),
           occurrenceString: Schema.NullOr(FhirString.Schema),
         }),
         (override) => roundTrip({ ...sampleImmunization, ...override })
@@ -471,7 +469,7 @@ describe('FhirR4Immunization', () => {
 
   describe('occurrence[x] at-most-one guard', () => {
     const slots = atLeastTwoPopulatedSlots({
-      occurrenceDateTime: Schema.DateTimeUtc,
+      occurrenceDateTime: DateTimeSchema,
       occurrenceString: FhirString.Schema,
     })
 

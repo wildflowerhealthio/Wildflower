@@ -1,7 +1,4 @@
-import {
-  AnnotateArrayWithArbitrary,
-  TimelessDateFromString,
-} from '@wildflowerhealthio/kitchen-sink/schema'
+import { AnnotateArrayWithArbitrary } from '@wildflowerhealthio/kitchen-sink/schema'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import {
   Arbitrary,
@@ -16,6 +13,8 @@ import {
 import { describe, expect, test } from 'vite-plus/test'
 
 import { atMostOnePopulatedSlot } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
+import * as FhirDate from '../../data-types/base/fhir-date.ts'
+import { DateSchema, DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Address,
   AdministrativeGender,
@@ -261,7 +260,7 @@ describe('FhirR4Patient', () => {
     const shellArb = Arbitrary.make(
       Schema.Struct({
         active: Schema.NullOr(Schema.Boolean),
-        birthDate: Schema.NullOr(TimelessDateFromString),
+        birthDate: Schema.NullOr(DateSchema),
         gender: Schema.NullOr(AdministrativeGender),
         language: Schema.NullOr(Code),
         implicitRules: Schema.NullOr(Schema.URL),
@@ -279,7 +278,7 @@ describe('FhirR4Patient', () => {
   test('property: deceased[x] choice field round-trips', () => {
     const deceasedArb = atMostOnePopulatedSlot({
       deceasedBoolean: Schema.NullOr(Schema.Boolean),
-      deceasedDateTime: Schema.NullOr(Schema.DateTimeUtc),
+      deceasedDateTime: Schema.NullOr(DateTimeSchema),
     })
     fc.assert(
       fc.property(deceasedArb, (override) => roundTrip({ ...samplePatient, ...override })),
@@ -318,7 +317,7 @@ describe('Patient.demographics', () => {
     use: null,
   })
 
-  const decodeBirthDate = Schema.decodeSync(TimelessDateFromString)
+  const decodeBirthDate = Schema.decodeSync(DateSchema)
 
   const patientNamed = ({
     names,
@@ -341,7 +340,8 @@ describe('Patient.demographics', () => {
   const fullNameArb = fc.record({
     family: namePartArb,
     given: fc.array(namePartArb, { minLength: 1, maxLength: 3 }),
-    birthDate: Arbitrary.make(TimelessDateFromString),
+    // To the day: a year or a month alone names no one day two people share.
+    birthDate: Arbitrary.make(DateSchema).filter((date) => FhirDate.precisionOf(date) === 'day'),
   })
 
   const whitespaceRunArb = fc.stringMatching(/^[ \t\n]{1,3}$/)
@@ -470,7 +470,7 @@ describe('Patient.demographics', () => {
     fc.assert(
       fc.property(fullNameWithRespellingArb, ({ fullName, respelledFamily, respelledGiven }) => {
         // Arrange
-        const birthDate = Schema.encodeSync(TimelessDateFromString)(fullName.birthDate)
+        const birthDate = Schema.encodeSync(DateSchema)(fullName.birthDate)
         const respelled = patientNamed({
           names: [humanName({ family: respelledFamily, given: respelledGiven })],
           birthDate,
@@ -579,6 +579,21 @@ describe('Patient.nameAgreementBetween', () => {
   })
 })
 
+describe('Patient.birthDate', () => {
+  test.each(['1980', '1980-05', '1980-05-17'])(
+    'keeps %j at the precision it was written',
+    (birthDate) => {
+      expect(Schema.encodeSync(Patient.Schema)(patient([], birthDate)).birthDate).toBe(birthDate)
+    }
+  )
+
+  test.each(['1980-02-30', '1980-05-17T00:00:00Z', '17/05/1980'])('refuses %j', (birthDate) => {
+    expect(
+      Schema.decodeUnknownOption(Patient.Schema)({ resourceType: 'Patient', birthDate })._tag
+    ).toBe('None')
+  })
+})
+
 describe('Patient.areBornOnDifferentDays and Patient.areBornOnSameDay', () => {
   test.each([
     {
@@ -592,6 +607,30 @@ describe('Patient.areBornOnDifferentDays and Patient.areBornOnSameDay', () => {
       first: '1980-02-03',
       second: '1980-02-03',
       expected: { different: false, same: true },
+    },
+    {
+      stated: 'a birth year and a day in it',
+      first: '1980',
+      second: '1980-02-03',
+      expected: { different: false, same: false },
+    },
+    {
+      stated: 'a birth month and a day in another',
+      first: '1980-03',
+      second: '1980-02-03',
+      expected: { different: true, same: false },
+    },
+    {
+      stated: 'the same birth year alone',
+      first: '1980',
+      second: '1980',
+      expected: { different: false, same: false },
+    },
+    {
+      stated: 'two different birth years',
+      first: '1980',
+      second: '1981',
+      expected: { different: true, same: false },
     },
     {
       stated: 'a birth date on one alone',

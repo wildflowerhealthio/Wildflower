@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vite-plus/test'
 import { atMostOnePopulatedSlot } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Attachment,
   CodeableConcept,
@@ -171,7 +172,7 @@ describe('FhirR4DiagnosticReport', () => {
     fc.assert(
       fc.property(
         atMostOnePopulatedSlot({
-          effectiveDateTime: Schema.NullOr(Schema.DateTimeUtc),
+          effectiveDateTime: Schema.NullOr(DateTimeSchema),
           effectivePeriod: Schema.NullOr(Period.Schema),
         }),
         (override) => roundTrip({ ...sampleDiagnosticReport, ...override })

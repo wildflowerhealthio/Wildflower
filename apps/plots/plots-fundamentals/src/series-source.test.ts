@@ -10,7 +10,7 @@ const definition: SeriesSource.SeriesSource<readonly number[], string, PointSeri
   name: 'numbers',
   idPrefix: 'n',
   groups: [{ id: 'all', label: 'All' }],
-  read: (values) => ({
+  read: (_timeZone, values) => ({
     series: values.length === 0 ? [] : [pointSeriesOf([])],
     undated: 0,
     dropped: 0,

@@ -1,4 +1,4 @@
-import { DateTime, Option, Schema } from 'effect'
+import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { SearchParams } from './search-params.ts'
@@ -55,8 +55,6 @@ describe('MedicationAdministrationSearchParams', () => {
       'effective-time': {
         prefix: Option.some('ge' as const),
         value: '2026-12',
-        lowerBound: DateTime.unsafeMake('2026-12-01T00:00:00.000Z'),
-        upperBound: DateTime.unsafeMake('2026-12-31T23:59:59.999Z'),
       },
     })
   })

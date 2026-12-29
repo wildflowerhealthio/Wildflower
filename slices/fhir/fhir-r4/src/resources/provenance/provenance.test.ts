@@ -9,6 +9,7 @@ import {
   expectChoiceElementGuardFailure,
 } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import { CodeableConcept, IdentifierAndReference, Meta, Period } from '../../data-types/index.ts'
 import * as ResourceReferences from '../resource-references.ts'
 import * as ProvenanceAgent from './provenance-agent.ts'
@@ -348,7 +349,7 @@ describe('FhirR4Provenance', () => {
       fc.property(
         atMostOnePopulatedSlot({
           occurredPeriod: Schema.NullOr(Period.Schema),
-          occurredDateTime: Schema.NullOr(Schema.DateTimeUtc),
+          occurredDateTime: Schema.NullOr(DateTimeSchema),
         }),
         (override) => roundTrip({ ...sampleProvenance, ...override })
       ),
@@ -361,7 +362,7 @@ describe('FhirR4Provenance', () => {
       prefix: 'occurred',
       slots: atLeastTwoPopulatedSlots({
         occurredPeriod: Period.Schema,
-        occurredDateTime: Schema.DateTimeUtc,
+        occurredDateTime: DateTimeSchema,
       }),
     },
   ])('$prefix[x] at-most-one guard', ({ prefix, slots }) => {

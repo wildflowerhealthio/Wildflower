@@ -10,7 +10,7 @@ import {
 } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
-import { UriSchema } from '../../data-types/base/primitives.ts'
+import { DateTimeSchema, UriSchema } from '../../data-types/base/primitives.ts'
 import {
   Age,
   CodeableConcept,
@@ -455,7 +455,7 @@ describe('FhirR4PlanDefinition', () => {
       fc.assert(
         fc.property(
           atMostOnePopulatedSlot({
-            timingDateTime: Schema.NullOr(Schema.DateTimeUtc),
+            timingDateTime: Schema.NullOr(DateTimeSchema),
             timingAge: Schema.NullOr(Age.Schema),
             timingPeriod: Schema.NullOr(Period.Schema),
             timingDuration: Schema.NullOr(Duration.Schema),
@@ -540,7 +540,7 @@ describe('FhirR4PlanDefinition', () => {
     {
       prefix: 'timing',
       slots: atLeastTwoPopulatedSlots({
-        timingDateTime: Schema.DateTimeUtc,
+        timingDateTime: DateTimeSchema,
         timingAge: Age.Schema,
         timingPeriod: Period.Schema,
         timingDuration: Duration.Schema,

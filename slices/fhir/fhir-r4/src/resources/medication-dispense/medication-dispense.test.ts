@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vite-plus/test'
 
 import { atMostOnePopulatedSlot } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   CodeableConcept,
@@ -235,8 +236,8 @@ describe('FhirR4MedicationDispense', () => {
     fc.assert(
       fc.property(
         overrideArb({
-          whenPrepared: Schema.NullOr(Schema.DateTimeUtc),
-          whenHandedOver: Schema.NullOr(Schema.DateTimeUtc),
+          whenPrepared: Schema.NullOr(DateTimeSchema),
+          whenHandedOver: Schema.NullOr(DateTimeSchema),
           language: Schema.NullOr(Code),
           implicitRules: Schema.NullOr(Schema.URL),
           meta: Schema.NullOr(Meta.Schema),
@@ -256,15 +257,40 @@ describe('MedicationDispense invariants', () => {
       ...fields,
     })
 
-  test('isPreparedBeforeHandedOver: prepared on or before hand-over, on the day alone it was handed over, or either time unknown', () => {
-    expect(
-      [
-        { whenPrepared: '2026-03-01T09:00:00Z', whenHandedOver: '2026-03-01T10:00:00Z' },
-        { whenPrepared: '2026-03-01T09:00:00Z', whenHandedOver: '2026-03-01' },
-        { whenPrepared: '2026-03-01T09:00:00Z' },
-        { whenPrepared: '2026-03-02T09:00:00Z', whenHandedOver: '2026-03-01T10:00:00Z' },
-      ].map((fields) => MedicationDispense.isPreparedBeforeHandedOver(dispenseOf(fields)))
-    ).toEqual([true, true, true, false])
+  test.each([
+    [
+      'prepared before it was handed over',
+      { whenPrepared: '2026-03-01T09:00:00Z', whenHandedOver: '2026-03-01T10:00:00Z' },
+      true,
+    ],
+    [
+      'handed over on the day alone it was prepared',
+      { whenPrepared: '2026-03-01T09:00:00Z', whenHandedOver: '2026-03-01' },
+      true,
+    ],
+    [
+      'handed over in the month alone it was prepared',
+      { whenPrepared: '2026-03-10T09:00:00Z', whenHandedOver: '2026-03' },
+      true,
+    ],
+    [
+      'handed over in the year alone it was prepared',
+      { whenPrepared: '2026-03-10T09:00:00Z', whenHandedOver: '2026' },
+      true,
+    ],
+    ['never handed over', { whenPrepared: '2026-03-01T09:00:00Z' }, true],
+    [
+      'handed over before it was prepared',
+      { whenPrepared: '2026-03-02T09:00:00Z', whenHandedOver: '2026-03-01T10:00:00Z' },
+      false,
+    ],
+    [
+      'handed over in the month before it was prepared',
+      { whenPrepared: '2026-03-10T09:00:00Z', whenHandedOver: '2026-02' },
+      false,
+    ],
+  ])('isPreparedBeforeHandedOver: %s', (_case, fields, expected) => {
+    expect(MedicationDispense.isPreparedBeforeHandedOver(dispenseOf(fields))).toBe(expected)
   })
 
   test('namesMedication: by a concept or a reference', () => {

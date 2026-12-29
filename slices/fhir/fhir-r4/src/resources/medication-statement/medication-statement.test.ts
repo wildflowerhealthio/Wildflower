@@ -9,6 +9,7 @@ import {
   expectChoiceElementGuardFailure,
 } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import { Code } from '../../data-types/base/code.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   CodeableConcept,
@@ -247,7 +248,7 @@ describe('FhirR4MedicationStatement', () => {
     fc.assert(
       fc.property(
         overrideArb({
-          dateAsserted: Schema.NullOr(Schema.DateTimeUtc),
+          dateAsserted: Schema.NullOr(DateTimeSchema),
           language: Schema.NullOr(Code),
           implicitRules: Schema.NullOr(Schema.URL),
           meta: Schema.NullOr(Meta.Schema),
@@ -275,7 +276,7 @@ describe('FhirR4MedicationStatement', () => {
     fc.assert(
       fc.property(
         atMostOnePopulatedSlot({
-          effectiveDateTime: Schema.NullOr(Schema.DateTimeUtc),
+          effectiveDateTime: Schema.NullOr(DateTimeSchema),
           effectivePeriod: Schema.NullOr(Period.Schema),
         }),
         (override) => roundTrip({ ...sampleMedicationStatement, ...override })
@@ -295,7 +296,7 @@ describe('FhirR4MedicationStatement', () => {
     {
       prefix: 'effective',
       slots: atLeastTwoPopulatedSlots({
-        effectiveDateTime: Schema.DateTimeUtc,
+        effectiveDateTime: DateTimeSchema,
         effectivePeriod: Period.Schema,
       }),
     },

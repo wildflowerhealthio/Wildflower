@@ -8,6 +8,7 @@ import {
   atMostOnePopulatedSlot,
   expectChoiceElementGuardFailure,
 } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Age,
   Annotation,
@@ -158,9 +159,7 @@ describe('FhirR4AllergyIntolerance', () => {
       'wheezing',
     ])
     expect(decoded.reaction[0]?.severity).toBe('severe')
-    expect(decoded.recordedDate && DateTime.formatIso(decoded.recordedDate)).toBe(
-      '2026-03-14T00:00:00.000Z'
-    )
+    expect(decoded.recordedDate).toEqual(DateTime.unsafeMake('2026-03-14T00:00:00.000Z'))
     // Encode also emits the defaulted fields, so compare only what the wire set
     expect(Schema.encodeSync(AllergyIntolerance.Schema)(decoded)).toMatchObject(wire)
   })
@@ -248,9 +247,8 @@ describe('FhirR4AllergyIntolerance', () => {
     })
   })
 
-  test('recordedDate, lastOccurrence and reaction.onset re-encode as UTC instants', () => {
-    // Arrange — a date-only value, widened to midnight UTC, and an
-    // offset-bearing one, folded into UTC
+  test('recordedDate, lastOccurrence and reaction.onset re-encode at the precision and offset they were written', () => {
+    // Arrange — a date alone, and an instant at an offset
     const wire = {
       ...sampleWire,
       recordedDate: '2026-03-14',
@@ -265,9 +263,9 @@ describe('FhirR4AllergyIntolerance', () => {
 
     // Assert
     expect(reEncoded).toMatchObject({
-      recordedDate: '2026-03-14T00:00:00.000Z',
-      lastOccurrence: '2025-11-02T14:30:00.000Z',
-      reaction: [{ onset: '2025-11-02T00:00:00.000Z' }],
+      recordedDate: '2026-03-14',
+      lastOccurrence: '2025-11-02T09:30:00.000-05:00',
+      reaction: [{ onset: '2025-11-02' }],
     })
   })
 
@@ -349,8 +347,8 @@ describe('FhirR4AllergyIntolerance', () => {
     fc.assert(
       fc.property(
         overrideArb({
-          recordedDate: Schema.NullOr(Schema.DateTimeUtc),
-          lastOccurrence: Schema.NullOr(Schema.DateTimeUtc),
+          recordedDate: Schema.NullOr(DateTimeSchema),
+          lastOccurrence: Schema.NullOr(DateTimeSchema),
           language: Schema.NullOr(Code),
           implicitRules: Schema.NullOr(Schema.URL),
           meta: Schema.NullOr(Meta.Schema),
@@ -365,7 +363,7 @@ describe('FhirR4AllergyIntolerance', () => {
     fc.assert(
       fc.property(
         atMostOnePopulatedSlot({
-          onsetDateTime: Schema.NullOr(Schema.DateTimeUtc),
+          onsetDateTime: Schema.NullOr(DateTimeSchema),
           onsetAge: Schema.NullOr(Age.Schema),
           onsetPeriod: Schema.NullOr(Period.Schema),
           onsetRange: Schema.NullOr(Range.Schema),
@@ -381,7 +379,7 @@ describe('FhirR4AllergyIntolerance', () => {
     {
       prefix: 'onset',
       slots: atLeastTwoPopulatedSlots({
-        onsetDateTime: Schema.DateTimeUtc,
+        onsetDateTime: DateTimeSchema,
         onsetAge: Age.Schema,
         onsetPeriod: Period.Schema,
         onsetRange: Range.Schema,

@@ -9,7 +9,7 @@ import {
   expectChoiceElementGuardFailure,
 } from '../../data-types/base/choice-element-passthrough-fields.test-helpers.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
-import { InstantSchema, TimeSchema } from '../../data-types/base/primitives.ts'
+import { DateTimeSchema, InstantSchema, TimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   Code,
@@ -378,7 +378,7 @@ describe('FhirR4Observation', () => {
 
   test('property: effective[x] choice field round-trips', () => {
     const effectiveArb = atMostOnePopulatedSlot({
-      effectiveDateTime: Schema.NullOr(Schema.DateTimeUtc),
+      effectiveDateTime: Schema.NullOr(DateTimeSchema),
       effectivePeriod: Schema.NullOr(Period.Schema),
       effectiveTiming: Schema.NullOr(Timing.Schema),
       effectiveInstant: Schema.NullOr(InstantSchema),
@@ -400,7 +400,7 @@ describe('FhirR4Observation', () => {
       valueRatio: Schema.NullOr(Ratio.Schema),
       valueSampledData: Schema.NullOr(SampledData.Schema),
       valueTime: Schema.NullOr(TimeSchema),
-      valueDateTime: Schema.NullOr(Schema.DateTimeUtc),
+      valueDateTime: Schema.NullOr(DateTimeSchema),
       valuePeriod: Schema.NullOr(Period.Schema),
     })
     fc.assert(
@@ -426,7 +426,7 @@ const conflictingValueSlotsArb = atLeastTwoPopulatedSlots({
   valueRatio: Ratio.Schema,
   valueSampledData: SampledData.Schema,
   valueTime: TimeSchema,
-  valueDateTime: Schema.DateTimeUtc,
+  valueDateTime: DateTimeSchema,
   valuePeriod: Period.Schema,
 })
 

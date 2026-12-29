@@ -331,7 +331,7 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-06-14T00:00:00.000Z"
+      "whenHandedOver": "2026-06-14"
     },
     {
       "authorizingPrescription": [
@@ -404,7 +404,7 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-04-15T00:00:00.000Z"
+      "whenHandedOver": "2026-04-15"
     },
     {
       "authorizingPrescription": [
@@ -477,7 +477,7 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-09-15T00:00:00.000Z"
+      "whenHandedOver": "2026-09-15"
     },
     {
       "authorizingPrescription": [
@@ -623,7 +623,7 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-01-05T00:00:00.000Z"
+      "whenHandedOver": "2026-01-05"
     },
     {
       "authorizingPrescription": [
@@ -769,7 +769,7 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-04-06T00:00:00.000Z"
+      "whenHandedOver": "2026-04-06"
     },
     {
       "authorizingPrescription": [
@@ -842,7 +842,7 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-08-15T00:00:00.000Z"
+      "whenHandedOver": "2026-08-15"
     },
     {
       "authorizingPrescription": [
@@ -988,7 +988,7 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-07-06T00:00:00.000Z"
+      "whenHandedOver": "2026-07-06"
     },
     {
       "authorizingPrescription": [
@@ -1061,7 +1061,7 @@
         "type": "Patient"
       },
       "supportingInformation": [],
-      "whenHandedOver": "2026-07-15T00:00:00.000Z"
+      "whenHandedOver": "2026-07-15"
     },
     {
       "authoredOn": "2026-10-16T00:00:00.000Z",

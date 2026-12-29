@@ -1,5 +1,5 @@
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Arbitrary, DateTime, Either, FastCheck as fc, Option, Schema } from 'effect'
+import { Arbitrary, Either, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { SearchParams, type SearchParamsType } from './search-params.ts'
@@ -34,8 +34,6 @@ describe('DocumentReferenceSearchParams', () => {
       date: {
         prefix: Option.none(),
         value: '2026-07-27T14:27:30.000Z',
-        lowerBound: DateTime.unsafeMake('2026-07-27T14:27:30.000Z'),
-        upperBound: DateTime.unsafeMake('2026-07-27T14:27:30.000Z'),
       },
     })
   })
@@ -113,8 +111,6 @@ describe('DocumentReferenceSearchParams', () => {
       date: {
         prefix: Option.some('ge' as const),
         value: '2026-07',
-        lowerBound: DateTime.unsafeMake('2026-07-01T00:00:00.000Z'),
-        upperBound: DateTime.unsafeMake('2026-07-31T23:59:59.999Z'),
       },
     })
     expect(Schema.encodeSync(SearchParams)(decoded)).toEqual(query)
