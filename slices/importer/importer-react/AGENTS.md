@@ -281,12 +281,14 @@ The importer has no HTTP wire union to derive, so there is no separate
   `resource-type-group/` and `automatic-choice-record-row/`), `record-sheet/`
   (one folder per section of the sheet, `details/` among them),
   `existing-picker/` (the existing-record picker, its search, its query and
-  the hook three parts open it with) and `wording/` (the words shared across
+  the hook three parts open it with), `merge-records-dialog/` (the merge
+  dialog and the link that opens it) and `wording/` (the words shared across
   them). Logic or a component more than one folder reads sits in the nearest
   folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
   `file-set-lines.ts`, `file-set-title.ts`,
   `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
-  `differences-tray.tsx`, `field-value.tsx`, `fold-line.tsx`
+  `differences-tray.tsx`, `field-value.tsx`, `fold-line.tsx`, `code.tsx`,
+  `file-titles.tsx`, `merged-records-list.tsx`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
   logic (its state, handlers and labels) inline. A hook sits beside a
@@ -731,7 +733,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     counts
     (New, Updated, Linked, each the count word of its label in
     `LABEL_WORDING` capitalised, `summaryHeadingOf`, then Needs a decision, the last
-    warning-coloured with "N open" while any record has no choice; two
+    warning-coloured with "N open" while a decision is waited on; two
     columns below 768px, four from it), one line per file set
     (`file-set-lines.ts`' `fileSetLinesOf`: each count's file set, looked
     up in the batch by its id (`fileSetWithId`), titled, beside
@@ -1238,6 +1240,102 @@ The importer has no HTTP wire union to derive, so there is no separate
     the existing-record picker's lists hold their dialog with it, each
     unpacking it under its own names (`openRecordSheet`,
     `openExistingRecordPicker`).
+  - **Merging imported records.** Several imported records of one person
+    are merged in the merge dialog, and from then on the page shows them as
+    one kept record and the records merged into it.
+    - `merge-records-dialog/merge-records-button.tsx` — `MergeRecordsButton`,
+      "Merge Patient records…": a link in the heading of a Patient or
+      Practitioner group of the people's section (the group's `menu` slot),
+      and under the Needs a decision heading for a type with a card there.
+      It is offered only while two or more records of the type can be
+      merged (importer-core's `mergeCandidatesOfType`), holds whether its
+      dialog is open, and merges through the import's
+      `mergeIncomingRecords` (`useImportActions`), which the provider
+      delivers without asking: the dialog says what the merge replaces.
+    - `merge-records-dialog/merge-records-dialog.tsx` — `MergeRecordsDialog`,
+      a `Dialog` titled "Merge imported records", in two steps. First,
+      "Tick the Patient records that are the same", what merging does, and
+      every record of the type that is merged into no other, a checkbox
+      each: its title, "Imported" and each of its files in a chip (those of
+      the records merged into it too), where it goes now ("Saved as new",
+      "Goes into the server record …", "Not added", "Needs a decision"), and
+      how many records are merged into it. A record with an identifier
+      match on the server that may be its own is listed but cannot be
+      ticked, and says why, which its checkbox announces
+      (`aria-describedby`). The action reads "Tick two or more records",
+      disabled, until two are ticked, then **Check the merged record**.
+      Second, "Check the merged record": where the records go once merged
+      (`mergedRecordJsonLine`, naming the server record), how the JSON was
+      made, the merged record's JSON to edit ("Merged record JSON",
+      `ResourceJsonField` over a `useResourceEditDraft`) and, beside it or
+      under it below 768px, "Made from" (its heading lines also say the JSON
+      is the kept record's edit, which a later change of where that record
+      goes removes): each ticked record under its name,
+      read only as reviewed, one open at a time (`<details name>`). Above
+      the actions it says when the records could not be combined and the
+      JSON is the kept record's alone (`isCombined` false, in place of how
+      the JSON was made), when the JSON
+      replaces edits of
+      ticked records, and why an edit is refused (the resource editor's
+      rules, so the identifiers cannot be changed). **Merge records**
+      delivers one `IncomingRecordsMerged`: the first ticked record in the
+      import is the kept one (`recordsToMergeOf`; the reviewer is never
+      asked), the others are merged into it, and the JSON is its edit; when
+      the JSON is what that record writes with no edit, none is sent, which
+      clears an edit it had. Back goes to the list with the ticks as they
+      were and keeps the step, hidden, with what was typed, so going on
+      shows it again; a tick changed makes the merged record anew. Cancel,
+      Escape and the × change nothing. The merged record is read off the
+      plan once per selection, when the second step opens
+      (`synthesizedMergeOf`), never as the reviewer types. Focus is on the
+      first checkbox that can be ticked, then on the JSON, and back on the
+      link when the dialog closes; a merge that leaves fewer than two
+      records to merge takes the link away, and focus then goes to the
+      heading over it (`fallbackFocus`).
+    - A merged record's row says where it goes in its reason line, in place
+      of its tag ("Merged into Tyra Banks from a.har, which is saved as
+      new", `wording/merged-record-text.ts`' `mergedIntoTextOf`, read off
+      `ImportPlan.prevailingChoiceOf`: "…which goes into the server record
+      …", "…which is not added", "…which needs a decision"), and shows that
+      choice first in its select ("Merge into Tyra Banks", there to show:
+      only the dialog makes it). Its label is `Open` while nothing is
+      decided for its kept record. Its card says the same sentence under
+      its meta line, with the kept record its first option, selected
+      (`merged-into-kept-option-card.tsx`), and is not open: the page asks
+      at the kept record. Its sheet has "Merge into this imported record",
+      selected, over the sentence (`record-choice/merged-into-kept-option.tsx`),
+      no links into the JSON editor (`RecordEditLinks` shows nothing), and
+      `record-edit/edit-kept-record-note.tsx` in their place: its
+      identifiers alone follow its kept record and what the merge took from
+      it went into that record's JSON then, so the kept record, a link that
+      shows it in the sheet, is where to edit. Any other choice takes a
+      record out of the merge; nothing changes which record is kept.
+    - A kept record's row counts the records merged into it ("1 record
+      merged into it"), and its card and sheet list them under "Merged into
+      this record" (`merged-records-list.tsx`,
+      `record-sheet/merged-records/merged-records-section.tsx`). A row's
+      dependencies key in the plan page memo holds the kept record's entry,
+      or the merged records' entries.
+    - A record merged into one nothing is decided for is one decision, at
+      the kept record: the write bar's "N records need a decision", the
+      record its button goes to, and the summary card's "N open" read
+      `ImportPlan.keysToDecide`. A line of counts says "merged" for
+      `MergedIntoNewRecord`, which the summary card and the written counts
+      leave out.
+    - `resource-editor/use-resource-edit-draft.ts` — `useResourceEditDraft`,
+      the draft of an edit of one resource (its text, seeded once, the
+      refusal of the last try to keep it, `tryKeepText`), which the
+      resource editor and the merge dialog both hold, and
+      `resource-json-field.tsx`' `ResourceJsonField`, the mono `<textarea>`
+      both show it in.
+    - Their tests: `merge-records-dialog/merge-records-dialog.test.tsx`
+      (the two steps, the record that cannot be ticked, the seed JSON for
+      three records, an edit, the event, no edit when nothing is added, a
+      refused identifier change, Back and Cancel, the merged record made
+      once per selection, and the link); `wording/merged-record-text.test.ts`;
+      the rows', cards' and sheet's tests for each choice a kept record can
+      have; and in `importer-screen.test.tsx` three files of one person
+      merged into one written Patient that the same files then match.
   - `existing-picker/existing-picker.tsx` — the **existing-record picker**: point an
     incoming Patient or Practitioner at an existing record Find candidates did
     not offer. It opens for a record of a type an existing-record query can
