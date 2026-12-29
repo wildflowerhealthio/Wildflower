@@ -69,36 +69,25 @@ type AnyQuantity = Quantity.Type | SimpleQuantity.Type
 const quantitiesOf: (resource: FhirResourceWithoutId) => readonly AnyQuantity[] =
   ResourceWalk.valuesOf(Predicate.or(Quantity.is, SimpleQuantity.is))
 
+/** The durations the prescriptions among `resources` state, by a value or a code. */
+const prescriptionDurationsOf = (
+  resources: readonly FhirResourceWithoutId[]
+): readonly Duration.Type[] =>
+  resources
+    .filter(isMedicationRequest)
+    .flatMap(MedicationRequest.durationsOf)
+    .filter(({ value, code }) => value !== null || code !== null)
+
 /**
- * The quantities of `resources` the quantity question looks at: those with
- * a code, which `qty-3` holds to a system, and the prescriptions' durations
- * with a value or a code, which `drt-1` holds to a unit of time.
+ * The quantities of `resources` with a code, but for the prescriptions'
+ * durations ({@link prescriptionDurationsOf}), which have a rule of their own.
  */
-interface CheckedQuantities {
-  readonly quantitiesWithCode: readonly AnyQuantity[]
-  readonly durations: readonly Duration.Type[]
+const codedQuantitiesOf = (resources: readonly FhirResourceWithoutId[]): readonly AnyQuantity[] => {
+  const durations: ReadonlySet<object> = new Set(prescriptionDurationsOf(resources))
+  return resources
+    .flatMap(quantitiesOf)
+    .filter((quantity) => quantity.code !== null && !durations.has(quantity))
 }
-
-/** The {@link CheckedQuantities} of `resources`, a duration in one list only. */
-const checkedQuantitiesOf = (resources: readonly FhirResourceWithoutId[]): CheckedQuantities => {
-  const durations = resources.filter(isMedicationRequest).flatMap(MedicationRequest.durationsOf)
-  const durationObjects: ReadonlySet<object> = new Set(durations)
-  return {
-    quantitiesWithCode: resources
-      .flatMap(quantitiesOf)
-      .filter((quantity) => quantity.code !== null && !durationObjects.has(quantity)),
-    durations: durations.filter(({ value, code }) => value !== null || code !== null),
-  }
-}
-
-/** Whether each checked quantity keeps its rule: `qty-3` for a quantity, `drt-1` for a duration. */
-const computabilityOf = ({
-  quantitiesWithCode,
-  durations,
-}: CheckedQuantities): readonly boolean[] => [
-  ...quantitiesWithCode.map(Quantity.hasSystem),
-  ...durations.map(Duration.isInUnitOfTime),
-]
 
 /** Whether a prescription or fill names its medication. */
 const namesMedication = (
@@ -170,8 +159,11 @@ const ofFhirInvariants: readonly ContentQuestion[] = [
     }),
     (resources) =>
       DiagnosticQuestion.countYesOrNo(
-        computabilityOf(checkedQuantitiesOf(resources)),
-        (isComputable) => isComputable
+        [
+          ...codedQuantitiesOf(resources).map(Quantity.hasSystem),
+          ...prescriptionDurationsOf(resources).map(Duration.isInUnitOfTime),
+        ],
+        (keepsItsRule) => keepsItsRule
       )
   ),
   // R4 requires `medication[x]`; the schema does not, and Shoppers omits it with no name and no DIN.
