@@ -1,9 +1,10 @@
+import { useCopyToClipboard } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   invitationMailtoOf,
   type ClaimCodeTarget,
 } from '@wildflowerhealthio/relay-core-js/invitations'
 import { DateTime } from 'effect'
-import { useId, useState, type JSX, type ReactNode } from 'react'
+import { useId, type JSX, type ReactNode } from 'react'
 
 import type { IssuedClaimCode } from './queries/index.ts'
 import styles from './issued-code-panel.module.css'
@@ -37,17 +38,7 @@ const IssuedCodePanel = ({
   onDone,
 }: IssuedCodePanelProps): JSX.Element => {
   const headingId = useId()
-  const [copied, setCopied] = useState(false)
-  const copy = async (): Promise<void> => {
-    // The clipboard needs a focused, secure page and may still refuse; the
-    // code is on screen to copy by hand either way.
-    try {
-      await navigator.clipboard.writeText(issued.code)
-      setCopied(true)
-    } catch {
-      setCopied(false)
-    }
-  }
+  const { outcome, copy } = useCopyToClipboard(issued.code)
   return (
     <section className={styles['issued-code-panel']} aria-labelledby={headingId}>
       <h3 id={headingId} className="text-heading-4">
@@ -74,7 +65,7 @@ const IssuedCodePanel = ({
             void copy()
           }}
         >
-          {copied ? 'Copied' : 'Copy code'}
+          {outcome === 'copied' ? 'Copied' : 'Copy code'}
         </button>
         <a
           className="button-2 outline"

@@ -8,7 +8,7 @@
  * again.
  *
  * Reading the files runs Batch, Decode and Place. Planning the batch runs
- * Group, Find on server and Suggest. The machine takes an answer only when it
+ * Group, Find on server, Grade and Suggest. The machine takes an answer only when it
  * answers the very side effect it waits on. It hands on the planned batch,
  * or fails with the side effect that failed and why.
  *

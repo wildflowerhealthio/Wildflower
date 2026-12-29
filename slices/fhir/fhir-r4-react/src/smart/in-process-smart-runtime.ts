@@ -1,9 +1,10 @@
-import type { Server } from '@wildflowerhealthio/fhir-r4-in-process-server'
-import { Option } from 'effect'
+import { Server } from '@wildflowerhealthio/fhir-r4-in-process-server'
+import { Effect, Option } from 'effect'
 
 import { inProcessTransport } from './in-process-transport.ts'
 import {
   decodeFhirBaseUrl,
+  EMPTY_IN_PROCESS_BASE_URL,
   grantedScopesOf,
   IN_PROCESS_BASE_URL,
   SmartConnection,
@@ -42,4 +43,14 @@ const inProcessSmartRuntime = ({
     inProcessTransport(server)
   )
 
-export { IN_PROCESS_BASE_URL, inProcessSmartRuntime }
+/**
+ * The `SmartRuntime` of an app connected to a new server that holds no
+ * records, at {@link EMPTY_IN_PROCESS_BASE_URL}, with no launch patient. Each
+ * run makes another server, so nothing written to one is in the next.
+ */
+const emptyServerSmartRuntime: Effect.Effect<SmartRuntime> = Effect.map(
+  Server.make({ baseUrl: EMPTY_IN_PROCESS_BASE_URL, seedResources: [] }),
+  (server) => inProcessSmartRuntime({ server, launchPatientId: Option.none() })
+)
+
+export { emptyServerSmartRuntime, IN_PROCESS_BASE_URL, inProcessSmartRuntime }

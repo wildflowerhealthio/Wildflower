@@ -9,8 +9,8 @@ import { PatientConfirmation } from './patient-confirmation.tsx'
 import styles from './settings-page.module.css'
 
 /**
- * The server is the one inside the page, a demo's: a watch can't reach it, so
- * there is no connection to give one.
+ * The server is one inside the page: a watch can't reach it, so there is no
+ * connection to give one.
  */
 class ServerInsidePage extends Data.TaggedClass('ServerInsidePage')<{
   readonly fhirBaseUrl: string
@@ -46,17 +46,19 @@ interface SettingsPageProps {
  * The settings page the Pebble phone app shows once the user has signed in:
  * the server's patients to pick the one the watch will sync to, and the save
  * that sends the connection back to the watch — or, when the page cannot hand
- * off safely, why not. In a demo it lists the patients, and has no save.
+ * off safely, why not. On a server inside the page it lists the patients, and
+ * has no save.
  *
  * @remarks
  * The hand-off needs both the connection and the return target, so the two are
- * combined with `Either.all`; a demo's {@link ServerInsidePage} lists the
- * patients, and any other reason is a refusal, worded by {@link refusalMessage}.
+ * combined with `Either.all`; a {@link ServerInsidePage} lists the patients,
+ * and any other reason is a refusal, worded by {@link refusalMessage}.
  */
 const SettingsPage = ({ connection, returnTargets, navigate }: SettingsPageProps): JSX.Element => {
   const handoff = Either.all({ connection, returnTarget: returnTargets.recall() })
 
-  const isDemo = Either.isLeft(connection) && connection.left._tag === 'ServerInsidePage'
+  const serverIsInsidePage =
+    Either.isLeft(connection) && connection.left._tag === 'ServerInsidePage'
 
   const confirmationOrError = Either.match(handoff, {
     // oxlint-disable-next-line react/no-unstable-nested-components
@@ -87,7 +89,7 @@ const SettingsPage = ({ connection, returnTargets, navigate }: SettingsPageProps
       <header className={styles['header']}>
         <h1 className="text-heading-3">FHIR Sync for Pebble</h1>
         <p className={cn(styles['subtitle'], 'text-body-3')}>
-          {isDemo
+          {serverIsInsidePage
             ? 'Syncs your Pebble’s steps, sleep and heart rate to the record of the patient you pick.'
             : 'Pick the patient, then save to start syncing your Pebble’s steps, sleep and heart rate to their record.'}
         </p>

@@ -2,7 +2,6 @@ import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, HashMap, HashSet, Option } from 'effect'
 
-import * as RecordWithCandidates from '../domain/candidates/record-with-candidates.ts'
 import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import type * as FileSetRecord from '../domain/records/file-set-record.ts'
@@ -13,7 +12,6 @@ import * as RecordKeyed from '../domain/records/record-keyed.ts'
 import * as PlanResolution from '../review/resolve/plan-resolution.ts'
 import {
   type CandidatesBy,
-  countingMinter,
   detached,
   exactMatches,
   fileSetRecordOf,
@@ -116,11 +114,10 @@ const prescribingImportAgainOf = (prescriptions: number): readonly FileSetRecord
  */
 const serverHoldingByKey =
   (written: HashMap.HashMap<RecordKey.Type, FhirResourceWithId>): CandidatesBy =>
-  (records) => {
-    const mintId = countingMinter()
-    return records.map((record) => {
+  (records) =>
+    records.map((record) => {
       const serverRecordFound = HashMap.get(written, RecordKeyed.keyOf(record))
-      return RecordWithCandidates.make(mintId, {
+      return {
         record,
         searchResult: Option.match(serverRecordFound, {
           onNone: () => ResourceMatch.NothingFound(),
@@ -132,9 +129,8 @@ const serverHoldingByKey =
             literalReferenceOf(serverRecord)
           )
         ),
-      })
+      }
     })
-  }
 
 /** What `resolution` writes for each of its records that has a write, by the record's key. */
 const writtenByKeyOf = (

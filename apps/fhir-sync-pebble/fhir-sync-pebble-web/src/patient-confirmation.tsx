@@ -9,22 +9,22 @@ import { PatientDetails } from './patient-details.tsx'
 import { usePatientSummariesQuery } from './patient-summaries-query.ts'
 import styles from './patient-confirmation.module.css'
 
-/** Said where the save would be when the page is a demo. */
-const NO_SAVE_IN_A_DEMO =
-  "A watch can't reach this demo's server, so there is nothing to save. To set up your watch, open this page from the watchapp's settings and sign in to a Wildflower server."
+/** Said where the save would be when the server is one inside the page. */
+const NO_SAVE_FROM_INSIDE_THE_PAGE =
+  "A watch can't reach a server inside this page, so there is nothing to save. To set up your watch, open this page from the watchapp's settings and sign in to a Wildflower server."
 
 /** Props for {@link PatientConfirmation}. */
 interface PatientConfirmationProps {
   /** The server whose patients are listed. */
   readonly fhirBaseUrl: string
-  /** Hands the watch its settings for the picked patient; `None` in a demo, whose server no watch can reach. */
+  /** Hands the watch its settings for the picked patient; `None` for a server inside the page, which no watch can reach. */
   readonly saveToWatch: Option.Option<(patient: PatientSummary.Type) => void>
 }
 
 /**
  * Lists the server's patients for the user to pick the one the watch will sync
  * to, shows the picked one, and offers the save that hands the settings to the
- * Pebble phone app, or says why a demo has none.
+ * Pebble phone app, or says why a server inside the page has none.
  *
  * @remarks
  * The patient is picked here, not by the server's consent step: the grant is
@@ -92,8 +92,8 @@ const PatientConfirmation = ({
           </div>
         )),
         Option.getOrElse(() => (
-          <p key="demo" className="text-body-3">
-            {NO_SAVE_IN_A_DEMO}
+          <p key="no-save" className="text-body-3">
+            {NO_SAVE_FROM_INSIDE_THE_PAGE}
           </p>
         ))
       )}
@@ -101,4 +101,4 @@ const PatientConfirmation = ({
   )
 }
 
-export { NO_SAVE_IN_A_DEMO, PatientConfirmation, type PatientConfirmationProps }
+export { NO_SAVE_FROM_INSIDE_THE_PAGE, PatientConfirmation, type PatientConfirmationProps }

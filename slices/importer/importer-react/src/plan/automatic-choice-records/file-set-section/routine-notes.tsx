@@ -1,8 +1,8 @@
 import type { FileSetNote } from '@wildflowerhealthio/importer-fundamentals'
 import { type JSX, useState } from 'react'
 
+import { FoldLine } from '../../fold-line.tsx'
 import { routineNotesLine } from '../../wording/plan-text.ts'
-import { FoldLine } from '../fold-line.tsx'
 import styles from './routine-notes.module.css'
 
 /** What {@link RoutineNotes} shows. */

@@ -1,5 +1,4 @@
 import { act, cleanup, fireEvent } from '@testing-library/react'
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type FhirResource,
   FhirResourceSchema,
@@ -8,6 +7,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   IncomingResource,
+  PlanEntry,
   RecordChoice,
   RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -101,13 +101,9 @@ const editedOf = (resource: FhirResource, family: string): FhirResource => {
   )
 }
 
-/** The server resources `searchResult` found, as exact or fuzzy matches, in its order. */
-const resourcesFoundBy = (
-  searchResult: ResourceMatch.SearchResult
-): readonly FhirResourceWithId[] => [
-  ...ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult),
-  ...ResourceMatch.fuzzyMatchesOf(searchResult).map(({ resource }) => resource),
-]
+/** The server resources matched to `entry`'s record, best grade first. */
+const resourcesMatchedTo = (entry: PlanEntry.Type): readonly FhirResourceWithId[] =>
+  PlanEntry.matchesOf(entry).map(({ resource }) => resource)
 
 /** `review` after `step`, as the Review machine gives it. */
 const afterStep = (review: Review, step: Step): Review => {
@@ -119,9 +115,9 @@ const afterStep = (review: Review, step: Step): Review => {
     if (step._tag === 'Reset')
       return ReviewMachine.Event.ChoicesReset({ keys: [RecordKeyed.keyOf(entry)] })
     if (step._tag === 'ExistingPicked') {
-      const resourcesFound = entries.flatMap(({ searchResult }) => resourcesFoundBy(searchResult))
+      const resourcesFound = entries.flatMap(resourcesMatchedTo)
       const found = resourcesFound[step.existing % resourcesFound.length]
-      if (found === undefined) throw new Error('The plan has records with candidates')
+      if (found === undefined) throw new Error('The plan has records with matches')
       return ReviewMachine.Event.ExistingRecordPicked({
         key: RecordKeyed.keyOf(entry),
         existing: step.isCopy
@@ -152,9 +148,7 @@ const afterStep = (review: Review, step: Step): Review => {
       RecordChoice.SaveAsNewRecord(),
       RecordChoice.DontAdd(),
       ...Option.toArray(
-        Option.map(Arr.head(resourcesFoundBy(entry.searchResult)), (resource) =>
-          mergeTakingNoField(resource)
-        )
+        Option.map(Arr.head(resourcesMatchedTo(entry)), (resource) => mergeTakingNoField(resource))
       ),
       ...Option.toArray(
         Option.map(

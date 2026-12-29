@@ -452,13 +452,17 @@ then its records, placed but with no reference between them resolved
 key identifier, its `identifier[0]` under its type, so the file-set records every file
 brings of one entity are one record of the plan; else, for a keyless record a source
 served at a URL, by that URL; else by a key the importer gives that file-set record
-alone. What the record says is what its last decoded file-set record says, an implied one's
-only when no file decoded it.
+alone. What the record says is what the newest of its decoded file-set records says, an
+implied one's only when no file decoded it (the Group rule of the
+[Pipeline Explanation](../../../importer/docs/Pipeline%20Explanation.md#group)).
 
 How a source names a person or a provider is the reference's own business. A
 logical reference states its `type`; an identifier-only reference that states
 none names nothing the plan can tell apart from an account number, and a
-`display`-only reference names no record. A source that knows a provider
+`display`-only reference names no record. The one exception is the field a
+record names its patient in: the field says the identifier names a Patient,
+so Place holds an untyped reference there as typed `Patient`
+(`withPatientReferenceTyped`). A source that knows a provider
 only by a printed name therefore writes
 `Practitioner.tryReferenceFromName(<system>, <name>)`
 (`tryReferenceWireFromName` when it builds wire): `type` Practitioner,
@@ -479,7 +483,8 @@ in three parts: the queries are built, one search per record and one read per
 record whose id is derived; the server answers them, one `fhir-r4/clients`
 `ResourceMatch` search over every query and one batch of reads under the
 derived ids, sent at once; and each answer is assigned to the record that
-asked it, so every record comes out a **record with candidates**. The
+asked it, so every record comes out a **record with candidates**, which
+planning grades into a **record with matches**. The
 references that name a record outside the import are found apart, by
 identifier alone
 (`FindExternalReferenceTargets.findExternalReferenceTargetsOnServer`). A server record found by identifier, an
@@ -511,15 +516,20 @@ the incoming record's identifiers to it and lands every reference to the
 incoming record on it; a merge that takes no field links to the existing
 record. Each record's suggestion comes from what the server holds of it:
 
-- several identity matches: it needs a decision, with nothing chosen;
-- one identity match: merge into it, taking the fields that fill a gap;
-- no identity match, for a clinical record that names no patient (no
-  `subject` or `patient`, or one that is neither a literal reference nor a
-  logical one): it needs a decision, don't add chosen;
-- no fuzzy match: save as new;
-- fuzzy matches, and another incoming record references it: it needs a
-  decision, the one fuzzy match chosen, nothing when there are several;
-- fuzzy matches, and nothing references it: save as new.
+- exactly one match graded `certain`, the only server record that answers
+  to its identifiers with nothing telling the two apart: merge into it,
+  taking the fields that fill a gap. A source file is merged whoever it is
+  filed under;
+- matches, and none certain: it needs a decision. Sources reuse numbers, so
+  one shared identifier can match a stranger's record: several server
+  records answer to its identifiers, its one is a record of another patient
+  or a Patient born on another day, or it is matched by name only. Its only
+  match graded `certain` or `probable` is chosen, nothing when there are
+  several or only `possible` ones;
+- no match, for a clinical record that names no patient (no `subject` or
+  `patient`, or one that is neither a literal reference nor a logical one):
+  it needs a decision, don't add chosen;
+- no match otherwise: save as new.
 
 Resolving the plan (`resolvePlan`) gives every record the id it is written
 under and lands every reference to it where its choice puts it: on the

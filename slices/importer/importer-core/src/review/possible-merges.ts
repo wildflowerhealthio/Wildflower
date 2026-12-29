@@ -211,7 +211,7 @@ const whereChosenIntoGoes = (
 
 /**
  * Every record `entry`'s could merge into, each once: the existing ones
- * (`PlanEntry.existingRecordsOf`), and, for a choice that merges it into an
+ * (`PlanEntry.existingRecordsToMergeInto`), and, for a choice that merges it into an
  * incoming record, that one, last. When that one now merges into another
  * record, the other is offered first in its place.
  */
@@ -220,7 +220,7 @@ const recordsToMergeInto = (
   incomingMerges: IncomingMerges.Type,
   entry: PlanEntry.Type
 ): readonly RecordToMergeInto[] => {
-  const existing = PlanEntry.existingRecordsOf(entry).map(existingToMergeInto)
+  const existing = PlanEntry.existingRecordsToMergeInto(entry).map(existingToMergeInto)
   const chosenInto = Option.flatMap(
     RecordReviewed.effectiveChoiceOf(entry),
     RecordChoice.incomingKeyIfMerge
@@ -256,7 +256,10 @@ const isIntoEditedRecord = ({ knownBy }: RecordToMergeInto): boolean =>
  * `differencesMemo` (`DifferencesMemo.differencesOf`), of the resource
  * `entry` would bring to the merge (`PlanEntry.reviewedResourceIfChosen`): its
  * edit only when the merge keeps it, so a choice offered from them takes
- * the right fields whether or not it removes the edit.
+ * the right fields whether or not it removes the edit. From a record the
+ * matcher has evidence is another patient's the patient is always one of
+ * them, but for an edit, which names whom the reviewer had it name: the
+ * memo's rule (`DifferencesMemo.differencesOf`).
  */
 const possibleMergeOf = (
   differencesMemo: DifferencesMemo.Type,
@@ -488,7 +491,7 @@ const mergedResourceOf = (
  *
  * @throws When the record has no possible merge into the existing record
  *   `merge` names. Every existing record a choice names is among its entry's
- *   (`PlanEntry.existingRecordsOf`), so that is a defect.
+ *   (`PlanEntry.existingRecordsToMergeInto`), so that is a defect.
  */
 const possibleMergeChosen = (
   possibleMerges: PossibleMerges,

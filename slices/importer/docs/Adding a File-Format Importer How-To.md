@@ -58,11 +58,15 @@ the graph acyclic. Do **not** widen HAR's binding to cover it.
 
 You write **one file set at a time**. `decodeFileSet(pickedFiles, settings)` takes
 the picked files that are decoded together — each a `PickedFile.Type`
-(`{ id, fileName, bytes }`, the `id` being the slot the batch read gave it) —
+(`{ id, fileName, bytes, lastModified }`, the `id` being the slot the batch
+read gave it) —
 and yields one `DecodedFileSet.Type`: its `pickedFiles` (§1, below), titled
 sections (`SectionedList`) of records, each a `DecodedRecord`
-`{ fileSetScopedKey, resource, sourceUrl }` with its resource **detached**, and
-notes, each a `FileSetNote` (see **Notes, not silence** below). `sourceUrl` is `Option.none()` unless a source served the
+`{ fileSetScopedKey, resource, sourceUrl }` with its resource **detached**,
+notes, each a `FileSetNote` (see **Notes, not silence** below),
+`asOfTimes` (see **Every time it is as of** below), and the
+answers to the format's own diagnostic questions (see **Diagnostic
+questions** below; `[]` for a format that states none). `sourceUrl` is `Option.none()` unless a source served the
 record at a URL that is the only thing naming it (a FHIR server's `Binary`).
 It is generic in the picked files `P` it is given and hands back those same
 picks, as given: the read gives each its content hash (`PickedFile.WithContentHash`)
@@ -73,7 +77,7 @@ const decodeMyFormat = <P extends PickedFile.Type>(
   pickedFiles: Arr.NonEmptyReadonlyArray<P>,
   settings: MySettings
 ): Effect.Effect<DecodedFileSet.Type<P>, ParseResult.ParseError> => …
-// { pickedFiles: pickedFiles.map(DecodedFileSet.unidentified), sectionedList, notes }
+// { pickedFiles: pickedFiles.map(DecodedFileSet.unidentified), sectionedList, notes, asOfTimes, answeredDiagnosticQuestions }
 // each section:
 //   Section.make(
 //     title,
@@ -178,7 +182,7 @@ onto the file's source file as `masterIdentifier`, and the format's
 whose files name nothing returns `pickedFiles.map(DecodedFileSet.unidentified)`,
 each picked file identifying as nothing.
 
-Four obligations:
+Five obligations:
 
 - **Stable file-set-scoped keys.** A record's `fileSetScopedKey` becomes its batch-scoped key when
   it is placed (`FileSetRecord`'s `batchScopedKey`), so it must be unique within one
@@ -195,6 +199,14 @@ Four obligations:
 - **Sections are the order.** Pick a sectioning that means something: HAR
   sections by URL, LifeLabs by report. A set's records come into the plan in
   section order.
+- **Every time it is as of.** `asOfTimes` lists every time your files state
+  that part of what they hold is as of (HAR: when each response began;
+  LifeLabs: each report's "Reported on"; DICOM: each file's study date and
+  time), as instants, and is empty when they state none. Leave out one you cannot read,
+  and do not choose between them: when two file sets hold one record, the
+  import takes it from the set whose latest time is newest. A set that gives
+  none is dated by its picked files' own modified times
+  (`DecodedFileSet.asOf`).
 - **Notes, not silence.** Anything the decode dropped (a response no kind
   matched, a body the archive never captured, a duplicate) becomes one note,
   so the reviewer's opt-in stays informed. A note is a `FileSetNote.Type`
@@ -230,6 +242,38 @@ Four obligations:
   reference, or an identifier-only one that states no type, names no record.
   See the
   [Source Identity Explanation](../../fhir/fhir-r4/docs/Source%20Identity%20Explanation.md#the-import-plan).
+
+### Diagnostic questions
+
+A decode written against sample files depends on things no format
+promises: a date is written one way, two feeds agree, a status word is one
+it knows. State each as a `DiagnosticQuestion`
+(`slices/file-formats/import-diagnostics`) in the format's own package, in a
+file of its own, and give their answers as the file set's
+`answeredDiagnosticQuestions`:
+
+- **Answer from what still holds the fact.** A question is an
+  `Answerable<Read>`, and the format chooses `Read`: a response body before
+  its schema drops what it does not read (`unreadFieldsOf(schema, json)`
+  answers "which fields does the schema not read?"), a lab report's text,
+  the resources before two feeds merge. DICOM asks its questions of a
+  study's parsed headers, which the synthesis drops, and the settings it
+  decodes under (`dicom-importer-core`'s `study-diagnostics.ts`). Answer each with
+  `DiagnosticQuestion.ask(question, read)` inside `decodeFileSet`.
+- **Counts under words, never values.** Count with `countYesOrNo` or
+  `countByWord`. A word is the question's own, or a status or flag word
+  copied from the file through `CopiedName.statusWordOf`, and only from a
+  field whose values are the portal's or lab's own vocabulary: the bound
+  cannot tell a one-word name from a status word. The answers reach a
+  report anyone may read.
+- **An expectation only for what the decode is built for.** `expecting.only`
+  names the words the decode expects, and `reviewerNote` the sentence the
+  reviewer reads where the answer counts under another; the page says it as
+  an `AttentionNeeded` line in the file set's section. A shortcut the decode
+  is known to take has no expectation: its count is for a developer.
+- **Not the content questions.** `DecodeFunction.make` answers the questions
+  about any decode's finished resources (`ContentDiagnostics`) and appends
+  them; a format writes none of them.
 
 ## 2. The settings
 

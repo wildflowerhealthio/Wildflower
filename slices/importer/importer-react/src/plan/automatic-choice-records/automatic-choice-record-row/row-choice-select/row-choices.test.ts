@@ -1,10 +1,10 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { MatchBasis, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithId, sameStoredResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Difference,
   PlanEntry,
   RecordChoice,
-  RecordWithCandidates,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -14,13 +14,14 @@ import {
 import {
   mergeTakingEveryField,
   mergeTakingNoField,
+  reasonHoldingMatchesOf,
+  recordWithMatches,
 } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
   automaticChoiceRowsOf,
-  countingMinter,
   incomingRecordOf,
   planOfEntries,
   tyraWire,
@@ -51,18 +52,23 @@ const same = storedOf({
 /** A stored Tyra no search found. */
 const elsewhere = storedOf({ ...tyraWire(), id: 's-3' })
 
-/** Tyra's entry, matched by identifier to `withPhone` and `same`, suggested to link to `same`, with `chosen` made. */
+/** Tyra's entry, matched for certain to `same`, stored under her derived id, and by name to `withPhone`, suggested to link to `same`, with `chosen` made. */
 const tyraEntryWithChosen = (chosen: Option.Option<RecordChoice.Type>): PlanEntry.Type => {
-  const suggested = PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
-      record: tyra,
-      searchResult: ResourceMatch.ExactMatches({ resources: [withPhone, same] }),
-      serverRecordUnderDerivedId: Option.none(),
+  const found = recordWithMatches({
+    record: tyra,
+    searchResult: ResourceMatch.FuzzyMatches({
+      matchesByNameOnly: [
+        {
+          resource: withPhone,
+          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+        },
+      ],
     }),
-    Suggestion.make(
-      Option.some(mergeTakingNoField(same)),
-      Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
-    )
+    serverRecordUnderDerivedId: Option.some(same),
+  })
+  const suggested = PlanEntry.make(
+    found.record,
+    Suggestion.make(Option.some(mergeTakingNoField(same)), reasonHoldingMatchesOf(found))
   )
   return Option.match(chosen, {
     onNone: () => suggested,
@@ -93,8 +99,8 @@ describe('RowChoices.selectedIndexOf', () => {
         return RowChoices.selectedIndexOf(entry, RowChoices.choicesOf(rowOf(entry)))
       })
     ).toEqual([
-      Option.some(1),
       Option.some(0),
+      Option.some(1),
       Option.some(mergeCount),
       Option.some(mergeCount + 1),
     ])
@@ -120,7 +126,10 @@ describe('RowChoices.choicesOf', () => {
     readonly tone: string
     readonly fillsGaps: boolean
   }[] => {
-    const differences = possibleMergesAloneInPlan(entry)[0]?.differences ?? []
+    const differences =
+      possibleMergesAloneInPlan(entry).find((possibleMerge) =>
+        sameStoredResource(possibleMerge.into, existing)
+      )?.differences ?? []
     return RowChoices.choicesOf(rowOf(entry)).map(({ label, tone, choice }) => ({
       label,
       tone,
@@ -134,13 +143,13 @@ describe('RowChoices.choicesOf', () => {
   it('says updated of a choice exactly when the merge it stands for takes a current difference', () => {
     // The suggestion links to `same`; picking `withPhone` would fill its gender gap
     expect(choicesReadOf(tyraEntryWithChosen(Option.none()), withPhone).slice(0, 2)).toEqual([
-      { label: 'Use Tyra Banks, updated', tone: 'success', fillsGaps: true },
       { label: 'Use Tyra Banks', tone: 'neutral', fillsGaps: false },
+      { label: 'Use Tyra Banks, updated', tone: 'success', fillsGaps: true },
     ])
     // Merged into `withPhone` taking no field: its choice says so though a field would fill a gap
     expect(
       choicesReadOf(tyraEntryWithChosen(Option.some(mergeTakingNoField(withPhone))), withPhone)
-        .slice(0, 1)
+        .slice(1, 2)
         .map(({ label, tone }) => [label, tone])
     ).toEqual([['Use Tyra Banks', 'neutral']])
     // Merged into `withPhone` taking only the overwrite: still a current difference taken
@@ -153,7 +162,7 @@ describe('RowChoices.choicesOf', () => {
         ),
         withPhone
       )
-        .slice(0, 1)
+        .slice(1, 2)
         .map(({ label, tone }) => [label, tone])
     ).toEqual([['Use Tyra Banks, updated', 'success']])
   })

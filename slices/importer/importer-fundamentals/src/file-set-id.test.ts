@@ -1,3 +1,4 @@
+import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as FileSetId from './file-set-id.ts'
@@ -8,6 +9,7 @@ const pickedFile = (position: number, fileName: string): PickedFile.Type => ({
   id: `${position}:${fileName}`,
   fileName,
   bytes: new Uint8Array(),
+  lastModified: Option.none(),
 })
 
 const FIRST_STUDY_FILE = pickedFile(0, 'scan-1.dcm')

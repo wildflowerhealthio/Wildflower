@@ -147,7 +147,12 @@ const medicationsOn = (
 
 /** A prescription of Grace's stored with `identifier`, under an id no import derives, beside her Patient. */
 const storedForGrace = (identifier: readonly unknown[]): readonly unknown[] => [
-  { resourceType: 'Patient', id: 'grace', name: [{ given: ['Grace'] }] },
+  {
+    resourceType: 'Patient',
+    id: 'grace',
+    identifier: [{ system: ShoppersIdentifierSystem.PatientId, value: GRACE.patientId }],
+    name: [{ given: ['Grace'] }],
+  },
   {
     resourceType: 'MedicationRequest',
     id: 'grace-stored-rx',
@@ -257,7 +262,7 @@ describe('a Shoppers import and a prescription number two people share', () => {
 
     // Assert
     expect({ reasons, ...medicationsOn(server) }).toEqual({
-      reasons: [['OneIdentityMatch'], ['OneIdentityMatch']],
+      reasons: [['MatchCertain'], ['MatchCertain']],
       prescriptions: [GRACES_PRESCRIPTION],
       fills: [GRACES_FILL, GRACES_FILL],
     })

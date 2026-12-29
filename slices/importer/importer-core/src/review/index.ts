@@ -10,6 +10,7 @@ export * as PlanResolution from './resolve/plan-resolution.ts'
 export * as ImportWrite from './resolve/import-write.ts'
 export * as ReferenceTarget from './resolve/reference-target.ts'
 export { resolvePlan } from './resolve/resolve-plan.ts'
+export { otherRecordCollidingWith } from './choose-existing.ts'
 export {
   existingToMergeInto,
   isMergeInto,

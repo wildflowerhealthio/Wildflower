@@ -1,4 +1,4 @@
-import { DateTime, Option } from 'effect'
+import { DateTime, Duration, Option } from 'effect'
 
 /*
  * The span a FHIR partial date covers, apart from any schema: this module
@@ -48,4 +48,51 @@ const endOfPartialDate = (text: string): Option.Option<DateTime.Utc> => {
   )
 }
 
-export { endOfPartialDate }
+const MILLIS_PER_DAY = Duration.toMillis('1 day')
+
+/** How far ahead of UTC a zone can be: a date there starts this long before it does in UTC. */
+const FURTHEST_AHEAD_OF_UTC = Duration.hours(14)
+
+/** How far behind UTC a zone can be: a date there ends this long after it does in UTC. */
+const FURTHEST_BEHIND_UTC = Duration.hours(12)
+
+/** Whether `dateTime` is the first instant of a UTC day, as a date alone decodes to. */
+const isStartOfUtcDay = (dateTime: DateTime.Utc): boolean =>
+  DateTime.toEpochMillis(dateTime) % MILLIS_PER_DAY === 0
+
+/** Whether `dateTime` is the last millisecond of a UTC day, as {@link endOfPartialDate} gives. */
+const isEndOfUtcDay = (dateTime: DateTime.Utc): boolean =>
+  isStartOfUtcDay(DateTime.add(dateTime, { millis: 1 }))
+
+/** Whether `dateTime` reads as a date alone: the first or last instant of a UTC day. */
+const readsAsDateAlone = (dateTime: DateTime.Utc): boolean =>
+  isStartOfUtcDay(dateTime) || isEndOfUtcDay(dateTime)
+
+/**
+ * Whether `first` is, or may be, on or before `second`: `false` only when it
+ * is after it whatever zone a date alone was written in.
+ *
+ * @remarks
+ * FHIR leaves the order of a date and a time within it undetermined, and a
+ * date alone states no zone. Decoded, a date alone is the first or last
+ * instant of its day in UTC, so a value at either is taken for one. Beside a
+ * time, it covers its whole day in any zone; two dates alone, or two times,
+ * compare as they are. A time that falls exactly on either instant is given
+ * the same room.
+ */
+const mayBeOnOrBefore = (first: DateTime.Utc, second: DateTime.Utc): boolean => {
+  if (readsAsDateAlone(first) === readsAsDateAlone(second)) {
+    return DateTime.lessThanOrEqualTo(first, second)
+  }
+  return readsAsDateAlone(first)
+    ? DateTime.lessThanOrEqualTo(
+        DateTime.subtractDuration(DateTime.startOf(first, 'day'), FURTHEST_AHEAD_OF_UTC),
+        second
+      )
+    : DateTime.lessThanOrEqualTo(
+        first,
+        DateTime.addDuration(DateTime.endOf(second, 'day'), FURTHEST_BEHIND_UTC)
+      )
+}
+
+export { endOfPartialDate, mayBeOnOrBefore }

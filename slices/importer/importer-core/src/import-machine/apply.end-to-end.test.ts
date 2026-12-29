@@ -16,6 +16,7 @@ import {
   type RecordKey,
   RecordKeyed,
   IncomingResource,
+  PlanEntry,
 } from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets } from '../planning/index.ts'
 import { ReviewMachine } from '../review/index.ts'
@@ -23,6 +24,7 @@ import { IN_READER_TIME_ZONE } from '../testing/planned-batch.test-helpers.ts'
 import {
   patientsPlannedIn,
   registry,
+  registryReadingABinary,
   REPORT_PICKS,
 } from '../testing/read-picked-files.test-helpers.ts'
 import { apply } from './apply.ts'
@@ -37,8 +39,9 @@ import { initial, type State } from './import-state.ts'
  * and keeps every write: picks read, given candidates and reviewed; a write
  * sent and done; a choice made while a read again is under way, kept when it
  * finishes; a Save as new not kept once a write that got no answer has
- * landed its record; and a read again's plan aborted when the import starts
- * over.
+ * landed its record; a record with no identifier written again under its
+ * minted id once the server is read again after such a write; and a read
+ * again's plan aborted when the import starts over.
  */
 
 /**
@@ -123,19 +126,22 @@ const fakeServer = ({
   return { layer: FhirR4ResourcesHttpApiClient.layer.pipe(Layer.provide(httpClient)), requests }
 }
 
-/** The handlers of the machine: the registry's formats, and candidates found on the server, reading in the tests' reader's time zone. */
-const handle = (
-  sideEffect: SideEffect
-): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
-  handleSideEffect(
-    {
-      registry,
-      findCandidates: FindCandidates.findCandidatesOnServer,
-      findExternalReferenceTargets:
-        FindExternalReferenceTargets.findExternalReferenceTargetsOnServer,
-    },
-    sideEffect
-  ).pipe(Effect.provide(IN_READER_TIME_ZONE))
+/** The handlers of a machine reading with `readRegistry`'s formats: candidates found on the server, reading in the tests' reader's time zone. */
+const handleReadingWith =
+  (readRegistry: typeof registry) =>
+  (sideEffect: SideEffect): Effect.Effect<Event, never, FhirR4ResourcesHttpApiClient> =>
+    handleSideEffect(
+      {
+        registry: readRegistry,
+        findCandidates: FindCandidates.findCandidatesOnServer,
+        findExternalReferenceTargets:
+          FindExternalReferenceTargets.findExternalReferenceTargetsOnServer,
+      },
+      sideEffect
+    ).pipe(Effect.provide(IN_READER_TIME_ZONE))
+
+/** The handlers of the machine: the planning tests' registry's formats. */
+const handle = handleReadingWith(registry)
 
 /** The plan under review at `state`'s phase, while it reviews. */
 const reviewedPlanOf = (state: State): Option.Option<ImportPlan.Type> =>
@@ -287,18 +293,89 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
           ? Option.map(unanswered.lastWriteFailure, ({ _tag }) => _tag)
           : Option.none(),
       chosen: Option.flatMap(practitionerEntry, ({ chosen }) => chosen),
-      idUnderDerivedId: Option.flatMap(practitionerEntry, (entry) =>
-        Option.map(entry.serverRecordUnderDerivedId, ({ id }) => id)
+      idsOfMatches: Option.map(practitionerEntry, (entry) =>
+        PlanEntry.matchesOf(entry).map(({ resource }) => resource.id)
       ),
       choicesNotKept: landed._tag === 'Reviewing' ? landed.reviewing.choicesNotKept : [],
     }).toEqual({
       unanswered: Option.some('Unanswered'),
       chosen: Option.none(),
-      idUnderDerivedId: Option.map(
-        practitionerEntry,
-        ({ record }) => IncomingRecord.provisionalIdOf(record).id
-      ),
+      idsOfMatches: Option.map(practitionerEntry, ({ record }) => [
+        IncomingRecord.provisionalIdOf(record).id,
+      ]),
       choicesNotKept: [key],
+    })
+  })
+
+  it('should send no second write, and say it would replace stored records, when a write is asked again after one that got no answer landed', async () => {
+    // Arrange — the server keeps the transaction but its answer never comes back
+    const server = fakeServer({ writesAnswered: false })
+
+    // Act
+    const { askedAgain, writes } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const machine = yield* machineOf(handle)
+        yield* machine.deliver(Event.FilesPicked({ picks: REPORT_PICKS }))
+        yield* machine.deliver(Event.ReviewMachine({ event: ReviewMachine.Event.WriteAsked() }))
+        yield* machine.deliver(Event.ReviewMachine({ event: ReviewMachine.Event.WriteAsked() }))
+        return {
+          askedAgain: yield* machine.state.get,
+          writes: server.requests.filter((request) => request.startsWith('write ')),
+        }
+      }).pipe(Effect.provide(server.layer))
+    )
+
+    // Assert — every record was saved as new on the empty server, so each one the write landed is named
+    const lastWriteFailure =
+      askedAgain._tag === 'Reviewing' ? askedAgain.lastWriteFailure : Option.none()
+    expect({
+      writes,
+      wouldReplace: Option.map(lastWriteFailure, (failure) =>
+        failure._tag === 'WouldReplaceStoredRecords'
+          ? `write ${failure.literalReferences.join(', ')}`
+          : failure._tag
+      ),
+    }).toEqual({ writes: [writes[0]], wouldReplace: Option.fromNullable(writes[0]) })
+  })
+
+  it('should write a record with no identifier again under its minted id, and nothing else, once the server is read again after a write that got no answer landed', async () => {
+    // Arrange — the server keeps the transaction but its answer never comes back
+    const server = fakeServer({ writesAnswered: false })
+    const askWrite = Event.ReviewMachine({ event: ReviewMachine.Event.WriteAsked() })
+
+    // Act — the write lands unanswered, is asked again and refused, the server is read again, and it is asked once more
+    const { refused, writes } = await Effect.runPromise(
+      Effect.gen(function* () {
+        const machine = yield* machineOf(handleReadingWith(registryReadingABinary))
+        yield* machine.deliver(Event.FilesPicked({ picks: REPORT_PICKS }))
+        yield* machine.deliver(askWrite)
+        yield* machine.deliver(askWrite)
+        const afterSecondAsk = yield* machine.state.get
+        yield* machine.deliver(Event.ReadAgainAsked())
+        yield* machine.deliver(askWrite)
+        return {
+          refused: afterSecondAsk,
+          writes: server.requests.filter((request) => request.startsWith('write ')),
+        }
+      }).pipe(Effect.provide(server.layer))
+    )
+
+    // Assert — the refusal names no Binary, and the last write is the Binary alone, under the id the first wrote it under
+    const [firstWrite = ''] = writes
+    const binaryWritten = /Binary\/[\w-]+/u.exec(firstWrite)?.[0]
+    expect({
+      refusedForABinary:
+        refused._tag === 'Reviewing'
+          ? Option.map(refused.lastWriteFailure, (failure) =>
+              failure._tag === 'WouldReplaceStoredRecords'
+                ? failure.literalReferences.some((literal) => literal.startsWith('Binary/'))
+                : failure._tag
+            )
+          : Option.none(),
+      writes,
+    }).toEqual({
+      refusedForABinary: Option.some(false),
+      writes: [firstWrite, `write ${binaryWritten}`],
     })
   })
 

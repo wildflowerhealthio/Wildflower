@@ -1,4 +1,5 @@
-import { useId, useState, type JSX } from 'react'
+import { useCopyToClipboard } from '@wildflowerhealthio/react-kitchen-sink'
+import { useId, type JSX } from 'react'
 
 import type { TunnelWithToken } from './queries/index.ts'
 import styles from './tunnel-token-panel.module.css'
@@ -18,17 +19,7 @@ interface TunnelTokenPanelProps {
  */
 const TunnelTokenPanel = ({ title, tunnel, onDone }: TunnelTokenPanelProps): JSX.Element => {
   const headingId = useId()
-  const [copied, setCopied] = useState(false)
-  const copy = async (): Promise<void> => {
-    // The clipboard needs a focused, secure page and may still refuse; the
-    // token is on screen to copy by hand either way.
-    try {
-      await navigator.clipboard.writeText(tunnel.token)
-      setCopied(true)
-    } catch {
-      setCopied(false)
-    }
-  }
+  const { outcome, copy } = useCopyToClipboard(tunnel.token)
   return (
     <section className={styles['tunnel-token-panel']} aria-labelledby={headingId}>
       <h2 id={headingId} className="text-heading-3">
@@ -52,7 +43,7 @@ const TunnelTokenPanel = ({ title, tunnel, onDone }: TunnelTokenPanelProps): JSX
             void copy()
           }}
         >
-          {copied ? 'Copied' : 'Copy token'}
+          {outcome === 'copied' ? 'Copied' : 'Copy token'}
         </button>
         <button type="button" className="button-2 filled" onClick={onDone}>
           Done

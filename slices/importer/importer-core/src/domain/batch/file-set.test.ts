@@ -1,5 +1,5 @@
 import { PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
-import { type Array as Arr, Effect, ParseResult, Schema } from 'effect'
+import { type Array as Arr, Effect, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { formatRegistry } from '../../formats/index.ts'
@@ -14,6 +14,7 @@ const pickedFile = (position: number, fileName: string): Promise<PickedFile.With
       id: `${position}:${fileName}`,
       fileName,
       bytes: new Uint8Array(),
+      lastModified: Option.none(),
     })
   )
 
@@ -40,7 +41,14 @@ describe('FileSet.read and FileSet.unreadable', () => {
     const settings = formatRegistry.dicom.defaultSettings
 
     // Act
-    const read = FileSet.read({ format: 'dicom', pickedFiles, settings, records: [], notes: [] })
+    const read = FileSet.read({
+      format: 'dicom',
+      pickedFiles,
+      settings,
+      records: [],
+      notes: [],
+      answeredDiagnosticQuestions: [],
+    })
     const unreadable = FileSet.unreadable({
       format: 'dicom',
       pickedFiles,

@@ -5,13 +5,13 @@
  *
  * @packageDocumentation
  */
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { LogicalReference, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
-import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, HashMap, Option } from 'effect'
+import { HashMap, Iterable, Option } from 'effect'
 
 import {
-  type ExternalReferenceExactMatches,
   type ImportPlan,
+  LogicalReferenceMap,
   OnePerRecord,
   type PlanEntry,
 } from '../../domain/index.ts'
@@ -20,20 +20,21 @@ import * as ResolutionMemo from './resolution-memo.ts'
 
 /**
  * The link of each external reference, by `LogicalReference.key`: the
- * literal of the one exact match of the record it names, the one resource
- * found exactly for it by identifier; absent when there are several or none.
+ * literal of the certain match of the record it names
+ * (`ResourceMatch.onlyCertainMatchAmong`), the server record a reference to
+ * its target lands on; absent when it has none.
  */
 const externalLinksOf = (
-  externalReferenceExactMatches: ExternalReferenceExactMatches.Type
+  externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
 ): HashMap.HashMap<LogicalReference.Key, string> =>
   HashMap.fromIterable(
-    Arr.filterMap(
-      externalReferenceExactMatches,
-      ([externalReference, resourcesFoundExactlyByIdentifier]) =>
+    Iterable.filterMap(
+      LogicalReferenceMap.entries(externalReferenceTargetMatches),
+      ([externalReference, matches]) =>
         Option.map(
-          onlyElement(resourcesFoundExactlyByIdentifier),
-          (exactMatch) =>
-            [LogicalReference.key(externalReference), literalReferenceOf(exactMatch)] as const
+          ResourceMatch.onlyCertainMatchAmong(matches),
+          (certainMatch) =>
+            [LogicalReference.key(externalReference), literalReferenceOf(certainMatch)] as const
         )
     )
   )
@@ -59,8 +60,8 @@ const externalLinksOf = (
  *
  * A record merged into another incoming one lands where that one does.
  *
- * An external reference (the plan's external reference exact matches) lands
- * on the one server record found for it by identifier.
+ * An external reference (the plan's external reference target matches) lands on
+ * its certain match: the only server record that carries its identifier.
  */
 const landReferences = (
   memo: ResolutionMemo.Type,
@@ -71,7 +72,7 @@ const landReferences = (
   targets: OnePerRecord.map(entries, (entry) =>
     ResolutionMemo.canonicalTargetOf(memo, plan, entry)
   ),
-  externalLinks: externalLinksOf(plan.externalReferenceExactMatches),
+  externalLinks: externalLinksOf(plan.externalReferenceTargetMatches),
 })
 
 export { landReferences }

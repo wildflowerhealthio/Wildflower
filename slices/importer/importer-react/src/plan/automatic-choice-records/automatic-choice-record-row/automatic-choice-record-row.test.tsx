@@ -6,10 +6,13 @@ import {
   PlanEntry,
   RecordChoice,
   type RecordKey,
-  RecordWithCandidates,
   Suggestion,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
+import {
+  reasonHoldingMatchesOf,
+  recordWithMatches,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
 import { createRef } from 'react'
@@ -19,7 +22,6 @@ import type { ImportActions } from '../../../use-import-machine.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
   automaticChoiceRowsOf,
-  countingMinter,
   incomingRecordOf,
   planOfEntries,
   tyraWire,
@@ -43,18 +45,15 @@ const tyra = incomingRecordOf(tyraWire({ gender: 'female' }), 'Patient/pat-7')
 /** A stored Tyra with no gender. */
 const stored = storedOf({ ...tyraWire(), id: 's-1' })
 
-/** Tyra suggested `suggestion`, found by identifier as `stored` when `isFound`. */
-const entryOf = (suggestion: Suggestion.Type, isFound: boolean): PlanEntry.Type =>
-  PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
-      record: tyra,
-      searchResult: isFound
-        ? ResourceMatch.ExactMatches({ resources: [stored] })
-        : ResourceMatch.NothingFound(),
-      serverRecordUnderDerivedId: Option.none(),
-    }),
-    suggestion
-  )
+/** Tyra found by identifier as `stored`. */
+const foundByIdentifier = recordWithMatches({
+  record: tyra,
+  searchResult: ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: [stored] }),
+  serverRecordUnderDerivedId: Option.none(),
+})
+
+/** Tyra suggested `suggestion`, her matches those its reason holds. */
+const entryOf = (suggestion: Suggestion.Type): PlanEntry.Type => PlanEntry.make(tyra, suggestion)
 
 /**
  * The row of `entry`, alone in its plan, rendered under the page's contexts.
@@ -107,10 +106,7 @@ afterEach(cleanup)
 describe('AutomaticChoiceRecordRow', () => {
   it('offers a new record its two choices and a link to use an existing record, selects its suggestion, has no chip or Reset, and opens its record’s sheet from its text', async () => {
     const { openRecord } = renderRow(
-      entryOf(
-        Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-        false
-      )
+      entryOf(Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()))
     )
 
     expect(optionLabels()).toEqual(['Save as a new record', "Don't add"])
@@ -136,12 +132,10 @@ describe('AutomaticChoiceRecordRow', () => {
           Option.some(
             RecordChoice.mergeFillingGaps(stored, [Difference.FillsGap({ field: 'gender' })])
           ),
-          Suggestion.OneIdentityMatch({
+          reasonHoldingMatchesOf(foundByIdentifier, {
             differences: [Difference.FillsGap({ field: 'gender' })],
-            identifiersAdded: [],
           })
-        ),
-        true
+        )
       )
     )
 
@@ -158,10 +152,7 @@ describe('AutomaticChoiceRecordRow', () => {
   it('marks a changed row and resets it, focus on its choice once the reset is made', async () => {
     const { resetChoices } = renderRow(
       PlanEntry.withChoice(
-        entryOf(
-          Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-          false
-        ),
+        entryOf(Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())),
         RecordChoice.DontAdd()
       )
     )
@@ -180,8 +171,7 @@ describe('AutomaticChoiceRecordRow', () => {
 
   it('marks an edited row beside its Changed chip, and offers Reset for its choice alone', () => {
     const suggestedNew = entryOf(
-      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-      false
+      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
     )
     const edited = PlanEntry.withEdit(
       suggestedNew,
@@ -212,10 +202,7 @@ describe('AutomaticChoiceRecordRow', () => {
   it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {
     // Arrange
     const { props, renderAgain } = renderRow(
-      entryOf(
-        Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()),
-        false
-      )
+      entryOf(Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch()))
     )
     const before = rendersOf(AutomaticChoiceRecordRow)
 

@@ -1,4 +1,5 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { ResourceMatch, MatchBasis } from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResourceWithId,
@@ -22,7 +23,7 @@ import {
   fileSetRecordsOf,
   ContributionsMemo,
   DifferencesMemo,
-  ExternalReferenceExactMatches,
+  LogicalReferenceMap,
   FileSet,
   ImportPlan,
   RecordReviewed,
@@ -38,7 +39,7 @@ import {
 import * as CandidateAnswers from '../planning/plan-batch/find-on-server/candidate-answers.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 import { possibleMergeIntoPicked, ImportWrite, PlanResolution } from '../review/index.ts'
-import { detached, SOURCE } from '../testing/import-plan.test-helpers.ts'
+import { recordsWithMatchesOf, detached, SOURCE } from '../testing/import-plan.test-helpers.ts'
 import {
   decodedOfRecords,
   placedFileSetRecordsOf,
@@ -98,6 +99,8 @@ const decodeHar = DecodeFunction.make({
         ]),
       ]),
       notes: [],
+      asOfTimes: [],
+      answeredDiagnosticQuestions: [],
     }),
 })
 
@@ -116,18 +119,38 @@ const registry: ReadRegistry<never> = fakeRegistryOf({
 const pick = (fileName: string): PickedFile.NamedBytes => ({
   fileName,
   bytes: new TextEncoder().encode(fileName),
+  lastModified: Option.none(),
 })
 
-/** A stored Patient that matches Tyra by name, under `id`. */
-const namesake = (id: string): ResourceMatch.GradedMatch => ({
+/** A stored Patient that matches Tyra by name, under `id`, its names agreeing with hers on `nameAgreement`. */
+const namesake = (
+  id: string,
+  nameAgreement: HumanNameAgreement.Type = HumanNameAgreement.FamilyAndGiven()
+): ResourceMatch.Type => ({
   resource: Schema.decodeUnknownSync(StoredResourceSchema)({
     resourceType: 'Patient',
     id,
     name: [{ family: 'Ashford', given: ['Tyra'] }],
     birthDate: '1990-01-02',
   }),
-  grade: 'probable',
+  basis: MatchBasis.ByNameOnly({ nameAgreement }),
 })
+
+/** A server in which `match` alone matches every Patient of the import, by name, and nothing else matches. */
+const oneNamesake =
+  (match: ResourceMatch.Type): FindCandidates.Type<never, never> =>
+  (candidateQueries) =>
+    Effect.succeed(
+      candidateQueries.map(({ record }) =>
+        CandidateAnswers.makeRecordAnswer({
+          searchResult:
+            IncomingResource.resourceTypeOf(record) === 'Patient'
+              ? ResourceMatch.FuzzyMatches({ matchesByNameOnly: [match] })
+              : ResourceMatch.NothingFound(),
+          serverRecordUnderDerivedId: Option.none(),
+        })
+      )
+    )
 
 /** A server in which two Patients match every Patient of the import by name, and nothing else matches. */
 const twoNamesakes: FindCandidates.Type<never, never> = (candidateQueries) =>
@@ -136,7 +159,7 @@ const twoNamesakes: FindCandidates.Type<never, never> = (candidateQueries) =>
       CandidateAnswers.makeRecordAnswer({
         searchResult:
           IncomingResource.resourceTypeOf(record) === 'Patient'
-            ? ResourceMatch.FuzzyMatches({ matches: [namesake('p-1'), namesake('p-2')] })
+            ? ResourceMatch.FuzzyMatches({ matchesByNameOnly: [namesake('p-1'), namesake('p-2')] })
             : ResourceMatch.NothingFound(),
         serverRecordUnderDerivedId: Option.none(),
       })
@@ -171,10 +194,10 @@ const reasonsAndDifferencesOf = (imported: SuggestedImport): readonly unknown[] 
   const { recordReferences } = groupFileSetRecords(fileSetRecordsOf(imported))
   const plan = ImportPlan.make({
     entries,
-    differencesMemo: DifferencesMemo.make(entries),
+    differencesMemo: DifferencesMemo.make(recordsWithMatchesOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
     recordReferences,
-    externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
+    externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })
@@ -225,6 +248,27 @@ describe('importWithSuggestions', () => {
     // Assert
     expect(undecidedDesignationsOf(exit)).toEqual([expect.stringMatching(/^Patient\//u)])
   })
+
+  it.each([
+    { nameAgreement: HumanNameAgreement.FamilyOnly() },
+    { nameAgreement: HumanNameAgreement.FamilyAndGiven() },
+  ])(
+    'should fail naming a record one stored namesake matches by name ($nameAgreement._tag), whatever a reviewer would see pre-selected',
+    async ({ nameAgreement }) => {
+      // Arrange / Act
+      const exit = await Effect.runPromiseExit(
+        importWithSuggestions(
+          registry,
+          [pick('a.har')],
+          oneNamesake(namesake('p-1', nameAgreement)),
+          FindExternalReferenceTargets.nothingFound
+        )
+      )
+
+      // Assert
+      expect(undecidedDesignationsOf(exit)).toEqual([expect.stringMatching(/^Patient\//u)])
+    }
+  )
 
   it('should read a file set Place cannot finish as unreadable, the other sets written', async () => {
     // Arrange / Act
@@ -341,7 +385,7 @@ describe('importWithSuggestions', () => {
       nothingToWrite: true,
       written: [],
       records: OnePerRecord.inOrder(first.resolution).map(() => ({
-        reason: 'OneIdentityMatch',
+        reason: 'MatchCertain',
         differences: Option.some([]),
       })),
     })

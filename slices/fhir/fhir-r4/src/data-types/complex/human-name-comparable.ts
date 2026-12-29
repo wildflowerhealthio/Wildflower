@@ -1,0 +1,95 @@
+import { Array as Arr, Option, String as Str } from 'effect'
+
+import type { Displayable } from './human-name-display.ts'
+import { comparableWordOf, isTitleCredentialOrSuffix, partsOf } from './human-name-parts.ts'
+
+/*
+ * A name as two names are compared, and the words of one that can find it
+ * in a search, apart from the `HumanName` schema as `human-name-parts.ts`
+ * is. `HumanName` re-exports it.
+ */
+
+/**
+ * A name as two names are compared: its parts as {@link partsOf} reads
+ * them, each word lower-cased and without diacritics
+ * ({@link comparableWordOf}).
+ */
+interface Comparable {
+  readonly family: string
+  readonly given: readonly string[]
+}
+
+/** A name a comparable name is read from: the fields {@link partsOf} reads. */
+type Named = Pick<Displayable, 'family' | 'given' | 'text'>
+
+/** `words` as compared ({@link comparableWordOf}), without a word that leaves nothing. */
+const comparableWordsOf = (words: readonly string[]): readonly string[] =>
+  words.map(comparableWordOf).filter(Str.isNonEmpty)
+
+/**
+ * `name` as it is compared; `None` when no family name is left, so a name
+ * without one is not compared.
+ */
+const comparableOf = (name: Named): Option.Option<Comparable> =>
+  partsOf(name).pipe(
+    Option.map(({ family, given }): Comparable => ({
+      family: comparableWordsOf(family.split(' ')).join(' '),
+      given: comparableWordsOf(given),
+    })),
+    Option.filter(({ family }) => Str.isNonEmpty(family))
+  )
+
+/** Every name of `names` that can be compared ({@link comparableOf}), in the order of `names`. */
+const comparablesOf = (names: readonly Named[]): readonly Comparable[] =>
+  Arr.filterMap(names, comparableOf)
+
+/** Whether any name of `names` can be compared with another's ({@link comparableOf}): one with a family name. */
+const hasComparable = (names: readonly Named[]): boolean =>
+  Arr.isNonEmptyReadonlyArray(comparablesOf(names))
+
+/**
+ * Whether `word` can find the names it is part of: not a doctor's title, a
+ * credential or a generational suffix ({@link isTitleCredentialOrSuffix}),
+ * and more than one letter once its dots are dropped, so not an initial.
+ */
+const isSearchableWord = (word: string): boolean =>
+  word.replaceAll('.', '').length > 1 && !isTitleCredentialOrSuffix(word)
+
+/**
+ * The words of the family names of `names`, as {@link comparablesOf} reads
+ * them (lower-cased, without diacritics), each once, without the words that
+ * cannot find a name ({@link isSearchableWord}): what a `name` search for
+ * the stored resources so named is sent with.
+ */
+const familySearchWordsOf = (names: readonly Named[]): readonly string[] =>
+  Arr.dedupe(
+    comparablesOf(names).flatMap(({ family }) => family.split(' ').filter(isSearchableWord))
+  )
+
+/** Whether `queryName` has a given name and every one it has is among `storedName`'s. */
+const givenNamesCovered = (queryName: Comparable, storedName: Comparable): boolean =>
+  Arr.isNonEmptyReadonlyArray(queryName.given) &&
+  queryName.given.every((given) => storedName.given.includes(given))
+
+/** Whether any given name of `queryName` is among `storedName`'s. */
+const anyGivenNameShared = (queryName: Comparable, storedName: Comparable): boolean =>
+  queryName.given.some((given) => storedName.given.includes(given))
+
+/** Whether both names have a first given name and the two start with the same letter. */
+const firstInitialsAgree = (queryName: Comparable, storedName: Comparable): boolean =>
+  Option.zipWith(
+    Arr.head(queryName.given),
+    Arr.head(storedName.given),
+    (queryGiven, storedGiven) => queryGiven[0] === storedGiven[0]
+  ).pipe(Option.getOrElse(() => false))
+
+export {
+  anyGivenNameShared,
+  comparableOf,
+  comparablesOf,
+  familySearchWordsOf,
+  firstInitialsAgree,
+  givenNamesCovered,
+  hasComparable,
+}
+export type { Comparable, Named }

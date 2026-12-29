@@ -15,7 +15,7 @@ import {
 import { type FileImporter, PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import * as Seeding from '@wildflowerhealthio/synthetic-data-fundamentals/seeding'
 import { Person, StoryDay } from '@wildflowerhealthio/synthetic-data-fundamentals/story'
-import { Data, DateTime, Effect, Either, type ParseResult } from 'effect'
+import { Data, DateTime, Effect, Either, Option, type ParseResult } from 'effect'
 
 /**
  * The DICOM generator: a real, already de-identified image re-identified as a
@@ -424,6 +424,7 @@ const importWithSubject = (
       id: `0:${fileName}`,
       fileName,
       bytes: reidentifiedFile,
+      lastModified: Option.none(),
     })
     const decoded = yield* dicomImporter.decode([pickedFile], settings)
     const fileSets = yield* fileSetsOf(dicomImporter, settings, decoded)

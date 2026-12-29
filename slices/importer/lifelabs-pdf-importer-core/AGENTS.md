@@ -134,7 +134,8 @@ that hands back a hand-written positioned-text document.
   detached and keyed by what the report prints, one section per
   report titled by **`reportSectionTitle`** (the report's `Lab No`, and its
   date of service when it prints one), each record's
-  file-set-scoped key `<Type>/<key value>`)
+  file-set-scoped key `<Type>/<key value>`, its `asOfTimes` each
+  report's "Reported on")
   and the
   `ReportResources` / `SynthesisOptions` types, none of which requires an
   extractor. For callers that build reports themselves

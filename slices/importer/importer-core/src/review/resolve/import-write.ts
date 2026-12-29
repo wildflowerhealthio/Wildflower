@@ -14,9 +14,20 @@ import * as PlanResolution from './plan-resolution.ts'
 /**
  * `Ready` with the resources of one transaction, each once, in plan order,
  * or `Blocked` by the records that have no choice in force, in plan order.
+ *
+ * @remarks
+ * `derivedLiteralsCreated` are the literal references of the `resources`
+ * the write creates under a derived id, those of the records saved as new
+ * under one (`PlanResolution.createdUnderDerivedIdOf`), in plan order: the
+ * server is to hold nothing under any of them, and a write of them
+ * replaces what it does hold. A record created under its minted id is not
+ * among them.
  */
 type Type = Data.TaggedEnum<{
-  Ready: { readonly resources: readonly FhirResourceWithId[] }
+  Ready: {
+    readonly resources: readonly FhirResourceWithId[]
+    readonly derivedLiteralsCreated: readonly string[]
+  }
   Blocked: { readonly undecided: Arr.NonEmptyReadonlyArray<RecordKey.Type> }
 }>
 
@@ -29,8 +40,9 @@ const { Ready, Blocked, $match: match } = Data.taggedEnum<Type>()
  *
  * @throws On a reference collision: two different objects (`!==`) written
  *   under one literal reference. That is a defect, since a record is saved
- *   as new under an id no server record sits under
- *   (`RecordWithCandidates.make`, `chooseExisting`). A collision is not two
+ *   as new under an id no match of it sits under
+ *   (`PlanEntry.idIfSavedAsNew`), and a pick of a server record another
+ *   record would be saved as new under is refused (`chooseExisting`). A collision is not two
  *   record keys under one reference, which is the merge this deduplicates,
  *   nor two different values: a dedupe by value (`Equal`) would hide the
  *   defect this guards.
@@ -67,6 +79,10 @@ const of = (resolution: PlanResolution.Type): Type => {
         resources: deduplicateThrowingOnReferenceCollision(
           Arr.filterMap(resolvedInPlanOrder, PlanResolution.writtenOf)
         ),
+        derivedLiteralsCreated: Arr.filterMap(
+          resolvedInPlanOrder,
+          PlanResolution.createdUnderDerivedIdOf
+        ).map(literalReferenceOf),
       })
 }
 

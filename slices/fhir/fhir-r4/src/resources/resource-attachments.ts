@@ -12,22 +12,24 @@
  * @packageDocumentation
  */
 
-import { Schema } from 'effect'
+import { Predicate, Schema } from 'effect'
 
 import * as Attachment from '../data-types/complex/attachment.ts'
 import type { FhirResource } from './fhir-resource.ts'
-import { mapTargets } from './resource-walk.ts'
+import { mapTargets, valuesOf } from './resource-walk.ts'
 
 type AttachmentType = typeof Attachment.Schema.Type
 
 const isAttachmentSchema = Schema.is(Schema.typeSchema(Attachment.Schema))
 
 /**
- * Whether a decoded record is an `Attachment`, as `fhir-r4`'s schema decides.
- * The key test only spares the schema check on the records that cannot be one.
+ * Whether a decoded value is an `Attachment`, as `fhir-r4`'s schema decides.
+ * The key test only spares the schema check on the values that cannot be one.
  */
-const isAttachment = (record: object): record is AttachmentType =>
-  'url' in record && 'contentType' in record && isAttachmentSchema(record)
+const isAttachment = (value: unknown): value is AttachmentType =>
+  Predicate.hasProperty(value, 'url') &&
+  Predicate.hasProperty(value, 'contentType') &&
+  isAttachmentSchema(value)
 
 /**
  * `resource` with `rewrite` applied to the `url` of every `Attachment` it
@@ -44,7 +46,7 @@ const mapUrls = <TResource extends FhirResource>(
   rewrite: (url: string) => string
 ): TResource =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the walk keeps the shape; see @remarks
-  mapTargets(resource, '', isAttachment, (attachment) => {
+  mapTargets({ path: '', value: resource }, isAttachment, (attachment) => {
     if (attachment.url === null) return attachment
     const url = rewrite(attachment.url)
     return url === attachment.url ? attachment : { ...attachment, url }
@@ -54,13 +56,7 @@ const mapUrls = <TResource extends FhirResource>(
  * The `url` of every `Attachment` `resource` carries, at any depth, in the
  * order the walk meets them. An attachment with no `url` gives none.
  */
-const collectUrls = (resource: FhirResource): readonly string[] => {
-  const found: string[] = []
-  mapTargets(resource, '', isAttachment, (attachment) => {
-    if (attachment.url !== null) found.push(attachment.url)
-    return attachment
-  })
-  return found
-}
+const collectUrls = (resource: FhirResource): readonly string[] =>
+  valuesOf(isAttachment)(resource).flatMap(({ url }) => (url === null ? [] : [url]))
 
 export { collectUrls, mapUrls }

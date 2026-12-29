@@ -1,18 +1,20 @@
 import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   type RecordKey,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import {
+  reasonHoldingMatchesOf,
+  recordWithMatches,
+} from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Equal, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  countingMinter,
   incomingRecordOf,
   planOfEntries,
   reviewedPlanOf,
@@ -43,22 +45,21 @@ const storedTyra = storedOf({
 })
 
 /** The review of Tyra alone, found by identifier as {@link storedTyra}, her choice `choice`. */
-const reviewOfTyra = (choice: RecordChoice.Type): Review =>
-  reviewedPlanOf(
+const reviewOfTyra = (choice: RecordChoice.Type): Review => {
+  const found = recordWithMatches({
+    record: tyra,
+    searchResult: ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: [storedTyra] }),
+    serverRecordUnderDerivedId: Option.none(),
+  })
+  return reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        RecordWithCandidates.make(countingMinter(), {
-          record: tyra,
-          searchResult: ResourceMatch.ExactMatches({ resources: [storedTyra] }),
-          serverRecordUnderDerivedId: Option.none(),
-        }),
-        Suggestion.make(
-          Option.some(choice),
-          Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
-        )
+        found.record,
+        Suggestion.make(Option.some(choice), reasonHoldingMatchesOf(found))
       ),
     ])
   )
+}
 
 /** `review` with the record under `key` edited to `edit`, as the Review machine makes it. */
 const reviewWithEdit = (review: Review, key: RecordKey.Type, edit: FhirResource): Review => {

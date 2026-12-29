@@ -1,3 +1,4 @@
+import { MatchBasis, type ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import { HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -15,6 +16,7 @@ import {
   fileSetRecordOf,
   detached,
   entryOf,
+  reasonHoldingMatchesOf,
   storedTyra,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
@@ -28,16 +30,26 @@ import { accumulatedIntoRecordsOfEach, decideEntriesInMergeOrder } from './walk-
  * in plan order.
  */
 
-/** The entry of a Tyra keyed by `value`, stating `gender`, with `choice` suggested for it. */
+/** Tyra's server record, matched certain by its one identifier. */
+const certainlyTyra: ResourceMatch.Type = {
+  resource: storedTyra,
+  basis: MatchBasis.ByIdentifier({
+    recordsWithIdentifier: 1,
+    nameAgreement: Option.none(),
+    evidenceOfDifferentEntities: Option.none(),
+    gradeOfPatientMatch: Option.none(),
+  }),
+}
+
+/** The entry of a Tyra keyed by `value`, stating `gender`, matched certain to Tyra's server record, with `choice` suggested for it. */
 const tyraWith = (
   value: string,
   gender: string,
   choice: Option.Option<RecordChoice.Type>,
   overrides: Partial<FileSetRecord.Type> = {}
 ): PlanEntry.Type =>
-  entryOf(
-    [fileSetRecordOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)],
-    Suggestion.make(choice, Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }))
+  entryOf([fileSetRecordOf(detached(tyraWire(value, { gender })), value, 'a.har', overrides)], () =>
+    Suggestion.make(choice, reasonHoldingMatchesOf({ matches: [certainlyTyra] }))
   )
 
 /** Merge into Tyra's server record, taking `fieldsTaken`. */

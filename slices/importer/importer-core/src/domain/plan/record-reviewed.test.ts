@@ -7,6 +7,7 @@ import {
   drBrown,
   drBrownWire,
   entryOf,
+  reasonHoldingMatchesOf,
   prescription,
   samplePlan,
   storedBrown,
@@ -67,7 +68,7 @@ describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMerge and isSavedAs
       suggestedMerge,
       PlanEntry.withChoice(suggestedMerge, RecordChoice.DontAdd()),
       PlanEntry.withChoice(suggestedMerge, RecordChoice.SaveAsNewRecord()),
-      entryOf([drBrown], Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())),
+      entryOf([drBrown], (found) => Suggestion.make(Option.none(), reasonHoldingMatchesOf(found))),
     ]
 
     // Act

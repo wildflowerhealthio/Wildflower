@@ -45,7 +45,12 @@ import * as Reader from './snapshot-reader.ts'
  */
 const importHar = (bytes: Uint8Array, fileName: string): Promise<readonly FhirResource[]> =>
   Effect.runPromise(
-    PickedFile.precomputeContentHash({ id: `0:${fileName}`, fileName, bytes }).pipe(
+    PickedFile.precomputeContentHash({
+      id: `0:${fileName}`,
+      fileName,
+      bytes,
+      lastModified: Option.none(),
+    }).pipe(
       Effect.flatMap((pickedFile) => harImporter.decode([pickedFile], null)),
       Effect.flatMap((decoded) => fileSetsOf(harImporter, null, decoded)),
       Effect.flatMap((fileSets) =>
@@ -187,3 +192,5 @@ export {
   shoppersFamilyCaseArbitrary,
 }
 export type { ImportedPerson, RexallPersonCase, ShoppersFamilyCase }
+export { extractorReadingPrintedText } from './import-golden/generated-picks.ts'
+export { GOLDEN_CASES, type GoldenCase } from './import-golden/golden-cases.ts'

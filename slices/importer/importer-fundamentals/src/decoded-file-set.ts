@@ -11,10 +11,13 @@ import {
   ResourceReferences,
   type FhirResourceWithoutId,
   identifiersOf,
+  withPatientReferenceTyped,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Effect, Either, Option, type ParseResult, pipe } from 'effect'
+import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { Array as Arr, DateTime, Effect, Either, Option, type ParseResult, pipe } from 'effect'
 
 import type * as DecodedRecord from './decoded-record.ts'
+import * as DecodedResource from './decoded-resource.ts'
 import type * as FileSetNote from './file-set-note.ts'
 import * as ImpliedRecord from './implied-record.ts'
 import type * as PickedFile from './picked-file.ts'
@@ -41,7 +44,8 @@ interface PickedFileIdentity<P extends PickedFile.Type = PickedFile.Type> {
 /**
  * One file set's decode, exactly as a format's `decodeFileSet` returns it: its
  * picked files, in the order they were picked, each with what it identifies
- * itself as, its records in sections, each under its file-set-scoped key, and its notes.
+ * itself as, its records in sections, each under its file-set-scoped key, its
+ * notes, the times it is as of, and its answered questions.
  *
  * @remarks
  * A decoder builds one section per report, study or response URL: LifeLabs
@@ -57,7 +61,40 @@ interface Type<P extends PickedFile.Type = PickedFile.Type> {
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFileIdentity<P>>
   readonly sectionedList: SectionedList.Type<DecodedRecord.Type>
   readonly notes: readonly FileSetNote.Type[]
+  /**
+   * Every time the files state that part of what they hold is as of, in any
+   * order: when each response of a HAR began, each LifeLabs report's
+   * "Reported on", each DICOM file's study date and time. Empty when they
+   * state none.
+   */
+  readonly asOfTimes: readonly DateTime.Utc[]
+  /**
+   * What the decode's diagnostic questions answered about this file set:
+   * its format's own, as its `decodeFileSet` gives them, then the content
+   * questions, which `DecodeFunction.make` answers and appends.
+   */
+  readonly answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
 }
+
+/**
+ * The time `fileSet` as a whole is as of: the latest of its `asOfTimes`, else
+ * the latest modified time of its picked files; `None` when it has neither.
+ *
+ * @remarks
+ * One time for the set, however many its files state, so an old part of it
+ * counts as being as new as its newest part. A modified time dates the copy
+ * of the file, not what it holds, so it counts only when the files state none.
+ */
+const asOf = ({ asOfTimes, pickedFiles }: Type): Option.Option<DateTime.Utc> =>
+  Arr.match(
+    Arr.isNonEmptyReadonlyArray(asOfTimes)
+      ? asOfTimes
+      : Arr.filterMap(pickedFiles, ({ pickedFile }) => pickedFile.lastModified),
+    {
+      onEmpty: () => Option.none(),
+      onNonEmpty: (times) => Option.some(Arr.max(times, DateTime.Order)),
+    }
+  )
 
 /** `pickedFile`, identifying as nothing: a picked file of a format whose files do not name themselves. */
 const unidentified = <P extends PickedFile.Type>(pickedFile: P): PickedFileIdentity<P> => ({
@@ -82,31 +119,30 @@ interface RecordWithProvisionalId {
 
 /**
  * The logical references that name a record of a set, by
- * `LogicalReference.key`: one for each qualified identifier of each keyed
- * record, its key and every other; none for a keyless record, which no
- * identifier names.
+ * `LogicalReference.key`, from the set's `resources`: one for each qualified
+ * identifier of each keyed record (`DecodedResource.keyIdentifierOf`), its
+ * key and every other; none for a keyless record, which no identifier names.
  *
  * @remarks
  * A FHIR conditional reference matches a record by any of its identifiers,
  * so a reference names a record of the set whichever of them it carries. An
  * identifier two records of the set share calls for no implied record either:
- * the set holds what it names, twice.
+ * the set holds what it names, twice. The content question of the
+ * references that name no record of the files reads the same rule.
  */
 const heldLogicalReferencesOf = (
-  recordsWithProvisionalIds: readonly RecordWithProvisionalId[]
+  resources: readonly FhirResourceWithoutId[]
 ): ReadonlySet<LogicalReference.Key> =>
   new Set(
-    recordsWithProvisionalIds.flatMap(({ resource, provisionalId }) =>
-      ProvisionalId.match(provisionalId, {
-        Derived: () =>
-          identifiersOf(resource)
-            .filter(IdentifierAndReference.isQualifiedIdentifier)
-            .map((identifier) =>
-              LogicalReference.key(LogicalReference.make(resource.resourceType, identifier))
-            ),
-        Minted: () => [],
-      })
-    )
+    resources
+      .filter((resource) => Option.isSome(DecodedResource.keyIdentifierOf(resource)))
+      .flatMap((resource) =>
+        identifiersOf(resource)
+          .filter(IdentifierAndReference.isQualifiedIdentifier)
+          .map((identifier) =>
+            LogicalReference.key(LogicalReference.make(resource.resourceType, identifier))
+          )
+      )
   )
 
 /** The title of the section a set's implied records are reviewed in, the last of its sections. */
@@ -115,7 +151,8 @@ const IMPLIED_SECTION_TITLE = 'Implied records'
 /**
  * Provisional ids: each decoded record beside its provisional id (`ProvisionalId.make`), a keyed
  * record's id derived from its key and a keyless one's minted, in record
- * order, none implied.
+ * order, none implied. A record that names its patient by an identifier
+ * with no `type` is held naming a Patient by it (`withPatientReferenceTyped`).
  *
  * @remarks
  * As a FHIR server processing a transaction bundle first decides the id
@@ -129,7 +166,7 @@ const assignProvisionalIds = (
     sectionedList,
     ({ fileSetScopedKey, resource, sourceUrl }): RecordWithProvisionalId => ({
       fileSetScopedKey,
-      resource,
+      resource: withPatientReferenceTyped(resource),
       sourceUrl,
       provisionalId: ProvisionalId.make(resource, mintId),
       isImplied: false,
@@ -191,8 +228,9 @@ const implyingReferencesOf = (
  * source knows only by a printed name it keys in its own name system. Once
  * the set holds the record, every reference to it resolves to it, and the
  * review shows it as a row of its own. A reference with no `display`, a
- * literal one, an untyped identifier, a type `fhir-r4` does not model, and a
- * type whose record needs more than a reference says
+ * literal one, an untyped identifier anywhere but a record's field for its
+ * patient, a type `fhir-r4` does not model, and a type whose record needs
+ * more than a reference says
  * (`ImpliedRecord.tryFromLogicalReference`) call for none, so it is left as
  * the source wrote it.
  *
@@ -203,7 +241,10 @@ const impliedSectionOf = (
   decodedWithIds: readonly RecordWithProvisionalId[]
 ): Either.Either<Option.Option<Section.Type<RecordWithProvisionalId>>, ParseResult.ParseError> =>
   pipe(
-    implyingReferencesOf(decodedWithIds, heldLogicalReferencesOf(decodedWithIds)),
+    implyingReferencesOf(
+      decodedWithIds,
+      heldLogicalReferencesOf(decodedWithIds.map(({ resource }) => resource))
+    ),
     Arr.dedupeWith((left, right) =>
       LogicalReference.equivalence(left.logicalReference, right.logicalReference)
     ),
@@ -263,5 +304,5 @@ const recordsWithProvisionalIdsOf = (
     })
   })
 
-export { recordsWithProvisionalIdsOf, unidentified }
+export { asOf, heldLogicalReferencesOf, recordsWithProvisionalIdsOf, unidentified }
 export type { PickedFileIdentity, RecordWithProvisionalId, Type }

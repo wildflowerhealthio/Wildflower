@@ -18,6 +18,7 @@ import {
   mergeTakingNoField,
   newRecordsToMergeInto,
   type PossibleMerge,
+  otherRecordCollidingWith,
   possibleMergeIntoPicked,
   possibleMergeIntoPickedIncoming,
   type RecordToMergeInto,
@@ -59,6 +60,7 @@ import {
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
   SEARCH_PLACEHOLDERS,
+  selectedIsAnotherRecords,
   SIMILAR_RECORDS_HEADING,
   TRY_AGAIN_LABEL,
   updatedOnText,
@@ -123,12 +125,21 @@ const GRADE_TONES: Readonly<Record<MatchGrade.Type, StatusTone>> = {
   'certainly-not': 'neutral',
 }
 
-/** The grade `record` was matched at, when a search matched it. */
+/** The grade `record` was matched at, when it matches the incoming record (`ExistingRecord.gradeIfMatched`). */
 const gradeIfMatched = ({ knownBy }: RecordToMergeInto): Option.Option<MatchGrade.Type> =>
-  Match.value(knownBy).pipe(
-    Match.tag('FoundBySearch', ({ grade }) => Option.some(grade)),
-    Match.orElse(() => Option.none())
-  )
+  knownBy._tag === 'SavedAsNewByThisImport' ? Option.none() : ExistingRecord.gradeIfMatched(knownBy)
+
+/** Whether `record` is a record of the import, saved as new, not a server record. */
+const isOfTheImport = ({ knownBy }: RecordToMergeInto): boolean =>
+  knownBy._tag === 'SavedAsNewByThisImport'
+
+/**
+ * Whether two listed records are one: the same resource, both on the server
+ * or both of the import. The server can come to hold a record under the id
+ * one of the import is saved as new under, and the two are listed apart.
+ */
+const isSameListedRecord = (first: RecordToMergeInto, second: RecordToMergeInto): boolean =>
+  sameStoredResource(first.into, second.into) && isOfTheImport(first) === isOfTheImport(second)
 
 /** Every resource a listed record comes from: a server record's own, or that of a record of the import and of each one merged into it. */
 const resourcesOf = ({ into, knownBy }: RecordToMergeInto): readonly FhirResource[] =>
@@ -286,7 +297,7 @@ const RecordGroup = ({
             fileSets={fileSets}
             name={name}
             record={record}
-            checked={Option.exists(selected, ({ into }) => sameStoredResource(into, record.into))}
+            checked={Option.exists(selected, (picked) => isSameListedRecord(picked, record))}
             onSelect={() => {
               onSelect(record)
             }}
@@ -463,7 +474,10 @@ const ExistingPicker = ({
     document.getElementById(searchDomId)?.focus()
   }, [searchDomId])
 
-  const known = useMemo(() => PlanEntry.existingRecordsOf(entry).map(existingToMergeInto), [entry])
+  const known = useMemo(
+    () => PlanEntry.existingRecordsToMergeInto(entry).map(existingToMergeInto),
+    [entry]
+  )
   const similar = useMemo(() => foundBy(now, searchQuery, known), [now, searchQuery, known])
   const ofTheImport = useMemo(() => newRecordsToMergeInto(plan, entry), [plan, entry])
   const otherImported = useMemo(
@@ -481,9 +495,7 @@ const ExistingPicker = ({
     [found, known]
   )
   const selectedListed = Option.filter(selected, (picked) =>
-    [...similar, ...otherImported, ...others].some(({ into }) =>
-      sameStoredResource(into, picked.into)
-    )
+    [...similar, ...otherImported, ...others].some((record) => isSameListedRecord(record, picked))
   )
   const isLanded = serverSearch._tag === 'Found' && !serverSearch.isUpdating
   if (isLanded && Option.isSome(selected) && Option.isNone(selectedListed))
@@ -499,6 +511,14 @@ const ExistingPicker = ({
               RecordKeyed.keyOf(knownBy.savedAsNew)
             )
           : possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), into)
+      ),
+    [plan, entry, selectedRecord]
+  )
+  const collidingRecord = useMemo(
+    () =>
+      Option.fromNullable(selectedRecord).pipe(
+        Option.filter((record) => !isOfTheImport(record)),
+        Option.flatMap(({ into }) => otherRecordCollidingWith(plan, RecordKeyed.keyOf(entry), into))
       ),
     [plan, entry, selectedRecord]
   )
@@ -594,7 +614,15 @@ const ExistingPicker = ({
         ) : null}
       </div>
       <div className={styles['existing-picker__footer']}>
-        {selectedPossibleMerge.pipe(
+        {collidingRecord.pipe(
+          Option.map((colliding) => (
+            <Notice key="is-another-records" tone="warning">
+              {selectedIsAnotherRecords(rowTitleOf(now, colliding))}
+            </Notice>
+          )),
+          Option.getOrNull
+        )}
+        {Option.filter(selectedPossibleMerge, () => Option.isNone(collidingRecord)).pipe(
           Option.map((possibleMerge) => (
             <SelectedDifferences
               key="differences"
@@ -623,7 +651,7 @@ const ExistingPicker = ({
           <button
             type="button"
             className="button-3 filled"
-            disabled={Option.isNone(selectedListed)}
+            disabled={Option.isNone(selectedListed) || Option.isSome(collidingRecord)}
             onClick={handleUse}
             {...widestLabel({ labels: [USE_THIS_RECORD_LABEL, CHOOSE_A_RECORD_LABEL] })}
           >

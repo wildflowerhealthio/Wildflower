@@ -7,7 +7,7 @@
 import {
   type FhirResource,
   type FhirResourceWithId,
-  isMissingPatient,
+  PatientSubject,
   literalReferenceOf,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
@@ -22,7 +22,6 @@ import {
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
-  RecordWithCandidates,
 } from '../domain/index.ts'
 import {
   type MergeSequencesByRecordMergedInto,
@@ -67,15 +66,15 @@ const reviewerChoicesOf = (
 /**
  * `existing`, the server record a reviewer's merge names, as the plan read
  * again knows it. That is the existing record `entryReadAgain` lists for
- * the same server record (`PlanEntry.existingRecordsOf`: its candidates and
- * the record under its derived id). When `entryReadAgain` lists none, it is
+ * the same server record (`PlanEntry.existingRecordsToMergeInto`: its matches, then
+ * the reviewer's own pick). When `entryReadAgain` lists none, it is
  * `existing` itself, the reviewer's own (`ChosenByReviewer`).
  */
 const existingRecordAsReadAgain = (
   entryReadAgain: PlanEntry.Type,
   existing: FhirResourceWithId
 ): ExistingRecord.Type =>
-  Arr.findFirst(PlanEntry.existingRecordsOf(entryReadAgain), ({ resource }) =>
+  Arr.findFirst(PlanEntry.existingRecordsToMergeInto(entryReadAgain), ({ resource }) =>
     sameStoredResource(resource, existing)
   ).pipe(
     Option.getOrElse((): ExistingRecord.Type => ({
@@ -94,13 +93,13 @@ const existingRecordAsReadAgain = (
  *   read again found it ({@link existingRecordAsReadAgain}). Of its fields taken, it
  *   keeps only those that differ from that record with what has accumulated
  *   into it applied (`possibleMergeOf`).
- * - Save as new is kept as it is, unless the record read again has an
- *   identity match it lacked ({@link hasNewIdentityMatch}): saved as new, it
- *   would be a second copy of that server record, so the reviewer decides
- *   again and it is `None`. It is `None` too for a record only its edit,
+ * - Save as new is kept as it is, unless the record read again has a
+ *   match it lacked ({@link hasNewMatch}): the reviewer chose with that
+ *   server record never offered, so they decide again and it is `None`. It is `None` too for a record only its edit,
  *   which is not kept, names a patient of ({@link onlyEditNamesPatient}).
  * - A merge into an incoming record is kept as it is, unless the record
- *   read again has an identity match on the server, which is where it goes,
+ *   read again has an identity match on the server that may be its own
+ *   (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`), which is where it goes,
  *   or the plan read again holds no record under its key. It is kept though
  *   the other record is no longer saved as new: the merge is not in force
  *   then (`ImportPlan.entryMergedIntoOf`), and the reviewer decides again.
@@ -134,14 +133,14 @@ const keptChoiceOf = (
       )
     }),
     Match.tag('MergeIntoIncomingRecord', ({ into }) => {
-      const hasIdentityMatch = RecordWithCandidates.identityMatchesOf(entryReadAgain).length > 0
-      return hasIdentityMatch || !ImportPlan.has(readAgain, into)
+      const goesToServerRecord = PlanEntry.hasIdentityMatchThatMayBeItsOwn(entryReadAgain)
+      return goesToServerRecord || !ImportPlan.has(readAgain, into)
         ? Option.none()
         : Option.some(reviewerChoice)
     }),
     Match.tag('SaveAsNewRecord', () => {
-      const mayAlreadyBeOnServer = hasNewIdentityMatch(earlierEntry, entryReadAgain)
-      if (mayAlreadyBeOnServer) return Option.none()
+      const hasMatchNotYetOffered = hasNewMatch(earlierEntry, entryReadAgain)
+      if (hasMatchNotYetOffered) return Option.none()
 
       const editNotKept = RecordReviewed.editIfAny(earlierEntry)
       const resourceReadAgain = IncomingResource.resourceOf(entryReadAgain)
@@ -157,26 +156,23 @@ const keptChoiceOf = (
   )
 
 /**
- * Whether `entryReadAgain`'s record has an identity match `earlierEntry`'s
- * lacked (`RecordWithCandidates.identityMatchesOf`): a server record the
- * earlier read did not find, as a write that got no answer but landed
- * leaves.
+ * Whether `entryReadAgain`'s record has a match `earlierEntry`'s lacked
+ * (`PlanEntry.matchesOf`), whatever its grade: a server record the
+ * reviewer was not offered when they chose. A write that got no answer but
+ * landed leaves one, and so does a namesake stored since.
  */
-const hasNewIdentityMatch = (
-  earlierEntry: PlanEntry.Type,
-  entryReadAgain: PlanEntry.Type
-): boolean => {
+const hasNewMatch = (earlierEntry: PlanEntry.Type, entryReadAgain: PlanEntry.Type): boolean => {
   const earlierMatches = new Set(
-    RecordWithCandidates.identityMatchesOf(earlierEntry).map(literalReferenceOf)
+    PlanEntry.matchesOf(earlierEntry).map(({ resource }) => literalReferenceOf(resource))
   )
-  return RecordWithCandidates.identityMatchesOf(entryReadAgain).some(
-    (match) => !earlierMatches.has(literalReferenceOf(match))
+  return PlanEntry.matchesOf(entryReadAgain).some(
+    ({ resource }) => !earlierMatches.has(literalReferenceOf(resource))
   )
 }
 
 /**
  * Whether `edit` names a patient and `resourceReadAgain`, the same record
- * read again without it, does not (`isMissingPatient`): saved as new without
+ * read again without it, does not (`PatientSubject.isMissing`): saved as new without
  * the edit, the record would be on no patient.
  */
 const onlyEditNamesPatient = ({
@@ -185,7 +181,9 @@ const onlyEditNamesPatient = ({
 }: {
   readonly edit: FhirResource
   readonly resourceReadAgain: FhirResource
-}): boolean => isMissingPatient(resourceReadAgain) && !isMissingPatient(edit)
+}): boolean =>
+  PatientSubject.isMissing(PatientSubject.of(resourceReadAgain)) &&
+  !PatientSubject.isMissing(PatientSubject.of(edit))
 
 /**
  * The reviewer's choices on `from` kept on `onto`, a plan of the same batch
@@ -207,11 +205,12 @@ const onlyEditNamesPatient = ({
  * for example.
  *
  * A merge into an incoming record is kept, unless its own record is read
- * again with an identity match, or the other record is no longer in the
- * plan. Don't add is kept as it is, and so is Save as new, but for two
+ * again with an identity match that may be its own, or the other record is
+ * no longer in the plan. Don't add is kept as it is, and so is Save as new, but for two
  * records.
- * One is read again with an identity match it lacked: a write that got no
- * answer may have landed it, so saving it as new could write a second copy.
+ * One is read again with a match it lacked, whatever its grade: the
+ * reviewer chose Save as new with that server record never offered, and it
+ * may be the record itself, landed by a write that got no answer.
  * The other names a patient only in the reviewer's edit, which is not kept:
  * saving it as new would write it on no patient. That choice is not kept,
  * the entry has `onto`'s suggestion, and its key is in

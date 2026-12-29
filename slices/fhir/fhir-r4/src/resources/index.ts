@@ -2,6 +2,7 @@ export {
   FhirResourceSchema,
   hasIdentifier,
   identifiersOf,
+  isOfResourceType,
   resourceTypeCannotHoldIdentifiers,
 } from './fhir-resource.ts'
 export type { FhirResource } from './fhir-resource.ts'
@@ -13,16 +14,22 @@ export {
   StoredResourceSchema,
 } from './fhir-resource-with-id.ts'
 export type { FhirResourceWithoutId } from './fhir-resource-without-id.ts'
+export * as EquivalentLiteralReferences from './equivalent-literal-references.ts'
 export * as LiteralReference from './literal-reference.ts'
+export * as LiteralReferenceClaim from './literal-reference-claim.ts'
 export * as LogicalReference from './logical-reference.ts'
+export { referenceNames } from './reference-names.ts'
 export * as DateSearchParam from './search/date-search-param.ts'
 export * as StringSearchParam from './search/string-search-param.ts'
 export * as TokenSearchParam from './search/token-search-param.ts'
 export * as ReferenceRewrite from './reference-rewrite.ts'
+export * as ContainedField from './fields/contained-field.ts'
 export * as ResourceAttachments from './resource-attachments.ts'
 export * as ResourceReferences from './resource-references.ts'
 export * as ResourceType from './resource-type.ts'
-export { isMissingPatient, withSubject } from './patient-reference.ts'
+export * as ResourceWalk from './resource-walk.ts'
+export { patientFieldOf, withPatientReferenceTyped, withSubject } from './patient-reference.ts'
+export * as PatientSubject from './patient-subject.ts'
 export * from './allergy-intolerance/index.ts'
 export * from './binary/index.ts'
 export * from './care-plan/index.ts'

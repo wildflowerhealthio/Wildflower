@@ -26,7 +26,7 @@ Part of the offline FHIR HAR importer epic (#489).
 
 ## Vocabulary
 
-- **Pick**: one file the user picked, its name and bytes (`PickedFile`).
+- **Pick**: one file the user picked, its name, bytes and modified time (`PickedFile`).
 - **Batch**: everything picked in one go — all the picks, across every
   format, planned together and imported as one write.
 - **File set**: the picks one format decodes together (`DecodedFileSet`): a
@@ -60,8 +60,8 @@ Part of the offline FHIR HAR importer epic (#489).
   set's prefix before its file-set-scoped key (`batchScopedKey`,
   `RecordKey.ByBatchScopedKey`).
 - **Plan entry**: the import plan's entry for one incoming record
-  (`PlanEntry`). It holds the record as Find candidates found it, the suggested
-  choice, and the reviewer's choice and edit.
+  (`PlanEntry`). It holds the record, the server records matched to it, the
+  suggested choice, and the reviewer's choice and edit.
 - **Incoming / existing**: an incoming record is one the import brings; an
   existing record is one on the server. A merge puts an incoming record into
   an existing one, or into another incoming one the import saves as new. Of
@@ -79,9 +79,22 @@ Part of the offline FHIR HAR importer epic (#489).
   or saved as new by this import, how the plan knows of it, that record with what has accumulated
   into it applied, and the differences of the entry's resource from it
   (`PossibleMerge`).
-  A search's candidates are something else: the server records Find candidates found.
+  A search's **candidates** are something else: the server records Find on
+  server found that may be of the same entity as a record. A **match** is a
+  candidate once the import has graded it.
 - **Keeping choices**: the reviewer's choices on a plan kept on the plan of
   the same batch read again under other settings (`keepChoices`).
+- **Diagnostic question**: one thing asked about the files a decode was
+  given, which no file format promises, answered with counts under words,
+  never a value from a file (`import-diagnostics`' `DiagnosticQuestion`). It
+  may state an expectation: the only words the decode is built for, and the
+  reviewer's note when the answer counts under another. A file set holds
+  what its decode's questions answered about it (`answeredDiagnosticQuestions`): its
+  format's own and the content questions every decode is asked
+  (`ContentDiagnostics`).
+- **Import diagnostics**: every file set's answered questions, by format,
+  each question's answers summed (`ImportDiagnostics`), and their text, which
+  the files' owner can copy from the import plan page and share.
 
 A batch holds picks, each file once: a pick whose bytes are an earlier
 pick's is a duplicate, read by no format. Each format claims its picks
@@ -323,7 +336,7 @@ sits above `http-extraction` and below every binding.
 ## References
 
 - [Pipeline Explanation](./docs/Pipeline%20Explanation.md) — an import's
-  phases, the machines that run its eight steps, and the values between
+  phases, the machines that run its nine steps, and the values between
   them.
 - [Adding a File-Format Importer How-To](./docs/Adding%20a%20File-Format%20Importer%20How-To.md)
   — the checklist for a new format binding.

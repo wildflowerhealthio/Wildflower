@@ -537,13 +537,17 @@ const expectedOf = ({
  *
  * @remarks
  * The whole story is shifted so its last event falls before the as-of day,
- * leaving some prescriptions running on it and some long done. Every
+ * or on it with `{ lastEventOnAsOfDay: true }`, leaving some prescriptions
+ * running on it and some long done. Every
  * prescription is filled at least once, and no two are written on the same
  * day, so a test can find a record by its written date. Each drug has its own
  * generic name, so a drug's prescriptions are exactly one episode. Lab draws
  * are left empty; a lab source's tests generate their own.
  */
-const storyCaseArbitrary = (personKey: string): fc.Arbitrary<StoryCase> =>
+const storyCaseArbitrary = (
+  personKey: string,
+  { lastEventOnAsOfDay = false }: { readonly lastEventOnAsOfDay?: boolean } = {}
+): fc.Arbitrary<StoryCase> =>
   fc
     .record({
       person: personArbitrary(personKey),
@@ -562,7 +566,7 @@ const storyCaseArbitrary = (personKey: string): fc.Arbitrary<StoryCase> =>
         ...laidOut.flatMap(({ prescription }) => eventDaysOf(prescription))
       )
       const inStoryOrder = laidOut
-        .map((each) => shifted(each, -1 - tailGap - lastEventDay))
+        .map((each) => shifted(each, (lastEventOnAsOfDay ? 0 : -1 - tailGap) - lastEventDay))
         .toSorted((left, right) => left.prescription.written.day - right.prescription.written.day)
       return {
         story: {

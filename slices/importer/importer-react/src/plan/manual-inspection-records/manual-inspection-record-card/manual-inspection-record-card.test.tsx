@@ -6,14 +6,16 @@ import {
   Difference,
   PlanEntry,
   RecordChoice,
-  RecordWithCandidates,
   Suggestion,
   OnePerRecord,
 } from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf } from '@wildflowerhealthio/importer-core/review'
 import {
   mergeTakingEveryField,
+  reasonHoldingMatchesOf,
   recordReviewWithReferrers,
+  PATIENT_MATCHED_TO_NONE,
+  recordWithMatches,
 } from '@wildflowerhealthio/importer-core/testing'
 import { Array as Arr, Option } from 'effect'
 import type * as React from 'react'
@@ -23,7 +25,6 @@ import type { ImportActions } from '../../../use-import-machine.ts'
 import { renderInPlanContexts } from '../../plan-contexts.test-helpers.tsx'
 import {
   batchOf,
-  countingMinter,
   incomingRecordOf,
   planOfEntries,
   needingDecision,
@@ -148,7 +149,7 @@ describe('ManualInspectionRecordCard', () => {
     })
     expect(
       within(card).getByText(
-        'Not selected · 2 possible matches · referenced by 2 records · same name, birthDate'
+        'Not selected · 2 name matches · referenced by 2 records · same name, birthDate'
       )
     ).toBeDefined()
     const radios = within(card).getAllByRole<HTMLInputElement>('radio')
@@ -245,13 +246,16 @@ describe('ManualInspectionRecordCard', () => {
         ...tyraWire({ identifier: [{ system: 'https://a.example/Patient', value: 'pat-7' }] }),
         id,
       })
-    const entry = PlanEntry.make(
-      RecordWithCandidates.make(countingMinter(), {
-        record: tyra,
-        searchResult: ResourceMatch.ExactMatches({ resources: [carrying('s-3'), carrying('s-4')] }),
-        serverRecordUnderDerivedId: Option.none(),
+    const found = recordWithMatches({
+      record: tyra,
+      searchResult: ResourceMatch.ExactMatches({
+        candidatesCarryingIdentifier: [carrying('s-3'), carrying('s-4')],
       }),
-      Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches())
+      serverRecordUnderDerivedId: Option.none(),
+    })
+    const entry = PlanEntry.make(
+      found.record,
+      Suggestion.make(Option.none(), reasonHoldingMatchesOf(found))
     )
 
     // Act
@@ -267,6 +271,55 @@ describe('ManualInspectionRecordCard', () => {
         .getAllByRole('radio', { name: 'Use this existing record' })
         .map((radio) => radio.getAttribute('value'))
     ).toEqual(['Patient/s-3', 'Patient/s-4'])
+  })
+
+  it('says which of several existing records that carry its identifier is another patient’s', () => {
+    // Arrange
+    const wire = {
+      resourceType: 'Observation',
+      identifier: [{ system: 'https://a.example/result', value: '9534360' }],
+      status: 'final',
+      code: { text: 'Weight' },
+    }
+    const hers = storedOf({ ...wire, id: 's-hers', subject: { reference: 'Patient/tyra' } })
+    const strangers = storedOf({
+      ...wire,
+      id: 's-stranger',
+      subject: { reference: 'Patient/stranger' },
+    })
+    const found = recordWithMatches(
+      {
+        record: incomingRecordOf(
+          { ...wire, subject: { reference: 'Patient/tyra' } },
+          'Observation/o-1'
+        ),
+        searchResult: ResourceMatch.ExactMatches({
+          candidatesCarryingIdentifier: [hers, strangers],
+        }),
+        serverRecordUnderDerivedId: Option.none(),
+      },
+      PATIENT_MATCHED_TO_NONE
+    )
+    const entry = PlanEntry.make(
+      found.record,
+      Suggestion.make(Option.none(), reasonHoldingMatchesOf(found))
+    )
+
+    // Act
+    renderEntry(entry, 0)
+
+    // Assert
+    expect(
+      screen
+        .getAllByRole('radio', { name: 'Use this existing record' })
+        .map((radio) => [
+          radio.getAttribute('value'),
+          within(optionOf(radio)).queryByText(/another patient/u) !== null,
+        ])
+    ).toEqual([
+      ['Observation/s-hers', false],
+      ['Observation/s-stranger', true],
+    ])
   })
 
   it('is not rendered again with its parent while its props are unchanged, and is once one changes', () => {

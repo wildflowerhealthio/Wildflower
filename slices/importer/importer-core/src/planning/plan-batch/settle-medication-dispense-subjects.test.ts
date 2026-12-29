@@ -1,14 +1,10 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { FastCheck as fc, Option } from 'effect'
+import { DateTime, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import {
-  ExternalReferenceExactMatches,
-  type FileSetRecord,
-  RecordReferences,
-} from '../../domain/index.ts'
+import { LogicalReferenceMap, type FileSetRecord, RecordReferences } from '../../domain/index.ts'
 import * as PlanResolution from '../../review/resolve/plan-resolution.ts'
 import {
   derivedId,
@@ -17,9 +13,9 @@ import {
   SOURCE,
   stored,
   tyraWire,
+  nothingFoundFor,
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf, resolvedOf } from '../../testing/resolve-plan.test-helpers.ts'
-import * as RecordsWithCandidates from './find-on-server/records-with-candidates.ts'
 import { groupFileSetRecords } from './group-file-set-records.ts'
 
 /**
@@ -80,7 +76,8 @@ const fill = (
   value: string,
   subject: object | null,
   prescriptions: readonly object[],
-  fileName: string
+  fileName: string,
+  overrides: Partial<FileSetRecord.Parts> = {}
 ): FileSetRecord.Type =>
   fileSetRecordOf(
     detached({
@@ -92,7 +89,8 @@ const fill = (
       authorizingPrescription: prescriptions,
     }),
     value,
-    fileName
+    fileName,
+    overrides
   )
 
 const rx = (value: string): object => named('MedicationRequest', value)
@@ -465,6 +463,30 @@ describe('groupFileSetRecords, who a fill is for', () => {
     expect(fillSubjectsOf([givingAvery, givingTyra])).toEqual({ 'fill-1': 'Tyra' })
   })
 
+  it.each([
+    {
+      name: 'a display alone',
+      older: { display: 'Avery' },
+      newer: { display: 'Tyra' },
+      kept: 'Tyra',
+    },
+    { name: 'one person', older: TYRA, newer: { reference: TYRA_LITERAL }, kept: TYRA_LITERAL },
+  ])(
+    'should keep the wording of the newest copy when they give $name',
+    ({ older, newer, kept }) => {
+      const tyra = patient('tyra', 'people.har')
+      const olderFill = fill('fill-1', older, [], 'a.har', {
+        fileSetAsOf: Option.some(DateTime.unsafeMake('2026-10-31')),
+      })
+      const newerFill = fill('fill-1', newer, [], 'b.har', {
+        fileSetAsOf: Option.some(DateTime.unsafeMake('2026-11-30')),
+      })
+
+      expect(fillSubjectsOf([tyra, olderFill, newerFill])).toEqual({ 'fill-1': kept })
+      expect(fillSubjectsOf([tyra, newerFill, olderFill])).toEqual({ 'fill-1': kept })
+    }
+  )
+
   it('should leave a fill one copy of which names a contained Patient off its prescription’s person, whichever copy prevails', () => {
     const request = prescription('rx-1', TYRA, 'status.har')
     const onContained = fill('fill-1', { reference: '#recipient' }, [rx('rx-1')], 'a.har')
@@ -478,9 +500,9 @@ describe('groupFileSetRecords, who a fill is for', () => {
     const history = fill('fill-1', null, [rx('rx-1')], 'history.har')
     const plan = planOf(
       [prescription('rx-1', TYRA, 'status.har'), history],
-      RecordsWithCandidates.nothingFound,
+      nothingFoundFor,
       (externalReferences) =>
-        ExternalReferenceExactMatches.fromEntries(
+        LogicalReferenceMap.fromEntries(
           externalReferences.map((externalReference) => [
             externalReference,
             externalReference.resourceType === 'Patient'

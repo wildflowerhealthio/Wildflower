@@ -121,6 +121,9 @@ const REGISTRATION = {
   scope: 'launch openid fhirUser system/MedicationRequest.rs',
 }
 
+/** The demo every app has, which nothing here opens: `smart-app-root-demo.test.tsx` does. */
+const openDemo = (): Promise<never> => Promise.reject(new Error('no test here opens the demo'))
+
 const TELEMETRY: SmartAppTelemetry = {
   dsn: 'https://key@sentry.example/42',
   app: 'medications-web',
@@ -322,6 +325,7 @@ describe('SmartAppRoot', () => {
           registration={REGISTRATION}
           telemetry={TELEMETRY}
           search={SIGN_IN_RETURN}
+          openDemo={openDemo}
         >
           <HandshakeProbe seen={seen} />
         </SmartAppRoot>
@@ -334,6 +338,7 @@ describe('SmartAppRoot', () => {
           registration={REGISTRATION}
           telemetry={TELEMETRY}
           search={SIGN_IN_RETURN}
+          openDemo={openDemo}
         >
           <HandshakeProbe seen={seen} />
         </SmartAppRoot>
@@ -642,6 +647,30 @@ describe('SmartAppRoot on a launch', () => {
       // Assert — a plain visit to the app root, and the spent launch not reused
       expect(replaceLocation.mock.calls).toStrictEqual([[`${window.location.origin}/importer/`]])
       expect(redirectForLaunchRequestSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('should leave for the bare app root, starting no launch, when loaded afresh by Back', async () => {
+      // Arrange — Back from the app loads the spent launch page, not from the cache
+      const loadedByBack = {
+        name: window.location.href,
+        entryType: 'navigation',
+        startTime: 0,
+        duration: 0,
+        toJSON: () => ({}),
+        type: 'back_forward',
+      }
+      vi.spyOn(window.performance, 'getEntriesByType').mockReturnValue([loadedByBack])
+      const replaceLocation = vi.fn<(url: string) => void>()
+      setUrl(`/importer/${EHR_LAUNCH}`)
+
+      // Act
+      renderShell({ replaceLocation })
+
+      // Assert — a plain visit to the app root, and the spent launch not reused
+      await waitFor(() => {
+        expect(replaceLocation.mock.calls).toStrictEqual([[`${window.location.origin}/importer/`]])
+      })
+      expect(redirectForLaunchRequestSpy).not.toHaveBeenCalled()
     })
 
     it.each([
@@ -958,6 +987,7 @@ describe('SmartAppRoot telemetry consent', () => {
           registration={REGISTRATION}
           telemetry={{ dsn: appDsn, app: TELEMETRY.app }}
           search=""
+          openDemo={openDemo}
         >
           <div data-testid="app" />
         </SmartAppRoot>
@@ -1010,6 +1040,7 @@ function Shell({
       registration={registration}
       telemetry={TELEMETRY}
       search={search}
+      openDemo={openDemo}
     >
       <div data-testid="app" />
     </SmartAppRoot>
@@ -1039,6 +1070,7 @@ function renderShell({
         basepath={basepath}
         search={search}
         replaceLocation={replaceLocation}
+        openDemo={openDemo}
       >
         {children}
       </SmartAppRoot>

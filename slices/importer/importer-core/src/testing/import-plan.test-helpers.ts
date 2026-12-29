@@ -1,5 +1,10 @@
-import { MatchGrade, ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  MatchBasis,
+  MatchGrade,
+  PatientOfQuery,
+  ResourceMatch,
+} from '@wildflowerhealthio/fhir-r4/clients'
+import { withForbiddenId, HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   FhirResourceSchema,
@@ -17,21 +22,22 @@ import { onlyElement } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Either, FastCheck as fc, HashSet, Option, Schema } from 'effect'
 
 import {
+  RecordWithCandidates,
+  RecordWithMatches,
   ContributionsMemo,
   type Difference,
   DifferencesMemo,
-  ExternalReferenceExactMatches,
+  LogicalReferenceMap,
   FileSetRecord,
   type IncomingRecord,
   RecordKey,
   RecordKeyed,
-  RecordWithCandidates,
 } from '../domain/index.ts'
 import * as ImportPlan from '../domain/plan/import-plan.ts'
 import * as PlanEntry from '../domain/plan/plan-entry.ts'
 import * as RecordChoice from '../domain/plan/record-choice.ts'
 import * as Suggestion from '../domain/plan/suggestion.ts'
-import type * as RecordsWithCandidates from '../planning/plan-batch/find-on-server/records-with-candidates.ts'
+import { gradeCandidatesOfRecord } from '../planning/plan-batch/grade-candidates.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 
 /**
@@ -62,6 +68,7 @@ const pickedFile = (fileName: string): PickedFile.Type => ({
   id: fileName,
   fileName,
   bytes: new Uint8Array(),
+  lastModified: Option.none(),
 })
 
 /** The id of the HAR file set of the one file `fileName`, which {@link fileSetRecordOf}'s file-set records name. */
@@ -82,6 +89,7 @@ const fileSetRecordOf = (
 ): FileSetRecord.Type =>
   FileSetRecord.fromParts({
     fileSetId: fileSetIdOf(fileName),
+    fileSetAsOf: Option.none(),
     batchScopedKey: `${fileName}/${batchScopedKey}`,
     designation: batchScopedKey,
     isImplied: false,
@@ -108,18 +116,50 @@ const incomingRecordOfFileSetRecords = (
 ): IncomingRecord.Type =>
   Option.getOrThrow(onlyElement(groupFileSetRecords(fileSetRecords).records))
 
+/**
+ * The record of `recordWithCandidates` beside its matches, graded as planning
+ * grades one record's (`gradeCandidatesOfRecord`), knowing
+ * `patientOfRecord`: `NotCompared`, unless a test says otherwise.
+ */
+const recordWithMatches = (
+  recordWithCandidates: RecordWithCandidates.Type,
+  patientOfRecord: PatientOfQuery.Type = PatientOfQuery.NotCompared()
+): RecordWithMatches.Type =>
+  RecordWithMatches.make(
+    recordWithCandidates.record,
+    gradeCandidatesOfRecord(recordWithCandidates, patientOfRecord)
+  )
+
 /** A search that found `resources` exactly, by identifier, in that order. */
 const exactMatches = (
   ...resources: Arr.NonEmptyReadonlyArray<FhirResourceWithId>
-): ResourceMatch.SearchResult => ResourceMatch.ExactMatches({ resources })
+): ResourceMatch.SearchResult =>
+  ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: resources })
+
+/** A basis a match found by name takes at `grade`: every name agreeing for `probable`, the family name only for `possible`. */
+const nameBasisGraded = (grade: 'probable' | 'possible'): MatchBasis.Type =>
+  MatchBasis.ByNameOnly({
+    nameAgreement:
+      grade === 'probable' ? HumanNameAgreement.FamilyAndGiven() : HumanNameAgreement.FamilyOnly(),
+  })
 
 /** A search that found each of `matches`, a resource and its grade, by name, in that order. */
 const fuzzyMatches = (
-  ...matches: Arr.NonEmptyReadonlyArray<readonly [FhirResourceWithId, MatchGrade.Type]>
+  ...matches: Arr.NonEmptyReadonlyArray<readonly [FhirResourceWithId, 'probable' | 'possible']>
 ): ResourceMatch.SearchResult =>
   ResourceMatch.FuzzyMatches({
-    matches: Arr.map(matches, ([resource, grade]) => ({ resource, grade })),
+    matchesByNameOnly: Arr.map(matches, ([resource, grade]) => ({
+      resource,
+      basis: nameBasisGraded(grade),
+    })),
   })
+
+/**
+ * A record's patient the server holds no match of: matched to no server
+ * Patient. A server record that names another patient than a record of
+ * hers, as written, is told apart from it.
+ */
+const PATIENT_MATCHED_TO_NONE = PatientOfQuery.MatchedTo({ storedPatients: [] })
 
 /** Tyra's Patient wire, keyed by `value` under `system`, with `fields` over it. */
 const tyraWire = (value: string, fields: object = {}, system: string = SOURCE): object => ({
@@ -168,26 +208,22 @@ const observationWire = {
   code: { text: 'A1c' },
 }
 
-/** A minter that counts: `minted-1`, `minted-2`, …. */
-const countingMinter = (): (() => string) => {
-  let minted = 0
-  return () => {
-    minted += 1
-    return `minted-${minted}`
-  }
-}
-
-/** What Find candidates gives for an import's records, read without a server. */
-type CandidatesBy = (records: readonly IncomingRecord.Type[]) => RecordsWithCandidates.Type
+/** What Find candidates finds for an import's records, in their order, read without a server. */
+type CandidatesBy = (
+  records: readonly IncomingRecord.Type[]
+) => readonly RecordWithCandidates.Type[]
 
 /** What Find external reference targets gives for an import's external references, read without a server. */
 type ExternalReferenceTargetsBy = (
   externalReferences: readonly LogicalReference.Type[]
-) => ExternalReferenceExactMatches.Type
+) => LogicalReferenceMap.Type<readonly FhirResourceWithId[]>
+
+/** Find candidates with nothing found for any record. */
+const nothingFoundFor: CandidatesBy = (records) => records.map(RecordWithCandidates.nothingFound)
 
 /** Find external reference targets with nothing found for any external reference. */
 const noExternalReferenceTargets: ExternalReferenceTargetsBy = (externalReferences) =>
-  ExternalReferenceExactMatches.fromEntries(
+  LogicalReferenceMap.fromEntries(
     externalReferences.map((externalReference) => [externalReference, []])
   )
 
@@ -200,23 +236,19 @@ const serverHolding =
   (
     searchResultsByKey: readonly (readonly [RecordKey.Type, ResourceMatch.SearchResult])[]
   ): CandidatesBy =>
-  (records) => {
-    const mintId = countingMinter()
-    return records.map((record) =>
-      RecordWithCandidates.make(mintId, {
-        record,
-        searchResult: Arr.findFirst(searchResultsByKey, ([key]) =>
-          RecordKeyed.sameKey(key, record)
-        ).pipe(
-          Option.match({
-            onNone: () => ResourceMatch.NothingFound(),
-            onSome: ([, searchResult]) => searchResult,
-          })
-        ),
-        serverRecordUnderDerivedId: Option.none(),
-      })
-    )
-  }
+  (records) =>
+    records.map((record) => ({
+      record,
+      searchResult: Arr.findFirst(searchResultsByKey, ([key]) =>
+        RecordKeyed.sameKey(key, record)
+      ).pipe(
+        Option.match({
+          onNone: () => ResourceMatch.NothingFound(),
+          onSome: ([, searchResult]) => searchResult,
+        })
+      ),
+      serverRecordUnderDerivedId: Option.none(),
+    }))
 
 /** Tyra's Patient from `a.har`, as the sample import's first file holds her. */
 const tyraA: FileSetRecord.Type = fileSetRecordOf(detached(sampleTyraWire), 'tyra', 'a.har')
@@ -263,27 +295,92 @@ const sampleServer = (): CandidatesBy =>
     [RecordKeyed.keyOf(drBrown), fuzzyMatches([storedBrown, 'probable'])],
   ])
 
-/** The entry of the one record `fileSetRecords` make, suggested `suggestion`. */
+/**
+ * The reason a record with `found`'s matches is suggested for, as
+ * `suggestRecord` tags it (`Suggestion.reasonForMatches`): its one certain
+ * match, which the merge changes `changes` of (nothing, unless a test says
+ * what), matches and no one certain, or no match.
+ */
+const reasonHoldingMatchesOf = (
+  { matches }: Pick<RecordWithMatches.Type, 'matches'>,
+  changes: Partial<Omit<Parameters<typeof Suggestion.MatchCertain>[0], 'matches'>> = {}
+): Suggestion.Reason =>
+  Arr.isNonEmptyReadonlyArray(matches)
+    ? Suggestion.reasonForMatches(matches, () => ({
+        differences: changes.differences ?? [],
+        identifiersAdded: changes.identifiersAdded ?? [],
+      }))
+    : Suggestion.NoMatch()
+
+/**
+ * Tyra's entry from `a.har`, left undecided: two server records carry her
+ * identifier, so neither is her certain match.
+ */
+const undecidedTyraEntry = (): PlanEntry.Type => {
+  const withMatches = recordWithMatches({
+    record: tyraRecord,
+    searchResult: exactMatches(storedTyraUnder('p-1'), storedTyraUnder('p-2')),
+    serverRecordUnderDerivedId: Option.none(),
+  })
+  return PlanEntry.make(
+    withMatches.record,
+    Suggestion.make(Option.none(), reasonHoldingMatchesOf(withMatches))
+  )
+}
+
+/** Each of `entries` as its record with its matches, which a differences memo is made from (`DifferencesMemo.make`). */
+const recordsWithMatchesOf = (
+  entries: readonly PlanEntry.Type[]
+): readonly RecordWithMatches.Type[] =>
+  entries.map((entry) => RecordWithMatches.make(entry.record, PlanEntry.matchesOf(entry)))
+
+/**
+ * The entry of the one record `fileSetRecords` make, suggested what
+ * `suggest` gives for it beside the sample server's matches of it.
+ */
 const entryOf = (
   fileSetRecords: readonly FileSetRecord.Type[],
-  suggestion: Suggestion.Type
+  suggest: (found: RecordWithMatches.Type) => Suggestion.Type
 ): PlanEntry.Type => {
-  const [recordWithCandidates] = sampleServer()(groupFileSetRecords(fileSetRecords).records)
-  if (recordWithCandidates === undefined) throw new Error('An entry needs a file-set record')
-  return PlanEntry.make(recordWithCandidates, suggestion)
+  const [found] = sampleServer()(groupFileSetRecords(fileSetRecords).records)
+  if (found === undefined) throw new Error('An entry needs a file-set record')
+  const withMatches = recordWithMatches(found)
+  return PlanEntry.make(withMatches.record, suggest(withMatches))
+}
+
+/**
+ * The plan holding `entries`, one per record of `fileSetRecords` in plan
+ * order, each as a test made it: the references between the records as
+ * `planImport` finds them (`groupFileSetRecords`), the differences memo of
+ * the entries' records and matches, and nothing matched to any external
+ * reference.
+ */
+const planHolding = (
+  fileSetRecords: readonly FileSetRecord.Type[],
+  entries: readonly PlanEntry.Type[]
+): ImportPlan.Type => {
+  const { recordReferences } = groupFileSetRecords(fileSetRecords)
+  return ImportPlan.make({
+    entries,
+    recordReferences,
+    differencesMemo: DifferencesMemo.make(recordsWithMatchesOf(entries)),
+    contributionsMemo: ContributionsMemo.make(),
+    externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
+      recordReferences.external.map((externalReference) => [externalReference, []])
+    ),
+  })
 }
 
 /**
  * The sample import's plan as `suggestPlan` suggests it, built from models
  * alone but for the references between its records (`groupFileSetRecords`):
  * Tyra merges into her server record taking her gender, the prescription is
- * new, and Dr. Brown, referenced and matched by name, is in Needs a decision
- * with his one candidate.
+ * new, and Dr. Brown, matched by name, is in Needs a decision
+ * with his one match.
  */
 const samplePlan = (): ImportPlan.Type => {
   const entries = [
-    entryOf(
-      [tyraA, tyraB],
+    entryOf([tyraA, tyraB], (found) =>
       Suggestion.make(
         Option.some(
           RecordChoice.MergeIntoExistingRecord({
@@ -291,15 +388,13 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.make('gender'),
           })
         ),
-        Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+        reasonHoldingMatchesOf(found)
       )
     ),
-    entryOf(
-      [prescription],
+    entryOf([prescription], () =>
       Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
     ),
-    entryOf(
-      [drBrown],
+    entryOf([drBrown], (found) =>
       Suggestion.make(
         Option.some(
           RecordChoice.MergeIntoExistingRecord({
@@ -307,17 +402,17 @@ const samplePlan = (): ImportPlan.Type => {
             fieldsTaken: HashSet.empty(),
           })
         ),
-        Suggestion.NameMatchReferenced()
+        reasonHoldingMatchesOf(found)
       )
     ),
   ]
   const recordReferences = groupFileSetRecords(SAMPLE_FILE_SET_RECORDS).recordReferences
   return ImportPlan.make({
     entries,
-    differencesMemo: DifferencesMemo.make(entries),
+    differencesMemo: DifferencesMemo.make(recordsWithMatchesOf(entries)),
     contributionsMemo: ContributionsMemo.make(),
     recordReferences,
-    externalReferenceExactMatches: ExternalReferenceExactMatches.fromEntries(
+    externalReferenceTargetMatches: LogicalReferenceMap.fromEntries(
       recordReferences.external.map((externalReference) => [externalReference, []])
     ),
   })
@@ -380,17 +475,21 @@ const storedTyraArbitrary: fc.Arbitrary<FhirResourceWithId> = fc
 const tyraSearchResultArbitrary: fc.Arbitrary<ResourceMatch.SearchResult> = fc.oneof(
   fc.constant(ResourceMatch.NothingFound()),
   nonEmptyArrayOf(storedTyraArbitrary, 3).map((resources) =>
-    ResourceMatch.ExactMatches({ resources })
+    ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: resources })
   ),
   nonEmptyArrayOf(
     fc.record({
       resource: storedTyraArbitrary,
-      grade: fc.constantFrom<MatchGrade.Type>('certain', 'probable', 'possible'),
+      basis: fc.constantFrom(
+        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+        MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.GivenOnly() })
+      ),
     }),
     5
   ).map((matches) =>
     ResourceMatch.FuzzyMatches({
-      matches: Arr.sortWith(matches, ({ grade }) => grade, MatchGrade.bestFirst),
+      matchesByNameOnly: Arr.sortWith(matches, ResourceMatch.gradeOf, MatchGrade.bestFirst),
     })
   )
 )
@@ -407,13 +506,11 @@ const tyraWithCandidatesArbitrary: fc.Arbitrary<RecordWithCandidates.Type> = fc
       nil: undefined,
     }),
   })
-  .map(({ searchResult, serverRecordUnderDerivedId }) =>
-    RecordWithCandidates.make(countingMinter(), {
-      record: tyraRecord,
-      searchResult,
-      serverRecordUnderDerivedId: Option.fromNullable(serverRecordUnderDerivedId),
-    })
-  )
+  .map(({ searchResult, serverRecordUnderDerivedId }) => ({
+    record: tyraRecord,
+    searchResult,
+    serverRecordUnderDerivedId: Option.fromNullable(serverRecordUnderDerivedId),
+  }))
 
 /** A reviewer's step: a choice for the entry at `index`, or a reset of it by `null`. */
 interface ReviewerStep {
@@ -464,13 +561,16 @@ const mergeTakingEveryField = (
 
 export {
   afterSteps,
-  countingMinter,
   derivedId,
   detached,
   drBrown,
   drBrownWire,
   earlierIntoSharedTyra,
+  recordsWithMatchesOf,
   entryOf,
+  nameBasisGraded,
+  reasonHoldingMatchesOf,
+  undecidedTyraEntry,
   exactMatches,
   fileSetIdOf,
   fileSetRecordOf,
@@ -482,8 +582,12 @@ export {
   mergeTakingNoField,
   NAMES,
   noExternalReferenceTargets,
+  nothingFoundFor,
   observationWire,
   OTHER_SOURCE,
+  PATIENT_MATCHED_TO_NONE,
+  planHolding,
+  recordWithMatches,
   prescription,
   prescriptionWire,
   reviewerStepArbitrary,

@@ -12,6 +12,7 @@ import {
   type FhirResourceWithId,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import {
   type DecodedFileSet,
   FileSetNote,
@@ -23,7 +24,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 
-import { dicomCalendarDate } from './fhir/dates.ts'
+import { dicomCalendarDate, dicomInstantOrStartOfDay } from './fhir/dates.ts'
 import type { IssuedIdentifier } from './fhir/issuer.ts'
 import {
   orderedInstances,
@@ -35,6 +36,7 @@ import {
 import type { StudyIdentifiers, StudyInstance } from './fhir/to-fhir.ts'
 import type { DicomSettings } from './settings.ts'
 import { DicomIdentifierSystem } from './source-system.ts'
+import * as StudyDiagnostics from './study-diagnostics.ts'
 
 /** One record a study synthesizes. */
 type StudyResource = Effect.Effect.Success<ReturnType<typeof toFhirResources>>[number]
@@ -303,11 +305,12 @@ const linkToPatientAndStudy = (
  * @param pickedFiles - Every picked `.dcm` of one study, in the order they were
  *   picked
  * @param settings - The import's settings; its `timeZone` is what
- *   `ImagingStudy.started` is resolved against
+ *   `ImagingStudy.started` and the `asOfTimes` are resolved against
  * @returns One section when the study carries a patient, plus notes for what
- *   could not be extracted and what each file contributed, and each picked
- *   file identified as its SOP Instance UID ({@link sopInstanceIdentifier});
- *   fails with a
+ *   could not be extracted and what each file contributed, the answers to the
+ *   DICOM questions (`study-diagnostics.ts`), asked of the study's headers
+ *   and `settings` whether or not it carries a patient, and each picked file identified as
+ *   its SOP Instance UID ({@link sopInstanceIdentifier}); fails with a
  *   `ParseError` when a header does not parse or when a synthesized resource
  *   does not satisfy its schema
  *
@@ -337,12 +340,20 @@ const decodeStudy = <P extends PickedFile.Type>(
       pickedFile,
       identifiedAs: Option.some(sopInstanceIdentifier(header.sopInstanceUid)),
     }))
+    const asOfTimes = Arr.filterMap(files, ({ header: { studyDate, studyTime } }) =>
+      dicomInstantOrStartOfDay(studyDate, studyTime, settings.timeZone)
+    )
     const ordered = orderedInstances(files)
+    const answeredDiagnosticQuestions = StudyDiagnostics.questions.map((question) =>
+      DiagnosticQuestion.ask(question, { files: ordered, settings })
+    )
     if (!Arr.isNonEmptyReadonlyArray(ordered)) {
       return {
         pickedFiles: identifiedPickedFiles,
         sectionedList: SectionedList.empty(),
         notes: [],
+        asOfTimes,
+        answeredDiagnosticQuestions,
       }
     }
     const head = Arr.headNonEmpty(ordered)
@@ -356,6 +367,8 @@ const decodeStudy = <P extends PickedFile.Type>(
             'No patient identity in the DICOM header (no PatientID or PatientName).'
           ),
         ],
+        asOfTimes,
+        answeredDiagnosticQuestions,
       }
     }
 
@@ -368,7 +381,13 @@ const decodeStudy = <P extends PickedFile.Type>(
         : []
     )
 
-    return { pickedFiles: identifiedPickedFiles, sectionedList, notes }
+    return {
+      pickedFiles: identifiedPickedFiles,
+      sectionedList,
+      notes,
+      asOfTimes,
+      answeredDiagnosticQuestions,
+    }
   })
 
 /**
@@ -380,7 +399,7 @@ const decodeStudy = <P extends PickedFile.Type>(
  */
 const sharedStudyNote = (studyInstanceUid: string): FileSetNote.Type =>
   FileSetNote.actionRequired(
-    `These file sets state the same StudyInstanceUID, ${studyInstanceUid}, under different PatientIDs or issuers — they are read apart but key one ImagingStudy, so whichever is imported last replaces the others' series and patient. Import only one of them.`
+    `These file sets state the same StudyInstanceUID, ${studyInstanceUid}, under different PatientIDs or issuers — they are read apart but key one ImagingStudy, so the one with the latest study date and time (file modified time, if it states no date), or the last picked when they are equal, replaces the others' series and patient. Import only one of them.`
   )
 
 /** The Study Instance UIDs a file set's `ImagingStudy` records are keyed by: one per study, so at most one. */

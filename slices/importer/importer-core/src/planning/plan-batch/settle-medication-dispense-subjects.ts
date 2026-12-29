@@ -10,7 +10,7 @@
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithoutId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Equal, HashMap, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashMap, Option, pipe } from 'effect'
 
 import {
   type FileSetRecord,
@@ -19,7 +19,6 @@ import {
   RecordKeyed,
   RecordKeyIndex,
 } from '../../domain/index.ts'
-import { ambiguousIdentifiersAmong, type IdentifierOwner } from './locate-references.ts'
 
 /**
  * Who a reference names, so that two references can be compared by the
@@ -76,7 +75,7 @@ interface StatedSubject {
   readonly person: Option.Option<PersonNamed>
 }
 
-/** The subjects each record's copies state, by the record's key, in plan order. A record no copy of which states one is absent. */
+/** The subjects each record's copies state, by the record's key, from the least to the most prevailing copy (`IncomingRecord.leastToMostPrevailing`). A record no copy of which states one is absent. */
 type StatedSubjectsByRecord = HashMap.HashMap<
   RecordKey.Type,
   Arr.NonEmptyReadonlyArray<StatedSubject>
@@ -134,9 +133,8 @@ const subjectsNamingSomeone = (
 ): readonly StatedSubject[] => statedSubjects.filter(({ person }) => Option.isSome(person))
 
 /**
- * The last of `statedSubjects`, when there is one and they all name the same
- * person; `None` otherwise. The last, since the last copy of a record is the
- * one that prevails, so a subject it states is kept as it spells it.
+ * The last of `statedSubjects`, as the copy that prevails spells it, when
+ * there is one and they all name the same person; `None` otherwise.
  */
 const subjectIfAllNameOnePerson = (
   statedSubjects: readonly StatedSubject[]
@@ -153,11 +151,10 @@ const subjectIfAllNameOnePerson = (
  * The `subject` of the prescriptions a fill names, when they agree on one
  * Patient; `None` when they do not, or say too little to tell.
  *
- * @param ambiguousIdentifiers - The identifiers several records carry and
- *   none owns (`ambiguousIdentifiersAmong`)
  * @param authorizingPrescriptions - The references to its prescriptions every
- *   copy of the fill holds; one that leads to no record of the import, and is
- *   not by an ambiguous identifier, is left out
+ *   copy of the fill holds; one that leads to no record of the import, and
+ *   does not name one of several (`RecordKeyIndex.namesOneOfSeveralRecords`),
+ *   is left out
  *
  * @remarks
  * They agree when each prescription has a copy naming someone, and every copy
@@ -168,15 +165,11 @@ const subjectIfAllNameOnePerson = (
  */
 const subjectIfPrescriptionsAgree = (
   recordKeyIndex: RecordKeyIndex.Type,
-  ambiguousIdentifiers: HashSet.HashSet<LogicalReference.Key>,
   prescriptionSubjects: StatedSubjectsByRecord,
   authorizingPrescriptions: readonly ReferenceType[]
 ): Option.Option<ReferenceType> => {
   const couldBeAnyOfSeveral = (prescription: ReferenceType): boolean =>
-    Option.isNone(RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, prescription)) &&
-    Option.exists(LogicalReference.tryFromReference(prescription), (logicalReference) =>
-      HashSet.has(ambiguousIdentifiers, LogicalReference.key(logicalReference))
-    )
+    RecordKeyIndex.namesOneOfSeveralRecords(recordKeyIndex, prescription)
   if (authorizingPrescriptions.some(couldBeAnyOfSeveral)) return Option.none()
 
   return pipe(
@@ -204,7 +197,8 @@ const subjectIfPrescriptionsAgree = (
  * 2. When none of them names anyone, the one the prescriptions they name
  *    agree on ({@link subjectIfPrescriptionsAgree}), as the prescription
  *    spells it.
- * 3. When they do not agree, the last `subject` one of them states, which
+ * 3. When they do not agree, the `subject` the most prevailing of them to
+ *    state one gives (`IncomingRecord.leastToMostPrevailing`), which
  *    says too little to tell who it is, such as a `display` alone; no one
  *    when none states any.
  *
@@ -227,24 +221,27 @@ const subjectIfPrescriptionsAgree = (
  *
  * Which subjects are stated decides who a fill is for, never the order they
  * come in, so the same files picked in another order put it on the same
- * person. When the import can tell who that is, the order decides only which
- * spelling of them is kept. When it cannot, the order decides which `display`
- * is kept, the last, and whether a contained resource is: it is inside one
+ * person. When the import can tell who that is, which copy prevails decides
+ * only which spelling of them is kept. When it cannot, it decides which
+ * `display` is kept, and whether a contained resource is: it is inside one
  * copy, and goes with it when another prevails.
  */
 const settleMedicationDispenseSubjects = (
-  identifierOwners: readonly IdentifierOwner[],
   recordKeyIndex: RecordKeyIndex.Type,
   fileSetRecords: readonly FileSetRecord.Type[],
   records: readonly IncomingRecord.Type[]
 ): readonly IncomingRecord.Type[] => {
-  const ambiguousIdentifiers = ambiguousIdentifiersAmong(identifierOwners)
-  const fillSubjects = statedSubjectsOf(recordKeyIndex, fileSetRecords.filter(isDispense))
-  const authorizingPrescriptions = authorizingPrescriptionsOf(fileSetRecords.filter(isDispense))
-  const prescriptionSubjects = statedSubjectsOf(
-    recordKeyIndex,
-    fileSetRecords.filter(isPrescription)
+  const dispenses = Arr.sort(
+    fileSetRecords.filter(isDispense),
+    IncomingRecord.leastToMostPrevailing
   )
+  const prescriptions = Arr.sort(
+    fileSetRecords.filter(isPrescription),
+    IncomingRecord.leastToMostPrevailing
+  )
+  const fillSubjects = statedSubjectsOf(recordKeyIndex, dispenses)
+  const authorizingPrescriptions = authorizingPrescriptionsOf(dispenses)
+  const prescriptionSubjects = statedSubjectsOf(recordKeyIndex, prescriptions)
   return records.map((record) => {
     if (record.resource.resourceType !== 'MedicationDispense') return record
 
@@ -264,7 +261,6 @@ const settleMedicationDispenseSubjects = (
 
     const prescribedSubject = subjectIfPrescriptionsAgree(
       recordKeyIndex,
-      ambiguousIdentifiers,
       prescriptionSubjects,
       Option.getOrElse(HashMap.get(authorizingPrescriptions, RecordKeyed.keyOf(record)), () => [])
     )

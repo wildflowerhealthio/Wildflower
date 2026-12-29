@@ -46,6 +46,26 @@ describe('Landing', () => {
     expect(signIn.started).toEqual([SERVER_URL])
   })
 
+  it('offers the demo, then the empty server, before the servers on the network', () => {
+    // Act
+    mountLanding({
+      arrivalServerUrl: undefined,
+      signIn: recordingSignIn(() => new Promise(() => {})),
+    })
+
+    // Assert
+    expect(
+      screen
+        .getAllByRole('region')
+        .map((region) => region.getAttribute('aria-label'))
+        .filter((name) => name !== null)
+    ).toEqual([
+      'Demo in this browser',
+      'Empty server in this browser',
+      'Smart Health IT Demo Server',
+    ])
+  })
+
   it('says so when the server isn’t a Wildflower server', async () => {
     // Arrange
     const signIn = recordingSignIn(() =>

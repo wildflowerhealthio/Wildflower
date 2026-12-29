@@ -7,7 +7,16 @@ import {
   SectionedList,
   type FileSetId,
 } from '@wildflowerhealthio/importer-fundamentals'
-import { Array as Arr, Effect, Function, Option, Order, type ParseResult, pipe } from 'effect'
+import {
+  Array as Arr,
+  type DateTime,
+  Effect,
+  Function,
+  Option,
+  Order,
+  type ParseResult,
+  pipe,
+} from 'effect'
 
 import { FileSetRecord } from '../../domain/index.ts'
 import type { FormatKind } from '../../formats/index.ts'
@@ -80,6 +89,7 @@ const resourceUnderProvisionalId = ({
  *
  * @param importer - The format's importer, whose hooks run
  * @param fileSetId - The id of the set
+ * @param fileSetAsOf - The time the set is as of (`DecodedFileSet.asOf`)
  * @param keyPrefix - What every batch-scoped key of the set starts with
  * @param sourceFiles - The set's source files, as {@link mintSourceFiles} minted them
  * @param recordsWithProvisionalIds - The set's records as `DecodedFileSet.recordsWithProvisionalIdsOf`
@@ -100,6 +110,7 @@ const resourceUnderProvisionalId = ({
 const linkAndStamp = (
   importer: PlacingFormat,
   fileSetId: FileSetId.Type<FormatKind>,
+  fileSetAsOf: Option.Option<DateTime.Utc>,
   keyPrefix: string,
   sourceFiles: Arr.NonEmptyReadonlyArray<FileImporter.PickedSourceFile>,
   recordsWithProvisionalIds: SectionedList.Type<DecodedFileSet.RecordWithProvisionalId>
@@ -133,6 +144,7 @@ const linkAndStamp = (
           Effect.map((stampedResource) =>
             FileSetRecord.fromRecordWithProvisionalId(
               fileSetId,
+              fileSetAsOf,
               keyPrefix,
               recordAndId,
               stampedResource
@@ -141,7 +153,9 @@ const linkAndStamp = (
         )
     )
     return [
-      ...linked.map((sourceFile) => FileSetRecord.fromSourceFile(fileSetId, sourceFile)),
+      ...linked.map((sourceFile) =>
+        FileSetRecord.fromSourceFile(fileSetId, fileSetAsOf, sourceFile)
+      ),
       ...finishedRecords,
     ]
   })

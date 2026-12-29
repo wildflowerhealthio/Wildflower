@@ -16,9 +16,10 @@ import {
 import { Data, HashMap, Match, Option, pipe } from 'effect'
 
 import {
+  IncomingRecord,
   IncomingResource,
   type OnePerRecord,
-  type PlanEntry,
+  PlanEntry,
   RecordChoice,
   RecordDesignation,
   FileSetMember,
@@ -180,6 +181,39 @@ const writtenOf = ({ outcome }: ResolvedRecord): Option.Option<FhirResourceWithI
   })
 
 /**
+ * The new record `resolved`'s record is saved as, for `Create`; `None` for
+ * every other outcome. The write creates it: the server is to hold nothing
+ * under its literal reference.
+ */
+const createdOf = ({ outcome }: ResolvedRecord): Option.Option<FhirResourceWithId> =>
+  Outcome.$match(outcome, {
+    Create: ({ written }) => Option.some(written),
+    Update: () => Option.none(),
+    MergedIntoNewRecord: () => Option.none(),
+    LinkToExisting: () => Option.none(),
+    DontAdd: () => Option.none(),
+    Open: () => Option.none(),
+    Unneeded: () => Option.none(),
+  })
+
+/**
+ * The new record `resolved`'s record is saved as ({@link createdOf}), when
+ * its record's provisional id is derived; `None` when it is minted.
+ *
+ * @remarks
+ * Any import of the same record derives the same id, so the server may
+ * come to hold a record under it, or under the id after it
+ * (`PlanEntry.idIfSavedAsNew`). A minted id is this import's alone: what
+ * the server holds under it is what an earlier write of this import put
+ * there.
+ */
+const createdUnderDerivedIdOf = (resolved: ResolvedRecord): Option.Option<FhirResourceWithId> =>
+  Option.filter(
+    createdOf(resolved),
+    () => IncomingRecord.provisionalIdOf(resolved.entry.record)._tag === 'Derived'
+  )
+
+/**
  * Every record of a plan resolved: one resolved record per record, in plan
  * order, each found by its record's key (`OnePerRecord.Type`).
  */
@@ -292,7 +326,7 @@ const landedChoiceOf = (
             Option.getOrElse(() => Undecided())
           ),
         SaveAsNewRecord: () =>
-          SavedAsNew({ newRecord: { ...resolvedResource, id: entry.idIfSavedAsNew } }),
+          SavedAsNew({ newRecord: { ...resolvedResource, id: PlanEntry.idIfSavedAsNew(entry) } }),
         DontAdd: () => NotAdded(),
       })
     ),
@@ -394,6 +428,8 @@ const makeUnneededRecord = (landed: LandedRecord): ResolvedRecord =>
 
 export {
   contributionIfMerged,
+  createdOf,
+  createdUnderDerivedIdOf,
   idIfWrittenOrLinked,
   labelOf,
   labels,

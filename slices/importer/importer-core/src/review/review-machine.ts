@@ -13,7 +13,6 @@
  * @packageDocumentation
  */
 import type { FhirResource, FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
-import { ProvisionalId } from '@wildflowerhealthio/importer-fundamentals'
 import { Machine } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Data, HashSet, Option, pipe } from 'effect'
 
@@ -28,7 +27,7 @@ import {
 import { chooseExisting, chooseIncoming } from './choose-existing.ts'
 import { keepChoices } from './keep-choices.ts'
 import * as ReferenceTarget from './resolve/reference-target.ts'
-import { type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
+import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
 
 /**
  * What the reviewer did.
@@ -71,8 +70,8 @@ interface State {
   readonly editsNotKept: readonly RecordKey.Type[]
 }
 
-/** What the Review machine's apply gives the import: it is unchanged, continues, or hands on the resources of the write asked. */
-type Outcome = Machine.Outcome<State, never, readonly FhirResourceWithId[], never>
+/** What the Review machine's apply gives the import: it is unchanged, continues, or hands on the write asked. */
+type Outcome = Machine.Outcome<State, never, ReadyWrite, never>
 
 /** The Review machine started reviewing `plannedBatch`, as read: its review (`reviewOf`), with no choices or edits not kept. */
 const startReviewing = (plannedBatch: PlannedBatch): State => ({
@@ -179,8 +178,9 @@ const applyPlanChanged = ({
  *   (`ImportPlan.setEdit`).
  *
  * @returns `None` when `event` changes no plan: Write asked, an existing
- *   record picked or an edit for a record the plan holds no entry for, and
- *   an incoming record picked that the record cannot merge into.
+ *   record picked or an edit for a record the plan holds no entry for, a
+ *   pick `chooseExisting` refuses, and an incoming record picked that the
+ *   record cannot merge into.
  */
 const planChangedBy = ({
   state: {
@@ -194,8 +194,7 @@ const planChangedBy = ({
   Event.$match(event, {
     ChoiceMade: ({ keys, choice }) => Option.some(ImportPlan.choose(plan, keys, choice)),
     ChoicesReset: ({ keys }) => Option.some(ImportPlan.reset(plan, keys)),
-    ExistingRecordPicked: ({ key, existing }) =>
-      chooseExisting(ProvisionalId.randomResourceId, plan, key, existing),
+    ExistingRecordPicked: ({ key, existing }) => chooseExisting(plan, key, existing),
     IncomingRecordPicked: ({ key, into }) => chooseIncoming(plan, key, into),
     RecordEditSet: ({ key, edit }) =>
       ImportPlan.has(plan, key) ? Option.some(ImportPlan.setEdit(plan, key, edit)) : Option.none(),
@@ -203,8 +202,8 @@ const planChangedBy = ({
   })
 
 /**
- * A write was asked: hand on its write's resources when the write is ready
- * and writes something (`writeToSendOf`). Else nothing changes. The write
+ * A write was asked: hand on its write when it is ready and writes
+ * something (`writeToSendOf`). Else nothing changes. The write
  * is the one the review holds: nothing is resolved again.
  */
 const applyWriteAsked = ({
@@ -215,7 +214,7 @@ const applyWriteAsked = ({
 }): Outcome =>
   pipe(
     writeToSendOf(state.review),
-    Option.map(({ resources }) => Machine.Outcome.Finished({ handedOn: resources })),
+    Option.map((write) => Machine.Outcome.Finished({ handedOn: write })),
     Option.getOrElse(() => Machine.Outcome.Unchanged())
   )
 
@@ -226,7 +225,7 @@ const applyWriteAsked = ({
  *   plan it changes to ({@link planChangedBy}), the choices and edits not
  *   kept cleared ({@link applyPlanChanged}). One that changes no plan
  *   changes nothing.
- * - Write asked: hand on the resources of the write, when it is ready.
+ * - Write asked: hand on the write, when it is ready.
  */
 const apply = ({ state, event }: { readonly state: State; readonly event: Event }): Outcome =>
   event._tag === 'WriteAsked'

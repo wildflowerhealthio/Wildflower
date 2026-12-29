@@ -1,7 +1,14 @@
-import { MatchQuery } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  MatchBasis,
+  MatchQuery,
+  type ResourceMatch,
+  EvidenceOfDifferentEntities,
+} from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   Difference,
   ImportPlan,
+  PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
@@ -20,16 +27,39 @@ import {
   tyraWire,
 } from '../plan.test-helpers.ts'
 import { asRead, resolvedOf, SYSTEM } from '../record-sheet/record-sheet.test-helpers.ts'
+import { DecisionReason } from './plan-text.ts'
 import * as ReasonTag from './reason-tag.ts'
+
+/** A stored Tyra. */
+const storedTyra = storedOf({ ...tyraWire(), id: 's-1' })
+
+/** A record's matches: {@link storedTyra} by her one identifier. */
+const tyraByIdentifier: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
+  {
+    resource: storedTyra,
+    basis: MatchBasis.ByIdentifier({
+      recordsWithIdentifier: 1,
+      nameAgreement: Option.none(),
+      evidenceOfDifferentEntities: Option.none(),
+      gradeOfPatientMatch: Option.none(),
+    }),
+  },
+]
+
+/** A record's matches: {@link storedTyra} by family name alone. */
+const tyraByName: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> = [
+  {
+    resource: storedTyra,
+    basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+  },
+]
 
 /** Every reason a suggestion can give. */
 const REASONS: readonly Suggestion.Reason[] = [
-  Suggestion.SeveralIdentityMatches(),
-  Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] }),
+  Suggestion.reasonForMatches(tyraByName, () => ({ differences: [], identifiersAdded: [] })),
+  Suggestion.reasonForMatches(tyraByIdentifier, () => ({ differences: [], identifiersAdded: [] })),
   Suggestion.NamesNoPatient(),
   Suggestion.NoMatch(),
-  Suggestion.NameMatchReferenced(),
-  Suggestion.NameMatchNotReferenced(),
 ]
 
 describe('ReasonTag.isDecided', () => {
@@ -41,12 +71,10 @@ describe('ReasonTag.isDecided', () => {
         Suggestion.isAskedOfReviewer(reason),
       ])
     ).toEqual([
-      ['SeveralIdentityMatches', false, true],
-      ['OneIdentityMatch', true, false],
+      ['MatchNotCertain', false, true],
+      ['MatchCertain', true, false],
       ['NamesNoPatient', false, true],
       ['NoMatch', true, false],
-      ['NameMatchReferenced', false, true],
-      ['NameMatchNotReferenced', true, false],
     ])
   })
 })
@@ -88,8 +116,15 @@ describe('ReasonTag.reasonTagOf', () => {
     const identityMatch = (
       differences: readonly Difference.Type[],
       identifiersAdded: readonly (typeof chart)[]
-    ): ReasonTag.DecidedAutomaticallyReason =>
-      Suggestion.OneIdentityMatch({ differences, identifiersAdded })
+    ): ReasonTag.DecidedAutomaticallyReason => {
+      const reason = Suggestion.reasonForMatches(tyraByIdentifier, () => ({
+        differences,
+        identifiersAdded,
+      }))
+      if (!ReasonTag.isDecided(reason))
+        throw new Error('One certain match is decided automatically')
+      return reason
+    }
     expect(
       [
         identityMatch([], []),
@@ -97,7 +132,6 @@ describe('ReasonTag.reasonTagOf', () => {
         identityMatch([gap], [chart]),
         identityMatch([gap, overwrite], []),
         Suggestion.NoMatch(),
-        Suggestion.NameMatchNotReferenced(),
       ].map(ReasonTag.reasonTagOf)
     ).toEqual([
       'Identifier match · same as existing',
@@ -105,8 +139,94 @@ describe('ReasonTag.reasonTagOf', () => {
       'Identifier match · 1 field differs',
       'Identifier match · 2 fields differ',
       'New · no match',
-      'New · not referenced',
     ])
+  })
+})
+
+describe('ReasonTag.decisionReasonOf', () => {
+  /** Why Tyra, whose one match is {@link storedTyra} by identifier with `parts` over a certain match's, needs a decision. */
+  const reasonOfOneIdentityMatch = (
+    parts: Partial<Extract<MatchBasis.Type, { readonly _tag: 'ByIdentifier' }>>
+  ): DecisionReason => {
+    const entry = PlanEntry.make(
+      incomingRecordOf(tyraWire(), 'Tyra'),
+      Suggestion.make(
+        Option.none(),
+        Suggestion.reasonForMatches(
+          [
+            {
+              resource: storedTyra,
+              basis: MatchBasis.ByIdentifier({
+                recordsWithIdentifier: 1,
+                nameAgreement: Option.none(),
+                evidenceOfDifferentEntities: Option.none(),
+                gradeOfPatientMatch: Option.none(),
+                ...parts,
+              }),
+            },
+          ],
+          () => ({ differences: [], identifiersAdded: [] })
+        )
+      )
+    )
+    if (!ReasonTag.isAskedEntry(entry))
+      throw new Error('A record with no certain match is asked about')
+    return ReasonTag.decisionReasonOf(entry, [])
+  }
+
+  it('says of a record’s one identity match the evidence that it is another entity’s, else that its patient is not a certain match', () => {
+    expect([
+      reasonOfOneIdentityMatch({
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.OfDifferentPatients()),
+      }),
+      reasonOfOneIdentityMatch({ gradeOfPatientMatch: Option.some('probable') }),
+    ]).toEqual([
+      DecisionReason.IdentityMatchOfDifferentEntity({
+        evidence: EvidenceOfDifferentEntities.OfDifferentPatients(),
+        matchesByNameOnly: 0,
+      }),
+      DecisionReason.IdentityMatchOfPatientNotCertain(),
+    ])
+  })
+
+  it('counts the records that match a Patient by name only beside her one identity match, born another day', () => {
+    // Arrange — her number is a stranger's on the server, where her own record is found by name
+    const stranger = {
+      resource: storedTyra,
+      basis: MatchBasis.ByIdentifier({
+        recordsWithIdentifier: 1,
+        nameAgreement: Option.none(),
+        evidenceOfDifferentEntities: Option.some(EvidenceOfDifferentEntities.BornOnDifferentDays()),
+        gradeOfPatientMatch: Option.none(),
+      }),
+    }
+    const herOwnByName = {
+      resource: { ...storedTyra, id: 'p-by-name' },
+      basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+    }
+    const entry = PlanEntry.make(
+      incomingRecordOf(tyraWire(), 'Tyra'),
+      Suggestion.make(
+        Option.none(),
+        Suggestion.reasonForMatches([herOwnByName, stranger], () => ({
+          differences: [],
+          identifiersAdded: [],
+        }))
+      )
+    )
+    if (!ReasonTag.isAskedEntry(entry))
+      throw new Error('A record with no certain match is asked about')
+
+    // Act
+    const reason = ReasonTag.decisionReasonOf(entry, [])
+
+    // Assert
+    expect(reason).toEqual(
+      DecisionReason.IdentityMatchOfDifferentEntity({
+        evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+        matchesByNameOnly: 1,
+      })
+    )
   })
 })
 
@@ -117,7 +237,7 @@ describe('ReasonTag.suggestionReasonOf', () => {
       ReasonTag.suggestionReasonOf(recordReviewOf(review, resolvedOf(review, title)))
 
     expect([reasonOf('U0'), reasonOf('Dr Bell')]).toEqual([
-      '2 possible matches · referenced by 1 record · same birthDate',
+      '2 name matches · referenced by 1 record · same birthDate',
       'New · no match',
     ])
   })

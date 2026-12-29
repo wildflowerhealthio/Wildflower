@@ -6,4 +6,4 @@
  * @packageDocumentation
  */
 export { AssistantChat, type AssistantChatProps } from './assistant-chat.tsx'
-export { BROWSER_ENVIRONMENT, type AssistantEnvironment } from './assistant-environment.ts'
+export { browserEnvironmentFor, type AssistantEnvironment } from './assistant-environment.ts'

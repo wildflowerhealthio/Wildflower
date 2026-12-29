@@ -10,12 +10,11 @@ import { Array as Arr, Data, HashMap, Option, pipe } from 'effect'
 import {
   type ImportPlan,
   IncomingResource,
-  type PlanEntry,
+  PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
   RecordReviewed,
-  RecordWithCandidates,
 } from '../domain/index.ts'
 
 /**
@@ -61,14 +60,15 @@ const entriesMergingInto = (
  * merged elsewhere is not among them, and the one it went into is.
  *
  * @remarks
- * None for a record with an identity match on the server
- * (`RecordWithCandidates.identityMatchesOf`): that is where it goes.
+ * None for a record with an identity match on the server that may be its
+ * own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`): that is where it goes.
+ * One whose number is evidently a stranger's there can still merge.
  */
 const entriesToMergeInto = (
   plan: ImportPlan.Type,
   entry: PlanEntry.Type
 ): readonly PlanEntry.Type[] =>
-  RecordWithCandidates.identityMatchesOf(entry).length > 0
+  PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)
     ? []
     : plan.entries.filter(
         (other) =>

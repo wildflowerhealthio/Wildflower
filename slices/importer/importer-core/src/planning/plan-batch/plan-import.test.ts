@@ -19,6 +19,7 @@ import {
   RecordReferences,
   IncomingResource,
   OnePerRecord,
+  PlanEntry,
 } from '../../domain/index.ts'
 import { importFileSetRecordsWithSuggestions } from '../../import-with-suggestions/index.ts'
 import { PlanResolution, possibleMergeIntoPicked } from '../../review/index.ts'
@@ -85,6 +86,7 @@ const decodedOfFileSets = async (
         id: `${index + 1}:${fileName}`,
         fileName,
         bytes: new Uint8Array([index + 1]),
+        lastModified: Option.none(),
       })
     )
   )
@@ -98,6 +100,8 @@ const decodedOfFileSets = async (
         pickedFiles: [DecodedFileSet.unidentified(pickedFile)],
         sectionedList: SectionedList.make([Section.make('records', records)]),
         notes: [],
+        asOfTimes: [],
+        answeredDiagnosticQuestions: [],
       })
     ),
     unreadableFiles: [],
@@ -202,7 +206,7 @@ describe('planImport', () => {
     }).toEqual({
       labels: ['LinkToExisting', 'Update'],
       records: Array.from({ length: 2 }, () => ({
-        reason: 'OneIdentityMatch',
+        reason: 'MatchCertain',
         differences: Option.some([]),
       })),
     })
@@ -239,8 +243,8 @@ describe('planImport', () => {
     expect(
       result.entries
         .filter(
-          ({ record, idIfSavedAsNew }) =>
-            idIfSavedAsNew !== IncomingRecord.provisionalIdOf(record).id
+          (entry) =>
+            PlanEntry.idIfSavedAsNew(entry) !== IncomingRecord.provisionalIdOf(entry.record).id
         )
         .map(({ record }) => IncomingRecord.provisionalIdOf(record).id)
     ).toEqual([storedTyra.id])
@@ -351,7 +355,7 @@ describe('planImport', () => {
     }).toEqual({
       written: 4,
       records: Array.from({ length: 4 }, () => ({
-        reason: 'OneIdentityMatch',
+        reason: 'MatchCertain',
         differences: Option.some([]),
       })),
     })

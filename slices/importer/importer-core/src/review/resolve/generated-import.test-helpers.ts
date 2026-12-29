@@ -8,20 +8,18 @@ import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, FastCheck as fc, HashSet, Option, pipe, type Record } from 'effect'
 
 import {
-  ExternalReferenceExactMatches,
+  LogicalReferenceMap,
   ImportPlan,
   type IncomingRecord,
   IncomingResource,
   type FileSetRecord,
   RecordChoice,
   RecordKeyed,
-  RecordWithCandidates,
 } from '../../domain/index.ts'
 import {
   exactMatches,
   fuzzyMatches,
   fileSetRecordOf,
-  countingMinter,
   detached,
   drBrownWire,
   type CandidatesBy,
@@ -305,7 +303,7 @@ const searchResultFor = (
     ...(isRecordOf(record, generatedOtherPatient) ? server.otherPatientExactMatches : []),
   ]
   if (Arr.isNonEmptyReadonlyArray(patients)) {
-    return ResourceMatch.ExactMatches({ resources: patients })
+    return ResourceMatch.ExactMatches({ candidatesCarryingIdentifier: patients })
   }
   if (server.brownFound && isRecordOf(record, generatedBrown)) {
     return fuzzyMatches([storedBrown, 'probable'])
@@ -326,25 +324,21 @@ const elsewhereKey = LogicalReference.key(
 /** Find candidates on `server`. */
 const candidatesByGenerated =
   (server: GeneratedServer): CandidatesBy =>
-  (records) => {
-    const mintId = countingMinter()
-    return records.map((record) =>
-      RecordWithCandidates.make(mintId, {
-        record,
-        searchResult: searchResultFor(server, record),
-        serverRecordUnderDerivedId:
-          server.sourceFileUnderDerivedId && isRecordOf(record, generatedSourceFile)
-            ? Option.some(storedSourceFile)
-            : Option.none(),
-      })
-    )
-  }
+  (records) =>
+    records.map((record) => ({
+      record,
+      searchResult: searchResultFor(server, record),
+      serverRecordUnderDerivedId:
+        server.sourceFileUnderDerivedId && isRecordOf(record, generatedSourceFile)
+          ? Option.some(storedSourceFile)
+          : Option.none(),
+    }))
 
 /** Find external reference targets on `server`. */
 const externalReferenceTargetsByGenerated =
   (server: GeneratedServer): ExternalReferenceTargetsBy =>
   (externalReferences) =>
-    ExternalReferenceExactMatches.fromEntries(
+    LogicalReferenceMap.fromEntries(
       externalReferences.map((externalReference) => [
         externalReference,
         server.elsewhereFound && LogicalReference.key(externalReference) === elsewhereKey

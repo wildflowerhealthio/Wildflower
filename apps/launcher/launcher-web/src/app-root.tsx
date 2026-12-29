@@ -78,11 +78,11 @@ interface RenderAppOptions {
   readonly effectTelemetryLayer: Layer.Layer<never>
   /**
    * Which kind of server the tree is for, and so which surfaces it offers:
-   * what the sign-in redeemed on this load found (`sign-in.ts`'s
-   * `serverKindForSession`), and `ServerKind.Wildflower()` when no sign-in was
-   * redeemed on this load — the auth-gated routes are then out of reach, since
-   * a load that redeems nothing starts signed out. Threaded into router context
-   * for the route guards and the plain SMART Home.
+   * that of the session the load opens the app with (`web-entry.ts`'s
+   * `serverSessionAtBoot`), and `ServerKind.Wildflower()` when there is none —
+   * the auth-gated routes are then out of reach, since such a load starts
+   * signed out. Threaded into router context for the route guards and
+   * `/fhir-home`.
    */
   readonly serverKind: RouterContext['serverKind']
   /**

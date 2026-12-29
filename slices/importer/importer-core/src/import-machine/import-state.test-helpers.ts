@@ -46,7 +46,7 @@ import { SettingsStatus, settingsStatusOf } from './settings-status.ts'
 
 /** The tests' one pick. */
 const PICKS: readonly PickedFile.NamedBytes[] = [
-  { fileName: 'a.har', bytes: new TextEncoder().encode('a.har') },
+  { fileName: 'a.har', bytes: new TextEncoder().encode('a.har'), lastModified: Option.none() },
 ]
 
 /** Tyra's Patient from `b.pdf`, which states her gender, as the sample plan's second file-set record of her. */
@@ -148,6 +148,7 @@ const readUnderSettingsIn = <K extends FormatKind>(
     settings: RequestedSettings.requestedSettingsOf(settings, fileSet),
     records: [],
     notes: [],
+    answeredDiagnosticQuestions: [],
   })
 
 /** `state` once the files it waits on are read again, each file set under its settings in the read again's, the batch keeping the instant it was first read. */

@@ -232,19 +232,11 @@
           "extension": [],
           "identifier": {
             "extension": [],
-            "system": "http://schema.carebook.com/v1/fhir/identifier/medication-request-type-order",
+            "system": "https://rexall-prd-tunnel.letsbewell.ca/enduser/health/v1/fhir/stu3/MedicationRequest",
             "value": "mr-0001"
           },
-          "reference": "PrescriptionOrder/po-9001"
-        },
-        {
-          "extension": [],
-          "identifier": {
-            "extension": [],
-            "system": "http://schema.carebook.com/v1/fhir/identifier/medication-request-type-refill",
-            "value": "mr-0001"
-          },
-          "reference": "PrescriptionOrder/po-9001"
+          "reference": "MedicationRequest/wf-0df456d97bf9b4f1a35d8b7d217c313a",
+          "type": "MedicationRequest"
         }
       ],
       "contained": [],

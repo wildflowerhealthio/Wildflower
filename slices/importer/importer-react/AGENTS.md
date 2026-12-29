@@ -35,13 +35,15 @@ walkthrough itself is the host's.
 It depends on `importer-core` (the importer registry, `FindCandidates.findCandidatesOnServer`,
 the import and its machines, `ImportMachine`, `ReviewMachine`,
 `PlanningMachine.Environment`, `Review`,
-`SettingsStatus` and `settingsStatusOf`, the match's `FindCandidates.Failure`, why
+`SettingsStatus` and `settingsStatusOf`, `ImportDiagnostics` and
+`ImportDiagnosticsText`, the match's `FindCandidates.Failure`, why
 planning failed (`PlanningFailure`), the write's
 `WriteFailure`, and the import
 plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
 `IncomingRecord`, `RecordChoice`, `RecordReview` and `recordReviewOf`,
 `possibleMergesOfRecord`, `possibleMergeIntoPicked`; its tests build records,
-plans and record reviews with `importer-core/testing`), `importer-fundamentals` (the `PickedFile` vocabulary and
+plans and record reviews with `importer-core/testing`, and answer
+questions with `import-diagnostics`, a dev dependency), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
 (`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
@@ -229,7 +231,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`PlanningMachine.READING_FILES_TIME_LIMIT`, `PLANNING_BATCH_TIME_LIMIT`
     and `WritingMachine.WRITING_RESOURCES_TIME_LIMIT`), a read or a plan
     as timed out (`ReadingTimedOut`, `MatchingTimedOut`) and a write as
-    `Unanswered`, so a server that never answers does not hold the screen. After a write,
+    `Unanswered`, or `NotSent` while it still reads before sending
+    (`READING_LITERALS_CREATED_TIME_LIMIT`), so a server that never answers does not hold the screen. After a write,
     answered or rejected, the handler invalidates the
     source-file list and the server records, since it may have landed.
     Each action delivers its event through `react-kitchen-sink`'s
@@ -285,7 +288,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   `merging-records-list.tsx`,
   `file-set-lines.ts`, `file-set-title.ts`,
   `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
-  `differences-tray.tsx`, `field-value.tsx`
+  `differences-tray.tsx`, `field-value.tsx`, `fold-line.tsx`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
   logic (its state, handlers and labels) inline. A hook sits beside a
@@ -293,6 +296,21 @@ The importer has no HTTP wire union to derive, so there is no separate
   only: no hook returns JSX. A model rule a part reads (grouping, ordering,
   paging) sits in a pure `.ts` module beside it, named for what it holds,
   exported for its test.
+  - `import-diagnostics-section/import-diagnostics-section.tsx` —
+    `ImportDiagnosticsSection`: the batch's import diagnostics in one card,
+    a fold line titled Import diagnostics, folded by default, and under it,
+    once unfolded, one line saying what they are for and that they hold no
+    record contents, a **Copy diagnostics** button, and their text
+    (`importer-core`'s `ImportDiagnosticsText.of(ImportDiagnostics.of(…))`,
+    wrapped to the card), which is what Copy copies, its unexpected answers
+    first and highlighted (a `mark`, from `ImportDiagnosticsText.partsOf`). Copied, the button
+    reads **Copied**, as the relay's Copy buttons do, and a `role="status"` line says so to a
+    screen reader; refused, a danger `Notice` above the button says to
+    select the text and copy it by hand. Either is said only while the
+    text it tried to copy is the text shown. Its words are in
+    `wording/plan-text.ts`.
+    An unexpected answer whose question has a reviewer's note also reaches
+    its file set's section, as an `AttentionNeeded` note (`notesOf`).
   - `plan-page-memo.ts` — the `PlanPageMemo` namespace: what the page has
     already made of each record of one batch (each record's referenced
     record, and each row of Decided automatically), in kitchen-sink
@@ -390,9 +408,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     (`PlanEntry.reviewedResourceIfChosen(entry, choice)`) by the component
     that holds the entry.
     An entry's possible merges are its existing records
-    (`PlanEntry.existingRecordsOf`): the search's matches, best grade
-    first, then the record under its derived id, then the one the reviewer
-    chose when it is none of those. Every entry that has an existing record
+    (`PlanEntry.existingRecordsToMergeInto`): the record's matches, best grade
+    first, then the one the reviewer chose when it is none of those. Every entry that has an existing record
     has them, since a card's options and a row's options read them. `importer-core`'s `possibleMergesOfRecord`
     finds a record's. This namespace reads off possible
     merges whether one differs on a field, the fields they differ on, the
@@ -408,7 +425,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `import-plan-page.tsx` — the Reviewing / Writing view: one column,
     as wide as the screen it sits in, holding the summary, the records that need a
     decision, the Import these records section, the records decided automatically with each
-    file's notes and Settings, and a centred **Cancel import**, which is
+    file's notes and Settings, the batch's import diagnostics, folded, and a centred **Cancel import**, which is
     gone while the write is in flight (`startOver`). In the Import these records
     section, before what it says of the write, settings, choices and edits,
     `action-required-notices.tsx` (`ActionRequiredNotices`) says each
@@ -759,15 +776,22 @@ The importer has no HTTP wire union to derive, so there is no separate
     end), a meta line ("Not
     selected" while nothing is chosen, then "was merged into Tyra Banks,
     which is no longer saved as new" when that is why; "N identifier matches" for a record
-    with several identity matches, "names no Patient record" for a clinical
-    record that names no patient, else "N possible
-    matches" and the identity fields no match differs on; the referrers),
+    with several identity matches, "identifier match, but another patient"
+    or "identifier match, but another birth date" for one whose one identity
+    match is, "identifier match, but its patient is not a certain match" for
+    one whose one identity match is a record of a patient who is not
+    certainly its own, "names no Patient record" for a clinical
+    record that names no patient, else "N name
+    matches" and the identity fields no match differs on; "N name matches"
+    too after an identity match's part when existing records also match the
+    record by name only, as for a Patient whose number is someone else's
+    on the server; the referrers),
     and one
     react-tundraish `RadioCardGroup` named by the title: the incoming
     record's dashed option (`SaveAsNewOptionCard`, Save as a new record), one
     raised option per possible merge (`MergeIntoThisRecordOptionCard`, Use this existing
     record, or Merge into this imported record with the files it comes from: its kicker's parts, each kept whole, its last-updated date and
-    grade, each identifier the merge adds, and a `DifferencesTray` when it
+    its grade, or "another patient" in the grade's place, each identifier the merge adds, and a `DifferencesTray` when it
     has differences), then a full-width Don't add line (`DontAddOptionRow`).
     Under the options, while other records merge into this one, their list
     (`MergingRecordsList`, `merging-records-list.tsx`, which the sheet's
@@ -822,7 +846,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     its own file in `write-bar/` and each only when it has something to
     say; then the write bar. `WriteFailureNotice` is why the last write did
     not end in an import, in a danger `Notice` listing each distinct
-    refusal. It mounts only when a write has just failed, so it takes focus
+    refusal. For a write not sent because the server holds a record where
+    it would save one as new (`WouldReplaceStoredRecords`), it lists the
+    title of each such record of the review instead (`rowTitleOf`) and
+    offers **Read the server again**, which starts a read again. It mounts only when a write has just failed, so it takes focus
     as it mounts (a stable callback ref, `tabIndex={-1}`), scrolled into
     view, and its live region is off (`aria-live="off"`) so focus announces
     it once. `SettingsNotAppliedNotice` is settings not applied to the plan
@@ -1051,9 +1078,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     more", then "N same as existing · Show/Hide" over the folded rows, a
     page at a time too, with a "Show N more" of their own after them; each
     "Show N more" is the file's `ShowMoreItem`. The
-    fold line is `automatic-choice-records/fold-line.tsx`'s `FoldLine`, which
-    a file set's routine notes fold under too: a full-width button on the
-    sunken surface, its line and Show or Hide, whose state and content are
+    fold line is `plan/fold-line.tsx`'s `FoldLine`, which a file set's
+    routine notes and the import diagnostics fold under too: a full-width
+    button on the sunken surface, its line and Show or Hide, whose state and content are
     its caller's. The
     rows, each "Show N more" and the fold line are one keyed list, so a row
     keeps its element, and its select its focus, when a choice moves it
@@ -1248,11 +1275,10 @@ The importer has no HTTP wire union to derive, so there is no separate
     Banks from a.har" (the file the hook that opens it names, `fileTitle`), then a search field ("Search", its placeholder what
     a search of the type looks at), then the records as radio rows in three
     groups: **Similar records**, the record's existing records
-    (`PlanEntry.existingRecordsOf`: the search's matches, each with its
-    grade as a badge in a tone no screen reader announces as a success or a
-    warning, Certain and Probable info, Possible neutral, then
-    the record under its derived id and the one the reviewer chose, with no
-    grade), filtered by the search's words over their title, subtitle and
+    (`PlanEntry.existingRecordsToMergeInto`: the record's matches, best grade first,
+    each with its grade as a badge in a tone no screen reader announces as a
+    success or a warning, Certain and Probable info, Possible neutral, then
+    the one the reviewer chose, with no grade), filtered by the search's words over their title, subtitle and
     identifiers; **Other imported records**, the other records of the import
     that are saved as new (importer-core's `newRecordsToMergeInto`), each once
     with every file it now comes from, found by the text of any record merged
@@ -1280,10 +1306,16 @@ The importer has no HTTP wire union to derive, so there is no separate
     under review (`possibleMergeIntoPicked` or
     `possibleMergeIntoPickedIncoming`, once per selection): the
     card tray's list of differences (`DifferenceList`), or "No fields
-    differ", and each identifier the merge adds. Last, a footnote saying
+    differ", and each identifier the merge adds. A selected record that
+    another record of the import collides with (`importer-core`'s
+    `otherRecordCollidingWith`: the server holds it under the id that
+    record would be saved as new under, written since the plan was read)
+    shows a warning in their place, "This is the server's record of Pat
+    Park, which this import also brings. To merge into it, choose the files
+    again.", and cannot be used. Last, a footnote saying
     what a grade is read off, while a record listed has one, over Cancel
     and Use this record, which reads "Choose a record" and is disabled until
-    a record listed is selected. Using it calls the hook's
+    a record listed is selected, and while the one selected cannot be used. Using it calls the hook's
     `pickExistingRecord` or `pickIncomingRecord` and closes the dialog; Cancel, Escape and the × close it
     leaving the choice as it was. The search field takes focus once the
     dialog opens, and the `Dialog` puts focus back on what opened it (the
@@ -1350,8 +1382,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     match · same as existing" (`isSameAsExisting`, which the fold reads
     too), "Identifier match · N field(s) differ", or, with no field
     differing but an identifier the existing record lacks,
-    "Identifier match · adds an identifier"; "New · no match",
-    "New · not referenced". `DecidedAutomaticallyReason` is a suggestion's reason that
+    "Identifier match · adds an identifier"; or "New · no match".
+    `DecidedAutomaticallyReason` is a suggestion's reason that
     `Suggestion.isAskedOfReviewer` does not list under Needs a decision, so a
     row's tag is exhaustive over what a row can have; `AskedReason` is its
     complement, so what a card says is exhaustive over what a card can
@@ -1446,7 +1478,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     a record's sheet gives a reference to a record with it. Counts and states
     say what became of a record; only the choices a reviewer clicks ("Save as
     a new record", "Use Tyra Banks", "Don't add") use action words. The page says "identifier match" for an
-    identity match (`RecordWithCandidates.identityMatchesOf`): the tag
+    identity match (a match on `MatchBasis.ByIdentifier`): the tag
     "Identifier match · …" (`identityMatchTag`, `IDENTITY_MATCH_ADDS_TAG`) of
     a record with one, and the count "N identifier matches"
     (`DecisionReason.IdentityMatches`) of a record with several. An
@@ -1476,7 +1508,8 @@ The importer has no HTTP wire union to derive, so there is no separate
     differ but would read alike as JSON.
 - **`src/registry.ts`** — the React half of the closed format registry (above).
 - **`src/sources/`** — the import's file sources, in a folder each. Every
-  source here yields `PickedFile.NamedBytes` (`{ fileName, bytes }`); the id a
+  source here yields `PickedFile.NamedBytes` (`{ fileName, bytes, lastModified }`,
+  the modified time `None` for a file off the server); the id a
   pick is known by is `importer-core`'s `readPickedFiles` to mint, and nothing
   in this directory does. Each component holds its own state and
   handlers, but for the staged batch, which the screen holds, and shows
@@ -1647,7 +1680,10 @@ The importer has no HTTP wire union to derive, so there is no separate
   and a run that failed outright, is `Unanswered`, and the page says it is
   not known whether the records were written. A transaction never sent (a
   resource that does not encode) is `NotSent`, and the page says the
-  records could not be sent to the server. Any `2xx` answer but a
+  records could not be sent to the server. One not sent because the server
+  holds a record under a derived literal the write creates is
+  `WouldReplaceStoredRecords`, and the page says the server now holds a
+  record where one would be saved as new. Any `2xx` answer but a
   `202 Accepted` is the import done, since the transaction landed whole. Nothing
   offers a way off the page while the write is in flight, since it lands
   whatever the page shows.
@@ -1845,7 +1881,18 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   waiting, and only the one saved as new written; one given the import's
   Patient as its `subject` in the editor of the sheet its card opens, its
   reference followed to that Patient's sheet, focus back on the card, still
-  not added until it is saved as new, then written on that Patient), the Decided
+  not added until it is saved as new, then written on that Patient; two results
+  whose number a stranger's stored result carries, and a Patient whose chart
+  number a stored Patient with another birth date carries, each on a card
+  saying so, nothing chosen and Import waiting, the stranger's records not
+  written over; a stranger's Patient and results asked about together when both
+  share a number; a twin's results asked about while her
+  Patient is saved as new; and the Patient and order of a second person whose study
+  states the first's chart and order numbers), a person's capture, and results
+  two sources number alike or a study stored with a literal subject alone,
+  imported again once her Patient is merged into a stored one asking nothing
+  (`plan-again-on-server.test.ts` plans a LifeLabs report again under another
+  health card province: its Patient and each of her records are asked about), the Decided
   automatically rows (a re-import with every row folded behind "N same as
   existing", each tagged the same as existing once shown, nothing written;
   a person changed to Don't add, its Changed chip, the counts moving, its
@@ -1922,6 +1969,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   single-realm workaround; the production encode stays `new
   TextEncoder().encode(text)`). A transaction holding a write
   `failWrite` picks is refused whole, as HFS refuses it.
+- `import-again.test.ts` pins, with no page, that the same files imported
+  again write nothing: each import golden's picks (`GOLDEN_CASES` from
+  `synthetic-data-core-js/test-helpers`) imported by `importWithSuggestions`
+  onto the in-process FHIR server, then again onto what that wrote. The
+  document golden writes its `Binary` again (#1888), so its case is marked
+  as failing.
 - `rexall-external-ids.test.ts` pins, with no page, that prescriptions
   sharing one of carebook's external ids stay apart: captures
   (`rexall-captures.test-helpers.ts`) imported by `importWithSuggestions`
@@ -2009,7 +2062,12 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/action-required-notes.test.ts` pins two sets carrying an equal
   note as one note naming both, different notes each their own, in the
   order first met, and other jobs left out;
-  `plan/automatic-choice-records/fold-line.test.tsx` the fold line's Show and
+  `plan/import-diagnostics-section/import-diagnostics-section.test.tsx`
+  the diagnostics folded under their title, and once unfolded what they are
+  for above Copy, which copies the text shown, then reads Copied and says
+  so in a status line, and, when the clipboard refuses, a danger `Notice`
+  above Copy saying to copy the text by hand, Copy unchanged;
+  `plan/fold-line.test.tsx` the fold line's Show and
   Hide, `aria-expanded` and its toggle;
   `plan/automatic-choice-records/file-set-section/file-set-section.test.tsx`
   a note that needs attention as a line and the routine notes folded until

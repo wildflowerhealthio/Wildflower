@@ -15,11 +15,11 @@ import {
 } from '@wildflowerhealthio/importer-core/planning'
 import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
-import { Array as Arr, DateTime, Effect, Layer, Option } from 'effect'
+import type { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
+import { Array as Arr, DateTime, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { dicomPick, lifeLabsPick, printedDocumentOf } from './generated-picks.ts'
+import { dicomPick, extractorReadingPrintedText, lifeLabsPick } from './generated-picks.ts'
 
 /**
  * Covers one batch whose file sets of one format are read under different
@@ -27,11 +27,6 @@ import { dicomPick, lifeLabsPick, printedDocumentOf } from './generated-picks.ts
  * own settings is written under them, and a LifeLabs report its health
  * card's province rejects is read once its province is set.
  */
-
-/** An extractor that reads a picked "PDF" as the positioned text it carries. */
-const extractorReadingPrintedText = Layer.succeed(PositionedTextExtractor, {
-  extract: (bytes) => Effect.sync(() => printedDocumentOf(bytes)),
-})
 
 const TORONTO = DateTime.zoneUnsafeMakeNamed('America/Toronto')
 const TOKYO = DateTime.zoneUnsafeMakeNamed('Asia/Tokyo')
@@ -71,6 +66,7 @@ const reportPick = (fileName: string, trailingNewlines = 0): Effect.Effect<Picke
       ...pick.bytes,
       ...new TextEncoder().encode('\n'.repeat(trailingNewlines)),
     ]),
+    lastModified: Option.none(),
   }))
 
 /** `effect` run with the printed-text extractor. */

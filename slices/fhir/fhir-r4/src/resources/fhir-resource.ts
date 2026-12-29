@@ -98,6 +98,14 @@ const hasIdentifier = <TResource extends FhirResource>(
 ): resource is Extract<TResource, { readonly identifier: readonly IdentifierType[] }> =>
   Predicate.hasProperty(resource, 'identifier')
 
+/** Whether `resource` is of `resourceType`, narrowing it to that type's resource. */
+const isOfResourceType =
+  <TResourceType extends string>(resourceType: TResourceType) =>
+  <TResource extends FhirResource>(
+    resource: TResource
+  ): resource is Extract<TResource, { readonly resourceType: TResourceType }> =>
+    resource.resourceType === resourceType
+
 /**
  * The identifiers `resource` carries; none for a type R4 gives no
  * `identifier` element ({@link hasIdentifier}).
@@ -125,5 +133,11 @@ const RESOURCE_TYPES_WITHOUT_IDENTIFIER_ELEMENT: ReadonlySet<string> = new Set<
 const resourceTypeCannotHoldIdentifiers = (resourceType: string): boolean =>
   RESOURCE_TYPES_WITHOUT_IDENTIFIER_ELEMENT.has(resourceType)
 
-export { FhirResourceSchema, hasIdentifier, identifiersOf, resourceTypeCannotHoldIdentifiers }
+export {
+  FhirResourceSchema,
+  hasIdentifier,
+  identifiersOf,
+  isOfResourceType,
+  resourceTypeCannotHoldIdentifiers,
+}
 export type { FhirResource }

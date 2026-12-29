@@ -1,5 +1,5 @@
 import { FormatDetector, sha256Base64 } from '@wildflowerhealthio/importer-fundamentals'
-import { Effect } from 'effect'
+import { DateTime, Effect } from 'effect'
 
 import { formatRegistry } from '../../registry.ts'
 
@@ -31,13 +31,15 @@ const registeredFormats = Object.values(formatRegistry)
  *
  * @remarks
  * Structural rather than the DOM `File` type: the function needs only a
- * name and an `arrayBuffer` to read the bytes; stating that keeps it
+ * name, a modified time and an `arrayBuffer` to read the bytes; stating that keeps it
  * testable without constructing a `File` or a `DataTransfer`. A real `File`
  * satisfies it.
  */
 interface ReadableFile {
   /** The file's name, carried onto the staged file. */
   readonly name: string
+  /** When the file was last modified, in milliseconds since the epoch, as `File.lastModified` gives it. */
+  readonly lastModified: number
   /**
    * The file's contents as bytes, the way `File.arrayBuffer()` reads them.
    * A `Uint8Array` view over the buffer is what {@link identifyLocalFile}
@@ -52,7 +54,7 @@ interface ReadableFile {
  *
  * @param file - The dropped or chosen file
  * @returns A lazy `Effect` that yields the file identified: `Recognised` by
- *   the claiming detector's format, with its name and bytes, or
+ *   the claiming detector's format, with its name, bytes and modified time, or
  *   `Unrecognised`, its name alone; either with the hash of its bytes
  *
  * @remarks
@@ -67,11 +69,16 @@ const identifyLocalFile = (file: ReadableFile): Effect.Effect<StagedBatch.LocalF
   Effect.gen(function* () {
     const bytes = new Uint8Array(yield* Effect.promise(() => file.arrayBuffer()))
     const contentHash = yield* Effect.orDie(sha256Base64(bytes))
-    const claim = FormatDetector.claiming(registeredFormats, { fileName: file.name, bytes })
+    const namedBytes = {
+      fileName: file.name,
+      bytes,
+      lastModified: DateTime.make(file.lastModified),
+    }
+    const claim = FormatDetector.claiming(registeredFormats, namedBytes)
     return claim === undefined
       ? StagedBatch.LocalFile.Unrecognised({ fileName: file.name, contentHash })
       : StagedBatch.LocalFile.Recognised({
-          file: { fileName: file.name, bytes },
+          file: namedBytes,
           format: claim.format,
           contentHash,
         })

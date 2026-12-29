@@ -134,6 +134,8 @@ const registryDecodingAfter = (beforeDecoding: Effect.Effect<void>): ReadRegistr
               ]),
             ]),
             notes: [],
+            asOfTimes: [],
+            answeredDiagnosticQuestions: [],
           }),
       }),
     },
@@ -142,9 +144,51 @@ const registryDecodingAfter = (beforeDecoding: Effect.Effect<void>): ReadRegistr
 /** The planning tests' fake registry, decoding at once. */
 const registry = registryDecodingAfter(Effect.void)
 
+/**
+ * A registry in which a LifeLabs report reads a Patient, keyed, and a
+ * Binary, which has no identifier, so its provisional id is minted.
+ */
+const registryReadingABinary: ReadRegistry<never> = fakeRegistryOf({
+  'lifelabs-pdf': {
+    detect: (_bytes, name) => name.endsWith('.pdf'),
+    decode: DecodeFunction.make({
+      format: 'lifelabs-pdf',
+      decodeFileSet: (pickedFiles) =>
+        Effect.succeed({
+          pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
+          sectionedList: SectionedList.make([
+            Section.make('records', [
+              {
+                fileSetScopedKey: 'patient',
+                resource: patientKeyedBy('tyra'),
+                sourceUrl: Option.none(),
+              },
+              {
+                fileSetScopedKey: 'binary',
+                resource: Schema.decodeUnknownSync(withForbiddenId(FhirResourceSchema))({
+                  resourceType: 'Binary',
+                  contentType: 'text/plain',
+                  data: 'aGk=',
+                }),
+                sourceUrl: Option.none(),
+              },
+            ]),
+          ]),
+          notes: [],
+          asOfTimes: [],
+          answeredDiagnosticQuestions: [],
+        }),
+    }),
+  },
+})
+
 /** The tests' one pick: a LifeLabs report. */
 const REPORT_PICKS: readonly PickedFile.NamedBytes[] = [
-  { fileName: 'report.pdf', bytes: new TextEncoder().encode('report') },
+  {
+    fileName: 'report.pdf',
+    bytes: new TextEncoder().encode('report'),
+    lastModified: Option.none(),
+  },
 ]
 
 /** The identifier values of the Patients `batch`'s file sets hold. */
@@ -172,6 +216,7 @@ export {
   patientsReadIn,
   registry,
   registryDecodingAfter,
+  registryReadingABinary,
   REPORT_PICKS,
   sourceFileFormatOf,
 }

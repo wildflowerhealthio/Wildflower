@@ -12,7 +12,6 @@ import {
   RecordChoice,
   RecordReviewed,
   RecordKeyed,
-  RecordWithCandidates,
 } from '../domain/index.ts'
 import {
   mergeTakingEveryField,
@@ -20,7 +19,6 @@ import {
   exactMatches,
   fuzzyMatches,
   fileSetRecordOf,
-  countingMinter,
   detached,
   drBrown,
   serverHolding,
@@ -33,6 +31,7 @@ import {
   stored,
   storedBrown,
   tyraWire,
+  storedTyraUnder,
 } from '../testing/import-plan.test-helpers.ts'
 import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import { keepChoices } from './keep-choices.ts'
@@ -504,13 +503,13 @@ describe('keepChoices', () => {
     const entry = entryOfFileSetRecord(withChoicesKept, first)
     expect({
       choice: Option.map(entry.chosen, choiceText),
-      knownBy: PlanEntry.existingRecordsOf(entry).map(
+      knownBy: PlanEntry.existingRecordsToMergeInto(entry).map(
         ({ resource, knownBy }) => [resource.id, knownBy._tag] as const
       ),
     }).toEqual({
       choice: Option.some('Merge into p-9 taking [gender]'),
       knownBy: [
-        ['p-1', 'FoundBySearch'],
+        ['p-1', 'Matched'],
         ['p-9', 'ChosenByReviewer'],
       ],
     })
@@ -560,25 +559,32 @@ describe('keepChoices, the plan read again', () => {
       [firstKey],
       RecordChoice.SaveAsNewRecord()
     )
-    const onto = planOf([first], (records) => {
-      const mintId = countingMinter()
-      return SERVER(records).map(({ record, searchResult }) =>
-        RecordWithCandidates.make(mintId, {
-          record,
-          searchResult,
-          serverRecordUnderDerivedId: Option.some(sharedTyra),
-        })
-      )
-    })
+    const onto = planOf([first], (records) =>
+      SERVER(records).map(({ record, searchResult }) => ({
+        record,
+        searchResult,
+        serverRecordUnderDerivedId: Option.some(
+          storedTyraUnder(IncomingRecord.provisionalIdOf(record).id)
+        ),
+      }))
+    )
 
     // Act
     const { plan: withChoicesKept } = keepChoices({ from, onto })
 
     // Assert
     expect({
-      idsIfSavedAsNew: withChoicesKept.entries.map(({ idIfSavedAsNew }) => idIfSavedAsNew),
+      idsIfSavedAsNew: withChoicesKept.entries.map(PlanEntry.idIfSavedAsNew),
+      areProvisionalIds: withChoicesKept.entries.map(
+        (entry) =>
+          PlanEntry.idIfSavedAsNew(entry) === IncomingRecord.provisionalIdOf(entry.record).id
+      ),
       differencesMemo: withChoicesKept.differencesMemo === onto.differencesMemo,
-    }).toEqual({ idsIfSavedAsNew: ['minted-1'], differencesMemo: true })
+    }).toEqual({
+      idsIfSavedAsNew: onto.entries.map(PlanEntry.idIfSavedAsNew),
+      areProvisionalIds: [false],
+      differencesMemo: true,
+    })
   })
 
   it('should not keep a Save as new whose record the server now holds under its derived id, and name its key', () => {
@@ -593,18 +599,15 @@ describe('keepChoices, the plan read again', () => {
       ...prescriptionWire('rx-1', { system: NAMES, value: 'Dr. Brown' }),
       id: 'rx-1',
     })
-    const onto = planOf([first, prescription], (records) => {
-      const mintId = countingMinter()
-      return SERVER(records).map(({ record, searchResult }) =>
-        RecordWithCandidates.make(mintId, {
-          record,
-          searchResult,
-          serverRecordUnderDerivedId: Option.some(
-            Equal.equals(RecordKeyed.keyOf(record), prescriptionKey) ? landed : sharedTyra
-          ),
-        })
-      )
-    })
+    const onto = planOf([first, prescription], (records) =>
+      SERVER(records).map(({ record, searchResult }) => ({
+        record,
+        searchResult,
+        serverRecordUnderDerivedId: Option.some(
+          Equal.equals(RecordKeyed.keyOf(record), prescriptionKey) ? landed : sharedTyra
+        ),
+      }))
+    )
 
     // Act
     const { plan: withChoicesKept, keysOfChoicesNotKept } = keepChoices({ from, onto })
@@ -616,6 +619,85 @@ describe('keepChoices, the plan read again', () => {
         ['a.har/rx-1', null],
       ],
       keysOfChoicesNotKept: [prescriptionKey],
+    })
+  })
+
+  it('should not keep a Save as new whose record read again has a match it lacked, whatever its grade, and keep one whose matches are those it had', () => {
+    // Arrange — Dr. Brown saved as new over his one name match; read again, a second server record matches him, only possibly
+    const drBrownKey = RecordKeyed.keyOf(drBrown)
+    const from = ImportPlan.choose(
+      planOfFileSetRecords([drBrown]),
+      [drBrownKey],
+      RecordChoice.SaveAsNewRecord()
+    )
+    const appeared = stored({
+      resourceType: 'Practitioner',
+      id: 'pr-2',
+      name: [{ family: 'Brown' }],
+    })
+    const ontoWithNewMatch = planOf(
+      [drBrown],
+      serverHolding([[drBrownKey, fuzzyMatches([storedBrown, 'probable'], [appeared, 'possible'])]])
+    )
+
+    // Act
+    const kept = {
+      sameMatches: keepChoices({ from, onto: planOfFileSetRecords([drBrown]) }),
+      newMatch: keepChoices({ from, onto: ontoWithNewMatch }),
+    }
+
+    // Assert
+    expect({
+      sameMatches: kept.sameMatches.keysOfChoicesNotKept,
+      newMatch: kept.newMatch.keysOfChoicesNotKept,
+    }).toEqual({ sameMatches: [], newMatch: [drBrownKey] })
+  })
+
+  it('should keep a merge, and a Save as new, chosen for a record whose identity match is another person’s', () => {
+    // Arrange — the server holds a prescription under each number, a stranger's
+    const strangersOf = (number: string): FhirResourceWithId =>
+      stored({
+        ...prescriptionWire(number, { system: NAMES, value: 'Dr. Brown' }),
+        id: `${number}-stranger`,
+        subject: { type: 'Patient', identifier: { system: SOURCE, value: 'stranger' } },
+      })
+    const numbers = ['rx-1', 'rx-2']
+    const prescriptions = numbers.map((number) =>
+      fileSetRecordOf(
+        detached(prescriptionWire(number, { system: NAMES, value: 'Dr. Brown' })),
+        number
+      )
+    )
+    const [mergedKey, savedAsNewKey] = prescriptions.map(RecordKeyed.keyOf)
+    if (mergedKey === undefined || savedAsNewKey === undefined) throw new Error('Two records')
+    const onto = planOf(
+      prescriptions,
+      serverHolding([
+        [mergedKey, exactMatches(strangersOf('rx-1'))],
+        [savedAsNewKey, exactMatches(strangersOf('rx-2'))],
+      ])
+    )
+    const from = pipe(
+      onto,
+      (plan) => ImportPlan.choose(plan, [mergedKey], mergeTakingNoField(strangersOf('rx-1'))),
+      (plan) => ImportPlan.choose(plan, [savedAsNewKey], RecordChoice.SaveAsNewRecord())
+    )
+
+    // Act
+    const { plan, keysOfChoicesNotKept } = keepChoices({ from, onto })
+
+    // Assert
+    expect({
+      reasons: onto.entries.map(({ suggestion }) => suggestion.reason._tag),
+      choices: reviewerChoicesOf(plan),
+      keysOfChoicesNotKept,
+    }).toEqual({
+      reasons: ['MatchNotCertain', 'MatchNotCertain'],
+      choices: [
+        ['a.har/rx-1', 'Merge into rx-1-stranger taking []'],
+        ['a.har/rx-2', 'SaveAsNewRecord'],
+      ],
+      keysOfChoicesNotKept: [],
     })
   })
 

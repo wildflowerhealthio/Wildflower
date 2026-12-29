@@ -1,17 +1,10 @@
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
-import {
-  RecordWithCandidates,
-  PlanEntry,
-  RecordChoice,
-  Suggestion,
-} from '@wildflowerhealthio/importer-core/domain'
+import { PlanEntry, RecordChoice, Suggestion } from '@wildflowerhealthio/importer-core/domain'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlanPageMemo from '../../plan-page-memo.ts'
 import {
-  countingMinter,
   incomingRecordOf,
   planOfEntries,
   READ_AT,
@@ -98,11 +91,7 @@ describe('outgoingReferencesOf', () => {
     const review = reviewedPlanOf(
       planOfEntries([
         PlanEntry.make(
-          RecordWithCandidates.make(countingMinter(), {
-            record: weight,
-            searchResult: ResourceMatch.NothingFound(),
-            serverRecordUnderDerivedId: Option.none(),
-          }),
+          weight,
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         ),
       ])

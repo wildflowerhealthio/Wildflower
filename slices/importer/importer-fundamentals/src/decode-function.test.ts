@@ -1,8 +1,14 @@
 import { IdentifierAndReference, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  Observation,
+  Patient,
+  type FhirResourceWithoutId,
+} from '@wildflowerhealthio/fhir-r4/resources'
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
+import * as ContentDiagnostics from './content-diagnostics.ts'
 import * as DecodeFunction from './decode-function.ts'
 import * as DecodedFileSet from './decoded-file-set.ts'
 import * as FileSetNote from './file-set-note.ts'
@@ -23,10 +29,33 @@ const fakeResource = (id: string): FhirResourceWithoutId =>
     identifier: [{ system: `${BASE_URL}/Patient`, value: id }],
   })
 
+/** The format's own question, which the test decode answers `yes` once per file. */
+const FILE_IS_READ = DiagnosticQuestion.answerable(
+  DiagnosticQuestion.make({
+    id: 'test/files-are-read',
+    asks: 'Is each file read?',
+    tells: 'Test.',
+  }),
+  (pickedFiles: readonly PickedFile.Type[]) =>
+    DiagnosticQuestion.countYesOrNo(pickedFiles, () => true)
+)
+
+/** The content questions answered from `resources`. */
+const contentAnswersOf = (
+  resources: readonly FhirResourceWithoutId[]
+): readonly DiagnosticQuestion.Answered[] =>
+  ContentDiagnostics.questions.map((question) =>
+    DiagnosticQuestion.ask(
+      question,
+      resources.map((resource) => ({ resource, sourceUrl: Option.none() }))
+    )
+  )
+
 const pickedFile = (index: number, fileName: string, bytes: number[]): PickedFile.Type => ({
   id: `${index}:${fileName}`,
   fileName,
   bytes: new Uint8Array(bytes),
+  lastModified: Option.none(),
 })
 
 /** Files grouped by the prefix before their `-`; a set with an empty file rejects whole. */
@@ -53,11 +82,13 @@ const decode = DecodeFunction.make({
             ),
           ]),
           notes: [FileSetNote.routine(`${pickedFiles.length} files`)],
+          asOfTimes: [],
+          answeredDiagnosticQuestions: [DiagnosticQuestion.ask(FILE_IS_READ, pickedFiles)],
         }),
 })
 
 describe('DecodeFunction.make', () => {
-  it('returns each set apart, its picked files in the order they were picked and its records under their file-set-scoped keys', async () => {
+  it('returns each set apart, its picked files in the order they were picked, its records under their file-set-scoped keys, and its format’s answers before the content questions’', async () => {
     const files = [
       pickedFile(0, 'a-1.bin', [1]),
       pickedFile(1, 'b-1.bin', [2]),
@@ -82,6 +113,11 @@ describe('DecodeFunction.make', () => {
             ),
           ]),
           notes: [FileSetNote.routine('2 files')],
+          asOfTimes: [],
+          answeredDiagnosticQuestions: [
+            DiagnosticQuestion.ask(FILE_IS_READ, [a1, a2]),
+            ...contentAnswersOf([fakeResource('1'), fakeResource('3')]),
+          ],
         },
         {
           pickedFiles: [b1].map(DecodedFileSet.unidentified),
@@ -95,11 +131,52 @@ describe('DecodeFunction.make', () => {
             ]),
           ]),
           notes: [FileSetNote.routine('1 files')],
+          asOfTimes: [],
+          answeredDiagnosticQuestions: [
+            DiagnosticQuestion.ask(FILE_IS_READ, [b1]),
+            ...contentAnswersOf([fakeResource('2')]),
+          ],
         },
       ],
       unreadableFiles: [],
       unreadableFileSets: [],
     })
+  })
+
+  it('answers the content questions of a record that names its patient by an identifier with no type as one naming a Patient', async () => {
+    const result = Schema.decodeUnknownSync(withForbiddenId(Observation.Schema))({
+      resourceType: 'Observation',
+      status: 'final',
+      code: { text: 'Glucose' },
+      subject: { identifier: { system: `${BASE_URL}/Patient`, value: 'p-1' } },
+    })
+    const decodeResult = DecodeFunction.make({
+      format: 'test',
+      decodeFileSet: (pickedFiles) =>
+        Effect.succeed({
+          pickedFiles: Arr.map(pickedFiles, DecodedFileSet.unidentified),
+          sectionedList: SectionedList.make([
+            Section.make('results', [
+              { fileSetScopedKey: 'result', resource: result, sourceUrl: Option.none() },
+            ]),
+          ]),
+          notes: [],
+          asOfTimes: [],
+          answeredDiagnosticQuestions: [],
+        }),
+    })
+
+    const decoded = await Effect.runPromise(decodeResult([pickedFile(0, 'a.bin', [1])], null))
+
+    const answers = new Map(
+      decoded.fileSets
+        .flatMap(({ answeredDiagnosticQuestions }) => answeredDiagnosticQuestions)
+        .map(({ id, answer }) => [id, [...answer]])
+    )
+    expect(answers.get('content/clinical-records-naming-a-patient')).toEqual([['yes', 1]])
+    expect(answers.get('content/references-to-absent-records')).toEqual([
+      ['Observation.subject', 1],
+    ])
   })
 
   it('keeps a set that rejects apart, every file of it, leaving its neighbours decoded', async () => {
@@ -135,6 +212,8 @@ describe('DecodeFunction.make', () => {
           })),
           sectionedList: SectionedList.empty(),
           notes: [],
+          asOfTimes: [],
+          answeredDiagnosticQuestions: [],
         }),
     })
     const decoded = await Effect.runPromise(identifying(files, null))

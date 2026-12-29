@@ -13,7 +13,7 @@ import { Array as Arr, MutableHashMap, Option, pipe, type Record } from 'effect'
 
 import * as Contribution from './contribution.ts'
 import * as MergeSequence from './merge-sequence.ts'
-import type * as PlanEntry from './plan-entry.ts'
+import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 
@@ -81,15 +81,16 @@ const make = (): Type => ({
  */
 const newRecordOf = (memo: Type, entry: PlanEntry.Type): FhirResourceWithId => {
   const reviewedResource = RecordReviewed.reviewedResourceOf(entry)
+  const idIfSavedAsNew = PlanEntry.idIfSavedAsNew(entry)
   const newRecordsById = WeakTupleMap.getOrInsertComputed(
     memo.newRecordsFound,
     [reviewedResource],
     () => MutableHashMap.empty()
   )
-  const held = MutableHashMap.get(newRecordsById, entry.idIfSavedAsNew)
+  const held = MutableHashMap.get(newRecordsById, idIfSavedAsNew)
   if (Option.isSome(held)) return held.value
-  const newRecord = { ...reviewedResource, id: entry.idIfSavedAsNew }
-  MutableHashMap.set(newRecordsById, entry.idIfSavedAsNew, newRecord)
+  const newRecord = { ...reviewedResource, id: idIfSavedAsNew }
+  MutableHashMap.set(newRecordsById, idIfSavedAsNew, newRecord)
   return newRecord
 }
 

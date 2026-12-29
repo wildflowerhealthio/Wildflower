@@ -32,7 +32,7 @@ import * as MergeSequencesByRecordMergedInto from './merge-sequences-by-record-m
 const entrySuggesting = (
   fileSetRecord: FileSetRecord.Type,
   choice: Option.Option<RecordChoice.Type>
-): PlanEntry.Type => entryOf([fileSetRecord], Suggestion.make(choice, Suggestion.NoMatch()))
+): PlanEntry.Type => entryOf([fileSetRecord], () => Suggestion.make(choice, Suggestion.NoMatch()))
 
 /** What `entry`'s record contributes to the existing record it merges into, bringing the entry's resource as reviewed; `None` when it merges into none. */
 const contributionOfReviewed = (entry: PlanEntry.Type): Option.Option<Contribution.Type> =>

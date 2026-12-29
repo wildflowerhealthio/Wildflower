@@ -1,16 +1,8 @@
-/**
- * Record sheet test helpers: reviews whose records reference each other,
- * and the records and referrers a sheet's sections are read for.
- *
- * @packageDocumentation
- */
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   PlanEntry,
   RecordChoice,
   type RecordKey,
   RecordKeyed,
-  RecordWithCandidates,
   Suggestion,
   IncomingResource,
   OnePerRecord,
@@ -20,17 +12,17 @@ import {
   type Review,
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
+/**
+ * Record sheet test helpers: reviews whose records reference each other,
+ * and the records and referrers a sheet's sections are read for.
+ *
+ * @packageDocumentation
+ */
 import { Array as Arr, Option } from 'effect'
 
 import { generatedBatchOf } from '../generated-batch.test-helpers.ts'
 import * as PlanPageMemo from '../plan-page-memo.ts'
-import {
-  countingMinter,
-  incomingRecordOf,
-  planOfEntries,
-  READ_AT,
-  reviewedPlanOf,
-} from '../plan.test-helpers.ts'
+import { incomingRecordOf, planOfEntries, READ_AT, reviewedPlanOf } from '../plan.test-helpers.ts'
 import { type Referrer, referrersOf } from './use-referrers.ts'
 
 /** The identifier system the test records are keyed by. */
@@ -78,14 +70,10 @@ const referrerOf = (
 /** A weight observation titled `title`, its subject `subject`, saved as new. */
 const weightOf = (title: string, subject: object): PlanEntry.Type =>
   PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
-      record: incomingRecordOf(
-        { resourceType: 'Observation', status: 'final', code: { text: title }, subject },
-        title
-      ),
-      searchResult: ResourceMatch.NothingFound(),
-      serverRecordUnderDerivedId: Option.none(),
-    }),
+    incomingRecordOf(
+      { resourceType: 'Observation', status: 'final', code: { text: title }, subject },
+      title
+    ),
     Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
   )
 
@@ -105,14 +93,10 @@ const reviewOfReferenced = (
   return reviewedPlanOf(
     planOfEntries([
       PlanEntry.make(
-        RecordWithCandidates.make(countingMinter(), {
-          record: incomingRecordOf(
-            { ...fields, resourceType, identifier: [{ system: SYSTEM, value: 'referenced' }] },
-            title
-          ),
-          searchResult: ResourceMatch.NothingFound(),
-          serverRecordUnderDerivedId: Option.none(),
-        }),
+        incomingRecordOf(
+          { ...fields, resourceType, identifier: [{ system: SYSTEM, value: 'referenced' }] },
+          title
+        ),
         Suggestion.make(Option.some(choice), Suggestion.NoMatch())
       ),
       ...Array.from({ length: weights }, (_, index) =>
@@ -129,7 +113,6 @@ const reviewOfReferenced = (
  * `bea-chart`, and its focus by `bea`.
  */
 const reviewOfSharedIdentifier = (): Review => {
-  const minter = countingMinter()
   const byBea = { type: 'Patient', identifier: { system: SYSTEM, value: 'bea' } }
   const byBeaChart = { type: 'Patient', identifier: { system: SYSTEM, value: 'bea-chart' } }
   return reviewedPlanOf(
@@ -170,11 +153,7 @@ const reviewOfSharedIdentifier = (): Review => {
         ),
       ].map((record) =>
         PlanEntry.make(
-          RecordWithCandidates.make(minter, {
-            record,
-            searchResult: ResourceMatch.NothingFound(),
-            serverRecordUnderDerivedId: Option.none(),
-          }),
+          record,
           Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
         )
       )

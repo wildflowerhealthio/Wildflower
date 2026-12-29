@@ -30,12 +30,14 @@ const reportReadUnderDefaults = async (
           id: `${position}:${fileName}`,
           fileName,
           bytes: new TextEncoder().encode(fileName),
+          lastModified: Option.none(),
         })
       ),
     ],
     settings: LIFELABS_DEFAULT,
     records: [],
     notes: [],
+    answeredDiagnosticQuestions: [],
   })
 
 const FIRST_REPORT_READ = await reportReadUnderDefaults(0, 'a.pdf')
