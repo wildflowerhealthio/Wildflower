@@ -111,9 +111,8 @@ describe('ContentDecodeDiagnostics.questions', () => {
         ['no', 1],
       ],
       'content/results-are-well-formed': [['no', 1]],
-      // The four dates the prescription's periods write alone are not asked about.
       'content/date-times-are-plausible': [
-        ['yes', 3],
+        ['yes', 7],
         ['no', 1],
       ],
       'content/clinical-records-naming-a-patient': [
