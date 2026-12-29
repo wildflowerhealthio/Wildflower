@@ -60,24 +60,34 @@ const unexpectedAnswerLines = (
 const unexpectedAnswersText = (count: number): string =>
   count === 1 ? '1 unexpected answer' : `${count} unexpected answers`
 
-/** How many groups of files a format read, and how many it could not, if any, in words. */
-const fileSetsText = ({
+/** `count` groups of files, in words. */
+const groupsOfFilesText = (count: number): string =>
+  count === 1 ? '1 group of files' : `${count} groups of files`
+
+/** `count` files that are in no group, in words. */
+const filesInNoGroupText = (count: number): string =>
+  count === 1 ? '1 file in no group' : `${count} files in no group`
+
+/** How many groups of files a format read, then how many groups and how many files in none it could not, if any, in words. */
+const filesText = ({
   readFileSetCount,
   unreadableFileSetCount,
-}: ImportDiagnostics.FormatDiagnostics): string => {
-  const read =
-    readFileSetCount === 1 ? '1 group of files read' : `${readFileSetCount} groups of files read`
-  return unreadableFileSetCount === 0
-    ? read
-    : `${read}, ${unreadableFileSetCount} could not be read`
-}
+  unreadableFileCount,
+}: ImportDiagnostics.FormatDiagnostics): string =>
+  [
+    `${groupsOfFilesText(readFileSetCount)} read`,
+    ...(unreadableFileSetCount === 0 ? [] : [`${unreadableFileSetCount} could not be read`]),
+    ...(unreadableFileCount === 0
+      ? []
+      : [`${filesInNoGroupText(unreadableFileCount)} could not be read`]),
+  ].join(', ')
 
-/** One format's lines: its kind and how many groups of files it read and could not, then each question whose answer is not unexpected. */
+/** One format's lines: its kind and how many files it read and could not ({@link filesText}), then each question whose answer is not unexpected. */
 const otherAnswersLines = (
   diagnosticsOfFormat: ImportDiagnostics.FormatDiagnostics
 ): readonly string[] => [
   '',
-  `${diagnosticsOfFormat.format}: ${fileSetsText(diagnosticsOfFormat)}`,
+  `${diagnosticsOfFormat.format}: ${filesText(diagnosticsOfFormat)}`,
   ...diagnosticsOfFormat.answeredDiagnosticQuestions
     .filter((answered) => !DiagnosticQuestion.hasUnexpectedAnswer(answered))
     .flatMap(({ id, asks, answer }) => [id, `  ${asks}`, `  ${answerText(answer)}`]),

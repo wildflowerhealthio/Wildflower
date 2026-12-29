@@ -43,7 +43,7 @@ const ANSWERED_CAPTURE = readUnderDefaultSettings(
 
 /** The text the section shows and copies for {@link ANSWERED_CAPTURE}. */
 const EXPECTED_TEXT = ImportDiagnosticsText.of(
-  ImportDiagnostics.of({ fileSets: [ANSWERED_CAPTURE] })
+  ImportDiagnostics.of({ fileSets: [ANSWERED_CAPTURE], unreadableFiles: [] })
 )
 
 describe('ImportDiagnosticsSection', () => {
@@ -51,7 +51,9 @@ describe('ImportDiagnosticsSection', () => {
     // Arrange
     const writeText = vi.fn(async (_text: string): Promise<void> => {})
     vi.stubGlobal('navigator', { clipboard: { writeText } })
-    render(<ImportDiagnosticsSection fileSets={[ANSWERED_CAPTURE]} />)
+    render(
+      <ImportDiagnosticsSection batch={{ fileSets: [ANSWERED_CAPTURE], unreadableFiles: [] }} />
+    )
     const foldLine = screen.getByRole('button', { name: new RegExp(IMPORT_DIAGNOSTICS_TITLE) })
     const whileFolded = {
       expanded: foldLine.getAttribute('aria-expanded'),
@@ -116,7 +118,7 @@ describe('ImportDiagnosticsSection', () => {
         ),
       ]
     )
-    render(<ImportDiagnosticsSection fileSets={[capture]} />)
+    render(<ImportDiagnosticsSection batch={{ fileSets: [capture], unreadableFiles: [] }} />)
 
     // Act
     await userEvent.click(
@@ -139,7 +141,9 @@ describe('ImportDiagnosticsSection', () => {
         '  unexpected: no 3',
         '  expected: yes 5',
       ].join('\n'),
-      shown: ImportDiagnosticsText.of(ImportDiagnostics.of({ fileSets: [capture] })),
+      shown: ImportDiagnosticsText.of(
+        ImportDiagnostics.of({ fileSets: [capture], unreadableFiles: [] })
+      ),
     })
   })
 
@@ -148,7 +152,9 @@ describe('ImportDiagnosticsSection', () => {
     vi.stubGlobal('navigator', {
       clipboard: { writeText: async (): Promise<void> => Promise.reject(new Error('refused')) },
     })
-    render(<ImportDiagnosticsSection fileSets={[ANSWERED_CAPTURE]} />)
+    render(
+      <ImportDiagnosticsSection batch={{ fileSets: [ANSWERED_CAPTURE], unreadableFiles: [] }} />
+    )
     await userEvent.click(
       screen.getByRole('button', { name: new RegExp(IMPORT_DIAGNOSTICS_TITLE) })
     )

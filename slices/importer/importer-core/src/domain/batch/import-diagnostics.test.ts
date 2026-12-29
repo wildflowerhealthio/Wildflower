@@ -1,6 +1,6 @@
 import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
 import { CopiedName, DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
-import type { PickedFile } from '@wildflowerhealthio/importer-fundamentals'
+import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
 import { Effect, Layer, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -75,7 +75,7 @@ const answeredStatusWords = DiagnosticQuestion.ask(
 )
 
 describe('ImportDiagnostics.of', () => {
-  it('sums each format’s read file sets’ answers by question, counting a file set that could not be read apart', async () => {
+  it('sums each format’s read file sets’ answers by question, counting apart a file set that could not be read and a file in none, of a format with no file set too', async () => {
     // Arrange
     const read = await Effect.runPromise(
       readPickedFiles(formatRegistry, [distinctivePick]).pipe(Effect.provide(noExtractor))
@@ -85,12 +85,11 @@ describe('ImportDiagnostics.of', () => {
     const withStatusWords = (
       answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
     ): FileSet.Type => FileSet.read({ ...dicom, answeredDiagnosticQuestions })
-    const unreadable = FileSet.unreadable({
-      ...dicom,
-      error: new ParseResult.ParseError({
-        issue: new ParseResult.Type(Schema.Unknown.ast, 'x', 'rejected'),
-      }),
+    const error = new ParseResult.ParseError({
+      issue: new ParseResult.Type(Schema.Unknown.ast, 'x', 'rejected'),
     })
+    const unreadable = FileSet.unreadable({ ...dicom, error })
+    const [pickedFile] = dicom.pickedFiles
 
     // Act
     const diagnostics = ImportDiagnostics.of({
@@ -98,6 +97,11 @@ describe('ImportDiagnostics.of', () => {
         withStatusWords([answeredStatusWords]),
         unreadable,
         withStatusWords([answeredStatusWords]),
+      ],
+      unreadableFiles: [
+        FormatDecode.makeUnreadableFile('har', pickedFile, error),
+        FormatDecode.makeUnreadableFile('dicom', pickedFile, error),
+        FormatDecode.makeUnreadableFile('dicom', pickedFile, error),
       ],
     })
 
@@ -107,6 +111,7 @@ describe('ImportDiagnostics.of', () => {
         format: 'dicom',
         readFileSetCount: 2,
         unreadableFileSetCount: 1,
+        unreadableFileCount: 2,
         answeredDiagnosticQuestions: [
           {
             ...answeredStatusWords,
@@ -116,6 +121,13 @@ describe('ImportDiagnostics.of', () => {
             ]),
           },
         ],
+      },
+      {
+        format: 'har',
+        readFileSetCount: 0,
+        unreadableFileSetCount: 0,
+        unreadableFileCount: 1,
+        answeredDiagnosticQuestions: [],
       },
     ])
   })
@@ -129,12 +141,14 @@ describe('ImportDiagnosticsText.of', () => {
           format: 'dicom',
           readFileSetCount: 1,
           unreadableFileSetCount: 0,
+          unreadableFileCount: 0,
           answeredDiagnosticQuestions: [answeredStatusWords],
         },
         {
           format: 'har',
           readFileSetCount: 2,
           unreadableFileSetCount: 3,
+          unreadableFileCount: 10,
           answeredDiagnosticQuestions: [
             DiagnosticQuestion.ask(
               DiagnosticQuestion.answerable(statusWords, () => new Map()),
@@ -158,7 +172,7 @@ describe('ImportDiagnosticsText.of', () => {
         '',
         'dicom: 1 group of files read',
         '',
-        'har: 2 groups of files read, 3 could not be read',
+        'har: 2 groups of files read, 3 could not be read, 10 files in no group could not be read',
         'test/status-words',
         '  Which status words does the portal write?',
         '  nothing looked at',
@@ -173,6 +187,7 @@ describe('ImportDiagnosticsText.of', () => {
           format: 'har',
           readFileSetCount: 1,
           unreadableFileSetCount: 0,
+          unreadableFileCount: 1,
           answeredDiagnosticQuestions: [],
         },
       ])
@@ -182,7 +197,7 @@ describe('ImportDiagnosticsText.of', () => {
         '',
         'No unexpected answers',
         '',
-        'har: 1 group of files read',
+        'har: 1 group of files read, 1 file in no group could not be read',
       ].join('\n')
     )
   })
@@ -202,7 +217,7 @@ describe('ImportDiagnosticsText.of', () => {
     ]
 
     // Act
-    const text = ImportDiagnosticsText.of(ImportDiagnostics.of({ fileSets }))
+    const text = ImportDiagnosticsText.of(ImportDiagnostics.of({ fileSets, unreadableFiles: [] }))
 
     // Assert
     expect({

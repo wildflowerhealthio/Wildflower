@@ -90,7 +90,7 @@ const ImportPlanPage = ({
           headingRef={automaticChoiceRecordsHeadingRef}
         />
       </RecordSheetHost>
-      <ImportDiagnosticsSection fileSets={review.fileSets} />
+      <ImportDiagnosticsSection batch={review} />
       {writeInFlight ? null : (
         <LinkButton className={styles['import-plan-page__cancel']} onClick={startOver}>
           {CANCEL_IMPORT_LABEL}

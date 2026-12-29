@@ -12,40 +12,57 @@
  * @packageDocumentation
  */
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
-import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
+import type { FormatDecode } from '@wildflowerhealthio/importer-fundamentals'
+import { Array as Arr } from 'effect'
 
-import type { FormatKind } from '../../formats/index.ts'
 import * as FileSet from './file-set.ts'
 
-/** One format's diagnostics: how many of its file sets were read and how many could not be, and the answers of those read summed by question. */
+/**
+ * One format's diagnostics: how many of its file sets were read and how many
+ * could not be, how many files it claimed that are in no file set, and the
+ * answers of the file sets read summed by question.
+ */
 interface FormatDiagnostics {
-  readonly format: FormatKind
+  readonly format: string
   readonly readFileSetCount: number
   readonly unreadableFileSetCount: number
+  /** The files in no file set, because the format could not group them (`FormatDecode.UnreadableFile`). */
+  readonly unreadableFileCount: number
   /** Each question once, in the order its file sets answered it, its answers summed (`DiagnosticQuestion.sumById`). */
   readonly answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
 }
 
-/** A batch's import diagnostics: one entry per format with a file set, in plan order. */
+/** A batch's import diagnostics: one entry per format that claimed a file, those with a file set first, in plan order. */
 type Type = readonly FormatDiagnostics[]
 
 /**
- * The import diagnostics of a batch's `fileSets`: the answered questions of
- * every file set read, grouped by format and summed by question id. A file
- * set that could not be read answered nothing, and is counted.
+ * The import diagnostics of a batch: the answered questions of every one of
+ * its `fileSets` read, by format and summed by question id. A file set that
+ * could not be read and a file in none (`unreadableFiles`) answered nothing,
+ * and are counted.
  */
-const of = ({ fileSets }: { readonly fileSets: readonly FileSet.Type[] }): Type =>
-  groupInOrder(fileSets, ({ format }) => format).map(({ key: format, items }) => {
-    const readFileSets = items.filter(FileSet.isRead)
+const of = ({
+  fileSets,
+  unreadableFiles,
+}: {
+  readonly fileSets: readonly FileSet.Type[]
+  readonly unreadableFiles: readonly FormatDecode.UnreadableFile[]
+}): Type => {
+  const formats = Arr.dedupe([...fileSets, ...unreadableFiles].map(({ format }) => format))
+  return formats.map((format) => {
+    const fileSetsOfFormat = fileSets.filter((fileSet) => fileSet.format === format)
+    const readFileSets = fileSetsOfFormat.filter(FileSet.isRead)
     return {
       format,
       readFileSetCount: readFileSets.length,
-      unreadableFileSetCount: items.length - readFileSets.length,
+      unreadableFileSetCount: fileSetsOfFormat.length - readFileSets.length,
+      unreadableFileCount: unreadableFiles.filter((file) => file.format === format).length,
       answeredDiagnosticQuestions: DiagnosticQuestion.sumById(
         readFileSets.flatMap(({ answeredDiagnosticQuestions }) => answeredDiagnosticQuestions)
       ),
     }
   })
+}
 
 export { of }
 export type { FormatDiagnostics, Type }

@@ -1,5 +1,5 @@
 import {
-  type FileSet,
+  type BatchAsRead,
   ImportDiagnostics,
   ImportDiagnosticsText,
 } from '@wildflowerhealthio/importer-core/domain'
@@ -21,8 +21,8 @@ import styles from './import-diagnostics-section.module.css'
 
 /** What {@link ImportDiagnosticsSection} shows. */
 interface ImportDiagnosticsSectionProps {
-  /** The batch's file sets, whose answered questions the diagnostics sum. */
-  readonly fileSets: readonly FileSet.Type[]
+  /** The batch the diagnostics are of: its file sets' answered questions, and the files in none. */
+  readonly batch: Pick<BatchAsRead, 'fileSets' | 'unreadableFiles'>
 }
 
 /**
@@ -39,9 +39,14 @@ interface ImportDiagnosticsSectionProps {
  * buttons do, and a status line says so to a screen reader; refused, a
  * notice above Copy says to copy the text by hand.
  */
-const ImportDiagnosticsSection = ({ fileSets }: ImportDiagnosticsSectionProps): JSX.Element => {
+const ImportDiagnosticsSection = ({
+  batch: { fileSets, unreadableFiles },
+}: ImportDiagnosticsSectionProps): JSX.Element => {
   const [isUnfolded, setUnfolded] = useState(false)
-  const diagnostics = useMemo(() => ImportDiagnostics.of({ fileSets }), [fileSets])
+  const diagnostics = useMemo(
+    () => ImportDiagnostics.of({ fileSets, unreadableFiles }),
+    [fileSets, unreadableFiles]
+  )
   const { opening, unexpectedAnswers, otherAnswers } = ImportDiagnosticsText.partsOf(diagnostics)
   const handleToggleFold = (): void => {
     setUnfolded((previous) => !previous)
