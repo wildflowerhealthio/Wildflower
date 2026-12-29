@@ -1,6 +1,6 @@
 import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
-import { Either, Option } from 'effect'
+import { Option } from 'effect'
 import { type JSX, useState } from 'react'
 
 import {
@@ -10,13 +10,9 @@ import {
   RECORD_JSON_LABEL,
 } from '../../wording/plan-text.ts'
 import { EditRefusalBanner } from './edit-refusal-banner.tsx'
-import {
-  type EditRefusal,
-  editableJsonOf,
-  isSameResource,
-  prettyPrintResource,
-  tryKeep,
-} from './resource-editor-helpers.ts'
+import { isSameResource } from './resource-editor-helpers.ts'
+import { ResourceJsonField } from './resource-json-field.tsx'
+import { useResourceEditDraft } from './use-resource-edit-draft.ts'
 import styles from './resource-editor.module.css'
 
 /** What {@link ResourceEditor} edits and does. */
@@ -39,9 +35,10 @@ interface ResourceEditorProps {
 
 /**
  * The reviewer's JSON editor for one record's resource, in a `Dialog`: the
- * record's title, what keeping an edit does (`consequence`), a plain `<textarea>`
- * over the resource as it is written, pretty-printed, then Cancel and Keep
- * edit. The text leaves out every empty array and null that decoding puts
+ * record's title, what keeping an edit does (`consequence`), a text field
+ * (`ResourceJsonField`) over the resource as it is written, pretty-printed,
+ * then Cancel and Keep edit, over a draft of the edit
+ * (`useResourceEditDraft`). The text leaves out every empty array and null that decoding puts
  * back (`editableJsonOf`).
  *
  * @remarks
@@ -69,27 +66,13 @@ const ResourceEditor = ({
   onClosed,
 }: ResourceEditorProps): JSX.Element => {
   const [open, setOpen] = useState(true)
-  const [original] = useState(() => editableJsonOf(resource))
-  const [seeded] = useState(() => prettyPrintResource(original))
-  const [text, setText] = useState(seeded.text)
-  const [refusal, setRefusal] = useState<Option.Option<EditRefusal>>(Option.none())
+  const { text, changeText, refusal, dismissRefusal, tryKeepText } = useResourceEditDraft(resource)
 
   const handleKeep = (keepEditedShortenedValues: boolean): void => {
-    const kept = tryKeep({
-      original,
-      substitutions: seeded.substitutions,
-      text,
-      keepEditedShortenedValues,
-    })
-    Either.match(kept, {
-      onLeft: (refused) => {
-        setRefusal(Option.some(refused))
-      },
-      onRight: (edit) => {
-        if (!isSameResource(resource, edit)) onEdit(edit)
-        setOpen(false)
-      },
-    })
+    const edit = tryKeepText(keepEditedShortenedValues)
+    if (Option.isNone(edit)) return
+    if (!isSameResource(resource, edit.value)) onEdit(edit.value)
+    setOpen(false)
   }
 
   return (
@@ -98,14 +81,12 @@ const ResourceEditor = ({
         <h3 className={styles['resource-editor__title']}>{title}</h3>
         <p className={styles['resource-editor__consequence']}>{consequence}</p>
       </div>
-      <textarea
+      <ResourceJsonField
         aria-label={RECORD_JSON_LABEL}
-        className={styles['resource-editor__text']}
         value={text}
         onChange={(event) => {
-          setText(event.target.value)
+          changeText(event.target.value)
         }}
-        spellCheck={false}
         rows={20}
       />
       {refusal.pipe(
@@ -113,9 +94,7 @@ const ResourceEditor = ({
           <EditRefusalBanner
             key="edit-refusal"
             refusal={shown}
-            onGoBack={() => {
-              setRefusal(Option.none())
-            }}
+            onGoBack={dismissRefusal}
             onKeepAnyway={() => {
               handleKeep(true)
             }}

@@ -1,7 +1,8 @@
+import { ImportPlan } from '@wildflowerhealthio/importer-core/domain'
 import type { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { cn, useElementSize, useIsTopAboveViewport } from '@wildflowerhealthio/react-kitchen-sink'
-import { Match, Option } from 'effect'
+import { Array as Arr, Match, Option } from 'effect'
 import { type JSX, type ReactNode, useEffect, useId, useLayoutEffect, useState } from 'react'
 
 import {
@@ -48,8 +49,8 @@ const DOCKED_HEIGHT_PROPERTY = '--write-bar-docked-height'
  * The write bar's content, in the page's card and docked alike: a status
  * line, which describes Import, then Import. The status line says, first
  * that applies: while the files are read again under changed settings, that
- * they are, and Import waits; while a record has no choice, how many need a
- * decision, and Import waits; else what the write holds, how many records
+ * they are, and Import waits; while a decision is still to be made, how
+ * many records need one (`ImportPlan.keysToDecide`), and Import waits; else what the write holds, how many records
  * on one line and what becomes of them on the next. It is there in every
  * state, so a change to what it says is announced. How many need a decision
  * is said by `GoToRecordButton`, which goes to the first, and so the line
@@ -64,6 +65,7 @@ const WriteBarContent = ({
   const descriptionId = useId()
   const isReadingAgain = settingsStatus._tag === 'ReadingAgain'
   const isBlocked = !isReadingAgain && review.write._tag === 'Blocked'
+  const keysToDecide = ImportPlan.keysToDecide(review.plan)
   return (
     <>
       <p
@@ -74,7 +76,7 @@ const WriteBarContent = ({
         {isReadingAgain
           ? READING_AGAIN_MESSAGE
           : Match.value(review.write).pipe(
-              Match.tag('Blocked', ({ undecided }) => needsADecisionLabel(undecided.length)),
+              Match.tag('Blocked', () => needsADecisionLabel(keysToDecide.length)),
               Match.tag('Ready', () => (
                 <>
                   <span className={styles['write-bar__record-count']}>
@@ -88,8 +90,8 @@ const WriteBarContent = ({
               Match.exhaustive
             )}
       </p>
-      {review.write._tag === 'Blocked' && !isReadingAgain ? (
-        <GoToRecordButton plan={review.plan} undecided={review.write.undecided} />
+      {isBlocked && Arr.isNonEmptyReadonlyArray(keysToDecide) ? (
+        <GoToRecordButton plan={review.plan} keysToDecide={keysToDecide} />
       ) : null}
       <WriteButton disabled={isReadingAgain || isBlocked} descriptionId={descriptionId} />
     </>

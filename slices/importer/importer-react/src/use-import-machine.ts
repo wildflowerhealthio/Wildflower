@@ -46,10 +46,16 @@ import { formatRegistry } from './registry.ts'
  */
 type ChoiceChangeOutcome = 'Changed' | 'Cancelled'
 
-/** A Review machine event that changes choices: a choice made, choices reset, or an existing record picked. */
+/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, or two incoming records merged. */
 type ChoiceChangeEvent = Data.TaggedEnum.Value<
   ReviewMachine.Event,
-  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked'
+  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked' | 'IncomingRecordsMerged'
+>
+
+/** Two incoming records said to be one, as the Review machine's `IncomingRecordsMerged` holds it. */
+type IncomingRecordsMerge = Omit<
+  Data.TaggedEnum.Value<ReviewMachine.Event, 'IncomingRecordsMerged'>,
+  '_tag'
 >
 
 /**
@@ -82,6 +88,16 @@ interface ImportActions {
     key: RecordKey.Type,
     existing: FhirResourceWithId
   ) => Promise<ChoiceChangeOutcome>
+  /**
+   * Deliver the Review machine's `IncomingRecordsMerged`: merge the record
+   * under `merged` into the incoming record under `prevailing`, the kept
+   * one, and make `editOfPrevailing` that record's edit when the reviewer
+   * made one. It removes the merged record's own edit without asking: the
+   * merge dialog (`MergeRecordsDialog`) has said so before it is called.
+   * Taken only at Reviewing, and only when the one record can be merged
+   * into the other.
+   */
+  readonly mergeIncomingRecords: (merge: IncomingRecordsMerge) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
@@ -299,6 +315,8 @@ const actionsOf = (
     },
     ...choiceActionsOf(changeChoices),
     changeChoices,
+    mergeIncomingRecords: (merge) =>
+      changeChoices(ReviewMachine.Event.IncomingRecordsMerged(merge)),
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
     },
@@ -409,4 +427,4 @@ const useImportMachine = (): {
 }
 
 export { choiceActionsOf, useImportMachine }
-export type { ChoiceChangeEvent, ChoiceChangeOutcome, ImportActions }
+export type { ChoiceChangeEvent, ChoiceChangeOutcome, ImportActions, IncomingRecordsMerge }

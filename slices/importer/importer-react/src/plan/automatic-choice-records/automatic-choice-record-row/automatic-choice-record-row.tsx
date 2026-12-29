@@ -49,11 +49,13 @@ interface AutomaticChoiceRecordRowProps {
  * `fallbackFocus`, its group's heading. A reset that
  * removes the record's edit asks first (`ImportActionsProvider`). A Patient's or a
  * Practitioner's row also links, under its choice, to the existing-record
- * picker: "Use existing…" while it has no existing record, else "Choose
- * another existing record…". Its group holds which record the picker is
+ * picker: "Use existing…" while it has no existing record, else
+ * "Choose another existing record…". Its group holds which record the picker is
  * open for and shows the picker; the picker puts focus back on the link
- * when it closes. Below 768px the choice drops under the text at full
- * width.
+ * when it closes. The row of a record merged into another imported record
+ * says so in its reason line and shows that choice. Which of the two is
+ * kept is changed from the record's sheet, so a row has one link at most.
+ * Below 768px the choice drops under the text at full width.
  *
  * @remarks
  * Exported memoised ({@link AutomaticChoiceRecordRow}): it renders again only when
@@ -82,11 +84,14 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
     // The Reset link takes itself away: once the reset is made, focus the
     // row's choice, so focus is not left on nothing.
     void resetChoices([key]).then((outcome) => {
-      if (outcome === 'Changed') rowRef.current?.querySelector('select')?.focus()
+      if (outcome === 'Changed') focusChoice()
     })
   }
   const handlePickExisting = (): void => {
     openExistingRecordPicker(key)
+  }
+  const focusChoice = (): void => {
+    rowRef.current?.querySelector('select')?.focus()
   }
   const handleOpen = (): void => {
     openRecord(key)
@@ -128,7 +133,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
                 labels: [USE_EXISTING_LINK_LABEL, CHOOSE_ANOTHER_EXISTING_LABEL],
               })}
             >
-              {row.possibleMerges.length === 0
+              {row.possibleMerges.length === 0 && Option.isNone(row.keptRecordTitleIfMerged)
                 ? USE_EXISTING_LINK_LABEL
                 : CHOOSE_ANOTHER_EXISTING_LABEL}
             </LinkButton>

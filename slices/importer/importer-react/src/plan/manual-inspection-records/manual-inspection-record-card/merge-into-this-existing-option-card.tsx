@@ -5,6 +5,7 @@ import { RadioCard } from '@wildflowerhealthio/react-tundraish'
 import { type DateTime, type HashSet, Option } from 'effect'
 import type { JSX } from 'react'
 
+import { Code } from '../../code.tsx'
 import { DifferencesTray } from '../../differences-tray.tsx'
 import * as MergeDifferences from '../../merge-differences.ts'
 import * as FieldValueText from '../../wording/field-value-text.ts'
@@ -16,7 +17,6 @@ import {
 } from '../../wording/plan-text.ts'
 import * as RecordText from '../../wording/record-text.ts'
 import * as RowText from '../../wording/row-text.ts'
-import { Code } from './code.tsx'
 import { type FieldRow, OptionBody } from './option-body.tsx'
 import styles from './merge-into-this-existing-option-card.module.css'
 

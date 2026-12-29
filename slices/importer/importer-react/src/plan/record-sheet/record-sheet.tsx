@@ -1,18 +1,25 @@
 // oxlint-disable import/max-dependencies -- the sheet lays out its heading, its six sections, its edit links, the picker and the editor, each a file of its own
-import { type RecordKey, IncomingResource } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type RecordKey,
+  RecordKeyed,
+  IncomingResource,
+} from '@wildflowerhealthio/importer-core/domain'
 import type { PlanResolution, Review } from '@wildflowerhealthio/importer-core/review'
 import { Dialog } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 
 import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
+import * as MergedRecordText from '../wording/merged-record-text.ts'
 import * as RecordText from '../wording/record-text.ts'
 import type { ReferencedRecords } from '../wording/row-text.ts'
 import { ChangedFieldsSection } from './changed-fields/changed-fields-section.tsx'
 import { WrittenReferenceDetails } from './details/written-reference-details.tsx'
 import { IncomingReferenceCountsSection } from './incoming-reference-counts/incoming-reference-counts-section.tsx'
+import { MergedRecordsSection } from './merged-records/merged-records-section.tsx'
 import { OutgoingReferencesSection } from './outgoing-references/outgoing-references-section.tsx'
 import { RecordChoiceSection } from './record-choice/record-choice-section.tsx'
+import { EditKeptRecordNote } from './record-edit/edit-kept-record-note.tsx'
 import { RecordEditLinks } from './record-edit/record-edit-links.tsx'
 import { RecordSheetHeading } from './record-sheet-heading.tsx'
 import { ResourceEditor } from './resource-editor/resource-editor.tsx'
@@ -44,8 +51,10 @@ interface RecordSheetProps {
  * The record sheet: everything about one record of the plan and its
  * choice, in a `Dialog` titled by the record's FHIR resource type. Top to
  * bottom: its heading (`RecordSheetHeading`); **On import**, its choice
- * (`RecordChoiceSection`); **Changed fields**, **Referencing records**,
- * **Referenced by** and **References**; the links into its JSON editor
+ * (`RecordChoiceSection`); **Merged into this record**, the records merged
+ * into a kept record (`MergedRecordsSection`); **Changed fields**,
+ * **Referencing records**, **Referenced by** and **References**; the links
+ * into its JSON editor
  * (`RecordEditLinks`); and its Details (`WrittenReferenceDetails`). Each
  * section reads what it shows, and whether it shows, in a hook of its own.
  *
@@ -74,6 +83,8 @@ const RecordSheet = ({
     openResourceEditor,
     resourceEditor,
     handleSwitchActiveRecord: handleFollowReference,
+    keptEntryIfMerged,
+    entriesMergedIntoIt,
   } = useRecordSheetModel(switchActiveRecord, review, referencedRecords, resolved)
   return (
     <>
@@ -89,6 +100,11 @@ const RecordSheet = ({
             review={review}
             resolved={resolved}
             openExistingRecordPicker={openExistingRecordPicker}
+          />
+          <MergedRecordsSection
+            now={review.readAt}
+            batch={review}
+            entriesMergedIntoIt={entriesMergedIntoIt}
           />
           <ChangedFieldsSection
             review={review}
@@ -108,6 +124,18 @@ const RecordSheet = ({
             openResourceEditor={openResourceEditor}
             titleRef={recordSheetTitleRef}
           />
+          {keptEntryIfMerged.pipe(
+            Option.map((kept) => (
+              <EditKeptRecordNote
+                key="edit-kept-record"
+                keptRecord={MergedRecordText.recordFromFileOf(review.readAt, review, kept)}
+                openKeptRecord={() => {
+                  handleFollowReference(RecordKeyed.keyOf(kept))
+                }}
+              />
+            )),
+            Option.getOrNull
+          )}
           <WrittenReferenceDetails literalReference={recordLiteralReference} />
         </div>
       </Dialog>

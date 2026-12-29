@@ -30,17 +30,20 @@ interface RecordEditLinksProps {
  * Remove edit takes itself away once the removal is applied, so focus
  * moves to the link beside it, which stays. While the files are read
  * again, Edit JSON and Change edit are disabled, and focus goes to the
- * sheet's title instead.
+ * sheet's title instead. Nothing for a record merged into another imported
+ * record: only its identifiers follow its kept record, wherever that goes,
+ * so it has no editor (`EditKeptRecordNote` says where to edit instead).
  */
 const RecordEditLinks = ({
   record,
   isReadingAgain,
   openResourceEditor,
   titleRef,
-}: RecordEditLinksProps): JSX.Element => {
+}: RecordEditLinksProps): JSX.Element | null => {
   const writeInFlight = useWriteInFlight()
   const editLinkRef = useRef<HTMLButtonElement>(null)
   const isEdited = RecordReviewed.isEdited(record)
+  if (RecordReviewed.isMergedIntoIncoming(record)) return null
   return (
     <fieldset disabled={writeInFlight} className={styles['record-edit-links']}>
       <LinkButton

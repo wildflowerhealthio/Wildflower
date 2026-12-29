@@ -1,14 +1,22 @@
-import { OnePerRecord, RecordReviewed, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import {
+  IncomingResource,
+  OnePerRecord,
+  RecordReviewed,
+  RecordKeyed,
+} from '@wildflowerhealthio/importer-core/domain'
 import { recordReviewOf, type Review } from '@wildflowerhealthio/importer-core/review'
-import { Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
+import { PEOPLE_TYPES } from '../automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import { ExistingPicker } from '../existing-picker/existing-picker.tsx'
 import { useExistingRecordPicking } from '../existing-picker/use-existing-record-picking.ts'
 import {
   manualInspectionRecordCardDomId,
   recordKeyText,
 } from '../manual-inspection-record-card-ids.ts'
+import { MergeRecordsButton } from '../merge-records-dialog/merge-records-button.tsx'
+import * as MergedRecordText from '../wording/merged-record-text.ts'
 import { NEEDS_A_DECISION_HEADING, NEEDS_A_DECISION_LINE } from '../wording/plan-text.ts'
 import * as ReasonTag from '../wording/reason-tag.ts'
 import * as RecordText from '../wording/record-text.ts'
@@ -22,11 +30,13 @@ interface ManualInspectionRecordsProps {
 
 /**
  * The records that need a decision, one card each in plan order, under the
- * heading and why they are asked about; nothing when no record needs one.
+ * heading and why they are asked about, then, for a Patient or a
+ * Practitioner among them, the link that merges imported records of that
+ * type (`MergeRecordsButton`); nothing when no record needs one.
  * Each card is given what the review says of its record (`recordReviewOf`),
  * narrowed to a record that needs a decision (`ReasonTag.isAskedRecordReview`).
  * A record stays listed once it is decided: both read its suggestion.
- * The list holds which of its records the existing-record picker is open
+ * The list holds which of its records the record picker is open
  * for, and shows the picker after its cards (`useExistingRecordPicking`),
  * which it asks before it shows nothing, so a record that stops needing a
  * decision closes its picker for good.
@@ -49,6 +59,16 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
           {NEEDS_A_DECISION_HEADING}
         </h2>
         <p className={styles['manual-inspection-records__line']}>{NEEDS_A_DECISION_LINE}</p>
+        {Arr.dedupe(entriesNeedingDecision.map(IncomingResource.resourceTypeOf))
+          .filter((resourceType) => PEOPLE_TYPES.includes(resourceType))
+          .map((resourceType) => (
+            <MergeRecordsButton
+              key={resourceType}
+              review={review}
+              resourceType={resourceType}
+              fallbackFocus={headingRef}
+            />
+          ))}
       </div>
       {OnePerRecord.inOrder(review.resolution).map((resolved, index) => {
         const recordReview = recordReviewOf(review, resolved)
@@ -58,6 +78,12 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
             recordReview={recordReview}
             now={review.readAt}
             fileTitle={RecordText.fileTitleOf(review, resolved)}
+            fileSets={review.fileSets}
+            mergedInto={Option.map(
+              recordReview.prevailingEntryIfMerged,
+              (kept) =>
+                `${MergedRecordText.mergedIntoTextOf(review.readAt, review, review.plan, kept)}.`
+            )}
             domId={manualInspectionRecordCardDomId(index)}
             openExistingRecordPicker={openExistingRecordPicker}
           />

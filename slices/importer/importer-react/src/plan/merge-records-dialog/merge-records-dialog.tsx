@@ -1,0 +1,503 @@
+// oxlint-disable import/max-dependencies -- the dialog lists records and edits one over the plan's values, the review's merge and synthesis and the resource editor's draft, each a module of its own
+import {
+  ImportPlan,
+  type PlanEntry,
+  type RecordKey,
+  RecordKeyed,
+  RecordReviewed,
+} from '@wildflowerhealthio/importer-core/domain'
+import {
+  IncomingMerges,
+  type MergeCandidate,
+  mergeCandidatesOfType,
+  mergeIncomingRecords as mergeIncomingRecordsInPlan,
+  type RecordsToMerge,
+  recordsToMergeOf,
+  type Review,
+  type SynthesizedMerge,
+  synthesizedMergeOf,
+} from '@wildflowerhealthio/importer-core/review'
+import { cn } from '@wildflowerhealthio/react-kitchen-sink'
+import { Dialog, Notice, widestLabel } from '@wildflowerhealthio/react-tundraish'
+import { Array as Arr, Either, Option, pipe } from 'effect'
+import { type JSX, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+
+import type { IncomingRecordsMerge } from '../../use-import-machine.ts'
+import { FileTitles } from '../file-titles.tsx'
+import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
+import { EditRefusalBanner } from '../record-sheet/resource-editor/edit-refusal-banner.tsx'
+import {
+  editableJsonOf,
+  isSameResource,
+  prettyPrintResource,
+} from '../record-sheet/resource-editor/resource-editor-helpers.ts'
+import { ResourceJsonField } from '../record-sheet/resource-editor/resource-json-field.tsx'
+import { useResourceEditDraft } from '../record-sheet/resource-editor/use-resource-edit-draft.ts'
+import * as MergedRecordText from '../wording/merged-record-text.ts'
+import {
+  BACK_LABEL,
+  CANCEL_LABEL,
+  CANNOT_BE_MERGED_LINE,
+  CHECK_MERGED_RECORD_LABEL,
+  EDIT_REMOVED_BY_LATER_CHOICE_LINE,
+  IMPORTED_KICKER,
+  KICKER_SEPARATOR,
+  MADE_FROM_HEADING,
+  madeFromLine,
+  MERGE_EXPLANATION,
+  MERGE_RECORDS_LABEL,
+  MERGE_RECORDS_TITLE,
+  MERGED_RECORD_HEADING,
+  MERGED_RECORD_JSON_LABEL,
+  NOT_COMBINED_LINE,
+  mergedIntoItText,
+  mergedRecordJsonLine,
+  mergeRemovesOtherEditsLine,
+  mergeReplacesEditsLine,
+  TICK_TWO_OR_MORE_LABEL,
+  tickRecordsHeading,
+  whereRecordGoesNowText,
+} from '../wording/plan-text.ts'
+import * as RecordText from '../wording/record-text.ts'
+import { rowTitleOf } from '../wording/row-text.ts'
+import styles from './merge-records-dialog.module.css'
+
+/** The review the dialog reads its records off: the instant a name in use is judged at, the file sets that say which files a record is from, and the plan the merge is tried in. */
+type ReviewForMerge = Pick<Review, 'readAt' | 'fileSets' | 'plan'>
+
+/** What {@link MergeRecordsDialog} lists and does. */
+interface MergeRecordsDialogProps {
+  readonly review: ReviewForMerge
+  /** The type whose imported records it lists: one a person's records have, `Patient` or `Practitioner`. */
+  readonly resourceType: string
+  /** Merge the ticked records into the first of them in the import, with the merged record's JSON as its edit when that is one. */
+  readonly mergeIncomingRecords: (merge: IncomingRecordsMerge) => void
+  /**
+   * The dialog has closed, by Merge records, Cancel, Escape or its ×, and
+   * focus is back on what opened it: the opener unmounts the dialog.
+   */
+  readonly onClosed: () => void
+}
+
+/** The merged record of the records ticked, as the second step shows it; all of it read off the plan once, when the step opens. */
+interface MergedRecord extends SynthesizedMerge, RecordsToMerge {
+  /** The entries of the records ticked, the kept one first, then the others in the order their content is taken. */
+  readonly tickedEntries: readonly PlanEntry.Type[]
+  /** How many of the ticked records are edited: the merged record's JSON replaces those edits. */
+  readonly editedRecords: number
+  /** How many other records' edits the merge removes (`ImportPlan.keysWithEditRemoved`). */
+  readonly otherEditsRemoved: number
+}
+
+/**
+ * The merged record of the records of `plan` under `tickedKeys`
+ * ({@link MergedRecord}): which is kept (`recordsToMergeOf`), the JSON its
+ * edit starts from (`synthesizedMergeOf`), and the edits the merge removes.
+ * `None` for fewer than two records, and when the merge is refused, which
+ * the list lets no selection be.
+ */
+const mergedRecordOf = (
+  plan: ImportPlan.Type,
+  tickedKeys: readonly RecordKey.Type[]
+): Option.Option<MergedRecord> =>
+  Option.flatMap(recordsToMergeOf(plan, tickedKeys), (recordsToMerge) =>
+    Either.getRight(
+      Either.all({
+        synthesizedMerge: synthesizedMergeOf(plan, recordsToMerge),
+        mergedPlan: mergeIncomingRecordsInPlan(plan, {
+          ...recordsToMerge,
+          editOfPrevailing: Option.none(),
+        }),
+      })
+    ).pipe(
+      Option.map(({ synthesizedMerge, mergedPlan }): MergedRecord => {
+        const tickedEntries = Arr.filterMap(
+          [recordsToMerge.prevailing, ...recordsToMerge.merged],
+          (key) => ImportPlan.get(plan, key)
+        )
+        return {
+          ...recordsToMerge,
+          ...synthesizedMerge,
+          tickedEntries,
+          editedRecords: tickedEntries.filter(RecordReviewed.isEdited).length,
+          otherEditsRemoved: ImportPlan.keysWithEditRemoved({
+            before: plan,
+            after: mergedPlan,
+          }).filter((key) => !tickedEntries.some((entry) => RecordKeyed.sameKey(entry, key)))
+            .length,
+        }
+      })
+    )
+  )
+
+/**
+ * The first step: every imported record of the type that is merged into no
+ * other, a checkbox each, with its files, where it goes now and how many
+ * records are merged into it. One that cannot be merged cannot be ticked,
+ * and says why.
+ */
+const RecordsToTick = ({
+  review,
+  resourceType,
+  candidates,
+  tickedKeys,
+  onToggle,
+}: {
+  readonly review: ReviewForMerge
+  readonly resourceType: string
+  readonly candidates: readonly MergeCandidate[]
+  readonly tickedKeys: readonly RecordKey.Type[]
+  readonly onToggle: (key: RecordKey.Type) => void
+}): JSX.Element => {
+  const headingDomId = useId()
+  const reasonDomIdPrefix = useId()
+  const incomingMerges = useMemo(() => IncomingMerges.of(review.plan), [review.plan])
+  return (
+    <>
+      <div className={styles['merge-records-dialog__heading']}>
+        <p id={headingDomId} className={styles['merge-records-dialog__title']}>
+          {tickRecordsHeading(resourceType)}
+        </p>
+        <p className={styles['merge-records-dialog__line']}>{MERGE_EXPLANATION}</p>
+      </div>
+      <fieldset aria-labelledby={headingDomId} className={styles['merge-records-dialog__records']}>
+        {candidates.map(({ entry, refusalIfMerged }) => {
+          const key = RecordKeyed.keyOf(entry)
+          const isTicked = tickedKeys.some((ticked) => RecordKeyed.sameKey(ticked, key))
+          const cannotBeMerged = Option.isSome(refusalIfMerged)
+          const entriesMergedIntoIt = IncomingMerges.entriesMergedInto(incomingMerges, key)
+          const reasonDomId = `${reasonDomIdPrefix}-${recordKeyText(key)}`
+          return (
+            <label
+              key={recordKeyText(key)}
+              className={cn(
+                styles['merge-records-dialog__record'],
+                isTicked && styles['merge-records-dialog__record--ticked'],
+                cannotBeMerged && styles['merge-records-dialog__record--cannot-be-merged']
+              )}
+            >
+              <input
+                type="checkbox"
+                className="checkbox-3"
+                aria-label={MergedRecordText.recordFromFileOf(review.readAt, review, entry)}
+                aria-describedby={cannotBeMerged ? reasonDomId : undefined}
+                checked={isTicked}
+                disabled={cannotBeMerged}
+                onChange={() => {
+                  onToggle(key)
+                }}
+              />
+              <span className={styles['merge-records-dialog__record-text']}>
+                <span className={styles['merge-records-dialog__record-title']}>
+                  {rowTitleOf(review.readAt, entry)}
+                </span>
+                <span className={styles['merge-records-dialog__record-line']}>
+                  {IMPORTED_KICKER}
+                  {KICKER_SEPARATOR}
+                  <FileTitles
+                    fileTitles={RecordText.fileTitlesOf(review, [entry, ...entriesMergedIntoIt])}
+                  />
+                </span>
+                <span className={styles['merge-records-dialog__record-line']}>
+                  {[
+                    whereRecordGoesNowText(
+                      MergedRecordText.whereKeptRecordGoesBy(
+                        review.readAt,
+                        ImportPlan.prevailingChoiceOf(review.plan, entry)
+                      )
+                    ),
+                    mergedIntoItText(entriesMergedIntoIt.length),
+                  ]
+                    .filter((part) => part !== null)
+                    .join(KICKER_SEPARATOR)}
+                </span>
+                {cannotBeMerged ? (
+                  <span id={reasonDomId} className={styles['merge-records-dialog__record-line']}>
+                    {CANNOT_BE_MERGED_LINE}
+                  </span>
+                ) : null}
+              </span>
+            </label>
+          )
+        })}
+      </fieldset>
+    </>
+  )
+}
+
+/**
+ * The second step: the merged record's JSON, edited in place, beside the
+ * ticked records it was made from, each read only as reviewed under its
+ * name, one open at a time; then what the merge replaces, why an edit is
+ * refused, and Back, Cancel and Merge records.
+ *
+ * @remarks
+ * Its draft (`useResourceEditDraft`) is seeded from the synthesized record
+ * when the step opens, under the resource editor's rules. The JSON is sent
+ * as the kept record's edit; when it is what that record writes with no
+ * edit, none is sent, which clears an edit the record had.
+ */
+const MergedRecordStep = ({
+  review,
+  mergedRecord,
+  isShown,
+  onBack,
+  onCancel,
+  onMerge,
+}: {
+  readonly review: ReviewForMerge
+  readonly mergedRecord: MergedRecord
+  /** Whether the step is the one on screen; while the reviewer is back at the list it stays, hidden, with what they typed. */
+  readonly isShown: boolean
+  readonly onBack: () => void
+  readonly onCancel: () => void
+  readonly onMerge: (merge: IncomingRecordsMerge) => void
+}): JSX.Element => {
+  const { synthesized, withoutEdit, isCombined, prevailing, merged, tickedEntries } = mergedRecord
+  const { text, changeText, refusal, dismissRefusal, tryKeepText } =
+    useResourceEditDraft(synthesized)
+  const jsonDomId = useId()
+  const linesDomId = useId()
+  const sourcesName = useId()
+  const sources = useMemo(
+    () =>
+      tickedEntries.map((entry) => ({
+        key: recordKeyText(RecordKeyed.keyOf(entry)),
+        name: MergedRecordText.recordFromFileOf(review.readAt, review, entry),
+        json: prettyPrintResource(editableJsonOf(RecordReviewed.reviewedResourceOf(entry))).text,
+      })),
+    [review, tickedEntries]
+  )
+  useLayoutEffect(() => {
+    if (isShown) document.getElementById(jsonDomId)?.focus()
+  }, [jsonDomId, isShown])
+  const whereKeptRecordGoes = MergedRecordText.whereKeptRecordGoesBy(
+    review.readAt,
+    pipe(
+      Arr.head(tickedEntries),
+      Option.flatMap((kept) => ImportPlan.prevailingChoiceOf(review.plan, kept))
+    )
+  )
+
+  const handleMerge = (keepEditedShortenedValues: boolean): void => {
+    const decoded = tryKeepText(keepEditedShortenedValues)
+    if (Option.isNone(decoded)) return
+    onMerge({
+      prevailing,
+      merged,
+      editOfPrevailing: isSameResource(withoutEdit, decoded.value) ? Option.none() : decoded,
+    })
+  }
+  const replacedLines = [
+    ...(isCombined ? [] : [NOT_COMBINED_LINE]),
+    ...(mergedRecord.editedRecords === 0
+      ? []
+      : [mergeReplacesEditsLine(mergedRecord.editedRecords)]),
+    ...(mergedRecord.otherEditsRemoved === 0
+      ? []
+      : [mergeRemovesOtherEditsLine(mergedRecord.otherEditsRemoved)]),
+  ]
+  return (
+    <div hidden={!isShown} className={styles['merge-records-dialog__step']}>
+      <div id={linesDomId} className={styles['merge-records-dialog__heading']}>
+        <p className={styles['merge-records-dialog__title']}>{MERGED_RECORD_HEADING}</p>
+        <p className={styles['merge-records-dialog__line']}>
+          {mergedRecordJsonLine(whereKeptRecordGoes)}
+        </p>
+        {Arr.head(sources).pipe(
+          Option.filter(() => isCombined),
+          Option.map(({ name }) => (
+            <p key="made-from" className={styles['merge-records-dialog__line']}>
+              {madeFromLine(name)}
+            </p>
+          )),
+          Option.getOrNull
+        )}
+        <p className={styles['merge-records-dialog__line']}>{EDIT_REMOVED_BY_LATER_CHOICE_LINE}</p>
+      </div>
+      <div className={styles['merge-records-dialog__merged']}>
+        <div className={styles['merge-records-dialog__json']}>
+          <label htmlFor={jsonDomId} className={styles['merge-records-dialog__label']}>
+            {MERGED_RECORD_JSON_LABEL}
+          </label>
+          <ResourceJsonField
+            id={jsonDomId}
+            aria-describedby={linesDomId}
+            value={text}
+            onChange={(event) => {
+              changeText(event.target.value)
+            }}
+            rows={18}
+          />
+        </div>
+        <div className={styles['merge-records-dialog__sources']}>
+          <p className={styles['merge-records-dialog__label']}>{MADE_FROM_HEADING}</p>
+          {sources.map(({ key, name, json }, index) => (
+            <details
+              key={key}
+              name={sourcesName}
+              open={index === 0 ? true : undefined}
+              className={styles['merge-records-dialog__source']}
+            >
+              <summary>{name}</summary>
+              <ResourceJsonField aria-label={name} value={json} readOnly rows={12} />
+            </details>
+          ))}
+        </div>
+      </div>
+      {replacedLines.length === 0 ? null : (
+        <Notice tone="warning">{replacedLines.join(' ')}</Notice>
+      )}
+      {refusal.pipe(
+        Option.map((shown) => (
+          <EditRefusalBanner
+            key="edit-refusal"
+            refusal={shown}
+            onGoBack={dismissRefusal}
+            onKeepAnyway={() => {
+              handleMerge(true)
+            }}
+          />
+        )),
+        Option.getOrNull
+      )}
+      <div className={styles['merge-records-dialog__buttons']}>
+        <button type="button" className="button-3 outline" onClick={onBack}>
+          {BACK_LABEL}
+        </button>
+        <button type="button" className="button-3 outline" onClick={onCancel}>
+          {CANCEL_LABEL}
+        </button>
+        <button
+          type="button"
+          className="button-3 filled"
+          onClick={() => {
+            handleMerge(false)
+          }}
+        >
+          {MERGE_RECORDS_LABEL}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The merge dialog: merge several imported records of one type into one,
+ * in two steps. First it lists every record of the type that is merged
+ * into no other (importer-core's `mergeCandidatesOfType`), a checkbox each;
+ * with two or more ticked, **Check the merged record** goes on. Then it
+ * shows one record made from them all as JSON to edit (`synthesizedMergeOf`)
+ * beside the ticked records, and **Merge records** merges the others into
+ * the first of them in the import (`recordsToMergeOf`), which is never
+ * asked, with the JSON as that record's edit, or no edit when the JSON is
+ * what the record writes without one. Cancel, Escape and the × change
+ * nothing; Back goes to the list with the ticks as they were.
+ *
+ * @remarks
+ * The merged record is read off the plan once, when the second step opens
+ * for a selection ({@link mergedRecordOf}), never as the reviewer types,
+ * and its draft is seeded then. Back keeps the step, hidden, with what was
+ * typed, and going on shows it again; a tick changed makes it anew. The
+ * first checkbox that can be ticked has focus when the dialog opens, and
+ * the JSON when the second step does; the `Dialog` puts focus back on what
+ * opened it.
+ */
+const MergeRecordsDialog = ({
+  review,
+  resourceType,
+  mergeIncomingRecords,
+  onClosed,
+}: MergeRecordsDialogProps): JSX.Element => {
+  const { plan } = review
+  const [open, setOpen] = useState(true)
+  const [tickedKeys, setTickedKeys] = useState<readonly RecordKey.Type[]>([])
+  const [mergedRecordIfMade, setMergedRecordIfMade] = useState<Option.Option<MergedRecord>>(
+    Option.none()
+  )
+  const [isChecking, setChecking] = useState(false)
+  const candidates = useMemo(() => mergeCandidatesOfType(plan, resourceType), [plan, resourceType])
+  const listRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    // After the dialog's own layout effect has shown it, which focuses its
+    // first control (the ×): the list is where a reviewer starts, and comes
+    // back to.
+    if (!isChecking)
+      listRef.current
+        ?.querySelector<HTMLInputElement>('input[type="checkbox"]:not(:disabled)')
+        ?.focus()
+  }, [isChecking])
+  const canGoOn = tickedKeys.length >= 2
+  const close = (): void => {
+    setOpen(false)
+  }
+  return (
+    <Dialog open={open} onClose={onClosed} title={MERGE_RECORDS_TITLE}>
+      {mergedRecordIfMade.pipe(
+        Option.map((mergedRecord) => (
+          <MergedRecordStep
+            key="merged-record"
+            review={review}
+            mergedRecord={mergedRecord}
+            isShown={isChecking}
+            onBack={() => {
+              setChecking(false)
+            }}
+            onCancel={close}
+            onMerge={(merge) => {
+              mergeIncomingRecords(merge)
+              close()
+            }}
+          />
+        )),
+        Option.getOrNull
+      )}
+      <div
+        ref={listRef}
+        hidden={isChecking}
+        className={cn(
+          styles['merge-records-dialog__step'],
+          styles['merge-records-dialog__step--ticking']
+        )}
+      >
+        <RecordsToTick
+          review={review}
+          resourceType={resourceType}
+          candidates={candidates}
+          tickedKeys={tickedKeys}
+          onToggle={(key) => {
+            setTickedKeys((ticked) =>
+              ticked.some((tickedKey) => RecordKeyed.sameKey(tickedKey, key))
+                ? ticked.filter((tickedKey) => !RecordKeyed.sameKey(tickedKey, key))
+                : [...ticked, key]
+            )
+            // Another selection is another merged record: the one made, and what was typed in it, go.
+            setMergedRecordIfMade(Option.none())
+          }}
+        />
+        <div className={styles['merge-records-dialog__buttons']}>
+          <button type="button" className="button-3 outline" onClick={close}>
+            {CANCEL_LABEL}
+          </button>
+          <button
+            type="button"
+            className="button-3 filled"
+            disabled={!canGoOn}
+            onClick={() => {
+              if (Option.isNone(mergedRecordIfMade)) {
+                setMergedRecordIfMade(mergedRecordOf(plan, tickedKeys))
+              }
+              setChecking(true)
+            }}
+            {...widestLabel({ labels: [CHECK_MERGED_RECORD_LABEL, TICK_TWO_OR_MORE_LABEL] })}
+          >
+            {canGoOn ? CHECK_MERGED_RECORD_LABEL : TICK_TWO_OR_MORE_LABEL}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+export { MergeRecordsDialog }
+export type { MergeRecordsDialogProps }

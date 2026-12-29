@@ -1,6 +1,7 @@
 // oxlint-disable import/max-dependencies -- the card shows a record's choice over the plan's values and the review's possible merges, each importer-core sub-path its own module, and each of its options is its own part
 import { literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import {
+  type BatchAsRead,
   PlanEntry,
   RecordChoice,
   RecordReviewed,
@@ -14,24 +15,27 @@ import { Chip, LinkButton, RadioCardGroup } from '@wildflowerhealthio/react-tund
 import { type DateTime, Option } from 'effect'
 import { type JSX, memo, useId } from 'react'
 
+import { Code } from '../../code.tsx'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import * as MergeDifferences from '../../merge-differences.ts'
+import { MergedRecordsList } from '../../merged-records-list.tsx'
 import { useOpenRecordAction } from '../../open-record-action-context.ts'
 import { OpenRecordChevron } from '../../open-record-chevron.tsx'
 import {
   CHOOSE_ANOTHER_EXISTING_LABEL,
   decisionMetaLine,
   EDITED_CHIP,
+  MERGED_INTO_THIS_HEADING,
   selectRecordLead,
   selectRecordTitle,
 } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RowText from '../../wording/row-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
-import { Code } from './code.tsx'
 import { DontAddOptionRow } from './dont-add-option-row.tsx'
 import { MergeIntoThisExistingOptionCard } from './merge-into-this-existing-option-card.tsx'
+import { MergedIntoKeptOptionCard } from './merged-into-kept-option-card.tsx'
 import { SaveAsNewOptionCard } from './save-as-new-option-card.tsx'
 import styles from './manual-inspection-record-card.module.css'
 
@@ -46,6 +50,10 @@ interface ManualInspectionRecordCardProps {
   readonly now: DateTime.Zoned
   /** The title of the file the record is listed under (`RecordText.fileTitleOf`). */
   readonly fileTitle: string
+  /** The file sets of the batch, whose titles say which file each other record the card names is from: the same object for as long as the plan is up. */
+  readonly fileSets: BatchAsRead['fileSets']
+  /** Where the record goes with its kept record, as a sentence that names that record (`MergedRecordText.mergedIntoTextOf`); `None` for a record merged into no imported record. */
+  readonly mergedInto: Option.Option<string>
   /** The card's DOM id, which the write bar scrolls to. */
   readonly domId: string
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
@@ -59,10 +67,16 @@ interface ManualInspectionRecordCardProps {
  * one option per way to import it, side by side: save it as a new record,
  * use one of the existing records it could merge into, or, on a line of its
  * own, don't add it; then, for a Patient or a Practitioner, a link
- * that opens the existing-record picker, whose record, once picked, is one
+ * that opens the record picker, whose record, once picked, is one
  * of the options, selected. Its edge is the warning colour while nothing is
  * chosen. Its list holds which record the picker is open for and shows the
  * picker.
+ *
+ * A record merged into another imported record says, under its meta line,
+ * where it goes with its kept record (`mergedInto`); that kept record is
+ * its first option, selected (`MergedIntoKeptOptionCard`). Any other option
+ * takes it out of the merge. A kept record lists the records merged into
+ * it under its options (`MergedRecordsList`).
  *
  * @remarks
  * Each option shows the fields the options differ on, an existing record's
@@ -86,10 +100,13 @@ const UnmemoisedManualInspectionRecordCard = ({
   recordReview,
   now,
   fileTitle,
+  fileSets,
+  mergedInto,
   domId,
   openExistingRecordPicker,
 }: ManualInspectionRecordCardProps): JSX.Element => {
-  const { entry, referrers, possibleMerges } = recordReview
+  const { entry, referrers, possibleMerges, entriesMergedIntoIt, prevailingEntryIfMerged } =
+    recordReview
   const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
   const openRecord = useOpenRecordAction()
@@ -150,12 +167,32 @@ const UnmemoisedManualInspectionRecordCard = ({
             referrers,
           })}
         </p>
+        {mergedInto.pipe(
+          Option.map((whereItGoes) => (
+            <p key="merged-into" className={styles['manual-inspection-record-card__merged-into']}>
+              {whereItGoes}
+            </p>
+          )),
+          Option.getOrNull
+        )}
       </div>
       <fieldset
         disabled={writeInFlight}
         className={styles['manual-inspection-record-card__options']}
       >
         <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>
+          {prevailingEntryIfMerged.pipe(
+            Option.map((kept) => (
+              <MergedIntoKeptOptionCard
+                key="merged-into-kept"
+                name={radioName}
+                now={now}
+                fileSets={fileSets}
+                kept={kept}
+              />
+            )),
+            Option.getOrNull
+          )}
           <SaveAsNewOptionCard
             name={radioName}
             now={now}
@@ -203,6 +240,16 @@ const UnmemoisedManualInspectionRecordCard = ({
             </LinkButton>
           )),
           Option.getOrNull
+        )}
+        {entriesMergedIntoIt.length === 0 ? null : (
+          <div className={styles['manual-inspection-record-card__merged-records']}>
+            <h4
+              className={cn('text-label-2', styles['manual-inspection-record-card__merged-title'])}
+            >
+              {MERGED_INTO_THIS_HEADING}
+            </h4>
+            <MergedRecordsList now={now} fileSets={fileSets} entries={entriesMergedIntoIt} />
+          </div>
         )}
       </fieldset>
     </section>

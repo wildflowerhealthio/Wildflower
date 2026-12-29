@@ -25,6 +25,8 @@ interface SummaryCardProps {
   readonly totals: PlanTotals.Type
   /** The picked files as read, for the files no record came from. */
   readonly batch: BatchAsRead
+  /** How many records a decision is waited on (`ImportPlan.keysToDecide`), said as open under Needs a decision. */
+  readonly recordsToDecide: number
 }
 
 /** One of the card's four counts: its label and its number, shown number first. */
@@ -57,10 +59,9 @@ const FileLine = ({ title, line, failed }: Omit<SummaryFiles.FileLine, 'key'>): 
  * (New, Updated, Linked, Needs a decision), and one line per
  * file set, then one per picked file nothing was read from or skipped.
  */
-const SummaryCard = ({ totals, batch }: SummaryCardProps): JSX.Element => {
+const SummaryCard = ({ totals, batch, recordsToDecide }: SummaryCardProps): JSX.Element => {
   const writeInFlight = useWriteInFlight()
   const { overall } = totals
-  const openCount = overall.byLabel.Open
   const title = summaryTitle(
     PlanTotals.recordsOf(overall),
     SummaryFiles.pickedFileCountOf(totals, batch)
@@ -80,15 +81,15 @@ const SummaryCard = ({ totals, batch }: SummaryCardProps): JSX.Element => {
         <div
           className={cn(
             styles['summary-card__count'],
-            openCount > 0 && styles['summary-card__count--open']
+            recordsToDecide > 0 && styles['summary-card__count--open']
           )}
         >
           <dt className={cn('text-label-2', styles['summary-card__label'])}>
             {NEEDS_A_DECISION_HEADING}
           </dt>
           <dd className={styles['summary-card__number']}>{overall.needsDecision}</dd>
-          {openCount > 0 ? (
-            <dd className={styles['summary-card__open']}>{openLine(openCount)}</dd>
+          {recordsToDecide > 0 ? (
+            <dd className={styles['summary-card__open']}>{openLine(recordsToDecide)}</dd>
           ) : null}
         </div>
       </dl>
