@@ -286,11 +286,11 @@ describe('ResolutionMemo.canonicalTargetOf', () => {
     const tyraEntry = Option.getOrThrow(ImportPlan.get(plan, keyOf(tyra)))
     const notAdded = PlanEntry.withChoice(tyraEntry, RecordChoice.DontAdd())
     const savedAgain = PlanEntry.withChoice(notAdded, RecordChoice.SaveAsNewRecord())
-    const first = ResolutionMemo.canonicalTargetOf(memo, tyraEntry)
+    const first = ResolutionMemo.canonicalTargetOf(memo, plan, tyraEntry)
 
     // Act
     const [askedAgain, ofNotAdded, ofSavedAgain] = [tyraEntry, notAdded, savedAgain].map((entry) =>
-      ResolutionMemo.canonicalTargetOf(memo, entry)
+      ResolutionMemo.canonicalTargetOf(memo, plan, entry)
     )
 
     // Assert
@@ -560,21 +560,21 @@ describe('resolvePlanThrough, what a record is held by', () => {
 })
 
 /**
- * Where a reference to `entry`'s record lands, as text: the literal it
- * lands on when its choice adds it, `stub` when it is not added, and
- * `as it is` when it has no choice. A record's stub is made from the
- * record and the read's instant alone, so within one read it says one
- * thing.
+ * Where a reference to `entry`'s record lands in `plan`, as text: the
+ * literal it lands on when the choice that decides it adds it, `stub` when
+ * it is not added, and `as it is` when nothing is decided. A record's stub
+ * is made from the record and the read's instant alone, so within one read
+ * it says one thing.
  */
-const targetTextOf = (entry: PlanEntry.Type): string =>
+const targetTextOf = (plan: ImportPlan.Type, entry: PlanEntry.Type): string =>
   pipe(
-    RecordReviewed.effectiveChoiceOf(entry),
+    ImportPlan.prevailingChoiceOf(plan, entry),
     Option.map((choice) =>
       choice._tag === 'DontAdd'
         ? 'stub'
         : IncomingResource.literalReferenceUnder(
             entry,
-            Option.getOrThrow(PlanEntry.idIfAdded(entry))
+            Option.getOrThrow(ImportPlan.idIfAdded(plan, entry))
           )
     ),
     Option.getOrElse(() => 'as it is')
@@ -590,7 +590,7 @@ const reachableTargetsIn = (
   resource: FhirResource
 ): readonly string[] =>
   ResolutionMemo.reachableRecordKeysOf(memo, resource).map((key) =>
-    targetTextOf(Option.getOrThrow(ImportPlan.get(plan, key)))
+    targetTextOf(plan, Option.getOrThrow(ImportPlan.get(plan, key)))
   )
 
 /** The stored literal of the server record `entry`'s effective choice merges it into; `None` for any other choice. */

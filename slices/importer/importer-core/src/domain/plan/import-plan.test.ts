@@ -24,13 +24,14 @@ import * as OnePerRecord from '../records/one-per-record.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as ImportPlan from './import-plan.ts'
-import type * as PlanEntry from './plan-entry.ts'
+import * as PlanEntry from './plan-entry.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 
 /**
  * Covers the plan's own transitions: reading a record by its key, the
- * reviewer's choice, a reset back to the suggestion, and an edit.
+ * reviewer's choice, a reset back to the suggestion, and an edit; and the
+ * id a record is added under.
  */
 
 const prescriptionKey = RecordKeyed.keyOf(prescription)
@@ -72,6 +73,29 @@ describe('ImportPlan.has', () => {
 
     // Assert
     expect({ held, notHeld }).toEqual({ held: true, notHeld: false })
+  })
+})
+
+describe('ImportPlan.idIfAdded', () => {
+  it('should give the existing record’s id for a merge, the id if saved as new for a record saved as new, and none for one not added', () => {
+    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges, and Tyra again, not added
+    const plan = samplePlan()
+    const { entries } = plan
+    const [tyra, prescriptionEntry] = entries
+    if (tyra === undefined || prescriptionEntry === undefined)
+      throw new Error('The sample plan has three records')
+    const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
+
+    // Act
+    const ids = [...entries, notAdded].map((entry) => ImportPlan.idIfAdded(plan, entry))
+
+    // Assert
+    expect(ids).toEqual([
+      Option.some('p-1'),
+      Option.some(PlanEntry.idIfSavedAsNew(prescriptionEntry)),
+      Option.some('pr-1'),
+      Option.none(),
+    ])
   })
 })
 

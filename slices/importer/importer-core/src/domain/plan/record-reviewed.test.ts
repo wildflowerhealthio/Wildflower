@@ -58,7 +58,7 @@ describe('RecordReviewed.suggestedChoiceOf', () => {
   })
 })
 
-describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMergeIntoExisting and isUndecided', () => {
+describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMergeIntoExisting and isMergedIntoIncoming', () => {
   it('should take the reviewer’s choice over the suggestion’s, and leave a record neither chose for undecided', () => {
     // Arrange — suggested a merge, the same then chosen not to add, and a record left undecided
     const [suggestedMerge] = samplePlan().entries
@@ -73,7 +73,7 @@ describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMergeIntoExisting a
     const decided = entries.map((entry) => ({
       effectiveChoice: RecordReviewed.effectiveChoiceOf(entry),
       effectiveChoiceIfMergeIntoExisting: RecordReviewed.effectiveChoiceIfMergeIntoExisting(entry),
-      isUndecided: RecordReviewed.isUndecided(entry),
+      isMergedIntoIncoming: RecordReviewed.isMergedIntoIncoming(entry),
     }))
 
     // Assert
@@ -81,17 +81,17 @@ describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMergeIntoExisting a
       {
         effectiveChoice: Option.some(tyraMerge),
         effectiveChoiceIfMergeIntoExisting: Option.some(tyraMerge),
-        isUndecided: false,
+        isMergedIntoIncoming: false,
       },
       {
         effectiveChoice: Option.some(RecordChoice.DontAdd()),
         effectiveChoiceIfMergeIntoExisting: Option.none(),
-        isUndecided: false,
+        isMergedIntoIncoming: false,
       },
       {
         effectiveChoice: Option.none(),
         effectiveChoiceIfMergeIntoExisting: Option.none(),
-        isUndecided: true,
+        isMergedIntoIncoming: false,
       },
     ])
   })
