@@ -7,8 +7,8 @@ import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode
  * Answered from the previews as `preview` gave them, before
  * `mergeSharedResources` makes one record of two feeds' accounts and before
  * a repeated record is dropped. A word is a status class, a kind's name, an
- * outcome, a content type or an R4 resource type, written in code; never a
- * URL.
+ * outcome, a content type, an R4 resource type or the path of a field a
+ * schema names; never a URL.
  *
  * @packageDocumentation
  */
@@ -29,6 +29,7 @@ import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Function, Match, Option, pipe, Schema } from 'effect'
 
+import { differingFieldsOf } from './differing-fields.ts'
 import type { PreviewedResponse } from './review.ts'
 
 type FhirPreview = PreviewedResponse<FhirResourceWithoutId>
@@ -238,6 +239,13 @@ const recordsHeldTwiceOf = (
 const copiesAgree = ([first, ...rest]: Arr.NonEmptyReadonlyArray<HeldRecord>): boolean =>
   rest.every(({ resource }) => isSameResource(first.resource, resource))
 
+/** The fields any copy of one record differs from the first in, each once. */
+const fieldsCopiesDifferIn = ([
+  first,
+  ...rest
+]: Arr.NonEmptyReadonlyArray<HeldRecord>): readonly string[] =>
+  Arr.dedupe(rest.flatMap(({ resource }) => differingFieldsOf(first.resource, resource)))
+
 /**
  * The archive's own questions, about every response whichever source
  * claimed it.
@@ -289,6 +297,21 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
       DecodeDiagnosticQuestion.countYesOrNo(
         recordsHeldTwiceOf(heldRecordsWithoutMerge(sources, previews)),
         copiesAgree
+      )
+  ),
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
+      id: 'har/records-read-twice-differ-in',
+      asks: 'Which fields differ between the copies of a record that two responses hold?',
+      tells:
+        'Whether copies that disagree differ in what a server restamps on each read (`meta`) or in what the record says. Each field counts the records it differs in; nothing under a contained resource is named.',
+    }),
+    (previews) =>
+      DecodeDiagnosticQuestion.countByWord(
+        recordsHeldTwiceOf(heldRecordsWithoutMerge(sources, previews)).flatMap(
+          fieldsCopiesDifferIn
+        ),
+        Function.identity
       )
   ),
   DecodeDiagnosticQuestion.answerable(

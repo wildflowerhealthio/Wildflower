@@ -99,6 +99,8 @@ shell's shared `persistTransactionBundle`.
   content type or first byte says JSON),
   `har/records-read-twice-agree` (for a source with no `mergeResources`,
   whose later record the import plan writes),
+  `har/records-read-twice-differ-in` (the fields such copies differ in, each
+  counted once per record; `src/differing-fields.ts` names them by path),
   `har/responses-by-content-type` (every response, claimed or not; only a
   type or family listed in the module is named) and
   `har/bodies-parse-as-json` (each body present, whether it parses beside
@@ -109,9 +111,8 @@ shell's shared `persistTransactionBundle`.
   response it claimed and parsed beside its records
   (`SourceDescriptor.ResponseResources`), for a source that claimed a
   response. A
-  word is a status class, a kind's name, an outcome, a listed content type or
-  an R4 resource type,
-  never a URL.
+  word is a status class, a kind's name, an outcome, a listed content type,
+  an R4 resource type or a field's path, never a URL.
 - `src/merge-shared-resources.ts` — **`mergeSharedResources`**, where a
   source's `mergeResources` runs. Over the whole preview, for each source that
   gives one, the detached records sharing a key,
