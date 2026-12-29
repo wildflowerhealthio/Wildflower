@@ -45,7 +45,7 @@ interface PreviewedResponse<TParsed> {
   readonly outcome: PreviewedOutcome<TParsed>
   /**
    * The claiming kind's `bodyQuestions`, each answered from this one body
-   * (`Extraction.askBodyQuestions`), whether the kind parsed it or not.
+   * (`Extraction.answerDiagnosticQuestions`), whether the kind parsed it or not.
    * None for a duplicate or a response no kind claimed, which are asked
    * nothing, and for a claimed response whose body is absent or not JSON.
    */
@@ -107,7 +107,7 @@ const preview = <TParsed>(
           response,
           pickKindName,
           outcome: previewed,
-          bodyAnswers: Extraction.askBodyQuestions(candidate.kind, response),
+          bodyAnswers: Extraction.answerDiagnosticQuestions(candidate.kind, response),
         }
       })
     )

@@ -229,7 +229,7 @@ const parseWith = <TParsed>(
  *   for a kind with no body questions (the body is not read), an absent
  *   body, or one that is not JSON
  */
-const askBodyQuestions = (
+const answerDiagnosticQuestions = (
   kind: Pick<HttpResponseKind.HttpResponseKind<unknown>, 'bodyQuestions'>,
   response: HttpResponseDataInput
 ): readonly DiagnosticQuestion.Answered[] =>
@@ -243,7 +243,7 @@ const askBodyQuestions = (
         Option.getOrElse((): readonly DiagnosticQuestion.Answered[] => [])
       )
 
-export { askBodyQuestions, dedupeKeyOf, findDuplicates, parseWith, recognize, routeTo }
+export { answerDiagnosticQuestions, dedupeKeyOf, findDuplicates, parseWith, recognize, routeTo }
 export type {
   HttpResponseDataInput,
   ParseOutcome,

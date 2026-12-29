@@ -130,7 +130,7 @@ describe('Extraction.parseWith', () => {
   })
 })
 
-describe('Extraction.askBodyQuestions', () => {
+describe('Extraction.answerDiagnosticQuestions', () => {
   /** A kind whose one body question counts the keys of a JSON object body. */
   const keyCountingKind = {
     bodyQuestions: [
@@ -149,7 +149,10 @@ describe('Extraction.askBodyQuestions', () => {
   const answersOf = (
     input: Extraction.HttpResponseDataInput
   ): readonly (readonly [string, unknown])[] =>
-    Extraction.askBodyQuestions(keyCountingKind, input).map(({ id, answer }) => [id, [...answer]])
+    Extraction.answerDiagnosticQuestions(keyCountingKind, input).map(({ id, answer }) => [
+      id,
+      [...answer],
+    ])
 
   it('answers each body question from a JSON body, as parsed', () => {
     expect(answersOf(makeExtractionInput({ body: '{"alpha":1,"beta":2}' }))).toEqual([

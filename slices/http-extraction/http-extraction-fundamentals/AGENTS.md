@@ -47,7 +47,7 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
   `parseWith(kind, response)` decodes one response, folding every outcome —
   resources, `parseError`, `bodyAbsent` — to data, over `Extraction.HttpResponseDataInput`s (an
   `HttpResponse.Data` + `bodyAbsent`). Infallible — failures are data, not
-  errors. `askBodyQuestions(kind, response)` asks a kind's `bodyQuestions`
+  errors. `answerDiagnosticQuestions(kind, response)` asks a kind's `bodyQuestions`
   beside it, of the body read as JSON as a kind reads it (`parsedJsonOf`,
   `extractJson` then parsed), whether `parse` reads it or fails; a kind with
   no body questions reads no body, and an absent body, or one that is not

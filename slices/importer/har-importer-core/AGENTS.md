@@ -80,7 +80,7 @@ shell's shared `persistTransactionBundle`.
   routes each response to its top-specificity kind (`Extraction.routeTo` —
   there are no per-response overrides) and parses through it
   (`Extraction.parseWith`), answering the kind's body questions beside the
-  parse (`Extraction.askBodyQuestions`, `bodyAnswers`), whether it reads or
+  parse (`Extraction.answerDiagnosticQuestions`, `bodyAnswers`), whether it reads or
   fails. A previewed
   response keeps its response and the name of the kind it routed to. Every
   non-resource outcome is folded to data so one bad response cannot abort the
