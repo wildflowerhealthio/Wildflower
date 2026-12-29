@@ -84,7 +84,8 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   body, a Bundle's included; `bundledResourcesIn(json)` a Bundle's
   resources; `resourcesOfTypeIn(type, json)` the resources of a type in a
   body, a Bundle's or the body itself; `showableTypeOf(resource)` its type
-  when R4 defines it, else `other`. The type as the file wrote it never
+  when R4 defines it, else `other`. `unreadFieldsOfTypeIn(type, schema, json)` is
+  what a schema does not read of them, summed. The type as the file wrote it never
   leaves the module. `har-importer-core` reads unclaimed bodies with it too.
 - `src/fhir-server-decode-diagnostics.ts` — the FHIR server's decode diagnostic
   questions. Asked of a body each kind claims (its `bodyQuestions`):

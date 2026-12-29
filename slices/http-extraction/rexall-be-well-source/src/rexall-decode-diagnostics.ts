@@ -1,8 +1,4 @@
-import {
-  CopiedName,
-  DecodeDiagnosticQuestion,
-  unreadFieldsOf,
-} from '@wildflowerhealthio/decode-diagnostics'
+import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
  * The decode diagnostic questions of a Rexall Be Well capture: what the response
  * kinds here assume of carebook's bodies and records.
@@ -192,33 +188,14 @@ const fieldsNotRead = DecodeDiagnosticQuestion.make({
     'Whether carebook sends a structured dosage, a substitution, a performer, a phone or a gender, none of which is read. Nothing under a contained resource is named, and a profile’s `related` is counted whole.',
 })
 
-const fieldsNotReadInPrescription = DecodeDiagnosticQuestion.answerable(
-  fieldsNotRead,
-  (resource: unknown) => unreadFieldsOf(MedicationRequest.Schema, resource, ['MedicationRequest'])
-)
-
-const fieldsNotReadInFill = DecodeDiagnosticQuestion.answerable(
-  fieldsNotRead,
-  (resource: unknown) => unreadFieldsOf(MedicationDispense.Schema, resource, ['MedicationDispense'])
-)
-
 // The STU3 schemas are "just enough": `dosageInstruction`, `substitution`, `performer` and more
 // are not modelled. Each path starts with the resource's type, as the FHIR server source's do.
 const fieldsNotReadInListEntries: BodyQuestion = DecodeDiagnosticQuestion.answerable(
   fieldsNotRead,
   (json) =>
-    pipe(
-      DecodeDiagnosticQuestion.sumById([
-        ...FhirJson.resourcesOfTypeIn('MedicationRequest', json).map((resource) =>
-          DecodeDiagnosticQuestion.ask(fieldsNotReadInPrescription, resource)
-        ),
-        ...FhirJson.resourcesOfTypeIn('MedicationDispense', json).map((resource) =>
-          DecodeDiagnosticQuestion.ask(fieldsNotReadInFill, resource)
-        ),
-      ]),
-      Arr.head,
-      Option.map(({ answer }) => answer),
-      Option.getOrElse((): DecodeDiagnosticQuestion.Answer => new Map())
+    DecodeDiagnosticQuestion.sumOfAnswers(
+      FhirJson.unreadFieldsOfTypeIn('MedicationRequest', MedicationRequest.Schema, json),
+      FhirJson.unreadFieldsOfTypeIn('MedicationDispense', MedicationDispense.Schema, json)
     )
 )
 
@@ -342,8 +319,11 @@ const containedMedicationMatchesTheInlineOne: BodyQuestion = DecodeDiagnosticQue
 
 /** What the directions question reads of a prescription: whether it has a note and a dosage. */
 const DirectionsWritten = Schema.Struct({
-  note: Schema.optionalWith(Schema.Array(Schema.Unknown), { default: () => [] }),
-  dosageInstruction: Schema.optionalWith(Schema.Array(Schema.Unknown), { default: () => [] }),
+  note: Schema.optionalWith(Schema.Array(Schema.Unknown), { nullable: true, default: () => [] }),
+  dosageInstruction: Schema.optionalWith(Schema.Array(Schema.Unknown), {
+    nullable: true,
+    default: () => [],
+  }),
 })
 
 const decodeDirectionsWritten = Schema.decodeUnknownOption(DirectionsWritten)
@@ -414,9 +394,12 @@ const prescriptionIdsOfFill = (fill: Fill): readonly string[] => [
   ...Option.toArray(carebookIdOf(fill)),
 ]
 
-/** The carebook ids of every prescription some fill of `records` is a fill of. */
+/** Whether `fill` was a fill at all: one entered in error never was. */
+const isNotInError = ({ status }: Fill): boolean => status !== 'entered-in-error'
+
+/** The carebook ids of every prescription some fill of `records` is a fill of, one entered in error aside. */
 const filledPrescriptionIdsOf = (records: readonly FhirResourceWithoutId[]): ReadonlySet<string> =>
-  new Set(records.filter(isFill).flatMap(prescriptionIdsOfFill))
+  new Set(records.filter(isFill).filter(isNotInError).flatMap(prescriptionIdsOfFill))
 
 /** Whether `prescription` is among `filledIds`, so a fill in the files is a fill of it. */
 const hasFillAmong =

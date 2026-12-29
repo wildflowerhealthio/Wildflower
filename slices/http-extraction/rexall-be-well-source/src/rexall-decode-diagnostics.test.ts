@@ -435,7 +435,11 @@ describe('rexall/noted-prescriptions-state-a-dosage', () => {
         'rexall/noted-prescriptions-state-a-dosage',
         medicationList([doNotPerformPrescription])
       ),
-    ]).toEqual([[['yes', 1]], [['no', 1]], []])
+      listCountsOf(
+        'rexall/noted-prescriptions-state-a-dosage',
+        medicationList([{ ...refillPrescription, dosageInstruction: null }])
+      ),
+    ]).toEqual([[['yes', 1]], [['no', 1]], [], [['no', 1]]])
   })
 })
 
@@ -451,7 +455,7 @@ const fillNamingDoNotPerform = {
 const fillSharingDoNotPerformsId = { ...bareFill, id: 'mr-0002' }
 
 describe('rexall/do-not-perform-prescriptions-have-no-fill', () => {
-  it('counts each do-not-perform prescription by whether no fill is a fill of it, by either link', () => {
+  it('counts each do-not-perform prescription by whether no fill but one entered in error is a fill of it, by either link', () => {
     const performable = withExtensionAt(doNotPerformPrescription, CarebookExtension.DoNotPerform, {
       valueBoolean: false,
     })
@@ -472,7 +476,14 @@ describe('rexall/do-not-perform-prescriptions-have-no-fill', () => {
         'rexall/do-not-perform-prescriptions-have-no-fill',
         captureOf([performable, fillNamingDoNotPerform])
       ),
-    ]).toEqual([[['yes', 1]], [['no', 1]], [['no', 1]], []])
+      recordCountsOf(
+        'rexall/do-not-perform-prescriptions-have-no-fill',
+        captureOf([
+          doNotPerformPrescription,
+          { ...fillNamingDoNotPerform, status: 'entered-in-error' },
+        ])
+      ),
+    ]).toEqual([[['yes', 1]], [['no', 1]], [['no', 1]], [], [['yes', 1]]])
   })
 
   it('finds the fill in another response than its prescription', () => {
@@ -650,7 +661,8 @@ describe('rexall/strengths-parse', () => {
   it('counts each contained Medication with a code and a strength by whether promotion read the strength', () => {
     const strengthOf = (
       strength: string,
-      code: object | null = { text: 'A drug' }
+      code: object | null = { text: 'A drug' },
+      copies = 1
     ): JsonObject => ({
       ...refillPrescription,
       contained: [
@@ -658,12 +670,16 @@ describe('rexall/strengths-parse', () => {
           resourceType: 'Medication',
           id: 'med-1',
           code,
-          extension: [{ url: CarebookExtension.MedicationStrength, valueString: strength }],
+          extension: Arr.makeBy(copies, () => ({
+            url: CarebookExtension.MedicationStrength,
+            valueString: strength,
+          })),
         },
       ],
     })
     expect([
       recordCountsOf('rexall/strengths-parse', captureOf([strengthOf('500MG')])),
+      recordCountsOf('rexall/strengths-parse', captureOf([strengthOf('500MG', undefined, 2)])),
       recordCountsOf(
         'rexall/strengths-parse',
         captureOf([strengthOf('1,000 mg'), strengthOf('5 mg/5 mL'), strengthOf('2.5%')])
@@ -672,7 +688,7 @@ describe('rexall/strengths-parse', () => {
         'rexall/strengths-parse',
         captureOf([strengthOf('500MG', null), { ...refillPrescription, contained: [] }, linkedFill])
       ),
-    ]).toEqual([[['yes', 1]], [['no', 3]], []])
+    ]).toEqual([[['yes', 1]], [['yes', 1]], [['no', 3]], []])
   })
 })
 

@@ -280,18 +280,17 @@ const isAtStrengthUrl = Schema.is(
 
 /**
  * Whether the strength of each contained Medication of a record that has a
- * strength and a `code` was read: `false` where its `strength` extension is
- * left, as {@link liftStrength} leaves one that does not parse; `true` where
- * an ingredient holds a strength. A Medication with no `code` is left out,
+ * strength and a `code` was read: `true` where an ingredient holds a
+ * strength, a second copy of the extension left beside it or not; `false`
+ * where only its `strength` extension is there, as {@link liftStrength}
+ * leaves one that does not parse. A Medication with no `code` is left out,
  * since the promotion stands down for want of one, whatever its strength.
  */
 const strengthsReadOf = (contained: readonly unknown[]): readonly boolean[] =>
   Arr.filterMap(containedMedicationsWithCodeOf(contained), ({ medication }) =>
-    medication.extension?.some(isAtStrengthUrl) === true
-      ? Option.some(false)
-      : Option.liftPredicate(true, () =>
-          (medication.ingredient ?? []).some(({ strength }) => Predicate.isNotNullable(strength))
-        )
+    (medication.ingredient ?? []).some(({ strength }) => Predicate.isNotNullable(strength))
+      ? Option.some(true)
+      : Option.liftPredicate(false, () => medication.extension?.some(isAtStrengthUrl) === true)
   )
 
 // ---------------------------------------------------------------------------
