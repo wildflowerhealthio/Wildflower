@@ -364,7 +364,9 @@ const askAboutArchive = (
   previews: readonly FhirPreview[]
 ): readonly DiagnosticQuestion.Answered[] => [
   ...archiveQuestionsOf(sources).map((question) => DiagnosticQuestion.ask(question, previews)),
-  ...DiagnosticQuestion.sumById(previews.flatMap(({ bodyAnswers }) => bodyAnswers)),
+  ...DiagnosticQuestion.sumById(
+    previews.flatMap(({ bodyDiagnosticAnswers }) => bodyDiagnosticAnswers)
+  ),
   ...sources.flatMap((source) => askAboutSource(sources, source, previews)),
 ]
 

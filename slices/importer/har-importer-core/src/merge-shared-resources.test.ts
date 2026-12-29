@@ -78,7 +78,7 @@ const previewOf = (
       _tag: 'resources',
       resources: resources.map((resource, index) => ({ key: `${responseId}:${index}`, resource })),
     },
-    bodyAnswers: [],
+    bodyDiagnosticAnswers: [],
   }
 }
 

@@ -57,7 +57,7 @@ describe('preview', () => {
       response,
       pickKindName: Option.none(),
       outcome: { _tag: 'noPick' },
-      bodyAnswers: [],
+      bodyDiagnosticAnswers: [],
     })
   })
 
@@ -87,7 +87,7 @@ describe('preview', () => {
 
     expect([
       previewed?.outcome._tag,
-      previewed?.bodyAnswers.map(({ id, answer }) => [id, [...answer]]),
+      previewed?.bodyDiagnosticAnswers.map(({ id, answer }) => [id, [...answer]]),
     ]).toEqual(['parseError', [['sample/objects', [['yes', 1]]]]])
   })
 })

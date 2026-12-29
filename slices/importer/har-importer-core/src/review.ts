@@ -49,7 +49,7 @@ interface PreviewedResponse<TParsed> {
    * None for a duplicate or a response no kind claimed, which are asked
    * nothing, and for a claimed response whose body is absent or not JSON.
    */
-  readonly bodyAnswers: readonly DiagnosticQuestion.Answered[]
+  readonly bodyDiagnosticAnswers: readonly DiagnosticQuestion.Answered[]
 }
 
 /**
@@ -72,7 +72,7 @@ const preview = <TParsed>(
         response,
         pickKindName: Option.none(),
         outcome: { _tag: 'duplicate', of: duplicateOf },
-        bodyAnswers: [],
+        bodyDiagnosticAnswers: [],
       })
     }
     const pick = Extraction.routeTo(pool, response.url, response.method)
@@ -81,7 +81,7 @@ const preview = <TParsed>(
         response,
         pickKindName: Option.none(),
         outcome: { _tag: 'noPick' },
-        bodyAnswers: [],
+        bodyDiagnosticAnswers: [],
       })
     }
     const candidate = pick.value
@@ -107,7 +107,7 @@ const preview = <TParsed>(
           response,
           pickKindName,
           outcome: previewed,
-          bodyAnswers: Extraction.answerDiagnosticQuestions(candidate.kind, response),
+          bodyDiagnosticAnswers: Extraction.answerDiagnosticQuestions(candidate.kind, response),
         }
       })
     )
