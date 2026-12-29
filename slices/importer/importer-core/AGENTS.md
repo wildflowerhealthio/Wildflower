@@ -532,8 +532,9 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   **`recordsOf`** is a file set's records, none when it could not be read.
   `fileSetsOf` makes them (see `planning/read-files/`).
 - **`ImportDiagnostics`** (`import-diagnostics.ts`) — a batch's import
-  diagnostics: per format with a file set read, in plan order, how many of
-  its file sets were read (`readFileSetCount`) and their answered questions,
+  diagnostics: per format with a file set, in plan order, how many of
+  its file sets were read (`readFileSetCount`), how many could not be
+  (`unreadableFileSetCount`), and the answered questions of those read,
   each question once with its answers summed (`DiagnosticQuestion.sumById`),
   a **`FormatDiagnostics`**. **`of({ fileSets })`** makes them; a file set
   that could not be read answered nothing. Nothing is asked of a batch as a
@@ -543,7 +544,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   (**`of(diagnostics)`**): a heading; every unexpected answer
   (`DiagnosticQuestion.hasUnexpectedAnswer`), whatever its format, its
   unexpected counts apart from the expected ones; then per format its kind,
-  how many groups of files it read, and each other question's id, what it
+  how many groups of files it read and could not, and each other question's id, what it
   asks, and its words and counts, or `nothing looked at`.
   **`partsOf(diagnostics)`** is the same text in its parts, for a page to
   set the unexpected answers apart. It may be seen by anyone, so

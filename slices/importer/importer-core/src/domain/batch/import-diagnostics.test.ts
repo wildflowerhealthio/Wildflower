@@ -75,7 +75,7 @@ const answeredStatusWords = DiagnosticQuestion.ask(
 )
 
 describe('ImportDiagnostics.of', () => {
-  it('sums each format’s read file sets’ answers by question, leaving out a file set that could not be read', async () => {
+  it('sums each format’s read file sets’ answers by question, counting a file set that could not be read apart', async () => {
     // Arrange
     const read = await Effect.runPromise(
       readPickedFiles(formatRegistry, [distinctivePick]).pipe(Effect.provide(noExtractor))
@@ -106,6 +106,7 @@ describe('ImportDiagnostics.of', () => {
       {
         format: 'dicom',
         readFileSetCount: 2,
+        unreadableFileSetCount: 1,
         answeredDiagnosticQuestions: [
           {
             ...answeredStatusWords,
@@ -127,11 +128,13 @@ describe('ImportDiagnosticsText.of', () => {
         {
           format: 'dicom',
           readFileSetCount: 1,
+          unreadableFileSetCount: 0,
           answeredDiagnosticQuestions: [answeredStatusWords],
         },
         {
           format: 'har',
           readFileSetCount: 2,
+          unreadableFileSetCount: 3,
           answeredDiagnosticQuestions: [
             DiagnosticQuestion.ask(
               DiagnosticQuestion.answerable(statusWords, () => new Map()),
@@ -153,9 +156,9 @@ describe('ImportDiagnosticsText.of', () => {
         '',
         'Other answers',
         '',
-        'dicom: 1 group of files',
+        'dicom: 1 group of files read',
         '',
-        'har: 2 groups of files',
+        'har: 2 groups of files read, 3 could not be read',
         'test/status-words',
         '  Which status words does the portal write?',
         '  nothing looked at',
@@ -166,7 +169,12 @@ describe('ImportDiagnosticsText.of', () => {
   it('says there are none when no answer is unexpected', () => {
     expect(
       ImportDiagnosticsText.of([
-        { format: 'har', readFileSetCount: 1, answeredDiagnosticQuestions: [] },
+        {
+          format: 'har',
+          readFileSetCount: 1,
+          unreadableFileSetCount: 0,
+          answeredDiagnosticQuestions: [],
+        },
       ])
     ).toEqual(
       [
@@ -174,7 +182,7 @@ describe('ImportDiagnosticsText.of', () => {
         '',
         'No unexpected answers',
         '',
-        'har: 1 group of files',
+        'har: 1 group of files read',
       ].join('\n')
     )
   })

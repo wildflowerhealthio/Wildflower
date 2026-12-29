@@ -60,19 +60,25 @@ const unexpectedAnswerLines = (
 const unexpectedAnswersText = (count: number): string =>
   count === 1 ? '1 unexpected answer' : `${count} unexpected answers`
 
-/** How many groups of files a format read, in words. */
-const readFileSetsText = (count: number): string =>
-  count === 1 ? '1 group of files' : `${count} groups of files`
-
-/** One format's lines: its kind and how many groups of files it read, then each question whose answer is not unexpected. */
-const otherAnswersLines = ({
-  format,
+/** How many groups of files a format read, and how many it could not, if any, in words. */
+const fileSetsText = ({
   readFileSetCount,
-  answeredDiagnosticQuestions,
-}: ImportDiagnostics.FormatDiagnostics): readonly string[] => [
+  unreadableFileSetCount,
+}: ImportDiagnostics.FormatDiagnostics): string => {
+  const read =
+    readFileSetCount === 1 ? '1 group of files read' : `${readFileSetCount} groups of files read`
+  return unreadableFileSetCount === 0
+    ? read
+    : `${read}, ${unreadableFileSetCount} could not be read`
+}
+
+/** One format's lines: its kind and how many groups of files it read and could not, then each question whose answer is not unexpected. */
+const otherAnswersLines = (
+  diagnosticsOfFormat: ImportDiagnostics.FormatDiagnostics
+): readonly string[] => [
   '',
-  `${format}: ${readFileSetsText(readFileSetCount)}`,
-  ...answeredDiagnosticQuestions
+  `${diagnosticsOfFormat.format}: ${fileSetsText(diagnosticsOfFormat)}`,
+  ...diagnosticsOfFormat.answeredDiagnosticQuestions
     .filter((answered) => !DiagnosticQuestion.hasUnexpectedAnswer(answered))
     .flatMap(({ id, asks, answer }) => [id, `  ${asks}`, `  ${answerText(answer)}`]),
 ]
