@@ -1,6 +1,6 @@
 # Pipeline Explanation
 
-The importer turns files a person picked into FHIR records on the server. An import does that in eight pipeline steps: **Batch**, **Decode**, **Place**, **Group**, **Find on server**, **Suggest**, **Resolve** and **Write**. The steps run inside three machines: the Planning machine, the Review machine and the Writing machine. The import itself is a fourth machine, their parent.
+The importer turns files a person picked into FHIR records on the server. An import does that in nine pipeline steps: **Batch**, **Decode**, **Place**, **Group**, **Find on server**, **Grade**, **Suggest**, **Resolve** and **Write**. The steps run inside three machines: the Planning machine, the Review machine and the Writing machine. The import itself is a fourth machine, their parent.
 
 This page draws how those pieces fit. It names each value the steps hand each other, and says which machine runs each step and which folder holds it. The [importer-core AGENTS.md](../importer-core/AGENTS.md) is the reference for each file and export.
 
@@ -89,16 +89,17 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - An **incoming record** is what the import says of one record, however many file sets brought it (`IncomingRecord`). A fill's says who it is for from its prescription's records too.
 - The **record references** say which records of the import name which (`RecordReferences`): each record's referrers, each identifier that names one record of the import, and the external references. Beside them they hold the import's **record key index** (`RecordKeyIndex`), which the referrers are read through: the keys of the import's records under each provisional literal, identifier and source URL that names them. It is made once per read. A record's **referrers** are the other records whose resource holds a reference that names it: by its provisional literal, by the source URL it was read from, or by an identifier that names it. These are the references Resolve lands on it, so a reference of any of these kinds counts alike. An **external reference** is a reference by an identifier no record of the import carries. Find external reference targets asks the server about it.
 - **Plan order** is the order of the file-set records: format by format in registry order, file set by file set, each set's source files before its records. Records are in the order of their first file-set records. **Merge order** is the decoded records, then the implied records, each group in plan order (`IncomingRecord.mergeOrder`).
-- A search's **result** is what it found for a record: **exact matches**, server records carrying one of its identifiers (one is certain, each of several probable); **fuzzy matches**, server records its name and birth date resemble, graded certain, probable or possible; or nothing. Never both kinds: a record is searched by name only when nothing was found by identifier (`ResourceMatch.SearchResult`).
-- A **record with candidates** is an incoming record beside what the server holds of it (`RecordWithCandidates`): its search result, the server record under its derived provisional id, and its `idIfSavedAsNew`.
-- An **identity match** is a server record taken to be about the same entity as an incoming record: an exact match, or the server record under its derived provisional id (`RecordWithCandidates.identityMatchesOf`). A fuzzy match is never one: it only resembles the record, and a suggestion counts those graded certain or probable (`probableFuzzyMatchesOf`). The plan page's word for an identity match is "identifier match" ([importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout)).
+- A search's **result** is what it found for a record: **exact matches**, server records carrying one of its identifiers (the only one is certain; one of several is probable when its family and given names agree with the record's, else possible; a Patient born on another day or a record of another patient is possible; and a record is graded no better than its patient is matched); **fuzzy matches**, server records its name and birth date resemble, graded probable or possible; or nothing. Both kinds only when every exact match is evidently someone else: a record is searched by name when nothing was found by identifier, or when every server record carrying its number is a Patient born on another day, so a person whose number is a stranger's on the server is still offered her own record there (`ResourceMatch.SearchResult`).
+- A **candidate** is a server record Find on server found that may be of the same entity as an incoming record, or be the target of an external reference. A **match** is a candidate once the import has graded it. Nothing after grading reads a candidate.
+- A **record with candidates** is an incoming record beside what Find candidates found for it (`RecordWithCandidates`): its search result, and the server record under its derived provisional id. A **record with matches** is the record beside its matches, each graded (`RecordWithMatches`).
+- An **identity match** is a server record that says it is of the same entity as an incoming record: an exact match, or the server record under its derived provisional id (a match on `MatchBasis.ByIdentifier`). Sources reuse numbers, so one can be a stranger's. A fuzzy match is never one: it only resembles the record. A suggestion reads neither kind, only each match's grade. The plan page's word for an identity match is "identifier match" ([importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout)).
 - An **existing record** is a server record an incoming record could merge into, and how the plan knows of it (`ExistingRecord`): a search found it, it sits under the record's derived provisional id, or the reviewer chose it.
 
 ### The plan
 
-- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference exact matches, and the plan's differences and contributions memos.
+- The **import plan** is one **plan entry** per incoming record, in plan order (`ImportPlan`, `PlanEntry`). It also holds the record references, the external reference target matches, each graded, and the plan's differences and contributions memos.
 - A **choice** is what the import does with one entry's record (`RecordChoice`): merge it into an existing record, save it as a new record, or don't add it. An entry with no choice is undecided.
-- A **suggestion** is the import's own choice for a record, or none, and the reason for it (`Suggestion`). The reviewer's choice, else the suggestion's, is the entry's **effective choice**.
+- A **suggestion** is the import's own choice for a record, or none, and the reason for it (`Suggestion`). The reason holds the record's matches, so an entry's matches are read off its suggestion (`PlanEntry.matchesOf`), and a record suggested for having no match holds none. The reviewer's choice, else the suggestion's, is the entry's **effective choice**.
 - An **edit** is the reviewer's own resource for an entry, in place of the record's. The entry's **resource as reviewed** is its edit, else its record's resource.
 - A **merge** is the choice to put an **incoming** record into an **existing** one. The existing record keeps its id and gains the incoming record's identifiers. References to the incoming record land on it.
 - A **difference** is one top-level field where the incoming record says something other than the existing record (`Difference`). It **fills a gap** when the existing record has no value, and **overwrites** one otherwise. `resourceType`, `id`, `meta`, `identifier` and `text` are never a difference. A merge's **fields taken** are the fields it takes from the incoming record.
@@ -117,7 +118,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 
 ## Planning
 
-The Planning machine turns picks into a planned batch. It waits twice, so it has two states. In `ReadingFiles` it waits on the files: Batch, Decode and Place. In `PlanningBatch` it waits on the server's searches: Group, Find on server and Suggest.
+The Planning machine turns picks into a planned batch. It waits twice, so it has two states. In `ReadingFiles` it waits on the files: Batch, Decode and Place. In `PlanningBatch` it waits on the server's searches: Group, Find on server, Grade and Suggest.
 
 ```mermaid
 flowchart TB
@@ -139,11 +140,13 @@ flowchart TB
             findCandidates("<b>Find candidates</b>")
             findTargets("<b>Find external reference targets</b>")
         end
+        grade("<b>Grade</b>")
         suggest("<b>Suggest</b>")
         group -- "incoming records" --> findCandidates
         group -- "external references" --> findTargets
-        findCandidates -- "records with candidates" --> suggest
-        findTargets -- "external reference exact matches" --> suggest
+        findCandidates -- "records with candidates" --> grade
+        findTargets -- "external reference target candidates" --> grade
+        grade -- "records with matches,<br/>external reference target matches" --> suggest
     end
     server{{"the server"}}
     planned["<b>the planned batch</b><br/>the batch as read, and the import plan:<br/>one plan entry per incoming record,<br/>each with its suggestion"]
@@ -161,11 +164,11 @@ flowchart TB
 
 Each state waits on one side effect:
 
-| State           | Side effect      | Runs                              | Answered with        | Or, when it fails     |
-| --------------- | ---------------- | --------------------------------- | -------------------- | --------------------- |
-| `ReadingFiles`  | `ReadFiles`      | Batch, Decode and Place           | `FilesWereRead`      | `ReadingFilesFailed`  |
-| `ReadingFiles`  | `ReadFilesAgain` | Decode and Place                  | `FilesWereReadAgain` | `ReadingFilesFailed`  |
-| `PlanningBatch` | `PlanBatch`      | Group, Find on server and Suggest | `BatchWasPlanned`    | `PlanningBatchFailed` |
+| State           | Side effect      | Runs                                     | Answered with        | Or, when it fails     |
+| --------------- | ---------------- | ---------------------------------------- | -------------------- | --------------------- |
+| `ReadingFiles`  | `ReadFiles`      | Batch, Decode and Place                  | `FilesWereRead`      | `ReadingFilesFailed`  |
+| `ReadingFiles`  | `ReadFilesAgain` | Decode and Place                         | `FilesWereReadAgain` | `ReadingFilesFailed`  |
+| `PlanningBatch` | `PlanBatch`      | Group, Find on server, Grade and Suggest | `BatchWasPlanned`    | `PlanningBatchFailed` |
 
 When the files are read, the machine continues with `PlanBatch` on the batch as read. When the batch is planned, the machine hands on the planned batch. On a failed answer the machine fails with the side effect that failed and why (`PlanningFailure`), which each failed answer carries: `ReadingFilesFailed` is `FilesNotRead` or `ReadingTimedOut`, and `PlanningBatchFailed` is `MatchingFailed`, `MatchingTimedOut`, `MatchesOutOfReach` or `StoredRecordUnreadable`. A handler never fails itself: it logs what went wrong and answers with the failed answer. Each handler reads why from what failed (`PlanningFailure.ofReadFilesCause`, `ofPlanBatchCause`): a run that outlasted its time limit gives `ReadingTimedOut` or `MatchingTimedOut`, a finder that names a stored record the client cannot read gives `StoredRecordUnreadable`, a search with more matches than the client can ask for gives `MatchesOutOfReach`, and anything else `FilesNotRead` or `MatchingFailed`. `PlanningMachine.failedAnswerTo` answers a side effect that never ran, a read as `FilesNotRead` and a plan as `MatchingFailed`. Each run has a time limit, so a server that takes a search and never answers ends the plan as timed out rather than holding it: a read or a read again gives up after `READING_FILES_TIME_LIMIT`, a plan after `PLANNING_BATCH_TIME_LIMIT`, five minutes each. A read runs on this device and a plan waits on the server, so the two time-outs are worded apart.
 
@@ -212,33 +215,50 @@ Two independent finders, one for the records and one for the references that poi
 #### Find candidates
 
 - **Takes**: the incoming records.
-- **Gives**: the records with candidates: one record with candidates per incoming record (`RecordsWithCandidates`).
+- **Gives**: one record with candidates per incoming record (`RecordWithCandidates`).
 - **Parts**: `buildCandidateQueries` builds the records' queries: a search for each record and a read of each derived provisional id. A `FindCandidates.Type` answers them (`CandidateAnswers`). `FindCandidates.findCandidatesOnServer` sends its searches and its reads at once. `assignCandidateAnswers` assigns each answer to its record.
-- **Rule**: Find candidates decides each record's `idIfSavedAsNew`. It is the record's provisional id, unless a server record already sits under that id. Then it is a new random id.
 
 #### Find external reference targets
 
 - **Takes**: the external references.
-- **Gives**: the exact matches of each external reference (`ExternalReferenceExactMatches`).
+- **Gives**: the server resources found for the target of each external reference, by identifier (`LogicalReferenceMap.Type<readonly FhirResourceWithId[]>`).
 - **Parts**: `buildExternalReferenceTargetQueries` builds each external reference's query: the search for its target. A `FindExternalReferenceTargets.Type` answers them (`ExternalReferenceTargetAnswers`). `FindExternalReferenceTargets.findExternalReferenceTargetsOnServer` searches by identifier only (`ResourceMatch.searchExactly`). `assignExternalReferenceTargetAnswers` assigns each answer to its external reference.
-- **Rule**: an external reference carries no resource to grade, so its target is only ever found exactly, by identifier.
+- **Rule**: an external reference carries no resource to compare by name, so its target is only ever found exactly, by identifier.
+
+### Grade
+
+- **Takes**: the records with candidates, the external reference target candidates, and the record key index.
+- **Gives**: one record with matches per incoming record (`RecordWithMatches`), and the matches of each external reference's target (`LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>`).
+- **Folder**: `planning/plan-batch/`, `gradeCandidatesOfImport` (`grade-candidates.ts`).
+- **Rule**: every candidate is graded once, here, and nothing after reads a candidate. Grade asks the server nothing and draws nothing: it is a function of what the two finders gave alone.
+- **Rule**: records are graded in the order one depends on another: a record that names no patient first, then a record that names one, knowing what was found for that patient. Which records name a patient is one function's to say (`patientSubjectOfRecord`). An external reference carries no resource and names no patient, so nothing says a match of it is another entity's.
+
+Every match of a record, an identity match or a fuzzy one, is held with its **basis**, what it is a match on (`RecordWithMatches.Parts`' `matches`, `fhir-r4`'s `MatchBasis`): the one answer to how sure it is that the two are records of one entity, and why. The basis gives the grade (`MatchBasis.gradeOf`). Suggest and the reason read the grade; the plan page words the basis. Every rule that lowers a grade is the matcher's (`gradeCandidatesByIdentifier`), so nothing in the importer knows one.
+
+Whose record an identity match is takes the rest of the import to tell, so the import hands the matcher what it knows of the patient the incoming record names (`gradeCandidatesByIdentifier`' `patientOfQuery`, a `PatientOfQuery`). For most records that is the server Patients matched to that patient (`MatchedTo`): those found for that Patient of the import or, when the import holds none, those carrying the identifier the record names it by. The matcher reads two things from them. When the record names its patient by a number several Patients of the import carry and none owns, which of them it names is not known, and the import says so (`OneOfSeveral`): the match between the two patients is then `possible`, so the record is asked about, however the server record names its patient.
+
+- **How sure it is that the two records' patients are one** (`MatchBasis`' `gradeOfPatientMatch`). When the server record names some of those Patients, it is the worst grade among the ones it names, and the record is graded no better than that. So a weight that carries the incoming weight's number, filed on a server Patient who only shares the incoming Patient's name and birth date, is `probable`, not `certain`: it is asked about beside its Patient, with that match pre-selected, and an import with no reviewer does not merge it.
+- **Whether it is a record of another patient** (`EvidenceOfDifferentEntities.OfDifferentPatients`), which makes it `possible`. When the server record names some of those Patients, it is another patient's when one it names is only `possible`, as a twin or a Patient born on another day is. When it names none of them (an identifier none carries, a literal of no match, an absolute URL), it is another patient's when the two references differ as written: by their identifiers when both give one, else by the resource their literals name (the same base, type and id, whatever version either pins).
+
+A server record that names its patient by an identifier alone, with or without a `type`, names every match that carries it. A server record that shares a number with the incoming record still counts among those that answer to it when it is another patient's, so the incoming record's own server record beside it is not `certain`: one number on two people's records is for a reviewer to look at. Planning reads no patient of a source file, though it can name one, as DICOM's does: it is matched by the id derived from its bytes and name, so the server document there holds the same file. The Patient's choice is not read, so no order changes the answer, and a grade does not change when the reviewer chooses for the Patient.
 
 ### Suggest
 
-- **Takes**: the records with candidates, and the record references.
+- **Takes**: the records with matches, and the record references.
 - **Gives**: the import plan, each entry with its suggestion. The plan holds the differences and contributions memos its suggestions were made with.
-- **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server and Suggest together.
-- **Rule**: `suggestRecord` is the rule list, one reason each.
-  1. Several identity matches: undecided (`SeveralIdentityMatches`).
-  2. One identity match: merge into it, taking the fields that fill a gap (`OneIdentityMatch`).
-  3. A record missing its patient (`isMissingPatient`), but for a source file: don't add (`NamesNoPatient`).
-  4. No probable fuzzy match: save as new (`NoMatch`).
-  5. Fuzzy matches, and another record references this one (it has a referrer): merge into the one fuzzy match, taking the fields that fill a gap, or undecided with several (`NameMatchReferenced`).
-  6. Fuzzy matches, and no other record references this one: save as new (`NameMatchNotReferenced`).
+- **Folder**: `planning/plan-batch/`, `suggestPlan` and `suggestRecord`. `planImport` runs Group, Find on server, Grade and Suggest together.
+- **Rule**: the id a record is saved as new under is read off its plan entry (`PlanEntry.idIfSavedAsNew`), never stored or drawn. It is the record's provisional id, unless one of its matches already sits under that id. Then it is the next id derived from it that no match sits under, so saving the record as new never replaces a stored record the plan matched it to.
+- **Rule**: `suggestRecord` gives every record one reason, by what its matches' grades say and nothing else of them.
+  - It has matches. Is exactly one of them certain?
+    1. Yes: merge into it, taking the fields that fill a gap (`MatchCertain`, which holds the record's matches and what the merge changes).
+    2. No: the reviewer is asked (`MatchNotCertain`, which holds the matches the reviewer is asked about). Its only match graded certain or probable is pre-selected, taking the fields that fill a gap; with several such matches, or only possible ones, nothing is.
+  - It has no match. Is it missing its patient (`patientSubjectOfRecord`)? A source file never is: the import makes it itself, and most formats name no subject on it.
+    1. Yes: don't add (`NamesNoPatient`).
+    2. No: save as new (`NoMatch`).
 
 Suggest takes the records in merge order (`decideEntriesInMergeOrder`). Each record is compared with its existing record with what has accumulated into it applied. So two suggestions never take one field twice. Whether fields differ changes which fields a merge takes, never the reason.
 
-A record suggested for `SeveralIdentityMatches`, `NamesNoPatient` or `NameMatchReferenced` is listed under Needs a decision, whatever the reviewer chooses for it since.
+A record suggested for `MatchNotCertain` or `NamesNoPatient` is listed under Needs a decision, whatever the reviewer chooses for it since.
 
 ## Review
 
@@ -301,7 +321,7 @@ In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 
 Resolve works in this order. It first holds the plan's entries one per record (`OnePerRecord`); each record's target (step 2), landed record (step 3) and resolved record (step 6) is a map of them, so each is of the plan's records, in plan order, found by a record's key.
 
-1. Every record gets its target (`ReferenceTarget`): what a reference to it becomes for its choice. A record whose choice adds it has a literal under its id: the existing record's id for a merge, its `idIfSavedAsNew` for a record saved as new. A record later left out keeps it.
+1. Every record gets its target (`ReferenceTarget`): what a reference to it becomes for its choice. A record whose choice adds it has a literal under its id: the existing record's id for a merge, its id if saved as new (`PlanEntry.idIfSavedAsNew`) for a record saved as new. A record later left out keeps it.
 2. The targets say where a reference to each record lands (`landReferences`, a `ReferenceTable`). The table holds what a choice changes: each record's target and each external reference's link. Which record a reference names, it reads off the record key index (below).
 3. Each record's resource as reviewed has its references resolved by that table. That is the record landed (`LandedRecord`).
 4. The decoded records' writes are made alone.
@@ -316,7 +336,7 @@ Where a reference lands, by the target of the record it names:
 
 A target is all of a record's choice that resolving another record reads.
 
-An external reference names no record of the import, so it has no target. It lands on the one server record found exactly for it by identifier. With several or none, it stays as it is.
+An external reference names no record of the import, so it has no target. It lands on its certain match, the only server record that carries its identifier (`ResourceMatch.onlyCertainMatchAmong`). With several or none, it stays as it is.
 
 What is written for a record:
 
@@ -380,12 +400,12 @@ The Writing machine waits on the server's write. Its state is the write it waits
 
 ### Write
 
-- **Takes**: the write's resources.
-- **Gives**: nothing when the server took every entry (`ResourcesWereWritten`). Otherwise a write failure (`WritingResourcesFailed`, with a `WriteFailure`): `NotSent` when the write never left for the server, `Refused` when the server answered with a `4xx` and wrote nothing, `Unanswered` when a `5xx` or no readable answer came back and the write may have landed. Any `2xx` answer but a `202 Accepted`, read or not, is the write landed, since a transaction lands whole; a `202` says only that the server will carry it out later, so it is `Unanswered`.
+- **Takes**: the write: its resources, and the literal references of those it creates under a derived id, the records saved as new whose id any import of the same record derives.
+- **Gives**: nothing when the server took every entry (`ResourcesWereWritten`). Otherwise a write failure (`WritingResourcesFailed`, with a `WriteFailure`): `NotSent` when the write never left for the server, `WouldReplaceStoredRecords` when it was not sent because the server holds a record under a literal reference it creates, `Refused` when the server answered with a `4xx` and wrote nothing, `Unanswered` when a `5xx` or no readable answer came back and the write may have landed. Any `2xx` answer but a `202 Accepted`, read or not, is the write landed, since a transaction lands whole; a `202` says only that the server will carry it out later, so it is `Unanswered`.
 - **Folder**: `writing/`, the Writing machine's handler (`handleWriteResourcesSideEffect`), with `persistTransactionBundle`.
-- **Rule**: the write is one FHIR transaction. Every entry lands, or none.
+- **Rule**: the write is one FHIR transaction. Every entry lands, or none. A record saved as new is written with a PUT, which replaces what the server holds under its id, and that id was only free when Find on server read it. So the handler first reads the derived literals the write creates, in one batch, and sends nothing when the server holds a record under any. A record with no identifier is saved under an id minted for this import alone, which no other import writes under, so it is not read: what the server holds there is what an earlier write of this import put there, and writing it again replaces that with the same record. The read and the transaction are two requests: a record stored between them is still replaced (#2068).
 
-A write whose handler fails or never runs is answered as `Unanswered`. So is a write that outlasts `WRITING_RESOURCES_TIME_LIMIT`, ten minutes: the server may still commit a write given up on, so it is never `Refused`.
+Nothing has been sent while the handler reads, so a read that fails, dies or outlasts `READING_LITERALS_CREATED_TIME_LIMIT`, five minutes, is answered as `NotSent`. From the send on, a write whose handler fails is answered as `Unanswered`, and so is one that never runs. So is a transaction that outlasts `WRITING_RESOURCES_TIME_LIMIT`, ten minutes: the server may still commit a write given up on, so it is never `Refused`.
 
 A write failure takes the import back to Reviewing, at the review it left (`ReviewMachine.resumeReviewing`). Nothing is resolved again. The page says why the write did not end in an import, until the next write.
 
@@ -415,7 +435,7 @@ flowchart TB
 Keeping choices has four rules:
 
 - Only a reviewer's choice is kept, never a suggestion. A reviewer's edit is not kept: it was made over the record as read under the settings before. The key of each record edited is among the edits not kept, and the page says how many there are.
-- Don't add is kept as it is, and so is Save as new, with two exceptions. A record read again with an identity match it lacked: a write that got no answer may have landed it, so saving it as new could write a second copy. A record only the reviewer's edit names a patient of (`onlyEditNamesPatient`): the edit is not kept, so saving it as new would write it on no patient. Either choice is not kept, the entry has the new plan's suggestion, and its key is among the choices not kept.
+- Don't add is kept as it is, and so is Save as new, with two exceptions. A record read again with a match it lacked, whatever its grade: the reviewer chose Save as new with that server record never offered, and it may be the record itself, landed by a write that got no answer. A record only the reviewer's edit names a patient of (`onlyEditNamesPatient`): the edit is not kept, so saving it as new would write it on no patient. Either choice is not kept, the entry has the new plan's suggestion, and its key is among the choices not kept.
 - A kept merge goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
 - A choice whose record is no longer in the plan is not kept. Its key is among the choices not kept, and the page says how many there are. A setting that changes a record's key makes it another record.
 
@@ -466,7 +486,7 @@ The [importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout) lists 
 
 ## With no reviewer
 
-`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch as read, the plan's resolution and the resources of one transaction, and sends nothing. `importFileSetRecordsWithSuggestions` does the same for file-set records placed already. Both fail, naming the records, when a record has no choice (`UndecidedRecords`). A record suggested not to be added (`NamesNoPatient`) has a choice, so neither fails for it: the resolution lists it as `DontAdd`, and it is not among the resources.
+`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch as read, the plan's resolution and the resources of one transaction, and sends nothing. `importFileSetRecordsWithSuggestions` does the same for file-set records placed already. Both fail, naming the records, when a record has matches and none is certain (`MatchNotCertain`, `UndecidedRecords`), whether or not a match is pre-selected for it: a pre-selection is for a reviewer to see, and here nobody does. So with no reviewer a record merges only into its one certain match. A record suggested not to be added (`NamesNoPatient`) writes nothing, so neither fails for it: the resolution lists it as `DontAdd`, and it is not among the resources.
 
 ## Where the code lives
 

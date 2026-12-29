@@ -10,7 +10,7 @@
 import type { ReferenceType } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResourceWithoutId, LogicalReference } from '@wildflowerhealthio/fhir-r4/resources'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, Equal, HashMap, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Data, Equal, HashMap, Option, pipe } from 'effect'
 
 import {
   type FileSetRecord,
@@ -19,7 +19,6 @@ import {
   RecordKeyed,
   RecordKeyIndex,
 } from '../../domain/index.ts'
-import { ambiguousIdentifiersAmong, type IdentifierOwner } from './locate-references.ts'
 
 /**
  * Who a reference names, so that two references can be compared by the
@@ -152,11 +151,10 @@ const subjectIfAllNameOnePerson = (
  * The `subject` of the prescriptions a fill names, when they agree on one
  * Patient; `None` when they do not, or say too little to tell.
  *
- * @param ambiguousIdentifiers - The identifiers several records carry and
- *   none owns (`ambiguousIdentifiersAmong`)
  * @param authorizingPrescriptions - The references to its prescriptions every
- *   copy of the fill holds; one that leads to no record of the import, and is
- *   not by an ambiguous identifier, is left out
+ *   copy of the fill holds; one that leads to no record of the import, and
+ *   does not name one of several (`RecordKeyIndex.namesOneOfSeveralRecords`),
+ *   is left out
  *
  * @remarks
  * They agree when each prescription has a copy naming someone, and every copy
@@ -167,15 +165,11 @@ const subjectIfAllNameOnePerson = (
  */
 const subjectIfPrescriptionsAgree = (
   recordKeyIndex: RecordKeyIndex.Type,
-  ambiguousIdentifiers: HashSet.HashSet<LogicalReference.Key>,
   prescriptionSubjects: StatedSubjectsByRecord,
   authorizingPrescriptions: readonly ReferenceType[]
 ): Option.Option<ReferenceType> => {
   const couldBeAnyOfSeveral = (prescription: ReferenceType): boolean =>
-    Option.isNone(RecordKeyIndex.recordKeyNamedBy(recordKeyIndex, prescription)) &&
-    Option.exists(LogicalReference.tryFromReference(prescription), (logicalReference) =>
-      HashSet.has(ambiguousIdentifiers, LogicalReference.key(logicalReference))
-    )
+    RecordKeyIndex.namesOneOfSeveralRecords(recordKeyIndex, prescription)
   if (authorizingPrescriptions.some(couldBeAnyOfSeveral)) return Option.none()
 
   return pipe(
@@ -233,7 +227,6 @@ const subjectIfPrescriptionsAgree = (
  * copy, and goes with it when another prevails.
  */
 const settleMedicationDispenseSubjects = (
-  identifierOwners: readonly IdentifierOwner[],
   recordKeyIndex: RecordKeyIndex.Type,
   fileSetRecords: readonly FileSetRecord.Type[],
   records: readonly IncomingRecord.Type[]
@@ -246,7 +239,6 @@ const settleMedicationDispenseSubjects = (
     fileSetRecords.filter(isPrescription),
     IncomingRecord.leastToMostPrevailing
   )
-  const ambiguousIdentifiers = ambiguousIdentifiersAmong(identifierOwners)
   const fillSubjects = statedSubjectsOf(recordKeyIndex, dispenses)
   const authorizingPrescriptions = authorizingPrescriptionsOf(dispenses)
   const prescriptionSubjects = statedSubjectsOf(recordKeyIndex, prescriptions)
@@ -269,7 +261,6 @@ const settleMedicationDispenseSubjects = (
 
     const prescribedSubject = subjectIfPrescriptionsAgree(
       recordKeyIndex,
-      ambiguousIdentifiers,
       prescriptionSubjects,
       Option.getOrElse(HashMap.get(authorizingPrescriptions, RecordKeyed.keyOf(record)), () => [])
     )

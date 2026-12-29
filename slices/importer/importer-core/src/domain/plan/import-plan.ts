@@ -1,3 +1,4 @@
+import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 /**
  * An import plan: one entry per record of an import, over every file that
  * brought it, each holding a choice suggested from what the server holds and
@@ -12,7 +13,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Equal, HashSet, Option, pipe } from 'effect'
 
-import type * as ExternalReferenceExactMatches from '../candidates/external-reference-exact-matches.ts'
+import type * as LogicalReferenceMap from '../candidates/logical-reference-map.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
 import * as IncomingRecord from '../records/incoming-record.ts'
 import type * as RecordKey from '../records/record-key.ts'
@@ -24,33 +25,31 @@ import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
 
 /**
- * One entry per record of an import, in plan order, each holding what the
- * server holds of its record. Beside them: the references between the records
+ * One entry per record of an import, in plan order, each holding its
+ * record's suggestion and, in it, the server records matched to the
+ * record. Beside them: the references between the records
  * (`groupFileSetRecords`), the differences memo their references are
  * compared by (`DifferencesMemo`), the contributions memo their merges are
  * applied through (`ContributionsMemo`), and each external reference beside
- * the server records found for its target.
+ * the server records matched to its target.
  *
  * @remarks
  * Plan order is the order the records' first file-set records came in. The record
  * references depend on the records alone. The differences memo depends on
- * what Find candidates gave. Neither depends on a choice.
+ * the records and their matches. Neither depends on a choice.
  *
- * The one rule a caller of {@link make} keeps: `differencesMemo` is the memo
- * made from the records with candidates its entries were suggested from
- * (`DifferencesMemo.make`). Every difference in the plan is measured by it.
- * Outside tests, `suggestPlan` is where a plan is made, and it keeps that
- * rule. Every copy of a plan (`choose`, `reset`, `setEdit`, `withEntries`)
- * shares both memos, and a read again makes new ones. They are the two
- * mutable values a plan holds (`DifferencesMemo.Type`,
- * `ContributionsMemo.Type`).
+ * Every difference in the plan is measured by `differencesMemo`, which
+ * {@link make}'s caller makes from the right records. Every copy of a plan
+ * (`choose`, `reset`, `setEdit`, `withEntries`) shares both memos, and a
+ * read again makes new ones. They are the two mutable values a plan holds
+ * (`DifferencesMemo.Type`, `ContributionsMemo.Type`).
  */
 interface Type {
   readonly entries: readonly PlanEntry.Type[]
   readonly recordReferences: RecordReferences.Type
   readonly differencesMemo: DifferencesMemo.Type
   readonly contributionsMemo: ContributionsMemo.Type
-  readonly externalReferenceExactMatches: ExternalReferenceExactMatches.Type
+  readonly externalReferenceTargetMatches: LogicalReferenceMap.Type<readonly ResourceMatch.Type[]>
 }
 
 /**
@@ -58,12 +57,12 @@ interface Type {
  * records (`recordReferences`), the differences memo their differences are
  * measured by (`differencesMemo`), the contributions memo their merges are
  * applied through (`contributionsMemo`) and the import's
- * `externalReferenceExactMatches`, one entry per `recordReferences`' external
+ * `externalReferenceTargetMatches`, one entry per `recordReferences`' external
  * reference.
  *
  * @remarks
  * The caller keeps one rule: `differencesMemo` is the memo made from the
- * records with candidates these entries were suggested from (`DifferencesMemo.make`).
+ * records with matches these entries were suggested from (`DifferencesMemo.make`).
  * A memo made from other records gives wrong differences. Outside tests,
  * `suggestPlan` is where a plan is made.
  */
@@ -72,19 +71,19 @@ const make = ({
   recordReferences,
   differencesMemo,
   contributionsMemo,
-  externalReferenceExactMatches,
+  externalReferenceTargetMatches,
 }: Type): Type => ({
   entries,
   recordReferences,
   differencesMemo,
   contributionsMemo,
-  externalReferenceExactMatches,
+  externalReferenceTargetMatches,
 })
 
 /**
  * `plan` with `entries` in place of its own, each the entry of `plan` for
  * the same record, in plan order, maybe with another choice. Its references,
- * memos and external reference exact matches stay as they are.
+ * memos and external reference target matches stay as they are.
  */
 const withEntries = (plan: Type, entries: readonly PlanEntry.Type[]): Type => ({
   ...plan,

@@ -5,7 +5,7 @@ import type * as RecordChoice from '../domain/plan/record-choice.ts'
 import type * as FileSetRecord from '../domain/records/file-set-record.ts'
 import * as OnePerRecord from '../domain/records/one-per-record.ts'
 import * as RecordKeyed from '../domain/records/record-keyed.ts'
-import * as RecordsWithCandidates from '../planning/plan-batch/find-on-server/records-with-candidates.ts'
+import { gradeCandidatesOfImport } from '../planning/plan-batch/grade-candidates.ts'
 import { groupFileSetRecords } from '../planning/plan-batch/group-file-set-records.ts'
 import { suggestPlan } from '../planning/plan-batch/suggest-plan.ts'
 import type * as PlanResolution from '../review/resolve/plan-resolution.ts'
@@ -14,6 +14,7 @@ import {
   type CandidatesBy,
   type ExternalReferenceTargetsBy,
   noExternalReferenceTargets,
+  nothingFoundFor,
 } from './import-plan.test-helpers.ts'
 
 /**
@@ -28,20 +29,22 @@ const NOW = DateTime.unsafeMake('2026-11-28T12:00:00Z')
 /**
  * The plan of `fileSetRecords`, grouped into records as `planImport` groups them,
  * given candidates by `candidatesBy` and external reference targets by
- * `externalReferenceTargetsBy` (nothing found by default) and suggested
- * (`suggestPlan`).
+ * `externalReferenceTargetsBy` (nothing found by default), their matches
+ * graded (`gradeCandidatesOfImport`) and
+ * suggested (`suggestPlan`).
  */
 const planOf = (
   fileSetRecords: readonly FileSetRecord.Type[],
-  candidatesBy: CandidatesBy = RecordsWithCandidates.nothingFound,
+  candidatesBy: CandidatesBy = nothingFoundFor,
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type => {
   const { records, recordReferences } = groupFileSetRecords(fileSetRecords)
-  return suggestPlan(
-    candidatesBy(records),
-    externalReferenceTargetsBy(recordReferences.external),
-    recordReferences
-  )
+  const { recordsWithMatches, externalReferenceTargetMatches } = gradeCandidatesOfImport({
+    recordsWithCandidates: candidatesBy(records),
+    recordKeyIndex: recordReferences.recordKeyIndex,
+    externalReferenceTargetCandidates: externalReferenceTargetsBy(recordReferences.external),
+  })
+  return suggestPlan(recordsWithMatches, externalReferenceTargetMatches, recordReferences)
 }
 
 /** `plan` with the record of `fileSetRecord` given `choice`. */
@@ -54,7 +57,7 @@ const withChoiceFor = (
 const planWith = (
   fileSetRecords: readonly FileSetRecord.Type[],
   choices: readonly (readonly [FileSetRecord.Type, RecordChoice.Type])[] = [],
-  candidatesBy: CandidatesBy = RecordsWithCandidates.nothingFound,
+  candidatesBy: CandidatesBy = nothingFoundFor,
   externalReferenceTargetsBy: ExternalReferenceTargetsBy = noExternalReferenceTargets
 ): ImportPlan.Type =>
   choices.reduce(withChoiceFor, planOf(fileSetRecords, candidatesBy, externalReferenceTargetsBy))

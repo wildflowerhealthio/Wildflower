@@ -7,8 +7,12 @@
  */
 import type { DicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import { HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import type { EntryOutcome, MatchGrade } from '@wildflowerhealthio/fhir-r4/clients'
-import { type ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
+import {
+  type EntryOutcome,
+  type MatchGrade,
+  EvidenceOfDifferentEntities,
+} from '@wildflowerhealthio/fhir-r4/clients'
+import { ExistingRecord, RecordChoice } from '@wildflowerhealthio/importer-core/domain'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import {
   type PlanResolution,
@@ -68,6 +72,13 @@ const NO_RECORDS_READ_SENTENCE = 'No records could be read from these files.'
 const NOT_SENT_MESSAGE =
   'The records could not be sent to the server. No records were written. The import plan is kept.'
 
+/** Said when the transaction was not sent because the server holds a record where the write would save one as new, so nothing was written. */
+const WOULD_REPLACE_STORED_RECORDS_MESSAGE =
+  'The server now holds a record where one would be saved as new. No records were written. The import plan is kept.'
+
+/** The action that reads the server again after {@link WOULD_REPLACE_STORED_RECORDS_MESSAGE}, so the plan offers the record the server now holds. */
+const READ_SERVER_AGAIN_LABEL = 'Read the server again'
+
 /** Said when the transaction was refused, so nothing was written. */
 const REFUSED_MESSAGE = 'No records were written. The import plan is kept.'
 
@@ -75,10 +86,11 @@ const REFUSED_MESSAGE = 'No records were written. The import plan is kept.'
 const UNANSWERED_MESSAGE =
   'No answer came back, so it is not known whether the records were written. The import plan is kept.'
 
-/** What a write failure says: not sent, refused, or unanswered. */
+/** What a write failure says: not sent, not sent since it would replace stored records, refused, or unanswered. */
 const writeFailureMessage = (failure: WriteFailure.Type): string =>
   WriteFailure.match(failure, {
     NotSent: () => NOT_SENT_MESSAGE,
+    WouldReplaceStoredRecords: () => WOULD_REPLACE_STORED_RECORDS_MESSAGE,
     Refused: () => REFUSED_MESSAGE,
     Unanswered: () => UNANSWERED_MESSAGE,
   })
@@ -183,21 +195,33 @@ const needsADecisionLabel = (undecided: number): string =>
 
 /** The line under the Needs a decision heading: why these records are asked about. */
 const NEEDS_A_DECISION_LINE =
-  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, or named no Patient record.'
+  'These records were matched on their contents rather than an identifier, had an identifier that matched more than one existing record, one for another patient, one for a patient who is not a certain match or a Patient with another birth date, or named no Patient record.'
 
 /** Why a clinical record that names no patient needs a decision, on its card and in its sheet. */
 const NAMES_NO_PATIENT = 'names no Patient record'
 
 /**
  * Why a record needs a decision, as its card's meta line says it: it has
- * several identity matches (`IdentityMatches`), it is a clinical record that
- * names no patient (`NoPatientNamed`), or existing
- * records match it by name and other records reference it (`NameMatches`,
+ * several identity matches (`IdentityMatches`), there is evidence its one
+ * identity match is another entity's (`IdentityMatchOfDifferentEntity`,
+ * holding that evidence), its one identity match is a record of a patient
+ * who is not certainly its own (`IdentityMatchOfPatientNotCertain`), it is a
+ * clinical record that names no patient (`NoPatientNamed`), or existing
+ * records match it by name only (`NameMatches`,
  * with the identity fields the incoming record states that no match
- * differs on).
+ * differs on). `IdentityMatches` and `IdentityMatchOfDifferentEntity` also
+ * hold how many existing records match it by name only
+ * (`matchesByNameOnly`): a Patient whose number is someone else's on the
+ * server is also looked for by name.
  */
 type DecisionReason = Data.TaggedEnum<{
-  IdentityMatches: { readonly count: number }
+  IdentityMatches: { readonly count: number; readonly matchesByNameOnly: number }
+  IdentityMatchOfDifferentEntity: {
+    readonly evidence: EvidenceOfDifferentEntities.Type
+    readonly matchesByNameOnly: number
+  }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  IdentityMatchOfPatientNotCertain: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoPatientNamed: Record<never, never>
   NameMatches: { readonly count: number; readonly sameFields: readonly string[] }
@@ -206,12 +230,34 @@ type DecisionReason = Data.TaggedEnum<{
 const DecisionReason = Data.taggedEnum<DecisionReason>()
 
 /**
- * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
+ * What a card says of a record's one identity match there is evidence is
+ * another entity's: "identifier match, but another patient" for a record of
+ * another patient, "identifier match, but another birth date" for a Patient
+ * born on another day.
+ */
+const identityMatchOfDifferentEntityText: (evidence: EvidenceOfDifferentEntities.Type) => string =
+  EvidenceOfDifferentEntities.$match({
+    OfDifferentPatients: () => 'identifier match, but another patient',
+    BornOnDifferentDays: () => 'identifier match, but another birth date',
+  })
+
+/** What a card says of a record's one identity match whose patient is not certainly the record's own. */
+const IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN =
+  'identifier match, but its patient is not a certain match'
+
+/**
+ * A Needs a decision card's meta line: "Not selected · 2 name matches ·
  * referenced by 22 records · same name, birthDate". "Not selected" only
  * while nothing is chosen; "N identifier matches" for a record with several
- * identity matches, "names no Patient record" for one that names no patient,
- * "N possible matches" and the fields they agree on, when any, for a name
- * match; the referrers only when a record references it.
+ * identity matches, "identifier match, but another patient" or "identifier
+ * match, but another birth date" for one there is evidence is another
+ * entity's, "identifier match, but its patient is not a certain match" for
+ * one whose patient is not certainly the record's own, "names no Patient
+ * record" for one that names no patient,
+ * "N name matches" and the fields they agree on, when any, for a record
+ * matched by name only; "N name matches" too after an identity match's
+ * part, when existing records also match the record by name only; the
+ * referrers only when a record references it.
  */
 const decisionMetaLine = ({
   isOpen,
@@ -226,13 +272,23 @@ const decisionMetaLine = ({
   [
     isOpen ? 'Not selected' : null,
     ...DecisionReason.$match(reason, {
-      IdentityMatches: ({ count }) => [
+      IdentityMatches: ({ count, matchesByNameOnly }) => [
         countOf(count, 'identifier match', 'identifier matches'),
+        nameMatchesText(matchesByNameOnly),
+        referredText(referrers),
+      ],
+      IdentityMatchOfDifferentEntity: ({ evidence, matchesByNameOnly }) => [
+        identityMatchOfDifferentEntityText(evidence),
+        nameMatchesText(matchesByNameOnly),
+        referredText(referrers),
+      ],
+      IdentityMatchOfPatientNotCertain: () => [
+        IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN,
         referredText(referrers),
       ],
       NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],
       NameMatches: ({ count, sameFields }) => [
-        countOf(count, 'possible match', 'possible matches'),
+        nameMatchesText(count),
         referredText(referrers),
         sameFields.length === 0 ? null : `same ${sameFields.join(', ')}`,
       ],
@@ -240,6 +296,14 @@ const decisionMetaLine = ({
   ]
     .filter((part) => part !== null)
     .join(' · ')
+
+/**
+ * "1 name match": how many existing records match a record by name only,
+ * the one wording of that count, alone or beside the record's identity
+ * matches; `null` when none does.
+ */
+const nameMatchesText = (matchesByNameOnly: number): string | null =>
+  matchesByNameOnly === 0 ? null : countOf(matchesByNameOnly, 'name match', 'name matches')
 
 /** "referenced by 22 records"; `null` when no record references it. */
 const referredText = (referrers: number): string | null =>
@@ -255,7 +319,10 @@ const updatedOnText = (date: string): string => `updated ${date}`
  * The parts of an existing record's option's kicker, shown joined by " · "
  * and never broken inside one: "Existing", "updated 2026-06-02", "probable
  * match", the date only when the record says when it was last updated, the
- * grade only when a search matched it.
+ * grade only when it matches the incoming record
+ * (`ExistingRecord.gradeIfMatched`), so not for one the reviewer chose. A
+ * record of another patient than the incoming record
+ * (`ExistingRecord.hasEvidenceOfDifferentPatients`) says that in the grade's place.
  */
 const existingKicker = ({
   updatedOn,
@@ -267,11 +334,11 @@ const existingKicker = ({
 }): readonly string[] => [
   'Existing',
   ...Option.toArray(Option.map(updatedOn, updatedOnText)),
-  ...Match.value(knownBy).pipe(
-    Match.tag('FoundBySearch', ({ grade }) => [`${grade} match`]),
-    Match.tag('FoundUnderDerivedId', 'ChosenByReviewer', (): readonly string[] => []),
-    Match.exhaustive
-  ),
+  ...(ExistingRecord.hasEvidenceOfDifferentPatients(knownBy)
+    ? ['another patient']
+    : Option.toArray(
+        Option.map(ExistingRecord.gradeIfMatched(knownBy), (grade) => `${grade} match`)
+      )),
 ]
 
 /** Between the parts of an option's kicker: no break before the dot, so it ends a line rather than starting one. */
@@ -518,7 +585,7 @@ const onImportLabel = (title: string): string => `On import: ${title}`
  * The tag of a record with one identity match: "Identifier match · same as
  * existing", else "Identifier match · 2 fields differ". The page says
  * "identifier match" for an identity match
- * (`RecordWithCandidates.identityMatchesOf`).
+ * (`MatchBasis.ByIdentifier`).
  */
 const identityMatchTag = (differing: number): string =>
   `Identifier match · ${differing === 0 ? 'same as existing' : `${countOf(differing, 'field')} ${differing === 1 ? 'differs' : 'differ'}`}`
@@ -532,9 +599,6 @@ const IDENTITY_MATCH_ADDS_TAG = 'Identifier match · adds an identifier'
 
 /** The tag of a record no existing record matches. */
 const NO_MATCH_TAG = 'New · no match'
-
-/** The tag of a record existing records match by name that no other record references. */
-const NOT_REFERENCED_TAG = 'New · not referenced'
 
 /**
  * Said of an implied record that nothing written references,
@@ -885,6 +949,15 @@ const SEARCHING_EXISTING_MESSAGE = 'Searching the existing records…'
 
 /** Said when the picker's records could not be read. */
 const EXISTING_SEARCH_FAILED_MESSAGE = 'The existing records could not be searched.'
+
+/**
+ * Said in the picker of a selected server record that is another record's
+ * of the import, which cannot be used: "This is the server's record of
+ * Tyra Banks, which this import also brings. To merge into it, choose the
+ * files again."
+ */
+const selectedIsAnotherRecords = (title: string): string =>
+  `This is the server's record of ${title}, which this import also brings. To merge into it, choose the files again.`
 
 /** Said at the end of the picker's list when its next page could not be read. */
 const EXISTING_NEXT_PAGE_FAILED_MESSAGE = 'More records could not be read from the server.'
@@ -1260,6 +1333,7 @@ export {
   EXISTING_NEXT_PAGE_FAILED_MESSAGE,
   EXISTING_RECORDS_TITLE,
   EXISTING_SEARCH_FAILED_MESSAGE,
+  selectedIsAnotherRecords,
   existingKicker,
   existingRecordConsequence,
   existingRecordLabel,
@@ -1295,7 +1369,6 @@ export {
   noRecordsMatch,
   NOT_RECOGNISED_LINE,
   NOT_RECORDED,
-  NOT_REFERENCED_TAG,
   ALL_SAME_AS_EXISTING_SENTENCE,
   ON_IMPORT_HEADING,
   onImportLabel,
@@ -1313,6 +1386,7 @@ export {
   referencesDetail,
   REFUSED_MESSAGE,
   READING_AGAIN_MESSAGE,
+  READ_SERVER_AGAIN_LABEL,
   updatingReferencesMessage,
   refusalMessagesOf,
   RESET_LABEL,
@@ -1345,6 +1419,7 @@ export {
   updatedOnText,
   updateWithImportLabel,
   USE_EXISTING_LABEL,
+  WOULD_REPLACE_STORED_RECORDS_MESSAGE,
   USE_EXISTING_LINK_LABEL,
   USE_THIS_RECORD_LABEL,
   useRecordLabel,

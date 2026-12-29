@@ -172,6 +172,16 @@ const referencedIdOf = (reference: ReferenceType, resourceType: string): Option.
   )
 
 /**
+ * `reference` without its literal: its `type`, `identifier` and `display`
+ * alone, as it reads to a caller that goes by what a reference identifies
+ * and not by where its target is stored.
+ */
+const referenceWithoutLiteral = (reference: ReferenceType): ReferenceType => ({
+  ...reference,
+  reference: null,
+})
+
+/**
  * Whether two identifiers name the same thing: the same `system` and the same
  * `value`, whatever else (`use`, `period`, `assigner`) either carries.
  *
@@ -190,6 +200,7 @@ export {
   ReferenceSchema,
   referenceTo,
   referencedIdOf,
+  referenceWithoutLiteral,
   IdentifierSchema,
   identifierEquivalence,
   isQualifiedIdentifier,

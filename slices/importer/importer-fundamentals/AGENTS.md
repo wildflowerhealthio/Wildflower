@@ -177,7 +177,11 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   provisional id (`assignProvisionalIds`: `ProvisionalId.make`, none
   implied), a keyed record the id its key derives and a keyless one an
   id `mintId` mints (a random UUID unless a test injects one), in record
-  order. It adds an implied record for
+  order. A record that names its patient by an identifier with no `type`
+  is held naming a Patient by it (`fhir-r4/resources`'
+  `withPatientReferenceTyped`), so the reference is a logical reference to
+  every later step: it can call for an implied Patient, and the import plan
+  links it. It adds an implied record for
   each record the set's references name and no record of the set is
   (`impliedSectionOf`, a pipeline over the records' references,
   `ResourceReferences.collect`: each logical reference,
@@ -399,7 +403,7 @@ an `importer-core`, a `*-importer-react`, or anything of `slices/http-extraction
 ## References
 
 - [Pipeline Explanation](../docs/Pipeline%20Explanation.md) — an import's
-  eight steps, Decode and Place among them.
+  nine steps, Decode and Place among them.
 - [slices/importer AGENTS.md](../AGENTS.md) — the slice's package roles and
   layering.
 - [har-importer-core AGENTS.md](../har-importer-core/AGENTS.md) — the HAR binding

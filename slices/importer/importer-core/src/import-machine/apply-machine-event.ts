@@ -135,7 +135,7 @@ const applyPlanningEventAtReviewing = ({
  * The Review machine's event, the import being at Reviewing. Write asked
  * while a read again is under way changes nothing. Finished, the import is
  * at Writing, keeping the Review machine's state, the Writing machine
- * started on the resources handed on.
+ * started on the write handed on.
  */
 const applyReviewEventAtReviewing = ({
   state,
@@ -152,9 +152,9 @@ const applyReviewEventAtReviewing = ({
         destinationWhenContinues: (reviewing) => State.Reviewing({ ...state, reviewing }),
         sideEffectWrapper: ({ sideEffect }: { readonly sideEffect: never }) =>
           Function.absurd(sideEffect),
-        transitionWhenFinished: (resources) => {
+        transitionWhenFinished: (write) => {
           const { destination: writingDestination, sideEffects: writingSideEffects } =
-            WritingMachine.startWritingResources(resources)
+            WritingMachine.startWritingResources(write)
           return {
             destination: State.Writing({
               reviewing: state.reviewing,

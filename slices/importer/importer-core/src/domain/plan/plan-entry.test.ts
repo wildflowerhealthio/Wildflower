@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   drBrown,
   entryOf,
+  reasonHoldingMatchesOf,
   prescription,
   samplePlan,
   storedBrown,
@@ -99,7 +100,7 @@ describe('PlanEntry.idIfAdded', () => {
     // Assert
     expect(ids).toEqual([
       Option.some('p-1'),
-      Option.some(prescriptionEntry.idIfSavedAsNew),
+      Option.some(PlanEntry.idIfSavedAsNew(prescriptionEntry)),
       Option.some('pr-1'),
       Option.none(),
     ])
@@ -109,9 +110,8 @@ describe('PlanEntry.idIfAdded', () => {
 describe('PlanEntry.keepsEdit', () => {
   it('should keep an edit between two choices when neither merges, or both merge into one existing record whatever fields each takes', () => {
     // Arrange — Dr. Brown with no suggestion, under each choice beside where its edit stands
-    const undecided = entryOf(
-      [drBrown],
-      Suggestion.make(Option.none(), Suggestion.NameMatchReferenced())
+    const undecided = entryOf([drBrown], (found) =>
+      Suggestion.make(Option.none(), reasonHoldingMatchesOf(found))
     )
     const choices: readonly (readonly [Option.Option<RecordChoice.Type>, string])[] = [
       [Option.none(), 'no merge'],
@@ -159,7 +159,7 @@ describe('PlanEntry, an edit when the choice changes', () => {
     // Arrange — the prescription, suggested Save as new, edited; and edited with no choice
     const edited = editedUnder(prescriptionKey)
     const unchosen = PlanEntry.withEdit(
-      PlanEntry.make(edited, Suggestion.make(Option.none(), edited.suggestion.reason)),
+      PlanEntry.make(edited.record, Suggestion.make(Option.none(), edited.suggestion.reason)),
       edited.edit
     )
 

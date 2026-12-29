@@ -100,7 +100,10 @@ const MergeIntoThisExistingOptionCard = ({
       trayTone={Option.exists(taken, (count) => count > 0) ? 'success' : 'neutral'}
     >
       <OptionBody
-        kicker={existingKicker({ updatedOn: RecordText.updatedOnOf(existing), knownBy })}
+        kicker={existingKicker({
+          updatedOn: RecordText.updatedOnOf(existing),
+          knownBy,
+        })}
         title={RowText.existingRecordTitleOf(now, existingWithContributionsApplied)}
         rows={existingRowsFromPossibleMerge(now, fields, incoming, possibleMerge)}
         notes={MergeDifferences.identifiersAddedBy(incoming, possibleMerge).map(

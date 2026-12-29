@@ -5,23 +5,35 @@
  */
 import type { EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
-import { Data, Option } from 'effect'
+import { type Array as Arr, Data, Option } from 'effect'
 
 /**
  * `NotSent` when the transaction never left for the FHIR server, so
- * nothing was written; `Refused` when the server answered and refused it,
- * so nothing was written; `Unanswered` when no answer came back that says
- * whether it was written, so it may have been.
+ * nothing was written; `WouldReplaceStoredRecords` when it was not sent
+ * because the server holds a record under a literal reference the write
+ * creates, each in `literalReferences`, so nothing was written; `Refused`
+ * when the server answered and refused it, so nothing was written;
+ * `Unanswered` when no answer came back that says whether it was written,
+ * so it may have been.
  */
 type Type = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NotSent: Record<never, never>
+  WouldReplaceStoredRecords: {
+    readonly literalReferences: Arr.NonEmptyReadonlyArray<string>
+  }
   Refused: { readonly outcomes: readonly EntryOutcome.Type[] }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Unanswered: Record<never, never>
 }>
 
-const { NotSent, Refused, Unanswered, $match: match } = Data.taggedEnum<Type>()
+const {
+  NotSent,
+  WouldReplaceStoredRecords,
+  Refused,
+  Unanswered,
+  $match: match,
+} = Data.taggedEnum<Type>()
 
 /**
  * Whether `status` refuses the request as sent: a `4xx`. A `5xx` does not
@@ -47,5 +59,5 @@ const fromOutcomes = (outcomes: readonly EntryOutcome.Type[]): Option.Option<Typ
   )
 }
 
-export { fromOutcomes, match, NotSent, Unanswered }
+export { fromOutcomes, match, NotSent, Unanswered, WouldReplaceStoredRecords }
 export type { Type }

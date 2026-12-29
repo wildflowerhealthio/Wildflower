@@ -1,6 +1,23 @@
+import {
+  EvidenceOfDifferentEntities,
+  MatchBasis,
+  type ResourceMatch,
+} from '@wildflowerhealthio/fhir-r4/clients'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { detached, stored, tyraWire } from '../../testing/import-plan.test-helpers.ts'
+import {
+  detached,
+  fileSetRecordOf,
+  incomingRecordOfFileSetRecords,
+  SOURCE,
+  stored,
+  tyraWire,
+} from '../../testing/import-plan.test-helpers.ts'
+import * as RecordWithMatches from '../candidates/record-with-matches.ts'
+import * as IncomingResource from '../records/incoming-resource.ts'
+import * as Difference from './difference.ts'
 import * as DifferencesMemo from './differences-memo.ts'
 import { differencesOf } from './differences-of.ts'
 
@@ -45,5 +62,97 @@ describe('DifferencesMemo.differencesOf', () => {
       otherMemoIsSame: ofOtherMemo === held,
       otherCopyIsSame: ofOtherCopy === held,
     }).toEqual({ otherMemoIsSame: false, otherCopyIsSame: false })
+  })
+})
+
+describe('DifferencesMemo.differencesOf, from a record of another patient', () => {
+  const TYRA_BY_IDENTIFIER = { type: 'Patient', identifier: { system: SOURCE, value: 'tyra' } }
+  const weightWire = {
+    resourceType: 'Observation',
+    identifier: [{ system: SOURCE, value: 'weight' }],
+    status: 'final',
+    code: { text: 'Weight' },
+    subject: TYRA_BY_IDENTIFIER,
+  }
+  const weight = incomingRecordOfFileSetRecords([fileSetRecordOf(detached(weightWire), 'weight')])
+  const storedWeight = stored({ ...weightWire, id: 'o-1' })
+
+  /** `resource` matched as the only record under the weight's number, with `evidenceOfDifferentEntities`. */
+  const matchWith = (
+    resource: FhirResourceWithId,
+    evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities.Type>
+  ): ResourceMatch.Type => ({
+    resource,
+    basis: MatchBasis.ByIdentifier({
+      recordsWithIdentifier: 1,
+      nameAgreement: Option.none(),
+      evidenceOfDifferentEntities,
+      gradeOfPatientMatch: Option.none(),
+    }),
+  })
+  const ofAnotherPatient = Option.some(EvidenceOfDifferentEntities.OfDifferentPatients())
+
+  it('should have the patient among the differences, though the two references read alike, of the record itself and of it with fields changed', () => {
+    // Arrange
+    const memo = DifferencesMemo.make([
+      RecordWithMatches.make(weight, [matchWith(storedWeight, ofAnotherPatient)]),
+    ])
+    const storedWeightAmended = stored({ ...weightWire, id: 'o-1', status: 'amended' })
+
+    // Act
+    const differences = {
+      fromTheMatch: DifferencesMemo.differencesOf(
+        memo,
+        IncomingResource.resourceOf(weight),
+        storedWeight
+      ),
+      fromItWithFieldsChanged: DifferencesMemo.differencesOf(
+        memo,
+        IncomingResource.resourceOf(weight),
+        storedWeightAmended
+      ),
+    }
+
+    // Assert
+    expect(differences).toEqual({
+      fromTheMatch: [Difference.Overwrites({ field: 'subject' })],
+      fromItWithFieldsChanged: [
+        Difference.Overwrites({ field: 'status' }),
+        Difference.Overwrites({ field: 'subject' }),
+      ],
+    })
+  })
+
+  it('should not have it for a match with no such evidence, another server record, or an edit of the record', () => {
+    // Arrange
+    const otherStoredWeight = stored({ ...weightWire, id: 'o-2' })
+    const edit = detached(weightWire)
+
+    // Act
+    const differences = {
+      noEvidence: DifferencesMemo.differencesOf(
+        DifferencesMemo.make([
+          RecordWithMatches.make(weight, [matchWith(storedWeight, Option.none())]),
+        ]),
+        IncomingResource.resourceOf(weight),
+        storedWeight
+      ),
+      ...(() => {
+        const memo = DifferencesMemo.make([
+          RecordWithMatches.make(weight, [matchWith(storedWeight, ofAnotherPatient)]),
+        ])
+        return {
+          anotherServerRecord: DifferencesMemo.differencesOf(
+            memo,
+            IncomingResource.resourceOf(weight),
+            otherStoredWeight
+          ),
+          anEdit: DifferencesMemo.differencesOf(memo, edit, storedWeight),
+        }
+      })(),
+    }
+
+    // Assert
+    expect(differences).toEqual({ noEvidence: [], anotherServerRecord: [], anEdit: [] })
   })
 })

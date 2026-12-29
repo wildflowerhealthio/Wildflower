@@ -5,7 +5,13 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { IdentifierAndReference } from '../data-types/index.ts'
 import { FhirResourceSchema, literalReferenceOf, LogicalReference } from '../resources/index.ts'
-import { FhirR4ResourcesHttpApiClient, MatchQuery, ResourceMatch } from './index.ts'
+import {
+  FhirR4ResourcesHttpApiClient,
+  gradeCandidatesByIdentifier,
+  MatchQuery,
+  PatientOfQuery,
+  ResourceMatch,
+} from './index.ts'
 import { OR_VALUES_PER_SEARCH } from './search-by-type.ts'
 
 const RUNS = numRunsFor({ base: 50 })
@@ -52,7 +58,7 @@ describe('ResourceMatch.search: the identifier stage', () => {
         },
       ])
     )
-    expect(result.map(foundRefs)).toEqual([
+    expect(Array.zipWith(queries, result, foundRefs)).toEqual([
       ['Patient/p-1 certain exact'],
       ['Patient/p-2 certain exact'],
       [],
@@ -63,12 +69,16 @@ describe('ResourceMatch.search: the identifier stage', () => {
   })
 
   it('should send nothing for no query with an identifier', async () => {
+    const query = queryOf(patientWire({}))
     const { requests, result } = await runWith(
-      ResourceMatch.search([queryOf(patientWire({}))], CERTAIN_ONLY),
+      ResourceMatch.search([query], CERTAIN_ONLY),
       inMemoryServer([])
     )
 
-    expect({ requests, result: result.map(foundRefs) }).toEqual({ requests: [], result: [[]] })
+    expect({ requests, result: Array.zipWith([query], result, foundRefs) }).toEqual({
+      requests: [],
+      result: [[]],
+    })
   })
 
   it('should give a hit to every query whose identifier it carries, and one carrying none to nobody', async () => {
@@ -86,13 +96,13 @@ describe('ResourceMatch.search: the identifier stage', () => {
     )
 
     // Assert
-    expect(result.map(foundRefs)).toEqual([
+    expect(Array.zipWith(queries, result, foundRefs)).toEqual([
       ['Patient/shared certain exact'],
       ['Patient/shared certain exact'],
     ])
   })
 
-  it('should grade each exact match of a query whose identifiers name several stored resources probable', async () => {
+  it('should grade each exact match of a query whose identifiers name several stored resources possible when no name says which', async () => {
     // Arrange
     const query = queryOf(patientWire({ identifier: [SHOPPERS_1, SHOPPERS_2] }))
     const server = inMemoryServer([
@@ -104,8 +114,11 @@ describe('ResourceMatch.search: the identifier stage', () => {
     const { requests, result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
 
     // Assert: still found by identifier, so no name stage
-    expect({ found: result.map(foundRefs), urls: requests.map(({ url }) => url) }).toEqual({
-      found: [['Patient/p-1 probable exact', 'Patient/p-2 probable exact']],
+    expect({
+      found: Array.zipWith([query], result, foundRefs),
+      urls: requests.map(({ url }) => url),
+    }).toEqual({
+      found: [['Patient/p-1 possible exact', 'Patient/p-2 possible exact']],
       urls: ['/Patient/_search'],
     })
   })
@@ -155,7 +168,7 @@ describe('ResourceMatch.search: the name stage', () => {
         { url: '/Practitioner/_search', form: { name: 'brown', _count: '1000' } },
       ])
     )
-    expect(result.map(foundRefs)).toEqual([
+    expect(Array.zipWith(queries, result, foundRefs)).toEqual([
       ['Patient/p-1 certain exact'],
       [
         'Patient/p-1 probable fuzzy',
@@ -185,7 +198,10 @@ describe('ResourceMatch.search: the name stage', () => {
     const { requests, result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
 
     // Assert
-    expect({ forms: requests.map(({ form }) => form), result: result.map(foundRefs) }).toEqual({
+    expect({
+      forms: requests.map(({ form }) => form),
+      result: Array.zipWith([query], result, foundRefs),
+    }).toEqual({
       forms: [
         { birthdate: BORN, _count: '1000' },
         { birthdate: BORN, _count: '1000', _cursor: '1' },
@@ -251,7 +267,10 @@ describe('ResourceMatch.search: the name stage', () => {
       inMemoryServer([practitionerWire({ id: 'd-j', name: [{ family: 'J', given: ['Liz'] }] })])
     )
 
-    expect({ requests, result: result.map(foundRefs) }).toEqual({ requests: [], result: [[]] })
+    expect({ requests, result: Array.zipWith([query], result, foundRefs) }).toEqual({
+      requests: [],
+      result: [[]],
+    })
   })
 
   it('should search a chunk of values at a time, giving a resource two chunks find once', async () => {
@@ -274,12 +293,66 @@ describe('ResourceMatch.search: the name stage', () => {
     expect({
       chunkSizes: requests.map(({ form }) => form['birthdate']?.split(',').length),
       lastChunk: requests.at(-1)?.form['birthdate'],
-      found: result.flatMap(foundRefs),
+      found: Array.zipWith(queries, result, foundRefs).flat(),
     }).toEqual({
       chunkSizes: [OR_VALUES_PER_SEARCH, 1],
       lastChunk: lastBirthDate,
       found: ['Patient/p-ann probable fuzzy'],
     })
+  })
+
+  it('should also search by name for a Patient whose every exact match was born another day, and give her own record, under another number, beside the stranger', async () => {
+    // Arrange — Ann's number is a stranger's on the server, where she is under no number
+    const query = queryOf(
+      patientWire({ identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN })
+    )
+    const server = inMemoryServer([
+      patientWire({
+        id: 'p-stranger',
+        identifier: [SHOPPERS_1],
+        name: [{ family: 'Smith', given: ['John'] }],
+        birthDate: '1950-01-01',
+      }),
+      patientWire({ id: 'p-ann', name: [ANN_BROWN], birthDate: BORN }),
+    ])
+
+    // Act
+    const { requests, result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
+
+    // Assert
+    expect({
+      searches: requests.map(({ form }) => form),
+      found: Array.zipWith([query], result, foundRefs),
+      holdsBoth: result.map(({ _tag }) => _tag),
+    }).toEqual({
+      searches: [
+        { identifier: 'https://shoppers.example/customer|1', _count: '1000' },
+        { birthdate: BORN, _count: '1000' },
+      ],
+      found: [['Patient/p-stranger possible exact', 'Patient/p-ann probable fuzzy']],
+      holdsBoth: ['ExactAndFuzzyMatches'],
+    })
+  })
+
+  it('should search nothing by name when one of several exact matches was not born another day', async () => {
+    // Arrange — one of the two carrying her number states no birth date, so it may be her
+    const query = queryOf(
+      patientWire({ identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN })
+    )
+    const server = inMemoryServer([
+      patientWire({ id: 'p-stranger', identifier: [SHOPPERS_1], birthDate: '1950-01-01' }),
+      patientWire({ id: 'p-undated', identifier: [SHOPPERS_1] }),
+      patientWire({ id: 'p-ann', name: [ANN_BROWN], birthDate: BORN }),
+    ])
+
+    // Act
+    const { requests, result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
+
+    // Assert
+    expect({
+      searches: requests.length,
+      found: result.map(({ _tag }) => _tag),
+    }).toEqual({ searches: 1, found: ['ExactMatches'] })
   })
 
   it('should search nothing by name when every query was found by identifier', async () => {
@@ -305,7 +378,10 @@ describe('ResourceMatch.search: the name stage', () => {
 
     const { requests, result } = await runWith(ResourceMatch.search([query], CERTAIN_ONLY), server)
 
-    expect({ forms: requests.map(({ form }) => form), result: result.map(foundRefs) }).toEqual({
+    expect({
+      forms: requests.map(({ form }) => form),
+      result: Array.zipWith([query], result, foundRefs),
+    }).toEqual({
       forms: [{ identifier: 'https://shoppers.example/customer|1', _count: '1000' }],
       result: [[]],
     })
@@ -323,7 +399,7 @@ describe('ResourceMatch.search: the name stage', () => {
       inMemoryServer([patientWire({ id: 'p-ann', name: [ANN_BROWN], birthDate: BORN })])
     )
 
-    expect({ requests, result: result.map(foundRefs) }).toEqual({
+    expect({ requests, result: Array.zipWith(queries, result, foundRefs) }).toEqual({
       requests: [],
       result: [[], [], []],
     })
@@ -354,7 +430,7 @@ describe('ResourceMatch.search: the name stage', () => {
     const { result } = await runWith(ResourceMatch.search([query], EVERY_GRADE), server)
 
     // Assert
-    expect(result.map(foundRefs)).toEqual([
+    expect(Array.zipWith([query], result, foundRefs)).toEqual([
       ['Patient/p-ann probable fuzzy', 'Patient/p-beth possible fuzzy'],
     ])
   })
@@ -384,6 +460,82 @@ describe('ResourceMatch.search: failures', () => {
   })
 })
 
+describe('ResourceMatch.search: what the identifier stage found, graded', () => {
+  /** What the query of a Patient carrying `SHOPPERS_1`, born `queryBirthDate`, finds among `stored`, graded. */
+  const foundFor = async (
+    queryBirthDate: string | undefined,
+    stored: readonly Wire[]
+  ): Promise<readonly string[]> => {
+    const query = queryOf(patientWire({ identifier: [SHOPPERS_1], birthDate: queryBirthDate }))
+    const { result } = await runWith(
+      ResourceMatch.search([query], CERTAIN_ONLY),
+      inMemoryServer(stored)
+    )
+    return Array.zipWith([query], result, foundRefs).flat()
+  }
+  const storedBorn = (id: string, birthDate: string | undefined): Wire =>
+    patientWire({ id, identifier: [SHOPPERS_1], birthDate })
+
+  it('should grade a Patient born another day possible, and certain when either states no birth date or both state one', async () => {
+    // Act
+    const found = {
+      another: await foundFor(BORN, [storedBorn('p-1', '1950-06-07')]),
+      same: await foundFor(BORN, [storedBorn('p-1', BORN)]),
+      onlyQuery: await foundFor(BORN, [storedBorn('p-1', undefined)]),
+      onlyStored: await foundFor(undefined, [storedBorn('p-1', BORN)]),
+    }
+
+    // Assert
+    expect(found).toEqual({
+      another: ['Patient/p-1 possible exact'],
+      same: ['Patient/p-1 certain exact'],
+      onlyQuery: ['Patient/p-1 certain exact'],
+      onlyStored: ['Patient/p-1 certain exact'],
+    })
+  })
+
+  it('should grade each of several possible, one born another day among them, when no name says which', async () => {
+    // Act
+    const found = await foundFor(BORN, [storedBorn('p-1', BORN), storedBorn('p-2', '1950-06-07')])
+
+    // Assert
+    expect(found).toEqual(['Patient/p-1 possible exact', 'Patient/p-2 possible exact'])
+  })
+
+  it('should grade the one of several whose family and given names agree with the query probable', async () => {
+    // Arrange
+    const query = queryOf(
+      patientWire({ identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN })
+    )
+    const server = inMemoryServer([
+      patientWire({ id: 'p-1', identifier: [SHOPPERS_1], name: [ANN_BROWN], birthDate: BORN }),
+      patientWire({ id: 'p-2', identifier: [SHOPPERS_1], birthDate: BORN }),
+    ])
+
+    // Act
+    const { result } = await runWith(ResourceMatch.search([query], CERTAIN_ONLY), server)
+
+    // Assert
+    expect(Array.zipWith([query], result, foundRefs)).toEqual([
+      ['Patient/p-1 probable exact', 'Patient/p-2 possible exact'],
+    ])
+  })
+
+  it('should grade the one match of a query that carries no resource certain', async () => {
+    // Arrange
+    const query = MatchQuery.fromLogicalReference(logicalReference('Patient', SHOPPERS_1))
+
+    // Act
+    const { result } = await runWith(
+      ResourceMatch.search([query], CERTAIN_ONLY),
+      inMemoryServer([storedBorn('p-1', BORN)])
+    )
+
+    // Assert
+    expect(Array.zipWith([query], result, foundRefs)).toEqual([['Patient/p-1 certain exact']])
+  })
+})
+
 describe('ResourceMatch.search: batching', () => {
   it('property: matching a batch gives each query what matching it alone gives', async () => {
     await fc.assert(
@@ -401,8 +553,10 @@ describe('ResourceMatch.search: batching', () => {
             queries.map((query) => runWith(ResourceMatch.search([query], options), server))
           )
 
-          expect(batched.result.map(foundRefs)).toEqual(
-            alone.map(({ result }) => result.flatMap(foundRefs))
+          expect(Array.zipWith(queries, batched.result, foundRefs)).toEqual(
+            Array.zipWith(queries, alone, (query, { result }) =>
+              result.flatMap((searchResult) => foundRefs(query, searchResult))
+            )
           )
         }
       ),
@@ -506,15 +660,28 @@ const logicalReference = (
 }
 
 /**
- * What `searchResult` found, one line per stored resource: its literal
- * reference, its grade (`gradedMatchesOf`), and `exact` or `fuzzy`; nothing
- * for nothing found.
+ * What `searchResult` found for `query`, one line per stored resource: its literal
+ * reference, its grade (`gradeCandidatesByIdentifier`, or a fuzzy match's own), and
+ * `exact` or `fuzzy`; nothing for nothing found.
  */
-const foundRefs = (searchResult: ResourceMatch.SearchResult): readonly string[] => {
-  const howFound = searchResult._tag === 'ExactMatches' ? 'exact' : 'fuzzy'
-  return ResourceMatch.gradedMatchesOf(searchResult).map(
-    ({ resource, grade }) => `${literalReferenceOf(resource)} ${grade} ${howFound}`
-  )
+const foundRefs = (
+  query: MatchQuery.Type,
+  searchResult: ResourceMatch.SearchResult
+): readonly string[] => {
+  const lineOf =
+    (howFound: 'exact' | 'fuzzy') =>
+    (match: ResourceMatch.Type): string =>
+      `${literalReferenceOf(match.resource)} ${ResourceMatch.gradeOf(match)} ${howFound}`
+  const exactMatches = ResourceMatch.resourcesFoundExactlyByIdentifierOf(searchResult)
+  return [
+    ...gradeCandidatesByIdentifier({
+      query,
+      candidatesCarryingIdentifier: exactMatches,
+      storedUnderDerivedId: Option.none(),
+      patientOfQuery: PatientOfQuery.NotCompared(),
+    }).map(lineOf('exact')),
+    ...ResourceMatch.fuzzyMatchesOf(searchResult).map(lineOf('fuzzy')),
+  ]
 }
 
 // The in-memory server: a type's _search by identifier, birthdate or name, as HFS answers it

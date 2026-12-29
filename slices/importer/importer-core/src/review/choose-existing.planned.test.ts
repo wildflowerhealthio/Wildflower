@@ -1,8 +1,7 @@
-import { type FhirResourceWithId, literalReferenceOf } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { type ImportPlan, OnePerRecord, type RecordKey, RecordKeyed } from '../domain/index.ts'
+import { ImportPlan, PlanEntry, type RecordKey, RecordKeyed } from '../domain/index.ts'
 import { FindCandidates, FindExternalReferenceTargets, planImport } from '../planning/index.ts'
 import {
   derivedId,
@@ -18,15 +17,13 @@ import {
   sourceFileFormat,
 } from '../testing/plan-import.test-helpers.ts'
 import { plannedBatchOf } from '../testing/planned-batch.test-helpers.ts'
-import * as ImportWrite from './resolve/import-write.ts'
-import * as PlanResolution from './resolve/plan-resolution.ts'
+import { otherRecordCollidingWith } from './choose-existing.ts'
 import * as ReviewMachine from './review-machine.ts'
 
 /**
  * Covers an existing record picked that sits under another record's derived
  * id, through `planImport` and the Review machine's `ExistingRecordPicked`:
- * the record saved as new under that id is given a minted one, so both are
- * written.
+ * the pick is refused for any record but the one the server record is of.
  */
 
 /** Ada's Patient: another person, keyed by her own identifier. */
@@ -37,23 +34,21 @@ const adaWire = {
   birthDate: '1815-12-10',
 }
 
-/** What is written for the record under `key` in `resolution`. */
-const writtenFor = (
-  resolution: PlanResolution.Type,
-  key: RecordKey.Type
-): Option.Option<FhirResourceWithId> =>
-  OnePerRecord.get(resolution, key).pipe(Option.flatMap(PlanResolution.writtenOf))
-
 /** The key of the record of `plan` saved as new under `id`. */
 const keyUnder = (plan: ImportPlan.Type, id: string): RecordKey.Type =>
   RecordKeyed.keyOf(
-    Option.getOrThrow(Arr.findFirst(plan.entries, (entry) => entry.idIfSavedAsNew === id))
+    Option.getOrThrow(
+      Arr.findFirst(plan.entries, (entry) => PlanEntry.idIfSavedAsNew(entry) === id)
+    )
   )
 
 describe('an existing record picked under another record’s derived id', () => {
-  it('should save the other record as new under a minted id, so both records are written', async () => {
-    // Arrange — nothing on the server when Find runs, so both are saved as new
-    const tyraDerivedId = derivedId('Patient', 'tyra')
+  /** Tyra and Ada planned against an empty server, so both are saved as new, and the keys of the two. */
+  const planOfTyraAndAda = async (): Promise<{
+    readonly plan: ImportPlan.Type
+    readonly tyra: RecordKey.Type
+    readonly ada: RecordKey.Type
+  }> => {
     const fileSetRecords = await Effect.runPromise(
       placedFileSetRecordsOf(
         { sourceFileFormat },
@@ -71,41 +66,56 @@ describe('an existing record picked under another record’s derived id', () => 
       ),
       []
     )
-    const tyra = keyUnder(plan, tyraDerivedId)
-    const ada = keyUnder(plan, derivedId('Patient', 'ada'))
-    // A server record that appeared under Tyra's derived id after Find
-    const appeared = stored({
-      resourceType: 'Patient',
-      id: tyraDerivedId,
-      name: [{ family: 'Lovelace', given: ['Ada'] }],
-    })
+    return {
+      plan,
+      tyra: keyUnder(plan, tyraDerivedId),
+      ada: keyUnder(plan, derivedId('Patient', 'ada')),
+    }
+  }
+  const tyraDerivedId = derivedId('Patient', 'tyra')
+  /** Tyra's own record, written under her derived id since Find ran. */
+  const tyraSinceWritten = stored({ ...sampleTyraWire, id: tyraDerivedId })
+
+  it('should refuse the pick for another record, the plan unchanged, and name the record whose id collides with it', async () => {
+    // Arrange
+    const { plan, tyra, ada } = await planOfTyraAndAda()
 
     // Act
+    const collidingRecord = otherRecordCollidingWith(plan, ada, tyraSinceWritten)
     const picked = ReviewMachine.apply({
       state: ReviewMachine.startReviewing(plannedBatchOf(plan)),
-      event: ReviewMachine.Event.ExistingRecordPicked({
-        key: ada,
-        existing: appeared,
-      }),
+      event: ReviewMachine.Event.ExistingRecordPicked({ key: ada, existing: tyraSinceWritten }),
+    })
+
+    // Assert
+    expect({
+      collidingRecord: Option.map(collidingRecord, RecordKeyed.keyOf),
+      outcome: picked._tag,
+    }).toEqual({
+      collidingRecord: Option.some(tyra),
+      outcome: 'Unchanged',
+    })
+  })
+
+  it('should take the pick for the record that would be saved as new under its id, which merges into it', async () => {
+    // Arrange
+    const { plan, tyra } = await planOfTyraAndAda()
+
+    // Act
+    const collidingRecord = otherRecordCollidingWith(plan, tyra, tyraSinceWritten)
+    const picked = ReviewMachine.apply({
+      state: ReviewMachine.startReviewing(plannedBatchOf(plan)),
+      event: ReviewMachine.Event.ExistingRecordPicked({ key: tyra, existing: tyraSinceWritten }),
     })
 
     // Assert
     if (picked._tag !== 'Continues') throw new Error('The pick changes the plan')
-    const { resolution, write } = picked.destination.review
-    const tyraWritten = Option.getOrThrow(writtenFor(resolution, tyra))
-    const adaWritten = Option.getOrThrow(writtenFor(resolution, ada))
     expect({
-      adaWritten: literalReferenceOf(adaWritten),
-      tyraMinted: tyraWritten.id !== tyraDerivedId,
-      patientsWritten: ImportWrite.match(write, {
-        Ready: ({ resources }) =>
-          resources.filter(({ resourceType }) => resourceType === 'Patient'),
-        Blocked: (): readonly FhirResourceWithId[] => [],
-      }),
-    }).toEqual({
-      adaWritten: `Patient/${tyraDerivedId}`,
-      tyraMinted: true,
-      patientsWritten: [tyraWritten, adaWritten],
-    })
+      collidingRecord,
+      tyraAddedUnder: Option.flatMap(
+        ImportPlan.get(picked.destination.review.plan, tyra),
+        PlanEntry.idIfAdded
+      ),
+    }).toEqual({ collidingRecord: Option.none(), tyraAddedUnder: Option.some(tyraDerivedId) })
   })
 })

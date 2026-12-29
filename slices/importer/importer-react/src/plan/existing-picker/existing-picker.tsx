@@ -7,7 +7,7 @@ import {
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
-  type ExistingRecord,
+  ExistingRecord,
   type ImportPlan,
   PlanEntry,
   RecordChoice,
@@ -15,6 +15,7 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import {
   type PossibleMerge,
+  otherRecordCollidingWith,
   possibleMergeIntoPicked,
 } from '@wildflowerhealthio/importer-core/review'
 import { cn, useElementEntersViewListener } from '@wildflowerhealthio/react-kitchen-sink'
@@ -52,6 +53,7 @@ import {
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
   SEARCH_PLACEHOLDERS,
+  selectedIsAnotherRecords,
   SIMILAR_RECORDS_HEADING,
   TRY_AGAIN_LABEL,
   updatedOnText,
@@ -113,19 +115,16 @@ const GRADE_TONES: Readonly<Record<MatchGrade.Type, StatusTone>> = {
   'certainly-not': 'neutral',
 }
 
-/** One existing record as the picker lists it: the stored resource, and its grade when a search matched it. */
+/** One existing record as the picker lists it: the stored resource, and its grade when it matches the incoming record. */
 interface ListedRecord {
   readonly resource: FhirResourceWithId
   readonly grade: Option.Option<MatchGrade.Type>
 }
 
-/** `existing` as the picker lists it, graded when a search matched it. */
+/** `existing` as the picker lists it, graded when it matches the incoming record (`ExistingRecord.gradeIfMatched`). */
 const listedOf = ({ resource, knownBy }: ExistingRecord.Type): ListedRecord => ({
   resource,
-  grade: Match.value(knownBy).pipe(
-    Match.tag('FoundBySearch', ({ grade }) => Option.some(grade)),
-    Match.orElse(() => Option.none())
-  ),
+  grade: ExistingRecord.gradeIfMatched(knownBy),
 })
 
 /** The values of the qualified identifiers `resource` carries. */
@@ -417,7 +416,7 @@ const ExistingPicker = ({
     document.getElementById(searchDomId)?.focus()
   }, [searchDomId])
 
-  const known = useMemo(() => PlanEntry.existingRecordsOf(entry), [entry])
+  const known = useMemo(() => PlanEntry.existingRecordsToMergeInto(entry), [entry])
   const similar = useMemo((): readonly ListedRecord[] => {
     const words = ExistingRecordQuery.wordsOf(searchQuery)
     return known
@@ -447,6 +446,13 @@ const ExistingPicker = ({
     () =>
       Option.flatMap(Option.fromNullable(selectedResource), (picked) =>
         possibleMergeIntoPicked(plan, RecordKeyed.keyOf(entry), picked)
+      ),
+    [plan, entry, selectedResource]
+  )
+  const collidingRecord = useMemo(
+    () =>
+      Option.flatMap(Option.fromNullable(selectedResource), (picked) =>
+        otherRecordCollidingWith(plan, RecordKeyed.keyOf(entry), picked)
       ),
     [plan, entry, selectedResource]
   )
@@ -531,7 +537,15 @@ const ExistingPicker = ({
         ) : null}
       </div>
       <div className={styles['existing-picker__footer']}>
-        {selectedPossibleMerge.pipe(
+        {collidingRecord.pipe(
+          Option.map((colliding) => (
+            <Notice key="is-another-records" tone="warning">
+              {selectedIsAnotherRecords(rowTitleOf(now, colliding))}
+            </Notice>
+          )),
+          Option.getOrNull
+        )}
+        {Option.filter(selectedPossibleMerge, () => Option.isNone(collidingRecord)).pipe(
           Option.map((possibleMerge) => (
             <SelectedDifferences
               key="differences"
@@ -560,7 +574,7 @@ const ExistingPicker = ({
           <button
             type="button"
             className="button-3 filled"
-            disabled={Option.isNone(selectedListed)}
+            disabled={Option.isNone(selectedListed) || Option.isSome(collidingRecord)}
             onClick={handleUse}
             {...widestLabel({ labels: [USE_THIS_RECORD_LABEL, CHOOSE_A_RECORD_LABEL] })}
           >

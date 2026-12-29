@@ -353,7 +353,29 @@ describe('DecodedFileSet.recordsWithProvisionalIdsOf, the implied records its re
     })
   })
 
-  it('adds no implied record for a reference with no display, a literal one, or an untyped identifier', () => {
+  it('holds a record that names its patient by an untyped identifier as naming a Patient, and adds the implied Patient it calls for', () => {
+    const tyraUntyped = {
+      identifier: { system: HEALTH_CARD_SYSTEM, value: '1234' },
+      display: 'Tyra Banks',
+    }
+
+    const rows = rowsIn([sectionOf('results', [observationOn(tyraUntyped)])])
+
+    expect(
+      rows.map(({ resource }) => [
+        resource.resourceType,
+        resource.resourceType === 'Observation' ? namingOf(resource.subject) : null,
+      ])
+    ).toEqual([
+      [
+        'Observation',
+        { reference: null, type: 'Patient', system: HEALTH_CARD_SYSTEM, value: '1234' },
+      ],
+      ['Patient', null],
+    ])
+  })
+
+  it('adds no implied record for a reference with no display, a literal one, or an untyped identifier outside a field for a patient', () => {
     const rows = rowsIn([
       sectionOf('prescriptions', [
         prescriptionBy('rx-1', byName('Dr. A Smith', null)),

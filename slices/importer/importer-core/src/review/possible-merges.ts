@@ -75,7 +75,10 @@ interface PossibleMerge {
  * `differencesMemo` (`DifferencesMemo.differencesOf`), of the resource
  * `entry` would bring to the merge (`PlanEntry.reviewedResourceIfChosen`): its
  * edit only when the merge keeps it, so a choice offered from them takes
- * the right fields whether or not it removes the edit.
+ * the right fields whether or not it removes the edit. From a record the
+ * matcher has evidence is another patient's the patient is always one of
+ * them, but for an edit, which names whom the reviewer had it name: the
+ * memo's rule (`DifferencesMemo.differencesOf`).
  */
 const possibleMergeOf = (
   differencesMemo: DifferencesMemo.Type,
@@ -89,13 +92,17 @@ const possibleMergeOf = (
     accumulatedIntoExisting,
     existing
   )
+  const incomingResource = PlanEntry.reviewedResourceIfChosen(
+    entry,
+    RecordChoice.mergeTakingNoField(existing)
+  )
   return Data.struct({
     existing,
     knownBy,
     existingWithContributionsApplied,
     differences: DifferencesMemo.differencesOf(
       differencesMemo,
-      PlanEntry.reviewedResourceIfChosen(entry, RecordChoice.mergeTakingNoField(existing)),
+      incomingResource,
       existingWithContributionsApplied
     ),
   })
@@ -110,7 +117,7 @@ type PossibleMerges = HashMap.HashMap<RecordKey.Type, readonly PossibleMerge[]>
 
 /**
  * The possible merges of every entry of `plan` that has an existing record
- * it could merge into (`PlanEntry.existingRecordsOf`). There is one for
+ * it could merge into (`PlanEntry.existingRecordsToMergeInto`). There is one for
  * each such existing record, in that order. Each has what has accumulated
  * into it when the entry's record's turn comes applied
  * (`accumulatedIntoExistingOfEach`). An entry with no existing record is
@@ -121,7 +128,7 @@ const possibleMergesOf = (plan: ImportPlan.Type): PossibleMerges =>
     Arr.filterMap(
       accumulatedIntoExistingOfEach(plan.contributionsMemo, plan.entries),
       ({ entry, accumulatedIntoExisting }) => {
-        const possibleMerges = PlanEntry.existingRecordsOf(entry).map((existingRecord) =>
+        const possibleMerges = PlanEntry.existingRecordsToMergeInto(entry).map((existingRecord) =>
           possibleMergeOf(
             plan.differencesMemo,
             plan.contributionsMemo,
@@ -224,7 +231,7 @@ const possibleMergeIntoPicked = (
  *
  * @throws When `record` has no possible merge into `merge`'s existing
  *   record. Every existing record a choice names is among its entry's
- *   (`PlanEntry.existingRecordsOf`), so that is a defect.
+ *   (`PlanEntry.existingRecordsToMergeInto`), so that is a defect.
  */
 const mergedResourceOf = (
   possibleMerges: PossibleMerges,

@@ -1,11 +1,12 @@
 /**
  * A plan entry: the import plan's entry for one incoming record. It holds
- * the record, what the server holds of it, what is suggested
- * for it, and what the reviewer chose.
+ * the record, what is suggested for it, which holds the server records
+ * matched to it, and what the reviewer chose.
  *
  * @packageDocumentation
  */
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import type { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
+import { localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import {
   type FhirResource,
   sameStoredResource,
@@ -14,26 +15,26 @@ import {
 import { Array as Arr, Data, Equal, Option } from 'effect'
 
 import * as ExistingRecord from '../candidates/existing-record.ts'
-import type * as RecordWithCandidates from '../candidates/record-with-candidates.ts'
 import * as FileSetMember from '../records/file-set-member.ts'
+import * as IncomingRecord from '../records/incoming-record.ts'
 import * as IncomingResource from '../records/incoming-resource.ts'
 import * as RecordDesignation from '../records/record-designation.ts'
 import type * as RecordKey from '../records/record-key.ts'
 import * as RecordKeyed from '../records/record-keyed.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as RecordReviewed from './record-reviewed.ts'
-import type * as Suggestion from './suggestion.ts'
+import * as Suggestion from './suggestion.ts'
 
 /**
- * The plan's entry for one incoming record: the record with candidates, its
- * suggestion, and what the reviewer made of it.
+ * The plan's entry for one incoming record: the record, its suggestion,
+ * and what the reviewer made of it.
  *
  * @remarks
- * `record` is the incoming record whole, as Group settled it from its file-set records, given candidates, suggested
- * and written by its resource (`IncomingResource.resourceOf`).
- * `idIfSavedAsNew` is the id the record is written under if it is saved as
- * new. Find candidates decides it (`RecordWithCandidates.make`), and a pick
- * of the server record under it decides it again (`chooseExisting`). `chosen` is the reviewer's
+ * `record` is the incoming record whole, as Group settled it from its
+ * file-set records, given candidates, suggested and written by its
+ * resource (`IncomingResource.resourceOf`). `suggestion` is the choice the
+ * plan defaults the record to and why; its reason holds the record's
+ * matches, which {@link matchesOf} reads. `chosen` is the reviewer's
  * choice, over the suggestion's. `edit` is the reviewer's edit of the
  * record's resource, which replaces that resource as it stands.
  *
@@ -45,13 +46,12 @@ import type * as Suggestion from './suggestion.ts'
  * `with…` below goes through {@link withChanges}.
  */
 class PlanEntry
-  extends Data.Class<
-    RecordWithCandidates.Parts & {
-      readonly suggestion: Suggestion.Type
-      readonly chosen: Option.Option<RecordChoice.Type>
-      readonly edit: Option.Option<FhirResource>
-    }
-  >
+  extends Data.Class<{
+    readonly record: IncomingRecord.Type
+    readonly suggestion: Suggestion.Type
+    readonly chosen: Option.Option<RecordChoice.Type>
+    readonly edit: Option.Option<FhirResource>
+  }>
   implements
     RecordKeyed.Type,
     IncomingResource.Type,
@@ -88,42 +88,78 @@ class PlanEntry
 /** A plan entry ({@link PlanEntry}). */
 type Type = PlanEntry
 
-/** The entry of `recordWithCandidates` as suggested `suggestion`: nothing chosen and nothing edited. */
-const make = (
-  { record, searchResult, serverRecordUnderDerivedId, idIfSavedAsNew }: RecordWithCandidates.Parts,
-  suggestion: Suggestion.Type
-): Type =>
+/**
+ * The entry of `record` as suggested `suggestion`: nothing chosen and
+ * nothing edited. The record's matches are those `suggestion`'s reason
+ * holds ({@link matchesOf}).
+ */
+const make = (record: IncomingRecord.Type, suggestion: Suggestion.Type): Type =>
   new PlanEntry({
     record,
-    searchResult,
-    serverRecordUnderDerivedId,
-    idIfSavedAsNew,
     suggestion,
     chosen: Option.none(),
     edit: Option.none(),
   })
 
 /**
- * `entry` with `changes`: the only three things of an entry that change once
- * it is made, what the reviewer made of it and its id if saved as new.
+ * `entry` with `changes`: the only two things of an entry that change once
+ * it is made, what the reviewer made of it.
  */
-const withChanges = (
-  entry: Type,
-  changes: Partial<Pick<Type, 'chosen' | 'edit' | 'idIfSavedAsNew'>>
-): Type =>
+const withChanges = (entry: Type, changes: Partial<Pick<Type, 'chosen' | 'edit'>>): Type =>
   new PlanEntry({
     record: entry.record,
-    searchResult: entry.searchResult,
-    serverRecordUnderDerivedId: entry.serverRecordUnderDerivedId,
-    idIfSavedAsNew: changes.idIfSavedAsNew ?? entry.idIfSavedAsNew,
     suggestion: entry.suggestion,
     chosen: changes.chosen ?? entry.chosen,
     edit: changes.edit ?? entry.edit,
   })
 
-/** `entry` with `idIfSavedAsNew` in place of its own. */
-const withIdIfSavedAsNew = (entry: Type, idIfSavedAsNew: string): Type =>
-  withChanges(entry, { idIfSavedAsNew })
+/**
+ * The server records matched to `entry`'s record, each once, best grade
+ * first: those its suggestion's reason holds (`Suggestion.matchesOf`), the
+ * one place an entry keeps them. None for a record with no match.
+ */
+const matchesOf = (entry: Type): readonly ResourceMatch.Type[] =>
+  Suggestion.matchesOf(entry.suggestion.reason)
+
+/**
+ * What keeps the ids {@link deterministicNextIdByHashing} gives apart from
+ * the ids derived for a source's records: it is hashed where a source's
+ * system is. It names no identifier system, and no identifier carries it.
+ */
+const NEXT_ID_HASH_SALT = 'importer-core: the next id after one a match sits under'
+
+/**
+ * The id to try after `id` for a record of `resourceType` saved as new,
+ * when a match of it sits under `id`: a hash of `id`
+ * (`localResourceId`), so the same each time, and a valid id however long
+ * `id` is.
+ */
+const deterministicNextIdByHashing = (resourceType: string, id: string): string =>
+  localResourceId(NEXT_ID_HASH_SALT, resourceType, id)
+
+/**
+ * The id `entry`'s record is written under if it is saved as new: its
+ * provisional id (`IncomingRecord.provisionalIdOf`), unless a match of its
+ * type sits under that id; then the first id after it
+ * ({@link deterministicNextIdByHashing}) that no match sits under. So saving a record as
+ * new never replaces a server record it is matched to.
+ *
+ * @remarks
+ * A function of the entry alone, whose record and matches never change, so
+ * every read gives the same id. The server record under a record's derived
+ * id is always among its matches (`gradeCandidatesOfRecord`).
+ */
+const idIfSavedAsNew = (entry: Type): string => {
+  const resourceType = IncomingResource.resourceTypeOf(entry)
+  const idsOfMatches = new Set(
+    matchesOf(entry)
+      .filter(({ resource }) => resource.resourceType === resourceType)
+      .map(({ resource }) => resource.id)
+  )
+  let id = IncomingRecord.provisionalIdOf(entry.record).id
+  while (idsOfMatches.has(id)) id = deterministicNextIdByHashing(resourceType, id)
+  return id
+}
 
 /**
  * Whether an edit made under `before`'s effective choice
@@ -189,7 +225,7 @@ const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirR
 /**
  * The id `entry`'s effective choice (`RecordReviewed.effectiveChoiceOf`)
  * adds its record under: the existing record's for merge into existing,
- * its `idIfSavedAsNew` for save as new. `None` for don't add, and for no
+ * its id if saved as new ({@link idIfSavedAsNew}) for save as new. `None` for don't add, and for no
  * choice.
  *
  * @remarks
@@ -203,42 +239,32 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
     RecordReviewed.effectiveChoiceOf(entry),
     RecordChoice.match({
       MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-      SaveAsNewRecord: () => Option.some(entry.idIfSavedAsNew),
+      SaveAsNewRecord: () => Option.some(idIfSavedAsNew(entry)),
       DontAdd: () => Option.none(),
     })
   )
 
 /**
- * The existing records `searchResult` found, each at the grade the search
- * gave it (`ResourceMatch.gradedMatchesOf`), in the search's order.
- */
-const existingRecordsFoundBy = (
-  searchResult: ResourceMatch.SearchResult
-): readonly ExistingRecord.Type[] =>
-  ResourceMatch.gradedMatchesOf(searchResult).map(({ resource, grade }): ExistingRecord.Type => ({
-    resource,
-    knownBy: ExistingRecord.FoundBySearch({ grade }),
-  }))
-
-/**
- * Every existing record `entry`'s record could merge into, each stored resource once
- * (`sameStoredResource`, the first one listed): what its search found
- * ({@link existingRecordsFoundBy}), `possible` fuzzy matches included; then the record
- * stored under its derived id, when the search did not find that stored resource;
- * then the existing record the reviewer's own choice merges into, when
- * none of those is it.
+ * Every existing record `entry`'s record could merge into, each stored
+ * resource once (`sameStoredResource`, the first one listed), each with how
+ * the plan knows of it:
+ *
+ * - what matches it (`Matched`), each on its basis: the record's matches
+ *   ({@link matchesOf}), best grade first, `possible`
+ *   ones included;
+ * - then the existing record the reviewer's own choice merges into
+ *   (`ChosenByReviewer`), when none of those is it.
  *
  * @remarks
- * A `possible` match is listed though no suggestion counts it
- * (`RecordWithCandidates.probableFuzzyMatchesOf`).
+ * A `possible` match is listed though no suggestion pre-selects it
+ * (`suggestRecord`).
  */
-const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
+const existingRecordsToMergeInto = (entry: Type): readonly ExistingRecord.Type[] =>
   Arr.dedupeWith(
     [
-      ...existingRecordsFoundBy(entry.searchResult),
-      ...Option.toArray(entry.serverRecordUnderDerivedId).map((resource): ExistingRecord.Type => ({
+      ...matchesOf(entry).map(({ resource, basis }): ExistingRecord.Type => ({
         resource,
-        knownBy: ExistingRecord.FoundUnderDerivedId(),
+        knownBy: ExistingRecord.Matched({ basis }),
       })),
       ...Option.toArray(
         Option.filter(entry.chosen, RecordChoice.is('MergeIntoExistingRecord'))
@@ -251,14 +277,15 @@ const existingRecordsOf = (entry: Type): readonly ExistingRecord.Type[] =>
   )
 
 export {
-  existingRecordsOf,
+  existingRecordsToMergeInto,
   idIfAdded,
+  idIfSavedAsNew,
   keepsEdit,
   make,
+  matchesOf,
   reviewedResourceIfChosen,
   withChoice,
   withChoiceCleared,
   withEdit,
-  withIdIfSavedAsNew,
 }
 export type { Type }

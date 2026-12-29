@@ -114,4 +114,4 @@ const writeToSendOf = ({ write }: Review): Option.Option<ReadyWrite> =>
     : Option.none()
 
 export { reviewOf, reviewWithPlan, writeToSendOf }
-export type { Review }
+export type { ReadyWrite, Review }
