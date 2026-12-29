@@ -31,7 +31,7 @@ import * as HttpResponse from './http-response.ts'
  * {@link recognize}, and a matcher built via `UrlMatch.make` never claims a
  * request whose method is not one of its declared verbs.
  */
-interface Input extends HttpResponse.Data {
+interface HttpResponseDataInput extends HttpResponse.Data {
   readonly bodyAbsent: boolean
 }
 
@@ -117,7 +117,7 @@ interface RecognizedResponse<K> {
  */
 const recognize = <K extends Recognizes>(
   recognizers: readonly K[],
-  responses: readonly Input[]
+  responses: readonly HttpResponseDataInput[]
 ): readonly RecognizedResponse<K>[] =>
   responses.map((response) => ({
     ref: { id: response.id, url: response.url },
@@ -152,7 +152,7 @@ const LATIN1 = new TextDecoder('latin1')
  * pass entirely — an un-captured body is its own fact and two absent-body
  * entries at the same URL are not "the same response captured twice".
  */
-const dedupeKeyOf = (response: Input): string => {
+const dedupeKeyOf = (response: HttpResponseDataInput): string => {
   const method = Option.match(response.method, {
     onNone: () => 'absent',
     onSome: (verb) => verb,
@@ -176,7 +176,9 @@ const dedupeKeyOf = (response: Input): string => {
  * and skips {@link parseWith} for a duplicate, so the write set carries each
  * `(url, method, body)` once.
  */
-const findDuplicates = (responses: readonly Input[]): ReadonlyMap<string, ResponseRef> => {
+const findDuplicates = (
+  responses: readonly HttpResponseDataInput[]
+): ReadonlyMap<string, ResponseRef> => {
   const firstByKey = new Map<string, ResponseRef>()
   const dupByResponseId = new Map<string, ResponseRef>()
   for (const response of responses) {
@@ -204,7 +206,7 @@ const findDuplicates = (responses: readonly Input[]): ReadonlyMap<string, Respon
  */
 const parseWith = <TParsed>(
   kind: Pick<HttpResponseKind.HttpResponseKind<TParsed>, 'parse'>,
-  response: Input
+  response: HttpResponseDataInput
 ): Effect.Effect<ParseOutcome<TParsed>> =>
   response.bodyAbsent
     ? Effect.succeed({ _tag: 'bodyAbsent' })
@@ -229,7 +231,7 @@ const parseWith = <TParsed>(
  */
 const askBodyQuestions = (
   kind: Pick<HttpResponseKind.HttpResponseKind<unknown>, 'bodyQuestions'>,
-  response: Input
+  response: HttpResponseDataInput
 ): readonly DiagnosticQuestion.Answered[] =>
   response.bodyAbsent || kind.bodyQuestions.length === 0
     ? []
@@ -242,4 +244,10 @@ const askBodyQuestions = (
       )
 
 export { askBodyQuestions, dedupeKeyOf, findDuplicates, parseWith, recognize, routeTo }
-export type { Input, ParseOutcome, RecognitionCandidate, RecognizedResponse, ResponseRef }
+export type {
+  HttpResponseDataInput,
+  ParseOutcome,
+  RecognitionCandidate,
+  RecognizedResponse,
+  ResponseRef,
+}

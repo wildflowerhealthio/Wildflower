@@ -146,7 +146,9 @@ describe('Extraction.askBodyQuestions', () => {
   }
 
   /** Each answered question's id beside its answer's counts. */
-  const answersOf = (input: Extraction.Input): readonly (readonly [string, unknown])[] =>
+  const answersOf = (
+    input: Extraction.HttpResponseDataInput
+  ): readonly (readonly [string, unknown])[] =>
     Extraction.askBodyQuestions(keyCountingKind, input).map(({ id, answer }) => [id, [...answer]])
 
   it('answers each body question from a JSON body, as parsed', () => {

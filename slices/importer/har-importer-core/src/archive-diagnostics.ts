@@ -71,7 +71,7 @@ const faredWordOf = ({ kindName, fared }: ClaimedResponse): string => `${kindNam
 const leadingText = new TextDecoder()
 
 /** Whether `response` may hold JSON: its content type says so, or its body starts as JSON does. */
-const mayHoldJson = (response: Extraction.Input): boolean =>
+const mayHoldJson = (response: Extraction.HttpResponseDataInput): boolean =>
   contentTypeOf(response.headers).endsWith('json') ||
   /^\s*[[{]/.test(leadingText.decode(response.body.subarray(0, 64)))
 

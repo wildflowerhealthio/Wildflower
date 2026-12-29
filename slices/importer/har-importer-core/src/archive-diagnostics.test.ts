@@ -75,7 +75,7 @@ const sources = [fhirR4Source, portalSource]
 
 /** Each answered question's id beside its answer's counts, in the order given. */
 const answersOf = (
-  responses: readonly Extraction.Input[]
+  responses: readonly Extraction.HttpResponseDataInput[]
 ): readonly (readonly [string, readonly (readonly [string, number])[]])[] =>
   askAboutArchive(
     sources,
@@ -86,7 +86,7 @@ const patientBody = (family: string): string =>
   JSON.stringify({ resourceType: 'Patient', id: 'p-1', name: [{ family }], nickname: 'Ade' })
 
 /** An archive that exercises every archive question once. */
-const archive: readonly Extraction.Input[] = [
+const archive: readonly Extraction.HttpResponseDataInput[] = [
   makeExtractionInput({ id: 'r-a', url: `${ROOT}/Patient/p-1`, body: patientBody('Okafor') }),
   // The same Patient read again, written differently.
   makeExtractionInput({

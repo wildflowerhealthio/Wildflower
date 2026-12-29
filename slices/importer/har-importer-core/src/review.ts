@@ -40,7 +40,7 @@ type PreviewedOutcome<TParsed> =
  * outcome, and the kind's body questions answered from its body.
  */
 interface PreviewedResponse<TParsed> {
-  readonly response: Extraction.Input
+  readonly response: Extraction.HttpResponseDataInput
   readonly pickKindName: Option.Option<string>
   readonly outcome: PreviewedOutcome<TParsed>
   /**
@@ -61,7 +61,7 @@ interface PreviewedResponse<TParsed> {
  */
 const preview = <TParsed>(
   pool: readonly HttpResponseKind.HttpResponseKind<TParsed>[],
-  responses: readonly Extraction.Input[]
+  responses: readonly Extraction.HttpResponseDataInput[]
 ): Effect.Effect<readonly PreviewedResponse<TParsed>[]> => {
   type Previewed = PreviewedResponse<TParsed>
   const duplicates = Extraction.findDuplicates(responses)

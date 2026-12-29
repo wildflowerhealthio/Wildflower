@@ -117,9 +117,9 @@ shell's shared `persistTransactionBundle`.
 - `src/decode-har.ts` — **`decodeHar`** (the byte-level parse step) and
   `toInput`. `HttpArchive.LogFromHarJson` (`http-archive`) decodes the
   archive into an `HttpArchive.Log`; each `HttpArchive.Entry` is restated
-  field-for-field as an `Extraction.Input` via `toInput`. Restated explicitly,
+  field-for-field as an `Extraction.HttpResponseDataInput` via `toInput`. Restated explicitly,
   not passed through, so a drift between `HttpArchive.Entry` and
-  `Extraction.Input` is a compile error here — the one seam the two packages
+  `Extraction.HttpResponseDataInput` is a compile error here — the one seam the two packages
   (neither of which imports the other) meet.
   Requires nothing and writes nothing; fails only with a `ParseError` on a
   malformed file.
@@ -145,7 +145,7 @@ shell's shared `persistTransactionBundle`.
 
 Depends on `http-archive` (the HAR format + `HttpArchive` projection it decodes
 through), `importer-fundamentals` (the contract), `http-extraction-fundamentals`
-(`Extraction.Input`), `import-diagnostics` (the archive's questions),
+(`Extraction.HttpResponseDataInput`), `import-diagnostics` (the archive's questions),
 `fhir-r4-source` (the pool, and `FhirJson` for unclaimed bodies) and the
 portal sources (the pool), `web-trace-core`
 (`sha256Base64` from `capture`, and the trace-side codec constants the source file

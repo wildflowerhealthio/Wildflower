@@ -45,7 +45,7 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
   specificity (ties → list order); `recognize(pool, responses)` keeps **every**
   claiming kind per response, ranked (the input an interactive picker needs);
   `parseWith(kind, response)` decodes one response, folding every outcome —
-  resources, `parseError`, `bodyAbsent` — to data, over `Extraction.Input`s (an
+  resources, `parseError`, `bodyAbsent` — to data, over `Extraction.HttpResponseDataInput`s (an
   `HttpResponse.Data` + `bodyAbsent`). Infallible — failures are data, not
   errors. `askBodyQuestions(kind, response)` asks a kind's `bodyQuestions`
   beside it, of the body read as JSON as a kind reads it (`parsedJsonOf`,
@@ -111,7 +111,7 @@ five-way `ExtractionResult` accounting.
 - **`package.json` `exports` and `vite.config.ts` `pack.entry` must stay in
   sync** (`index`, `test-helpers`). A missing entry silently ships no dist for
   that subpath and only fails downstream on a fresh `vp run pack`.
-- **`Extraction.Input.bodyAbsent` is not an empty body.** An archive can
+- **`Extraction.HttpResponseDataInput.bodyAbsent` is not an empty body.** An archive can
   record an exchange while omitting its content; `parseWith` folds that to its
   own outcome and never calls `parse` — decoding it as an empty payload would
   manufacture a parse failure for a response that was never in evidence.
