@@ -5,10 +5,15 @@ import {
   identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
-import { Array as Arr, Effect, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { mergeShoppersResources } from './merge-resources.ts'
+import {
+  isFromHistoryFeed,
+  mergedResourcesOf,
+  mergeShoppersResources,
+  recordKeyOf,
+} from './merge-resources.ts'
 import { customerUrlOf, prescriptionHistoryUrlOf, prescriptionStatusUrlOf } from './portal-url.ts'
 import { ShoppersIdentifierSystem, shoppersStoreLocatorUrl } from './shoppers.ts'
 import { shoppersDrugMartSource } from './source.ts'
@@ -229,6 +234,23 @@ describe('mergeShoppersResources', () => {
     expect(merged.medicationCodeableConcept).toStrictEqual(history.medicationCodeableConcept)
   })
 
+  it("should take the history feed's quantity and hand-over date when the status feed's dispense has none", () => {
+    const history = {
+      ...historyFeedDispense(),
+      whenHandedOver: DateTime.unsafeMake('2026-03-01T00:00:00Z'),
+    }
+    const status = { ...statusFeedDispense(), quantity: null, whenHandedOver: null }
+
+    const merged = mergeShoppersResources(status, history)
+
+    if (merged.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
+    expect(history.quantity).not.toBeNull()
+    expect([merged.quantity, merged.whenHandedOver]).toStrictEqual([
+      history.quantity,
+      history.whenHandedOver,
+    ])
+  })
+
   it("should keep the status feed's medication when it carries a DIN", () => {
     const status = statusFeedDispense('51480840')
 
@@ -251,5 +273,39 @@ describe('mergeShoppersResources', () => {
     if (earlier === undefined || later === undefined) throw new Error('expected a Patient')
 
     expect(mergeShoppersResources(earlier, later)).toBe(later)
+  })
+})
+
+describe('mergedResourcesOf', () => {
+  it("should make one of each key's copies by the merge, where the key first appears, and keep the rest", () => {
+    const [person] = customers()
+    if (person === undefined) throw new Error('expected a Patient')
+    const status = statusFeedDispense()
+    const history = historyFeedDispense()
+
+    expect(mergedResourcesOf([status, person, history])).toStrictEqual([
+      mergeShoppersResources(status, history),
+      person,
+    ])
+  })
+
+  it("should tie the two feeds' copies of a fill by one key, and a prescription by another", () => {
+    const request = extract(prescriptionStatusUrlOf(PRESCRIPTION_ID), statusPayload()).find(
+      (resource) => resource.resourceType === 'MedicationRequest'
+    )
+    if (request === undefined) throw new Error('expected a MedicationRequest')
+
+    expect(recordKeyOf(historyFeedDispense())).toStrictEqual(recordKeyOf(statusFeedDispense()))
+    expect(recordKeyOf(request)).not.toStrictEqual(recordKeyOf(statusFeedDispense()))
+    expect(Option.isSome(recordKeyOf(request))).toBe(true)
+  })
+})
+
+describe('isFromHistoryFeed', () => {
+  it("should tell the history feed's dispense by its naming no one", () => {
+    expect([
+      isFromHistoryFeed(historyFeedDispense()),
+      isFromHistoryFeed(statusFeedDispense()),
+    ]).toEqual([true, false])
   })
 })

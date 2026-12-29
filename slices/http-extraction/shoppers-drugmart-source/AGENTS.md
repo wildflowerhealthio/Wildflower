@@ -61,7 +61,10 @@ rather than a copy, and what it writes is what the response kinds read.
   does not decode as absent). Both type their encoded side as the inner
   schema's `Encoded`, so a payload's `.Encoded` stays the shape a producer
   writes; that side is declared, not checked, since the inner decode checks
-  it.
+  it. Only a decode told to refuse unread fields (`onExcessProperty:
+  'error'`, as `unreadFieldsOf` tells it) checks it, so the unread fields of
+  each entry and field that decodes are reported. `noEntries` is what an absent list
+  reads as.
 - `src/shoppers.ts` — the identifier/coding-system URL catalogue
   (`ShoppersIdentifierSystem`, `PRESCRIPTION_STATUS_TYPE_SYSTEM`). There is no
   Shoppers DIN system — DINs use the canonical `CanadianCodingSystem.Din`.
@@ -71,9 +74,15 @@ rather than a copy, and what it writes is what the response kinds read.
   and a `MedicationRequest` its key and then its `prescriptionNumber`.
   `prescriptionNumberIdentifier` writes that number labelled
   (`type.text`) and with no `system`, for a reader and never matched on (see
-  [Traps](#traps)).
+  [Traps](#traps)); `prescriptionNumberOf` reads it back off an identifier.
+  `PRESCRIPTION_STATUS_TYPES` are the `status.type` words the portal is known
+  to send, which a decode diagnostic answer may show.
 - `src/dates.ts` — `decodesAsDateTime` / `firstDateTime` date-validation helpers
-  shared across entities.
+  shared across entities, `wholeDaysBetween`, and `dateSpellingOf`: how a
+  date is written, as a `DateSpelling` word (`date alone`, `instant in UTC`,
+  …) or `other`, never the date. A value counts under a spelling only if it
+  decodes; a date and time with no zone is read as if in UTC, so a time near
+  midnight can land on another day.
 - `src/response-kinds.ts` — `shoppersDrugMartResponseKinds` (internal, the
   descriptor's `responseKinds`): the three kinds as
   `HttpResponseKind<FhirResourceWithoutId>`, each writing its records detached:
@@ -83,17 +92,60 @@ rather than a copy, and what it writes is what the response kinds read.
   constant, stable by identity.
 - `src/merge-resources.ts` — `mergeShoppersResources`, the source's
   `mergeResources`: a fill seen in both prescription feeds, as one
-  `MedicationDispense` (see [Traps](#traps)).
+  `MedicationDispense` (see [Traps](#traps)). Beside it, for the
+  decode diagnostic questions: `recordKeyOf` (the key two copies of a record share,
+  its first identifier as a logical reference key), `isFromHistoryFeed`, and
+  `mergedResourcesOf` (resources with each key's copies merged, as an
+  import holds them; exported, and held to `har-importer-core`'s
+  `mergeSharedResources` by a parity test there, since this package cannot
+  import that one).
+- `src/body-questions.ts` — the decode diagnostic questions more than one kind
+  asks of its bodies, stated once (`shoppers/how-dates-are-written`,
+  `shoppers/fill-entries-decode`, `shoppers/fields-not-read`), and
+  `answerableFromPayload`, which answers one from a body through a kind's
+  payload schema. Each kind's `bodyQuestions` answer them from its own
+  schema, beside its own: the prescription-status kind's
+  `shoppers/supply-lengths` (the days from the last fill to the
+  next, asked before `supplyDaysPerFillOf` drops a span under a day),
+  `shoppers/fill-status-words` (the six words `dispenseStatus` maps, any
+  other as `other`, none as `none`; no reviewer note, since R4 has the
+  status `unknown` and the fill imports with it) and `shoppers/prescription-status-words`
+  (`status.type` from `PRESCRIPTION_STATUS_TYPES`, beside the two flags);
+  the history kind's `shoppers/history-states-its-fills` (`a list`, `null`
+  or `absent`, no reviewer note until a real capture shows how an account
+  with no fills is written); the customers
+  kind's `shoppers/accounts-managing-one-person` (`managesOnePerson`, the
+  rule that gives the account's email and phone to its one person).
+  `fields-not-read` paths start with the feed (`prescription-status`,
+  `prescription-history`, `customers`); the prescription-status body's
+  `dispenses` are flattened first, as the decode flattens them, so no key of
+  a numeric-keyed wrapper is named.
+- `src/source-questions.ts` — `shoppersSourceQuestions`, the source's
+  `questions`. From each response's resources before the merge, fills tied
+  by `recordKeyOf` and told apart by `isFromHistoryFeed`:
+  `shoppers/fills-agree-across-feeds` (quantity and the
+  hand-over day, of those both state, the last copy of each feed), `shoppers/fill-ids-name-one-fill` and
+  `shoppers/fills-of-another-product` (whether the two feeds' DINs for a
+  fill both hold agree: the merge keeps the status feed's). From the
+  resources with the merge applied (`mergedResourcesOf`): the supply,
+  quantity, DIN, dating and previous-prescription questions;
+  two dates are compared by their day in UTC (`dayInUtcOf`), a time of day
+  also as the day before where a clock in Canada still reads it
+  (`canBeOneDay`). Only questions
+  the source is built for carry an expectation; the shortcuts it is known to
+  take (dating by the latest fill, the supply from two dates) and what
+  ordinary fills vary in (late refills, partial fills) have none.
 - `src/source.ts` — `shoppersDrugMartSource`, the package's primary export: the
   `SourceDescriptor` (`name: 'shoppers-drugmart'`, display strings, the
-  `responseKinds`, and `mergeShoppersResources`).
+  `responseKinds`, `mergeShoppersResources`, and `shoppersSourceQuestions`).
 
 ## Layering
 
 Pure like a `-core`: no DOM, no `fs`, no React. Depends on
 `http-extraction-fundamentals` (`HttpResponseKind`, `UrlMatch`, `Specificity`,
-`RecognizedUrlData`), `fhir-r4` (resources and `LogicalReference`), `effect`, and `kitchen-sink` — nothing else. In
-particular it must **never** import anything from `slices/importer` (whose
+`RecognizedUrlData`), `fhir-r4` (resources and `LogicalReference`),
+`decode-diagnostics` (the decode diagnostic questions), `effect`, and `kitchen-sink`
+— nothing else. In particular it must **never** import anything from `slices/importer` (whose
 `har-importer-core` consumes this package's
 `shoppersDrugMartSource.responseKinds`).
 
@@ -154,8 +206,8 @@ and `rexall-be-well-source` alike:
   so under one key, and each feed's dispense knows something the other's does not.
   `mergeShoppersResources` makes them one: the status feed's `subject`,
   `status`, `authorizingPrescription` and `location.reference`, with the
-  history feed's store name as `location.display`, and its DIN coding when the
-  status feed's dispense has none. It tells them apart by the history feed's dispense having
+  history feed's store name as `location.display`, and its DIN coding, quantity
+  and hand-over date where the status feed's dispense has none. It tells them apart by the history feed's dispense having
   no `subject`, so the result is the same in either arrival order. Only a consumer that
   holds both applies it (the HAR import).
 - **A history fill's link to its prescription is by the prescription's key.**

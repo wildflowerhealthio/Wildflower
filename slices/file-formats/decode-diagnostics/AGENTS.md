@@ -39,7 +39,7 @@ owner can share the answers without sharing the files.
   unread field and no key of a map. A `Schema.declare` that wraps a schema
   must hand the parse options on (as `OrNullAsOptional` does), or the fields
   under it are taken as read. So are those under a schema that catches its
-  own failure, as Shoppers' `DecodableEntries` and `MalformedAsAbsent` do.
+  own failure.
   Each path may start with given steps (`['Patient']` for
   `Patient.name[].x`).
 
