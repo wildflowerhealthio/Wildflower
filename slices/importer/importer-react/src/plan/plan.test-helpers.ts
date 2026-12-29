@@ -14,13 +14,14 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   type RecordWithMatches,
-  type ImportPlan,
+  ImportPlan,
   type BatchAsRead,
   FileSet,
   FileSetRecord,
   type IncomingRecord,
   PlanEntry,
   RecordChoice,
+  RecordKeyed,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
@@ -28,7 +29,11 @@ import {
   formatRegistry,
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
-import { type Review, ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import {
+  mergeIncomingRecords,
+  type Review,
+  ReviewMachine,
+} from '@wildflowerhealthio/importer-core/review'
 import {
   incomingRecordOfFileSetRecords,
   reasonHoldingMatchesOf,
@@ -43,7 +48,7 @@ import {
   sha256Base64,
 } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, Either, Option, Schema } from 'effect'
 
 import type * as AutomaticChoiceRecordRows from './automatic-choice-records/automatic-choice-record-row/automatic-choice-record-rows.ts'
 import * as AutomaticChoiceSections from './automatic-choice-records/automatic-choice-sections.ts'
@@ -217,6 +222,115 @@ const tyraWire = (fields: object = {}): object => ({
   birthDate: '1990-01-02',
   ...fields,
 })
+
+/**
+ * Tyra Banks's Patient as the file `fileName` brings it, with `fields` over
+ * her wire, matched to nothing and suggested to be saved as new. Two files'
+ * Tyras are two records: each is keyed within its own file.
+ */
+const tyraFrom = (fileName: string, fields: object = {}): PlanEntry.Type =>
+  PlanEntry.make(
+    incomingRecordOf(tyraWire(fields), 'Tyra Banks', fileName),
+    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+  )
+
+/**
+ * Tyra Banks's Patient as the file `fileName` brings it, the one record
+ * `stored` carries the identifier of, suggested to link to it: a record
+ * with an identity match on the server that may be its own.
+ */
+const tyraMatchedByIdentifier = (fileName: string, stored: FhirResourceWithId): PlanEntry.Type => {
+  const found = recordWithMatches({
+    record: incomingRecordOf(tyraWire(), 'Tyra Banks', fileName),
+    searchResult: exactMatches(stored),
+    serverRecordUnderDerivedId: Option.none(),
+  })
+  return PlanEntry.make(
+    found.record,
+    Suggestion.make(
+      Option.some(RecordChoice.mergeTakingNoField(stored)),
+      reasonHoldingMatchesOf(found)
+    )
+  )
+}
+
+/**
+ * `plan` once the record of `merged` is merged into that of `kept`, with no
+ * edit made (`mergeIncomingRecords`).
+ *
+ * @throws When the one cannot be merged into the other.
+ */
+const planWithRecordsMerged = (
+  plan: ImportPlan.Type,
+  { merged, kept }: { readonly merged: RecordKeyed.Type; readonly kept: RecordKeyed.Type }
+): ImportPlan.Type =>
+  Either.getOrThrow(
+    mergeIncomingRecords(plan, {
+      merged: [RecordKeyed.keyOf(merged)],
+      prevailing: RecordKeyed.keyOf(kept),
+      editOfPrevailing: Option.none(),
+    })
+  )
+
+/** The stored Tyra the kept record of {@link mergedPairOf} matches by name. */
+const STORED_TYRA = storedOf({ ...tyraWire(), id: 's-1' })
+
+/**
+ * Where a kept record goes, as the page says it of a record merged into it
+ * (`mergedIntoText`), beside the choice of the kept record that sends it
+ * there: `None` for one nothing is decided for.
+ */
+const KEPT_CHOICES: readonly (readonly [string, Option.Option<RecordChoice.Type>])[] = [
+  ['is saved as new', Option.some(RecordChoice.SaveAsNewRecord())],
+  [
+    'goes into the server record Tyra Banks',
+    Option.some(RecordChoice.mergeTakingNoField(STORED_TYRA)),
+  ],
+  ['is not added', Option.some(RecordChoice.DontAdd())],
+  ['needs a decision', Option.none()],
+]
+
+/** Two imported Tyras, one merged into the other, and the plan that holds them so. */
+interface MergedPair {
+  /** The kept record's entry as `plan` holds it: `a.har`'s Tyra, which needs a decision. */
+  readonly kept: PlanEntry.Type
+  /** The merged record's entry as `plan` holds it: `b.har`'s Tyra. */
+  readonly merged: PlanEntry.Type
+  readonly plan: ImportPlan.Type
+}
+
+/**
+ * `a.har`'s Tyra, matched by name to {@link STORED_TYRA} so it needs a
+ * decision, with `keptChoice` made, and `b.har`'s Tyra merged into it:
+ * decided automatically, or needing a decision too when
+ * `mergedNeedsDecision`, with `mergedFields` over its wire.
+ */
+const mergedPairOf = (
+  keptChoice: Option.Option<RecordChoice.Type>,
+  {
+    mergedNeedsDecision = false,
+    mergedFields = {},
+  }: { readonly mergedNeedsDecision?: boolean; readonly mergedFields?: object } = {}
+): MergedPair => {
+  const kept = needingDecision(incomingRecordOf(tyraWire(), 'Tyra Banks', 'a.har'), [
+    probableMatch(STORED_TYRA),
+  ])
+  const merged = mergedNeedsDecision
+    ? needingDecision(incomingRecordOf(tyraWire(mergedFields), 'Tyra Banks', 'b.har'), [
+        probableMatch(STORED_TYRA),
+      ])
+    : tyraFrom('b.har', mergedFields)
+  const mergedPlan = planWithRecordsMerged(planOfEntries([kept, merged]), { merged, kept })
+  const plan = Option.match(keptChoice, {
+    onNone: () => mergedPlan,
+    onSome: (choice) => ImportPlan.choose(mergedPlan, [RecordKeyed.keyOf(kept)], choice),
+  })
+  return { kept: entryIn(plan, kept), merged: entryIn(plan, merged), plan }
+}
+
+/** The entry `plan` holds for the record of `record`, as its choices stand. */
+const entryIn = (plan: ImportPlan.Type, record: RecordKeyed.Type): PlanEntry.Type =>
+  Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(record)))
 
 /** When the tests' plans are read: the instant a person's name in use is judged at, in the reader's time zone, which the page dates an instant in. */
 const READ_AT = DateTime.unsafeMakeZoned('2026-11-27T12:00:00Z', { timeZone: 'America/Toronto' })
@@ -403,6 +517,13 @@ export {
   automaticChoiceSectionsOf,
   batchOf,
   emptyPickedFile,
+  entryIn,
+  KEPT_CHOICES,
+  mergedPairOf,
+  planWithRecordsMerged,
+  STORED_TYRA,
+  tyraFrom,
+  tyraMatchedByIdentifier,
   exactMatches,
   fileSetIdOf,
   fileSetRecordsOf,

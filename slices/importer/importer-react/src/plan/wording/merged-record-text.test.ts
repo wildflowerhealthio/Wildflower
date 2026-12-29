@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vite-plus/test'
+
+import { batchOf, KEPT_CHOICES, mergedPairOf, READ_AT } from '../plan.test-helpers.ts'
+import * as MergedRecordText from './merged-record-text.ts'
+
+describe('mergedIntoTextOf', () => {
+  it('names the kept record by its title and file, and says where it goes by the plan’s choice for it, for each it can have and for none', () => {
+    expect(
+      KEPT_CHOICES.map(([, keptChoice]) => {
+        const { kept, plan } = mergedPairOf(keptChoice)
+        return MergedRecordText.mergedIntoTextOf(READ_AT, batchOf(plan), plan, kept)
+      })
+    ).toEqual([
+      'Merged into Tyra Banks from a.har, which is saved as new',
+      'Merged into Tyra Banks from a.har, which goes into the server record Tyra Banks',
+      'Merged into Tyra Banks from a.har, which is not added',
+      'Merged into Tyra Banks from a.har, which needs a decision',
+    ])
+  })
+})

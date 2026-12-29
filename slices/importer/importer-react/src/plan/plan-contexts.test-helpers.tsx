@@ -34,6 +34,7 @@ const importActionsOf = (given: Partial<ImportActions> = {}): ImportActions => (
   pickFiles: unexpected('pickFiles'),
   makeChoice: unexpected('makeChoice'),
   pickExistingRecord: unexpected('pickExistingRecord'),
+  mergeIncomingRecords: unexpected('mergeIncomingRecords'),
   setRecordEdit: unexpected('setRecordEdit'),
   resetChoices: unexpected('resetChoices'),
   changeChoices: unexpected('changeChoices'),
@@ -73,7 +74,7 @@ const PlanContexts = ({
  * `ui` rendered under {@link PlanContexts}, which hold the actions `actions`
  * gives (`importActionsOf`), `writeInFlight` and `openRecord`. The contexts
  * are built once, so the result's `rerender` renders again under the same
- * actions, `writeInFlight` and `openRecord`.
+ * three.
  */
 const renderInPlanContexts = (
   ui: ReactNode,

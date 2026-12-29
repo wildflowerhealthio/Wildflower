@@ -33,6 +33,7 @@ import {
   recordFoundBySearch,
   referencedTyraPlanOf,
   storedOf,
+  tyraFrom,
   tyraWire,
 } from './plan.test-helpers.ts'
 
@@ -173,6 +174,43 @@ describe('ImportActionsProvider', () => {
           }),
         ],
       ],
+      asked: false,
+    })
+  })
+
+  it('merges two imported records at once, asking nothing though it removes the merged record’s edit: the merge dialog has said so', async () => {
+    // Arrange — two Tyras, the second edited: merging it into the first removes its edit
+    const [first, second] = [tyraFrom('a.har'), tyraFrom('b.har')]
+    const plan = ImportPlan.setEdit(
+      planOfEntries([first, second]),
+      RecordKeyed.keyOf(second),
+      Option.some(IncomingResource.resourceOf(second))
+    )
+    const merge = {
+      merged: [RecordKeyed.keyOf(second)],
+      prevailing: RecordKeyed.keyOf(first),
+      editOfPrevailing: Option.none(),
+    }
+    const changeChoices = changeChoicesChanging()
+    const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
+
+    // Act
+    const outcome = providedActions().mergeIncomingRecords(merge)
+
+    // Assert
+    expect({
+      // Anchored to a presence: the merge removes an edit, which a choice would ask about.
+      editsRemoved: ReviewMachine.editsRemovedBy({
+        state: reviewingOf(plan),
+        event: ReviewMachine.Event.IncomingRecordsMerged(merge),
+      }),
+      outcome: await outcome,
+      made: changeChoices.mock.calls,
+      asked: screen.queryByRole('dialog') !== null,
+    }).toEqual({
+      editsRemoved: [RecordKeyed.keyOf(second)],
+      outcome: 'Changed',
+      made: [[ReviewMachine.Event.IncomingRecordsMerged(merge)]],
       asked: false,
     })
   })

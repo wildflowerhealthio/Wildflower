@@ -166,6 +166,7 @@ describe('RowChoiceSelect', () => {
       title: row.title,
       detail: row.detail,
       reasonLine: row.reasonLine,
+      keptRecordTitleIfMerged: Option.none(),
       entry: Option.getOrThrow(
         Option.liftPredicate(
           PlanEntry.withChoice(row.entry, RecordChoice.mergeTakingNoField(elsewhere)),
