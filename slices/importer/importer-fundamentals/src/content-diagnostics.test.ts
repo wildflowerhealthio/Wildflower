@@ -111,10 +111,6 @@ describe('ContentDiagnostics.questions', () => {
         ['no', 1],
       ],
       'content/results-are-well-formed': [['no', 1]],
-      'content/statuses-are-stated': [
-        ['yes', 2],
-        ['no', 1],
-      ],
       'content/date-times-are-plausible': [
         ['yes', 7],
         ['no', 1],
@@ -124,6 +120,7 @@ describe('ContentDiagnostics.questions', () => {
         ['no', 1],
       ],
       'content/references-to-absent-records': [
+        ['in the files', 3],
         ['MedicationRequest.priorPrescription', 1],
         ['MedicationDispense.location', 1],
       ],
@@ -139,7 +136,6 @@ describe('ContentDiagnostics.questions', () => {
       'content/quantity-codes-have-a-system': [],
       'content/prescriptions-and-fills-name-a-medication': [],
       'content/results-are-well-formed': [],
-      'content/statuses-are-stated': [],
       'content/date-times-are-plausible': [],
       'content/clinical-records-naming-a-patient': [],
       'content/references-to-absent-records': [],
@@ -147,7 +143,7 @@ describe('ContentDiagnostics.questions', () => {
     })
   })
 
-  it('counts no reference to the URL a record of the files was served at', () => {
+  it('counts a reference to the URL a record of the files was served at as in the files', () => {
     const SCAN_URL = 'https://ehr.example/fhir/Binary/scan-1'
     const scan = decodeDetached({ resourceType: 'Binary', contentType: 'text/plain', data: 'aGk=' })
     const derivedFromScan = decodeDetached({
@@ -162,8 +158,31 @@ describe('ContentDiagnostics.questions', () => {
         { resource: derivedFromScan, sourceUrl: Option.none() },
       ])['content/references-to-absent-records']
 
-    expect(absentRecordsWith(Option.some(new URL(SCAN_URL)))).toEqual([])
+    expect(absentRecordsWith(Option.some(new URL(SCAN_URL)))).toEqual([['in the files', 1]])
     expect(absentRecordsWith(Option.none())).toEqual([['Observation.derivedFrom', 1]])
+  })
+
+  it('counts a reference by an identifier with no type or system, as Shoppers names a prior prescription, and none by a display alone', () => {
+    const renewed = decodeDetached({
+      resourceType: 'MedicationRequest',
+      status: 'active',
+      intent: 'order',
+      subject: { display: 'A' },
+      priorPrescription: { identifier: { type: { text: 'Prescription number' }, value: '123' } },
+    })
+    expect(answersOf([renewed])['content/references-to-absent-records']).toEqual([
+      ['MedicationRequest.priorPrescription', 1],
+    ])
+  })
+
+  it('counts a result with an empty reference range on a component as not well formed', () => {
+    const bloodPressure = decodeDetached({
+      resourceType: 'Observation',
+      status: 'final',
+      code: { text: 'Blood pressure' },
+      component: [{ code: { text: 'Systolic' }, referenceRange: [{}] }],
+    })
+    expect(answersOf([bloodPressure])['content/results-are-well-formed']).toEqual([['no', 1]])
   })
 
   it('counts patients with one key as one, and each keyless patient apart', () => {

@@ -158,8 +158,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   break (`per-1`, `mdd-1`, `dom-3`, `qty-3` and `drt-1`, `medication[x]`,
   `obs-3` and `obs-6`), each a predicate in `fhir-r4` beside its data type
   or resource, and what the import plan depends on that FHIR does not
-  require (statuses stated, no date before 1900, records naming their patient,
-  the elements whose references name no record of the files, and how many
+  require (no date before 1900, records naming their patient,
+  how many references name a record of the files and which elements hold the rest, and how many
   patients a file set is about). Every word they count under is the
   question's own or an element path; none is a value from a file.
 - `src/decoded-file-set.ts` — the **`DecodedFileSet`** namespace: one file
@@ -363,7 +363,7 @@ its provisional id (concrete, not generic — every format binds it, so there
 is no `TParsed` left to abstract over), for the `Patient` and `Practitioner` schemas an implied record decodes through, and for
 `ResourceReferences`, its one reference walk, the walks and predicates
 the content questions ask with (`ResourceWalk`,
-`ContainedField`, `StatusField`, `PatientSubject`, and those beside `Period`, `Quantity`, `Duration`,
+`ContainedField`, `PatientSubject`, and those beside `Period`, `Quantity`, `Duration`,
 `MedicationRequest`, `MedicationDispense` and `Observation`),
 `fhir-r4/data-types` for `Meta` (the slot `MetaSource.stamp` writes into),
 `IdentifierAndReference`, and `HumanName`, the parts an

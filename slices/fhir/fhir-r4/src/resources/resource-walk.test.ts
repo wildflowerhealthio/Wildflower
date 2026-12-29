@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { Period, Quantity, SimpleQuantity } from '../data-types/index.ts'
 import { FhirResourceSchema } from './fhir-resource.ts'
-import { ContainedField, ResourceWalk, StatusField } from './index.ts'
+import { ContainedField, ResourceWalk } from './index.ts'
 
 /**
  * Covers the walks over a resource's periods, quantities and date-times,
- * the contained resources it holds, and the status it states: what each
- * reaches, at any depth, and what it leaves.
+ * and the contained resources it holds: what each reaches, at any depth,
+ * and what it leaves.
  */
 
 const decodeResource = Schema.decodeUnknownSync(FhirResourceSchema)
@@ -100,14 +100,5 @@ describe('ContainedField', () => {
     expect(
       ContainedField.collect(decodeResource({ resourceType: 'Binary', contentType: 'text/plain' }))
     ).toEqual([])
-  })
-})
-
-describe('StatusField.codeOf', () => {
-  it('reads the status a type has, and none of a type without one', () => {
-    expect([
-      StatusField.codeOf(prescription),
-      StatusField.codeOf(decodeResource({ resourceType: 'Patient' })),
-    ]).toEqual([Option.some('active'), Option.none()])
   })
 })

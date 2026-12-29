@@ -40,10 +40,9 @@ import {
   PatientSubject,
   ResourceReferences,
   ResourceWalk,
-  StatusField,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
-import { Array as Arr, DateTime, Match, Option, pipe, Predicate } from 'effect'
+import { Array as Arr, DateTime, Match, Option, Predicate } from 'effect'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
 import type * as DecodedRecord from './decoded-record.ts'
@@ -113,9 +112,18 @@ const namesMedication = (
     ? MedicationDispense.namesMedication(resource)
     : MedicationRequest.namesMedication(resource)
 
+/** Every reference range `observation` states, its own and its components', which `obs-3` is asked of alike. */
+const referenceRangesOf = ({
+  referenceRange,
+  component,
+}: OfType<'Observation'>): readonly ObservationReferenceRange.Type[] => [
+  ...referenceRange,
+  ...component.flatMap(({ referenceRange: ofComponent }) => ofComponent),
+]
+
 /** Whether `observation` keeps R4's `obs-3` and `obs-6`. */
 const isWellFormedResult = (observation: OfType<'Observation'>): boolean =>
-  observation.referenceRange.every(ObservationReferenceRange.hasLowHighOrText) &&
+  referenceRangesOf(observation).every(ObservationReferenceRange.hasLowHighOrText) &&
   !Observation.hasValueBesideDataAbsentReason(observation)
 
 /** FHIR invariants an importer here can break. */
@@ -214,9 +222,6 @@ const ofFhirInvariants: readonly ResourceQuestion[] = [
   ),
 ]
 
-/** The status code a decode writes when the file gave none it knew. */
-const UNKNOWN_STATUS = 'unknown'
-
 /** The earliest instant a plausible date can be. */
 const EARLIEST_PLAUSIBLE = DateTime.unsafeMake('1900-01-01T00:00:00Z')
 
@@ -253,44 +258,49 @@ const isSourceUrlOfOneOf = (records: readonly ReadRecord[]): ((literal: string) 
   }
 }
 
+/** Whether `reference` names a record at all, by a literal or an identifier, and not by a `display` alone. */
+const namesARecord = ({ reference, identifier }: IdentifierAndReference.ReferenceType): boolean =>
+  reference !== null || (identifier !== null && identifier.value !== null)
+
 /**
- * Whether a reference names a record that is none of `records`: by a
- * literal to anything but a resource its holder contains or a record's
- * source URL ({@link isSourceUrlOfOneOf}), or by a logical reference to a
- * record they do not hold (`DecodedFileSet.heldLogicalReferencesOf`, the
- * rule Place adds implied records by). One that names no one, such as a
- * `display` alone, does not.
+ * Whether a reference names one of `records`: by a record's source URL
+ * ({@link isSourceUrlOfOneOf}), or by a logical reference to a record they
+ * hold (`DecodedFileSet.heldLogicalReferencesOf`, the rule Place adds
+ * implied records by). An identifier with no `type` or no `system`, as
+ * Shoppers writes a prescription's prior one, names none of them, since the
+ * import links nothing by it.
  */
-const namesRecordNotIn = (
+const namesRecordIn = (
   records: readonly ReadRecord[]
 ): ((reference: IdentifierAndReference.ReferenceType) => boolean) => {
   const held = DecodedFileSet.heldLogicalReferencesOf(resourcesOf(records))
   const isSourceUrl = isSourceUrlOfOneOf(records)
   return (reference) =>
-    pipe(
-      LogicalReference.tryFromReference(reference),
-      Option.match({
-        onSome: (logicalReference) => !held.has(LogicalReference.key(logicalReference)),
-        onNone: () =>
-          reference.reference !== null &&
-          !isContainedLiteral(reference) &&
-          !isSourceUrl(reference.reference),
-      })
-    )
+    Option.match(LogicalReference.tryFromReference(reference), {
+      onSome: (logicalReference) => held.has(LogicalReference.key(logicalReference)),
+      onNone: () => reference.reference !== null && isSourceUrl(reference.reference),
+    })
 }
 
+/** The word a reference that names a record of the files is counted under. */
+const IN_THE_FILES = 'in the files'
+
 /**
- * The element path of each reference in `records` that names an absent
- * record, one that is none of them ({@link namesRecordNotIn}). A reference
- * under `contained`, whose keys the file wrote, is left out.
+ * The word each reference in `records` that names a record is counted
+ * under: {@link IN_THE_FILES} when it names one of them, else the path of
+ * the element holding it. A reference to a resource its holder contains and
+ * one that names nothing, such as a `display` alone, are left out, and so is
+ * a reference under `contained`, whose keys the file wrote.
  */
-const elementsNamingAbsentRecords = (records: readonly ReadRecord[]): readonly string[] => {
-  const namesAbsentRecord = namesRecordNotIn(records)
+const referenceWordsOf = (records: readonly ReadRecord[]): readonly string[] => {
+  const isInTheFiles = namesRecordIn(records)
   return records.flatMap(({ resource }) =>
     ResourceReferences.collect(resource)
       .filter(({ path }) => !path.startsWith(CONTAINED_PATH))
-      .filter(({ reference }) => namesAbsentRecord(reference))
-      .map(({ path }) => elementPathOf(resource.resourceType, path))
+      .filter(({ reference }) => namesARecord(reference) && !isContainedLiteral(reference))
+      .map(({ path, reference }) =>
+        isInTheFiles(reference) ? IN_THE_FILES : elementPathOf(resource.resourceType, path)
+      )
   )
 }
 
@@ -314,23 +324,6 @@ const patientCountWordOf = (resources: readonly FhirResourceWithoutId[]): string
 
 /** What the import plan depends on, of the resources alone. */
 const ofPlanDependencies: readonly ResourceQuestion[] = [
-  // A status an importer wrote because the file gave none it knew.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
-      id: 'content/statuses-are-stated',
-      asks: 'Does each record have a status other than `unknown`?',
-      tells: 'An unknown status is one the file stated and the decode did not know, or none.',
-      expecting: {
-        only: [DiagnosticQuestion.YES],
-        reviewerNote: 'Some records have a status the importer could not read.',
-      },
-    }),
-    (resources) =>
-      DiagnosticQuestion.countYesOrNo(
-        resources.flatMap((resource) => Option.toArray(StatusField.codeOf(resource))),
-        (status) => status !== UNKNOWN_STATUS
-      )
-  ),
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'content/date-times-are-plausible',
@@ -378,11 +371,11 @@ const ofPlanDependencies: readonly ResourceQuestion[] = [
 const referencesToAbsentRecords: ContentQuestion = DiagnosticQuestion.answerable(
   DiagnosticQuestion.make({
     id: 'content/references-to-absent-records',
-    asks: 'Which elements hold a reference that names no record in the files?',
+    asks: 'Does each reference name a record in the files, and if not, which element holds it?',
     tells:
       'Which links a format’s files cannot make: fill to prescription, prescription to the one before it.',
   }),
-  (records) => DiagnosticQuestion.countByWord(elementsNamingAbsentRecords(records), (path) => path)
+  (records) => DiagnosticQuestion.countByWord(referenceWordsOf(records), (word) => word)
 )
 
 /** Every content question: the FHIR invariants, then what the import plan depends on. */
