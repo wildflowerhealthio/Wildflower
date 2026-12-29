@@ -13,6 +13,7 @@ export * as FileSetId from './file-set-id.ts'
 export * as FormatDecode from './format-decode.ts'
 export * as DecodeFunction from './decode-function.ts'
 export * as FileSetNote from './file-set-note.ts'
+export * as ContentDiagnostics from './content-diagnostics.ts'
 // Namespaced symbols are reached through their namespace above — a flat
 // re-export here would give each one a second spelling. Only modules that are
 // not namespaces export flat.

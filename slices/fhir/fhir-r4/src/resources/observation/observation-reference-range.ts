@@ -35,4 +35,12 @@ const ObservationReferenceRangeSchema: Schema.Schema<
   never
 > = ObservationReferenceRangeStruct
 
-export { ObservationReferenceRangeSchema as Schema }
+/** A decoded `Observation.referenceRange`. */
+type Type = typeof ObservationReferenceRangeSchema.Type
+
+/** Whether `range` states a low, a high or a text, as R4's `obs-3` asks. */
+const hasLowHighOrText = ({ low, high, text }: Type): boolean =>
+  low !== null || high !== null || text !== null
+
+export { ObservationReferenceRangeSchema as Schema, hasLowHighOrText }
+export type { Type }

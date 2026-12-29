@@ -1,4 +1,4 @@
-import { Arbitrary, FastCheck as fc, Schema } from 'effect'
+import { Option, Arbitrary, FastCheck as fc, Schema } from 'effect'
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 
 import { numRunsFor } from '../test/num-runs-for.ts'
@@ -186,5 +186,22 @@ describe('OrNullAsOptional', () => {
         { numRuns: numRunsFor({ base: 100 }) }
       )
     })
+  })
+})
+
+describe('OrNullAsOptional parse options', () => {
+  const Outer = Schema.Struct({
+    inner: OrNullAsOptional(Schema.Struct({ named: Schema.String })),
+  })
+  const withExcess = { inner: { named: 'a', extra: 1 } }
+
+  it.each([
+    ['decode', Schema.decodeUnknownOption(Outer)],
+    ['encode', Schema.encodeUnknownOption(Outer)],
+  ])('should hand the options of a %s on to the schema it wraps', (_direction, parse) => {
+    expect([
+      Option.isSome<unknown>(parse(withExcess)),
+      Option.isSome<unknown>(parse(withExcess, { onExcessProperty: 'error' })),
+    ]).toEqual([true, false])
   })
 })

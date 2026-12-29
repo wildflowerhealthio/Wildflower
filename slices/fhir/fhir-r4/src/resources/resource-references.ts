@@ -6,23 +6,23 @@
  * @packageDocumentation
  */
 
-import { Schema } from 'effect'
+import { Predicate, Schema } from 'effect'
 
 import {
   ReferenceSchema,
   type ReferenceType as Reference,
 } from '../data-types/complex/identifier-and-reference.ts'
 import type { FhirResource } from './fhir-resource.ts'
-import { mapTargets } from './resource-walk.ts'
+import { collectTargets, mapTargets } from './resource-walk.ts'
 
 const isReferenceSchema = Schema.is(Schema.typeSchema(ReferenceSchema))
 
 /**
- * Whether a decoded record is a `Reference`, as `fhir-r4`'s schema decides.
- * The key test only spares the schema check on the records that cannot be one.
+ * Whether a decoded value is a `Reference`, as `fhir-r4`'s schema decides.
+ * The key test only spares the schema check on the values that cannot be one.
  */
-const isReference = (record: object): record is Reference =>
-  'reference' in record && isReferenceSchema(record)
+const isReference = (value: unknown): value is Reference =>
+  Predicate.hasProperty(value, 'reference') && isReferenceSchema(value)
 
 /**
  * A `Reference` at its path in the resource: `subject`, `performer[1]`,
@@ -51,17 +51,11 @@ const mapReferences = <TResource extends FhirResource>(
   rewrite: (reference: Reference, path: string) => Reference
 ): TResource =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the walk keeps the shape; see @remarks
-  mapTargets(resource, '', isReference, rewrite) as TResource
+  mapTargets({ path: '', value: resource }, isReference, rewrite) as TResource
 
 /** Every `Reference` `resource` carries, at any depth, at its path, each before the references nested in it. */
-const collect = (resource: FhirResource): readonly ReferenceAt[] => {
-  const found: ReferenceAt[] = []
-  mapTargets(resource, '', isReference, (reference, path) => {
-    found.push({ path, reference })
-    return reference
-  })
-  return found
-}
+const collect = (resource: FhirResource): readonly ReferenceAt[] =>
+  collectTargets(resource, isReference).map(({ path, value }) => ({ path, reference: value }))
 
 export { collect, mapReferences }
 export type { ReferenceAt }

@@ -2,8 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
-import { HIDE_LABEL, SHOW_LABEL } from '../wording/plan-text.ts'
 import { FoldLine } from './fold-line.tsx'
+import { HIDE_LABEL, SHOW_LABEL } from './wording/plan-text.ts'
 
 afterEach(cleanup)
 

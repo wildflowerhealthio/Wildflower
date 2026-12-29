@@ -67,3 +67,14 @@ describe('Quantity.text', () => {
     ]).toEqual([Option.some('81 mg'), Option.some('>=5 mg'), Option.none()])
   })
 })
+
+describe('Quantity.hasSystem', () => {
+  test('a quantity has a system when it states one', () => {
+    expect(
+      [
+        { value: 5, code: 'mg', system: 'http://unitsofmeasure.org' },
+        { value: 5, code: 'mg' },
+      ].map((wire) => Quantity.hasSystem(Schema.decodeUnknownSync(Quantity.Schema)(wire)))
+    ).toEqual([true, false])
+  })
+})
