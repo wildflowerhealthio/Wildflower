@@ -207,7 +207,9 @@ const ConsentPage = ({
   }
 
   if (shownExit !== null) return <ConsentExit exit={shownExit} />
-  if (consentQuery.isError) {
+  // Only the first read's failure: a failed refetch keeps the card, and with
+  // it what the Owner has unticked.
+  if (consentQuery.isLoadingError) {
     return <p className={styles['consent-page__message']}>{REQUEST_UNREADABLE}</p>
   }
   if (consentQuery.data?.kind !== 'decidable') {

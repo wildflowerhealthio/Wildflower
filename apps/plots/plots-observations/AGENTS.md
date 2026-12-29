@@ -81,6 +81,6 @@ here; the chart math it feeds lives in `plots-fundamentals`.
 ## References
 
 - [apps/plots/AGENTS.md](../AGENTS.md) — the slice and its packages.
-- [plots-fundamentals AGENTS.md](../plots-fundamentals/AGENTS.md)
+- [plots-fundamentals AGENTS.md](../../../slices/plots/plots-fundamentals/AGENTS.md)
   — the vocabulary this package reads into.
 - [fhir-r4 Consumer Gotchas Reference](../../../slices/fhir/fhir-r4/docs/Consumer%20Gotchas%20Reference.md)

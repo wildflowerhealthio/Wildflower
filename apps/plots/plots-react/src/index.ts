@@ -8,8 +8,6 @@ export { seriesColors, type SeriesColors } from './series-colors.ts'
 
 export { useColourSlots } from './use-colour-slots.ts'
 
-export { usePlot, usePlotContainer, type PlotContainer, type PlotFigure } from './use-plot.ts'
-
 export { PlotsLayout, type PlotsLayoutProps } from './plots-layout.tsx'
 
 export { RangePresets, type RangePresetsProps } from './range-presets.tsx'

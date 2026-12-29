@@ -26,25 +26,25 @@ describe('serverPresetGroupsFor', () => {
 
 describe('relayServerUrlFor', () => {
   it('builds a relayed server’s origin, its FHIR base', () => {
-    expect(relayServerUrlFor('ruth')).toBe('https://ruth.relay.wildflowerhealth.io')
+    expect(relayServerUrlFor('banting')).toBe('https://banting.relay.wildflowerhealth.io')
   })
 
   it('accepts a hyphenated name, trimmed and lower-cased', () => {
-    expect(relayServerUrlFor(' Ruth-Lab ')).toBe('https://ruth-lab.relay.wildflowerhealth.io')
+    expect(relayServerUrlFor(' Banting-Lab ')).toBe('https://banting-lab.relay.wildflowerhealth.io')
   })
 
   it.each([
     '',
     '   ',
-    '-ruth',
-    'ruth-',
-    '.ruth',
-    'ruth.',
-    'medication.ruth',
+    '-banting',
+    'banting-',
+    '.banting',
+    'banting.',
+    'medication.banting',
     'ru_th',
-    'ruth/x',
-    'a@ruth',
-    'ruth:1',
+    'banting/x',
+    'a@banting',
+    'banting:1',
   ])('rejects %j', (relayName) => {
     expect(relayServerUrlFor(relayName)).toBeUndefined()
   })

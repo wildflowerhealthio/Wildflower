@@ -1,0 +1,38 @@
+/*
+ * ExerciseWarmUp skin — "Warm-up" as quiet as "Change weight" beside it, its
+ * summary only as wide as its words and as tall as that button, and once open
+ * the sets under it at reading size, the plates in a column of their own.
+ * Tokens only, so dark mode needs no rule here.
+ */
+
+.exercise-warm-up {
+  grid-row: 1;
+  grid-column: 1 / -1;
+}
+
+.exercise-warm-up__summary {
+  width: fit-content;
+  padding-block: var(--space-3);
+  padding-inline-end: var(--space-5);
+  color: var(--color-neutral-3);
+  cursor: pointer;
+}
+
+.exercise-warm-up__sets {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-3) var(--space-7);
+  margin: 0;
+  padding: var(--space-3) 0 var(--space-5);
+  list-style: none;
+}
+
+.exercise-warm-up__set {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.exercise-warm-up__load-reps {
+  font-weight: var(--font-weight-4);
+}

@@ -42,7 +42,7 @@ describe('the access page', () => {
     )
     expect(grantsRead).toEqual({
       method: 'GET',
-      url: 'https://ruth.wildflowerhealth.io/authorization/grants',
+      url: 'https://pavlov.wildflowerhealth.io/authorization/grants',
       authorization: 'Bearer tok_owner',
       body: undefined,
     })
@@ -81,13 +81,13 @@ describe('the access page', () => {
       expect(server.writes()).toEqual([
         {
           method: 'DELETE',
-          url: `https://ruth.wildflowerhealth.io/authorization/grants/${medicationsGrant.id}`,
+          url: `https://pavlov.wildflowerhealth.io/authorization/grants/${medicationsGrant.id}`,
           authorization: 'Bearer tok_owner',
           body: undefined,
         },
         {
           method: 'POST',
-          url: 'https://ruth.wildflowerhealth.io/authorization/revocations',
+          url: 'https://pavlov.wildflowerhealth.io/authorization/revocations',
           authorization: 'Bearer tok_owner',
           body: { subject: medicationsGrant.clientId },
         },
@@ -115,7 +115,7 @@ describe('the access page', () => {
       expect(server.writes().map(({ method, url }) => ({ method, url }))).toEqual([
         {
           method: 'PATCH',
-          url: `https://ruth.wildflowerhealth.io/authorization/clients/${medicationsClient.clientId}`,
+          url: `https://pavlov.wildflowerhealth.io/authorization/clients/${medicationsClient.clientId}`,
         },
       ])
     })
@@ -227,7 +227,7 @@ describe('the access page', () => {
       expect(server.writes()).toEqual([
         {
           method: 'DELETE',
-          url: `https://ruth.wildflowerhealth.io/authorization/browser-sessions/${otherBrowserSession.sid}`,
+          url: `https://pavlov.wildflowerhealth.io/authorization/browser-sessions/${otherBrowserSession.sid}`,
           authorization: 'Bearer tok_owner',
           body: undefined,
         },
@@ -394,7 +394,7 @@ describe('the access page', () => {
       expect(server.writes()).toEqual([
         {
           method: 'PATCH',
-          url: `https://ruth.wildflowerhealth.io/authorization/clients/${medicationsClient.clientId}`,
+          url: `https://pavlov.wildflowerhealth.io/authorization/clients/${medicationsClient.clientId}`,
           authorization: 'Bearer tok_owner',
           body: {
             refreshPolicy: {
@@ -437,6 +437,33 @@ describe('the access page', () => {
     expect(await screen.findByText(browsersClient.name)).toBeTruthy()
     expect(screen.getByText(browsersGrant.clientId)).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Session lifetime' })).toBeNull()
+  })
+
+  it('says a grant’s app’s session lifetime can’t be read, and shows it once a retry can', async () => {
+    // Arrange
+    let answerClients = (): Response => new Response(null, { status: 500 })
+    const server = stubServer(undefined, undefined, undefined, () => answerClients())
+    const { router } = mountAccessPages(server)
+    await sectionTitled('Approved Apps')
+
+    // Act
+    await router.navigate({
+      to: '/approved/$id',
+      params: { id: medicationsGrant.id },
+      search: { iss: SERVER_URL },
+    })
+
+    // Assert — the grant is still shown, by its client's id.
+    expect(await screen.findByText('Error Loading Session Lifetime')).toBeTruthy()
+    expect(screen.getByText(medicationsGrant.redirectUri)).toBeTruthy()
+
+    // Act
+    answerClients = () => Response.json([hostClient, medicationsClient])
+    fireEvent.click(screen.getByRole('button', { name: /retry|try again/i }))
+
+    // Assert
+    expect(await sectionTitled('Session lifetime')).toBeTruthy()
+    expect(screen.queryByText('Error Loading Session Lifetime')).toBeNull()
   })
 
   it('shows a session lifetime changed elsewhere until the Owner edits it', async () => {
@@ -544,7 +571,7 @@ describe('the access page', () => {
 
 // Helpers
 
-const SERVER_URL = 'https://ruth.wildflowerhealth.io'
+const SERVER_URL = 'https://pavlov.wildflowerhealth.io'
 
 const session: ServerSession = {
   serverUrl: SERVER_URL,
@@ -568,7 +595,7 @@ const hostGrant = {
   ...medicationsGrant,
   id: 'grant-host',
   clientId: 'c4e755b6a4c1abf2aae6d0d83f2545a5',
-  redirectUri: 'https://ruth.wildflowerhealth.io/',
+  redirectUri: 'https://pavlov.wildflowerhealth.io/',
 } as const
 
 /** This app's own grant, from the sign-in the page is running on. */
@@ -584,7 +611,7 @@ const pebbleGrant = {
   clientId: '6847df97d54c31936d54ca1b36b3bb09',
   scopes: ['system/Observation.cu'],
   grantType: 'device_code',
-  deviceName: "Ruth's Pebble",
+  deviceName: "Pavlov's Pebble",
   grantedAt: '2026-09-02T12:00:00.000Z',
   lastUsedAt: null,
   patient: null,

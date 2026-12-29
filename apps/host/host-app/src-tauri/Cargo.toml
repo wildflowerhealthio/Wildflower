@@ -79,5 +79,7 @@ workspace = true
 [dev-dependencies]
 # Parses the Android manifest the merge-override tests read.
 roxmltree = "0.21"
+# Holds the data root the mode test narrows.
+tempfile = "3"
 # Builds the server record the relay-settings test reads.
 wildflowerhealthio-rathole-settings = { path = "../../../../slices/rathole-settings-rust" }

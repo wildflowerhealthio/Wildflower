@@ -3,7 +3,7 @@ import {
   ExerciseConcept,
   type Load,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Either } from 'effect'
 import type { JSX } from 'react'
 

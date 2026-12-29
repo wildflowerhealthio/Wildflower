@@ -5,20 +5,28 @@
  * to each exercise's load; {@link StartTrainingPlanDefinitionView} starts a
  * training plan definition at a load per exercise;
  * {@link TrainingPlanDefinitionEditor} creates or edits one (or seeds one from
- * StrongLifts 5×5); and {@link WorkoutHistoryView} lists the completed
- * workouts.
+ * StrongLifts 5×5); {@link WorkoutHistoryView} lists the completed
+ * workouts, with how long timed sets took and the rests between them, offering a correction or a removal on the latest;
+ * {@link WorkoutCorrectionView} puts that workout's reps right; and
+ * {@link LiftProgressView} charts each lift's load across them.
  *
- * Components take `strength-core-js`'s narrowed FHIR resources as plain props and
+ * Components take `strength-core`'s narrowed FHIR resources as plain props and
  * hand back callbacks; they never fetch, mint an id or read the clock unless
  * passed one. Every decision — the workout due, whether an attempt met its
- * `ExerciseRequest`, where a load goes next — comes from `strength-core-js`, and
+ * `ExerciseRequest`, where a load goes next — comes from `strength-core`, and
  * every value is read with its getters.
  *
  * @packageDocumentation
  */
 export {
+  LiftProgressView,
+  type LiftProgressViewProps,
+} from './lift-progress/lift-progress-view.tsx'
+export { plannedWorkoutKeyOf } from './planned-workout/planned-workout-key.ts'
+export {
   PlannedWorkoutView,
   type PlannedWorkoutViewProps,
+  type WorkoutEntry,
   type WorkoutSubmission,
 } from './planned-workout/planned-workout-view.tsx'
 export {
@@ -35,6 +43,12 @@ export {
   type TrainingPlanDefinitionEditorProps,
 } from './training-plan-definition-editor/training-plan-definition-editor.tsx'
 export {
+  type CorrectionToSave,
+  WorkoutCorrectionView,
+  type WorkoutCorrectionViewProps,
+} from './workout-correction/workout-correction-view.tsx'
+export {
+  type LatestWorkoutChange,
   WorkoutHistoryView,
   type WorkoutHistoryViewProps,
 } from './workout-history/workout-history-view.tsx'

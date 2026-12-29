@@ -1,0 +1,109 @@
+/*
+ * PerformedLiftRow skin — one line of text, the drawing under it, and the
+ * times under that when opened. Tokens only, so dark mode needs no rule here.
+ */
+
+.performed-lift-row {
+  padding: var(--space-2) var(--space-6);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.performed-lift-row:last-child {
+  border-bottom: 0;
+}
+
+.performed-lift-row__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--space-11);
+}
+
+.performed-lift-row__summary--over-drawing {
+  min-height: var(--space-9);
+}
+
+/* A name too long for its row gives way; the load, reps and outcome never do. */
+.performed-lift-row__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-3);
+  color: var(--color-foreground);
+}
+
+.performed-lift-row__load {
+  flex: 0 0 auto;
+  font-size: var(--font-size-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--color-neutral-4);
+}
+
+.performed-lift-row__reps {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-2);
+  white-space: nowrap;
+  color: var(--color-neutral-3);
+}
+
+.performed-lift-row__slash {
+  color: var(--color-neutral-6);
+}
+
+.performed-lift-row__short-reps {
+  font-weight: var(--font-weight-4);
+  color: var(--color-red-4);
+}
+
+.performed-lift-row__outcome {
+  flex: 0 0 auto;
+}
+
+.performed-lift-row__summary--over-drawing .performed-lift-row__outcome {
+  margin-inline-start: auto;
+}
+
+.performed-lift-row__drawing {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.performed-lift-row__note {
+  flex: 0 0 auto;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--color-neutral-2);
+}
+
+.performed-lift-row__note-rest {
+  font-family: var(--font-mono);
+  font-weight: var(--font-weight-4);
+  color: var(--color-red-4);
+}
+
+/* On the narrowest phones every usual name would be cut, so the reps go under it. */
+@media (max-width: 359px) {
+  .performed-lift-row__summary {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) max-content minmax(max-content, 1fr);
+    row-gap: 0;
+  }
+
+  .performed-lift-row__reps {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin: 0 0 var(--space-2);
+  }
+
+  .performed-lift-row__outcome {
+    grid-column: 3;
+    justify-self: end;
+  }
+}

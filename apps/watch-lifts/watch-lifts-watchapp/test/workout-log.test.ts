@@ -1,0 +1,256 @@
+import { type HostCDriver, numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
+import { Session } from '@wildflowerhealthio/watch-lifts-core-js/pkjs'
+import * as fc from 'fast-check'
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test'
+
+import { ALONE, buildLogDriver, NEW_SESSION, PAIR, twoSets } from './log-driver.ts'
+import { sessionArbitrary, wireText } from './session-arbitrary.ts'
+import {
+  exerciseUnderWay,
+  hasSetsLeft,
+  lastWorkoutsOf,
+  type ModelEntry,
+  type ModelWorkouts,
+  modelTurn,
+  NOTHING_ENTERED,
+  play,
+  pressesArbitrary,
+  setNumberOf,
+  STARTED_AT,
+} from './workouts-model.ts'
+
+let driver: HostCDriver
+
+beforeAll(() => {
+  driver = buildLogDriver('watch-lifts-workout-log')
+})
+
+afterAll(() => {
+  driver.dispose()
+})
+
+/** What the driver's `log` step prints. */
+interface Log {
+  readonly lines: ReadonlyArray<string>
+  readonly end: string
+  readonly choices: ReadonlyArray<string>
+}
+
+const listOf = (text: string | undefined): ReadonlyArray<string> =>
+  text === undefined || text === '' ? [] : text.split(', ')
+
+/** The log of `session` once `steps` are done and the window opened. */
+const logAfter = (session: Session.Type, steps: ReadonlyArray<string>): Log => {
+  const text =
+    driver
+      .run([`arrive ${wireText(session)}`, ...steps, 'open', 'log'].join('; '))
+      .split('; ')
+      .at(-1) ?? ''
+  const [lines, end = '', choices] = text.split(' | ')
+  return { lines: listOf(lines), end, choices: listOf(choices) }
+}
+
+const START = `start ${STARTED_AT}`
+
+describe('workout_log_make', () => {
+  it('should wait for a plan with no line and nothing to choose while no session is held', () => {
+    expect(driver.run('open; log')).toBe('opened;  | waits-for-plan | ')
+  })
+
+  it('should be the plan and Start before the workouts are started', () => {
+    expect(logAfter(PAIR, [])).toEqual({ lines: ['plan'], end: 'shows-plan', choices: ['start'] })
+  })
+
+  it('should offer every exercise, and nothing to finish, until one is chosen', () => {
+    expect(logAfter(PAIR, [START])).toEqual({
+      lines: ['plan', 'wearer'],
+      end: 'asks-exercise',
+      choices: ['exercise 0', 'exercise 1', 'exercise 2'],
+    })
+    expect(logAfter(ALONE, [START]).lines).toEqual(['plan'])
+  })
+
+  it("should ask who goes first at an exercise chosen, then offer the set of whoever's turn it is before the other's", () => {
+    const chosen = [START, `choose 1 ${STARTED_AT}`]
+
+    expect(logAfter(PAIR, chosen)).toEqual({
+      lines: ['plan', 'wearer', 'exercise 1'],
+      end: 'offers-set who-goes-first',
+      choices: ['set-of 0', 'set-of 1', 'exercise 0', 'exercise 2', 'finish-early'],
+    })
+    expect(logAfter(PAIR, [...chosen, `enter 5 ${STARTED_AT + 60}`])).toEqual({
+      lines: ['plan', 'wearer', 'exercise 1', 'set 1 0 0 5'],
+      end: 'offers-set',
+      choices: ['set-of 1', 'set-of 0', 'exercise 0', 'exercise 2', 'finish-early'],
+    })
+  })
+
+  it('should offer only the lifter with sets left, and not ask who goes first of one', () => {
+    expect(logAfter(PAIR, [START, `choose 2 ${STARTED_AT}`])).toEqual({
+      lines: ['plan', 'wearer', 'exercise 2'],
+      end: 'offers-set',
+      choices: ['set-of 1', 'exercise 0', 'exercise 1', 'finish-early'],
+    })
+  })
+
+  it('should offer nothing while a set is under way', () => {
+    expect(
+      logAfter(PAIR, [START, `choose 0 ${STARTED_AT}`, `start-set-of 1 ${STARTED_AT + 5}`])
+    ).toEqual({ lines: ['plan', 'wearer', 'exercise 0'], end: 'set-under-way', choices: [] })
+  })
+
+  it('should ask for the next exercise once one is done, of those with sets left', () => {
+    const squatDone = [1, 2, 3, 4].map((minute) => `enter 5 ${STARTED_AT + 60 * minute}`)
+
+    const { end, choices } = logAfter(PAIR, [START, `choose 0 ${STARTED_AT}`, ...squatDone])
+
+    expect({ end, choices }).toEqual({
+      end: 'asks-exercise',
+      choices: ['exercise 1', 'exercise 2', 'finish-early'],
+    })
+  })
+
+  it('should add a line for the finish, then have the workouts discarded only until the phone has them all', () => {
+    const finished = [START, `enter 5 ${STARTED_AT + 60}`, `enter 5 ${STARTED_AT + 90}`, 'finish']
+    const lines = ['plan', 'wearer', 'exercise 0', 'set 0 0 0 5', 'set 0 1 0 5', 'finished']
+
+    expect(logAfter(PAIR, finished)).toEqual({ lines, end: 'sending', choices: ['discard'] })
+    expect(logAfter(PAIR, [...finished, 'received 0']).end).toBe('sending')
+    expect(logAfter(PAIR, [...finished, 'received 0', 'received 1'])).toEqual({
+      lines,
+      end: 'on-phone',
+      choices: [],
+    })
+  })
+
+  it('should hold a heading before every set of the largest session, done an exercise at a time in turns', () => {
+    // Arrange: every cap, and another exercise chosen before each set.
+    const most = { ...twoSets, sets: Session.MAX_SETS }
+    const largest: Session.Type = {
+      ...PAIR,
+      exercises: Array.from({ length: Session.MAX_EXERCISES }, (_, exercise) => ({
+        exerciseId: String(exercise),
+        name: String(exercise),
+        planned: [most, most],
+      })),
+    }
+    const sets = Session.MAX_EXERCISES * Session.MAX_LIFTERS * Session.MAX_SETS
+
+    // Act
+    const { lines, end } = logAfter(largest, [
+      START,
+      ...Array.from({ length: sets }, (_, set) => [
+        `choose ${set % Session.MAX_EXERCISES} ${STARTED_AT + set}`,
+        `enter 5 ${STARTED_AT + set}`,
+      ]).flat(),
+      'finish',
+    ])
+
+    // Assert
+    expect(lines.map((line) => line.split(' ')[0])).toEqual([
+      'plan',
+      'wearer',
+      ...Array.from({ length: sets }, () => ['exercise', 'set']).flat(),
+      'finished',
+    ])
+    expect(end).toBe('sending')
+  })
+
+  /** The lines the README's words give `workouts` under way. */
+  const expectedLines = (session: Session.Type, workouts: ModelWorkouts): ReadonlyArray<string> => {
+    const lineOf = (entry: ModelEntry, index: number): string =>
+      entry.kind === 'sit-out'
+        ? `sit-out ${entry.exercise} ${entry.lifter}`
+        : `set ${entry.exercise} ${entry.lifter} ${setNumberOf(workouts.entries, index)} ${entry.reps}`
+    const underWay = exerciseUnderWay(session, workouts)
+    return [
+      'plan',
+      ...(session.lifters.length > 1 ? ['wearer'] : []),
+      ...workouts.entries.flatMap((entry, index) =>
+        workouts.entries[index - 1]?.exercise === entry.exercise
+          ? [lineOf(entry, index)]
+          : [`exercise ${entry.exercise}`, lineOf(entry, index)]
+      ),
+      ...(underWay === null || underWay === workouts.entries.at(-1)?.exercise
+        ? []
+        : [`exercise ${underWay}`]),
+    ]
+  }
+
+  /** What can be chosen in `workouts` under way, with no set started. */
+  const expectedChoices = (
+    session: Session.Type,
+    workouts: ModelWorkouts
+  ): ReadonlyArray<string> => {
+    const { entries } = workouts
+    const turn = modelTurn(session, workouts)
+    if (turn === null) {
+      return ['finish']
+    }
+    const underWay = exerciseUnderWay(session, workouts)
+    const lifters = [...session.lifters.keys()]
+    const sets =
+      underWay === null
+        ? []
+        : [turn.lifter, ...lifters.filter((lifter) => lifter !== turn.lifter)].filter((lifter) =>
+            hasSetsLeft(session, entries, underWay, lifter)
+          )
+    const others = [...session.exercises.keys()].filter(
+      (exercise) =>
+        exercise !== underWay &&
+        lifters.some((lifter) => hasSetsLeft(session, entries, exercise, lifter))
+    )
+    const hasBegun = entries.length > 0 || underWay !== null
+    return [
+      ...sets.map((lifter) => `set-of ${lifter}`),
+      ...others.map((exercise) => `exercise ${exercise}`),
+      ...(hasBegun ? ['finish-early'] : []),
+    ]
+  }
+
+  it('should have, after any presses, every entry as made under its heading, and then only what can be done', () => {
+    fc.assert(
+      fc.property(sessionArbitrary, pressesArbitrary, (session, presses) => {
+        const played = play(session, presses)
+        const workouts = lastWorkoutsOf(played)
+
+        const { lines, choices } = logAfter(session, [
+          START,
+          ...played
+            .filter(({ answer }) => answer !== 'refused')
+            .map(({ step }) => (step === 'take-back' ? `take-back ${STARTED_AT}` : step)),
+        ])
+
+        expect({ lines, choices }).toEqual({
+          lines: expectedLines(session, workouts),
+          choices: expectedChoices(session, workouts),
+        })
+      }),
+      { numRuns: numRunsFor({ base: 60 }) }
+    )
+  })
+
+  it('should differ with a session waiting only by its choice, the last, wherever something is chosen', () => {
+    fc.assert(
+      fc.property(sessionArbitrary, pressesArbitrary, (session, presses) => {
+        fc.pre(session.id !== NEW_SESSION.id)
+        const steps = [
+          START,
+          ...play(session, presses)
+            .filter(({ answer }) => answer !== 'refused')
+            .map(({ step }) => (step === 'take-back' ? `take-back ${STARTED_AT}` : step)),
+        ]
+
+        const without = logAfter(session, steps)
+        const withNewPlan = logAfter(session, [...steps, `arrive ${wireText(NEW_SESSION)}`])
+
+        expect(withNewPlan).toEqual({ ...without, choices: [...without.choices, 'new-plan'] })
+      }),
+      { numRuns: numRunsFor({ base: 30 }) }
+    )
+  })
+
+  it('should start from nothing entered as the model does', () => {
+    expect(expectedChoices(PAIR, NOTHING_ENTERED)).toEqual(logAfter(PAIR, [START]).choices)
+  })
+})

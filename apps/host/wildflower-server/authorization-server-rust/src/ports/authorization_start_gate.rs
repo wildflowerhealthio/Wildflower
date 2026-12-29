@@ -1,11 +1,12 @@
 //! [`AuthorizationStartGate`] — the host's say over how fast authorization
-//! requests are started, asked by the limit on the two routes that start one
+//! requests are started, asked by the limit on the routes that start one
 //! (`http::middleware::authorization_start_limit`).
 
 use axum::http::Extensions;
 
 /// Whether a request may start an authorization request
-/// (`GET /oauth/authorize`, `POST /oauth/device_authorization`), handed to
+/// (`GET /oauth/authorize`, `POST /oauth/device_authorization`,
+/// `POST /oauth/pair/start`), handed to
 /// [`crate::setup_authorization_server`].
 ///
 /// The authorization server knows nothing of who is asking beyond the

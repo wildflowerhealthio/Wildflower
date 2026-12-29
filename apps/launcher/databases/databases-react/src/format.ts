@@ -1,3 +1,4 @@
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { DateTime, Effect } from 'effect'
 
 import type { DatabaseMetadata } from './queries.ts'
@@ -15,9 +16,7 @@ const describeDatabase = (database: DatabaseMetadata): Effect.Effect<string> =>
     if (database.pendingDeletion) return 'Scheduled for deletion — restart Wildflower to finish'
     if (!database.exists) return `${database.description} · Not created yet`
     const tables =
-      database.tableCount === undefined
-        ? null
-        : `${database.tableCount} ${database.tableCount === 1 ? 'table' : 'tables'}`
+      database.tableCount === undefined ? null : formatCount(database.tableCount, 'table')
     const modified =
       database.modifiedAt === undefined
         ? null

@@ -169,7 +169,9 @@ const WideningPage = ({
     if (Schema.is(SessionWidenings.SessionWideningNotFoundSchema)(decisionError)) {
       return settledView('elsewhere')
     }
-    if (lookupQuery.isError) {
+    // Only the first read's failure: a failed refetch keeps the card, and
+    // with it what the Owner has unticked.
+    if (lookupQuery.isLoadingError) {
       return <p className={styles['widening-page__message']}>{WIDENING_UNREADABLE}</p>
     }
     if (lookupQuery.data === undefined) return <PageLoading message="Loading the request…" />

@@ -1,20 +1,25 @@
 /*
- * SetRepsButton skin — a round set button. A set not done is an outline; one
+ * SetRepsButton skin — a round set button that fills its cell of the sets
+ * grid, never under a 56px thumb target. A set not done is an outline; one
  * entered short of the reps asked for turns the danger tint so a failed set
- * reads at a glance. Tokens only, so dark mode needs no rule here.
+ * reads at a glance. The next set to do has a heavier ring on a soft accent
+ * fill, and the set whose reps choices are open a ring around it. Tokens
+ * only, so dark mode needs no rule here.
  */
 
 .set-reps-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 100%;
+  min-width: var(--space-13);
+  aspect-ratio: 1;
+  padding: 0;
   border: 1px solid var(--color-accent);
   border-radius: 50%;
   background: var(--color-accent);
   color: var(--color-on-accent);
-  font-weight: var(--font-weight-3);
+  font-weight: var(--font-weight-4);
   cursor: pointer;
 }
 
@@ -37,4 +42,15 @@
 .set-reps-button--not-done {
   background: transparent;
   color: var(--color-accent);
+}
+
+.set-reps-button--next {
+  border-width: var(--space-2);
+  background: var(--color-accent-9);
+}
+
+.set-reps-button--choosing {
+  box-shadow:
+    0 0 0 var(--space-1) var(--color-background),
+    0 0 0 var(--space-2) var(--color-neutral-1);
 }

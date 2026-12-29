@@ -120,7 +120,7 @@ async fn get_file(router: &Router, id: &str) -> (StatusCode, Vec<u8>, Option<Str
 }
 
 #[tokio::test]
-async fn serves_decoded_attachment_bytes_with_its_content_type() {
+async fn serves_decoded_attachment_bytes_with_their_dicom_content_type() {
     let (router, _db) = build_router();
 
     let raw_bytes = b"\x44\x49\x43\x4d not really DICOM but bytes are bytes".to_vec();
@@ -162,6 +162,35 @@ async fn falls_back_to_octet_stream_when_content_type_is_absent() {
             "status": "current",
             "content": [{
                 "attachment": {
+                    "data": STANDARD.encode(&raw_bytes),
+                },
+            }],
+        }),
+    )
+    .await;
+
+    let (status, body, content_type) = get_file(&router, "doc1").await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, raw_bytes);
+    assert_eq!(content_type.as_deref(), Some("application/octet-stream"));
+}
+
+#[tokio::test]
+async fn serves_a_non_dicom_attachment_as_octet_stream() {
+    let (router, _db) = build_router();
+
+    let raw_bytes = b"<p>bytes declared as a page</p>".to_vec();
+    put_document_reference(
+        &router,
+        "doc1",
+        json!({
+            "resourceType": "DocumentReference",
+            "id": "doc1",
+            "status": "current",
+            "content": [{
+                "attachment": {
+                    "contentType": "text/html",
                     "data": STANDARD.encode(&raw_bytes),
                 },
             }],

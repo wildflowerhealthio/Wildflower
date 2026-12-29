@@ -1379,7 +1379,7 @@ mod tests {
         );
         let record = ServerRecord {
             relay: RelayKind::Rathole,
-            tunnel_name: TunnelName::parse("ruth").unwrap(),
+            tunnel_name: TunnelName::parse("turing").unwrap(),
             token: TunnelToken::new("the-token"),
             public_settings: serde_json::from_value(serde_json::json!({
                 "remote_addr": "relay.example.com:2333",

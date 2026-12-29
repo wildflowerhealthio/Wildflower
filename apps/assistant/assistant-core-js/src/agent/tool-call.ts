@@ -2,9 +2,9 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUseBlockParam,
 } from '@anthropic-ai/sdk/resources/beta/messages/messages'
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { Match, Option, Predicate, Schema } from 'effect'
 
-import { countOf } from '../internal/count-of.ts'
 import * as Tools from './tools/index.ts'
 
 /**
@@ -130,17 +130,20 @@ const decodeCapabilities = Schema.decodeUnknownOption(Tools.CapabilitiesResult)
 const decodeWritten = Schema.decodeUnknownOption(Tools.WriteRecordResult)
 
 /**
- * How a write that wasn't saved came out, by how its result text opens:
- * declined, a record that changed since it was read, an answer that
- * couldn't be read, or any other failure.
+ * How a write that didn't come back as saved came out, by how its result
+ * text opens: declined, a record that changed since it was read, an answer
+ * that couldn't be read, no answer saying either way, or any other failure.
  */
-const unsavedWriteSummaryOf = (content: BetaToolResultBlockParam['content']): string => {
+const unconfirmedWriteSummaryOf = (content: BetaToolResultBlockParam['content']): string => {
   const text = Predicate.isString(content) ? content : ''
   if (text.startsWith(Tools.DECLINED_TEXT)) return 'Declined'
   if (text.startsWith(Tools.STALE_RECORD_TEXT))
     return 'Failed: the record changed since it was read'
   if (text.startsWith(Tools.ACCEPTED_UNREADABLE_OPENING)) {
     return "Failed: probably saved, but the server's answer couldn't be read"
+  }
+  if (text.startsWith(Tools.MAY_HAVE_BEEN_SAVED_OPENING)) {
+    return "Failed: may have been saved, but the server didn't confirm it"
   }
   return 'Failed: not saved'
 }
@@ -163,15 +166,15 @@ const resultSummaryOf = (name: string, result: Option.Option<BetaToolResultBlock
     onNone: () => 'No result',
     onSome: ({ is_error, content }) => {
       if (is_error === true) {
-        return Tools.isWriteCall({ name }) ? unsavedWriteSummaryOf(content) : 'Failed'
+        return Tools.isWriteCall({ name }) ? unconfirmedWriteSummaryOf(content) : 'Failed'
       }
       return Match.value(name).pipe(
         Match.whenOr(Tools.SEARCH_RECORDS, Tools.NEXT_PAGE, () =>
           decodePage(content).pipe(
             Option.map(({ resources, more }) =>
               more
-                ? `${countOf(resources.length, 'record')}, more available`
-                : countOf(resources.length, 'record')
+                ? `${formatCount(resources.length, 'record')}, more available`
+                : formatCount(resources.length, 'record')
             ),
             Option.getOrElse(() => 'Done')
           )
@@ -181,7 +184,7 @@ const resultSummaryOf = (name: string, result: Option.Option<BetaToolResultBlock
         Match.when(Tools.UPDATE_RECORD, () => savedWriteSummaryOf('Updated', content)),
         Match.when(Tools.CAPABILITIES, () =>
           decodeCapabilities(content).pipe(
-            Option.map(({ resourceTypes }) => countOf(resourceTypes.length, 'record type')),
+            Option.map(({ resourceTypes }) => formatCount(resourceTypes.length, 'record type')),
             Option.getOrElse(() => 'Done')
           )
         ),

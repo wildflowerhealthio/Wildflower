@@ -1,0 +1,8 @@
+/* StaleRegion: what a reading shows, dimmed while it may be out of date. */
+.stale-region {
+  transition: opacity 0.2s;
+}
+
+.stale-region--stale {
+  opacity: 0.45;
+}

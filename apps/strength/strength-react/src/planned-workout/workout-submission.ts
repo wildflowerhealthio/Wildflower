@@ -1,4 +1,4 @@
-import type { PlannedWorkout } from '@wildflowerhealthio/strength-core-js'
+import type { PlannedWorkout } from '@wildflowerhealthio/strength-core'
 import type { DateTime } from 'effect'
 
 /**

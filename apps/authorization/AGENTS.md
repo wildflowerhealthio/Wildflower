@@ -51,6 +51,8 @@ that.
   detail offers the section only for a client allowed the `refresh_token`
   grant (`authorization-core`'s `Client.mayRefresh`), so the browser-session
   client, which has no grant type, gets none; the host app's client keeps it.
+  When the clients can't be read, the detail says so in the section's place,
+  with Retry.
 - **No Revoke on this app's own grant.** The Approved Apps list offers none
   there, since it would revoke the page's bearer.
 - **Revoking a grant is two calls**: `DELETE /authorization/grants/:id`, then

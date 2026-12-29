@@ -411,10 +411,10 @@ HTML pages in the `authorization-server-pages` group do **not** carry this
 middleware; they're public. The middleware reads the access token from the
 `Authorization: Bearer` header only. The server accepts two cookies,
 `__Host-browser_session` (see [Browser session](#browser-session)) and the
-FHIR UI's `hfs_session`, only from its own pages, with an Origin check on
-writes, and turns each into a bearer token ahead of the gate
-(`wildflower-server-rust`'s `session_cookie_bearer`); with both, `hfs_session`
-wins, unless the page asks for the browser session with
+FHIR UI's `__Host-hfs_session`, only from its own pages, with an Origin check
+on writes, and turns each into a bearer token ahead of the gate
+(`wildflower-server-rust`'s `session_cookie_bearer`); with both,
+`__Host-hfs_session` wins, unless the page asks for the browser session with
 `Wildflower-Session: browser` (see [Browser session](#browser-session)). Every
 other caller attaches its own bearer: the launcher
 its in-memory one.
@@ -954,13 +954,14 @@ start spends before it is parsed.
 Only a token issued to the browser-session client under a browser session
 (its `sid`) counts: any other token in the cookie is served as no session.
 
-A browser can hold the FHIR web UI's `hfs_session` beside this cookie. A
-request carrying both gets `hfs_session`'s bearer, so the UI runs as its own
-signed-in user, unless it carries the header `Wildflower-Session: browser`:
-then it gets the browser session's bearer, or none if this cookie is missing
-or its session has ended, never `hfs_session`'s. Any other value is read as no
-header. The consent card, the device page and the wait page's check for the
-card send the header. It needs no guard of its own: it isn't CORS-safelisted,
+A browser can hold the FHIR web UI's `__Host-hfs_session` beside this cookie.
+A request carrying both gets `__Host-hfs_session`'s bearer, so the UI runs as
+its own signed-in user, unless it carries the header
+`Wildflower-Session: browser`: then it gets the browser session's bearer, or
+none if this cookie is missing or its session has ended, never
+`__Host-hfs_session`'s. Any other value is read as no header. The consent
+card, the device page and the wait page's check for the card send the
+header. It needs no guard of its own: it isn't CORS-safelisted,
 so another origin's page sends it only after a preflight, and since CORS never
 allows credentials, that request carries neither cookie.
 

@@ -1,3 +1,4 @@
+import type { ResourceWrite } from '@wildflowerhealthio/fhir-r4/clients'
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -88,6 +89,33 @@ describe('Tools.carryOut', () => {
       failed('The FHIR server answered 422, so nothing was saved. It said: code is required')
     )
   })
+
+  it.each([
+    [
+      { kind: 'unreachable' },
+      'The change may have been saved: no answer came from the FHIR server. Search for the record before trying again.',
+    ],
+    [
+      { kind: 'error-status', status: 502, outcomeText: Option.none() },
+      "The change may have been saved: the FHIR server answered 502, which doesn't say. Search for the record before trying again.",
+    ],
+    [
+      { kind: 'error-status', status: 504, outcomeText: Option.some('timed out') },
+      "The change may have been saved: the FHIR server answered 504, which doesn't say. Search for the record before trying again. It said: timed out",
+    ],
+  ] satisfies readonly (readonly [ResourceWrite.Failure, string])[])(
+    'should tell the agent to search first when a write may have been saved: %o',
+    async (failure, content) => {
+      const server = stubFhirRecords(
+        {},
+        { answerWrite: () => Effect.fail(new FhirWriteFailed({ failure })) }
+      )
+
+      expect(await carryOutAgainst(server, createProposal, { kind: 'approved' })).toEqual(
+        failed(content)
+      )
+    }
+  )
 
   it.each([
     [Option.none(), 'The user declined this change.'],

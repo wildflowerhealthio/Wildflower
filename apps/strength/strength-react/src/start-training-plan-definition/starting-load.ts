@@ -2,7 +2,7 @@ import {
   type ExerciseRequest,
   Load,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import { Either, Option, pipe, Record as EffectRecord, Schema } from 'effect'
 
 import { enteredNumber, numberText } from '../form/entered-number.ts'
@@ -37,7 +37,7 @@ const suggestedStartingLoadText = ({
 /**
  * A starting load field's text as the `Load` an exercise may start at, in its
  * rule's unit — or the problem to show under the field: the text spells no
- * number, or `strength-core-js` refuses the load
+ * number, or `strength-core` refuses the load
  * (`TrainingPlanDefinition.ProgressionRule.startingLoadSchema`).
  */
 const startingLoadFromText = ({

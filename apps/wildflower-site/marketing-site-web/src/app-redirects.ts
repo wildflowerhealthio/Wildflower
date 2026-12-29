@@ -15,6 +15,7 @@ const APEX_REDIRECT_PATHS: Readonly<Record<HostedAppId, string>> = {
   fhirSyncPebble: 'fhir-sync-pebble',
   plots: 'health-viewer',
   assistant: 'assistant',
+  derivation: 'derivation',
   syntheticData: 'synthetic-data',
   strength: 'lifting',
   watchLifts: 'watch-lifts',

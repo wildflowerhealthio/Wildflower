@@ -17,9 +17,9 @@ migration primitives live in `persistence-rust`
 
 ## Which diesel
 
-The workspace pins `diesel = { version = "~2.3.11", features = ["sqlite",
+The workspace pins `diesel = { version = "~2.4", features = ["sqlite",
 "returning_clauses_for_sqlite_3_35", "r2d2"] }` (root `Cargo.toml`). Even though
-diesel 2.3 ships native SQLite `Json` support, the convention here maps JSON
+diesel ships native SQLite `Json` support, the convention here maps JSON
 columns through a `Text` newtype (below) rather than the native type — the stored
 representation is compact JSON in a STRICT `TEXT` column, and a slice opts into
 the shared mapping through a feature rather than every slice re-deriving it. The

@@ -24,8 +24,9 @@ const toItem = (app: AppRegistration): ItemListItem => ({
 /**
  * The apps settings landing — a navigation-only list of **every** registered
  * app (enabled or not), each row linking to its detail page, plus an "Add app"
- * header action. Enable/disable and edit live on the per-app detail page;
- * reordering + hiding from the home screen live on the `/home` Edit mode.
+ * header action and a row to Browse apps (`browse.tsx`). Enable/disable and
+ * edit live on the per-app detail page; reordering + hiding from the home
+ * screen live on the `/home` Edit mode.
  * Presentational + prop-driven so it renders in tests without the route loader.
  */
 const AppsListBody = ({ apps }: AppsListBodyProps): JSX.Element => {
@@ -57,6 +58,16 @@ const AppsListBody = ({ apps }: AppsListBodyProps): JSX.Element => {
       <p className="text-body-3">
         Add, remove, and configure the apps on your home screen. Tap an app to edit its settings.
       </p>
+      <ItemList
+        items={[
+          {
+            id: 'browse',
+            title: 'Browse apps',
+            subtitle: 'Find apps that work with your server',
+            href: '/settings/apps/browse',
+          },
+        ]}
+      />
       {onHomeScreen.length > 0 ? (
         <ItemList title="On your home screen" items={onHomeScreen.map((app) => toItem(app))} />
       ) : null}

@@ -16,7 +16,7 @@ mod tests {
     use std::sync::Arc;
 
     use axum::body::Body;
-    use axum::http::{Request, StatusCode};
+    use axum::http::{header, HeaderMap, HeaderName, Request, StatusCode};
     use axum::Router;
     use http_body_util::BodyExt;
     use tower::ServiceExt;
@@ -42,24 +42,27 @@ mod tests {
         use base64::engine::general_purpose::STANDARD;
         use base64::Engine;
 
+        fn document_reference(id: &str, content_type: &str) -> axum::response::Response {
+            let data = STANDARD.encode(b"\xDE\xAD\xBE\xEF");
+            let body = serde_json::json!({
+                "resourceType": "DocumentReference",
+                "id": id,
+                "content": [{
+                    "attachment": {
+                        "contentType": content_type,
+                        "data": data,
+                    }
+                }]
+            });
+            Json(body).into_response()
+        }
+
         async fn mock_document_reference(Path(id): Path<String>) -> axum::response::Response {
-            if id == "doc-1" {
-                let data = STANDARD.encode(b"\xDE\xAD\xBE\xEF");
-                let body = serde_json::json!({
-                    "resourceType": "DocumentReference",
-                    "id": "doc-1",
-                    "content": [{
-                        "attachment": {
-                            "contentType": "application/dicom",
-                            "data": data,
-                        }
-                    }]
-                });
-                Json(body).into_response()
-            } else if id == "deleted" {
-                (StatusCode::GONE, "deleted").into_response()
-            } else {
-                (StatusCode::NOT_FOUND, "not found").into_response()
+            match id.as_str() {
+                "doc-1" => document_reference(&id, "application/dicom"),
+                "html-doc" => document_reference(&id, "text/html"),
+                "deleted" => (StatusCode::GONE, "deleted").into_response(),
+                _ => (StatusCode::NOT_FOUND, "not found").into_response(),
             }
         }
 
@@ -102,6 +105,66 @@ mod tests {
         let (status, body) = send(&st, get("/api/dicom/files/doc-1")).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body, vec![0xDE, 0xAD, 0xBE, 0xEF]);
+    }
+
+    /// The headers that decide how a browser treats the served file, in a
+    /// fixed order so one assertion covers them all.
+    fn file_handling_headers_of(headers: &HeaderMap) -> Vec<(HeaderName, Option<&str>)> {
+        [
+            header::CONTENT_TYPE,
+            header::X_CONTENT_TYPE_OPTIONS,
+            header::CONTENT_DISPOSITION,
+            header::CONTENT_SECURITY_POLICY,
+        ]
+        .into_iter()
+        .map(|name| {
+            let value = headers.get(&name).and_then(|value| value.to_str().ok());
+            (name, value)
+        })
+        .collect()
+    }
+
+    async fn send_for_headers(state: &Arc<OhifServerState>, mut req: Request<Body>) -> HeaderMap {
+        req.extensions_mut().insert(ScopeClaims::new(Some(
+            "user/DocumentReference.cruds".to_owned(),
+        )));
+        let res = router()
+            .with_state(Arc::clone(state))
+            .oneshot(req)
+            .await
+            .expect("oneshot");
+        assert_eq!(res.status(), StatusCode::OK);
+        res.headers().clone()
+    }
+
+    #[tokio::test]
+    async fn get_dicom_file_serves_a_non_dicom_attachment_as_an_octet_stream_download() {
+        let st = state();
+        let headers = send_for_headers(&st, get("/api/dicom/files/html-doc")).await;
+        assert_eq!(
+            file_handling_headers_of(&headers),
+            vec![
+                (header::CONTENT_TYPE, Some("application/octet-stream")),
+                (header::X_CONTENT_TYPE_OPTIONS, Some("nosniff")),
+                (header::CONTENT_DISPOSITION, Some("attachment")),
+                (header::CONTENT_SECURITY_POLICY, Some("sandbox")),
+            ],
+        );
+    }
+
+    #[tokio::test]
+    async fn get_dicom_file_serves_a_dicom_attachment_as_a_dicom_download() {
+        let st = state();
+        let headers = send_for_headers(&st, get("/api/dicom/files/doc-1")).await;
+        assert_eq!(
+            file_handling_headers_of(&headers),
+            vec![
+                (header::CONTENT_TYPE, Some("application/dicom")),
+                (header::X_CONTENT_TYPE_OPTIONS, Some("nosniff")),
+                (header::CONTENT_DISPOSITION, Some("attachment")),
+                (header::CONTENT_SECURITY_POLICY, Some("sandbox")),
+            ],
+        );
     }
 
     #[tokio::test]

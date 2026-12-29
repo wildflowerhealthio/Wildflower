@@ -54,15 +54,15 @@ mod tests {
     /// already on a device under their old ids.
     #[test]
     fn plugin_ids_are_pinned() {
-        // FNV-1a("server-stopped:ruth.relay.example.com") = 0xdf692c69 → masked 0x5f692c69 → | 1.
+        // FNV-1a("server-stopped:turing.relay.example.com") = 0xf0ea4d29 → masked 0x70ea4d29 → | 1.
         assert_eq!(
-            with_id("server-stopped:ruth.relay.example.com").hash_id_for_plugin(),
-            0x5f69_2c69
+            with_id("server-stopped:turing.relay.example.com").hash_id_for_plugin(),
+            0x70ea_4d29
         );
-        // FNV-1a("consent-request:ruth.relay.example.com") = 0x96a08280 → masked 0x16a08280 → | 1.
+        // FNV-1a("consent-request:turing.relay.example.com") = 0x8563cd74 → masked 0x0563cd74 → | 1.
         assert_eq!(
-            with_id("consent-request:ruth.relay.example.com").hash_id_for_plugin(),
-            0x16a0_8281
+            with_id("consent-request:turing.relay.example.com").hash_id_for_plugin(),
+            0x0563_cd75
         );
     }
 

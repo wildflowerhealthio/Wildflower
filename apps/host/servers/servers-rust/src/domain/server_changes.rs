@@ -206,7 +206,7 @@ mod tests {
             RunPolicyChoice::For { seconds: 60 },
         ] {
             let (_data_root, registry) = registry_holding(&[
-                with_policy(official_record("ruth"), RunPolicy::Always),
+                with_policy(official_record("turing"), RunPolicy::Always),
                 official_record("lab"),
                 with_policy(official_record("demo"), RunPolicy::WhileOpen),
                 with_policy(official_record("clinic"), ended),
@@ -232,10 +232,10 @@ mod tests {
     /// but nothing rewrites it: it stays in the file exactly as it was set.
     #[test]
     fn an_expired_until_stays_in_the_file() {
-        let (data_root, registry) = registry_holding(&[official_record("ruth")]);
+        let (data_root, registry) = registry_holding(&[official_record("turing")]);
         let stored = set_run_policy(
             registry.as_ref(),
-            "ruth.relay.wildflowerhealth.io",
+            "turing.relay.wildflowerhealth.io",
             RunPolicyChoice::For { seconds: 60 },
             now(),
         )
@@ -245,7 +245,7 @@ mod tests {
 
         update_server(
             registry.as_ref(),
-            "ruth.relay.wildflowerhealth.io",
+            "turing.relay.wildflowerhealth.io",
             "https://launcher.example.com/",
             authorization_url().as_str(),
             CertificateAuthority::LetsEncrypt,
@@ -263,11 +263,11 @@ mod tests {
 
     #[test]
     fn for_is_stored_as_until_its_deadline() {
-        let (_data_root, registry) = registry_holding(&[official_record("ruth")]);
+        let (_data_root, registry) = registry_holding(&[official_record("turing")]);
 
         let stored = set_run_policy(
             registry.as_ref(),
-            "ruth.relay.wildflowerhealth.io",
+            "turing.relay.wildflowerhealth.io",
             RunPolicyChoice::For { seconds: 7200 },
             now(),
         )
@@ -283,7 +283,7 @@ mod tests {
     #[test]
     fn a_rejected_policy_writes_nothing() {
         let (_data_root, registry) = registry_holding(&[
-            with_policy(official_record("ruth"), RunPolicy::Always),
+            with_policy(official_record("turing"), RunPolicy::Always),
             official_record("lab"),
         ]);
 
@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn a_policy_for_an_unregistered_server_writes_nothing() {
         let (_data_root, registry) =
-            registry_holding(&[with_policy(official_record("ruth"), RunPolicy::Always)]);
+            registry_holding(&[with_policy(official_record("turing"), RunPolicy::Always)]);
 
         assert!(matches!(
             set_run_policy(
@@ -324,12 +324,12 @@ mod tests {
 
     #[test]
     fn update_sets_the_launcher_authorization_app_and_certificate_authority_and_keeps_the_rest() {
-        let ruth = with_policy(official_record("ruth"), RunPolicy::Always);
-        let (_data_root, registry) = registry_holding(&[ruth.clone(), self_hosted_record("lab")]);
+        let turing = with_policy(official_record("turing"), RunPolicy::Always);
+        let (_data_root, registry) = registry_holding(&[turing.clone(), self_hosted_record("lab")]);
 
         let update = update_server(
             registry.as_ref(),
-            "ruth.relay.wildflowerhealth.io",
+            "turing.relay.wildflowerhealth.io",
             "http://localhost:5200/app",
             "http://localhost:5300/authorization/",
             CertificateAuthority::LetsEncryptStaging,
@@ -340,7 +340,7 @@ mod tests {
             launcher_url: Url::parse("http://localhost:5200/app").unwrap(),
             authorization_url: Url::parse("http://localhost:5300/authorization/").unwrap(),
             certificate_authority: CertificateAuthority::LetsEncryptStaging,
-            ..ruth
+            ..turing
         };
         assert_eq!(
             update,
@@ -357,11 +357,11 @@ mod tests {
 
     #[test]
     fn update_says_whether_a_field_a_run_reads_changed() {
-        let (_data_root, registry) = registry_holding(&[official_record("ruth")]);
+        let (_data_root, registry) = registry_holding(&[official_record("turing")]);
         let update = |launcher_url, authorization_url, certificate_authority| {
             update_server(
                 registry.as_ref(),
-                "ruth.relay.wildflowerhealth.io",
+                "turing.relay.wildflowerhealth.io",
                 launcher_url,
                 authorization_url,
                 certificate_authority,
@@ -408,7 +408,7 @@ mod tests {
 
     #[test]
     fn a_launcher_the_base_cannot_open_is_refused() {
-        let (_data_root, registry) = registry_holding(&[official_record("ruth")]);
+        let (_data_root, registry) = registry_holding(&[official_record("turing")]);
 
         for launcher_url in [
             "",
@@ -421,7 +421,7 @@ mod tests {
                 matches!(
                     update_server(
                         registry.as_ref(),
-                        "ruth.relay.wildflowerhealth.io",
+                        "turing.relay.wildflowerhealth.io",
                         launcher_url,
                         authorization_url().as_str(),
                         CertificateAuthority::LetsEncryptStaging,
@@ -431,12 +431,15 @@ mod tests {
                 "{launcher_url:?}"
             );
         }
-        assert_eq!(registry.read_all().unwrap(), vec![official_record("ruth")]);
+        assert_eq!(
+            registry.read_all().unwrap(),
+            vec![official_record("turing")]
+        );
     }
 
     #[test]
     fn an_authorization_url_the_base_cannot_open_is_refused() {
-        let (_data_root, registry) = registry_holding(&[official_record("ruth")]);
+        let (_data_root, registry) = registry_holding(&[official_record("turing")]);
 
         for authorization_url in [
             "",
@@ -449,7 +452,7 @@ mod tests {
                 matches!(
                     update_server(
                         registry.as_ref(),
-                        "ruth.relay.wildflowerhealth.io",
+                        "turing.relay.wildflowerhealth.io",
                         "http://localhost:5200/app",
                         authorization_url,
                         CertificateAuthority::LetsEncryptStaging,
@@ -459,7 +462,10 @@ mod tests {
                 "{authorization_url:?}"
             );
         }
-        assert_eq!(registry.read_all().unwrap(), vec![official_record("ruth")]);
+        assert_eq!(
+            registry.read_all().unwrap(),
+            vec![official_record("turing")]
+        );
     }
 
     #[test]
@@ -468,7 +474,7 @@ mod tests {
         assert!(matches!(
             update_server(
                 registry.as_ref(),
-                "ruth.relay.wildflowerhealth.io",
+                "turing.relay.wildflowerhealth.io",
                 "https://launcher.wildflowerhealth.io/",
                 "https://authorization.wildflowerhealth.io/",
                 CertificateAuthority::LetsEncrypt,
@@ -482,16 +488,16 @@ mod tests {
     #[test]
     fn remove_deletes_the_server_s_folder_and_record_only() {
         let (data_root, registry) =
-            registry_holding(&[official_record("ruth"), self_hosted_record("lab")]);
-        let ruth_dir = official_record("ruth").server_dir(data_root.path());
+            registry_holding(&[official_record("turing"), self_hosted_record("lab")]);
+        let turing_dir = official_record("turing").server_dir(data_root.path());
         let lab_dir = self_hosted_record("lab").server_dir(data_root.path());
-        for server in [official_record("ruth"), self_hosted_record("lab")] {
+        for server in [official_record("turing"), self_hosted_record("lab")] {
             let server_dir = server.server_dir(data_root.path());
             let certificate_config = server.device_certificate_config(data_root.path());
             std::fs::create_dir_all(certificate_config.certificate_dir).unwrap();
             std::fs::write(server_dir.join("wildflower.sqlite"), "data").unwrap();
         }
-        let acme_account_dir = official_record("ruth")
+        let acme_account_dir = official_record("turing")
             .device_certificate_config(data_root.path())
             .acme_account_dir;
         std::fs::create_dir_all(&acme_account_dir).unwrap();
@@ -499,11 +505,11 @@ mod tests {
         remove_server(
             registry.as_ref(),
             data_root.path(),
-            "ruth.relay.wildflowerhealth.io",
+            "turing.relay.wildflowerhealth.io",
         )
         .unwrap();
 
-        assert!(!ruth_dir.exists());
+        assert!(!turing_dir.exists());
         assert!(lab_dir.join("wildflower.sqlite").exists());
         assert!(self_hosted_record("lab")
             .device_certificate_config(data_root.path())
@@ -518,12 +524,12 @@ mod tests {
 
     #[test]
     fn remove_of_a_server_that_never_ran_needs_no_folder() {
-        let (data_root, registry) = registry_holding(&[official_record("ruth")]);
+        let (data_root, registry) = registry_holding(&[official_record("turing")]);
 
         remove_server(
             registry.as_ref(),
             data_root.path(),
-            "ruth.relay.wildflowerhealth.io",
+            "turing.relay.wildflowerhealth.io",
         )
         .unwrap();
 
@@ -533,20 +539,20 @@ mod tests {
     #[test]
     fn remove_of_an_unregistered_server_deletes_nothing() {
         let (data_root, registry) = registry_holding(&[]);
-        let ruth_dir = official_record("ruth").server_dir(data_root.path());
-        std::fs::create_dir_all(&ruth_dir).unwrap();
+        let turing_dir = official_record("turing").server_dir(data_root.path());
+        std::fs::create_dir_all(&turing_dir).unwrap();
 
         assert!(matches!(
             remove_server(
                 registry.as_ref(),
                 data_root.path(),
-                "ruth.relay.wildflowerhealth.io",
+                "turing.relay.wildflowerhealth.io",
             ),
             Err(ServerChangeError::Registry(
                 RegistryError::NotRegistered { .. }
             ))
         ));
-        assert!(ruth_dir.exists());
+        assert!(turing_dir.exists());
     }
 
     /// A folder that can't be deleted keeps the server registered, so the
@@ -557,30 +563,30 @@ mod tests {
     fn a_folder_that_cannot_be_deleted_keeps_the_server_off() {
         let always = ServerRecord {
             run_policy: RunPolicy::Always,
-            ..official_record("ruth")
+            ..official_record("turing")
         };
         let (data_root, registry) = registry_holding(&[always]);
-        let ruth_dir = official_record("ruth").server_dir(data_root.path());
-        std::fs::create_dir_all(ruth_dir.parent().unwrap()).unwrap();
+        let turing_dir = official_record("turing").server_dir(data_root.path());
+        std::fs::create_dir_all(turing_dir.parent().unwrap()).unwrap();
         // A file where the folder should be fails `remove_dir_all` for any
         // user, where a read-only parent doesn't stop root.
-        std::fs::write(&ruth_dir, "").unwrap();
+        std::fs::write(&turing_dir, "").unwrap();
 
         let result = remove_server(
             registry.as_ref(),
             data_root.path(),
-            "ruth.relay.wildflowerhealth.io",
+            "turing.relay.wildflowerhealth.io",
         );
 
         assert!(
-            matches!(result, Err(ServerChangeError::DeletingFolder { ref domain, .. }) if domain == "ruth.relay.wildflowerhealth.io"),
+            matches!(result, Err(ServerChangeError::DeletingFolder { ref domain, .. }) if domain == "turing.relay.wildflowerhealth.io"),
             "{result:?}"
         );
         assert_eq!(
             registry.read_all().unwrap(),
             vec![ServerRecord {
                 run_policy: RunPolicy::Off,
-                ..official_record("ruth")
+                ..official_record("turing")
             }]
         );
     }

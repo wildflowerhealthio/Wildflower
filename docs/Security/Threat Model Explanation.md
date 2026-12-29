@@ -88,8 +88,8 @@ In order of how bad losing them is:
 - **An unknown app impersonating a trusted one.** Trust on first use shows the
   redirect origin and requires an explicit acknowledgment; errors on an
   untrusted redirect render locally rather than redirecting.
-- **Flooding the Owner with consent prompts.** Authorization starts are
-  rate-limited per visitor address and globally.
+- **Flooding the Owner with consent prompts.** Authorization starts, browser
+  pairings included, are rate-limited per visitor address and globally.
 - **Telemetry carrying records by accident.** Nothing initializes before
   consent; URLs, hosts and element selectors are reduced to shapes; replays,
   profiles and logs are never sent.
@@ -139,8 +139,8 @@ discover it:
   minutes); the verifier does not consult the client row.
 - Revocation is per client, not per grant: revoking one grant bumps the
   client's epoch and ends every refresh family of that client.
-- Browser pairing (`/oauth/pair/start`) is not rate-limited, and every pairing
-  raises an Owner notification.
+- Every browser pairing (`/oauth/pair/start`) raises an Owner notification,
+  within the authorization start limit.
 - The relay does not retire deleted tunnel names, so a name can be created
   again for another device while the old device's certificate is still
   valid.
@@ -148,6 +148,7 @@ discover it:
 
 ## See also
 
+- [SECURITY.md](../../SECURITY.md): how to report a vulnerability privately.
 - [Relay Explanation](../Relay/Explanation.md) and
   [Origins Explanation](../Origins/Explanation.md), the two docs most of the
   above rests on.

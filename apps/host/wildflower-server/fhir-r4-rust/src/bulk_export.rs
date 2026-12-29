@@ -30,8 +30,8 @@ const EXPIRED_JOBS_PER_SWEEP: u32 = 100;
 
 /// The bulk-export subsystem HFS's router is built with: job state in
 /// `sqlite_backend`, output in `output_store`, downloads authorized by HFS's
-/// default rule (the job's owner, or a `system/*` scope, holding read on the
-/// file's resource type).
+/// default rule (the job's owner, or a `user/*` or `system/*` wildcard scope,
+/// holding read on the file's resource type).
 pub(crate) fn bulk_export_bundle(
     sqlite_backend: Arc<SqliteBackend>,
     output_store: Arc<LocalFsOutputStore>,

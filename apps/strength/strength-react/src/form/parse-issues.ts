@@ -4,7 +4,7 @@ import { ParseResult } from 'effect'
 interface ParseIssue {
   /** The path into the made resource, e.g. `["action", 1, "title"]`. */
   readonly path: readonly PropertyKey[]
-  /** Why, as `strength-core-js`'s schema words it. */
+  /** Why, as `strength-core`'s schema words it. */
   readonly message: string
 }
 

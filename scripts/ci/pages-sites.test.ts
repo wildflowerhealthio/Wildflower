@@ -5,10 +5,7 @@ import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, FastCheck as fc } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import {
-  CATALOG_JSON_PATH,
-  CATALOG_PATH,
-} from '../../apps/app-catalog/app-catalog-core-js/src/location.ts'
+import { CATALOG_JSON_PATH, CATALOG_PATH } from '../../slices/app-catalog-core-js/src/location.ts'
 import { APP_SLUGS, sectionUrl } from '../../slices/branding/branding-core/src/site.ts'
 import { findAffectedPackages, loadPackages, type Pkg } from '../affected-packages.ts'
 import {

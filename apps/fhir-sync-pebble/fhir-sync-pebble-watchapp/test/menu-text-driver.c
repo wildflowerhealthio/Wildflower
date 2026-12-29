@@ -10,7 +10,8 @@
 //   patient-title <connected> <name...>        ->  menu_text_patient_title
 //   patient-subtitle <connected> <birth date>  ->  menu_text_format_patient_subtitle
 //   data-type-title <data type>                ->  menu_text_data_type_title
-//   sync-label ready|loading|disabled          ->  menu_text_sync_button_label
+//   sync-label ready|loading|disabled|nothing-selected
+//                                              ->  menu_text_sync_button_label
 //   sizes      ->  "<DATA_TYPE_COUNT> <TIME_TEXT_SIZE> <PATIENT_SUBTITLE_SIZE>", so
 //                  the test reads the limits instead of copying them
 // <24h> and <connected> are 0 or 1. The text after <connected> may be empty.
@@ -140,6 +141,8 @@ int main(void) {
       printf("%s\n", menu_text_sync_button_label(SyncButtonLoading));
     } else if (strcmp(line, "sync-label disabled") == 0) {
       printf("%s\n", menu_text_sync_button_label(SyncButtonDisabled));
+    } else if (strcmp(line, "sync-label nothing-selected") == 0) {
+      printf("%s\n", menu_text_sync_button_label(SyncButtonNothingSelected));
     } else if (strcmp(line, "sizes") == 0) {
       printf("%d %d %d\n", DATA_TYPE_COUNT, TIME_TEXT_SIZE, PATIENT_SUBTITLE_SIZE);
     } else {

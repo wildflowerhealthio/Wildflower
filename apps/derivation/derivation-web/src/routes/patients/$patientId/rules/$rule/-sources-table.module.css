@@ -1,0 +1,95 @@
+/*
+ * SourcesTable: one row per source, with a caption naming the value. A long
+ * id is cut short with an ellipsis, its whole text still selected and
+ * copied and in its title. On a narrow screen each source is a block of its
+ * own, with no sideways scrolling: kind and times on one line, the id
+ * beneath, then each version under its label.
+ */
+.sources-table {
+  border-collapse: collapse;
+}
+
+.sources-table__caption {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+  text-align: left;
+}
+
+.sources-table th,
+.sources-table td {
+  padding: var(--space-2) var(--space-5) var(--space-2) 0;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.sources-table__kind {
+  font-weight: normal;
+}
+
+.sources-table__id {
+  display: block;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .sources-table,
+  .sources-table tbody,
+  .sources-table__caption {
+    display: block;
+  }
+
+  /* The column headers stay for a screen reader; each block labels its versions itself. */
+  .sources-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .sources-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--card-color-border);
+  }
+
+  .sources-table th,
+  .sources-table td {
+    min-width: 0;
+    padding: 0;
+    white-space: normal;
+  }
+
+  .sources-table__kind {
+    font-weight: 600;
+  }
+
+  .sources-table__end::before {
+    content: 'to ';
+  }
+
+  .sources-table__end:empty::before {
+    content: none;
+  }
+
+  .sources-table__reference,
+  .sources-table__version {
+    flex-basis: 100%;
+  }
+
+  .sources-table__id {
+    max-width: 100%;
+  }
+
+  .sources-table__version::before {
+    content: attr(data-label) ': ';
+    color: var(--color-text-subtle, inherit);
+  }
+}

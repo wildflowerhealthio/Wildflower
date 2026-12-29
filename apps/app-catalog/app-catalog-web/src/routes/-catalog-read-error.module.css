@@ -1,0 +1,36 @@
+/* Set apart from the intro as the search controls are, each part spaced from the next. */
+.catalog-read-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin: var(--space-8) 0;
+}
+
+.catalog-read-error__title {
+  margin: 0;
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-3);
+  line-height: var(--line-height-2);
+}
+
+.catalog-read-error__message {
+  margin: 0;
+}
+
+.catalog-read-error__details {
+  align-self: stretch;
+  color: var(--color-neutral-3);
+  font-size: var(--font-size-2);
+}
+
+.catalog-read-error__detail {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-4);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-1);
+  white-space: pre-wrap;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-2);
+}

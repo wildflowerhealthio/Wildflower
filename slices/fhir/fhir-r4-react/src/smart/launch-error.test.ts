@@ -164,9 +164,9 @@ describe('launchErrorRedirect', () => {
   it('preserves the target path and origin', () => {
     fc.assert(
       fc.property(bodyArb, (body) => {
-        const root = 'https://ruth.wildflowerhealth.io/importer/'
+        const root = 'https://turing.wildflowerhealth.io/importer/'
         const target = new URL(launchErrorRedirect(root, body))
-        expect(target.origin).toBe('https://ruth.wildflowerhealth.io')
+        expect(target.origin).toBe('https://turing.wildflowerhealth.io')
         expect(target.pathname).toBe('/importer/')
       }),
       { numRuns: numRunsFor({ base: 100 }) }
@@ -222,12 +222,12 @@ describe('the launch failure a root arrival carries', () => {
     const search = `?${LAUNCH_ERROR_PARAM}=${encodeLaunchError({
       error: 'AuthorizeFailed',
       message: 'Failed to fetch',
-      iss: 'https://ruth.wildflowerhealth.io/fhir-r4',
+      iss: 'https://turing.wildflowerhealth.io/fhir-r4',
     })}`
     const reported = reportedFrom(search)
     expect(reported).not.toBeNull()
     expect(Reflect.get(reported ?? {}, 'tag')).toBe('AuthorizeFailed')
-    expect(Reflect.get(reported ?? {}, 'iss')).toBe('https://ruth.wildflowerhealth.io/fhir-r4')
+    expect(Reflect.get(reported ?? {}, 'iss')).toBe('https://turing.wildflowerhealth.io/fhir-r4')
   })
 
   it('falls back to a readable message for an undecodable parameter', () => {
@@ -271,12 +271,12 @@ describe('launchErrorBodyFor', () => {
     const body = launchErrorBodyFor(
       'AuthorizeFailed',
       { reason: 'Failed to fetch' },
-      '?launch=abc&iss=https://ruth.wildflowerhealth.io/fhir-r4'
+      '?launch=abc&iss=https://turing.wildflowerhealth.io/fhir-r4'
     )
     expect(body).toEqual({
       error: 'AuthorizeFailed',
       message: 'Failed to fetch',
-      iss: 'https://ruth.wildflowerhealth.io/fhir-r4',
+      iss: 'https://turing.wildflowerhealth.io/fhir-r4',
     })
   })
 

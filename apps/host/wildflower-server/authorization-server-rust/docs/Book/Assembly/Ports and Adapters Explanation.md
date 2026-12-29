@@ -81,7 +81,7 @@ The [Revocation](<../Integration Tests/Revocation Explanation.md>) tests hold th
 
 ### `AuthorizationStartGate`
 
-**The host's say over how fast authorization requests start.** `/oauth/authorize` and `/oauth/device_authorization` park requests the Owner is asked about, and a stranger shouldn't be able to raise them without end. The server knows nothing of who is asking beyond the request; the host's listener puts what it knows of the connection in the request's extensions, and the host decides from those. A request it admits has spent from whatever allowance it keeps; one it refuses is answered `429 Too Many Requests`.
+**The host's say over how fast authorization requests start.** `/oauth/authorize`, `/oauth/device_authorization` and `/oauth/pair/start` park requests the Owner is asked about, and a stranger shouldn't be able to raise them without end. The server knows nothing of who is asking beyond the request; the host's listener puts what it knows of the connection in the request's extensions, and the host decides from those. A request it admits has spent from whatever allowance it keeps; one it refuses is answered `429 Too Many Requests`.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/ports/authorization_start_gate.rs AuthorizationStartGate}}
 

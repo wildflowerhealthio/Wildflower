@@ -1,7 +1,8 @@
 # Required Check Explanation
 
-Why every pull request's checks funnel into one `Required` status check, and
-how `.github/workflows/ci.yml` decides what runs. To add a new area of checks,
+Why every pull request's checks funnel into one `Required` status check,
+how `.github/workflows/ci.yml` decides what runs, and what the merge queue on
+`main` adds. To add a new area of checks,
 see the [Adding a Check Area How-To](./Adding%20a%20Check%20Area%20How-To.md).
 
 ## What `Required` guarantees
@@ -10,8 +11,9 @@ The `main` ruleset requires the status check `Required`, which `ci.yml` reports
 on every pull request. It passes only when every CI job that applies to the pull
 request has passed. A pull request also needs
 [`Claude Review`](./Claude%20Review%20Explanation.md) to pass, and the approvals the
-branch rules ask for. Turning
-on auto-merge merges a pull request as soon as all of these hold. Nothing lands on
+branch rules ask for. On `main` a pull request that meets all of these goes
+through [the merge queue](#the-merge-queue), and turning on auto-merge queues it
+as soon as they hold. Nothing lands on
 `main` with a failing TypeScript, Rust, Pebble, Markdown, API Sync, Actions Lint, Shell Lint or Android check.
 
 ## The gates
@@ -76,6 +78,36 @@ would block every Rust pull request until someone triages it. It still reports a
 failed check on the pull request, and `advisories-rust.yml` runs the advisory
 half weekly.
 
+## The merge queue
+
+A pull request's checks run against `main` as it was when they started. Two
+pull requests can each pass alone and break `main` together, say when one moves
+a file the other imports. So the `main` ruleset merges through a queue: merging
+a pull request adds it to the queue, the queue builds the commit that would
+land (the pull request squashed on top of `main` and of the ones queued ahead),
+and `main` moves to that commit only once `Required` and `Claude Review` have
+passed on it.
+
+- **`ci.yml` also starts on `merge_group`,** GitHub's event for such a commit.
+  A workflow that starts only on `pull_request` reports nothing there, and the
+  queue drops the pull request when its wait for the checks runs out.
+- **A group runs the areas its own pull request touches.** `Detect changes`
+  checks the commit out and compares it with the one it is built on, which
+  holds the pull requests ahead; a pull request's files come from the GitHub
+  API instead. The shard planners compare with `main` either way, so in a group
+  they also count what the pull requests ahead changed.
+- **Every pull request has to pass in a group of its own** (the queue's
+  ALLGREEN setting). The comparison above relies on it: under the other
+  setting a failed group could land behind a later one that never ran its areas.
+- **Claude reads nothing again.** The group's commit takes its pull request's
+  verdict: [Claude Review Explanation](./Claude%20Review%20Explanation.md#in-the-merge-queue).
+- **A failed or late check drops the pull request from the queue,** and the
+  groups behind it are rebuilt without it. Its timeline says why; fix it and
+  merge again.
+
+`epic/*` branches have no queue: a pull request there merges as soon as its
+own checks pass.
+
 ## Why `always()` and not `!cancelled()`
 
 GitHub treats a skipped required check as passing. If `Required` ran only on
@@ -96,7 +128,8 @@ head commit already stand.
 
 A called workflow runs in the calling `pull_request` run, with that run's ref,
 so it restores and saves caches exactly as it did when it was triggered
-directly. The [TypeScript](../TypeScript/CI%20Build%20Cache%20Explanation.md),
+directly. A merge group's run restores `main`'s caches the same way; what it
+saves belongs to the group's temporary branch and is not read again. The [TypeScript](../TypeScript/CI%20Build%20Cache%20Explanation.md),
 [Rust](../Rust/CI%20Build%20Cache%20Explanation.md) and
 [Pebble](../Pebble/CI%20Build%20Cache%20Explanation.md) CI Build Cache
 Explanations cover each cache.

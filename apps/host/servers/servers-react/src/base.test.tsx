@@ -244,7 +244,7 @@ describe('the server list', () => {
   }
 
   /** `golden.listedServers` with the first server's run policy set to `runPolicy`. */
-  const listedWithRuthPolicy = (runPolicy: unknown): readonly unknown[] => [
+  const listedWithTuringPolicy = (runPolicy: unknown): readonly unknown[] => [
     { ...golden.listedServers[0], runPolicy },
     golden.listedServers[1],
   ]
@@ -300,7 +300,7 @@ describe('the server list', () => {
     renderListed(servers)
 
     // Assert
-    await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
+    await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
     expect(screen.getAllByRole('listitem').map((card) => card.getAttribute('aria-label'))).toEqual(
       servers.map((server) => server.domain)
     )
@@ -334,9 +334,9 @@ describe('the server list', () => {
       ])
 
       // Assert
-      const ruth = await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
-      expect(within(ruth).getByRole('img', { name: label })).toBeDefined()
-      expect(ruth.dataset['tone']).toBe(tone)
+      const turing = await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
+      expect(within(turing).getByRole('img', { name: label })).toBeDefined()
+      expect(turing.dataset['tone']).toBe(tone)
     }
   )
 
@@ -352,7 +352,7 @@ describe('the server list', () => {
     ],
     [
       'runningTunnelUnknown',
-      'The relay has no tunnel for this server. The tunnel ruth may have been deleted. Check the tunnel name, or ask whoever runs the relay.',
+      'The relay has no tunnel for this server. The tunnel turing may have been deleted. Check the tunnel name, or ask whoever runs the relay.',
     ],
     ['neverRun', null],
     ['stoppedWithAnError', null],
@@ -364,8 +364,8 @@ describe('the server list', () => {
     ])
 
     // Assert
-    const ruth = await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
-    const notes = within(ruth)
+    const turing = await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
+    const notes = within(turing)
       .queryAllByText(
         /^(Running|Starting|Stopped|The relay rejected this|The relay has no tunnel for)/,
         { selector: 'p' }
@@ -406,13 +406,13 @@ describe('the server list', () => {
       renderListed([{ ...golden.listedServers[0], status }, golden.listedServers[1]])
 
       // Assert
-      const ruth = await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
-      const warning = within(ruth).queryByText(
+      const turing = await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
+      const warning = within(turing).queryByText(
         "This server can't be reached until its certificate arrives."
       )
       expect(warning !== null).toBe(warns)
       if (warning !== null) {
-        const apps = within(ruth).getByRole('button', { name: 'Apps' })
+        const apps = within(turing).getByRole('button', { name: 'Apps' })
         expect(
           warning.compareDocumentPosition(apps) & Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy()
@@ -428,12 +428,12 @@ describe('the server list', () => {
     [{ kind: 'always' }, /^Always on$/],
   ] as const)('should say when a server runs for the policy %j', async (runPolicy, expected) => {
     // Act
-    renderListed(listedWithRuthPolicy(runPolicy))
+    renderListed(listedWithTuringPolicy(runPolicy))
 
     // Assert
-    await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
+    await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
     expect(
-      within(serverRow('ruth.relay.example.com')).getByText(expected, { selector: 'span' })
+      within(serverRow('turing.relay.example.com')).getByText(expected, { selector: 'span' })
     ).toBeDefined()
   })
 
@@ -455,16 +455,16 @@ describe('the server list', () => {
     renderListed(golden.listedServers)
 
     // Assert
-    await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
-    expect(runPolicyOf('ruth.relay.example.com').shown).toMatch(/^Ended at /)
+    await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
+    expect(runPolicyOf('turing.relay.example.com').shown).toMatch(/^Ended at /)
     cleanup()
 
     // Act
-    renderListed(listedWithRuthPolicy({ kind: 'until', at: '2999-01-01T00:00:00Z' }))
+    renderListed(listedWithTuringPolicy({ kind: 'until', at: '2999-01-01T00:00:00Z' }))
 
     // Assert
-    await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
-    expect(runPolicyOf('ruth.relay.example.com').shown).toMatch(/^On for /)
+    await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
+    expect(runPolicyOf('turing.relay.example.com').shown).toMatch(/^On for /)
   })
 
   it("should say a live until's time left, rounded up, and its deadline, and that it ended once the deadline passes", async () => {
@@ -472,9 +472,9 @@ describe('the server list', () => {
     const now = Date.parse('2026-10-15T17:00:00Z')
     const deadline = DateTime.unsafeMake(now + 61 * 60_000)
     const until = `until ${formatInstant(deadline)}`
-    /** The text of the field on Ruth's card. */
+    /** The text of the field on Turing's card. */
     const fieldText = (): string | null =>
-      within(serverRow('ruth.relay.example.com')).getByText(/^(On for|Ended at) /, {
+      within(serverRow('turing.relay.example.com')).getByText(/^(On for|Ended at) /, {
         selector: 'span',
       }).textContent
     /** Move the clock on by `millis`, and let the field tick. */
@@ -486,12 +486,12 @@ describe('the server list', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now })
     try {
       // Act
-      renderListed(listedWithRuthPolicy({ kind: 'until', at: DateTime.formatIso(deadline) }))
+      renderListed(listedWithTuringPolicy({ kind: 'until', at: DateTime.formatIso(deadline) }))
 
       // Assert
-      await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
+      await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
       expect(fieldText()).toBe(`On for 2 h — ${until}`)
-      expect(runPolicyOf('ruth.relay.example.com').shown).toBe(`On for 2 h — ${until}`)
+      expect(runPolicyOf('turing.relay.example.com').shown).toBe(`On for 2 h — ${until}`)
 
       // Act
       advance(2 * 60_000)
@@ -521,9 +521,9 @@ describe('the server list', () => {
     const deadline = DateTime.unsafeMake(now + 15 * 60_000)
     vi.useFakeTimers({ now })
     try {
-      renderListed(listedWithRuthPolicy({ kind: 'until', at: DateTime.formatIso(deadline) }))
+      renderListed(listedWithTuringPolicy({ kind: 'until', at: DateTime.formatIso(deadline) }))
       await vi.waitFor(() => {
-        expect(runPolicyOf('ruth.relay.example.com').shown).toMatch(/^On for 15 min /)
+        expect(runPolicyOf('turing.relay.example.com').shown).toMatch(/^On for 15 min /)
       })
 
       // Act: the phone suspended the app past the deadline, its timers with it.
@@ -533,7 +533,7 @@ describe('the server list', () => {
       })
 
       // Assert
-      expect(runPolicyOf('ruth.relay.example.com').shown).toBe(
+      expect(runPolicyOf('turing.relay.example.com').shown).toBe(
         `Ended at ${formatInstant(deadline)}`
       )
     } finally {
@@ -562,25 +562,25 @@ describe('the server list', () => {
     "on %s, for the policy %j, should show the phone's note above the field, describing it: %s",
     async (platform, runPolicy, shown) => {
       // Act
-      renderListed(listedWithRuthPolicy(runPolicy), fakeEvents(), platform)
+      renderListed(listedWithTuringPolicy(runPolicy), fakeEvents(), platform)
 
       // Assert
-      await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
-      const row = within(serverRow('ruth.relay.example.com'))
+      await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
+      const row = within(serverRow('turing.relay.example.com'))
       const notes = Object.values(PHONE_NOTES).flatMap((text) => row.queryAllByText(text))
       expect(notes.length).toBe(shown ? 1 : 0)
       if (platform === 'desktop' || !shown) {
-        expect(runPolicyOf('ruth.relay.example.com').control.getAttribute('aria-describedby')).toBe(
-          null
-        )
+        expect(
+          runPolicyOf('turing.relay.example.com').control.getAttribute('aria-describedby')
+        ).toBe(null)
         return
       }
       const note = row.getByText(PHONE_NOTES[platform])
       expect(row.getByRole('combobox', { description: PHONE_NOTES[platform] })).toBe(
-        runPolicyOf('ruth.relay.example.com').control
+        runPolicyOf('turing.relay.example.com').control
       )
       expect(
-        note.compareDocumentPosition(runPolicyOf('ruth.relay.example.com').control) &
+        note.compareDocumentPosition(runPolicyOf('turing.relay.example.com').control) &
           Node.DOCUMENT_POSITION_FOLLOWING
       ).not.toBe(0)
     }
@@ -614,16 +614,16 @@ describe('the server list', () => {
     // Arrange
     const events = fakeEvents()
     renderListed(golden.listedServers, events)
-    const ruth = await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
+    const turing = await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
 
     // Act
     events.emit('server-status', golden.serverStatuses.stoppedByThePlatform)
 
     // Assert
     expect(
-      await within(ruth).findByText('The system ended its time in the background.')
+      await within(turing).findByText('The system ended its time in the background.')
     ).toBeDefined()
-    expect(within(ruth).queryByRole('img', { name: 'Running' })).toBeNull()
+    expect(within(turing).queryByRole('img', { name: 'Running' })).toBeNull()
   })
 
   it('should keep a server-status event over a read of the list that was in flight when it came', async () => {
@@ -639,7 +639,7 @@ describe('the server list', () => {
       servers: () => {
         readsAnswered += 1
         // The first read answers at once; the second, for a server the list
-        // doesn't hold, is held, so ruth's event arrives while it is in flight.
+        // doesn't hold, is held, so turing's event arrives while it is in flight.
         if (readsAnswered === 1) return Promise.resolve(golden.listedServers)
         if (readsAnswered === 2) {
           return new Promise((resolve) => {
@@ -654,7 +654,7 @@ describe('the server list', () => {
       storage: storageAnswered({ crashReports: false, performance: false }),
       events,
     })
-    const ruth = await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
+    const turing = await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
     events.emit('server-status', {
       ...golden.serverStatuses.stoppedByThePlatform,
       domain: 'new.relay.example.com',
@@ -669,12 +669,12 @@ describe('the server list', () => {
 
     // Assert
     expect(
-      await within(ruth).findByText('The system ended its time in the background.')
+      await within(turing).findByText('The system ended its time in the background.')
     ).toBeDefined()
     await waitFor(() => {
       expect(host.seen.filter(({ command }) => command === 'servers_list')).toHaveLength(3)
     })
-    expect(within(ruth).queryByRole('img', { name: 'Running' })).toBeNull()
+    expect(within(turing).queryByRole('img', { name: 'Running' })).toBeNull()
   })
 
   it('should offer the run-policy presets', async () => {
@@ -713,15 +713,15 @@ describe('the server list', () => {
       invoke: host.invoke,
       storage: storageAnswered({ crashReports: false, performance: false }),
     })
-    await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
+    await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
 
     // Act
-    await user.selectOptions(runPolicyOf('ruth.relay.example.com').control, label)
+    await user.selectOptions(runPolicyOf('turing.relay.example.com').control, label)
 
     // Assert
     expect(host.seen).toContainEqual({
       command: 'server_set_run_policy',
-      args: { domain: 'ruth.relay.example.com', choice },
+      args: { domain: 'turing.relay.example.com', choice },
     })
   })
 
@@ -736,7 +736,9 @@ describe('the server list', () => {
 
       // Assert
       expect(await screen.findByText(offlineNotice)).toBeDefined()
-      expect(await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })).toBeDefined()
+      expect(
+        await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
+      ).toBeDefined()
 
       // Act
       onLine.mockReturnValue(true)
@@ -824,7 +826,7 @@ describe('the server list', () => {
       })
     ).toBeDefined()
     expect(runPolicyOf('lab.rathole.example.com').control.disabled).toBe(true)
-    expect(runPolicyOf('ruth.relay.example.com').control.disabled).toBe(false)
+    expect(runPolicyOf('turing.relay.example.com').control.disabled).toBe(false)
   })
 
   it("should put the previous policy back, and show the host's refusal on its card, when the host refuses", async () => {
@@ -853,7 +855,7 @@ describe('the server list', () => {
 })
 
 describe('Launch', () => {
-  const RUTH = 'ruth.relay.example.com'
+  const TURING = 'turing.relay.example.com'
   const LAB = 'lab.rathole.example.com'
 
   /**
@@ -935,18 +937,18 @@ describe('Launch', () => {
     const { host } = renderLaunching({
       answers: { server_launch: () => Promise.reject(golden.launchErrors[2]) },
     })
-    await screen.findByRole('listitem', { name: RUTH })
+    await screen.findByRole('listitem', { name: TURING })
 
     // Act
-    await user.click(launchOn(RUTH))
+    await user.click(launchOn(TURING))
 
     // Assert
-    expect(launchesSeen(host)).toEqual([{ command: 'server_launch', args: { domain: RUTH } }])
-    const banner = await within(serverRow(RUTH)).findByRole('alert')
+    expect(launchesSeen(host)).toEqual([{ command: 'server_launch', args: { domain: TURING } }])
+    const banner = await within(serverRow(TURING)).findByRole('alert')
     expect(banner.textContent).toContain(golden.launchErrors[2].message)
-    expect(banner.parentElement).toBe(serverRow(RUTH))
-    expect(isBefore(banner, launchOn(RUTH))).toBe(true)
-    expect(launchOn(RUTH).disabled).toBe(false)
+    expect(banner.parentElement).toBe(serverRow(TURING))
+    expect(isBefore(banner, launchOn(TURING))).toBe(true)
+    expect(launchOn(TURING).disabled).toBe(false)
   })
 
   it('should be disabled while the webview is offline, saying why', async () => {
@@ -955,17 +957,17 @@ describe('Launch', () => {
     try {
       // Act
       renderLaunching({})
-      await screen.findByRole('listitem', { name: RUTH })
+      await screen.findByRole('listitem', { name: TURING })
 
       // Assert
-      expect(launchOn(RUTH).disabled).toBe(true)
-      const reason = within(serverRow(RUTH)).getByText(
+      expect(launchOn(TURING).disabled).toBe(true)
+      const reason = within(serverRow(TURING)).getByText(
         'Apps open from the web, so launching needs a connection.'
       )
-      expect(descriptionOf(launchOn(RUTH))).toBe(reason.textContent)
+      expect(descriptionOf(launchOn(TURING))).toBe(reason.textContent)
       // Across the card, above its row of buttons, rather than in Apps' column.
-      expect(reason.parentElement).toBe(serverRow(RUTH))
-      expect(isBefore(reason, launchOn(RUTH))).toBe(true)
+      expect(reason.parentElement).toBe(serverRow(TURING))
+      expect(isBefore(reason, launchOn(TURING))).toBe(true)
     } finally {
       onLine.mockRestore()
       // TanStack Query's online manager hears the window's events.
@@ -984,7 +986,7 @@ describe('Launch', () => {
     ],
     [
       'runningTunnelUnknown',
-      'The relay has no tunnel for this server. The tunnel ruth may have been deleted. Check the tunnel name, or ask whoever runs the relay.',
+      'The relay has no tunnel for this server. The tunnel turing may have been deleted. Check the tunnel name, or ask whoever runs the relay.',
     ],
   ] as const)(
     'should be disabled for a running server that is %s, described by its status note alone',
@@ -992,17 +994,17 @@ describe('Launch', () => {
       // Arrange
       const events = fakeEvents()
       renderLaunching({ events })
-      await screen.findByRole('listitem', { name: RUTH })
+      await screen.findByRole('listitem', { name: TURING })
 
       // Act
       events.emit('server-status', golden.serverStatuses[statusName])
 
       // Assert
       await waitFor(() => {
-        expect(launchOn(RUTH).disabled).toBe(true)
+        expect(launchOn(TURING).disabled).toBe(true)
       })
-      expect(descriptionOf(launchOn(RUTH))).toBe(note)
-      expect(paragraphsOf(serverRow(RUTH))).toEqual([note])
+      expect(descriptionOf(launchOn(TURING))).toBe(note)
+      expect(paragraphsOf(serverRow(TURING))).toEqual([note])
     }
   )
 
@@ -1010,7 +1012,7 @@ describe('Launch', () => {
     // Arrange
     const events = fakeEvents()
     renderLaunching({ events })
-    await screen.findByRole('listitem', { name: RUTH })
+    await screen.findByRole('listitem', { name: TURING })
 
     // Act
     events.emit('server-status', {
@@ -1019,30 +1021,30 @@ describe('Launch', () => {
     })
 
     // Assert
-    const reason = await within(serverRow(RUTH)).findByText(
+    const reason = await within(serverRow(TURING)).findByText(
       'The server has no valid certificate yet.'
     )
-    expect(launchOn(RUTH).disabled).toBe(true)
-    expect(descriptionOf(launchOn(RUTH))).toBe('The server has no valid certificate yet.')
-    expect(isBefore(reason, launchOn(RUTH))).toBe(true)
+    expect(launchOn(TURING).disabled).toBe(true)
+    expect(descriptionOf(launchOn(TURING))).toBe('The server has no valid certificate yet.')
+    expect(isBefore(reason, launchOn(TURING))).toBe(true)
   })
 
   it("should be disabled for a running server whose certificate browsers don't trust, saying why", async () => {
     // Arrange
     const events = fakeEvents()
     renderLaunching({ events })
-    await screen.findByRole('listitem', { name: RUTH })
+    await screen.findByRole('listitem', { name: TURING })
 
     // Act
     events.emit('server-status', golden.serverStatuses.runningAndReachableOnStaging)
 
     // Assert
     expect(
-      await within(serverRow(RUTH)).findByText(
+      await within(serverRow(TURING)).findByText(
         "The server's certificate is from Let's Encrypt's staging CA, which browsers don't trust."
       )
     ).toBeDefined()
-    expect(launchOn(RUTH).disabled).toBe(true)
+    expect(launchOn(TURING).disabled).toBe(true)
   })
 
   it.each([
@@ -1256,7 +1258,7 @@ describe('Launch', () => {
     await within(serverRow(domain)).findByRole('button', { name: 'Starting…' })
   }
 
-  /** Lab's status, as the golden `name` status of ruth's. */
+  /** Lab's status, as the golden `name` status of turing's. */
   const labStatus = (
     name: keyof typeof golden.serverStatuses,
     changes: Readonly<Record<string, unknown>> = {}
@@ -1574,7 +1576,7 @@ describe('Launch', () => {
 })
 
 describe('Authorization', () => {
-  const RUTH = 'ruth.relay.example.com'
+  const TURING = 'turing.relay.example.com'
   const LAB = 'lab.rathole.example.com'
 
   /** The list item of the server `domain`. */
@@ -1607,24 +1609,24 @@ describe('Authorization', () => {
     const host = renderServers({
       server_open_authorization_app: () => Promise.reject(golden.launchErrors[2]),
     })
-    await screen.findByRole('listitem', { name: RUTH })
-    const launch = within(serverRow(RUTH)).getByRole('button', { name: 'Apps' })
-    const edit = within(serverRow(RUTH)).getByRole('link', { name: 'Edit' })
+    await screen.findByRole('listitem', { name: TURING })
+    const launch = within(serverRow(TURING)).getByRole('button', { name: 'Apps' })
+    const edit = within(serverRow(TURING)).getByRole('link', { name: 'Edit' })
 
     // Act
-    await user.click(authorizationOn(RUTH))
+    await user.click(authorizationOn(TURING))
 
     // Assert
-    expect(isBefore(launch, authorizationOn(RUTH))).toBe(true)
-    expect(isBefore(authorizationOn(RUTH), edit)).toBe(true)
+    expect(isBefore(launch, authorizationOn(TURING))).toBe(true)
+    expect(isBefore(authorizationOn(TURING), edit)).toBe(true)
     expect(host.seen.filter(({ command }) => command === 'server_open_authorization_app')).toEqual([
-      { command: 'server_open_authorization_app', args: { domain: RUTH } },
+      { command: 'server_open_authorization_app', args: { domain: TURING } },
     ])
-    const banner = await within(serverRow(RUTH)).findByRole('alert')
+    const banner = await within(serverRow(TURING)).findByRole('alert')
     expect(banner.textContent).toContain(golden.launchErrors[2].message)
-    expect(banner.parentElement).toBe(serverRow(RUTH))
+    expect(banner.parentElement).toBe(serverRow(TURING))
     expect(isBefore(banner, launch)).toBe(true)
-    expect(authorizationOn(RUTH).disabled).toBe(false)
+    expect(authorizationOn(TURING).disabled).toBe(false)
   })
 
   it('should show one failure at a time across the card, cleared as Launch or Authorization starts', async () => {
@@ -1635,21 +1637,21 @@ describe('Authorization', () => {
       server_open_authorization_app: () => Promise.reject(golden.launchErrors[2]),
       server_launch: () => launchAnswer(),
     })
-    await screen.findByRole('listitem', { name: RUTH })
-    const launch = within(serverRow(RUTH)).getByRole('button', { name: 'Apps' })
-    await user.click(authorizationOn(RUTH))
-    await within(serverRow(RUTH)).findByRole('alert')
+    await screen.findByRole('listitem', { name: TURING })
+    const launch = within(serverRow(TURING)).getByRole('button', { name: 'Apps' })
+    await user.click(authorizationOn(TURING))
+    await within(serverRow(TURING)).findByRole('alert')
 
     // Act
     await user.click(launch)
 
     // Assert
     await waitFor(() => {
-      expect(within(serverRow(RUTH)).getByRole('alert').textContent).toContain(
+      expect(within(serverRow(TURING)).getByRole('alert').textContent).toContain(
         golden.launchErrors[3].message
       )
     })
-    expect(within(serverRow(RUTH)).getAllByRole('alert')).toHaveLength(1)
+    expect(within(serverRow(TURING)).getAllByRole('alert')).toHaveLength(1)
 
     // Act
     launchAnswer = () => Promise.resolve(null)
@@ -1657,7 +1659,7 @@ describe('Authorization', () => {
 
     // Assert
     await waitFor(() => {
-      expect(within(serverRow(RUTH)).queryByRole('alert')).toBeNull()
+      expect(within(serverRow(TURING)).queryByRole('alert')).toBeNull()
     })
   })
 
@@ -1679,10 +1681,10 @@ describe('Authorization', () => {
     try {
       // Act
       renderServers({})
-      await screen.findByRole('listitem', { name: RUTH })
+      await screen.findByRole('listitem', { name: TURING })
 
       // Assert
-      expect(authorizationOn(RUTH).disabled).toBe(true)
+      expect(authorizationOn(TURING).disabled).toBe(true)
     } finally {
       onLine.mockRestore()
       // TanStack Query's online manager hears the window's events.
@@ -1708,7 +1710,7 @@ describe('Add server', () => {
    * answering `server_set_run_policy` with `setRunPolicy`.
    */
   const renderAddServer = ({
-    add = () => Promise.resolve('ruth.relay.example.com'),
+    add = () => Promise.resolve('turing.relay.example.com'),
     setRunPolicy = () => Promise.resolve({ kind: 'whileOpen' }),
   }: {
     readonly add?: AddAnswer
@@ -1803,10 +1805,10 @@ describe('Add server', () => {
     return tunnel
   }
 
-  /** Enter the tunnel `ruth` and {@link TOKEN} on the tunnel step, then Add server. */
+  /** Enter the tunnel `turing` and {@link TOKEN} on the tunnel step, then Add server. */
   const enterCredentials = async (user: User): Promise<void> => {
     const tunnel = await enterTokenInstead(user)
-    await user.type(within(tunnel).getByLabelText('Tunnel name'), 'ruth')
+    await user.type(within(tunnel).getByLabelText('Tunnel name'), 'turing')
     await user.type(within(tunnel).getByLabelText('Tunnel token'), TOKEN)
     await user.click(within(tunnel).getByRole('button', { name: 'Add server' }))
   }
@@ -1849,7 +1851,7 @@ describe('Add server', () => {
 
     // Assert
     const done = await stepTitled('Server added')
-    expect(within(done).getByText('ruth.relay.example.com')).toBeDefined()
+    expect(within(done).getByText('turing.relay.example.com')).toBeDefined()
     expect(within(done).getByText(/without being able to read it/)).toBeDefined()
     expect(invokesOf(host, 'server_add')).toEqual([
       {
@@ -1945,7 +1947,7 @@ describe('Add server', () => {
         command: 'server_add',
         args: {
           relay: { kind: 'wildflowerOfficial' },
-          credentials: { kind: 'token', tunnelName: 'ruth', token: TOKEN },
+          credentials: { kind: 'token', tunnelName: 'turing', token: TOKEN },
         },
       },
     ])
@@ -2153,7 +2155,7 @@ describe('Add server', () => {
   it("should redact the added server's domain from telemetry once the host answers with it", async () => {
     // Arrange
     const user = userEvent.setup()
-    renderAddServer({ add: () => Promise.resolve('ruth.self-hosted.example') })
+    renderAddServer({ add: () => Promise.resolve('turing.self-hosted.example') })
     await enterRelay(user, {
       baseUrl: 'https://relay.example.com',
       remoteAddr: 'relay.example.com:2333',
@@ -2165,7 +2167,7 @@ describe('Add server', () => {
 
     // Assert
     await stepTitled('Server added')
-    expect(redactServerHostMock).toHaveBeenCalledWith('ruth.self-hosted.example')
+    expect(redactServerHostMock).toHaveBeenCalledWith('turing.self-hosted.example')
   })
 
   it('should lowercase the tunnel name and relay domain as they are typed', async () => {
@@ -2181,7 +2183,7 @@ describe('Add server', () => {
       domain: 'Relay.Example.COM',
     })
     const tunnel = await stepTitled('Tunnel')
-    await user.type(within(tunnel).getByLabelText('Tunnel name'), 'Ruth')
+    await user.type(within(tunnel).getByLabelText('Tunnel name'), 'Turing')
     await user.type(within(tunnel).getByLabelText('Tunnel token'), TOKEN)
     await user.click(within(tunnel).getByRole('button', { name: 'Add server' }))
 
@@ -2191,22 +2193,22 @@ describe('Add server', () => {
     expect(added?.args?.['relay']).toEqual(golden.enteredRelays.rathole)
     expect(added?.args?.['credentials']).toEqual({
       kind: 'token',
-      tunnelName: 'ruth',
+      tunnelName: 'turing',
       token: TOKEN,
     })
   })
 
   it.each([
-    ['the Wildflower official relay', undefined, 'ruth.relay.wildflowerhealth.io'],
+    ['the Wildflower official relay', undefined, 'turing.relay.wildflowerhealth.io'],
     [
       'a self-hosted Wildflower relay',
       { baseUrl: 'https://relay.example.com' },
-      "ruth.[your relay's domain]",
+      "turing.[your relay's domain]",
     ],
     [
       'a rathole relay',
       { rathole: true, remoteAddr: 'r:2333', publicKey: 'k', domain: 'tunnels.example.com' },
-      'ruth.tunnels.example.com',
+      'turing.tunnels.example.com',
     ],
   ] as const)('should say where the server will be for %s', async (_, custom, address) => {
     // Arrange
@@ -2219,7 +2221,7 @@ describe('Add server', () => {
     ).toBeDefined()
 
     // Act
-    await user.type(within(tunnel).getByLabelText('Tunnel name'), 'ruth')
+    await user.type(within(tunnel).getByLabelText('Tunnel name'), 'turing')
 
     // Assert
     expect(within(tunnel).getByText(`Your server will be available at ${address}`)).toBeDefined()
@@ -2286,7 +2288,7 @@ describe('Add server', () => {
     const add = within(tunnel).getByRole('button', { name: 'Add server' })
 
     // Act
-    await user.type(within(tunnel).getByLabelText('Tunnel name'), 'ruth')
+    await user.type(within(tunnel).getByLabelText('Tunnel name'), 'turing')
     await user.type(within(tunnel).getByLabelText('Tunnel token'), '   ')
 
     // Assert
@@ -2313,7 +2315,7 @@ describe('Add server', () => {
     expect(within(checking).getByRole('status').textContent).toContain('Checking with the relay')
 
     // Act
-    answer('ruth.relay.example.com')
+    answer('turing.relay.example.com')
 
     // Assert
     expect(await stepTitled('Server added')).toBeDefined()
@@ -2352,7 +2354,7 @@ describe('Add server', () => {
 
     // Assert
     const tunnel = await stepTitled('Tunnel')
-    expect(within(tunnel).getByLabelText('Tunnel name')).toHaveProperty('value', 'ruth')
+    expect(within(tunnel).getByLabelText('Tunnel name')).toHaveProperty('value', 'turing')
     expect(within(tunnel).getByLabelText('Tunnel token')).toHaveProperty('value', TOKEN)
 
     // Act
@@ -2380,7 +2382,7 @@ describe('Add server', () => {
     await within(checking).findByRole('alert')
 
     // Act
-    add = () => Promise.resolve('ruth.relay.example.com')
+    add = () => Promise.resolve('turing.relay.example.com')
     await user.click(within(checking).getByRole('button', { name: 'Retry' }))
 
     // Assert
@@ -2404,7 +2406,7 @@ describe('Add server', () => {
     // Assert
     expect(await screen.findByRole('heading', { name: 'Server' })).toBeDefined()
     expect(invokesOf(host, 'server_set_run_policy')).toEqual([
-      { command: 'server_set_run_policy', args: { domain: 'ruth.relay.example.com', choice } },
+      { command: 'server_set_run_policy', args: { domain: 'turing.relay.example.com', choice } },
     ])
   })
 

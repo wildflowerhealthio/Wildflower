@@ -246,15 +246,6 @@ void sync_start(Sync *sync) {
   };
   settings_window_reload(sync->settings_window);
 
-  bool any_checked = false;
-  for (int i = 0; i < DATA_TYPE_COUNT; i++) {
-    any_checked = any_checked || state->data_type_enabled[i];
-  }
-  if (!any_checked) {
-    prv_finish(sync, true);
-    return;
-  }
-
   if (state->data_type_enabled[DataTypeHealthActivity]) {
     sync->synced_through[DataTypeHealthActivity] = started_at;
     health_service_activities_iterate(

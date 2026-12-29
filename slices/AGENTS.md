@@ -23,7 +23,7 @@ Slices may also carry slice-specific packages (e.g. `fhir-r4` / `fhir-r4-react` 
 
 A slice of one package is not a folder: the package sits directly in `slices/`, as `slices/<package>/`, and keeps its own name and layer suffix. Its AGENTS.md (if any) is the package's. When a second package joins it, it becomes a `slices/<name>/` folder again.
 
-Current slices: `anonymizer`, `authorization`, `branding`, `browser-sniffer`, `file-formats`, `fhir`, `http-extraction`, `importer`, `medication`, `scopes`, `shared-structures`, `telemetry`, `walkthrough`. Lone packages: `fhir-sync-pebble-core`, `navigation-core`, `ohif-server-rust`, `persistence-rust`, `rathole-settings-rust`, `smart-app-core`, `smart-app-react`, `web-trace-core`. Verify with `ls slices/` — this list can go stale.
+Current slices: `anonymizer`, `authorization`, `branding`, `browser-sniffer`, `derivation`, `file-formats`, `fhir`, `http-extraction`, `importer`, `medication`, `plots`, `scopes`, `shared-structures`, `strength`, `telemetry`, `walkthrough`. Lone packages: `app-catalog-core-js`, `fhir-sync-pebble-core`, `navigation-core`, `ohif-server-rust`, `persistence-rust`, `rathole-settings-rust`, `smart-app-core`, `smart-app-react`, `web-trace-core`. Verify with `ls slices/` — this list can go stale.
 
 The databases, the request log and the app registry are not slices: each was used by the launcher alone in TypeScript and by the host alone in Rust, so their TypeScript packages live in `apps/launcher/` (`databases/`, `request-log/`, `apps-core-js`, `apps-react`) and their crates in `apps/host/wildflower-server/` — see [apps/AGENTS.md](../apps/AGENTS.md#what-folds-in). The same folder holds the Rust halves of slices whose TypeScript other products share: `authorization-server-rust` and `token-revocation-rust` (from `authorization`), `fhir-r4-rust` (from `fhir`) and `tunnel-rust`, whose settings the relay shares as `slices/rathole-settings-rust`. The Recorder is not a slice either: the host is its only consumer in both languages, so all of it lives in [`apps/host/recorder/`](../apps/host/recorder/AGENTS.md). The dev servers' ports, `dev-app-ports.json`, sit at the repo root.
 
@@ -31,9 +31,11 @@ The databases, the request log and the app registry are not slices: each was use
 
 `medication` is the shared base of a patient's medication list — see [medication/AGENTS.md](./medication/AGENTS.md). Its `medication-core` holds the shared name-matching fundamentals (the minimal `Medication` type, name normalization, containment scoring) plus, behind the `medication-core/fhir` subpath, the FHIR R4 `MedicationRequest` adapters that build those values, which Plots reads too, and `medication-calendar-core` the fill-date arithmetic. Two features build on it, neither owning the base, and live with the medications app in `apps/medications` — see [apps/medications/AGENTS.md](../apps/medications/AGENTS.md): `medication-sponsorship-*` matches against patient-support program lists, and `medication-interaction-*` against the DDInter drug-interaction database.
 
-Plots is not a slice: it plots a patient's own observations and
-medications on one time axis, and its packages live with the app in
-`apps/plots` — see [apps/plots/AGENTS.md](../apps/plots/AGENTS.md). Like
+`plots` is what more than one app draws charts with: the plot vocabulary and the
+figures shared over it — see [plots/AGENTS.md](./plots/AGENTS.md). The Plots app,
+which plots a patient's own observations and medications on one time axis, and
+the packages only it uses live in `apps/plots` — see
+[apps/plots/AGENTS.md](../apps/plots/AGENTS.md). Like
 `http-extraction`, it layers a domain-free vocabulary under per-domain packages:
 `plots-fundamentals` holds the plot vocabulary and chart math (point and
 level series, value axes, the crosshair), `plots-observations` reads FHIR
@@ -96,15 +98,26 @@ entries' files and an `index.json` header, and reads them back;
 by `apps/synthetic-data/synthetic-data-web`.
 The stories themselves live in `wildflowerhealthio/synthetic-data`.
 
-Strength is not a slice either: a person's strength-training plan, its screens
-and the SMART app around them live together in `apps/strength` — see
-[apps/strength/AGENTS.md](../apps/strength/AGENTS.md). Its `strength-core-js` is
+`strength` is a person's strength-training plan. Its `strength-core` is
 the plan as FHIR R4 resources (a `PlanDefinition`, the `ServiceRequest` the
 lifter works at per exercise, a `Procedure` per workout and an `Observation`
 per set) and the increment / hold / deload decision over completed workouts,
-as pure functions; its `strength-react` renders the planned workout, the
-submitted workout's outcome, starting a program, the plan editor and the
-workout history over that core.
+as pure functions; its `strength-record` reads a lifter's record off a FHIR
+server into those types. Two products build on it: Strength, whose screens
+(`strength-react`) and SMART app live in `apps/strength` — see
+[apps/strength/AGENTS.md](../apps/strength/AGENTS.md), which documents the
+slice too — and WatchLifts' settings page
+([apps/watch-lifts](../apps/watch-lifts/AGENTS.md)), which reads the workout
+due and sends it to the watch.
+
+`derivation` is derived data: values a rule works out of a person's own
+record, such as the sleep of each day from a Pebble's sleep spans, stored
+beside it as Observations, each with the Provenance of what it was worked out
+from — see [derivation/AGENTS.md](./derivation/AGENTS.md). Its
+`derivation-core` is the rules, the plan of what is out of date and the
+transaction that writes it, as pure functions; its `derivation-react` reads a
+patient's record through a SMART client, makes the plan and writes it, and
+offers Generate in a notice an app mounts.
 
 The host is not a slice either: the Tauri host app, the server it runs and the
 install's list of servers live together in `apps/host` — see

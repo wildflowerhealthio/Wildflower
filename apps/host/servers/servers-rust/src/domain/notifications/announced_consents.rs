@@ -105,7 +105,7 @@ mod tests {
 
     use super::*;
     use crate::domain::golden;
-    use crate::domain::server_status::tests::{LAB, RUTH};
+    use crate::domain::server_status::tests::{LAB, TURING};
 
     fn request(domain: &str, id: &str) -> ConsentRequest {
         ConsentRequest {
@@ -122,7 +122,7 @@ mod tests {
     #[test]
     fn the_ongoing_notification_names_the_newest_request_and_counts_the_servers() {
         let one = OngoingConsentNotification {
-            newest: request(RUTH, "a"),
+            newest: request(TURING, "a"),
             waiting_server_count: 1,
         };
         assert_eq!(
@@ -130,7 +130,7 @@ mod tests {
             LocalNotification {
                 id: "consent-requests-pending".to_owned(),
                 title: "Access request waiting".to_owned(),
-                body: format!("Lifting wants access to {RUTH}"),
+                body: format!("Lifting wants access to {TURING}"),
             }
         );
         let two = OngoingConsentNotification {
@@ -146,19 +146,19 @@ mod tests {
     #[test]
     fn an_action_acts_on_the_request_its_notification_named() {
         let announced = AnnouncedConsents {
-            by_server: vec![request(LAB, "b"), request(RUTH, "a")],
+            by_server: vec![request(LAB, "b"), request(TURING, "a")],
             ongoing: Some(request(LAB, "b")),
         };
         assert_eq!(
-            announced.request_of_notification(consent_notification_id_for_plugin(RUTH)),
-            Some(&request(RUTH, "a"))
+            announced.request_of_notification(consent_notification_id_for_plugin(TURING)),
+            Some(&request(TURING, "a"))
         );
         assert_eq!(
             announced.request_of_notification(ongoing_consent_notification_id_for_plugin()),
             Some(&request(LAB, "b"))
         );
         let stop = LocalNotification {
-            id: format!("server-stopped:{RUTH}"),
+            id: format!("server-stopped:{TURING}"),
             title: String::new(),
             body: String::new(),
         };
@@ -168,7 +168,7 @@ mod tests {
         );
         assert_eq!(
             AnnouncedConsents::default()
-                .request_of_notification(consent_notification_id_for_plugin(RUTH)),
+                .request_of_notification(consent_notification_id_for_plugin(TURING)),
             None,
             "a withdrawn notification names nothing"
         );

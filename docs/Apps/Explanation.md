@@ -26,7 +26,8 @@ Medication Viewer, and PRECISE-HBR are third-party apps. The **first-party** app
 Medications (`medications`), the Server Docs
 console (`server-docs`), Importer (`importer`), the OHIF imaging viewer
 (`ohif-viewer`), Strength (`strength`), Plots (`plots`), the
-Synthetic Data Loader (`synthetic-data`) and the Assistant (`assistant`) — are
+Synthetic Data Loader (`synthetic-data`), the Assistant (`assistant`) and
+Derivation (`derivation`) — are
 published on GitHub Pages by `.github/workflows/deploy-github-pages.yml`,
 each on its own origin, `https://<app>.wildflowerhealth.io/`, and launched
 from there.

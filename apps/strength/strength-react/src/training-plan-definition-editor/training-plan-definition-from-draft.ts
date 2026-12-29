@@ -1,14 +1,15 @@
-import { ExerciseConcept, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core-js'
+import { ExerciseConcept, TrainingPlanDefinition } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Either, Option, type ParseResult, pipe } from 'effect'
 
 import { enteredNumber } from '../form/entered-number.ts'
 import { type ParseIssue, parseIssuesOf } from '../form/parse-issues.ts'
 import { DraftPath, type DraftProblems } from './draft-problems.ts'
-import type {
-  DayDraft,
-  ExerciseDraft,
-  ExerciseTextField,
-  TrainingPlanDefinitionDraft,
+import {
+  type DayDraft,
+  type ExerciseDraft,
+  exerciseIdOf,
+  type ExerciseTextField,
+  type TrainingPlanDefinitionDraft,
 } from './training-plan-definition-draft.ts'
 
 /** A problem found at a {@link DraftPath}. */
@@ -87,12 +88,6 @@ const numberAt = ({
     [DraftPath.exerciseField(exerciseDraft.key, field), message],
   ])
 
-/** The exercise id a row has, or takes from its name. */
-const exerciseIdOf = (exerciseDraft: ExerciseDraft): string =>
-  Option.getOrElse(exerciseDraft.existingExerciseId, () =>
-    ExerciseConcept.idFromName(exerciseDraft.name.trim())
-  )
-
 /** A row's exercise, made by `ExerciseConcept.make`; every problem sits under its name. */
 const exerciseConceptFromDraft = (exerciseDraft: ExerciseDraft): Made<ExerciseConcept.Type> => {
   const namePath = DraftPath.exerciseField(exerciseDraft.key, 'name')
@@ -137,7 +132,7 @@ const progressionRuleFromDraft = (
 
 /**
  * An exercise row made into an exercise (definition), level by level as
- * `strength-core-js` makes one: its `ExerciseConcept` and progression rule, then
+ * `strength-core` makes one: its `ExerciseConcept` and progression rule, then
  * the exercise (definition) of them with its sets and reps.
  */
 const exerciseFromDraft = (
@@ -203,7 +198,7 @@ const dayFromDraft = (dayDraft: DayDraft): Made<TrainingPlanDefinition.Day.Type>
 
 /**
  * A draft made into a training plan definition stored under
- * `planDefinitionId`, level by level as `strength-core-js` makes one — each
+ * `planDefinitionId`, level by level as `strength-core` makes one — each
  * exercise row, each day, then the training plan definition of them — or
  * every problem found, each under the field its make's issue path names.
  *

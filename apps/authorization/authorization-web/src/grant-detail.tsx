@@ -7,7 +7,7 @@ import {
   useGrantQuery,
   type Grant,
 } from '@wildflowerhealthio/authorization-react'
-import { PageHeader } from '@wildflowerhealthio/react-tundraish'
+import { AsyncErrorView, PageHeader } from '@wildflowerhealthio/react-tundraish'
 import { Match, Option } from 'effect'
 import type { JSX } from 'react'
 
@@ -77,7 +77,8 @@ const GrantDetailBody = ({
 /**
  * The grant detail over the grant its loader warmed, with its client's
  * "Session lifetime" once the trusted apps have loaded, for a client that
- * refreshes its sign-ins at all ({@link Client.mayRefresh}).
+ * refreshes its sign-ins at all ({@link Client.mayRefresh}); or, when they
+ * can't be read, why, with Retry.
  */
 const GrantDetail = ({ id }: { readonly id: string }): JSX.Element => {
   const { data: grant } = useGrantQuery(id)
@@ -85,7 +86,8 @@ const GrantDetail = ({ id }: { readonly id: string }): JSX.Element => {
     from: '__root__',
     select: (context: RouterContext) => context.runAuthed,
   })
-  const { data: clients } = useQuery(clientsQueryOptions(runAuthed))
+  const clientsQuery = useQuery(clientsQueryOptions(runAuthed))
+  const clients = clientsQuery.data
   const client = Option.fromNullable(clients?.find(({ clientId }) => clientId === grant.clientId))
   return (
     <>
@@ -95,6 +97,15 @@ const GrantDetail = ({ id }: { readonly id: string }): JSX.Element => {
         Option.map((loaded) => <SessionLifetimeSection key={loaded.clientId} client={loaded} />),
         Option.getOrNull
       )}
+      {clientsQuery.isLoadingError ? (
+        <AsyncErrorView
+          error={clientsQuery.error}
+          title="Error Loading Session Lifetime"
+          retry={() => {
+            void clientsQuery.refetch()
+          }}
+        />
+      ) : null}
     </>
   )
 }

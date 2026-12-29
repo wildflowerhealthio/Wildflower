@@ -1,0 +1,105 @@
+/*
+ * MonthTable: the links to the months either side, then one month's days
+ * as a dense table. On a narrow screen each day is a block of its own, the
+ * date and state on one line, then each value there is under its name, so
+ * no column is hidden. The roles set on each part keep it a table to
+ * assistive technology at both widths.
+ */
+.month-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.month-table__months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-7);
+}
+
+.month-table__scroller {
+  overflow-x: auto;
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--card-border-radius);
+  background: var(--color-background);
+}
+
+.month-table__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.month-table__caption {
+  padding: var(--space-4) var(--space-5) var(--space-2);
+  text-align: left;
+}
+
+.month-table__table th,
+.month-table__table td {
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--card-color-border);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.month-table__table thead th {
+  border-top: none;
+}
+
+@media (max-width: 40rem) {
+  .month-table__table,
+  .month-table__table tbody,
+  .month-table__caption {
+    display: block;
+  }
+
+  /* The column headers stay for a screen reader; each value names its column itself. */
+  .month-table__head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .month-table__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+    padding: var(--space-3) var(--space-5);
+    border-top: 1px solid var(--card-color-border);
+  }
+
+  .month-table__table .month-table__row th,
+  .month-table__table .month-table__row td {
+    padding: 0;
+    border-top: none;
+    white-space: normal;
+  }
+
+  .month-table__value {
+    flex-basis: 100%;
+  }
+
+  /* An empty value is clipped, not removed: it keeps its column for a screen reader. */
+  .month-table__value:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .month-table__value::before {
+    content: attr(data-label) ' ';
+    color: var(--color-text-subtle, inherit);
+  }
+
+  /* A clipped empty cell says nothing, not even its column's name. */
+  .month-table__value:empty::before {
+    content: none;
+  }
+}

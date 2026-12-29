@@ -128,6 +128,11 @@ const APP_SITES: Readonly<Record<HostedAppId, AppSite>> = {
     buildDir: 'apps/assistant/assistant-web/dist',
     sentryDsnVariable: 'VITE_SENTRY_DSN_ASSISTANT_WEB',
   },
+  derivation: {
+    packageName: '@wildflowerhealthio/derivation-web',
+    buildDir: 'apps/derivation/derivation-web/dist',
+    sentryDsnVariable: 'VITE_SENTRY_DSN_DERIVATION_WEB',
+  },
   syntheticData: {
     packageName: '@wildflowerhealthio/synthetic-data-web',
     buildDir: 'apps/synthetic-data/synthetic-data-web/dist',
@@ -264,6 +269,7 @@ const PREVIEW_SITE_SECONDS: ReadonlyMap<string, number> = new Map([
   ['app-catalog', 10],
   ['assistant', 50],
   ['authorization', 70],
+  ['derivation', 50],
   ['fhir-sync-pebble', 50],
   ['importer', 80],
   ['launcher', 80],

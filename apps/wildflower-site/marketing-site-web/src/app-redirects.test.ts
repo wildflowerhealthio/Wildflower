@@ -34,6 +34,7 @@ describe('APP_REDIRECTS', () => {
         'app-catalog',
         'assistant',
         'authorization',
+        'derivation',
         'fhir-sync-pebble',
         'health-viewer',
         'importer',
@@ -60,11 +61,11 @@ describe('redirectPageHtml', () => {
   it("should send a launch to the app's origin with its query and fragment", () => {
     const landed = followRedirect(
       'plots',
-      'https://wildflowerhealth.io/health-viewer/?iss=https%3A%2F%2Fruth.example&launch=n1#x'
+      'https://wildflowerhealth.io/health-viewer/?iss=https%3A%2F%2Fturing.example&launch=n1#x'
     )
 
     expect(landed).toBe(
-      'https://plots.wildflowerhealth.io/?iss=https%3A%2F%2Fruth.example&launch=n1#x'
+      'https://plots.wildflowerhealth.io/?iss=https%3A%2F%2Fturing.example&launch=n1#x'
     )
   })
 

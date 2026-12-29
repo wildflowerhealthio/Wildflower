@@ -7,14 +7,14 @@ import {
   Load,
   StrongLifts5x5,
   TrainingPlanDefinition,
-} from '@wildflowerhealthio/strength-core-js'
+} from '@wildflowerhealthio/strength-core'
 import {
   AUTHORED_ON,
   made,
   someOrFail,
   SUBJECT,
   trainingPlanDefinitionArb,
-} from '@wildflowerhealthio/strength-core-js/test-helpers'
+} from '@wildflowerhealthio/strength-core/test-helpers'
 import { Either, FastCheck as fc } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -119,6 +119,16 @@ describe('StartTrainingPlanDefinitionView', () => {
     ])
       expect(control.matches(':disabled')).toBe(true)
     expect(screen.getByRole('alert').textContent).toContain('The server is unreachable')
+  })
+
+  it('should disable every field but keep the start action while the start is fixed', () => {
+    render(<StartTrainingPlanDefinitionView {...startProps({ startFixed: true })} />)
+
+    const fields = screen.getAllByRole('textbox')
+    expect(fields).toHaveLength(5)
+    for (const field of fields) expect(field.matches(':disabled')).toBe(true)
+    expect(startButton().matches(':disabled')).toBe(false)
+    expect(screen.getByText(/its loads can’t be changed/)).toBeDefined()
   })
 
   it("should start any training plan definition at its rules' minimum loads as makeForEachExercise accepts", async () => {

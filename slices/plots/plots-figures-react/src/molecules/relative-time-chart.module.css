@@ -1,0 +1,28 @@
+/*
+ * RelativeTimeChart skin — the title, then the figure. Plot's SVG takes its
+ * text and grid colour from here, so only the lines wear the series' colours.
+ */
+
+.relative-time-chart {
+  min-width: 0;
+  margin: 0;
+}
+
+.relative-time-chart__title {
+  font-size: var(--font-size-1);
+  font-weight: var(--font-weight-3);
+  color: var(--color-neutral-3);
+}
+
+.relative-time-chart__figure {
+  color: var(--color-neutral-4);
+}
+
+.relative-time-chart__figure svg {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+  font-family: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}

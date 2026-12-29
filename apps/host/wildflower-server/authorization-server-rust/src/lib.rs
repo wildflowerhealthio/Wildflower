@@ -264,7 +264,8 @@ pub struct AuthorizationServer {
 ///
 /// `authorization_start_gate` says whether a request may start an
 /// authorization request (`GET /oauth/authorize`,
-/// `POST /oauth/device_authorization`): asked for every one that carries no
+/// `POST /oauth/device_authorization`, `POST /oauth/pair/start`): asked for
+/// every one that carries no
 /// live browser session, which is answered `429` when it refuses. Pass
 /// [`AdmitEveryAuthorizationStart`] where no visitor reaches the server.
 ///

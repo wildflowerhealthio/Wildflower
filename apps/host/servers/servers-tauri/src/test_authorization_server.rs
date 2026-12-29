@@ -22,7 +22,7 @@ use wildflowerhealthio_shared_structures::authorization_app::AuthorizationAppBas
 use wildflowerhealthio_shared_structures::launcher::LauncherBase;
 
 /// The domain of the server the authorization server is for.
-pub(crate) const DOMAIN: &str = "ruth.relay.example.com";
+pub(crate) const DOMAIN: &str = "turing.relay.example.com";
 
 /// The server's launcher, as its record and its authorization server have it.
 pub(crate) const LAUNCHER: &str = "https://launcher.example/app?theme=dark";

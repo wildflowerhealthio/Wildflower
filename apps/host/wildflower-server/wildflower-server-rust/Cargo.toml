@@ -14,10 +14,18 @@ publish.workspace = true
 [features]
 # Test support: `WildflowerServer::tunnel_stream_tx`, which hands the tunnel
 # listener a visitor's connection the way the tunnel does, for this crate's
-# own integration tests; and `CertificateAuthority::UnreachableForTests`, a CA
-# nothing answers at, for every test that runs a server. Only dev-dependencies
-# enable it: this crate's own below, and `wildflowerhealthio-servers`'s.
+# own integration tests and its loopback runner; and
+# `CertificateAuthority::UnreachableForTests`, a CA nothing answers at, for
+# every test that runs a server. Only dev-dependencies enable it: this crate's
+# own below, and `wildflowerhealthio-servers`'s.
 test-support = []
+
+# The whole server on a loopback port, for a browser on this machine (see
+# `docs/Standalone Server How-To.md`). Development only: an example, built
+# with this crate's test support, so no release build holds it.
+[[example]]
+name = "serve_on_loopback"
+required-features = ["test-support"]
 
 [dependencies]
 anyhow.workspace = true
@@ -27,7 +35,7 @@ tower-http.workspace = true
 # The FHIR web UI's login sessions, which the host builds and shares between
 # fhir-r4-rust and the middleware that presents a session's bearer to the gate.
 # Exact-pinned with the other HFS crates (see fhir-r4-rust's Cargo.toml).
-helios-auth = "=0.2.8"
+helios-auth = "=0.2.14"
 # `sync` carries the host's pending-consent, server-health and certificate
 # `watch` channels and the tunnel's visitor streams; `time` and `macros` pace and bound the reachability
 # monitor's probes and the `/health` checks, wait for a certificate's renewal
@@ -118,8 +126,8 @@ workspace = true
 [dev-dependencies]
 # This crate with its test support, for `tests/serve.rs`.
 wildflowerhealthio-wildflower-server = { path = ".", features = ["test-support"] }
-# The PROXY headers the tunnel listener tests send, built as the relay
-# builds them.
+# The PROXY headers the tunnel listener tests and the loopback runner send,
+# built as the relay builds them.
 wildflowerhealthio-rathole-settings = { path = "../../../../slices/rathole-settings-rust", features = [
   "proxy-header",
 ] }
@@ -134,10 +142,12 @@ bytes = "1"
 tempfile = "3"
 # Reads the FHIR web UI's settings back out of the health data's sqlite file.
 rusqlite.workspace = true
-# The self-signed certificates the tests put in the certificate cache.
+# The self-signed certificates the tests and the loopback runner put in the
+# certificate cache.
 rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring", "pem"] }
-# `test-util` drives the reachability monitor on virtual time.
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "sync", "time", "test-util"] }
+# `test-util` drives the reachability monitor on virtual time; `signal` is the
+# loopback runner's Ctrl-C.
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "sync", "time", "test-util", "signal"] }
 # `ServiceExt::oneshot`, to drive the API CORS layer with a preflight in tests.
 tower = { version = "0.5", features = ["util"] }
 # The forwarded-request path reducer's and the PROXY header reader's property

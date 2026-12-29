@@ -21,7 +21,7 @@ export const UnderInput = () => (
 export const Terse = () => (
   <div style={{ maxWidth: 400 }}>
     <Field label="Email" htmlFor="fd-email">
-      <input id="fd-email" className="input-2" type="email" defaultValue="ruth@example.com" style={{ width: '100%' }} />
+      <input id="fd-email" className="input-2" type="email" defaultValue="turing@example.com" style={{ width: '100%' }} />
       <FieldDescription>Used for sign-in and account recovery.</FieldDescription>
     </Field>
   </div>

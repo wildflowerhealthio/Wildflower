@@ -1,0 +1,37 @@
+{
+  "name": "@wildflowerhealthio/strength-record",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A lifter's strength-training record read off a FHIR server through a SMART client: the training record (the active exercise requests, the program they follow, its workouts and the sets against each request) and the workout history, every page read and every resource decoded into strength-core's narrowed types, with what did not decode counted.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "dev": "vp pack --watch",
+    "test": "vp test --passWithNoTests"
+  },
+  "devDependencies": {
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-react": "workspace:*",
+    "@wildflowerhealthio/strength-core": "workspace:*",
+    "effect": "catalog:",
+    "typescript": "catalog:",
+    "typescript-7": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@wildflowerhealthio/fhir-r4": "workspace:*",
+    "@wildflowerhealthio/fhir-r4-react": "workspace:*",
+    "@wildflowerhealthio/strength-core": "workspace:*",
+    "effect": "catalog:"
+  }
+}

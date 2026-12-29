@@ -1,12 +1,12 @@
 /*
- * WorkoutHistoryView skin — one hairline list per workout, stacked newest
+ * WorkoutHistoryView skin — one card of lifts per workout, stacked newest
  * first. Tokens only, so dark mode needs no rule here.
  */
 
 .workout-history-view {
   display: flex;
   flex-direction: column;
-  gap: var(--space-8);
+  gap: var(--space-6);
 }
 
 .workout-history-view__heading {
@@ -16,4 +16,9 @@
 .workout-history-view__empty {
   margin: 0;
   color: var(--color-neutral-5);
+}
+
+.workout-history-view__workout {
+  display: flex;
+  flex-direction: column;
 }

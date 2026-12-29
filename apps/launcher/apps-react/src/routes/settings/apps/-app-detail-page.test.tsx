@@ -97,6 +97,32 @@ describe('<AppDetailPage>', () => {
     })
   })
 
+  test('saving with the name and URL blanked says both are needed, and PUTs nothing', () => {
+    render(<AppDetailPage app={APP} onRemoved={noop} />)
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' ' } })
+    fireEvent.change(screen.getByLabelText('URL'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(replaceStub.mutate).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('alert').map((line) => line.textContent)).toEqual([
+      'Enter a name.',
+      'Enter a URL.',
+    ])
+  })
+
+  test('a field blanked after a save went through says nothing until Save is pressed again', () => {
+    render(<AppDetailPage app={APP} onRemoved={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(replaceStub.mutate).toHaveBeenCalledOnce()
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: '' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('alert').textContent).toBe('Enter a name.')
+  })
+
   test('the app can be deleted by id', () => {
     render(<AppDetailPage app={APP} onRemoved={noop} />)
 

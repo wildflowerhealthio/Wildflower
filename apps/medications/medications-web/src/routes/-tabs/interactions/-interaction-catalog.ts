@@ -21,9 +21,9 @@ let cached: InteractionCatalog | null = null
  * the initial bundle, downloaded only when the Interactions tab is first opened.
  *
  * `src/data/ddinter/ddinter.json` is generated from DDInter's download CSVs by
- * `vp run -F @wildflowerhealthio/medications-web data:ddinter -- <dir>` (see the README); an empty
- * file — nothing bundled yet — decodes to an empty catalog, which the
- * interactions view reports as such.
+ * `vp run -F @wildflowerhealthio/medications-web data:ddinter -- <dir>` (see the README). A file
+ * that is empty or not a `DdinterFile` fails this read, which the Interactions
+ * tab reports as the catalog's error.
  */
 const getInteractionCatalog = async (): Promise<InteractionCatalog> => {
   if (cached === null) {

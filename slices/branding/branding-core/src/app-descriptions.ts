@@ -3,7 +3,8 @@ import { sectionUrl, type SectionId } from './site.ts'
 
 /**
  * The site sections with a standalone app landing page: the SMART on FHIR apps,
- * the hosted Wildflower launcher, and Wildflower Authorization.
+ * the WatchLifts settings page, the hosted Wildflower launcher, and Wildflower
+ * Authorization.
  */
 type AppSectionId = Extract<
   SectionId,
@@ -12,25 +13,30 @@ type AppSectionId = Extract<
   | 'importer'
   | 'plots'
   | 'assistant'
+  | 'derivation'
   | 'syntheticData'
   | 'strength'
+  | 'watchLifts'
   | 'launcher'
   | 'authorization'
 >
 
 /**
  * The app sections the marketing homepage has a launcher row for: all but the
- * hosted launcher, Wildflower Authorization and the Assistant, which have no
- * homepage row.
+ * hosted launcher, Wildflower Authorization, the Assistant, Derivation and
+ * WatchLifts, which have no homepage row.
  */
-type HomepageAppSectionId = Exclude<AppSectionId, 'launcher' | 'authorization' | 'assistant'>
+type HomepageAppSectionId = Exclude<
+  AppSectionId,
+  'launcher' | 'authorization' | 'assistant' | 'derivation' | 'watchLifts'
+>
 
 /**
  * The six SMART app sections with a homepage row, grouped by the homepage
  * section the row sits in: the patient-facing apps (`built`), then the Importer
  * (`try`), then the Synthetic Data Loader (`developers`). The launcher,
- * Wildflower Authorization and the Assistant have a landing page but no
- * homepage row, so they are not among them.
+ * Wildflower Authorization, the Assistant and Derivation have a landing page
+ * but no homepage row, so they are not among them.
  */
 const APP_SECTION_IDS: readonly HomepageAppSectionId[] = [
   'medications',
@@ -240,6 +246,20 @@ const APP_DESCRIPTIONS: {
     anchor: 'built',
     launchesFromUrl: true,
   },
+  derivation: {
+    name: 'Derivation',
+    tagline:
+      'Check the values worked out of your health record, such as how long you slept ' +
+      'each night, against the records they came from.',
+    paragraphs: [
+      'I want the numbers worked out of my record, like how long I slept each night, ' +
+        'to be kept with it and to say what they came from, so I can check them.',
+      'Here I check each rule that works out a value, source by source. ' +
+        'The first works out how long I slept each day from the sleep my Pebble watch records.',
+    ],
+    anchor: 'built',
+    launchesFromUrl: true,
+  },
   syntheticData: {
     name: 'Synthetic Data Loader',
     tagline:
@@ -292,6 +312,28 @@ const APP_DESCRIPTIONS: {
       note: 'Plan and log workouts on any FHIR server, including our demo',
     },
     launchesFromUrl: true,
+  },
+  watchLifts: {
+    name: 'WatchLifts',
+    tagline:
+      "Sends today's workout from your Strength program to the WatchLifts watchapp on your Pebble.",
+    paragraphs: [
+      'I lift with a partner on one bar, and I want the workout on my wrist, not on paper.',
+      'This page reads the workout each lifter is due from their Wildflower Strength ' +
+        'program on a FHIR server, for one lifter or two, and hands it to the watch. It works ' +
+        'with a Wildflower server, and with any SMART on FHIR server that lets a signed-in ' +
+        'user grant system-level access.',
+    ],
+    guide: {
+      title: "Sending today's workout",
+      steps: [
+        "In the Pebble app on your phone, open the watchapp's settings. That opens this page.",
+        'Connect to the FHIR server your Strength program is on and sign in.',
+        'Back on this page, choose who is lifting: one or two people.',
+        'Check the workout, then send it. The page closes.',
+      ],
+    },
+    anchor: 'built',
   },
   launcher: {
     name: 'Wildflower',

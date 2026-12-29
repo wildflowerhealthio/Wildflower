@@ -102,7 +102,9 @@ const tunnelRow = (tunnel: TunnelInfo, actions: TunnelRowActions): ItemListItem 
 
 /**
  * Every tunnel on the relay, each with a claim code to issue and a confirmed
- * token reissue, either shown once above the list, and a confirmed delete.
+ * token reissue, either shown once above the list, and a confirmed delete. A
+ * failed refetch shows above them and hides nothing: the relay shows a token or
+ * code only once, so a panel holding one stays up.
  */
 const TunnelList = (): JSX.Element => {
   const tunnels = useTunnelsQuery()
@@ -118,10 +120,11 @@ const TunnelList = (): JSX.Element => {
     setConfirming(Option.none())
   }
   if (tunnels.isPending) return <PageLoading message="Loading tunnels…" />
-  if (tunnels.isError) return <ErrorBanner error={tunnels.error} />
+  if (tunnels.isLoadingError) return <ErrorBanner error={tunnels.error} />
   return (
     <section className={styles['tunnel-list']}>
       <h2 className="text-heading-4">Tunnels</h2>
+      <ErrorBanner error={tunnels.error} />
       <ErrorBanner error={issue.error} />
       {Option.all({
         issued: Option.fromNullable(issue.data),

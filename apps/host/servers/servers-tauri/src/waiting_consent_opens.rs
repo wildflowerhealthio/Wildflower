@@ -62,12 +62,12 @@ mod tests {
     #[tokio::test]
     async fn a_later_open_ends_only_its_own_server_s_earlier_wait() {
         let opens = WaitingConsentOpens::default();
-        let ruth = opens.wait_for("ruth.example");
+        let turing = opens.wait_for("turing.example");
         let lab = opens.wait_for("lab.example");
 
-        let later = opens.wait_for("ruth.example");
+        let later = opens.wait_for("turing.example");
 
-        assert!(ended(ruth).await);
+        assert!(ended(turing).await);
         assert!(!ended(lab).await);
         assert!(!ended(later).await);
     }
@@ -75,12 +75,12 @@ mod tests {
     #[tokio::test]
     async fn ending_all_ends_every_wait() {
         let opens = WaitingConsentOpens::default();
-        let ruth = opens.wait_for("ruth.example");
+        let turing = opens.wait_for("turing.example");
         let lab = opens.wait_for("lab.example");
 
         opens.end_all();
 
-        assert!(ended(ruth).await);
+        assert!(ended(turing).await);
         assert!(ended(lab).await);
     }
 }

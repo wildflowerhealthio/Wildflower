@@ -234,7 +234,7 @@ mod tests {
     use wildflowerhealthio_unit_runner::UnitStatus;
 
     use crate::domain::server_status::tests::{
-        cached, golden_statuses, running_and_reachable, RUTH,
+        cached, golden_statuses, running_and_reachable, TURING,
     };
     use crate::domain::{golden, CertificateAuthority};
 
@@ -242,8 +242,8 @@ mod tests {
         Url::parse(url).unwrap()
     }
 
-    fn ruth_origin() -> Url {
-        wildflowerhealthio_tunnel::public_origin_url(RUTH).unwrap()
+    fn turing_origin() -> Url {
+        wildflowerhealthio_tunnel::public_origin_url(TURING).unwrap()
     }
 
     #[test]
@@ -251,11 +251,11 @@ mod tests {
         assert_eq!(
             launch_url(
                 &launcher("https://launcher.wildflowerhealth.io/"),
-                &ruth_origin(),
+                &turing_origin(),
                 "nonce-1"
             )
             .as_str(),
-            "https://launcher.wildflowerhealth.io/?iss=https%3A%2F%2Fruth.relay.example.com&launch=nonce-1"
+            "https://launcher.wildflowerhealth.io/?iss=https%3A%2F%2Fturing.relay.example.com&launch=nonce-1"
         );
     }
 
@@ -263,7 +263,7 @@ mod tests {
     fn the_launch_url_keeps_the_launcher_s_query_and_fragment_and_replaces_its_launch_params() {
         let url = launch_url(
             &launcher("https://launcher.example/app?theme=dark&iss=https://other.example&launch=stale#/home"),
-            &ruth_origin(),
+            &turing_origin(),
             "nonce-1",
         );
         assert_eq!(
@@ -274,7 +274,7 @@ mod tests {
                 ("theme".to_owned(), "dark".to_owned()),
                 (
                     "iss".to_owned(),
-                    "https://ruth.relay.example.com".to_owned()
+                    "https://turing.relay.example.com".to_owned()
                 ),
                 ("launch".to_owned(), "nonce-1".to_owned()),
             ]
@@ -287,12 +287,12 @@ mod tests {
     fn the_launch_url_keeps_the_launcher_s_other_params_as_they_are_written() {
         let url = launch_url(
             &launcher("https://launcher.example/app?a=b%20c&flag&iss=old&%6Caunch=encoded"),
-            &ruth_origin(),
+            &turing_origin(),
             "nonce-1",
         );
         assert_eq!(
             url.query(),
-            Some("a=b%20c&flag&iss=https%3A%2F%2Fruth.relay.example.com&launch=nonce-1")
+            Some("a=b%20c&flag&iss=https%3A%2F%2Fturing.relay.example.com&launch=nonce-1")
         );
     }
 
@@ -301,10 +301,10 @@ mod tests {
         assert_eq!(
             authorization_app_url(
                 &launcher("https://authorization.wildflowerhealth.io/"),
-                &ruth_origin()
+                &turing_origin()
             )
             .as_str(),
-            "https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fruth.relay.example.com"
+            "https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fturing.relay.example.com"
         );
     }
 
@@ -314,11 +314,11 @@ mod tests {
             &launcher(
                 "https://manage.example/app?a=b%20c&iss=https://other.example&launch=kept#/grants",
             ),
-            &ruth_origin(),
+            &turing_origin(),
         );
         assert_eq!(
             url.query(),
-            Some("a=b%20c&launch=kept&iss=https%3A%2F%2Fruth.relay.example.com")
+            Some("a=b%20c&launch=kept&iss=https%3A%2F%2Fturing.relay.example.com")
         );
         assert_eq!(url.fragment(), Some("/grants"));
     }
@@ -327,11 +327,11 @@ mod tests {
     fn the_sign_in_url_carries_the_code_and_where_to_go_next() {
         let next = launch_url(
             &launcher("https://launcher.example/app?theme=dark"),
-            &ruth_origin(),
+            &turing_origin(),
             "nonce-1",
         );
-        let url = sign_in_url(&ruth_origin(), "code-1", next.as_str());
-        assert_eq!(url.origin(), ruth_origin().origin());
+        let url = sign_in_url(&turing_origin(), "code-1", next.as_str());
+        assert_eq!(url.origin(), turing_origin().origin());
         assert_eq!(url.path(), "/oauth/sign-in");
         assert_eq!(
             url.query_pairs()
@@ -354,13 +354,13 @@ mod tests {
     #[test]
     fn an_app_s_consent_opens_at_its_card_on_the_server_then_goes_back() {
         let url = consent_sign_in_url(
-            &ruth_origin(),
+            &turing_origin(),
             "code-1",
             &ConsentKey::AuthorizationCode {
                 id: "req/1 ?".to_owned(),
             },
         );
-        assert_eq!(url.origin(), ruth_origin().origin());
+        assert_eq!(url.origin(), turing_origin().origin());
         assert_eq!(url.path(), "/oauth/sign-in");
         assert_eq!(
             url.query_pairs()
@@ -377,7 +377,7 @@ mod tests {
     #[test]
     fn a_device_s_consent_opens_at_the_device_page_with_its_code_then_goes_back() {
         let url = consent_sign_in_url(
-            &ruth_origin(),
+            &turing_origin(),
             "code-1",
             &ConsentKey::DeviceCode {
                 user_code: "ABCD-EFGH".to_owned(),
@@ -389,7 +389,7 @@ mod tests {
     #[test]
     fn a_browser_pairing_s_consent_opens_at_the_device_page_with_its_code_then_goes_back() {
         let url = consent_sign_in_url(
-            &ruth_origin(),
+            &turing_origin(),
             "code-1",
             &ConsentKey::BrowserPairing {
                 user_code: "WXYZ-BCDF".to_owned(),
@@ -401,7 +401,7 @@ mod tests {
     #[test]
     fn a_session_widening_s_consent_opens_at_its_card_then_goes_back() {
         let url = consent_sign_in_url(
-            &ruth_origin(),
+            &turing_origin(),
             "code-1",
             &ConsentKey::SessionWidening {
                 id: "widen/1".to_owned(),
@@ -413,11 +413,11 @@ mod tests {
         );
     }
 
-    /// The status of [`RUTH`] whose `unit_status` is given, with its run's
+    /// The status of [`TURING`] whose `unit_status` is given, with its run's
     /// certificate, or, without one, a cache's valid one.
     fn status_of(unit_status: UnitStatus<ServerDetail>) -> ServerStatus {
         ServerStatus {
-            domain: RUTH.to_owned(),
+            domain: TURING.to_owned(),
             certificate: ServerStatus::run_certificate(&unit_status)
                 .cloned()
                 .unwrap_or_else(|| cached(CertificateStatus::NoRenewalNeeded)),
@@ -425,7 +425,7 @@ mod tests {
         }
     }
 
-    /// The status of a running, reachable [`RUTH`] whose certificate's
+    /// The status of a running, reachable [`TURING`] whose certificate's
     /// status is `certificate_status`.
     fn running_and_reachable_with(certificate_status: CertificateStatus) -> ServerStatus {
         let mut status = status_of(running_and_reachable());

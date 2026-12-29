@@ -47,6 +47,10 @@
     "SnifferDisposed": {
       "_tag": "SnifferDisposed"
     },
+    "OpenFailed": {
+      "_tag": "OpenFailed",
+      "message": "the window could not be shown"
+    },
     "HarSaved": {
       "_tag": "HarSaved",
       "fileName": "2026-09-13T14-02-11Z-portal.example.org.har",

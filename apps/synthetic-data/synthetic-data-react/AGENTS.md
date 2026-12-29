@@ -37,8 +37,9 @@ The root entry exports `SyntheticDataScreen` (`initialSnapshotAddress`).
   path resolves under) and `fetcherAt`, the `Snapshot.Reader.FileFetcher`
   that `fetch`es each file with `credentials: 'omit'`; a network error or a
   non-2xx is an `UnreadableFile`.
-- `src/load-results.tsx` — `LoadResults`: `Wrote n of m resources.`, then
-  every resource under `fhir-r4/clients`' `groupByStatus`, failures open with
+- `src/load-results.tsx` — `LoadResults`: `Wrote n of m resources.`, or,
+  when none is known to have written and the server refused not all of them
+  (no answer, or a `5xx`), that they may have been, then every resource under `fhir-r4/clients`' `groupByStatus`, failures open with
   the server's issues, successes folded.
 
 ## Rules

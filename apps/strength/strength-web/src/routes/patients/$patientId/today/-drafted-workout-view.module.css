@@ -1,0 +1,16 @@
+/*
+ * DraftedWorkoutView skin — the line said when a set comes too late, over the
+ * button that clears the sets. Tokens only, so dark mode needs no rule here.
+ */
+
+.drafted-workout-view__late {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-5);
+  margin-bottom: var(--space-7);
+}
+
+.drafted-workout-view__late-line {
+  margin: 0;
+}

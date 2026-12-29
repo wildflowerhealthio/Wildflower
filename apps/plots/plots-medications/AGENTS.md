@@ -81,7 +81,7 @@ decided otherwise.
 ## References
 
 - [apps/plots/AGENTS.md](../AGENTS.md) — the slice and its packages.
-- [plots-fundamentals AGENTS.md](../plots-fundamentals/AGENTS.md)
+- [plots-fundamentals AGENTS.md](../../../slices/plots/plots-fundamentals/AGENTS.md)
   — the vocabulary this package reads into.
 - [plots-observations AGENTS.md](../plots-observations/AGENTS.md)
   — the sibling source this one mirrors.

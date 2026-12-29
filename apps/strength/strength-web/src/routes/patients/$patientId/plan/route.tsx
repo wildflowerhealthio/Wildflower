@@ -21,11 +21,6 @@ function PlanTab(): JSX.Element {
         )
         return (
           <PlanEditor
-            // Re-seeded when the program it edits changes.
-            key={Option.match(currentTrainingPlanDefinition, {
-              onNone: () => 'none',
-              onSome: ({ id }) => id,
-            })}
             session={session}
             currentTrainingPlanDefinition={currentTrainingPlanDefinition}
             activeExerciseRequests={trainingRecord.activeExerciseRequests}

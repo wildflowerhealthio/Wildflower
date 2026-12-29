@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { formatBytes, formatRelativeTime } from '@wildflowerhealthio/kitchen-sink'
+import { formatBytes, formatCount, formatRelativeTime } from '@wildflowerhealthio/kitchen-sink'
 import { cn, pagedQueryStatusOf, writeToClipboard } from '@wildflowerhealthio/react-kitchen-sink'
 import {
   AsyncErrorView,
@@ -163,9 +163,9 @@ const describeClientActivity = (callers: readonly CallerSummary[], clientId: str
     Option.map((activity) => {
       const now = DateTime.unsafeNow()
       return [
-        `${activity.requestCount} ${activity.requestCount === 1 ? 'request' : 'requests'}`,
+        formatCount(activity.requestCount, 'request'),
         `${activity.refusedCount} refused`,
-        `${activity.addressCount} ${activity.addressCount === 1 ? 'address' : 'addresses'}`,
+        formatCount(activity.addressCount, 'address', 'addresses'),
         `first seen ${formatRelativeTime(activity.firstSeen, now)}`,
         `last seen ${formatRelativeTime(activity.lastSeen, now)}`,
       ].join(' · ')

@@ -29,7 +29,8 @@ function Deletion(): JSX.Element {
             <strong>Crash reports.</strong> Name the app and roughly when you used it. Reports carry
             no user id, so I can&rsquo;t pick out yours by name: I delete every report from that app
             and period that could be yours. Sentry deletes all reports on its own 30 days after they
-            arrive.
+            arrive. If Claude, the AI assistant that helps me fix errors, read one, Anthropic
+            deletes its copy within 30 days of that, except anything its safety checks flag.
           </li>
           <li>
             <strong>A relay tunnel.</strong> Send the email from the address the tunnel is

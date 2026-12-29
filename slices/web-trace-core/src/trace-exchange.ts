@@ -3,6 +3,7 @@ import {
   ResponseStartMessageBody,
   SnifferRequestId,
 } from '@wildflowerhealthio/browser-sniffer-core'
+import { FHIR_ID_PATTERN } from '@wildflowerhealthio/fhir-r4/data-types'
 import { joinIdComponents, localResourceId } from '@wildflowerhealthio/fhir-r4/identity'
 import { Schema } from 'effect'
 
@@ -128,13 +129,13 @@ const noTimings: typeof TraceTimings.Type = { wait: null, receive: null }
  * that differs between the loopback API and the tunnel, and a trace must not
  * claim to know which one a later reader is on.
  *
- * The pattern is FHIR R4's own: a resource type followed by an `id`, whose
- * character set and 64-char cap are the spec's. It is a refinement rather than a
- * bare string so a caller cannot pass a bare id (`abc-123`) or a search URL and
- * have it silently written as a reference nothing resolves.
+ * The pattern is FHIR R4's own: a resource type followed by an `id`. It is a
+ * refinement rather than a bare string so a caller cannot pass a bare id
+ * (`abc-123`) or a search URL and have it silently written as a reference
+ * nothing resolves.
  */
 const ProducedResourceReference = Schema.NonEmptyString.pipe(
-  Schema.pattern(/^[A-Za-z]+\/[A-Za-z0-9\-.]{1,64}$/u)
+  Schema.pattern(new RegExp(`^[A-Za-z]+/${FHIR_ID_PATTERN}$`, 'u'))
 ).annotations({
   identifier: 'ProducedResourceReference',
   description: 'Relative FHIR reference to a resource derived from this exchange.',
