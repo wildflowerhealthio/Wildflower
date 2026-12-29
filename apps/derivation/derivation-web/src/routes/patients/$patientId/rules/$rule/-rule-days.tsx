@@ -1,30 +1,19 @@
-import { useNavigate } from '@tanstack/react-router'
+import { unreadStoredCountOf } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
-import { RadioGroup } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Option, pipe } from 'effect'
 import { type JSX, useId } from 'react'
 
 import { type ReadPlanReading, StaleRegion } from '../../-stale-region.tsx'
-import { nothingOnAnyDaySentenceOf, unreadSavedInReadOf } from '../../-unread-saved.ts'
+import { nothingOnAnyDaySentenceOf } from '../../-unread-saved.ts'
 import type { ShownRule } from '../../../../../rules.tsx'
+import { type DayFilter, DayFilterChoice } from './-day-filter.tsx'
 import { LeftOutSection } from './-left-out-section.tsx'
 import { MonthTable } from './-month-table.tsx'
 import { isDayWithValueIn, planDaysOf, planMonthsOf } from './-plan-days.ts'
 import { UndatedValues } from './-undated-values.tsx'
-import { STATES_WORST_FIRST, type ValueState } from './-value-state.ts'
+import type { ValueState } from './-value-state.ts'
 import type { RuleSearch } from './index.tsx'
 import styles from './-rule-days.module.css'
-
-/** Which days the table shows: every day, or the days with a value in one state. */
-type DayFilter = 'all' | ValueState
-
-/** Each filter's label but every day's, of days, as a count says it. */
-const FILTER_LABELS: Readonly<Record<ValueState, string>> = {
-  withdrawn: 'Days with a withdrawn value',
-  updated: 'Days with an updated value',
-  new: 'Days with a new value',
-  current: 'Days with every value current',
-}
 
 /** What the table says in place of days when no day is among those a filter shows. */
 const NONE_LINES: Readonly<Record<ValueState, string>> = {
@@ -55,7 +44,6 @@ function RuleDays({
   readonly search: RuleSearch
 }): JSX.Element {
   const headingId = useId()
-  const navigate = useNavigate({ from: '/patients/$patientId/rules/$rule/' })
   const { derivation } = rule
   const { days, undated } = planDaysOf(derivation, read)
   const dayFilter: DayFilter = search.state ?? 'all'
@@ -65,7 +53,7 @@ function RuleDays({
     Arr.findFirstIndex(months, ({ month }) => month === search.month),
     Option.getOrElse(() => 0)
   )
-  const unreadSavedAnywhere = unreadSavedInReadOf(read, patientId, derivation, Option.none())
+  const unreadSavedAnywhere = unreadStoredCountOf(derivation, patientId, read.stored, Option.none())
 
   return (
     <StaleRegion read={read} besideNotice>
@@ -77,27 +65,10 @@ function RuleDays({
           <p className="text-body-3">{nothingOnAnyDaySentenceOf(unreadSavedAnywhere)}</p>
         ) : (
           <>
-            <RadioGroup<DayFilter>
-              name="day-filter"
-              legend="Show"
+            <DayFilterChoice
+              days={days}
+              dayFilter={dayFilter}
               className={styles['rule-days__filter']}
-              value={dayFilter}
-              onChange={(picked) => {
-                void navigate({
-                  search: (previous) => ({
-                    ...previous,
-                    state: picked === 'all' ? undefined : picked,
-                  }),
-                  replace: true,
-                })
-              }}
-              options={[
-                { value: 'all', label: `All days (${String(days.length)})` },
-                ...STATES_WORST_FIRST.map((state) => ({
-                  value: state,
-                  label: `${FILTER_LABELS[state]} (${String(days.filter(isDayWithValueIn(state)).length)})`,
-                })),
-              ]}
             />
             {pipe(
               Arr.get(months, shownIndex),
@@ -110,7 +81,7 @@ function RuleDays({
                   later={Arr.get(months, shownIndex - 1)}
                   earlier={Arr.get(months, shownIndex + 1)}
                   unreadSavedOn={(day) =>
-                    unreadSavedInReadOf(read, patientId, derivation, Option.some([day]))
+                    unreadStoredCountOf(derivation, patientId, read.stored, Option.some([day]))
                   }
                 />
               )),
