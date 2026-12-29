@@ -19,7 +19,7 @@ owner can share the answers without sharing the files.
   counts things under `yes` and `no`, `yes` first; `countByWord(things,
   wordOf)` counts them under the words `wordOf` gives, in the order each
   first appears. `sumById(answered)` gives each question once, by `id`, its
-  answers from several file sets summed. `unexpectedCountsOf` is the counts of an
+  answers from several file sets summed, and `sumOfAnswers` adds two answers. `unexpectedCountsOf` is the counts of an
   answer under words its question did not expect, and `hasUnexpectedAnswer` says an
   answer counts something under a word its question did not expect.
 - `src/copied-name.ts` — **`CopiedName`**: the bound on a word copied

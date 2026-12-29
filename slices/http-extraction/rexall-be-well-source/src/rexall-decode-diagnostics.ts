@@ -119,11 +119,11 @@ const listsAreWhole: BodyQuestion = DecodeDiagnosticQuestion.answerable(
     id: 'rexall/lists-are-whole',
     asks: 'Is each medication list a single page, with no next page?',
     tells:
-      'A list that is one page of several imports as the whole record. Its `total` is no test: the sample capture’s was 91 against 12 entries on its one page.',
+      'A list that is one page of several imports as the whole record, unless the files hold its other pages too, which one body cannot say. Its `total` is no test: the sample capture’s was 91 against 12 entries on its one page.',
     expecting: {
       only: [DecodeDiagnosticQuestion.YES],
       reviewerNote:
-        'The pharmacy’s list in these files is one page of a longer one, so some prescriptions and fills are missing.',
+        'The pharmacy’s list in these files is one page of a longer one, so some prescriptions and fills may be missing.',
     },
   }),
   (json) =>
@@ -285,7 +285,7 @@ interface InlineBesideLinked {
   readonly linked: WireCodeableConcept
 }
 
-/** A body prescription's {@link InlineBesideLinked}, when it has both. */
+/** A body prescription's {@link InlineBesideLinked}, when it has both and the inline one has a code. */
 const inlineBesideLinkedOf = (prescription: unknown): Option.Option<InlineBesideLinked> =>
   pipe(
     decodeInlineAndContainedMedication(prescription),
@@ -294,7 +294,8 @@ const inlineBesideLinkedOf = (prescription: unknown): Option.Option<InlineBeside
         inline: medicationCodeableConcept,
         linked: Option.map(linkedMedicationOf(contained), ({ code }) => code),
       })
-    )
+    ),
+    Option.filter(({ inline }) => Arr.isNonEmptyReadonlyArray(codingsOf(inline)))
   )
 
 /** Whether every inline code is among the linked Medication's, so the link loses none. */
@@ -312,7 +313,7 @@ const containedMedicationMatchesTheInlineOne: BodyQuestion = DecodeDiagnosticQue
   }),
   (json) =>
     DecodeDiagnosticQuestion.countYesOrNo(
-      Arr.getSomes(FhirJson.resourcesOfTypeIn('MedicationRequest', json).map(inlineBesideLinkedOf)),
+      Arr.filterMap(FhirJson.resourcesOfTypeIn('MedicationRequest', json), inlineBesideLinkedOf),
       linkedHasInlineCodes
     )
 )
@@ -338,10 +339,8 @@ const notedPrescriptionsStateADosage: BodyQuestion = DecodeDiagnosticQuestion.an
   }),
   (json) =>
     DecodeDiagnosticQuestion.countYesOrNo(
-      Arr.getSomes(
-        FhirJson.resourcesOfTypeIn('MedicationRequest', json).map((prescription) =>
-          decodeDirectionsWritten(prescription)
-        )
+      Arr.filterMap(FhirJson.resourcesOfTypeIn('MedicationRequest', json), (prescription) =>
+        decodeDirectionsWritten(prescription)
       ).filter(({ note }) => Arr.isNonEmptyReadonlyArray(note)),
       ({ dosageInstruction }) => Arr.isNonEmptyReadonlyArray(dosageInstruction)
     )
@@ -372,7 +371,7 @@ const carebookIdOf = (record: FhirResourceWithoutId): Option.Option<string> =>
 
 /** The carebook ids of `records`, a record with no key left out. */
 const carebookIdsIn = (records: readonly FhirResourceWithoutId[]): ReadonlySet<string> =>
-  new Set(Arr.getSomes(records.map(carebookIdOf)))
+  new Set(Arr.filterMap(records, carebookIdOf))
 
 /**
  * The ids `fill`'s `authorizingPrescription` identifiers hold. Its literal
@@ -412,16 +411,21 @@ const hasFillAmong =
 const doNotPerformPrescriptionsHaveNoFill: RecordsQuestion = DecodeDiagnosticQuestion.answerable(
   DecodeDiagnosticQuestion.make({
     id: 'rexall/do-not-perform-prescriptions-have-no-fill',
-    asks: 'Is each prescription marked do-not-perform without a fill?',
+    asks: 'Is each prescription marked do-not-perform without a fill, in files where some prescription has one?',
     tells:
       'A fill under an order not to give the drug means carebook’s flag means something else, and the record says the reverse of the truth.',
     expecting: { only: [DecodeDiagnosticQuestion.YES] },
   }),
   (responses) => {
     const records = recordsOf(responses)
+    const prescriptions = records.filter(isPrescription)
+    const hasFill = hasFillAmong(filledPrescriptionIdsOf(records))
+    // With no fill tied to any prescription, having none says nothing of the flag.
     return DecodeDiagnosticQuestion.countYesOrNo(
-      records.filter(isPrescription).filter(({ doNotPerform }) => doNotPerform === true),
-      Predicate.not(hasFillAmong(filledPrescriptionIdsOf(records)))
+      prescriptions.some(hasFill)
+        ? prescriptions.filter(({ doNotPerform }) => doNotPerform === true)
+        : [],
+      Predicate.not(hasFill)
     )
   }
 )
@@ -662,7 +666,8 @@ const storeSourceSystems: RecordsQuestion = DecodeDiagnosticQuestion.answerable(
   DecodeDiagnosticQuestion.make({
     id: 'rexall/store-source-systems',
     asks: 'Which source system does each store a prescription or fill names carry: RexallPharmacy, another, or none?',
-    tells: 'A store under any other system, or under none, gets no link and no name.',
+    tells:
+      'A store under any other system, or under none, gets no link and no name. Nor does one of a prescription with no dispense request, which counts under its system all the same.',
     expecting: { only: [REXALL_SYSTEM_SOURCE] },
   }),
   (responses) =>

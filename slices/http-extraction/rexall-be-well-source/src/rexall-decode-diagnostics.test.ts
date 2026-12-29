@@ -272,7 +272,7 @@ describe('rexall/lists-are-whole', () => {
     }).toEqual({
       unexpected: true,
       reviewerNote: Option.some(
-        'The pharmacy’s list in these files is one page of a longer one, so some prescriptions and fills are missing.'
+        'The pharmacy’s list in these files is one page of a longer one, so some prescriptions and fills may be missing.'
       ),
     })
   })
@@ -418,6 +418,17 @@ describe('rexall/contained-medication-matches-the-inline-one', () => {
       ),
     ]).toEqual([[['yes', 2]], [['no', 1]], []])
   })
+
+  it('looks at nothing for a prescription whose inline medication has no code', () => {
+    expect(
+      listCountsOf(
+        'rexall/contained-medication-matches-the-inline-one',
+        medicationList([
+          { ...refillPrescription, medicationCodeableConcept: { text: 'Some drug' } },
+        ])
+      )
+    ).toEqual([])
+  })
 })
 
 describe('rexall/noted-prescriptions-state-a-dosage', () => {
@@ -462,7 +473,7 @@ describe('rexall/do-not-perform-prescriptions-have-no-fill', () => {
     expect([
       recordCountsOf(
         'rexall/do-not-perform-prescriptions-have-no-fill',
-        captureOf([doNotPerformPrescription, linkedFill, bareFill])
+        captureOf([doNotPerformPrescription, refillPrescription, linkedFill, bareFill])
       ),
       recordCountsOf(
         'rexall/do-not-perform-prescriptions-have-no-fill',
@@ -480,10 +491,25 @@ describe('rexall/do-not-perform-prescriptions-have-no-fill', () => {
         'rexall/do-not-perform-prescriptions-have-no-fill',
         captureOf([
           doNotPerformPrescription,
+          refillPrescription,
+          linkedFill,
           { ...fillNamingDoNotPerform, status: 'entered-in-error' },
         ])
       ),
     ]).toEqual([[['yes', 1]], [['no', 1]], [['no', 1]], [], [['yes', 1]]])
+  })
+
+  it('looks at nothing where no fill is tied to any prescription', () => {
+    expect([
+      recordCountsOf(
+        'rexall/do-not-perform-prescriptions-have-no-fill',
+        captureOf([doNotPerformPrescription])
+      ),
+      recordCountsOf(
+        'rexall/do-not-perform-prescriptions-have-no-fill',
+        captureOf([doNotPerformPrescription, refillPrescription, bareFill])
+      ),
+    ]).toEqual([[], []])
   })
 
   it('finds the fill in another response than its prescription', () => {
