@@ -1,4 +1,4 @@
-import { type Arbitrary, type DateTime, type FastCheck, Schema } from 'effect'
+import { type Arbitrary, type FastCheck, Schema } from 'effect'
 
 import {
   AnnotateArrayWithArbitrary,
@@ -11,8 +11,9 @@ import type * as FhirR4 from 'fhir/r4.d.ts'
 
 import * as BackboneElement from '../base/backbone-element.ts'
 import { registerDatatypeSchema } from '../base/datatype-registry.ts'
-import * as Datatype from '../base/datatype.ts'
 import * as Element from '../base/element.ts'
+import type * as FhirDateTime from '../base/fhir-date-time.ts'
+import { DateTimeSchema } from '../base/primitives.ts'
 import * as CodeableConcept from './codeable-concept.ts'
 import * as DaysOfWeek from './days-of-week.ts'
 import * as Period from './period.ts'
@@ -124,13 +125,12 @@ const TimingStruct = mutableEncoded(
   StructNoContext({
     ...BackboneElement.fields,
     // Cap `event`'s arbitrary length: `effectiveTiming` round-trip property
-    // tests blow the per-test budget when `event` grows unbounded (each entry
-    // is an `InstantSchema` and the parent struct nests through every choice
-    // slot).
-    event: Schema.Array(Datatype.baseSchemas.instant).pipe(
+    // tests blow the per-test budget when `event` grows unbounded (the parent
+    // struct nests through every choice slot).
+    event: Schema.Array(DateTimeSchema).pipe(
       AnnotateArrayWithArbitrary({ maxLength: 2 }),
       mutableEncoded,
-      Schema.optionalWith({ default: (): readonly DateTime.Utc[] => [] })
+      Schema.optionalWith({ default: (): readonly FhirDateTime.Type[] => [] })
     ),
     repeat: OrNullAsOptional(TimingRepeatSchema),
     code: OrNullAsOptional(CodeableConcept.Schema),

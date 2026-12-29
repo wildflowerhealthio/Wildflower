@@ -1,4 +1,4 @@
-import { type DateTime, Schema } from 'effect'
+import { Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -8,7 +8,8 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
-import { mayBeOnOrBefore } from '../../data-types/complex/partial-date.ts'
+import * as FhirDateTime from '../../data-types/base/fhir-date-time.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   ChoiceElementSet,
@@ -223,8 +224,8 @@ const MedicationDispenseStruct = Schema.extend(
       type: OrNullAsOptional(Schema.suspend(() => CodeableConcept.Schema)),
       quantity: OrNullAsOptional(Schema.suspend(() => Quantity.Schema)),
       daysSupply: OrNullAsOptional(Schema.suspend(() => Quantity.Schema)),
-      whenPrepared: OrNullAsOptional(Schema.DateTimeUtc),
-      whenHandedOver: OrNullAsOptional(Schema.DateTimeUtc),
+      whenPrepared: OrNullAsOptional(DateTimeSchema),
+      whenHandedOver: OrNullAsOptional(DateTimeSchema),
       destination: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
       receiver: referenceArray,
       note: Schema.optionalWith(
@@ -307,8 +308,8 @@ type Type = typeof MedicationDispenseSchema.Type
 
 /** A dispense that states both when it was prepared and when it was handed over. */
 type TimedBothWays = Type & {
-  readonly whenPrepared: DateTime.Utc
-  readonly whenHandedOver: DateTime.Utc
+  readonly whenPrepared: FhirDateTime.Type
+  readonly whenHandedOver: FhirDateTime.Type
 }
 
 /** Whether `dispense` states both of the times `mdd-1` compares. */
@@ -317,12 +318,13 @@ const isTimedBothWays = (dispense: Type): dispense is TimedBothWays =>
 
 /**
  * Whether `dispense` was prepared before it was handed over, as R4's
- * `mdd-1` asks; `true` when it is not {@link isTimedBothWays}, or when one
- * is a date alone and the other a time that may fall within it
- * ({@link mayBeOnOrBefore}).
+ * `mdd-1` asks; `true` when it is not {@link isTimedBothWays}, or when the
+ * order of the two depends on the zone a date alone was written in
+ * ({@link FhirDateTime.mayBeOnOrBefore}).
  */
 const isPreparedBeforeHandedOver = (dispense: Type): boolean =>
-  !isTimedBothWays(dispense) || mayBeOnOrBefore(dispense.whenPrepared, dispense.whenHandedOver)
+  !isTimedBothWays(dispense) ||
+  FhirDateTime.mayBeOnOrBefore(dispense.whenPrepared, dispense.whenHandedOver)
 
 /** Whether `dispense` names the medication it supplied (`medication[x]`), which R4 requires. */
 const namesMedication = ({ medicationCodeableConcept, medicationReference }: Type): boolean =>

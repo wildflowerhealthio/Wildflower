@@ -14,9 +14,16 @@ export * as ChoiceElementSet from './base/choice-element-set.ts'
 export * as Datatype from './base/datatype.ts'
 export * as DomainResource from './base/domain-resource.ts'
 export * as Element from './base/element.ts'
+export * as FhirDate from './base/fhir-date.ts'
+export * as FhirDateTime from './base/fhir-date-time.ts'
 export * as FhirString from './base/fhir-string.ts'
 export * as Meta from './base/meta.ts'
-export { IdSchema } from './base/primitives.ts'
+export {
+  DateSchema,
+  DateTimeInstantFromSelfSchema,
+  DateTimeSchema,
+  IdSchema,
+} from './base/primitives.ts'
 export * as Resource from './base/resource.ts'
 export {
   filterForExclusiveChoiceElementSet,

@@ -8,6 +8,7 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   ChoiceElementSet,
@@ -286,7 +287,7 @@ const MedicationRequestStruct = Schema.extend(
       subject: Schema.suspend(() => IdentifierAndReference.ReferenceSchema),
       encounter: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
       supportingInformation: referenceArray,
-      authoredOn: OrNullAsOptional(Schema.DateTimeUtc),
+      authoredOn: OrNullAsOptional(DateTimeSchema),
       requester: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
       performer: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
       performerType: OrNullAsOptional(Schema.suspend(() => CodeableConcept.Schema)),

@@ -1,5 +1,7 @@
 import { type Arbitrary, DateTime, type FastCheck, Option, ParseResult, Schema } from 'effect'
 
+import * as FhirDate from '../../data-types/base/fhir-date.ts'
+
 /**
  * A FHIR R4 `date` search-parameter value (§ search.html#date). The value
  * targets resource elements of type `date`, `dateTime`, `instant`, `Period`,
@@ -8,21 +10,19 @@ import { type Arbitrary, DateTime, type FastCheck, Option, ParseResult, Schema }
  * Per the spec, a `date` search is **intrinsically a match against a period**,
  * whatever the precision of the value and whatever the type of the element it
  * is compared to. This schema therefore decodes every value — prefixed or not,
- * complete or partial — to the same shape: a comparison {@link Prefix}, the
- * literal exactly as authored, and the closed interval that literal denotes.
+ * complete or partial — to the same shape: a comparison {@link Prefix} and the
+ * literal exactly as authored. {@link boundsIn} gives the closed interval that
+ * literal denotes, given the zone a date alone is read in.
  *
- * - `ge2026` →
- *   `{ prefix: some('ge'), value: '2026', lowerBound: 2026-01-01T00:00:00.000Z, upperBound: 2026-12-31T23:59:59.999Z }`
- * - `2026-07` →
- *   `{ prefix: none(), value: '2026-07', lowerBound: 2026-07-01T00:00:00.000Z, upperBound: 2026-07-31T23:59:59.999Z }`
+ * - `ge2026` → `{ prefix: some('ge'), value: '2026' }`, in UTC bounded by
+ *   `2026-01-01T00:00:00.000Z` and `2026-12-31T23:59:59.999Z`
+ * - `2026-07` → `{ prefix: none(), value: '2026-07' }`, in UTC bounded by
+ *   `2026-07-01T00:00:00.000Z` and `2026-07-31T23:59:59.999Z`
  *
  * @remarks
- * The bounds follow the spec's rule for filling unspecified levels: the lower
- * bound takes the lowest possible value of every level the literal omits (first
- * month, first day, zero-filled time), the upper bound the highest (last month,
- * last day *allowing for leap years*, `23:59:59.999`). `value` is kept verbatim
- * alongside them so no precision is invented on the wire — a `date=2026-07`
- * stays `2026-07` and lets the server apply its own range interpretation.
+ * `value` is kept verbatim so no precision is invented on the wire — a
+ * `date=2026-07` stays `2026-07` and lets the server apply its own range
+ * interpretation.
  *
  * `prefix` is `None` when the wire carried none, which per § search.html#prefix
  * means `eq`; read it as `Option.getOrElse(prefix, () => 'eq' as const)`. The
@@ -53,17 +53,6 @@ const FHIR_DATE_TIME =
 /** Trailing `Z` or `±hh:mm` of a time-bearing literal. */
 const TIMEZONE = /(?:Z|[+-][0-9]{2}:[0-9]{2})$/
 
-const isLeapYear = (year: number): boolean =>
-  (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
-
-const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const
-
-/** Last day of `month` (1-based) in `year`, allowing for leap years. */
-const lastDayOfMonth = (year: number, month: number): number =>
-  month === 2 && isLeapYear(year) ? 29 : DAYS_IN_MONTH[month - 1]
-
-const twoDigits = (value: number): string => String(value).padStart(2, '0')
-
 /**
  * The bounds of a `hh:mm`, `hh:mm:ss`, or `hh:mm:ss.fff` clock reading, once
  * every level it leaves unspecified is filled in from the bottom and the top.
@@ -80,51 +69,38 @@ const clockBounds = (clock: string): { readonly lower: string; readonly upper: s
   return { lower: clock, upper: clock }
 }
 
-const boundsFrom = (
-  lower: string,
-  upper: string
-): Option.Option<{ readonly lowerBound: DateTime.Utc; readonly upperBound: DateTime.Utc }> =>
-  Option.zipWith(DateTime.make(lower), DateTime.make(upper), (lowerBound, upperBound) => ({
-    lowerBound,
-    upperBound,
-  }))
+const DATE_LENGTH = 'YYYY-MM-DD'.length
+
+/** A period on the timeline: its earliest instant through its latest. */
+interface Bounds {
+  readonly lowerBound: DateTime.Utc
+  readonly upperBound: DateTime.Utc
+}
 
 /**
- * The period a `date`/`dateTime` literal denotes: its earliest instant through
- * its latest. `None` only for a literal outside {@link FHIR_DATE_TIME}, whose
- * shape the caller is expected to have checked first.
+ * The period a literal that states a time denotes, or `None` when its date and
+ * time name no instant.
  */
-const periodOf = (
-  literal: string
-): Option.Option<{ readonly lowerBound: DateTime.Utc; readonly upperBound: DateTime.Utc }> => {
-  const year = literal.slice(0, 4)
-  if (literal.length === 4) {
-    return boundsFrom(`${year}-01-01T00:00:00.000Z`, `${year}-12-31T23:59:59.999Z`)
-  }
-
-  const month = literal.slice(5, 7)
-  if (literal.length === 7) {
-    const lastDay = twoDigits(lastDayOfMonth(Number(year), Number(month)))
-    return boundsFrom(
-      `${year}-${month}-01T00:00:00.000Z`,
-      `${year}-${month}-${lastDay}T23:59:59.999Z`
-    )
-  }
-
-  // Dates carry no timezone, and § search.html#date says none should be
-  // considered for them, so a date-only period is bounded in UTC.
-  const date = literal.slice(0, 10)
-  if (literal.length === 10) {
-    return boundsFrom(`${date}T00:00:00.000Z`, `${date}T23:59:59.999Z`)
-  }
-
-  const time = literal.slice(11)
+const boundsOfTime = (literal: string): Option.Option<Bounds> => {
+  const date = literal.slice(0, DATE_LENGTH)
+  const time = literal.slice(DATE_LENGTH + 1)
   const zoneAt = time.search(TIMEZONE)
   if (zoneAt < 0) return Option.none()
   const { lower, upper } = clockBounds(time.slice(0, zoneAt))
   const zone = time.slice(zoneAt)
-  return boundsFrom(`${date}T${lower}${zone}`, `${date}T${upper}${zone}`)
+  return Option.zipWith(
+    DateTime.make(`${date}T${lower}${zone}`),
+    DateTime.make(`${date}T${upper}${zone}`),
+    (lowerBound, upperBound) => ({ lowerBound, upperBound })
+  )
 }
+
+/** Whether `literal`, which matches {@link FHIR_DATE_TIME}, names a real date and, with a time, real instants. */
+const denotesAPeriod = (literal: string): boolean =>
+  FhirDate.is(literal.slice(0, DATE_LENGTH)) &&
+  (literal.length <= DATE_LENGTH || Option.isSome(boundsOfTime(literal)))
+
+const twoDigits = (value: number): string => String(value).padStart(2, '0')
 
 /**
  * Generator of `date`/`dateTime` literals at every FHIR precision, inside the
@@ -151,31 +127,49 @@ const dateLiteral: Arbitrary.LazyArbitrary<string> = (fc: typeof FastCheck) => {
 }
 
 const decodedArbitrary: Arbitrary.LazyArbitrary<Decoded> = (fc: typeof FastCheck) =>
-  fc
-    .tuple(
-      fc.oneof(fc.constant(Option.none<Prefix>()), fc.constantFrom(...PREFIXES).map(Option.some)),
-      dateLiteral(fc)
-    )
-    .map(([prefix, value]) => ({
-      prefix,
-      value,
-      // Total by construction: every literal the generator emits is in-grammar.
-      ...Option.getOrThrow(periodOf(value)),
-    }))
+  fc.record({
+    prefix: fc.oneof(
+      fc.constant(Option.none<Prefix>()),
+      fc.constantFrom(...PREFIXES).map(Option.some)
+    ),
+    value: dateLiteral(fc),
+  })
 
 const DateSearchValue = Schema.Struct({
   prefix: Schema.OptionFromSelf(Prefix),
-  value: Schema.String.pipe(Schema.pattern(FHIR_DATE_TIME)),
-  lowerBound: Schema.DateTimeUtcFromSelf,
-  upperBound: Schema.DateTimeUtcFromSelf,
+  value: Schema.String.pipe(
+    Schema.pattern(FHIR_DATE_TIME),
+    Schema.filter(denotesAPeriod, { description: 'a date the calendar has' })
+  ),
 }).annotations({ arbitrary: () => decodedArbitrary })
 
 type Decoded = Schema.Schema.Type<typeof DateSearchValue>
 
 /**
+ * The period `searchValue`'s literal denotes: its earliest instant through
+ * its latest, a date alone read in `timeZone`.
+ *
+ * @remarks
+ * The bounds follow the spec's rule for filling unspecified levels: the lower
+ * bound takes the lowest possible value of every level the literal omits
+ * (first month, first day, zero-filled time), the upper bound the highest
+ * (last month, last day, `23:59:59.999`). A date alone states no zone, so its
+ * day, month or year is the one `timeZone` has (`FhirDate.startIn`,
+ * `FhirDate.endIn`); a literal with a time states its own.
+ */
+const boundsIn = (timeZone: DateTime.TimeZone, searchValue: Decoded): Bounds =>
+  FhirDate.is(searchValue.value)
+    ? {
+        lowerBound: FhirDate.startIn(timeZone, searchValue.value),
+        upperBound: FhirDate.endIn(timeZone, searchValue.value),
+      }
+    : // Total on a decoded value: `denotesAPeriod` has checked the literal.
+      Option.getOrThrow(boundsOfTime(searchValue.value))
+
+/**
  * A FHIR `date` search-parameter value: a wire string decoded to an optional
- * comparison prefix, the literal as authored, and the period that literal
- * denotes. Encodes back to the exact wire spelling.
+ * comparison prefix and the literal as authored. Encodes back to the exact
+ * wire spelling.
  */
 const DateSearchParam = Schema.transformOrFail(Schema.String, DateSearchValue, {
   strict: true,
@@ -197,13 +191,11 @@ const DateSearchParam = Schema.transformOrFail(Schema.String, DateSearchValue, {
       )
     }
 
-    return Option.match(periodOf(value), {
-      onNone: () =>
-        ParseResult.fail(
+    return denotesAPeriod(value)
+      ? ParseResult.succeed({ prefix, value })
+      : ParseResult.fail(
           new ParseResult.Type(ast, wire, `unrepresentable date search value "${value}"`)
-        ),
-      onSome: (period) => ParseResult.succeed({ prefix, value, ...period }),
-    })
+        )
   },
   encode: (decoded) =>
     ParseResult.succeed(`${Option.getOrElse(decoded.prefix, () => '')}${decoded.value}`),
@@ -240,4 +232,4 @@ const AnyOf = Schema.compose(Schema.split(','), Schema.NonEmptyArray(DateSearchP
     'slices/fhir/fhir-r4/docs/Client Capabilities Reference.md.',
 })
 
-export { AnyOf, DateSearchParam as Schema, Prefix, type Decoded as Type }
+export { AnyOf, DateSearchParam as Schema, Prefix, boundsIn, type Bounds, type Decoded as Type }

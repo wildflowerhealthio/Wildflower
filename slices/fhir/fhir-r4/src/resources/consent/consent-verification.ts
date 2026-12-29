@@ -8,6 +8,7 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import { BackboneElement, IdentifierAndReference } from '../../data-types/index.ts'
 
 const ConsentVerificationStruct = mutableEncoded(
@@ -15,7 +16,7 @@ const ConsentVerificationStruct = mutableEncoded(
     ...BackboneElement.fields,
     verified: Schema.Boolean,
     verifiedWith: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
-    verificationDate: OrNullAsOptional(Schema.DateTimeUtc),
+    verificationDate: OrNullAsOptional(DateTimeSchema),
   })
 )
 
@@ -25,7 +26,7 @@ const ConsentVerificationStruct = mutableEncoded(
  *
  * @remarks
  * `verified` is required (1..1). `verificationDate` decodes to a
- * `DateTime.Utc`.
+ * `FhirDateTime`.
  */
 const ConsentVerificationSchema: Schema.Schema<
   typeof ConsentVerificationStruct.Type,

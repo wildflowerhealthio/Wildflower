@@ -8,6 +8,8 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import '../../data-types/register-all.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   ChoiceElementSet,
   filterForExclusiveChoiceElementSet,
@@ -16,7 +18,6 @@ import {
   DomainResource,
   IdentifierAndReference,
 } from '../../data-types/index.ts'
-import '../../data-types/register-all.ts'
 import * as ConsentPolicy from './consent-policy.ts'
 import * as ConsentProvision from './consent-provision.ts'
 import * as ConsentVerification from './consent-verification.ts'
@@ -131,7 +132,7 @@ const ConsentStruct = Schema.extend(
       scope: Schema.suspend(() => CodeableConcept.Schema),
       category: mutableEncoded(Schema.Array(Schema.suspend(() => CodeableConcept.Schema))),
       patient: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
-      dateTime: OrNullAsOptional(Schema.DateTimeUtc),
+      dateTime: OrNullAsOptional(DateTimeSchema),
       performer: referenceArray,
       organization: referenceArray,
       ...choiceElementSetPassthroughFields(

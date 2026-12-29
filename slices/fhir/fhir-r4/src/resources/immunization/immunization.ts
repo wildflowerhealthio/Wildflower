@@ -8,7 +8,7 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
-import { DateSchema } from '../../data-types/base/primitives.ts'
+import { DateSchema, DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   ChoiceElementSet,
@@ -167,7 +167,7 @@ const ImmunizationStruct = Schema.extend(
         'occurrence',
         ChoiceElementSet.FhirR4SetChoices['Immunization.occurrence[x]']
       ),
-      recorded: OrNullAsOptional(Schema.DateTimeUtc),
+      recorded: OrNullAsOptional(DateTimeSchema),
       primarySource: OrNullAsOptional(Schema.Boolean),
       reportOrigin: OrNullAsOptional(Schema.suspend(() => CodeableConcept.Schema)),
       location: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),

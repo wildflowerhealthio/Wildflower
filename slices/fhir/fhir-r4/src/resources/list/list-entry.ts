@@ -8,6 +8,7 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import { BackboneElement, CodeableConcept, IdentifierAndReference } from '../../data-types/index.ts'
 
 const ListEntryStruct = mutableEncoded(
@@ -15,7 +16,7 @@ const ListEntryStruct = mutableEncoded(
     ...BackboneElement.fields,
     flag: OrNullAsOptional(Schema.suspend(() => CodeableConcept.Schema)),
     deleted: OrNullAsOptional(Schema.Boolean),
-    date: OrNullAsOptional(Schema.DateTimeUtc),
+    date: OrNullAsOptional(DateTimeSchema),
     item: Schema.suspend(() => IdentifierAndReference.ReferenceSchema),
   })
 )

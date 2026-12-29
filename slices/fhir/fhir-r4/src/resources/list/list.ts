@@ -8,6 +8,8 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import '../../data-types/register-all.ts'
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   CodeableConcept,
@@ -15,7 +17,6 @@ import {
   FhirString,
   IdentifierAndReference,
 } from '../../data-types/index.ts'
-import '../../data-types/register-all.ts'
 import * as ListEntry from './list-entry.ts'
 
 const listJsonSchema = {
@@ -123,7 +124,7 @@ const ListStruct = Schema.extend(
       code: OrNullAsOptional(Schema.suspend(() => CodeableConcept.Schema)),
       subject: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
       encounter: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
-      date: OrNullAsOptional(Schema.DateTimeUtc),
+      date: OrNullAsOptional(DateTimeSchema),
       source: OrNullAsOptional(Schema.suspend(() => IdentifierAndReference.ReferenceSchema)),
       orderedBy: OrNullAsOptional(Schema.suspend(() => CodeableConcept.Schema)),
       note: Schema.optionalWith(

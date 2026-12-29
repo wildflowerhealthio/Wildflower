@@ -3,12 +3,12 @@ import { Array as Arr, Match, Option, Schema } from 'effect'
 import {
   OrNullAsOptional,
   StructNoContext,
-  TimelessDateFromString,
   mutableEncoded,
 } from '@wildflowerhealthio/kitchen-sink/schema'
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import { DateSchema } from '../../data-types/base/primitives.ts'
 import {
   Address,
   AdministrativeGender,
@@ -122,7 +122,7 @@ const PractitionerStruct = Schema.extend(
         { default: (): readonly (typeof Address.Schema.Type)[] => [] }
       ),
       gender: OrNullAsOptional(AdministrativeGender),
-      birthDate: OrNullAsOptional(TimelessDateFromString),
+      birthDate: OrNullAsOptional(DateSchema),
       photo: Schema.optionalWith(
         mutableEncoded(Schema.Array(Schema.suspend(() => Attachment.Schema))),
         { default: (): readonly (typeof Attachment.Schema.Type)[] => [] }

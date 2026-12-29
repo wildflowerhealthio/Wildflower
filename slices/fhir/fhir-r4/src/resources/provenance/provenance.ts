@@ -9,6 +9,7 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import { InstantSchema } from '../../data-types/base/primitives.ts'
 import {
   ChoiceElementSet,
   filterForExclusiveChoiceElementSet,
@@ -96,7 +97,7 @@ const ProvenanceStruct = Schema.extend(
         'occurred',
         ChoiceElementSet.FhirR4SetChoices['Provenance.occurred[x]']
       ),
-      recorded: Schema.DateTimeUtc,
+      recorded: InstantSchema,
       policy: Schema.optionalWith(mutableEncoded(Schema.Array(Schema.String)), {
         default: (): readonly string[] => [],
       }),

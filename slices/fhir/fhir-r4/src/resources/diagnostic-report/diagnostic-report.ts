@@ -15,13 +15,14 @@ import {
 import * as ChoiceElementSet from '../../data-types/base/choice-element-set.ts'
 import * as DomainResource from '../../data-types/base/domain-resource.ts'
 import * as FhirString from '../../data-types/base/fhir-string.ts'
+import { InstantSchema } from '../../data-types/base/primitives.ts'
 import * as Attachment from '../../data-types/complex/attachment.ts'
 import * as CodeableConcept from '../../data-types/complex/codeable-concept.ts'
-import * as IdentifierAndReference from '../../data-types/complex/identifier-and-reference.ts'
 // Registration barrel — imported for the side effect of running every complex
 // datatype's `registerDatatypeSchema` so the `effective[x]` slot (here
 // {dateTime, Period}) round-trips. See observation.ts for the rationale.
 import '../../data-types/register-all.ts'
+import * as IdentifierAndReference from '../../data-types/complex/identifier-and-reference.ts'
 import * as DiagnosticReportMedia from './diagnostic-report-media.ts'
 
 const diagnosticReportJsonSchema = {
@@ -201,7 +202,7 @@ const DiagnosticReportStruct = Schema.extend(
         'effective',
         ChoiceElementSet.FhirR4SetChoices['DiagnosticReport.effective[x]']
       ),
-      issued: OrNullAsOptional(Schema.DateTimeUtc),
+      issued: OrNullAsOptional(InstantSchema),
       performer: referenceArray,
       resultsInterpreter: referenceArray,
       specimen: referenceArray,

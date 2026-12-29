@@ -8,6 +8,7 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import { DateTimeSchema } from '../../data-types/base/primitives.ts'
 import {
   Annotation,
   ChoiceElementSet,
@@ -185,7 +186,7 @@ const MedicationStatementStruct = Schema.extend(
         'effective',
         ChoiceElementSet.FhirR4SetChoices['MedicationStatement.effective[x]']
       ),
-      dateAsserted: OrNullAsOptional(Schema.DateTimeUtc),
+      dateAsserted: OrNullAsOptional(DateTimeSchema),
       informationSource: OrNullAsOptional(
         Schema.suspend(() => IdentifierAndReference.ReferenceSchema)
       ),
