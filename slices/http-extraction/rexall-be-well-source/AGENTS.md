@@ -374,14 +374,16 @@ count.
   does not land, the question counts that extension rather than running the
   promotion's rule again.
 
-**A fill is a fill of a prescription** when an `authorizingPrescription`
-identifier holds the prescription's carebook id, or when the fill's own
-carebook id is the prescription's (see the data-quality notes below: a
-request and its dispense share one in the capture). A record's carebook id is
+**A fill is a fill of a prescription** when its `authorizingPrescription`
+names the prescription by its key, as `authorizing-prescription.ts` links it,
+or when the fill's own carebook id is the prescription's (see the
+data-quality notes below: a request and its dispense share one in the
+capture). One entered in error is a fill of none. A record's carebook id is
 the id its key holds, `fhir-r4-source`'s `ServerRecord.serverIdOf`. The
 questions about prescriptions with and without a fill use this one rule;
 `rexall/fills-name-their-prescription` and
-`rexall/fills-share-their-prescriptions-id` count how often each link holds.
+`rexall/fills-share-their-prescriptions-id` count how often each link holds,
+of every fill, one entered in error included.
 
 ## Fixtures & the capture
 

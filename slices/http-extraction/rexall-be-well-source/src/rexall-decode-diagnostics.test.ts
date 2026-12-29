@@ -9,7 +9,7 @@ import { makeExtractionInput } from '@wildflowerhealthio/http-extraction-fundame
 import { Array as Arr, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { CarebookCodingSystem, CarebookExtension } from './carebook.ts'
+import { CarebookCodingSystem, CarebookExtension, CarebookIdentifierSystem } from './carebook.ts'
 import prescriptions from './fixtures/prescriptions-searchset.json' with { type: 'json' }
 import profileMe from './fixtures/profile-me.json' with { type: 'json' }
 import { rexallBeWellSource } from './source.ts'
@@ -458,7 +458,10 @@ describe('rexall/noted-prescriptions-state-a-dosage', () => {
 const fillNamingDoNotPerform = {
   ...bareFill,
   authorizingPrescription: [
-    { reference: 'PrescriptionOrder/po-1', identifier: { value: 'mr-0002' } },
+    {
+      reference: 'PrescriptionOrder/po-1',
+      identifier: { system: CarebookIdentifierSystem.MedicationRequestTypeOrder, value: 'mr-0002' },
+    },
   ],
 }
 
@@ -523,7 +526,22 @@ describe('rexall/do-not-perform-prescriptions-have-no-fill', () => {
 })
 
 describe('rexall/fills-name-their-prescription', () => {
-  it('counts each fill by whether its authorizing prescription holds the id of a prescription in the files', () => {
+  it('counts a fill whose entry carebook marks as neither the order nor a refill as naming none, as the import links none', () => {
+    const unmarked = {
+      ...bareFill,
+      authorizingPrescription: [
+        { reference: 'PrescriptionOrder/po-1', identifier: { value: 'mr-0002' } },
+      ],
+    }
+    expect(
+      recordCountsOf(
+        'rexall/fills-name-their-prescription',
+        captureOf([doNotPerformPrescription, unmarked])
+      )
+    ).toEqual([['no', 1]])
+  })
+
+  it('counts each fill by whether its authorizing prescription names a prescription in the files', () => {
     expect([
       recordCountsOf(
         'rexall/fills-name-their-prescription',
@@ -665,13 +683,21 @@ describe('rexall/store-source-systems', () => {
     })
     const noSourceSystem = withoutExtensionAt(linkedFill, CarebookExtension.ExternalSystemSource)
     const noStoreNumber = withoutExtensionAt(linkedFill, CarebookExtension.DispenseExternalStoreId)
+    const blankStoreNumber = withExtensionAt(
+      linkedFill,
+      CarebookExtension.DispenseExternalStoreId,
+      { valueString: ' ' }
+    )
     expect([
       recordCountsOf(
         'rexall/store-source-systems',
         captureOf([refillPrescription, doNotPerformPrescription, linkedFill])
       ),
       recordCountsOf('rexall/store-source-systems', captureOf([otherChain, noSourceSystem])),
-      recordCountsOf('rexall/store-source-systems', captureOf([noStoreNumber, bareFill])),
+      recordCountsOf(
+        'rexall/store-source-systems',
+        captureOf([noStoreNumber, blankStoreNumber, bareFill])
+      ),
     ]).toEqual([
       [['RexallPharmacy', 3]],
       [
@@ -829,7 +855,13 @@ describe('what the answers show', () => {
       id: 'md-zq',
       subject: { reference: 'Patient/uid-zq' },
       authorizingPrescription: [
-        { reference: 'PrescriptionOrder/Dunmore', identifier: { value: 'mr-zq' } },
+        {
+          reference: 'PrescriptionOrder/Dunmore',
+          identifier: {
+            system: CarebookIdentifierSystem.MedicationRequestTypeOrder,
+            value: 'mr-zq',
+          },
+        },
       ],
     }
     const list = medicationList([prescription, fill, { resourceType: 'Quinnell' }], ['next'])

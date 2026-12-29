@@ -17,11 +17,12 @@ import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode
  *   finished records.
  *
  * **A fill is a fill of a prescription** when its `authorizingPrescription`
- * identifier holds the prescription's carebook id, or when the fill's own
- * carebook id is the prescription's, as a request and its dispense share
- * one in the capture ({@link prescriptionIdsOfFill}). The questions about
- * prescriptions with fills use that one rule; two more ask how often each
- * link holds.
+ * names the prescription by its key, as promotion links it, or when the
+ * fill's own carebook id is the prescription's, as a request and its
+ * dispense share one in the capture ({@link prescriptionIdsOfFill}); one
+ * entered in error is a fill of none. The questions about prescriptions with
+ * fills use that one rule; two more ask how often each link holds, of every
+ * fill, one entered in error included.
  *
  * @packageDocumentation
  */
@@ -30,6 +31,7 @@ import {
   Coding,
   Duration,
   Extension,
+  FhirString,
   type IdentifierAndReference,
   SimpleQuantity,
 } from '@wildflowerhealthio/fhir-r4/data-types'
@@ -377,14 +379,30 @@ const carebookIdOf = (record: FhirResourceWithoutId): Option.Option<string> =>
 const carebookIdsIn = (records: readonly FhirResourceWithoutId[]): ReadonlySet<string> =>
   new Set(Arr.filterMap(records, carebookIdOf))
 
+/** The carebook id of the `resourceType` record `reference` names by its key. */
+const carebookIdNamedBy = (
+  resourceType: 'MedicationRequest' | 'Patient',
+  reference: IdentifierAndReference.ReferenceType
+): Option.Option<string> =>
+  pipe(
+    Option.some(reference),
+    Option.filter(
+      ({ type }) =>
+        type === resourceType && ServerRecord.namesByServerKey(REXALL_STU3_BASE_URL, reference)
+    ),
+    Option.flatMapNullable(({ identifier }) => identifier?.value)
+  )
+
 /**
- * The ids `fill`'s `authorizingPrescription` identifiers hold. Its literal
- * names a `PrescriptionOrder` carebook does not serve; the identifier is
- * the request's id.
+ * The carebook ids of the prescriptions `fill`'s `authorizingPrescription`
+ * names. `promote/authorizing-prescription.ts` made each entry carebook marks
+ * as the order or a refill a reference to the request, which detaching left
+ * naming it by its key. An entry with neither mark links to nothing in the
+ * import, so it names none.
  */
 const namedPrescriptionIdsOf = (fill: Fill): readonly string[] =>
-  Arr.filterMap(fill.authorizingPrescription, ({ identifier }) =>
-    Option.fromNullable(identifier?.value)
+  Arr.filterMap(fill.authorizingPrescription, (reference) =>
+    carebookIdNamedBy('MedicationRequest', reference)
   )
 
 /**
@@ -438,9 +456,9 @@ const doNotPerformPrescriptionsHaveNoFill: RecordsQuestion = DecodeDiagnosticQue
 const fillsNameTheirPrescription: RecordsQuestion = DecodeDiagnosticQuestion.answerable(
   DecodeDiagnosticQuestion.make({
     id: 'rexall/fills-name-their-prescription',
-    asks: 'Does each fill’s authorizing prescription hold the id of a prescription in the files?',
+    asks: 'Does each fill’s authorizing prescription name a prescription in the files?',
     tells:
-      'How often a fill names its prescription by the identifier beside its reference to a record carebook does not serve.',
+      'How often the import links a fill to its prescription. Carebook writes the link as a reference to a record it does not serve, beside the prescription’s id; only an entry it marks as the order or a refill is linked.',
   }),
   (responses) => {
     const records = recordsOf(responses)
@@ -555,14 +573,8 @@ const handOverHoursInUtc: RecordsQuestion = DecodeDiagnosticQuestion.answerable(
 
 /** The carebook id of the Patient a prescription or fill names as its subject, by its key. */
 const subjectIdOf = ({ subject }: Prescription | Fill): Option.Option<string> =>
-  pipe(
-    Option.fromNullable(subject),
-    Option.filter(
-      (reference) =>
-        reference.type === 'Patient' &&
-        ServerRecord.namesByServerKey(REXALL_STU3_BASE_URL, reference)
-    ),
-    Option.flatMapNullable(({ identifier }) => identifier?.value)
+  Option.flatMap(Option.fromNullable(subject), (reference) =>
+    carebookIdNamedBy('Patient', reference)
   )
 
 // `tunnel-url.ts` and the profile kind take every subject to be the profile’s person. Asked
@@ -595,7 +607,7 @@ const dinsAreEightDigits: RecordsQuestion = DecodeDiagnosticQuestion.answerable(
     id: 'rexall/dins-are-eight-digits',
     asks: 'Is each DIN eight digits?',
     tells:
-      'Any other is a compound’s or a natural product’s number recorded as a DIN, or a DIN whose leading zero was dropped, leaving seven digits.',
+      'Any other is a compound’s number recorded as a DIN, or a DIN whose leading zero was dropped, leaving seven digits. A natural product’s number is eight digits too, so it counts as yes.',
     expecting: { only: [DecodeDiagnosticQuestion.YES] },
   }),
   (responses) =>
@@ -634,12 +646,15 @@ const pharmacyLocationOf = (
 
 /**
  * Whether a prescription or fill names a store: a store number left as an
- * extension, or a store link promoted from one. A source system alone names
- * no store.
+ * extension, or a store link promoted from one. A source system alone, or
+ * beside a blank store number, names no store.
  */
 const namesStore = (prescriptionOrFill: Prescription | Fill): boolean =>
-  prescriptionOrFill.extension.some(({ url }) => EXTERNAL_STORE_ID_URLS.includes(url)) ||
-  linksToRexallStore(pharmacyLocationOf(prescriptionOrFill))
+  prescriptionOrFill.extension.some(
+    ({ url, valueString }) =>
+      EXTERNAL_STORE_ID_URLS.includes(url) &&
+      Option.exists(decodeString(valueString), Predicate.not(FhirString.isBlank))
+  ) || linksToRexallStore(pharmacyLocationOf(prescriptionOrFill))
 
 /**
  * The source system of the store a prescription or fill names, as a word:
