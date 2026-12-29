@@ -1,5 +1,5 @@
+import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { writeDicom } from '@wildflowerhealthio/dicom/test-helpers'
-import { CopiedName, DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { FormatDecode, type PickedFile } from '@wildflowerhealthio/importer-fundamentals'
 import { PositionedTextExtractor } from '@wildflowerhealthio/positioned-text'
 import { Effect, Layer, Option, ParseResult, Schema } from 'effect'
@@ -7,10 +7,10 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { formatRegistry } from '../../formats/index.ts'
 import { readPickedFiles } from '../../planning/index.ts'
-import { FileSet, ImportDiagnostics, ImportDiagnosticsText } from '../index.ts'
+import { FileSet, DecodeDiagnostics, DecodeDiagnosticsText } from '../index.ts'
 
 /**
- * Covers a batch's import diagnostics: each format's file sets' answers
+ * Covers a batch's decode diagnostics: each format's file sets' answers
  * summed by question, and their text, which holds nothing from a file.
  */
 
@@ -51,7 +51,7 @@ const distinctivePick: PickedFile.NamedBytes = {
 }
 
 /** A question whose words are status words copied from a file through `CopiedName`. */
-const statusWords = DiagnosticQuestion.make({
+const statusWords = DecodeDiagnosticQuestion.make({
   id: 'test/status-words',
   asks: 'Which status words does the portal write?',
   tells: 'Which statuses the decode must know.',
@@ -62,9 +62,9 @@ const statusWords = DiagnosticQuestion.make({
  * `statusWords` answered from words a file wrote: a status word, a URL, and
  * a patient's full name where a status word would be.
  */
-const answeredStatusWords = DiagnosticQuestion.ask(
-  DiagnosticQuestion.answerable(statusWords, (names: readonly string[]) =>
-    DiagnosticQuestion.countByWord(names, CopiedName.statusWordOf)
+const answeredStatusWords = DecodeDiagnosticQuestion.ask(
+  DecodeDiagnosticQuestion.answerable(statusWords, (names: readonly string[]) =>
+    DecodeDiagnosticQuestion.countByWord(names, CopiedName.statusWordOf)
   ),
   [
     'Filled',
@@ -74,7 +74,7 @@ const answeredStatusWords = DiagnosticQuestion.ask(
   ]
 )
 
-describe('ImportDiagnostics.of', () => {
+describe('DecodeDiagnostics.of', () => {
   it('sums each format’s read file sets’ answers by question, counting apart a file set that could not be read and a file in none, of a format with no file set too', async () => {
     // Arrange
     const read = await Effect.runPromise(
@@ -83,8 +83,8 @@ describe('ImportDiagnostics.of', () => {
     const [dicom] = read.fileSets
     if (dicom === undefined || !FileSet.isRead(dicom)) throw new Error('The DICOM file is read')
     const withStatusWords = (
-      answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
-    ): FileSet.Type => FileSet.read({ ...dicom, answeredDiagnosticQuestions })
+      answeredDecodeDiagnosticQuestions: readonly DecodeDiagnosticQuestion.Answered[]
+    ): FileSet.Type => FileSet.read({ ...dicom, answeredDecodeDiagnosticQuestions })
     const error = new ParseResult.ParseError({
       issue: new ParseResult.Type(Schema.Unknown.ast, 'x', 'rejected'),
     })
@@ -92,7 +92,7 @@ describe('ImportDiagnostics.of', () => {
     const [pickedFile] = dicom.pickedFiles
 
     // Act
-    const diagnostics = ImportDiagnostics.of({
+    const diagnostics = DecodeDiagnostics.of({
       fileSets: [
         withStatusWords([answeredStatusWords]),
         unreadable,
@@ -112,7 +112,7 @@ describe('ImportDiagnostics.of', () => {
         readFileSetCount: 2,
         unreadableFileSetCount: 1,
         unreadableFileCount: 2,
-        answeredDiagnosticQuestions: [
+        answeredDecodeDiagnosticQuestions: [
           {
             ...answeredStatusWords,
             answer: new Map([
@@ -127,31 +127,31 @@ describe('ImportDiagnostics.of', () => {
         readFileSetCount: 0,
         unreadableFileSetCount: 0,
         unreadableFileCount: 1,
-        answeredDiagnosticQuestions: [],
+        answeredDecodeDiagnosticQuestions: [],
       },
     ])
   })
 })
 
-describe('ImportDiagnosticsText.of', () => {
+describe('DecodeDiagnosticsText.of', () => {
   it('writes every unexpected answer first, its unexpected counts apart, then each format’s other answers', () => {
     expect(
-      ImportDiagnosticsText.of([
+      DecodeDiagnosticsText.of([
         {
           format: 'dicom',
           readFileSetCount: 1,
           unreadableFileSetCount: 0,
           unreadableFileCount: 0,
-          answeredDiagnosticQuestions: [answeredStatusWords],
+          answeredDecodeDiagnosticQuestions: [answeredStatusWords],
         },
         {
           format: 'har',
           readFileSetCount: 2,
           unreadableFileSetCount: 3,
           unreadableFileCount: 10,
-          answeredDiagnosticQuestions: [
-            DiagnosticQuestion.ask(
-              DiagnosticQuestion.answerable(statusWords, () => new Map()),
+          answeredDecodeDiagnosticQuestions: [
+            DecodeDiagnosticQuestion.ask(
+              DecodeDiagnosticQuestion.answerable(statusWords, () => new Map()),
               null
             ),
           ],
@@ -159,7 +159,7 @@ describe('ImportDiagnosticsText.of', () => {
       ])
     ).toEqual(
       [
-        'Wildflower import diagnostics: counts only, with no record contents.',
+        'Wildflower decode diagnostics: counts only, with no record contents.',
         '',
         '1 unexpected answer',
         '',
@@ -182,18 +182,18 @@ describe('ImportDiagnosticsText.of', () => {
 
   it('says there are none when no answer is unexpected', () => {
     expect(
-      ImportDiagnosticsText.of([
+      DecodeDiagnosticsText.of([
         {
           format: 'har',
           readFileSetCount: 1,
           unreadableFileSetCount: 0,
           unreadableFileCount: 1,
-          answeredDiagnosticQuestions: [],
+          answeredDecodeDiagnosticQuestions: [],
         },
       ])
     ).toEqual(
       [
-        'Wildflower import diagnostics: counts only, with no record contents.',
+        'Wildflower decode diagnostics: counts only, with no record contents.',
         '',
         'No unexpected answers',
         '',
@@ -212,12 +212,15 @@ describe('ImportDiagnosticsText.of', () => {
     const fileSets = [
       FileSet.read({
         ...dicom,
-        answeredDiagnosticQuestions: [...dicom.answeredDiagnosticQuestions, answeredStatusWords],
+        answeredDecodeDiagnosticQuestions: [
+          ...dicom.answeredDecodeDiagnosticQuestions,
+          answeredStatusWords,
+        ],
       }),
     ]
 
     // Act
-    const text = ImportDiagnosticsText.of(ImportDiagnostics.of({ fileSets, unreadableFiles: [] }))
+    const text = DecodeDiagnosticsText.of(DecodeDiagnostics.of({ fileSets, unreadableFiles: [] }))
 
     // Assert
     expect({

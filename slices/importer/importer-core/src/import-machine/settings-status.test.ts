@@ -37,7 +37,7 @@ const reportReadUnderDefaults = async (
     settings: LIFELABS_DEFAULT,
     records: [],
     notes: [],
-    answeredDiagnosticQuestions: [],
+    answeredDecodeDiagnosticQuestions: [],
   })
 
 const FIRST_REPORT_READ = await reportReadUnderDefaults(0, 'a.pdf')

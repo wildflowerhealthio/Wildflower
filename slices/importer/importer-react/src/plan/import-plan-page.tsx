@@ -8,8 +8,8 @@ import type { Option } from 'effect'
 import { type JSX, useRef } from 'react'
 
 import { AutomaticChoiceRecords } from './automatic-choice-records/automatic-choice-records.tsx'
+import { DecodeDiagnosticsSection } from './decode-diagnostics-section/decode-diagnostics-section.tsx'
 import { useImportActions } from './import-actions-context.ts'
-import { ImportDiagnosticsSection } from './import-diagnostics-section/import-diagnostics-section.tsx'
 import { ManualInspectionRecords } from './manual-inspection-records/manual-inspection-records.tsx'
 import { RecordSheetHost } from './record-sheet/record-sheet-host.tsx'
 import { SummaryCard } from './summary-card/summary-card.tsx'
@@ -38,7 +38,7 @@ interface ImportPlanPageProps {
 /**
  * The import plan under review: the summary, the records that need a
  * decision, the Import these records section, the records decided
- * automatically with each file set's Settings, the batch's import
+ * automatically with each file set's Settings, the batch's decode
  * diagnostics, folded, and a way to cancel, in one column. While the write
  * is in flight there is no Cancel import, since the write lands whatever
  * the page shows. While the files are read again under changed settings
@@ -90,7 +90,7 @@ const ImportPlanPage = ({
           headingRef={automaticChoiceRecordsHeadingRef}
         />
       </RecordSheetHost>
-      <ImportDiagnosticsSection batch={review} />
+      <DecodeDiagnosticsSection batch={review} />
       {writeInFlight ? null : (
         <LinkButton className={styles['import-plan-page__cancel']} onClick={startOver}>
           {CANCEL_IMPORT_LABEL}

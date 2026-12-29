@@ -1,3 +1,4 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
  * What makes a set of picked `.dcm` files one import, and how that set decodes
  * into one section of FHIR resources plus the notes that say what each file
@@ -12,7 +13,6 @@ import {
   type FhirResourceWithId,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import {
   type DecodedFileSet,
   FileSetNote,
@@ -24,6 +24,7 @@ import {
 } from '@wildflowerhealthio/importer-fundamentals'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 
+import * as DicomDecodeDiagnostics from './dicom-decode-diagnostics.ts'
 import { dicomCalendarDate, dicomInstantOrStartOfDay } from './fhir/dates.ts'
 import type { IssuedIdentifier } from './fhir/issuer.ts'
 import {
@@ -36,7 +37,6 @@ import {
 import type { StudyIdentifiers, StudyInstance } from './fhir/to-fhir.ts'
 import type { DicomSettings } from './settings.ts'
 import { DicomIdentifierSystem } from './source-system.ts'
-import * as StudyDiagnostics from './study-diagnostics.ts'
 
 /** One record a study synthesizes. */
 type StudyResource = Effect.Effect.Success<ReturnType<typeof toFhirResources>>[number]
@@ -308,7 +308,7 @@ const linkToPatientAndStudy = (
  *   `ImagingStudy.started` and the `asOfTimes` are resolved against
  * @returns One section when the study carries a patient, plus notes for what
  *   could not be extracted and what each file contributed, the answers to the
- *   DICOM questions (`study-diagnostics.ts`), asked of the study's headers
+ *   DICOM questions (`dicom-decode-diagnostics.ts`), asked of the study's headers
  *   and `settings` whether or not it carries a patient, and each picked file identified as
  *   its SOP Instance UID ({@link sopInstanceIdentifier}); fails with a
  *   `ParseError` when a header does not parse or when a synthesized resource
@@ -344,8 +344,8 @@ const decodeStudy = <P extends PickedFile.Type>(
       dicomInstantOrStartOfDay(studyDate, studyTime, settings.timeZone)
     )
     const ordered = orderedInstances(files)
-    const answeredDiagnosticQuestions = StudyDiagnostics.questions.map((question) =>
-      DiagnosticQuestion.ask(question, { files: ordered, settings })
+    const answeredDecodeDiagnosticQuestions = DicomDecodeDiagnostics.questions.map((question) =>
+      DecodeDiagnosticQuestion.ask(question, { files: ordered, settings })
     )
     if (!Arr.isNonEmptyReadonlyArray(ordered)) {
       return {
@@ -353,7 +353,7 @@ const decodeStudy = <P extends PickedFile.Type>(
         sectionedList: SectionedList.empty(),
         notes: [],
         asOfTimes,
-        answeredDiagnosticQuestions,
+        answeredDecodeDiagnosticQuestions,
       }
     }
     const head = Arr.headNonEmpty(ordered)
@@ -368,7 +368,7 @@ const decodeStudy = <P extends PickedFile.Type>(
           ),
         ],
         asOfTimes,
-        answeredDiagnosticQuestions,
+        answeredDecodeDiagnosticQuestions,
       }
     }
 
@@ -386,7 +386,7 @@ const decodeStudy = <P extends PickedFile.Type>(
       sectionedList,
       notes,
       asOfTimes,
-      answeredDiagnosticQuestions,
+      answeredDecodeDiagnosticQuestions,
     }
   })
 

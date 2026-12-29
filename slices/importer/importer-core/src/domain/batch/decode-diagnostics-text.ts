@@ -1,5 +1,5 @@
 /**
- * A batch's import diagnostics as plain text, for its files' owner to copy
+ * A batch's decode diagnostics as plain text, for its files' owner to copy
  * and share.
  *
  * @remarks
@@ -14,10 +14,10 @@
  *
  * @packageDocumentation
  */
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { Option } from 'effect'
 
-import type * as ImportDiagnostics from './import-diagnostics.ts'
+import type * as DecodeDiagnostics from './decode-diagnostics.ts'
 
 /**
  * The text in its parts, in order: what opens it, the unexpected answers
@@ -32,10 +32,10 @@ interface Parts {
 }
 
 /** The text's first line. */
-const HEADING = 'Wildflower import diagnostics: counts only, with no record contents.'
+const HEADING = 'Wildflower decode diagnostics: counts only, with no record contents.'
 
 /** How `answer` reads: each word beside its count, or that nothing was looked at. */
-const answerText = (answer: DiagnosticQuestion.Answer): string =>
+const answerText = (answer: DecodeDiagnosticQuestion.Answer): string =>
   answer.size === 0
     ? 'nothing looked at'
     : [...answer].map(([word, count]) => `${word} ${count}`).join(', ')
@@ -43,9 +43,9 @@ const answerText = (answer: DiagnosticQuestion.Answer): string =>
 /** One unexpected answer's lines: its question's id and format, what it asks, then its unexpected counts apart from the expected ones. */
 const unexpectedAnswerLines = (
   format: string,
-  answered: DiagnosticQuestion.Answered
+  answered: DecodeDiagnosticQuestion.Answered
 ): readonly string[] => {
-  const unexpected = DiagnosticQuestion.unexpectedCountsOf(answered)
+  const unexpected = DecodeDiagnosticQuestion.unexpectedCountsOf(answered)
   const expected = new Map([...answered.answer].filter(([word]) => !unexpected.has(word)))
   return [
     '',
@@ -73,7 +73,7 @@ const filesText = ({
   readFileSetCount,
   unreadableFileSetCount,
   unreadableFileCount,
-}: ImportDiagnostics.FormatDiagnostics): string =>
+}: DecodeDiagnostics.FormatDecodeDiagnostics): string =>
   [
     `${groupsOfFilesText(readFileSetCount)} read`,
     ...(unreadableFileSetCount === 0 ? [] : [`${unreadableFileSetCount} could not be read`]),
@@ -84,20 +84,20 @@ const filesText = ({
 
 /** One format's lines: its kind and how many files it read and could not ({@link filesText}), then each question whose answer is not unexpected. */
 const otherAnswersLines = (
-  diagnosticsOfFormat: ImportDiagnostics.FormatDiagnostics
+  decodeDiagnosticsOfFormat: DecodeDiagnostics.FormatDecodeDiagnostics
 ): readonly string[] => [
   '',
-  `${diagnosticsOfFormat.format}: ${filesText(diagnosticsOfFormat)}`,
-  ...diagnosticsOfFormat.answeredDiagnosticQuestions
-    .filter((answered) => !DiagnosticQuestion.hasUnexpectedAnswer(answered))
+  `${decodeDiagnosticsOfFormat.format}: ${filesText(decodeDiagnosticsOfFormat)}`,
+  ...decodeDiagnosticsOfFormat.answeredDecodeDiagnosticQuestions
+    .filter((answered) => !DecodeDiagnosticQuestion.hasUnexpectedAnswer(answered))
     .flatMap(({ id, asks, answer }) => [id, `  ${asks}`, `  ${answerText(answer)}`]),
 ]
 
 /** `diagnostics` as the {@link Parts} of their text. */
-const partsOf = (diagnostics: ImportDiagnostics.Type): Parts => {
-  const unexpectedAnswers = diagnostics.flatMap(({ format, answeredDiagnosticQuestions }) =>
-    answeredDiagnosticQuestions
-      .filter(DiagnosticQuestion.hasUnexpectedAnswer)
+const partsOf = (diagnostics: DecodeDiagnostics.Type): Parts => {
+  const unexpectedAnswers = diagnostics.flatMap(({ format, answeredDecodeDiagnosticQuestions }) =>
+    answeredDecodeDiagnosticQuestions
+      .filter(DecodeDiagnosticQuestion.hasUnexpectedAnswer)
       .map((answered) => unexpectedAnswerLines(format, answered))
   )
   const otherAnswers = diagnostics.flatMap(otherAnswersLines)
@@ -117,7 +117,7 @@ const partsOf = (diagnostics: ImportDiagnostics.Type): Parts => {
 }
 
 /** `diagnostics` as plain text: its {@link Parts} joined. */
-const of = (diagnostics: ImportDiagnostics.Type): string => {
+const of = (diagnostics: DecodeDiagnostics.Type): string => {
   const { opening, unexpectedAnswers, otherAnswers } = partsOf(diagnostics)
   return [opening, ...Option.toArray(unexpectedAnswers), otherAnswers].join('')
 }

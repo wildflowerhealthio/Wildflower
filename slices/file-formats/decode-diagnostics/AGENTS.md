@@ -1,14 +1,14 @@
-# AGENTS.md — slices/file-formats/import-diagnostics
+# AGENTS.md — slices/file-formats/decode-diagnostics
 
-The vocabulary for **import diagnostics**: questions about the files a decode
+The vocabulary for **decode diagnostics**: questions about the files a decode
 was given, answered with counts. The decodes were written against anonymized
 and synthetic samples, so each depends on things no file format promises. A
-diagnostic question asks one such thing of the files a person picks, so the files'
+decode diagnostic question asks one such thing of the files a person picks, so the files'
 owner can share the answers without sharing the files.
 
 ## Shape
 
-- `src/diagnostic-question.ts` — **`DiagnosticQuestion`**: `Type` (what is
+- `src/decode-diagnostic-question.ts` — **`DecodeDiagnosticQuestion`**: `Type` (what is
   asked, what the answer tells, and the `Expectation` if any),
   `Answerable<Read>` (a question with how to answer it from what its format
   hands it), `Answered` (a question with its answer) and `Answer` (how many
@@ -48,16 +48,16 @@ owner can share the answers without sharing the files.
 `effect` and `kitchen-sink` (`groupInOrder`). It knows nothing of FHIR,
 HTTP or the import plan, and sits below both: `importer-fundamentals`
 writes the content questions and a file set's answers in it, and
-`importer-core` sums them into the batch's import diagnostics. A format
+`importer-core` sums them into the batch's decode diagnostics. A format
 binding states its own questions in its package (`dicom-importer-core`'s
-`StudyDiagnostics`). `http-extraction-fundamentals` carries an HTTP source's
+`DicomDecodeDiagnostics`). `http-extraction-fundamentals` carries an HTTP source's
 questions (a response kind's `bodyQuestions`, a source's `questions`),
 `fhir-r4-source` states the FHIR server's, and `har-importer-core` the archive's
 and answers them all.
 
 ## An answer holds no value from a file
 
-The import diagnostics ship in the app and may be seen by anyone, so an
+The decode diagnostics ship in the app and may be seen by anyone, so an
 answer says as little about a file as it can: counts under words. Most
 words are written in code: a question's own (`yes`, `date alone`) or an
 element path a schema names. A word copied from a file, a status or flag

@@ -1,12 +1,12 @@
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { FileSetNote } from './index.ts'
 
 /** A question about how dates are written, expecting two ways, its reviewer's note `reviewerNote` if any. */
-const datesQuestion = (reviewerNote?: string): DiagnosticQuestion.Type =>
-  DiagnosticQuestion.make({
+const datesQuestion = (reviewerNote?: string): DecodeDiagnosticQuestion.Type =>
+  DecodeDiagnosticQuestion.make({
     id: 'test/dates-are-written-one-way',
     asks: 'How are dates written?',
     tells: 'Whether the decode reads every date.',
@@ -15,11 +15,11 @@ const datesQuestion = (reviewerNote?: string): DiagnosticQuestion.Type =>
 
 /** `question` answered with `counts`. */
 const answeredWith = (
-  question: DiagnosticQuestion.Type,
+  question: DecodeDiagnosticQuestion.Type,
   counts: readonly (readonly [string, number])[]
-): DiagnosticQuestion.Answered =>
-  DiagnosticQuestion.ask(
-    DiagnosticQuestion.answerable(question, () => new Map(counts)),
+): DecodeDiagnosticQuestion.Answered =>
+  DecodeDiagnosticQuestion.ask(
+    DecodeDiagnosticQuestion.answerable(question, () => new Map(counts)),
     null
   )
 
@@ -31,9 +31,10 @@ describe('FileSetNote.fromUnexpectedAnswer', () => {
       FileSetNote.fromUnexpectedAnswer(answeredWith(noted, [['date alone', 2]])),
       FileSetNote.fromUnexpectedAnswer(answeredWith(datesQuestion(), [['no zone', 2]])),
       FileSetNote.fromUnexpectedAnswer(
-        answeredWith(DiagnosticQuestion.make({ id: 'test/how', asks: 'How?', tells: 'How.' }), [
-          ['anything', 1],
-        ])
+        answeredWith(
+          DecodeDiagnosticQuestion.make({ id: 'test/how', asks: 'How?', tells: 'How.' }),
+          [['anything', 1]]
+        )
       ),
     ]).toEqual([
       Option.some(FileSetNote.attentionNeeded('Some dates were misread.')),

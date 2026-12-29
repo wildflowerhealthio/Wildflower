@@ -19,14 +19,14 @@ import type { StoryDay } from './story/story-day.ts'
 import type { Story } from './story/story.ts'
 
 /**
- * An as-of instant anywhere in 2001–2099, at any time of day: the range a
+ * An as-of instant anywhere in 2002–2099, at any time of day: the range a
  * data set is plausibly dated from, wide enough that birthdays and fills
- * cross February 29th. It starts at 2001 so that the oldest
- * {@link personArbitrary} person, a day short of 101, is born in 1900 or
- * later: the importer notes an earlier birth date as implausible.
+ * cross February 29th. It starts late enough that the oldest generated
+ * person, 100 years old, was born after 1900: an import notes any date
+ * before.
  */
 const asOfArbitrary: fc.Arbitrary<DateTime.Utc> = fc
-  .integer({ min: Date.UTC(2001, 0, 1), max: Date.UTC(2099, 11, 31) })
+  .integer({ min: Date.UTC(2002, 0, 1), max: Date.UTC(2099, 11, 31) })
   .map((epochMillis) => DateTime.unsafeMake(epochMillis))
 
 /** Whole years from `birth` to `on`, as a birthday count: the tests' own reckoning. */

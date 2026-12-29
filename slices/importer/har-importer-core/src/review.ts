@@ -1,7 +1,7 @@
 import { Effect, Match, Option, type ParseResult } from 'effect'
 
+import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { Extraction, type HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
-import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 
 /**
  * The HAR-specific preview pipeline: given decoded responses, route each
@@ -45,11 +45,11 @@ interface PreviewedResponse<TParsed> {
   readonly outcome: PreviewedOutcome<TParsed>
   /**
    * The claiming kind's `bodyQuestions`, each answered from this one body
-   * (`Extraction.answerDiagnosticQuestions`), whether the kind parsed it or not.
+   * (`Extraction.answerDecodeDiagnosticQuestions`), whether the kind parsed it or not.
    * None for a duplicate or a response no kind claimed, which are asked
    * nothing, and for a claimed response whose body is absent or not JSON.
    */
-  readonly bodyDiagnosticAnswers: readonly DiagnosticQuestion.Answered[]
+  readonly bodyDecodeDiagnosticAnswers: readonly DecodeDiagnosticQuestion.Answered[]
 }
 
 /**
@@ -72,7 +72,7 @@ const preview = <TParsed>(
         response,
         pickKindName: Option.none(),
         outcome: { _tag: 'duplicate', of: duplicateOf },
-        bodyDiagnosticAnswers: [],
+        bodyDecodeDiagnosticAnswers: [],
       })
     }
     const pick = Extraction.routeTo(pool, response.url, response.method)
@@ -81,7 +81,7 @@ const preview = <TParsed>(
         response,
         pickKindName: Option.none(),
         outcome: { _tag: 'noPick' },
-        bodyDiagnosticAnswers: [],
+        bodyDecodeDiagnosticAnswers: [],
       })
     }
     const candidate = pick.value
@@ -107,7 +107,10 @@ const preview = <TParsed>(
           response,
           pickKindName,
           outcome: previewed,
-          bodyDiagnosticAnswers: Extraction.answerDiagnosticQuestions(candidate.kind, response),
+          bodyDecodeDiagnosticAnswers: Extraction.answerDecodeDiagnosticQuestions(
+            candidate.kind,
+            response
+          ),
         }
       })
     )

@@ -118,7 +118,7 @@ that hands back a hand-written positioned-text document.
   its province's health card system, which `fhir-ca-infoway` declares. A leaf
   module so the
   importer and the FHIR synthesis import it without a cycle.
-- `src/diagnostics.ts` — **the format's diagnostic questions**: twenty
+- `src/lifelabs-decode-diagnostics.ts` — **the format's decode diagnostic questions**: twenty
   questions about the page's layout and what its printed text means, each
   an `Answerable<Read>`, `Read` being what the decode holds before it
   writes FHIR: the pages as `pagePartsOf` cut them, once, the parsed
@@ -140,8 +140,8 @@ that hands back a hand-written positioned-text document.
   `AttentionNeeded` note (`FileSetNote`) for each page skipped for printing
   no `Lab No`
   (`Page 3 prints no Lab No, so it was skipped.`), and gives the
-  diagnostic questions' answers (`diagnostics.ts`) as the file set's
-  `answeredDiagnosticQuestions`. Place
+  decode diagnostic questions' answers (`lifelabs-decode-diagnostics.ts`) as the file set's
+  `answeredDecodeDiagnosticQuestions`. Place
   places the records.
   Both extraction failure (`UnreadablePdf`) and an unrecognized LifeLabs
   document surface as `ParseError` — the one error channel the format's decode keeps as that
@@ -229,7 +229,7 @@ dependencies, directly or through other packages. Depends on
 extraction and the dialect, and the `PositionedTextExtractor` service the
 decode requires), `fhir-r4` (resource schemas, `withForbiddenId` and `LogicalReference`),
 `importer-fundamentals` (`DecodeFunction.make`, `DecodedFileSet`, `PickedFile`),
-`import-diagnostics` (`DiagnosticQuestion`, `CopiedName`),
+`decode-diagnostics` (`DecodeDiagnosticQuestion`, `CopiedName`),
 `fhir-ca-infoway` (`HealthCardIdentifier`, `HealthCardProvince`),
 `kitchen-sink`
 (`numRunsFor`, in tests only), and `effect`

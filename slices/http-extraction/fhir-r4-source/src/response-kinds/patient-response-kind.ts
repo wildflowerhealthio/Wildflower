@@ -3,7 +3,7 @@ import { Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Schema } from 'effect'
 
-import { fieldsNotReadInEach } from '../fhir-server-diagnostics.ts'
+import { fieldsNotReadInEach } from '../fhir-server-decode-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
 import * as FhirServerUrlMatches from '../fhir-server-url-matches.ts'
 
