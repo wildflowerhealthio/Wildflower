@@ -216,7 +216,7 @@ describe("A day's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(Array.from(leftOut.querySelectorAll('p'), (line) => line.textContent)).toEqual([
       'Of what could be read, nothing on this day was left out.',
       '1 entry found with the sleep spans from the watch could not be read at all; it could be of any day, this one too.',
-      '1 entry among the values on the server could not be read; it could be of any day, this one too.',
+      '1 entry among the values on the server could not be read at all; it could be of any day, this one too.',
     ])
   })
 

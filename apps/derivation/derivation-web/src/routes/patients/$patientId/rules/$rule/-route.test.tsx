@@ -404,7 +404,7 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     })
     const onNoDay = screen.getByRole('region', { name: 'Values on no day' })
     expect(
-      within(onNoDay).getByText('1 value on the server says no time, so it is on no day.')
+      within(onNoDay).getByText('1 value on the server says no start time, so it is on no day.')
     ).toBeDefined()
     expect(within(onNoDay).getByRole('region', { name: "Night's restful sleep" })).toBeDefined()
   })
