@@ -41,7 +41,7 @@ A name match is never selected (#2082).
 - **A partial birth date is kept as written, and matching reads it as none** (`Patient.wholeBirthDateOf`). Today such a date does not decode, so the function is the birth date when there is one. #2072 changes that one line, after the epic is on `main`.
 - **With no whole birth date, a match by name alone is offered and never selected.** An identifier keeps its own certainty.
 - **Two people who share an identifier and have no name in common are asked about,** on the server and in the import: Ann Lee and Zoe Lee, on one card. The epic merges them unasked today. For Patients a name in common is the family name and the given names of one, all of them among the other's, either way round. For doctors any agreement is one, since they are often printed by initial or surname. Someone who states no name is not asked about for it.
-- **Once confirmed, they are not asked about again.** The rule holds only while the person brings an identifier the record lacks, and merging adds it.
+- **They are asked about on every import until the record holds a name in common.** Nothing records that the reviewer said yes, and a person whose only number is the shared one looks the same before and after. A merge that also added the name to the record's list would settle it (#1644).
 
 ## To decide
 
@@ -51,6 +51,8 @@ A name match is never selected (#2082).
 
 - **File order can change who is asked about, not only how many questions there are.** Of two people who conflict, the one that comes later is asked, as when importing in turn.
 - **Two people born on different days who both match one stored Patient with no birth date:** the second is asked about, since the first has filled in the date by then. The second's results are not, when they match that Patient's results by number. That belongs with the open question of whether results follow their Patient, which is a PR of its own.
+
+**Not reached by any of this: two files whose Patients have the same key identifier.** Group makes them one record before anything is matched. If Ann's and Zoe's files both know them by the card alone, the import holds one Patient, Zoe, and says nothing of Ann. That is so on the epic today, and #1852 is the ticket for it.
 
 ## Kept from #1873
 

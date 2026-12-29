@@ -51,9 +51,8 @@ type Type = Data.TaggedEnum<{
     readonly gradeOfPatientMatch: Option.Option<MatchGrade.Type>
     /**
      * SKETCH (#1470). Whether the names say the two may not be one person:
-     * both state a name, their type's rule finds none in common, and the
-     * query brings an identifier the stored resource lacks. `false` for a
-     * type with no name rule.
+     * both state a name, and their type's rule finds none in common. `false`
+     * for a type with no name rule.
      *
      * Not read off `nameAgreement`: that is `None` also when there was
      * nothing to compare, and `FamilyOnly` for Ann and Zoe Lee.
