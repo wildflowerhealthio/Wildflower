@@ -196,6 +196,23 @@ describe('askAboutArchive', () => {
     ])
   })
 
+  it('counts a record two responses hold alike but for when it was last updated as agreeing, and names the field', () => {
+    const readAt = (id: string, lastUpdated: string): Extraction.HttpResponseDataInput =>
+      makeExtractionInput({
+        id,
+        url: `${ROOT}/Patient/p-1?read=${id}`,
+        body: JSON.stringify({ resourceType: 'Patient', id: 'p-1', meta: { lastUpdated } }),
+      })
+    const [, , , twice, differIn] = answersOf([
+      readAt('r-a', '2024-01-01T00:00:00Z'),
+      readAt('r-b', '2024-02-01T00:00:00Z'),
+    ])
+    expect([twice, differIn]).toEqual([
+      ['har/records-read-twice-agree', [['yes', 1]]],
+      ['har/records-read-twice-differ-in', [['Patient.meta.lastUpdated', 1]]],
+    ])
+  })
+
   it('asks the archive’s questions of an archive no kind claims, and no source’s', () => {
     expect(
       answersOf([makeExtractionInput({ id: 'r-f', url: `${PORTAL}/styles.css`, body: 'a{}' })])

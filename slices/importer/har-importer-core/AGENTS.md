@@ -98,7 +98,7 @@ shell's shared `persistTransactionBundle`.
   `fhir-r4-source`'s `FhirJson`; a body is read as JSON only when its
   content type or first byte says JSON),
   `har/records-read-twice-agree` (for a source with no `mergeResources`,
-  whose later record the import plan writes),
+  whose later record the import plan writes; `meta.lastUpdated` aside),
   `har/records-read-twice-differ-in` (the fields such copies differ in, each
   counted once per record; `src/differing-fields.ts` names them by path),
   `har/responses-by-content-type` (every response, claimed or not; only a

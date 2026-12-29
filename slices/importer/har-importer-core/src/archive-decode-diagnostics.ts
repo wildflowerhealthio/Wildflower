@@ -235,9 +235,17 @@ const recordsHeldTwiceOf = (
     .map(({ items }) => items)
     .filter((copies) => new Set(copies.map(({ responseId }) => responseId)).size > 1)
 
-/** Whether every copy of one record is the same resource as the first. */
+/** `resource` with no `meta.lastUpdated`, which a server may restamp on every read. */
+const withoutLastUpdated = (resource: FhirResourceWithoutId): FhirResourceWithoutId => ({
+  ...resource,
+  meta: resource.meta === null ? null : { ...resource.meta, lastUpdated: null },
+})
+
+/** Whether every copy of one record is the same resource as the first, whenever each was last updated. */
 const copiesAgree = ([first, ...rest]: Arr.NonEmptyReadonlyArray<HeldRecord>): boolean =>
-  rest.every(({ resource }) => isSameResource(first.resource, resource))
+  rest.every(({ resource }) =>
+    isSameResource(withoutLastUpdated(first.resource), withoutLastUpdated(resource))
+  )
 
 /** The fields any copy of one record differs from the first in, each once. */
 const fieldsCopiesDifferIn = ([
@@ -289,7 +297,7 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
   DecodeDiagnosticQuestion.answerable(
     DecodeDiagnosticQuestion.make({
       id: 'har/records-read-twice-agree',
-      asks: 'Is each record that two responses hold the same in both?',
+      asks: 'Is each record that two responses hold the same in both, but for when it was last updated?',
       tells: 'Where not, the later in the archive is written, whichever is newer.',
       expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
