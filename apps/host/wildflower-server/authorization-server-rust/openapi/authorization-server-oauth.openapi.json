@@ -803,7 +803,7 @@
           "Access management"
         ],
         "summary": "`POST /authorization/register` — register a public client from its RFC\n7591 metadata and answer with it as stored.",
-        "description": "- No client holds the `client_id`: one is created, trusted on first use,\n  so a later request outside its registration still reaches the Owner\n  with a warning. `201`.\n- A client holds it and the metadata is within its registration: only\n  its blanks are filled, a `software_id` where it has none and the name\n  where it is still the `client_id`. `200`.\n- A client holds it and the metadata steps outside its registration, or\n  names another `software_id`: `400 invalid_client_metadata`, and nothing\n  changes. A registration is never widened here.\n- The client is server-defined: `403 ServerDefinedClient`.\n\nAcquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).",
+        "description": "- No client holds the `client_id`: one is created, trusted on first use,\n  so a later request outside its registration still reaches the Owner\n  with a warning. `201`.\n- A client holds it and the metadata is within its registration: only\n  its blanks are filled, a `software_id` where it has none and the name\n  where it is still the `client_id`. `200`.\n- A client holds it and the metadata steps outside its registration, or\n  names another `software_id`: `400 invalid_client_metadata`, and nothing\n  changes. A registration is never widened here.\n- The client is server-defined: `403 ServerDefinedClient`.\n- The body isn't the JSON object described: `400 invalid_client_metadata`.\n\nAcquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).",
         "operationId": "handle_register_client",
         "requestBody": {
           "content": {
@@ -2409,6 +2409,7 @@
           "client_id_issued_at",
           "redirect_uris",
           "grant_types",
+          "response_types",
           "token_endpoint_auth_method",
           "client_name",
           "scope",
@@ -2437,6 +2438,13 @@
               "type": "string"
             },
             "description": "The `grant_type` values the client may use at `/oauth/token`."
+          },
+          "response_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The `response_type` values the client may use at `/oauth/authorize`:\n`code` with the `authorization_code` grant type, none without it."
           },
           "token_endpoint_auth_method": {
             "type": "string",
@@ -2472,7 +2480,7 @@
               "string",
               "null"
             ],
-            "description": "The id to register the client under, at most 255 characters with no\ncontrol characters; the server mints one when it is absent."
+            "description": "The id to register the client under, at most 255 characters with no\ncontrol or bidirectional formatting characters, and not `.` or `..`;\nthe server mints one when it is absent."
           },
           "redirect_uris": {
             "type": "array",
@@ -2489,7 +2497,17 @@
             "items": {
               "type": "string"
             },
-            "description": "The `grant_type` values the client may use at `/oauth/token`;\n`authorization_code` alone when absent (§2)."
+            "description": "The `grant_type` values the client may use at `/oauth/token`;\n`authorization_code` alone when absent (§2). One of them must be\n`authorization_code` or the device code, which a client gets its first\ntoken with."
+          },
+          "response_types": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The `response_type` values the client may use at `/oauth/authorize`:\n`code` for a client with the `authorization_code` grant, none for any\nother (§2.1). What the grant types imply when absent."
           },
           "token_endpoint_auth_method": {
             "type": [
@@ -2510,7 +2528,7 @@
               "string",
               "null"
             ],
-            "description": "The scopes the client may ask for without the Owner being warned,\nspace-separated, at most 4096 characters; none when absent."
+            "description": "The scopes the client may ask for without the Owner being warned,\nspace-separated, at most 4096 characters; none when absent.\n`offline_access` needs the `refresh_token` grant type."
           },
           "software_id": {
             "type": [

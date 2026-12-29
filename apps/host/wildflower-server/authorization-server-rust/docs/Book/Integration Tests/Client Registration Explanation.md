@@ -10,6 +10,8 @@ The writes go through [`ClientsRegistrar::register`](<../Capabilities/Access/Cli
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs catalog_metadata}}
 
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs catalog_metadata_with}}
+
 ### `a_preassigned_client_id_is_registered_and_reads_back`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_preassigned_client_id_is_registered_and_reads_back}}
@@ -46,15 +48,57 @@ The migrations still seed the catalog apps' clients under the ids the catalog li
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs metadata_the_server_cannot_register_is_refused_with_the_rfc_codes}}
 
+### `a_body_that_is_not_json_is_refused_with_the_rfc_code`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_body_that_is_not_json_is_refused_with_the_rfc_code}}
+
+### `an_inconsistent_registration_is_refused`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs an_inconsistent_registration_is_refused}}
+
+### `response_types_are_the_ones_the_grant_types_imply`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs response_types_are_the_ones_the_grant_types_imply}}
+
+### `unknown_metadata_is_ignored`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs unknown_metadata_is_ignored}}
+
+### `omitted_grant_types_are_authorization_code_alone`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs omitted_grant_types_are_authorization_code_alone}}
+
 ### `the_largest_metadata_within_the_limits_is_registered`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs the_largest_metadata_within_the_limits_is_registered}}
+
+### `updating_a_registration_is_method_not_allowed`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs updating_a_registration_is_method_not_allowed}}
+
+### `registration_responses_are_cache_suppressed`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs registration_responses_are_cache_suppressed}}
 
 ### `deleting_a_client_ends_its_grants_and_tokens`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs deleting_a_client_ends_its_grants_and_tokens}}
 
 Relies on [`AuthenticatedClient::authenticate`](<../Authority/Authenticated Client Explanation.md#item-AuthenticatedClient--authenticate>), which turns down a client with no row.
+
+### `a_deleted_clients_access_token_is_refused`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_deleted_clients_access_token_is_refused}}
+
+### `a_deleted_client_reaches_the_owner_as_a_new_app`
+
+Trust on first use decides this, not the delete: an id with no row is one the server has never seen.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_deleted_client_reaches_the_owner_as_a_new_app}}
+
+### `a_client_registered_again_is_not_disabled`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_client_registered_again_is_not_disabled}}
 
 ### `a_code_issued_before_a_delete_is_refused_after_re_registering`
 
@@ -73,6 +117,10 @@ Removing an app and adding it again is a delete and a registration under the sam
 ### `a_server_defined_client_is_read_but_never_registered_over_or_deleted`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs a_server_defined_client_is_read_but_never_registered_over_or_deleted}}
+
+### `each_registration_route_refuses_a_request_without_a_token`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/client_registration.rs each_registration_route_refuses_a_request_without_a_token}}
 
 ### `each_registration_route_takes_its_own_client_scope`
 

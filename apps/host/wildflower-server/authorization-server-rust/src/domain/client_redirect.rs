@@ -33,7 +33,8 @@ pub(crate) fn parse_redirect_uri(redirect_uri: &str) -> Result<Url, AuthorizeRef
 /// Whether `redirect_uri` keeps a code off the network in the clear: an
 /// `https` URL, or an `http` one whose host is a loopback host (`localhost`,
 /// an address in `127.0.0.0/8`, or `[::1]`), where the code never leaves the
-/// device (RFC 8252 §7.3). The registration endpoint holds a redirect to it.
+/// device (RFC 8252 §7.3). The registration endpoint holds a redirect to it,
+/// as RFC 7591 §5 requires.
 pub(crate) fn is_https_or_loopback(redirect_uri: &Url) -> bool {
     match redirect_uri.scheme() {
         "https" => true,

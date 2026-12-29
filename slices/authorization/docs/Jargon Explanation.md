@@ -146,7 +146,8 @@ the row is created or widened only when the Owner approves — see
 
 - **Registration (RFC 7591 / 7592):** `POST /authorization/register` takes
   RFC 7591 client metadata (`redirect_uris`, `grant_types`,
-  `token_endpoint_auth_method`, `client_name`, `scope`, `software_id`) and
+  `response_types`, `token_endpoint_auth_method`, `client_name`, `scope`,
+  `software_id`) and
   answers `201` with the client as created, or `200` with it as stored when
   it was already registered, in RFC 7591's client information response,
   plus its `registration_client_uri`, `/authorization/register/{clientId}`.
@@ -168,11 +169,16 @@ the row is created or widened only when the Owner approves — see
     anything else, or none sent (RFC 7591's default is
     `client_secret_basic`), is `400 invalid_client_metadata`.
   - **An unknown client is a `404 ClientNotFound`**, not RFC 7592's `401`.
+  - **A deleted `client_id` can still ask at `/oauth/authorize`**, where RFC
+    7592 §2.3 has it refused: an id with no row is
+    [trusted on first use](#trust-on-first-use), so the Owner sees a new
+    app's request.
   - **`redirect_uris` is required**, 1 to 20 absolute URLs without a
     fragment, even for a client that only uses the device flow. Each is
     `https`, or plain `http` only to a loopback host (`localhost`,
-    `127.0.0.0/8`, `[::1]`); `/oauth/authorize` still takes any `http(s)`
-    redirect.
+    `127.0.0.0/8`, `[::1]`), as RFC 7591 §5 requires; `/oauth/authorize`
+    still takes any `http(s)` redirect.
+  - **No custom-scheme redirects** (`exampleapp://…`), which §5 permits.
 
   A registered client is trusted on first use like any other. For a
   `client_id` already registered, metadata within its registration (each
@@ -183,9 +189,12 @@ the row is created or widened only when the Owner approves — see
   this endpoint never widens or narrows a registration, renames a named
   client or repoints its `software_id`. A `client_id` is at most 255
   characters, as is a `software_id`, and a `client_name` at most 100, without
-  control characters; a `client_name` also holds no bidirectional formatting
-  character. A registration lists at most 20 redirect URIs and a `scope` of
-  at most 4096 characters. A
+  control characters; a `client_id` and a `client_name` also hold no
+  bidirectional formatting character, and a `client_id` is not `.` or `..`.
+  A registration lists at most 20 redirect URIs and a `scope` of at most 4096 characters. Fields that contradict each other are refused
+  too: grant types without `authorization_code` or the device code,
+  `response_types` other than `code` for the `authorization_code` grant and
+  none without it, or `offline_access` without `refresh_token`. A
   server-defined client is read here but never registered over or deleted
   (`403 ServerDefinedClient`), and no caller deletes its own client (`403
   OwnClient`). The routes take `wildflower/Client.c`, `.r` and `.d`, which

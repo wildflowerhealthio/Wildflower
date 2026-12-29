@@ -324,16 +324,18 @@ impl<S: GrantStore> ClientsDeleter<S> {
     ///    codes, its requests of every flow (code, device, session widening)
     ///    whatever their state, and the launch contexts bound to it, expire
     ///    its refresh-token families, and delete its row;
-    /// 3. bump the epoch again, for a token an exchange that committed between
-    ///    the first bump and the write minted after it;
-    /// 4. republish the Owner prompt, which may have named one of its requests.
+    /// 3. republish the Owner prompt, which may have named one of its requests;
+    /// 4. bump the epoch again, for a token an exchange that committed between
+    ///    the first bump and the write minted after it.
     ///
     /// The bump goes before the write, as in
     /// [`GrantsRevoker::revoke`](super::GrantsRevoker::revoke): one that
     /// over-revokes on a failed delete is recoverable by a retry, while a
     /// delete that commits without its bump leaves live access tokens. Once
     /// the write commits, nothing the client was issued can be redeemed, even
-    /// by a client registered again under the same id.
+    /// by a client registered again under the same id. An id with no row is
+    /// bumped too before it is refused, so a retry after the second bump
+    /// failed finishes the delete, though it answers that the client is gone.
     ///
     /// # Errors
     ///
@@ -341,8 +343,8 @@ impl<S: GrantStore> ClientsDeleter<S> {
     /// caller's own; [`AuthorizationServerError::ClientNotFound`] when no
     /// client has `client_id`, or it vanished between the read and the
     /// delete; [`AuthorizationServerError::ServerDefinedClient`] for a client
-    /// the server defines. The first three are refused before anything is
-    /// written. A store or revocation-store failure.
+    /// the server defines. None of them deletes anything. A store or
+    /// revocation-store failure, after which the delete can be retried.
     pub(crate) fn delete(
         &self,
         caller_client_id: &str,
@@ -354,10 +356,10 @@ impl<S: GrantStore> ClientsDeleter<S> {
                 client_id: client_id.to_owned(),
             });
         }
-        let client = self
-            .store
-            .read(|tx| tx.client_by_id(client_id))?
-            .ok_or_else(|| client_not_found(client_id))?;
+        let Some(client) = self.store.read(|tx| tx.client_by_id(client_id))? else {
+            self.revoke_live_access_tokens(client_id)?;
+            return Err(client_not_found(client_id));
+        };
         if client.is_registration_fixed() {
             return Err(AuthorizationServerError::ServerDefinedClient {
                 client_id: client.client_id,
@@ -383,9 +385,8 @@ impl<S: GrantStore> ClientsDeleter<S> {
                 Err(client_not_found(client_id))
             }
         })?;
-        self.revoke_live_access_tokens(client_id)?;
         self.owner_approval.republish_active();
-        Ok(())
+        self.revoke_live_access_tokens(client_id)
     }
 
     /// Move `client_id`'s revocation epoch to now.
@@ -982,9 +983,69 @@ mod tests {
         assert_eq!(owner_approval.count(), 1);
     }
 
+    /// The revocation port, failing its second bump and recording the subjects
+    /// of the others.
+    #[derive(Default)]
+    struct SecondBumpFails {
+        /// How many bumps were asked for.
+        asked: std::sync::atomic::AtomicU32,
+        /// The bumps that landed.
+        landed: SubjectsRevoked,
+    }
+
+    impl Revocation for SecondBumpFails {
+        fn revoke_jti(
+            &self,
+            _jti: &str,
+            _revoked_as_of: DateTime<Utc>,
+            _token_expires_at: DateTime<Utc>,
+            _reason: &str,
+        ) -> Result<(), String> {
+            unreachable!("a client delete revokes a subject")
+        }
+
+        fn revoke_subject_as_of_now(&self, subject: &str) -> Result<(), String> {
+            if self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 1 {
+                return Err("the revocation store is busy".to_owned());
+            }
+            self.landed.revoke_subject_as_of_now(subject)
+        }
+    }
+
+    /// When the bump after the write fails, the client is gone and the Owner
+    /// prompt already republished; deleting it again lands the missing bump,
+    /// and answers `ClientNotFound`.
+    #[test]
+    fn deleting_again_lands_a_second_bump_that_failed() {
+        let store = FakeGrantStore::default();
+        store
+            .tx()
+            .upsert_client(&client("client", &["openid"]))
+            .unwrap();
+        let revocation = Arc::new(SecondBumpFails::default());
+        let owner_approval = Arc::new(RecordingOwnerApproval::default());
+        let deleter = ClientsDeleter::new(store, revocation.clone(), owner_approval.clone());
+
+        assert!(matches!(
+            deleter.delete("caller", "client", at(NOW)),
+            Err(AuthorizationServerError::Infrastructure { .. })
+        ));
+        assert_eq!(deleter.store.tx().client_by_id("client").unwrap(), None);
+        assert_eq!(owner_approval.count(), 1);
+        assert_eq!(*revocation.landed.0.lock().unwrap(), ["client"]);
+
+        assert_eq!(
+            deleter.delete("caller", "client", at(NOW)),
+            Err(AuthorizationServerError::ClientNotFound {
+                client_id: "client".to_owned()
+            })
+        );
+        assert_eq!(*revocation.landed.0.lock().unwrap(), ["client", "client"]);
+    }
+
     /// The caller's own client is `OwnClient`, a server-defined client
-    /// `ServerDefinedClient` and an unknown one `ClientNotFound`; none bumps
-    /// an epoch, deletes anything or republishes.
+    /// `ServerDefinedClient` and an unknown one `ClientNotFound`; none deletes
+    /// anything or republishes, and only the unknown one's epoch is bumped.
     #[test]
     fn delete_refuses_the_callers_own_a_server_defined_or_an_unknown_client() {
         let store = FakeGrantStore::default();
@@ -1015,7 +1076,7 @@ mod tests {
                 client_id: "ghost".to_owned()
             })
         );
-        assert!(revocation.0.lock().unwrap().is_empty());
+        assert_eq!(*revocation.0.lock().unwrap(), ["ghost"]);
         assert_eq!(owner_approval.count(), 0);
         assert_eq!(
             deleter.store.tx().list_clients().unwrap(),

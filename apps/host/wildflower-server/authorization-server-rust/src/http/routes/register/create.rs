@@ -2,6 +2,7 @@
 //! metadata, and the client information response every registration route
 //! answers with.
 
+use axum::extract::rejection::JsonRejection;
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::Utc;
@@ -9,6 +10,7 @@ use serde::de::IntoDeserializer as _;
 use serde::{Deserialize, Serialize};
 use url::Url;
 use utoipa::ToSchema;
+use wildflowerhealthio_scopes::KnownScope;
 
 use crate::domain::authorization_server_error::AuthorizationServerError;
 use crate::domain::capabilities::{RegistrationOutcome, Scoped};
@@ -28,7 +30,8 @@ use crate::live_bindings::LiveClientsRegistrar;
 #[derive(Debug, Deserialize, ToSchema)]
 pub(crate) struct ClientMetadata {
     /// The id to register the client under, at most 255 characters with no
-    /// control characters; the server mints one when it is absent.
+    /// control or bidirectional formatting characters, and not `.` or `..`;
+    /// the server mints one when it is absent.
     client_id: Option<String>,
     /// Where the client may send a browser back to: 1 to 20 absolute URLs
     /// without a fragment, each `https`, or `http` to `localhost`,
@@ -38,8 +41,14 @@ pub(crate) struct ClientMetadata {
     #[serde(default)]
     redirect_uris: Vec<String>,
     /// The `grant_type` values the client may use at `/oauth/token`;
-    /// `authorization_code` alone when absent (§2).
+    /// `authorization_code` alone when absent (§2). One of them must be
+    /// `authorization_code` or the device code, which a client gets its first
+    /// token with.
     grant_types: Option<Vec<String>>,
+    /// The `response_type` values the client may use at `/oauth/authorize`:
+    /// `code` for a client with the `authorization_code` grant, none for any
+    /// other (§2.1). What the grant types imply when absent.
+    response_types: Option<Vec<String>>,
     /// How the client authenticates at `/oauth/token`: `none`, the only
     /// method registered here. Absent is `client_secret_basic` (§2), and is
     /// refused like it.
@@ -49,6 +58,7 @@ pub(crate) struct ClientMetadata {
     client_name: Option<String>,
     /// The scopes the client may ask for without the Owner being warned,
     /// space-separated, at most 4096 characters; none when absent.
+    /// `offline_access` needs the `refresh_token` grant type.
     scope: Option<String>,
     /// The HALO catalog entry the client is registered for, at most 255
     /// characters with no control characters.
@@ -68,14 +78,17 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
     /// `https` or `http` to a loopback host;
     /// [`AuthorizationServerError::InvalidClientMetadata`] for an auth method
     /// other than `none`, a `client_id`, `software_id` or `client_name` that
-    /// is blank, too long or holds a control character, a `client_name` with
-    /// a bidirectional formatting character, a `scope` too long, or a grant
-    /// type `/oauth/token` doesn't take.
+    /// is blank, too long or holds a control character, a `client_id` or
+    /// `client_name` with a bidirectional formatting character, a `client_id`
+    /// that is a dot segment, a `scope` too long, a grant type `/oauth/token`
+    /// doesn't take, or fields that contradict each other
+    /// ([`ensure_consistent`]).
     fn try_from(metadata: ClientMetadata) -> Result<Self, Self::Error> {
         let ClientMetadata {
             client_id,
             redirect_uris,
             grant_types,
+            response_types,
             token_endpoint_auth_method,
             client_name,
             scope,
@@ -88,10 +101,10 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
             });
         }
         let client_id = match client_id {
-            Some(client_id) if !is_presentable_text(&client_id, MAX_CLIENT_ID_CHARS) => {
+            Some(client_id) if !is_registrable_client_id(&client_id) => {
                 return Err(AuthorizationServerError::InvalidClientMetadata {
-                    description: "client_id must be 1 to 255 characters with no control \
-                                  characters, and not blank",
+                    description: "client_id must be 1 to 255 characters with no control or \
+                                  bidirectional formatting characters, and not blank, . or ..",
                 })
             }
             Some(client_id) => client_id,
@@ -123,16 +136,23 @@ impl TryFrom<ClientMetadata> for ClientRegistration {
                 description: "scope must be at most 4096 characters",
             });
         }
+        let allowed_scopes: Vec<String> = scope
+            .iter()
+            .flat_map(|scope| scope.split_whitespace())
+            .map(str::to_owned)
+            .collect();
+        let allowed_grant_types = grant_types_of(grant_types)?;
+        ensure_consistent(
+            &allowed_grant_types,
+            response_types.as_deref(),
+            &allowed_scopes,
+        )?;
         Ok(ClientRegistration {
             client_id,
             name: client_name,
             redirect_uris: redirect_uris_of(&redirect_uris)?,
-            allowed_scopes: scope
-                .iter()
-                .flat_map(|scope| scope.split_whitespace())
-                .map(str::to_owned)
-                .collect(),
-            allowed_grant_types: grant_types_of(grant_types)?,
+            allowed_scopes,
+            allowed_grant_types,
             software_id,
         })
     }
@@ -169,12 +189,29 @@ fn is_presentable_text(text: &str, max_chars: usize) -> bool {
         && !text.chars().any(char::is_control)
 }
 
+/// Whether `text` holds a bidirectional formatting character, which can make
+/// it render as another text.
+fn holds_bidirectional_formatting(text: &str) -> bool {
+    text.chars().any(|c| BIDIRECTIONAL_FORMATTING.contains(&c))
+}
+
 /// Whether `name` is fit to show the Owner as an app's name: presentable
 /// text of at most [`MAX_CLIENT_NAME_CHARS`] characters, with no
-/// bidirectional formatting character to make it render as another.
+/// bidirectional formatting character.
 fn is_displayable_name(name: &str) -> bool {
-    is_presentable_text(name, MAX_CLIENT_NAME_CHARS)
-        && !name.chars().any(|c| BIDIRECTIONAL_FORMATTING.contains(&c))
+    is_presentable_text(name, MAX_CLIENT_NAME_CHARS) && !holds_bidirectional_formatting(name)
+}
+
+/// Whether a client can be registered under `client_id`: presentable text of
+/// at most [`MAX_CLIENT_ID_CHARS`] characters, with no bidirectional
+/// formatting character, since it names a client registered without a name.
+/// `.` and `..` are refused because a URL parser resolves them away as dot
+/// segments, percent-encoded or not, so no `registration_client_uri` could
+/// reach the client.
+fn is_registrable_client_id(client_id: &str) -> bool {
+    is_presentable_text(client_id, MAX_CLIENT_ID_CHARS)
+        && !holds_bidirectional_formatting(client_id)
+        && !matches!(client_id, "." | "..")
 }
 
 /// The sent `redirect_uris`, each parsed by the rule `/oauth/authorize` holds a
@@ -219,6 +256,57 @@ fn grant_types_of(
         .collect()
 }
 
+/// Refuse metadata whose fields contradict each other, which would register a
+/// client that can't work (RFC 7591 §2.1):
+///
+/// - no grant type gets a first token: neither `authorization_code` nor the
+///   device code is among them;
+/// - the `response_types` sent aren't what the grant types imply: `code` with
+///   `authorization_code`, none without it;
+/// - `offline_access` without the `refresh_token` grant type, which would earn
+///   the client a refresh token `/oauth/token` then refuses.
+fn ensure_consistent(
+    grant_types: &[AllowedGrantType],
+    sent_response_types: Option<&[String]>,
+    scopes: &[String],
+) -> Result<(), AuthorizationServerError> {
+    if !grant_types.contains(&AllowedGrantType::AuthorizationCode)
+        && !grant_types.contains(&AllowedGrantType::DeviceCode)
+    {
+        return Err(AuthorizationServerError::InvalidClientMetadata {
+            description: "grant_types must hold authorization_code or \
+                          urn:ietf:params:oauth:grant-type:device_code",
+        });
+    }
+    if sent_response_types.is_some_and(|sent| sent != response_types_for(grant_types)) {
+        return Err(AuthorizationServerError::InvalidClientMetadata {
+            description: "response_types must be [\"code\"] with the authorization_code grant \
+                          type, and empty without it",
+        });
+    }
+    if scopes
+        .iter()
+        .any(|scope| scope == KnownScope::OfflineAccess.as_str())
+        && !grant_types.contains(&AllowedGrantType::RefreshToken)
+    {
+        return Err(AuthorizationServerError::InvalidClientMetadata {
+            description: "the offline_access scope needs the refresh_token grant type",
+        });
+    }
+    Ok(())
+}
+
+/// The `response_types` a client with `grant_types` may use at
+/// `/oauth/authorize` (RFC 7591 §2.1): `code` with `authorization_code`, none
+/// without it.
+fn response_types_for(grant_types: &[AllowedGrantType]) -> &'static [&'static str] {
+    if grant_types.contains(&AllowedGrantType::AuthorizationCode) {
+        &["code"]
+    } else {
+        &[]
+    }
+}
+
 /// RFC 7591 §3.2.1 client information response, with RFC 7592 §3's
 /// `registration_client_uri`: the client as stored. It carries no
 /// `client_secret`, since only public clients are registered here, and no
@@ -235,6 +323,10 @@ pub(crate) struct ClientInformationResponse {
     /// The `grant_type` values the client may use at `/oauth/token`.
     #[schema(value_type = Vec<String>)]
     grant_types: Vec<AllowedGrantType>,
+    /// The `response_type` values the client may use at `/oauth/authorize`:
+    /// `code` with the `authorization_code` grant type, none without it.
+    #[schema(value_type = Vec<String>)]
+    response_types: &'static [&'static str],
     /// `none` for a public client, `client_secret_basic` for a confidential
     /// one.
     token_endpoint_auth_method: &'static str,
@@ -266,6 +358,7 @@ impl ClientInformationResponse {
             scope: client.allowed_scopes.join(" "),
             client_id: client.client_id,
             redirect_uris: client.redirect_uris,
+            response_types: response_types_for(&client.allowed_grant_types),
             grant_types: client.allowed_grant_types,
             client_name: client.name,
             software_id: client.software_id,
@@ -286,6 +379,7 @@ impl ClientInformationResponse {
 ///   names another `software_id`: `400 invalid_client_metadata`, and nothing
 ///   changes. A registration is never widened here.
 /// - The client is server-defined: `403 ServerDefinedClient`.
+/// - The body isn't the JSON object described: `400 invalid_client_metadata`.
 ///
 /// Acquired through [`LiveClientsRegistrar`] (scope `wildflower/Client.c`).
 #[utoipa::path(
@@ -304,8 +398,12 @@ impl ClientInformationResponse {
 pub(super) async fn handle_register_client(
     clients: Scoped<LiveClientsRegistrar>,
     registration_endpoint: RegistrationEndpoint,
-    Json(metadata): Json<ClientMetadata>,
+    metadata: Result<Json<ClientMetadata>, JsonRejection>,
 ) -> Result<(StatusCode, Json<ClientInformationResponse>), AuthorizationServerError> {
+    let Json(metadata) = metadata.map_err(|_| AuthorizationServerError::InvalidClientMetadata {
+        description: "the body must be a JSON object of client metadata, each field of the \
+                          type RFC 7591 gives it",
+    })?;
     let registration = ClientRegistration::try_from(metadata)?;
     let (status, client) = match clients.register(registration, Utc::now())? {
         RegistrationOutcome::Created(client) => (StatusCode::CREATED, client),

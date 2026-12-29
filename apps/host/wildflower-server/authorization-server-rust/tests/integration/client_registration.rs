@@ -29,6 +29,16 @@ fn catalog_metadata(client_id: &str) -> Value {
     })
 }
 
+/// [`catalog_metadata`] for [`CATALOG_CLIENT_ID`] with `fields` added or
+/// replaced.
+fn catalog_metadata_with(fields: &Value) -> Value {
+    let mut metadata = catalog_metadata(CATALOG_CLIENT_ID);
+    for (field, value) in fields.as_object().expect("an object of fields") {
+        metadata[field] = value.clone();
+    }
+    metadata
+}
+
 /// `POST /authorization/register` with `metadata`, as `token`.
 async fn register(
     g: &AuthorizationServer,
@@ -119,6 +129,7 @@ async fn a_preassigned_client_id_is_registered_and_reads_back() {
             "client_id_issued_at": stored.registered_at.timestamp(),
             "redirect_uris": ["https://app.example/cb"],
             "grant_types": ["authorization_code", "refresh_token"],
+            "response_types": ["code"],
             "token_endpoint_auth_method": "none",
             "client_name": "Catalog App",
             "scope": "openid patient/*.rs",
@@ -365,11 +376,12 @@ async fn re_registering_other_metadata_is_refused_and_changes_nothing() {
 /// Only public clients are registered: a `token_endpoint_auth_method` other
 /// than `none`, or none at all (RFC 7591's default is `client_secret_basic`),
 /// is `400 invalid_client_metadata`, as is a `client_id`, `software_id` or
-/// `client_name` too long or holding a control character, a `client_name`
-/// holding a bidirectional formatting character, or a `scope` too long; a
-/// missing or malformed redirect URI, one with a fragment, plain `http` to a
-/// host that isn't loopback, or more than 20 is `400 invalid_redirect_uri`.
-/// Nothing is stored either way.
+/// `client_name` too long or holding a control character, a `client_id` or
+/// `client_name` holding a bidirectional formatting character, a `client_id`
+/// that is a dot segment, a `scope` too long, or a field of the wrong type; a
+/// missing or malformed redirect URI, one in an app's own scheme, one with a
+/// fragment, plain `http` to a host that isn't loopback, or more than 20 is
+/// `400 invalid_redirect_uri`. Nothing is stored either way.
 #[tokio::test]
 async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
     let (g, owner_token, db) = spin_up();
@@ -409,6 +421,41 @@ async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
         (
             "redirect_uris",
             Some(serde_json::json!(["/cb"])),
+            "invalid_redirect_uri",
+        ),
+        (
+            "client_id",
+            Some(serde_json::json!(".")),
+            "invalid_client_metadata",
+        ),
+        (
+            "client_id",
+            Some(serde_json::json!("..")),
+            "invalid_client_metadata",
+        ),
+        (
+            "client_id",
+            Some(serde_json::json!("app\u{202E}di")),
+            "invalid_client_metadata",
+        ),
+        (
+            "redirect_uris",
+            Some(serde_json::json!("https://app.example/cb")),
+            "invalid_client_metadata",
+        ),
+        (
+            "redirect_uris",
+            Some(serde_json::json!(null)),
+            "invalid_client_metadata",
+        ),
+        (
+            "scope",
+            Some(serde_json::json!(["openid"])),
+            "invalid_client_metadata",
+        ),
+        (
+            "redirect_uris",
+            Some(serde_json::json!(["exampleapp://oauth_redirect"])),
             "invalid_redirect_uri",
         ),
         (
@@ -503,6 +550,339 @@ async fn metadata_the_server_cannot_register_is_refused_with_the_rfc_codes() {
             "{field}: {value:?}"
         );
     }
+}
+
+/// A body that isn't JSON is `400 invalid_client_metadata` in RFC 7591's
+/// shape, like metadata of the wrong type.
+#[tokio::test]
+async fn a_body_that_is_not_json_is_refused_with_the_rfc_code() {
+    let (g, owner_token, _db) = spin_up();
+    let res = g
+        .router
+        .clone()
+        .oneshot(build_request(
+            Request::post("/authorization/register")
+                .header("host", "127.0.0.1")
+                .header("authorization", format!("Bearer {owner_token}"))
+                .header("content-type", "application/json"),
+            Body::from("{"),
+        ))
+        .await
+        .expect("oneshot");
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        body_json(res.into_body()).await["error"],
+        "invalid_client_metadata"
+    );
+}
+
+/// Metadata whose fields contradict each other is `400
+/// invalid_client_metadata` (RFC 7591 §2.1), and nothing is stored: grant
+/// types that never get a first token, response types the grant types don't
+/// imply, or `offline_access` without the `refresh_token` grant type, whether
+/// left out or sent without it.
+#[tokio::test]
+async fn an_inconsistent_registration_is_refused() {
+    const DEVICE_CODE: &str = "urn:ietf:params:oauth:grant-type:device_code";
+    let (g, owner_token, db) = spin_up();
+    for inconsistent in [
+        serde_json::json!({ "grant_types": [] }),
+        serde_json::json!({ "grant_types": ["refresh_token"] }),
+        serde_json::json!({ "response_types": ["token"] }),
+        serde_json::json!({ "response_types": ["code", "token"] }),
+        serde_json::json!({ "response_types": [] }),
+        serde_json::json!({ "grant_types": [DEVICE_CODE], "response_types": ["code"] }),
+        serde_json::json!({ "grant_types": null, "scope": "openid offline_access" }),
+        serde_json::json!({
+            "grant_types": ["authorization_code"],
+            "scope": "openid offline_access",
+        }),
+    ] {
+        let metadata = catalog_metadata_with(&inconsistent);
+        let res = register(&g, &owner_token, &metadata).await;
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST, "{inconsistent}");
+        assert_eq!(
+            body_json(res.into_body()).await["error"],
+            "invalid_client_metadata",
+            "{inconsistent}"
+        );
+        assert!(
+            stored_client(&db, CATALOG_CLIENT_ID).is_none(),
+            "{inconsistent}"
+        );
+    }
+}
+
+/// The response types the grant types imply are accepted, and answered
+/// whether they were sent or not: `code` for a client that signs in through
+/// the browser, none for one that only uses the device flow.
+#[tokio::test]
+async fn response_types_are_the_ones_the_grant_types_imply() {
+    const DEVICE_CODE: &str = "urn:ietf:params:oauth:grant-type:device_code";
+    let (g, owner_token, _db) = spin_up();
+    for (client_id, consistent, response_types) in [
+        (
+            "browser-app",
+            serde_json::json!({ "response_types": ["code"] }),
+            serde_json::json!(["code"]),
+        ),
+        (
+            "offline-app",
+            serde_json::json!({ "scope": "openid offline_access" }),
+            serde_json::json!(["code"]),
+        ),
+        (
+            "device",
+            serde_json::json!({ "grant_types": [DEVICE_CODE], "response_types": [] }),
+            serde_json::json!([]),
+        ),
+        (
+            "device-sending-none",
+            serde_json::json!({ "grant_types": [DEVICE_CODE] }),
+            serde_json::json!([]),
+        ),
+    ] {
+        let mut metadata = catalog_metadata_with(&consistent);
+        metadata["client_id"] = serde_json::json!(client_id);
+        let res = register(&g, &owner_token, &metadata).await;
+        assert_eq!(res.status(), StatusCode::CREATED, "{client_id}");
+        assert_eq!(
+            body_json(res.into_body()).await["response_types"],
+            response_types,
+            "{client_id}"
+        );
+    }
+}
+
+/// Metadata this server doesn't use is ignored, as RFC 7591 §2 requires: the
+/// client is registered, and the answer doesn't repeat it.
+#[tokio::test]
+async fn unknown_metadata_is_ignored() {
+    let (g, owner_token, _db) = spin_up();
+    let metadata = catalog_metadata_with(&serde_json::json!({
+        "logo_uri": "https://app.example/logo.png",
+        "contacts": ["support@app.example"],
+        "example_extension": { "nested": true },
+    }));
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    let registered = body_json(res.into_body()).await;
+    for unknown in ["logo_uri", "contacts", "example_extension"] {
+        assert!(registered.get(unknown).is_none(), "{unknown}");
+    }
+}
+
+/// A registration that omits `grant_types` gets `authorization_code` alone,
+/// RFC 7591 §2's default.
+#[tokio::test]
+async fn omitted_grant_types_are_authorization_code_alone() {
+    let (g, owner_token, db) = spin_up();
+    let mut metadata = catalog_metadata(CATALOG_CLIENT_ID);
+    metadata
+        .as_object_mut()
+        .expect("an object")
+        .remove("grant_types");
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    assert_eq!(
+        body_json(res.into_body()).await["grant_types"],
+        serde_json::json!(["authorization_code"])
+    );
+    assert_eq!(
+        stored_client(&db, CATALOG_CLIENT_ID).map(|client| client.allowed_grant_types),
+        Some(vec![AllowedGrantType::AuthorizationCode])
+    );
+}
+
+/// `PUT` on a configuration endpoint is `405`: a registration is never
+/// updated (RFC 7592 §2.2 is optional).
+#[tokio::test]
+async fn updating_a_registration_is_method_not_allowed() {
+    let (g, owner_token, db) = spin_up();
+    let res = register(&g, &owner_token, &catalog_metadata(CATALOG_CLIENT_ID)).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    let registered = stored_client(&db, CATALOG_CLIENT_ID);
+
+    let res = g
+        .router
+        .clone()
+        .oneshot(build_request(
+            Request::put(format!("/authorization/register/{CATALOG_CLIENT_ID}"))
+                .header("host", "127.0.0.1")
+                .header("authorization", format!("Bearer {owner_token}"))
+                .header("content-type", "application/json"),
+            Body::from(catalog_metadata(CATALOG_CLIENT_ID).to_string()),
+        ))
+        .await
+        .expect("oneshot");
+    assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(stored_client(&db, CATALOG_CLIENT_ID), registered);
+}
+
+/// Every answer of the registration routes is `Cache-Control: no-store`, as
+/// RFC 7591 §3.2.1 and RFC 7592 §3 show theirs: a client created, one already
+/// registered, a refusal, a read and a delete.
+#[tokio::test]
+async fn registration_responses_are_cache_suppressed() {
+    let (g, owner_token, _db) = spin_up();
+    let metadata = catalog_metadata(CATALOG_CLIENT_ID);
+    let path = format!("/authorization/register/{CATALOG_CLIENT_ID}");
+
+    let created = register(&g, &owner_token, &metadata).await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    assert_cache_suppressed(&created, "a created client");
+    let already_registered = register(&g, &owner_token, &metadata).await;
+    assert_eq!(already_registered.status(), StatusCode::OK);
+    assert_cache_suppressed(&already_registered, "an already registered client");
+    let refused = register(&g, &owner_token, &serde_json::json!({})).await;
+    assert_eq!(refused.status(), StatusCode::BAD_REQUEST);
+    assert_cache_suppressed(&refused, "a refused registration");
+    let read = read_registration(&g, &owner_token, &path).await;
+    assert_eq!(read.status(), StatusCode::OK);
+    assert_cache_suppressed(&read, "a read registration");
+    let deleted = delete_registration(&g, &owner_token, CATALOG_CLIENT_ID).await;
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    assert_cache_suppressed(&deleted, "a deleted client");
+}
+
+/// Each registration route is behind the session gate: without a token, a
+/// `401`, and nothing is written.
+#[tokio::test]
+async fn each_registration_route_refuses_a_request_without_a_token() {
+    let (g, owner_token, db) = spin_up();
+    let res = register(&g, &owner_token, &catalog_metadata(CATALOG_CLIENT_ID)).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    let registered = stored_client(&db, CATALOG_CLIENT_ID);
+    let configuration_endpoint = format!("/authorization/register/{CATALOG_CLIENT_ID}");
+
+    for (request, body) in [
+        (
+            Request::post("/authorization/register").header("content-type", "application/json"),
+            Body::from(catalog_metadata("another-app").to_string()),
+        ),
+        (Request::get(&configuration_endpoint), Body::empty()),
+        (Request::delete(&configuration_endpoint), Body::empty()),
+    ] {
+        let request = build_request(request.header("host", "127.0.0.1"), body);
+        let route = format!("{} {}", request.method(), request.uri());
+        let res = g.router.clone().oneshot(request).await.expect("oneshot");
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED, "{route}");
+    }
+    assert!(stored_client(&db, "another-app").is_none());
+    assert_eq!(stored_client(&db, CATALOG_CLIENT_ID), registered);
+}
+
+/// An access token the client was issued at `/oauth/token` passes the gate
+/// until the client is deleted, and is a `401` afterwards, even once the id is
+/// registered again.
+#[tokio::test]
+async fn a_deleted_clients_access_token_is_refused() {
+    let (g, owner_token, db) = spin_up();
+    let metadata = catalog_metadata(CATALOG_CLIENT_ID);
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    plant_authorization_code(
+        &store_handle(&db),
+        &db.paired_browser_sid,
+        CATALOG_CLIENT_ID,
+        &Url::parse("https://app.example/cb").expect("a redirect"),
+        &["wildflower/Grant.r"],
+        "code",
+        Utc::now() + Duration::minutes(1),
+    );
+    let res = post_form(
+        &g.router,
+        "/oauth/token",
+        "grant_type=authorization_code&client_id=catalog-app&code=code&\
+         code_verifier=verifierverifierverifierverifierverifierabc&\
+         redirect_uri=https%3A%2F%2Fapp.example%2Fcb",
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let access_token = body_json(res.into_body()).await["access_token"]
+        .as_str()
+        .expect("an access token")
+        .to_owned();
+    let gate_status = || async {
+        g.router
+            .clone()
+            .oneshot(owner_grants_probe(&access_token))
+            .await
+            .expect("oneshot")
+            .status()
+    };
+    assert_eq!(gate_status().await, StatusCode::OK);
+
+    let res = delete_registration(&g, &owner_token, CATALOG_CLIENT_ID).await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    assert_eq!(gate_status().await, StatusCode::UNAUTHORIZED);
+
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    assert_eq!(gate_status().await, StatusCode::UNAUTHORIZED);
+}
+
+/// A deleted client can still ask at `/oauth/authorize`, where RFC 7592 §2.3
+/// has its id refused: trust on first use sends the request to the Owner as a
+/// `new` app's, with nothing of the deleted registration, and no code is
+/// issued without their approval.
+#[tokio::test]
+async fn a_deleted_client_reaches_the_owner_as_a_new_app() {
+    let (g, owner_token, db) = spin_up();
+    let res = register(&g, &owner_token, &catalog_metadata(CATALOG_CLIENT_ID)).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    authorize_and_approve(
+        &g,
+        &owner_token,
+        &db.paired_browser_token,
+        CATALOG_CLIENT_ID,
+        "openid",
+        r#"{"approvedScopes":["openid"],"acknowledgedRegistrationChange":false}"#,
+    )
+    .await;
+    let res = delete_registration(&g, &owner_token, CATALOG_CLIENT_ID).await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+
+    let res = get_authorize(
+        &g.router,
+        &db.paired_browser_token,
+        &authorize_query(CATALOG_CLIENT_ID, "openid"),
+    )
+    .await;
+    let consent = get_oauth_consent(&g, &owner_token, &parked_request_id(&res)).await;
+    assert_eq!(
+        consent["registration"],
+        serde_json::json!({ "status": "new" })
+    );
+    assert_eq!(consent["clientName"], CATALOG_CLIENT_ID);
+    assert!(stored_client(&db, CATALOG_CLIENT_ID).is_none());
+}
+
+/// A disable goes with the client it was set on: a disabled client deleted
+/// and registered again is enabled.
+#[tokio::test]
+async fn a_client_registered_again_is_not_disabled() {
+    let (g, owner_token, db) = spin_up();
+    let metadata = catalog_metadata(CATALOG_CLIENT_ID);
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    disable_client(&g, &owner_token, CATALOG_CLIENT_ID, Utc::now()).await;
+    let is_disabled = || {
+        stored_client(&db, CATALOG_CLIENT_ID)
+            .expect("stored")
+            .disabled_at
+            .is_some()
+    };
+    assert!(is_disabled());
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(is_disabled(), "registering alone leaves the disable");
+
+    let res = delete_registration(&g, &owner_token, CATALOG_CLIENT_ID).await;
+    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    let res = register(&g, &owner_token, &metadata).await;
+    assert_eq!(res.status(), StatusCode::CREATED);
+    assert!(!is_disabled());
 }
 
 /// Deleting a client ends everything it holds: its grant and the launch bound
