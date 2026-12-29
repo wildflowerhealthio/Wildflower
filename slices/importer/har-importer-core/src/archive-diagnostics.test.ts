@@ -239,6 +239,10 @@ describe('askAboutArchive', () => {
       // A browser's page around JSON, read as the kinds read it.
       { type: 'text/html', body: '<pre>{&quot;ok&quot;:true}</pre>' },
       { type: 'text/html', body: '<p>Hello</p>' },
+      // Several JSON values, one to a line.
+      { type: 'application/x-ndjson', body: '{"ok":true}\n{"ok":true}' },
+      // Not read, whatever it holds.
+      { type: 'text/javascript', body: '{"ok":true}' },
       // No body to look at, as of a 204.
       { type: 'application/json', body: '' },
     ]
@@ -259,7 +263,7 @@ describe('askAboutArchive', () => {
       ['JSON, and labelled JSON', 1],
       ['labelled JSON, but does not parse', 1],
       ['JSON, not labelled JSON', 2],
-      ['not JSON', 1],
+      ['not JSON', 3],
     ])
   })
 

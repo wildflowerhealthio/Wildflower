@@ -55,6 +55,7 @@
     "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
     "@wildflowerhealthio/import-diagnostics": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
+    "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/rexall-be-well-source": "workspace:*",
     "@wildflowerhealthio/shoppers-drugmart-source": "workspace:*",
     "@wildflowerhealthio/web-trace-core": "workspace:*",

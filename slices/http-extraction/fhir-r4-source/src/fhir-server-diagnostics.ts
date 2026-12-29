@@ -56,9 +56,13 @@ const decodeSearchPageLinks = Schema.decodeUnknownOption(SearchPageLinks)
 
 const decodeStatedStatus = Schema.decodeUnknownOption(StatedStatus)
 
-/** The status `observation` states, as the body wrote it, if it states one. */
+/** The status `observation` states, as the body wrote it, if it states one: a `null` is one, which its schema refuses. */
 const statedStatusOf = (observation: unknown): Option.Option<unknown> =>
-  Option.flatMapNullable(decodeStatedStatus(observation), ({ status }) => status)
+  pipe(
+    decodeStatedStatus(observation),
+    Option.map(({ status }) => status),
+    Option.filter(Predicate.isNotUndefined)
+  )
 
 /** Whether `observation` states a status. */
 const statesStatus = (observation: unknown): boolean => Option.isSome(statedStatusOf(observation))
@@ -300,10 +304,15 @@ const serversInAnArchive: RecordsQuestion = DiagnosticQuestion.answerable(
   }),
   (responses) =>
     DiagnosticQuestion.countByWord(
-      Arr.match(Arr.dedupe(Arr.filterMap(responses, normalisedRootOf)), {
-        onEmpty: () => [],
-        onNonEmpty: (roots) => [roots],
-      }),
+      pipe(
+        responses.filter(({ resources }) => resources.length > 0),
+        Arr.filterMap(normalisedRootOf),
+        Arr.dedupe,
+        Arr.match({
+          onEmpty: () => [],
+          onNonEmpty: (roots) => [roots],
+        })
+      ),
       (roots) => (roots.length === 1 ? 'one' : 'several')
     )
 )

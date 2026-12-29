@@ -146,6 +146,10 @@ describe('fhir-server/observations-state-a-status', () => {
     ])
   })
 
+  it('counts a null status as stated, since its schema refuses it', () => {
+    expect(countsOf(observationsStateAStatus, observation({ status: null }))).toEqual([['yes', 1]])
+  })
+
   it('asks it of a single Observation, and of nothing else', () => {
     expect([
       countsOf(observationsStateAStatus, observation({})),
@@ -184,6 +188,7 @@ describe('fhir-server/observations-by-status', () => {
     expect(countsOf(observationsByStatus, page)).toEqual([
       ['final', 2],
       ['amended', 1],
+      ['other', 1],
     ])
   })
 
@@ -329,6 +334,14 @@ describe('fhirR4Source.questions', () => {
     expect(
       recordAnswersOf([fromRoot, fromCompartment])['fhir-server/servers-in-an-archive']
     ).toEqual([['several', 1]])
+  })
+
+  it('counts no root for a response that held no record', () => {
+    const patient = servedAt(`${ROOT}/Patient/pat-1`, { resourceType: 'Patient', id: 'pat-1' })
+    const emptySearch = servedAt(`${ROOT}/Patient/pat-1/Observation?code=x`, searchPage([], []))
+    expect(recordAnswersOf([patient, emptySearch])['fhir-server/servers-in-an-archive']).toEqual([
+      ['one', 1],
+    ])
   })
 
   it('looks at nothing in an archive with no response', () => {

@@ -20,6 +20,7 @@ import {
   contentTypeOf,
   type Extraction,
   HttpResponse,
+  isOmittedContentType,
   JsonFromResponse,
   SourceDescriptor,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
@@ -92,9 +93,9 @@ const NAMED_CONTENT_TYPES: ReadonlySet<string> = new Set([
 /** The families of content type an answer names as one: `image/*`. */
 const NAMED_CONTENT_TYPE_FAMILIES = ['audio', 'font', 'image', 'video'] as const
 
-/** Whether `response`'s content type says its body is JSON. */
+/** Whether `response`'s content type says its body is JSON: one value, not the lines of an `ndjson`. */
 const isLabelledJson = (response: Extraction.HttpResponseDataInput): boolean =>
-  contentTypeOf(response.headers).endsWith('json')
+  /[/+]json$/.test(contentTypeOf(response.headers))
 
 /**
  * The word a response is counted under by its content type: the type or its
@@ -121,10 +122,14 @@ const NOT_JSON = 'not JSON'
 const jsonIn = (response: Extraction.HttpResponseDataInput): Option.Option<unknown> =>
   JsonFromResponse.parsed(HttpResponse.make(response))
 
-/** The word a response's body is counted under: whether it parses as JSON, beside whether its content type says it is. */
+/**
+ * The word a response's body is counted under: whether it parses as JSON,
+ * beside whether its content type says it is. A media, script or stylesheet
+ * body is {@link NOT_JSON} by its content type, without being read.
+ */
 const jsonBodyWordOf = (response: Extraction.HttpResponseDataInput): string =>
   Match.value({
-    parses: Option.isSome(jsonIn(response)),
+    parses: !isOmittedContentType(response.headers) && Option.isSome(jsonIn(response)),
     isLabelled: isLabelledJson(response),
   }).pipe(
     Match.when({ parses: true, isLabelled: true }, () => LABELLED_AND_PARSES),
@@ -242,17 +247,15 @@ const copiesAgree = ([first, ...rest]: Arr.NonEmptyReadonlyArray<HeldRecord>): b
  */
 const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQuestion[] => [
   // No kind reads the HTTP status; an error body at a claimed URL is a parse error.
+  // No reviewer's note: a redirect or a retried read loses no record, and
+  // `har-importer.ts` notes each response that failed.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'har/claimed-responses-by-status',
       asks: 'Which HTTP status classes do claimed responses carry: 2xx, 3xx, 4xx, 5xx, or other?',
       tells:
         'An error or a not-modified response is read as a record and fails, or reads as an empty one.',
-      expecting: {
-        only: ['2xx'],
-        reviewerNote:
-          'Some pages in this capture did not load when it was recorded, so their records are missing.',
-      },
+      expecting: { only: ['2xx'] },
     }),
     (previews) => DiagnosticQuestion.countByWord(claimedResponsesOf(previews), statusClassOf)
   ),

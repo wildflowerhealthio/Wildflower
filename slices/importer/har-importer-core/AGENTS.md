@@ -103,7 +103,7 @@ shell's shared `persistTransactionBundle`.
   type or family listed in the module is named) and
   `har/bodies-parse-as-json` (each body present, whether it parses beside
   whether it is labelled JSON; one labelled JSON that does not parse is
-  unexpected); then every kind's body
+  unexpected, and a media, script or stylesheet body is not read); then every kind's body
   questions, each summed across the archive's responses
   (`DiagnosticQuestion.sumById`); then each source's questions, from each
   response it claimed and parsed beside its records
@@ -156,7 +156,7 @@ through), `importer-fundamentals` (the contract), `http-extraction-fundamentals`
 portal sources (the pool), `web-trace-core`
 (`sha256Base64` from `capture`, and the trace-side codec constants the source file
 codec still shares — transitional until #578 dissolves that slice), `fhir-r4`
-(resources), and `effect`. Never imports `importer-react`.
+(resources), `kitchen-sink` (`groupInOrder`), and `effect`. Never imports `importer-react`.
 
 ## Guardrails
 
