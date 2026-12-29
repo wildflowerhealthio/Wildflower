@@ -209,8 +209,8 @@ const NAMES_NO_PATIENT = 'names no Patient record'
  * clinical record that names no patient (`NoPatientNamed`), or existing
  * records match it by name only (`NameMatches`,
  * with the identity fields the incoming record states that no match
- * differs on). The two that a Patient can have hold how many existing
- * records match it by name only beside its identity matches
+ * differs on). `IdentityMatches` and `IdentityMatchOfDifferentEntity` also
+ * hold how many existing records match it by name only
  * (`matchesByNameOnly`): a Patient whose number is someone else's on the
  * server is also looked for by name.
  */
