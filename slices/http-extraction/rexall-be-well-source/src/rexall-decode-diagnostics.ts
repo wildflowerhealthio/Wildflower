@@ -93,7 +93,7 @@ const isPatient = isOfResourceType('Patient')
 // ---------------------------------------------------------------------------
 
 /** What the page questions read of a searchset: its total, its entries and its links' relations. */
-const SearchsetPage = Schema.Struct({
+const LooseSearchsetPage = Schema.Struct({
   resourceType: Schema.Literal('Bundle'),
   total: Schema.optionalWith(Schema.Number, { nullable: true, as: 'Option' }),
   entry: Schema.optionalWith(Schema.Array(Schema.Unknown), { nullable: true, default: () => [] }),
@@ -103,12 +103,12 @@ const SearchsetPage = Schema.Struct({
   ),
 })
 
-type SearchsetPage = typeof SearchsetPage.Type
+type LooseSearchsetPage = typeof LooseSearchsetPage.Type
 
-const decodeSearchsetPage = Schema.decodeUnknownOption(SearchsetPage)
+const decodeLooseSearchsetPage = Schema.decodeUnknownOption(LooseSearchsetPage)
 
 /** Whether a searchset links to a next page, so it is one page of several. */
-const hasNextPage = ({ link }: SearchsetPage): boolean =>
+const hasNextPage = ({ link }: LooseSearchsetPage): boolean =>
   link.some(({ relation }) => relation === 'next')
 
 // `medication-list-response-kind.ts` reads the entries and never `link`. The
@@ -128,13 +128,13 @@ const listsAreWhole: BodyQuestion = DecodeDiagnosticQuestion.answerable(
   }),
   (json) =>
     DecodeDiagnosticQuestion.countYesOrNo(
-      Option.toArray(decodeSearchsetPage(json)),
+      Option.toArray(decodeLooseSearchsetPage(json)),
       Predicate.not(hasNextPage)
     )
 )
 
 /** How a searchset's `total` compares with the entries it holds, as a word. */
-const totalBesideEntriesOf = ({ total, entry }: SearchsetPage): string =>
+const totalBesideEntriesOf = ({ total, entry }: LooseSearchsetPage): string =>
   pipe(
     total,
     Option.map((stated) =>
@@ -159,7 +159,7 @@ const listTotalsAndEntries: BodyQuestion = DecodeDiagnosticQuestion.answerable(
   }),
   (json) =>
     DecodeDiagnosticQuestion.countByWord(
-      Option.toArray(decodeSearchsetPage(json)),
+      Option.toArray(decodeLooseSearchsetPage(json)),
       totalBesideEntriesOf
     )
 )
@@ -200,7 +200,7 @@ const fieldsNotReadInListEntries: BodyQuestion = DecodeDiagnosticQuestion.answer
 )
 
 /** What the supply question reads of a prescription: its `expectedSupplyDuration`. */
-const PrescriptionSupplyDuration = Schema.Struct({
+const LoosePrescriptionSupplyDuration = Schema.Struct({
   dispenseRequest: Schema.optionalWith(
     Schema.Struct({
       expectedSupplyDuration: Schema.optionalWith(Duration.Schema, {
@@ -213,13 +213,15 @@ const PrescriptionSupplyDuration = Schema.Struct({
 })
 
 /** What the supply question reads of a fill: its `daysSupply`. */
-const FillSupplyDuration = Schema.Struct({
+const LooseFillSupplyDuration = Schema.Struct({
   daysSupply: Schema.optionalWith(SimpleQuantity.Schema, { nullable: true, as: 'Option' }),
 })
 
-const decodePrescriptionSupplyDuration = Schema.decodeUnknownOption(PrescriptionSupplyDuration)
+const decodeLoosePrescriptionSupplyDuration = Schema.decodeUnknownOption(
+  LoosePrescriptionSupplyDuration
+)
 
-const decodeFillSupplyDuration = Schema.decodeUnknownOption(FillSupplyDuration)
+const decodeLooseFillSupplyDuration = Schema.decodeUnknownOption(LooseFillSupplyDuration)
 
 /** A supply duration as the body wrote it, read through the schema its record holds it with. */
 type SupplyDuration = typeof Duration.Schema.Type | typeof SimpleQuantity.Schema.Type
@@ -230,7 +232,7 @@ const supplyDurationsOf = (json: unknown): readonly SupplyDuration[] =>
     ...FhirJson.resourcesOfTypeIn('MedicationRequest', json).flatMap(
       (prescription): readonly SupplyDuration[] =>
         pipe(
-          decodePrescriptionSupplyDuration(prescription),
+          decodeLoosePrescriptionSupplyDuration(prescription),
           Option.flatMap(({ dispenseRequest }) => dispenseRequest),
           Option.flatMap(({ expectedSupplyDuration }) => expectedSupplyDuration),
           Option.toArray
@@ -239,7 +241,7 @@ const supplyDurationsOf = (json: unknown): readonly SupplyDuration[] =>
     ...FhirJson.resourcesOfTypeIn('MedicationDispense', json).flatMap(
       (fill): readonly SupplyDuration[] =>
         pipe(
-          decodeFillSupplyDuration(fill),
+          decodeLooseFillSupplyDuration(fill),
           Option.flatMap(({ daysSupply }) => daysSupply),
           Option.toArray
         )
@@ -259,7 +261,7 @@ const supplyDurationsStateAUnit: BodyQuestion = DecodeDiagnosticQuestion.answera
 )
 
 /** What the medication question reads of a prescription: its inline concept and what it contains. */
-const InlineAndContainedMedication = Schema.Struct({
+const LooseInlineAndContainedMedication = Schema.Struct({
   medicationCodeableConcept: Schema.optionalWith(WireCodeableConcept, {
     nullable: true,
     as: 'Option',
@@ -267,7 +269,9 @@ const InlineAndContainedMedication = Schema.Struct({
   contained: Schema.optionalWith(Schema.Array(Schema.Unknown), { default: () => [] }),
 })
 
-const decodeInlineAndContainedMedication = Schema.decodeUnknownOption(InlineAndContainedMedication)
+const decodeLooseInlineAndContainedMedication = Schema.decodeUnknownOption(
+  LooseInlineAndContainedMedication
+)
 
 /** Two codings are one code when their systems and codes are written alike. */
 const sameCode: Equivalence.Equivalence<WireCoding> = Equivalence.struct({
@@ -288,7 +292,7 @@ interface InlineBesideLinked {
 /** A body prescription's {@link InlineBesideLinked}, when it has both and the inline one has a code. */
 const inlineBesideLinkedOf = (prescription: unknown): Option.Option<InlineBesideLinked> =>
   pipe(
-    decodeInlineAndContainedMedication(prescription),
+    decodeLooseInlineAndContainedMedication(prescription),
     Option.flatMap(({ medicationCodeableConcept, contained }) =>
       Option.all({
         inline: medicationCodeableConcept,
@@ -319,7 +323,7 @@ const containedMedicationMatchesTheInlineOne: BodyQuestion = DecodeDiagnosticQue
 )
 
 /** What the directions question reads of a prescription: whether it has a note and a dosage. */
-const DirectionsWritten = Schema.Struct({
+const LooseDirectionsWritten = Schema.Struct({
   note: Schema.optionalWith(Schema.Array(Schema.Unknown), { nullable: true, default: () => [] }),
   dosageInstruction: Schema.optionalWith(Schema.Array(Schema.Unknown), {
     nullable: true,
@@ -327,7 +331,7 @@ const DirectionsWritten = Schema.Struct({
   }),
 })
 
-const decodeDirectionsWritten = Schema.decodeUnknownOption(DirectionsWritten)
+const decodeLooseDirectionsWritten = Schema.decodeUnknownOption(LooseDirectionsWritten)
 
 // The capture's `note[0].text` is the sig. Asked of the body: the STU3 schema does not
 // read `dosageInstruction`, so every record has none.
@@ -340,7 +344,7 @@ const notedPrescriptionsStateADosage: BodyQuestion = DecodeDiagnosticQuestion.an
   (json) =>
     DecodeDiagnosticQuestion.countYesOrNo(
       Arr.filterMap(FhirJson.resourcesOfTypeIn('MedicationRequest', json), (prescription) =>
-        decodeDirectionsWritten(prescription)
+        decodeLooseDirectionsWritten(prescription)
       ).filter(({ note }) => Arr.isNonEmptyReadonlyArray(note)),
       ({ dosageInstruction }) => Arr.isNonEmptyReadonlyArray(dosageInstruction)
     )
