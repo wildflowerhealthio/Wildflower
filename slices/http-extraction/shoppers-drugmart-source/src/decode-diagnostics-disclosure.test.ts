@@ -158,7 +158,7 @@ describe('the Shoppers source’s answers', () => {
     const words = answered.flatMap(({ answer }) => [...answer.keys()])
 
     // Anchored to presences: every response was read, the copied words counted as other.
-    expect(Arr.dedupe(answered.map(({ id }) => id)).length).toBe(18)
+    expect(Arr.dedupe(answered.map(({ id }) => id)).length).toBe(19)
     expect(words).toEqual(
       expect.arrayContaining([
         'other',

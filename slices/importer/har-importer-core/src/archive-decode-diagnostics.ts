@@ -39,10 +39,13 @@ type FhirSource = SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>
 /** A question about the archive: answered from every response's preview, in archive order. */
 type ArchiveQuestion = DecodeDiagnosticQuestion.Answerable<readonly FhirPreview[]>
 
+/** The word of a claimed response its kind read. */
+const READ = 'read'
+
 /** How a claimed response fared: its kind read it, could not parse it, or had no body to read. */
 const faredOf = (outcome: FhirPreview['outcome']): Option.Option<string> =>
   Match.value(outcome).pipe(
-    Match.tag('resources', () => Option.some('read')),
+    Match.tag('resources', () => Option.some(READ)),
     Match.tag('parseError', () => Option.some('not parsed')),
     Match.tag('bodyAbsent', () => Option.some('no body')),
     // A duplicate, or a response no kind claimed, went to no kind.
@@ -274,6 +277,21 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
       tells: 'Which kind fails on real captures, without the URL that a note prints.',
     }),
     (previews) => DecodeDiagnosticQuestion.countByWord(claimedResponsesOf(previews), faredWordOf)
+  ),
+  // No reviewer's note: `har-importer.ts` notes each response that failed.
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
+      id: 'har/claimed-responses-are-read',
+      asks: 'Is each claimed response read by the kind that claimed it?',
+      tells:
+        'Any other had no body, or one its kind could not parse, and nothing in it is imported. The outcomes by kind say which.',
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
+    }),
+    (previews) =>
+      DecodeDiagnosticQuestion.countYesOrNo(
+        claimedResponsesOf(previews),
+        ({ fared }) => fared === READ
+      )
   ),
   // Every FHIR read no kind claims gets the same routine note as a stylesheet.
   DecodeDiagnosticQuestion.answerable(

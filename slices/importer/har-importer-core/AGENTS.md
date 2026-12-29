@@ -92,6 +92,8 @@ shell's shared `persistTransactionBundle`.
   what a HAR decode answers about its archive, from the previews before
   `mergeSharedResources`: first the archive's own questions,
   `har/claimed-responses-by-status` (by status class, expecting `2xx`),
+  `har/claimed-responses-are-read` (expecting `yes`, so a kind that fails
+  shows among the unexpected answers),
   `har/claimed-responses-by-outcome` (`<kind name>: read`, `not parsed`,
   `no body`), `har/unclaimed-fhir-by-type` (the R4 resource types of the
   JSON bodies no kind claimed, a Bundle's entries included, read with
