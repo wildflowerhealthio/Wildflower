@@ -836,8 +836,8 @@ gives candidates, grading turns them into matches
   **`existingRecordsToMergeInto(entry)`** is every `ExistingRecord` the entry's
   record could merge into, each stored resource once (`sameStoredResource`, the
   first one listed). First come the record's matches
-  (`PlanEntry.matchesOf`), best grade first, `possible`
-  ones included though no suggestion pre-selects them.
+  (`PlanEntry.matchesOf`), best grade first, those no suggestion
+  pre-selects included.
   Last comes the existing record the reviewer's own choice (`chosen`)
   merges into, when no match is it: `ChosenByReviewer`.
 - **`Contribution`** (`contribution.ts`) — **`Type`**, what one incoming
@@ -1463,10 +1463,9 @@ Suggest:
   server records answer to its identifiers, its one is a record of another
   patient, of a patient who is not certainly its own, or a Patient born on
   another day, or it is matched by name only,
-  as each match's basis says. Its only match presumed to be of the same
-  entity (`MatchGrade.isPresumedMatch`, `certain` or `probable`) is
-  pre-selected, taking the fields that fill a gap; with several such
-  matches, or only `possible` ones, it is left undecided. A record with no
+  as each match's basis says. It is left undecided, whatever its matches'
+  grades: picking one is how the reviewer confirms it, and the import waits
+  until they do. A record with no
   match that is missing its patient (`patientSubjectOfRecord`) is
   suggested not to be added (`NamesNoPatient`), and the reviewer is asked.
   Two kinds of record that name no patient are not asked about: one whose
@@ -2390,7 +2389,7 @@ indexes, and names no machine. Exports `importWithSuggestions`,
   records hold; the
   caller persists the resources. A plan with records only a reviewer can
   decide (`Suggestion.blocksImportWithNoReviewer`: those with matches and
-  none certain, a match pre-selected or not) fails either with **`UndecidedRecords`**, naming each
+  none certain) fails either with **`UndecidedRecords`**, naming each
   **`UndecidedRecord`** by its key and designation. A second run against a server holding the first run's writes
   has nothing to import, but for a `Binary`, which has no key identifier
   and is new on every import; its tests pin that the second run's every

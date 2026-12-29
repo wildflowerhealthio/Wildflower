@@ -169,7 +169,7 @@ describe('suggestRecord', () => {
     })
   })
 
-  it('should put Dr. Brown, with one probable match, in Needs a decision with it pre-selected', () => {
+  it('should put Dr. Brown, with one probable match, in Needs a decision, nothing pre-selected', () => {
     // Arrange
     const drBrown = detached(drBrownWire)
     const storedBrown = stored({
@@ -185,7 +185,7 @@ describe('suggestRecord', () => {
     expect(summaryOf(suggestion)).toEqual({
       reason: 'MatchNotCertain',
       needsDecision: true,
-      choice: Option.some({ use: 'Practitioner/pr-1', fieldsTaken: [] }),
+      choice: Option.none(),
     })
   })
 
@@ -205,24 +205,6 @@ describe('suggestRecord', () => {
       reason: 'MatchNotCertain',
       needsDecision: true,
       choice: Option.none(),
-    })
-  })
-
-  it('should pre-select the one probable match, a possible one beside it not counting', () => {
-    // Arrange
-    const searchResult = fuzzyMatches(
-      [storedTyra, 'probable'],
-      [stored({ ...tyraWire('c'), id: 'p-c' }), 'possible']
-    )
-
-    // Act
-    const suggestion = suggestRecord(factsFor(tyra, searchResult))
-
-    // Assert
-    expect(summaryOf(suggestion)).toEqual({
-      reason: 'MatchNotCertain',
-      needsDecision: true,
-      choice: Option.some({ use: 'Patient/p-1', fieldsTaken: ['gender'] }),
     })
   })
 

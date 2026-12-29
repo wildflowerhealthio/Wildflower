@@ -252,7 +252,7 @@ describe('importWithSuggestions', () => {
     { nameAgreement: HumanNameAgreement.FamilyOnly() },
     { nameAgreement: HumanNameAgreement.FamilyAndGiven() },
   ])(
-    'should fail naming a record one stored namesake matches by name ($nameAgreement._tag), whatever a reviewer would see pre-selected',
+    'should fail naming a record one stored namesake matches by name ($nameAgreement._tag)',
     async ({ nameAgreement }) => {
       // Arrange / Act
       const exit = await Effect.runPromiseExit(

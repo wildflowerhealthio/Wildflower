@@ -1837,7 +1837,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   server records carry the identifier of left open and blocking Import, the
   Needs a decision cards (a capture of one person off a second FHIR server,
   `screen-fixtures.ts`' `tyraBanksHar` over `SERVER_A` and `SERVER_B`,
-  offered the stored Patient already selected and written as one Patient
+  offered the stored Patient, not selected, and once picked written as one Patient
   carrying both servers' identifiers that both subjects name; two stored
   namesakes left not selected, blocking Import, with its need-a-decision count focusing
   the card's first radio, and each of the namesake chosen, Save as a new

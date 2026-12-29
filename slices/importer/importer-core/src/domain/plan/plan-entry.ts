@@ -256,8 +256,8 @@ const idIfAdded = (entry: Type): Option.Option<string> =>
  *   (`ChosenByReviewer`), when none of those is it.
  *
  * @remarks
- * A `possible` match is listed though no suggestion pre-selects it
- * (`suggestRecord`).
+ * Every match is listed, though a suggestion pre-selects only a certain
+ * one (`suggestRecord`).
  */
 const existingRecordsToMergeInto = (entry: Type): readonly ExistingRecord.Type[] =>
   Arr.dedupeWith(

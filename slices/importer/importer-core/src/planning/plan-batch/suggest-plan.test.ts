@@ -35,7 +35,6 @@ import {
   prescription,
   SAMPLE_FILE_SET_RECORDS,
   sampleServer,
-  samplePlan,
   serverHolding,
   SOURCE,
   stored,
@@ -109,12 +108,16 @@ describe('suggestPlan', () => {
     ])
   })
 
-  it('should suggest each record by its rule, Dr. Brown in Needs a decision with his one match', () => {
+  it('should suggest each record by its rule, Dr. Brown in Needs a decision, nothing selected', () => {
     // Arrange / Act
     const plan = planOf(SAMPLE_FILE_SET_RECORDS, sampleServer())
 
     // Assert
-    expect(suggestionsOf(plan)).toEqual(suggestionsOf(samplePlan()))
+    expect(suggestionsOf(plan)).toEqual([
+      { reason: 'MatchCertain', needsDecision: false, label: 'Update' },
+      { reason: 'NoMatch', needsDecision: false, label: 'Create' },
+      { reason: 'MatchNotCertain', needsDecision: true, label: 'Open' },
+    ])
   })
 
   it('should hold each record with its matches, and a differences memo of the equivalent literal references of those records', () => {
@@ -440,7 +443,7 @@ describe('suggestPlan', () => {
     ).toEqual([[tyraReference, [storedTyra]]])
   })
 
-  it('should ask about a record matched by name only, its one presumed match pre-selected and none with several', () => {
+  it('should ask about a record matched by name only, nothing pre-selected, with one match or several', () => {
     // Arrange — Pat and Lee, keyed by no identifier and referenced by nothing: Pat matches one server Patient by name, Lee two.
     const patient = (given: string, batchScopedKey: string): FileSetRecord.Type =>
       fileSetRecordOf(
@@ -476,7 +479,7 @@ describe('suggestPlan', () => {
         ),
       }))
     ).toEqual([
-      { reason: 'MatchNotCertain', mergesInto: Option.some(storedPat.id) },
+      { reason: 'MatchNotCertain', mergesInto: Option.none() },
       { reason: 'MatchNotCertain', mergesInto: Option.none() },
     ])
   })

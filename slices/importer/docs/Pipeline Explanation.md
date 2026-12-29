@@ -254,7 +254,7 @@ A server record that names its patient by an identifier alone, with or without a
 - **Rule**: `suggestRecord` gives every record one reason, by what its matches' grades say and nothing else of them.
   - It has matches. Is exactly one of them certain?
     1. Yes: merge into it, taking the fields that fill a gap (`MatchCertain`, which holds the record's matches and what the merge changes).
-    2. No: the reviewer is asked (`MatchNotCertain`, which holds the matches the reviewer is asked about). Its only match graded certain or probable is pre-selected, taking the fields that fill a gap; with several such matches, or only possible ones, nothing is.
+    2. No: the reviewer is asked (`MatchNotCertain`, which holds the matches the reviewer is asked about). Nothing is pre-selected, whatever its matches' grades: picking one is how the reviewer confirms it, and the import waits until they do.
   - It has no match. Is it missing its patient (`patientSubjectOfRecord`)? A source file never is: the import makes it itself, and most formats name no subject on it.
     1. Yes: don't add (`NamesNoPatient`).
     2. No: save as new (`NoMatch`).
@@ -489,7 +489,7 @@ The [importer-react AGENTS.md](../importer-react/AGENTS.md#module-layout) lists 
 
 ## With no reviewer
 
-`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch as read, the plan's resolution and the resources of one transaction, and sends nothing. `importFileSetRecordsWithSuggestions` does the same for file-set records placed already. Both fail, naming the records, when a record has matches and none is certain (`MatchNotCertain`, `UndecidedRecords`), whether or not a match is pre-selected for it: a pre-selection is for a reviewer to see, and here nobody does. So with no reviewer a record merges only into its one certain match. A record suggested not to be added (`NamesNoPatient`) writes nothing, so neither fails for it: the resolution lists it as `DontAdd`, and it is not among the resources.
+`importWithSuggestions` runs every step but Write, with no machine and no waits. It reads a batch, plans it, takes every suggestion, and resolves the plan at the clock's instant. It gives back the batch as read, the plan's resolution and the resources of one transaction, and sends nothing. `importFileSetRecordsWithSuggestions` does the same for file-set records placed already. Both fail, naming the records, when a record has matches and none is certain (`MatchNotCertain`, `UndecidedRecords`). So with no reviewer a record merges only into its one certain match. A record suggested not to be added (`NamesNoPatient`) writes nothing, so neither fails for it: the resolution lists it as `DontAdd`, and it is not among the resources.
 
 ## Where the code lives
 

@@ -119,9 +119,7 @@ const isAskedOfReviewer = (reason: Reason): reason is AskedOfReviewerReason =>
 /**
  * Whether a record suggested for `reason` keeps an import with no reviewer
  * from writing anything: one asked of the reviewer whose answer decides
- * which server record it merges into. A match pre-selected for it is
- * pre-selected for a reviewer to see, and with no reviewer nobody sees it.
- * A record that names no patient does not: it is suggested Don't add, which
+ * which server record it merges into. A record that names no patient does not: it is suggested Don't add, which
  * writes nothing of it.
  */
 const blocksImportWithNoReviewer: (reason: Reason) => boolean = $match({
