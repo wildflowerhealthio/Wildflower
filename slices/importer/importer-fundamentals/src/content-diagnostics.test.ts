@@ -175,6 +175,21 @@ describe('ContentDiagnostics.questions', () => {
     ])
   })
 
+  it('counts a patient’s and a practitioner’s birth date among the dates', () => {
+    const born = (resourceType: string, birthDate: string): FhirResourceWithoutId =>
+      decodeDetached({ resourceType, birthDate })
+    expect(
+      answersOf([
+        born('Patient', '0001-01-01'),
+        born('Patient', '1900-01-01'),
+        born('Practitioner', '1899-12-31'),
+      ])['content/date-times-are-plausible']
+    ).toEqual([
+      ['yes', 1],
+      ['no', 2],
+    ])
+  })
+
   it('counts a result with an empty reference range on a component as not well formed', () => {
     const bloodPressure = decodeDetached({
       resourceType: 'Observation',

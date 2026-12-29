@@ -158,7 +158,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   break (`per-1`, `mdd-1`, `dom-3`, `qty-3` and `drt-1`, `medication[x]`,
   `obs-3` and `obs-6`), each a predicate in `fhir-r4` beside its data type
   or resource, and what the import plan depends on that FHIR does not
-  require (no date before 1900, records naming their patient,
+  require (no date, birth dates among them, before 1900, records naming their patient,
   how many references name a record of the files and which elements hold the rest, and how many
   patients a file set is about). Every word they count under is the
   question's own or an element path; none is a value from a file.

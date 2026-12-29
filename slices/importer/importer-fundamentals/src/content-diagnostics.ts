@@ -78,6 +78,10 @@ const isMedicationRequest = isOfResourceType('MedicationRequest')
 
 const isObservation = isOfResourceType('Observation')
 
+const isPatient = isOfResourceType('Patient')
+
+const isPractitioner = isOfResourceType('Practitioner')
+
 /** A decoded quantity of any kind: a `SimpleQuantity` has no `comparator`. */
 type AnyQuantity = Quantity.Type | SimpleQuantity.Type
 
@@ -222,12 +226,22 @@ const ofFhirInvariants: readonly ResourceQuestion[] = [
   ),
 ]
 
-/** The earliest instant a plausible date can be. */
-const EARLIEST_PLAUSIBLE = DateTime.unsafeMake('1900-01-01T00:00:00Z')
+/** The earliest year a plausible date can be in. */
+const EARLIEST_PLAUSIBLE_YEAR = 1900
 
-/** Whether `dateTime` is in 1900 or after. */
-const isInOrAfterEarliestPlausible = (dateTime: DateTime.DateTime): boolean =>
-  DateTime.greaterThanOrEqualTo(dateTime, EARLIEST_PLAUSIBLE)
+/** The year of each date and time `resource` holds, in UTC. */
+const yearsOfDateTimes = (resource: FhirResourceWithoutId): readonly number[] =>
+  ResourceWalk.valuesOf(DateTime.isDateTime)(resource).map(DateTime.getPartUtc('year'))
+
+/**
+ * The year `resource` states its patient or practitioner was born in: a
+ * birth date decodes to the text the file wrote, so {@link yearsOfDateTimes}
+ * does not see it.
+ */
+const birthYearsOf = (resource: FhirResourceWithoutId): readonly number[] =>
+  (isPatient(resource) || isPractitioner(resource)) && resource.birthDate !== null
+    ? [Number(resource.birthDate.slice(0, 4))]
+    : []
 
 /** Whether `reference`'s literal names a resource its holder contains (`#<id>`). */
 const isContainedLiteral = ({ reference }: IdentifierAndReference.ReferenceType): boolean =>
@@ -327,7 +341,7 @@ const ofPlanDependencies: readonly ResourceQuestion[] = [
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'content/date-times-are-plausible',
-      asks: 'Is each date in 1900 or later?',
+      asks: 'Is each date and time, and each birth date, in 1900 or later?',
       tells:
         'One before 1900 was read in the wrong format or field, such as an empty date read as zero.',
       expecting: {
@@ -337,8 +351,8 @@ const ofPlanDependencies: readonly ResourceQuestion[] = [
     }),
     (resources) =>
       DiagnosticQuestion.countYesOrNo(
-        resources.flatMap(ResourceWalk.valuesOf(DateTime.isDateTime)),
-        isInOrAfterEarliestPlausible
+        resources.flatMap((resource) => [...yearsOfDateTimes(resource), ...birthYearsOf(resource)]),
+        (year) => year >= EARLIEST_PLAUSIBLE_YEAR
       )
   ),
   // `PatientSubject.isMissing`; the plan already asks the reviewer about each such record.
