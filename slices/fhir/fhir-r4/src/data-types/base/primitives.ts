@@ -124,8 +124,9 @@ const dateTimeInstantArbitrary = (fc: typeof FastCheck): FastCheck.Arbitrary<Dat
  *
  * @remarks
  * A value re-encodes at the precision it was written: a date alone byte for
- * byte, an instant with milliseconds and its offset. A time with no offset or
- * no seconds, which R4 forbids, fails to decode. The zone stays out of
+ * byte, an instant with milliseconds and its offset. A time with no offset,
+ * which R4 forbids, is read in UTC (`FhirDateTime.tryFromWire`). Otherwise
+ * the zone stays out of
  * decoding: `FhirDateTime.startIn` and `FhirDateTime.endIn` read a decoded
  * value as instants, given one.
  */
@@ -141,7 +142,7 @@ const DateTimeSchema = Schema.transformOrFail(
             new ParseResult.Type(
               ast,
               wire,
-              `a dateTime is a year, year-month or date, or a date and time with seconds and an offset; got "${wire}"`
+              `a dateTime is a year, year-month or date, or a date and time; got "${wire}"`
             )
           ),
         onSome: ParseResult.succeed,

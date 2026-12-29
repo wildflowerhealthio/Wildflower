@@ -39,15 +39,16 @@ const instantOfWire = (wire: string): Option.Option<DateTime.DateTime> =>
  * its offset.
  *
  * @remarks
- * R4 requires seconds and an offset once a time is stated, and a date the
- * calendar has, so `2026-03-31T09:00:00`, `2026-03-31T09:00Z` and
- * `2026-02-30T09:00:00Z` are each `None`.
+ * R4 requires seconds and an offset once a time is stated, but not every
+ * file or server writes them. A time without them is still read, as a
+ * `DateTime.Utc`: at its offset when it states one, else in UTC. Refusing it
+ * would lose the resource it is in. A day the calendar does not have
+ * (`2026-02-30T09:00:00Z`) is `None`.
  */
 const tryFromWire = (wire: string): Option.Option<Type> => {
   if (FhirDate.is(wire)) return Option.some(wire)
-  return FhirDate.is(wire.slice(0, DATE_LENGTH)) && TIME_AND_OFFSET.test(wire.slice(DATE_LENGTH))
-    ? instantOfWire(wire)
-    : Option.none()
+  if (!FhirDate.is(wire.slice(0, DATE_LENGTH))) return Option.none()
+  return TIME_AND_OFFSET.test(wire.slice(DATE_LENGTH)) ? instantOfWire(wire) : DateTime.make(wire)
 }
 
 /**

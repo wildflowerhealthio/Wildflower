@@ -48,7 +48,7 @@ Every FHIR `dateTime` a typed `fhir-r4` schema decodes — `Period.start`/`end` 
 - A date alone (`2026`, `2026-03`, `2026-09-30`) stays the branded `FhirDate.Type` string it is, at the precision it was written.
 - A date with a time is the instant it names with the offset it was written at: a `DateTime.Utc` for `Z`, a fixed-offset `DateTime.Zoned` for `±hh:mm`.
 
-Both re-encode at the precision they were written: a date alone byte for byte, an instant with milliseconds and its offset (`2026-09-30T18:00:00-04:00` → `2026-09-30T18:00:00.000-04:00`). A time with no offset or no seconds, which R4 forbids, fails to decode, as does a day its month does not have (`2026-02-30`). `procedure.test.ts` pins the `performedPeriod` case, and `immunization.test.ts` a date-only `occurrenceDateTime`.
+Both re-encode at the precision they were written: a date alone byte for byte, an instant with milliseconds and its offset (`2026-09-30T18:00:00-04:00` → `2026-09-30T18:00:00.000-04:00`). A time with no offset or no seconds, which R4 forbids, still decodes, to a `DateTime.Utc`: one with no offset is read in UTC. A day its month does not have (`2026-02-30`) fails to decode. `procedure.test.ts` pins the `performedPeriod` case, and `immunization.test.ts` a date-only `occurrenceDateTime`.
 
 A date alone states no zone, so no decode can say which instants it covers. A reader that needs instants asks a getter and says whose calendar the date is read on, the viewer's for anything shown to someone:
 

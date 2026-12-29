@@ -26,6 +26,15 @@ describe('DateTimeSchema', () => {
     expect(encode(fhirDateTime(wire))).toBe(encoded)
   })
 
+  test.each([
+    ['no offset, in UTC', '2026-03-31T09:00:00', '2026-03-31T09:00:00.000Z'],
+    ['no seconds', '2026-03-31T09:00Z', '2026-03-31T09:00:00.000Z'],
+    ['an offset and no seconds', '2026-03-31T09:00-04:00', '2026-03-31T13:00:00.000Z'],
+    ['a space for the T', '2026-03-31 09:00:00Z', '2026-03-31T09:00:00.000Z'],
+  ])('reads a time with %s, which R4 forbids', (_case, wire, encoded) => {
+    expect(encode(fhirDateTime(wire))).toBe(encoded)
+  })
+
   test('an instant written at an offset is the instant it names, with its own clock reading', () => {
     const decoded = fhirDateTime('2026-03-31T22:00:00-04:00')
     expect(
@@ -37,11 +46,8 @@ describe('DateTimeSchema', () => {
   })
 
   test.each([
-    ['a time with no offset', '2026-03-31T09:00:00'],
-    ['a time with no seconds', '2026-03-31T09:00Z'],
     ['a time on a day the month does not have', '2026-02-30T09:00:00Z'],
     ['a month the year does not have', '2026-13'],
-    ['a space for the T', '2026-03-31 09:00:00Z'],
     ['no date at all', 'yesterday'],
   ])('refuses %s', (_case, wire) => {
     expect(Schema.decodeUnknownOption(DateTimeSchema)(wire)._tag).toBe('None')
