@@ -30,7 +30,7 @@ const makeResponse = (body: string): HttpResponse.HttpResponse =>
  * payload. Mobile WebViews render `application/json` responses by
  * dropping the bytes inside a `<pre>` element with HTML entities
  * escaped (`<` → `&lt;`, `&` → `&amp;`); `PatientResponseKind.parse`
- * (via `extractJson`) strips this wrapper before decoding.
+ * (via `JsonFromResponse.asText`) strips this wrapper before decoding.
  */
 const wrappedHtml = (rawJson: string): string => {
   const escaped = rawJson.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

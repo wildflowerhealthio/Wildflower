@@ -320,4 +320,40 @@ const withServerIdsAsKeys = (baseUrl: string) => {
   }
 }
 
-export { sourceUrlIfTypeCannotHoldIdentifiers, withServerIdsAsKeys }
+/**
+ * Whether `reference` names its target by the key a server at `baseUrl`
+ * gives it, `<baseUrl>/<Type>` and an id, with no literal: what
+ * {@link detachReference} makes of a literal naming the server's own record.
+ *
+ * @remarks
+ * The key system is compared as a parsed URL, as it is held, so a base URL
+ * written with an upper-case host or a default port names the same system.
+ * A reference the server itself wrote with no literal, a `type` and an
+ * identifier in exactly that system reads the same, as nothing can tell
+ * the two apart once detached.
+ */
+const namesByServerKey = (
+  baseUrl: string,
+  reference: IdentifierAndReference.ReferenceType
+): boolean =>
+  reference.reference === null &&
+  reference.type !== null &&
+  reference.identifier?.system?.href !== undefined &&
+  reference.identifier.system.href === URL.parse(serverSystemOf(baseUrl, reference.type))?.href
+
+/**
+ * Whether `literal` is the server URL {@link detachReference} gives a
+ * record of a type that cannot hold identifiers, `<baseUrl>/<Type>/<id>`:
+ * the one literal under `baseUrl` that detaching keeps and that names a
+ * record of the import. Any other literal under `baseUrl` is one detaching
+ * could not read, and names nothing.
+ */
+const namesServerRecordByUrl = (baseUrl: string, literal: string): boolean =>
+  Option.isSome(serverRecordNamedByUrlIn(baseUrl, literal))
+
+export {
+  namesByServerKey,
+  namesServerRecordByUrl,
+  sourceUrlIfTypeCannotHoldIdentifiers,
+  withServerIdsAsKeys,
+}

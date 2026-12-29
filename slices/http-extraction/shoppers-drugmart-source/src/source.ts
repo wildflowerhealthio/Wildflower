@@ -19,6 +19,7 @@ const shoppersDrugMartSource: SourceDescriptor.SourceDescriptor<FhirResourceWith
         'Prescriptions from the Shoppers Drug Mart mypharmacy portal (bespoke JSON, synthesized to FHIR R4).',
     },
     responseKinds: shoppersDrugMartResponseKinds,
+    questions: [],
     mergeResources: mergeShoppersResources,
   })
 

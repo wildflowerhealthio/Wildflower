@@ -479,8 +479,11 @@ describe('decodeHar + runExtraction', () => {
     // if `decodeHar` ever reached a service (in particular the write client).
     const decode: (
       fileBytes: Uint8Array
-    ) => Effect.Effect<readonly Extraction.Input[], ParseResult.ParseError, never> = (fileBytes) =>
-      decodeHar(fileBytes)
+    ) => Effect.Effect<
+      readonly Extraction.HttpResponseDataInput[],
+      ParseResult.ParseError,
+      never
+    > = (fileBytes) => decodeHar(fileBytes)
     // Runtime: run with NO layers provided at all — a missing requirement would
     // surface as a defect here.
     const inputs = await Effect.runPromise(

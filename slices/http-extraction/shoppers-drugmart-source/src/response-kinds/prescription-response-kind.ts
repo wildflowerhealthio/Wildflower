@@ -9,7 +9,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
-  extractJson,
+  JsonFromResponse,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
@@ -383,9 +383,10 @@ const PrescriptionResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWi
   HttpResponseKind.make({
     name: 'PrescriptionResponseKind',
     tryRecognize: recognizePortal(portalGetMatcher(prescriptionStatusUrl)),
+    bodyQuestions: [],
     parse: (response) =>
       Effect.gen(function* () {
-        const rx = yield* decodePrescription(extractJson(response.text()))
+        const rx = yield* decodePrescription(JsonFromResponse.asText(response))
         // The drug is named once on the prescription — build the concept once and share it.
         const medication = medicationWire(rx)
         const request = yield* decodeRequest(requestWire(rx, medication))
