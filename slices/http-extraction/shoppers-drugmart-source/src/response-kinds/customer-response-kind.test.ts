@@ -6,7 +6,7 @@ import {
 import { type HttpResponse, Specificity } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, type Either, FastCheck as fc, Option, type ParseResult, Schema } from 'effect'
+import { Effect, Either, FastCheck as fc, Option, type ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { ShoppersIdentifierSystem } from '../shoppers.ts'
@@ -123,43 +123,51 @@ describe('CustomerResponseKind', () => {
   })
 
   describe('parse', () => {
-    it('reads the people and the account of either shape the portal sends alike', () => {
-      const [first, second] = [
-        { id: 'pt-uuid-1', firstName: 'Dana', lastName: 'Okafor' },
-        { id: 'pt-uuid-2', firstName: 'Sam', lastName: 'Okafor' },
-      ]
+    it('reads the people of either shape the portal sends, the account’s email and phone only under `customer`', () => {
+      const person = { id: 'pt-uuid-1', firstName: 'Dana', lastName: 'Okafor' }
       const account = { email: 'dana.okafor@example.com', phoneNumber: '4165550100' }
-      const besideTheAccount = (patients: unknown): readonly FhirResourceWithoutId[] =>
-        parse({ accountInfo: account, patients, careMembers: [], caregivers: [] })
-      const underTheCustomer = (patients: unknown): readonly FhirResourceWithoutId[] =>
-        parse({ customer: { ...account, patients } })
+      const patient = {
+        resourceType: 'Patient',
+        identifier: [{ system: ShoppersIdentifierSystem.PatientId, value: 'pt-uuid-1' }],
+        name: [{ family: 'Okafor', given: ['Dana'] }],
+      }
 
-      expect(besideTheAccount([first])).toStrictEqual([
-        decodePatient({
-          resourceType: 'Patient',
-          identifier: [{ system: ShoppersIdentifierSystem.PatientId, value: 'pt-uuid-1' }],
-          name: [{ family: 'Okafor', given: ['Dana'] }],
-          telecom: [
-            { system: 'email', value: 'dana.okafor@example.com' },
-            { system: 'phone', value: '4165550100' },
-          ],
-        }),
+      expect([
+        parse({ accountInfo: account, patients: [person], careMembers: [{ id: 'pt-uuid-2' }] }),
+        parse({ customer: { ...account, patients: [person] } }),
+      ]).toStrictEqual([
+        [decodePatient(patient)],
+        [
+          decodePatient({
+            ...patient,
+            telecom: [
+              { system: 'email', value: 'dana.okafor@example.com' },
+              { system: 'phone', value: '4165550100' },
+            ],
+          }),
+        ],
       ])
-      expect(
-        [[first], [first, second], [first, { firstName: 'No id' }], [], null].map(besideTheAccount)
-      ).toStrictEqual(
-        [[first], [first, second], [first, { firstName: 'No id' }], [], null].map(underTheCustomer)
-      )
     })
 
-    it.each([
-      { name: 'none', accountInfo: undefined },
-      { name: 'null', accountInfo: null },
-      { name: 'text', accountInfo: 'gold' },
-      { name: 'no email or phone', accountInfo: { tier: 1 } },
-    ])('keeps the people beside an account that is $name', ({ accountInfo }) => {
-      expect(parse({ accountInfo, patients: [{ id: 'pt-uuid-1' }] })).toHaveLength(1)
+    it('drops a person with no text id from the top level, and keeps those beside them', () => {
+      const people = [{ id: 'pt-uuid-1' }, { id: 2 }, { patientId: 'pt-uuid-3' }, 'pt-uuid-4']
+      expect(parse({ patients: people })).toHaveLength(1)
     })
+
+    it('reads the list at the top level where a `customer` beside it has none', () => {
+      const patients = [{ id: 'pt-uuid-1' }]
+      expect([parse({ customer: {}, patients }), parse({ customer: null, patients })]).toEqual([
+        [expect.objectContaining({ resourceType: 'Patient' })],
+        [expect.objectContaining({ resourceType: 'Patient' })],
+      ])
+    })
+
+    it.each([{ error: 'Gone' }, { error: 'Gone', patients: null }, { patients: 'none' }])(
+      'fails to parse a body with neither an account nor a list of people: %j',
+      (body) => {
+        expect(Either.isLeft(runParse(makeResponse(JSON.stringify(body))))).toBe(true)
+      }
+    )
 
     it('emits a demographic Patient per managed person, in payload order, and none for the account', () => {
       // Act

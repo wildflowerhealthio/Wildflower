@@ -328,48 +328,57 @@ describe('shoppers/accounts-managing-one-person', () => {
   })
 })
 
-describe('shoppers/people-decode', () => {
-  it('counts each person of either shape by whether they decode with an id', () => {
-    const patients = [{ id: 'person-1' }, { patientId: 'person-2' }, { id: 3 }]
+describe('shoppers/people-by-id', () => {
+  it('counts each person of either shape by what they have for an id', () => {
+    const patients = [{ id: 'person-1' }, { patientId: 'person-2' }, { id: 3 }, 'person-4']
     const answered = [{ customer: { patients } }, { patients }].map((body) =>
-      askedOf(CustomerResponseKind, 'shoppers/people-decode', body)
+      askedOf(CustomerResponseKind, 'shoppers/people-by-id', body)
     )
-    expect(answered.map(({ answer }) => [...answer])).toEqual([
-      [
-        ['yes', 1],
-        ['no', 2],
-      ],
-      [
-        ['yes', 1],
-        ['no', 2],
-      ],
-    ])
+    const byId = [
+      ['a text id', 1],
+      ['no id', 1],
+      ['an id that is not text', 1],
+      ['no record', 1],
+    ]
+    expect(answered.map(({ answer }) => [...answer])).toEqual([byId, byId])
     expect(answered.every(DecodeDiagnosticQuestion.hasUnexpectedAnswer)).toBe(true)
+  })
+
+  it('expects a text id', () => {
+    const answered = askedOf(CustomerResponseKind, 'shoppers/people-by-id', {
+      patients: [{ id: 'person-1' }],
+    })
+    expect(DecodeDiagnosticQuestion.hasUnexpectedAnswer(answered)).toBe(false)
   })
 
   it('looks at nothing for an account that manages no one, or a body that is no account', () => {
     expect(
-      [{ patients: [] }, { patients: null }, { error: 'Gone' }].flatMap((body) =>
-        countsOf(CustomerResponseKind, 'shoppers/people-decode', body)
+      [{ patients: [] }, { customer: { patients: null } }, { error: 'Gone' }].flatMap((body) =>
+        countsOf(CustomerResponseKind, 'shoppers/people-by-id', body)
       )
     ).toEqual([])
   })
 })
 
 describe('shoppers/fields-not-read', () => {
-  it('names the fields of a person with no id, and of an account beside its people', () => {
+  it('names the fields of a person with no id, and of what sits beside the people', () => {
     expect(
-      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
-        accountInfo: { email: 'holder@example.com', tier: 1 },
-        patients: [{ patientId: 'person-1', firstName: 'Ada', birthDate: '1990-01-01' }],
-        careMembers: [],
-      })
-    ).toEqual([
-      ['customers.careMembers', 1],
-      ['customers.accountInfo.tier', 1],
-      ['customers.patients[].patientId', 1],
-      ['customers.patients[].birthDate', 1],
-    ])
+      new Map(
+        countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
+          accountInfo: { email: 'holder@example.com' },
+          patients: [{ patientId: 'person-1', firstName: 'Ada', birthDate: '1990-01-01' }],
+          careMembers: [{ id: 'person-2', relationship: 'child' }],
+          caregivers: null,
+        })
+      )
+    ).toEqual(
+      new Map([
+        ['customers.accountInfo.email', 1],
+        ['customers.careMembers[].relationship', 1],
+        ['customers.patients[].birthDate', 1],
+        ['customers.patients[].patientId', 1],
+      ])
+    )
   })
 
   it('names each unread field under its feed, inside every fill of a numeric-keyed wrapper', () => {

@@ -20,8 +20,9 @@ rather than a copy, and what it writes is what the response kinds read.
   `…/api/v1/customers/pcid/<uuid>` → one demographic `Patient` per managed
   person, the holder included, and nothing for the account itself. The
   portal has sent the people two ways, as `customer.patients` and as a
-  top-level `patients` beside `accountInfo`; both are read alike. When the
-  account's `patients` holds exactly one entry, a person, the account's email
+  top-level `patients` beside `accountInfo`, whose email and phone are not
+  read, since nothing there says whose they are. When a `customer`'s
+  `patients` holds exactly one entry, a person, the account's email
   and phone join that person's `telecom` (each once); with any other entry
   beside them (another person, or one that does not decode), they are
   dropped. The account's own name and address are not read.
@@ -118,8 +119,9 @@ rather than a copy, and what it writes is what the response kinds read.
   with no fills is written); the customers
   kind's `shoppers/accounts-managing-one-person` (`managesOnePerson`, the
   rule that gives the account's email and phone to its one person) and
-  `shoppers/people-decode` (whether each person decodes with an `id`; the
-  fields of one that does not are named through `LooseCustomerPayload`).
+  `shoppers/people-by-id` (whether each person has a text `id`, which
+  one the decode keeps does; `LooseCustomerPayload` reads the others, and
+  names the fields of what the source reads nothing of).
   `fields-not-read` paths start with the feed (`prescription-status`,
   `prescription-history`, `customers`); the prescription-status body's
   `dispenses` are flattened first, as the decode flattens them, so no key of
