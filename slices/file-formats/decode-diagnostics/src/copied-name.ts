@@ -12,7 +12,8 @@
  * It cannot tell a one-word personal name (`Smith`) from a status word
  * (`Filled`). So a question copies a word only from a field whose values
  * are the portal's or lab's own vocabulary, and a key only from an object a
- * schema reads as a struct, never from one it reads as a map.
+ * schema reads as a struct, never from one it reads as a map. (AGENTS.md
+ * names the one exception.)
  *
  * @packageDocumentation
  */
