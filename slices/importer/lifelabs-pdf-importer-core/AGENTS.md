@@ -118,7 +118,7 @@ that hands back a hand-written positioned-text document.
   its province's health card system, which `fhir-ca-infoway` declares. A leaf
   module so the
   importer and the FHIR synthesis import it without a cycle.
-- `src/diagnostics.ts` — **the format's diagnostic questions**: eighteen
+- `src/diagnostics.ts` — **the format's diagnostic questions**: nineteen
   questions about the page's layout and what its printed text means, each
   an `Answerable<Read>`, `Read` being what the decode holds before it
   writes FHIR: the pages as `pagePartsOf` cut them, once, and the parsed

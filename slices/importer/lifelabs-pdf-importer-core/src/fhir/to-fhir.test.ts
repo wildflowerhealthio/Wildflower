@@ -287,7 +287,7 @@ describe('toFhirResources', () => {
       value: '1234567890',
     })
     expect(
-      patientKeyIn({ ...sample.patient, name: ' OKAFOR, DANA MARIE ', healthCardNumber: '' }, 'ON')
+      patientKeyIn({ ...sample.patient, name: ' OKAFOR,  DANA MARIE ', healthCardNumber: '' }, 'ON')
     ).toEqual({
       system: LifeLabsIdentifierSystem.PatientNameBirthDate,
       value: 'OKAFOR, DANA MARIE, Aug 13 1981',

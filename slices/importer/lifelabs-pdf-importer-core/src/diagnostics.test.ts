@@ -586,6 +586,30 @@ describe('lifelabs/patients-are-identified', () => {
   })
 })
 
+describe('lifelabs/cards-have-one-birth-date', () => {
+  const id = 'lifelabs/cards-have-one-birth-date'
+
+  it('counts each health card number: no when its reports print two birth dates, a reissued card being one number', () => {
+    const reportsOf = (
+      ...patients: readonly Partial<Report.Type['patient']>[]
+    ): readonly Report.Type[] =>
+      patients.map((patient, index) => ({
+        ...sample,
+        labNo: LabNumber.make(`2024-JJ000000${index}`),
+        patient: { ...sample.patient, ...patient },
+      }))
+    const reissued = '1234-567-890 CD'
+
+    expect([
+      answerOfReports(id, reportsOf({}, { healthCardNumber: reissued })),
+      answerOfReports(id, reportsOf({}, { healthCardNumber: reissued, dateOfBirth: 'May 2 1960' })),
+      answerOfReports(id, reportsOf({}, { healthCardNumber: '9', dateOfBirth: 'May 2 1960' })),
+      answerOfReports(id, reportsOf({}, { dateOfBirth: '' })),
+      answerOfReports(id, reportsOf({ healthCardNumber: '' })),
+    ]).toEqual([yesAndNo(1, 0), yesAndNo(0, 1), yesAndNo(2, 0), yesAndNo(1, 0), NOTHING_LOOKED_AT])
+  })
+})
+
 describe('lifelabs/patient-id-is-the-lab-number', () => {
   const id = 'lifelabs/patient-id-is-the-lab-number'
   const PRINTED = '2024JJ6330780'

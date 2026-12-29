@@ -414,6 +414,21 @@ const resultKindOf = (result: string): string =>
     Match.orElse(() => 'other text')
   )
 
+/** A health card number as one person's reports share it: spacing, hyphens and an Ontario version code left out. */
+const cardNumberOf = ({ patient }: Report.Type): string =>
+  patient.healthCardNumber.replaceAll(/[\s-]/g, '').replace(/[A-Z]{1,2}$/i, '')
+
+/** The birth dates printed under each health card number, of the reports that print both. */
+const birthDatesByCard = (reports: readonly Report.Type[]): readonly ReadonlySet<string>[] =>
+  Object.values(
+    Arr.groupBy(
+      reports.filter(
+        ({ patient }) => patient.healthCardNumber !== '' && patient.dateOfBirth !== ''
+      ),
+      cardNumberOf
+    )
+  ).map((sharing) => new Set(sharing.map(({ patient }) => patient.dateOfBirth)))
+
 /** What a page's header prints beside `Patient ID:` and `Lab No:`. */
 interface PrintedIds {
   readonly patientId: string
@@ -513,11 +528,26 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
       id: 'lifelabs/patients-are-identified',
       asks: 'Does each report print a health card number?',
       tells:
-        'A patient without one is keyed by printed name and birth date, so two people whose details are blank or masked alike become one, and a person with one on some reports only becomes two.',
+        'A patient without one is keyed by printed name and birth date, so two people whose details are blank or masked alike, or of one name with no birth date printed, become one, and a person with one on some reports only becomes two.',
       expecting: { only: [DiagnosticQuestion.YES] },
     }),
     ({ reports }) =>
       DiagnosticQuestion.countYesOrNo(reports, ({ patient }) => patient.healthCardNumber !== '')
+  ),
+  // `fhir/to-fhir.ts` writes one Patient for every report with one health card number.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'lifelabs/cards-have-one-birth-date',
+      asks: 'Do the reports with one health card number all print one birth date?',
+      tells: 'Where not, a shared or misprinted card makes one patient of two people.',
+      expecting: {
+        only: [DiagnosticQuestion.YES],
+        reviewerNote:
+          'This file prints more than one birth date under one health card number, so one patient may hold the results of more than one person.',
+      },
+    }),
+    ({ reports }) =>
+      DiagnosticQuestion.countYesOrNo(birthDatesByCard(reports), ({ size }) => size === 1)
   ),
   // `models/patient.ts` leaves the `Patient ID` out as the `Lab No` printed again.
   DiagnosticQuestion.answerable(

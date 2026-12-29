@@ -11,7 +11,7 @@ import type { Wire } from './shared.ts'
  * The identifier the report gives its patient, which keys it: the health card
  * number, decoded by `healthCardProvince`'s rule (Ontario's version code
  * apart, so a reissued card keys the same Patient), else the name and date of
- * birth as printed, `<name>, <date of birth>`; fails with a `ParseError` when
+ * birth as printed, `<name>, <date of birth>`, whitespace collapsed; fails with a `ParseError` when
  * the `HC #` is not that province's shape.
  *
  * @remarks
@@ -26,7 +26,7 @@ const patientIdentifierOf = (
   patient.healthCardNumber === ''
     ? Effect.succeed({
         system: LifeLabsIdentifierSystem.PatientNameBirthDate,
-        value: `${patient.name.trim()}, ${patient.dateOfBirth}`,
+        value: `${patient.name.trim().replaceAll(/\s+/g, ' ')}, ${patient.dateOfBirth}`,
       })
     : Schema.decode(HealthCardIdentifier.FromPrinted(healthCardProvince))(patient.healthCardNumber)
 
