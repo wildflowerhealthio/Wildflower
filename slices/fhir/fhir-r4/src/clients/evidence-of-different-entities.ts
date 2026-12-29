@@ -19,12 +19,19 @@ import * as Patient from '../resources/patient/patient.ts'
  *   and the dates differ (`Patient.areBornOnDifferentDays`).
  * - `OfDifferentPatients`: they are records of different patients
  *   (`MatchBasis.evidenceOfDifferentEntitiesOf`).
+ * - `UnderDifferentNames`: SKETCH (#1470). They are Patients or
+ *   Practitioners who each state a name, and have none in common: for
+ *   Patients the family name and the given names (`FamilyAndGiven`), for
+ *   Practitioners any agreement.
  */
 type Type = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   BornOnDifferentDays: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   OfDifferentPatients: Record<never, never>
+  /** SKETCH (#1470) */
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  UnderDifferentNames: Record<never, never>
 }>
 
 const { BornOnDifferentDays, OfDifferentPatients, $is, $match } = Data.taggedEnum<Type>()
@@ -43,5 +50,19 @@ const betweenResources = (queryResource: FhirResource, stored: FhirResource): Op
     ? Option.some(BornOnDifferentDays())
     : Option.none()
 
-export { $is, $match, betweenResources, BornOnDifferentDays, OfDifferentPatients }
+/**
+ * SKETCH (#1470). The first evidence that `people`, who are all joined by
+ * identifiers they share, are more than one: between any two of them,
+ * whichever comes first. `None` when nothing says so.
+ *
+ * @param areNamesEvidence - Whether `UnderDifferentNames` counts. The caller
+ *   says no for people one server record already carries every identifier
+ *   of: someone has settled that they are one.
+ */
+declare const amongAnyTwo: (
+  people: readonly FhirResource[],
+  areNamesEvidence: boolean
+) => Option.Option<Type>
+
+export { $is, $match, amongAnyTwo, betweenResources, BornOnDifferentDays, OfDifferentPatients }
 export type { Type }

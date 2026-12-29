@@ -111,6 +111,18 @@ const choiceSuggestedFor = (
  *      is never one patient's record is never missing one, and neither is
  *      a source file.
  *   4. No: save as new.
+ *
+ * SKETCH (#1470). Between 1 and 2, for a record with no certain match on the
+ * server that has incoming matches:
+ *
+ * - One graded `certain` has a certain match on the server
+ *   (`IncomingMatch.certainMatchOfOther`), wherever it is in the import:
+ *   Needs a decision, that server record offered (decision 1).
+ * - Else one graded `certain` is ahead of it and saved as new: merge into
+ *   it, taking the fields that fill a gap (`SameAsIncomingRecord`).
+ * - Else any is ahead of it, at any grade: Needs a decision.
+ * - Else every one is behind it: as if it had none. Each of those is
+ *   suggested, or asked about, when its own turn comes.
  */
 const suggestRecord = (facts: SuggestionFacts): Suggestion.Type => {
   const { recordWithMatches } = facts
