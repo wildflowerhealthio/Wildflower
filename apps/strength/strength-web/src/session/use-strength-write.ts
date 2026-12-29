@@ -58,14 +58,15 @@ const GATEWAY_STATUS_CODES: ReadonlySet<number> = new Set([502, 504])
 
 /**
  * A transaction was not seen to be accepted. Either the server refused the
- * whole `Bundle` with `status`, so nothing in it was written; or nothing
+ * whole `Bundle` with `status`, or it was never sent
+ * (`HttpStatus.NOT_SENT_STATUS`), so nothing in it was written; or nothing
  * says what the server did — no readable answer (`HttpStatus.NO_RESPONSE_STATUS`), or
  * a gateway's `502` or `504`, which a relay in front of the server can give
  * after the server has applied it — so it may or may not have been written
  * ({@link TransactionNotAccepted.mayHaveBeenWritten}).
  */
 class TransactionNotAccepted extends Data.TaggedError('TransactionNotAccepted')<{
-  /** The server's answer to the bundle, as `"NNN Text"`, or `HttpStatus.NO_RESPONSE_STATUS`. */
+  /** The server's answer to the bundle, as `"NNN Text"`, or `HttpStatus.NO_RESPONSE_STATUS` or `HttpStatus.NOT_SENT_STATUS`. */
   readonly status: string
   /** What the server said was wrong. */
   readonly issues: readonly EntryOutcome.Issue[]
@@ -82,6 +83,8 @@ class TransactionNotAccepted extends Data.TaggedError('TransactionNotAccepted')<
   override get message(): string {
     if (this.mayHaveBeenWritten)
       return `${this.status === HttpStatus.NO_RESPONSE_STATUS ? 'The server gave no answer' : `A gateway answered in the server’s place (${this.status})`}, so this may or may not have been saved.`
+    if (this.status === HttpStatus.NOT_SENT_STATUS)
+      return 'This could not be sent to the server, so this attempt saved nothing.'
     const said = this.issues.map(({ text }) => text).filter((text) => text !== '')
     return `The server refused this (${[this.status, ...said].join(': ')}), so this attempt saved nothing. It is written as one FHIR transaction, which this server may not accept.`
   }

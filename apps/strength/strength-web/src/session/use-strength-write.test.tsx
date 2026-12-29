@@ -78,6 +78,18 @@ describe('TransactionNotAccepted', () => {
     )
   })
 
+  it('should say nothing was saved, and not that the server refused it, when the transaction was never sent', () => {
+    const unsent = new TransactionNotAccepted({
+      status: HttpStatus.NOT_SENT_STATUS,
+      issues: [{ severity: 'error', code: 'exception', text: 'Expected string, actual 7' }],
+    })
+
+    expect(unsent.mayHaveBeenWritten).toBe(false)
+    expect(unsent.message).toBe(
+      'This could not be sent to the server, so this attempt saved nothing.'
+    )
+  })
+
   it('should say the workout may or may not have been saved when nothing, or only a gateway, answered', () => {
     const messageOf = (status: string): string =>
       new TransactionNotAccepted({ status, issues: [] }).message
