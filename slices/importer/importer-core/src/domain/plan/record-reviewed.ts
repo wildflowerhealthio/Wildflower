@@ -8,6 +8,7 @@ import type { FhirResource } from '@wildflowerhealthio/fhir-r4/resources'
 import { type Data, Option } from 'effect'
 
 import * as IncomingResource from '../records/incoming-resource.ts'
+import type * as RecordKey from '../records/record-key.ts'
 import * as RecordChoice from './record-choice.ts'
 import * as Suggestion from './suggestion.ts'
 
@@ -53,7 +54,7 @@ interface Review {
  * them.
  *
  * This is where review ends, never what resolving makes of it: the id the
- * record is written under (`PlanEntry.idIfAdded`), how the plan counts it
+ * record is written under (`ImportPlan.idIfAdded`), how the plan counts it
  * (`PlanResolution.Label`), its resource as resolved and what is written
  * for it are read from the entry and its resolved record. And nothing here
  * changes a review: only an entry does (`PlanEntry.withChoice`,
@@ -95,8 +96,17 @@ const effectiveChoiceIfMergeIntoExisting = (
 ): Option.Option<Data.TaggedEnum.Value<RecordChoice.Type, 'MergeIntoExistingRecord'>> =>
   Option.filter(effectiveChoiceOf(holder), RecordChoice.is('MergeIntoExistingRecord'))
 
-/** Whether `holder`'s record has no effective choice ({@link effectiveChoiceOf}), which blocks the write. */
-const isUndecided = (holder: Type): boolean => Option.isNone(effectiveChoiceOf(holder))
+/**
+ * The key of the incoming record the effective choice of `holder`'s record
+ * ({@link effectiveChoiceOf}) merges it into; `None` for any other choice
+ * and for no choice.
+ */
+const recordKeyIfMergedIntoIncoming = (holder: Type): Option.Option<RecordKey.Type> =>
+  Option.flatMap(effectiveChoiceOf(holder), RecordChoice.recordKeyIfMergeIntoIncoming)
+
+/** Whether the effective choice of `holder`'s record merges it into another incoming record. */
+const isMergedIntoIncoming = (holder: Type): boolean =>
+  Option.isSome(recordKeyIfMergedIntoIncoming(holder))
 
 /** Whether the reviewer chose something other than the suggestion's choice for `holder`'s record. */
 const isChanged = (holder: Type): boolean =>
@@ -136,7 +146,8 @@ export {
   isAskedOfReviewer,
   isChanged,
   isEdited,
-  isUndecided,
+  isMergedIntoIncoming,
+  recordKeyIfMergedIntoIncoming,
   reviewedResourceOf,
   reviewOf,
   suggestedChoiceOf,

@@ -11,7 +11,7 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, Option, pipe } from 'effect'
+import { Array as Arr, Equal, HashSet, Match, Option, pipe } from 'effect'
 
 import type * as LogicalReferenceMap from '../candidates/logical-reference-map.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
@@ -117,6 +117,108 @@ const modifyEntries = ({
   }
 }
 
+/**
+ * The entry that prevails for `entry`'s record: its own, unless its
+ * effective choice merges it into another incoming record
+ * (`RecordChoice.MergeIntoIncomingRecord`), when it is the one that prevails
+ * for that record. So a chain of merges is followed to its end, and the
+ * entry given back never merges into an incoming record itself.
+ *
+ * @returns `None` when the chain names a record `plan` holds no entry for,
+ *   or comes back on itself. Nothing is decided for such a record.
+ *
+ * @remarks
+ * The one place that says a merged record goes wherever the other goes: its
+ * content, its id and its choice are those of the record that prevails. It
+ * is read from the choices each time and stored nowhere, so no choice leaves
+ * a stale answer.
+ */
+const prevailingEntryOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanEntry.Type> => {
+  /** The entry at the end of the chain from `current`, having passed the entries of `passedKeys`. */
+  const endOfChainFrom = (
+    current: PlanEntry.Type,
+    passedKeys: HashSet.HashSet<RecordKey.Type>
+  ): Option.Option<PlanEntry.Type> =>
+    Option.match(RecordReviewed.recordKeyIfMergedIntoIncoming(current), {
+      onNone: () => Option.some(current),
+      onSome: (recordMergedInto) =>
+        HashSet.has(passedKeys, recordMergedInto)
+          ? Option.none()
+          : Option.flatMap(get(plan, recordMergedInto), (next) =>
+              endOfChainFrom(next, HashSet.add(passedKeys, recordMergedInto))
+            ),
+    })
+  return RecordReviewed.isMergedIntoIncoming(entry)
+    ? endOfChainFrom(entry, HashSet.make(RecordKeyed.keyOf(entry)))
+    : Option.some(entry)
+}
+
+/**
+ * The choice that decides what becomes of `entry`'s record: the effective
+ * choice of the entry that prevails for it ({@link prevailingEntryOf}),
+ * which is never a merge into an incoming record. `None` while that entry
+ * has no choice, and when there is none.
+ */
+const prevailingChoiceOf = (
+  plan: Type,
+  entry: PlanEntry.Type
+): Option.Option<RecordChoice.OfPrevailingRecord> =>
+  pipe(
+    prevailingEntryOf(plan, entry),
+    Option.flatMap(RecordReviewed.effectiveChoiceOf),
+    Option.filter(RecordChoice.isOfPrevailingRecord)
+  )
+
+/** Whether nothing is decided for `entry`'s record ({@link prevailingChoiceOf}), which blocks the write. */
+const isUndecided = (plan: Type, entry: PlanEntry.Type): boolean =>
+  Option.isNone(prevailingChoiceOf(plan, entry))
+
+/**
+ * The id `entry`'s record is added under: the existing record's when the
+ * record that prevails for it ({@link prevailingEntryOf}) merges into one,
+ * that record's id if saved as new (`PlanEntry.idIfSavedAsNew`) when it is
+ * saved as new. `None` when it is not added, and when nothing is decided.
+ *
+ * @remarks
+ * Read off the plan's choices alone, so every record's id is known before
+ * any record lands, and a landed record's choice writes or links under the
+ * same id. A record left out as unneeded keeps this id, though it is
+ * neither written nor linked.
+ */
+const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
+  Option.flatMap(prevailingEntryOf(plan, entry), (prevailing) =>
+    pipe(
+      RecordReviewed.effectiveChoiceOf(prevailing),
+      Option.filter(RecordChoice.isOfPrevailingRecord),
+      Option.flatMap(
+        Match.valueTags({
+          MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
+          SaveAsNewRecord: () => Option.some(PlanEntry.idIfSavedAsNew(prevailing)),
+          DontAdd: () => Option.none(),
+        })
+      )
+    )
+  )
+
+/**
+ * The keys of the records a decision is waited on, each once, in plan
+ * order: for each undecided record ({@link isUndecided}), the record that
+ * prevails for it, where the decision is made, or the record itself when
+ * none prevails.
+ *
+ * @remarks
+ * So a record with others merged into it is one decision, however many
+ * records it leaves undecided.
+ */
+const keysToDecide = (plan: Type): readonly RecordKey.Type[] =>
+  pipe(
+    plan.entries.filter((entry) => isUndecided(plan, entry)),
+    Arr.map((entry) =>
+      RecordKeyed.keyOf(Option.getOrElse(prevailingEntryOf(plan, entry), () => entry))
+    ),
+    Arr.dedupe
+  )
+
 /** The existing record `entry`'s effective choice merges it into; `None` for any other choice and for no choice. */
 const existingResourceIfMergeChosen = (entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>
   Option.flatMap(
@@ -175,6 +277,11 @@ const laterInMergeOrder = ({
  * An edit of a merge starts from the existing record with the records
  * ahead of it applied (`resourceEditStartsFrom`), so a change to what one
  * of those contributes moves where the edit starts.
+ *
+ * A record merged into an incoming record contributes nothing here, though
+ * it goes into the existing record the record that prevails for it merges
+ * into: it brings its identifiers alone, which an edit cannot change and
+ * which are added whatever the edit says. So it moves the start of no edit.
  */
 const keysWithEditStartMoved = ({
   before,
@@ -262,5 +369,19 @@ const keysWithEditRemoved = ({
       : Option.none()
   })
 
-export { choose, get, has, keysWithEditRemoved, make, reset, setEdit, withEntries }
+export {
+  choose,
+  get,
+  has,
+  idIfAdded,
+  isUndecided,
+  keysToDecide,
+  keysWithEditRemoved,
+  make,
+  prevailingChoiceOf,
+  prevailingEntryOf,
+  reset,
+  setEdit,
+  withEntries,
+}
 export type { Type }
