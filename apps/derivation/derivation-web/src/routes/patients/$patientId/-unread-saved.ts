@@ -1,24 +1,4 @@
-import {
-  type DerivationRead,
-  unreadEntriesOf,
-  unreadStoredCountOf,
-} from '@wildflowerhealthio/derivation-react'
-import type { Option } from 'effect'
-
-import type { RuleAbout } from '../../../rules.tsx'
-
-/**
- * How many entries among the values on the server could not be read and
- * could be a value of `days` (none: the whole record), by `derivation-react`'s
- * one count, the notice's. While it is above zero no page says a value is
- * not saved: what it reads as new may be current or updated.
- */
-const unreadSavedInReadOf = (
-  read: Pick<DerivationRead, 'stored'>,
-  patientId: string,
-  rule: Pick<RuleAbout, 'daysOf'>,
-  days: Option.Option<ReadonlyArray<string>>
-): number => unreadStoredCountOf(rule, patientId, read.stored, days)
+import { unreadEntriesOf } from '@wildflowerhealthio/derivation-react'
 
 /**
  * That `count` entries there could not be read and one may be `what`, in the
@@ -64,5 +44,4 @@ export {
   nothingOnDaySentenceOf,
   notSavedCellWordsOf,
   notSavedSentenceOf,
-  unreadSavedInReadOf,
 }

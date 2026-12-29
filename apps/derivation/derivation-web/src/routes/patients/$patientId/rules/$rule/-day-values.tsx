@@ -1,3 +1,4 @@
+import { unreadStoredCountOf } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Array as Arr, Option } from 'effect'
@@ -5,7 +6,7 @@ import type { JSX } from 'react'
 
 import { leftOutOfRecord } from '../../-left-out.ts'
 import { type ReadPlanReading, StaleRegion } from '../../-stale-region.tsx'
-import { nothingOnDaySentenceOf, unreadSavedInReadOf } from '../../-unread-saved.ts'
+import { nothingOnDaySentenceOf } from '../../-unread-saved.ts'
 import type { ShownRule } from '../../../../../rules.tsx'
 import { LeftOutOnDay } from './-left-out-on-day.tsx'
 import { observationOfValue, planDaysOf } from './-plan-days.ts'
@@ -34,7 +35,12 @@ function DayValues({
 }): JSX.Element {
   const { derivation } = rule
   const planDay = Arr.findFirst(planDaysOf(derivation, read).days, (shown) => shown.day === day)
-  const unreadSavedCount = unreadSavedInReadOf(read, patientId, derivation, Option.some([day]))
+  const unreadSavedCount = unreadStoredCountOf(
+    derivation,
+    patientId,
+    read.stored,
+    Option.some([day])
+  )
   return (
     <StaleRegion read={read}>
       <div className={styles['day-values']}>
