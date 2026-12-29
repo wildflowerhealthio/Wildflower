@@ -311,7 +311,7 @@ describe('shoppers/fields-not-read', () => {
     ])
   })
 
-  it('names nothing in a body each of whose fields its kind reads', () => {
+  it('counts a body each of whose fields its kind reads as one', () => {
     expect([
       countsOf(
         PrescriptionResponseKind,
@@ -320,6 +320,6 @@ describe('shoppers/fields-not-read', () => {
       ),
       countsOf(PrescriptionHistoryResponseKind, 'shoppers/fields-not-read', { dispenses: [] }),
       countsOf(CustomerResponseKind, 'shoppers/fields-not-read', { customer: { patients: [] } }),
-    ]).toEqual([[], [], []])
+    ]).toEqual([[['every field read', 1]], [['every field read', 1]], [['every field read', 1]]])
   })
 })

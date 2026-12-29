@@ -53,7 +53,7 @@ const OFFSET_ZONE = /^[+-]\d{2}:?\d{2}$/
 
 /**
  * How `value` is written, as the code word ({@link DateSpelling}) a
- * diagnostic answer counts it under, or `CopiedName.OTHER`; never the date
+ * decode diagnostic answer counts it under, or `CopiedName.OTHER`; never the date
  * itself. A value counts under a spelling only if it also decodes
  * ({@link decodesAsDateTime}), so one shaped right that is no day
  * (`2026-13-45`) is `other`, as the decode leaves it out.

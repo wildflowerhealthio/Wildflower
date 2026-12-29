@@ -95,7 +95,7 @@ const prescriptionNumberOf = (
 /**
  * The prescription-status `type` words the portal is known to send: what its
  * dashboard offers next for a prescription. Nothing maps them; the set is
- * open, and a diagnostic answer shows only these.
+ * open, and a decode diagnostic answer shows only these.
  */
 const PRESCRIPTION_STATUS_TYPES: readonly string[] = [
   'READY_FOR_REFILL',

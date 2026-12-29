@@ -76,7 +76,7 @@ rather than a copy, and what it writes is what the response kinds read.
   (`type.text`) and with no `system`, for a reader and never matched on (see
   [Traps](#traps)); `prescriptionNumberOf` reads it back off an identifier.
   `PRESCRIPTION_STATUS_TYPES` are the `status.type` words the portal is known
-  to send, which a diagnostic answer may show.
+  to send, which a decode diagnostic answer may show.
 - `src/dates.ts` — `decodesAsDateTime` / `firstDateTime` date-validation helpers
   shared across entities, `wholeDaysBetween`, and `dateSpellingOf`: how a
   date is written, as a `DateSpelling` word (`date alone`, `instant in UTC`,
@@ -106,8 +106,8 @@ rather than a copy, and what it writes is what the response kinds read.
   payload schema. Each kind's `bodyQuestions` answer them from its own
   schema, beside its own: the prescription-status kind's
   `shoppers/fill-status-words` (the six words `dispenseStatus` maps, any
-  other as `other`, none as `none`; no reviewer note, since
-  `content/statuses-are-stated` gives one) and `shoppers/prescription-status-words`
+  other as `other`, none as `none`; no reviewer note, since R4 has the
+  status `unknown` and the fill imports with it) and `shoppers/prescription-status-words`
   (`status.type` from `PRESCRIPTION_STATUS_TYPES`, beside the two flags);
   the history kind's `shoppers/history-states-its-fills` (`a list`, `null`
   or `absent`, no reviewer note until a real capture shows how an account

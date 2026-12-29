@@ -447,7 +447,7 @@ const fillStatusWords: BodyQuestion = answerableFromPayload(
     asks: 'Which status words do status-feed fills carry?',
     tells:
       'A fill with any other word, or none, has the status `unknown`. Another word counts under `other`, never shown: an `other` count says the portal writes a word the importer does not know, which the files’ owner can look up in their own capture.',
-    // No note: `content/statuses-are-stated` tells the reviewer of an `unknown` status.
+    // No note: `unknown` is a status R4 has, so such a fill imports as it is.
     expecting: { only: [...DISPENSE_STATUS_BY_WORD.keys()] },
   }),
   SourcePrescription,
