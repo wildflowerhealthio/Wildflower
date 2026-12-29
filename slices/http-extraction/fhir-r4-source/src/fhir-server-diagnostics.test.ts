@@ -161,14 +161,14 @@ describe('fhir-server/fields-not-read', () => {
     ])
   })
 
-  it('names nothing when the schema reads every field, or in a body of another type', () => {
+  it('counts a resource whose every field is read as one, and nothing in a body of another type', () => {
     expect([
       countsOf(fieldsNotReadInEach('Patient', Patient.Schema), { resourceType: 'Patient' }),
       countsOf(fieldsNotReadInEach('Patient', Patient.Schema), {
         resourceType: 'OperationOutcome',
         issue: [{ severity: 'error', code: 'not-found' }],
       }),
-    ]).toEqual([[], []])
+    ]).toEqual([[['every field read', 1]], []])
   })
 
   it('asks it of each Observation a search page holds, summed, into its choice elements', () => {

@@ -87,7 +87,8 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   questions. Asked of a body each kind claims (its `bodyQuestions`):
   `fhir-server/fields-not-read` (`fieldsNotReadInEach(type, schema)`, each
   resource of the kind's type the body holds, through `unreadFieldsOf`,
-  each path under the resource's type: `Patient.name[].nickname`),
+  each path under the resource's type: `Patient.name[].nickname`; a resource
+  read whole counts under `every field read`),
   `fhir-server/observations-state-a-status` (both Observation kinds), and,
   for the search kind, `fhir-server/search-pages-by-place` and
   `fhir-server/search-entries-by-type`. Asked of the source's records
