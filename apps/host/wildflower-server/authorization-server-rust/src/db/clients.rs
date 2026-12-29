@@ -30,6 +30,7 @@ diesel::table! {
         refresh_idle_ttl_seconds -> Nullable<BigInt>,
         refresh_max_ttl_seconds -> Nullable<BigInt>,
         refresh_ends_with_browser_session -> Bool,
+        software_id -> Nullable<Text>,
     }
 }
 
@@ -180,8 +181,9 @@ impl ClientsTx for SqliteGrantTx<'_> {
     /// so a seeded client's definition always matches the code, and by the
     /// grant recorder's trust-on-first-use registration. Uses `ON CONFLICT …
     /// DO UPDATE`, so it never deletes the row and preserves `registered_at`,
-    /// `disabled_at` and the refresh policy — the original registration time,
-    /// any admin disable and the Owner's refresh limits survive rather than
+    /// `disabled_at`, `software_id` and the refresh policy — the original
+    /// registration time, any admin disable, the catalog entry it was
+    /// registered for and the Owner's refresh limits survive rather than
     /// being reset.
     fn upsert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
         let conn = &mut *self.conn;
@@ -203,6 +205,47 @@ impl ClientsTx for SqliteGrantTx<'_> {
             .map_err(|e| AuthorizationServerError::infrastructure("upsert_client failed", e))?;
         Ok(())
     }
+
+    /// Insert a client; a row already holding its `client_id` fails the
+    /// primary key.
+    fn insert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        diesel::insert_into(clients::table)
+            .values(client.clone())
+            .execute(conn)
+            .map_err(|e| AuthorizationServerError::infrastructure("insert_client failed", e))?;
+        Ok(())
+    }
+
+    /// Write a client's `name` and `software_id`, returning whether a row
+    /// matched. Only those columns are written.
+    fn set_client_name_and_software_id(
+        &mut self,
+        client_id: &str,
+        name: &str,
+        software_id: Option<&str>,
+    ) -> Result<bool, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        let updated = diesel::update(clients::table.find(client_id))
+            .set((clients::name.eq(name), clients::software_id.eq(software_id)))
+            .execute(conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure(
+                    "set_client_name_and_software_id failed",
+                    e,
+                )
+            })?;
+        Ok(updated > 0)
+    }
+
+    /// Delete a client's row, returning whether one matched.
+    fn delete_client(&mut self, client_id: &str) -> Result<bool, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        let deleted = diesel::delete(clients::table.find(client_id))
+            .execute(conn)
+            .map_err(|e| AuthorizationServerError::infrastructure("delete_client failed", e))?;
+        Ok(deleted > 0)
+    }
 }
 
 #[cfg(test)]
@@ -215,7 +258,8 @@ mod tests {
     use proptest::prelude::*;
 
     /// A client with every field drawn independently: public or confidential,
-    /// server-defined or trusted on first use, disabled or not.
+    /// server-defined or trusted on first use, disabled or not, with a
+    /// `software_id` or without.
     fn arb_client() -> impl Strategy<Value = Client> {
         (
             "[a-zA-Z0-9_-]{1,32}",
@@ -231,6 +275,7 @@ mod tests {
                 Just(RegistrationSource::TrustedOnFirstUse)
             ],
             arb_refresh_policy(),
+            prop::option::of("[a-z0-9-]{1,36}"),
         )
             .prop_map(
                 |(
@@ -244,6 +289,7 @@ mod tests {
                     disabled_at,
                     registration_source,
                     refresh_policy,
+                    software_id,
                 )| Client {
                     client_id,
                     name,
@@ -255,6 +301,7 @@ mod tests {
                     registered_at,
                     disabled_at,
                     registration_source,
+                    software_id,
                     refresh_policy,
                 },
             )
@@ -373,9 +420,53 @@ mod tests {
         }
     }
 
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(32))]
+
+        /// A client inserted under a fresh id reads back exactly as written;
+        /// inserting it again fails and leaves the first row.
+        #[test]
+        fn insert_client_round_trips_and_refuses_a_taken_id(client in arb_client()) {
+            let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
+            prop_assume!(!seeded_client_ids(&store).contains(&client.client_id));
+            store.write(|tx| tx.insert_client(&client)).expect("insert");
+            let renamed = Client { name: format!("{} again", client.name), ..client.clone() };
+            prop_assert!(store.write(|tx| tx.insert_client(&renamed)).is_err());
+            let fetched = store.read(|tx| tx.client_by_id(&client.client_id)).expect("query");
+            prop_assert_eq!(fetched, Some(client));
+        }
+
+        /// Setting a client's name and `software_id` writes only those two
+        /// columns, clearing the `software_id` with `None`; deleting it
+        /// removes the row. Each reports a miss for an id with no row.
+        #[test]
+        fn set_name_and_software_id_then_delete(
+            client in arb_client(),
+            name in "[ -~]{0,48}",
+            software_id in prop::option::of("[a-z0-9-]{1,36}"),
+        ) {
+            let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
+            prop_assume!(!seeded_client_ids(&store).contains(&client.client_id));
+            store.write(|tx| tx.insert_client(&client)).expect("insert");
+
+            prop_assert!(store
+                .write(|tx| tx.set_client_name_and_software_id(&client.client_id, &name, software_id.as_deref()))
+                .expect("update"));
+            let fetched = store.read(|tx| tx.client_by_id(&client.client_id)).expect("query");
+            prop_assert_eq!(fetched, Some(Client { name, software_id, ..client.clone() }));
+
+            prop_assert!(store.write(|tx| tx.delete_client(&client.client_id)).expect("delete"));
+            prop_assert_eq!(store.read(|tx| tx.client_by_id(&client.client_id)).expect("query"), None);
+            prop_assert!(!store.write(|tx| tx.delete_client(&client.client_id)).expect("delete"));
+            prop_assert!(!store
+                .write(|tx| tx.set_client_name_and_software_id(&client.client_id, "ghost", None))
+                .expect("update"));
+        }
+    }
+
     /// Upserting an existing client updates its name and registration in
-    /// place but keeps its first `registered_at`, the Owner's disable and its
-    /// refresh policy.
+    /// place but keeps its first `registered_at`, the Owner's disable, its
+    /// `software_id` and its refresh policy.
     #[test]
     fn upsert_updates_registration_but_preserves_registered_at_disable_and_refresh_policy() {
         let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
@@ -392,6 +483,7 @@ mod tests {
             registered_at,
             disabled_at: Some(disabled_at),
             registration_source: RegistrationSource::TrustedOnFirstUse,
+            software_id: Some("catalog-entry".to_string()),
             refresh_policy: RefreshPolicy {
                 idle_ttl: Some(Duration::minutes(30)),
                 max_ttl: None,
@@ -409,6 +501,7 @@ mod tests {
         client.registered_at = chrono::DateTime::from_timestamp(2_000, 0).unwrap();
         client.disabled_at = None;
         client.registration_source = RegistrationSource::ServerDefined;
+        client.software_id = None;
         client.refresh_policy = RefreshPolicy {
             idle_ttl: None,
             max_ttl: Some(Duration::days(1)),
@@ -429,6 +522,7 @@ mod tests {
             RegistrationSource::ServerDefined,
             "seeding marks the rows it owns server-defined"
         );
+        assert_eq!(fetched.software_id, Some("catalog-entry".to_string()));
         assert_eq!(
             fetched.refresh_policy, first_refresh_policy,
             "only the Owner changes a refresh policy"

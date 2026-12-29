@@ -35,6 +35,18 @@ They take a `redirect_uri` that is already parsed and already trusted: deciding 
 
 ## `domain::client_redirect`
 
+### `parse_redirect_uri`
+
+**One rule for a presented redirect**, read by `/oauth/authorize` and by the registration endpoint, which also refuses a fragment.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client_redirect.rs parse_redirect_uri}}
+
+### `is_https_or_loopback`
+
+**A registered redirect keeps the code off the network in the clear.** The registration endpoint holds each redirect it registers to it; `/oauth/authorize` does not, so a client trusted on first use can still present a plain `http` redirect there for the Owner to approve.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client_redirect.rs is_https_or_loopback tests="tests::only_https_or_loopback_http_passes"}}
+
 ### `build_client_redirect_url`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client_redirect.rs build_client_redirect_url tests="tests::success_redirect_appends_code_and_state tests::success_redirect_preserves_existing_query"}}

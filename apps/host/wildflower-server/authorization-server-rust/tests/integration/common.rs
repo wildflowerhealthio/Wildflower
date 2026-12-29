@@ -350,6 +350,7 @@ pub fn seed_client_with_redirect(
                 registered_at: Utc::now(),
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
+                software_id: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })
@@ -381,6 +382,7 @@ pub fn seed_test_client(db: &TestDb) {
                 registered_at: Utc::now(),
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
+                software_id: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })
@@ -912,6 +914,7 @@ pub fn seed_confidential_client(
                 registered_at: Utc::now(),
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
+                software_id: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })

@@ -138,6 +138,7 @@ fn ensure_fhir_ui_client(
         registered_at: Utc::now(),
         disabled_at: None,
         registration_source: RegistrationSource::ServerDefined,
+        software_id: None,
         refresh_policy: FHIR_UI_REFRESH_POLICY,
     };
     tx.upsert_client(&client)
@@ -193,6 +194,7 @@ fn ensure_essential_clients(
         registered_at: Utc::now(),
         disabled_at: None,
         registration_source: RegistrationSource::ServerDefined,
+        software_id: None,
         refresh_policy: HOST_APP_REFRESH_POLICY,
     };
     tx.upsert_client(&wildflower_host_app_client)
@@ -208,6 +210,7 @@ fn ensure_essential_clients(
         registered_at: Utc::now(),
         disabled_at: None,
         registration_source: RegistrationSource::ServerDefined,
+        software_id: None,
         refresh_policy: BROWSER_SESSION_CLIENT_REFRESH_POLICY,
     };
     tx.upsert_client(&browser_session_client)
@@ -661,6 +664,7 @@ pub fn seed_dev_app_clients(pool: DieselPool) -> anyhow::Result<()> {
             registered_at: Utc::now(),
             disabled_at: None,
             registration_source: RegistrationSource::TrustedOnFirstUse,
+            software_id: None,
             refresh_policy,
         };
         store

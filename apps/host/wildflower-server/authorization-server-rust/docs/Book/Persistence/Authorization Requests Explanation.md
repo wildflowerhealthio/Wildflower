@@ -120,3 +120,7 @@ The cutoff is the sweep's, [`purge_expired`](<../Domain/Retention Explanation.md
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/authorization_requests/mod.rs SqliteGrantTx::delete_polled_requests_expired_before}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/authorization_requests/mod.rs SqliteGrantTx::delete_session_widening_requests_expired_before}}
+
+Deleting a client deletes every request it made, approved ones included, so none outlives it into a client registered again under the same id.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/authorization_requests/mod.rs SqliteGrantTx::delete_requests_for_client}}

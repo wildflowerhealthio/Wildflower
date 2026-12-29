@@ -38,3 +38,9 @@ When a browser polls the status of a request that has been approved, the [status
 The cutoff is the sweep's, [`purge_expired`](<../Domain/Retention Explanation.md#item-purge_expired>) with [`AUTHORIZATION_RETENTION`](<../Domain/Retention Explanation.md#item-AUTHORIZATION_RETENTION>).
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/authorization_codes.rs SqliteGrantTx::delete_authorization_codes_expired_before tests="tests::delete_expired_codes_respects_the_cutoff"}}
+
+#### `delete_authorization_codes_for_client`
+
+Deleting a client deletes its codes, so none outlives it into a client registered again under the same id.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/authorization_codes.rs SqliteGrantTx::delete_authorization_codes_for_client}}

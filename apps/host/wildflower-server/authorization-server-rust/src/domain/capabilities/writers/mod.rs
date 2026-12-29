@@ -66,6 +66,28 @@ mod tests {
         ".update_browser_session_scopes(",
     ];
 
+    /// The calls that create, rename or delete a client registration outside
+    /// trust on first use: the registration endpoint's. Gated by the
+    /// `wildflower/Client.*` scopes of the capabilities in
+    /// [`CLIENT_REGISTRATION_ALLOWED_PREFIXES`] rather than by an authority
+    /// proof, so they may appear only there and in the store files that
+    /// define them.
+    const CLIENT_REGISTRATION_CALLS: &[&str] = &[
+        ".insert_client(",
+        ".set_client_name_and_software_id(",
+        ".delete_client(",
+    ];
+
+    /// Where a [`CLIENT_REGISTRATION_CALLS`] call may appear: the client
+    /// capabilities, and the `SQLite` adapter, port and in-memory fake that
+    /// implement and declare the methods.
+    const CLIENT_REGISTRATION_ALLOWED_PREFIXES: &[&str] = &[
+        "domain/capabilities/access/clients.rs",
+        "db/",
+        "domain/grant_store/",
+        "domain/test_fake/",
+    ];
+
     /// Where a privileged call may legitimately appear: the writers themselves,
     /// the `SQLite` adapter and port definition that implement and declare the
     /// methods, the in-memory fake, and the boot-time seeding (the signing-key
@@ -215,9 +237,19 @@ mod tests {
         let privileged_calls_allowed = ALLOWED_PREFIXES
             .iter()
             .any(|prefix| relative.starts_with(prefix));
+        let client_registration_calls_allowed = CLIENT_REGISTRATION_ALLOWED_PREFIXES
+            .iter()
+            .any(|prefix| relative.starts_with(prefix));
         for (n, line) in production_lines(source) {
             if !privileged_calls_allowed {
                 for needle in PRIVILEGED_CALLS {
+                    if holds(&line, needle) {
+                        found.push(format!("{relative}:{n} {needle}"));
+                    }
+                }
+            }
+            if !client_registration_calls_allowed {
+                for needle in CLIENT_REGISTRATION_CALLS {
                     if holds(&line, needle) {
                         found.push(format!("{relative}:{n} {needle}"));
                     }
@@ -327,5 +359,29 @@ mod tests {
             violations(FLOW, "fn f() {\n    tx.insert_browser_session(&s);\n}\n").len(),
             1
         );
+    }
+
+    /// The registration endpoint's client writes trip the guard anywhere but
+    /// the client capabilities and the store files, the writers included.
+    #[test]
+    fn the_guard_holds_client_registration_calls_to_the_client_capabilities() {
+        for needle in CLIENT_REGISTRATION_CALLS {
+            let called = format!("fn f() {{\n    tx{needle}c);\n}}\n");
+            for outside in [
+                "domain/capabilities/oauth/flow.rs",
+                "domain/capabilities/writers/grant_recorder.rs",
+                "http/routes/register/create.rs",
+            ] {
+                assert_eq!(
+                    violations(outside, &called).len(),
+                    1,
+                    "{needle} in {outside}"
+                );
+            }
+            assert!(
+                violations("domain/capabilities/access/clients.rs", &called).is_empty(),
+                "{needle} in the client capabilities"
+            );
+        }
     }
 }

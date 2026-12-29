@@ -4,6 +4,7 @@
   "authorization_endpoint": "https://salk.wildflowerhealth.io/oauth/authorize",
   "token_endpoint": "https://salk.wildflowerhealth.io/oauth/token",
   "revocation_endpoint": "https://salk.wildflowerhealth.io/oauth/revoke",
+  "registration_endpoint": "https://salk.wildflowerhealth.io/authorization/register",
   "management_endpoint": "https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fsalk.wildflowerhealth.io",
   "wildflower_authorization_api": "https://salk.wildflowerhealth.io/authorization/",
   "scopes_supported": [
