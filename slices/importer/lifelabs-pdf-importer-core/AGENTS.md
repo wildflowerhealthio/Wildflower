@@ -31,14 +31,15 @@ that hands back a hand-written positioned-text document.
   `page-header.ts` is the per-page header shape, its `get` accessor,
   `fromLines`, and the `LABELS` it knows (`isLabel`);
   `page-footer.ts` reads the status line and footer notes, and the
-  `Page n of N` index the parse ignores (`pageIndexFromLines`);
+  `Page n of N` index the parse ignores (`pageIndexFromLines`), and the cells
+  that share a line with either (`cellsBesideStatusAndIndex`);
   `page-parts.ts` (`split`) cuts one page into header / grid body
   / footer, keeping the header's and footer's lines beside what it reads
   from them, and the page's width and height; `grid.ts` (`Grid`) is the mutable per-report grid accumulator
   (`create` / `read` / `freeze`, opaque state) fed line by line (section →
   group → row → comment), each line's kind its leftmost cell's column
-  (`lineKindOf`), and `cellsReadByColumn` gives the cells of a line whose
-  column decides what is read; `printed-text.ts` holds the shared `fast-check` text
+  (`lineKindOf`), and `placedCellsOf` gives the cells of a line whose
+  column decides what is read, each with what any column would make of it; `printed-text.ts` holds the shared `fast-check` text
   primitives the model arbitraries use.
 - `src/models/` — **the report model, one namespace per shape** (`Patient`,
   `Lab`, `LabNumber`, `TestTableRow`, `Group`, `Section`, `Report`). Each
@@ -117,12 +118,12 @@ that hands back a hand-written positioned-text document.
   its province's health card system, which `fhir-ca-infoway` declares. A leaf
   module so the
   importer and the FHIR synthesis import it without a cycle.
-- `src/diagnostics.ts` — **the format's diagnostic questions**: seventeen
+- `src/diagnostics.ts` — **the format's diagnostic questions**: eighteen
   questions about the page's layout and what its printed text means, each
   an `Answerable<Read>`, `Read` being what the decode holds before it
   writes FHIR: the pages as `pagePartsOf` cut them, once, and the parsed
   reports. `ask` answers them all. An answer copies a word from a report
-  only from a flag of one to three capital letters and from a status line
+  only from a flag on a list written there and from a status line
   of one status word (`CopiedName.statusWordOf`) and `RESULTS`, and gives a page's size in
   points; header
   labels the parser does not know and units are counted without their

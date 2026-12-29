@@ -194,6 +194,38 @@ describe('lifelabs/cells-sit-inside-their-columns', () => {
     ])
   })
 
+  it('counts as near one 2.9 points from an edge, not 3.1, and as read alike one the other column would read the same', () => {
+    const at = (text: string, x: number): DiagnosticQuestion.Answer =>
+      answerOf(id, documentOf(withRun(samplePages, text, (printed) => [{ ...printed, x }])))
+    const headingInTwoRuns = withRunsAdded(
+      samplePages,
+      runAt('Differential', 14, 230),
+      runAt('Count', 246, 230)
+    )
+    const commentNearTheFlags = withRunsAdded(samplePages, runAt('Fasting', 276, 230))
+
+    expect([
+      at('8.0', 382.1),
+      at('8.0', 381.9),
+      answerOf(id, documentOf(headingInTwoRuns)),
+      answerOf(id, documentOf(commentNearTheFlags)),
+    ]).toEqual([
+      new Map([
+        [WELL_INSIDE, 12],
+        ['read as result, nearly range', 1],
+      ]),
+      new Map([[WELL_INSIDE, 13]]),
+      new Map([
+        [WELL_INSIDE, 14],
+        ['near an edge, read the same either side', 1],
+      ]),
+      new Map([
+        [WELL_INSIDE, 13],
+        ['near an edge, read the same either side', 1],
+      ]),
+    ])
+  })
+
   it('leaves out the runs of a comment after its first, which no column is read from', () => {
     const withComment = withRunsAdded(
       samplePages,
@@ -208,7 +240,7 @@ describe('lifelabs/cells-sit-inside-their-columns', () => {
 describe('lifelabs/header-labels-are-found', () => {
   const id = 'lifelabs/header-labels-are-found'
 
-  it('counts each label printed at the start of a run: yes as a run of its own, no split over runs or run on into its value', () => {
+  it('counts each label the parser knows, on each page: yes as a run of its own, no split over runs, run on into its value or not printed', () => {
     const splitLabel = withRun(samplePages, 'Date of Service:', (printed) => [
       { ...printed, text: 'Date of' },
       { ...printed, text: 'Service:', x: printed.x + 40 },
@@ -230,7 +262,7 @@ describe('lifelabs/header-labels-are-found', () => {
       yesAndNo(18, 0),
       yesAndNo(17, 1),
       yesAndNo(17, 1),
-      yesAndNo(17, 0),
+      yesAndNo(17, 1),
       NOTHING_LOOKED_AT,
     ])
   })
@@ -241,7 +273,7 @@ describe('lifelabs/header-labels-are-known', () => {
 
   it('counts each run at a label column ending in a colon: yes for a label the parser knows, leaving out other runs and pages with no grid', () => {
     const unknownLabel = withRunsAdded(samplePages, runAt('Collection Site:', 213, 126))
-    const awayFromTheLabelColumns = withRunsAdded(samplePages, runAt('Note:', 300, 126))
+    const awayFromTheLabelColumns = withRunsAdded(samplePages, runAt('Note:', 216, 126))
     const noGrid = [
       ...samplePages,
       pageWithNoGrid(2, runAt('Lab No:', 213, 15), runAt('Note:', 0, 30)),
@@ -260,6 +292,18 @@ describe('lifelabs/header-labels-are-known', () => {
       yesAndNo(18, 0),
       NOTHING_LOOKED_AT,
     ])
+  })
+})
+
+describe('lifelabs/pages-have-a-grid', () => {
+  const id = 'lifelabs/pages-have-a-grid'
+
+  it('counts each page: no for one whose grid heading does not read', () => {
+    expect([
+      answerOf(id, documentOf(samplePages)),
+      answerOf(id, documentOf(withoutRun(samplePages, 'Flag'))),
+      answerOf(id, documentOf([])),
+    ]).toEqual([yesAndNo(1, 0), yesAndNo(0, 1), NOTHING_LOOKED_AT])
   })
 })
 
@@ -303,6 +347,31 @@ describe('lifelabs/footer-lines', () => {
       unexpected: [false, true],
       noPages: NOTHING_LOOKED_AT,
     })
+  })
+})
+
+describe('lifelabs/footer-lines, sharing a line', () => {
+  it('counts a row with any value that shares the line of the status or the page number as a name and a value', () => {
+    const footerOf = (...runs: readonly Run.Type[]): DiagnosticQuestion.Answer =>
+      answerOf(
+        'lifelabs/footer-lines',
+        documentOf([
+          pageWithNoGrid(1, runAt('Lab No:', 213, 15), runAt(sample.labNo, 250, 13), ...runs),
+        ])
+      )
+    const pageNumber = [
+      runAt('Page', 269, 740),
+      runAt('1', 297, 740),
+      runAt('of', 312, 740),
+      runAt('2', 326, 740),
+    ]
+    const nameAndValue = new Map([['a name and a value', 1]])
+
+    expect([
+      footerOf(...pageNumber, runAt('Sodium', 28, 738), runAt('140', 285, 738)),
+      footerOf(runAt('FINAL RESULTS', 14, 740), runAt('Sodium', 28, 738), runAt('HI', 255, 738)),
+      footerOf(...pageNumber, runAt('Confidential', 28, 738)),
+    ]).toEqual([nameAndValue, nameAndValue, new Map([['page number', 1]])])
   })
 })
 
@@ -416,7 +485,7 @@ describe('lifelabs/lab-numbers-are-printed-once', () => {
     throw new Error('the long report prints on two pages, the other on one')
   }
 
-  it('counts each lab number: yes when its pages follow one another among the pages printing a Lab No, their printed page numbers rising', () => {
+  it('counts each lab number: in order when its pages follow one another among the pages printing a Lab No, their page numbers rising, else by what is off', () => {
     const pageWithoutLabNo = withoutRun([otherPage], other.labNo)
     const footerIndexMissing = [first, ...withoutRun([second], 'Page')]
 
@@ -428,23 +497,43 @@ describe('lifelabs/lab-numbers-are-printed-once', () => {
       answerOf(id, documentOf([second])),
       answerOf(id, documentOf([])),
     ]).toEqual([
-      yesAndNo(2, 0),
-      yesAndNo(1, 0),
-      yesAndNo(1, 0),
-      yesAndNo(1, 0),
-      yesAndNo(1, 0),
+      new Map([['once, in order', 2]]),
+      new Map([['once, in order', 1]]),
+      new Map([['once, in order', 1]]),
+      new Map([['some page without a page number', 1]]),
+      new Map([['once, in order', 1]]),
       NOTHING_LOOKED_AT,
     ])
   })
 
-  it('counts no for a lab number printed twice from page 1, or apart with another between', () => {
+  it('counts a lab number that prints a page number twice as repeated, and one only apart or out of order as printed once', () => {
     const printedTwice = [...twoPages, ...layoutReport(longReport, { firstPageNumber: 3 })]
 
     expect([
       answerOf(id, documentOf(printedTwice)),
+      answerOf(id, layoutDocument([sample, sample])),
       answerOf(id, layoutDocument([sample, other, sample])),
       answerOf(id, documentOf([first, otherPage, { ...second, pageNumber: 3 }])),
-    ]).toEqual([yesAndNo(0, 1), yesAndNo(1, 1), yesAndNo(1, 1)])
+      answerOf(
+        id,
+        documentOf([
+          { ...second, pageNumber: 1 },
+          { ...first, pageNumber: 2 },
+        ])
+      ),
+    ]).toEqual([
+      new Map([['a page number more than once', 1]]),
+      new Map([['a page number more than once', 1]]),
+      new Map([
+        ['a page number more than once', 1],
+        ['once, in order', 1],
+      ]),
+      new Map([
+        ['once, apart or out of order', 1],
+        ['once, in order', 1],
+      ]),
+      new Map([['once, apart or out of order', 1]]),
+    ])
   })
 })
 
@@ -507,7 +596,7 @@ describe('lifelabs/patient-ids-of-one-person', () => {
       patient: { ...sample.patient, ...patient },
     }))
 
-  it('counts each person by whether their reports print one patient id, a reissued card being the same person’s', () => {
+  it('counts each person with several reports printing a patient id by whether it is one id, a reissued card being the same person’s', () => {
     const reissued = '1234-567-890 CD'
 
     expect([
@@ -525,15 +614,33 @@ describe('lifelabs/patient-ids-of-one-person', () => {
           { patientId: 'P3', healthCardNumber: '', name: 'OKAFOR, LEE' }
         )
       ),
+      answerOfReports(
+        id,
+        reportsOf(
+          { patientId: 'P1' },
+          { patientId: '' },
+          { patientId: 'P9', healthCardNumber: '9' }
+        )
+      ),
+      answerOfReports(
+        id,
+        reportsOf(
+          ...['P1', 'P2'].map((patientId) => ({
+            patientId,
+            healthCardNumber: '',
+            name: '',
+            dateOfBirth: '',
+          }))
+        )
+      ),
       answerOfReports(id, []),
     ]).toEqual([
       new Map([['the same on every report', 1]]),
       new Map([['different on every report', 1]]),
       new Map([['different on some reports', 1]]),
-      new Map([
-        ['different on every report', 1],
-        ['the same on every report', 1],
-      ]),
+      new Map([['different on every report', 1]]),
+      NOTHING_LOOKED_AT,
+      NOTHING_LOOKED_AT,
       NOTHING_LOOKED_AT,
     ])
   })
@@ -557,9 +664,9 @@ describe('lifelabs/patient-ids-of-one-person', () => {
 describe('lifelabs/flag-words', () => {
   const id = 'lifelabs/flag-words'
 
-  it('counts each printed flag under itself when it is one to three capital letters, else under other', () => {
+  it('counts each printed flag under itself when it is on the list, else under other, a short test name included', () => {
     const flagged = sampleWithRows(
-      ...['HI', 'HI', 'C', '**', 'Smith', 'HIGH'].map((flag, index) =>
+      ...['HI', 'HI', 'LO', '**', 'Smith', 'HIV'].map((flag, index) =>
         row(`Test ${index}`, { flag, result: '1' })
       )
     )
@@ -570,7 +677,7 @@ describe('lifelabs/flag-words', () => {
     ]).toEqual([
       new Map([
         ['HI', 2],
-        ['C', 1],
+        ['LO', 1],
         ['other', 3],
       ]),
       NOTHING_LOOKED_AT,
@@ -582,15 +689,23 @@ describe('lifelabs/status-lines', () => {
   const id = 'lifelabs/status-lines'
 
   it('counts each report under its status line when it is one word and RESULTS, none when it prints none, else other', () => {
-    const reports = ['FINAL RESULTS', 'PARTIAL RESULTS', 'AMENDED FINAL RESULTS', ''].map(
-      (status, index) => ({ ...sample, labNo: LabNumber.make(`2024-JJ000000${index}`), status })
-    )
+    const reports = [
+      'FINAL RESULTS',
+      'PARTIAL RESULTS',
+      'AMENDED FINAL RESULTS',
+      '',
+      `${'A'.repeat(40)} RESULTS`,
+    ].map((status, index) => ({
+      ...sample,
+      labNo: LabNumber.make(`2024-JJ000000${index}`),
+      status,
+    }))
 
     expect([answerOfReports(id, reports), answerOfReports(id, [])]).toEqual([
       new Map([
         ['FINAL RESULTS', 1],
         ['PARTIAL RESULTS', 1],
-        ['other', 1],
+        ['other', 2],
         ['none', 1],
       ]),
       NOTHING_LOOKED_AT,
@@ -648,6 +763,7 @@ describe('Diagnostics.ask', () => {
       'lifelabs/cells-sit-inside-their-columns',
       'lifelabs/header-labels-are-found',
       'lifelabs/header-labels-are-known',
+      'lifelabs/pages-have-a-grid',
       'lifelabs/footer-lines',
       'lifelabs/lab-numbers-are-printed-once',
     ]

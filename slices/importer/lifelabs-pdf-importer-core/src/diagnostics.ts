@@ -10,7 +10,7 @@
  * parsed reports, which still hold the printed words.
  *
  * Nearly everything a lab report prints is about a person. An answer copies
- * a word only from a flag of the flag's shape and from a status line of one
+ * a word only from a flag the list here names and from a status line of one
  * status word, and a number only from the page's size; everything else,
  * header labels and units included, is counted under a word written here.
  *
@@ -24,7 +24,7 @@ import * as Grid from './document/grid.ts'
 import * as PageFooter from './document/page-footer.ts'
 import * as PageHeader from './document/page-header.ts'
 import type * as PageParts from './document/page-parts.ts'
-import * as Table from './document/table.ts'
+import type * as Table from './document/table.ts'
 import { parsePrintedDate } from './fhir/dates.ts'
 import { parseResultValue } from './fhir/result-value.ts'
 import { ucumCodeFor } from './fhir/units.ts'
@@ -75,20 +75,10 @@ const labelCellsOf = (page: PageParts.Type): readonly Table.Cell[] => {
   )
 }
 
-/** The text of `line` from each of its runs on: `Date of Service:` and `Service:` for two runs. */
-const textsFromEachRunOf = (line: Table.Line): readonly string[] =>
-  line.cells.map((_, index) => Table.lineText({ ...line, cells: line.cells.slice(index) }))
-
-/**
- * Whether the parser finds each label printed at the start of a run on
- * `page`, as a run of its own: one per label so printed.
- */
+/** Whether `page` prints each label the parser knows, as a run of its own: one per label. */
 const labelsFoundOn = (page: PageParts.Type): readonly boolean[] => {
-  const textsFromRuns = page.headerLines.flatMap(textsFromEachRunOf)
-  const cells = headerCellsOf(page)
-  return [...PageHeader.LABELS]
-    .filter((label) => textsFromRuns.some((text) => text.startsWith(label)))
-    .map((label) => cells.some(({ text }) => text === label))
+  const printed = new Set(headerCellsOf(page).map(({ text }) => text))
+  return [...PageHeader.LABELS].map((label) => printed.has(label))
 }
 
 /** The word a run at a label column that the parser does not know is counted under; its text may be a value. */
@@ -97,11 +87,19 @@ const UNKNOWN_LABEL = 'unknown label'
 /** The word a run of the grid is counted under when no other column is near. */
 const WELL_INSIDE = 'well inside its column'
 
+/** The word a run near another column is counted under when that column would read it the same. */
+const READ_ALIKE = 'near an edge, read the same either side'
+
 /** The word a run of the grid is counted under: the column it is read as, and the one it nearly is. */
-const columnPlacementWordOf = (cell: Table.Cell): string =>
+const columnPlacementWordOf = ({ cell, readingIn }: Grid.PlacedCell): string =>
   Option.match(Column.neighbourIfNearEdge(cell), {
     onNone: () => WELL_INSIDE,
-    onSome: (neighbour) => `read as ${Column.fromCell(cell)}, nearly ${neighbour}`,
+    onSome: (neighbour) => {
+      const column = Column.fromCell(cell)
+      return readingIn(column) === readingIn(neighbour)
+        ? READ_ALIKE
+        : `read as ${column}, nearly ${neighbour}`
+    },
   })
 
 /** A page's size to the nearest point: `612 × 792 points` for US Letter. */
@@ -111,9 +109,16 @@ const pageSizeWordOf = ({ width, height }: PageParts.Type): string =>
 /** The columns that hold what a result row says of its test. */
 const VALUE_COLUMNS: ReadonlySet<Column.Column> = new Set(['flag', 'result', 'range', 'unit'])
 
-/** Whether `line` would read as a result row that says something of its test. */
-const isRowWithValue = (line: Table.Line): boolean =>
-  isRowLine(line) && line.cells.some((cell) => VALUE_COLUMNS.has(Column.fromCell(cell)))
+/**
+ * Whether a footer line holds a result row with something said of its test,
+ * on its own or sharing the line of the status or the page index.
+ */
+const holdsRowWithValue = (line: Table.Line): boolean => {
+  const besides = { ...line, cells: PageFooter.cellsBesideStatusAndIndex(line) }
+  return (
+    isRowLine(besides) && besides.cells.some((cell) => VALUE_COLUMNS.has(Column.fromCell(cell)))
+  )
+}
 
 /** The words a footer line that is no result is counted under. */
 const FOOTER_NOTE = 'footer note'
@@ -129,6 +134,7 @@ const ROW_WITH_VALUE = 'a name and a value'
 const footerLineWordOf = (line: Table.Line): string =>
   Match.value(line).pipe(
     Match.when(PageFooter.isNote, () => FOOTER_NOTE),
+    Match.when(holdsRowWithValue, () => ROW_WITH_VALUE),
     Match.when(
       (printed) => Option.isSome(PageFooter.pageIndexFromLines([printed])),
       () => PAGE_NUMBER
@@ -137,7 +143,6 @@ const footerLineWordOf = (line: Table.Line): string =>
       (printed) => PageFooter.statusFromLines([printed]) !== '',
       () => STATUS_LINE
     ),
-    Match.when(isRowWithValue, () => ROW_WITH_VALUE),
     Match.when(isRowLine, () => NAME_COLUMN_TEXT),
     Match.orElse(() => OTHER_TEXT)
   )
@@ -158,23 +163,30 @@ const labNumberPagesOf = (pages: readonly PageParts.Type[]): readonly LabNumberP
     }))
   ).map((page, position) => ({ ...page, position }))
 
-/** Whether each of `indices` is above the one before it. */
-const isRising = (indices: readonly number[]): boolean =>
-  indices.every((index, offset) => offset === 0 || index > (indices[offset - 1] ?? index))
+/** The words a lab number is counted under, by its pages and the page numbers they print. */
+const PRINTED_ONCE = 'once, in order'
+const PAGE_NUMBERS_MISSING = 'some page without a page number'
+const APART_OR_OUT_OF_ORDER = 'once, apart or out of order'
+const PAGE_REPEATED = 'a page number more than once'
 
-/**
- * Whether one lab number's pages follow one another among the pages that
- * print a `Lab No`, and the page indices their footers print rise, none
- * printed twice; a footer that prints none is left out.
- */
-const isPrintedTogetherInRisingOrder = (
-  pages: Arr.NonEmptyReadonlyArray<LabNumberPage>
+/** Whether one lab number's pages follow one another among the pages that print a `Lab No`, their page numbers rising. */
+const isTogetherInOrder = (
+  pages: Arr.NonEmptyReadonlyArray<LabNumberPage>,
+  indices: readonly number[]
 ): boolean => {
   const first = Arr.headNonEmpty(pages).position
   return (
     pages.every(({ position }, offset) => position === first + offset) &&
-    isRising(Arr.getSomes(pages.map(({ printedIndex }) => printedIndex)))
+    indices.every((index, offset) => index === indices.toSorted((a, b) => a - b)[offset])
   )
+}
+
+/** The word one lab number is counted under. */
+const labNumberWordOf = (pages: Arr.NonEmptyReadonlyArray<LabNumberPage>): string => {
+  const indices = Arr.getSomes(pages.map(({ printedIndex }) => printedIndex))
+  if (new Set(indices).size < indices.length) return PAGE_REPEATED
+  if (pages.length > 1 && indices.length < pages.length) return PAGE_NUMBERS_MISSING
+  return isTogetherInOrder(pages, indices) ? PRINTED_ONCE : APART_OR_OUT_OF_ORDER
 }
 
 /** About the page's layout. */
@@ -185,16 +197,16 @@ const layoutQuestions: readonly LifeLabsQuestion[] = [
       id: 'lifelabs/cells-sit-inside-their-columns',
       asks: 'Does each run the grid reads by its column start well inside it, and if not, which column is it nearly in?',
       tells:
-        'One near an edge may be a result in the range column, a unit in the result, or a test name read as a group heading. The runs of a comment after its first are left out: no column is read from them.',
+        'One nearly in another column may be a result in the range column, a unit in the result, or a test name read as a group heading. The runs of a comment after its first are left out: no column is read from them.',
       expecting: {
-        only: [WELL_INSIDE],
+        only: [WELL_INSIDE, READ_ALIKE],
         reviewerNote:
           'Some text of this report is printed between two columns and may be read in the wrong one, so check its results against the PDF.',
       },
     }),
     ({ pages }) =>
       DiagnosticQuestion.countByWord(
-        pages.flatMap(({ body }) => body.flatMap(Grid.cellsReadByColumn)),
+        pages.flatMap(({ body }) => body.flatMap(Grid.placedCellsOf)),
         columnPlacementWordOf
       )
   ),
@@ -202,8 +214,9 @@ const layoutQuestions: readonly LifeLabsQuestion[] = [
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'lifelabs/header-labels-are-found',
-      asks: 'Is each of the header’s labels, page by page, printed as a run of its own?',
-      tells: 'A label not found reads as an empty field; without `Lab No:` the page is skipped.',
+      asks: 'Does each page print each header label the parser knows, as a run of its own?',
+      tells:
+        'A label missing, reworded or split reads as an empty field; without `Lab No:` the page is skipped.',
       expecting: {
         only: [DiagnosticQuestion.YES],
         reviewerNote:
@@ -218,10 +231,25 @@ const layoutQuestions: readonly LifeLabsQuestion[] = [
     DiagnosticQuestion.make({
       id: 'lifelabs/header-labels-are-known',
       asks: 'Is each run at the header’s label columns that ends in a colon a label the parser knows?',
-      tells: 'An unknown label and its value are appended to the field before it.',
+      tells:
+        'An unknown label and its value are appended to the field before it on the line, or dropped when none is.',
       expecting: { only: [DiagnosticQuestion.YES] },
     }),
     ({ pages }) => DiagnosticQuestion.countYesOrNo(pages.flatMap(labelCellsOf), PageHeader.isLabel)
+  ),
+  // `document/page-parts.ts` reads a page with no `Test`, `Flag` and `Result` heading as all header.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'lifelabs/pages-have-a-grid',
+      asks: 'Does each page print the heading of the results grid?',
+      tells: 'No row is read from a page without it.',
+      expecting: {
+        only: [DiagnosticQuestion.YES],
+        reviewerNote:
+          'The importer found no table of results on a page of this report, so any results on it are missing.',
+      },
+    }),
+    ({ pages }) => DiagnosticQuestion.countYesOrNo(pages, ({ hasGrid }) => hasGrid)
   ),
   // `document/page-parts.ts` takes everything from y 715 down as the footer.
   DiagnosticQuestion.answerable(
@@ -229,7 +257,7 @@ const layoutQuestions: readonly LifeLabsQuestion[] = [
       id: 'lifelabs/footer-lines',
       asks: 'What is each line at or below the footer line?',
       tells:
-        'Everything there is dropped but the status: a name and a value may be a result, or a sentence printed at the name column in several runs.',
+        'Everything there is dropped but the status: a name and a value may be a result, or a sentence printed at the name column in several runs. Other text may be a result’s comment.',
       expecting: {
         only: [FOOTER_NOTE, PAGE_NUMBER, STATUS_LINE, NAME_COLUMN_TEXT, OTHER_TEXT],
         reviewerNote: 'Results near the bottom of a page of this report may be missing.',
@@ -325,11 +353,14 @@ const collectionDatesOf = (report: Report.Type): readonly CollectionDate[] =>
     Option.getOrElse((): readonly CollectionDate[] => [])
   )
 
-/** A flag as the grid prints one: `HI`, `LO`, `A`. */
-const FLAG_SHAPE = /^[A-Z]{1,3}$/
+/**
+ * The flags an answer shows. A list and not a shape: a long test name can
+ * reach the flag column, and `HIV` has the shape of a flag.
+ */
+const SHOWN_FLAGS: ReadonlySet<string> = new Set(['HI', 'LO', 'H', 'L', 'HH', 'LL', 'ABN'])
 
-/** The word a printed flag is counted under: itself when it has a flag's shape, else `other`. */
-const flagWordOf = (flag: string): string => (FLAG_SHAPE.test(flag) ? flag : CopiedName.OTHER)
+/** The word a printed flag is counted under: itself when {@link SHOWN_FLAGS} names it, else `other`. */
+const flagWordOf = (flag: string): string => (SHOWN_FLAGS.has(flag) ? flag : CopiedName.OTHER)
 
 /** The status line of a report printed as one word and `RESULTS`: `FINAL RESULTS`, `PARTIAL RESULTS`. */
 const ONE_WORD_STATUS = /^([A-Z]+) RESULTS$/
@@ -370,19 +401,46 @@ const resultKindOf = (result: string): string =>
     Match.orElse(() => 'other text')
   )
 
-/** What joins the reports of one person, as printed: spacing, hyphens and an Ontario card's version code left out. */
-const personOf = ({ patient }: Report.Type): string =>
-  patient.healthCardNumber === ''
-    ? `${patient.name}, ${patient.dateOfBirth}`
-    : patient.healthCardNumber.replaceAll(/[\s-]/g, '').replace(/[A-Z]{1,2}$/i, '')
+/**
+ * What joins the reports of one person, as printed: the health card number,
+ * less spacing, hyphens and an Ontario card's version code, else the name and
+ * birth date; `None` for a report that prints neither whole.
+ */
+const personIfPrinted = ({ patient }: Report.Type): Option.Option<string> => {
+  if (patient.healthCardNumber !== '')
+    return Option.some(
+      patient.healthCardNumber.replaceAll(/[\s-]/g, '').replace(/[A-Z]{1,2}$/i, '')
+    )
+  return patient.name !== '' && patient.dateOfBirth !== ''
+    ? Option.some(`${patient.name}, ${patient.dateOfBirth}`)
+    : Option.none()
+}
+
+/** The patient ids each person's reports print, of each person with more than one report printing one. */
+const patientIdsByPerson = (reports: readonly Report.Type[]): readonly (readonly string[])[] =>
+  Object.values(
+    Arr.groupBy(
+      Arr.filterMap(reports, (report) =>
+        report.patient.patientId === ''
+          ? Option.none()
+          : Option.map(personIfPrinted(report), (person) => ({
+              person,
+              patientId: report.patient.patientId,
+            }))
+      ),
+      ({ person }) => person
+    )
+  )
+    .filter((printings) => printings.length > 1)
+    .map((printings) => printings.map(({ patientId }) => patientId))
 
 const SAME_PATIENT_ID = 'the same on every report'
 
 /** The word a person is counted under: how the patient ids their reports print repeat. */
-const patientIdWordOf = (reportsOfPerson: readonly Report.Type[]): string =>
-  Match.value(new Set(reportsOfPerson.map(({ patient }) => patient.patientId)).size).pipe(
+const patientIdWordOf = (patientIds: readonly string[]): string =>
+  Match.value(new Set(patientIds).size).pipe(
     Match.when(1, () => SAME_PATIENT_ID),
-    Match.when(reportsOfPerson.length, () => 'different on every report'),
+    Match.when(patientIds.length, () => 'different on every report'),
     Match.orElse(() => 'different on some reports')
   )
 
@@ -420,7 +478,7 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
       expecting: {
         only: [DiagnosticQuestion.YES],
         reviewerNote:
-          'This report holds results collected at different times; the importer dates them all alike.',
+          'This report prints a collection date that is not its date of service; the importer dates every result by the date of service.',
       },
     }),
     ({ reports }) =>
@@ -433,19 +491,19 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'lifelabs/lab-numbers-are-printed-once',
-      asks: 'Are each lab number’s pages printed together, the page numbers their footers print rising?',
+      asks: 'Are each lab number’s pages printed once, together and in order, by the page numbers their footers print?',
       tells:
-        'A page number printed twice, or another lab number between its pages, is a partial and a final version in one file, merged with their rows doubled.',
+        'A page number printed twice is a second copy or version of the report in one file, merged with its rows doubled. A copy whose footers print no page number cannot be told.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [PRINTED_ONCE, PAGE_NUMBERS_MISSING, APART_OR_OUT_OF_ORDER],
         reviewerNote:
-          'This file holds more than one version of a report; their results are combined.',
+          'This file prints the same page number of a report more than once, so some of its results may be listed twice.',
       },
     }),
     ({ pages }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DiagnosticQuestion.countByWord(
         Object.values(Arr.groupBy(labNumberPagesOf(pages), ({ labNumber }) => labNumber)),
-        isPrintedTogetherInRisingOrder
+        labNumberWordOf
       )
   ),
   // `fhir/wire/shared.ts` reads a status starting `FINAL` as final and any other as unknown.
@@ -479,7 +537,7 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'lifelabs/patient-ids-of-one-person',
-      asks: 'Is each person’s patient id the same on every report, taking reports with one health card number, or with one name and birth date where none is printed, as one person’s?',
+      asks: 'Is the patient id of each person with several the same on every report that prints one, taking reports with one health card number, or with one name and birth date where none is printed, as one person’s?',
       tells:
         'A person whose patient id differs between reports becomes a patient for each id. One that differs on every report numbers the visit, not the person.',
       expecting: {
@@ -488,15 +546,14 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
           'This file prints more than one patient ID for what looks like the same person, so they are listed as more than one patient.',
       },
     }),
-    ({ reports }) =>
-      DiagnosticQuestion.countByWord(Object.values(Arr.groupBy(reports, personOf)), patientIdWordOf)
+    ({ reports }) => DiagnosticQuestion.countByWord(patientIdsByPerson(reports), patientIdWordOf)
   ),
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'lifelabs/flag-words',
       asks: 'Which flags are printed?',
       tells:
-        'The flags beyond `HI` and `LO`. Anything in the flag column that is not one to three capital letters is counted under `other`.',
+        'The flags beyond `HI` and `LO`. Only flags on a list written in code are shown; anything else in the flag column is counted under `other`.',
     }),
     ({ reports }) =>
       DiagnosticQuestion.countByWord(
@@ -519,7 +576,7 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
       id: 'lifelabs/units-the-table-lists',
       asks: 'How many printed units does the unit table list, and how many does it not?',
       tells:
-        'How many quantities carry a unit with no UCUM code. Spellings are not shown: the unit column can hold other text.',
+        'How many rows with a unit have one with no UCUM code. Spellings are not shown: the unit column can hold other text.',
     }),
     ({ reports }) =>
       DiagnosticQuestion.countByWord(

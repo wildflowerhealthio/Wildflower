@@ -145,18 +145,52 @@ const comment = (state: State, text: string): void => {
 const lineKindOf = (line: Table.Line): Option.Option<Column.Column> =>
   Option.map(Arr.head(line.cells), Column.fromCell)
 
+/** What the grid takes a line to be. */
+type LineReading = 'section' | 'group' | 'row' | 'licence' | 'comment'
+
+/** What the grid takes a line to be, by the column of its leftmost cell. */
+const LINE_READINGS: Readonly<Record<Column.Column, LineReading>> = {
+  section: 'section',
+  group: 'group',
+  name: 'row',
+  flag: 'comment',
+  result: 'comment',
+  range: 'comment',
+  unit: 'comment',
+  licence: 'licence',
+}
+
+const lineReadingOf = (column: Column.Column): LineReading => LINE_READINGS[column]
+
+/** A cell the grid reads by its column, and what it would be read as in any column. */
+interface PlacedCell {
+  readonly cell: Table.Cell
+  readonly readingIn: (column: Column.Column) => string
+}
+
+/** What a cell after a row's name is read as in `column`: the name again left of the flags. */
+const rowPartIn = (column: Column.Column): Column.Column =>
+  column === 'section' || column === 'group' ? 'name' : column
+
+/** What a cell after a heading's first is read as in `column`: a licence or more of the heading. */
+const headingPartIn = (column: Column.Column): string =>
+  column === 'licence' ? 'licence' : 'heading'
+
 /**
- * The cells of `line` whose column decides what the grid reads: every cell of
- * a heading or a row, and the leftmost alone of a comment or licence line,
- * whose text is read whole wherever its other cells sit.
+ * The cells of `line` the grid reads by their column. The leftmost decides
+ * what the line is; the others are read by column in a row or a heading, and
+ * left out of a comment or licence line, whose text is read whole.
  */
-const cellsReadByColumn = (line: Table.Line): readonly Table.Cell[] =>
-  Option.match(lineKindOf(line), {
-    onNone: () => [],
-    onSome: (kind) =>
-      kind === 'section' || kind === 'group' || kind === 'name'
-        ? line.cells
-        : line.cells.slice(0, 1),
+const placedCellsOf = (line: Table.Line): readonly PlacedCell[] =>
+  Arr.match(line.cells, {
+    onEmpty: () => [],
+    onNonEmpty: ([leftmost, ...others]) => {
+      const reading = lineReadingOf(Column.fromCell(leftmost))
+      const first: PlacedCell = { cell: leftmost, readingIn: lineReadingOf }
+      if (reading === 'comment' || reading === 'licence') return [first]
+      const readingIn = reading === 'row' ? rowPartIn : headingPartIn
+      return [first, ...others.map((cell): PlacedCell => ({ cell, readingIn }))]
+    },
   })
 
 /** Feed one page's grid lines into the grid. */
@@ -228,5 +262,5 @@ const freezeSection = (section: SectionBuilder): Section.Type => ({
 /** Read the accumulated grid out as the report's immutable sections. */
 const freeze = (state: State): readonly Section.Type[] => state.sections.map(freezeSection)
 
-export { cellsReadByColumn, create, freeze, lineKindOf, read }
-export type { State }
+export { create, freeze, lineKindOf, placedCellsOf, read }
+export type { PlacedCell, State }

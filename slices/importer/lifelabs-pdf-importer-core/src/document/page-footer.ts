@@ -48,4 +48,20 @@ const pageIndexFromLines = (lines: readonly Table.Line[]): Option.Option<number>
     Option.fromNullable(PAGE_INDEX_PATTERN.exec(Table.lineText(line))?.[1]).pipe(Option.map(Number))
   )
 
-export { isNote, pageIndexFromLines, statusFromLines }
+/** Whether `cells` print the page index and nothing else. */
+const isPageIndex = (cells: readonly Table.Cell[]): boolean =>
+  /^Page \d+ of \d+$/.test(cells.map(({ text }) => text).join(' '))
+
+/**
+ * The cells of a footer line but for the status and the page index, in one
+ * cell or several: what else was printed close enough to share their line.
+ */
+const cellsBesideStatusAndIndex = (line: Table.Line): readonly Table.Cell[] => {
+  const cells = line.cells.filter(({ text }) => !STATUS_PATTERN.test(text))
+  const indexCells = cells
+    .flatMap((_, start) => cells.map((__, end) => cells.slice(start, end + 1)))
+    .find(isPageIndex)
+  return cells.filter((cell) => !(indexCells ?? []).includes(cell))
+}
+
+export { cellsBesideStatusAndIndex, isNote, pageIndexFromLines, statusFromLines }
