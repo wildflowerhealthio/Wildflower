@@ -51,7 +51,7 @@ The bootstrap scripts that install a global `vp` ([.claude/hooks/session-start.s
 
 - **`voidzero-dev/setup-vp@vX.Y.Z`** in the [CI workflows](../../.github/workflows/) installs `vp` on the runners. It tracks its own release line (Dependabot bumps it separately) and is not the vite-plus version — it only needs to be new enough to run the pinned vite-plus. No manual sync with the rows above.
 - **`typescript` 7 and `@tsdown/css`** are installed globally beside vite-plus by the same bootstrap scripts but are separate tools with their own catalog entries (`typescript-7`, `@tsdown/css` in [pnpm-workspace.yaml](../../pnpm-workspace.yaml)). The catalog may carry a range; [install-global-tools.sh](../../.devcontainer/install-global-tools.sh) installs the exact version `pnpm-lock.yaml` resolves. Its skip check looks only at vite-plus, so a container that already has the current global `vp` keeps its global `typescript` and `@tsdown/css` until the next vite-plus bump.
-- **`typescript-7` must be 7.1 or newer.** vite-plus's `.d.ts` emit (`vp pack`) runs through TypeScript 7.1's declaration-emit API; on 7.0 it stops with `The selected TypeScript version does not support tsgo`. `typescript-7` is on the 7.1 release candidate until 7.1 is stable — see [TypeScript Versions Reference](../TypeScript/Versions%20Reference.md#updating).
+- **`typescript-7` must be 7.1 or newer.** vite-plus's `.d.ts` emit (`vp pack`) runs through TypeScript 7.1's declaration-emit API; on 7.0 it stops with `The selected TypeScript version does not support tsgo`. See [TypeScript Versions Reference](../TypeScript/Versions%20Reference.md#updating).
 
 ## See Also
 
