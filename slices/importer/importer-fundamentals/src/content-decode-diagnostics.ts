@@ -229,7 +229,11 @@ const ofFhirInvariants: readonly ResourceQuestion[] = [
 /** The earliest year a plausible date can be in. */
 const EARLIEST_PLAUSIBLE_YEAR = 1900
 
-/** The year of each date and time `resource` holds, in UTC. */
+/**
+ * The year, in UTC, of each instant `resource` holds. A `dateTime` written as
+ * a date alone decodes to the text the file wrote, as a birth date does, and
+ * is not seen.
+ */
 const yearsOfDateTimes = (resource: FhirResourceWithoutId): readonly number[] =>
   ResourceWalk.valuesOf(DateTime.isDateTime)(resource).map(DateTime.getPartUtc('year'))
 
