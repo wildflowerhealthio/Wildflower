@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import {
   fieldsNotReadInEach,
+  observationsByStatus,
   observationsStateAStatus,
   ofFhirRecords,
   searchEntriesByType,
@@ -150,6 +151,52 @@ describe('fhir-server/observations-state-a-status', () => {
       countsOf(observationsStateAStatus, observation({})),
       countsOf(observationsStateAStatus, { resourceType: 'Patient' }),
     ]).toEqual([[['yes', 1]], []])
+  })
+})
+
+describe('fhir-server/observations-by-status', () => {
+  /** The words an answer from Observations stating `statuses` holds that the question did not expect. */
+  const unexpectedOf = (statuses: readonly unknown[]): readonly (readonly [string, number])[] => [
+    ...DiagnosticQuestion.unexpectedCountsOf(
+      DiagnosticQuestion.ask(
+        observationsByStatus,
+        searchPage(
+          [],
+          statuses.map((status) => observation({ status }))
+        )
+      )
+    ),
+  ]
+
+  it('counts the status of each Observation that states one', () => {
+    const withoutStatus = { resourceType: 'Observation', code: { text: 'Glucose' } }
+    const page = searchPage(
+      [],
+      [
+        observation({}),
+        observation({}),
+        observation({ status: 'amended' }),
+        withoutStatus,
+        observation({ status: null }),
+        { resourceType: 'Patient', status: 'final' },
+      ]
+    )
+    expect(countsOf(observationsByStatus, page)).toEqual([
+      ['final', 2],
+      ['amended', 1],
+    ])
+  })
+
+  it('expects every status the schema reads, `unknown` among them', () => {
+    expect(unexpectedOf(['registered', 'entered-in-error', 'unknown'])).toEqual([])
+  })
+
+  it('does not expect a status R4 does not define, shown only when it may be', () => {
+    expect(unexpectedOf(['Final', 'resulted', 'Zebediah Quinnell', '1931-07-14', 7])).toEqual([
+      ['Final', 1],
+      ['resulted', 1],
+      ['other', 3],
+    ])
   })
 })
 

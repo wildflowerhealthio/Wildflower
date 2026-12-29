@@ -5,6 +5,7 @@ import { Effect, Schema } from 'effect'
 
 import {
   fieldsNotReadInEach,
+  observationsByStatus,
   observationsStateAStatus,
   searchEntriesByType,
   searchPagesByPlace,
@@ -44,6 +45,7 @@ const ObservationListResponseKind: HttpResponseKind.HttpResponseKind<
     searchPagesByPlace,
     searchEntriesByType,
     observationsStateAStatus,
+    observationsByStatus,
     fieldsNotReadInEach('Observation', Observation.Schema),
   ],
 })

@@ -3,7 +3,11 @@ import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
 import type { HttpResponseKind } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Schema } from 'effect'
 
-import { fieldsNotReadInEach, observationsStateAStatus } from '../fhir-server-diagnostics.ts'
+import {
+  fieldsNotReadInEach,
+  observationsByStatus,
+  observationsStateAStatus,
+} from '../fhir-server-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
 import * as FhirServerUrlMatches from '../fhir-server-url-matches.ts'
 
@@ -16,7 +20,11 @@ const ObservationResponseKind: HttpResponseKind.HttpResponseKind<
   name: 'ObservationResponseKind',
   url: FhirServerUrlMatches.observation,
   readRecords: (body) => Effect.map(decode(body), (observation) => [observation]),
-  bodyQuestions: [observationsStateAStatus, fieldsNotReadInEach('Observation', Observation.Schema)],
+  bodyQuestions: [
+    observationsStateAStatus,
+    observationsByStatus,
+    fieldsNotReadInEach('Observation', Observation.Schema),
+  ],
 })
 
 export { ObservationResponseKind }

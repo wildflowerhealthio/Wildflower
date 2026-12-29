@@ -91,7 +91,9 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   resource of the kind's type the body holds, through `unreadFieldsOf`,
   each path under the resource's type: `Patient.name[].nickname`; a resource
   read whole counts under `every field read`),
-  `fhir-server/observations-state-a-status` (both Observation kinds), and,
+  `fhir-server/observations-state-a-status` and
+  `fhir-server/observations-by-status` (both Observation kinds; the second
+  shows a status R4 does not define through `CopiedName.statusWordOf`), and,
   for the search kind, `fhir-server/search-pages-by-place` and
   `fhir-server/search-entries-by-type`. Asked of the source's records
   response by response (`fhirR4Source.questions`, `ofFhirRecords`), each

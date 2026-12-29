@@ -15,6 +15,7 @@
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResourceWithoutId,
+  Observation,
   ResourceReferences,
   type ResourceType,
 } from '@wildflowerhealthio/fhir-r4/resources'
@@ -48,16 +49,23 @@ const SearchPageLinks = Schema.Struct({
   ),
 })
 
-/** What the status question reads of an Observation: the status it states, if any. */
+/** What the status questions read of an Observation: the status it states, if any. */
 const StatedStatus = Schema.Struct({ status: Schema.optional(Schema.Unknown) })
 
 const decodeSearchPageLinks = Schema.decodeUnknownOption(SearchPageLinks)
 
 const decodeStatedStatus = Schema.decodeUnknownOption(StatedStatus)
 
-/** Whether `observation` states a status, as the body wrote it. */
-const statesStatus = (observation: unknown): boolean =>
-  Option.exists(decodeStatedStatus(observation), ({ status }) => Predicate.isNotNullable(status))
+/** The status `observation` states, as the body wrote it, if it states one. */
+const statedStatusOf = (observation: unknown): Option.Option<unknown> =>
+  Option.flatMapNullable(decodeStatedStatus(observation), ({ status }) => status)
+
+/** Whether `observation` states a status. */
+const statesStatus = (observation: unknown): boolean => Option.isSome(statedStatusOf(observation))
+
+/** The word a stated status is counted under: itself, when an answer may show it. */
+const statusWordOf = (status: unknown): string =>
+  Predicate.isString(status) ? CopiedName.statusWordOf(status) : CopiedName.OTHER
 
 /** The place of a search page in its search, read off its `next` and `previous` links. */
 const searchPagePlaceOf = (page: typeof SearchPageLinks.Type): string => {
@@ -117,6 +125,22 @@ const observationsStateAStatus: BodyQuestion = DiagnosticQuestion.answerable(
   }),
   (json) =>
     DiagnosticQuestion.countYesOrNo(FhirJson.resourcesOfTypeIn('Observation', json), statesStatus)
+)
+
+// `fhir-r4`'s Observation schema fills in a missing status, and refuses one R4 does not define.
+const observationsByStatus: BodyQuestion = DiagnosticQuestion.answerable(
+  DiagnosticQuestion.make({
+    id: 'fhir-server/observations-by-status',
+    asks: 'Which statuses do the Observations that state one state?',
+    tells:
+      'A status R4 does not define, `Final` for `final` among them, fails its Observation, and every result on its search page.',
+    expecting: { only: Object.values(Observation.StatusSchema.enums) },
+  }),
+  (json) =>
+    DiagnosticQuestion.countByWord(
+      Arr.filterMap(FhirJson.resourcesOfTypeIn('Observation', json), statedStatusOf),
+      statusWordOf
+    )
 )
 
 const fieldsNotRead = DiagnosticQuestion.make({
@@ -289,6 +313,7 @@ const ofFhirRecords: readonly RecordsQuestion[] = [referencesAreUnderOneRoot, se
 
 export {
   fieldsNotReadInEach,
+  observationsByStatus,
   observationsStateAStatus,
   ofFhirRecords,
   searchEntriesByType,

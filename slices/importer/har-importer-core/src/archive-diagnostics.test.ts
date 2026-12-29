@@ -164,6 +164,7 @@ describe('askAboutArchive', () => {
       ['fhir-server/fields-not-read', [['Patient.nickname', 2]]],
       // Asked of the error body at an Observation URL, which holds no Observation.
       ['fhir-server/observations-state-a-status', []],
+      ['fhir-server/observations-by-status', []],
       ['fhir-server/references-are-under-one-root', []],
       ['fhir-server/servers-in-an-archive', [['one', 1]]],
       ['portal/responses-hold-records', [['yes', 2]]],
