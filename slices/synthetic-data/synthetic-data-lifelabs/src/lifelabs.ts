@@ -136,7 +136,6 @@ const patientBlockOf = (
     dateOfBirth: printedDateOf(birthDate),
     healthCardNumber: healthCardNumberOf(person),
     phone: '',
-    patientId: '',
   }
 }
 

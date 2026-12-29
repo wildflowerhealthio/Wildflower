@@ -115,7 +115,7 @@ const headerRuns = (report: Report.Type): Run.Type[] => {
     label('Sex:', 113, 45),
     run(patient.sex, 137, 43),
     label('Patient ID:', X.reportLabel, 45),
-    run(patient.patientId, 261, 43),
+    run(report.labNo.replaceAll('-', ''), 261, 43),
     label('Date of Birth:', 0, 57),
     run(patient.dateOfBirth, 59, 55),
     label('Referring Site ID:', X.reportLabel, 57),

@@ -41,7 +41,6 @@ const REPORT: Parameters<typeof layoutDocument>[0][number] = {
     dateOfBirth: 'Jan 02 1990',
     healthCardNumber: '1234567890 AB',
     phone: '',
-    patientId: '',
   },
   orderedBy: '',
   copyTo: [],

@@ -100,7 +100,6 @@ const sample: Report.Type = {
     dateOfBirth: 'Aug 13 1981',
     healthCardNumber: '1234567890 AB',
     phone: '(416) 555-0100',
-    patientId: '',
   },
   orderedBy: 'HAMILTON-REYES DR. SAM',
   copyTo: ['NGUYEN DR. LEE'],
@@ -282,33 +281,17 @@ describe('toFhirResources', () => {
     expect(patient?.generalPractitioner).toEqual([])
   })
 
-  it('keys a patient by Patient ID first, then health card number, then name and birth date', () => {
-    expect(patientKeyIn({ ...sample.patient, patientId: 'P-77' }, 'ON')).toEqual({
-      system: LifeLabsIdentifierSystem.PatientId,
-      value: 'P-77',
-    })
+  it('keys a patient by health card number, else name and birth date', () => {
     expect(patientKeyIn(sample.patient, 'ON')).toEqual({
       system: ONTARIO_HEALTH_CARD,
       value: '1234567890',
     })
     expect(
-      patientKeyIn({ ...sample.patient, name: ' OKAFOR, DANA MARIE ', healthCardNumber: '' }, 'ON')
+      patientKeyIn({ ...sample.patient, name: ' OKAFOR,  DANA MARIE ', healthCardNumber: '' }, 'ON')
     ).toEqual({
       system: LifeLabsIdentifierSystem.PatientNameBirthDate,
       value: 'OKAFOR, DANA MARIE, Aug 13 1981',
     })
-  })
-
-  it('writes the other identifiers the report prints behind the key, the key once', () => {
-    const [patient] = ofType(
-      synthesize([{ ...sample, patient: { ...sample.patient, patientId: 'P-77' } }]),
-      'Patient'
-    )
-
-    expect(patient?.identifier.map(identifierText)).toEqual([
-      `${LifeLabsIdentifierSystem.PatientId}|P-77`,
-      `${ONTARIO_HEALTH_CARD}|1234567890`,
-    ])
   })
 
   it('keys one Patient for two version codes of one health card number, however it is spaced', () => {

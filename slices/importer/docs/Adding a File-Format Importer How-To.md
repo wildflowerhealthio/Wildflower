@@ -94,7 +94,7 @@ Write each resource detached (`fhir-r4`'s `FhirResourceWithoutId`): no
 linked to your other resources by logical reference by their key
 (`LogicalReference.makeEncodedReference`). Key a record by a real identifier
 the file prints, in that identifier's own system (LifeLabs keys a report by
-its `Lab No`, a Patient by its `Patient ID` or health card number, the latter
+its `Lab No`, a Patient by its health card number,
 decoded with `fhir-ca-infoway`'s `HealthCardIdentifier.FromPrinted` rather
 than in a system of your own, so a number that is not its province's shape
 fails the decode); where the

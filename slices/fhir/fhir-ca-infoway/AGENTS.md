@@ -59,7 +59,7 @@ it.
   (LifeLabs fails the import), so a wrong province choice is visible rather
   than keying a record some other way.
 - **The systems are persisted wire format.** A record keyed by a health card
-  number (a LifeLabs Patient whose report prints no `Patient ID`) is stored
+  number (a LifeLabs Patient whose report prints one) is stored
   under an id derived from its system and value, so changing a system or what
   a rule writes as `value` re-keys every such record already stored.
 - **No importer declares a health card system URL itself.** A source that
