@@ -22,7 +22,8 @@ pub struct FhirR4Config {
     /// Directory bulk `$export` writes each job's NDJSON files under, as
     /// `{tenant}/{job_id}/`. They are staging only: a client downloads them
     /// through HFS's `/export-file` route, and they are deleted with their job
-    /// once its output expires. Created on the first export.
+    /// once its output expires. Created on the first export. `$sql-export`
+    /// keeps its jobs' files in `sql/{job_id}/` beside the tenants' folders.
     pub bulk_export_dir: PathBuf,
     /// The server's public origin, e.g. `https://salk.relay.wildflowerhealth.io`.
     /// HFS's `base_url` — the prefix of every URL it emits (search Bundle links,

@@ -16,6 +16,7 @@ mod patient_everything;
 mod smart_configuration;
 
 use std::convert::Infallible;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use anyhow::Context;
@@ -133,6 +134,23 @@ pub fn is_fhir_r4_route(method: &Method, path: &str) -> bool {
     }
 }
 
+/// The directory `$sql-export` writes each job's files under: `sql`, beside
+/// the tenants' folders in `bulk_export_dir`. HFS's own default is a folder
+/// under the process's working directory.
+///
+/// # Errors
+///
+/// Returns an error if the path is not UTF-8, which HFS's setting has to be.
+fn sql_export_dir(bulk_export_dir: &Path) -> anyhow::Result<String> {
+    let dir = bulk_export_dir.join("sql");
+    dir.to_str().map(str::to_owned).with_context(|| {
+        format!(
+            "the SQL export directory {} is not a UTF-8 path",
+            dir.display()
+        )
+    })
+}
+
 /// Build the FHIR R4 [`Router`], opening the sqlite backend and initializing
 /// its schema.
 ///
@@ -175,7 +193,8 @@ pub fn is_fhir_r4_route(method: &Method, path: &str) -> bool {
 ///
 /// Returns an error if the configured SearchParameter asset directory does not
 /// contain the R4 spec bundle, if the sqlite backend cannot be opened at the
-/// configured path, or if initializing its schema fails.
+/// configured path, if initializing its schema fails, or if the bulk-export
+/// directory is not a UTF-8 path.
 pub fn setup_fhir_r4<Gate>(
     config: &FhirR4Config,
     access_token_verifier: Option<Arc<dyn AccessTokenVerifier>>,
@@ -230,9 +249,7 @@ where
         max_body_size: MAX_FHIR_BODY_BYTES,
         cors_origins: "*".to_string(),
         cors_headers: "*".to_string(),
-        // SQL-on-FHIR (`$sql-run`, `$sql-export`) is not offered: an app
-        // reads records through the FHIR API, under its scopes.
-        sof_enabled: false,
+        export_dir: sql_export_dir(&config.bulk_export_dir)?,
         ..ServerConfig::default()
     };
 
