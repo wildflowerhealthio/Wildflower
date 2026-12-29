@@ -344,6 +344,17 @@ describe('shoppers/people-by-id', () => {
     expect(answered.every(DecodeDiagnosticQuestion.hasUnexpectedAnswer)).toBe(true)
   })
 
+  it('counts the people the import takes, where a body lists people in both places', () => {
+    const [ada, sam] = [{ id: 'person-1' }, { patientId: 'person-2' }]
+    expect(
+      [
+        { customer: { patients: [ada] }, patients: [sam] },
+        { customer: { patients: [sam] }, patients: [ada] },
+        { customer: { patients: [] }, patients: [ada] },
+      ].map((body) => countsOf(CustomerResponseKind, 'shoppers/people-by-id', body))
+    ).toEqual([[['a text id', 1]], [['no id', 1]], [['a text id', 1]]])
+  })
+
   it('expects a text id', () => {
     const answered = askedOf(CustomerResponseKind, 'shoppers/people-by-id', {
       patients: [{ id: 'person-1' }],
@@ -378,6 +389,21 @@ describe('shoppers/fields-not-read', () => {
         ['customers.patients[].patientId', 1],
       ])
     )
+  })
+
+  it('names the list or the customer the people were not taken from', () => {
+    const [ada, sam] = [{ id: 'person-1' }, { id: 'person-2' }]
+    expect(
+      [
+        { customer: { patients: [ada] }, patients: [sam] },
+        { customer: { patients: [ada] }, patients: 'elsewhere' },
+        { customer: { email: 'holder@example.com' }, patients: [ada] },
+      ].map((body) => countsOf(CustomerResponseKind, 'shoppers/fields-not-read', body))
+    ).toEqual([
+      [['customers.patients', 1]],
+      [['customers.patients', 1]],
+      [['customers.customer', 1]],
+    ])
   })
 
   it('names each unread field under its feed, inside every fill of a numeric-keyed wrapper', () => {

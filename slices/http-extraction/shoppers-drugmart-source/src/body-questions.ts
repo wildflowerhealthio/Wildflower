@@ -97,7 +97,7 @@ const fieldsNotRead = DecodeDiagnosticQuestion.make({
   id: 'shoppers/fields-not-read',
   asks: 'Which fields of a prescription, a fill, a history entry and a customer does no schema read?',
   tells:
-    'A path under `unreadable-` is a field of a body its kind could not read, each of which is named: how to learn a shape the portal has changed to. The others say whether the portal states a written date, days of supply, a fill’s own DIN or store, a history entry’s status or person, or a birth date, all of which the source works out some other way or leaves out.',
+    'A path under `unreadable-` is a field at the top of a body its kind could not read, named when it starts in lower case: how to learn a shape the portal has changed to. The others say whether the portal states a written date, days of supply, a fill’s own DIN or store, a history entry’s status or person, or a birth date, all of which the source works out some other way or leaves out.',
 })
 
 /** The body of one feed, whose unread fields are asked about. */
