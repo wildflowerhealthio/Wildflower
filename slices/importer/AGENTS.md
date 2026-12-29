@@ -88,7 +88,7 @@ Part of the offline FHIR HAR importer epic (#489).
   never a value from a file (`import-diagnostics`' `DiagnosticQuestion`). It
   may state an expectation: the only words the decode is built for, and the
   reviewer's note when the answer counts under another. A file set holds
-  what its decode's questions answered about it (`answeredQuestions`): its
+  what its decode's questions answered about it (`answeredDiagnosticQuestions`): its
   format's own and the content questions every decode is asked
   (`ContentDiagnostics`).
 - **Import diagnostics**: every file set's answered questions, by format,

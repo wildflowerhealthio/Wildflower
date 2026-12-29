@@ -22,7 +22,7 @@ interface FormatDiagnostics {
   readonly format: FormatKind
   readonly readFileSetCount: number
   /** Each question once, in the order its file sets answered it, its answers summed (`DiagnosticQuestion.sumById`). */
-  readonly answeredQuestions: readonly DiagnosticQuestion.Answered[]
+  readonly answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
 }
 
 /** A batch's import diagnostics: one entry per format with a file set read, in plan order. */
@@ -38,8 +38,8 @@ const of = ({ fileSets }: { readonly fileSets: readonly FileSet.Type[] }): Type 
     ({ key: format, items: readFileSets }) => ({
       format,
       readFileSetCount: readFileSets.length,
-      answeredQuestions: DiagnosticQuestion.sumById(
-        readFileSets.flatMap(({ answeredQuestions }) => answeredQuestions)
+      answeredDiagnosticQuestions: DiagnosticQuestion.sumById(
+        readFileSets.flatMap(({ answeredDiagnosticQuestions }) => answeredDiagnosticQuestions)
       ),
     })
   )

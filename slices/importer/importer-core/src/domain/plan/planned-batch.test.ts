@@ -143,7 +143,7 @@ describe('notesOf, with answered questions', () => {
       settings: first.settings,
       records: first.records,
       notes: first.notes,
-      answeredQuestions: [
+      answeredDiagnosticQuestions: [
         answeredNo(yesQuestion('test/noted', 'Some records are not so.')),
         answeredNo(yesQuestion('test/unnoted')),
       ],

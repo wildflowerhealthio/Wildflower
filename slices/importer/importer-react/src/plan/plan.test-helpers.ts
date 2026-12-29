@@ -265,13 +265,13 @@ const DEFAULT_SETTINGS: {
 /**
  * The file set of `format` and `pickedFiles` read under its format's default
  * settings, bringing `records`, noting `notes` and answering
- * `answeredQuestions`, nothing unless given.
+ * `answeredDiagnosticQuestions`, nothing unless given.
  */
 const readUnderDefaultSettings = <K extends FormatKind>(
   { format, pickedFiles }: FileSetFiles<K>,
   records: readonly FileSetRecord.Type[],
   notes: readonly FileSetNote.Type[] = [],
-  answeredQuestions: readonly DiagnosticQuestion.Answered[] = []
+  answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[] = []
 ): FileSet.Of<K> =>
   FileSet.read({
     format,
@@ -279,7 +279,7 @@ const readUnderDefaultSettings = <K extends FormatKind>(
     settings: DEFAULT_SETTINGS[format].defaultSettings,
     records,
     notes,
-    answeredQuestions,
+    answeredDiagnosticQuestions,
   })
 
 /**

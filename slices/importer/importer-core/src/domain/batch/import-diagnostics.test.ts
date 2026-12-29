@@ -83,8 +83,8 @@ describe('ImportDiagnostics.of', () => {
     const [dicom] = read.fileSets
     if (dicom === undefined || !FileSet.isRead(dicom)) throw new Error('The DICOM file is read')
     const withStatusWords = (
-      answeredQuestions: readonly DiagnosticQuestion.Answered[]
-    ): FileSet.Type => FileSet.read({ ...dicom, answeredQuestions })
+      answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
+    ): FileSet.Type => FileSet.read({ ...dicom, answeredDiagnosticQuestions })
     const unreadable = FileSet.unreadable({
       ...dicom,
       error: new ParseResult.ParseError({
@@ -106,7 +106,7 @@ describe('ImportDiagnostics.of', () => {
       {
         format: 'dicom',
         readFileSetCount: 2,
-        answeredQuestions: [
+        answeredDiagnosticQuestions: [
           {
             ...answeredStatusWords,
             answer: new Map([
@@ -124,11 +124,15 @@ describe('ImportDiagnosticsText.of', () => {
   it('writes each format’s questions, their counts and which answers are unexpected', () => {
     expect(
       ImportDiagnosticsText.of([
-        { format: 'dicom', readFileSetCount: 1, answeredQuestions: [answeredStatusWords] },
+        {
+          format: 'dicom',
+          readFileSetCount: 1,
+          answeredDiagnosticQuestions: [answeredStatusWords],
+        },
         {
           format: 'har',
           readFileSetCount: 2,
-          answeredQuestions: [
+          answeredDiagnosticQuestions: [
             DiagnosticQuestion.ask(
               DiagnosticQuestion.answerable(statusWords, () => new Map()),
               null
@@ -163,7 +167,7 @@ describe('ImportDiagnosticsText.of', () => {
     const fileSets = [
       FileSet.read({
         ...dicom,
-        answeredQuestions: [...dicom.answeredQuestions, answeredStatusWords],
+        answeredDiagnosticQuestions: [...dicom.answeredDiagnosticQuestions, answeredStatusWords],
       }),
     ]
 

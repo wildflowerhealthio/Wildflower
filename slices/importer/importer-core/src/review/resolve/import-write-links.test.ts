@@ -76,7 +76,7 @@ const decodedOf = async (
         ]),
         notes: [],
         asOfTimes: [],
-        answeredQuestions: [],
+        answeredDiagnosticQuestions: [],
       })
     ),
     unreadableFiles: [],

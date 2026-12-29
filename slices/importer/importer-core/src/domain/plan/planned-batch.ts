@@ -108,7 +108,7 @@ const notesOf = (
   const others = otherReadFileSetsOfFormat(batch.fileSets, fileSet)
   return [
     ...fileSet.notes,
-    ...Arr.filterMap(fileSet.answeredQuestions, FileSetNote.fromUnexpectedAnswer),
+    ...Arr.filterMap(fileSet.answeredDiagnosticQuestions, FileSetNote.fromUnexpectedAnswer),
     ...notesAcrossFileSets(resourcesOf(fileSet), others.map(resourcesOf)),
   ]
 }

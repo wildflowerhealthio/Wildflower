@@ -347,7 +347,7 @@ const decodeStudy = <P extends PickedFile.Type>(
         sectionedList: SectionedList.empty(),
         notes: [],
         asOfTimes,
-        answeredQuestions: [],
+        answeredDiagnosticQuestions: [],
       }
     }
     const head = Arr.headNonEmpty(ordered)
@@ -362,7 +362,7 @@ const decodeStudy = <P extends PickedFile.Type>(
           ),
         ],
         asOfTimes,
-        answeredQuestions: [],
+        answeredDiagnosticQuestions: [],
       }
     }
 
@@ -380,7 +380,7 @@ const decodeStudy = <P extends PickedFile.Type>(
       sectionedList,
       notes,
       asOfTimes,
-      answeredQuestions: [],
+      answeredDiagnosticQuestions: [],
     }
   })
 

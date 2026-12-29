@@ -167,7 +167,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   they were picked, never empty), its **`sectionedList`**, a
   `SectionedList.Type` of `DecodedRecord`, its `notes`, each a
   `FileSetNote`, its `asOfTimes`, every time its files state that part of
-  what they hold is as of, and its **`answeredQuestions`**, what the decode's
+  what they hold is as of, and its **`answeredDiagnosticQuestions`**, what the decode's
   diagnostic questions answered about it (`DiagnosticQuestion.Answered`):
   its format's own, as `decodeFileSet` gives them, then the content
   questions, which `DecodeFunction.make` appends. **`asOf(fileSet)`** is the
@@ -390,7 +390,7 @@ an `importer-core`, a `*-importer-react`, or anything of `slices/http-extraction
 - **A format's diagnostic questions answer with counts, never values.**
   A format states its own questions (`DiagnosticQuestion.Answerable` over
   what its decode still holds) and gives their answers as its file set's
-  `answeredQuestions`; the content questions it never states, since
+  `answeredDiagnosticQuestions`; the content questions it never states, since
   `DecodeFunction.make` answers them. A word copied from a file goes
   through `CopiedName` (`import-diagnostics`), and only from a field whose
   values are the portal's or lab's own vocabulary.

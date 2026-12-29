@@ -64,7 +64,7 @@ const placeFileSet = <K extends FormatKind>(
       settings,
       records,
       notes: fileSet.notes,
-      answeredQuestions: fileSet.answeredQuestions,
+      answeredDiagnosticQuestions: fileSet.answeredDiagnosticQuestions,
     })
   })
 

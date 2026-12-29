@@ -519,7 +519,7 @@ them the page names `BatchAsRead`, and synthetic-data `fileSetRecordsOf`.
   `Read`
   holds its records (the file-set records it brings, its source files first, in plan
   order), the notes its decode left, and what its decode's diagnostic
-  questions answered about it (`answeredQuestions`, each a
+  questions answered about it (`answeredDiagnosticQuestions`, each a
   `DiagnosticQuestion.Answered`); `Unreadable` holds why: its
   format's decode rejected it, or Place could not finish it. An unreadable
   file set keeps its settings because a setting may be why. **`Of<K>`** is

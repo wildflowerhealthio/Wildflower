@@ -41,11 +41,11 @@ const readFileSetsText = (count: number): string =>
 const formatLines = ({
   format,
   readFileSetCount,
-  answeredQuestions,
+  answeredDiagnosticQuestions,
 }: ImportDiagnostics.FormatDiagnostics): readonly string[] => [
   '',
   `${format}: ${readFileSetsText(readFileSetCount)}`,
-  ...answeredQuestions.flatMap(questionLines),
+  ...answeredDiagnosticQuestions.flatMap(questionLines),
 ]
 
 /** `diagnostics` as plain text: a heading, then each format's questions and answers. */

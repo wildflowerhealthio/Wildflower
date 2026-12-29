@@ -148,7 +148,7 @@ const readUnderSettingsIn = <K extends FormatKind>(
     settings: RequestedSettings.requestedSettingsOf(settings, fileSet),
     records: [],
     notes: [],
-    answeredQuestions: [],
+    answeredDiagnosticQuestions: [],
   })
 
 /** `state` once the files it waits on are read again, each file set under its settings in the read again's, the batch keeping the instant it was first read. */

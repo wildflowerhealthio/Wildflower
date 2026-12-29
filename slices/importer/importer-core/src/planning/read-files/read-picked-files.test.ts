@@ -87,7 +87,7 @@ const decodeOneEach = <K extends FormatKind>(kind: K): DecodeFunction.Type<unkno
             ]),
             notes: [FileSetNote.routine(`read ${file.fileName}`)],
             asOfTimes: [],
-            answeredQuestions: [],
+            answeredDiagnosticQuestions: [],
           }),
   })
 
@@ -156,7 +156,7 @@ const decodeInZone = DecodeFunction.make({
           ]),
           notes: [FileSetNote.routine(`read ${file.fileName} in ${settings.timeZone.id}`)],
           asOfTimes: [],
-          answeredQuestions: [],
+          answeredDiagnosticQuestions: [],
         }),
 })
 

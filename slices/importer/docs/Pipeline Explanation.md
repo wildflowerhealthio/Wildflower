@@ -193,7 +193,7 @@ A read again starts with `ReadFilesAgain` instead of `ReadFiles`. It decodes and
 - **Folder**: `planning/read-files/`, `readPickedFiles` and `readFileSetAgain`. Each format writes its own decode in its binding.
 - **Rule**: what a file set decodes to depends on its bytes and its settings alone. Its file sets hold the picks it was given, as given, so each keeps its content hash. A decode never fails: a file set it cannot read is kept apart, with why. In a first read, formats decode concurrently.
 
-Decode also answers the **diagnostic questions** about each file set it reads: its format's own, which its `decodeFileSet` answers from what it still holds, then the content questions about the file set's finished resources, which `DecodeFunction.make` answers for every format (`ContentDiagnostics`). The file set holds the answers (`answeredQuestions`), counts under words and never a value from a file, and Place keeps them on the file set it gives.
+Decode also answers the **diagnostic questions** about each file set it reads: its format's own, which its `decodeFileSet` answers from what it still holds, then the content questions about the file set's finished resources, which `DecodeFunction.make` answers for every format (`ContentDiagnostics`). The file set holds the answers (`answeredDiagnosticQuestions`), counts under words and never a value from a file, and Place keeps them on the file set it gives.
 
 ### Place
 

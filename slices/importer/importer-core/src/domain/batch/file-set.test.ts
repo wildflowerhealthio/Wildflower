@@ -47,7 +47,7 @@ describe('FileSet.read and FileSet.unreadable', () => {
       settings,
       records: [],
       notes: [],
-      answeredQuestions: [],
+      answeredDiagnosticQuestions: [],
     })
     const unreadable = FileSet.unreadable({
       format: 'dicom',

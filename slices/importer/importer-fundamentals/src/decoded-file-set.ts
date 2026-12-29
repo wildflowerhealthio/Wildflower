@@ -73,7 +73,7 @@ interface Type<P extends PickedFile.Type = PickedFile.Type> {
    * its format's own, as its `decodeFileSet` gives them, then the content
    * questions, which `DecodeFunction.make` answers and appends.
    */
-  readonly answeredQuestions: readonly DiagnosticQuestion.Answered[]
+  readonly answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
 }
 
 /**

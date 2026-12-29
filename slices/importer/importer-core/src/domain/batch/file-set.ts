@@ -49,7 +49,7 @@ type OfOneFormat<K extends FormatKind> = Data.TaggedEnum<{
     readonly settings: FormatSettings[K]
     readonly records: readonly FileSetRecord.Type[]
     readonly notes: readonly FileSetNote.Type[]
-    readonly answeredQuestions: readonly DiagnosticQuestion.Answered[]
+    readonly answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
   }
   Unreadable: {
     readonly id: FileSetId.Type<K>
@@ -91,14 +91,14 @@ const read = <K extends FormatKind>({
   settings,
   records,
   notes,
-  answeredQuestions,
+  answeredDiagnosticQuestions,
 }: {
   readonly format: K
   readonly pickedFiles: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash>
   readonly settings: FormatSettings[K]
   readonly records: readonly FileSetRecord.Type[]
   readonly notes: readonly FileSetNote.Type[]
-  readonly answeredQuestions: readonly DiagnosticQuestion.Answered[]
+  readonly answeredDiagnosticQuestions: readonly DiagnosticQuestion.Answered[]
 }): Of<K> => {
   const fileSet: OfOneFormat<K> = Data.tagged<Data.TaggedEnum.Value<OfOneFormat<K>, 'Read'>>(
     'Read'
@@ -109,7 +109,7 @@ const read = <K extends FormatKind>({
     settings,
     records,
     notes,
-    answeredQuestions,
+    answeredDiagnosticQuestions,
   })
   return fileSet
 }

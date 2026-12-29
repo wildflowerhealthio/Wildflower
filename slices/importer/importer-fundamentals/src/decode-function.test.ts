@@ -78,7 +78,7 @@ const decode = DecodeFunction.make({
           ]),
           notes: [FileSetNote.routine(`${pickedFiles.length} files`)],
           asOfTimes: [],
-          answeredQuestions: [DiagnosticQuestion.ask(FILE_IS_READ, pickedFiles)],
+          answeredDiagnosticQuestions: [DiagnosticQuestion.ask(FILE_IS_READ, pickedFiles)],
         }),
 })
 
@@ -109,7 +109,7 @@ describe('DecodeFunction.make', () => {
           ]),
           notes: [FileSetNote.routine('2 files')],
           asOfTimes: [],
-          answeredQuestions: [
+          answeredDiagnosticQuestions: [
             DiagnosticQuestion.ask(FILE_IS_READ, [a1, a2]),
             ...contentAnswersOf([fakeResource('1'), fakeResource('3')]),
           ],
@@ -127,7 +127,7 @@ describe('DecodeFunction.make', () => {
           ]),
           notes: [FileSetNote.routine('1 files')],
           asOfTimes: [],
-          answeredQuestions: [
+          answeredDiagnosticQuestions: [
             DiagnosticQuestion.ask(FILE_IS_READ, [b1]),
             ...contentAnswersOf([fakeResource('2')]),
           ],
@@ -157,7 +157,7 @@ describe('DecodeFunction.make', () => {
           ]),
           notes: [],
           asOfTimes: [],
-          answeredQuestions: [],
+          answeredDiagnosticQuestions: [],
         }),
     })
 
@@ -165,7 +165,7 @@ describe('DecodeFunction.make', () => {
 
     const answers = new Map(
       decoded.fileSets
-        .flatMap(({ answeredQuestions }) => answeredQuestions)
+        .flatMap(({ answeredDiagnosticQuestions }) => answeredDiagnosticQuestions)
         .map(({ id, answer }) => [id, [...answer]])
     )
     expect(answers.get('content/clinical-records-naming-a-patient')).toEqual([['yes', 1]])
@@ -206,7 +206,7 @@ describe('DecodeFunction.make', () => {
           sectionedList: SectionedList.empty(),
           notes: [],
           asOfTimes: [],
-          answeredQuestions: [],
+          answeredDiagnosticQuestions: [],
         }),
     })
     const decoded = await Effect.runPromise(identifying(files, null))

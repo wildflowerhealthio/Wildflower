@@ -136,8 +136,8 @@ const withContentAnswers = <P extends PickedFile.Type>(
   )
   return {
     ...fileSet,
-    answeredQuestions: [
-      ...fileSet.answeredQuestions,
+    answeredDiagnosticQuestions: [
+      ...fileSet.answeredDiagnosticQuestions,
       ...ContentDiagnostics.questions.map((question) =>
         DiagnosticQuestion.ask(question, resources)
       ),

@@ -77,7 +77,7 @@ const decodeMyFormat = <P extends PickedFile.Type>(
   pickedFiles: Arr.NonEmptyReadonlyArray<P>,
   settings: MySettings
 ): Effect.Effect<DecodedFileSet.Type<P>, ParseResult.ParseError> => …
-// { pickedFiles: pickedFiles.map(DecodedFileSet.unidentified), sectionedList, notes, asOfTimes, answeredQuestions }
+// { pickedFiles: pickedFiles.map(DecodedFileSet.unidentified), sectionedList, notes, asOfTimes, answeredDiagnosticQuestions }
 // each section:
 //   Section.make(
 //     title,
@@ -250,7 +250,7 @@ promises: a date is written one way, two feeds agree, a status word is one
 it knows. State each as a `DiagnosticQuestion`
 (`slices/file-formats/import-diagnostics`) in the format's own package, in a
 file of its own, and give their answers as the file set's
-`answeredQuestions`:
+`answeredDiagnosticQuestions`:
 
 - **Answer from what still holds the fact.** A question is an
   `Answerable<Read>`, and the format chooses `Read`: a response body before
