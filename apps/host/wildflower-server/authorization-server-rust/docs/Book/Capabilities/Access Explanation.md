@@ -2,7 +2,7 @@
 
 {{#covers apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/mod.rs}}
 
-The `/authorization` surface is where the server is administered: the Owner's UI decides a consent prompt, lists the standing grants and revokes one, disables an app, signs a browser out, revokes a token. A paired browser reaches the same surface, holding less. **What a caller may do here is exactly what its token's scopes cover.** The scopes are Wildflower resource scopes (`wildflower/Grant.r` to read the grants, `wildflower/Grant.d` to revoke one), and the Owner's token carries `wildflower/*.cruds`, which [covers](<../Domain/Scopes Explanation.md#item-allowed_scope_covers>) every one of them.
+The `/authorization` surface is where the server is administered: the Owner's UI decides a consent prompt, lists the standing grants and revokes one, disables an app, signs a browser out, revokes a token, and the launcher registers and deletes an app's client. A paired browser reaches the same surface, holding less. **What a caller may do here is exactly what its token's scopes cover.** The scopes are Wildflower resource scopes (`wildflower/Grant.r` to read the grants, `wildflower/Grant.d` to revoke one), and the Owner's token carries `wildflower/*.cruds`, which [covers](<../Domain/Scopes Explanation.md#item-allowed_scope_covers>) every one of them.
 
 ## The `Scoped<…>` extractor
 
@@ -24,8 +24,10 @@ Each capability's file declares its gate as a `*_scopes()` function, which the c
 | [`ConsentDecider`](<Access/Consents Explanation.md#item-ConsentDecider>)                         | `POST …/approve` and `POST …/deny` on both consent routes                         | `wildflower/AuthorizationRequest.u`, plus the approval scopes per call |
 | [`GrantsReader`](<Access/Grants Explanation.md#item-GrantsReader>)                               | `GET /authorization/grants`, `GET /authorization/grants/{id}`                     | `wildflower/Grant.r`                                                   |
 | [`GrantsRevoker`](<Access/Grants Explanation.md#item-GrantsRevoker>)                             | `DELETE /authorization/grants/{id}`                                               | `wildflower/Grant.d`                                                   |
-| [`ClientsReader`](<Access/Clients Explanation.md#item-ClientsReader>)                            | `GET /authorization/clients`                                                      | `wildflower/Client.r`                                                  |
+| [`ClientsReader`](<Access/Clients Explanation.md#item-ClientsReader>)                            | `GET /authorization/clients`, `GET /authorization/register/{clientId}`            | `wildflower/Client.r`                                                  |
 | [`ClientsUpdater`](<Access/Clients Explanation.md#item-ClientsUpdater>)                          | `PATCH /authorization/clients/{clientId}`                                         | `wildflower/Client.u`                                                  |
+| [`ClientsRegistrar`](<Access/Clients Explanation.md#item-ClientsRegistrar>)                      | `POST /authorization/register`                                                    | `wildflower/Client.c`                                                  |
+| [`ClientsDeleter`](<Access/Clients Explanation.md#item-ClientsDeleter>)                          | `DELETE /authorization/register/{clientId}`                                       | `wildflower/Client.d`                                                  |
 | [`BrowserSessionsReader`](<Access/Browser Sessions Explanation.md#item-BrowserSessionsReader>)   | `GET /authorization/browser-sessions`                                             | `wildflower/BrowserSession.r`                                          |
 | [`BrowserSessionsRevoker`](<Access/Browser Sessions Explanation.md#item-BrowserSessionsRevoker>) | `DELETE /authorization/browser-sessions/{sid}`                                    | `wildflower/BrowserSession.d`                                          |
 | [`TokenRevoker`](<Access/Tokens Explanation.md#item-TokenRevoker>)                               | `POST /authorization/revocations`                                                 | `wildflower/Token.d`                                                   |
@@ -44,6 +46,6 @@ Each capability's file declares its gate as a `*_scopes()` function, which the c
 - [OAuth Consents](<Access/OAuth Consents Explanation.md>): reading, raising, approving and denying an app's request for a code.
 - [Device Consents](<Access/Device Consents Explanation.md>): the device page's prompt, a device request or a browser pairing.
 - [Grants](<Access/Grants Explanation.md>): listing the standing grants, and revoking one with everything issued under it.
-- [Clients](<Access/Clients Explanation.md>): the trusted-apps list, and disabling or re-enabling an app.
+- [Clients](<Access/Clients Explanation.md>): the trusted-apps list, disabling or re-enabling an app, and registering or deleting one.
 - [Browser Sessions](<Access/Browser Sessions Explanation.md>): the signed-in browsers, and signing one out.
 - [Tokens](<Access/Tokens Explanation.md>): revoking a token by its `jti`, or every token of a subject.

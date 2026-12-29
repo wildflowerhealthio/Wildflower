@@ -18,7 +18,9 @@ catalog onto it.
   `tokenize` (markup, marks, diacritics and dosage tokens stripped), `scoreName`
   — the exact / strong / partial containment scoring every consumer's matcher is
   built from — and `dedupeMedicationsByName`, which collapses exact-name
-  duplicates to the most recent (`authoredOn`) instance. The `medication-core/fhir`
+  duplicates to the most recent (`authoredOn`) instance, and the two rules on
+  it, `currentMedicationsOf` (active) and `pastMedicationsOf` (completed, not
+  current), one per name. The `medication-core/fhir`
   subpath is the `MedicationRequest → Medication` / `MedicationView` adapter over
   a request that carries its server `id` (`MedicationRequestWithId`, whose `id`
   is the `Medication.id`): the core `Medication` for matching, plus the

@@ -19,7 +19,10 @@ pub(crate) mod tokens;
 pub(crate) use browser_sessions::{
     revoke_browser_session, BrowserSessionView, BrowserSessionsReader, BrowserSessionsRevoker,
 };
-pub(crate) use clients::{ClientView, ClientsReader, ClientsUpdater};
+pub(crate) use clients::{
+    ClientView, ClientsDeleter, ClientsReader, ClientsRegistrar, ClientsUpdater,
+    RegistrationOutcome,
+};
 pub use consents::{
     ApproveDeviceConsentInput, ApproveOAuthConsentInput, ConsentOutcome, DeviceConsentView,
     OAuthConsentView, SessionWideningConsentView,
@@ -46,6 +49,8 @@ pub fn grantable_admin_scopes() -> Vec<Scope> {
         grants::grants_revoker_scopes(),
         clients::clients_reader_scopes(),
         clients::clients_updater_scopes(),
+        clients::clients_registrar_scopes(),
+        clients::clients_deleter_scopes(),
         consents::consent_reader_scopes(),
         consents::consent_decider_scopes(),
         consents::grant_creating_approval_scopes(),
@@ -66,7 +71,7 @@ pub fn grantable_admin_scopes() -> Vec<Scope> {
 mod tests {
     use super::*;
 
-    /// The grantable vocabulary is exactly the eleven `wildflower/*` admin
+    /// The grantable vocabulary is exactly the twelve `wildflower/*` admin
     /// scopes the surface checks, in declaration order with no duplicates.
     #[test]
     fn grantable_admin_scopes_are_the_expected_wildflower_scopes() {
@@ -79,10 +84,11 @@ mod tests {
                 "wildflower/Grant.d".to_owned(),
                 "wildflower/Client.r".to_owned(),
                 "wildflower/Client.u".to_owned(),
+                "wildflower/Client.c".to_owned(),
+                "wildflower/Client.d".to_owned(),
                 "wildflower/AuthorizationRequest.r".to_owned(),
                 "wildflower/AuthorizationRequest.u".to_owned(),
                 "wildflower/Grant.c".to_owned(),
-                "wildflower/Client.c".to_owned(),
                 "wildflower/Token.d".to_owned(),
                 "wildflower/BrowserSession.r".to_owned(),
                 "wildflower/BrowserSession.d".to_owned(),
@@ -127,7 +133,7 @@ mod tests {
             .sum();
         // One `declared` entry per scope function. Update BOTH when adding a
         // checked scope: its `*_scopes()` fn and the `declared` array.
-        let declared_entries = 11;
+        let declared_entries = 13;
         assert_eq!(
             scope_fns, declared_entries,
             "found {scope_fns} capability scope functions but grantable_admin_scopes() declares \

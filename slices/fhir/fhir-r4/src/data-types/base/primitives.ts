@@ -89,9 +89,19 @@ const DateSchema = DateBaseSchema.annotations({
       ),
 })
 
-/** FHIR R4 `id`: 1-64 chars of `[A-Za-z0-9\-.]`. */
+/** The longest `id` FHIR R4 allows, in characters. */
+const FHIR_ID_MAX_LENGTH = 64
+
+/**
+ * FHIR R4's `id` grammar as unanchored regular expression source, for a
+ * pattern an id is only part of, such as a relative reference. For an id on
+ * its own, use {@link IdSchema}.
+ */
+const FHIR_ID_PATTERN = `[A-Za-z0-9\\-.]{1,${FHIR_ID_MAX_LENGTH}}`
+
+/** FHIR R4 `id`: a string that is wholly {@link FHIR_ID_PATTERN}. */
 const IdSchema = Schema.String.pipe(
-  Schema.pattern(/^[A-Za-z0-9\-.]{1,64}$/),
+  Schema.pattern(new RegExp(`^${FHIR_ID_PATTERN}$`)),
   Schema.annotations({
     arbitrary: (): Arbitrary.LazyArbitrary<string> => (fc: typeof FastCheck) =>
       fc.constantFrom('a', '1', 'patient-001', 'v1.2.3', 'ABC-123.xyz', 'abc.def-123'),
@@ -128,4 +138,13 @@ const InstantSchema = pipe(
   Schema.annotations({ arbitrary: (): Arbitrary.LazyArbitrary<DateTime.Utc> => instantArbitrary })
 )
 
-export { DateSchema, IdSchema, InstantSchema, TimeSchema, UriSchema, instantArbitrary }
+export {
+  DateSchema,
+  FHIR_ID_MAX_LENGTH,
+  FHIR_ID_PATTERN,
+  IdSchema,
+  InstantSchema,
+  TimeSchema,
+  UriSchema,
+  instantArbitrary,
+}

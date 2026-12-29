@@ -1,0 +1,45 @@
+.lifter-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.lifter-choice__summary {
+  padding: var(--space-5) 0;
+  cursor: pointer;
+}
+
+.lifter-choice__change {
+  color: var(--app-accent-text);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.lifter-choice__patients {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lifter-choice__legend {
+  padding: 0;
+}
+
+.lifter-choice__patient {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.75rem;
+}
+
+.lifter-choice__name {
+  display: flex;
+  flex-direction: column;
+}
+
+.lifter-choice__birth {
+  color: var(--color-neutral-5);
+}

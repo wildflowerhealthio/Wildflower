@@ -1,0 +1,151 @@
+import { useQueries } from '@tanstack/react-query'
+import { sectionUrl } from '@wildflowerhealthio/branding-core'
+import { useRunSmart } from '@wildflowerhealthio/fhir-r4-react/smart'
+import { PartialBanner } from '@wildflowerhealthio/react-tundraish'
+import { LoadingLine, ReadFailureLine } from '@wildflowerhealthio/smart-app-react'
+import { readTrainingRecord } from '@wildflowerhealthio/strength-record'
+import { type Session, WorkoutDue } from '@wildflowerhealthio/watch-lifts-core-js'
+import { Match } from 'effect'
+import { useState, type JSX } from 'react'
+
+import { LifterWithoutWorkout } from './lifter-without-workout.tsx'
+import { mintSessionId } from './session-id.ts'
+import { SessionOffer } from './session-offer.tsx'
+import { TRAINING_RECORD_KEY, unreadableCountOf } from './training-record.ts'
+import styles from './session-to-send.module.css'
+
+/** Props for {@link SessionToSend}. */
+interface SessionToSendProps {
+  /** The lifters chosen, in the order chosen. */
+  readonly patients: ReadonlyArray<WorkoutDue.Patient>
+  /** Whether someone else chosen last time is not among `patients`: not on this server, or not readable. */
+  readonly isAnyoneLeftOut: boolean
+  /** Whether sending is what the page expects next, rather than finishing with a workout already done. */
+  readonly isSendMain: boolean
+  /** Hands the session back to the phone, which sends it to the watch. */
+  readonly sendSession: (session: Session.OfRecords) => void
+}
+
+/**
+ * The session the chosen lifters make: each lifter's workout due, read from
+ * their training record as Strength reads it, made into the session the
+ * watch takes (`WorkoutDue.toSession`); what cannot be sent and why; and a
+ * send for each session that can be.
+ *
+ * @remarks
+ * Nothing is offered until every chosen lifter's record has been read: a
+ * session is the lifters together. Two lifters due different workouts are each
+ * offered alone, never one's day for both: the day due is each record's own,
+ * and sending another would have the watch take a workout that record does
+ * not expect next. Each send is under the table it sends, and neither of two
+ * is the page's main button: which lifter goes on the watch is theirs to say.
+ * Nor is the send while a lifter chosen last time is left out: it is one
+ * lifter's workout where two are expected.
+ *
+ * A send hands back the session whole, with each lifter's Patient and each planned exercise's `ExerciseRequest`,
+ * which the watchapp's PebbleKit JS keeps on the phone and sends the watch
+ * without. Every send is a new session to the watch, under a new id.
+ */
+const SessionToSend = ({
+  patients,
+  isAnyoneLeftOut,
+  isSendMain,
+  sendSession,
+}: SessionToSendProps): JSX.Element | null => {
+  const runSmart = useRunSmart()
+  const trainingRecordReads = useQueries({
+    queries: patients.map(({ patientId }) => ({
+      queryKey: [...TRAINING_RECORD_KEY, patientId],
+      queryFn: () => runSmart(readTrainingRecord(patientId)),
+    })),
+  })
+  const [sessionId, setSessionId] = useState(mintSessionId)
+  if (patients.length === 0) return null
+
+  const lifterReads = patients.map((patient, index) => ({
+    patient,
+    trainingRecordRead: trainingRecordReads[index],
+  }))
+  const readLifters = lifterReads.flatMap(({ patient, trainingRecordRead }) =>
+    trainingRecordRead?.data === undefined
+      ? []
+      : [
+          {
+            patient,
+            trainingRecord: trainingRecordRead.data,
+            workoutDue: WorkoutDue.make(patient, trainingRecordRead.data),
+          },
+        ]
+  )
+  const everyRecordIsRead = readLifters.length === patients.length
+  const workoutsDue = readLifters.map(({ workoutDue }) => workoutDue)
+  const offers = (everyRecordIsRead ? WorkoutDue.liftersOfEachSession(workoutsDue) : []).map(
+    (lifters) => ({
+      lifters,
+      isOfEveryLifter: !isAnyoneLeftOut && lifters.length === patients.length,
+      session: WorkoutDue.toSession(lifters, sessionId),
+    })
+  )
+
+  const sendableCount = offers.filter(({ session }) => !('kind' in session)).length
+
+  const send = (session: Session.OfRecords): void => {
+    sendSession(session)
+    setSessionId(mintSessionId())
+  }
+
+  return (
+    <section className={styles['session-to-send']} aria-label="Next workout">
+      {lifterReads.map(({ patient, trainingRecordRead }) =>
+        Match.value(trainingRecordRead).pipe(
+          Match.when({ isError: true }, ({ error }) => (
+            <ReadFailureLine
+              key={patient.patientId}
+              subject={`${patient.displayName}'s training`}
+              error={error}
+            />
+          )),
+          Match.when({ isPending: true }, () => (
+            <LoadingLine key={patient.patientId} subject={`${patient.displayName}'s training`} />
+          )),
+          Match.orElse(() => null)
+        )
+      )}
+      {readLifters.map(
+        ({ patient, trainingRecord }) =>
+          unreadableCountOf(trainingRecord) > 0 && (
+            <PartialBanner key={patient.patientId}>
+              Some of {patient.displayName}&apos;s training could not be read and is left out, so
+              this workout may not be the one due. Check it in{' '}
+              <a href={sectionUrl('strength')}>Strength</a>.
+            </PartialBanner>
+          )
+      )}
+      {everyRecordIsRead &&
+        workoutsDue.map((workoutDue) =>
+          workoutDue._tag === 'Planned' ? null : (
+            <LifterWithoutWorkout key={workoutDue.patient.patientId} workoutDue={workoutDue} />
+          )
+        )}
+      {everyRecordIsRead && WorkoutDue.areDueDifferentWorkouts(workoutsDue) && (
+        <p className="text-body-3" role="status">
+          These lifters are due different workouts, and the watch takes one workout for the bar.
+          Send one lifter&apos;s workout, or enter the workout that was missed in{' '}
+          <a href={sectionUrl('strength')}>Strength</a> so both are due the same one.
+        </p>
+      )}
+      {offers.map(({ lifters, isOfEveryLifter, session }) => (
+        <SessionOffer
+          key={lifters.map(({ patient }) => patient.patientId).join('/')}
+          lifters={lifters}
+          isOfEveryLifter={isOfEveryLifter}
+          session={session}
+          isSendMain={isSendMain && !isAnyoneLeftOut && sendableCount === 1}
+          sendSession={send}
+        />
+      ))}
+    </section>
+  )
+}
+
+export { SessionToSend, type SessionToSendProps }

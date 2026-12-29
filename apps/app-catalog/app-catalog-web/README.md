@@ -44,15 +44,65 @@ expectations go unmet:
    copied field for field from the row the authorization server's migrations
    seed, with `registrationModes: ["preassigned"]`. `eligibilityCriteria`
    says who the app is for, naming the resources it reads in parentheses
-   rather than FHIR or Wildflower.
+   rather than FHIR or Wildflower. Another publisher's app whose client the
+   migrations seed carries that client the same way, less any grant HALO
+   has no value for (the device grant); its other fields come from what its
+   own project publishes.
 3. Run the tests that hold it: `vp test` here (`src/catalog.test.ts` decodes
    the file and checks each Wildflower app against `branding-core`), and
    `cargo test -p wildflowerhealthio-authorization-server
-   app_catalog_preassigns_wildflower_health_clients_as_seeded`, which checks each
-   `preassignedCredentials` and `launchUrl` against the seeded client.
+   app_catalog_preassigns_clients_as_seeded`, which checks each
+   `preassignedCredentials`, and each Wildflower app's `launchUrl`, against
+   the seeded client.
 
 ## The page
 
-`index.html` is the site's page: the shared site header and footer
-(`branding-react`) around a link to the catalog. `src/main.tsx` restores a
-GitHub Pages 404 redirect before anything else reads the URL.
+The site is a React app with TanStack Router's file routes under
+`src/routes/`. `src/main.tsx` restores a GitHub Pages 404 redirect before
+anything else reads the URL, then starts the router at the directory the
+build is served from. Every page has the shared site header and footer
+(`branding-react`) around the catalog's title.
+
+`/` is the catalog list: a search field, a chip per tag and per publisher
+with how many apps each holds, and the apps found, each with its icon, name,
+one-line description, tags and publisher, linking to `app/<id>`. When nothing
+is found it says so and offers to clear the search and filters.
+
+### Reading the catalog
+
+The page reads the catalog as any HALO client does: `useCatalog()`
+(`src/catalog-query.ts`) fetches `apps` under the directory the page is
+served from, so a PR preview reads its own copy, and decodes it with
+`AppCatalog.Catalog`. Until it arrives the page says it is loading. If the
+read fails, the page says in plain words that the catalog could not be read,
+keeps the failure's own message under Details, and offers Retry. A failed
+fetch is tried again three times first; a body that is not JSON, or not a
+catalog, is not, since the same file would come back.
+
+### Search rules
+
+Searching and filtering are `app-catalog-core-js`'s `search` and `filter`:
+
+- **Search** splits the typed text into words and finds the apps in which
+  every word appears, ignoring case and accents, in the name, either
+  description, a tag's label or the publisher's name. No words finds the
+  whole catalog, in file order.
+- **Tag chips** narrow to the apps carrying every selected tag.
+- **Publisher chips** narrow to the apps from any one of the selected
+  publishers.
+
+The chips' counts are over the whole catalog, so a chip never disappears
+while it is selected. A selected tag no app carries keeps a chip, at 0 apps,
+so it can be cleared; a selected publisher no app comes from is ignored.
+
+### Where state lives
+
+The search and filters are the URL's search params, validated with Effect
+Schema, so a narrowed list is a link to share: `?q=` the typed words,
+`?tag=` the selected tags and `?publisher=` the selected publishers' ids.
+The page writes the router's default form, the last two as JSON arrays
+(`?tag=%5B%22fitness%22%5D`), and reads a hand-written link leniently:
+`?tag=fitness` or `?tag=fitness&tag=vitals` too, `?q=2024` as text, and a
+tag or publisher id it does not know dropped. Typing replaces the history
+entry; pressing a chip adds one, so Back undoes it. The search field shows
+what was typed while the URL catches up.

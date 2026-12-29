@@ -1,7 +1,8 @@
 //! The closed set of OAuth error codes the authorization server's error surfaces are
 //! allowed to emit — RFC 6749 §5.2, plus the §4.1.2.1 authorization-endpoint
-//! redirect codes (`access_denied`, `unsupported_response_type`) and the
-//! RFC 8628 §3.5 device-flow polling codes. Modeled as an enum so a code can't
+//! redirect codes (`access_denied`, `unsupported_response_type`), the
+//! RFC 8628 §3.5 device-flow polling codes and the RFC 7591 §3.2.2
+//! registration codes. Modeled as an enum so a code can't
 //! be typo'd into a spec-violating string at a construction site (a free-typed
 //! `"invalid_grnat"` doesn't compile), and so the valid set is enforced at
 //! every construction site and documented in one place.
@@ -19,7 +20,8 @@ use strum::{AsRefStr, Display};
 /// surface may emit. Its [`AsRef<str>`](AsRef)/[`Display`] impls (derived by `strum`
 /// from the `snake_case` variant names) yield the exact RFC wire value. Its
 /// audience is an app, as the `error` of an OAuth response: from
-/// `/oauth/token`, or on its callback redirect.
+/// `/oauth/token`, on its callback redirect, or from the registration
+/// endpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr, Display)]
 #[strum(serialize_all = "snake_case")]
 pub(crate) enum OAuthErrorCode {
@@ -56,6 +58,12 @@ pub(crate) enum OAuthErrorCode {
     /// RFC 8628 §3.5 — the `device_code` has expired and the device-flow
     /// authorization session is no longer valid.
     ExpiredToken,
+    /// RFC 7591 §3.2.2 — a redirect URI presented for registration is
+    /// invalid.
+    InvalidRedirectUri,
+    /// RFC 7591 §3.2.2 — client metadata presented for registration is
+    /// invalid, and the server refused the registration.
+    InvalidClientMetadata,
 }
 
 #[cfg(test)]

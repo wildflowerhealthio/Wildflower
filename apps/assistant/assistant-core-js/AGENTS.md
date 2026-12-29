@@ -69,7 +69,8 @@ namespace (`src/index.ts`):
   `chat-patient-paragraph.ts` (whose record the chat is about: the name and
   birth date read from the record with `fhir-r4`'s `HumanName.displayName`,
   and its FHIR id as `Patient/<id>`) and `record-access-paragraph.ts` (what
-  can be read, created and changed and, when anything can be written, that
+  can be read, created and changed; when anything can be read, that a record
+  `entered-in-error` is not data to report or count; when anything can be written, that
   each write is approved by the person first and that a mistaken record is
   marked `entered-in-error` through an update, never deleted).
 - `src/agent/tools/` — `Tools`, collected by `index.ts`: `make` builds a
@@ -171,8 +172,10 @@ namespace (`src/index.ts`):
 - **A write's result.** Saved: `Tools.WriteRecordResult`, the stored
   record with its type, id and `versionId`. Declined: "The user declined
   this change.", then "Reason: …" when the person gave one. Declined and
-  failed are both `is_error: true`, so the agent treats the change as not
-  made.
+  failed are both `is_error: true`. A failure says whether the change was
+  made: a refusal (a 4xx) saved nothing; with no answer, a 5xx or an answer
+  that couldn't be read it may have been, and the agent is told to search
+  for the record before trying again.
 - **A chosen patient is pinned in the tools, not the prompt.** A search
   gets the type's pin parameter, a parameter that names whose records to read
   is refused, and every record read back (a page, includes, `read_record`) is

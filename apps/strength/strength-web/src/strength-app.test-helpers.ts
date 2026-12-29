@@ -21,8 +21,8 @@ import {
   StrongLifts5x5,
   TrainingPlanDefinition,
   WorkoutProcedure,
-} from '@wildflowerhealthio/strength-core-js'
-import { made } from '@wildflowerhealthio/strength-core-js/test-helpers'
+} from '@wildflowerhealthio/strength-core'
+import { made } from '@wildflowerhealthio/strength-core/test-helpers'
 import { DateTime, Option, Schema } from 'effect'
 import { createElement, type ReactNode, StrictMode } from 'react'
 import { onTestFinished, vi } from 'vite-plus/test'
@@ -38,8 +38,8 @@ import {
  * The app's own wiring, end to end, over an in-process FHIR server
  * (`fake-fhir-server.test-helpers.ts`): reads go through the real
  * `fhir-r4-react/smart` page readers and writes through the real
- * `persistBatchBundleOrFail`, both on the real `smartRuntimeFor`, and every decision
- * through the real `strength-core-js`. Only the SMART handshake (which needs a
+ * `persistTransactionBundle`, both on the real `smartRuntimeFor`, and every decision
+ * through the real `strength-core`. Only the SMART handshake (which needs a
  * browser redirect) and `useRedirectToRootOnFailure` (which would navigate away)
  * are stubbed, in `app.test.tsx`.
  *
@@ -81,15 +81,39 @@ const BASEPATH = '/strength/'
 let restoreBrowserApis: () => void = () => undefined
 
 /**
+ * jsdom has no native `<dialog>`: `showModal` and `close` are modelled as the
+ * `open` attribute, and the original descriptors are put back after each test.
+ */
+const dialogMethodDescriptors = (['showModal', 'close'] as const).map(
+  (method) =>
+    [method, Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, method)] as const
+)
+
+/** `HTMLDialogElement.showModal` as jsdom lacks it: the dialog gains `open`. */
+function showModalAsOpen(this: HTMLDialogElement): void {
+  this.setAttribute('open', '')
+}
+
+/** `HTMLDialogElement.close` as jsdom lacks it: the dialog loses `open`, and fires `close`. */
+function closeAsNotOpen(this: HTMLDialogElement): void {
+  this.removeAttribute('open')
+  this.dispatchEvent(new Event('close'))
+}
+
+/**
  * Start a test: a server holding only the lifter's `Patient`, the clock
- * stopped at {@link SUBMITTED_AT}, and the browser APIs the page's
- * `RouteTabs` reads that jsdom lacks stubbed (`react-tundraish`'s
- * `stubRouteTabsBrowserApis`).
+ * stopped at {@link SUBMITTED_AT}, nothing kept in `localStorage`, and the
+ * browser APIs the page reads that jsdom lacks stubbed: its `RouteTabs`'s
+ * (`react-tundraish`'s `stubRouteTabsBrowserApis`) and the `<dialog>` that
+ * asks before a workout is submitted with sets not entered.
  */
 const startStrengthTest = (): FakeFhirServer => {
+  window.localStorage.clear()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(SUBMITTED_AT))
   restoreBrowserApis = stubRouteTabsBrowserApis()
+  HTMLDialogElement.prototype.showModal = showModalAsOpen
+  HTMLDialogElement.prototype.close = closeAsNotOpen
   const server = fakeFhirServer()
   server.seedWire(PATIENT_WIRE)
   return server
@@ -100,10 +124,14 @@ const endStrengthTest = (): void => {
   cleanup()
   vi.useRealTimers()
   restoreBrowserApis()
+  for (const [method, descriptor] of dialogMethodDescriptors) {
+    if (descriptor === undefined) Reflect.deleteProperty(HTMLDialogElement.prototype, method)
+    else Object.defineProperty(HTMLDialogElement.prototype, method, descriptor)
+  }
 }
 
 // ---------------------------------------------------------------------------
-// The lifter's record, built through strength-core-js
+// The lifter's record, built through strength-core
 // ---------------------------------------------------------------------------
 
 /** The `strength-training` category as hand-written wire carries it. */
@@ -160,7 +188,7 @@ const seedWorkout = (
       subject: SUBJECT_REFERENCE,
       start,
       end: DateTime.addDuration(start, '1 hour'),
-      setRepsByExerciseId,
+      setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
       mintId: (idToMint) => {
         if (idToMint.resourceType === 'Procedure') return `workout-${index}`
         if (idToMint.resourceType === 'Observation')
@@ -176,6 +204,17 @@ const seedWorkout = (
     server.seedResource(current)
     for (const nextExerciseRequest of Option.toArray(next)) server.seedResource(nextExerciseRequest)
   }
+}
+
+/**
+ * "Submit workout" with sets not entered, then "Finish workout" in the dialog
+ * that asks first.
+ */
+const submitWorkoutWithSetsNotEntered = async (
+  user: ReturnType<typeof userEvent.setup>
+): Promise<void> => {
+  await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+  await user.click(screen.getByRole('button', { name: 'Finish workout' }))
 }
 
 /** Tap each of an exercise's `sets` set buttons once: each set done at the reps asked for. */
@@ -321,6 +360,7 @@ export {
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
+  submitWorkoutWithSetsNotEntered,
   SUBJECT,
   SUBMITTED_AT,
   tabLink,

@@ -32,12 +32,22 @@ const STALE_RECORD_TEXT = 'The record changed since you read it; re-read it firs
 /** The opening of the tool result text for a write the server accepted but answered unreadably. */
 const ACCEPTED_UNREADABLE_OPENING = 'The FHIR server accepted the change'
 
-/** What the agent is told of a write the server failed. */
+/** The opening of the tool result text for a write that may have been saved, though nothing said so. */
+const MAY_HAVE_BEEN_SAVED_OPENING = 'The change may have been saved'
+
+/**
+ * What the agent is told of a write the server failed. Only a refusal (a
+ * status under 500) says nothing was saved: with no answer, or a server
+ * error such as a gateway's 502 or 504, the server may have stored the record.
+ */
 const writeFailureTextOf = ({ failure }: FhirWriteFailed): string =>
   Match.value(failure).pipe(
     Match.when({ kind: 'precondition-failed' }, () => STALE_RECORD_TEXT),
     Match.when({ kind: 'error-status' }, ({ status, outcomeText }) => {
-      const answered = `The FHIR server answered ${String(status)}, so nothing was saved.`
+      const answered =
+        status >= 500
+          ? `${MAY_HAVE_BEEN_SAVED_OPENING}: the FHIR server answered ${String(status)}, which doesn't say. Search for the record before trying again.`
+          : `The FHIR server answered ${String(status)}, so nothing was saved.`
       return Option.match(outcomeText, {
         onNone: () => answered,
         onSome: (text) => `${answered} It said: ${text}`,
@@ -45,7 +55,8 @@ const writeFailureTextOf = ({ failure }: FhirWriteFailed): string =>
     }),
     Match.when(
       { kind: 'unreachable' },
-      () => "The FHIR server couldn't be reached, so nothing was saved."
+      () =>
+        `${MAY_HAVE_BEEN_SAVED_OPENING}: no answer came from the FHIR server. Search for the record before trying again.`
     ),
     Match.when(
       { kind: 'accepted-unreadable' },
@@ -79,4 +90,4 @@ const resultOf = (
     }),
   })
 
-export { ACCEPTED_UNREADABLE_OPENING, resultOf, STALE_RECORD_TEXT }
+export { ACCEPTED_UNREADABLE_OPENING, MAY_HAVE_BEEN_SAVED_OPENING, resultOf, STALE_RECORD_TEXT }

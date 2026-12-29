@@ -3,8 +3,9 @@
 **Plots**: a patient's own observations and
 medications plotted on one time axis, so a reader can see a lab result against
 the dose that was running when it was taken. The app and every package it is
-built from live here; only the medication fundamentals it reads
-(`slices/medication`'s `medication-core`) are shared with another product.
+built from live here, but for what other products use too: the medication
+fundamentals it reads (`slices/medication`'s `medication-core`), and the plot
+vocabulary and the hooks that mount a figure ([`slices/plots`](../../slices/plots/AGENTS.md)).
 
 ## Packages
 
@@ -30,7 +31,7 @@ plots-react          the Plot chart, table, scatter, series panel, controls and 
   another's values),
   `ColourSlots`, `TimeDomain`, `SeriesId` (the escaped field grammar ids are
   written in) and `SeriesSource` (a domain source as one value). See its
-  [AGENTS.md](./plots-fundamentals/AGENTS.md).
+  [AGENTS.md](../../slices/plots/plots-fundamentals/AGENTS.md).
 - **`plots-observations`** — the observation source,
   `observationSource`: FHIR R4 `Observation`s read into point series — and,
   for a coded value over an `effectivePeriod`, span series — the `o:`

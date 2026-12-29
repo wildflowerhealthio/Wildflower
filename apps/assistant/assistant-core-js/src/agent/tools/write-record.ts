@@ -48,7 +48,7 @@ const resourceInputSchemaOf = (
 
 /** What every write tool's description says of the person's decision. */
 const WRITE_DECISION_NOTE =
-  ' Nothing is saved until the person approves it: the result is the stored record, or why it was not saved. "The user declined this change." means they said no, followed by their reason when they gave one.'
+  ' Nothing is saved until the person approves it: the result is the stored record, or why it was not, or may not have been, saved. "The user declined this change." means they said no, followed by their reason when they gave one.'
 
 /** The result JSON for `written`, the record a write of `resourceType` stored. */
 const writeRecordResultOf = (

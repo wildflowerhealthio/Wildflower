@@ -116,14 +116,14 @@ mod tests {
     }
 
     /// Store pairing request `id`, approve it for `wildflower/launch` and
-    /// `system/*.rs` under the name "Ruth's laptop", and read it back.
+    /// `system/*.rs` under the name "Hopper's laptop", and read it back.
     fn approved_pairing(store: &FakeGrantStore, id: &str) -> PairingRequest {
         store.tx().insert_pairing_request(&pairing(id)).unwrap();
         approve_stored(
             store,
             id,
             &["wildflower/launch", "system/*.rs"],
-            Some("Ruth's laptop"),
+            Some("Hopper's laptop"),
         );
         stored(store, id)
     }
@@ -140,7 +140,7 @@ mod tests {
             .expect("claims");
         let session = claimed.session();
         assert_eq!(session.kind, BrowserSessionKind::Paired);
-        assert_eq!(session.name.as_deref(), Some("Ruth's laptop"));
+        assert_eq!(session.name.as_deref(), Some("Hopper's laptop"));
         assert_eq!(session.scopes, ["wildflower/launch", "system/*.rs"]);
         assert_eq!(session.expires_at, now + SESSION_TTL);
         assert_eq!(claimed.client_id(), BROWSER_SESSION_CLIENT_ID);

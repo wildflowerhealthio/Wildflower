@@ -1,0 +1,8 @@
+/* FewSetsTimedLine skin. Tokens only, so dark mode needs no rule here. */
+
+.few-sets-timed-line {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-2);
+  line-height: 1.4;
+  color: var(--color-neutral-5);
+}

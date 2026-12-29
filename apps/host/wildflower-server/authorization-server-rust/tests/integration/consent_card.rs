@@ -33,7 +33,7 @@ async fn authorize_with_cookie(g: &AuthorizationServer, cookie: &str) -> axum::r
 fn parked_page(res: &axum::response::Response) -> (String, String) {
     assert_eq!(res.status(), StatusCode::FOUND);
     let location = location_of(res);
-    let resolved = Url::parse("https://ruth.relay.example/oauth/authorize")
+    let resolved = Url::parse("https://hopper.relay.example/oauth/authorize")
         .and_then(|authorize| authorize.join(&location))
         .expect("the location resolves");
     let mut segments = resolved.path_segments().expect("an absolute path");

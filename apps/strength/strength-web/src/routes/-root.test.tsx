@@ -20,6 +20,7 @@ import {
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
+  submitWorkoutWithSetsNotEntered,
   tabLink,
   tapEverySet,
 } from '../strength-app.test-helpers.ts'
@@ -45,7 +46,7 @@ describe('The strength routes', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     await user.click(await screen.findByRole('button', { name: 'Start program' }))
     await screen.findByRole('heading', { name: 'Workout A' })
     await tapEverySet(user, 'Squat', 5)
-    await user.click(screen.getByRole('button', { name: 'Submit workout' }))
+    await submitWorkoutWithSetsNotEntered(user)
     await user.click(await screen.findByRole('button', { name: 'Next workout' }))
     await user.click(tabLink('Workouts'))
     await screen.findByText(/^Workout A · /)
@@ -177,7 +178,7 @@ describe('The strength routes', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.getByRole('button', { name: 'Change patient' })).toBeDefined()
   })
 
-  it("should show every patient's workouts at /workouts, read unscoped, with no tabs", async () => {
+  it("should show every patient's workouts at /workouts, read unscoped, with no tabs or progress", async () => {
     // Arrange
     seedStartedLifter(server)
     seedWorkout(server, { squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 5, 5] })
@@ -189,6 +190,7 @@ describe('The strength routes', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findByText(/^Workout A · /)).toBeDefined()
     expect(screen.getByText('All patients')).toBeDefined()
     expect(screen.queryByRole('navigation', { name: 'Strength views' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Progress' })).toBeNull()
     expect(server.searches).not.toHaveLength(0)
     expect(server.searches.every((query) => !searchParamsOf(query).has('patient'))).toBe(true)
     expect(server.writes).toEqual([])

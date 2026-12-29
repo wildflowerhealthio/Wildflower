@@ -22,7 +22,9 @@ in `servers-rust`), so servers never share a database, and removing a server
 deletes its certificates but not the account. `acme-account/` and each
 `certificates/` are readable by the host's user only (mode 0700) on macOS,
 Linux, iOS and Android, since they hold private keys. On Windows they keep
-the permissions they inherit from the data root.
+the permissions they inherit from the data root. The data root itself is made
+for the host's user only (mode 0700) at every start on macOS, Linux and
+Android; on iOS it is `Documents`, whose mode is the platform's.
 
 `setup()` in [`src-tauri/src/lib.rs`](./src-tauri/src/lib.rs) resolves the data
 root and hands it to the slices that keep install-wide files, among them
@@ -57,7 +59,7 @@ configuration only, never whether a server is up:
   "servers": [
     {
       "relay": { "kind": "wildflowerOfficial" },
-      "tunnelName": "ruth",
+      "tunnelName": "turing",
       "token": "<the tunnel's token>",
       "publicSettings": {
         "remoteAddr": "relay.wildflowerhealth.io:2333",

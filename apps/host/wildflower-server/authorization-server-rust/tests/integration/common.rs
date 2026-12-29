@@ -23,7 +23,7 @@ pub const CEILING_ONLY_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
 
 /// The server's origin: the `iss` and `aud` of every token it mints, and the
 /// only ones its bearer gates accept.
-pub const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+pub const SERVER_ORIGIN: &str = "https://hopper.relay.example";
 
 /// The hosted launcher the authorization server's browser-facing pages resolve on in
 /// these tests — deliberately not the production address, so an assertion
@@ -350,6 +350,7 @@ pub fn seed_client_with_redirect(
                 registered_at: Utc::now(),
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
+                software_id: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })
@@ -381,6 +382,7 @@ pub fn seed_test_client(db: &TestDb) {
                 registered_at: Utc::now(),
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
+                software_id: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })
@@ -912,6 +914,7 @@ pub fn seed_confidential_client(
                 registered_at: Utc::now(),
                 disabled_at: None,
                 registration_source: RegistrationSource::TrustedOnFirstUse,
+                software_id: None,
                 refresh_policy: CEILING_ONLY_REFRESH_POLICY,
             })
         })

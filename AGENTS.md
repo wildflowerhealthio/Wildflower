@@ -33,17 +33,17 @@ The cues that come up on nearly every PR, in short: names carry their context an
 
 - **Branch names:** `claude/<topic>` for agent work, `<topic>-<issue>` for an issue's work, `epic/<name>` for an epic's integration branch.
 - **Draft means not ready for review.** A draft is missing a dependency or sits above an unmerged base in a stack; CI runs on both. In a stack only the bottom PR, based on `main` with its blockers closed, is ready.
-- **Assign `ruthmarks151` to request her review** on every ready PR an agent opens or flips.
+- **Assign `ruthmarks151` to request the maintainer's review** on every ready PR an agent opens or flips.
 - **An assignment to `ruths-machine` is a request for the machine to act.** If `ruthmarks151` has reviewed since the last push, address that review; otherwise review with `/code-review high --comment`. Then swap the assignment back to `ruthmarks151`.
 - **`/priorities`** lists the machine's assignments, stacked PRs ready to flip, and backlog suggestions from the epics.
 
 ## Code owners
 
-[`.github/CODEOWNERS`](./.github/CODEOWNERS) makes everything `ruthmarks151`'s except the source and docs of the folders `ruths-machine` manages, which it lists with no owner. In a folder the machine manages:
+[`.github/CODEOWNERS`](./.github/CODEOWNERS) makes everything the maintainer's (`ruthmarks151`) except the source, tests and docs of the folders `ruths-machine` manages, which it lists with no owner. In a folder the machine manages:
 
-- **The machine decides** internals, names and priorities, and merges its own PR once `Required` and [`Claude Review`](./docs/CI/Claude%20Review%20Explanation.md) pass.
-- **`ruthmarks151` decides** anything another package can see, every file there that isn't source or docs, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to her.
-- **A PR touching any file of `ruthmarks151`'s waits for her approval,** on `main` and on `epic/*`. The machine merges nobody else's PR.
+- **The machine decides** its source, tests and docs: internals, names, what other packages can see, features, UX, what is stored in a person's record, and priorities. It merges its own PR once `Required` and [`Claude Review`](./docs/CI/Claude%20Review%20Explanation.md) pass; on `main` that adds it to the [merge queue](./docs/CI/Required%20Check%20Explanation.md#the-merge-queue).
+- **`ruthmarks151` decides** every file there that isn't source, tests or docs, and changes to CODEOWNERS or this section. A PR touching any of these is assigned to the maintainer.
+- **A PR touching any file of the maintainer's waits for their approval,** on `main` and on `epic/*`. The machine merges nobody else's PR.
 
 ## Parallel Worktrees (devcontainer)
 
@@ -84,7 +84,7 @@ vp run dev           # EVERY package's dev server in parallel
 - **Commits run real work.** The pre-commit hook runs `vp run pack; vp staged` (`vp check --fix`, `lint:docs`, `rust.sh pre-commit`); don't kill one that looks hung. There is no pre-push hook: run `vp run test:changed`, and `rust.sh pre-push` when Rust changed, before pushing. A PreToolUse hook asks once per session.
 - **Rust:** `rust-toolchain.toml` downloads the toolchain on the first `cargo` command (minutes; don't kill it). `unsafe_code = "forbid"`; cargo-deny gates new dependencies and licenses.
 - **OpenAPI drift:** regenerate a stale snapshot with `UPDATE_OPENAPI=1 cargo test -p wildflowerhealthio-<slice> openapi_spec_snapshot_is_up_to_date`.
-- **CI** runs only the areas a PR touches and sums them into the `Required` check, required beside `Claude Review`; every gate and its local equivalent: [Required Check Explanation](./docs/CI/Required%20Check%20Explanation.md).
+- **CI** runs only the areas a PR touches and sums them into the `Required` check, required beside `Claude Review`; `main` merges through a queue that runs both again on the commit it lands; every gate and its local equivalent: [Required Check Explanation](./docs/CI/Required%20Check%20Explanation.md).
 
 <!-- markdownlint-disable no-bare-urls -->
 <!--VITE PLUS START-->
@@ -101,7 +101,12 @@ Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.de
 
 ## Imports
 
-Import `defineConfig` from `vite-plus` in `vite.config.ts`. Import test APIs from `vite-plus/test`, for example `import { describe, expect, it } from 'vite-plus/test'`, not from `vitest`. A single `vite-plus` install provides them.
+Import `defineConfig` from `vite-plus` in `vite.config.ts`. Import test APIs (`describe`, `it`/`test`, `expect`, `vi`, hooks) from `vite-plus/test`, not from `vitest` or `@jest/globals`. A single `vite-plus` install provides them; `vp test` resolves its bundled Vitest 5 even if `vitest` is not in `package.json`, so run `tsc` and `vp lint` to catch leftover `vitest` imports that npm hoisting masks.
+
+- Keep test configuration in the `test` block of `vite.config.ts` and remove `vitest.config.*` — Vitest loads `vitest.config.*` before `vite.config.ts` and ignores `test` settings in `vite.config.ts` while it exists.
+- Custom matchers (`expect.extend`): declare methods directly on `interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown>` inside `declare module 'vite-plus/test'` with `import 'vite-plus/test'`. Keeping `declare module 'vitest'` requires a direct `vitest` dependency pinned to Vite+'s exact bundled version. Return `R` for synchronous matchers and `Promise<void>` for asynchronous matchers. Avoid legacy `Assertion<T>` declarations that return the received type, `unknown` or `any`. Keep generic defaults identical or `tsc` reports `TS2428`.
+- Register jest-dom matchers with `import '@testing-library/jest-dom/vitest'` in a file listed in `test.setupFiles` or in each test file that uses them. The root entry targets Jest. For type checking, include the TypeScript setup file in `tsconfig.json` or add `@testing-library/jest-dom/vitest` to `compilerOptions.types`. The `types` entry loads declarations only. With jest-dom `<8` or `TS2428`/`TS2320` in `node_modules` `.d.ts` files, set `skipLibCheck: true` and verify matcher types in `.ts` files with `@ts-expect-error` probes. For global test types without a direct `vitest` dependency, use `"vite-plus/test/globals"` in `tsconfig.json` `types` instead of `"vitest/globals"`.
+- Migrating from Jest? Follow `node_modules/vite-plus/docs/guide/migrate-jest.md`: `vp migrate` does not convert Jest tests or config. Move `jest.config.*` into `test` in `vite.config.ts` (merge `setupFiles` + `setupFilesAfterEnv` into `test.setupFiles`), convert `jest.*` to `vi` from `vite-plus/test`, rewrite `moduleNameMapper` aliases/extension regexes (anchor with `^.*` and absolute paths), remove `'jest'` from `tsconfig` `types`, and uninstall `jest`, `ts-jest`/`babel-jest`, `@types/jest`, and `jest-environment-*`.
 
 ## Running Scripts
 

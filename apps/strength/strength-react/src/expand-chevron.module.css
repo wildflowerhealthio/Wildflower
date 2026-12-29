@@ -1,0 +1,15 @@
+/* ExpandChevron skin. Tokens only, so dark mode needs no rule here. */
+
+.expand-chevron {
+  flex: 0 0 auto;
+  fill: none;
+  stroke: var(--color-neutral-5);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 150ms ease;
+}
+
+.expand-chevron--expanded {
+  transform: rotate(90deg);
+}

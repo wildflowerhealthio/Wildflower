@@ -29,9 +29,13 @@ time_t stand_in_time(time_t *now);
 #define APP_LOG_LEVEL_ERROR 1
 #define APP_LOG_LEVEL_WARNING 2
 
-// The message keys sync.c writes; the SDK generates them from package.json.
+// The message keys, which the SDK generates from package.json's messageKeys;
+// pebble-stand-in.test.ts holds these to that list, every one in its order.
 enum {
-  MESSAGE_KEY_ActivityType = 3,
+  MESSAGE_KEY_PatientName,
+  MESSAGE_KEY_PatientBirthDate,
+  MESSAGE_KEY_AuthTime,
+  MESSAGE_KEY_ActivityType,
   MESSAGE_KEY_ActivityStart,
   MESSAGE_KEY_ActivityEnd,
   MESSAGE_KEY_ActivityCount,

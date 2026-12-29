@@ -141,6 +141,31 @@ describe('state_set_connection', () => {
   })
 })
 
+describe('state_sync_button_state', () => {
+  /** Unchecks every data type, all of which start checked. */
+  const uncheckEvery = (): Array<string> =>
+    Array.from({ length: dataTypeCount }, (_, dataType) => `toggle ${dataType}`)
+
+  /** The Sync Now row after `steps`, whose outputs are single words. */
+  const buttonAfter = (steps: ReadonlyArray<string>): string | undefined =>
+    runScenario([...steps, 'button'])
+      .split(' ')
+      .at(-1)
+
+  it('should be ready with any one data type checked, and say so when none is', () => {
+    expect(buttonAfter(['connect wf-0 100', ...uncheckEvery()])).toBe('nothing-selected')
+    for (let dataType = 0; dataType < dataTypeCount; dataType++)
+      expect(buttonAfter(['connect wf-0 100', ...uncheckEvery(), `toggle ${dataType}`])).toBe(
+        'ready'
+      )
+  })
+
+  it('should stay disabled until connected, and loading through a sync, whatever is checked', () => {
+    expect(buttonAfter(uncheckEvery())).toBe('disabled')
+    expect(buttonAfter(['connect wf-0 100', 'begin', ...uncheckEvery()])).toBe('loading')
+  })
+})
+
 // The settings message is the largest the phone sends; the watch drops one
 // too big for its inbox. The phone cuts the name and birth date to what
 // state.h keeps, and this holds the two sides together.

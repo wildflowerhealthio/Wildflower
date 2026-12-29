@@ -17,7 +17,7 @@ const read = (store: {
 /** The key the test stores keep their server under. */
 const SERVER_URL_KEY = 'test.signed-in-server'
 
-const RUTH_SERVER_URL = 'https://ruth.relay.wildflowerhealth.io'
+const HOPPER_SERVER_URL = 'https://hopper.relay.wildflowerhealth.io'
 
 /** A server that asks for no sign-in, so issues no bearer. */
 const OPEN_SERVER_URL = 'https://open.example.org/fhir'
@@ -50,9 +50,9 @@ describe('makeBearerAuthStateStore', () => {
     // response reported a lifetime to put in an `AuthedUntil`.
     const store = freshStore()
 
-    store.writeSession({ serverUrl: RUTH_SERVER_URL, bearer: 'tok_silent' })
+    store.writeSession({ serverUrl: HOPPER_SERVER_URL, bearer: 'tok_silent' })
 
-    expect(store.serverUrl()).toBe(RUTH_SERVER_URL)
+    expect(store.serverUrl()).toBe(HOPPER_SERVER_URL)
     expect(store.bearer()).toBe('tok_silent')
     expect(Equal.equals(read(store), Unauthed())).toBe(true)
   })
@@ -76,7 +76,7 @@ describe('makeBearerAuthStateStore', () => {
     // Arrange
     const storage = memoryStorage()
     makeBearerAuthStateStore(storage, SERVER_URL_KEY).writeSession({
-      serverUrl: RUTH_SERVER_URL,
+      serverUrl: HOPPER_SERVER_URL,
       bearer: 'tok_abc',
     })
 
@@ -84,29 +84,29 @@ describe('makeBearerAuthStateStore', () => {
     const reloaded = makeBearerAuthStateStore(storage, SERVER_URL_KEY)
 
     // Assert
-    expect(reloaded.serverUrl()).toBe(RUTH_SERVER_URL)
+    expect(reloaded.serverUrl()).toBe(HOPPER_SERVER_URL)
     expect(reloaded.bearer()).toBeUndefined()
   })
 
   test('setAuthState(Unauthed) clears the bearer and keeps the server', () => {
     const store = freshStore()
-    store.writeSession({ serverUrl: RUTH_SERVER_URL, bearer: 'tok_abc' })
+    store.writeSession({ serverUrl: HOPPER_SERVER_URL, bearer: 'tok_abc' })
     store.setAuthState(AuthedUntil({ exp: 9999 }))
 
     store.setAuthState(Unauthed())
 
     expect(store.bearer()).toBeUndefined()
-    expect(store.serverUrl()).toBe(RUTH_SERVER_URL)
+    expect(store.serverUrl()).toBe(HOPPER_SERVER_URL)
     expect(Equal.equals(read(store), Unauthed())).toBe(true)
   })
 
   test('setAuthState(AuthedUntil) publishes without changing the session', () => {
     const store = freshStore()
-    store.writeSession({ serverUrl: RUTH_SERVER_URL, bearer: 'tok_pre' })
+    store.writeSession({ serverUrl: HOPPER_SERVER_URL, bearer: 'tok_pre' })
 
     store.setAuthState(AuthedUntil({ exp: 5000 }))
 
-    expect(store.serverUrl()).toBe(RUTH_SERVER_URL)
+    expect(store.serverUrl()).toBe(HOPPER_SERVER_URL)
     expect(store.bearer()).toBe('tok_pre')
     expect(Equal.equals(read(store), AuthedUntil({ exp: 5000 }))).toBe(true)
   })
@@ -130,7 +130,7 @@ describe('makeBearerAuthStateStore', () => {
     fc.assert(
       fc.property(fc.string({ minLength: 1 }), fc.nat(), (token, exp) => {
         const store = freshStore()
-        store.writeSession({ serverUrl: RUTH_SERVER_URL, bearer: token })
+        store.writeSession({ serverUrl: HOPPER_SERVER_URL, bearer: token })
         store.setAuthState(AuthedUntil({ exp }))
         store.setAuthState(Unauthed())
 

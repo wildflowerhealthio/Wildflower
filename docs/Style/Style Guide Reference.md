@@ -1,6 +1,6 @@
 # Style Guide Reference
 
-How code, designs and PRs in this repository are expected to look, distilled from the maintainer's reviews. Each rule is a bold statement, what to do, and an example where one helps. Quotes are hers, kept where the wording itself is the test. A PR number points at the thread that set the rule.
+How code, designs and PRs in this repository are expected to look, distilled from the maintainer's reviews. Each rule is a bold statement, what to do, and an example where one helps. Quotes are from those reviews, kept where the wording itself is the test. A PR number points at the thread that set the rule.
 
 [Review Standards](../Agents/Review%20Standards%20Reference.md) is the pre-push checklist of defects; this guide says what "good" looks like at every altitude, and links rules already there rather than restating them. Read it before designing a change, and check a diff against it before pushing. Structure and line-level reading count equally: a well-placed PR that reads badly gets the same "changes requested" as a tidy one in the wrong place.
 
@@ -167,6 +167,7 @@ When asked "what is this for", answer with a rename table (old → new → why),
 
 - **A comment is hover-useful TSDoc or a why.** "Delete everything that isn't genuinely surprising from reading the code." Move understanding into names; architecture goes in an Explanation doc. A comment that excuses a swallow or a default means the code should change (#23, #104, #128, #208).
 - **Docs describe the current state,** in the present tense, with no history or "removed X and why"; delete docs for code that is gone. See [Review Standards §9](../Agents/Review%20Standards%20Reference.md#9-docs-speak-in-the-present-tense-about-the-current-state) (#818).
+- **Write in the team's voice.** Code, comments, docs, commits, PRs and tickets state a decision and its reason, not which person made it. Where a role matters, name the role ("the maintainer", "a code owner") and use "they". Leave out personal circumstances: "tried on a real watch", not whose. A login appears only where it does something, as in CODEOWNERS, a workflow check or an assignment.
 - **Models, oddities and jargon each get one line.** A model's doc comment says its role; an oddity is explained where it sits; domain terms go in a Jargon Explanation doc and accepted gaps in a named doc (#15, #19).
 - **Define a term once, then use it bare.** The definition sits on the field or type that holds the value (#1585).
 - **Lint clean:** `vp run lint:docs` and `vp run lint:comments` (#43).
@@ -180,12 +181,13 @@ When asked "what is this for", answer with a rename table (old → new → why),
 - **Real stores on an in-memory database.** `open_in_memory_pool`; an always-allowed fake for a dependency that only answers; doubles behind `#[cfg(test)]`; shared helpers in `test_support` or a `/test` export (#149, #333).
 - **Cover the security branches** and the happy path end to end (#149).
 - **Don't over-test UI.** Where behaviour lives in a native handler, a written manual test plan is acceptable (#11, #429).
+- **Sample names pop out as samples.** Name a sample person, server or device after a great of medicine or computing whom most readers know on sight, never after a teammate. Pick a surname that is short, easy to spell, and mistakable for nothing else in the code: `turing`, not `boole`, which scans as `bool`.
 - **Tests import from the index under test** and live beside the code (#28).
 
 ## 10. Working with the maintainer
 
 - **Discuss the plan first; mirror existing structure.** Pre-read the neighbours, propose the shape, and propose any new noun before coding around it. Stop and ask after three investigative actions that don't converge, or when two readings are plausible (#676, #1001).
-- **Answer every comment and apply it across the PR.** Questions are genuine: answer with evidence, and say when she is right that something is unneeded. A fix to one instance is expected everywhere the pattern occurs (#19, #713).
+- **Answer every comment and apply it across the PR.** Questions are genuine: answer with evidence, and say so when something is indeed unneeded. A fix to one instance is expected everywhere the pattern occurs (#19, #713).
 - **Small PRs, pushed sooner.** One concern each; risky refactors in their own commit. Run the tests that cover the change, `vp check` the touched paths, and push (#112, #797).
 - **Deferred work becomes a ticket,** not a comment or a TODO (#15).
 - **Rebase onto main carefully,** without reverting others' recent changes (#201).

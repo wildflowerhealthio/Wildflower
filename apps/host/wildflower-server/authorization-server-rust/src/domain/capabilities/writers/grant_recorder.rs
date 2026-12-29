@@ -189,6 +189,7 @@ fn new_registration(
         registered_at: now,
         disabled_at: None,
         registration_source: RegistrationSource::TrustedOnFirstUse,
+        software_id: None,
     }
 }
 

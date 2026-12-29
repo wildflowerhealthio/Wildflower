@@ -4,7 +4,7 @@
 
 The routes are where a caller meets the server. **Each handler is thin**: it reads the request, takes the capability its extractor grants ([`Live`](<Extractors Explanation.md#item-Live>) for an operation anyone may ask for, `Scoped` or `Authenticated` for one that wants a bearer), calls one operation, and renders the outcome. The rules live below it, in the capabilities and the domain; what a route adds is who may call it and what each outcome looks like on the wire.
 
-The folder tree mirrors the URL tree. A path with one route is a file named for its operation (`well_known_jwks`, `logout`, `revocations`, `session`). A segment with several routes is a folder whose `mod.rs` is its route table (`oauth`, `oauth_consents`, `devices`, `grants`, `clients`, `browser_sessions`), with one file per handler.
+The folder tree mirrors the URL tree. A path with one route is a file named for its operation (`well_known_jwks`, `logout`, `revocations`, `session`). A segment with several routes is a folder whose `mod.rs` is its route table (`oauth`, `oauth_consents`, `devices`, `grants`, `clients`, `register`, `browser_sessions`), with one file per handler.
 
 The HTTP layer's [`router`](<../HTTP Explanation.md#item-http--router>) mounts the routes in two groups, and **the group decides the gate**:
 
@@ -52,6 +52,9 @@ Every path here is under `/authorization`.
 | DELETE | `/grants/{id}`                   | [`handle_revoke_grant`](<Routes/Owner Resource Routes Explanation.md#item-handle_revoke_grant>)                     | `wildflower/Grant.d`                |
 | GET    | `/clients`                       | [`handle_list_clients`](<Routes/Owner Resource Routes Explanation.md#item-handle_list_clients>)                     | `wildflower/Client.r`               |
 | PATCH  | `/clients/{clientId}`            | [`handle_update_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_update_client>)                   | `wildflower/Client.u`               |
+| POST   | `/register`                      | [`handle_register_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_register_client>)               | `wildflower/Client.c`               |
+| GET    | `/register/{clientId}`           | [`handle_get_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_get_client>)                         | `wildflower/Client.r`               |
+| DELETE | `/register/{clientId}`           | [`handle_delete_client`](<Routes/Owner Resource Routes Explanation.md#item-handle_delete_client>)                   | `wildflower/Client.d`               |
 | GET    | `/browser-sessions`              | [`handle_list_browser_sessions`](<Routes/Owner Resource Routes Explanation.md#item-handle_list_browser_sessions>)   | `wildflower/BrowserSession.r`       |
 | DELETE | `/browser-sessions/{sid}`        | [`handle_revoke_browser_session`](<Routes/Owner Resource Routes Explanation.md#item-handle_revoke_browser_session>) | `wildflower/BrowserSession.d`       |
 | POST   | `/revocations`                   | [`handle_create_revocation`](<Routes/Session Routes Explanation.md#item-handle_create_revocation>)                  | `wildflower/Token.d`                |
@@ -67,5 +70,5 @@ Every path here is under `/authorization`.
 - [Device Authorization](<Routes/Device Authorization Explanation.md>): a device asking for its codes.
 - [Pairing and Sign-In](<Routes/Pairing and Sign In Explanation.md>): how a browser gets a browser session, and gives it up.
 - [Consent Routes](<Routes/Consent Routes Explanation.md>): reading and deciding a code request or a device request.
-- [Owner Resource Routes](<Routes/Owner Resource Routes Explanation.md>): the Owner's grants, apps and browsers.
+- [Owner Resource Routes](<Routes/Owner Resource Routes Explanation.md>): the Owner's grants, apps and browsers, and registering an app's client.
 - [Session Routes](<Routes/Session Routes Explanation.md>): the caller's own session, logout, token revocation and the public keys.

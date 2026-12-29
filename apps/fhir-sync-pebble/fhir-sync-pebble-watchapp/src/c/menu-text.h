@@ -33,12 +33,14 @@
 
 // What the Sync Now row can do.
 typedef enum {
-  // Signed in and idle: selecting it starts a sync.
+  // Signed in and idle, with a data type checked: selecting it starts a sync.
   SyncButtonReady,
   // A sync is running; selecting it does nothing.
   SyncButtonLoading,
   // Not signed in, so there is nothing to sync to.
   SyncButtonDisabled,
+  // Signed in and idle, with no data type checked, so there is nothing to sync.
+  SyncButtonNothingSelected,
 } SyncButtonState;
 
 // Writes time as "Mon D HH:MM" (24-hour) or "Mon D H:MM AM" (12-hour).

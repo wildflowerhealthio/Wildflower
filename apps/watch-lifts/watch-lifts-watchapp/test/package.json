@@ -9,6 +9,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
+    "@wildflowerhealthio/strength-core": "workspace:*",
     "@wildflowerhealthio/watch-lifts-core-js": "workspace:*",
     "fast-check": "catalog:"
   }

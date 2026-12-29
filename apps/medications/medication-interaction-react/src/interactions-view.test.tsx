@@ -174,11 +174,11 @@ describe('InteractionsView', () => {
     expect(screen.queryByRole('heading')).toBeNull()
   })
 
-  it('should render a notice instead of sections when no database is bundled', () => {
+  it('should render a notice instead of sections when the catalog lists no drugs', () => {
     render(
       <InteractionsView medications={[med('1', 'Warfarin')]} catalog={emptyCatalog} otc={otc} />
     )
-    expect(screen.getByText(/No interaction database is bundled/)).toBeDefined()
+    expect(screen.getByText(/The interaction database lists no drugs/)).toBeDefined()
     expect(screen.queryByRole('heading')).toBeNull()
   })
 

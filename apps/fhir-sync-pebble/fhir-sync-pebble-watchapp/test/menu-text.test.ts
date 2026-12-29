@@ -224,6 +224,7 @@ describe('menu_text_sync_button_label', () => {
     ['ready', 'Sync Now'],
     ['loading', 'Syncing...'],
     ['disabled', 'Sync Now'],
+    ['nothing-selected', 'Nothing selected'],
   ])('labels the %s button %j', (state, expected) => {
     expect(driver.run(`sync-label ${state}`)).toBe(expected)
   })

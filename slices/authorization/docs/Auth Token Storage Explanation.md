@@ -4,10 +4,10 @@ Where the launcher holds its session, and why the store is not a cookie.
 
 The launcher authenticates by the `Authorization: Bearer` header alone. The
 server's only cookies, the browser session's `__Host-browser_session` and the FHIR web UI's
-`hfs_session`, are for the server's own pages, and no other origin can use
-them: CORS never allows credentials. The launcher's entry (`main-web`) builds a
-`makeBearerAuthStateStore` and threads it through `buildAppTree`. The store has
-the shape every consumer reads (a read-side `subscribable` plus a
+`__Host-hfs_session`, are for the server's own pages, and no other origin can
+use them: CORS never allows credentials. The launcher's entry (`main-web`)
+builds a `makeBearerAuthStateStore` and threads it through `buildAppTree`. The
+store has the shape every consumer reads (a read-side `subscribable` plus a
 `setAuthState` writer), so `AuthStateProvider` and the `auth-ready` gate are
 unaware of how the credential travels. The `subscribable` carries a typed
 [`AuthState`](../../../global/react-kitchen-sink/src/auth-state/auth-state.ts)

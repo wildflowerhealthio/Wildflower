@@ -1,0 +1,24 @@
+/*
+ * LiftProgressView skin — the lifts as one hairline card, a row each, the
+ * same surface as the history's lists. Tokens only, so dark mode needs no
+ * rule here.
+ */
+
+.lift-progress-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.lift-progress-view__heading {
+  margin: 0;
+}
+
+.lift-progress-view__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--card-color-background);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+}

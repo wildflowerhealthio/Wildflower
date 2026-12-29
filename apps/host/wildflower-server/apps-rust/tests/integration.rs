@@ -123,6 +123,7 @@ async fn fresh_install_lists_the_default_set() {
             "plots",
             "synthetic-data",
             "assistant",
+            "derivation",
         ],
     );
 }
@@ -267,6 +268,7 @@ async fn home_screen_reorders_and_disables_an_app() {
         { "id": "plots", "onHomescreen": true },
         { "id": "synthetic-data", "onHomescreen": true },
         { "id": "assistant", "onHomescreen": true },
+        { "id": "derivation", "onHomescreen": true },
     ]);
     let res = router
         .clone()
@@ -294,6 +296,7 @@ async fn home_screen_reorders_and_disables_an_app() {
             "plots",
             "synthetic-data",
             "assistant",
+            "derivation",
         ],
     );
     let strength = arr.iter().find(|v| v["id"] == "strength").unwrap();

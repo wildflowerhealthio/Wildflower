@@ -241,7 +241,8 @@ answers, a send fails, the phone is quiet too long (see "The sync's messages")
 or the connection changes. A success sets the overall and Health Activity's
 last-sync times to when the sync started, and each checked minute type's to the
 start of that hour. A failure titles the status row "Sync failed" until the next success or
-restart. With nothing checked, Sync Now succeeds without asking the phone.
+restart. With nothing checked, the Sync Now row is greyed out and reads "Nothing
+selected".
 
 ## Tests
 
@@ -257,13 +258,16 @@ includes it):
   `MinuteHistory`, so the two ends of the byte layout are tested together.
 - `state.test.ts` runs `state.c` through `state-driver.c`: the last-sync times
   kept across a sign-in again and reset for another connection, across
-  restarts, and the core's settings message against `state.h`'s sizes and the
+  restarts, what the Sync Now row can do for what is checked, and the core's
+  settings message against `state.h`'s sizes and the
   inbox.
 - `sync.test.ts` runs `sync.c` (with `state.c` and `minute-wire.c`) through
   `sync-driver.c`, which records AppMessages and the timer and scripts
   HealthService's activities: `SyncStart` first with its id and connection, the
   60 s and then 90 s timer, answers matched by id, `sync_abandon`, and the
   activity lookback.
+- `pebble-stand-in.test.ts` holds the message keys of the stand-in `pebble.h`
+  below to this `package.json`'s `messageKeys`, every one in its order.
 
 `state.c` and `sync.c` include `pebble.h`, so their builds put
 `test/pebble-stand-in/` on the include path (`buildHostCDriver`'s
@@ -273,7 +277,9 @@ spawns a process, so the C properties run fewer cases than usual.
 
 `vp test --project @wildflowerhealthio/fhir-sync-pebble-pkjs` runs `src/index.ts` over stand-ins
 for the PebbleKit JS globals with fake timers (`index.test.ts`): the settings sent again, one
-answer per sync, the request timeout. What each message does is the core's
+answer per sync, the request's failures and timeout, and every message key the phone reads
+or writes checked against the manifest's `messageKeys`
+([how](../../../global/pebble/pebble-pkjs/README.md#testing-the-message-keys)). What each message does is the core's
 `WatchSync.receive`, tested there.
 
 The rest of the watch code (the windows and views) needs more of `pebble.h`

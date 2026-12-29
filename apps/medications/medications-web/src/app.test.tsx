@@ -15,6 +15,7 @@ import {
   lastPage,
   launchFailureRedirectMock,
   MISSING_PATIENT_ID,
+  pageTo,
   patientPage,
   patientPageMock,
   readyHandshake,
@@ -332,6 +333,43 @@ describe('App', () => {
     ).toBeDefined()
     expect(screen.queryByRole('navigation', { name: 'Medication views' })).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('should count the requests that could not be read, on every tab, and claim no full list', async () => {
+    // Arrange: five pages, one request unreadable on the first and one on the last.
+    stubQuietIntersectionObserver()
+    handshakeMock.mockReturnValue(readyHandshake)
+    fetchMock.mockResolvedValueOnce({ ...pageTo(2), droppedEntryCount: 1 })
+    for (const next of [3, 4, 5]) fetchMock.mockResolvedValueOnce(pageTo(next))
+    fetchMock.mockResolvedValueOnce({ ...lastPage, droppedEntryCount: 1 })
+
+    // Act
+    renderApp()
+
+    // Assert
+    await awaitFirstPage()
+    expect(
+      screen.getByText(
+        '1 medication request could not be read and is left out of everything below.'
+      )
+    ).toBeDefined()
+
+    // Act: drain the list via Interactions' auto-start.
+    fireEvent.click(tabLink('Interactions'))
+
+    // Assert
+    expect(
+      await screen.findByText(
+        '2 medication requests could not be read and are left out of everything below.'
+      )
+    ).toBeDefined()
+    fireEvent.focus(
+      await screen.findByRole('img', {
+        name: 'Your medication list is loaded, except what could not be read',
+      })
+    )
+    expect(screen.getByText('That is all of them, except what could not be read.')).toBeDefined()
+    expect(screen.queryByText(/checked against the full list/)).toBeNull()
   })
 
   it('should render the chunk bar only from four pages, locked once every page has arrived', async () => {

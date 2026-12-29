@@ -1,7 +1,5 @@
+import { FHIR_ID_MAX_LENGTH } from '@wildflowerhealthio/fhir-r4/data-types'
 import { fnv1a64 } from '@wildflowerhealthio/kitchen-sink'
-
-/** The longest id FHIR R4 allows: an `id` is `[A-Za-z0-9\-\.]{1,64}`. */
-const FHIR_ID_MAX_LENGTH = 64
 
 /**
  * The zero-padded set index an `Observation` id ends in: at least two digits,
@@ -40,12 +38,13 @@ const exerciseIdPartOf = ({
 /**
  * The `Observation` id of one set: `<procedureId>-<exerciseId>-<setIndex>`,
  * the set index zero-padded ({@link setIndexPartOf}) and the exercise id cut
- * to fit 64 characters ({@link exerciseIdPartOf}).
+ * to fit {@link FHIR_ID_MAX_LENGTH} ({@link exerciseIdPartOf}).
  *
  * @remarks
- * A workout's sets tie on start, so `ExerciseSetObservation.sortByStart`
- * orders them by id: the sets of one exercise in one workout share
- * everything up to the set index, so their ids sort in set order.
+ * The form times no set, so only their ids say which came first
+ * (`ExerciseSetObservation.performedIn`): the sets of one exercise in one
+ * workout share everything up to the set index, so their ids sort in set
+ * order.
  */
 const exerciseSetObservationIdOf = ({
   procedureId,
@@ -69,4 +68,4 @@ const exerciseSetObservationIdOf = ({
   ].join('-')
 }
 
-export { exerciseSetObservationIdOf, FHIR_ID_MAX_LENGTH }
+export { exerciseSetObservationIdOf }

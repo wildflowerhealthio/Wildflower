@@ -69,7 +69,7 @@ describe("the server page's Destructive actions tab", () => {
       command: 'server_remove',
       args: { domain: 'lab.rathole.example.com' },
     })
-    expect(await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })).toBeDefined()
+    expect(await screen.findByRole('listitem', { name: 'turing.relay.example.com' })).toBeDefined()
     expect(screen.queryByRole('listitem', { name: 'lab.rathole.example.com' })).toBeNull()
   })
 

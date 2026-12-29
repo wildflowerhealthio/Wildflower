@@ -32,24 +32,24 @@ describe('chosenServerUrl', () => {
     // Arrange — the settled URL names no server; a sign-in kept its server
     // with its bearer.
     const store = memoryStore()
-    signInTo(store, RUTH_SERVER_URL)
+    signInTo(store, LOVELACE_SERVER_URL)
 
     // Act
     const chosen = chosenServerUrl('?tab=logs', store)
 
     // Assert
-    expect(chosen).toBe(RUTH_SERVER_URL)
+    expect(chosen).toBe(LOVELACE_SERVER_URL)
   })
 
   it('should choose the server ?server= names', () => {
     // Arrange
-    const search = `?server=${encodeURIComponent(RUTH_SERVER_URL)}`
+    const search = `?server=${encodeURIComponent(LOVELACE_SERVER_URL)}`
 
     // Act
     const chosen = chosenServerUrl(search, memoryStore())
 
     // Assert
-    expect(chosen).toBe(RUTH_SERVER_URL)
+    expect(chosen).toBe(LOVELACE_SERVER_URL)
   })
 
   it('should choose none when neither names one', () => {
@@ -166,16 +166,16 @@ describe('serverSessionAtBoot', () => {
 describe('ehrLaunchIn', () => {
   it('should carry the launch, for the server its iss names', () => {
     // Arrange / Act
-    const ehrLaunch = ehrLaunchIn(`?iss=${encodeURIComponent(RUTH_SERVER_URL)}&launch=nonce-1`)
+    const ehrLaunch = ehrLaunchIn(`?iss=${encodeURIComponent(LOVELACE_SERVER_URL)}&launch=nonce-1`)
 
     // Assert — the same server `?server=` is set to, so the landing's sign-in
     // on arrival is the one that carries it.
-    expect(ehrLaunch).toEqual({ serverUrl: RUTH_SERVER_URL, launch: 'nonce-1' })
+    expect(ehrLaunch).toEqual({ serverUrl: LOVELACE_SERVER_URL, launch: 'nonce-1' })
   })
 
   it('should find none in a standalone launch, a lone launch, or an unusable iss', () => {
     // Arrange / Act / Assert
-    expect(ehrLaunchIn(`?iss=${encodeURIComponent(RUTH_SERVER_URL)}`)).toBeUndefined()
+    expect(ehrLaunchIn(`?iss=${encodeURIComponent(LOVELACE_SERVER_URL)}`)).toBeUndefined()
     expect(ehrLaunchIn('?launch=nonce-1')).toBeUndefined()
     expect(ehrLaunchIn('?iss=javascript%3Aalert(1)&launch=nonce-1')).toBeUndefined()
   })
@@ -188,10 +188,10 @@ describe('searchAfterReturnLeg', () => {
       '?error=invalid_request&error_description=This+launch+has+expired.+Open+the+app+again.&state=s'
 
     // Act
-    const settled = searchAfterReturnLeg(returnSearch, RUTH_SERVER_URL)
+    const settled = searchAfterReturnLeg(returnSearch, LOVELACE_SERVER_URL)
 
     // Assert
-    expect(settled).toBe(`?server=${encodeURIComponent(RUTH_SERVER_URL)}`)
+    expect(settled).toBe(`?server=${encodeURIComponent(LOVELACE_SERVER_URL)}`)
   })
 
   it("should take out the authorization server's iss, so it never reads as a launch", () => {
@@ -200,17 +200,17 @@ describe('searchAfterReturnLeg', () => {
     const returnSearch = `?error=access_denied&state=s&iss=${encodeURIComponent('https://auth.example.org/realms/r')}`
 
     // Act
-    const settled = searchAfterReturnLeg(returnSearch, RUTH_SERVER_URL)
+    const settled = searchAfterReturnLeg(returnSearch, LOVELACE_SERVER_URL)
 
     // Assert
-    expect(settled).toBe(`?server=${encodeURIComponent(RUTH_SERVER_URL)}`)
+    expect(settled).toBe(`?server=${encodeURIComponent(LOVELACE_SERVER_URL)}`)
     expect(Option.isNone(arrivingSmartLaunchFrom(settled))).toBe(true)
   })
 
   it('should only take the response out when no server is known', () => {
     // Arrange / Act
     const settled = searchAfterReturnLeg(
-      `?code=c&state=s&iss=${encodeURIComponent(RUTH_SERVER_URL)}&tab=logs`,
+      `?code=c&state=s&iss=${encodeURIComponent(LOVELACE_SERVER_URL)}&tab=logs`,
       undefined
     )
 
@@ -225,7 +225,7 @@ describe('logoutSettingsItem', () => {
     // server, with a half-finished sign-in's record also in the tab.
     const page = stubPage()
     const bearerStore = makeBearerAuthStateStore(page.sessionStorage, SIGNED_IN_SERVER_KEY)
-    bearerStore.writeSession({ serverUrl: RUTH_SERVER_URL, bearer: 'eyJ.owner.token' })
+    bearerStore.writeSession({ serverUrl: LOVELACE_SERVER_URL, bearer: 'eyJ.owner.token' })
     page.sessionStorage.setItem(RETAINED_SIGN_IN_REQUEST_KEY, '{"state":"abc"}')
     const logout = logoutSettingsItem(page, '/pr-7/', bearerStore)
 
@@ -253,10 +253,10 @@ describe('manageAccessSource', () => {
     )
 
     // Act
-    signInTo(store, RUTH_SERVER_URL)
+    signInTo(store, LOVELACE_SERVER_URL)
 
     // Assert
-    expect(source.serverUrl()).toBe(RUTH_SERVER_URL)
+    expect(source.serverUrl()).toBe(LOVELACE_SERVER_URL)
   })
 
   it('should run discovery on the page’s fetch and scheme', async () => {
@@ -284,7 +284,7 @@ describe('manageAccessSource', () => {
 
 // Helpers
 
-const RUTH_SERVER_URL = 'https://ruth.relay.wildflowerhealth.io'
+const LOVELACE_SERVER_URL = 'https://lovelace.relay.wildflowerhealth.io'
 
 /** A `sessionStorage` stand-in with no browser behind it. */
 const memoryStore = (): Pick<Storage, 'getItem' | 'setItem' | 'clear'> => {

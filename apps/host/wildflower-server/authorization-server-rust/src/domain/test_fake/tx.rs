@@ -45,17 +45,53 @@ impl ClientsTx for FakeGrantTx<'_> {
 
     fn upsert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
         let mut clients = self.store.clients.borrow_mut();
-        let refresh_policy = clients
-            .get(&client.client_id)
-            .map_or(client.refresh_policy, |existing| existing.refresh_policy);
+        let (refresh_policy, software_id) = clients.get(&client.client_id).map_or_else(
+            || (client.refresh_policy, client.software_id.clone()),
+            |existing| (existing.refresh_policy, existing.software_id.clone()),
+        );
         clients.insert(
             client.client_id.clone(),
             Client {
                 refresh_policy,
+                software_id,
                 ..client.clone()
             },
         );
         Ok(())
+    }
+
+    fn insert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError> {
+        let mut clients = self.store.clients.borrow_mut();
+        if clients.contains_key(&client.client_id) {
+            return Err(AuthorizationServerError::infrastructure(
+                "insert_client failed",
+                "UNIQUE constraint failed: clients.client_id",
+            ));
+        }
+        clients.insert(client.client_id.clone(), client.clone());
+        Ok(())
+    }
+
+    fn set_client_name_and_software_id(
+        &mut self,
+        client_id: &str,
+        name: &str,
+        software_id: Option<&str>,
+    ) -> Result<bool, AuthorizationServerError> {
+        Ok(self
+            .store
+            .clients
+            .borrow_mut()
+            .get_mut(client_id)
+            .map(|client| {
+                name.clone_into(&mut client.name);
+                client.software_id = software_id.map(str::to_owned);
+            })
+            .is_some())
+    }
+
+    fn delete_client(&mut self, client_id: &str) -> Result<bool, AuthorizationServerError> {
+        Ok(self.store.clients.borrow_mut().remove(client_id).is_some())
     }
 
     fn set_client_refresh_policy(
@@ -519,6 +555,20 @@ impl AuthorizationRequestsTx for FakeGrantTx<'_> {
         requests.retain(|_, request| request.expires_at >= cutoff);
         Ok(before - requests.len())
     }
+
+    fn delete_requests_for_client(
+        &mut self,
+        client_id: &str,
+    ) -> Result<usize, AuthorizationServerError> {
+        let mut code_requests = self.store.code_authorization_requests.borrow_mut();
+        let mut polled_requests = self.store.user_code_requests.borrow_mut();
+        let mut session_widenings = self.store.session_widening_requests.borrow_mut();
+        let before = code_requests.len() + polled_requests.len() + session_widenings.len();
+        code_requests.retain(|_, request| request.client_id != client_id);
+        polled_requests.retain(|_, request| request.client_id() != client_id);
+        session_widenings.retain(|_, request| request.client_id != client_id);
+        Ok(before - code_requests.len() - polled_requests.len() - session_widenings.len())
+    }
 }
 
 impl AuthorizationCodesTx for FakeGrantTx<'_> {
@@ -560,6 +610,16 @@ impl AuthorizationCodesTx for FakeGrantTx<'_> {
         let mut codes = self.store.authorization_codes.borrow_mut();
         let before = codes.len();
         codes.retain(|_, c| c.expires_at >= cutoff);
+        Ok(before - codes.len())
+    }
+
+    fn delete_authorization_codes_for_client(
+        &mut self,
+        client_id: &str,
+    ) -> Result<usize, AuthorizationServerError> {
+        let mut codes = self.store.authorization_codes.borrow_mut();
+        let before = codes.len();
+        codes.retain(|_, c| c.client_id != client_id);
         Ok(before - codes.len())
     }
 }
@@ -608,6 +668,16 @@ impl LaunchContextsTx for FakeGrantTx<'_> {
         let mut contexts = self.store.launch_contexts.borrow_mut();
         let before = contexts.len();
         contexts.retain(|_, context| context.expires_at > now);
+        Ok(before - contexts.len())
+    }
+
+    fn delete_launch_contexts_for_client(
+        &mut self,
+        client_id: &str,
+    ) -> Result<usize, AuthorizationServerError> {
+        let mut contexts = self.store.launch_contexts.borrow_mut();
+        let before = contexts.len();
+        contexts.retain(|_, context| context.client_id() != Some(client_id));
         Ok(before - contexts.len())
     }
 }

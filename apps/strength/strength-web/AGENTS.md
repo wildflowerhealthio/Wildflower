@@ -29,17 +29,24 @@ screen or concern:
   (`NoPatientCard`) saying when the server has none; `-lifter-tab.tsx`'s `LifterTab` is the
   lifter's training record read, under Today and Plan. Each tab is a folder
   under it, `today/`, `plan/`, `workouts/`: its `route.tsx`, the
-  `-`-prefixed files only it uses (Today's `-workout-due.tsx` and the write
-  it builds, `-submitted-workout-resources.ts`; Plan's `-plan-editor.tsx`),
-  and its `-route.test.tsx`. `-workouts-list.tsx` is the workouts list both
-  the Workouts tab and `/workouts` show.
+  `-`-prefixed files only it uses (Today's `-workout-due.tsx`, the entry view that
+  keeps a draft, `-drafted-workout-view.tsx`, the draft, `-workout-draft.ts`, and `-use-load-change.ts`, the write behind "Change
+  weight"; Plan's `-plan-editor.tsx`),
+  and its `-route.test.tsx`. `-workouts-list.tsx` is the workouts read both
+  the Workouts tab and `/workouts` show, each handing it to
+  `WorkoutHistoryView`, whose set times and rests are core's
+  (`PerformedWorkout`); Workouts' `-lifter-workouts.tsx`
+  is a lifter's lists with the latest workout's correction and removal, and
+  `-workout-change.ts` what such a change writes, judged on one read of the
+  record.
 - `start-program/` — `StartProgram`, the start of a training plan definition
   the Today and Plan tabs share, with what it writes
-  (`training-plan-definition-change-resources.ts`) and the current loads it
-  suggests (`current-loads.ts`).
+  (`training-plan-definition-change-resources.ts`). The loads both tabs have
+  it suggest are `ExerciseRequest.currentLoadsOf`'s.
 - `record/` — the lifter's record and its reads: `training-record.ts`
   (`readTrainingRecord`), `workout-history.ts` (`readWorkoutHistory`), the
   paging and decoding both share (`read-every-page.ts`), `UnreadableCounts`,
+  the two reads as queries under the lifter's key (`record-queries.ts`),
   and the notices that say what could not be read (`TrainingRecordNotices`,
   `UnreadableNotice`).
 - `session/` — `StrengthSession` (one launch, for one lifter: what every
@@ -47,8 +54,8 @@ screen or concern:
   (`use-strength-write.ts`).
 - `ids/` — the ids the app mints: `mintResourceId`,
   `exerciseSetObservationIdOf`, `workoutIdMinter`,
-  `serviceRequestIdMinter` and `strongLiftsPlanDefinitionIdMinter`, one per
-  file.
+  `workoutCorrectionIdMinter`, `serviceRequestIdMinter` and
+  `strongLiftsPlanDefinitionIdMinter`, one per file.
 
 One component per file, named after it in kebab-case (a route's component
 lives in its `route.tsx`). A styled component has
@@ -58,7 +65,7 @@ they cover.
 
 ## Rules
 
-- **Compose; decide nothing.** The app wires `strength-core-js` and
+- **Compose; decide nothing.** The app wires `strength-core` and
   `strength-react` together and owns only the SMART shell, the reads, the ids,
   the clock and the writes; the patient pieces are `smart-app-react`'s
   (`PatientPicker`, `PatientChoiceLine`, `requirePatient`,
@@ -74,7 +81,8 @@ they cover.
   what the screens take and the writes send — never a copy of their fields.
 - **Count what does not read.** A page entry that does not decode, and a
   resource core's `Schema` refuses, are counted per type
-  (`UnreadableCounts`) and said in a banner. Retracted `Observation`s are
+  (`UnreadableCounts`) and said in a banner. Withdrawn resources (retracted
+  `Observation`s, `entered-in-error` `Procedure`s and `ServiceRequest`s) are
   filtered before decoding and not counted.
 - **A write needs a lifter.** Only a lifter's page (`/patients/$patientId`)
   gets a `StrengthSession`, and every screen that writes takes one, so "All
@@ -100,12 +108,58 @@ they cover.
   from a choice returns through the picker to the patient before. A patient
   change is a navigation in the same router, and the lifter's page remounts
   per lifter (`remountDeps`).
-- **Every write is one batch, to minted ids, and refetches when it settles.**
-  `useStrengthWrite` writes through `persistBatchBundleOrFail` and invalidates
-  the lifter's queries on success and failure alike; `useStrengthWriting`
+- **Every write is to minted ids, and refetches when it settles.** A start or
+  a change of weight is one transaction, as a workout is (below), never a
+  batch: half of one leaves requests closed with none in their place, which
+  reads as no program. Each invalidates the lifter's queries on success and failure alike; `useStrengthWriting`
   disables every screen while any write is pending (`src/session/`). A retry
   reuses what the first attempt fixed (`WorkoutAttempt`, `StartAttempt`), so
-  its ids match.
+  its ids match, once a write of it went unanswered: what it writes from, a
+  workout's sets or a start's loads, is then disabled. A refusal wrote nothing,
+  so those open again and the next attempt is a new one.
+- **Submitting, correcting or removing a workout is one transaction.**
+  `useStrengthTransactionWrite` writes what `PlannedWorkout.submit`,
+  `SubmittedWorkout.correct` or `remove` returns through
+  `persistTransactionBundle`, failing with `TransactionNotAccepted` (whose
+  message the page shows) unless the server accepted it whole. So a submission
+  forgotten by a reload leaves no part of a workout: all of it is on the
+  record, or none and the draft is resumed. (A transaction still being applied
+  as the page reloads is the exception; see README, Writes.) The record a correction or a
+  removal starts from is a cached read, so each attempt, a retry too, first reads the training
+  record and the workout history afresh (`record/record-queries.ts`) and is
+  judged and made from that read (`-workout-change.ts`), never from what the
+  page or an earlier attempt worked out; a read that fails, or a refusal,
+  writes nothing. What stays open is the request between that read and the
+  write, which only `If-Match` would close. Neither action is offered while
+  any of the history is unreadable. Every refusal is worded by
+  `sentenceOf` there, exhaustive over the `Refusal` union, and nowhere
+  else: add a refusal and it does not compile until it has its sentence. A
+  Save is refused once when the read finds the workout corrected, or the
+  program's rules edited, since the form showed them (`CorrectionShown`).
+  The route test's opening comment tables every case of another device
+  changing the record, and of an attempt's end, against its test: keep it
+  true. A correction's sets are fixed from a write that went unanswered
+  (`TransactionNotAccepted.mayHaveBeenWritten`) until a write is answered. Never
+  write any of the three as a batch: a part-landed one reads as a valid record
+  that plans the wrong workout. The two actions sit on the latest workout of a lifter's Workouts
+  tab only; whether it can still be changed is core's to say.
+- **A workout being entered is kept on the device.** Today keeps a draft per
+  lifter and planned workout in `localStorage` (`-workout-draft.ts`, through
+  `@effect/platform`'s `KeyValueStore`), decoded through its `Schema` on every
+  read, under a key naming the lifter and `strength-react`'s
+  `plannedWorkoutKeyOf` (the plan url, the day and the latest completed
+  workout, so a workout at held loads is another one and a weight changed by
+  hand is not; its sets are kept by `ExerciseRequest`, so the changed lift's
+  are let go). It is resumed within 12 hours of its start
+  (`WORKOUT_UNDER_WAY_FOR`, read against the `now` it is passed), and removed
+  once the workout's write succeeds, by the write's own `onWritten`
+  (`useStrengthTransactionWrite`), which runs even after Today unmounts. Past
+  drafts, every lifter's, go as Today opens (`removePastWorkoutDrafts`).
+  `DraftedWorkoutView` holds the entry `PlannedWorkoutView` shows: past the 12
+  hours it takes no more sets, and a workout then submitted ends when a set
+  was last entered, so none is ever written spanning days.
+  Storage refused never breaks the page. The lifter's
+  record itself is never kept there.
 - **Set ids sort in set order.** `exerciseSetObservationIdOf` zero-pads the
   set index and keeps the id within FHIR's grammar; change it only with its
   property tests.
@@ -123,12 +177,14 @@ they cover.
 - The screens are driven end to end through the app's router
   (`StrengthRouter`) over `fhir-r4-in-process-server`, which
   `fake-fhir-server.test-helpers.ts` wraps with
-  `fhir-r4-in-process-server-test-helpers` to log requests, refuse one entry of
-  a batch, fail searches and hold writes. It pages every search two matches at
-  a time, and its transport notes the token each write carries. The real
-  `smartRuntimeFor` the `fhir-r4-react/smart` readers read through, and the
-  real `persistBatchBundleOrFail`, run over it. Seeded records are built through
-  `strength-core-js`'s `make`s and `PlannedWorkout.submit`, and what lands is
+  `fhir-r4-in-process-server-test-helpers` to log requests, refuse entries of a
+  `Bundle` (a batch's entry alone, a transaction whole), fail searches, hold
+  writes, and lose a write or its answer in transit. It pages every search two
+  matches at a time, and its transport notes the token each write carries. The
+  real `smartRuntimeFor` the `fhir-r4-react/smart` readers read through, and the
+  real `persistTransactionBundle` writes through, run over it. Seeded records
+  are built through `strength-core`'s `make`s and `PlannedWorkout.submit`, and
+  what lands is
   decoded back through core's schemas (`strength-app.test-helpers.ts`, whose
   `mountStrengthApp` opens the page at a route). Each tab's test sits in its
   route folder (`routes/patients/$patientId/today/-route.test.tsx`, …) and
@@ -143,6 +199,13 @@ they cover.
   patient" and Back, and All patients opening `/workouts` in the same router
   and Back through the picker. `RouteTabs`'s browser APIs are stubbed with `react-tundraish`'s
   `stubRouteTabsBrowserApis`.
+- `routes/patients/$patientId/today/-workout-draft.test.ts` — property
+  tests: a draft reads back up to 12 hours from its start, and a read removes
+  nothing; a draft is written over or removed for no other lifter or planned
+  workout; one that does not decode reads as none; past drafts are removed,
+  whoever's, and no key but a draft's; and a store refusing every call reads
+  as no draft without failing. A page left open
+  overnight is driven in Today's `-route.test.tsx`.
 - `ids/*.test.ts` — property tests: set ids are FHIR ids and sort in set
   order, long exercise ids stay apart, and a minter names one resource with
   one id on every call.

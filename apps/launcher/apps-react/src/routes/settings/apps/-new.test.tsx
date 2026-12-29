@@ -58,13 +58,20 @@ describe('<NewAppBody>', () => {
     expect(createStub.mutate.mock.calls[0]?.[1]).toMatchObject({ onSuccess: onCreated })
   })
 
-  test('does not submit when a required field is blank', () => {
+  test('says which required field is blank instead of submitting', () => {
     render(<NewAppBody onCreated={noop} />)
 
     // Name filled, URL left blank.
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'My App' } })
+    expect(screen.queryByRole('alert')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
     expect(createStub.mutate).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('alert').map((line) => line.textContent)).toEqual(['Enter a URL.'])
+
+    fireEvent.change(screen.getByLabelText('URL'), {
+      target: { value: 'https://example.com/launch' },
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

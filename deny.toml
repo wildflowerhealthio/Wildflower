@@ -25,13 +25,12 @@ ignore = [
   # quick-xml < 0.41 — two parser denial-of-service issues (quadratic
   # duplicate-attribute scan; unbounded `NsReader` namespace allocation). Both
   # are fixed in 0.41.0, which we already build via `plist` <- `tauri`; the
-  # flagged copies are the semver-incompatible older majors pinned by
-  # `object_store` (0.37) and `octofhir-ucum` (0.38, a build-dependency), so we
-  # cannot pull them forward until those upstreams bump. Neither parses
-  # attacker-supplied XML: the build-dep reads vendored UCUM data, and
-  # `object_store`'s is S3 API responses over a cloud backend the EMR store
-  # does not use. Reviewed, low-risk, temporary — cargo-deny reports
-  # `advisory-not-detected` once these stop matching, which is the cue to drop.
+  # flagged copy is the semver-incompatible 0.37 that `object_store` 0.11 asks
+  # for (through `helios-sof`), so we cannot pull it forward until that
+  # upstream bumps. It parses no attacker-supplied XML: `object_store`'s is S3
+  # API responses over a cloud backend the EMR store does not use. Reviewed,
+  # low-risk, temporary — cargo-deny reports `advisory-not-detected` once this
+  # stops matching, which is the cue to drop.
   "RUSTSEC-2026-0194",
   "RUSTSEC-2026-0195",
   # crypto-bigint < 0.7.6 — several operations meant to be constant-time could
@@ -43,17 +42,6 @@ ignore = [
   # exercised with our keys. Reviewed, temporary — drop once jsonwebtoken moves
   # to `p256`/`p384` 0.14.
   "RUSTSEC-2026-0387",
-  # libsqlite3-sys < 0.39 — bundled SQLite before 3.54.0 can return
-  # uninitialized page-cache memory when it opens a database together with a
-  # crafted `-wal` file of a different page size. The fix is libsqlite3-sys
-  # 0.39 (rusqlite 0.41), but `helios-persistence`/`-rest`/`-sof` ask for
-  # `rusqlite ^0.33` (still so in helios 0.2.8), which holds libsqlite3-sys at
-  # 0.31, and diesel 2.3 accepts only `< 0.39`. Exposure needs a database and
-  # `-wal` pair that a less trusted party wrote; every SQLite file we open is
-  # one the server created in its own data directory, and nothing imports a
-  # database file from outside. Reviewed, temporary — drop once helios moves
-  # to rusqlite 0.41.
-  "RUSTSEC-2026-0459",
   # chrono — unmaintained; no patched release exists. Most host crates use it
   # directly (FHIR dates, request logs, token expiry, recordings), and so do
   # diesel, arrow/parquet and the helios crates, so leaving it means moving
@@ -69,26 +57,15 @@ ignore = [
   # own dalek 5 dependency (the relay's noise key) is on the patched 5.1. Drop
   # once jsonwebtoken and snow move to dalek 5.
   "RUSTSEC-2026-0620",
-  # serde_json < 1.0.157 — (0649) a `RawValue` deserialized from a `Map`
-  # skips validation; (0650) a crafted `$serde_json::private::RawValue` key in
-  # untrusted JSON nests past the depth limit when parsed as a `Value`, and
-  # overflows the stack. The helios crates pin `serde_json = "=1.0.144"` (see
-  # "The helios serde pin" in docs/Dependencies/Rust Dependency Alerts
-  # Explanation.md), and the lockfile holds one serde_json for the workspace.
-  # 0649 does not reach us: the only `RawValue` we deserialize
-  # (browser-sniffer-tauri) comes from a string, not a `Map`. 0650 does:
-  # axum, tauri and helios-fhir turn on `raw_value`, and helios-rest parses
-  # batch and patch bodies as `Value`, so an authorized client of the host's
-  # FHIR server can crash it. The relay parses request bodies only into typed
-  # structs. Accepted until helios relaxes its pin (#1072); drop then.
-  "RUSTSEC-2026-0649",
-  "RUSTSEC-2026-0650",
-  # serde_json < 1.0.156 — parsing JSON text straight into a map with `bool`
-  # keys can build an error message that is not valid UTF-8 (undefined
-  # behaviour). Held back by the same helios pin as the two above. No
-  # Wildflower crate declares a `bool`-keyed map, and the only ones in our
-  # dependencies' sources are in their own tests. Drop with 0649 and 0650.
-  "RUSTSEC-2026-0659",
+  # zbus < 6.9 — a message with an unknown header field stops zbus reading
+  # the connection, cutting the program off from D-Bus (denial of service).
+  # Fixed only in 6.9.0; the 5.19 copy comes through `notify-rust` 4 and
+  # `tauri-plugin-opener` 2 in the desktop host app, neither of which has a
+  # release on zbus 6. There the app is a client on the Linux session bus,
+  # for notifications and for opening links; a local peer on that bus could
+  # stop both until the app restarts, and reach nothing else: no record data
+  # goes over D-Bus. Added 2026-12-29. Drop once both move to zbus 6.9.
+  "RUSTSEC-2026-0724",
 ]
 # Only fail on "unmaintained" advisories for crates we depend on directly; deep
 # transitive ones (e.g. the gtk3/atk chain pulled in by Tauri, or unic-* and

@@ -134,7 +134,7 @@ const MARKETING_ORIGIN = 'https://wildflowerhealth.io/'
 const STATUS_CONTROL_NAME = /change telemetry settings/
 
 /** An EHR launch, as the desktop base opens a server's launcher with it. */
-const EHR_LAUNCH = '?iss=https%3A%2F%2Fruth.wildflowerhealth.io&launch=xyz'
+const EHR_LAUNCH = '?iss=https%3A%2F%2Fbanting.wildflowerhealth.io&launch=xyz'
 
 /** A sign-in's return, for a test that does not complete it. */
 const SIGN_IN_RETURN = '?code=abc&state=xyz'
@@ -143,7 +143,7 @@ const SIGN_IN_RETURN = '?code=abc&state=xyz'
 const FAILED_LAUNCH = encodeLaunchError({
   error: 'AuthorizeFailed',
   message: 'Failed to fetch',
-  iss: 'https://ruth.wildflowerhealth.io',
+  iss: 'https://banting.wildflowerhealth.io',
 })
 
 beforeEach(() => {
@@ -357,7 +357,7 @@ describe('SmartAppRoot', () => {
     const encoded = encodeLaunchError({
       error: 'AuthorizeFailed',
       message: 'Failed to fetch',
-      iss: 'https://ruth.wildflowerhealth.io',
+      iss: 'https://banting.wildflowerhealth.io',
     })
     setUrl(`/?launchError=${encoded}`)
 
@@ -566,9 +566,9 @@ describe('SmartAppRoot on a launch', () => {
         Option.some({
           error: 'AuthorizeFailed',
           message:
-            'Could not reach https://ruth.wildflowerhealth.io. Check the URL and that the ' +
+            'Could not reach https://banting.wildflowerhealth.io. Check the URL and that the ' +
             'server allows this app. (Failed to fetch)',
-          iss: 'https://ruth.wildflowerhealth.io',
+          iss: 'https://banting.wildflowerhealth.io',
         })
       )
     })
@@ -619,7 +619,7 @@ describe('SmartAppRoot on a launch', () => {
 
         // Assert — the menu says why, with the retry right there
         expect(arrivalProblem()).toBe(
-          'Could not start the SMART launch. Cannot sign in to https://ruth.wildflowerhealth.io. ' +
+          'Could not start the SMART launch. Cannot sign in to https://banting.wildflowerhealth.io. ' +
             'The server’s SMART configuration does not advertise a usable authorization_endpoint ' +
             'and token_endpoint over https (or loopback).'
         )
@@ -927,7 +927,7 @@ describe('SmartAppRoot telemetry consent', () => {
     // Arrange
     initConsentedTelemetryMock.mockReturnValue(true)
     storeConsent({ crashReports: true, performance: false })
-    await arriveFromSignIn('ruth.example')
+    await arriveFromSignIn('banting.example')
 
     // Act
     renderShell({ children: <HandshakeProbe seen={[]} /> })
@@ -942,7 +942,7 @@ describe('SmartAppRoot telemetry consent', () => {
     )
     expect(hint).toStrictEqual({ tags: { source: 'fhir-server-host' } })
     expect(setFhirServerHostMock).toHaveBeenCalledWith(null)
-    expect(redactServerHostMock).toHaveBeenCalledExactlyOnceWith('ruth.example')
+    expect(redactServerHostMock).toHaveBeenCalledExactlyOnceWith('banting.example')
   })
 
   it('should report a render error in the connect menu, keeping the page around it', () => {

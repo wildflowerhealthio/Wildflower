@@ -560,6 +560,7 @@ mod tests {
             ("plots", true),
             ("synthetic-data", true),
             ("assistant", true),
+            ("derivation", true),
         ];
         let (status, body) = send(&st, put_json("/home-screen", home_screen_body(&ordered))).await;
         assert_eq!(status, StatusCode::OK, "body: {body}");
@@ -584,6 +585,7 @@ mod tests {
                 "plots",
                 "synthetic-data",
                 "assistant",
+                "derivation",
             ],
         );
         let growth = body

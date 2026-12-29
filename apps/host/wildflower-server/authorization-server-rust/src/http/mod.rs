@@ -75,6 +75,7 @@ fn documented_authorization_router(
         .merge(routes::grants::openapi_router())
         .merge(routes::logout::openapi_router())
         .merge(routes::oauth_consents::openapi_router(defer_start_limit))
+        .merge(routes::register::openapi_router())
         .merge(routes::revocations::openapi_router())
         .merge(routes::session::openapi_router())
         .merge(routes::session_widenings::openapi_router())
@@ -100,7 +101,7 @@ fn documented_router() -> OpenApiRouter<Arc<AuthorizationServerState>> {
 /// Three pieces join over the shared state:
 ///
 /// - the documented pre-auth routes, JWKS and the `/oauth` API, with the
-///   authorization start limit layered on the two routes that start a request;
+///   authorization start limit layered on the routes that start a request;
 /// - the `/oauth` pages, which need the launcher base for where sign-out sends
 ///   a browser;
 /// - the `/authorization` routes, merged from each resource's router, with the

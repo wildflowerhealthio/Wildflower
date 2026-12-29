@@ -16,7 +16,7 @@ import { PairPage } from './pair-page.tsx'
  * authorization server does.
  */
 
-const SERVER_ORIGIN = 'https://ruth.relay.example'
+const SERVER_ORIGIN = 'https://fleming.relay.example'
 
 const NEXT = '/oauth/authorize?client_id=app&state=s'
 

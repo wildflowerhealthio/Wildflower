@@ -18,6 +18,12 @@ The test reads [claims under a stored session or none](<../Test Fixtures Explana
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/session/session_reader.rs SessionReader::new}}
 
+#### `client_id`
+
+The registration endpoint's delete reads it, to refuse a caller deleting its own client.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/session/session_reader.rs SessionReader::client_id}}
+
 #### `sid`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/session/session_reader.rs SessionReader::sid}}

@@ -8,7 +8,7 @@ describe('deepLinkRedirect', () => {
     // Arrange — a link to a launcher page, pointed at a server.
     const request = {
       method: 'GET',
-      url: '/settings/requests?server=https%3A%2F%2Fruth.wildflowerhealth.io&tab=recent',
+      url: '/settings/requests?server=https%3A%2F%2Flovelace.wildflowerhealth.io&tab=recent',
       accept: BROWSER_ACCEPT,
     }
 
@@ -17,7 +17,7 @@ describe('deepLinkRedirect', () => {
 
     // Assert
     expect(location).toBe(
-      '/?server=https%3A%2F%2Fruth.wildflowerhealth.io&tab=recent&redirect=%2Fsettings%2Frequests'
+      '/?server=https%3A%2F%2Flovelace.wildflowerhealth.io&tab=recent&redirect=%2Fsettings%2Frequests'
     )
   })
 

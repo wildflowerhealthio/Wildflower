@@ -125,15 +125,15 @@ describe('ConfirmDialog', () => {
   it('should hold confirm until exactly the confirm text is typed', () => {
     // Arrange
     const onConfirm = vi.fn()
-    renderConfirm({ confirmText: 'ruth.relay.example.com', onConfirm })
+    renderConfirm({ confirmText: 'turing.relay.example.com', onConfirm })
     const confirm = screen.getByRole('button', { name: 'Revoke' })
-    const field = screen.getByLabelText('Type ruth.relay.example.com to confirm')
+    const field = screen.getByLabelText('Type turing.relay.example.com to confirm')
 
     // Assert
     expect(confirm).toHaveProperty('disabled', true)
 
     // Act
-    fireEvent.change(field, { target: { value: 'RUTH.relay.example.com' } })
+    fireEvent.change(field, { target: { value: 'TURING.relay.example.com' } })
     fireEvent.click(confirm)
 
     // Assert
@@ -141,7 +141,7 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled()
 
     // Act
-    fireEvent.change(field, { target: { value: 'ruth.relay.example.com' } })
+    fireEvent.change(field, { target: { value: 'turing.relay.example.com' } })
     fireEvent.click(confirm)
 
     // Assert

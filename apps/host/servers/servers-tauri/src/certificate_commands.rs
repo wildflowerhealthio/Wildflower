@@ -184,7 +184,7 @@ mod tests {
     use super::*;
     use crate::test_statuses::not_reporting;
 
-    const DOMAIN: &str = "ruth.relay.example.com";
+    const DOMAIN: &str = "turing.relay.example.com";
 
     /// A registry in a fresh folder holding the server [`DOMAIN`], whose
     /// certificates come from `certificate_authority`, and its folder's
@@ -201,7 +201,7 @@ mod tests {
         );
         let record = ServerRecord {
             relay: RelayKind::Rathole,
-            tunnel_name: TunnelName::parse("ruth").unwrap(),
+            tunnel_name: TunnelName::parse("turing").unwrap(),
             token: TunnelToken::new("the-token"),
             public_settings: serde_json::from_value(serde_json::json!({
                 "remote_addr": "relay.example.com:2333",

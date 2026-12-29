@@ -187,8 +187,10 @@ const toObservation = (activity: Activity, patientId: string, device: Reference)
 
 export {
   ACTIVITY_CATEGORY_CODING,
+  ACTIVITY_CODINGS,
   decodeCount,
   decodeMessage,
+  HEALTH_ACTIVITY_CODING,
   HEALTH_SERVICE_SYSTEM,
   HealthActivityType,
   toDateTime,

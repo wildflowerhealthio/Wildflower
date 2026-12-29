@@ -72,11 +72,11 @@ The host's FHIR web UI keeps its signed-in user's token server-side, so a page's
 
 ## `http::middleware::authorization_start_limit`
 
-The limit sits on the two routes that start a request, `GET /oauth/authorize` and `POST /oauth/device_authorization`, on every method axum serves them on, and on no other route. **The authorization server doesn't decide who is over the limit**: it knows only the request. The host, which knows the connection a request arrived on, does, through the [`AuthorizationStartGate`](<../Assembly/Ports and Adapters Explanation.md>) port, with an allowance per visitor and one overall.
+The limit sits on the routes that start a request, `GET /oauth/authorize`, `POST /oauth/device_authorization`, `POST /oauth/pair/start` and `POST /oauth/authorize/{id}/ask-to-widen`, on every method axum serves them on, and on no other route. **The authorization server doesn't decide who is over the limit**: it knows only the request. The host, which knows the connection a request arrived on, does, through the [`AuthorizationStartGate`](<../Assembly/Ports and Adapters Explanation.md>) port, with an allowance per visitor and one overall.
 
 **What spends from the limit is a request raised for the Owner, and only that.** Most starts ask the gate at once, before the request is even parsed, so every attempt counts, however malformed. Two kinds of start can't yet know whether they will reach the Owner, so the layer defers the question and the route asks once it knows:
 
-- **A browser whose session [can decide consents](<Browser Session Cookie Explanation.md#item-can_decide_consents>)**, the Owner's own browser typically. A request it decides on its own consent card raises nothing for the Owner. One it can't decide, and every device request, does, and asks then.
+- **A browser whose session [can decide consents](<Browser Session Cookie Explanation.md#item-can_decide_consents>)**, the Owner's own browser typically. A request it decides on its own consent card raises nothing for the Owner. One it can't decide, and every device request and pairing, does, and asks then.
 - **An `/oauth/authorize` request carrying no browser session.** The endpoint sends that browser to pairing and parks nothing, so it costs the Owner no popup, and a flood of them can't spend the allowance a paired browser's requests need.
 
 A session the store can't vouch for, because a store can't be read, doesn't defer; it asks the gate like any other start. A request parked on the browser's limited page has spent by the time it is parked, so going on from that page asks nothing more. Asking the Owner about a request from the consent card raises it without starting one, so it spends from the same limit, when it actually raises one.

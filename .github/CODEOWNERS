@@ -8,7 +8,8 @@
 # terms in AGENTS.md's "Code owners". Those lines name no owner because GitHub
 # takes no approval from a PR's own author, so naming the machine would block
 # every PR it opens. Every other file in them (manifests, build and test
-# config) stays the maintainer's.
+# config) stays the maintainer's, but for the watchapps' `test/` folders, which
+# are the machine's whole.
 #
 # Anyone with write access can merge a change to a path with no owner, so
 # review these lines before giving another collaborator write access.
@@ -31,3 +32,54 @@
 /apps/synthetic-data/**/src/
 /apps/synthetic-data/**/docs/
 /apps/synthetic-data/**/AGENTS.md
+
+# Strength, the lifting app, and the packages of it that other apps build on.
+/apps/strength/**/src/
+/apps/strength/**/*.md
+/slices/strength/**/src/
+/slices/strength/**/*.md
+
+# The Pebble watchapps, WatchLifts and FHIR Sync for Pebble. Their tests, and the
+# C those drive, sit outside `src/`.
+/apps/watch-lifts/**/src/
+/apps/watch-lifts/**/test/
+/apps/watch-lifts/**/*.test.ts
+/apps/watch-lifts/**/*.c
+/apps/watch-lifts/**/*.h
+/apps/watch-lifts/**/*.md
+/apps/fhir-sync-pebble/**/src/
+/apps/fhir-sync-pebble/**/test/
+/apps/fhir-sync-pebble/**/*.test.ts
+/apps/fhir-sync-pebble/**/*.c
+/apps/fhir-sync-pebble/**/*.h
+/apps/fhir-sync-pebble/**/*.md
+/slices/fhir-sync-pebble-core/**/src/
+/slices/fhir-sync-pebble-core/**/*.md
+
+# The Pebble packages both watchapps are built on.
+/global/pebble/**/src/
+/global/pebble/**/*.md
+
+# Derivation: the rules that work derived data out of a person's record (the
+# sleep of each day, from the watch's sleep spans), and the notice that offers
+# to generate it. Its app is for checking, debugging and generating that data.
+/slices/derivation/**/src/
+/slices/derivation/**/*.md
+/apps/derivation/**/src/
+/apps/derivation/**/*.md
+
+# The App Catalog: the HALO list of the SMART on FHIR apps worth trying with a
+# Wildflower server, the site that publishes it, and the schema the site and
+# the launcher read catalogs with. The list itself, `public/apps.json`, stays
+# the maintainer's.
+/slices/app-catalog-core-js/**/src/
+/slices/app-catalog-core-js/**/*.md
+/apps/app-catalog/**/src/
+/apps/app-catalog/**/*.md
+
+# The launcher, the web app that manages a Wildflower server, and the packages
+# only it uses: the app registry, databases and the request log. Their server
+# halves, and everything that decides who may do what, live under `apps/host/`
+# and stay the maintainer's.
+/apps/launcher/**/src/
+/apps/launcher/**/*.md

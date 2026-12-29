@@ -1,4 +1,4 @@
-import { ExerciseConcept } from '@wildflowerhealthio/strength-core-js'
+import { ExerciseConcept } from '@wildflowerhealthio/strength-core'
 import { FastCheck as fc } from 'effect'
 
 /** FHIR R4's `id` grammar. */

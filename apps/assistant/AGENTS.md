@@ -39,6 +39,8 @@ user gave it.
   the chat shows the new record or the change field by field, and nothing is
   saved until the person approves it. Nothing deletes: a mistaken record is
   marked `entered-in-error` through an update.
+- **A record `entered-in-error` is not data.** The agent reads it, so it
+  does not retract it twice, and is told not to report or count it.
 
 ## References
 

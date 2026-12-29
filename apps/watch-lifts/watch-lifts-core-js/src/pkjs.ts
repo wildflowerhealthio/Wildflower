@@ -1,6 +1,8 @@
 /**
  * The part of WatchLifts' core the watchapp's PebbleKit JS runs: the settings
- * page's weights decoded, kept, and sent to the watch.
+ * page's settings decoded and kept, the session sent to the watch, and the
+ * finished workouts the watch sends back kept until the page has written
+ * them.
  *
  * @remarks
  * Its own entry point because the phone's JavaScript runtime is ES5: nothing
@@ -11,11 +13,15 @@
  * (`apps/watch-lifts/watch-lifts-watchapp/pkjs`) lowers the syntax to ES5 and fails on an ES2015
  * method or global.
  *
- * - {@link Lifts} — the exercises, the people and the default weights.
- * - {@link PhoneSettings} — the weights the phone keeps, the page's URL
- *   pre-filled with them, and the watch's message.
+ * - {@link PhoneSettings} — what the phone keeps, the page's URL pre-filled
+ *   with the settings, and the session they make.
+ * - {@link Session} — the session, its caps, the watch's message and the
+ *   sessions sent.
+ * - {@link FinishedWorkout} — a finished workout from the watch, decoded and
+ *   kept beside its session, and the answer the watch waits for.
  *
  * @packageDocumentation
  */
-export * as Lifts from './lifts.ts'
+export * as FinishedWorkout from './finished-workout.ts'
 export * as PhoneSettings from './phone-settings.ts'
+export * as Session from './session.ts'

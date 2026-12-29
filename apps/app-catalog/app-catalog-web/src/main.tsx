@@ -5,10 +5,12 @@ import { createRoot } from 'react-dom/client'
 // page's own CSS modules so they win on tied specificity.
 import '@wildflowerhealthio/react-tundraish/styles'
 
-import { CATALOG_JSON_PATH } from '@wildflowerhealthio/app-catalog-core-js/location'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createBrowserHistory, RouterProvider } from '@tanstack/react-router'
 import { restoreRedirectedUrl } from '@wildflowerhealthio/branding-core'
 import { addOsColorSchemeListener } from '@wildflowerhealthio/react-tundraish'
-import { CatalogPage } from './catalog-page.tsx'
+
+import { buildRouter } from './router.ts'
 
 // Complete a GitHub Pages 404 redirect before anything reads the URL — see
 // "The 404 redirect" in `slices/branding/AGENTS.md`.
@@ -26,13 +28,19 @@ addOsColorSchemeListener()
  */
 const basepathOf = (moduleUrl: string): string => new URL('..', moduleUrl).pathname
 
-const catalogJsonPath = `${basepathOf(import.meta.url)}${CATALOG_JSON_PATH}`
+const router = buildRouter({
+  history: createBrowserHistory(),
+  basepath: basepathOf(import.meta.url),
+})
+const queryClient = new QueryClient()
 
 const container = document.getElementById('root')
 if (container !== null) {
   createRoot(container).render(
     <StrictMode>
-      <CatalogPage catalogJsonPath={catalogJsonPath} />
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
     </StrictMode>
   )
 }

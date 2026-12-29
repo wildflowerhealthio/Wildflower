@@ -1,0 +1,35 @@
+/*
+ * StateTag: a state's result word on a pill, tinted from the palette's
+ * numbered steps (light background, dark text), which flip in dark mode.
+ */
+.state-tag {
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.state-tag--withdrawn {
+  background: var(--color-red-2);
+  color: var(--color-red-9);
+}
+
+.state-tag--updated {
+  background: var(--color-yellow-2);
+  color: var(--color-yellow-9);
+}
+
+.state-tag--new {
+  background: var(--color-blue-2);
+  color: var(--color-blue-9);
+}
+
+.state-tag--current {
+  background: var(--color-green-2);
+  color: var(--color-green-9);
+}
+
+/* Beside a new tag whose saved value could not be read: it may already be saved. */
+.state-tag__doubt {
+  white-space: nowrap;
+}

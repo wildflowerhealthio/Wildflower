@@ -303,6 +303,38 @@ mod tests {
         .expect("query clients")
     }
 
+    /// What a seed migration's test reads of a client row: its name, kind,
+    /// secret hash and refresh policy. Named columns rather than a whole
+    /// `Client`, so a column a later migration adds doesn't break a read at an
+    /// earlier one.
+    type SeededClientColumns = (
+        String,
+        crate::domain::client::ClientKind,
+        Option<String>,
+        crate::domain::client::RefreshPolicy,
+    );
+
+    /// The [`SeededClientColumns`] of `client_id`'s row, if it has one.
+    fn seeded_client_columns(
+        conn: &mut SqliteConnection,
+        client_id: &str,
+    ) -> Option<SeededClientColumns> {
+        use crate::db::clients::clients;
+        use crate::domain::client::RefreshPolicy;
+
+        clients::table
+            .find(client_id)
+            .select((
+                clients::name,
+                clients::kind,
+                clients::secret_hash,
+                RefreshPolicy::as_select(),
+            ))
+            .first(conn)
+            .optional()
+            .expect("query clients")
+    }
+
     /// The regression `0015_repair_importer_client_write_scopes` exists for: an
     /// install that ran only `0009_seed_ohif_viewer_client` (it landed first)
     /// skipped `0009_widen_importer_client_write_scopes`, and kept the `0008`
@@ -2556,8 +2588,7 @@ mod tests {
         use chrono::Duration;
         use diesel::connection::SimpleConnection as _;
 
-        use crate::db::clients::clients;
-        use crate::domain::client::{Client, RefreshPolicy};
+        use crate::domain::client::RefreshPolicy;
 
         let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
         wildflowerhealthio_persistence::run_diesel_migrations(
@@ -2574,13 +2605,10 @@ mod tests {
         )
         .expect("a row naming only its registration columns");
 
-        let seeded_later = clients::table
-            .find("seeded-later")
-            .select(Client::as_select())
-            .first(&mut conn)
-            .expect("the row reads back as a client");
+        let (_name, _kind, _secret_hash, refresh_policy) =
+            seeded_client_columns(&mut conn, "seeded-later").expect("the row reads back");
         assert_eq!(
-            seeded_later.refresh_policy,
+            refresh_policy,
             RefreshPolicy {
                 idle_ttl: Some(Duration::hours(2)),
                 max_ttl: None,
@@ -2605,7 +2633,7 @@ mod tests {
         use diesel::connection::SimpleConnection as _;
 
         use crate::db::clients::clients;
-        use crate::domain::client::{Client, RefreshPolicy};
+        use crate::domain::client::RefreshPolicy;
         use crate::seeding::{
             BROWSER_SESSION_CLIENT_REFRESH_POLICY, DATA_APP_REFRESH_POLICY,
             FHIR_SYNC_PEBBLE_REFRESH_POLICY, FHIR_UI_REFRESH_POLICY, HOST_APP_REFRESH_POLICY,
@@ -2689,11 +2717,10 @@ mod tests {
         )
         .expect("upgrade through 0050");
         let policies: BTreeMap<String, RefreshPolicy> = clients::table
-            .select(Client::as_select())
+            .select((clients::client_id, RefreshPolicy::as_select()))
             .load(&mut conn)
-            .expect("every row reads back as a client")
+            .expect("every row reads back with a refresh policy")
             .into_iter()
-            .map(|client| (client.client_id, client.refresh_policy))
             .collect();
 
         let policy = |idle_ttl, max_ttl, ends_with_browser_session| RefreshPolicy {
@@ -2773,8 +2800,7 @@ mod tests {
         use chrono::Duration;
         use diesel::connection::SimpleConnection as _;
 
-        use crate::db::clients::clients;
-        use crate::domain::client::{Client, ClientKind, RefreshPolicy};
+        use crate::domain::client::{ClientKind, RefreshPolicy};
 
         const ASSISTANT: &str = "9883d102933b1561e343cae5fd9f26eb";
         let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
@@ -2795,14 +2821,11 @@ mod tests {
             MigrationsThrough("0051"),
         )
         .expect("upgrade through 0051");
-        let assistant = clients::table
-            .find(ASSISTANT)
-            .select(Client::as_select())
-            .first(&mut conn)
-            .expect("0051 seeds the Assistant's client");
-        assert_eq!(assistant.name, "Wildflower Assistant");
-        assert_eq!(assistant.kind, ClientKind::Public);
-        assert!(assistant.secret_hash.is_none());
+        let (name, kind, secret_hash, refresh_policy) =
+            seeded_client_columns(&mut conn, ASSISTANT).expect("0051 seeds the Assistant's client");
+        assert_eq!(name, "Wildflower Assistant");
+        assert_eq!(kind, ClientKind::Public);
+        assert!(secret_hash.is_none());
         assert_eq!(
             allowed_scopes_of(&mut conn, ASSISTANT),
             r#"["launch","openid","fhirUser","system/*.cruds"]"#,
@@ -2812,7 +2835,7 @@ mod tests {
             r#"["https://assistant.wildflowerhealth.io/"]"#,
         );
         assert_eq!(
-            assistant.refresh_policy,
+            refresh_policy,
             RefreshPolicy {
                 idle_ttl: Some(Duration::days(7)),
                 max_ttl: Some(Duration::days(30)),
@@ -2840,6 +2863,190 @@ mod tests {
                 .load(&mut conn)
                 .expect("query refresh_token_families");
         assert!(families.is_empty(), "the Assistant's family goes with it");
+    }
+
+    /// An install already at `0051` gains the client of WatchLifts' settings
+    /// page when `0052` runs: a public client returning to the page's own
+    /// origin, allowed exactly what the page asks for, with the data apps'
+    /// refresh policy. Reverting `0052` removes it, with a refresh-token
+    /// family issued to it.
+    #[test]
+    fn an_install_already_at_0051_gains_the_watch_lifts_client() {
+        use chrono::Duration;
+        use diesel::connection::SimpleConnection as _;
+
+        use crate::domain::client::{ClientKind, RefreshPolicy};
+
+        const WATCH_LIFTS: &str = "41525769337d543d1206bfcca47f2e99";
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0051"),
+        )
+        .expect("migrate to 0051");
+        assert!(
+            column_for_client(&mut conn, "client_id", WATCH_LIFTS).is_empty(),
+            "no migration through 0051 seeds WatchLifts"
+        );
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0052"),
+        )
+        .expect("upgrade through 0052");
+        let (name, kind, secret_hash, refresh_policy) =
+            seeded_client_columns(&mut conn, WATCH_LIFTS)
+                .expect("0052 seeds the WatchLifts client");
+        assert_eq!(name, "WatchLifts");
+        assert_eq!(kind, ClientKind::Public);
+        assert!(secret_hash.is_none());
+        assert_eq!(
+            allowed_scopes_of(&mut conn, WATCH_LIFTS),
+            r#"["openid","fhirUser","system/Patient.rs","system/PlanDefinition.rs","system/ServiceRequest.rs","system/Procedure.rs","system/Observation.rs"]"#,
+        );
+        assert_eq!(
+            column_for_client(&mut conn, "redirect_uris", WATCH_LIFTS)[0].name,
+            r#"["https://watch-lifts.wildflowerhealth.io/"]"#,
+        );
+        assert_eq!(
+            refresh_policy,
+            RefreshPolicy {
+                idle_ttl: Some(Duration::days(7)),
+                max_ttl: Some(Duration::days(30)),
+                ends_with_browser_session: false,
+            }
+        );
+
+        conn.batch_execute(&format!(
+            "INSERT INTO refresh_token_families (family_id, client_id, scopes, issued_at, expires_at) \
+             VALUES ('watch-lifts-family', '{WATCH_LIFTS}', '[]', '2026-12-01', '2026-12-31'); \
+             INSERT INTO refresh_tokens (token_hash, family_id, issued_at) \
+             VALUES ('watch-lifts-token', 'watch-lifts-family', '2026-12-01')"
+        ))
+        .expect("a family issued to WatchLifts");
+        let migration_0052 = MIGRATIONS
+            .migrations()
+            .expect("embedded migrations")
+            .into_iter()
+            .find(|migration| migration.name().version() == MigrationVersion::from("0052"))
+            .expect("0052 is embedded");
+        migration_0052.revert(&mut conn).expect("revert 0052");
+        assert!(column_for_client(&mut conn, "client_id", WATCH_LIFTS).is_empty());
+        let families: Vec<Name> =
+            diesel::sql_query("SELECT family_id AS name FROM refresh_token_families")
+                .load(&mut conn)
+                .expect("query refresh_token_families");
+        assert!(families.is_empty(), "the WatchLifts family goes with it");
+    }
+
+    /// An install already at `0052` lets WatchLifts' settings page write
+    /// workouts when `0053` runs, and only that: patients and programs stay
+    /// read-only. Reverting `0053` restores what `0052` left, and scopes
+    /// changed since `0052` are left alone.
+    #[test]
+    fn an_install_already_at_0052_lets_watch_lifts_write_workouts() {
+        use diesel::connection::SimpleConnection as _;
+
+        const WATCH_LIFTS: &str = "41525769337d543d1206bfcca47f2e99";
+        const READ_ONLY: &str = r#"["openid","fhirUser","system/Patient.rs","system/PlanDefinition.rs","system/ServiceRequest.rs","system/Procedure.rs","system/Observation.rs"]"#;
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0052"),
+        )
+        .expect("migrate to 0052");
+        assert_eq!(allowed_scopes_of(&mut conn, WATCH_LIFTS), READ_ONLY);
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0053"),
+        )
+        .expect("upgrade through 0053");
+        assert_eq!(
+            allowed_scopes_of(&mut conn, WATCH_LIFTS),
+            r#"["openid","fhirUser","system/Patient.rs","system/PlanDefinition.rs","system/ServiceRequest.crus","system/Procedure.crus","system/Observation.crus"]"#,
+        );
+
+        let migration_0053 = MIGRATIONS
+            .migrations()
+            .expect("embedded migrations")
+            .into_iter()
+            .find(|migration| migration.name().version() == MigrationVersion::from("0053"))
+            .expect("0053 is embedded");
+        migration_0053.revert(&mut conn).expect("revert 0053");
+        assert_eq!(allowed_scopes_of(&mut conn, WATCH_LIFTS), READ_ONLY);
+
+        conn.batch_execute(&format!(
+            "UPDATE clients SET allowed_scopes = '[\"openid\"]' WHERE client_id = '{WATCH_LIFTS}'"
+        ))
+        .expect("change the scopes by hand");
+        migration_0053.run(&mut conn).expect("run 0053 again");
+        assert_eq!(allowed_scopes_of(&mut conn, WATCH_LIFTS), r#"["openid"]"#);
+    }
+
+    /// An install already at `0053` gains Derivation's client when `0054`
+    /// runs: a public client returning to the app's own origin, allowed
+    /// exactly what the app asks for, with the data apps' refresh policy.
+    /// Reverting `0054` removes it.
+    #[test]
+    fn an_install_already_at_0053_gains_the_derivation_client() {
+        use chrono::Duration;
+
+        use crate::domain::client::{ClientKind, RefreshPolicy};
+
+        const DERIVATION: &str = "e21bfc2b2c812bad0a38c900e676f75f";
+        let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0053"),
+        )
+        .expect("migrate to 0053");
+        assert!(
+            column_for_client(&mut conn, "client_id", DERIVATION).is_empty(),
+            "no migration through 0053 seeds Derivation"
+        );
+
+        wildflowerhealthio_persistence::run_diesel_migrations(
+            &mut conn,
+            MIGRATION_NAMESPACE,
+            MigrationsThrough("0054"),
+        )
+        .expect("upgrade through 0054");
+        let (name, kind, secret_hash, refresh_policy) =
+            seeded_client_columns(&mut conn, DERIVATION).expect("0054 seeds Derivation's client");
+        assert_eq!(name, "Wildflower Derivation");
+        assert_eq!(kind, ClientKind::Public);
+        assert!(secret_hash.is_none());
+        assert_eq!(
+            allowed_scopes_of(&mut conn, DERIVATION),
+            r#"["launch","openid","fhirUser","system/Device.crus","system/Observation.crus","system/Patient.rs","system/Provenance.crus"]"#,
+        );
+        assert_eq!(
+            column_for_client(&mut conn, "redirect_uris", DERIVATION)[0].name,
+            r#"["https://derivation.wildflowerhealth.io/"]"#,
+        );
+        assert_eq!(
+            refresh_policy,
+            RefreshPolicy {
+                idle_ttl: Some(Duration::days(7)),
+                max_ttl: Some(Duration::days(30)),
+                ends_with_browser_session: false,
+            }
+        );
+
+        let migration_0054 = MIGRATIONS
+            .migrations()
+            .expect("embedded migrations")
+            .into_iter()
+            .find(|migration| migration.name().version() == MigrationVersion::from("0054"))
+            .expect("0054 is embedded");
+        migration_0054.revert(&mut conn).expect("revert 0054");
+        assert!(column_for_client(&mut conn, "client_id", DERIVATION).is_empty());
     }
 
     /// Running the migrations twice is a no-op the second time (the namespaced

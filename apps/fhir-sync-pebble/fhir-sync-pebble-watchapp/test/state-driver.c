@@ -6,6 +6,11 @@
 //   connect <connection id> <auth time>  ->  state_set_connection: "reset" or "kept"
 //   complete <started at> <synced_through x DATA_TYPE_COUNT>
 //                                         ->  state_begin_sync, state_complete_sync: "done"
+//   toggle <data type>                    ->  state_toggle_data_type: "toggled"
+//   begin                                 ->  state_begin_sync: "begun"
+//   button                                ->  state_sync_button_state: "ready",
+//                                             "loading", "disabled" or
+//                                             "nothing-selected"
 //   restart                               ->  state_load, as the app's next run: "loaded"
 //   times                                 ->  "<last sync> <each data type's>"
 //   connection                            ->  "<connected> <connection id> <auth time>"
@@ -131,6 +136,20 @@ static void prv_times(const AppState *state) {
   }
 }
 
+static const char *prv_button_word(SyncButtonState sync_button_state) {
+  switch (sync_button_state) {
+    case SyncButtonReady:
+      return "ready";
+    case SyncButtonLoading:
+      return "loading";
+    case SyncButtonDisabled:
+      return "disabled";
+    case SyncButtonNothingSelected:
+      return "nothing-selected";
+  }
+  return "?";
+}
+
 static void prv_step(AppState *state, const char *step) {
   while (*step == ' ') {
     step++;
@@ -139,6 +158,14 @@ static void prv_step(AppState *state, const char *step) {
     prv_connect(state, step + 8);
   } else if (strncmp(step, "complete ", 9) == 0) {
     prv_complete(state, step + 9);
+  } else if (strncmp(step, "toggle ", 7) == 0) {
+    state_toggle_data_type(state, (DataType)strtol(step + 7, NULL, 10));
+    printf("toggled");
+  } else if (strcmp(step, "begin") == 0) {
+    state_begin_sync(state);
+    printf("begun");
+  } else if (strcmp(step, "button") == 0) {
+    printf("%s", prv_button_word(state_sync_button_state(state)));
   } else if (strcmp(step, "restart") == 0) {
     state_load(state);
     printf("loaded");

@@ -1,14 +1,17 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Field, TextField } from '@wildflowerhealthio/react-tundraish'
-import { Load } from '@wildflowerhealthio/strength-core-js'
+import { Load } from '@wildflowerhealthio/strength-core'
 import type { JSX } from 'react'
 import { useId } from 'react'
 
 import { problemDescription } from '../form/problem-description.tsx'
-import type { FormState } from '../form/use-form-state.ts'
 import { formatUnit } from '../load-format.ts'
 import { DraftPath, type DraftProblems } from './draft-problems.ts'
-import type { ExerciseDraft, ExerciseTextField } from './training-plan-definition-draft.ts'
+import type {
+  ExerciseChange,
+  ExerciseDraft,
+  ExerciseTextField,
+} from './training-plan-definition-draft.ts'
 import styles from './exercise-row.module.css'
 
 /** One numeric field of an exercise row: the draft field it edits, its label, and its keyboard. */
@@ -32,40 +35,44 @@ const NUMERIC_EXERCISE_FIELDS: readonly NumericExerciseField[] = [
 
 /** One exercise row's fields in `TrainingPlanDefinitionEditor`, with its actions. */
 const ExerciseRow = ({
-  exercise,
+  exerciseDraft,
   legend,
   exerciseName,
   isFirst,
   isLast,
   problems,
+  onChange,
+  onFieldLeft,
   onMove,
   onRemove,
 }: {
-  /** The row's part of the form, which its fields are edited through. */
-  readonly exercise: FormState<ExerciseDraft>
+  readonly exerciseDraft: ExerciseDraft
   readonly legend: string
   /** How the row is named in its actions' labels, e.g. `"Squat in day A"`. */
   readonly exerciseName: string
   readonly isFirst: boolean
   readonly isLast: boolean
   readonly problems: DraftProblems
+  /** Called with the fields changed, which the exercise's rows on other days follow. */
+  readonly onChange: (change: ExerciseChange) => void
+  /** Called when one of the row's fields loses focus: a name typed into it is then entered. */
+  readonly onFieldLeft: () => void
   readonly onMove: (offset: -1 | 1) => void
   readonly onRemove: () => void
 }): JSX.Element => {
   const unitSelectId = useId()
-  const exerciseDraft = exercise.value
   const problemAt = (field: ExerciseTextField): JSX.Element | undefined =>
     problemDescription(problems.get(DraftPath.exerciseField(exerciseDraft.key, field)))
   const unit = formatUnit(exerciseDraft.unit)
   return (
-    <fieldset className={styles['exercise-row']}>
+    <fieldset className={styles['exercise-row']} onBlur={onFieldLeft}>
       <legend className={cn('text-label-3', styles['exercise-row__legend'])}>{legend}</legend>
       <div className={styles['exercise-row__fields']}>
         <TextField
           label="Name"
           value={exerciseDraft.name}
           onChange={(name) => {
-            exercise.set('name', name)
+            onChange({ name })
           }}
           autoCapitalize="words"
           description={problemAt('name')}
@@ -79,7 +86,7 @@ const ExerciseRow = ({
               const chosen = Load.UnitSchema.literals.find(
                 (candidate) => candidate === event.currentTarget.value
               )
-              if (chosen !== undefined) exercise.set('unit', chosen)
+              if (chosen !== undefined) onChange({ unit: chosen })
             }}
           >
             {Load.UnitSchema.literals.map((candidate) => (
@@ -96,7 +103,7 @@ const ExerciseRow = ({
             value={exerciseDraft[field]}
             inputMode={inputMode}
             onChange={(text) => {
-              exercise.set(field, text)
+              onChange({ [field]: text })
             }}
             description={problemAt(field)}
           />

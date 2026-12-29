@@ -4,8 +4,9 @@ import {
   type PatientPageCursor,
   useRunSmart,
 } from '@wildflowerhealthio/fhir-r4-react/smart'
+import { formatCount } from '@wildflowerhealthio/kitchen-sink'
 import { pagedQueryStatusOf } from '@wildflowerhealthio/react-kitchen-sink'
-import { ItemList, type ItemListItem } from '@wildflowerhealthio/react-tundraish'
+import { ItemList, type ItemListItem, PartialBanner } from '@wildflowerhealthio/react-tundraish'
 import { Match } from 'effect'
 import type { JSX } from 'react'
 
@@ -26,7 +27,8 @@ interface PatientPickerProps {
  * The patients the session can see, to choose whose records the app reads:
  * an "All patients" row first, then one row per patient with their name and
  * birth date, sorted by family name server-side, and a button for the next
- * page while the server has one.
+ * page while the server has one. Patients that could not be read are counted
+ * above the rows.
  *
  * @remarks
  * A patient without an `id` has nothing to be chosen by, so it gets no row.
@@ -52,7 +54,9 @@ const PatientPicker = ({ onPatientChoice }: PatientPickerProps): JSX.Element => 
       onPatientChoice(allPatients)
     },
   }
-  const patientRows = (patients.data?.pages ?? []).flatMap((page) =>
+  const pages = patients.data?.pages ?? []
+  const unreadableCount = pages.reduce((total, page) => total + page.droppedEntryCount, 0)
+  const patientRows = pages.flatMap((page) =>
     page.items.flatMap((patient): readonly ItemListItem[] => {
       const patientId = patient.id ?? null
       if (patientId === null) return []
@@ -83,8 +87,14 @@ const PatientPicker = ({ onPatientChoice }: PatientPickerProps): JSX.Element => 
   const patientList = (footer: JSX.Element | null): JSX.Element => (
     <section className={styles['patient-picker']}>
       <h2 className="text-heading-5">Choose a patient</h2>
+      {unreadableCount > 0 && (
+        <PartialBanner>
+          {formatCount(unreadableCount, 'patient')} could not be read and{' '}
+          {unreadableCount === 1 ? 'is' : 'are'} left out of this list.
+        </PartialBanner>
+      )}
       <ItemList items={[allPatientsRow, ...patientRows]} />
-      {patientRows.length === 0 && (
+      {patientRows.length === 0 && unreadableCount === 0 && (
         <p className={styles['patient-picker__empty']}>No patients on this server.</p>
       )}
       {footer}

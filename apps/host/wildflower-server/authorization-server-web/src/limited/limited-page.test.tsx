@@ -16,7 +16,7 @@ import { LimitedPage } from './limited-page.tsx'
  * sends and leaves for.
  */
 
-const SERVER_ORIGIN = 'https://ruth.relay.example'
+const SERVER_ORIGIN = 'https://fleming.relay.example'
 const WAIT_PAGE = new URL(`${SERVER_ORIGIN}/oauth/authorize/req-1/wait`)
 
 /** A request the stub server saw: its method, path, and the session it asked for. */

@@ -35,3 +35,9 @@ A consume that matches nothing changes nothing, so **a launch presented by the w
 The mint calls it before each insert, so the table holds only live launches and those that expired since the last mint.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/db/launch_contexts.rs SqliteGrantTx::delete_launch_contexts_expired_by tests="tests::the_prune_deletes_only_expired_contexts"}}
+
+#### `delete_launch_contexts_for_client`
+
+Deleting a client deletes the launches bound to it, so none fixes the patient for a client registered again under the same id. A launch any client may consume stays.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/db/launch_contexts.rs SqliteGrantTx::delete_launch_contexts_for_client}}

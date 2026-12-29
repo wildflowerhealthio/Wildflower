@@ -76,9 +76,6 @@ and opaque series ids.
   the selected value series in selection order, carried across renders. The
   page holds it above the view switch and hands it to `MultiAxisChart` and
   `ScatterChart`, so a series keeps its colour across views.
-- `src/use-plot.ts` — `usePlotContainer` measures the container a figure
-  mounts into, and `usePlot` mounts the figure there and redraws it at that
-  width. Two hooks so the chart knows its width before it builds its marks.
 - `src/series-panel.tsx` — `SeriesPanel` (`catalogGroups`,
   `selectedSeriesIds`, `onSelectionChange`): a search box filtering rows
   through core's `matchesSearch`, each `CatalogGroup` as a heading that folds
@@ -135,8 +132,9 @@ and opaque series ids.
   `Buckets.ofDenseSeries` bucketed the series; a lane's colours are the
   category's `colourSlot`, never a series slot.
 - **No domain imports.** Among the slice's packages this one depends on
-  `plots-fundamentals` and `plots-core-js` only — core for the
-  catalogue rows, the search and the range presets. A test fixture is a
+  `plots-fundamentals`, `plots-figures-react` and `plots-core-js` only — the
+  second for the hooks that mount a figure (`usePlot`), core for the catalogue
+  rows, the search and the range presets. A test fixture is a
   synthetic `PointSeries` / `LevelSeries`
   (`series-arbitraries.test-helpers.ts`) or `CatalogRow`, not an observation or
   a dose.

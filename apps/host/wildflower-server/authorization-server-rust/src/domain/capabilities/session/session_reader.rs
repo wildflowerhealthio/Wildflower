@@ -26,6 +26,11 @@ impl<S: GrantStore> SessionReader<S> {
         SessionReader { store, claims }
     }
 
+    /// The client the caller's token was issued to (its `sub`).
+    pub(crate) fn client_id(&self) -> &str {
+        &self.claims.subject
+    }
+
     /// The browser session the caller's token was minted under (its `sid`),
     /// or `None` for a token under no browser session. It reads the claim; it
     /// does not check the session exists.

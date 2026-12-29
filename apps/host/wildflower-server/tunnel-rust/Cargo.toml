@@ -28,7 +28,7 @@ async-trait = "0.1"
 rand = "0.10"
 tokio = { workspace = true, features = ["rt", "sync", "macros", "time"] }
 tokio-util = "0.7"
-toml = "0.9"
+toml = "1.1"
 tracing = "0.1"
 
 [lints]

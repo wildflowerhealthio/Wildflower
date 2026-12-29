@@ -16,13 +16,17 @@ Protection is the OS sandbox plus file modes.
 | File                                  | Holds                                                                                                              | Mode                |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------- |
 | `servers/<domain>/health-data.sqlite` | Every FHIR record; HFS settings and export jobs                                                                    | default             |
-| `servers/<domain>/fhir-exports/`      | Bulk-export NDJSON                                                                                                 | default             |
+| `servers/<domain>/fhir-exports/`      | Bulk-export NDJSON and `$sql-export` files                                                                         | default             |
 | `servers/<domain>/wildflower.sqlite`  | RSA signing key (private components, plaintext), grants, token hashes, browser sessions, request log, app registry | default             |
 | `servers/<domain>/certificates/`      | The TLS private key (PKCS#8), chain and history                                                                    | 0700 on Unix        |
 | `acme-account/`                       | The ACME account key per CA, shared by the install                                                                 | 0700 on Unix        |
 | `servers.json`                        | Each server's tunnel token in plaintext, relay pin, run policy                                                     | 0600                |
 | webview `localStorage`                | The telemetry consent answer                                                                                       | platform            |
 | `Wildflower Recordings/` (outside)    | `.har` recordings, response bodies unanonymized                                                                    | user-visible folder |
+
+The data root itself is its user's only (mode 0700) on macOS, Linux and
+Android, so the files written under it with the default mode are out of other
+accounts' reach.
 
 What the platform adds, and what it does not:
 
@@ -35,8 +39,9 @@ What the platform adds, and what it does not:
   rules, so the platform default (backup allowed) applies.
 - **macOS.** The App Store build is sandboxed; the Developer ID build is
   not. Both keep the data under the user's Library.
-- **Windows and Linux.** The user account is the boundary. Windows files
-  inherit the data root's ACLs.
+- **Windows and Linux.** The user account is the boundary: on Linux through
+  the data root's mode, on Windows through the ACLs its files inherit from
+  the data root.
 
 A device compromise, a readable backup, or a copy of the `Documents` folder
 is therefore a full compromise: records, the signing key, the TLS key and

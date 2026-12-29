@@ -95,7 +95,7 @@ mod tests {
     use super::*;
     use crate::domain::golden;
 
-    const DOMAIN: &str = "ruth.relay.example.com";
+    const DOMAIN: &str = "turing.relay.example.com";
 
     #[test]
     fn serialises_as_its_kind_and_message() {
