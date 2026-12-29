@@ -3,11 +3,15 @@ import type {
   IdentifierAndReference,
   WithoutId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import type {
-  MedicationDispense,
-  FhirResourceWithoutId,
+import {
+  type FhirResourceWithoutId,
+  identifiersOf,
+  LogicalReference,
+  type MedicationDispense,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
+import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
+import { Array as Arr, Either, Option, pipe } from 'effect'
 
 /**
  * The Shoppers source's `mergeResources`: one dispense seen in both the
@@ -66,7 +70,7 @@ const medicationOf = (
  * (`subject`), states the dispense's own `status`, and links the request and
  * store (`authorizingPrescription`, `location.reference`), with what only the
  * history feed's dispense has: the store's name and, when the status feed's dispense has none, the
- * DIN coding.
+ * DIN coding, the quantity and the hand-over date.
  */
 const mergeDispenses = <TDispense extends MedicationDispense.Type>(
   statusFeedDispense: TDispense,
@@ -78,6 +82,8 @@ const mergeDispenses = <TDispense extends MedicationDispense.Type>(
     statusFeedDispense.medicationCodeableConcept,
     historyFeedDispense.medicationCodeableConcept
   ),
+  quantity: statusFeedDispense.quantity ?? historyFeedDispense.quantity,
+  whenHandedOver: statusFeedDispense.whenHandedOver ?? historyFeedDispense.whenHandedOver,
 })
 
 /** Whether `resource` is a `MedicationDispense`, keeping whatever else its type says of it. */
@@ -103,4 +109,56 @@ const mergeShoppersResources: SourceDescriptor.ResourceMerge<FhirResourceWithout
   return earlierIsFromHistoryFeed ? mergeDispenses(later, earlier) : mergeDispenses(earlier, later)
 }
 
-export { mergeShoppersResources }
+/**
+ * The key under which two Shoppers records are copies of one, and merge: the
+ * logical reference the record names itself by, its first identifier, which
+ * each kind writes as the portal's own id (`ShoppersIdentifierSystem`).
+ * `None` for a record whose first identifier is not qualified.
+ */
+const recordKeyOf = (resource: FhirResourceWithoutId): Option.Option<LogicalReference.Key> =>
+  pipe(
+    Arr.head(identifiersOf(resource)),
+    Option.flatMap((identifier) =>
+      LogicalReference.tryFromIdentifier(resource.resourceType, identifier)
+    ),
+    Option.map(LogicalReference.key)
+  )
+
+/** A keyed record, beside the key its copies share. */
+interface KeyedRecord {
+  readonly key: LogicalReference.Key
+  readonly resource: FhirResourceWithoutId
+}
+
+/** `resource` beside its key, or, keyless, itself. */
+const keyedOrKeyless = (
+  resource: FhirResourceWithoutId
+): Either.Either<KeyedRecord, FhirResourceWithoutId> =>
+  Either.map(
+    Either.fromOption(recordKeyOf(resource), () => resource),
+    (key) => ({ key, resource })
+  )
+
+/**
+ * `resources` with each key's copies made one by
+ * {@link mergeShoppersResources}, in arrival order, as an import that holds
+ * them all does: each keyed record where its key first appears, then each
+ * keyless record, which merges with nothing.
+ */
+const mergedResourcesOf = (
+  resources: readonly FhirResourceWithoutId[]
+): readonly FhirResourceWithoutId[] => {
+  const [keyless, keyed] = Arr.partitionMap(resources, keyedOrKeyless)
+  return [
+    ...groupInOrder(keyed, ({ key }) => key).map(({ items: [first, ...later] }) =>
+      Arr.reduce(
+        later.map(({ resource }) => resource),
+        first.resource,
+        mergeShoppersResources
+      )
+    ),
+    ...keyless,
+  ]
+}
+
+export { isFromHistoryFeed, mergedResourcesOf, mergeShoppersResources, recordKeyOf }
