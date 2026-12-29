@@ -103,13 +103,11 @@ Consumers: `apps/medications/medications-web`, `apps/plots/plots-web`, `apps/str
 `apps/importer-web` and `apps/synthetic-data/synthetic-data-web` mount
 `SmartAppRoot`, which an EHR launches at the app root; the first three speak
 the read-status lines, as does `synthetic-data-react`'s screen, and they and
-the Assistant and Derivation pick the patient with the patient choice; `apps/fhir-sync-pebble/fhir-sync-pebble-web` and
-`apps/watch-lifts/watch-lifts-web` mount
-`SmartAppRoot` too, but are only ever opened standalone, and the latter speaks
-the read-status lines;
-`apps/launcher/launcher-web`, `apps/authorization/authorization-web` and
-`apps/app-catalog/app-catalog-web` use only `ConnectProvider` and `ConnectMenu`,
-with `target: 'wildflower'`; the boots of the first two also show `LaunchPage`.
+the Assistant pick the patient with the patient choice; `apps/fhir-sync-pebble/fhir-sync-pebble-web` mounts
+`SmartAppRoot` too, but is only ever opened standalone;
+`apps/launcher/launcher-web`'s landing uses only `ConnectMenu`, with
+`target: 'wildflower'` and `IN_PROCESS_SERVER_PRESET_GROUPS`. It runs neither
+server inside the page: `inProcessServerAt` tells its boot which one was picked.
 
 ## Booting an app
 

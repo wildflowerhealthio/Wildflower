@@ -11,7 +11,8 @@ import {
   useSubscribable,
   useAuthStateSubscribable,
 } from '@wildflowerhealthio/react-kitchen-sink'
-import { ConnectMenu, ConnectProvider } from '@wildflowerhealthio/smart-app-react'
+import { serverPresetGroupsFor } from '@wildflowerhealthio/smart-app-core'
+import { ConnectMenu, IN_PROCESS_SERVER_PRESET_GROUPS } from '@wildflowerhealthio/smart-app-react'
 import { redactServerHost } from '@wildflowerhealthio/telemetry-web'
 import { type JSX, useEffect } from 'react'
 
@@ -79,11 +80,13 @@ function LandingRoute(): JSX.Element {
 interface LandingSignIn {
   /**
    * Begin a SMART sign-in against `target`, yielding the authorization URL: an
-   * EHR launch when `launch` is given, a standalone launch otherwise.
+   * EHR launch when `launch` is given, a standalone launch otherwise. A server
+   * inside the page has no sign-in: it yields this page's own URL, naming that
+   * server.
    */
   readonly start: (target: string, launch: string | undefined) => Promise<SignInStep<string>>
-  /** Leave for the authorization server at `authorizationUrl`. */
-  readonly leave: (authorizationUrl: string) => void
+  /** Leave for the URL `start` yielded. */
+  readonly leave: (url: string) => void
 }
 
 /**
@@ -101,10 +104,13 @@ const browserSignIn: LandingSignIn = {
       launch,
       prompt: promptOnPage(window.location.href),
     }),
-  leave: (authorizationUrl) => {
-    window.location.assign(authorizationUrl)
+  leave: (url) => {
+    window.location.assign(url)
   },
 }
+
+/** The menu's servers: those inside the page, then those on the network. */
+const PRESET_GROUPS = [...IN_PROCESS_SERVER_PRESET_GROUPS, ...serverPresetGroupsFor('wildflower')]
 
 /**
  * Whether the landing should start signing in as soon as it opens, rather than
@@ -179,7 +185,7 @@ function Landing({
   if (authed) return <></>
 
   // The server this page is pointed at, if any: the one `?server=` names, else
-  // the one this tab last signed in to. A sign-in to it makes it the session's
+  // the one this tab was last using. A sign-in to it makes it the session's
   // server, which every request then goes to.
   const serverUrl = chosenServerUrl(window.location.search, window.sessionStorage)
   const pageIsSecure = window.location.protocol === 'https:'
@@ -237,10 +243,27 @@ function Landing({
   }
 
   return (
-    <ConnectProvider
-      connect={connect}
-      signInOnArrivalTo={
-        shouldSignInOnArrival({
+    <AppLandingPage app="launcher">
+      <ConnectMenu
+        target="wildflower"
+        presetGroups={PRESET_GROUPS}
+        connect={connect}
+        // The boot failure was about the server that sign-in was to, which
+        // `main-web`'s boot points `?server=` back at, so it is the chosen
+        // server below and its Local Network Access hint is for that
+        // server; the menu adds the hint to the problems of the sign-ins it
+        // runs itself.
+        arrivalProblem={
+          bootSignInProblem === undefined ? undefined : arrivalProblemFor(bootSignInProblem)
+        }
+        // Only when one is chosen: the sign-in on arrival is for it, and
+        // this is the way back in when that couldn't run or failed.
+        // Picking a server signs in on its own, so this would be a dead
+        // second step otherwise.
+        chosenServer={chosenServer}
+        // Read once, when the menu mounts: a pick's `?server=` must not
+        // make this page look newly arrived and start a second sign-in.
+        autoConnect={shouldSignInOnArrival({
           hasChosenServer: chosenServer !== undefined,
           blockedReason: chosenServer?.blockedReason,
           bootSignInProblem: bootSignInProblem?.reason,
