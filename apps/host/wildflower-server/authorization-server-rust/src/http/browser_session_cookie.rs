@@ -23,11 +23,11 @@
 //! wait page's status poll reads it to answer the browser that made the
 //! request, or a session whose grant lets it decide the request.
 //!
-//! A browser can hold the FHIR web UI's `hfs_session` beside it, and the layer
-//! presents `hfs_session`'s token when both ride a request. A page that acts
-//! as the Owner (the consent card, and the wait page's check for it) sends
-//! [`SESSION_HEADER`] set to [`BROWSER_SESSION_HEADER_VALUE`] on its
-//! requests, and the layer presents the browser session's token, or no
+//! A browser can hold the FHIR web UI's `__Host-hfs_session` beside it, and
+//! the layer presents `__Host-hfs_session`'s token when both ride a request. A
+//! page that acts as the Owner (the consent card, and the wait page's check
+//! for it) sends [`SESSION_HEADER`] set to [`BROWSER_SESSION_HEADER_VALUE`] on
+//! its requests, and the layer presents the browser session's token, or no
 //! session's, instead.
 
 use std::sync::Arc;
@@ -216,7 +216,7 @@ mod tests {
     use crate::BROWSER_SESSION_CLIENT_ID;
 
     /// The server's origin: the issuer and audience of every test token.
-    const ORIGIN: &str = "https://ruth.relay.example";
+    const ORIGIN: &str = "https://hopper.relay.example";
 
     /// A token for this server, issued to `client_id` under `sid`.
     fn mint(key: &SigningKey, client_id: &str, sid: Option<&str>) -> String {
@@ -343,15 +343,18 @@ mod tests {
         for (cookies, expected) in [
             (&["__Host-browser_session=a.b.c"][..], Some("a.b.c")),
             (
-                &["hfs_session=s-1; __Host-browser_session=a.b.c; theme=dark"][..],
+                &["__Host-hfs_session=s-1; __Host-browser_session=a.b.c; theme=dark"][..],
                 Some("a.b.c"),
             ),
             (
-                &["hfs_session=s-1", "__Host-browser_session=a.b.c"][..],
+                &["__Host-hfs_session=s-1", "__Host-browser_session=a.b.c"][..],
                 Some("a.b.c"),
             ),
             // A name that only starts like the cookie's is another cookie.
             (&["__Host-browser_session_x=a.b.c"][..], None),
+            (&["__Host-hfs_session=s-1"][..], None),
+            // The FHIR web UI's cookie under the name it has on a plain-http
+            // origin.
             (&["hfs_session=s-1"][..], None),
             (&[][..], None),
         ] {

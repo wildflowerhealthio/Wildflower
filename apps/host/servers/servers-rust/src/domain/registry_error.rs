@@ -82,13 +82,13 @@ mod tests {
         for (error, kind) in [
             (
                 RegistryError::NotRegistered {
-                    domain: "ruth.relay.example.com".to_owned(),
+                    domain: "turing.relay.example.com".to_owned(),
                 },
                 "notRegistered",
             ),
             (
                 RegistryError::AlreadyRegistered {
-                    domain: "ruth.relay.example.com".to_owned(),
+                    domain: "turing.relay.example.com".to_owned(),
                 },
                 "alreadyRegistered",
             ),

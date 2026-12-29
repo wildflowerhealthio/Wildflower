@@ -194,7 +194,7 @@ impl WildflowerServer {
 /// Returns an error if the server's domain doesn't name an origin, the
 /// server's folder or a certificate key folder can't be created, a scheduled
 /// database deletion can't be applied, a database or store can't be opened,
-/// or a slice's setup fails.
+/// a slice's setup fails, or the Owner `Person` can't be stored.
 ///
 /// # Remarks
 ///
@@ -358,6 +358,13 @@ pub async fn set_up(
         ),
     )
     .context("failed to set up FHIR R4 router")?;
+    // The Owner `Person` that app state names as its subject (see "The Owner
+    // `Person`" in fhir-r4-rust's Capability Statement) is in the store
+    // before the first request is served.
+    fhir_routers
+        .ensure_owner_person()
+        .await
+        .context("failed to ensure the Owner Person")?;
 
     let authorization_server_auth_layer =
         authorization_server_auth_middleware(authorization_server.state.clone(), &[]);

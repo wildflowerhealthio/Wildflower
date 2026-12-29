@@ -264,11 +264,11 @@ mod tests {
         }
     }
 
-    fn ruth() -> TunnelName {
-        TunnelName::parse("ruth").unwrap()
+    fn turing() -> TunnelName {
+        TunnelName::parse("turing").unwrap()
     }
 
-    /// The claim code [`TestRelay::start`] issues for `ruth`.
+    /// The claim code [`TestRelay::start`] issues for `turing`.
     const CLAIM_CODE: &str = "ABCD-EFGH";
     /// The claim code naming no tunnel [`TestRelay::start`] issues.
     const OPEN_CODE: &str = "JKMN-PQRS";
@@ -283,7 +283,7 @@ mod tests {
 
     /// The real relay's site, with a self-signed certificate for
     /// [`RELAY_DOMAIN`] in place of the ACME one, on a loopback port, holding
-    /// the tunnel `ruth` with [`TOKEN`].
+    /// the tunnel `turing` with [`TOKEN`].
     struct TestRelay {
         addr: SocketAddr,
         cert: CertificateDer<'static>,
@@ -295,7 +295,7 @@ mod tests {
 
     impl TestRelay {
         /// The relay with its admin API, so it serves `POST /claim`, its
-        /// store holding `ruth`, the unexpired claim code [`CLAIM_CODE`] for
+        /// store holding `turing`, the unexpired claim code [`CLAIM_CODE`] for
         /// it and the unexpired [`OPEN_CODE`], which names no tunnel.
         async fn start() -> Self {
             let state_dir = tempfile::tempdir().unwrap();
@@ -305,10 +305,10 @@ mod tests {
             store
                 .insert_tunnel(&StoredTunnel {
                     tunnel: Tunnel {
-                        name: ruth().into(),
+                        name: turing().into(),
                         token: Secret::new(TOKEN),
                     },
-                    email: "ruth@example.com".to_owned(),
+                    email: "turing@example.com".to_owned(),
                     created_at: chrono::Utc::now().timestamp(),
                 })
                 .unwrap();
@@ -316,7 +316,7 @@ mod tests {
                 (
                     CLAIM_CODE,
                     ClaimCodeTarget::Preset {
-                        tunnel_name: ruth().into(),
+                        tunnel_name: turing().into(),
                     },
                 ),
                 (OPEN_CODE, ClaimCodeTarget::Open),
@@ -347,11 +347,11 @@ mod tests {
         }
 
         /// The relay without its admin API, so it has no `POST /claim`,
-        /// serving `ruth`.
+        /// serving `turing`.
         async fn start_without_admin() -> Self {
             let verifier = Arc::new(Verifier::new(
                 Arc::new(ServedTunnels::new(&[Tunnel {
-                    name: ruth().into(),
+                    name: turing().into(),
                     token: Secret::new(TOKEN),
                 }])),
                 None,
@@ -484,14 +484,14 @@ mod tests {
         let relay = TestRelay::start().await;
         let tunnel_host = relay
             .relay_client()
-            .tunnel_host(&ruth(), &TunnelToken::new(TOKEN))
+            .tunnel_host(&turing(), &TunnelToken::new(TOKEN))
             .await
             .unwrap();
         assert_eq!(
             tunnel_host,
             TunnelHost {
-                tunnel_name: TunnelName::parse("ruth").unwrap(),
-                public_host: format!("ruth.{RELAY_DOMAIN}"),
+                tunnel_name: TunnelName::parse("turing").unwrap(),
+                public_host: format!("turing.{RELAY_DOMAIN}"),
             }
         );
     }
@@ -504,7 +504,7 @@ mod tests {
         let relay_client = relay.relay_client();
         for _ in 0..3 {
             relay_client
-                .tunnel_host(&ruth(), &TunnelToken::new(TOKEN))
+                .tunnel_host(&turing(), &TunnelToken::new(TOKEN))
                 .await
                 .unwrap();
         }
@@ -514,7 +514,7 @@ mod tests {
     async fn a_wrong_token_or_unknown_name_is_rejected() {
         let relay = TestRelay::start().await;
         let relay_client = relay.relay_client();
-        for (tunnel_name, token) in [("ruth", "not-the-token"), ("someone-else", TOKEN)] {
+        for (tunnel_name, token) in [("turing", "not-the-token"), ("someone-else", TOKEN)] {
             let tunnel_name = TunnelName::parse(tunnel_name).unwrap();
             let result = relay_client
                 .tunnel_host(&tunnel_name, &TunnelToken::new(token))
@@ -579,7 +579,7 @@ mod tests {
         let record = add_server(
             Arc::clone(&registry),
             relay.relay(),
-            token_credentials("ruth", TOKEN),
+            token_credentials("turing", TOKEN),
             launcher_url(),
             authorization_url(),
             |relay_base| Ok(relay.client_at(relay_base)),
@@ -588,7 +588,7 @@ mod tests {
         .await
         .unwrap();
 
-        assert_eq!(record.domain(), format!("ruth.{RELAY_DOMAIN}"));
+        assert_eq!(record.domain(), format!("turing.{RELAY_DOMAIN}"));
         assert_eq!(record.public_settings, served_settings());
         assert_eq!(record.launcher_url, launcher_url());
         assert_eq!(record.authorization_url, authorization_url());
@@ -601,7 +601,7 @@ mod tests {
             add_server(
                 Arc::clone(&registry),
                 relay.relay(),
-                token_credentials("ruth", TOKEN),
+                token_credentials("turing", TOKEN),
                 launcher_url(),
                 authorization_url(),
                 |relay_base| Ok(relay.client_at(relay_base)),
@@ -627,7 +627,7 @@ mod tests {
         assert_eq!(
             claimed,
             ClaimedTunnel {
-                tunnel_name: ruth(),
+                tunnel_name: turing(),
                 token: TOKEN.to_owned(),
                 rathole_settings: served_settings(),
             }
@@ -675,7 +675,7 @@ mod tests {
                 tunnel_name: Some(tunnel_name.to_owned()),
             }),
         };
-        let taken = relay_client.claim(&request("ruth")).await;
+        let taken = relay_client.claim(&request("turing")).await;
         assert!(
             matches!(
                 &taken,
@@ -733,7 +733,7 @@ mod tests {
                 .await
                 .unwrap()
                 .tunnel_name,
-            ruth()
+            turing()
         );
     }
 
@@ -826,7 +826,7 @@ mod tests {
         .await
         .unwrap();
 
-        assert_eq!(record.domain(), format!("ruth.{RELAY_DOMAIN}"));
+        assert_eq!(record.domain(), format!("turing.{RELAY_DOMAIN}"));
         assert_eq!(record.token, TunnelToken::new(TOKEN));
         assert_eq!(record.public_settings, served_settings());
         assert_eq!(registry.read_all().unwrap(), vec![record]);
@@ -857,7 +857,7 @@ mod tests {
                         base_url: relay_base.to_string(),
                         pin: None,
                     },
-                    token_credentials("ruth", token),
+                    token_credentials("turing", token),
                     launcher_url(),
                     authorization_url(),
                     |relay_base| Ok(relay.client_at(relay_base)),

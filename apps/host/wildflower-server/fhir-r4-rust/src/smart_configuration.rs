@@ -153,7 +153,7 @@ pub(crate) async fn smart_configuration_handler(
 mod tests {
     use super::*;
 
-    const SERVER_ORIGIN: &str = "https://ruth.wildflowerhealth.io";
+    const SERVER_ORIGIN: &str = "https://salk.wildflowerhealth.io";
 
     /// The document, advertising the hosted app.
     fn document() -> SmartConfiguration {
@@ -198,23 +198,23 @@ mod tests {
         let doc = document();
         assert_eq!(
             doc.authorization_endpoint,
-            "https://ruth.wildflowerhealth.io/oauth/authorize"
+            "https://salk.wildflowerhealth.io/oauth/authorize"
         );
         assert_eq!(
             doc.token_endpoint,
-            "https://ruth.wildflowerhealth.io/oauth/token"
+            "https://salk.wildflowerhealth.io/oauth/token"
         );
         assert_eq!(
             doc.revocation_endpoint,
-            "https://ruth.wildflowerhealth.io/oauth/revoke"
+            "https://salk.wildflowerhealth.io/oauth/revoke"
         );
         assert_eq!(
             doc.registration_endpoint,
-            "https://ruth.wildflowerhealth.io/authorization/register"
+            "https://salk.wildflowerhealth.io/authorization/register"
         );
         assert_eq!(
             doc.jwks_uri,
-            "https://ruth.wildflowerhealth.io/.well-known/jwks.json"
+            "https://salk.wildflowerhealth.io/.well-known/jwks.json"
         );
     }
 
@@ -231,11 +231,11 @@ mod tests {
         let doc = document();
         assert_eq!(
             doc.management_endpoint,
-            "https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fruth.wildflowerhealth.io"
+            "https://authorization.wildflowerhealth.io/?iss=https%3A%2F%2Fsalk.wildflowerhealth.io"
         );
         assert_eq!(
             doc.wildflower_authorization_api,
-            "https://ruth.wildflowerhealth.io/authorization/"
+            "https://salk.wildflowerhealth.io/authorization/"
         );
     }
 

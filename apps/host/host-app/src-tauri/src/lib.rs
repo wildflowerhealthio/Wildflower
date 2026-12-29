@@ -437,7 +437,7 @@ mod tests {
     fn server() -> ServerRecord {
         ServerRecord {
             relay: RelayKind::WildflowerOfficial,
-            tunnel_name: TunnelName::parse("ruth").expect("a valid tunnel name"),
+            tunnel_name: TunnelName::parse("turing").expect("a valid tunnel name"),
             token: TunnelToken::new("s3cret-tunnel-token"),
             public_settings: PublicRatholeSettings {
                 remote_addr: "relay.wildflowerhealth.io:2333".to_owned(),
@@ -462,7 +462,7 @@ mod tests {
                 remote_addr: "relay.wildflowerhealth.io:2333".to_owned(),
                 token: "s3cret-tunnel-token".to_owned(),
                 public_key: "24cva5FBfzidZjaSQl4dyqGfuzDspKWe+koxXAVIQkM=".to_owned(),
-                service_name: "ruth".to_owned(),
+                service_name: "turing".to_owned(),
             }
         );
     }

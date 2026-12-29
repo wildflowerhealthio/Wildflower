@@ -337,7 +337,7 @@ mod tests {
     /// The PKCE verifier every fixture code's challenge is computed from.
     const VERIFIER: &str = "verifier-verifier-verifier-verifier-verifier-1";
     /// The server's origin: every minted token's `iss` and `aud`.
-    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+    const SERVER_ORIGIN: &str = "https://hopper.relay.example";
 
     /// An exchanger over a fresh fake store with an active signing key, and
     /// nothing revoked.

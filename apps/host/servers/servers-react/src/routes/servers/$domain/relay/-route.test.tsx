@@ -13,7 +13,7 @@ describe("the server page's Relay tab", () => {
     // Arrange
     const user = userEvent.setup()
     const host = renderServerPage({
-      domain: 'ruth.relay.example.com',
+      domain: 'turing.relay.example.com',
       answers: { server_set_credentials: () => Promise.resolve(null) },
     })
     await openTab('Relay')
@@ -28,7 +28,7 @@ describe("the server page's Relay tab", () => {
     // Assert
     expect(host.seen).toContainEqual({
       command: 'server_set_credentials',
-      args: { domain: 'ruth.relay.example.com', token: 'tunnel-token-123' },
+      args: { domain: 'turing.relay.example.com', token: 'tunnel-token-123' },
     })
     await waitFor(() => {
       expect(field).toHaveProperty('value', '')
@@ -44,7 +44,7 @@ describe("the server page's Relay tab", () => {
       message: "the relay didn't accept the tunnel name and token",
     }
     renderServerPage({
-      domain: 'ruth.relay.example.com',
+      domain: 'turing.relay.example.com',
       answers: { server_set_credentials: () => Promise.reject(refusal) },
     })
     await openTab('Relay')
@@ -63,7 +63,7 @@ describe("the server page's Relay tab", () => {
     const user = userEvent.setup()
     const refusal = golden.enrolmentErrors.relayIdentityChanged
     renderServerPage({
-      domain: 'ruth.relay.example.com',
+      domain: 'turing.relay.example.com',
       answers: { server_set_credentials: () => Promise.reject(refusal) },
     })
     await openTab('Relay')
@@ -91,7 +91,7 @@ describe("the server page's Relay tab", () => {
   ] as const)("should name %s as the server's relay", async (_, relay, text) => {
     // Act
     renderServerPage({
-      domain: 'ruth.relay.example.com',
+      domain: 'turing.relay.example.com',
       tab: 'relay',
       servers: [{ ...golden.listedServers[0], relay }, golden.listedServers[1]],
     })
@@ -105,7 +105,7 @@ describe("the server page's Relay tab", () => {
   it('should offer Save token only once a token other than spaces is entered', async () => {
     // Arrange
     const user = userEvent.setup()
-    renderServerPage({ domain: 'ruth.relay.example.com', tab: 'relay' })
+    renderServerPage({ domain: 'turing.relay.example.com', tab: 'relay' })
     const field = await screen.findByLabelText('New tunnel token')
     const save = screen.getByRole('button', { name: 'Save token' })
     expect(save).toHaveProperty('disabled', true)

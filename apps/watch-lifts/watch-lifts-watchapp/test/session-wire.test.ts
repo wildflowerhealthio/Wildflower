@@ -148,11 +148,11 @@ const withBytesAt = (
 const offsetOfPlanned = (exercise: number, lifter: number): number =>
   layout.offsetOfExercises + exercise * layout.exerciseSize + sizes.exerciseNameSize + 4 * lifter
 
-const RUTH_AND_CHLOE: Session.Type = {
+const SALK_AND_CURIE: Session.Type = {
   id: '0123456789abcdef',
   unit: '[lb_av]',
   barWeight: 45,
-  lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+  lifters: [{ name: 'Salk' }, { name: 'Curie' }],
   exercises: [
     {
       exerciseId: 'squat',
@@ -208,9 +208,9 @@ describe('session_wire_decode', () => {
   })
 
   it('should decode two lifters, a half pound, and an exercise only one of them has', () => {
-    expect(decode(bytesOf(RUTH_AND_CHLOE))).toBe(
+    expect(decode(bytesOf(SALK_AND_CURIE))).toBe(
       'ok {"id":[1,35,69,103,137,171,205,239],"unit":0,"barHalves":90,' +
-        '"lifterNames":[[82,117,116,104],[67,104,108,111,101]],"exercises":[' +
+        '"lifterNames":[[83,97,108,107],[67,117,114,105,101]],"exercises":[' +
         '{"name":[83,113,117,97,116],"planned":[[120,5,5],[125,5,5]]},' +
         '{"name":[68,101,97,100,108,105,102,116],"planned":[[170,1,5],[0,0,0]]}]}'
     )
@@ -219,7 +219,7 @@ describe('session_wire_decode', () => {
   it('should decode the names the phone cut to fit, whole characters only', () => {
     // Arrange: both names are longer than the watch holds.
     const session: Session.Type = {
-      ...RUTH_AND_CHLOE,
+      ...SALK_AND_CURIE,
       lifters: [{ name: 'Maximilianéa' }, { name: 'Bartholomew the Second' }],
       exercises: [
         {
@@ -260,7 +260,7 @@ describe('session_wire_decode', () => {
   })
 
   it('should reject a session cut short or run long by a byte', () => {
-    const bytes = bytesOf(RUTH_AND_CHLOE)
+    const bytes = bytesOf(SALK_AND_CURIE)
     expect([decode(bytes.slice(0, -1)), decode([...bytes, 0])]).toEqual([REJECTED, REJECTED])
   })
 
@@ -289,7 +289,7 @@ describe('session_wire_decode', () => {
     ['no exercise', 'offsetOfExerciseCount', 0],
     ['an exercise too many', 'offsetOfExerciseCount', Session.MAX_EXERCISES + 1],
   ] as const)('should reject %s', (_, countAt, count) => {
-    expect(decode(withBytesAt(bytesOf(RUTH_AND_CHLOE), layout[countAt], [count]))).toBe(REJECTED)
+    expect(decode(withBytesAt(bytesOf(SALK_AND_CURIE), layout[countAt], [count]))).toBe(REJECTED)
   })
 
   it('should reject any count past its cap', () => {
@@ -355,7 +355,7 @@ describe('session_wire_decode', () => {
     expect(
       decode(
         withBytesAt(
-          bytesOf(RUTH_AND_CHLOE),
+          bytesOf(SALK_AND_CURIE),
           layout.offsetOfLifterNames + sizes.lifterNameSize,
           name
         )
@@ -381,7 +381,7 @@ describe('session_wire_decode', () => {
     const name = Array.from({ length: sizes.exerciseNameSize }, () => 0x41)
     expect(
       decode(
-        withBytesAt(bytesOf(RUTH_AND_CHLOE), layout.offsetOfExercises + layout.exerciseSize, name)
+        withBytesAt(bytesOf(SALK_AND_CURIE), layout.offsetOfExercises + layout.exerciseSize, name)
       )
     ).toBe(REJECTED)
   })
@@ -433,8 +433,8 @@ describe('session_wire_encode', () => {
     // Arrange: one lifter and one exercise, with every slot after them, and
     // the bytes after each name's NUL, filled.
     const session: Session.Type = {
-      ...RUTH_AND_CHLOE,
-      lifters: [{ name: 'Ruth' }],
+      ...SALK_AND_CURIE,
+      lifters: [{ name: 'Salk' }],
       exercises: [{ exerciseId: 'x', name: 'Squat', planned: [{ load: 60, sets: 5, reps: 5 }] }],
     }
     const clean = bytesOf(session)

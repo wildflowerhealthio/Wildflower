@@ -12,7 +12,7 @@ const check = (status: string): Readonly<Record<string, string>> => ({
 })
 
 /**
- * Run `readServerHealth('ruth.relay.example.com')` against a client that
+ * Run `readServerHealth('turing.relay.example.com')` against a client that
  * answers every request with `response`, and return its exit with the URLs
  * it was asked for.
  */
@@ -28,7 +28,7 @@ const readAgainst = async (
     return Effect.succeed(HttpClientResponse.fromWeb(request, response()))
   })
   const exit = await Effect.runPromiseExit(
-    readServerHealth('ruth.relay.example.com').pipe(
+    readServerHealth('turing.relay.example.com').pipe(
       Effect.provideService(HttpClient.HttpClient, client)
     )
   )
@@ -50,7 +50,7 @@ describe('readServerHealth', () => {
     )
 
     // Assert
-    expect(urls).toEqual(['https://ruth.relay.example.com/health'])
+    expect(urls).toEqual(['https://turing.relay.example.com/health'])
     expect(exit).toEqual(
       Exit.succeed({
         status: 'pass',

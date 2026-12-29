@@ -26,7 +26,7 @@ const STORAGE_KEY = 'settings'
 const UNDECODABLE_STORAGE_KEY = 'settings-undecodable'
 
 const SAVED: PhoneSettings.Saved = {
-  lifterNames: ['Ruth', 'Chloe'],
+  lifterNames: ['Salk', 'Curie'],
   weights: [
     [135, 95, 85, 65, 185],
     [115, 75, 70, 55, 155],
@@ -93,12 +93,12 @@ afterEach(() => {
   expect(messageKeys.unlistedKeys()).toEqual([])
 })
 
-/** A session a signed-in page sends: Ruth alone, from her record. */
+/** A session a signed-in page sends: Salk alone, from his record. */
 const SESSION_OF_RECORDS: Session.OfRecords = {
   id: 'fedcba9876543210',
   unit: 'kg',
   barWeight: 20,
-  lifters: [{ name: 'Ruth', patientId: 'patient-ruth' }],
+  lifters: [{ name: 'Salk', patientId: 'patient-salk' }],
   exercises: [
     {
       exerciseId: 'squat',
@@ -258,13 +258,13 @@ describe("a session sent from the lifters' records", () => {
       id: SESSION_OF_RECORDS.id,
       unit: 'kg',
       barWeight: 20,
-      lifters: [{ name: 'Ruth' }],
+      lifters: [{ name: 'Salk' }],
       exercises: [
         { exerciseId: 'squat', name: 'Squat', planned: [{ load: 42.5, sets: 5, reps: 5 }] },
       ],
     }
     expect(sent).toEqual([Session.toWatchMessage(withoutIds)])
-    expect(JSON.stringify(sent)).not.toContain('patient-ruth')
+    expect(JSON.stringify(sent)).not.toContain('patient-salk')
     expect(
       PhoneSettings.decodeStored(storage.get(STORAGE_KEY) ?? '').kept.sent.at(-1)
     ).toStrictEqual(SESSION_OF_RECORDS)
@@ -757,7 +757,7 @@ describe('a stored record part of which does not decode', () => {
     // Arrange: a waiting workout beside settings and a sent session this build can't read.
     const waiting = waitingOf(SAVED, 0, [5, 5, 5, 5, 4])
     const stored = JSON.stringify({
-      lifterNames: ['', 'Chloe'],
+      lifterNames: ['', 'Curie'],
       weights: SAVED.weights,
       sent: [{ id: 'not a session' }, sessionOf(SAVED)],
       waiting: [waiting],

@@ -99,7 +99,7 @@ describe('AppRoot', { timeout: 30_000 }, () => {
 
     // Assert — the table, over the signed-in app it leaves mounted
     expect(
-      screen.getByRole<HTMLInputElement>('textbox', { name: "Chloe's Deadlift weight, lbs" }).value
+      screen.getByRole<HTMLInputElement>('textbox', { name: "Curie's Deadlift weight, lbs" }).value
     ).toBe('205')
     expect(screen.getByTestId('app')).toBeDefined()
 
@@ -109,6 +109,6 @@ describe('AppRoot', { timeout: 30_000 }, () => {
     )
 
     // Assert
-    expect(screen.queryByRole('textbox', { name: "Chloe's Deadlift weight, lbs" })).toBeNull()
+    expect(screen.queryByRole('textbox', { name: "Curie's Deadlift weight, lbs" })).toBeNull()
   })
 })

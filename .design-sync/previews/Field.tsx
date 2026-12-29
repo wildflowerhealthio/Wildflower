@@ -8,7 +8,7 @@ export const LabelledInput = () => (
       <input
         id="display-name"
         className="input-2"
-        defaultValue="Ruth Marks"
+        defaultValue="Alan Turing"
         style={{ width: '100%' }}
       />
     </Field>
@@ -58,10 +58,10 @@ export const GroupOfControls = () => {
 export const SettingsForm = () => (
   <div style={{ display: 'grid', gap: 20, maxWidth: 400 }}>
     <Field label="Full name" htmlFor="sf-name">
-      <input id="sf-name" className="input-2" defaultValue="Ruth Marks" style={{ width: '100%' }} />
+      <input id="sf-name" className="input-2" defaultValue="Alan Turing" style={{ width: '100%' }} />
     </Field>
     <Field label="Email" htmlFor="sf-email">
-      <input id="sf-email" className="input-2" type="email" defaultValue="ruth@example.com" style={{ width: '100%' }} />
+      <input id="sf-email" className="input-2" type="email" defaultValue="turing@example.com" style={{ width: '100%' }} />
       <FieldDescription>Used for sign-in and account recovery.</FieldDescription>
     </Field>
     <Field label="Plan">

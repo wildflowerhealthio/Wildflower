@@ -143,5 +143,5 @@ which this doc assumes rather than repeats.
 - The relay and the visitor's address: [Relay Explanation](../../../../../docs/Relay/Explanation.md).
 - Where the database file sits and who can read it on the device:
   [Host Threat Model](../../../host-app/Threat%20Model%20Explanation.md).
-- `hfs_session`, the FHIR web UI's own cookie, is helios-ui's; the host only
-  turns it into a bearer from the server's origin.
+- `__Host-hfs_session`, the FHIR web UI's own cookie, is helios-ui's; the host
+  only turns it into a bearer from the server's origin.

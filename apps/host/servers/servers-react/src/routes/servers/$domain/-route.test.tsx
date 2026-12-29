@@ -21,7 +21,7 @@ import {
 import {
   hero,
   heroBadge,
-  listedWithRuthStatus,
+  listedWithTuringStatus,
   openTab,
   openTabName,
   passingReport,
@@ -37,8 +37,8 @@ describe('the server page', () => {
   ] as const)('should open on its %s tab when %s', async (tabName, _, statusName) => {
     // Act
     renderServerPage({
-      domain: 'ruth.relay.example.com',
-      servers: listedWithRuthStatus(golden.serverStatuses[statusName]),
+      domain: 'turing.relay.example.com',
+      servers: listedWithTuringStatus(golden.serverStatuses[statusName]),
     })
 
     // Assert
@@ -48,9 +48,9 @@ describe('the server page', () => {
   it('should open the tab its path names', async () => {
     // Act
     renderServerPage({
-      domain: 'ruth.relay.example.com',
+      domain: 'turing.relay.example.com',
       tab: 'relay',
-      servers: listedWithRuthStatus(golden.serverStatuses.runningWithAPendingConsent),
+      servers: listedWithTuringStatus(golden.serverStatuses.runningWithAPendingConsent),
     })
 
     // Assert
@@ -66,14 +66,14 @@ describe('the server page', () => {
       storage: storageAnswered({ crashReports: false, performance: false }),
       httpClient: fakeHealth(() => Response.json(passingReport)).layer,
     })
-    const ruth = await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
+    const turing = await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
 
     // Act
-    await user.click(within(ruth).getByRole('link', { name: 'Edit' }))
+    await user.click(within(turing).getByRole('link', { name: 'Edit' }))
 
     // Assert
     expect(await screen.findByRole('heading', { name: 'Server' })).toBeDefined()
-    expect(screen.getByRole('heading', { name: 'ruth.relay.example.com' })).toBeDefined()
+    expect(screen.getByRole('heading', { name: 'turing.relay.example.com' })).toBeDefined()
     expect(await openTabName()).toBe('Status')
     expect(screen.getByRole('heading', { name: 'Connection' })).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
@@ -96,7 +96,7 @@ describe('the server page', () => {
     expect(
       screen.getByText('Self-hosted Wildflower relay at https://relay.example.com/')
     ).toBeDefined()
-    expect(screen.getByText('ruth')).toBeDefined()
+    expect(screen.getByText('turing')).toBeDefined()
     expect(screen.queryByLabelText('App launcher')).toBeNull()
 
     // Act
@@ -116,7 +116,7 @@ describe('the server page', () => {
     await user.click(screen.getByRole('link', { name: 'Servers' }))
 
     // Assert
-    expect(await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })).toBeDefined()
+    expect(await screen.findByRole('listitem', { name: 'turing.relay.example.com' })).toBeDefined()
   })
 
   it("should show the host's error when it can't read the servers, and open the page on retry", async () => {
@@ -127,7 +127,7 @@ describe('the server page', () => {
     renderBase({
       invoke: host.invoke,
       storage: storageAnswered({ crashReports: false, performance: false }),
-      path: '/servers/ruth.relay.example.com',
+      path: '/servers/turing.relay.example.com',
     })
 
     // Assert
@@ -164,8 +164,8 @@ describe('the server page', () => {
     async (statusName, label, running) => {
       // Act
       renderServerPage({
-        domain: 'ruth.relay.example.com',
-        servers: listedWithRuthStatus(golden.serverStatuses[statusName]),
+        domain: 'turing.relay.example.com',
+        servers: listedWithTuringStatus(golden.serverStatuses[statusName]),
       })
 
       // Assert
@@ -177,7 +177,7 @@ describe('the server page', () => {
   it('should show the domain and status as its title, with no run policy, Launch or Authorization', async () => {
     // Act
     renderServerPage({
-      domain: 'ruth.relay.example.com',
+      domain: 'turing.relay.example.com',
       servers: [
         { ...golden.listedServers[0], runPolicy: { kind: 'always' } },
         golden.listedServers[1],
@@ -190,7 +190,7 @@ describe('the server page', () => {
       within(heroRegion)
         .getAllByRole('button')
         .map((button) => button.textContent)
-    ).toEqual(['ruth.relay.example.com'])
+    ).toEqual(['turing.relay.example.com'])
     expect(heroRegion.textContent).not.toContain('Always on')
     expect(screen.queryByRole('combobox')).toBeNull()
   })
@@ -198,15 +198,15 @@ describe('the server page', () => {
   it('should copy the domain when it is tapped, and say so, or that the clipboard refused', async () => {
     // Arrange
     const user = userEvent.setup()
-    renderServerPage({ domain: 'ruth.relay.example.com' })
-    const heading = within(await hero()).getByRole('heading', { name: 'ruth.relay.example.com' })
-    const domain = within(heading).getByRole('button', { name: 'ruth.relay.example.com' })
+    renderServerPage({ domain: 'turing.relay.example.com' })
+    const heading = within(await hero()).getByRole('heading', { name: 'turing.relay.example.com' })
+    const domain = within(heading).getByRole('button', { name: 'turing.relay.example.com' })
 
     // Act
     await user.click(domain)
 
     // Assert
-    expect(await navigator.clipboard.readText()).toBe('ruth.relay.example.com')
+    expect(await navigator.clipboard.readText()).toBe('turing.relay.example.com')
     expect(
       within(await hero())
         .getByText('Copied')
@@ -230,7 +230,7 @@ describe('the server page', () => {
 
   it('should read the server list no more as its tabs are switched', async () => {
     // Arrange
-    const host = renderServerPage({ domain: 'ruth.relay.example.com' })
+    const host = renderServerPage({ domain: 'turing.relay.example.com' })
     expect(await openTabName()).toBe('Status')
     // The page's `beforeLoad` reads the list, and its `server-status` listener reads it again once up.
     await waitFor(() => {
@@ -256,7 +256,7 @@ describe('the server page', () => {
     renderBase({
       invoke: host.invoke,
       storage: storageAnswered({ crashReports: false, performance: false }),
-      path: '/servers/ruth.relay.example.com',
+      path: '/servers/turing.relay.example.com',
       events,
     })
     expect(await openTabName()).toBe('Status')
@@ -284,8 +284,8 @@ describe('the server page', () => {
       storage: storageAnswered({ crashReports: false, performance: false }),
       history,
     })
-    const ruth = await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })
-    await user.click(within(ruth).getByRole('link', { name: 'Edit' }))
+    const turing = await screen.findByRole('listitem', { name: 'turing.relay.example.com' })
+    await user.click(within(turing).getByRole('link', { name: 'Edit' }))
     expect(await openTabName()).toBe('Status')
 
     // Act
@@ -294,7 +294,7 @@ describe('the server page', () => {
     })
 
     // Assert
-    expect(await screen.findByRole('listitem', { name: 'ruth.relay.example.com' })).toBeDefined()
+    expect(await screen.findByRole('listitem', { name: 'turing.relay.example.com' })).toBeDefined()
     expect(history.location.pathname).toBe('/servers')
   })
 
@@ -303,8 +303,10 @@ describe('the server page', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-      renderServerPage({ domain: 'ruth.relay.example.com' })
-      await user.click(within(await hero()).getByRole('button', { name: 'ruth.relay.example.com' }))
+      renderServerPage({ domain: 'turing.relay.example.com' })
+      await user.click(
+        within(await hero()).getByRole('button', { name: 'turing.relay.example.com' })
+      )
       const announcement = within(await hero()).getByText('Copied')
 
       // Act

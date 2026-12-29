@@ -1087,7 +1087,7 @@ mod tests {
             pool,
             &scopes,
             "fhir-ui-client",
-            &url::Url::parse("https://ruth.relay.example").expect("origin"),
+            &url::Url::parse("https://hopper.relay.example").expect("origin"),
         )
         .expect("seed store");
 
@@ -1109,7 +1109,7 @@ mod tests {
             pool,
             &crate::default_host_app_client_scopes(),
             "fhir-ui-client",
-            &url::Url::parse("https://ruth.relay.example").expect("origin"),
+            &url::Url::parse("https://hopper.relay.example").expect("origin"),
         )
         .expect("seed store");
         let source_of = |client_id: &str| {
@@ -1141,7 +1141,7 @@ mod tests {
     fn seeding_inserts_each_owned_client_s_refresh_policy_and_keeps_the_owner_s() {
         let pool =
             wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
-        let origin = url::Url::parse("https://ruth.relay.example").expect("origin");
+        let origin = url::Url::parse("https://hopper.relay.example").expect("origin");
         let seed = || {
             open_and_seed_store(
                 pool.clone(),
@@ -1192,7 +1192,7 @@ mod tests {
             pool,
             &crate::default_host_app_client_scopes(),
             "fhir-ui-client",
-            &url::Url::parse("https://ruth.relay.example").expect("origin"),
+            &url::Url::parse("https://hopper.relay.example").expect("origin"),
         )
         .expect("seed store");
 
@@ -1214,7 +1214,7 @@ mod tests {
             pool,
             &["openid".to_string()],
             "fhir-ui-client",
-            &url::Url::parse("https://ruth.relay.example").expect("origin"),
+            &url::Url::parse("https://hopper.relay.example").expect("origin"),
         )
         .expect("seed store");
 
@@ -1235,7 +1235,7 @@ mod tests {
     fn seeds_the_fhir_ui_client_for_this_servers_origin() {
         let pool =
             wildflowerhealthio_persistence::open_in_memory_pool().expect("open in-memory pool");
-        let origin = url::Url::parse("https://ruth.relay.example").expect("origin");
+        let origin = url::Url::parse("https://hopper.relay.example").expect("origin");
         let store = open_and_seed_store(pool, &["openid".to_string()], "fhir-ui-client", &origin)
             .expect("seed store");
 
@@ -1252,7 +1252,7 @@ mod tests {
             ),
             (
                 ClientKind::Public,
-                vec![url::Url::parse("https://ruth.relay.example/ui/callback").expect("url")],
+                vec![url::Url::parse("https://hopper.relay.example/ui/callback").expect("url")],
                 vec!["user/*.cruds".to_string()],
                 None
             )

@@ -307,7 +307,7 @@ describe('ScopePicker — requesting phrasing', () => {
       )
       return (
         <ScopePicker
-          subjectName="Ruth’s laptop"
+          subjectName="Turing’s laptop"
           request={request}
           draft={draft}
           onDraftChange={setDraft}

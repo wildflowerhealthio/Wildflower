@@ -37,6 +37,7 @@
   "devDependencies": {
     "@effect/platform": "catalog:",
     "@types/node": "catalog:",
+    "@wildflowerhealthio/app-catalog-core-js": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/shared-structures-core": "workspace:*",
     "effect": "catalog:",
@@ -47,6 +48,7 @@
   },
   "peerDependencies": {
     "@effect/platform": "catalog:",
+    "@wildflowerhealthio/app-catalog-core-js": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/shared-structures-core": "workspace:*",
     "effect": "catalog:"

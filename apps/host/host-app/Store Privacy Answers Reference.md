@@ -12,7 +12,7 @@ Wildflower Host's webview runs the Sentry browser SDK. It is off until the perso
 | Performance data | Page and request timings, page and resource-type names, ids and queries removed | No                    |
 | Either switch    | Session counts: opened, errored, operating system                               | No                    |
 
-`PERSONAL_DATA_OFF` (`telemetry-web/src/consented.ts`) sends no user fields, cookies, headers, bodies or query parameters. The Sentry organisation is set not to store IP addresses. Sentry deletes events after 30 days, the retention of the organisation's Developer plan.
+`PERSONAL_DATA_OFF` (`telemetry-web/src/consented.ts`) sends no user fields, cookies, headers, bodies or query parameters. The Sentry organisation is set not to store IP addresses. Sentry deletes events after 30 days, the retention of the organisation's Developer plan. Claude, an AI assistant made by Anthropic, reads crash reports through a read-only Sentry account to help fix errors, so Anthropic receives what it reads.
 
 Nothing else leaves the device for the developer:
 

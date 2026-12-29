@@ -19,16 +19,16 @@ import type * as WorkoutDue from './workout-due.ts'
  * `strength-core`'s test `SUBJECT`: nothing here reads whose a resource is.
  */
 
-/** Ruth and Chloe, the two lifters on one bar. */
-const RUTH: WorkoutDue.Patient = {
-  patientId: 'ruth',
-  displayName: 'Ruth Ito',
-  watchNames: ['Ruth', 'R Ito', 'Ruth Ito'],
+/** Salk and Curie, the two lifters on one bar. */
+const SALK: WorkoutDue.Patient = {
+  patientId: 'salk',
+  displayName: 'Salk Ito',
+  watchNames: ['Salk', 'S Ito', 'Salk Ito'],
 }
-const CHLOE: WorkoutDue.Patient = {
-  patientId: 'chloe',
-  displayName: 'Chloe Ito',
-  watchNames: ['Chloe', 'C Ito', 'Chloe Ito'],
+const CURIE: WorkoutDue.Patient = {
+  patientId: 'curie',
+  displayName: 'Curie Ito',
+  watchNames: ['Curie', 'C Ito', 'Curie Ito'],
 }
 
 /** What a lifter's record holds of their current program. */
@@ -141,13 +141,13 @@ const plannedLifterArb = (
       plannedExercises,
     }))
 
-/** Ruth alone, or Ruth and Chloe, each with a day the watch can take, all in one unit. */
+/** Salk alone, or Salk and Curie, each with a day the watch can take, all in one unit. */
 const plannedLiftersArb: fc.Arbitrary<Arr.NonEmptyReadonlyArray<WorkoutDue.PlannedLifter>> = fc
   .constantFrom<Session.LoadUnit>('[lb_av]', 'kg')
   .chain((unit) =>
     fc.tuple(
-      plannedLifterArb(RUTH, unit),
-      fc.option(plannedLifterArb(CHLOE, unit), { nil: undefined })
+      plannedLifterArb(SALK, unit),
+      fc.option(plannedLifterArb(CURIE, unit), { nil: undefined })
     )
   )
   .map(([first, second]) => (second === undefined ? Arr.of(first) : Arr.make(first, second)))
@@ -178,9 +178,9 @@ const twoLiftersOfAnyNamesArb: fc.Arbitrary<Arr.NonEmptyReadonlyArray<WorkoutDue
 
 export {
   afterWorkoutDue,
-  CHLOE,
+  CURIE,
   plannedLiftersArb,
-  RUTH,
+  SALK,
   startedStrongLifts,
   twoLiftersOfAnyNamesArb,
   withoutRequestAt,

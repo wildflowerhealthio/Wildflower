@@ -145,7 +145,7 @@ type LanguageTag = typeof LanguageTag.Type
 
 /** One way to reach an app's support: a titled email, phone number or URL. */
 const Contact = Schema.Struct({
-  /** Who or what the contact is: `Ruth Marks`, `Issues and questions`. */
+  /** Who or what the contact is: `Alan Turing`, `Issues and questions`. */
   title: Schema.NonEmptyTrimmedString.pipe(Schema.maxLength(150)),
   email: Schema.optional(
     Schema.String.pipe(Schema.maxLength(150), Schema.pattern(/^[^\s@]+@[^\s@]+$/))
@@ -417,15 +417,22 @@ const Catalog = Schema.Array(App).pipe(
 type Catalog = typeof Catalog.Type
 
 /**
+ * The catalog's origin, slash-terminated: the base a HALO client resolves
+ * `apps` against.
+ */
+const CATALOG_BASE_URL = sectionUrl('appCatalog')
+
+/**
  * Where the catalog is published: `GET` it for the whole catalog. Its paths
  * under the origin are `./location.ts`'s, which a page can import without
  * this schema.
  */
-const CATALOG_URL = `${sectionUrl('appCatalog')}${CATALOG_PATH}`
+const CATALOG_URL = `${CATALOG_BASE_URL}${CATALOG_PATH}`
 
 export {
   App,
   BackendService,
+  CATALOG_BASE_URL,
   CATALOG_URL,
   Catalog,
   Contact,
