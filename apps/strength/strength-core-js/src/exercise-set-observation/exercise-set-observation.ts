@@ -1,4 +1,5 @@
 import {
+  DateTimeInstantFromSelfSchema,
   IdentifierAndReference,
   narrowFields,
   Period,
@@ -35,10 +36,10 @@ const PerformedStatusSchema = Schema.Literal(
   'unknown'
 )
 
-/** A decoded `Period` narrowed to a `start` and an `end` at or after it. */
+/** A decoded `Period` narrowed to a `start` and an `end` at or after it, each an instant. */
 const SpanSchema = narrowFields(Schema.typeSchema(Period.Schema), {
-  start: Schema.DateTimeUtcFromSelf,
-  end: Schema.DateTimeUtcFromSelf,
+  start: DateTimeInstantFromSelfSchema,
+  end: DateTimeInstantFromSelfSchema,
 }).pipe(
   Schema.filter((span) => DateTime.greaterThanOrEqualTo(span.end, span.start), {
     message: () => 'expected the end at or after the start',
@@ -177,11 +178,11 @@ const exerciseOf = (exerciseSetObservation: Type): ExerciseConcept.Type =>
 
 /** When the set started. */
 const startOf = (exerciseSetObservation: Type): DateTime.Utc =>
-  exerciseSetObservation.effectivePeriod.start
+  DateTime.toUtc(exerciseSetObservation.effectivePeriod.start)
 
 /** When the set ended; not before {@link startOf}. */
 const endOf = (exerciseSetObservation: Type): DateTime.Utc =>
-  exerciseSetObservation.effectivePeriod.end
+  DateTime.toUtc(exerciseSetObservation.effectivePeriod.end)
 
 /** Reps completed; a non-negative integer. */
 const repsOf = (exerciseSetObservation: Type): number => exerciseSetObservation.valueInteger

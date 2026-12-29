@@ -1,6 +1,7 @@
 import {
   CodeableConcept,
   Coding,
+  DateTimeInstantFromSelfSchema,
   IdentifierAndReference,
   narrowFields,
   Period,
@@ -63,9 +64,14 @@ const WorkoutCodeSchema = narrowFields(Schema.typeSchema(CodeableConcept.Schema)
   ),
 })
 
-/** A decoded `Period` narrowed to a `start`, and an `end` at or after it when there is one. */
+/**
+ * A decoded `Period` narrowed to a `start`, and an `end` at or after it when
+ * there is one, each an instant: a workout is timed, never dated by a day
+ * alone.
+ */
 const WorkoutPeriodSchema = narrowFields(Schema.typeSchema(Period.Schema), {
-  start: Schema.DateTimeUtcFromSelf,
+  start: DateTimeInstantFromSelfSchema,
+  end: Schema.NullOr(DateTimeInstantFromSelfSchema),
 }).pipe(
   Schema.filter(
     (period) => period.end === null || DateTime.greaterThanOrEqualTo(period.end, period.start),
@@ -316,11 +322,12 @@ const dayLabelOf = (workoutProcedure: Type): string =>
   )
 
 /** When the workout started. */
-const startOf = (workoutProcedure: Type): DateTime.Utc => workoutProcedure.performedPeriod.start
+const startOf = (workoutProcedure: Type): DateTime.Utc =>
+  DateTime.toUtc(workoutProcedure.performedPeriod.start)
 
 /** When the workout ended; `None` while it is in progress. */
 const endOf = (workoutProcedure: Type): Option.Option<DateTime.Utc> =>
-  Option.fromNullable(workoutProcedure.performedPeriod.end)
+  Option.map(Option.fromNullable(workoutProcedure.performedPeriod.end), DateTime.toUtc)
 
 /** The canonical url of the training plan definition the workout follows: its one `instantiatesCanonical`. */
 const trainingPlanDefinitionUrlOf = (workoutProcedure: Type): string =>
