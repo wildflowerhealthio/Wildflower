@@ -15,6 +15,27 @@ import {
 } from './test-helpers.ts'
 
 describe('promoteMedicationRequest', () => {
+  it.each([
+    [
+      'only version stamps',
+      { versionId: '6', lastUpdated: '2024-03-11T16:54:30+00:00' },
+      undefined,
+    ],
+    [
+      'a profile beside them',
+      { versionId: '6', lastUpdated: '2024-03-11T16:54:30+00:00', profile: ['urn:p'] },
+      { profile: ['urn:p'] },
+    ],
+    ['no object', 'x', 'x'],
+  ])('should drop the version stamps of a contained meta holding %s', (_name, meta, expected) => {
+    const promoted = promoteMedicationRequest({
+      ...MedicationRequest.empty,
+      contained: [{ ...containedMedication({ id: 'med-1' }), meta }],
+    })
+
+    expect(firstContained(promoted)['meta']).toEqual(expected)
+  })
+
   it('should link the orphaned contained Medication and retire the inline concept', () => {
     // Arrange
     const request = {

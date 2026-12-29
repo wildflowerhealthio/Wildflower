@@ -1,4 +1,14 @@
-import { Array as Arr, flow, Option, pipe, Predicate, Schema, String as Str, Struct } from 'effect'
+import {
+  Array as Arr,
+  flow,
+  Option,
+  pipe,
+  Predicate,
+  Record,
+  Schema,
+  String as Str,
+  Struct,
+} from 'effect'
 
 import {
   CodeableConcept,
@@ -242,8 +252,30 @@ const liftStrength = promoteExtension(
     }))
 )
 
+/**
+ * The Medication with no `versionId` or `lastUpdated` in its `meta`, and with
+ * no `meta` when it held nothing else.
+ *
+ * @remarks
+ * Carebook restamps `lastUpdated` on every read of the list, and a record's
+ * `contained` is compared whole on a later import, so a stamp kept here would
+ * make every prescription read as changed. R4 allows neither field on a
+ * contained resource (`dom-4`): it has no version of its own.
+ */
+const withoutVersionStamps = (medication: ContainedMedication): ContainedMedication => {
+  const { meta, ...withoutMeta } = medication
+  if (!Predicate.isRecord(meta)) return medication
+  const { versionId: _versionId, lastUpdated: _lastUpdated, ...unstamped } = meta
+  return Record.isEmptyRecord(unstamped) ? withoutMeta : { ...withoutMeta, meta: unstamped }
+}
+
 /** Every promotion on one contained Medication. */
-const promoteContainedMedication = flow(withContainedCanonicalDin, liftDescription, liftStrength)
+const promoteContainedMedication = flow(
+  withoutVersionStamps,
+  withContainedCanonicalDin,
+  liftDescription,
+  liftStrength
+)
 
 /**
  * Promote every `contained` Medication. Any other entry — another resource
