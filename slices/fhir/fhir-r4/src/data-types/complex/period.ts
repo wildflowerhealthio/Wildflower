@@ -11,7 +11,7 @@ import type * as FhirR4 from 'fhir/r4.d.ts'
 import { registerDatatypeSchema } from '../base/datatype-registry.ts'
 import * as Element from '../base/element.ts'
 import { instantArbitrary } from '../base/primitives.ts'
-import { endOfPartialDate } from './partial-date.ts'
+import { endOfPartialDate, mayBeOnOrBefore } from './partial-date.ts'
 
 /**
  * A `Period.end` `dateTime`, decoded to the last instant it covers: a partial
@@ -68,11 +68,12 @@ const isBounded = (period: Type): period is Bounded => period.start !== null && 
 
 /**
  * Whether `period` starts on or before it ends, as R4's `per-1` asks;
- * `true` when it is not {@link isBounded}. Compared as decoded, so a partial
- * `end` counts to the last instant it covers.
+ * `true` when it is not {@link isBounded}, or when one end is a date alone
+ * and the other a time that may fall within it ({@link mayBeOnOrBefore}). A
+ * partial `end` counts to the last instant it covers.
  */
 const isInOrder = (period: Type): boolean =>
-  !isBounded(period) || DateTime.lessThanOrEqualTo(period.start, period.end)
+  !isBounded(period) || mayBeOnOrBefore(period.start, period.end)
 
 export { PeriodSchema as Schema, is, isBounded, isInOrder }
 export type { Bounded, Type }

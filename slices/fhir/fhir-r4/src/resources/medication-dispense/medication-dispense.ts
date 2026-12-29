@@ -1,4 +1,4 @@
-import { DateTime, Schema } from 'effect'
+import { type DateTime, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -8,6 +8,7 @@ import {
 
 import type * as FhirR4 from 'fhir/r4.d.ts'
 
+import { mayBeOnOrBefore } from '../../data-types/complex/partial-date.ts'
 import {
   Annotation,
   ChoiceElementSet,
@@ -316,11 +317,12 @@ const isTimedBothWays = (dispense: Type): dispense is TimedBothWays =>
 
 /**
  * Whether `dispense` was prepared before it was handed over, as R4's
- * `mdd-1` asks; `true` when it is not {@link isTimedBothWays}.
+ * `mdd-1` asks; `true` when it is not {@link isTimedBothWays}, or when one
+ * is a date alone and the other a time that may fall within it
+ * ({@link mayBeOnOrBefore}).
  */
 const isPreparedBeforeHandedOver = (dispense: Type): boolean =>
-  !isTimedBothWays(dispense) ||
-  DateTime.lessThanOrEqualTo(dispense.whenPrepared, dispense.whenHandedOver)
+  !isTimedBothWays(dispense) || mayBeOnOrBefore(dispense.whenPrepared, dispense.whenHandedOver)
 
 /** Whether `dispense` names the medication it supplied (`medication[x]`), which R4 requires. */
 const namesMedication = ({ medicationCodeableConcept, medicationReference }: Type): boolean =>
