@@ -155,7 +155,7 @@ describe('lifeLabsPdfImporter decode', () => {
       fc.asyncProperty(reportArbitrary, printedHealthCardArbitrary, async (printed, card) => {
         const report = {
           ...printed,
-          patient: { ...printed.patient, patientId: '', healthCardNumber: card.printed },
+          patient: { ...printed.patient, healthCardNumber: card.printed },
         }
 
         const decoded = await Effect.runPromise(
@@ -201,7 +201,6 @@ describe('lifeLabsPdfImporter decode', () => {
             ...printed,
             patient: {
               ...printed.patient,
-              patientId: '',
               healthCardNumber: `${number} ${versionCode}`,
             },
           }

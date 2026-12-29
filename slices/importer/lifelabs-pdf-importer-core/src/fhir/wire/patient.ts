@@ -1,6 +1,6 @@
 import { HealthCardIdentifier, type HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Array as Arr, Effect, Option, type ParseResult, Schema } from 'effect'
+import { Effect, Option, type ParseResult, Schema } from 'effect'
 
 import type * as Report from '../../models/report.ts'
 import { LifeLabsIdentifierSystem } from '../../source-system.ts'
@@ -8,71 +8,37 @@ import { parsePrintedDate } from '../dates.ts'
 import type { Wire } from './shared.ts'
 
 /**
- * An identifier the synthesis writes for the patient: an `Identifier` wire
- * with its `system` and `value` always set, the shape a health card number is
- * written in, so the patient's key can be read off any of them.
+ * The identifier the report gives its patient, which keys it: the health card
+ * number, decoded by `healthCardProvince`'s rule (Ontario's version code
+ * apart, so a reissued card keys the same Patient), else the name and date of
+ * birth as printed, `<name>, <date of birth>`, whitespace collapsed; fails with a `ParseError` when
+ * the `HC #` is not that province's shape.
+ *
+ * @remarks
+ * The printed `Patient ID` is no part of it. It is the `Lab No` without its
+ * hyphen, a new one on every report, so keying by it makes one person a
+ * Patient per report.
  */
-type PatientIdentifier = HealthCardIdentifier.Type
-
-/**
- * The identifiers the report prints for its patient: `Patient ID` as printed,
- * then `HC #` decoded by `healthCardProvince`'s rule; fails with a
- * `ParseError` when the `HC #` is not that province's shape.
- */
-const printedIdentifiersOf = (
+const patientIdentifierOf = (
   patient: Report.Type['patient'],
   healthCardProvince: HealthCardProvince.Type
-): Effect.Effect<PatientIdentifier[], ParseResult.ParseError> =>
-  Effect.gen(function* () {
-    const patientIds =
-      patient.patientId === ''
-        ? []
-        : [{ system: LifeLabsIdentifierSystem.PatientId, value: patient.patientId }]
-    const healthCards =
-      patient.healthCardNumber === ''
-        ? []
-        : [
-            yield* Schema.decode(HealthCardIdentifier.FromPrinted(healthCardProvince))(
-              patient.healthCardNumber
-            ),
-          ]
-    return [...patientIds, ...healthCards]
-  })
+): Effect.Effect<HealthCardIdentifier.Type, ParseResult.ParseError> =>
+  patient.healthCardNumber === ''
+    ? Effect.succeed({
+        system: LifeLabsIdentifierSystem.PatientNameBirthDate,
+        value: `${patient.name.trim().replaceAll(/\s+/g, ' ')}, ${patient.dateOfBirth}`,
+      })
+    : Schema.decode(HealthCardIdentifier.FromPrinted(healthCardProvince))(patient.healthCardNumber)
 
-/**
- * The patient's identifiers, its key first: the identifiers the report
- * prints, else the name and date of birth as printed,
- * `<name>, <date of birth>`.
- */
-const patientIdentifiersOf = (
-  patient: Report.Type['patient'],
-  healthCardProvince: HealthCardProvince.Type
-): Effect.Effect<Arr.NonEmptyReadonlyArray<PatientIdentifier>, ParseResult.ParseError> =>
-  Effect.map(printedIdentifiersOf(patient, healthCardProvince), (printed) =>
-    Arr.match(printed, {
-      onEmpty: () =>
-        Arr.of({
-          system: LifeLabsIdentifierSystem.PatientNameBirthDate,
-          value: `${patient.name.trim()}, ${patient.dateOfBirth}`,
-        }),
-      onNonEmpty: (identifiers) => identifiers,
-    })
-  )
-
-/**
- * The key the report gives its patient: the printed `Patient ID`, else the
- * health card number (Ontario's less its version code, so a reissued card
- * keys the same Patient), else the name and date of birth as printed; fails
- * with a `ParseError` when the `HC #` is not `healthCardProvince`'s shape.
- */
+/** The key of the report's patient: {@link patientIdentifierOf}'s system and value. */
 const patientKeyOf = (
   patient: Report.Type['patient'],
   healthCardProvince: HealthCardProvince.Type
 ): Effect.Effect<IdentifierAndReference.QualifiedIdentifierEncoded, ParseResult.ParseError> =>
-  Effect.map(patientIdentifiersOf(patient, healthCardProvince), (identifiers) => {
-    const { system, value } = Arr.headNonEmpty(identifiers)
-    return { system, value }
-  })
+  Effect.map(patientIdentifierOf(patient, healthCardProvince), ({ system, value }) => ({
+    system,
+    value,
+  }))
 
 /** `FAMILY, GIVEN GIVEN` → a HumanName; any other shape becomes `text`. */
 const humanNameWire = (printed: string): Wire => {
@@ -106,7 +72,7 @@ const patientWire = (
     const { patient } = report
     const wire: Wire = {
       resourceType: 'Patient',
-      identifier: yield* patientIdentifiersOf(patient, healthCardProvince),
+      identifier: [yield* patientIdentifierOf(patient, healthCardProvince)],
     }
     if (patient.name !== '') wire['name'] = [humanNameWire(patient.name)]
     const gender = genderOf(patient.sex)

@@ -20,7 +20,6 @@ const arbitrary: fc.Arbitrary<Patient.Type> = fc.record({
   dateOfBirth: fc.constantFrom('Aug 13 1981', 'Feb 29 1996', 'Xxx 00 0000', ''),
   healthCardNumber: fc.constantFrom('1234567890 AB', '0000000000 XX', ''),
   phone: fc.constantFrom('(416) 555-0100', ''),
-  patientId: optionalText(14),
 })
 
 export { arbitrary }

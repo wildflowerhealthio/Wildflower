@@ -48,7 +48,6 @@ const headerOnly: Report.Type = {
     dateOfBirth: 'Aug 13 1981',
     healthCardNumber: '',
     phone: '',
-    patientId: '',
   },
   orderedBy: '',
   copyTo: [],
@@ -256,6 +255,23 @@ describe('decodeLifeLabsPdfDocument', () => {
       }),
       { numRuns: numRunsFor({ base: 30 }) }
     )
+  })
+
+  it.each([
+    ['one health card number', '1234567890 AB'],
+    ['no health card number', ''],
+  ])('decodes the reports of one person, %s printed, to one Patient', (_, healthCardNumber) => {
+    const reports = ['2024-JJ0000001', '2024-JJ0000002', '2024-JJ0000003'].map((labNo) => ({
+      ...headerOnly,
+      labNo: LabNumber.make(labNo),
+      patient: { ...headerOnly.patient, healthCardNumber },
+    }))
+
+    const decoded = Effect.runSync(decodeLifeLabsPdfDocument(layoutDocument(reports), SETTINGS))
+
+    expect(
+      recordsOf(decoded).filter(({ resource }) => resource.resourceType === 'Patient')
+    ).toHaveLength(1)
   })
 
   it('skips a page that prints no Lab No, with a note naming it', () => {
