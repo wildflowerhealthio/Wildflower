@@ -176,11 +176,11 @@ describe('the sample capture', () => {
     }).toEqual({
       answers: {
         'rexall/fields-not-read': [
-          ['profile.data.identifiers.reportingGuid', 1],
+          ['profile.related', 1],
           ['profile.data.accountState', 1],
           ['profile.data.createdOn', 1],
           ['profile.data.updatedOn', 1],
-          ['profile.related', 1],
+          ['profile.data.identifiers.reportingGuid', 1],
         ],
         'rexall/lists-are-whole': [['yes', 1]],
         'rexall/list-totals-and-entries': [['equal', 1]],
@@ -328,11 +328,11 @@ describe('rexall/fields-not-read', () => {
     expect(
       listCountsOf('rexall/fields-not-read', medicationList([prescription, fill, prescription]))
     ).toEqual([
+      ['MedicationRequest.dosageInstruction', 2],
+      ['MedicationRequest.substitution', 2],
       ['MedicationRequest.extension[].valueCodeableConcept.reason', 2],
       ['MedicationRequest.medicationCodeableConcept.strengthText', 2],
       ['MedicationRequest.dispenseRequest.performer', 2],
-      ['MedicationRequest.dosageInstruction', 2],
-      ['MedicationRequest.substitution', 2],
       ['MedicationDispense.performer', 1],
     ])
   })
@@ -355,13 +355,13 @@ describe('rexall/fields-not-read', () => {
       listCountsOf('rexall/fields-not-read', medicationList([{ resourceType: 'Location' }])),
     ]).toEqual([
       [
-        ['profile.data.identifiers.reportingGuid', 1],
+        ['profile.related', 1],
         ['profile.data.accountState', 1],
         ['profile.data.createdOn', 1],
         ['profile.data.updatedOn', 1],
         ['profile.data.gender', 1],
         ['profile.data.phone', 1],
-        ['profile.related', 1],
+        ['profile.data.identifiers.reportingGuid', 1],
       ],
       [],
     ])

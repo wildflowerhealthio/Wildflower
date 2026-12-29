@@ -37,7 +37,7 @@ import {
   type IdentifierAndReference,
   SimpleQuantity,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResourceWithoutId, isOfType } from '@wildflowerhealthio/fhir-r4/resources'
+import { type FhirResourceWithoutId, isOfResourceType } from '@wildflowerhealthio/fhir-r4/resources'
 import { MedicationDispense, MedicationRequest } from '@wildflowerhealthio/fhir-stu3-as-r4/schemas'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
@@ -84,13 +84,13 @@ type Prescription = Extract<FhirResourceWithoutId, { readonly resourceType: 'Med
 /** A fill as the source gives it back: promoted and detached. */
 type Fill = Extract<FhirResourceWithoutId, { readonly resourceType: 'MedicationDispense' }>
 
-const isPrescription = isOfType('MedicationRequest')
+const isPrescription = isOfResourceType('MedicationRequest')
 
-const isFill = isOfType('MedicationDispense')
+const isFill = isOfResourceType('MedicationDispense')
 
 const isPrescriptionOrFill = Predicate.or(isPrescription, isFill)
 
-const isPatient = isOfType('Patient')
+const isPatient = isOfResourceType('Patient')
 
 // ---------------------------------------------------------------------------
 // Asked of a medication list's body
