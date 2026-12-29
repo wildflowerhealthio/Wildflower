@@ -330,7 +330,7 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
       id: 'har/records-read-twice-differ-in',
       asks: 'Which fields differ between the copies of a record that two responses hold?',
       tells:
-        'Whether copies that disagree differ in what a server restamps on each read (`meta`) or in what the record says. Each field counts the records it differs in; nothing under a contained resource is named.',
+        'Whether the copies differ in what a server restamps on each read (`meta`) or in what the record says. Copies that differ only in `meta.lastUpdated` agree, and are counted here all the same. Each field counts the records it differs in; nothing under a contained resource is named.',
     }),
     (previews) =>
       DecodeDiagnosticQuestion.countByWord(

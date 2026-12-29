@@ -257,10 +257,10 @@ const liftStrength = promoteExtension(
  * no `meta` when it held nothing else.
  *
  * @remarks
- * Carebook restamps them on every read of the list, and a record's
+ * Carebook restamps `lastUpdated` on every read of the list, and a record's
  * `contained` is compared whole on a later import, so a stamp kept here would
- * make every prescription read as changed. R4 allows neither on a contained
- * resource (`dom-4`): it has no version of its own.
+ * make every prescription read as changed. R4 allows neither field on a
+ * contained resource (`dom-4`): it has no version of its own.
  */
 const withoutVersionStamps = (medication: ContainedMedication): ContainedMedication => {
   const { meta, ...withoutMeta } = medication
