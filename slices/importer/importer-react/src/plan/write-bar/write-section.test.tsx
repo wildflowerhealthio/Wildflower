@@ -1,16 +1,11 @@
 import { act, cleanup, type RenderResult, screen, within } from '@testing-library/react'
-import {
-  RecordWithCandidates,
-  PlanEntry,
-  RecordChoice,
-  Suggestion,
-} from '@wildflowerhealthio/importer-core/domain'
+import { PlanEntry, RecordChoice, Suggestion } from '@wildflowerhealthio/importer-core/domain'
 import { SettingsStatus } from '@wildflowerhealthio/importer-core/import-machine'
 import { PlanningFailure } from '@wildflowerhealthio/importer-core/planning'
 import type { Review } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { type PickedFile, FileSetId } from '@wildflowerhealthio/importer-fundamentals'
-import { type Array as Arr, Option } from 'effect'
+import { Array as Arr, Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
@@ -37,8 +32,10 @@ import {
   NO_RECORDS_READ_SENTENCE,
   NONE_NEW_OR_UPDATED_SENTENCE,
   READING_AGAIN_MESSAGE,
+  READ_SERVER_AGAIN_LABEL,
   settingsNotAppliedMessage,
   needsADecisionLabel,
+  WOULD_REPLACE_STORED_RECORDS_MESSAGE,
   WRITE_BUTTON_LABEL,
   writeFailureMessage,
 } from '../wording/plan-text.ts'
@@ -55,16 +52,29 @@ import { WriteSection } from './write-section.tsx'
 
 /** A new Observation, suggested to be saved as new. */
 const newObservation = PlanEntry.make(
-  RecordWithCandidates.nothingFound(
-    incomingRecordOf(
-      { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
-      'Weight'
-    )
+  incomingRecordOf(
+    { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
+    'Weight'
   ),
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 )
 
 const ready = reviewedPlanOf(planOfEntries([newObservation]))
+
+/**
+ * A new Observation under a derived id, suggested to be saved as new: a
+ * record whose literal a write reads before it sends.
+ */
+const newObservationUnderDerivedId = (designation: string): PlanEntry.Type =>
+  PlanEntry.make(
+    incomingRecordOf(
+      { resourceType: 'Observation', status: 'final', code: { text: 'Weight' } },
+      designation,
+      'a.har',
+      { _tag: 'Derived', id: `derived-${designation}` }
+    ),
+    Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+  )
 
 /** The picked files of a capture whose settings were not applied: the one the plans' records come from. */
 const CAPTURE_PICKED_FILES: Arr.NonEmptyReadonlyArray<PickedFile.WithContentHash> = [
@@ -339,7 +349,7 @@ describe('WriteSection', () => {
 
   it('says no record is new or updated when every record read is not added, not that each is the same as an existing one', () => {
     const notAdded = PlanEntry.make(
-      RecordWithCandidates.nothingFound(incomingRecordOf(tyraWire(), 'Tyra')),
+      incomingRecordOf(tyraWire(), 'Tyra'),
       Suggestion.make(Option.some(RecordChoice.DontAdd()), Suggestion.NoMatch())
     )
 
@@ -349,6 +359,60 @@ describe('WriteSection', () => {
       NONE_NEW_OR_UPDATED_SENTENCE,
       null,
     ])
+  })
+
+  it('names the record a write would have replaced a stored record with, and reads the server again when asked', () => {
+    const oneWeight = reviewedPlanOf(planOfEntries([newObservationUnderDerivedId('weight')]))
+    const derivedLiteralsCreated =
+      oneWeight.write._tag === 'Ready' ? oneWeight.write.derivedLiteralsCreated : []
+    if (!Arr.isNonEmptyReadonlyArray(derivedLiteralsCreated)) {
+      throw new Error('The plan saves its record as new under a derived id')
+    }
+    const askToReadAgain = vi.fn<() => void>()
+
+    renderInPlanContexts(
+      sectionOf(oneWeight, {
+        writeFailure: Option.some(
+          WriteFailure.WouldReplaceStoredRecords({ literalReferences: derivedLiteralsCreated })
+        ),
+      }),
+      { actions: { askToReadAgain } }
+    )
+    const notice = screen.getByRole('alert')
+    within(notice).getByRole('button', { name: READ_SERVER_AGAIN_LABEL }).click()
+
+    expect({
+      says: notice.textContent.includes(WOULD_REPLACE_STORED_RECORDS_MESSAGE),
+      names: within(notice)
+        .getAllByRole('listitem')
+        .map(({ textContent }) => textContent),
+      askedToReadAgain: askToReadAgain.mock.calls.length,
+    }).toEqual({ says: true, names: ['Weight'], askedToReadAgain: 1 })
+  })
+
+  it('names each of two records with one title that a write would have replaced a stored record with, with no React warning', () => {
+    const twoWeights = reviewedPlanOf(
+      planOfEntries(['first weight', 'second weight'].map(newObservationUnderDerivedId))
+    )
+    const derivedLiteralsCreated =
+      twoWeights.write._tag === 'Ready' ? twoWeights.write.derivedLiteralsCreated : []
+    if (!Arr.isNonEmptyReadonlyArray(derivedLiteralsCreated)) {
+      throw new Error('The plan saves its records as new under derived ids')
+    }
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    renderSection(twoWeights, {
+      writeFailure: Option.some(
+        WriteFailure.WouldReplaceStoredRecords({ literalReferences: derivedLiteralsCreated })
+      ),
+    })
+
+    expect({
+      names: within(screen.getByRole('alert'))
+        .getAllByRole('listitem')
+        .map(({ textContent }) => textContent),
+      warnings: consoleError.mock.calls,
+    }).toEqual({ names: ['Weight', 'Weight'], warnings: [] })
   })
 
   it('says why the write failed, the settings not applied and the choices not kept above Import, only when there are', () => {

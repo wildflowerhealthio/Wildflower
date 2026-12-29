@@ -1,8 +1,6 @@
 import { renderHook } from '@testing-library/react'
-import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   type IncomingRecord,
-  RecordWithCandidates,
   PlanEntry,
   RecordChoice,
   RecordReferences,
@@ -13,13 +11,7 @@ import { Array as Arr, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import * as PlanPageMemo from '../plan-page-memo.ts'
-import {
-  countingMinter,
-  incomingRecordOf,
-  planOfEntries,
-  READ_AT,
-  reviewedPlanOf,
-} from '../plan.test-helpers.ts'
+import { incomingRecordOf, planOfEntries, READ_AT, reviewedPlanOf } from '../plan.test-helpers.ts'
 import {
   asRead,
   keyOf,
@@ -46,14 +38,7 @@ const shownReferrersOf = (review: Review, title: string): readonly unknown[] =>
 
 /** A plan entry of `record`, its suggested choice `choice`. */
 const entryOf = (record: IncomingRecord.Type, choice: RecordChoice.Type): PlanEntry.Type =>
-  PlanEntry.make(
-    RecordWithCandidates.make(countingMinter(), {
-      record,
-      searchResult: ResourceMatch.NothingFound(),
-      serverRecordUnderDerivedId: Option.none(),
-    }),
-    Suggestion.make(Option.some(choice), Suggestion.NoMatch())
-  )
+  PlanEntry.make(record, Suggestion.make(Option.some(choice), Suggestion.NoMatch()))
 
 describe('referrersOf', () => {
   it('is the records that reference the record, each by the field it does so in', () => {

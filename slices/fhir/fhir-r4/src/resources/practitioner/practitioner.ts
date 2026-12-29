@@ -1,4 +1,4 @@
-import { Option, Schema } from 'effect'
+import { Array as Arr, Match, Option, Schema } from 'effect'
 
 import {
   OrNullAsOptional,
@@ -17,6 +17,7 @@ import {
   ContactPoint,
   DomainResource,
   HumanName,
+  HumanNameAgreement,
   IdentifierAndReference,
 } from '../../data-types/index.ts'
 import * as PractitionerQualification from './practitioner-qualification.ts'
@@ -212,7 +213,39 @@ const tryReferenceWireFromName = (system: string, name: string): Option.Option<F
 /** A `Practitioner` on, or bound for, the server: one with an `id`. */
 type WithId = Type & { readonly id: string }
 
+/**
+ * What a practitioner's name agrees with a stored one on: `FamilyAndGiven`
+ * when the family names are equal and the stored name has every given name
+ * the query's has (at least one); `FamilyOnly` when the family names are
+ * equal and the query has no given name ("Dr. Smith"), or the first given
+ * names share their initial (`J` and `Jonathan`); `None` when they agree on
+ * nothing.
+ */
+const agreementOfNames: HumanNameAgreement.AgreementOfNames = (queryName, storedName) =>
+  Match.value({
+    familyNamesEqual: queryName.family === storedName.family,
+    givenNamesCovered: HumanName.givenNamesCovered(queryName, storedName),
+    queryHasNoGivenName: Arr.isEmptyReadonlyArray(queryName.given),
+    firstInitialsAgree: HumanName.firstInitialsAgree(queryName, storedName),
+  }).pipe(
+    Match.when({ familyNamesEqual: false }, () => Option.none()),
+    Match.when({ givenNamesCovered: true }, () => Option.some(HumanNameAgreement.FamilyAndGiven())),
+    Match.when({ queryHasNoGivenName: true }, () => Option.some(HumanNameAgreement.FamilyOnly())),
+    Match.when({ firstInitialsAgree: true }, () => Option.some(HumanNameAgreement.FamilyOnly())),
+    Match.orElse(() => Option.none())
+  )
+
+/**
+ * What the names of the stored Practitioner `stored` agree with `query`'s
+ * on ({@link agreementOfNames}); `None` when they agree on nothing. Any
+ * name of the query is compared with any name of the stored Practitioner,
+ * the most agreement winning (`HumanNameAgreement.mostBetween`).
+ */
+const nameAgreementBetween = (query: Type, stored: Type): Option.Option<HumanNameAgreement.Type> =>
+  HumanNameAgreement.mostBetween(query.name, stored.name, agreementOfNames)
+
 export {
+  nameAgreementBetween,
   nameIdentifier,
   PractitionerSchema as Schema,
   tryReferenceFromName,

@@ -14,6 +14,7 @@ import {
   CodeableConcept,
   ContactPoint,
   HumanName,
+  HumanNameAgreement,
   IdentifierAndReference,
   Meta,
 } from '../../data-types/index.ts'
@@ -239,3 +240,114 @@ describe('Practitioner.tryReferenceWireFromName', () => {
     expect(Option.isNone(Practitioner.tryReferenceWireFromName(NAME_SYSTEM, '   '))).toBe(true)
   })
 })
+
+describe('Practitioner.nameAgreementBetween', () => {
+  test.each([
+    {
+      rule: 'family and every given equal agree on family and given',
+      query: [{ family: 'Brown', given: ['Jonathan'] }],
+      stored: [{ family: 'Brown', given: ['Jonathan', 'Q'] }],
+      agreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
+    },
+    {
+      rule: 'family equal and first initials agreeing agree on the family only',
+      query: [{ text: 'DR J BROWN' }],
+      stored: [{ family: 'Brown', given: ['Jonathan'] }],
+      agreement: Option.some(HumanNameAgreement.FamilyOnly()),
+    },
+    {
+      rule: 'first initials agree the other way round too',
+      query: [{ family: 'Brown', given: ['Jonathan'] }],
+      stored: [{ text: 'DR J BROWN' }],
+      agreement: Option.some(HumanNameAgreement.FamilyOnly()),
+    },
+    {
+      rule: 'family equal with first initials differing agrees on nothing',
+      query: [{ family: 'Brown', given: ['Jonathan'] }],
+      stored: [{ family: 'Brown', given: ['Mary'] }],
+      agreement: Option.none(),
+    },
+    {
+      rule: 'another family agrees on nothing',
+      query: [{ family: 'Brown', given: ['Jonathan'] }],
+      stored: [{ family: 'Browne', given: ['Jonathan'] }],
+      agreement: Option.none(),
+    },
+    {
+      rule: 'a "Doctor" title leading the text is ignored',
+      query: [{ text: 'Doctor  Jonathan   Brown' }],
+      stored: [{ family: 'BROWN', given: ['jonathan'] }],
+      agreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
+    },
+    {
+      rule: 'a family with no given name ("Dr. Brown") agrees on the family only',
+      query: [{ text: 'Dr. Brown' }],
+      stored: [{ family: 'Brown', given: ['Jonathan'] }],
+      agreement: Option.some(HumanNameAgreement.FamilyOnly()),
+    },
+    {
+      rule: 'a text name written family first, a title leading its given names, is read so',
+      query: [{ text: 'Brown, Dr. Jonathan' }],
+      stored: [{ family: 'Brown', given: ['Jonathan'] }],
+      agreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
+    },
+    {
+      rule: 'another family agrees on nothing, even sharing a given name',
+      query: [{ family: 'Smith', given: ['Jonathan'] }],
+      stored: [{ family: 'Brown', given: ['Jonathan'] }],
+      agreement: Option.none(),
+    },
+    {
+      rule: 'a text name with a title after its family ("OSEI DR. KWAME") is read family first',
+      query: [{ text: 'OSEI DR. KWAME' }],
+      stored: [{ family: 'Osei', given: ['Kwame'] }],
+      agreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
+    },
+    {
+      rule: 'a "Dr" title leading the family is ignored, as is one in prefix',
+      query: [{ family: 'Dr Brown', given: ['Jonathan'] }],
+      stored: [{ prefix: ['Dr.'], family: 'Brown', given: ['Jonathan'] }],
+      agreement: Option.some(HumanNameAgreement.FamilyAndGiven()),
+    },
+  ])('$rule', ({ query, stored, agreement }) => {
+    expect(Practitioner.nameAgreementBetween(practitioner(query), practitioner(stored))).toEqual(
+      agreement
+    )
+  })
+
+  test('should take a text name to agree with the parts it reads on family and given, or on the family only with no given name', () => {
+    fc.assert(
+      fc.property(textNameArb, (text) => {
+        // Arrange
+        const parts = HumanName.partsOfText(text)
+        const query = practitioner([{ text }])
+        const stored = practitioner(Option.toArray(parts))
+
+        // Act
+        const agreement = Practitioner.nameAgreementBetween(query, stored)
+
+        // Assert
+        expect(agreement).toEqual(
+          Option.map(parts, ({ given }) =>
+            given.length > 0 ? HumanNameAgreement.FamilyAndGiven() : HumanNameAgreement.FamilyOnly()
+          )
+        )
+      }),
+      { numRuns: numRunsFor({ base: 200 }) }
+    )
+  })
+})
+
+const practitioner = (name: readonly object[]): Practitioner.Type =>
+  Schema.decodeUnknownSync(Practitioner.Schema)({ resourceType: 'Practitioner', name })
+
+/** A name written as text from words, titles, credentials, suffixes and commas, cased any way. */
+const textNameArb = fc
+  .array(
+    fc.oneof(
+      fc.stringMatching(/^[A-Za-zÀ-ÿ]{1,8}$/u),
+      fc.constantFrom('Dr.', 'DR', 'doctor', 'MD', 'Jr', 'III', ',')
+    ),
+    { maxLength: 6 }
+  )
+  .map((words) => words.join(' '))

@@ -3,65 +3,88 @@
  *
  * @packageDocumentation
  */
+import { ResourceMatch } from '@wildflowerhealthio/fhir-r4/clients'
 import type { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Data, type Option } from 'effect'
+import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
+import { type Array as Arr, Data, Option } from 'effect'
 
 import type * as Difference from '../differences/difference.ts'
 import type * as RecordChoice from './record-choice.ts'
 
 /**
- * Why a record is suggested what it is: one reason per rule of
- * `suggestRecord`, in the order the rules are tried.
+ * What the merge a `MatchCertain` suggests changes of the server record,
+ * found as the record is suggested, each with what has accumulated into it
+ * by then applied: `differences`, those of the record's resource from it,
+ * and `identifiersAdded`, those the resource carries and it lacks
+ * (`IdentifierUnion.missingFrom`). A choice or an edit the reviewer makes
+ * since changes neither.
+ */
+interface MergeChanges {
+  readonly differences: readonly Difference.Type[]
+  readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
+}
+
+/**
+ * Why a record is suggested what it is. Every record has exactly one
+ * reason, by what its matches' grades say and nothing else of them. The
+ * reason holds the matches it was reached on, and nothing else of a plan
+ * entry does ({@link matchesOf}).
  *
  * @remarks
- * - `SeveralIdentityMatches`: several server records are identity matches of the record:
- *   several carry its identifiers, or one does and another sits under the id
- *   Place derived for it.
- * - `OneIdentityMatch`: one server record is an identity match of the record, and the record
- *   merges into it. It holds what that merge changes of the server record,
- *   found as the record is suggested: the `differences` of the record's
- *   resource from it, and the `identifiersAdded` that the resource carries
- *   and it lacks (`IdentifierUnion.missingFrom`), each with what has
- *   accumulated into it by then applied. A choice or an edit the reviewer
- *   makes since changes neither.
- * - `NamesNoPatient`: the record has no identity match, is missing its
- *   patient (`isMissingPatient`), and is not a source file.
- * - `NoMatch`: the record has no identity match, and no fuzzy match but
- *   `possible` ones.
- * - `NameMatchReferenced`: server records match it by name, and other
- *   incoming records reference it.
- * - `NameMatchNotReferenced`: server records match it by name, and no other
- *   incoming record references it.
- *
- * An identity match (`RecordWithCandidates.identityMatchesOf`) is a server
- * record found by identifier, or sitting under the id Place derived for the
- * record. A fuzzy match is never one.
+ * Which reason a record gets is `suggestRecord`'s to say. What each holds:
+ * - `MatchCertain` and `MatchNotCertain`: `matches`, every server record
+ *   matched to the record, each once, best grade first, as Grade gave them.
+ *   Exactly one of a `MatchCertain`'s is graded `certain`
+ *   (`ResourceMatch.onlyCertainMatchAmong`), and a `MatchNotCertain`'s hold
+ *   no such one: {@link reasonForMatches} makes both, and nothing else
+ *   does.
+ * - `MatchCertain` also: what the merge changes of the server record
+ *   ({@link MergeChanges}).
+ * - `NamesNoPatient` and `NoMatch`: nothing.
  */
 type Reason = Data.TaggedEnum<{
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  SeveralIdentityMatches: Record<never, never>
-  OneIdentityMatch: {
-    readonly differences: readonly Difference.Type[]
-    readonly identifiersAdded: readonly IdentifierAndReference.QualifiedIdentifierType[]
+  MatchCertain: MergeChanges & {
+    readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>
   }
+  MatchNotCertain: { readonly matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NamesNoPatient: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NoMatch: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  NameMatchReferenced: Record<never, never>
-  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
-  NameMatchNotReferenced: Record<never, never>
 }>
 
-const {
-  SeveralIdentityMatches,
-  OneIdentityMatch,
-  NamesNoPatient,
-  NoMatch,
-  NameMatchReferenced,
-  NameMatchNotReferenced,
-} = Data.taggedEnum<Reason>()
+const { MatchCertain, MatchNotCertain, NamesNoPatient, NoMatch, $match } = Data.taggedEnum<Reason>()
+
+type MatchCertain = ReturnType<typeof MatchCertain>
+type MatchNotCertain = ReturnType<typeof MatchNotCertain>
+
+/**
+ * The reason of a record with `matches`, as they say it: `MatchCertain`
+ * when exactly one of them is graded `certain`
+ * (`ResourceMatch.onlyCertainMatchAmong`), holding what `changesOfMergeInto`
+ * gives of that one; else `MatchNotCertain`. The one way either is made, so
+ * a reason never says what its matches do not.
+ *
+ * @param changesOfMergeInto - What merging the record into its certain match
+ *   changes of it; called only for a record that has one
+ */
+const reasonForMatches = (
+  matches: Arr.NonEmptyReadonlyArray<ResourceMatch.Type>,
+  changesOfMergeInto: (certainMatch: FhirResourceWithId) => MergeChanges
+): MatchCertain | MatchNotCertain =>
+  Option.match(ResourceMatch.onlyCertainMatchAmong(matches), {
+    onSome: (certainMatch): MatchCertain =>
+      MatchCertain({ matches, ...changesOfMergeInto(certainMatch) }),
+    onNone: () => MatchNotCertain({ matches }),
+  })
+
+/** The matches a record suggested for `reason` has: those the reason holds, none for a record with no match. */
+const matchesOf: (reason: Reason) => readonly ResourceMatch.Type[] = $match({
+  MatchCertain: ({ matches }) => matches,
+  MatchNotCertain: ({ matches }) => matches,
+  NamesNoPatient: () => [],
+  NoMatch: () => [],
+})
 
 /** The choice a record defaults to, `None` when it is left undecided, and why. */
 interface Type {
@@ -75,23 +98,46 @@ const make = (choice: Option.Option<RecordChoice.Type>, reason: Reason): Type =>
   reason,
 })
 
+/** A reason the reviewer is asked about a record for ({@link isAskedOfReviewer}). */
+type AskedOfReviewerReason = Extract<
+  Reason,
+  { readonly _tag: 'MatchNotCertain' | 'NamesNoPatient' }
+>
+
 /**
  * Whether the reviewer is asked about a record suggested for `reason`, which
  * lists it under Needs a decision.
  */
-const isAskedOfReviewer = (reason: Reason): boolean =>
-  reason._tag === 'SeveralIdentityMatches' ||
-  reason._tag === 'NamesNoPatient' ||
-  reason._tag === 'NameMatchReferenced'
+const isAskedOfReviewer = (reason: Reason): reason is AskedOfReviewerReason =>
+  $match(reason, {
+    MatchCertain: () => false,
+    MatchNotCertain: () => true,
+    NamesNoPatient: () => true,
+    NoMatch: () => false,
+  })
+
+/**
+ * Whether a record suggested for `reason` keeps an import with no reviewer
+ * from writing anything: one asked of the reviewer whose answer decides
+ * which server record it merges into. A match pre-selected for it is
+ * pre-selected for a reviewer to see, and with no reviewer nobody sees it.
+ * A record that names no patient does not: it is suggested Don't add, which
+ * writes nothing of it.
+ */
+const blocksImportWithNoReviewer: (reason: Reason) => boolean = $match({
+  MatchCertain: () => false,
+  MatchNotCertain: () => true,
+  NamesNoPatient: () => false,
+  NoMatch: () => false,
+})
 
 export {
+  blocksImportWithNoReviewer,
   isAskedOfReviewer,
   make,
-  NameMatchNotReferenced,
-  NameMatchReferenced,
+  matchesOf,
   NamesNoPatient,
   NoMatch,
-  OneIdentityMatch,
-  SeveralIdentityMatches,
+  reasonForMatches,
 }
-export type { Reason, Type }
+export type { AskedOfReviewerReason, MatchCertain, MatchNotCertain, MergeChanges, Reason, Type }

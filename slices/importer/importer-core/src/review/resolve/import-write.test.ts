@@ -8,16 +8,20 @@ import {
   PlanEntry,
   RecordChoice,
   RecordKeyed,
-  Suggestion,
   OnePerRecord,
+  Suggestion,
 } from '../../domain/index.ts'
 import {
+  detached,
   drBrown,
   entryOf,
+  fileSetRecordOf,
+  reasonHoldingMatchesOf,
   samplePlan,
   stored,
   storedTyra,
   tyraA,
+  undecidedTyraEntry,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as ImportWrite from './import-write.ts'
@@ -25,8 +29,8 @@ import * as PlanResolution from './plan-resolution.ts'
 
 /**
  * Covers the write over a resolved plan: blocked by the records with no
- * choice, ready with each written resource once in plan order, and nothing
- * to import.
+ * choice, ready with each written resource once in plan order, the literals
+ * it creates under a derived id, and nothing to import.
  */
 
 /**
@@ -60,13 +64,13 @@ describe('ImportWrite.of', () => {
   it('should block the write on every record with no choice, in plan order', () => {
     // Arrange
     const undecided = (fileSetRecords: readonly FileSetRecord.Type[]): PlanEntry.Type =>
-      entryOf(fileSetRecords, {
+      entryOf(fileSetRecords, (found) => ({
         choice: Option.none(),
-        reason: Suggestion.SeveralIdentityMatches(),
-      })
+        reason: reasonHoldingMatchesOf(found),
+      }))
     const [, prescriptionEntry] = samplePlan().entries
     const entries = [
-      undecided([tyraA]),
+      undecidedTyraEntry(),
       ...(prescriptionEntry === undefined ? [] : [prescriptionEntry]),
       undecided([drBrown]),
     ]
@@ -94,7 +98,50 @@ describe('ImportWrite.of', () => {
 
     // Assert
     expect(summaryOf(write)).toEqual({
-      ready: ['Patient/p-1', `MedicationRequest/${prescription.idIfSavedAsNew}`],
+      ready: ['Patient/p-1', `MedicationRequest/${PlanEntry.idIfSavedAsNew(prescription)}`],
+    })
+  })
+
+  it('should name the literals of the records it saves as new, and of no record merged into a server record', () => {
+    // Arrange — Tyra merges into a server record that is written; her prescription is saved as new
+    const { entries } = samplePlan()
+    const [, prescription] = entries
+    if (prescription === undefined) throw new Error('The sample plan has three records')
+
+    // Act
+    const write = ImportWrite.of(resolutionOf(entries, [tyraWithGender, null, tyraWithGender]))
+
+    // Assert
+    expect(
+      ImportWrite.match(write, {
+        Ready: ({ derivedLiteralsCreated }) => derivedLiteralsCreated,
+        Blocked: () => null,
+      })
+    ).toEqual([`MedicationRequest/${PlanEntry.idIfSavedAsNew(prescription)}`])
+  })
+
+  it('should not name the literal of a record with no identifier saved as new, whose id is minted, among those it creates under a derived id', () => {
+    // Arrange — a Binary has no identifier, so its provisional id is minted
+    const binary = entryOf(
+      [fileSetRecordOf(detached({ resourceType: 'Binary', contentType: 'text/plain' }), 'binary')],
+      () => Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+    )
+
+    // Act
+    const write = ImportWrite.of(resolutionOf([binary], [null]))
+
+    // Assert
+    expect(
+      ImportWrite.match(write, {
+        Ready: ({ resources, derivedLiteralsCreated }) => ({
+          written: resources.map(literalReferenceOf),
+          derivedLiteralsCreated,
+        }),
+        Blocked: () => null,
+      })
+    ).toEqual({
+      written: [`Binary/${PlanEntry.idIfSavedAsNew(binary)}`],
+      derivedLiteralsCreated: [],
     })
   })
 

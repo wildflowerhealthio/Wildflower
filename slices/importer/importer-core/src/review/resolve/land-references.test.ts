@@ -8,14 +8,13 @@ import { DateTime, HashSet, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
-  ExternalReferenceExactMatches,
+  LogicalReferenceMap,
   type ImportPlan,
   OnePerRecord,
   RecordChoice,
   FileSetRecord,
   RecordKeyed,
 } from '../../domain/index.ts'
-import * as RecordsWithCandidates from '../../planning/plan-batch/find-on-server/records-with-candidates.ts'
 import {
   fuzzyMatches,
   serverHolding,
@@ -29,6 +28,7 @@ import {
   storedTyra,
   tyraA as tyra,
   tyraWire,
+  nothingFoundFor,
 } from '../../testing/import-plan.test-helpers.ts'
 import { planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import { landReferences } from './land-references.ts'
@@ -51,7 +51,7 @@ const resolvedBy = <TResource extends FhirResourceWithoutId>(
   ReferenceTable.resolve(
     landReferences(
       ResolutionMemo.of(NOW, plan),
-      plan.externalReferenceExactMatches,
+      plan.externalReferenceTargetMatches,
       OnePerRecord.fromValues(plan.entries)
     ),
     resource
@@ -268,10 +268,8 @@ describe('landReferences, a logical reference naming no record of the import', (
       0,
       count
     )
-    const plan = planWith([prescription], [], RecordsWithCandidates.nothingFound, () =>
-      ExternalReferenceExactMatches.fromEntries([
-        [tyraReference, resourcesFoundExactlyByIdentifier],
-      ])
+    const plan = planWith([prescription], [], nothingFoundFor, () =>
+      LogicalReferenceMap.fromEntries([[tyraReference, resourcesFoundExactlyByIdentifier]])
     )
 
     // Act

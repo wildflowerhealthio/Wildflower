@@ -1,5 +1,10 @@
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
-import type { EntryOutcome } from '@wildflowerhealthio/fhir-r4/clients'
+import {
+  type EntryOutcome,
+  MatchBasis,
+  EvidenceOfDifferentEntities,
+} from '@wildflowerhealthio/fhir-r4/clients'
+import { HumanNameAgreement } from '@wildflowerhealthio/fhir-r4/data-types'
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
 import {
   ExistingRecord,
@@ -141,6 +146,19 @@ const refusedOutcome = (status: string, texts: readonly string[]): EntryOutcome.
   issues: texts.map((text) => ({ severity: 'error', code: 'processing', text })),
 })
 
+/** What the only stored record that answers to an incoming record's identifier is a match of it on, with `evidenceOfDifferentEntities`, their names and patients not compared. */
+const onlyRecordWithIdentifier = ({
+  evidenceOfDifferentEntities,
+}: {
+  readonly evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities.Type>
+}): MatchBasis.Type =>
+  MatchBasis.ByIdentifier({
+    recordsWithIdentifier: 1,
+    nameAgreement: Option.none(),
+    evidenceOfDifferentEntities,
+    gradeOfPatientMatch: Option.none(),
+  })
+
 /** A DICOM study's title, as its section is headed. */
 const STUDY_TITLE: FileSetTitle = { formatTitle: 'DICOM image', fileNames: 'chest.dcm' }
 
@@ -264,6 +282,55 @@ describe('decisionMetaLine', () => {
     ).toEqual(['names no Patient record', 'names no Patient record · referenced by 2 records'])
   })
 
+  it('says an identity match is about another patient, or has another birth date, by the evidence that it is another entity’s', () => {
+    expect(
+      [
+        EvidenceOfDifferentEntities.OfDifferentPatients(),
+        EvidenceOfDifferentEntities.BornOnDifferentDays(),
+      ].map((evidence) =>
+        decisionMetaLine({
+          isOpen: true,
+          reason: DecisionReason.IdentityMatchOfDifferentEntity({ evidence, matchesByNameOnly: 0 }),
+          referrers: 1,
+        })
+      )
+    ).toEqual([
+      'Not selected · identifier match, but another patient · referenced by 1 record',
+      'Not selected · identifier match, but another birth date · referenced by 1 record',
+    ])
+  })
+
+  it('says how many existing records also match by name only, after what it says of the identity matches', () => {
+    expect([
+      decisionMetaLine({
+        isOpen: true,
+        reason: DecisionReason.IdentityMatchOfDifferentEntity({
+          evidence: EvidenceOfDifferentEntities.BornOnDifferentDays(),
+          matchesByNameOnly: 1,
+        }),
+        referrers: 3,
+      }),
+      decisionMetaLine({
+        isOpen: false,
+        reason: DecisionReason.IdentityMatches({ count: 2, matchesByNameOnly: 2 }),
+        referrers: 0,
+      }),
+    ]).toEqual([
+      'Not selected · identifier match, but another birth date · 1 name match · referenced by 3 records',
+      '2 identifier matches · 2 name matches',
+    ])
+  })
+
+  it('says an identity match is of a patient who is not a certain match', () => {
+    expect(
+      decisionMetaLine({
+        isOpen: false,
+        reason: DecisionReason.IdentityMatchOfPatientNotCertain(),
+        referrers: 0,
+      })
+    ).toBe('identifier match, but its patient is not a certain match')
+  })
+
   it('says a name match is not selected, its matches, its referrers and the fields they agree on', () => {
     expect(
       decisionMetaLine({
@@ -271,19 +338,19 @@ describe('decisionMetaLine', () => {
         reason: DecisionReason.NameMatches({ count: 2, sameFields: ['name', 'birthDate'] }),
         referrers: 22,
       })
-    ).toBe('Not selected · 2 possible matches · referenced by 22 records · same name, birthDate')
+    ).toBe('Not selected · 2 name matches · referenced by 22 records · same name, birthDate')
   })
 
   it('counts identity matches, with no fields agreed on', () => {
     expect([
       decisionMetaLine({
         isOpen: true,
-        reason: DecisionReason.IdentityMatches({ count: 2 }),
+        reason: DecisionReason.IdentityMatches({ count: 2, matchesByNameOnly: 0 }),
         referrers: 0,
       }),
       decisionMetaLine({
         isOpen: false,
-        reason: DecisionReason.IdentityMatches({ count: 3 }),
+        reason: DecisionReason.IdentityMatches({ count: 3, matchesByNameOnly: 0 }),
         referrers: 1,
       }),
     ]).toEqual([
@@ -304,31 +371,77 @@ describe('decisionMetaLine', () => {
         reason: DecisionReason.NameMatches({ count: 3, sameFields: ['name'] }),
         referrers: 0,
       }),
-    ]).toEqual(['1 possible match · referenced by 1 record', '3 possible matches · same name'])
+    ]).toEqual(['1 name match · referenced by 1 record', '3 name matches · same name'])
   })
 })
 
 describe('existingKicker', () => {
-  it('gives the parts that say when the record was updated and how well it matches, each when known', () => {
+  it('says a Patient born on another day is a possible match, however it was found', () => {
+    expect(
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.Matched({
+          basis: onlyRecordWithIdentifier({
+            evidenceOfDifferentEntities: Option.some(
+              EvidenceOfDifferentEntities.BornOnDifferentDays()
+            ),
+          }),
+        }),
+      })
+    ).toEqual(['Existing', 'possible match'])
+  })
+
+  it('gives the parts that say when the record was updated and how well it matches, each when known, or that it is another patient’s', () => {
     expect([
       existingKicker({
         updatedOn: Option.some('2026-06-02'),
-        knownBy: ExistingRecord.FoundBySearch({ grade: 'probable' }),
+        knownBy: ExistingRecord.Matched({
+          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyAndGiven() }),
+        }),
       }),
       existingKicker({
         updatedOn: Option.none(),
-        knownBy: ExistingRecord.FoundBySearch({ grade: 'possible' }),
+        knownBy: ExistingRecord.Matched({
+          basis: MatchBasis.ByNameOnly({ nameAgreement: HumanNameAgreement.FamilyOnly() }),
+        }),
       }),
       existingKicker({
         updatedOn: Option.some('2025-02-11'),
-        knownBy: ExistingRecord.FoundUnderDerivedId(),
+        knownBy: ExistingRecord.Matched({
+          basis: onlyRecordWithIdentifier({ evidenceOfDifferentEntities: Option.none() }),
+        }),
       }),
-      existingKicker({ updatedOn: Option.none(), knownBy: ExistingRecord.ChosenByReviewer() }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.Matched({
+          basis: onlyRecordWithIdentifier({
+            evidenceOfDifferentEntities: Option.some(
+              EvidenceOfDifferentEntities.OfDifferentPatients()
+            ),
+          }),
+        }),
+      }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.ChosenByReviewer(),
+      }),
+      existingKicker({
+        updatedOn: Option.none(),
+        knownBy: ExistingRecord.Matched({
+          basis: onlyRecordWithIdentifier({
+            evidenceOfDifferentEntities: Option.some(
+              EvidenceOfDifferentEntities.OfDifferentPatients()
+            ),
+          }),
+        }),
+      }),
     ]).toEqual([
       ['Existing', 'updated 2026-06-02', 'probable match'],
       ['Existing', 'possible match'],
-      ['Existing', 'updated 2025-02-11'],
+      ['Existing', 'updated 2025-02-11', 'certain match'],
+      ['Existing', 'another patient'],
       ['Existing'],
+      ['Existing', 'another patient'],
     ])
   })
 })
@@ -535,6 +648,16 @@ describe('refusalMessagesOf', () => {
 })
 
 describe('writeFailureMessage', () => {
+  it('says the server now holds a record where one would be saved as new, and that nothing was written, when the write would replace stored records', () => {
+    expect(
+      writeFailureMessage(
+        WriteFailure.WouldReplaceStoredRecords({ literalReferences: ['Observation/o-1'] })
+      )
+    ).toBe(
+      'The server now holds a record where one would be saved as new. No records were written. The import plan is kept.'
+    )
+  })
+
   it('says the records could not be sent when the transaction was never sent, nothing was written when it was refused, and that it is not known when no answer came back', () => {
     const notSent = WriteFailure.fromOutcomes([refusedOutcome(HttpStatus.NOT_SENT_STATUS, [])])
     const refused = WriteFailure.fromOutcomes([refusedOutcome('400 Bad Request', ['Refused'])])

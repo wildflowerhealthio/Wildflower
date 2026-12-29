@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- renders the provider over the Review machine, from plans built here with importer-core's test builders
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import type { FhirResourceWithId } from '@wildflowerhealthio/fhir-r4/resources'
@@ -7,11 +8,11 @@ import {
   RecordChoice,
   type RecordKey,
   RecordKeyed,
-  RecordWithCandidates,
   IncomingResource,
   Suggestion,
 } from '@wildflowerhealthio/importer-core/domain'
 import { ReviewMachine } from '@wildflowerhealthio/importer-core/review'
+import { reasonHoldingMatchesOf } from '@wildflowerhealthio/importer-core/testing'
 import { Option } from 'effect'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -29,6 +30,7 @@ import {
   observationPlanOf,
   planOfEntries,
   READ_AT,
+  recordFoundBySearch,
   referencedTyraPlanOf,
   storedOf,
   tyraWire,
@@ -78,18 +80,19 @@ const laterEditedIntoSharedPlan = (): {
 } => {
   const wire = { resourceType: 'Observation', status: 'final', code: { text: 'Glucose' } }
   const shared = storedOf({ ...wire, id: 's-0' })
-  const entryFrom = (fileName: string): PlanEntry.Type =>
-    PlanEntry.make(
-      RecordWithCandidates.make(() => `new-${fileName}`, {
-        record: incomingRecordOf(wire, `Observation/glucose-${fileName}`, fileName),
-        searchResult: exactMatches(shared),
-        serverRecordUnderDerivedId: Option.none(),
-      }),
+  const entryFrom = (fileName: string): PlanEntry.Type => {
+    const found = recordFoundBySearch(
+      incomingRecordOf(wire, `Observation/glucose-${fileName}`, fileName),
+      exactMatches(shared)
+    )
+    return PlanEntry.make(
+      found.record,
       Suggestion.make(
         Option.some(RecordChoice.mergeTakingNoField(shared)),
-        Suggestion.OneIdentityMatch({ differences: [], identifiersAdded: [] })
+        reasonHoldingMatchesOf(found)
       )
     )
+  }
   const earlierEntry = entryFrom('a.har')
   const laterEntry = entryFrom('b.har')
   const plan = ImportPlan.setEdit(

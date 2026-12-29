@@ -16,6 +16,8 @@ import {
   type FileSetRecord,
   RecordDesignation,
   type RecordKey,
+  RecordKeyed,
+  Suggestion,
 } from '../domain/index.ts'
 import {
   type FindCandidates,
@@ -26,16 +28,15 @@ import {
 } from '../planning/index.ts'
 import { ImportWrite, type PlanResolution, resolvePlan } from '../review/index.ts'
 
-/** One record with no choice, as a failure names it: its key and its designation. */
+/** One record only a reviewer can decide, as a failure names it: its key and its designation. */
 interface UndecidedRecord {
   readonly key: RecordKey.Type
   readonly designation: string
 }
 
 /**
- * The run's plan left records with no choice: their suggestions need a
- * reviewer (several identity matches, or several fuzzy matches
- * on a record other records reference), so nothing can be written.
+ * The run's plan holds records only a reviewer can decide
+ * (`Suggestion.blocksImportWithNoReviewer`), so nothing can be written.
  */
 class UndecidedRecords extends Data.TaggedError('UndecidedRecords')<{
   readonly records: readonly UndecidedRecord[]
@@ -104,6 +105,14 @@ const importFileSetRecordsWithSuggestions = <E, R>(
 ): Effect.Effect<SuggestedWrite, E | UndecidedRecords, R> =>
   Effect.gen(function* () {
     const plan = yield* planImport(fileSetRecords, findCandidates, findExternalReferenceTargets)
+    const keysOfRecordsOnlyAReviewerDecides = plan.entries
+      .filter(({ suggestion }) => Suggestion.blocksImportWithNoReviewer(suggestion.reason))
+      .map(RecordKeyed.keyOf)
+    if (keysOfRecordsOnlyAReviewerDecides.length > 0) {
+      return yield* new UndecidedRecords({
+        records: undecidedRecordsOf(plan, keysOfRecordsOnlyAReviewerDecides),
+      })
+    }
     const now = yield* DateTime.now
     const resolution = resolvePlan(now, plan)
     const resources = yield* ImportWrite.match(ImportWrite.of(resolution), {

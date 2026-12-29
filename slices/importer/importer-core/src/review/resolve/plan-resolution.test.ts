@@ -7,15 +7,13 @@ import {
   RecordChoice,
   RecordDesignation,
   RecordReviewed,
-  Suggestion,
   Contribution,
 } from '../../domain/index.ts'
 import {
-  entryOf,
   samplePlan,
   stored,
   storedTyra,
-  tyraA,
+  undecidedTyraEntry,
   tyraWire,
 } from '../../testing/import-plan.test-helpers.ts'
 import * as PlanResolution from './plan-resolution.ts'
@@ -64,7 +62,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     // Assert
     expect(landedChoice).toEqual({
       _tag: 'SavedAsNew',
-      newRecord: { ...resolved, id: prescription.idIfSavedAsNew },
+      newRecord: { ...resolved, id: PlanEntry.idIfSavedAsNew(prescription) },
     })
   })
 
@@ -73,10 +71,7 @@ describe('PlanResolution.makeLandedRecord', () => {
     const [tyra] = samplePlan().entries
     if (tyra === undefined) throw new Error('The sample plan has three records')
     const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
-    const undecided = entryOf(
-      [tyraA],
-      Suggestion.make(Option.none(), Suggestion.SeveralIdentityMatches())
-    )
+    const undecided = undecidedTyraEntry()
 
     // Act
     const landedChoices = [notAdded, undecided].map(
@@ -180,10 +175,7 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
       HashMap.empty(),
       IncomingResource.resourceOf(tyra.entry)
     )
-    const undecidedEntry = entryOf([tyraA], {
-      choice: Option.none(),
-      reason: Suggestion.SeveralIdentityMatches(),
-    })
+    const undecidedEntry = undecidedTyraEntry()
     const undecided = PlanResolution.makeLandedRecord(
       undecidedEntry,
       HashMap.empty(),
@@ -209,10 +201,10 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
     expect(read).toEqual([
       {
         label: 'Create',
-        id: Option.some(prescription.entry.idIfSavedAsNew),
+        id: Option.some(PlanEntry.idIfSavedAsNew(prescription.entry)),
         written: Option.some({
           ...IncomingResource.resourceOf(prescription.entry),
-          id: prescription.entry.idIfSavedAsNew,
+          id: PlanEntry.idIfSavedAsNew(prescription.entry),
         }),
       },
       { label: 'Update', id: Option.some('p-1'), written: Option.some(tyraWritten) },

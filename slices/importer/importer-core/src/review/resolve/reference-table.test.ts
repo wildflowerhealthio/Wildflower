@@ -66,7 +66,7 @@ const sourceFile = stagedFileSetRecordOf('file', sourceFileWire)
 const tableOf = (plan: ImportPlan.Type): ReferenceTable.Type =>
   landReferences(
     ResolutionMemo.of(NOW, plan),
-    plan.externalReferenceExactMatches,
+    plan.externalReferenceTargetMatches,
     OnePerRecord.fromValues(plan.entries)
   )
 

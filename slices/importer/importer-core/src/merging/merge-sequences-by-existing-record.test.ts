@@ -32,7 +32,7 @@ import * as MergeSequencesByExistingRecord from './merge-sequences-by-existing-r
 const entrySuggesting = (
   fileSetRecord: FileSetRecord.Type,
   choice: Option.Option<RecordChoice.Type>
-): PlanEntry.Type => entryOf([fileSetRecord], Suggestion.make(choice, Suggestion.NoMatch()))
+): PlanEntry.Type => entryOf([fileSetRecord], () => Suggestion.make(choice, Suggestion.NoMatch()))
 
 /** `mergeSequencesByExistingRecord` with what `entry`'s record contributes, bringing the entry's resource as reviewed. */
 const withContributionOfReviewed = (

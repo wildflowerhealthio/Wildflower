@@ -28,7 +28,8 @@ import {
  *
  * @remarks
  * It never sees the records themselves: `planImport` builds the queries and
- * assigns each answer to the record that asked it (`assignCandidateAnswers`).
+ * assigns each answer to the record that asked it (`assignCandidateAnswers`),
+ * and grades what was found (`gradeCandidatesOfImport`).
  */
 type Type<out E, out R> = (
   candidateQueries: CandidateQueries.Type
@@ -125,7 +126,8 @@ const answersOf = (
  *
  * @remarks
  * The search and its grading are `ResourceMatch.search`'s own: exact matches by
- * identifier, else fuzzy matches by name for a Patient or a Practitioner.
+ * identifier, and fuzzy matches by name for a Patient or a Practitioner none
+ * of them may be.
  */
 const findCandidatesOnServer: Type<Failure, FhirR4ResourcesHttpApiClient> = (candidateQueries) =>
   Effect.all(

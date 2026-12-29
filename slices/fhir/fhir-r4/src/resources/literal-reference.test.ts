@@ -130,3 +130,84 @@ describe('LiteralReference.parse', () => {
     ).toEqual(Array.from({ length: 11 }, () => Option.none()))
   })
 })
+
+describe('LiteralReference.nameSameResource', () => {
+  it.each([
+    {
+      pair: 'the same relative literal',
+      first: 'Patient/p-1',
+      second: 'Patient/p-1',
+      expected: true,
+    },
+    {
+      pair: 'one resource, a version pinned on one alone',
+      first: 'Patient/p-1',
+      second: 'Patient/p-1/_history/2',
+      expected: true,
+    },
+    {
+      pair: 'one resource at two versions',
+      first: 'Patient/p-1/_history/1',
+      second: 'Patient/p-1/_history/2',
+      expected: true,
+    },
+    { pair: 'two ids', first: 'Patient/p-1', second: 'Patient/p-2', expected: false },
+    { pair: 'two types under one id', first: 'Patient/p-1', second: 'Group/p-1', expected: false },
+    {
+      pair: 'one absolute literal twice',
+      first: 'https://fhir.example/r4/Patient/p-1',
+      second: 'https://fhir.example/r4/Patient/p-1/_history/3',
+      expected: true,
+    },
+    {
+      pair: 'one id on two servers',
+      first: 'https://fhir.example/r4/Patient/p-1',
+      second: 'https://elsewhere.example/Patient/p-1',
+      expected: false,
+    },
+    {
+      pair: 'a relative literal and an absolute one',
+      first: 'Patient/p-1',
+      second: 'https://fhir.example/r4/Patient/p-1',
+      expected: false,
+    },
+    {
+      pair: 'one literal the grammar does not read, twice',
+      first: 'urn:uuid:0c3a',
+      second: 'urn:uuid:0c3a',
+      expected: true,
+    },
+    {
+      pair: 'two literals the grammar does not read',
+      first: 'urn:uuid:0c3a',
+      second: 'urn:uuid:9f1b',
+      expected: false,
+    },
+  ])('should give $expected for $pair', ({ first, second, expected }) => {
+    expect(LiteralReference.nameSameResource(first, second)).toBe(expected)
+  })
+
+  it('should not depend on which literal is given first', () => {
+    fc.assert(
+      fc.property(literalArbitrary, literalArbitrary, (first, second) => {
+        expect(LiteralReference.nameSameResource(first, second)).toBe(
+          LiteralReference.nameSameResource(second, first)
+        )
+      }),
+      { numRuns: numRunsFor({ base: 100 }) }
+    )
+  })
+})
+
+/** A literal over a few bases, types, ids and versions, and a few the grammar does not read. */
+const literalArbitrary = fc.oneof(
+  fc
+    .record({
+      base: fc.constantFrom('', 'https://fhir.example/r4/', 'https://elsewhere.example/'),
+      resourceType: fc.constantFrom('Patient', 'Group'),
+      id: fc.constantFrom('p-1', 'p-2'),
+      version: fc.constantFrom('', '/_history/1', '/_history/2'),
+    })
+    .map(({ base, resourceType, id, version }) => `${base}${resourceType}/${id}${version}`),
+  fc.constantFrom('urn:uuid:0c3a', '#contained', 'Patient?name=x')
+)

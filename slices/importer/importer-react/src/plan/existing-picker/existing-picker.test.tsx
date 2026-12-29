@@ -3,12 +3,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { userEvent } from '@testing-library/user-event'
 import type { RunAuthed } from '@wildflowerhealthio/fhir-r4-react'
 import type * as FhirR4React from '@wildflowerhealthio/fhir-r4-react'
-import {
-  PlanEntry,
-  RecordChoice,
-  RecordWithCandidates,
-  Suggestion,
-} from '@wildflowerhealthio/importer-core/domain'
+import { PlanEntry, RecordChoice, Suggestion } from '@wildflowerhealthio/importer-core/domain'
 import { Array as Arr, Option } from 'effect'
 import type { ComponentProps, JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -31,6 +26,7 @@ import {
   noRecordsMatch,
   SEARCH_LABEL,
   SEARCHING_EXISTING_MESSAGE,
+  selectedIsAnotherRecords,
   EXISTING_RECORDS_TITLE,
   TRY_AGAIN_LABEL,
   USE_THIS_RECORD_LABEL,
@@ -52,17 +48,15 @@ let queryClient: QueryClient
 
 /** Tyra Banks as `a.har` brings her, matched to nothing and suggested new. */
 const tyra = PlanEntry.make(
-  RecordWithCandidates.nothingFound(incomingRecordOf(tyraWire(), 'Tyra Banks')),
+  incomingRecordOf(tyraWire(), 'Tyra Banks'),
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 )
 
 /** Dr. Brown as `a.har` brings him, matched to nothing and suggested new. */
 const brown = PlanEntry.make(
-  RecordWithCandidates.nothingFound(
-    incomingRecordOf(
-      { resourceType: 'Practitioner', name: [{ family: 'Brown', prefix: ['Dr.'] }] },
-      'Dr. Brown'
-    )
+  incomingRecordOf(
+    { resourceType: 'Practitioner', name: [{ family: 'Brown', prefix: ['Dr.'] }] },
+    'Dr. Brown'
   ),
   Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
 )
@@ -79,19 +73,21 @@ const withQueryClient = ({ children }: { readonly children: ReactNode }): JSX.El
 )
 
 /**
- * The picker for `entry` (Tyra unless given), alone in its plan, a record of
- * `resourceType`, reading {@link SHORT_PAGING}, picking by `onPick`.
+ * The picker for `entry` (Tyra unless given), in a plan of it and
+ * `otherEntries` (none unless given), a record of `resourceType`, reading
+ * {@link SHORT_PAGING}, picking by `onPick`.
  */
 const renderPicker = (
   onPick: ComponentProps<typeof ExistingPicker>['onPick'] = vi.fn(),
   entry: PlanEntry.Type = tyra,
-  resourceType: ComponentProps<typeof ExistingPicker>['resourceType'] = 'Patient'
+  resourceType: ComponentProps<typeof ExistingPicker>['resourceType'] = 'Patient',
+  otherEntries: readonly PlanEntry.Type[] = []
 ): void => {
   render(
     <ExistingPicker
       paging={SHORT_PAGING}
       now={READ_AT}
-      plan={planOfEntries([entry])}
+      plan={planOfEntries([entry, ...otherEntries])}
       entry={entry}
       fileTitle={RecordText.fileTitleOf(batchOf(planOfEntries([entry])), entry)}
       resourceType={resourceType}
@@ -379,6 +375,53 @@ describe('ExistingPicker', () => {
       screen.getByRole<HTMLButtonElement>('button', { name: CHOOSE_A_RECORD_LABEL }).disabled
     ).toBe(true)
   })
+  it('says a selected record is another record’s of the import, and does not let it be used', async () => {
+    // Arrange — Pat Park is in the import too, saved as new; since the plan
+    // was read, the server holds his record under the id he would be saved under
+    const pat = PlanEntry.make(
+      incomingRecordOf(
+        { resourceType: 'Patient', name: [{ family: 'Park', given: ['Pat'] }] },
+        'Pat Park',
+        'a.har',
+        { _tag: 'Derived', id: 'pat-park' }
+      ),
+      Suggestion.make(Option.some(RecordChoice.SaveAsNewRecord()), Suggestion.NoMatch())
+    )
+    currentRunAuthed = routingServer({
+      stored: [
+        {
+          resourceType: 'Patient',
+          id: PlanEntry.idIfSavedAsNew(pat),
+          name: [{ family: 'Park', given: ['Pat'] }],
+        },
+        { resourceType: 'Patient', id: 's-banks', name: [{ family: 'Banks', given: ['Tyra'] }] },
+      ],
+    })
+    renderPicker(vi.fn(), tyra, 'Patient', [pat])
+    const useThisRecord = (): HTMLButtonElement =>
+      screen.getByRole<HTMLButtonElement>('button', { name: USE_THIS_RECORD_LABEL })
+
+    // Act
+    await userEvent.click(await screen.findByRole('radio', { name: /Pat Park/u }))
+    const whilePatsSelected = {
+      said: screen.queryByText(selectedIsAnotherRecords('Pat Park')) !== null,
+      canUse: !useThisRecord().disabled,
+    }
+    await userEvent.click(screen.getByRole('radio', { name: /Tyra Banks/u }))
+
+    // Assert
+    expect({
+      whilePatsSelected,
+      whileAnotherSelected: {
+        said: screen.queryByText(selectedIsAnotherRecords('Pat Park')) !== null,
+        canUse: !useThisRecord().disabled,
+      },
+    }).toEqual({
+      whilePatsSelected: { said: true, canUse: false },
+      whileAnotherSelected: { said: false, canUse: true },
+    })
+  })
+
   it('closes once the pick resolves Changed, and stays open when it resolves Cancelled', async () => {
     // Arrange — one Patient stored; the first pick is cancelled, the second made
     currentRunAuthed = routingServer({
