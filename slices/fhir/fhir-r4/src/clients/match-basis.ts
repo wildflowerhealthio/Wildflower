@@ -54,7 +54,7 @@ type Type = Data.TaggedEnum<{
     readonly nameAgreement: HumanNameAgreement.Type
     /**
      * SKETCH (#1567). What the two birth dates say: `SameDay` for two equal
-     * whole days, `NotKnownToDiffer` when either is missing or partial,
+     * whole days, `NotKnownToDiffer` when either states no whole one,
      * `NotCompared` for Practitioners. Two whole days that differ are no
      * match, so there is no case for them.
      *

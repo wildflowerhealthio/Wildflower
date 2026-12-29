@@ -267,6 +267,21 @@ const demographics = (patient: Type): Effect.Effect<Demographics> =>
   })
 
 /**
+ * SKETCH (#1567). The day `patient` was born, when their birth date names a
+ * whole one; `None` when it is missing or partial. The one reading of a
+ * birth date that matching uses: {@link areBornOnDifferentDays} and
+ * {@link areBornOnSameDay} read both dates through it, so both are false
+ * when either is `None`.
+ *
+ * @remarks
+ * Today every birth date that decodes names a whole day, so this is the
+ * birth date when there is one. With #2072, which decodes `1980` and
+ * `1980-05` too, it is the birth date when `FhirDate.precisionOf` it is
+ * `day`.
+ */
+declare const wholeBirthDateOf: (patient: Type) => Option.Option<NonNullable<Type['birthDate']>>
+
+/**
  * Whether `first` and `second` are born on different days: both state a
  * birth date, and the two differ. One that states none is born on no day
  * known to differ.
@@ -316,5 +331,6 @@ export {
   demographics,
   nameAgreementBetween,
   PatientSchema as Schema,
+  wholeBirthDateOf,
 }
 export type { Demographics, Type }

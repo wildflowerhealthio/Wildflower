@@ -5,11 +5,8 @@ A model sketch for the second half of #1470, with #1567 and #1614 answered where
 ## Decided
 
 1. **A record tied to a server record only through another imported one is asked about,** with that server record offered. Say the pharmacy's Tyra and the lab's Tyra share a health card, and only the lab's Tyra is on the server. If the reviewer then saves the lab's Tyra as new, nothing is left behind on the server record by mistake.
-2. **A partial birth date (`1980`, `1980-05`, which #2072 keeps) counts as no birth date.** It neither confirms nor rules out, even beside one of another year. A match by name between two people, either with no whole birth date, is offered and never selected.
-
-## To decide
-
-- **Does a person with no whole birth date have to be picked by hand when an identifier matches too?** The table below assumes not: an identifier and a name in common still merge unasked. Asking there as well would be safer, and would ask about the same person on every later import of a source that prints no birth date.
+2. **A partial birth date (`1980`, `1980-05`) is kept in the data as written, and matching reads it as none.** It neither confirms nor rules out, even beside one of another year.
+3. **With no whole birth date, a match by name alone is offered and never selected.** An identifier keeps its own certainty: someone with no birth date who shares an identifier and a name still merges unasked.
 
 ## The model
 
@@ -54,6 +51,19 @@ Nothing is selected for any row that is asked (#2082).
 - **A name in common**, for two who share an identifier: for Patients, the family name and the given names, since twins can share an initial. For doctors, any agreement.
 - **Graded both ways round, the better one kept.** "Dr. Smith" matches "Dr. Jonathan Smith", but not the other way.
 - **References follow.** A reference by an identifier several records carry names none of them today. It lands once they all go into one record. This is kept from #1873 as it is.
+
+## Whole birth dates
+
+Matching reads a birth date through one function, `Patient.wholeBirthDateOf`, and nothing else. So this does not wait for #2072, and #2072 changes one line of it.
+
+| | Today | With #2072 |
+| --- | --- | --- |
+| `birthDate: "1980"` | Does not decode | Decodes, kept as written |
+| `wholeBirthDateOf` | The birth date, when there is one | The birth date, when its precision is a day |
+| A file's Patient with one | Not imported. The import says it could not be parsed, and the Patient's results are read without them | Imported, and matched by name with nothing selected |
+| A server Patient with one, once it is found | Stops the whole import: "The server holds a record this app cannot read" | Read like any other |
+
+The two rows under "Today" were checked by running them, for a FHIR server's HAR archive.
 
 ## What stays true
 
