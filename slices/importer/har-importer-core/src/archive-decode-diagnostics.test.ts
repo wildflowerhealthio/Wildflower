@@ -152,6 +152,13 @@ describe('askAboutArchive', () => {
         ],
       ],
       [
+        'har/claimed-responses-are-read',
+        [
+          ['yes', 4],
+          ['no', 2],
+        ],
+      ],
+      [
         'har/unclaimed-fhir-by-type',
         [
           ['Bundle', 1],
@@ -182,7 +189,7 @@ describe('askAboutArchive', () => {
   })
 
   it('counts a record two responses hold alike as agreeing', () => {
-    const [, , , twice, differIn] = answersOf([
+    const [, , , , twice, differIn] = answersOf([
       makeExtractionInput({ id: 'r-a', url: `${ROOT}/Patient/p-1`, body: patientBody('Okafor') }),
       makeExtractionInput({
         id: 'r-b',
@@ -203,11 +210,11 @@ describe('askAboutArchive', () => {
         url: `${ROOT}/Patient/p-1?read=${id}`,
         body: JSON.stringify({ resourceType: 'Patient', id: 'p-1', meta: { lastUpdated } }),
       })
-    const [, , , twice, differIn] = answersOf([
+    const answers = answersOf([
       readAt('r-a', '2024-01-01T00:00:00Z'),
       readAt('r-b', '2024-02-01T00:00:00Z'),
     ])
-    expect([twice, differIn]).toEqual([
+    expect(answers.filter(([id]) => id.startsWith('har/records-read-twice'))).toEqual([
       ['har/records-read-twice-agree', [['yes', 1]]],
       ['har/records-read-twice-differ-in', [['Patient.meta.lastUpdated', 1]]],
     ])
@@ -219,6 +226,7 @@ describe('askAboutArchive', () => {
     ).toEqual([
       ['har/claimed-responses-by-status', []],
       ['har/claimed-responses-by-outcome', []],
+      ['har/claimed-responses-are-read', []],
       ['har/unclaimed-fhir-by-type', []],
       ['har/records-read-twice-agree', []],
       ['har/records-read-twice-differ-in', []],
@@ -291,7 +299,7 @@ describe('askAboutArchive', () => {
 
   it('reads an unclaimed body as JSON only where its content type or first byte says JSON', () => {
     const resource = '{"resourceType":"Patient"}'
-    const [, , unclaimed] = answersOf([
+    const [, , , unclaimed] = answersOf([
       makeExtractionInput({
         id: 'r-1',
         url: `${PORTAL}/a`,
