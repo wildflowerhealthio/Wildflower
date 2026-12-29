@@ -10,7 +10,7 @@ import {
   searchPagesByPlace,
 } from '../fhir-server-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
-import { observationListUrl } from '../server-urls.ts'
+import * as FhirServerUrlMatches from '../fhir-server-url-matches.ts'
 
 const ObservationBundle = Bundle.Schema(Observation.Schema)
 const decode = Schema.decode(Schema.parseJson(ObservationBundle))
@@ -26,7 +26,7 @@ const ObservationListResponseKind: HttpResponseKind.HttpResponseKind<
   WithoutId<typeof Observation.Schema.Type>
 > = FhirServerResponseKind.make({
   name: 'ObservationListResponseKind',
-  url: observationListUrl,
+  url: FhirServerUrlMatches.observationList,
   readRecords: (body) =>
     Effect.gen(function* () {
       const bundle = yield* decode(body)

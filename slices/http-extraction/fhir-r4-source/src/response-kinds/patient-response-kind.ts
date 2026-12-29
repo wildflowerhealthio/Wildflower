@@ -5,7 +5,7 @@ import { Effect, Schema } from 'effect'
 
 import { fieldsNotReadInEach } from '../fhir-server-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
-import { patientUrl } from '../server-urls.ts'
+import * as FhirServerUrlMatches from '../fhir-server-url-matches.ts'
 
 const decode = Schema.decode(Schema.parseJson(Patient.Schema))
 
@@ -17,7 +17,7 @@ const PatientResponseKind: HttpResponseKind.HttpResponseKind<
   WithoutId<typeof Patient.Schema.Type>
 > = FhirServerResponseKind.make({
   name: 'PatientResponseKind',
-  url: patientUrl,
+  url: FhirServerUrlMatches.patient,
   readRecords: (body) => Effect.map(decode(body), (patient) => [patient]),
   bodyQuestions: [fieldsNotReadInEach('Patient', Patient.Schema)],
 })

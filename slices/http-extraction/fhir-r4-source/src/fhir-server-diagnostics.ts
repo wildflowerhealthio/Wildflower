@@ -27,8 +27,8 @@ import {
 import { Array as Arr, Match, Option, pipe, Predicate, Schema } from 'effect'
 
 import * as FhirJson from './fhir-json.ts'
+import * as FhirServerUrlMatches from './fhir-server-url-matches.ts'
 import * as ServerRecord from './server-record.ts'
-import { serverRootOf } from './server-urls.ts'
 
 /** A question answered from one response's body, as parsed JSON. */
 type BodyQuestion = DiagnosticQuestion.Answerable<unknown>
@@ -233,7 +233,7 @@ const referenceSpellingUnder =
 /** The spelling of every reference one response's records carry. */
 const referenceSpellingsOf = (response: ServerResponse): readonly string[] =>
   pipe(
-    serverRootOf(response),
+    FhirServerUrlMatches.serverRootIfMatches(response),
     Option.map((root) =>
       Arr.filterMap(response.resources.flatMap(ResourceReferences.collect), ({ reference }) =>
         referenceSpellingUnder(root)(reference)
@@ -260,7 +260,10 @@ const referencesAreUnderOneRoot: RecordsQuestion = DiagnosticQuestion.answerable
  * root.
  */
 const normalisedRootOf = (response: ServerResponse): Option.Option<string> =>
-  Option.flatMapNullable(serverRootOf(response), (root) => URL.parse(root)?.href)
+  Option.flatMapNullable(
+    FhirServerUrlMatches.serverRootIfMatches(response),
+    (root) => URL.parse(root)?.href
+  )
 
 // `url-match.ts` takes the shortest prefix before `/<Type>/` as the server’s root.
 const serversInAnArchive: RecordsQuestion = DiagnosticQuestion.answerable(

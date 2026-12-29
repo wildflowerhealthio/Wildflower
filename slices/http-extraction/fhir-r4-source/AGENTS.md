@@ -26,9 +26,9 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   source URL.
 - `src/fhir-server-response-kind.ts` — `FhirServerResponseKind.make({ name,
   url, readRecords, bodyQuestions })`, the one way a kind here is built: it
-  declares its `UrlMatch.UrlMatcher` (from `server-urls.ts`), how it reads
-  the server's records off a body, and the diagnostic questions asked of a
-  body it claims.
+  declares its `UrlMatch.UrlMatcher` (from `FhirServerUrlMatches`), how it
+  reads the server's records off a body, and the diagnostic questions asked
+  of a body it claims.
   `tryRecognize` is a `PROTOCOL`-tier claim on whatever the matcher claims;
   `parse` is one linear `Effect`: the root the same matcher yields for the
   response's URL (a `ParseError` for one it does not claim), the records off
@@ -71,11 +71,12 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   literal)`, whether a literal under the base URL is the server URL of a
   record that cannot hold identifiers, the one literal there detaching
   reads.
-- `src/server-urls.ts` — the URL each kind claims (`patientUrl`,
-  `observationUrl`, `observationListUrl`, `documentReferenceUrl`,
-  `binaryUrl`, each a `UrlMatch.UrlMatcher` yielding the server's root),
-  and `serverRootOf(request)`, the root the claiming kind's matcher yields
-  for a request: the root its records were detached under.
+- `src/fhir-server-url-matches.ts` — `FhirServerUrlMatches` (internal), the
+  URL each kind claims: `patient`, `observation`, `observationList`,
+  `documentReference` and `binary`, each a `UrlMatch.UrlMatcher` yielding the
+  server's root; `all` of them; and `serverRootIfMatches(request)`, the root
+  the first that matches yields: the root the request's records were
+  detached under.
 - `src/fhir-json.ts` — **`FhirJson`**, exported: FHIR JSON as a file holds
   it, before any schema decodes it, read only as far as a diagnostic
   question needs. `resourceTypesIn(json)` is the type of each resource in a
@@ -94,7 +95,8 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   for the search kind, `fhir-server/search-pages-by-place` and
   `fhir-server/search-entries-by-type`. Asked of the source's records
   response by response (`fhirR4Source.questions`, `ofFhirRecords`), each
-  beside its request, whose root `serverRootOf` reads:
+  beside its request, whose root
+  `FhirServerUrlMatches.serverRootIfMatches` reads:
   `fhir-server/references-are-under-one-root` and
   `fhir-server/servers-in-an-archive`. `fhir-r4` declares every
   optional single-valued element and `[x]` choice with `OrNullAsOptional`,

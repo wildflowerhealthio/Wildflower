@@ -5,7 +5,7 @@ import { Effect, Either, Schema } from 'effect'
 
 import { fieldsNotReadInEach } from '../fhir-server-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
-import { binaryUrl } from '../server-urls.ts'
+import * as FhirServerUrlMatches from '../fhir-server-url-matches.ts'
 
 const parseJson = Schema.decodeEither(Schema.parseJson())
 const decodeBinary = Schema.decodeUnknown(Binary.Schema)
@@ -26,7 +26,7 @@ const decodeBinary = Schema.decodeUnknown(Binary.Schema)
 const BinaryResponseKind: HttpResponseKind.HttpResponseKind<WithoutId<typeof Binary.Schema.Type>> =
   FhirServerResponseKind.make({
     name: 'BinaryResponseKind',
-    url: binaryUrl,
+    url: FhirServerUrlMatches.binary,
     readRecords: (body) =>
       Either.match(parseJson(body), {
         onLeft: () =>
