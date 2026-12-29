@@ -22,6 +22,8 @@ type Refusal = Data.TaggedEnum<{
   UnsupportedMethod: { readonly method: string; readonly target: string }
   /** The body is not the resource, Bundle or form the interaction takes, or a form's address has parameters too. `400`. */
   MalformedBody: { readonly diagnostics: string }
+  /** An update's body names no id, where it must carry the one its address names. `400`. */
+  UnidentifiedUpdate: { readonly literalReference: StoredResource.LiteralReference }
   /** An update's body names another type than its address, or another id. `400`. */
   AddressMismatch: {
     readonly literalReference: StoredResource.LiteralReference
@@ -56,6 +58,7 @@ const {
   UnknownTarget,
   UnsupportedMethod,
   MalformedBody,
+  UnidentifiedUpdate,
   AddressMismatch,
   MalformedIfMatch,
   VersionConflict,
@@ -106,6 +109,11 @@ const answerOf = (refusal: Refusal): Answer =>
       diagnostics: `This server takes no ${method} at ${targetNamed(target)}`,
     }),
     MalformedBody: ({ diagnostics }) => ({ status: 400, code: 'invalid', diagnostics }),
+    UnidentifiedUpdate: ({ literalReference }) => ({
+      status: 400,
+      code: 'required',
+      diagnostics: `An update of ${literalReference} carries that id in its body, and this body names none`,
+    }),
     AddressMismatch: ({ literalReference, resourceType, id }) => ({
       status: 400,
       code: 'invalid',
@@ -189,6 +197,7 @@ export {
   TransactionEntryUnreadable,
   type Refusal as Type,
   UnaddressedEntry,
+  UnidentifiedUpdate,
   UnknownTarget,
   UnsupportedMethod,
   UnsupportedSearchParameter,

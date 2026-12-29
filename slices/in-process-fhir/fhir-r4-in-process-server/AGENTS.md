@@ -18,7 +18,7 @@ A FHIR R4 server that runs in the caller's process, with no network. It answers 
 - A stored resource's key is its own `resourceType` and `id`.
 - Every stored resource has a `meta.versionId`, `1` when created and one more with each update, and the `meta.lastUpdated` of that write. A seeded resource keeps the `meta.lastUpdated` it came with, and gets the time of seeding when it has none; one a client writes is stamped whatever it carries. The rest of a submitted `meta` is kept.
 - A batch applies each entry on its own, in order, as if each were sent alone. A transaction applies every entry or none: its creates, then its updates, then its reads, answered in the order they were sent. A `urn:uuid:` reference to another entry's `fullUrl` is stored as that entry's literal, and one that writes a resource twice is refused.
-- A Bundle's `PUT` is written at its url, whatever id its resource has. One sent alone is refused when its body has another id.
+- A `PUT`'s body carries the id its url names. One whose body names no id, or another, is refused, alone, as a batch entry, and in a transaction, which is then refused whole.
 - A search parameter, modifier or sort key the type's table does not name is refused, never ignored. So is a value its kind cannot read.
 - A search's pages, in order, are its matches in sort order, each once. Ties go by id, and a search with no `_sort` is answered the last updated first.
 - A search sorted by several keys names its pages by `_offset`, and any other by `_cursor`, as HFS does.

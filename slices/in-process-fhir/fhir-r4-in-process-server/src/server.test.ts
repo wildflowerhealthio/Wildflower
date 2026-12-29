@@ -280,6 +280,15 @@ describe('Server', () => {
       code: 'invalid',
     },
     {
+      reason: 'an update whose body names no id',
+      request: {
+        ...putRequest(identified({ resourceType: 'Patient', id: 'p-1' })),
+        body: Option.some(RequestBody.Json({ json: { resourceType: 'Patient' } })),
+      },
+      status: 400,
+      code: 'required',
+    },
+    {
       reason: 'a create whose body is another type',
       request: { ...postRequest({ resourceType: 'Patient' }), target: 'Observation' },
       status: 400,
