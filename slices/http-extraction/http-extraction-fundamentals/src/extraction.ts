@@ -1,11 +1,11 @@
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Effect, Option, type ParseResult, pipe } from 'effect'
 
-import { parsedJsonOf } from './extract-json.ts'
 import type { HttpMethod } from './http-method.ts'
 import type * as HttpResponseKind from './http-response-kind.ts'
 import type { RecognizedUrlData } from './http-response-kind.ts'
 import * as HttpResponse from './http-response.ts'
+import * as JsonFromResponse from './json-from-response.ts'
 
 /**
  * One archived response to extract from, as a plain struct — everything an
@@ -221,7 +221,7 @@ const parseWith = <TParsed>(
 /**
  * Ask `kind`'s body questions of one response it claimed, beside
  * {@link parseWith}: answered from the body read as JSON
- * (`parsedJsonOf`), whether `parse` reads it or fails.
+ * (`JsonFromResponse.parsed`), whether `parse` reads it or fails.
  *
  * @param kind - The chosen response kind (only its `bodyQuestions` are read)
  * @param response - The response it claimed
@@ -236,7 +236,7 @@ const answerDiagnosticQuestions = (
   response.bodyAbsent || kind.bodyQuestions.length === 0
     ? []
     : pipe(
-        parsedJsonOf(HttpResponse.make(response).text()),
+        JsonFromResponse.parsed(HttpResponse.make(response)),
         Option.map((json) =>
           kind.bodyQuestions.map((question) => DiagnosticQuestion.ask(question, json))
         ),

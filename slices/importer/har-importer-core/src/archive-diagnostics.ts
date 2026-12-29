@@ -20,7 +20,7 @@ import {
   contentTypeOf,
   type Extraction,
   HttpResponse,
-  parsedJsonOf,
+  JsonFromResponse,
   SourceDescriptor,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { CopiedName, DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
@@ -117,7 +117,7 @@ const NOT_JSON = 'not JSON'
 /** The word a response's body is counted under: whether it parses as JSON, beside whether its content type says it is. */
 const jsonBodyWordOf = (response: Extraction.HttpResponseDataInput): string =>
   Match.value({
-    parses: Option.isSome(parsedJsonOf(HttpResponse.make(response).text())),
+    parses: Option.isSome(JsonFromResponse.parsed(HttpResponse.make(response))),
     isLabelled: isLabelledJson(response),
   }).pipe(
     Match.when({ parses: true, isLabelled: true }, () => LABELLED_AND_PARSES),
@@ -153,7 +153,7 @@ const unclaimedResourceTypesOf = (previews: readonly FhirPreview[]): readonly st
     .flatMap(({ response }) =>
       response.bodyAbsent || !mayHoldJson(response)
         ? []
-        : Option.toArray(parsedJsonOf(HttpResponse.make(response).text())).flatMap(
+        : Option.toArray(JsonFromResponse.parsed(HttpResponse.make(response))).flatMap(
             FhirJson.resourceTypesIn
           )
     )
@@ -292,7 +292,7 @@ const archiveQuestionsOf = (
         contentTypeWordOf
       )
   ),
-  // `parsedJsonOf` is how every JSON kind reads a body, a browser's page around the JSON included.
+  // `JsonFromResponse.parsed` is how every JSON kind reads a body, a browser's page around the JSON included.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'har/bodies-parse-as-json',

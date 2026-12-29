@@ -54,7 +54,7 @@ interface HttpResponseKind<out TParsed> {
   ) => Effect.Effect<readonly TParsed[], ParseResult.ParseError>
   /**
    * The diagnostic questions answered from one response's body, read as
-   * JSON the way `parse` reads it (`parsedJsonOf`), before `parse`'s schema
+   * JSON the way `parse` reads it (`JsonFromResponse.parsed`), before `parse`'s schema
    * drops what it does not read. `Extraction.answerDiagnosticQuestions` asks them of
    * each response the kind claims, whether `parse` reads it or fails.
    */

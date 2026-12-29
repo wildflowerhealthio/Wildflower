@@ -2,7 +2,7 @@ import { type WithoutId, withForbiddenId } from '@wildflowerhealthio/fhir-r4/dat
 import { Patient, type FhirResourceWithoutId } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
-  extractJson,
+  JsonFromResponse,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Array as Arr, Effect, type ParseResult, RegExp as EffectRegExp, Schema } from 'effect'
@@ -196,7 +196,7 @@ const CustomerResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithou
     bodyQuestions: [],
     parse: (response) =>
       Effect.gen(function* () {
-        const { customer } = yield* decodeCustomer(extractJson(response.text()))
+        const { customer } = yield* decodeCustomer(JsonFromResponse.asText(response))
 
         const { decoded: sourcePatients, undecodable } = customer.patients ?? {
           decoded: [],

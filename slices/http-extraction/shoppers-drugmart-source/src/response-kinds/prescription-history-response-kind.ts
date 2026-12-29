@@ -6,7 +6,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   HttpResponseKind,
-  extractJson,
+  JsonFromResponse,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import {
@@ -179,7 +179,7 @@ const PrescriptionHistoryResponseKind: HttpResponseKind.HttpResponseKind<FhirRes
     bodyQuestions: [],
     parse: (response) =>
       Effect.gen(function* () {
-        const { dispenses: entries } = yield* decodeHistory(extractJson(response.text()))
+        const { dispenses: entries } = yield* decodeHistory(JsonFromResponse.asText(response))
         const { decoded, undecodable } = entries ?? { decoded: [], undecodable: 0 }
 
         const dispenseWires = Arr.filterMap(decoded, (dispense) =>

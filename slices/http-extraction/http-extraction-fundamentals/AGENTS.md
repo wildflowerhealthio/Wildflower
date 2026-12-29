@@ -40,6 +40,10 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
   `bytes()` / `text()`. An interface, not a class, so an acquisition path can
   supply its own implementation; `make` builds one over bytes already in hand
   (a `Data`, the extraction path).
+- **`JsonFromResponse`** (`src/json-from-response.ts`) — the JSON an
+  `HttpResponse` holds: `asText(response)` for a kind's schema to decode,
+  `parsed(response)` as an `Option` of the parsed value. Both read through
+  the HTML page a browser puts around JSON it was opened on directly.
 - **`Extraction`** (`src/extraction.ts`) — recognize and decode archived
   responses. `routeTo(pool, url)` picks the one claiming kind of highest
   specificity (ties → list order); `recognize(pool, responses)` keeps **every**
@@ -48,8 +52,8 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
   resources, `parseError`, `bodyAbsent` — to data, over `Extraction.HttpResponseDataInput`s (an
   `HttpResponse.Data` + `bodyAbsent`). Infallible — failures are data, not
   errors. `answerDiagnosticQuestions(kind, response)` asks a kind's `bodyQuestions`
-  beside it, of the body read as JSON as a kind reads it (`parsedJsonOf`,
-  `extractJson` then parsed), whether `parse` reads it or fails; a kind with
+  beside it, of the body read as JSON as a kind reads it
+  (`JsonFromResponse.parsed`), whether `parse` reads it or fails; a kind with
   no body questions reads no body, and an absent body, or one that is not
   JSON, is asked nothing. It never persists. The batch runner
   (`runExtraction`, the five-way

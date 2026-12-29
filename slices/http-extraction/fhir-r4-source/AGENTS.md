@@ -32,7 +32,7 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   `tryRecognize` is a `PROTOCOL`-tier claim on whatever the matcher claims;
   `parse` is one linear `Effect`: the root the same matcher yields for the
   response's URL (a `ParseError` for one it does not claim), the records off
-  `extractJson` of the body, each detached with
+  `JsonFromResponse.asText` of the response, each detached with
   `ServerRecord.withServerIdsAsKeys(root)`, so there is no second root regex
   to keep in step. That keys each type in `<root>/<Type>` and reads the
   server's absolute spelling of its own references as the relative one. Each
@@ -116,8 +116,6 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   server's resources and detaches them under the response URL's root. A module-level constant, so the array is stable by
   identity and every consumer shares the same kinds. Kinds only — no
   navigation, no provenance.
-- `src/extract-json.ts` — XHR/JSON-viewer body normalizer the entities decode
-  through.
 
 ## Layering
 

@@ -11,6 +11,7 @@ import {
   type HttpMethod,
   type HttpResponse,
   HttpResponseKind,
+  JsonFromResponse,
   type RecognizedUrlData,
   Specificity,
   type UrlMatch,
@@ -18,7 +19,6 @@ import {
 import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Effect, Option, ParseResult, pipe, Schema } from 'effect'
 
-import { extractJson } from './extract-json.ts'
 import * as ServerRecord from './server-record.ts'
 
 /** What a FHIR server's response kind declares. */
@@ -95,7 +95,7 @@ const make = <TResource extends FhirResource>({
         // Which server: the root the kind's URL yields for this response.
         const root = yield* claimedRootOf(url, response)
         // What it served: the body's records, as the server wrote them.
-        const served = yield* readRecords(extractJson(response.text()))
+        const served = yield* readRecords(JsonFromResponse.asText(response))
         // Each record detached under that root.
         return served.map(ServerRecord.withServerIdsAsKeys(root))
       }),

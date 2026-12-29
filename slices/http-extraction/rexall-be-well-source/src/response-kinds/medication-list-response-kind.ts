@@ -7,7 +7,7 @@ import {
 } from '@wildflowerhealthio/fhir-stu3-as-r4/schemas'
 import {
   HttpResponseKind,
-  extractJson,
+  JsonFromResponse,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { Effect, Predicate, RegExp as EffectRegExp, Schema } from 'effect'
@@ -104,7 +104,7 @@ const MedicationListResponseKind: HttpResponseKind.HttpResponseKind<FhirResource
     bodyQuestions: [],
     parse: (response) =>
       Effect.gen(function* () {
-        const bundle = yield* decode(extractJson(response.text()))
+        const bundle = yield* decode(JsonFromResponse.asText(response))
         const allEntries = bundle.entry ?? []
         const resources = allEntries
           .map(({ resource }) => resource)
