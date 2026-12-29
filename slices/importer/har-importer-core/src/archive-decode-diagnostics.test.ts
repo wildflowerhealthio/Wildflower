@@ -1,3 +1,4 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { fhirR4Source, ServerRecord } from '@wildflowerhealthio/fhir-r4-source'
 import { type FhirResourceWithoutId, Patient } from '@wildflowerhealthio/fhir-r4/resources'
 import {
@@ -7,11 +8,10 @@ import {
   Specificity,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeExtractionInput } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { askAboutArchive } from './archive-diagnostics.ts'
+import { askAboutArchive } from './archive-decode-diagnostics.ts'
 import { fhirSources } from './fhir-pool.ts'
 import chromeHar from './fixtures/chrome-fhir-capture.har.json' with { type: 'json' }
 import rexallHar from './fixtures/rexall-be-well.generated.har.json' with { type: 'json' }
@@ -59,14 +59,14 @@ const portalSource = SourceDescriptor.make<FhirResourceWithoutId>({
   ],
   mergeResources: (_earlier, later) => later,
   questions: [
-    DiagnosticQuestion.answerable(
-      DiagnosticQuestion.make({
+    DecodeDiagnosticQuestion.answerable(
+      DecodeDiagnosticQuestion.make({
         id: 'portal/responses-hold-records',
         asks: 'Does each response hold a record?',
         tells: 'Responses.',
       }),
       (responses: readonly SourceDescriptor.ResponseResources<FhirResourceWithoutId>[]) =>
-        DiagnosticQuestion.countYesOrNo(responses, ({ resources }) => resources.length > 0)
+        DecodeDiagnosticQuestion.countYesOrNo(responses, ({ resources }) => resources.length > 0)
     ),
   ],
 })
@@ -349,11 +349,11 @@ describe('the sample captures', () => {
       )
     )
     const answered = fileSets.flatMap(
-      ({ answeredDiagnosticQuestions }) => answeredDiagnosticQuestions
+      ({ answeredDecodeDiagnosticQuestions }) => answeredDecodeDiagnosticQuestions
     )
 
     // Anchored to a presence: every claimed response was counted.
     expect(answered.find(({ id }) => id === 'har/claimed-responses-by-status')?.answer.size).toBe(1)
-    expect(answered.filter(DiagnosticQuestion.hasUnexpectedAnswer)).toEqual([])
+    expect(answered.filter(DecodeDiagnosticQuestion.hasUnexpectedAnswer)).toEqual([])
   })
 })

@@ -7,7 +7,7 @@ import {
   fieldsNotReadInEach,
   observationsByStatus,
   observationsStateAStatus,
-} from '../fhir-server-diagnostics.ts'
+} from '../fhir-server-decode-diagnostics.ts'
 import * as FhirServerResponseKind from '../fhir-server-response-kind.ts'
 import * as FhirServerUrlMatches from '../fhir-server-url-matches.ts'
 

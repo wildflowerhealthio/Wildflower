@@ -22,7 +22,7 @@ import {
   WEB_TRACE_REDACTION_SYSTEM,
 } from '@wildflowerhealthio/web-trace-core/codec'
 
-import { askAboutArchive } from './archive-diagnostics.ts'
+import { askAboutArchive } from './archive-decode-diagnostics.ts'
 import { decodeHar } from './decode-har.ts'
 import { detectHar } from './detect-har.ts'
 import { fhirSources } from './fhir-pool.ts'
@@ -205,7 +205,7 @@ const harImporter: FileImporter.Type<null, typeof format> = {
           sectionedList: sectionsByUrl(heldPreviews),
           notes: notesFor(heldPreviews),
           asOfTimes: responses.map(({ startedAt }) => startedAt),
-          answeredDiagnosticQuestions: askAboutArchive(fhirSources, previews),
+          answeredDecodeDiagnosticQuestions: askAboutArchive(fhirSources, previews),
         }
       }),
   }),

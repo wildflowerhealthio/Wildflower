@@ -1,13 +1,13 @@
 {
-  "name": "@wildflowerhealthio/import-diagnostics",
+  "name": "@wildflowerhealthio/decode-diagnostics",
   "version": "0.0.0",
   "private": true,
-  "description": "Import diagnostics: a `DiagnosticQuestion` asks one thing about the files a decode was given and is answered with counts, never a value from a file. `CopiedName` bounds a word copied from a file, and `unreadFieldsOf` counts the fields of a JSON body its schema does not read. Below the HTTP sources and the importer. `effect` and `kitchen-sink`.",
+  "description": "Decode diagnostics: a `DecodeDiagnosticQuestion` asks one thing about the files a decode was given and is answered with counts, never a value from a file. `CopiedName` bounds a word copied from a file, and `unreadFieldsOf` counts the fields of a JSON body its schema does not read. Below the HTTP sources and the importer. `effect` and `kitchen-sink`.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/wildflowerhealthio/Wildflower.git",
-    "directory": "slices/file-formats/import-diagnostics"
+    "directory": "slices/file-formats/decode-diagnostics"
   },
   "files": [
     "dist"

@@ -21,8 +21,8 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
   the kind does not claim the URL, `Some { specificity }` when it does:
   recognition and confidence are one read. `parse` takes an `HttpResponse` and
   returns `Effect<readonly TParsed[], ParseError>` — a pure decode, never
-  navigation. `bodyQuestions` are the kind's diagnostic questions
-  (`import-diagnostics`' `DiagnosticQuestion.Answerable<unknown>`), answered
+  navigation. `bodyQuestions` are the kind's decode diagnostic questions
+  (`decode-diagnostics`' `DecodeDiagnosticQuestion.Answerable<unknown>`), answered
   from one claimed body as parsed JSON, before `parse`'s schema drops what it
   does not read. `make` shallow-clones and deep-freezes all but
   `bodyQuestions`, kept as given, since a question holds shared `Option`s.
@@ -50,7 +50,7 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
   `parseWith(kind, response)` decodes one response, folding every outcome —
   resources, `parseError`, `bodyAbsent` — to data, over `Extraction.HttpResponseDataInput`s (an
   `HttpResponse.Data` + `bodyAbsent`). Infallible — failures are data, not
-  errors. `answerDiagnosticQuestions(kind, response)` asks a kind's `bodyQuestions`
+  errors. `answerDecodeDiagnosticQuestions(kind, response)` asks a kind's `bodyQuestions`
   beside it, of the body read as JSON as a kind reads it
   (`JsonFromResponse.parsed`), whether `parse` reads it or fails; a kind with
   no body questions reads no body, and an absent body, or one that is not
@@ -64,7 +64,7 @@ and functions read in the namespace's context (`Extraction.routeTo`, not
 - **`SourceDescriptor`** (`src/source-descriptor.ts`) — "a source package" as
   one first-class value: `name`, `display` strings, the `responseKinds` the
   source contributes, an optional `mergeResources`, and its `questions`: the
-  diagnostic questions answered from each response a kind of it claimed,
+  decode diagnostic questions answered from each response a kind of it claimed,
   as a `ResponseResources` (the request's `url` and `method` beside the
   resources parsed from it, before `mergeResources` makes one record of two
   feeds' accounts). Recognition and identity stay on each kind's
@@ -99,10 +99,10 @@ five-way `ExtractionResult` accounting.
 
 ## Layering
 
-- **This package imports from no slice but `import-diagnostics`.** Its
-  dependencies are exactly `effect`, `kitchen-sink` and `import-diagnostics`
+- **This package imports from no slice but `decode-diagnostics`.** Its
+  dependencies are exactly `effect`, `kitchen-sink` and `decode-diagnostics`
   (`slices/file-formats`, below this slice and the importer: the
-  `DiagnosticQuestion` a kind's and a source's questions are). In particular
+  `DecodeDiagnosticQuestion` a kind's and a source's questions are). In particular
   it must never import a `*-source` package or anything in `slices/importer`.
 - Consumer-only concerns extend rather than live here: a consumer that needs
   more on a kind adds it to its own type on top of `HttpResponseKind`, and

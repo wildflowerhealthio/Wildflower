@@ -1,5 +1,6 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
- * The content diagnostic questions, about a file set's finished FHIR
+ * The content decode diagnostic questions, about a file set's finished FHIR
  * resources, answered the same way whichever format decoded them.
  *
  * @remarks
@@ -41,7 +42,6 @@ import {
   ResourceReferences,
   ResourceWalk,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, DateTime, Match, Option, Predicate } from 'effect'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
@@ -52,10 +52,10 @@ import * as DecodedResource from './decoded-resource.ts'
 type ReadRecord = Pick<DecodedRecord.Type, 'resource' | 'sourceUrl'>
 
 /** A content question: answered from a file set's records, as its decode gave them. */
-type ContentQuestion = DiagnosticQuestion.Answerable<readonly ReadRecord[]>
+type ContentQuestion = DecodeDiagnosticQuestion.Answerable<readonly ReadRecord[]>
 
 /** A content question that reads the records' resources alone. */
-type ResourceQuestion = DiagnosticQuestion.Answerable<readonly FhirResourceWithoutId[]>
+type ResourceQuestion = DecodeDiagnosticQuestion.Answerable<readonly FhirResourceWithoutId[]>
 
 const resourcesOf = (records: readonly ReadRecord[]): readonly FhirResourceWithoutId[] =>
   records.map(({ resource }) => resource)
@@ -133,60 +133,60 @@ const isWellFormedResult = (observation: OfType<'Observation'>): boolean =>
 /** FHIR invariants an importer here can break. */
 const ofFhirInvariants: readonly ResourceQuestion[] = [
   // `per-1`. Shoppers builds a validity period from two dates it never compares.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'content/periods-start-before-they-end',
       asks: 'Does each period with a start and an end start on or before its end?',
       tells: 'Any other is written as it is; a strict server would refuse it.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote: 'Some records have a date range that ends before it starts.',
       },
     }),
     (resources) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         resources.flatMap(ResourceWalk.valuesOf(Period.is)).filter(Period.isBounded),
         Period.isInOrder
       )
   ),
   // `mdd-1`. Rexall passes both times through.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'content/fills-are-prepared-before-handed-over',
       asks: 'Was each fill with both times prepared before it was handed over?',
       tells: 'Where not, one of the two times means something else, such as an estimated pick-up.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
     (resources) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         resources.filter(isMedicationDispense).filter(MedicationDispense.isTimedBothWays),
         MedicationDispense.isPreparedBeforeHandedOver
       )
   ),
   // `dom-3`. Rexall leaves a contained Medication unreferenced when the reference names another target.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'content/contained-resources-are-referenced',
       asks: 'Is each contained resource referenced from elsewhere in its container, or does it refer to its container?',
       tells: 'Any other is a contained medication that nothing reads.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
     (resources) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         resources.flatMap(ContainedField.collect),
         ContainedField.isTiedToContainer
       )
   ),
   // `qty-3` and `drt-1`. Rexall stamps a day unit only on a bare duration.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'content/quantity-codes-have-a-system',
       asks: 'Does each quantity with a code name its system, and each duration have a value in a unit of time?',
       tells: 'Any other is a supply or dose in a unit nothing can compute with.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
     (resources) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         [
           ...codedQuantitiesOf(resources).map(Quantity.hasSystem),
           ...prescriptionDurationsOf(resources).map(Duration.isInUnitOfTime),
@@ -195,18 +195,18 @@ const ofFhirInvariants: readonly ResourceQuestion[] = [
       )
   ),
   // R4 requires `medication[x]`; the schema does not, and Shoppers omits it with no name and no DIN.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'content/prescriptions-and-fills-name-a-medication',
       asks: 'Does each prescription and fill name its medication?',
       tells: 'Any other is a record FHIR calls invalid, whose row has no title.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote: 'Some prescriptions or fills do not say what the medication is.',
       },
     }),
     (resources) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         resources.filter(
           (resource) => isMedicationDispense(resource) || isMedicationRequest(resource)
         ),
@@ -214,15 +214,15 @@ const ofFhirInvariants: readonly ResourceQuestion[] = [
       )
   ),
   // `obs-3`, `obs-6`. Only a FHIR server’s own resources can break these.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'content/results-are-well-formed',
       asks: 'Is each result free of an empty reference range, and of a value beside a reason for having none?',
       tells: 'Any other is FHIR from the captured server that a strict server would refuse.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
     (resources) =>
-      DiagnosticQuestion.countYesOrNo(resources.filter(isObservation), isWellFormedResult)
+      DecodeDiagnosticQuestion.countYesOrNo(resources.filter(isObservation), isWellFormedResult)
   ),
 ]
 
@@ -339,58 +339,58 @@ const patientCountWordOf = (resources: readonly FhirResourceWithoutId[]): string
 
 /** What the import plan depends on, of the resources alone. */
 const ofPlanDependencies: readonly ResourceQuestion[] = [
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'content/date-times-are-plausible',
       asks: 'Is each date and time, and each birth date, in 1900 or later?',
       tells:
         'One before 1900 was read in the wrong format or field, such as an empty date read as zero.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote: 'Some records have a date before 1900.',
       },
     }),
     (resources) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         resources.flatMap((resource) => [...yearsOfDateTimes(resource), ...birthYearsOf(resource)]),
         (year) => year >= EARLIEST_PLAUSIBLE_YEAR
       )
   ),
   // `PatientSubject.isMissing`; the plan already asks the reviewer about each such record.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'content/clinical-records-naming-a-patient',
       asks: 'Does each record of a type that is about one patient name one?',
       tells: 'How many records the plan must ask the reviewer about.',
     }),
     (resources) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         resources
           .map(PatientSubject.of)
           .filter((patientSubject) => patientSubject._tag !== 'NotAboutOnePatient'),
         (patientSubject) => !PatientSubject.isMissing(patientSubject)
       )
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'content/patients-in-a-file-set',
       asks: 'How many patients have a Patient record in the group of files: none, one or several?',
       tells: 'Whether a capture of a family account or a caregiver’s session is common.',
     }),
-    (resources) => DiagnosticQuestion.countByWord([resources], patientCountWordOf)
+    (resources) => DecodeDiagnosticQuestion.countByWord([resources], patientCountWordOf)
   ),
 ]
 
 // An implied record is a reference’s target that no file holds. References under
 // `contained` are not walked: its keys are JSON the file wrote, not element names.
-const referencesToAbsentRecords: ContentQuestion = DiagnosticQuestion.answerable(
-  DiagnosticQuestion.make({
+const referencesToAbsentRecords: ContentQuestion = DecodeDiagnosticQuestion.answerable(
+  DecodeDiagnosticQuestion.make({
     id: 'content/references-to-absent-records',
     asks: 'Does each reference name a record in the files, and if not, which element holds it?',
     tells:
       'Which links a format’s files cannot make: fill to prescription, prescription to the one before it.',
   }),
-  (records) => DiagnosticQuestion.countByWord(referenceWordsOf(records), (word) => word)
+  (records) => DecodeDiagnosticQuestion.countByWord(referenceWordsOf(records), (word) => word)
 )
 
 /** Every content question: the FHIR invariants, then what the import plan depends on. */

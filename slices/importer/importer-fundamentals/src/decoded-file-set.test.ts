@@ -134,7 +134,7 @@ const fileSetOf = (sections: readonly Section.Type<DecodedRecord.Type>[]): Decod
   sectionedList: SectionedList.make(sections),
   notes: [],
   asOfTimes: [],
-  answeredDiagnosticQuestions: [],
+  answeredDecodeDiagnosticQuestions: [],
 })
 
 /** A minter that counts: `minted-1`, `minted-2`, …. */

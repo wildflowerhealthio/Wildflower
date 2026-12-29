@@ -1,4 +1,4 @@
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { Array as Arr, Effect, Option, type ParseResult, pipe } from 'effect'
 
 import type { HttpMethod } from './http-method.ts'
@@ -229,21 +229,28 @@ const parseWith = <TParsed>(
  *   for a kind with no body questions (the body is not read), an absent
  *   body, or one that is not JSON
  */
-const answerDiagnosticQuestions = (
+const answerDecodeDiagnosticQuestions = (
   kind: Pick<HttpResponseKind.HttpResponseKind<unknown>, 'bodyQuestions'>,
   response: HttpResponseDataInput
-): readonly DiagnosticQuestion.Answered[] =>
+): readonly DecodeDiagnosticQuestion.Answered[] =>
   response.bodyAbsent || kind.bodyQuestions.length === 0
     ? []
     : pipe(
         JsonFromResponse.parsed(HttpResponse.make(response)),
         Option.map((json) =>
-          kind.bodyQuestions.map((question) => DiagnosticQuestion.ask(question, json))
+          kind.bodyQuestions.map((question) => DecodeDiagnosticQuestion.ask(question, json))
         ),
-        Option.getOrElse((): readonly DiagnosticQuestion.Answered[] => [])
+        Option.getOrElse((): readonly DecodeDiagnosticQuestion.Answered[] => [])
       )
 
-export { answerDiagnosticQuestions, dedupeKeyOf, findDuplicates, parseWith, recognize, routeTo }
+export {
+  answerDecodeDiagnosticQuestions,
+  dedupeKeyOf,
+  findDuplicates,
+  parseWith,
+  recognize,
+  routeTo,
+}
 export type {
   HttpResponseDataInput,
   ParseOutcome,

@@ -1,5 +1,5 @@
 /**
- * The schema layer's one generic diagnostic question: which fields of a JSON body
+ * The schema layer's one generic decode diagnostic question: which fields of a JSON body
  * does the schema that decodes it not read?
  *
  * @remarks
@@ -23,7 +23,7 @@
 import { Array as Arr, Either, Match, Option, ParseResult, type Schema, SchemaAST } from 'effect'
 
 import * as CopiedName from './copied-name.ts'
-import * as DiagnosticQuestion from './diagnostic-question.ts'
+import * as DecodeDiagnosticQuestion from './decode-diagnostic-question.ts'
 
 /** The steps from a body to one of its fields, as `CopiedName.fieldPathWordOf` takes them. */
 type Steps = readonly string[]
@@ -132,8 +132,8 @@ const unreadFieldsOf = <A, I>(
   schema: Schema.Schema<A, I>,
   json: unknown,
   stepsToJson: Steps = []
-): DiagnosticQuestion.Answer =>
-  DiagnosticQuestion.countByWord(
+): DecodeDiagnosticQuestion.Answer =>
+  DecodeDiagnosticQuestion.countByWord(
     Either.match(
       ParseResult.decodeUnknownEither(schema, { errors: 'all', onExcessProperty: 'error' })(json),
       {

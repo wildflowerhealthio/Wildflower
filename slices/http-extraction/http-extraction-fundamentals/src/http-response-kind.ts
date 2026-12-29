@@ -1,4 +1,4 @@
-import type { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import type { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { deepFreeze } from '@wildflowerhealthio/kitchen-sink'
 import type { Effect, Option, ParseResult } from 'effect'
 
@@ -52,12 +52,12 @@ interface HttpResponseKind<out TParsed> {
     response: HttpResponse
   ) => Effect.Effect<readonly TParsed[], ParseResult.ParseError>
   /**
-   * The diagnostic questions answered from one response's body, read as
+   * The decode diagnostic questions answered from one response's body, read as
    * JSON the way `parse` reads it (`JsonFromResponse.parsed`), before `parse`'s schema
-   * drops what it does not read. `Extraction.answerDiagnosticQuestions` asks them of
+   * drops what it does not read. `Extraction.answerDecodeDiagnosticQuestions` asks them of
    * each response the kind claims, whether `parse` reads it or fails.
    */
-  readonly bodyQuestions: readonly DiagnosticQuestion.Answerable<unknown>[]
+  readonly bodyQuestions: readonly DecodeDiagnosticQuestion.Answerable<unknown>[]
 }
 
 /**

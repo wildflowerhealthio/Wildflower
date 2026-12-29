@@ -35,15 +35,15 @@ walkthrough itself is the host's.
 It depends on `importer-core` (the importer registry, `FindCandidates.findCandidatesOnServer`,
 the import and its machines, `ImportMachine`, `ReviewMachine`,
 `PlanningMachine.Environment`, `Review`,
-`SettingsStatus` and `settingsStatusOf`, `ImportDiagnostics` and
-`ImportDiagnosticsText`, the match's `FindCandidates.Failure`, why
+`SettingsStatus` and `settingsStatusOf`, `DecodeDiagnostics` and
+`DecodeDiagnosticsText`, the match's `FindCandidates.Failure`, why
 planning failed (`PlanningFailure`), the write's
 `WriteFailure`, and the import
 plan the components read: `ImportPlan`, `PlanTotals`, `ImportWrite`,
 `IncomingRecord`, `RecordChoice`, `RecordReview` and `recordReviewOf`,
 `possibleMergesOfRecord`, `possibleMergeIntoPicked`; its tests build records,
 plans and record reviews with `importer-core/testing`, and answer
-questions with `import-diagnostics`, a dev dependency), `importer-fundamentals` (the `PickedFile` vocabulary and
+questions with `decode-diagnostics`, a dev dependency), `importer-fundamentals` (the `PickedFile` vocabulary and
 `FormatDecode`),
 each format's React package for its settings picker only
 (`lifelabs-pdf-importer-react`, `dicom-importer-react`; HAR has no settings and
@@ -294,14 +294,14 @@ The importer has no HTTP wire union to derive, so there is no separate
   only: no hook returns JSX. A model rule a part reads (grouping, ordering,
   paging) sits in a pure `.ts` module beside it, named for what it holds,
   exported for its test.
-  - `import-diagnostics-section/import-diagnostics-section.tsx` —
-    `ImportDiagnosticsSection`: the batch's import diagnostics in one card,
-    a fold line titled Import diagnostics, folded by default, and under it,
+  - `decode-diagnostics-section/decode-diagnostics-section.tsx` —
+    `DecodeDiagnosticsSection`: the batch's decode diagnostics in one card,
+    a fold line titled Decode diagnostics, folded by default, and under it,
     once unfolded, one line saying what they are for and that they hold no
-    record contents, a **Copy diagnostics** button, and their text
-    (`importer-core`'s `ImportDiagnosticsText.of(ImportDiagnostics.of(…))`,
+    record contents, a **Copy decode diagnostics** button, and their text
+    (`importer-core`'s `DecodeDiagnosticsText.of(DecodeDiagnostics.of(…))`,
     wrapped to the card), which is what Copy copies, its unexpected answers
-    first and highlighted (a `mark`, from `ImportDiagnosticsText.partsOf`). Copied, the button
+    first and highlighted (a `mark`, from `DecodeDiagnosticsText.partsOf`). Copied, the button
     reads **Copied**, as the relay's Copy buttons do, and a `role="status"` line says so to a
     screen reader; refused, a danger `Notice` above the button says to
     select the text and copy it by hand. Either is said only while the
@@ -420,7 +420,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   - `import-plan-page.tsx` — the Reviewing / Writing view: one column,
     as wide as the screen it sits in, holding the summary, the records that need a
     decision, the Import these records section, the records decided automatically with each
-    file's notes and Settings, the batch's import diagnostics, folded, and a centred **Cancel import**, which is
+    file's notes and Settings, the batch's decode diagnostics, folded, and a centred **Cancel import**, which is
     gone while the write is in flight (`startOver`). In the Import these records
     section, before what it says of the write, settings, choices and edits,
     `action-required-notices.tsx` (`ActionRequiredNotices`) says each
@@ -1055,7 +1055,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     page at a time too, with a "Show N more" of their own after them; each
     "Show N more" is the file's `ShowMoreItem`. The
     fold line is `plan/fold-line.tsx`'s `FoldLine`, which a file set's
-    routine notes and the import diagnostics fold under too: a full-width
+    routine notes and the decode diagnostics fold under too: a full-width
     button on the sunken surface, its line and Show or Hide, whose state and content are
     its caller's. The
     rows, each "Show N more" and the fold line are one keyed list, so a row
@@ -2030,7 +2030,7 @@ Use the workspace-local `node_modules/.bin/vp` for jsdom runs.
   `plan/action-required-notes.test.ts` pins two sets carrying an equal
   note as one note naming both, different notes each their own, in the
   order first met, and other jobs left out;
-  `plan/import-diagnostics-section/import-diagnostics-section.test.tsx`
+  `plan/decode-diagnostics-section/decode-diagnostics-section.test.tsx`
   the diagnostics folded under their title, and once unfolded what they are
   for above Copy, which copies the text shown, then reads Copied and says
   so in a status line, and, when the clipboard refuses, a danger `Notice`

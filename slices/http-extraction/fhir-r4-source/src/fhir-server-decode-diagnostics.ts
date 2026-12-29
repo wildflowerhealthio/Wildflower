@@ -1,5 +1,10 @@
+import {
+  CopiedName,
+  DecodeDiagnosticQuestion,
+  unreadFieldsOf,
+} from '@wildflowerhealthio/decode-diagnostics'
 /**
- * The diagnostic questions of a FHIR server capture: what the response kinds
+ * The decode diagnostic questions of a FHIR server capture: what the response kinds
  * here assume of a real server's bodies and records.
  *
  * @remarks
@@ -20,11 +25,6 @@ import {
   type ResourceType,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
-import {
-  CopiedName,
-  DiagnosticQuestion,
-  unreadFieldsOf,
-} from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Match, Option, pipe, Predicate, Schema } from 'effect'
 
 import * as FhirJson from './fhir-json.ts'
@@ -32,13 +32,13 @@ import * as FhirServerUrlMatches from './fhir-server-url-matches.ts'
 import * as ServerRecord from './server-record.ts'
 
 /** A question answered from one response's body, as parsed JSON. */
-type BodyQuestion = DiagnosticQuestion.Answerable<unknown>
+type BodyQuestion = DecodeDiagnosticQuestion.Answerable<unknown>
 
 /** A FHIR server response's records, beside the request its kind claimed. */
 type ServerResponse = SourceDescriptor.ResponseResources<FhirResourceWithoutId>
 
 /** A question answered from the source's records, one response at a time. */
-type RecordsQuestion = DiagnosticQuestion.Answerable<readonly ServerResponse[]>
+type RecordsQuestion = DecodeDiagnosticQuestion.Answerable<readonly ServerResponse[]>
 
 /** What the page question reads of a search page: its links' relations. */
 const SearchPageLinks = Schema.Struct({
@@ -92,20 +92,23 @@ const searchPagePlaceOf = (page: typeof SearchPageLinks.Type): string => {
 // each next page is in the archive is not something one body can say, so
 // this counts each page's place, and a developer compares the firsts with
 // the lasts.
-const searchPagesByPlace: BodyQuestion = DiagnosticQuestion.answerable(
-  DiagnosticQuestion.make({
+const searchPagesByPlace: BodyQuestion = DecodeDiagnosticQuestion.answerable(
+  DecodeDiagnosticQuestion.make({
     id: 'fhir-server/search-pages-by-place',
     asks: 'Where does each search page sit in its search: the only page, the first of several, a middle page, or the last of several?',
     tells:
       'More firsts than lasts means a search whose later pages were not captured, which imports as if complete.',
   }),
   (json) =>
-    DiagnosticQuestion.countByWord(Option.toArray(decodeSearchPageLinks(json)), searchPagePlaceOf)
+    DecodeDiagnosticQuestion.countByWord(
+      Option.toArray(decodeSearchPageLinks(json)),
+      searchPagePlaceOf
+    )
 )
 
 // One entry that is not a valid Observation fails the whole page.
-const searchEntriesByType: BodyQuestion = DiagnosticQuestion.answerable(
-  DiagnosticQuestion.make({
+const searchEntriesByType: BodyQuestion = DecodeDiagnosticQuestion.answerable(
+  DecodeDiagnosticQuestion.make({
     id: 'fhir-server/search-entries-by-type',
     asks: 'Which resource types do Observation search entries hold?',
     tells:
@@ -113,27 +116,30 @@ const searchEntriesByType: BodyQuestion = DiagnosticQuestion.answerable(
     expecting: { only: ['Observation'] },
   }),
   (json) =>
-    DiagnosticQuestion.countByWord(
+    DecodeDiagnosticQuestion.countByWord(
       Option.getOrElse(FhirJson.bundledResourcesIn(json), () => []),
       FhirJson.showableTypeOf
     )
 )
 
 // `fhir-r4`'s Observation schema writes `unknown` where the server sent no status.
-const observationsStateAStatus: BodyQuestion = DiagnosticQuestion.answerable(
-  DiagnosticQuestion.make({
+const observationsStateAStatus: BodyQuestion = DecodeDiagnosticQuestion.answerable(
+  DecodeDiagnosticQuestion.make({
     id: 'fhir-server/observations-state-a-status',
     asks: 'Does each Observation state a status?',
     tells: 'How many results have a status the importer made up.',
-    expecting: { only: [DiagnosticQuestion.YES] },
+    expecting: { only: [DecodeDiagnosticQuestion.YES] },
   }),
   (json) =>
-    DiagnosticQuestion.countYesOrNo(FhirJson.resourcesOfTypeIn('Observation', json), statesStatus)
+    DecodeDiagnosticQuestion.countYesOrNo(
+      FhirJson.resourcesOfTypeIn('Observation', json),
+      statesStatus
+    )
 )
 
 // `fhir-r4`'s Observation schema fills in a missing status, and refuses one R4 does not define.
-const observationsByStatus: BodyQuestion = DiagnosticQuestion.answerable(
-  DiagnosticQuestion.make({
+const observationsByStatus: BodyQuestion = DecodeDiagnosticQuestion.answerable(
+  DecodeDiagnosticQuestion.make({
     id: 'fhir-server/observations-by-status',
     asks: 'Which statuses do the Observations that state one state?',
     tells:
@@ -141,13 +147,13 @@ const observationsByStatus: BodyQuestion = DiagnosticQuestion.answerable(
     expecting: { only: Object.values(Observation.StatusSchema.enums) },
   }),
   (json) =>
-    DiagnosticQuestion.countByWord(
+    DecodeDiagnosticQuestion.countByWord(
       Arr.filterMap(FhirJson.resourcesOfTypeIn('Observation', json), statedStatusOf),
       statusWordOf
     )
 )
 
-const fieldsNotRead = DiagnosticQuestion.make({
+const fieldsNotRead = DecodeDiagnosticQuestion.make({
   id: 'fhir-server/fields-not-read',
   asks: 'Which fields of each resource does its schema not read?',
   tells:
@@ -171,19 +177,20 @@ const fieldsNotReadInEach = <A, I>(
   resourceType: ResourceType.Type,
   schema: Schema.Schema<A, I>
 ): BodyQuestion => {
-  const fieldsNotReadBySchema = DiagnosticQuestion.answerable(fieldsNotRead, (resource: unknown) =>
-    unreadFieldsOf(schema, resource, [resourceType])
+  const fieldsNotReadBySchema = DecodeDiagnosticQuestion.answerable(
+    fieldsNotRead,
+    (resource: unknown) => unreadFieldsOf(schema, resource, [resourceType])
   )
-  return DiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+  return DecodeDiagnosticQuestion.answerable(fieldsNotRead, (json) =>
     pipe(
-      DiagnosticQuestion.sumById(
+      DecodeDiagnosticQuestion.sumById(
         FhirJson.resourcesOfTypeIn(resourceType, json).map((resource) =>
-          DiagnosticQuestion.ask(fieldsNotReadBySchema, resource)
+          DecodeDiagnosticQuestion.ask(fieldsNotReadBySchema, resource)
         )
       ),
       Arr.head,
       Option.map(({ answer }) => answer),
-      Option.getOrElse((): DiagnosticQuestion.Answer => new Map())
+      Option.getOrElse((): DecodeDiagnosticQuestion.Answer => new Map())
     )
   )
 }
@@ -271,15 +278,18 @@ const referenceSpellingsOf = (response: ServerResponse): readonly string[] =>
   )
 
 // `server-record.ts` makes a reference logical only when it is `Type/id` under the server’s root.
-const referencesAreUnderOneRoot: RecordsQuestion = DiagnosticQuestion.answerable(
-  DiagnosticQuestion.make({
+const referencesAreUnderOneRoot: RecordsQuestion = DecodeDiagnosticQuestion.answerable(
+  DecodeDiagnosticQuestion.make({
     id: 'fhir-server/references-are-under-one-root',
     asks: 'How is each reference written: relative or under the server’s root, versioned, a urn, contained, to another server, or otherwise?',
     tells: 'Any but the first and contained is kept as written and names nothing in the import.',
     expecting: { only: [RELATIVE_OR_UNDER_ROOT, CONTAINED] },
   }),
   (responses) =>
-    DiagnosticQuestion.countByWord(responses.flatMap(referenceSpellingsOf), (spelling) => spelling)
+    DecodeDiagnosticQuestion.countByWord(
+      responses.flatMap(referenceSpellingsOf),
+      (spelling) => spelling
+    )
 )
 
 /**
@@ -294,8 +304,8 @@ const normalisedRootOf = (response: ServerResponse): Option.Option<string> =>
   )
 
 // `url-match.ts` takes the shortest prefix before `/<Type>/` as the server’s root.
-const serversInAnArchive: RecordsQuestion = DiagnosticQuestion.answerable(
-  DiagnosticQuestion.make({
+const serversInAnArchive: RecordsQuestion = DecodeDiagnosticQuestion.answerable(
+  DecodeDiagnosticQuestion.make({
     id: 'fhir-server/servers-in-an-archive',
     asks: 'How many server roots does the archive hold records from: one or several?',
     tells:
@@ -303,7 +313,7 @@ const serversInAnArchive: RecordsQuestion = DiagnosticQuestion.answerable(
     expecting: { only: ['one'] },
   }),
   (responses) =>
-    DiagnosticQuestion.countByWord(
+    DecodeDiagnosticQuestion.countByWord(
       pipe(
         responses.filter(({ resources }) => resources.length > 0),
         Arr.filterMap(normalisedRootOf),
