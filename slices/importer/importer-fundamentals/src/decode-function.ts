@@ -22,12 +22,16 @@
  * @packageDocumentation
  */
 
+import { withPatientReferenceTyped } from '@wildflowerhealthio/fhir-r4/resources'
+import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import type { ParseResult } from 'effect'
 import { Array as Arr, Effect, Either } from 'effect'
 
+import * as ContentDiagnostics from './content-diagnostics.ts'
 import type * as DecodedFileSet from './decoded-file-set.ts'
 import * as FormatDecode from './format-decode.ts'
 import type * as PickedFile from './picked-file.ts'
+import * as SectionedList from './sectioned-list.ts'
 
 /**
  * The format's decode the shell runs: every file of one format, under that
@@ -116,6 +120,31 @@ const groupFiles = <P extends PickedFile.Type>(
 }
 
 /**
+ * `fileSet` with the content questions answered from its records
+ * and appended to its answered questions.
+ *
+ * @remarks
+ * Each resource is read as Place holds it, naming a Patient where it names
+ * its patient by an identifier with no `type` (`withPatientReferenceTyped`),
+ * so an answer counts the references the import plan links.
+ */
+const withContentAnswers = <P extends PickedFile.Type>(
+  fileSet: DecodedFileSet.Type<P>
+): DecodedFileSet.Type<P> => {
+  const records = SectionedList.rows(fileSet.sectionedList).map((record) => ({
+    ...record,
+    resource: withPatientReferenceTyped(record.resource),
+  }))
+  return {
+    ...fileSet,
+    answeredDiagnosticQuestions: [
+      ...fileSet.answeredDiagnosticQuestions,
+      ...ContentDiagnostics.questions.map((question) => DiagnosticQuestion.ask(question, records)),
+    ],
+  }
+}
+
+/**
  * Build a format's `decode` from how its files group and how one group
  * reads.
  *
@@ -127,7 +156,9 @@ const groupFiles = <P extends PickedFile.Type>(
  * @remarks
  * Sets are decoded concurrently and each is independent: one that rejects
  * is an `unreadableFileSets` entry, its picked files and why, while the rest
- * stay reviewable.
+ * stay reviewable. Each set it reads has the content questions answered
+ * after its format's own (`ContentDiagnostics.questions`), so no format
+ * writes or forgets them.
  */
 const make = <TFormat extends string, TSettings, R = never>(
   config: Config<TFormat, TSettings, R>
@@ -141,9 +172,9 @@ const make = <TFormat extends string, TSettings, R = never>(
     return Effect.partition(
       grouped.fileSets,
       (pickedFiles) =>
-        Effect.mapError(
-          config.decodeFileSet(pickedFiles, settings),
-          (error): FormatDecode.UnreadableFileSet<P> => ({ pickedFiles, error })
+        config.decodeFileSet(pickedFiles, settings).pipe(
+          Effect.map(withContentAnswers),
+          Effect.mapError((error): FormatDecode.UnreadableFileSet<P> => ({ pickedFiles, error }))
         ),
       { concurrency: 'unbounded' }
     ).pipe(

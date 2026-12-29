@@ -1,4 +1,9 @@
 export { NoContextException, useContextOrThrow } from './use-context-or-throw.ts'
+export {
+  useCopyToClipboard,
+  type CopyOutcome,
+  type CopyToClipboard,
+} from './use-copy-to-clipboard.ts'
 export { useDebouncedCallback, type DebouncedCallback } from './use-debounced-callback.ts'
 export { useElementSize, type ElementSize } from './use-element-size.ts'
 export { useElementEntersViewListener } from './use-element-enters-view-listener.ts'

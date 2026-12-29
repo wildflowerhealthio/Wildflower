@@ -1,7 +1,7 @@
 import { widestLabel } from '@wildflowerhealthio/react-tundraish'
 import type { JSX } from 'react'
 
-import { HIDE_LABEL, SHOW_LABEL } from '../wording/plan-text.ts'
+import { HIDE_LABEL, SHOW_LABEL } from './wording/plan-text.ts'
 import styles from './fold-line.module.css'
 
 /** What {@link FoldLine} shows and does. */
