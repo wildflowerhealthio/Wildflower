@@ -403,30 +403,3 @@ describe('shoppers/previous-prescription-is-in-the-files', () => {
     ).toEqual([])
   })
 })
-
-describe('shoppers/supply-lengths', () => {
-  /** A prescription whose next fill is `days` after its last. */
-  const supplyOf = (id: string, nextFillDate: string): ShoppersResponse =>
-    statusFeed(id, { lastFillDate: '2026-01-01T00:00:00Z', nextFillDate })
-
-  it('counts each stated supply by its length', () => {
-    expect(
-      countsOf('shoppers/supply-lengths', [
-        supplyOf('rx-7', '2026-01-08T00:00:00Z'),
-        supplyOf('rx-30', '2026-01-31T00:00:00Z'),
-        supplyOf('rx-90', '2026-04-01T00:00:00Z'),
-        supplyOf('rx-180', '2026-06-30T00:00:00Z'),
-        supplyOf('rx-35', '2026-02-05T00:00:00Z'),
-      ])
-    ).toEqual([
-      ['up to 7 days', 1],
-      ['8 to 35 days', 2],
-      ['36 to 100 days', 1],
-      ['more than 100 days', 1],
-    ])
-  })
-
-  it('looks at nothing where no prescription states a supply', () => {
-    expect(countsOf('shoppers/supply-lengths', [statusFeed('rx-1', {})])).toEqual([])
-  })
-})

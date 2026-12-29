@@ -175,18 +175,21 @@ const patientReference = (patientId: string): Record<string, unknown> => ({
 const UCUM_SYSTEM = 'http://unitsofmeasure.org'
 
 /**
- * The days one fill's supply lasts: from `lastFillDate` to `nextFillDate`,
- * rounded to whole days; `undefined` unless both decode as date-times and the
- * span comes to at least one day.
+ * The whole days from `lastFillDate` to `nextFillDate`, negative when the next
+ * is before the last; `None` unless both decode as date-times.
+ */
+const daysToNextFillOf = (rx: SourcePrescription): Option.Option<number> =>
+  Option.map(
+    Option.all({ lastFill: dateTimeOf(rx.lastFillDate), nextFill: dateTimeOf(rx.nextFillDate) }),
+    ({ lastFill, nextFill }) => wholeDaysBetween(lastFill, nextFill)
+  )
+
+/**
+ * The days one fill's supply lasts ({@link daysToNextFillOf}); `undefined`
+ * unless they come to at least one.
  */
 const supplyDaysPerFillOf = (rx: SourcePrescription): number | undefined =>
-  pipe(
-    Option.all({ lastFill: dateTimeOf(rx.lastFillDate), nextFill: dateTimeOf(rx.nextFillDate) }),
-    // Signed, so a `nextFillDate` before `lastFillDate` stays negative.
-    Option.map(({ lastFill, nextFill }) => wholeDaysBetween(lastFill, nextFill)),
-    Option.filter((supplyDays) => supplyDays > 0),
-    Option.getOrUndefined
-  )
+  Option.getOrUndefined(Option.filter(daysToNextFillOf(rx), (supplyDays) => supplyDays > 0))
 
 /** Build the R4 `MedicationRequest.dispenseRequest` wire, or `undefined` if it would be empty. */
 const dispenseRequestWire = (rx: SourcePrescription): Record<string, unknown> | undefined => {
@@ -475,6 +478,46 @@ const prescriptionStatusWords: BodyQuestion = answerableFromPayload(
     )
 )
 
+/** The word the days from a prescription's last fill to its next are counted under. */
+const daysToNextFillWordOf = (days: number): string =>
+  Match.value(days).pipe(
+    Match.when(
+      (count) => count < 0,
+      () => 'next before last'
+    ),
+    Match.when(0, () => 'the same day'),
+    Match.when(
+      (count) => count <= 7,
+      () => 'up to 7 days'
+    ),
+    Match.when(
+      (count) => count <= 35,
+      () => '8 to 35 days'
+    ),
+    Match.when(
+      (count) => count <= 100,
+      () => '36 to 100 days'
+    ),
+    Match.when(
+      (count) => count <= 366,
+      () => '101 days to a year'
+    ),
+    Match.orElse(() => 'more than a year')
+  )
+
+// Asked of the body: `supplyDaysPerFillOf` drops a span under a day, so no record shows one.
+const supplyLengths: BodyQuestion = answerableFromPayload(
+  DecodeDiagnosticQuestion.make({
+    id: 'shoppers/supply-lengths',
+    asks: 'How long is it from each prescription’s last fill to its next: up to 7 days, 8 to 35, 36 to 100, 101 to a year, or more, or is the next the same day or before the last?',
+    tells:
+      'Whether the supply worked out from the two dates is a believable one. A next fill before the last, or more than a year after it, suggests a date that stands for none, such as `0001-01-01`: the first gives no supply, the second one of years.',
+  }),
+  SourcePrescription,
+  (rx) =>
+    DecodeDiagnosticQuestion.countByWord(Option.toArray(daysToNextFillOf(rx)), daysToNextFillWordOf)
+)
+
 /** The prescription-status kind's questions about each body it claims. */
 const prescriptionBodyQuestions: readonly BodyQuestion[] = [
   answerableFromPayload(howDatesAreWritten, SourcePrescription, (rx) =>
@@ -485,6 +528,7 @@ const prescriptionBodyQuestions: readonly BodyQuestion[] = [
   ),
   fillStatusWords,
   prescriptionStatusWords,
+  supplyLengths,
   DecodeDiagnosticQuestion.answerable(fieldsNotRead, (json) =>
     unreadFieldsOf(SourcePrescription, withFlattenedDispenses(json), ['prescription-status'])
   ),

@@ -224,6 +224,50 @@ describe('shoppers/prescription-status-words', () => {
   })
 })
 
+describe('shoppers/supply-lengths', () => {
+  const lengthOf = (lastFillDate: string, nextFillDate: string): readonly unknown[] =>
+    countsOf(
+      PrescriptionResponseKind,
+      'shoppers/supply-lengths',
+      prescription({ lastFillDate, nextFillDate })
+    )
+
+  it('counts the days from the last fill to the next by their length', () => {
+    expect(
+      ['2026-01-08', '2026-02-05', '2026-04-11', '2027-01-02', '2027-01-03'].map((nextFillDate) =>
+        lengthOf('2026-01-01', nextFillDate)
+      )
+    ).toEqual([
+      [['up to 7 days', 1]],
+      [['8 to 35 days', 1]],
+      [['36 to 100 days', 1]],
+      [['101 days to a year', 1]],
+      [['more than a year', 1]],
+    ])
+  })
+
+  it('counts a date that stands for none by where it leaves the two, whichever it is', () => {
+    expect([
+      lengthOf('2026-01-01', '0001-01-01T00:00:00Z'),
+      lengthOf('0001-01-01T00:00:00Z', '2026-01-31'),
+      lengthOf('2026-01-01', '9999-12-31T00:00:00Z'),
+      lengthOf('0001-01-01T00:00:00Z', '0001-01-01T00:00:00Z'),
+    ]).toEqual([
+      [['next before last', 1]],
+      [['more than a year', 1]],
+      [['more than a year', 1]],
+      [['the same day', 1]],
+    ])
+  })
+
+  it('looks at nothing where a date is absent or does not decode', () => {
+    expect([
+      countsOf(PrescriptionResponseKind, 'shoppers/supply-lengths', prescription({})),
+      lengthOf('2026-01-01', 'soon'),
+    ]).toEqual([[], []])
+  })
+})
+
 describe('shoppers/history-states-its-fills', () => {
   it('counts a body with a list of fills, an empty one too, under the one word it expects', () => {
     const answered = [{ dispenses: [fill()] }, { dispenses: [] }].map((body) =>

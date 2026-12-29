@@ -34,7 +34,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
-import { Array as Arr, Data, DateTime, Equal, identity, Match, Option, pipe, Schema } from 'effect'
+import { Array as Arr, Data, DateTime, Equal, identity, Option, pipe, Schema } from 'effect'
 
 import { canBeOneDay, wholeDaysBetween } from './dates.ts'
 import { isFromHistoryFeed, mergedResourcesOf, recordKeyOf } from './merge-resources.ts'
@@ -382,24 +382,6 @@ const previousPrescriptionsHeldIn = (
   )
 }
 
-/** The word a supply's length is counted under. */
-const supplyLengthWordOf = (supplyDays: number): string =>
-  Match.value(supplyDays).pipe(
-    Match.when(
-      (days) => days <= 7,
-      () => 'up to 7 days'
-    ),
-    Match.when(
-      (days) => days <= 35,
-      () => '8 to 35 days'
-    ),
-    Match.when(
-      (days) => days <= 100,
-      () => '36 to 100 days'
-    ),
-    Match.orElse(() => 'more than 100 days')
-  )
-
 /** Whether each prescription with `status` states a supply. */
 const statesSupplyWhere =
   (status: Prescription['status']) =>
@@ -500,21 +482,6 @@ const ofResources: readonly SourceQuestion[] = [
       tells: 'Whether a prescription could be linked to the one before it.',
     }),
     previousPrescriptionsHeldIn
-  ),
-  DecodeDiagnosticQuestion.answerable(
-    DecodeDiagnosticQuestion.make({
-      id: 'shoppers/supply-lengths',
-      asks: 'How long do fills last: up to 7 days, 8 to 35, 36 to 100, or more?',
-      tells: 'Whether the supply worked out from the two dates is a believable one.',
-    }),
-    (responses) =>
-      DecodeDiagnosticQuestion.countByWord(
-        Arr.filterMap(
-          mergedResourcesOfResponses(responses).filter(isMedicationRequest),
-          supplyDaysOf
-        ),
-        supplyLengthWordOf
-      )
   ),
 ]
 
