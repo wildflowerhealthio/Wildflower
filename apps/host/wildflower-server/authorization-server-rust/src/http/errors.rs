@@ -11,8 +11,8 @@
 //! request log.
 //!
 //! Also holds the canned response shapes the middleware produces directly
-//! (a logged 500 via [`internal_error`], a plain 401 via [`unauthorized`]
-//! stamped with its [`RequestRefusal`],
+//! (a logged 500 via [`internal_error`], a 401 with a bearer challenge via
+//! [`unauthorized`], stamped with its [`RequestRefusal`],
 //! the [`verify_error_response`] status mapping for token verification), and the
 //! local HTML error pages the `/oauth/authorize` endpoint renders for failures
 //! that may NOT be redirected back to the client (RFC 6749 §4.1.2.1 restricts
@@ -20,7 +20,7 @@
 //! error is delivered by redirecting to the already-validated `redirect_uri`),
 //! and the page `/oauth/sign-in` renders when it refuses a browser.
 
-use axum::http::StatusCode;
+use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Serialize;
@@ -73,15 +73,35 @@ pub(crate) fn internal_error(context: &str, err: impl std::fmt::Display) -> Resp
 /// cache-suppresses the rendered 500 per RFC 6749 §5.1 by wrapping it.)
 pub(crate) use wildflowerhealthio_shared_structures::http_errors::InternalError;
 
-/// Bare 401 used by the auth middleware when a request lacks a valid bearer
-/// token, stamped with `refusal` (why it lacks one) for the forwarded-request
-/// report (see `wildflowerhealthio_shared_structures::request_caller`).
+/// The `WWW-Authenticate` challenge on a `401` to a request with no bearer
+/// token. It names no `error`, as RFC 6750 §3.1 asks when a request presents
+/// no credentials.
+const BEARER_CHALLENGE: &str = r#"Bearer realm="wildflower-authorization""#;
+
+/// The `WWW-Authenticate` challenge on a `401` to a request whose bearer token
+/// was refused (RFC 6750 §3.1). A rejected token and a revoked one get the
+/// same, so the caller isn't told which.
+const INVALID_TOKEN_CHALLENGE: &str =
+    r#"Bearer realm="wildflower-authorization", error="invalid_token""#;
+
+/// The 401 used by the auth middleware when a request lacks a valid bearer
+/// token, with the `WWW-Authenticate` challenge RFC 6750 §3 requires, stamped
+/// with `refusal` (why it lacks one) for the forwarded-request report
+/// (see `wildflowerhealthio_shared_structures::request_caller`).
 ///
 /// No body, as the clients' `HttpApiError.Unauthorized` declares it: a body
 /// that isn't JSON fails their decode, and the page sees a parse error
 /// instead of a `401`.
 pub(crate) fn unauthorized(refusal: RequestRefusal) -> Response {
-    let mut response = StatusCode::UNAUTHORIZED.into_response();
+    let challenge = match refusal {
+        RequestRefusal::MissingToken => BEARER_CHALLENGE,
+        RequestRefusal::TokenRejected | RequestRefusal::Revoked => INVALID_TOKEN_CHALLENGE,
+    };
+    let mut response = (
+        StatusCode::UNAUTHORIZED,
+        [(header::WWW_AUTHENTICATE, challenge)],
+    )
+        .into_response();
     response.extensions_mut().insert(refusal);
     response
 }
@@ -446,6 +466,24 @@ mod tests {
             .await
             .expect("read the body");
         assert!(body.is_empty(), "{body:?}");
+    }
+
+    /// A `401` challenges for a bearer token: with no `error` when the request
+    /// presented none, and with `invalid_token` alike for a rejected token and
+    /// a revoked one.
+    #[test]
+    fn a_401_challenges_for_a_bearer_token() {
+        for (refusal, challenge) in [
+            (RequestRefusal::MissingToken, BEARER_CHALLENGE),
+            (RequestRefusal::TokenRejected, INVALID_TOKEN_CHALLENGE),
+            (RequestRefusal::Revoked, INVALID_TOKEN_CHALLENGE),
+        ] {
+            assert_eq!(
+                unauthorized(refusal).headers()[header::WWW_AUTHENTICATE],
+                challenge,
+                "{refusal:?}"
+            );
+        }
     }
 
     /// A rejected token is a `401` stamped `TokenRejected`.

@@ -5,7 +5,7 @@
 
 These two files are how the server's answers look on the wire. **They render; they decide nothing.** The vocabulary of failure is the domain's [`AuthorizationServerError`](<../Domain/Errors Explanation.md#item-AuthorizationServerError>), and a handler that gets one back from a capability returns it with `?`; this page is where it becomes a status and a body. The same goes for success: the JSON shapes that more than one route sends or reads have one home here, so two surfaces can't drift apart.
 
-Two rules run through the page. **A server-side failure is an opaque `500`**: the detail goes to the operator's log, never to the caller. **A refused credential is a bare `401`** that names, for the host's request log only, why it was refused.
+Two rules run through the page. **A server-side failure is an opaque `500`**: the detail goes to the operator's log, never to the caller. **A refused credential is a `401` with no body**, whose `WWW-Authenticate` challenge asks for a bearer token (RFC 6750 §3) and says only whether the one presented was refused. The full reason is stamped on the response for the host's request log only.
 
 ## `http::errors`
 
@@ -17,7 +17,11 @@ Both bearer gates answer through it (see [`verify_request_claims`](<Middleware E
 
 ### `unauthorized`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs unauthorized tests="tests::a_401_has_no_body"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs unauthorized tests="tests::a_401_has_no_body tests::a_401_challenges_for_a_bearer_token"}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs BEARER_CHALLENGE}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/http/errors.rs INVALID_TOKEN_CHALLENGE}}
 
 ### `internal_error`
 
