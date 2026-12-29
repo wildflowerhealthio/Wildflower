@@ -153,7 +153,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   the content diagnostic questions, about a file set's finished resources,
   answered the same way whichever format decoded them
   (**`questions`**, each a **`ContentQuestion`**, a
-  `DiagnosticQuestion.Answerable` from the file set's resources). They are FHIR's own invariants an importer here can
+  `DiagnosticQuestion.Answerable` from the file set's records: each one's
+  resource, and the URL it was served at, by which a reference can name it). They are FHIR's own invariants an importer here can
   break (`per-1`, `mdd-1`, `dom-3`, `qty-3` and `drt-1`, `medication[x]`,
   `obs-3` and `obs-6`), each a predicate in `fhir-r4` beside its data type
   or resource, and what the import plan depends on that FHIR does not
@@ -290,7 +291,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   import knows which picks were read together. To each set it reads it
   appends the content questions' answers (`ContentDiagnostics.questions`),
   answered from the
-  set's records' resources, each naming its patient as Place holds it
+  set's records, each resource naming its patient as Place holds it
   (`withPatientReferenceTyped`), so no format writes or forgets them. It returns each set apart, with its picked
   files and its records under their file-set-scoped keys, because `importer-core`'s Place
   step builds each set's source files and batch-scoped keys and sets its records'

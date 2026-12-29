@@ -44,7 +44,12 @@ const FILE_IS_READ = DiagnosticQuestion.answerable(
 const contentAnswersOf = (
   resources: readonly FhirResourceWithoutId[]
 ): readonly DiagnosticQuestion.Answered[] =>
-  ContentDiagnostics.questions.map((question) => DiagnosticQuestion.ask(question, resources))
+  ContentDiagnostics.questions.map((question) =>
+    DiagnosticQuestion.ask(
+      question,
+      resources.map((resource) => ({ resource, sourceUrl: Option.none() }))
+    )
+  )
 
 const pickedFile = (index: number, fileName: string, bytes: number[]): PickedFile.Type => ({
   id: `${index}:${fileName}`,

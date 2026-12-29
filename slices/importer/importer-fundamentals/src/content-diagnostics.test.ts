@@ -4,10 +4,10 @@ import {
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
-import { Schema } from 'effect'
+import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ContentDiagnostics } from './index.ts'
+import { ContentDiagnostics, type DecodedRecord } from './index.ts'
 
 /**
  * Covers each content question's answer from a file set's resources: what
@@ -18,16 +18,22 @@ const decodeDetached = Schema.decodeUnknownSync(withForbiddenId(FhirResourceSche
 
 const PHARMACY = 'https://pharmacy.example/id'
 
-/** Each content question's id beside its answer's counts, from `resources`. */
-const answersOf = (
-  resources: readonly FhirResourceWithoutId[]
-): Readonly<Record<string, readonly (readonly [string, number])[]>> =>
+type Answers = Readonly<Record<string, readonly (readonly [string, number])[]>>
+
+/** Each content question's id beside its answer's counts, from `records`. */
+const answersOfRecords = (
+  records: readonly Pick<DecodedRecord.Type, 'resource' | 'sourceUrl'>[]
+): Answers =>
   Object.fromEntries(
     ContentDiagnostics.questions.map((question) => {
-      const { id, answer } = DiagnosticQuestion.ask(question, resources)
+      const { id, answer } = DiagnosticQuestion.ask(question, records)
       return [id, [...answer]]
     })
   )
+
+/** {@link answersOfRecords} of `resources`, none served at a URL. */
+const answersOf = (resources: readonly FhirResourceWithoutId[]): Answers =>
+  answersOfRecords(resources.map((resource) => ({ resource, sourceUrl: Option.none() })))
 
 const patient = decodeDetached({
   resourceType: 'Patient',
@@ -139,6 +145,25 @@ describe('ContentDiagnostics.questions', () => {
       'content/references-to-absent-records': [],
       'content/patients-in-a-file-set': [['none', 1]],
     })
+  })
+
+  it('counts no reference to the URL a record of the files was served at', () => {
+    const SCAN_URL = 'https://ehr.example/fhir/Binary/scan-1'
+    const scan = decodeDetached({ resourceType: 'Binary', contentType: 'text/plain', data: 'aGk=' })
+    const derivedFromScan = decodeDetached({
+      resourceType: 'Observation',
+      status: 'final',
+      code: { text: 'Glucose' },
+      derivedFrom: [{ reference: SCAN_URL }],
+    })
+    const absentRecordsWith = (sourceUrl: Option.Option<URL>): Answers[string] | undefined =>
+      answersOfRecords([
+        { resource: scan, sourceUrl },
+        { resource: derivedFromScan, sourceUrl: Option.none() },
+      ])['content/references-to-absent-records']
+
+    expect(absentRecordsWith(Option.some(new URL(SCAN_URL)))).toEqual([])
+    expect(absentRecordsWith(Option.none())).toEqual([['Observation.derivedFrom', 1]])
   })
 
   it('counts patients with one key as one, and each keyless patient apart', () => {

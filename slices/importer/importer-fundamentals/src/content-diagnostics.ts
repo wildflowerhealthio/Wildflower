@@ -46,10 +46,26 @@ import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, DateTime, Match, Option, pipe, Predicate } from 'effect'
 
 import * as DecodedFileSet from './decoded-file-set.ts'
+import type * as DecodedRecord from './decoded-record.ts'
 import * as DecodedResource from './decoded-resource.ts'
 
-/** A content question: answered from a file set's resources, as its decode gave them. */
-type ContentQuestion = DiagnosticQuestion.Answerable<readonly FhirResourceWithoutId[]>
+/** What a content question reads of a record: its resource, and the URL its source served it at, if any. */
+type ReadRecord = Pick<DecodedRecord.Type, 'resource' | 'sourceUrl'>
+
+/** A content question: answered from a file set's records, as its decode gave them. */
+type ContentQuestion = DiagnosticQuestion.Answerable<readonly ReadRecord[]>
+
+/** A content question that reads the records' resources alone. */
+type ResourceQuestion = DiagnosticQuestion.Answerable<readonly FhirResourceWithoutId[]>
+
+const resourcesOf = (records: readonly ReadRecord[]): readonly FhirResourceWithoutId[] =>
+  records.map(({ resource }) => resource)
+
+/** `question`, answered from records by their resources. */
+const askedOfRecords = (question: ResourceQuestion): ContentQuestion => ({
+  ...question,
+  answerOf: (records) => question.answerOf(resourcesOf(records)),
+})
 
 /** A resource of the type `TResourceType`. */
 type OfType<TResourceType extends FhirResourceWithoutId['resourceType']> = Extract<
@@ -103,7 +119,7 @@ const isWellFormedResult = (observation: OfType<'Observation'>): boolean =>
   !Observation.hasValueBesideDataAbsentReason(observation)
 
 /** FHIR invariants an importer here can break. */
-const ofFhirInvariants: readonly ContentQuestion[] = [
+const ofFhirInvariants: readonly ResourceQuestion[] = [
   // `per-1`. Shoppers builds a validity period from two dates it never compares.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
@@ -223,36 +239,54 @@ const elementPathOf = (resourceType: string, path: string): string =>
   `${resourceType}.${path.replaceAll(/\[\d+\]/g, '')}`
 
 /**
- * Whether a reference names a record that is none of `resources`: by a
- * literal to anything but a resource its holder contains, or by a logical
- * reference to a record they do not hold
- * (`DecodedFileSet.heldLogicalReferencesOf`, the rule Place adds implied
- * records by). One that names no one, such as a `display` alone, does not.
+ * Whether a literal is the URL one of `records` was served at
+ * (`DecodedRecord.Type`'s `sourceUrl`), by which the import plan links the
+ * two.
+ */
+const isSourceUrlOfOneOf = (records: readonly ReadRecord[]): ((literal: string) => boolean) => {
+  const sourceUrls = new Set(
+    Arr.getSomes(records.map(({ sourceUrl }) => sourceUrl)).map(({ href }) => href)
+  )
+  return (literal) => {
+    const url = URL.parse(literal)
+    return url !== null && sourceUrls.has(url.href)
+  }
+}
+
+/**
+ * Whether a reference names a record that is none of `records`: by a
+ * literal to anything but a resource its holder contains or a record's
+ * source URL ({@link isSourceUrlOfOneOf}), or by a logical reference to a
+ * record they do not hold (`DecodedFileSet.heldLogicalReferencesOf`, the
+ * rule Place adds implied records by). One that names no one, such as a
+ * `display` alone, does not.
  */
 const namesRecordNotIn = (
-  resources: readonly FhirResourceWithoutId[]
+  records: readonly ReadRecord[]
 ): ((reference: IdentifierAndReference.ReferenceType) => boolean) => {
-  const held = DecodedFileSet.heldLogicalReferencesOf(resources)
+  const held = DecodedFileSet.heldLogicalReferencesOf(resourcesOf(records))
+  const isSourceUrl = isSourceUrlOfOneOf(records)
   return (reference) =>
     pipe(
       LogicalReference.tryFromReference(reference),
       Option.match({
         onSome: (logicalReference) => !held.has(LogicalReference.key(logicalReference)),
-        onNone: () => reference.reference !== null && !isContainedLiteral(reference),
+        onNone: () =>
+          reference.reference !== null &&
+          !isContainedLiteral(reference) &&
+          !isSourceUrl(reference.reference),
       })
     )
 }
 
 /**
- * The element path of each reference in `resources` that names an absent
+ * The element path of each reference in `records` that names an absent
  * record, one that is none of them ({@link namesRecordNotIn}). A reference
  * under `contained`, whose keys the file wrote, is left out.
  */
-const elementsNamingAbsentRecords = (
-  resources: readonly FhirResourceWithoutId[]
-): readonly string[] => {
-  const namesAbsentRecord = namesRecordNotIn(resources)
-  return resources.flatMap((resource) =>
+const elementsNamingAbsentRecords = (records: readonly ReadRecord[]): readonly string[] => {
+  const namesAbsentRecord = namesRecordNotIn(records)
+  return records.flatMap(({ resource }) =>
     ResourceReferences.collect(resource)
       .filter(({ path }) => !path.startsWith(CONTAINED_PATH))
       .filter(({ reference }) => namesAbsentRecord(reference))
@@ -278,8 +312,8 @@ const patientCountWordOf = (resources: readonly FhirResourceWithoutId[]): string
   )
 }
 
-/** What the import plan depends on. */
-const ofPlanDependencies: readonly ContentQuestion[] = [
+/** What the import plan depends on, of the resources alone. */
+const ofPlanDependencies: readonly ResourceQuestion[] = [
   // A status an importer wrote because the file gave none it knew.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
@@ -329,18 +363,6 @@ const ofPlanDependencies: readonly ContentQuestion[] = [
         (patientSubject) => !PatientSubject.isMissing(patientSubject)
       )
   ),
-  // An implied record is a reference’s target that no file holds. References under
-  // `contained` are not walked: its keys are JSON the file wrote, not element names.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
-      id: 'content/references-to-absent-records',
-      asks: 'Which elements hold a reference that names no record in the files?',
-      tells:
-        'Which links a format’s files cannot make: fill to prescription, prescription to the one before it.',
-    }),
-    (resources) =>
-      DiagnosticQuestion.countByWord(elementsNamingAbsentRecords(resources), (path) => path)
-  ),
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
       id: 'content/patients-in-a-file-set',
@@ -351,8 +373,23 @@ const ofPlanDependencies: readonly ContentQuestion[] = [
   ),
 ]
 
+// An implied record is a reference’s target that no file holds. References under
+// `contained` are not walked: its keys are JSON the file wrote, not element names.
+const referencesToAbsentRecords: ContentQuestion = DiagnosticQuestion.answerable(
+  DiagnosticQuestion.make({
+    id: 'content/references-to-absent-records',
+    asks: 'Which elements hold a reference that names no record in the files?',
+    tells:
+      'Which links a format’s files cannot make: fill to prescription, prescription to the one before it.',
+  }),
+  (records) => DiagnosticQuestion.countByWord(elementsNamingAbsentRecords(records), (path) => path)
+)
+
 /** Every content question: the FHIR invariants, then what the import plan depends on. */
-const questions: readonly ContentQuestion[] = [...ofFhirInvariants, ...ofPlanDependencies]
+const questions: readonly ContentQuestion[] = [
+  ...[...ofFhirInvariants, ...ofPlanDependencies].map(askedOfRecords),
+  referencesToAbsentRecords,
+]
 
 export { questions }
 export type { ContentQuestion }

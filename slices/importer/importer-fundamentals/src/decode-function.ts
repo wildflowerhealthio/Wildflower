@@ -120,8 +120,8 @@ const groupFiles = <P extends PickedFile.Type>(
 }
 
 /**
- * `fileSet` with the content questions answered from its records'
- * resources and appended to its answered questions.
+ * `fileSet` with the content questions answered from its records
+ * and appended to its answered questions.
  *
  * @remarks
  * Each resource is read as Place holds it, naming a Patient where it names
@@ -131,16 +131,15 @@ const groupFiles = <P extends PickedFile.Type>(
 const withContentAnswers = <P extends PickedFile.Type>(
   fileSet: DecodedFileSet.Type<P>
 ): DecodedFileSet.Type<P> => {
-  const resources = SectionedList.rows(fileSet.sectionedList).map(({ resource }) =>
-    withPatientReferenceTyped(resource)
-  )
+  const records = SectionedList.rows(fileSet.sectionedList).map((record) => ({
+    ...record,
+    resource: withPatientReferenceTyped(record.resource),
+  }))
   return {
     ...fileSet,
     answeredDiagnosticQuestions: [
       ...fileSet.answeredDiagnosticQuestions,
-      ...ContentDiagnostics.questions.map((question) =>
-        DiagnosticQuestion.ask(question, resources)
-      ),
+      ...ContentDiagnostics.questions.map((question) => DiagnosticQuestion.ask(question, records)),
     ],
   }
 }
