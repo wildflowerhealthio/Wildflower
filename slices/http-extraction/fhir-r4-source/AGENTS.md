@@ -94,11 +94,10 @@ whose `responseKinds` an archive import (`har-importer-core`) extracts with. It 
   response by response (`fhirR4Source.questions`, `ofFhirRecords`), each
   beside its request, whose root `serverRootOf` reads:
   `fhir-server/references-are-under-one-root` and
-  `fhir-server/servers-in-an-archive`. `unreadFieldsOf` reads through a
-  declaration that wraps one schema, which is how `fhir-r4` declares every
-  optional single-valued element and `[x]` choice (`OrNullAsOptional`), so
-  `fields-not-read` names unread fields at any depth; it reads whole only a
-  value a schema passes through (`contained[]`, a choice slot of a datatype
+  `fhir-server/servers-in-an-archive`. `fhir-r4` declares every
+  optional single-valued element and `[x]` choice with `OrNullAsOptional`,
+  which hands the parse options on, so `fields-not-read` names unread fields
+  at any depth, but not under a value a schema passes through (`contained[]`, a choice slot of a datatype
   `fhir-r4` does not model).
 - `src/source.ts` — `fhirR4Source`, the package's other export: the
   `SourceDescriptor` (`name: 'fhir-r4'`, display strings, the

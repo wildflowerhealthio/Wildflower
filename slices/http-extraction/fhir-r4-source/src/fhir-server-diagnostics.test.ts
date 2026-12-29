@@ -155,9 +155,9 @@ describe('fhir-server/fields-not-read', () => {
       maritalStatus: { text: 'M', confirmedBy: 'self' },
     }
     expect(countsOf(fieldsNotReadInEach('Patient', Patient.Schema), patient)).toEqual([
-      ['Patient.name[].nickname', 1],
       ['Patient.favouriteColour', 1],
       ['Patient.maritalStatus.confirmedBy', 1],
+      ['Patient.name[].nickname', 1],
     ])
   })
 

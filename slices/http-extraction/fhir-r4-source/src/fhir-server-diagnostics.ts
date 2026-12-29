@@ -134,15 +134,14 @@ const fieldsNotRead = DiagnosticQuestion.make({
  * @remarks
  * Asked of the resources alone, so an error body at a claimed URL (an
  * `OperationOutcome`) names nothing. Each path starts with the resource's
- * type (`Patient.name[].nickname`). `unreadFieldsOf` reads through the
- * `fhir-r4` schemas' optional elements and `[x]` choices, each a
- * declaration wrapping one schema; it reads whole a value a schema declares
- * with no inner schema: a placeholder passthrough (`contained[]`) or a
+ * type (`Patient.name[].nickname`). Fields are named under the
+ * `fhir-r4` schemas' optional elements and `[x]` choices too, and not under
+ * a value a schema passes through: a placeholder (`contained[]`) or a
  * choice slot of a datatype `fhir-r4` does not model.
  */
-const fieldsNotReadInEach = <A, I, R>(
+const fieldsNotReadInEach = <A, I>(
   resourceType: ResourceType.Type,
-  schema: Schema.Schema<A, I, R>
+  schema: Schema.Schema<A, I>
 ): BodyQuestion => {
   const fieldsNotReadBySchema = DiagnosticQuestion.answerable(fieldsNotRead, (resource: unknown) =>
     unreadFieldsOf(schema, resource, [resourceType])
