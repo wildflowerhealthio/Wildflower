@@ -61,9 +61,10 @@ rather than a copy, and what it writes is what the response kinds read.
   does not decode as absent). Both type their encoded side as the inner
   schema's `Encoded`, so a payload's `.Encoded` stays the shape a producer
   writes; that side is declared, not checked, since the inner decode checks
-  it, and holds the inner schema as its one type parameter, so
-  `unreadFieldsOf` reads through it into each entry and field. `noEntries`
-  is what an absent list reads as.
+  it. Only a decode told to refuse unread fields (`onExcessProperty:
+  'error'`, as `unreadFieldsOf` tells it) checks it, so the unread fields of
+  each entry and field are reported. `noEntries` is what an absent list
+  reads as.
 - `src/shoppers.ts` — the identifier/coding-system URL catalogue
   (`ShoppersIdentifierSystem`, `PRESCRIPTION_STATUS_TYPE_SYSTEM`). There is no
   Shoppers DIN system — DINs use the canonical `CanadianCodingSystem.Din`.

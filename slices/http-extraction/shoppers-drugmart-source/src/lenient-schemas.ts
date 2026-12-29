@@ -1,4 +1,4 @@
-import { Array as Arr, Option, ParseResult, Schema } from 'effect'
+import { Array as Arr, Effect, Option, ParseResult, Schema } from 'effect'
 
 /**
  * Lenient building blocks for the portal's payload schemas: a list whose
@@ -12,18 +12,27 @@ import { Array as Arr, Option, ParseResult, Schema } from 'effect'
  * follows checks each entry or field against the inner schema, which is what
  * lets a malformed one be dropped rather than fail the payload.
  *
- * That side holds the inner schema as its one type parameter, so a walk of
- * a payload's encoded side (`unreadFieldsOf`) reads through it to the
- * entry's or field's own fields.
+ * A decode told to refuse the fields a schema does not read
+ * (`onExcessProperty: 'error'`, as `unreadFieldsOf` tells it) does check that
+ * side against the inner schema, so the unread fields of an entry or a field
+ * are reported. No decode of the portal's bodies is told to.
  */
 
 /**
  * `inner`'s encoded side as a schema that accepts any input, for a slot whose
- * decode checks it, holding `inner` as its one type parameter.
+ * decode checks it; under `onExcessProperty: 'error'`, only what `inner`
+ * decodes.
  */
 const declaredAs = <A, I>(inner: Schema.Schema<A, I>): Schema.Schema<I> => {
   const acceptsAnyInput = ParseResult.decodeUnknown(Schema.declare((_: unknown): _ is I => true))
-  return Schema.declare([inner], { decode: () => acceptsAnyInput, encode: () => acceptsAnyInput })
+  const decodeInner = ParseResult.decodeUnknown(inner)
+  return Schema.declare([inner], {
+    decode: () => (input, options) =>
+      options.onExcessProperty === 'error'
+        ? Effect.zipRight(decodeInner(input, options), acceptsAnyInput(input))
+        : acceptsAnyInput(input),
+    encode: () => acceptsAnyInput,
+  })
 }
 
 /**

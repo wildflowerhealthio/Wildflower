@@ -29,7 +29,7 @@ import { CanadianCodingSystem, CodeableConcept } from '@wildflowerhealthio/fhir-
 import {
   type FhirResourceWithoutId,
   FhirResourceSchema,
-  isOfType,
+  isOfResourceType,
   LogicalReference,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import type { SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
@@ -46,9 +46,9 @@ type ShoppersResponse = SourceDescriptor.ResponseResources<FhirResourceWithoutId
 /** A question answered from the source's resources, response by response. */
 type SourceQuestion = DecodeDiagnosticQuestion.Answerable<readonly ShoppersResponse[]>
 
-const isMedicationDispense = isOfType('MedicationDispense')
+const isMedicationDispense = isOfResourceType('MedicationDispense')
 
-const isMedicationRequest = isOfType('MedicationRequest')
+const isMedicationRequest = isOfResourceType('MedicationRequest')
 
 type Fill = Extract<FhirResourceWithoutId, { readonly resourceType: 'MedicationDispense' }>
 
