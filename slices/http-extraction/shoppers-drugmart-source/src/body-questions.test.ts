@@ -384,6 +384,13 @@ describe('shoppers/fields-not-read', () => {
     ])
   })
 
+  it('looks at nothing in a body the kind cannot read', () => {
+    expect([
+      countsOf(PrescriptionResponseKind, 'shoppers/fields-not-read', { error: 'Expired' }),
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', { error: 'Gone' }),
+    ]).toEqual([[], []])
+  })
+
   it('counts a body each of whose fields its kind reads as one', () => {
     expect([
       countsOf(

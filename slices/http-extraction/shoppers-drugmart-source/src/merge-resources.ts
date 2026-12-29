@@ -70,7 +70,7 @@ const medicationOf = (
  * (`subject`), states the dispense's own `status`, and links the request and
  * store (`authorizingPrescription`, `location.reference`), with what only the
  * history feed's dispense has: the store's name and, when the status feed's dispense has none, the
- * DIN coding.
+ * DIN coding, the quantity and the hand-over date.
  */
 const mergeDispenses = <TDispense extends MedicationDispense.Type>(
   statusFeedDispense: TDispense,
@@ -82,6 +82,8 @@ const mergeDispenses = <TDispense extends MedicationDispense.Type>(
     statusFeedDispense.medicationCodeableConcept,
     historyFeedDispense.medicationCodeableConcept
   ),
+  quantity: statusFeedDispense.quantity ?? historyFeedDispense.quantity,
+  whenHandedOver: statusFeedDispense.whenHandedOver ?? historyFeedDispense.whenHandedOver,
 })
 
 /** Whether `resource` is a `MedicationDispense`, keeping whatever else its type says of it. */

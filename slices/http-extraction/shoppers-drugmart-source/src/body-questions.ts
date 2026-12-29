@@ -23,18 +23,19 @@ type BodyQuestion = DecodeDiagnosticQuestion.Answerable<unknown>
 
 /**
  * `question`, answered by `answerOf` from a body that decodes through
- * `payloadSchema`; a body that does not decode counts nothing.
+ * `payloadSchema`, as decoded and as written; a body that does not decode
+ * counts nothing.
  */
 const answerableFromPayload = <A, I>(
   question: DecodeDiagnosticQuestion.Type,
   payloadSchema: Schema.Schema<A, I>,
-  answerOf: (payload: A) => DecodeDiagnosticQuestion.Answer
+  answerOf: (payload: A, json: unknown) => DecodeDiagnosticQuestion.Answer
 ): BodyQuestion => {
   const decodePayload = Schema.decodeUnknownOption(payloadSchema)
   return DecodeDiagnosticQuestion.answerable(question, (json) =>
     pipe(
       decodePayload(json),
-      Option.map(answerOf),
+      Option.map((payload) => answerOf(payload, json)),
       Option.getOrElse((): DecodeDiagnosticQuestion.Answer => new Map())
     )
   )

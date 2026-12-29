@@ -529,7 +529,7 @@ const prescriptionBodyQuestions: readonly BodyQuestion[] = [
   fillStatusWords,
   prescriptionStatusWords,
   supplyLengths,
-  DecodeDiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+  answerableFromPayload(fieldsNotRead, SourcePrescription, (_payload, json) =>
     unreadFieldsOf(SourcePrescription, withFlattenedDispenses(json), ['prescription-status'])
   ),
 ]

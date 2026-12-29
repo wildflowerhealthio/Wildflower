@@ -117,9 +117,14 @@ describe('shoppers/fills-agree-across-feeds', () => {
     expect([
       agreementOf({ quantityDispensed, dispenseDate: '2026-03-01T21:00:00-05:00' }, onTheFirst),
       agreementOf({ quantityDispensed, dispenseDate: '2026-03-03T21:00:00-05:00' }, onTheFirst),
+      agreementOf({ dispenseDate: '2026-02-28T12:00:00-05:00' }, onTheFirst),
+      agreementOf(
+        { dispenseDate: '2026-03-01T09:00:00-05:00' },
+        { dispenseDate: '2026-03-02T09:00:00-05:00' }
+      ),
       agreementOf({ dispenseDate: '2026-03-01' }, onTheFirst),
       agreementOf({ quantityDispensed }, { dispenseDate: '2026-03-01' }),
-    ]).toEqual([[['yes', 1]], [['no', 1]], [['yes', 1]], []])
+    ]).toEqual([[['yes', 1]], [['no', 1]], [['no', 1]], [['no', 1]], [['yes', 1]], []])
   })
 
   it('looks at nothing where no fill is in both feeds', () => {
@@ -330,6 +335,15 @@ describe('shoppers/prescriptions-dated-by-their-first-fill', () => {
     expect(
       countsOf('shoppers/prescriptions-dated-by-their-first-fill', [
         statusFeed('rx-1', { lastFillDate: '2026-03-01T15:00:00Z' }),
+        historyFeed([historyFill('rx-1', 'disp-1', { dispenseDate: '2026-03-01' })]),
+      ])
+    ).toEqual([['yes', 1]])
+  })
+
+  it('counts an evening that is the next day in UTC as the day it can be in Canada', () => {
+    expect(
+      countsOf('shoppers/prescriptions-dated-by-their-first-fill', [
+        statusFeed('rx-1', { lastFillDate: '2026-03-01T21:00:00-05:00' }),
         historyFeed([historyFill('rx-1', 'disp-1', { dispenseDate: '2026-03-01' })]),
       ])
     ).toEqual([['yes', 1]])

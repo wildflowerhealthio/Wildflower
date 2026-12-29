@@ -194,7 +194,7 @@ const customerBodyQuestions: readonly BodyQuestion[] = [
     ({ customer }) =>
       DecodeDiagnosticQuestion.countYesOrNo([customer.patients ?? noEntries], managesOnePerson)
   ),
-  DecodeDiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+  answerableFromPayload(fieldsNotRead, CustomerPayload, (_payload, json) =>
     unreadFieldsOf(CustomerPayload, json, ['customers'])
   ),
 ]

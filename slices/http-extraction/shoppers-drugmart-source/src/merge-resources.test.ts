@@ -5,7 +5,7 @@ import {
   identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { makeHttpResponse } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
-import { Array as Arr, Effect, Option, Schema } from 'effect'
+import { Array as Arr, DateTime, Effect, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import {
@@ -232,6 +232,23 @@ describe('mergeShoppersResources', () => {
     if (merged.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
     expect(merged.location?.display).toBe(STORE_NAME)
     expect(merged.medicationCodeableConcept).toStrictEqual(history.medicationCodeableConcept)
+  })
+
+  it("should take the history feed's quantity and hand-over date when the status feed's dispense has none", () => {
+    const history = {
+      ...historyFeedDispense(),
+      whenHandedOver: DateTime.unsafeMake('2026-03-01T00:00:00Z'),
+    }
+    const status = { ...statusFeedDispense(), quantity: null, whenHandedOver: null }
+
+    const merged = mergeShoppersResources(status, history)
+
+    if (merged.resourceType !== 'MedicationDispense') throw new Error('expected a dispense')
+    expect(history.quantity).not.toBeNull()
+    expect([merged.quantity, merged.whenHandedOver]).toStrictEqual([
+      history.quantity,
+      history.whenHandedOver,
+    ])
   })
 
   it("should keep the status feed's medication when it carries a DIN", () => {

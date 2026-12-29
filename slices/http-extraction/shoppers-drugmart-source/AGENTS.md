@@ -129,7 +129,9 @@ rather than a copy, and what it writes is what the response kinds read.
   fill both hold agree: the merge keeps the status feed's). From the
   resources with the merge applied (`mergedResourcesOf`): the supply,
   quantity, DIN, dating and previous-prescription questions;
-  two dates are compared by their day in UTC (`dayInUtcOf`). Only questions
+  two dates are compared by their day in UTC (`dayInUtcOf`), a time of day
+  also as the day before where a clock in Canada still reads it
+  (`canBeOneDay`). Only questions
   the source is built for carry an expectation; the shortcuts it is known to
   take (dating by the latest fill, the supply from two dates) and what
   ordinary fills vary in (late refills, partial fills) have none.
@@ -204,8 +206,8 @@ and `rexall-be-well-source` alike:
   so under one key, and each feed's dispense knows something the other's does not.
   `mergeShoppersResources` makes them one: the status feed's `subject`,
   `status`, `authorizingPrescription` and `location.reference`, with the
-  history feed's store name as `location.display`, and its DIN coding when the
-  status feed's dispense has none. It tells them apart by the history feed's dispense having
+  history feed's store name as `location.display`, and its DIN coding, quantity
+  and hand-over date where the status feed's dispense has none. It tells them apart by the history feed's dispense having
   no `subject`, so the result is the same in either arrival order. Only a consumer that
   holds both applies it (the HAR import).
 - **A history fill's link to its prescription is by the prescription's key.**

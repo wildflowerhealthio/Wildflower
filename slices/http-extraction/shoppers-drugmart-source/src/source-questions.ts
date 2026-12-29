@@ -182,7 +182,7 @@ const ofResponseResources: readonly SourceQuestion[] = [
       id: 'shoppers/fills-agree-across-feeds',
       asks: 'Does each fill in both feeds have the same quantity and hand-over day in each, of those both state?',
       tells:
-        'Where they differ, the history feed’s value is discarded unseen. A time of day near midnight can be a day off its date in UTC, so one within a day of the other feed’s date agrees with it.',
+        'Where they differ, the history feed’s value is discarded unseen. A time of day near midnight can be a day off its date in UTC, so it agrees with either day.',
       expecting: {
         only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
@@ -453,7 +453,9 @@ const ofResources: readonly SourceQuestion[] = [
     (responses) =>
       DecodeDiagnosticQuestion.countYesOrNo(
         Arr.filterMap(mergedPrescriptionsOf(responses), dateAndEarliestFillOf),
-        ({ authoredOn, earliestFill }) => dayInUtcOf(authoredOn) <= dayInUtcOf(earliestFill)
+        ({ authoredOn, earliestFill }) =>
+          dayInUtcOf(authoredOn) <= dayInUtcOf(earliestFill) ||
+          canBeOneDay(authoredOn, earliestFill)
       )
   ),
   // `requestStatus` writes `stopped` for a prescription flagged `expired` or `archived`.

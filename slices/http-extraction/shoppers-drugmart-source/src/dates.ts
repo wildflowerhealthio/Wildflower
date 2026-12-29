@@ -49,21 +49,25 @@ const statedDatesOf = (values: readonly (string | null | undefined)[]): readonly
 const isMidnightInUtc = (instant: DateTime.Utc): boolean =>
   instant.epochMillis % Duration.toMillis(Duration.days(1)) === 0
 
-/**
- * The longest a time of day in Canada can be from midnight UTC of its own
- * day: a day, and the eight hours Pacific time is behind.
- */
-const LONGEST_FROM_ITS_DAY = Duration.hours(32)
+/** The furthest a clock in Canada is behind UTC: Pacific standard time. */
+const FURTHEST_BEHIND_UTC = Duration.hours(8)
 
 /**
- * Whether `left` and `right` can be one calendar day: they are the same day
- * in UTC, or one has a time of day, whose own day may be the one before in
- * UTC, and they are no further apart than {@link LONGEST_FROM_ITS_DAY}.
+ * The calendar days `instant` can be, as `2026-10-02`: midnight in UTC is a
+ * date alone, and is its own day; a time of day is its day in UTC or, where
+ * a clock in Canada still reads the day before, that one.
  */
+const daysItCanBe = (instant: DateTime.Utc): readonly string[] =>
+  isMidnightInUtc(instant)
+    ? [DateTime.formatIsoDate(instant)]
+    : [
+        DateTime.formatIsoDate(instant),
+        DateTime.formatIsoDate(DateTime.subtractDuration(instant, FURTHEST_BEHIND_UTC)),
+      ]
+
+/** Whether `left` and `right` can be one calendar day ({@link daysItCanBe}). */
 const canBeOneDay = (left: DateTime.Utc, right: DateTime.Utc): boolean =>
-  DateTime.formatIsoDate(left) === DateTime.formatIsoDate(right) ||
-  (!(isMidnightInUtc(left) && isMidnightInUtc(right)) &&
-    Math.abs(DateTime.distance(left, right)) < Duration.toMillis(LONGEST_FROM_ITS_DAY))
+  Arr.intersection(daysItCanBe(left), daysItCanBe(right)).length > 0
 
 /** A calendar date alone. */
 const DATE_ALONE = /^\d{4}-\d{2}-\d{2}$/

@@ -207,7 +207,7 @@ const historyBodyQuestions: readonly BodyQuestion[] = [
   answerableFromPayload(fillEntriesDecode, HistoryPayload, ({ dispenses }) =>
     fillEntriesAnswerOf(dispenses ?? noEntries)
   ),
-  DecodeDiagnosticQuestion.answerable(fieldsNotRead, (json) =>
+  answerableFromPayload(fieldsNotRead, HistoryPayload, (_payload, json) =>
     unreadFieldsOf(HistoryPayload, json, ['prescription-history'])
   ),
 ]
