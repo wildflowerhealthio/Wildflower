@@ -16,7 +16,7 @@ import {
 } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { inProcessTransport } from '@wildflowerhealthio/fhir-r4-react/smart/in-process'
 import { HttpStatus } from '@wildflowerhealthio/fhir-r4/http'
-import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import { FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Effect, Layer, Option, Order, Schema } from 'effect'
 import { createElement, type ReactElement } from 'react'
 
@@ -85,8 +85,12 @@ interface FakeFhirServer {
     render: (runtime: SmartRuntime) => ReactElement
   ) => ReactElement
   readonly seedWire: (wire: unknown) => void
-  /** Store a decoded resource as the app writes one: encoded to its wire JSON. */
-  readonly seedResource: (resource: FhirResource) => void
+  /**
+   * Store a resource as the app writes one: a decoded resource encoded to its
+   * wire JSON, and anything else (a decoded resource with fields changed by
+   * hand, say) as its JSON.
+   */
+  readonly seedResource: (resource: unknown) => void
   /** Every stored resource of `resourceType`, decoded through `schema`. */
   readonly stored: <A, I>(resourceType: string, schema: Schema.Schema<A, I>) => readonly A[]
   /**
@@ -162,6 +166,8 @@ const resourcesWrittenBy = (request: FhirRequest): Option.Option<readonly unknow
   )
 
 const encodeResource = Schema.encodeSync(FhirResourceSchema)
+
+const isDecodedResource = Schema.is(FhirResourceSchema)
 
 const decodeIdentifiedResource = Schema.decodeUnknownSync(StoredResource.IdentifiedResource)
 
@@ -326,7 +332,11 @@ const fakeFhirServer = (): FakeFhirServer => {
     },
     seedWire,
     seedResource: (resource) => {
-      seedWire(encodeResource(resource))
+      seedWire(
+        isDecodedResource(resource)
+          ? encodeResource(resource)
+          : (JSON.parse(JSON.stringify(resource)) as unknown)
+      )
     },
     stored: (resourceType, schema) =>
       storedOfType(resourceType).map((resource) =>
