@@ -177,9 +177,10 @@ const canComparePatientByNameAndBirthDate = (query: MatchQuery.ResourceOf<'Patie
 
 /**
  * SKETCH (#1567). Written against #2072's `FhirDate`. Two Patients' names
- * are also compared when neither `Patient.areBornOnSameDay` nor
- * `Patient.areBornOnDifferentDays` holds, which is so when either birth date
- * is missing or partial. They match then only on `FamilyAndGiven`.
+ * are also compared when either birth date is missing or partial. They match
+ * then only on `FamilyAndGiven`. A partial one counts as missing, so
+ * `Patient.areBornOnDifferentDays` holds only for two whole days that
+ * differ: #2072 has it hold for `1980` and `1991-03-05` as well.
  *
  * So the name search gains the family name beside the birth date: it finds
  * the stored Patients of someone with no whole birth date, and the stored

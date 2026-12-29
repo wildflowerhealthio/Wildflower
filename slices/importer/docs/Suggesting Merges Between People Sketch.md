@@ -2,14 +2,14 @@
 
 A model sketch for the second half of #1470, with #1567 and #1614 answered where they meet it. It replaces the code on #1873, whose rules and tests are kept. Nothing here is built, the code does not compile, and the PR that builds it deletes this file. Changes are at their real paths, marked `SKETCH`.
 
+## Decided
+
+1. **A record tied to a server record only through another imported one is asked about,** with that server record offered. Say the pharmacy's Tyra and the lab's Tyra share a health card, and only the lab's Tyra is on the server. If the reviewer then saves the lab's Tyra as new, nothing is left behind on the server record by mistake.
+2. **A partial birth date (`1980`, `1980-05`, which #2072 keeps) counts as no birth date.** It neither confirms nor rules out, even beside one of another year. A match by name between two people, either with no whole birth date, is offered and never selected.
+
 ## To decide
 
-1. **A record tied to a server record only through another imported one.** The pharmacy's Tyra and the lab's Tyra share a health card. Only the lab's Tyra is on the server. Does the pharmacy's Tyra go there unasked?
-   - **Proposed: ask, with that server record offered.** Her only tie to it is the other record. If the reviewer then saves the lab's Tyra as new, nothing is left behind on the server record by mistake.
-   - It is rare: once either import has written the card, the server record carries it and both match it directly.
-2. **A birth date that is missing or partial** (`1980`, `1980-05`, which #2072 keeps). This is the question #2072 left open.
-   - **Proposed: it neither confirms nor rules out.** Two dates with no day in common are different people. Two equal whole days are the same day. Anything else is asked about when the family and given names agree, and is never better than `possible`.
-   - With #2072 alone such a person matches nobody by name, so they are saved as new with nobody asked.
+- **Does a person with no whole birth date have to be picked by hand when an identifier matches too?** The table below assumes not: an identifier and a name in common still merge unasked. Asking there as well would be safer, and would ask about the same person on every later import of a source that prints no birth date.
 
 ## The model
 
@@ -39,14 +39,14 @@ The evidence is looked for between any two members, server records included, so 
 | Two people of one import | Grade | Suggested |
 | --- | --- | --- |
 | Share an identifier and a name | `certain` | Merged, decided automatically |
-| Share an identifier, and one is on the server and the other is not | `certain` | Asked (decision 1) |
+| Share an identifier, and one is on the server and the other is not | `certain` | Asked |
 | Share an identifier, no name in common | `possible` | Asked |
-| Share an identifier, birth dates differ | `possible` | Asked |
+| Share an identifier, two whole birth dates differ | `possible` | Asked |
 | Same name and birth date, or a doctor's full name | `probable` | Asked |
-| Same name, a birth date missing or partial | `possible` | Asked (decision 2) |
+| Same name, a birth date missing or partial | `possible` | Asked |
 | Same birth date, and only the family name or only a given name agrees | `possible` | Asked |
 | A doctor by initial or by surname alone | `possible` | Asked |
-| Birth dates differ, or only a phone or address is shared | none | Left alone |
+| Two whole birth dates differ, or only a phone or address is shared | none | Left alone |
 
 Nothing is selected for any row that is asked (#2082).
 
@@ -66,6 +66,6 @@ Nothing is selected for any row that is asked (#2082).
 
 | Finding | Here |
 | --- | --- |
-| 1. Someone stays in a server record after their only tie to it is removed | Gone with decision 1 |
+| 1. Someone stays in a server record after their only tie to it is removed | Gone: the reviewer is asked |
 | 2. A shared identifier can go unmentioned, by file order | Gone: evidence belongs to the group |
 | 5. The number of questions can differ by file order | Stays, as above |
