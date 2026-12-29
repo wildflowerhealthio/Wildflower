@@ -1,7 +1,7 @@
 import {
   type BatchAsRead,
-  ImportDiagnostics,
-  ImportDiagnosticsText,
+  DecodeDiagnostics,
+  DecodeDiagnosticsText,
 } from '@wildflowerhealthio/importer-core/domain'
 import { useCopyToClipboard } from '@wildflowerhealthio/react-kitchen-sink'
 import { Notice } from '@wildflowerhealthio/react-tundraish'
@@ -10,25 +10,25 @@ import { type JSX, useMemo, useState } from 'react'
 
 import { FoldLine } from '../fold-line.tsx'
 import {
-  COPIED_IMPORT_DIAGNOSTICS_LABEL,
-  COPY_IMPORT_DIAGNOSTICS_LABEL,
-  COPY_IMPORT_DIAGNOSTICS_REFUSED,
-  IMPORT_DIAGNOSTICS_COPIED_ANNOUNCEMENT,
-  IMPORT_DIAGNOSTICS_PURPOSE,
-  IMPORT_DIAGNOSTICS_TITLE,
+  COPIED_DECODE_DIAGNOSTICS_LABEL,
+  COPY_DECODE_DIAGNOSTICS_LABEL,
+  COPY_DECODE_DIAGNOSTICS_REFUSED,
+  DECODE_DIAGNOSTICS_COPIED_ANNOUNCEMENT,
+  DECODE_DIAGNOSTICS_PURPOSE,
+  DECODE_DIAGNOSTICS_TITLE,
 } from '../wording/plan-text.ts'
-import styles from './import-diagnostics-section.module.css'
+import styles from './decode-diagnostics-section.module.css'
 
-/** What {@link ImportDiagnosticsSection} shows. */
-interface ImportDiagnosticsSectionProps {
+/** What {@link DecodeDiagnosticsSection} shows. */
+interface DecodeDiagnosticsSectionProps {
   /** The batch the diagnostics are of: its file sets' answered questions, and the files in none. */
   readonly batch: Pick<BatchAsRead, 'fileSets' | 'unreadableFiles'>
 }
 
 /**
- * The batch's import diagnostics, in one card: a fold line titled Import
+ * The batch's decode diagnostics, in one card: a fold line titled Decode
  * diagnostics, folded by default, and under it, once unfolded, what they
- * are for, a Copy button and their text (`ImportDiagnosticsText`), its
+ * are for, a Copy button and their text (`DecodeDiagnosticsText`), its
  * unexpected answers highlighted.
  *
  * @remarks
@@ -39,50 +39,50 @@ interface ImportDiagnosticsSectionProps {
  * buttons do, and a status line says so to a screen reader; refused, a
  * notice above Copy says to copy the text by hand.
  */
-const ImportDiagnosticsSection = ({
+const DecodeDiagnosticsSection = ({
   batch: { fileSets, unreadableFiles },
-}: ImportDiagnosticsSectionProps): JSX.Element => {
+}: DecodeDiagnosticsSectionProps): JSX.Element => {
   const [isUnfolded, setUnfolded] = useState(false)
   const diagnostics = useMemo(
-    () => ImportDiagnostics.of({ fileSets, unreadableFiles }),
+    () => DecodeDiagnostics.of({ fileSets, unreadableFiles }),
     [fileSets, unreadableFiles]
   )
-  const { opening, unexpectedAnswers, otherAnswers } = ImportDiagnosticsText.partsOf(diagnostics)
+  const { opening, unexpectedAnswers, otherAnswers } = DecodeDiagnosticsText.partsOf(diagnostics)
   const handleToggleFold = (): void => {
     setUnfolded((previous) => !previous)
   }
-  const { outcome, copy } = useCopyToClipboard(ImportDiagnosticsText.of(diagnostics))
+  const { outcome, copy } = useCopyToClipboard(DecodeDiagnosticsText.of(diagnostics))
   const handleCopy = (): void => {
     void copy()
   }
   return (
-    <section aria-label={IMPORT_DIAGNOSTICS_TITLE} className={styles['import-diagnostics-section']}>
+    <section aria-label={DECODE_DIAGNOSTICS_TITLE} className={styles['decode-diagnostics-section']}>
       <FoldLine
-        line={IMPORT_DIAGNOSTICS_TITLE}
+        line={DECODE_DIAGNOSTICS_TITLE}
         isUnfolded={isUnfolded}
         onToggle={handleToggleFold}
       />
       {isUnfolded ? (
-        <div className={styles['import-diagnostics-section__body']}>
-          <p className={styles['import-diagnostics-section__purpose']}>
-            {IMPORT_DIAGNOSTICS_PURPOSE}
+        <div className={styles['decode-diagnostics-section__body']}>
+          <p className={styles['decode-diagnostics-section__purpose']}>
+            {DECODE_DIAGNOSTICS_PURPOSE}
           </p>
           {outcome === 'refused' ? (
-            <Notice tone="danger">{COPY_IMPORT_DIAGNOSTICS_REFUSED}</Notice>
+            <Notice tone="danger">{COPY_DECODE_DIAGNOSTICS_REFUSED}</Notice>
           ) : null}
           <button type="button" className="button-3 outline" onClick={handleCopy}>
-            {outcome === 'copied' ? COPIED_IMPORT_DIAGNOSTICS_LABEL : COPY_IMPORT_DIAGNOSTICS_LABEL}
+            {outcome === 'copied' ? COPIED_DECODE_DIAGNOSTICS_LABEL : COPY_DECODE_DIAGNOSTICS_LABEL}
           </button>
           <p role="status" className="sr-only">
-            {outcome === 'copied' ? IMPORT_DIAGNOSTICS_COPIED_ANNOUNCEMENT : ''}
+            {outcome === 'copied' ? DECODE_DIAGNOSTICS_COPIED_ANNOUNCEMENT : ''}
           </p>
-          <pre className={styles['import-diagnostics-section__text']}>
+          <pre className={styles['decode-diagnostics-section__text']}>
             {opening}
             {unexpectedAnswers.pipe(
               Option.map((unexpectedText) => (
                 <mark
                   key="unexpected-answers"
-                  className={styles['import-diagnostics-section__unexpected-answers']}
+                  className={styles['decode-diagnostics-section__unexpected-answers']}
                 >
                   {unexpectedText}
                 </mark>
@@ -97,4 +97,4 @@ const ImportDiagnosticsSection = ({
   )
 }
 
-export { ImportDiagnosticsSection }
+export { DecodeDiagnosticsSection }

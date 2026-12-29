@@ -1,6 +1,6 @@
 /**
  * The JSON a captured response holds, as text or parsed: what every JSON
- * response kind decodes, and what a diagnostic question about a body reads.
+ * response kind decodes, and what a decode diagnostic question about a body reads.
  *
  * @remarks
  * A capture of a page a browser opened straight at a JSON URL holds the

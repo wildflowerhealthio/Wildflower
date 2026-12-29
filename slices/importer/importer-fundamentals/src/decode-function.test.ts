@@ -1,14 +1,14 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { IdentifierAndReference, withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   Observation,
   Patient,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Effect, Either, Option, ParseResult, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import * as ContentDiagnostics from './content-diagnostics.ts'
+import * as ContentDecodeDiagnostics from './content-decode-diagnostics.ts'
 import * as DecodeFunction from './decode-function.ts'
 import * as DecodedFileSet from './decoded-file-set.ts'
 import * as FileSetNote from './file-set-note.ts'
@@ -30,22 +30,22 @@ const fakeResource = (id: string): FhirResourceWithoutId =>
   })
 
 /** The format's own question, which the test decode answers `yes` once per file. */
-const FILE_IS_READ = DiagnosticQuestion.answerable(
-  DiagnosticQuestion.make({
+const FILE_IS_READ = DecodeDiagnosticQuestion.answerable(
+  DecodeDiagnosticQuestion.make({
     id: 'test/files-are-read',
     asks: 'Is each file read?',
     tells: 'Test.',
   }),
   (pickedFiles: readonly PickedFile.Type[]) =>
-    DiagnosticQuestion.countYesOrNo(pickedFiles, () => true)
+    DecodeDiagnosticQuestion.countYesOrNo(pickedFiles, () => true)
 )
 
 /** The content questions answered from `resources`. */
 const contentAnswersOf = (
   resources: readonly FhirResourceWithoutId[]
-): readonly DiagnosticQuestion.Answered[] =>
-  ContentDiagnostics.questions.map((question) =>
-    DiagnosticQuestion.ask(
+): readonly DecodeDiagnosticQuestion.Answered[] =>
+  ContentDecodeDiagnostics.questions.map((question) =>
+    DecodeDiagnosticQuestion.ask(
       question,
       resources.map((resource) => ({ resource, sourceUrl: Option.none() }))
     )
@@ -83,7 +83,9 @@ const decode = DecodeFunction.make({
           ]),
           notes: [FileSetNote.routine(`${pickedFiles.length} files`)],
           asOfTimes: [],
-          answeredDiagnosticQuestions: [DiagnosticQuestion.ask(FILE_IS_READ, pickedFiles)],
+          answeredDecodeDiagnosticQuestions: [
+            DecodeDiagnosticQuestion.ask(FILE_IS_READ, pickedFiles),
+          ],
         }),
 })
 
@@ -114,8 +116,8 @@ describe('DecodeFunction.make', () => {
           ]),
           notes: [FileSetNote.routine('2 files')],
           asOfTimes: [],
-          answeredDiagnosticQuestions: [
-            DiagnosticQuestion.ask(FILE_IS_READ, [a1, a2]),
+          answeredDecodeDiagnosticQuestions: [
+            DecodeDiagnosticQuestion.ask(FILE_IS_READ, [a1, a2]),
             ...contentAnswersOf([fakeResource('1'), fakeResource('3')]),
           ],
         },
@@ -132,8 +134,8 @@ describe('DecodeFunction.make', () => {
           ]),
           notes: [FileSetNote.routine('1 files')],
           asOfTimes: [],
-          answeredDiagnosticQuestions: [
-            DiagnosticQuestion.ask(FILE_IS_READ, [b1]),
+          answeredDecodeDiagnosticQuestions: [
+            DecodeDiagnosticQuestion.ask(FILE_IS_READ, [b1]),
             ...contentAnswersOf([fakeResource('2')]),
           ],
         },
@@ -162,7 +164,7 @@ describe('DecodeFunction.make', () => {
           ]),
           notes: [],
           asOfTimes: [],
-          answeredDiagnosticQuestions: [],
+          answeredDecodeDiagnosticQuestions: [],
         }),
     })
 
@@ -170,7 +172,7 @@ describe('DecodeFunction.make', () => {
 
     const answers = new Map(
       decoded.fileSets
-        .flatMap(({ answeredDiagnosticQuestions }) => answeredDiagnosticQuestions)
+        .flatMap(({ answeredDecodeDiagnosticQuestions }) => answeredDecodeDiagnosticQuestions)
         .map(({ id, answer }) => [id, [...answer]])
     )
     expect(answers.get('content/clinical-records-naming-a-patient')).toEqual([['yes', 1]])
@@ -213,7 +215,7 @@ describe('DecodeFunction.make', () => {
           sectionedList: SectionedList.empty(),
           notes: [],
           asOfTimes: [],
-          answeredDiagnosticQuestions: [],
+          answeredDecodeDiagnosticQuestions: [],
         }),
     })
     const decoded = await Effect.runPromise(identifying(files, null))

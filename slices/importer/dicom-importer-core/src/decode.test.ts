@@ -40,10 +40,10 @@ import {
   studyGroupKey,
   studyKey,
 } from './decode.ts'
+import * as DicomDecodeDiagnostics from './dicom-decode-diagnostics.ts'
 import { dicomImporter } from './dicom-importer.ts'
 import { type DicomSettings, makeDicomSettings } from './settings.ts'
 import { DICOM_PRACTITIONER_NAME_SYSTEM, DicomIdentifierSystem } from './source-system.ts'
-import * as StudyDiagnostics from './study-diagnostics.ts'
 
 /**
  * A fixed zone rather than the default, whose `timeZone` is the runtime's own:
@@ -357,11 +357,11 @@ describe('decodeStudy', () => {
         defaultDicomSettings
       )
     )
-    expect(result.answeredDiagnosticQuestions.map(({ id }) => id)).toEqual(
-      StudyDiagnostics.questions.map(({ id }) => id)
+    expect(result.answeredDecodeDiagnosticQuestions.map(({ id }) => id)).toEqual(
+      DicomDecodeDiagnostics.questions.map(({ id }) => id)
     )
     expect(
-      result.answeredDiagnosticQuestions.find(
+      result.answeredDecodeDiagnosticQuestions.find(
         ({ id }) => id === 'dicom/stated-offsets-match-the-chosen-zone'
       )?.answer
     ).toEqual(new Map([['no', 1]]))
@@ -375,8 +375,9 @@ describe('decodeStudy', () => {
       )
     )
     expect(
-      result.answeredDiagnosticQuestions.find(({ id }) => id === 'dicom/files-stating-a-utc-offset')
-        ?.answer
+      result.answeredDecodeDiagnosticQuestions.find(
+        ({ id }) => id === 'dicom/files-stating-a-utc-offset'
+      )?.answer
     ).toEqual(new Map([['yes', 1]]))
   })
 

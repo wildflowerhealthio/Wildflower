@@ -1,9 +1,10 @@
+import { CopiedName } from '@wildflowerhealthio/decode-diagnostics'
 /**
  * FHIR JSON as a file holds it, before any schema decodes it: which
  * resources are in it, and of which types.
  *
  * @remarks
- * For diagnostic questions about bodies a schema did not decode, or decoded
+ * For decode diagnostic questions about bodies a schema did not decode, or decoded
  * and dropped: what a FHIR server kind claimed, and what no kind claimed.
  * A type is copied from the file, so it leaves this module only when it is
  * one R4 defines ({@link showableTypeOf}).
@@ -11,7 +12,6 @@
  * @packageDocumentation
  */
 import { ResourceType } from '@wildflowerhealthio/fhir-r4/resources'
-import { CopiedName } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Option, pipe, Schema } from 'effect'
 
 /** The part of any resource read here: its type. */

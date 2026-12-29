@@ -32,11 +32,11 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-source": "workspace:*",
     "@wildflowerhealthio/http-archive": "workspace:*",
     "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
-    "@wildflowerhealthio/import-diagnostics": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/rexall-be-well-source": "workspace:*",
@@ -49,11 +49,11 @@
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
+    "@wildflowerhealthio/decode-diagnostics": "workspace:*",
     "@wildflowerhealthio/fhir-r4": "workspace:*",
     "@wildflowerhealthio/fhir-r4-source": "workspace:*",
     "@wildflowerhealthio/http-archive": "workspace:*",
     "@wildflowerhealthio/http-extraction-fundamentals": "workspace:*",
-    "@wildflowerhealthio/import-diagnostics": "workspace:*",
     "@wildflowerhealthio/importer-fundamentals": "workspace:*",
     "@wildflowerhealthio/kitchen-sink": "workspace:*",
     "@wildflowerhealthio/rexall-be-well-source": "workspace:*",

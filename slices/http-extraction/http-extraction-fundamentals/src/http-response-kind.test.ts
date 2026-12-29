@@ -1,4 +1,4 @@
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { numRunsFor, utilityExpectations } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -90,14 +90,15 @@ describe('HttpResponseKind.make', () => {
   })
 
   it('keeps the kind’s body questions, without freezing their Options', () => {
-    const question = DiagnosticQuestion.answerable(
-      DiagnosticQuestion.make({
+    const question = DecodeDiagnosticQuestion.answerable(
+      DecodeDiagnosticQuestion.make({
         id: 'sample/bodies',
         asks: 'Is the body an object?',
         tells: 'The bodies.',
-        expecting: { only: [DiagnosticQuestion.YES] },
+        expecting: { only: [DecodeDiagnosticQuestion.YES] },
       }),
-      (json: unknown) => DiagnosticQuestion.countYesOrNo([json], (body) => typeof body === 'object')
+      (json: unknown) =>
+        DecodeDiagnosticQuestion.countYesOrNo([json], (body) => typeof body === 'object')
     )
 
     const made = HttpResponseKind.make({

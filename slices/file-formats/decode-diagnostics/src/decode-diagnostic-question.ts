@@ -1,11 +1,11 @@
 /**
- * A diagnostic question: one thing asked about the files a decode was
+ * A decode diagnostic question: one thing asked about the files a decode was
  * given, answered with counts.
  *
  * @remarks
  * The decodes were written against anonymized and synthetic samples, so
  * each depends on things no file format promises: two feeds agree about a
- * fill, a date is written one of two ways. A diagnostic question asks one
+ * fill, a date is written one of two ways. A decode diagnostic question asks one
  * such thing of the files a person picks, and its answer is counts, so the
  * files' owner can share the answers without sharing the files.
  *

@@ -1,10 +1,10 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { DicomHeader } from '@wildflowerhealthio/dicom'
 import {
   type DicomTagMap,
   withElementsSpliced,
   writeDicom,
 } from '@wildflowerhealthio/dicom/test-helpers'
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { DateTime, Either } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -12,7 +12,7 @@ import {
   type DicomSettings,
   makeDicomSettings,
   type StudyInstance,
-  StudyDiagnostics,
+  DicomDecodeDiagnostics,
 } from './index.ts'
 
 /**
@@ -58,9 +58,11 @@ const instance = (n: number, overrides: DicomTagMap = {}): StudyInstance =>
   fileOf({ SOPInstanceUID: `1.2.3.4.5.1.${n}`, InstanceNumber: n, ...overrides })
 
 /** Each DICOM question asked of `files` under {@link SETTINGS}. */
-const answeredOf = (files: readonly StudyInstance[]): readonly DiagnosticQuestion.Answered[] =>
-  StudyDiagnostics.questions.map((question) =>
-    DiagnosticQuestion.ask(question, { files, settings: SETTINGS })
+const answeredOf = (
+  files: readonly StudyInstance[]
+): readonly DecodeDiagnosticQuestion.Answered[] =>
+  DicomDecodeDiagnostics.questions.map((question) =>
+    DecodeDiagnosticQuestion.ask(question, { files, settings: SETTINGS })
   )
 
 /** Each DICOM question's id beside its answer's counts, from `files`. */
@@ -93,12 +95,12 @@ const latin1File = (tag: number, overrides: DicomTagMap = {}): StudyInstance => 
 
 describe('the DICOM questions', () => {
   it('look at nothing in no files', () => {
-    expect(Object.values(answersOf([]))).toEqual(StudyDiagnostics.questions.map(() => []))
+    expect(Object.values(answersOf([]))).toEqual(DicomDecodeDiagnostics.questions.map(() => []))
   })
 
   it('answer every question as expected of a well-formed study', () => {
     const files = [instance(1), instance(2, { TimezoneOffsetFromUTC: '-0400' })]
-    expect(answeredOf(files).filter(DiagnosticQuestion.hasUnexpectedAnswer)).toEqual([])
+    expect(answeredOf(files).filter(DecodeDiagnosticQuestion.hasUnexpectedAnswer)).toEqual([])
     expect(answersOf(files)).toEqual({
       'dicom/files-stating-a-utc-offset': [
         ['yes', 1],

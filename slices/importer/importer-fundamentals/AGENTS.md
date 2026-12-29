@@ -144,16 +144,16 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   only the format knows what is normal for its files; the import plan page
   shows a note by its job alone, never by its text or format.
   **`fromUnexpectedAnswer(answered)`** is the note a reviewer reads for an
-  answered diagnostic question: its question's reviewer's note as
+  answered decode diagnostic question: its question's reviewer's note as
   `AttentionNeeded`, only when the answer is unexpected
-  (`DiagnosticQuestion.hasUnexpectedAnswer`) and the question has one; never
+  (`DecodeDiagnosticQuestion.hasUnexpectedAnswer`) and the question has one; never
   `ActionRequired`. `importer-core`'s `notesOf` makes these notes from the
   answers a file set holds.
-- `src/content-diagnostics.ts` — the **`ContentDiagnostics`** namespace:
-  the content diagnostic questions, about a file set's finished resources,
+- `src/content-decode-diagnostics.ts` — the **`ContentDecodeDiagnostics`** namespace:
+  the content decode diagnostic questions, about a file set's finished resources,
   answered the same way whichever format decoded them
   (**`questions`**, each a **`ContentQuestion`**, a
-  `DiagnosticQuestion.Answerable` from the file set's records: each one's
+  `DecodeDiagnosticQuestion.Answerable` from the file set's records: each one's
   resource, and the URL it was served at, by which a reference can name it). They are FHIR's own invariants an importer here can
   break (`per-1`, `mdd-1`, `dom-3`, `qty-3` and `drt-1`, `medication[x]`,
   `obs-3` and `obs-6`), each a predicate in `fhir-r4` beside its data type
@@ -168,8 +168,8 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   they were picked, never empty), its **`sectionedList`**, a
   `SectionedList.Type` of `DecodedRecord`, its `notes`, each a
   `FileSetNote`, its `asOfTimes`, every time its files state that part of
-  what they hold is as of, and its **`answeredDiagnosticQuestions`**, what the decode's
-  diagnostic questions answered about it (`DiagnosticQuestion.Answered`):
+  what they hold is as of, and its **`answeredDecodeDiagnosticQuestions`**, what the decode's
+  diagnostic questions answered about it (`DecodeDiagnosticQuestion.Answered`):
   its format's own, as `decodeFileSet` gives them, then the content
   questions, which `DecodeFunction.make` appends. **`asOf(fileSet)`** is the
   one time the whole set is as of: the latest of its `asOfTimes`, else the
@@ -279,7 +279,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   receives it: its `pickedFiles`, each paired with what it identifies as,
   `DecodedFileSet.unidentified` for a format whose files do not name themselves;
   its records in sections under their file-set-scoped keys; its notes; its
-  `asOfTimes`; and what its format's own diagnostic questions answered), and —
+  `asOfTimes`; and what its format's own decode diagnostic questions answered), and —
   optionally — a `groupBy`. **`groupBy`** is called per file and returns the key
   it shares with its set-mates, or a `Left` that reports it as its own
   `unreadableFiles` row (in the order the files were picked); left out, every file is its own set, keyed by its own id. A
@@ -289,7 +289,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
   `decodeFileSet` and keeps a set that fails apart, as one
   `unreadableFileSets` entry: its picked files and the `ParseError`, so the
   import knows which picks were read together. To each set it reads it
-  appends the content questions' answers (`ContentDiagnostics.questions`),
+  appends the content questions' answers (`ContentDecodeDiagnostics.questions`),
   answered from the
   set's records, each resource naming its patient as Place holds it
   (`withPatientReferenceTyped`), so no format writes or forgets them. It returns each set apart, with its picked
@@ -350,7 +350,7 @@ No DOM, no `fs`, no React: pure data and transitions the shell drives.
 ## Layering
 
 Depends on `effect`, `kitchen-sink` (its test helpers alone),
-`import-diagnostics` (`DiagnosticQuestion`, the vocabulary a file set's
+`decode-diagnostics` (`DecodeDiagnosticQuestion`, the vocabulary a file set's
 answered questions and the content questions are written in), and `fhir-r4`
 (it depends on no importer package): for the
 `DocumentReference` schema and the `Identifier` a picked file identifies itself
@@ -388,12 +388,12 @@ an `importer-core`, a `*-importer-react`, or anything of `slices/http-extraction
   (`importer-core`'s `resolvePlan`, `ImportWrite`) — the same objects, each entry's choice
   applied and the edits substituted — with no re-parse. This split is the whole point; do
   not collapse it.
-- **A format's diagnostic questions answer with counts, never values.**
-  A format states its own questions (`DiagnosticQuestion.Answerable` over
+- **A format's decode diagnostic questions answer with counts, never values.**
+  A format states its own questions (`DecodeDiagnosticQuestion.Answerable` over
   what its decode still holds) and gives their answers as its file set's
-  `answeredDiagnosticQuestions`; the content questions it never states, since
+  `answeredDecodeDiagnosticQuestions`; the content questions it never states, since
   `DecodeFunction.make` answers them. A word copied from a file goes
-  through `CopiedName` (`import-diagnostics`), and only from a field whose
+  through `CopiedName` (`decode-diagnostics`), and only from a field whose
   values are the portal's or lab's own vocabulary.
 - **Sections and notes are the whole review surface.** A format's per-import
   knobs (the LifeLabs and DICOM time zones) are _settings_, and its decode

@@ -22,12 +22,12 @@
  * @packageDocumentation
  */
 
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { withPatientReferenceTyped } from '@wildflowerhealthio/fhir-r4/resources'
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import type { ParseResult } from 'effect'
 import { Array as Arr, Effect, Either } from 'effect'
 
-import * as ContentDiagnostics from './content-diagnostics.ts'
+import * as ContentDecodeDiagnostics from './content-decode-diagnostics.ts'
 import type * as DecodedFileSet from './decoded-file-set.ts'
 import * as FormatDecode from './format-decode.ts'
 import type * as PickedFile from './picked-file.ts'
@@ -137,9 +137,11 @@ const withContentAnswers = <P extends PickedFile.Type>(
   }))
   return {
     ...fileSet,
-    answeredDiagnosticQuestions: [
-      ...fileSet.answeredDiagnosticQuestions,
-      ...ContentDiagnostics.questions.map((question) => DiagnosticQuestion.ask(question, records)),
+    answeredDecodeDiagnosticQuestions: [
+      ...fileSet.answeredDecodeDiagnosticQuestions,
+      ...ContentDecodeDiagnostics.questions.map((question) =>
+        DecodeDiagnosticQuestion.ask(question, records)
+      ),
     ],
   }
 }
@@ -157,7 +159,7 @@ const withContentAnswers = <P extends PickedFile.Type>(
  * Sets are decoded concurrently and each is independent: one that rejects
  * is an `unreadableFileSets` entry, its picked files and why, while the rest
  * stay reviewable. Each set it reads has the content questions answered
- * after its format's own (`ContentDiagnostics.questions`), so no format
+ * after its format's own (`ContentDecodeDiagnostics.questions`), so no format
  * writes or forgets them.
  */
 const make = <TFormat extends string, TSettings, R = never>(

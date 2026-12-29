@@ -1,3 +1,4 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import {
   type FhirResourceWithoutId,
   Observation,
@@ -5,7 +6,6 @@ import {
 } from '@wildflowerhealthio/fhir-r4/resources'
 import { Extraction, type SourceDescriptor } from '@wildflowerhealthio/http-extraction-fundamentals'
 import { makeExtractionInput } from '@wildflowerhealthio/http-extraction-fundamentals/test-helpers'
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Effect, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -16,7 +16,7 @@ import {
   ofFhirRecords,
   searchEntriesByType,
   searchPagesByPlace,
-} from './fhir-server-diagnostics.ts'
+} from './fhir-server-decode-diagnostics.ts'
 import { fhirR4Source } from './source.ts'
 
 /**
@@ -53,9 +53,11 @@ const servedAt = (
 
 /** A question's answer from `read`, as its counts. */
 const countsOf = <Read>(
-  question: DiagnosticQuestion.Answerable<Read>,
+  question: DecodeDiagnosticQuestion.Answerable<Read>,
   read: Read
-): readonly (readonly [string, number])[] => [...DiagnosticQuestion.ask(question, read).answer]
+): readonly (readonly [string, number])[] => [
+  ...DecodeDiagnosticQuestion.ask(question, read).answer,
+]
 
 const observation = (fields: object): object => ({
   resourceType: 'Observation',
@@ -161,8 +163,8 @@ describe('fhir-server/observations-state-a-status', () => {
 describe('fhir-server/observations-by-status', () => {
   /** The words an answer from Observations stating `statuses` holds that the question did not expect. */
   const unexpectedOf = (statuses: readonly unknown[]): readonly (readonly [string, number])[] => [
-    ...DiagnosticQuestion.unexpectedCountsOf(
-      DiagnosticQuestion.ask(
+    ...DecodeDiagnosticQuestion.unexpectedCountsOf(
+      DecodeDiagnosticQuestion.ask(
         observationsByStatus,
         searchPage(
           [],

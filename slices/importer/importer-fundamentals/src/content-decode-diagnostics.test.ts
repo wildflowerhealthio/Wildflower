@@ -1,13 +1,13 @@
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { withForbiddenId } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   FhirResourceSchema,
   type FhirResourceWithoutId,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ContentDiagnostics, type DecodedRecord } from './index.ts'
+import { ContentDecodeDiagnostics, type DecodedRecord } from './index.ts'
 
 /**
  * Covers each content question's answer from a file set's resources: what
@@ -25,8 +25,8 @@ const answersOfRecords = (
   records: readonly Pick<DecodedRecord.Type, 'resource' | 'sourceUrl'>[]
 ): Answers =>
   Object.fromEntries(
-    ContentDiagnostics.questions.map((question) => {
-      const { id, answer } = DiagnosticQuestion.ask(question, records)
+    ContentDecodeDiagnostics.questions.map((question) => {
+      const { id, answer } = DecodeDiagnosticQuestion.ask(question, records)
       return [id, [...answer]]
     })
   )
@@ -93,7 +93,7 @@ const result = decodeDetached({
   referenceRange: [{}],
 })
 
-describe('ContentDiagnostics.questions', () => {
+describe('ContentDecodeDiagnostics.questions', () => {
   it('answers every content question from a file set’s resources', () => {
     expect(answersOf([patient, prescription, fill, result])).toEqual({
       'content/periods-start-before-they-end': [

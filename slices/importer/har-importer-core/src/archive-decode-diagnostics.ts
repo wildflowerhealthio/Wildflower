@@ -1,5 +1,6 @@
+import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
- * The archive's own diagnostic questions: about every response in it,
+ * The archive's own decode diagnostic questions: about every response in it,
  * whichever source claimed it, and how each fared.
  *
  * @remarks
@@ -24,7 +25,6 @@ import {
   JsonFromResponse,
   SourceDescriptor,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
-import { CopiedName, DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { DecodedResource } from '@wildflowerhealthio/importer-fundamentals'
 import { groupInOrder } from '@wildflowerhealthio/kitchen-sink'
 import { Array as Arr, Function, Match, Option, pipe, Schema } from 'effect'
@@ -36,7 +36,7 @@ type FhirPreview = PreviewedResponse<FhirResourceWithoutId>
 type FhirSource = SourceDescriptor.SourceDescriptor<FhirResourceWithoutId>
 
 /** A question about the archive: answered from every response's preview, in archive order. */
-type ArchiveQuestion = DiagnosticQuestion.Answerable<readonly FhirPreview[]>
+type ArchiveQuestion = DecodeDiagnosticQuestion.Answerable<readonly FhirPreview[]>
 
 /** How a claimed response fared: its kind read it, could not parse it, or had no body to read. */
 const faredOf = (outcome: FhirPreview['outcome']): Option.Option<string> =>
@@ -249,63 +249,63 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
   // No kind reads the HTTP status; an error body at a claimed URL is a parse error.
   // No reviewer's note: a redirect or a retried read loses no record, and
   // `har-importer.ts` notes each response that failed.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'har/claimed-responses-by-status',
       asks: 'Which HTTP status classes do claimed responses carry: 2xx, 3xx, 4xx, 5xx, or other?',
       tells:
         'An error or a not-modified response is read as a record and fails, or reads as an empty one.',
       expecting: { only: ['2xx'] },
     }),
-    (previews) => DiagnosticQuestion.countByWord(claimedResponsesOf(previews), statusClassOf)
+    (previews) => DecodeDiagnosticQuestion.countByWord(claimedResponsesOf(previews), statusClassOf)
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'har/claimed-responses-by-outcome',
       asks: 'How did each claimed response fare, by the kind that claimed it: read, not parsed, or no body?',
       tells: 'Which kind fails on real captures, without the URL that a note prints.',
     }),
-    (previews) => DiagnosticQuestion.countByWord(claimedResponsesOf(previews), faredWordOf)
+    (previews) => DecodeDiagnosticQuestion.countByWord(claimedResponsesOf(previews), faredWordOf)
   ),
   // Every FHIR read no kind claims gets the same routine note as a stylesheet.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'har/unclaimed-fhir-by-type',
       asks: 'Which resource types do unclaimed JSON responses hold?',
       tells: 'The FHIR a portal serves that no response kind reads.',
     }),
     (previews) =>
-      DiagnosticQuestion.countByWord(unclaimedResourceTypesOf(previews), Function.identity)
+      DecodeDiagnosticQuestion.countByWord(unclaimedResourceTypesOf(previews), Function.identity)
   ),
   // `merge-shared-resources.ts`: with no merge, the later of two records under one key is written.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'har/records-read-twice-agree',
       asks: 'Is each record that two responses hold the same in both?',
       tells: 'Where not, the later in the archive is written, whichever is newer.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
     (previews) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         recordsHeldTwiceOf(heldRecordsWithoutMerge(sources, previews)),
         copiesAgree
       )
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'har/responses-by-content-type',
       asks: 'Which content type does each response state?',
       tells:
         'What the archive holds, claimed or not. A response that states none counts under other.',
     }),
     (previews) =>
-      DiagnosticQuestion.countByWord(
+      DecodeDiagnosticQuestion.countByWord(
         previews.map(({ response }) => response),
         contentTypeWordOf
       )
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'har/bodies-parse-as-json',
       asks: 'Which response bodies parse as JSON, and does the content type say so?',
       tells:
@@ -313,7 +313,7 @@ const archiveQuestionsOf = (sources: readonly FhirSource[]): readonly ArchiveQue
       expecting: { only: [LABELLED_AND_PARSES, PARSES_UNLABELLED, NOT_JSON] },
     }),
     (previews) =>
-      DiagnosticQuestion.countByWord(
+      DecodeDiagnosticQuestion.countByWord(
         previews.map(({ response }) => response).filter(hasBody),
         jsonBodyWordOf
       )
@@ -338,7 +338,7 @@ const askAboutSource = (
   sources: readonly FhirSource[],
   source: FhirSource,
   previews: readonly FhirPreview[]
-): readonly DiagnosticQuestion.Answered[] =>
+): readonly DecodeDiagnosticQuestion.Answered[] =>
   pipe(
     previews,
     Arr.filter((previewed) =>
@@ -347,9 +347,9 @@ const askAboutSource = (
     Option.liftPredicate(Arr.isNonEmptyReadonlyArray),
     Option.map(Arr.filterMap(responseResourcesOf)),
     Option.map((responses) =>
-      source.questions.map((question) => DiagnosticQuestion.ask(question, responses))
+      source.questions.map((question) => DecodeDiagnosticQuestion.ask(question, responses))
     ),
-    Option.getOrElse((): readonly DiagnosticQuestion.Answered[] => [])
+    Option.getOrElse((): readonly DecodeDiagnosticQuestion.Answered[] => [])
   )
 
 /**
@@ -365,10 +365,12 @@ const askAboutSource = (
 const askAboutArchive = (
   sources: readonly FhirSource[],
   previews: readonly FhirPreview[]
-): readonly DiagnosticQuestion.Answered[] => [
-  ...archiveQuestionsOf(sources).map((question) => DiagnosticQuestion.ask(question, previews)),
-  ...DiagnosticQuestion.sumById(
-    previews.flatMap(({ bodyDiagnosticAnswers }) => bodyDiagnosticAnswers)
+): readonly DecodeDiagnosticQuestion.Answered[] => [
+  ...archiveQuestionsOf(sources).map((question) =>
+    DecodeDiagnosticQuestion.ask(question, previews)
+  ),
+  ...DecodeDiagnosticQuestion.sumById(
+    previews.flatMap(({ bodyDecodeDiagnosticAnswers }) => bodyDecodeDiagnosticAnswers)
   ),
   ...sources.flatMap((source) => askAboutSource(sources, source, previews)),
 ]

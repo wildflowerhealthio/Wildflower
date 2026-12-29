@@ -1,5 +1,6 @@
+import { CopiedName, DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 /**
- * The diagnostic questions of a LifeLabs report, and {@link ask}, which
+ * The decode diagnostic questions of a LifeLabs report, and {@link ask}, which
  * answers them for the decode.
  *
  * @remarks
@@ -17,7 +18,6 @@
  * @packageDocumentation
  */
 import { HealthCardIdentifier, type HealthCardProvince } from '@wildflowerhealthio/fhir-ca-infoway'
-import { CopiedName, DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
 import { Array as Arr, Match, Option, pipe, Schema } from 'effect'
 
 import * as Column from './document/column.ts'
@@ -43,7 +43,7 @@ interface Read {
 }
 
 /** A LifeLabs question: answered from the cut pages and the parsed reports. */
-type LifeLabsQuestion = DiagnosticQuestion.Answerable<Read>
+type LifeLabsQuestion = DecodeDiagnosticQuestion.Answerable<Read>
 
 /** Whether the grid reads `line` as a result row: its leftmost cell is in the name column. */
 const isRowLine = (line: Table.Line): boolean => Option.contains(Grid.lineKindOf(line), 'name')
@@ -207,8 +207,8 @@ const labNumberWordOf = (pages: Arr.NonEmptyReadonlyArray<LabNumberPage>): strin
 /** About the page's layout. */
 const layoutQuestions: readonly LifeLabsQuestion[] = [
   // `document/column.ts` sorts a run into a column by fixed x positions.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/cells-sit-inside-their-columns',
       asks: 'Does each run the grid reads by its column start well inside it, and if not, which column is it nearly in?',
       tells:
@@ -220,55 +220,56 @@ const layoutQuestions: readonly LifeLabsQuestion[] = [
       },
     }),
     ({ pages }) =>
-      DiagnosticQuestion.countByWord(
+      DecodeDiagnosticQuestion.countByWord(
         pages.flatMap(({ body }) => body.flatMap(Grid.placedCellsOf)),
         columnPlacementWordOf
       )
   ),
   // `document/page-header.ts` finds a field by its label as a run of its own.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/header-labels-are-found',
       asks: 'Does each page print each header label every report has something for, as a run of its own?',
       tells:
         'A label missing, reworded or split reads as an empty field; without `Lab No:` the page is skipped.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
           'Some details at the top of this report could not be found, such as its dates or who ordered it.',
       },
     }),
     ({ pages }) =>
-      DiagnosticQuestion.countYesOrNo(pages.flatMap(labelsFoundOn), (isFound) => isFound)
+      DecodeDiagnosticQuestion.countYesOrNo(pages.flatMap(labelsFoundOn), (isFound) => isFound)
   ),
   // `document/page-header.ts` runs a value on until the next label it knows.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/header-labels-are-known',
       asks: 'Is each run at the header’s label columns that ends in a colon a label the parser knows?',
       tells:
         'An unknown label and its value are appended to the field before it on the line, or dropped when none is.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
-    ({ pages }) => DiagnosticQuestion.countYesOrNo(pages.flatMap(labelCellsOf), PageHeader.isLabel)
+    ({ pages }) =>
+      DecodeDiagnosticQuestion.countYesOrNo(pages.flatMap(labelCellsOf), PageHeader.isLabel)
   ),
   // `document/page-parts.ts` reads a page with no `Test`, `Flag` and `Result` heading as all header.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/pages-have-a-grid',
       asks: 'Does each page print the heading of the results grid?',
       tells: 'No row is read from a page without it.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
           'The importer found no table of results on a page of this report, so any results on it are missing.',
       },
     }),
-    ({ pages }) => DiagnosticQuestion.countYesOrNo(pages, ({ hasGrid }) => hasGrid)
+    ({ pages }) => DecodeDiagnosticQuestion.countYesOrNo(pages, ({ hasGrid }) => hasGrid)
   ),
   // `document/page-parts.ts` takes everything from y 715 down as the footer.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/footer-lines',
       asks: 'What is each line at or below the footer line?',
       tells:
@@ -279,49 +280,49 @@ const layoutQuestions: readonly LifeLabsQuestion[] = [
       },
     }),
     ({ pages }) =>
-      DiagnosticQuestion.countByWord(
+      DecodeDiagnosticQuestion.countByWord(
         pages.flatMap(({ footerLines }) => footerLines),
         footerLineWordOf
       )
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/page-sizes',
       asks: 'What size is each page?',
       tells:
         'Whether the columns and the footer line, at fixed distances from the left and top of the page, suit the paper: they were measured taking it to be US Letter, 612 × 792 points.',
     }),
-    ({ pages }) => DiagnosticQuestion.countByWord(pages, pageSizeWordOf)
+    ({ pages }) => DecodeDiagnosticQuestion.countByWord(pages, pageSizeWordOf)
   ),
   // `document/grid.ts` makes a row of any line whose leftmost cell is in the name column.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/rows-hold-something',
       asks: 'Does each row have a result, a flag, a range or a comment?',
       tells:
         'A row with none is a test name that wrapped, or a note printed at the name column, read as a result.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
           'Some lines of this report were read as results but hold no value; they may be notes or the second line of a long test name.',
       },
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         rowsOf(reports),
         ({ result, flag, referenceRange, comments }) =>
           result !== '' || flag !== '' || referenceRange !== '' || comments.length > 0
       )
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/header-labels',
       asks: 'Which labels does each page’s header print?',
       tells:
         'How often each label the parser knows is printed, and how many runs at its label columns end in a colon but are no label it knows, counted under `unknown label` without their text.',
     }),
     ({ pages }) =>
-      DiagnosticQuestion.countByWord(pages.flatMap(labelCellsOf), (cell) =>
+      DecodeDiagnosticQuestion.countByWord(pages.flatMap(labelCellsOf), (cell) =>
         PageHeader.isLabel(cell) ? cell.text : UNKNOWN_LABEL
       )
   ),
@@ -465,18 +466,18 @@ const isLabNumberAgain = ({ patientId, labNumber }: PrintedIds): boolean =>
 /** About what the printed text means. */
 const meaningQuestions: readonly LifeLabsQuestion[] = [
   // `fhir/dates.ts` reads `Mon D YYYY[ HH:MM]` and drops anything else.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/header-dates-parse',
       asks: 'Is each date in the header printed as `Mon D YYYY`, with a 24-hour time or none?',
       tells: 'Any other leaves out the collection date, the reported date or the birth date.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote: 'A date on this report could not be read and is left out.',
       },
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         reports
           .flatMap(({ dateOfService, reportedOn, patient }) => [
             dateOfService,
@@ -488,26 +489,26 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
       )
   ),
   // `fhir/wire/shared.ts` gives every result the header’s date of service.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/collection-dates-match-the-header',
       asks: 'Does each `Collection Date` row state the header’s date of service?',
       tells: 'Results collected on another day carry the header’s date.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
           'This report prints a collection date that is not its date of service; the importer dates every result by the date of service.',
       },
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         reports.flatMap(collectionDatesOf),
         ({ dateOfService, collected }) => collected === dateOfService
       )
   ),
   // `models/report.ts` makes one report of every page with one lab number.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/lab-numbers-are-printed-once',
       asks: 'Are each lab number’s pages printed once, together and in order, by the page numbers their footers print?',
       tells:
@@ -519,123 +520,127 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
       },
     }),
     ({ pages }) =>
-      DiagnosticQuestion.countByWord(
+      DecodeDiagnosticQuestion.countByWord(
         Object.values(Arr.groupBy(labNumberPagesOf(pages), ({ labNumber }) => labNumber)),
         labNumberWordOf
       )
   ),
   // `fhir/wire/shared.ts` reads a status starting `FINAL` as final and any other as unknown.
   // No reviewer note: `unknown` is a status R4 has, so such a report imports as it is.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/reports-are-final',
       asks: 'Does each report have a status line starting with `FINAL`?',
       tells: 'Any other report, and every result in it, has the status `unknown`.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countYesOrNo(reports, (report) => reportStatus(report) === 'final')
+      DecodeDiagnosticQuestion.countYesOrNo(reports, (report) => reportStatus(report) === 'final')
   ),
   // `fhir/wire/patient.ts` keys a patient with no health card number by printed name and birth date.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/patients-are-identified',
       asks: 'Does each report print a health card number?',
       tells:
         'A patient without one is keyed by printed name and birth date, so two people whose details are blank or masked alike, or of one name with no birth date printed, become one, and a person with one on some reports only becomes two.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countYesOrNo(reports, ({ patient }) => patient.healthCardNumber !== '')
+      DecodeDiagnosticQuestion.countYesOrNo(
+        reports,
+        ({ patient }) => patient.healthCardNumber !== ''
+      )
   ),
   // `fhir/wire/patient.ts` keys a patient by whatever of the two is printed, even neither.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/patients-without-a-card-have-name-and-birth-date',
       asks: 'Does each report with no health card number print a name and a birth date that reads?',
       tells:
         'Where not, every report alike in what it does print is one patient, whoever it is about.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
           'A report here prints no health card number and is missing a name or a birth date, so one patient may hold the results of more than one person.',
       },
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countYesOrNo(
+      DecodeDiagnosticQuestion.countYesOrNo(
         reports.filter(({ patient }) => patient.healthCardNumber === ''),
         hasNameAndBirthDate
       )
   ),
   // `fhir/to-fhir.ts` writes one Patient for every report with one health card number.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/cards-have-one-birth-date',
       asks: 'Do the reports with one health card number all print one birth date?',
       tells: 'Where not, a shared or misprinted card makes one patient of two people.',
       expecting: {
-        only: [DiagnosticQuestion.YES],
+        only: [DecodeDiagnosticQuestion.YES],
         reviewerNote:
           'This file prints more than one birth date under one health card number, so one patient may hold the results of more than one person.',
       },
     }),
-    (read) => DiagnosticQuestion.countYesOrNo(birthDatesByCard(read), ({ size }) => size === 1)
+    (read) =>
+      DecodeDiagnosticQuestion.countYesOrNo(birthDatesByCard(read), ({ size }) => size === 1)
   ),
   // `models/patient.ts` leaves the `Patient ID` out as the `Lab No` printed again.
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/patient-id-is-the-lab-number',
       asks: 'Is each page’s `Patient ID` its `Lab No`, hyphens aside?',
       tells: 'Any other may number the patient after all, and the import leaves it out.',
-      expecting: { only: [DiagnosticQuestion.YES] },
+      expecting: { only: [DecodeDiagnosticQuestion.YES] },
     }),
-    ({ pages }) => DiagnosticQuestion.countYesOrNo(printedIdsOf(pages), isLabNumberAgain)
+    ({ pages }) => DecodeDiagnosticQuestion.countYesOrNo(printedIdsOf(pages), isLabNumberAgain)
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/flag-words',
       asks: 'Which flags are printed?',
       tells:
         'The flags beyond `HI` and `LO`. Only flags on a list written in code are shown; anything else in the flag column is counted under `other`.',
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countByWord(
+      DecodeDiagnosticQuestion.countByWord(
         rowsOf(reports).filter(({ flag }) => flag !== ''),
         ({ flag }) => flagWordOf(flag)
       )
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/status-lines',
       asks: 'Which status lines are printed?',
       tells:
         'Whether partial and amended reports occur, and how they are worded. A line of more than one word before `RESULTS` is counted under `other`.',
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countByWord(reports, ({ status }) => statusLineWordOf(status))
+      DecodeDiagnosticQuestion.countByWord(reports, ({ status }) => statusLineWordOf(status))
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/units-the-table-lists',
       asks: 'How many printed units does the unit table list, and how many does it not?',
       tells:
         'How many rows with a unit have one with no UCUM code. Spellings are not shown: the unit column can hold other text.',
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countByWord(
+      DecodeDiagnosticQuestion.countByWord(
         rowsOf(reports).filter(({ unit }) => unit !== ''),
         ({ unit }) => unitWordOf(unit)
       )
   ),
-  DiagnosticQuestion.answerable(
-    DiagnosticQuestion.make({
+  DecodeDiagnosticQuestion.answerable(
+    DecodeDiagnosticQuestion.make({
       id: 'lifelabs/rows-by-kind-of-result',
       asks: 'What is each row’s result: a number, a date, other text, or nothing?',
       tells:
         'How many rows are not results at all, such as `Collection Date`, and how many results the grammar reads as text.',
     }),
     ({ reports }) =>
-      DiagnosticQuestion.countByWord(rowsOf(reports), ({ result }) => resultKindOf(result))
+      DecodeDiagnosticQuestion.countByWord(rowsOf(reports), ({ result }) => resultKindOf(result))
   ),
 ]
 
@@ -643,8 +648,8 @@ const meaningQuestions: readonly LifeLabsQuestion[] = [
 const questions: readonly LifeLabsQuestion[] = [...layoutQuestions, ...meaningQuestions]
 
 /** Every LifeLabs question asked of `read`. */
-const ask = (read: Read): readonly DiagnosticQuestion.Answered[] =>
-  questions.map((question) => DiagnosticQuestion.ask(question, read))
+const ask = (read: Read): readonly DecodeDiagnosticQuestion.Answered[] =>
+  questions.map((question) => DecodeDiagnosticQuestion.ask(question, read))
 
 export { ask, questions }
 export type { LifeLabsQuestion, Read }

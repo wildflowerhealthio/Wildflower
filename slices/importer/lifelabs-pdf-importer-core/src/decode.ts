@@ -10,7 +10,7 @@ import {
 } from '@wildflowerhealthio/positioned-text'
 import { Effect, ParseResult, Schema } from 'effect'
 
-import * as Diagnostics from './diagnostics.ts'
+import * as LifeLabsDecodeDiagnostics from './lifelabs-decode-diagnostics.ts'
 import * as Report from './models/report.ts'
 import type { LifeLabsPdfSettings } from './settings.ts'
 import { decodedReportsOf } from './synthesis.ts'
@@ -46,7 +46,7 @@ const pageWithoutLabNoNote = (pageNumber: number): FileSetNote.Type =>
  * @returns The document's reports as {@link decodedReportsOf} yields them:
  *   one section per report, titled by its `Lab No` and date of service, its
  *   records detached and keyed by what the report prints, with a note for
- *   each page skipped for printing no `Lab No`, and the format's diagnostic
+ *   each page skipped for printing no `Lab No`, and the format's decode diagnostic
  *   questions answered from its pages and reports; fails only with a
  *   `ParseError` when the document is not a recognized LifeLabs report or
  *   an `HC #` it prints is not the chosen province's shape; requires nothing
@@ -72,9 +72,13 @@ const decodeLifeLabsPdfDocument = (
     return {
       ...decoded,
       notes: [...pagesWithoutLabNo.map(pageWithoutLabNoNote), ...decoded.notes],
-      answeredDiagnosticQuestions: [
-        ...Diagnostics.ask({ pages, reports, healthCardProvince: settings.healthCardProvince }),
-        ...decoded.answeredDiagnosticQuestions,
+      answeredDecodeDiagnosticQuestions: [
+        ...LifeLabsDecodeDiagnostics.ask({
+          pages,
+          reports,
+          healthCardProvince: settings.healthCardProvince,
+        }),
+        ...decoded.answeredDecodeDiagnosticQuestions,
       ],
     }
   })

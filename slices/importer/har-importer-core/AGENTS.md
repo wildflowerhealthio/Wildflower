@@ -68,7 +68,7 @@ shell's shared `persistTransactionBundle`.
   yielded nothing, each by its job for the reviewer (`FileSetNote`): no kind
   matched and a duplicate are `Routine`; a parse failure, an absent body and
   a `Binary` read served as its raw content, which parses to no record, are
-  `AttentionNeeded`. Its `answeredDiagnosticQuestions` are `archive-diagnostics.ts`'s
+  `AttentionNeeded`. Its `answeredDecodeDiagnosticQuestions` are `archive-decode-diagnostics.ts`'s
   `askAboutArchive` over the previews before the merge. Place
   places the records and puts them under the source-file section described
   above. Never fails: a malformed source file comes back as that file's
@@ -80,7 +80,7 @@ shell's shared `persistTransactionBundle`.
   routes each response to its top-specificity kind (`Extraction.routeTo` —
   there are no per-response overrides) and parses through it
   (`Extraction.parseWith`), answering the kind's body questions beside the
-  parse (`Extraction.answerDiagnosticQuestions`, `bodyDiagnosticAnswers`), whether it reads or
+  parse (`Extraction.answerDecodeDiagnosticQuestions`, `bodyDecodeDiagnosticAnswers`), whether it reads or
   fails. A previewed
   response keeps its response and the name of the kind it routed to. Every
   non-resource outcome is folded to data so one bad response cannot abort the
@@ -88,7 +88,7 @@ shell's shared `persistTransactionBundle`.
   response's source, for the merge and the questions, is
   `SourceDescriptor.findByKindName` of the kind that claimed it; a test
   pins that kind names are unique across `fhirSources`.
-- `src/archive-diagnostics.ts` — **`askAboutArchive(sources, previews)`**,
+- `src/archive-decode-diagnostics.ts` — **`askAboutArchive(sources, previews)`**,
   what a HAR decode answers about its archive, from the previews before
   `mergeSharedResources`: first the archive's own questions,
   `har/claimed-responses-by-status` (by status class, expecting `2xx`),
@@ -105,7 +105,7 @@ shell's shared `persistTransactionBundle`.
   whether it is labelled JSON; one labelled JSON that does not parse is
   unexpected, and a media, script or stylesheet body is not read); then every kind's body
   questions, each summed across the archive's responses
-  (`DiagnosticQuestion.sumById`); then each source's questions, from each
+  (`DecodeDiagnosticQuestion.sumById`); then each source's questions, from each
   response it claimed and parsed beside its records
   (`SourceDescriptor.ResponseResources`), for a source that claimed a
   response. A
@@ -151,7 +151,7 @@ shell's shared `persistTransactionBundle`.
 
 Depends on `http-archive` (the HAR format + `HttpArchive` projection it decodes
 through), `importer-fundamentals` (the contract), `http-extraction-fundamentals`
-(`Extraction.HttpResponseDataInput`), `import-diagnostics` (the archive's questions),
+(`Extraction.HttpResponseDataInput`), `decode-diagnostics` (the archive's questions),
 `fhir-r4-source` (the pool, and `FhirJson` for unclaimed bodies) and the
 portal sources (the pool), `web-trace-core`
 (`sha256Base64` from `capture`, and the trace-side codec constants the source file

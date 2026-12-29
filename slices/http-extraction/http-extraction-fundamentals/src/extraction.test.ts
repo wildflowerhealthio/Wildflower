@@ -1,4 +1,4 @@
-import { DiagnosticQuestion } from '@wildflowerhealthio/import-diagnostics'
+import { DecodeDiagnosticQuestion } from '@wildflowerhealthio/decode-diagnostics'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
 import { Effect, FastCheck as fc, Option } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
@@ -130,14 +130,18 @@ describe('Extraction.parseWith', () => {
   })
 })
 
-describe('Extraction.answerDiagnosticQuestions', () => {
+describe('Extraction.answerDecodeDiagnosticQuestions', () => {
   /** A kind whose one body question counts the keys of a JSON object body. */
   const keyCountingKind = {
     bodyQuestions: [
-      DiagnosticQuestion.answerable(
-        DiagnosticQuestion.make({ id: 'sample/keys', asks: 'Which keys?', tells: 'The keys.' }),
+      DecodeDiagnosticQuestion.answerable(
+        DecodeDiagnosticQuestion.make({
+          id: 'sample/keys',
+          asks: 'Which keys?',
+          tells: 'The keys.',
+        }),
         (json: unknown) =>
-          DiagnosticQuestion.countByWord(
+          DecodeDiagnosticQuestion.countByWord(
             typeof json === 'object' && json !== null ? Object.keys(json) : [],
             (key) => key
           )
@@ -149,7 +153,7 @@ describe('Extraction.answerDiagnosticQuestions', () => {
   const answersOf = (
     input: Extraction.HttpResponseDataInput
   ): readonly (readonly [string, unknown])[] =>
-    Extraction.answerDiagnosticQuestions(keyCountingKind, input).map(({ id, answer }) => [
+    Extraction.answerDecodeDiagnosticQuestions(keyCountingKind, input).map(({ id, answer }) => [
       id,
       [...answer],
     ])

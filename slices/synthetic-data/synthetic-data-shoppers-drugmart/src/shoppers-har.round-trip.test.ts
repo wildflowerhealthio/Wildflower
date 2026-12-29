@@ -13,7 +13,7 @@ import {
   FindExternalReferenceTargets,
 } from '@wildflowerhealthio/importer-core/planning'
 import {
-  ContentDiagnostics,
+  ContentDecodeDiagnostics,
   FileSetNote,
   PickedFile,
 } from '@wildflowerhealthio/importer-fundamentals'
@@ -122,7 +122,7 @@ const importHar = async (har: string): Promise<Imported> => {
 /** The note a file set earns for a period that ends before it starts, as its content question words it. */
 const PERIOD_ENDS_BEFORE_IT_STARTS_NOTE = pipe(
   Arr.findFirst(
-    ContentDiagnostics.questions,
+    ContentDecodeDiagnostics.questions,
     ({ id }) => id === 'content/periods-start-before-they-end'
   ),
   Option.flatMap(({ expectation }) => expectation),
