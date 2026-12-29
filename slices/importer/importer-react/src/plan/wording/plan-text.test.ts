@@ -338,7 +338,7 @@ describe('decisionMetaLine', () => {
         reason: DecisionReason.NameMatches({ count: 2, sameFields: ['name', 'birthDate'] }),
         referrers: 22,
       })
-    ).toBe('Not selected · 2 possible matches · referenced by 22 records · same name, birthDate')
+    ).toBe('Not selected · 2 name matches · referenced by 22 records · same name, birthDate')
   })
 
   it('counts identity matches, with no fields agreed on', () => {
@@ -371,7 +371,7 @@ describe('decisionMetaLine', () => {
         reason: DecisionReason.NameMatches({ count: 3, sameFields: ['name'] }),
         referrers: 0,
       }),
-    ]).toEqual(['1 possible match · referenced by 1 record', '3 possible matches · same name'])
+    ]).toEqual(['1 name match · referenced by 1 record', '3 name matches · same name'])
   })
 })
 

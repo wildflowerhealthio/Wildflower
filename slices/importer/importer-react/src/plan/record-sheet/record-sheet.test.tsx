@@ -529,7 +529,7 @@ describe('RecordSheet', () => {
             disabled: false,
             description: [
               'Suggested',
-              '1 possible match · same name',
+              '1 name match · same name',
               'Linked to it.',
               'Tyra Banks · existing record',
             ],
@@ -551,7 +551,7 @@ describe('RecordSheet', () => {
             disabled: false,
             description: [
               'Suggested',
-              '1 possible match · same name',
+              '1 name match · same name',
               'Linked to it.',
               'Tyra Banks · existing record',
             ],
@@ -609,7 +609,7 @@ describe('RecordSheet', () => {
         disabled: false,
         description: [
           'Suggested',
-          '1 possible match · referenced by 1 record · same name, birthDate',
+          '1 name match · referenced by 1 record · same name, birthDate',
           '1 record will reference it instead.',
           'U2 Other · existing record',
         ],

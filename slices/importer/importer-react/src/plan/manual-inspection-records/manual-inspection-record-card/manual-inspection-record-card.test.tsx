@@ -148,7 +148,7 @@ describe('ManualInspectionRecordCard', () => {
     })
     expect(
       within(card).getByText(
-        'Not selected · 2 possible matches · referenced by 2 records · same name, birthDate'
+        'Not selected · 2 name matches · referenced by 2 records · same name, birthDate'
       )
     ).toBeDefined()
     const radios = within(card).getAllByRole<HTMLInputElement>('radio')

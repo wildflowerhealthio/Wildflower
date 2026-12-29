@@ -237,7 +237,7 @@ describe('ReasonTag.suggestionReasonOf', () => {
       ReasonTag.suggestionReasonOf(recordReviewOf(review, resolvedOf(review, title)))
 
     expect([reasonOf('U0'), reasonOf('Dr Bell')]).toEqual([
-      '2 possible matches · referenced by 1 record · same birthDate',
+      '2 name matches · referenced by 1 record · same birthDate',
       'New · no match',
     ])
   })

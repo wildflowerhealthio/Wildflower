@@ -790,7 +790,7 @@ describe('ImporterScreen', () => {
       'Select a Patient record for Tyra Banks from b.har'
     )
     expect(
-      within(card).getByText('1 possible match · referenced by 2 records · same name, birthDate')
+      within(card).getByText('1 name match · referenced by 2 records · same name, birthDate')
     ).toBeDefined()
     const useStored = within(card).getByRole<HTMLInputElement>('radio', {
       name: USE_EXISTING_LABEL,
@@ -838,7 +838,7 @@ describe('ImporterScreen', () => {
       )
       expect(
         within(card).getByText(
-          'Not selected · 2 possible matches · referenced by 2 records · same name, birthDate'
+          'Not selected · 2 name matches · referenced by 2 records · same name, birthDate'
         )
       ).toBeDefined()
       expect(

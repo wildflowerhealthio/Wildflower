@@ -750,9 +750,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     match is, "identifier match, but its patient is not a certain match" for
     one whose one identity match is a record of a patient who is not
     certainly its own, "names no Patient record" for a clinical
-    record that names no patient, else "N possible
+    record that names no patient, else "N name
     matches" and the identity fields no match differs on; "N name matches"
-    after an identity match's part when existing records also match the
+    too after an identity match's part when existing records also match the
     record by name only, as for a Patient whose number is someone else's
     on the server; the referrers),
     and one

@@ -246,7 +246,7 @@ const IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN =
   'identifier match, but its patient is not a certain match'
 
 /**
- * A Needs a decision card's meta line: "Not selected · 2 possible matches ·
+ * A Needs a decision card's meta line: "Not selected · 2 name matches ·
  * referenced by 22 records · same name, birthDate". "Not selected" only
  * while nothing is chosen; "N identifier matches" for a record with several
  * identity matches, "identifier match, but another patient" or "identifier
@@ -254,10 +254,10 @@ const IDENTITY_MATCH_OF_PATIENT_NOT_CERTAIN =
  * entity's, "identifier match, but its patient is not a certain match" for
  * one whose patient is not certainly the record's own, "names no Patient
  * record" for one that names no patient,
- * "N possible matches" and the fields they agree on, when any, for a name
- * match; "N name matches" after an identity match's part when existing
- * records also match the record by name only; the referrers only when a
- * record references it.
+ * "N name matches" and the fields they agree on, when any, for a record
+ * matched by name only; "N name matches" too after an identity match's
+ * part, when existing records also match the record by name only; the
+ * referrers only when a record references it.
  */
 const decisionMetaLine = ({
   isOpen,
@@ -288,7 +288,7 @@ const decisionMetaLine = ({
       ],
       NoPatientNamed: () => [NAMES_NO_PATIENT, referredText(referrers)],
       NameMatches: ({ count, sameFields }) => [
-        countOf(count, 'possible match', 'possible matches'),
+        nameMatchesText(count),
         referredText(referrers),
         sameFields.length === 0 ? null : `same ${sameFields.join(', ')}`,
       ],
@@ -297,7 +297,11 @@ const decisionMetaLine = ({
     .filter((part) => part !== null)
     .join(' · ')
 
-/** "1 name match", beside a record's identity matches; `null` when none matches it by name only. */
+/**
+ * "1 name match": how many existing records match a record by name only,
+ * the one wording of that count, alone or beside the record's identity
+ * matches; `null` when none does.
+ */
 const nameMatchesText = (matchesByNameOnly: number): string | null =>
   matchesByNameOnly === 0 ? null : countOf(matchesByNameOnly, 'name match', 'name matches')
 
