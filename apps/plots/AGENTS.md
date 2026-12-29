@@ -99,6 +99,13 @@ the app's paged read for it in `useRecordRead`.
 - **Nothing disappears silently.** Every source's `read` returns `undated` and
   `dropped` counts alongside its series, every input moves at most one of them,
   and `readRecord` carries them up, so the UI can say what it could not plot.
+- **A date with no time is read in the viewer's zone.** Every source's `read`
+  and `readRecord` take the zone, and `plots-web` passes the device's
+  (`DateTime.zoneMakeLocal()`). A reading or a prescription dated by a day
+  alone is placed at the start of that day there, and a span or a regimen
+  that ends on one runs through its last instant (`fhir-r4`'s
+  `FhirDateTime.startIn` / `endIn`), so it is never drawn on the evening
+  before west of UTC. Series hold instants from there on.
 - **`ValueAxis.CAP` and `SpanSeries.LANE_CAP` are rendering limits.**
   `ValueAxis.assign` throws past four value series and the chart past two
   lanes, rather than truncating, so a selection UI caps against the constants

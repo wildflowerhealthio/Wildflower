@@ -318,12 +318,12 @@ Four things ride along, none of them moving an extension:
   promoting misplaced ones, so promotion leaves them. The `v2` repeats copy is
   not on this list: its value lands in the Wildflower extension alongside
   `v1`'s, so it is consumed like any promoted extension.
-- **`medication-processor-timezone` cannot be applied.** Every dialect timestamp
-  arrives `+00:00` and this extension is their real offset, but both schemas
-  type `dateTime` as `Schema.DateTimeUtc`, which normalizes to UTC on decode —
-  so a pick-up at 20:09 local can render on the wrong day and there is nowhere
-  for the offset to survive. Fixing it means changing the `dateTime` handling in
-  `fhir-r4`, not this package.
+- **`medication-processor-timezone` is not applied.** Every dialect timestamp
+  arrives `+00:00` and this extension is their real offset. A decoded
+  `dateTime` keeps the offset it was written at (`fhir-r4`'s
+  `FhirDateTime.Type`), so each instant decodes at `+00:00` and re-encodes
+  so; nothing here rewrites it to the processor's offset, so a pick-up at
+  20:09 local can still render on the wrong day.
 - **`medication-core` reads what this package writes**, off the same decoded
   resources, from the conventional slots: the DIN under
   `CanadianCodingSystem.Din` only, the remaining repeats from

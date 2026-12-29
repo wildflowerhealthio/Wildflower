@@ -78,11 +78,14 @@ rather than a copy, and what it writes is what the response kinds read.
   `PRESCRIPTION_STATUS_TYPES` are the `status.type` words the portal is known
   to send, which a decode diagnostic answer may show.
 - `src/dates.ts` — `decodesAsDateTime` / `firstDateTime` date-validation helpers
-  shared across entities, `wholeDaysBetween`, and `dateSpellingOf`: how a
-  date is written, as a `DateSpelling` word (`date alone`, `instant in UTC`,
-  …) or `other`, never the date. A value counts under a spelling only if it
-  decodes; a date and time with no zone is read as if in UTC, so a time near
-  midnight can land on another day.
+  shared across entities, by `fhir-r4`'s `FhirDateTime.tryFromWire` (a date
+  alone stays one); `startOfDateTime`, the instant a fill's days are counted
+  from; `dayNamedBy`, the day a date or a time of day names, a time by its own
+  offset; `wholeDaysBetween`; and `dateSpellingOf`: how a date is written, as
+  a `DateSpelling` word (`date alone`, `instant in UTC`, …) or `other`, never
+  the date. A value counts under a spelling only if it decodes; a date and
+  time with no zone is read as if in UTC, so a time near midnight can land on
+  another day.
 - `src/response-kinds.ts` — `shoppersDrugMartResponseKinds` (internal, the
   descriptor's `responseKinds`): the three kinds as
   `HttpResponseKind<FhirResourceWithoutId>`, each writing its records detached:

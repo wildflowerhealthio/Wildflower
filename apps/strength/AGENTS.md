@@ -284,10 +284,12 @@ template rather than a special case.
   `PlannedWorkout.submit` writes it) and `valueInteger` the reps.
   An exercise parameter concept carries its value in an
   `ExerciseParameterValue` extension — `valueQuantity` for a load, `valueInteger` for a count.
-- **Instants are UTC.** Every `performedPeriod` and `effectivePeriod` bound
-  decodes to a `DateTime.Utc` and re-encodes as a UTC instant (see the
-  consumer gotcha below), and nothing here reads a local time of day: which
-  sets belong together is the workout they are `partOf`, not a calendar date.
+- **A workout and a set are timed by instants.** Every `performedPeriod` and
+  `effectivePeriod` bound is narrowed to an instant
+  (`DateTimeInstantFromSelfSchema`), at whatever offset it was written, and a
+  period dated by a day alone does not decode. `startOf` and `endOf` give the
+  instants in UTC, and nothing here reads a local time of day: which sets
+  belong together is the workout they are `partOf`, not a calendar date.
 - **Wire urls live in `fhir-r4`, codes here.** The extension urls
   (`WildflowerExtension.LiftingProgression`, `.ExerciseParameterValue`), the
   code-system urls (`WildflowerCodeSystem.Exercise`, `.ExerciseParameter`,
@@ -312,8 +314,8 @@ template rather than a special case.
   `Coding.isInSystem`); the `Quantity` and `Period` choice slots
   (`valueQuantity`, `effectivePeriod`, `performedPeriod`) type as `any`, so
   they are decoded through `Schema.typeSchema(…)` of a narrowed schema
-  (`Load.Schema`, a set's or a workout's span); and a `dateTime` re-encodes as
-  a UTC instant. `vp pack` (not `vp check`) is the gate for the TS2883 dts
+  (`Load.Schema`, a set's or a workout's span); and a `dateTime` decodes to a
+  date alone or an instant with its offset (`FhirDateTime.Type`). `vp pack` (not `vp check`) is the gate for the TS2883 dts
   trap: run `vp run -F @wildflowerhealthio/strength-core-js build` when a schema's types change.
   Every exported `Schema` is annotated with its `Type` for the same reason.
 - **Property tests build through the `make`s.** A generated training plan

@@ -39,15 +39,28 @@ const nullableUri = Schema.transform(
 )
 ```
 
-Better still, skip the local schema: when the slot is merely typed `any` on an already-decoded resource (a `medication[x]` choice slot), decode it with `Schema.typeSchema(<fhir-r4 schema>)`, which expects exactly the decoded shape (`URL`, `DateTime.Utc`); and decode a raw-wire `contained` entry with the full fhir-r4 resource schema. `medication-core`'s `src/fhir/medication-slots.ts` accessors do this — an earlier version hand-coerced `Coding.system` after a string-typed local `system` silently disabled its DIN and display-name fallbacks. The same asymmetry hits `dateTime` fields, which decode to an Effect `DateTime.Utc` on the typed top level.
+Better still, skip the local schema: when the slot is merely typed `any` on an already-decoded resource (a `medication[x]` choice slot), decode it with `Schema.typeSchema(<fhir-r4 schema>)`, which expects exactly the decoded shape (`URL`, `FhirDateTime.Type`); and decode a raw-wire `contained` entry with the full fhir-r4 resource schema. `medication-core`'s `src/fhir/medication-slots.ts` accessors do this — an earlier version hand-coerced `Coding.system` after a string-typed local `system` silently disabled its DIN and display-name fallbacks. The same asymmetry hits `dateTime` fields, which decode to a `FhirDateTime.Type` on the typed top level.
 
-## `dateTime` and `Period` bounds re-encode as UTC instants
+## A `dateTime` is a date alone or an instant, and a date alone needs a zone
 
-Every FHIR `dateTime` a typed `fhir-r4` schema decodes — `Period.start`/`end` (so `Procedure.performedPeriod` and `CarePlan.period`) and the `…DateTime` choice slots (`Procedure.performedDateTime`, `Observation.effectiveDateTime`, `Immunization.occurrenceDateTime`) — becomes an Effect `DateTime.Utc`, and encodes back through `toISOString`. The wire literal does not survive a decode → encode: an offset is folded into UTC (`2026-09-30T18:00:00-04:00` → `2026-09-30T22:00:00.000Z`), and a partial-precision value is widened to midnight UTC (`2026-09-30` → `2026-09-30T00:00:00.000Z`). The instant is preserved; the patient's local offset and the stated precision are not.
+Every FHIR `dateTime` a typed `fhir-r4` schema decodes — `Period.start`/`end` (so `Procedure.performedPeriod` and `CarePlan.period`), the `…DateTime` choice slots (`Procedure.performedDateTime`, `Observation.effectiveDateTime`, `Immunization.occurrenceDateTime`) and fields such as `MedicationRequest.authoredOn` — decodes with `DateTimeSchema` to a `FhirDateTime.Type`, which is what the wire said:
 
-A consumer that needs the local time of day (a workout's start as the lifter saw it) must carry the zone separately rather than read it back off a stored `Procedure`. `date`-typed `[x]` slots are the exception: they decode to the branded wire string and round-trip byte for byte (see "`date` choice slots keep the wire string" in the [Client Capabilities Reference](./Client%20Capabilities%20Reference.md)). `procedure.test.ts` pins the `performedPeriod` case, and `immunization.test.ts` a date-only `occurrenceDateTime`.
+- A date alone (`2026`, `2026-03`, `2026-09-30`) stays the branded `FhirDate.Type` string it is, at the precision it was written.
+- A date with a time is the instant it names with the offset it was written at: a `DateTime.Utc` for `Z`, a fixed-offset `DateTime.Zoned` for `±hh:mm`.
 
-A complex-typed choice slot (`performedPeriod`, `performedRange`, `effectivePeriod`) is typed `any` on the decoded resource even though its runtime value is the decoded datatype, so `start` there is a `DateTime.Utc` the compiler does not know about. Read it through `Schema.decodeUnknownOption(Schema.typeSchema(Period.Schema))` to get the typed shape back, as `procedure.test.ts` does.
+Both re-encode at the precision they were written: a date alone byte for byte, an instant with milliseconds and its offset (`2026-09-30T18:00:00-04:00` → `2026-09-30T18:00:00.000-04:00`). A time with no offset or no seconds, which R4 forbids, fails to decode, as does a day its month does not have (`2026-02-30`). `procedure.test.ts` pins the `performedPeriod` case, and `immunization.test.ts` a date-only `occurrenceDateTime`.
+
+A date alone states no zone, so no decode can say which instants it covers. A reader that needs instants asks a getter and says whose calendar the date is read on, the viewer's for anything shown to someone:
+
+- `FhirDateTime.startIn(timeZone, dateTime)` and `FhirDateTime.endIn(timeZone, dateTime)`: the first and last instant a value covers. An instant is its own; a date alone covers its day, month or year in `timeZone`. `FhirDate.startIn` / `endIn` are the same rule for a `date`, such as `birthDate`.
+- `Period.startIn(timeZone, period)` and `Period.endIn(timeZone, period)`: the instants a period runs between, `None` for a bound it leaves open. A `Period.end` is inclusive to its precision, so an end of `2026-03` runs to the last millisecond of March.
+- `FhirDateTime.mayBeOnOrBefore(first, second)`: order between two values when precision or zone leaves it undetermined. It is `false` only when `first` starts after `second` ends in every zone. `Period.isInOrder` and `MedicationDispense.isPreparedBeforeHandedOver` read it.
+
+`DateTime.isDateTime(value)` tells an instant from a date alone, and an instant's own clock reading is its `DateTime.Zoned` parts. A reader that takes no date alone (a workout's period) narrows with `DateTimeInstantFromSelfSchema`. `instant`-typed elements (`Meta.lastUpdated`, `Observation.issued`, `Provenance.recorded`) are points on the timeline whatever offset they were written at, and decode to `DateTime.Utc` with `InstantSchema`.
+
+The rules live in `data-types/base/fhir-date.ts` and `fhir-date-time.ts`, which load no schema: `human-name-display.ts` reads a name's period through them, and the consent page that loads it has a script budget.
+
+A complex-typed choice slot (`performedPeriod`, `performedRange`, `effectivePeriod`) is typed `any` on the decoded resource even though its runtime value is the decoded datatype, so `start` there is a `FhirDateTime.Type` the compiler does not know about. Read it through `Schema.decodeUnknownOption(Schema.typeSchema(Period.Schema))` to get the typed shape back, as `procedure.test.ts` does.
 
 ## `valueCode` never encodes
 
