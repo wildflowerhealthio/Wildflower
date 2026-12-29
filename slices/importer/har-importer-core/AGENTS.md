@@ -96,15 +96,21 @@ shell's shared `persistTransactionBundle`.
   `no body`), `har/unclaimed-fhir-by-type` (the R4 resource types of the
   JSON bodies no kind claimed, a Bundle's entries included, read with
   `fhir-r4-source`'s `FhirJson`; a body is read as JSON only when its
-  content type or first byte says JSON) and
+  content type or first byte says JSON),
   `har/records-read-twice-agree` (for a source with no `mergeResources`,
-  whose later record the import plan writes); then every kind's body
+  whose later record the import plan writes),
+  `har/responses-by-content-type` (every response, claimed or not; only a
+  type or family listed in the module is named) and
+  `har/bodies-parse-as-json` (each body present, whether it parses beside
+  whether it is labelled JSON; one labelled JSON that does not parse is
+  unexpected); then every kind's body
   questions, each summed across the archive's responses
   (`DiagnosticQuestion.sumById`); then each source's questions, from each
   response it claimed and parsed beside its records
   (`SourceDescriptor.ResponseResources`), for a source that claimed a
   response. A
-  word is a status class, a kind's name, an outcome or an R4 resource type,
+  word is a status class, a kind's name, an outcome, a listed content type or
+  an R4 resource type,
   never a URL.
 - `src/merge-shared-resources.ts` — **`mergeSharedResources`**, where a
   source's `mergeResources` runs. Over the whole preview, for each source that

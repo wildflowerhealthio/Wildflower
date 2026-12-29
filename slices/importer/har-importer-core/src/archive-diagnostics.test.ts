@@ -160,6 +160,15 @@ describe('askAboutArchive', () => {
       ],
       // The portal's two accounts merge, so only the FHIR server's are compared.
       ['har/records-read-twice-agree', [['no', 1]]],
+      ['har/responses-by-content-type', [['application/json', 10]]],
+      // The stylesheet, labelled JSON as every response here is; the absent body is not looked at.
+      [
+        'har/bodies-parse-as-json',
+        [
+          ['JSON, and labelled JSON', 8],
+          ['labelled JSON, but does not parse', 1],
+        ],
+      ],
       // Two Patient bodies, each with one field the schema does not read.
       ['fhir-server/fields-not-read', [['Patient.nickname', 2]]],
       // Asked of the error body at an Observation URL, which holds no Observation.
@@ -191,6 +200,66 @@ describe('askAboutArchive', () => {
       ['har/claimed-responses-by-outcome', []],
       ['har/unclaimed-fhir-by-type', []],
       ['har/records-read-twice-agree', []],
+      ['har/responses-by-content-type', [['application/json', 1]]],
+      ['har/bodies-parse-as-json', [['labelled JSON, but does not parse', 1]]],
+    ])
+  })
+
+  it('names a response’s content type or its family, never a type of a portal’s own', () => {
+    const responses = [
+      [['content-type', 'application/fhir+json; charset=utf-8']],
+      [['content-type', 'image/png']],
+      [['content-type', 'image/webp']],
+      [['content-type', 'application/vnd.quinnell-clinic+json']],
+      [['content-type', 'application/vnd.quinnell-clinic']],
+      [],
+    ] as const
+    expect(
+      new Map(
+        answersOf(
+          responses.map((headers, index) =>
+            makeExtractionInput({ id: `r-${index}`, url: `${PORTAL}/${index}`, headers })
+          )
+        )
+      ).get('har/responses-by-content-type')
+    ).toEqual([
+      ['application/fhir+json', 1],
+      ['image/*', 2],
+      ['another JSON type', 1],
+      ['other', 2],
+    ])
+  })
+
+  it('counts whether each body parses as JSON beside whether it is labelled JSON', () => {
+    const responses = [
+      { type: 'application/json', body: '{"ok":true}' },
+      // Cut short in the capture.
+      { type: 'application/json', body: '{"ok":tr' },
+      { type: 'text/plain', body: '{"ok":true}' },
+      // A browser's page around JSON, read as the kinds read it.
+      { type: 'text/html', body: '<pre>{&quot;ok&quot;:true}</pre>' },
+      { type: 'text/html', body: '<p>Hello</p>' },
+      // No body to look at, as of a 204.
+      { type: 'application/json', body: '' },
+    ]
+    expect(
+      new Map(
+        answersOf(
+          responses.map(({ type, body }, index) =>
+            makeExtractionInput({
+              id: `r-${index}`,
+              url: `${PORTAL}/${index}`,
+              headers: [['content-type', type]],
+              body,
+            })
+          )
+        )
+      ).get('har/bodies-parse-as-json')
+    ).toEqual([
+      ['JSON, and labelled JSON', 1],
+      ['labelled JSON, but does not parse', 1],
+      ['JSON, not labelled JSON', 2],
+      ['not JSON', 1],
     ])
   })
 

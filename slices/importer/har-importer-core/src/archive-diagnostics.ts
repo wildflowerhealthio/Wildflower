@@ -6,7 +6,8 @@
  * Answered from the previews as `preview` gave them, before
  * `mergeSharedResources` makes one record of two feeds' accounts and before
  * a repeated record is dropped. A word is a status class, a kind's name, an
- * outcome or an R4 resource type, written in code; never a URL.
+ * outcome, a content type or an R4 resource type, written in code; never a
+ * URL.
  *
  * @packageDocumentation
  */
@@ -68,12 +69,77 @@ const statusClassOf = ({ status }: ClaimedResponse): string =>
 /** The word a claimed response is counted under by how it fared: `PatientResponseKind: read`. */
 const faredWordOf = ({ kindName, fared }: ClaimedResponse): string => `${kindName}: ${fared}`
 
+/** The content types an answer names; the file's own is copied only when it is one of these. */
+const NAMED_CONTENT_TYPES: ReadonlySet<string> = new Set([
+  'application/fhir+json',
+  'application/fhir+xml',
+  'application/javascript',
+  'application/json',
+  'application/pdf',
+  'application/problem+json',
+  'application/xml',
+  'text/css',
+  'text/html',
+  'text/javascript',
+  'text/json',
+  'text/plain',
+  'text/xml',
+])
+
+/** The families of content type an answer names as one: `image/*`. */
+const NAMED_CONTENT_TYPE_FAMILIES = ['audio', 'font', 'image', 'video'] as const
+
+/** Whether `response`'s content type says its body is JSON. */
+const isLabelledJson = (response: Extraction.HttpResponseDataInput): boolean =>
+  contentTypeOf(response.headers).endsWith('json')
+
+/**
+ * The word a response is counted under by its content type: the type or its
+ * family when it is one named here. Any other is only `another JSON type` or
+ * {@link CopiedName.OTHER}, since a type of a portal's own
+ * (`application/vnd.<portal>+json`) can name the portal.
+ */
+const contentTypeWordOf = (response: Extraction.HttpResponseDataInput): string => {
+  const contentType = contentTypeOf(response.headers)
+  return pipe(
+    Arr.findFirst(NAMED_CONTENT_TYPE_FAMILIES, (family) => contentType.startsWith(`${family}/`)),
+    Option.map((family) => `${family}/*`),
+    Option.orElse(() => Option.liftPredicate(contentType, (type) => NAMED_CONTENT_TYPES.has(type))),
+    Option.getOrElse(() => (isLabelledJson(response) ? 'another JSON type' : CopiedName.OTHER))
+  )
+}
+
+const LABELLED_AND_PARSES = 'JSON, and labelled JSON'
+const PARSES_UNLABELLED = 'JSON, not labelled JSON'
+const LABELLED_BUT_DOES_NOT_PARSE = 'labelled JSON, but does not parse'
+const NOT_JSON = 'not JSON'
+
+/** The word a response's body is counted under: whether it parses as JSON, beside whether its content type says it is. */
+const jsonBodyWordOf = (response: Extraction.HttpResponseDataInput): string =>
+  Match.value({
+    parses: Option.isSome(parsedJsonOf(HttpResponse.make(response).text())),
+    isLabelled: isLabelledJson(response),
+  }).pipe(
+    Match.when({ parses: true, isLabelled: true }, () => LABELLED_AND_PARSES),
+    Match.when({ parses: true, isLabelled: false }, () => PARSES_UNLABELLED),
+    Match.when({ parses: false, isLabelled: true }, () => LABELLED_BUT_DOES_NOT_PARSE),
+    Match.when({ parses: false, isLabelled: false }, () => NOT_JSON),
+    Match.exhaustive
+  )
+
+/** The responses whose body the archive holds; one absent, or empty (a 204's, a 304's), left out. */
+const responsesWithBodyIn = (
+  previews: readonly FhirPreview[]
+): readonly Extraction.HttpResponseDataInput[] =>
+  previews
+    .map(({ response }) => response)
+    .filter(({ body, bodyAbsent }) => !bodyAbsent && body.length > 0)
+
 const leadingText = new TextDecoder()
 
 /** Whether `response` may hold JSON: its content type says so, or its body starts as JSON does. */
 const mayHoldJson = (response: Extraction.HttpResponseDataInput): boolean =>
-  contentTypeOf(response.headers).endsWith('json') ||
-  /^\s*[[{]/.test(leadingText.decode(response.body.subarray(0, 64)))
+  isLabelledJson(response) || /^\s*[[{]/.test(leadingText.decode(response.body.subarray(0, 64)))
 
 /**
  * The types of the resources the bodies of the responses no kind claimed
@@ -212,6 +278,30 @@ const archiveQuestionsOf = (
         recordsHeldTwiceOf(heldRecordsWithoutMerge(sources, previews)),
         copiesAgree
       )
+  ),
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'har/responses-by-content-type',
+      asks: 'Which content type does each response state?',
+      tells:
+        'What the archive holds, claimed or not. A response that states none counts under other.',
+    }),
+    (previews) =>
+      DiagnosticQuestion.countByWord(
+        previews.map(({ response }) => response),
+        contentTypeWordOf
+      )
+  ),
+  // `parsedJsonOf` is how every JSON kind reads a body, a browser's page around the JSON included.
+  DiagnosticQuestion.answerable(
+    DiagnosticQuestion.make({
+      id: 'har/bodies-parse-as-json',
+      asks: 'Which response bodies parse as JSON, and does the content type say so?',
+      tells:
+        'A body labelled JSON that does not parse was cut short or altered in the capture, or is no JSON; any record in it is lost.',
+      expecting: { only: [LABELLED_AND_PARSES, PARSES_UNLABELLED, NOT_JSON] },
+    }),
+    (previews) => DiagnosticQuestion.countByWord(responsesWithBodyIn(previews), jsonBodyWordOf)
   ),
 ]
 
