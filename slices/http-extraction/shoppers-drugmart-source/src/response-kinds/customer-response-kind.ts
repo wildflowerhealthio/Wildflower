@@ -6,7 +6,14 @@ import {
   JsonFromResponse,
   recognizePortal,
 } from '@wildflowerhealthio/http-extraction-fundamentals'
-import { Array as Arr, Effect, type ParseResult, RegExp as EffectRegExp, Schema } from 'effect'
+import {
+  Array as Arr,
+  Effect,
+  identity,
+  type ParseResult,
+  RegExp as EffectRegExp,
+  Schema,
+} from 'effect'
 
 import { answerableFromPayload, type BodyQuestion, fieldsNotRead } from '../body-questions.ts'
 import {
@@ -33,7 +40,7 @@ const SourceAddress = Schema.Struct({
 type SourceAddress = typeof SourceAddress.Type
 
 /**
- * One managed person under an account (`customer.patients[]`). `id` is required
+ * One managed person under an account (`patients[]`). `id` is required
  * — the key of the demographic Patient this becomes, and the id `subject`
  * references resolve to. Every other field is optional, and one that is `null`
  * or malformed (a `phoneNumber` sent as a number, say) reads as absent
@@ -50,26 +57,62 @@ const SourcePatient = Schema.Struct({
 
 type SourcePatient = typeof SourcePatient.Type
 
-/**
- * Just-enough schema for one bespoke (non-FHIR) customers payload: the people
- * the account manages, and the account's contact email and phone. The
- * account's other fields (its `pcid`, name and address) are not read: an
- * account is not a person, and every person it manages, the holder included,
- * is one of `patients`. The email and phone read as absent when `null` or
- * malformed, as {@link SourcePatient}'s fields do. `patients` decodes entry by
- * entry ({@link DecodableEntries}): an entry that is not a
- * {@link SourcePatient} (no `id`, an `id` that is not a string, or not an
- * object at all) is counted, not decoded, and never fails the payload.
- */
-const CustomerPayload = Schema.Struct({
-  customer: Schema.Struct({
-    email: MalformedAsAbsent(Schema.String),
-    phoneNumber: MalformedAsAbsent(Schema.String),
-    patients: Schema.optionalWith(DecodableEntries(SourcePatient), { nullable: true }),
-  }),
+/** The account's contact email and phone, each absent when `null` or malformed. */
+const SourceAccountContact = Schema.Struct({
+  email: MalformedAsAbsent(Schema.String),
+  phoneNumber: MalformedAsAbsent(Schema.String),
 })
 
+/** The customers payload, its `patients` each read by `person`. */
+// Its return type is the two shapes it spells, so it is inferred.
+// oxlint-disable-next-line typescript/explicit-function-return-type
+const customerPayloadOf = <A, I>(person: Schema.Schema<A, I>) =>
+  Schema.Union(
+    Schema.Struct({
+      customer: Schema.Struct({
+        ...SourceAccountContact.fields,
+        patients: Schema.optionalWith(DecodableEntries(person), { nullable: true }),
+      }),
+    }),
+    Schema.Struct({
+      accountInfo: MalformedAsAbsent(SourceAccountContact),
+      patients: Schema.NullOr(DecodableEntries(person)),
+    })
+  )
+
+/**
+ * Just-enough schema for one bespoke (non-FHIR) customers payload: the people
+ * the account manages, and the account's contact email and phone.
+ *
+ * @remarks
+ * The portal has sent two shapes: the account and its `patients` under
+ * `customer`, and `patients` at the top level beside `accountInfo`. The
+ * second is known from a real capture's field names alone, so that
+ * `accountInfo` holds the email and phone is a guess, and one that costs
+ * nothing: a field it does not have reads as absent. It must have a
+ * `patients`, so an error body is neither shape.
+ *
+ * The account's other fields are not read: an account is not a person, and
+ * every person it manages, the holder included, is one of `patients`.
+ * `patients` decodes entry by entry ({@link DecodableEntries}): an entry that
+ * is not a {@link SourcePatient} (no `id`, an `id` that is not a string, or
+ * not an object at all) is counted, not decoded, and never fails the payload.
+ */
+const CustomerPayload = customerPayloadOf(SourcePatient)
+
 type CustomerPayload = typeof CustomerPayload.Type
+
+/** What the source reads of an account: how to reach it, and the people it manages. */
+interface Account {
+  readonly contact: SourceContact
+  readonly people: DecodedEntries<SourcePatient>
+}
+
+/** The {@link Account} of either shape of the payload. */
+const accountOf = (payload: CustomerPayload): Account =>
+  'customer' in payload
+    ? { contact: payload.customer, people: payload.customer.patients ?? noEntries }
+    : { contact: payload.accountInfo ?? {}, people: payload.patients ?? noEntries }
 
 const decodeCustomer = Schema.decode(Schema.parseJson(CustomerPayload))
 const decodePatient = Schema.decodeUnknown(withForbiddenId(Patient.Schema))
@@ -180,6 +223,14 @@ const demographicPatientOf = (
 const managesOnePerson = ({ decoded, undecodable }: DecodedEntries<SourcePatient>): boolean =>
   decoded.length === 1 && undecodable === 0
 
+/**
+ * {@link CustomerPayload} with no person refused for want of an `id`, so the
+ * fields-not-read question names the fields of one the decode drops.
+ */
+const LooseCustomerPayload = customerPayloadOf(
+  Schema.Struct({ ...SourcePatient.fields, id: Schema.optional(Schema.Unknown) })
+)
+
 /** The customers kind's questions about each body it claims. */
 const customerBodyQuestions: readonly BodyQuestion[] = [
   // The account's email and phone join the one person's `telecom`.
@@ -191,11 +242,33 @@ const customerBodyQuestions: readonly BodyQuestion[] = [
         'How often the account’s email and phone are written on the one person it manages, who may be the account holder’s child.',
     }),
     CustomerPayload,
-    ({ customer }) =>
-      DecodeDiagnosticQuestion.countYesOrNo([customer.patients ?? noEntries], managesOnePerson)
+    (payload) =>
+      DecodeDiagnosticQuestion.countYesOrNo([accountOf(payload).people], managesOnePerson)
   ),
-  answerableFromPayload(fieldsNotRead, CustomerPayload, (_payload, json) =>
-    unreadFieldsOf(CustomerPayload, json, ['customers'])
+  // `DecodableEntries` drops a person with no string `id`; only a log line counts them.
+  answerableFromPayload(
+    DecodeDiagnosticQuestion.make({
+      id: 'shoppers/people-decode',
+      asks: 'Does each person an account manages decode and have an id?',
+      tells:
+        'The rest are dropped, and their prescriptions name a patient no record stands for. The fields not read name what such a person has in place of an `id`.',
+      expecting: {
+        only: [DecodeDiagnosticQuestion.YES],
+        reviewerNote:
+          'Someone this pharmacy account manages could not be read, so their prescriptions may not name them.',
+      },
+    }),
+    CustomerPayload,
+    (payload) => {
+      const { decoded, undecodable } = accountOf(payload).people
+      return DecodeDiagnosticQuestion.countYesOrNo(
+        [...decoded.map(() => true), ...Array.from({ length: undecodable }, () => false)],
+        identity
+      )
+    }
+  ),
+  answerableFromPayload(fieldsNotRead, LooseCustomerPayload, (_payload, json) =>
+    unreadFieldsOf(LooseCustomerPayload, json, ['customers'])
   ),
 ]
 
@@ -212,7 +285,7 @@ const customerUrl = new RegExp(
 /**
  * Entity for the Shoppers customers XHR: one bespoke JSON object carrying the
  * account and the people it manages, synthesized into a demographic `Patient`
- * per `customer.patients[]` entry and nothing else: the account is not a
+ * per `patients[]` entry and nothing else: the account is not a
  * person, so it is no Patient. When `patients` lists exactly one entry, and it
  * is a person, the account's email and phone are theirs too and join their
  * `telecom`; with any other entry beside them, nothing says whose they are, so
@@ -230,13 +303,11 @@ const CustomerResponseKind: HttpResponseKind.HttpResponseKind<FhirResourceWithou
     bodyQuestions: customerBodyQuestions,
     parse: (response) =>
       Effect.gen(function* () {
-        const { customer } = yield* decodeCustomer(JsonFromResponse.asText(response))
-
-        const patientEntries = customer.patients ?? noEntries
-        const { decoded: sourcePatients, undecodable } = patientEntries
-        const accountContacts: readonly SourceContact[] = managesOnePerson(patientEntries)
-          ? [customer]
-          : []
+        const { contact, people } = accountOf(
+          yield* decodeCustomer(JsonFromResponse.asText(response))
+        )
+        const { decoded: sourcePatients, undecodable } = people
+        const accountContacts: readonly SourceContact[] = managesOnePerson(people) ? [contact] : []
         const patients = yield* Effect.forEach(sourcePatients, (patient) =>
           demographicPatientOf(patient, accountContacts)
         )

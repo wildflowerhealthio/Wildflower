@@ -18,7 +18,9 @@ rather than a copy, and what it writes is what the response kinds read.
 
 - `src/response-kinds/customer-response-kind.ts` —
   `…/api/v1/customers/pcid/<uuid>` → one demographic `Patient` per managed
-  person, the holder included, and nothing for the account itself. When the
+  person, the holder included, and nothing for the account itself. The
+  portal has sent the people two ways, as `customer.patients` and as a
+  top-level `patients` beside `accountInfo`; both are read alike. When the
   account's `patients` holds exactly one entry, a person, the account's email
   and phone join that person's `telecom` (each once); with any other entry
   beside them (another person, or one that does not decode), they are
@@ -115,7 +117,9 @@ rather than a copy, and what it writes is what the response kinds read.
   or `absent`, no reviewer note until a real capture shows how an account
   with no fills is written); the customers
   kind's `shoppers/accounts-managing-one-person` (`managesOnePerson`, the
-  rule that gives the account's email and phone to its one person).
+  rule that gives the account's email and phone to its one person) and
+  `shoppers/people-decode` (whether each person decodes with an `id`; the
+  fields of one that does not are named through `LooseCustomerPayload`).
   `fields-not-read` paths start with the feed (`prescription-status`,
   `prescription-history`, `customers`); the prescription-status body's
   `dispenses` are flattened first, as the decode flattens them, so no key of

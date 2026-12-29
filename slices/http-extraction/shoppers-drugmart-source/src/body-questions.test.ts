@@ -328,7 +328,50 @@ describe('shoppers/accounts-managing-one-person', () => {
   })
 })
 
+describe('shoppers/people-decode', () => {
+  it('counts each person of either shape by whether they decode with an id', () => {
+    const patients = [{ id: 'person-1' }, { patientId: 'person-2' }, { id: 3 }]
+    const answered = [{ customer: { patients } }, { patients }].map((body) =>
+      askedOf(CustomerResponseKind, 'shoppers/people-decode', body)
+    )
+    expect(answered.map(({ answer }) => [...answer])).toEqual([
+      [
+        ['yes', 1],
+        ['no', 2],
+      ],
+      [
+        ['yes', 1],
+        ['no', 2],
+      ],
+    ])
+    expect(answered.every(DecodeDiagnosticQuestion.hasUnexpectedAnswer)).toBe(true)
+  })
+
+  it('looks at nothing for an account that manages no one, or a body that is no account', () => {
+    expect(
+      [{ patients: [] }, { patients: null }, { error: 'Gone' }].flatMap((body) =>
+        countsOf(CustomerResponseKind, 'shoppers/people-decode', body)
+      )
+    ).toEqual([])
+  })
+})
+
 describe('shoppers/fields-not-read', () => {
+  it('names the fields of a person with no id, and of an account beside its people', () => {
+    expect(
+      countsOf(CustomerResponseKind, 'shoppers/fields-not-read', {
+        accountInfo: { email: 'holder@example.com', tier: 1 },
+        patients: [{ patientId: 'person-1', firstName: 'Ada', birthDate: '1990-01-01' }],
+        careMembers: [],
+      })
+    ).toEqual([
+      ['customers.careMembers', 1],
+      ['customers.accountInfo.tier', 1],
+      ['customers.patients[].patientId', 1],
+      ['customers.patients[].birthDate', 1],
+    ])
+  })
+
   it('names each unread field under its feed, inside every fill of a numeric-keyed wrapper', () => {
     const body = prescription({
       writtenDate: '2026-01-02',

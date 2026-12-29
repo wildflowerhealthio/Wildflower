@@ -123,6 +123,44 @@ describe('CustomerResponseKind', () => {
   })
 
   describe('parse', () => {
+    it('reads the people and the account of either shape the portal sends alike', () => {
+      const [first, second] = [
+        { id: 'pt-uuid-1', firstName: 'Dana', lastName: 'Okafor' },
+        { id: 'pt-uuid-2', firstName: 'Sam', lastName: 'Okafor' },
+      ]
+      const account = { email: 'dana.okafor@example.com', phoneNumber: '4165550100' }
+      const besideTheAccount = (patients: unknown): readonly FhirResourceWithoutId[] =>
+        parse({ accountInfo: account, patients, careMembers: [], caregivers: [] })
+      const underTheCustomer = (patients: unknown): readonly FhirResourceWithoutId[] =>
+        parse({ customer: { ...account, patients } })
+
+      expect(besideTheAccount([first])).toStrictEqual([
+        decodePatient({
+          resourceType: 'Patient',
+          identifier: [{ system: ShoppersIdentifierSystem.PatientId, value: 'pt-uuid-1' }],
+          name: [{ family: 'Okafor', given: ['Dana'] }],
+          telecom: [
+            { system: 'email', value: 'dana.okafor@example.com' },
+            { system: 'phone', value: '4165550100' },
+          ],
+        }),
+      ])
+      expect(
+        [[first], [first, second], [first, { firstName: 'No id' }], [], null].map(besideTheAccount)
+      ).toStrictEqual(
+        [[first], [first, second], [first, { firstName: 'No id' }], [], null].map(underTheCustomer)
+      )
+    })
+
+    it.each([
+      { name: 'none', accountInfo: undefined },
+      { name: 'null', accountInfo: null },
+      { name: 'text', accountInfo: 'gold' },
+      { name: 'no email or phone', accountInfo: { tier: 1 } },
+    ])('keeps the people beside an account that is $name', ({ accountInfo }) => {
+      expect(parse({ accountInfo, patients: [{ id: 'pt-uuid-1' }] })).toHaveLength(1)
+    })
+
     it('emits a demographic Patient per managed person, in payload order, and none for the account', () => {
       // Act
       const result = parse(customerPayload())
