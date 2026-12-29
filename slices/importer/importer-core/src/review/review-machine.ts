@@ -39,11 +39,21 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
  * - `WriteAsked`: Write asked.
+ * - SKETCH (#1470). `IncomingRecordsMerged`: two incoming records said to
+ *   be one. The record under `merged` goes into the one under `prevailing`,
+ *   and `editOfPrevailing` is the reviewer's edit of that one, made in the
+ *   same step, when they made one (`mergeIncomingRecords`).
  */
 type Event = Data.TaggedEnum<{
   ChoiceMade: { readonly keys: readonly RecordKey.Type[]; readonly choice: RecordChoice.Type }
   ChoicesReset: { readonly keys: readonly RecordKey.Type[] }
   ExistingRecordPicked: { readonly key: RecordKey.Type; readonly existing: FhirResourceWithId }
+  // SKETCH (#1470)
+  IncomingRecordsMerged: {
+    readonly merged: RecordKey.Type
+    readonly prevailing: RecordKey.Type
+    readonly editOfPrevailing: Option.Option<FhirResource>
+  }
   RecordEditSet: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   WriteAsked: Record<never, never>

@@ -18,11 +18,24 @@ import * as Difference from '../differences/difference.ts'
  * and references to the incoming record land on it. Identity always merges;
  * content merges only by the fields taken. `fieldsTaken` holds top-level
  * FHIR field names, so `identifier` is never one.
+ *
+ * SKETCH (#1470). `MergeIntoIncomingRecord` says the record is the same
+ * thing as the incoming record under `recordMergedInto`. It merges identity
+ * alone, so it takes no field: nothing is written for the record, a
+ * reference to it lands where one to the other record lands, and its
+ * identifiers are added wherever that record's go. What becomes of it is
+ * read from the record that prevails (`ImportPlan.prevailingEntryOf`), never
+ * from this choice alone. It holds a key, not a resource, so nothing here
+ * changes when the other record is edited or chosen for.
  */
 type Type = Data.TaggedEnum<{
   MergeIntoExistingRecord: {
     readonly existing: FhirResourceWithId
     readonly fieldsTaken: HashSet.HashSet<string>
+  }
+  // SKETCH (#1470)
+  MergeIntoIncomingRecord: {
+    readonly recordMergedInto: RecordKey.Type
   }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   SaveAsNewRecord: Record<never, never>
@@ -60,6 +73,13 @@ const mergeFillingGaps = (
 /** Merge into `existing`, taking none of the import's fields. */
 const mergeTakingNoField = (existing: FhirResourceWithId): Type =>
   MergeIntoExistingRecord({ existing, fieldsTaken: HashSet.empty() })
+
+/**
+ * SKETCH (#1470). The key of the incoming record `choice` merges into;
+ * `None` for every other choice. Named for its one case, as
+ * {@link existingIfMerge} becomes `existingRecordIfMergeIntoExisting`.
+ */
+declare const recordKeyIfMergeIntoIncoming: (choice: Type) => Option.Option<RecordKey.Type>
 
 /** The existing record `choice` merges into; `None` for Save as new and Don't add. */
 const existingIfMerge = (choice: Type): Option.Option<FhirResourceWithId> =>

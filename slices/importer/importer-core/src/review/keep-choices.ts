@@ -124,6 +124,11 @@ const keptChoiceOf = (
         })
       )
     }),
+    // SKETCH (#1470). `MergeIntoIncomingRecord` is kept as it is, unless the
+    // plan read again holds no record under its key, or the record read
+    // again has a match it lacked or an identity match on the server that
+    // may be its own: the reviewer then decides again. The edit of the
+    // record that prevails is not kept, as no edit is.
     Match.tag('SaveAsNewRecord', () => {
       const hasMatchNotYetOffered = hasNewMatch(earlierEntry, entryReadAgain)
       if (hasMatchNotYetOffered) return Option.none()

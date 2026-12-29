@@ -70,4 +70,58 @@ const chooseExisting = (
         ImportPlan.choose(plan, [key], RecordChoice.mergeFillingGaps(existing, differences))
       )
 
-export { chooseExisting, otherRecordCollidingWith }
+/**
+ * SKETCH (#1470). Every entry of `plan` whose record `entry`'s could merge
+ * into, in plan order: each other one of its type that merges into no
+ * incoming record itself, so a person is offered once, as the record that
+ * prevails for them.
+ *
+ * @remarks
+ * None for a record with an identity match on the server that may be its
+ * own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`, from #1872): the server
+ * record is where it goes. Offering only records that merge into no other
+ * is what keeps a chain from coming back on itself.
+ */
+declare const incomingRecordsToMergeInto: (
+  plan: ImportPlan.Type,
+  entry: PlanEntry.Type
+) => readonly PlanEntry.Type[]
+
+/**
+ * SKETCH (#1470). `plan` with the record under `merged` merged into the one
+ * under `prevailing`, and that one edited to `editOfPrevailing` when the
+ * reviewer made an edit. It is one choice and at most one edit, each made
+ * as any other is:
+ *
+ * 1. Had the record under `prevailing` been merged into an incoming record,
+ *    it is saved as new instead, so it prevails
+ *    (`ImportPlan.choose` with `SaveAsNewRecord`).
+ * 2. The record under `merged` is merged into it (`ImportPlan.choose` with
+ *    `MergeIntoIncomingRecord`). That removes its own edit, as any choice
+ *    that changes what a record merges into does.
+ * 3. The edit is set (`ImportPlan.setEdit`).
+ *
+ * @returns `None` when the record under `prevailing` is not one the other
+ *   could merge into ({@link incomingRecordsToMergeInto}), read after step 1.
+ *
+ * @remarks
+ * Nothing is copied from the merged record by the import. What the reviewer
+ * wants of it they move into the edit by hand, and from then on it is that
+ * record's edit and nothing more: it stays when the merge is undone, and it
+ * is dropped by a read again, as every edit is.
+ */
+declare const mergeIncomingRecords: (
+  plan: ImportPlan.Type,
+  merge: {
+    readonly merged: RecordKey.Type
+    readonly prevailing: RecordKey.Type
+    readonly editOfPrevailing: Option.Option<FhirResource>
+  }
+) => Option.Option<ImportPlan.Type>
+
+export {
+  chooseExisting,
+  incomingRecordsToMergeInto,
+  mergeIncomingRecords,
+  otherRecordCollidingWith,
+}

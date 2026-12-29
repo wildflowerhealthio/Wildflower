@@ -55,6 +55,13 @@ type Label = (typeof labels)[number]
  *   that record's write, which every record merging into it shares.
  * - `LinkToExisting`: merged into a server record that nothing is written
  *   for; `existingId` is that record's id.
+ * - SKETCH (#1470). `MergedIntoNewRecord`: merged into an incoming record
+ *   whose prevailing record is saved as new; `id` is that record's id, and
+ *   its `Create` holds the one write, carrying this record's identifiers.
+ *   When the prevailing record goes into a server record instead, the
+ *   merged one is `Update` or `LinkToExisting` as if it had merged there
+ *   taking no field; when it is not added or not decided, `DontAdd` or
+ *   `Open`.
  * - `DontAdd`: not added.
  * - `Open`: no choice.
  * - `Unneeded`: an implied record that nothing written names, whose choice
@@ -66,6 +73,8 @@ type Outcome = Data.TaggedEnum<{
   Create: { readonly written: FhirResourceWithId }
   Update: { readonly written: FhirResourceWithId }
   LinkToExisting: { readonly existingId: string }
+  // SKETCH (#1470)
+  MergedIntoNewRecord: { readonly id: string }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   DontAdd: Record<never, never>
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -219,9 +228,23 @@ type Type = OnePerRecord.Type<ResolvedRecord>
  * - `SavedAsNew`: the resolved resource under the entry's id if saved as
  *   new (`PlanEntry.idIfSavedAsNew`).
  * - `NotAdded`: nothing, for don't add and for no choice.
+ *
+ * SKETCH (#1470). A record merged into an incoming record lands by the
+ * choice of the entry that prevails for it (`ImportPlan.prevailingEntryOf`):
+ *
+ * - saved as new: `MergedIntoNew`, bringing its resolved resource for its
+ *   identifiers alone, to the new record under `newRecordId`;
+ * - merged into an existing record: `MergedIntoExisting`, the contribution
+ *   of a merge into that record that takes no field
+ *   (`Contribution.TakenFields`, as it is today);
+ * - not added, or not decided: `NotAdded`.
+ *
+ * So there is no case for a choice that is made and not in force.
  */
 type LandedChoice = Data.TaggedEnum<{
   MergedIntoExisting: { readonly contribution: Contribution.Type }
+  // SKETCH (#1470)
+  MergedIntoNew: { readonly newRecordId: string; readonly resolvedResource: FhirResource }
   SavedAsNew: { readonly newRecord: FhirResourceWithId }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   NotAdded: Record<never, never>

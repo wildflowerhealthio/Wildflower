@@ -30,6 +30,10 @@ interface RecordReviewParts {
   readonly referrers: number
   /** The existing records it could merge into (`possibleMergesOfRecord`). */
   readonly possibleMerges: readonly PossibleMerge[]
+  /** SKETCH (#1470). The entries of the records merged into it (`ImportPlan.entriesMergedInto`), which its card lists. */
+  readonly entriesMergedIntoIt: readonly PlanEntry.Type[]
+  /** SKETCH (#1470). The entry that prevails for it, when its choice merges it into an incoming record (`ImportPlan.prevailingEntryOf`): its card says where that one goes, and links to it. */
+  readonly prevailingEntryIfMerged: Option.Option<PlanEntry.Type>
 }
 
 /**

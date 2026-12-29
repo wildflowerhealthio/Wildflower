@@ -203,6 +203,32 @@ const writtenForExistingOf = (
   )
 
 /**
+ * SKETCH (#1470). What is written for `newRecord`, a record saved as new:
+ * itself, carrying as well each qualified identifier the records merged into
+ * it carry and it lacks, its own first (`IdentifierUnion.union`, as Group
+ * adds those of a record's other files, `IncomingRecord.withIdentifiersAdded`).
+ * The same object when none is merged into it, or they add none.
+ *
+ * @param mergedIn - The landed records merged into it
+ *   (`LandedChoice.MergedIntoNew`), in merge order
+ *
+ * @remarks
+ * This is all a merge into a new record writes, so it needs no merge
+ * sequence: `Contribution`, `MergeSequence`, the contributions memo and the
+ * walk in merge order stay about existing records, as they are. Held in the
+ * resolution memo by the new record's landed record and those merged in, so
+ * the same records give back the same object.
+ *
+ * A kept record that merges into a new record keeps that record: its
+ * literal is among those needed ({@link literalReferencesWrittenAmong}).
+ * Nothing the merged record's own resource references is written by it.
+ */
+declare const writtenForNewRecord: (
+  newRecord: FhirResourceWithId,
+  mergedIn: readonly PlanResolution.LandedRecord[]
+) => FhirResourceWithId
+
+/**
  * `plan` resolved through `memo`, at the instant `memo` was made at.
  *
  * @param memo - The resolution memo of the plan `plan` is with other

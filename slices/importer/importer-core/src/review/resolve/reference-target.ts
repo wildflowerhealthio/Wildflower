@@ -122,6 +122,16 @@ const stubOf = (
  * record and `now`, never from its edit or its choice, so at one instant a
  * record has one stub.
  */
+// SKETCH (#1470). `of` takes the plan too: `of(now, plan, entry)`. The
+// target of a record merged into an incoming record is read from the entry
+// that prevails for it: `AsIs` while nothing is decided
+// (`ImportPlan.isUndecided`), a literal under the id it is added under
+// (`ImportPlan.idIfAdded`), else the record's own stub. So a target is a
+// function of `now`, the entry and the entry that prevails for it, and the
+// two memo tables keyed by an entry (`canonicalTargetsByEntry`,
+// `landedRecordsFound`) gain that second entry in their key.
+// `landsElsewhere` compares a merged record's target though its own entry
+// is the same object, since the other's may have changed.
 const of = (now: DateTime.DateTime, entry: PlanEntry.Type): Type =>
   RecordReviewed.isUndecided(entry)
     ? AsIs()

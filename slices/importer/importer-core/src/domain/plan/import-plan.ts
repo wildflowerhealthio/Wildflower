@@ -117,6 +117,51 @@ const modifyEntries = ({
   }
 }
 
+/**
+ * SKETCH (#1470). The entry that prevails for `entry`'s record: its own,
+ * unless its effective choice merges it into another incoming record
+ * (`RecordChoice.MergeIntoIncomingRecord`), when it is the one that prevails
+ * for that record. So a chain of merges is followed to its end, and the
+ * entry given back never merges into an incoming record itself.
+ *
+ * @returns `None` when the chain names a record the plan holds no entry
+ *   for, or comes back on itself. Nothing is decided for such a record.
+ *
+ * @remarks
+ * The one place that says a merged record goes wherever the other goes.
+ * Read from the choices each time and stored nowhere, so no choice leaves a
+ * stale answer. Every reader below asks its question of this entry.
+ */
+declare const prevailingEntryOf: (plan: Type, entry: PlanEntry.Type) => Option.Option<PlanEntry.Type>
+
+/**
+ * SKETCH (#1470). Whether nothing is decided for `entry`'s record, which
+ * blocks the write: the entry that prevails for it ({@link prevailingEntryOf})
+ * has no effective choice (`RecordReviewed.isUndecided`), or there is none.
+ */
+declare const isUndecided: (plan: Type, entry: PlanEntry.Type) => boolean
+
+/**
+ * SKETCH (#1470). The id `entry`'s record is added under: the one the entry
+ * that prevails for it is added under (`PlanEntry.idIfAdded`, as it is
+ * today). `None` when that one is not added or not decided.
+ */
+declare const idIfAdded: (plan: Type, entry: PlanEntry.Type) => Option.Option<string>
+
+/**
+ * SKETCH (#1470). The entries whose record `entry`'s prevails for, itself
+ * left out, in merge order: every one merged into it, straight or through
+ * another. Their identifiers are added to what is written for it, and a
+ * page lists them on its card.
+ */
+declare const entriesMergedInto: (plan: Type, entry: PlanEntry.Type) => readonly PlanEntry.Type[]
+
+// SKETCH (#1470). Nothing below changes: `choose`, `reset`, `setEdit` and
+// `keysWithEditStartMoved` stay as they are. A merge into an incoming record
+// brings no content, so it moves the start of no other record's edit, and
+// the record's own edit is removed by the rule that already removes it when
+// a choice changes what it merges into (`PlanEntry.keepsEdit`).
+
 /** The existing record `entry`'s effective choice merges it into; `None` for any other choice and for no choice. */
 const existingResourceIfMergeChosen = (entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>
   Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.existingIfMerge)
