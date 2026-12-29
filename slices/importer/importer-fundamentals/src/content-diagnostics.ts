@@ -223,19 +223,17 @@ const elementPathOf = (resourceType: string, path: string): string =>
   `${resourceType}.${path.replaceAll(/\[\d+\]/g, '')}`
 
 /**
- * The element path of each reference in `resources` that names a record
- * none of them is: a literal to anything but a resource its holder
- * contains, or a logical reference to a record they do not hold
+ * Whether a reference names a record that is none of `resources`: by a
+ * literal to anything but a resource its holder contains, or by a logical
+ * reference to a record they do not hold
  * (`DecodedFileSet.heldLogicalReferencesOf`, the rule Place adds implied
- * records by).
- * A reference that names no one, such as a `display` alone, or that sits
- * under `contained`, whose keys the file wrote, is left out.
+ * records by). One that names no one, such as a `display` alone, does not.
  */
-const pathsOfReferencesOutsideOf = (
+const namesRecordNotIn = (
   resources: readonly FhirResourceWithoutId[]
-): readonly string[] => {
+): ((reference: IdentifierAndReference.ReferenceType) => boolean) => {
   const held = DecodedFileSet.heldLogicalReferencesOf(resources)
-  const namesNoRecordOfTheFiles = (reference: IdentifierAndReference.ReferenceType): boolean =>
+  return (reference) =>
     pipe(
       LogicalReference.tryFromReference(reference),
       Option.match({
@@ -243,10 +241,21 @@ const pathsOfReferencesOutsideOf = (
         onNone: () => reference.reference !== null && !isContainedLiteral(reference),
       })
     )
+}
+
+/**
+ * The element path of each reference in `resources` that names an absent
+ * record, one that is none of them ({@link namesRecordNotIn}). A reference
+ * under `contained`, whose keys the file wrote, is left out.
+ */
+const elementsNamingAbsentRecords = (
+  resources: readonly FhirResourceWithoutId[]
+): readonly string[] => {
+  const namesAbsentRecord = namesRecordNotIn(resources)
   return resources.flatMap((resource) =>
     ResourceReferences.collect(resource)
       .filter(({ path }) => !path.startsWith(CONTAINED_PATH))
-      .filter(({ reference }) => namesNoRecordOfTheFiles(reference))
+      .filter(({ reference }) => namesAbsentRecord(reference))
       .map(({ path }) => elementPathOf(resource.resourceType, path))
   )
 }
@@ -324,13 +333,13 @@ const ofPlanDependencies: readonly ContentQuestion[] = [
   // `contained` are not walked: its keys are JSON the file wrote, not element names.
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({
-      id: 'content/references-by-target',
+      id: 'content/references-to-absent-records',
       asks: 'Which elements hold a reference that names no record in the files?',
       tells:
         'Which links a format’s files cannot make: fill to prescription, prescription to the one before it.',
     }),
     (resources) =>
-      DiagnosticQuestion.countByWord(pathsOfReferencesOutsideOf(resources), (path) => path)
+      DiagnosticQuestion.countByWord(elementsNamingAbsentRecords(resources), (path) => path)
   ),
   DiagnosticQuestion.answerable(
     DiagnosticQuestion.make({

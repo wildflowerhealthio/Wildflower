@@ -169,7 +169,9 @@ describe('DecodeFunction.make', () => {
         .map(({ id, answer }) => [id, [...answer]])
     )
     expect(answers.get('content/clinical-records-naming-a-patient')).toEqual([['yes', 1]])
-    expect(answers.get('content/references-by-target')).toEqual([['Observation.subject', 1]])
+    expect(answers.get('content/references-to-absent-records')).toEqual([
+      ['Observation.subject', 1],
+    ])
   })
 
   it('keeps a set that rejects apart, every file of it, leaving its neighbours decoded', async () => {

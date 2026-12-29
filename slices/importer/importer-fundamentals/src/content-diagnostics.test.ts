@@ -117,7 +117,7 @@ describe('ContentDiagnostics.questions', () => {
         ['yes', 2],
         ['no', 1],
       ],
-      'content/references-by-target': [
+      'content/references-to-absent-records': [
         ['MedicationRequest.priorPrescription', 1],
         ['MedicationDispense.location', 1],
       ],
@@ -136,7 +136,7 @@ describe('ContentDiagnostics.questions', () => {
       'content/statuses-are-stated': [],
       'content/date-times-are-plausible': [],
       'content/clinical-records-naming-a-patient': [],
-      'content/references-by-target': [],
+      'content/references-to-absent-records': [],
       'content/patients-in-a-file-set': [['none', 1]],
     })
   })
