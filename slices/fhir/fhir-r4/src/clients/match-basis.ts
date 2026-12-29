@@ -49,6 +49,16 @@ type Type = Data.TaggedEnum<{
     readonly nameAgreement: Option.Option<HumanNameAgreement.Type>
     readonly evidenceOfDifferentEntities: Option.Option<EvidenceOfDifferentEntities.Type>
     readonly gradeOfPatientMatch: Option.Option<MatchGrade.Type>
+    /**
+     * SKETCH (#1470). Whether the names say the two may not be one person:
+     * both state a name, their type's rule finds none in common, and the
+     * query brings an identifier the stored resource lacks. `false` for a
+     * type with no name rule.
+     *
+     * Not read off `nameAgreement`: that is `None` also when there was
+     * nothing to compare, and `FamilyOnly` for Ann and Zoe Lee.
+     */
+    readonly hasNoNameInCommon: boolean
   }
   ByNameOnly: { readonly nameAgreement: HumanNameAgreement.Type }
 }>
@@ -99,6 +109,8 @@ const evidenceOfDifferentEntitiesOf: (
  *
  * 1. There is evidence the two are different entities
  *    ({@link evidenceOfDifferentEntitiesOf}): `possible`.
+ *
+ *    SKETCH (#1470). Or `hasNoNameInCommon`: `possible`.
  * 2. It is the only stored resource that answers to the query's identifiers:
  *    `certain`, whatever the names say.
  * 3. Its names agree with the query's on something: what that agreement

@@ -18,13 +18,14 @@ Such a record already has an id and a resource under it (`ContributionsMemo.newR
 | Merged unasked, or asked | `MatchCertain` and `MatchNotCertain` |
 | The merge itself | `RecordChoice.MergeIntoIncomingRecord` |
 
-There is one new function, `matchesAheadOf`, one lookup to tell a record of the import from a server record, and no new type.
+There is one new function, `matchesAheadOf`, one lookup to tell a record of the import from a server record, one new field on `MatchBasis.ByIdentifier`, and no new type.
 
 ## What is suggested
 
 | A person, and one ahead of them | Suggested |
 | --- | --- |
-| Share an identifier | Merged, decided automatically |
+| Share an identifier, with a name in common or none stated | Merged, decided automatically |
+| Share an identifier, no name in common | Asked |
 | Share an identifier, whole birth dates differ | Asked |
 | Share an identifier with two who are not one person | Asked |
 | Share an identifier, and the later one has a server record of its own | Asked, so the earlier one is not saved as new unnoticed |
@@ -39,10 +40,12 @@ A name match is never selected (#2082).
 - **A record tied to a server record only through another imported one is asked about.** This is the one place where importing together differs from importing in turn: in turn, the server record would carry the identifier by then.
 - **A partial birth date is kept as written, and matching reads it as none** (`Patient.wholeBirthDateOf`). Today such a date does not decode, so the function is the birth date when there is one. #2072 changes that one line, after the epic is on `main`.
 - **With no whole birth date, a match by name alone is offered and never selected.** An identifier keeps its own certainty.
+- **Two people who share an identifier and have no name in common are asked about,** on the server and in the import: Ann Lee and Zoe Lee, on one card. The epic merges them unasked today. For Patients a name in common is the family name and the given names of one, all of them among the other's, either way round. For doctors any agreement is one, since they are often printed by initial or surname. Someone who states no name is not asked about for it.
+- **Once confirmed, they are not asked about again.** The rule holds only while the person brings an identifier the record lacks, and merging adds it.
 
 ## To decide
 
-**Two people share an identifier and have no name in common: Ann Lee and Zoe Lee, on one card, with no birth dates.** The epic merges them unasked, for a server record too: the only record under an identifier is `certain` whatever the names say. This sketch leaves that as it is. Asking instead was agreed earlier (2026-12-23), and would need one more fact: `nameAgreement` is `None` both when names were compared and agree on nothing, and when there was nothing to compare.
+**Is the trade under "What it gives up" right?** In return for it, no new type is needed.
 
 ## What it gives up
 
