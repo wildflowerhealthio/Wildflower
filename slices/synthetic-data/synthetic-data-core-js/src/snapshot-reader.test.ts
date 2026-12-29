@@ -494,15 +494,15 @@ describe('Snapshot.Reader.readMemberResources', () => {
       const flipped = new Uint8Array(image.bytes)
       flipped[flipped.length - 1] = (flipped[flipped.length - 1] ?? 0) ^ 0xff
       const har = rexallFiles.find((file) => file.path.startsWith('har/'))
-      expect(
-        await memberFailuresOf(
-          fetcherOf(
-            replacing(rexallFiles, { ...image, bytes: flipped }).filter((file) => file !== har)
-          )
+      const failures = await memberFailuresOf(
+        fetcherOf(
+          replacing(rexallFiles, { ...image, bytes: flipped }).filter((file) => file !== har)
         )
-      ).toMatchObject([
-        { path: har?.path, reason: 'Not found.' },
+      )
+      // By path: they come in the order of their source files' ids, which are hashes.
+      expect(failures.toSorted((left, right) => (left.path < right.path ? -1 : 1))).toMatchObject([
         { path: image.path, reason: /SHA-256/ },
+        { path: har?.path, reason: 'Not found.' },
       ])
 
       const listed = await Effect.runPromise(Snapshot.Reader.readHeader(fetcherOf(rexallFiles)))

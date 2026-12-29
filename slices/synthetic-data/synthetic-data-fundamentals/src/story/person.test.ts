@@ -17,6 +17,17 @@ describe('Person.birthDateOf', () => {
     )
   })
 
+  test('property: a generated person is born in 1900 or later, as the importer expects', () => {
+    fc.assert(
+      fc.property(personArb, asOfArbitrary, (person, asOf) => {
+        expect(DateTime.toPartsUtc(Person.birthDateOf(person, asOf)).year).toBeGreaterThanOrEqual(
+          1900
+        )
+      }),
+      { numRuns: numRunsFor({ base: 300 }) }
+    )
+  })
+
   test('property: depends only on the as-of calendar day', () => {
     fc.assert(
       fc.property(
