@@ -83,7 +83,7 @@ const existingRecordAsReadAgain = (
 /**
  * `reviewerChoice`, made on `earlierEntry`, as it is kept on
  * `entryReadAgain`, the entry of the plan read again for the same record.
- * `readAgain` is that plan as suggested, and `mergeSequencesBeforeEntry` is
+ * `planReadAgain` is that plan as suggested, and `mergeSequencesBeforeEntry` is
  * what has accumulated into existing when the record's turn comes.
  *
  * - A merge is kept, adjusted. It goes into its server record as the plan
@@ -102,7 +102,7 @@ const existingRecordAsReadAgain = (
  * - Don't add is kept as it is.
  */
 const keptChoiceOf = (
-  readAgain: ImportPlan.Type,
+  planReadAgain: ImportPlan.Type,
   mergeSequencesBeforeEntry: MergeSequencesByExistingRecord.Type,
   earlierEntry: PlanEntry.Type,
   entryReadAgain: PlanEntry.Type,
@@ -112,8 +112,8 @@ const keptChoiceOf = (
     Match.tag('MergeIntoExistingRecord', ({ existing, fieldsTaken }) => {
       const existingAsReadAgain = existingRecordAsReadAgain(entryReadAgain, existing)
       const { differences } = possibleMergeOf(
-        readAgain.differencesMemo,
-        readAgain.contributionsMemo,
+        planReadAgain.differencesMemo,
+        planReadAgain.contributionsMemo,
         mergeSequencesBeforeEntry,
         entryReadAgain,
         existingAsReadAgain
@@ -129,7 +129,7 @@ const keptChoiceOf = (
     Match.tag('MergeIntoIncomingRecord', ({ nextConstituent }) => {
       const goesToServerRecord = PlanEntry.hasIdentityMatchThatMayBeItsOwn(entryReadAgain)
       const hasMatchNotYetOffered = hasNewMatch(earlierEntry, entryReadAgain)
-      const isOtherRecordGone = !ImportPlan.has(readAgain, nextConstituent)
+      const isOtherRecordGone = !ImportPlan.has(planReadAgain, nextConstituent)
       return goesToServerRecord || hasMatchNotYetOffered || isOtherRecordGone
         ? Option.none()
         : Option.some(reviewerChoice)
