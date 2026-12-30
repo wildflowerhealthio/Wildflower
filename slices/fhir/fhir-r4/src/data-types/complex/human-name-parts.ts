@@ -87,6 +87,9 @@ const roleOf = (word: string): WordRole => {
  */
 const isTitleCredentialOrSuffix = (word: string): boolean => roleOf(word) !== 'name'
 
+/** Whether `word` is a generational suffix ("Jr", "Sr", "III"), whatever its case and dots, and not a credential. */
+const isGenerationalSuffix = (word: string): boolean => roleOf(word) === 'suffix'
+
 /** Whether `word` is a doctor's title. */
 const isTitle = ({ role }: Word): boolean => role === 'title'
 
@@ -296,5 +299,12 @@ const partsReadFullyOf = (
   ])
 }
 
-export { comparableWordOf, isTitleCredentialOrSuffix, partsOf, partsOfText, partsReadFullyOf }
+export {
+  comparableWordOf,
+  isGenerationalSuffix,
+  isTitleCredentialOrSuffix,
+  partsOf,
+  partsOfText,
+  partsReadFullyOf,
+}
 export type { Parts }

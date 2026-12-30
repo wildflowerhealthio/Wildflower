@@ -1,13 +1,14 @@
-import { Array as Arr, Option, Schema, String as Str } from 'effect'
+import { Array as Arr, Option, Order, Schema, String as Str } from 'effect'
 
 import { type Comparable, comparableOfParts, type Named } from './human-name-comparable.ts'
-import { comparableWordOf, partsReadFullyOf } from './human-name-parts.ts'
+import { comparableWordOf, isGenerationalSuffix, partsReadFullyOf } from './human-name-parts.ts'
 import * as Period from './period.ts'
 
 /*
  * One name covering another: two names of one person's records where one
- * says no more than the other, so a record made from both keeps the other
- * alone. Apart from the `HumanName` schema, as `human-name-comparable.ts`
+ * says no more of who the person is than the other, and nothing at odds with
+ * it, so a record made from both keeps the other alone, with the prefixes
+ * and suffixes it lacked. Apart from the `HumanName` schema, as `human-name-comparable.ts`
  * is; `HumanName` re-exports it.
  */
 
@@ -32,31 +33,6 @@ const comparableReadFullyOf = (name: Coverable): Option.Option<Comparable> =>
 const isLeadingPartOf = (leading: readonly string[], words: readonly string[]): boolean =>
   leading.length <= words.length && leading.every((word, index) => words[index] === word)
 
-/**
- * Whether `name` is covered by `coveringName`: both state a family name,
- * the two are equal and `name`'s given names are the first of
- * `coveringName`'s, or all of them, read with the titles, credentials and
- * generational suffixes written in them left out ({@link comparableReadFullyOf}:
- * lower-cased, without diacritics, single-spaced), and `name`'s `use` and
- * `period` are absent or equal to `coveringName`'s. "Nadia Okafor" is
- * covered by "NADIA TOBY OKAFOR"; "TOBY OKAFOR" is not, its given name not
- * the first of the other's. Two names cover each other when they are equal
- * but for their `text`, prefixes and suffixes, those written in their parts
- * ("DR. SIMON HALLORAN", "SIMON HALLORAN MD") included.
- */
-const isCoveredBy = (name: Coverable, coveringName: Coverable): boolean =>
-  statesFamily(name) &&
-  statesFamily(coveringName) &&
-  (name.use === null || name.use === coveringName.use) &&
-  (name.period === null ||
-    (coveringName.period !== null && isSamePeriod(name.period, coveringName.period))) &&
-  Option.exists(
-    Option.all([comparableReadFullyOf(name), comparableReadFullyOf(coveringName)]),
-    ([comparable, coveringComparable]) =>
-      comparable.family === coveringComparable.family &&
-      isLeadingPartOf(comparable.given, coveringComparable.given)
-  )
-
 /** A word written around a name as two are compared: ignoring case, diacritics (`comparableWordOf`) and dots, so "Dr." and "DR" are one, and "M.D." and "MD". */
 const aroundWordKeyOf = (word: string): string => comparableWordOf(word).replaceAll('.', '')
 
@@ -80,6 +56,65 @@ const wordsAroundOf = (
   }
 }
 
+/** The keys ({@link aroundWordKeyOf}) of the words of `words` that `isKind` picks out. */
+const keysOfKind = (
+  words: readonly string[],
+  isKind: (word: string) => boolean
+): ReadonlySet<string> => new Set(words.filter(isKind).map(aroundWordKeyOf))
+
+/**
+ * Whether the words written around `name` and `otherName`
+ * ({@link wordsAroundOf}) are at odds: both carry a title (a prefix) and
+ * none in common ("Mr" and "Mrs"), or both carry a generational suffix and
+ * not the same ones ("Sr" and "Jr"), the words compared ignoring case,
+ * diacritics and dots. Credentials are never at odds ("MD" and "PhD"), and
+ * a name with no word of a kind is at odds with none of that kind.
+ */
+const haveWordsAroundAtOdds = (name: Coverable, otherName: Coverable): boolean => {
+  const around = wordsAroundOf(name)
+  const otherAround = wordsAroundOf(otherName)
+  const titles = keysOfKind(around.prefix, () => true)
+  const otherTitles = keysOfKind(otherAround.prefix, () => true)
+  const generational = keysOfKind(around.suffix, isGenerationalSuffix)
+  const otherGenerational = keysOfKind(otherAround.suffix, isGenerationalSuffix)
+  const titlesAtOdds =
+    titles.size > 0 && otherTitles.size > 0 && ![...titles].some((key) => otherTitles.has(key))
+  const generationalAtOdds =
+    generational.size > 0 &&
+    otherGenerational.size > 0 &&
+    (generational.size !== otherGenerational.size ||
+      [...generational].some((key) => !otherGenerational.has(key)))
+  return titlesAtOdds || generationalAtOdds
+}
+
+/**
+ * Whether `name` is covered by `coveringName`: both state a family name,
+ * the two are equal and `name`'s given names are the first of
+ * `coveringName`'s, or all of them, read with the titles, credentials and
+ * generational suffixes written in them left out ({@link comparableReadFullyOf}:
+ * lower-cased, without diacritics, single-spaced), and `name`'s `use` and
+ * `period` are absent or equal to `coveringName`'s. "Nadia Okafor" is
+ * covered by "NADIA TOBY OKAFOR"; "TOBY OKAFOR" is not, its given name not
+ * the first of the other's. Two names cover each other when they are equal
+ * but for their `text`, prefixes and suffixes, those written in their parts
+ * ("DR. SIMON HALLORAN", "SIMON HALLORAN MD") included, unless those words
+ * are at odds ({@link haveWordsAroundAtOdds}): "John Smith Sr" and "John
+ * Smith Jr" are two people, and neither covers the other.
+ */
+const isCoveredBy = (name: Coverable, coveringName: Coverable): boolean =>
+  statesFamily(name) &&
+  statesFamily(coveringName) &&
+  !haveWordsAroundAtOdds(name, coveringName) &&
+  (name.use === null || name.use === coveringName.use) &&
+  (name.period === null ||
+    (coveringName.period !== null && isSamePeriod(name.period, coveringName.period))) &&
+  Option.exists(
+    Option.all([comparableReadFullyOf(name), comparableReadFullyOf(coveringName)]),
+    ([comparable, coveringComparable]) =>
+      comparable.family === coveringComparable.family &&
+      isLeadingPartOf(comparable.given, coveringComparable.given)
+  )
+
 /** Each word of `offered` that none of `held` is ({@link aroundWordKeyOf}), once, as first written. */
 const wordsNotHeld = (held: readonly string[], offered: readonly string[]): readonly string[] => {
   const heldKeys = new Set(held.map(aroundWordKeyOf))
@@ -93,9 +128,12 @@ const wordsNotHeld = (held: readonly string[], offered: readonly string[]): read
  * `coveringName` with each word written around `coveredName`
  * ({@link wordsAroundOf}) that none written around it is, ignoring case,
  * diacritics and dots, added to its `prefix` or `suffix` after its own, once
- * and as first written. `coveringName` is otherwise as written: its `text`,
- * and a title or credential written inside its own family or given names,
- * stay where they are.
+ * and as first written: every credential, and the titles and generational
+ * suffixes only when `coveringName` carries none of that kind, so a name
+ * never gathers two titles or two generations no record stated together.
+ * `coveringName` is otherwise as written: its `text`, and a title or
+ * credential written inside its own family or given names, stay where they
+ * are.
  */
 const withPrefixesAndSuffixesOf = <TName extends Coverable>(
   coveringName: TName,
@@ -103,48 +141,84 @@ const withPrefixesAndSuffixesOf = <TName extends Coverable>(
 ): TName => {
   const held = wordsAroundOf(coveringName)
   const offered = wordsAroundOf(coveredName)
+  const heldGenerational = held.suffix.some(isGenerationalSuffix)
   return {
     ...coveringName,
-    prefix: [...coveringName.prefix, ...wordsNotHeld(held.prefix, offered.prefix)],
-    suffix: [...coveringName.suffix, ...wordsNotHeld(held.suffix, offered.suffix)],
+    prefix: [
+      ...coveringName.prefix,
+      ...(held.prefix.length > 0 ? [] : wordsNotHeld(held.prefix, offered.prefix)),
+    ],
+    suffix: [
+      ...coveringName.suffix,
+      ...wordsNotHeld(
+        held.suffix,
+        offered.suffix.filter((word) => !(heldGenerational && isGenerationalSuffix(word)))
+      ),
+    ],
   }
 }
+
+/** A name of a list beside its place in it. */
+interface Placed<TName> {
+  readonly name: TName
+  readonly index: number
+}
+
+/**
+ * `standing`, the names that stand so far, with `covered` folded into the
+ * first of them that covers it as it now is, its words so far included
+ * ({@link withPrefixesAndSuffixesOf}); else with `covered` standing too, so
+ * no name of the list is lost and no name takes words at odds with its own.
+ */
+const withCoveredNameFolded = <TName extends Coverable>(
+  standing: readonly Placed<TName>[],
+  covered: Placed<TName>
+): readonly Placed<TName>[] =>
+  Option.match(
+    Arr.findFirstIndex(standing, ({ name }) => isCoveredBy(covered.name, name)),
+    {
+      onNone: () => [...standing, covered],
+      onSome: (foldedInto) =>
+        Arr.modify(standing, foldedInto, ({ name, index }) => ({
+          name: withPrefixesAndSuffixesOf(name, covered.name),
+          index,
+        })),
+    }
+  )
 
 /**
  * The names of `names` that no other covers ({@link isCoveredBy}), in their
  * order, each with the prefixes and suffixes of the names it covers, those
  * written inside their family and given names included
  * ({@link withPrefixesAndSuffixesOf}). Of two names that cover each other,
- * the earlier stands. A name covered is folded into the first name that
- * stands and covers it.
+ * the earlier stands. Each name covered, in order, is folded into the first
+ * name that stands and still covers it once the names before it are folded
+ * in; a name covered by two names that stand gives its words to the first.
  *
  * @remarks
- * Covering is transitive, so every name covered is covered by one that
- * stands. A name with no family name stands, unless another is equal to it
- * whole, which the caller compares.
+ * A name that stands keeps its `text` as written, so `text` may not mention
+ * a prefix or suffix folded into it. Covering is not transitive across
+ * words at odds: "John Smith" is covered by both "John Smith Jr" and "John
+ * Smith Sr", which do not cover each other. A name covered that no name
+ * standing covers once the others are folded in (it is at odds with a word
+ * one of them took) stands as well, in its own place. A name with no family
+ * name stands, unless another is equal to it whole, which the caller
+ * compares.
  */
 const combinedNamesOf = <TName extends Coverable>(names: readonly TName[]): readonly TName[] => {
-  const indexed = names.map((name, index) => ({ name, index }))
-  const isCovered = ({ name, index }: { readonly name: TName; readonly index: number }): boolean =>
-    indexed.some(
+  const placed = names.map((name, index): Placed<TName> => ({ name, index }))
+  const isCovered = ({ name, index }: Placed<TName>): boolean =>
+    placed.some(
       (other) =>
         other.index !== index &&
         isCoveredBy(name, other.name) &&
         !(isCoveredBy(other.name, name) && index < other.index)
     )
-  const [standing, covered] = Arr.partition(indexed, isCovered)
-  return standing.map(({ name: standingName, index: standingIndex }) =>
-    Arr.reduce(
-      covered.filter(({ name: coveredName }) =>
-        Option.exists(
-          Arr.findFirst(standing, ({ name }) => isCoveredBy(coveredName, name)),
-          ({ index }) => index === standingIndex
-        )
-      ),
-      standingName,
-      (folded, { name: coveredName }) => withPrefixesAndSuffixesOf(folded, coveredName)
-    )
-  )
+  const [standing, covered] = Arr.partition(placed, isCovered)
+  return Arr.sort(
+    Arr.reduce<Placed<TName>, readonly Placed<TName>[]>(covered, standing, withCoveredNameFolded),
+    Order.mapInput(Order.number, ({ index }: Placed<TName>) => index)
+  ).map(({ name }) => name)
 }
 
 export { combinedNamesOf, isCoveredBy, withPrefixesAndSuffixesOf }
