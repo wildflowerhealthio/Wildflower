@@ -82,9 +82,9 @@ An essential app's policy may be changed like any other's.
 
 #### `register`
 
-What counts as within a registration, and which blanks are filled, is [`ClientRegistration`](<../../Domain/Client Explanation.md#item-ClientRegistration>)'s to say.
+What counts as within a registration, and which blanks are filled, is [`ClientRegistration`](<../../Domain/Client Explanation.md#item-ClientRegistration>)'s to say. **A `software_id` is held by one client at most**, checked in the write scope the client is inserted or filled in, because the FHIR server's `$set-context` launches the one client registered under it.
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar::register tests="tests::register_creates_a_client_no_row_holds tests::register_within_a_stored_registration_fills_only_its_blanks tests::register_refuses_a_wider_registration_another_software_id_and_a_server_defined_client"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar::register tests="tests::register_creates_a_client_no_row_holds tests::register_within_a_stored_registration_fills_only_its_blanks tests::register_refuses_a_wider_registration_another_software_id_and_a_server_defined_client tests::register_refuses_a_software_id_another_client_holds"}}
 
 ### `ClientsDeleter`
 

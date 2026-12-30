@@ -198,8 +198,8 @@ pub struct AuthorizationServer {
     /// server's routes.
     pub state: Arc<AuthorizationServerState>,
     /// Mints the SMART App Launch `launch` values `/oauth/authorize` consumes,
-    /// which the in-process launchers (the apps slice, the host) put in an
-    /// app's launch URL.
+    /// which the in-process launchers (the apps slice, the host, the FHIR
+    /// server's `$set-context`) hand out for an app's launch URL.
     pub launch_context_minter: LaunchContextMinter,
     /// Mints the one-time codes `/oauth/sign-in` signs the Owner's own browser
     /// in with: for the host, in-process. It also ends the sessions codes

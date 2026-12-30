@@ -3,8 +3,11 @@
 //! deleted one deleted. Also where a client meets it. Driven through the real
 //! router `setup_fhir_r4` builds, with HFS auth off.
 
+mod support;
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
@@ -14,6 +17,8 @@ use tower::ServiceExt;
 use wildflowerhealthio_fhir_r4::{
     setup_fhir_r4, ui_login_config, FhirR4Config, FhirR4Routers, OWNER_PERSON_ID,
 };
+
+use support::NoRegisteredApps;
 
 /// Unique temp dir per test so parallel tests don't share a sqlite file.
 static COUNTER: AtomicU32 = AtomicU32::new(0);
@@ -59,6 +64,7 @@ fn build_routers() -> (FhirR4Routers, TempDb) {
         &config,
         // No verifier: HFS auth is off.
         None,
+        Arc::new(NoRegisteredApps),
         ui_sessions,
         // No host gate in front: these drive HFS directly.
         tower::layer::util::Identity::new(),

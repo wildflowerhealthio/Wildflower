@@ -6,8 +6,11 @@
 //! single search page, server-side parameter filtering, and `404` for a missing
 //! patient.
 
+mod support;
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
 
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
@@ -15,6 +18,8 @@ use axum::Router;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 use wildflowerhealthio_fhir_r4::{setup_fhir_r4, ui_login_config, FhirR4Config};
+
+use support::NoRegisteredApps;
 
 /// Unique temp dir per test so parallel tests don't share a sqlite file.
 static COUNTER: AtomicU32 = AtomicU32::new(0);
@@ -61,6 +66,7 @@ fn build_router() -> (Router, TempDb) {
         &config,
         // No verifier: HFS auth is off.
         None,
+        Arc::new(NoRegisteredApps),
         ui_sessions(&config),
         // No host gate in front: these drive HFS and the UI directly.
         tower::layer::util::Identity::new(),

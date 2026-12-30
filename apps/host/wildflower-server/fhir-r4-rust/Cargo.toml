@@ -14,6 +14,9 @@ serde_json.workspace = true
 # path. Already in the tree transitively through axum; pinned here as a direct
 # dep for the `util` feature (`oneshot`).
 tower = { version = "0.5", features = ["util"] }
+# The CapabilityStatement override compresses its answer as HFS does its own
+# (HFS depends on tower-http 0.6 with every compression codec).
+tower-http = { version = "0.6", features = ["compression-full"] }
 # The loopback origin flows in as a typed `Url` (from `ServerRuntimeConfig`); the
 # discovery handler derives its bare origin string from it.
 url = { version = "2" }
@@ -33,15 +36,19 @@ helios-persistence = { version = "=0.2.14", default-features = false, features =
 #   helios-auth        — JWT/JWKS bearer auth + SMART v2 scope policy, and the
 #                        web UI's login sessions
 helios-auth = "=0.2.14"
-#   helios-fhir        — the FHIR version the web UI is mounted for
+#   helios-fhir        — the FHIR version the web UI is mounted for, and the
+#                        R4 `Parameters` `$set-context` reads
 helios-fhir = "=0.2.14"
 #   helios-ui          — the web UI, at `/ui`
 helios-ui = "=0.2.14"
 #   helios-audit       — audit sink trait (we use the null sink today)
 helios-audit = { version = "=0.2.14", default-features = false, features = ["R4"] }
 wildflowerhealthio-shared-structures = { path = "../../../../slices/shared-structures/shared-structures-rust" }
-# Typed SMART scopes: the web UI's sign-in asks for `user/*.cruds`.
+# Typed SMART scopes: the web UI's sign-in asks for `user/*.cruds`, and
+# `$set-context` is gated on `wildflower/launch`.
 wildflowerhealthio-scopes = { path = "../../../../slices/scopes/scopes-rust" }
+# `Scoped<…>`: the `$set-context` handler's scope gate.
+wildflowerhealthio-scope-capabilities = { path = "../../../../slices/scopes/scope-capabilities-rust" }
 # `helios_auth::AuthProvider` is an `#[async_trait]`; implementing it needs the same
 # attribute macro. Already resolved in the lockfile (via wildflowerhealthio-tunnel), so this
 # direct dep pins no new version.
@@ -58,10 +65,11 @@ tokio-util = "0.7"
 base64.workspace = true
 http-body-util.workspace = true
 wildflowerhealthio-ohif-server = { path = "../../../../slices/ohif-server-rust" }
-wildflowerhealthio-scope-capabilities = { path = "../../../../slices/scopes/scope-capabilities-rust" }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net"] }
 # The export folder the bulk-export worker's tests write to.
 tempfile = "3"
+# Unzips the CapabilityStatement the `/metadata` override compresses.
+flate2 = "1"
 
 [lints]
 workspace = true

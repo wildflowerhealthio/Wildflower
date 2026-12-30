@@ -110,6 +110,23 @@ impl ClientsTx for SqliteGrantTx<'_> {
             .map_err(|e| AuthorizationServerError::infrastructure("client_by_id failed", e))
     }
 
+    /// The ids of the clients whose `software_id` is `software_id`, ordered
+    /// by `client_id`.
+    fn client_ids_with_software_id(
+        &mut self,
+        software_id: &str,
+    ) -> Result<Vec<String>, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        clients::table
+            .filter(clients::software_id.eq(software_id))
+            .order(clients::client_id.asc())
+            .select(clients::client_id)
+            .load(conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure("client_ids_with_software_id failed", e)
+            })
+    }
+
     /// One read of the client's `disabled_at`; a client with no row reads as
     /// enabled.
     fn is_client_disabled(&mut self, client_id: &str) -> Result<bool, AuthorizationServerError> {
@@ -462,6 +479,45 @@ mod tests {
                 .write(|tx| tx.set_client_name_and_software_id(&client.client_id, "ghost", None))
                 .expect("update"));
         }
+    }
+
+    /// The clients found for a `software_id` are the one registered with it
+    /// and no other, and the store refuses a second client with it.
+    #[test]
+    fn client_ids_with_software_id_are_the_client_registered_with_it() {
+        let store = SqliteGrantStore::open_in_memory().expect("open in-memory store");
+        let client_with = |client_id, software_id: Option<&str>| Client {
+            software_id: software_id.map(str::to_owned),
+            ..crate::domain::test_fake::client(client_id, &["openid"])
+        };
+        for client in [
+            client_with("c1", Some("entry")),
+            client_with("c2", Some("other-entry")),
+            client_with("c3", None),
+            client_with("c4", None),
+        ] {
+            store.write(|tx| tx.insert_client(&client)).expect("insert");
+        }
+
+        let client_ids_with = |software_id| {
+            store
+                .read(|tx| tx.client_ids_with_software_id(software_id))
+                .expect("query")
+        };
+        assert_eq!(
+            [
+                client_ids_with("entry"),
+                client_ids_with("other-entry"),
+                client_ids_with("unregistered-entry"),
+            ],
+            [vec!["c1"], vec!["c2"], vec![]]
+        );
+        assert!(
+            store
+                .write(|tx| tx.insert_client(&client_with("c5", Some("entry"))))
+                .is_err(),
+            "a second client with a software_id is refused"
+        );
     }
 
     /// Upserting an existing client updates its name and registration in

@@ -10,6 +10,8 @@
 //!
 //! [SMART App State]: https://hl7.org/fhir/smart-app-launch/STU2.1/app-state.html
 
+mod support;
+
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -24,6 +26,8 @@ use wildflowerhealthio_fhir_r4::{
     setup_fhir_r4, ui_login_config, AccessTokenVerifier, AccessTokenVerifyError, FhirR4Config,
     FhirR4Routers, VerifiedAccessToken, OWNER_PERSON_ID,
 };
+
+use support::NoRegisteredApps;
 
 /// The base HFS answers as.
 const FHIR_BASE: &str = "https://fhir.example";
@@ -79,6 +83,7 @@ fn build_routers(
     let routers = setup_fhir_r4(
         &config,
         access_token_verifier,
+        Arc::new(NoRegisteredApps),
         ui_sessions,
         tower::layer::util::Identity::new(),
     )
