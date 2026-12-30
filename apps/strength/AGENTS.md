@@ -188,7 +188,8 @@ template rather than a special case.
     (`ExerciseRequest.attemptsAt`, one per completed workout with sets of the
     lift, in start order; two when the workout carried out two requests of
     the lift, as another app may write one) beside the `ExerciseRequest` it was judged against
-    (a `JudgedAttempt`: `loadOf`, `isMet`, `setRepsOf`, and `attemptIdOf`,
+    (a `JudgedAttempt`: `loadOf`, `isMet`, `setRepsOf`, `notCleanSetNumbersOf`
+    (the sets not clean, numbered from 1) and `attemptIdOf`,
     unique among a lift's). `workoutProceduresLeftOut` is the workouts with a
     set whose `ExerciseRequest` is not passed, so has no load. `unitRunsOf` splits
     a lift's attempts into runs of one unit, a new run at every change of
@@ -276,7 +277,8 @@ template rather than a special case.
     only the sets of requests the workout works at. The workout's start is the
     first set entered; a change that leaves no set entered clears it.
   - `SubmittedWorkoutView` — what `PlannedWorkout.submit` returned: per
-    exercise its decision, old → new load and the reps entered.
+    exercise its decision, old → new load and the reps entered, then the
+    sets not clean in words ("45 lb · 5/5/5/5/5 · set 4 not clean").
   - `StartTrainingPlanDefinitionView` — choose among training plan
     definitions and enter a starting load per exercise, each checked by its
     rule's `startingLoadSchema`; hands back the training plan definition and
@@ -297,16 +299,20 @@ template rather than a special case.
     offers to load the changed program.
   - `WorkoutHistoryView` — the completed workouts, newest first, one group
     per workout (`PerformedWorkout`): its day and date, and per exercise the
-    load, reps per set, those that fell short in red, and met / failed /
-    skipped. A workout with no timed set shows only that, and nothing to open.
+    load, reps per set, those that fell short in red and those not clean
+    dotted under, and met / failed / skipped; a line under the reps says
+    which sets were not clean ("set 3 not clean"). A workout with no timed
+    set shows only that, and nothing to open.
     One with a timed set says how long it took, and its heading is a button
     that opens it. A lift with two timed sets or more is drawn (`TimeStrip`,
     placed by `timeStripLayoutOf`): a block per set on a line of time, 12px a
     minute in every workout, a rest over 6:00 drawn as 6:00 with its length in
-    the gap, a set not timed a pale dot, and a lift too long for its row drawn
-    together to fit. Beside it, closed, is the rest before the first set that
+    the gap, a set not timed a pale dot, a set not clean a hollow block (red
+    when it also fell short), and a lift too long for its row drawn together
+    to fit. Beside it, closed, is the rest before the first set that
     fell short ("1:35 before the 4"). Opened, the drawing stays and a table
-    under it says how long each set took and the rest before it; a lift that is
+    under it says how long each set took and the rest before it, and "not
+    clean" beside the reps of a set that was not; a lift that is
     not drawn says what is known in a line ("Took 34 s, 5:10 after Overhead
     Press."). Under a lift's times, where a watch measured it, is its heart rate
     (`LiftHeartRate`): each set's ramp up drawn over the others', and its recovery
@@ -352,7 +358,8 @@ template rather than a special case.
     run of one unit, in time order (x the workout date, y the load from 0,
     met attempts dots and failed ones rings, the latest load
     labelled, and the first and the peak when their labels have room), and a table of
-    every attempt, newest first: date, load, reps per set, met / failed. No
+    every attempt, newest first: date, load, reps per set with the sets not
+    clean named under them ("set 4 not clean"), met / failed. No
     load is converted. How many workouts are left out of a lift's progress
     for want of its `ExerciseRequest` is said above the rows. Charts are inline SVG.
 
