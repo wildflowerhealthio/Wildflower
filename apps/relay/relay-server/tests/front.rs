@@ -9,7 +9,7 @@
 
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use std::sync::{Mutex, PoisonError};
 
@@ -434,13 +434,29 @@ async fn a_pipe_ends_within_the_close_grace_once_the_device_has_closed() {
 
     let (mut silent, upstream) =
         pipe_through(&harness, &mut tunnel, "abc.relay.example.com", b"").await;
+    let device_closed = Instant::now();
     drop(upstream);
     assert!(read_to_eof(&mut silent).await.is_empty());
-    tokio::time::sleep(limits.close_grace + Duration::from_millis(500)).await;
 
-    // The visitor is still open, and the one slot is free again.
-    let (_client, _upstream) =
-        pipe_through(&harness, &mut tunnel, "abc.relay.example.com", b"").await;
+    // The visitor is still open. Its slot is held through the close grace,
+    // and then free again.
+    let routed = async {
+        loop {
+            let mut client = TcpStream::connect(harness.https).await.unwrap();
+            let _ = client
+                .write_all(&client_hello("abc.relay.example.com"))
+                .await;
+            let handed_over =
+                tokio::time::timeout(Duration::from_millis(100), tunnel.backend.recv()).await;
+            if let Ok(Some(upstream)) = handed_over {
+                return (client, upstream);
+            }
+        }
+    };
+    let (_client, _upstream) = tokio::time::timeout(WAIT, routed)
+        .await
+        .expect("a second connection should be routed once the grace is over");
+    assert!(device_closed.elapsed() >= limits.close_grace);
     drop(silent);
     let _ = harness.shutdown_tx.send(true);
 }
