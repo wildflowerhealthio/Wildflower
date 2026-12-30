@@ -13,7 +13,9 @@ import {
   type PacedSet,
   someOrFail,
   startedLifterRecord,
+  submittedSetsOf,
   withSetsTimed,
+  withSubmitted,
 } from '../test-helpers.ts'
 import * as PerformedWorkout from './performed-workout.ts'
 
@@ -133,6 +135,35 @@ describe('PerformedWorkout.forEachCompleted', () => {
     expect(outcomeAndShortSetsOf([5, 5, 4, 5, 0])).toEqual([Option.some('failed'), [3, 5]])
     expect(outcomeAndShortSetsOf([5, 5])).toEqual([Option.some('failed'), []])
     expect(outcomeAndShortSetsOf([])).toEqual([Option.some('skipped'), []])
+  })
+
+  it('should call a lift failed when a set asked for was made in full but not clean, that set not short', () => {
+    // Arrange
+    const submitted = submittedSetsOf({
+      lifterRecord: strongLifts,
+      setsByExerciseId: {
+        squat: [5, 5, 5, 5, 5].map((reps, setIndex) => ({
+          reps,
+          isClean: setIndex !== 3,
+          span: Option.none(),
+        })),
+      },
+    })
+
+    // Act
+    const squat = squatOf(withSubmitted({ lifterRecord: strongLifts, submitted }))
+
+    // Assert
+    expect(squat.outcome).toEqual(Option.some('failed'))
+    expect(
+      squat.performedSets.map((performedSet) => ({
+        reps: PerformedWorkout.repsOf(performedSet),
+        isShort: performedSet.isShort,
+        isClean: PerformedWorkout.isClean(performedSet),
+      }))
+    ).toEqual(
+      [true, true, true, false, true].map((isClean) => ({ reps: 5, isShort: false, isClean }))
+    )
   })
 
   it('should keep a lift whose ExerciseRequest is not passed, with its times and neither outcome nor short sets', () => {

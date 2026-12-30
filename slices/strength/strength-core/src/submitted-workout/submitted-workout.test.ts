@@ -418,7 +418,7 @@ describe('a record with some of its sets timed on their own', () => {
                 if (setEdit === 'not done') return []
                 return [setEdit === 'as recorded' ? recordedSet : { ...recordedSet, reps: setEdit }]
               }),
-              ...repsAdded.map((reps) => ({ reps, span: Option.none() })),
+              ...repsAdded.map((reps) => ({ reps, isClean: true, span: Option.none() })),
             ]
           )
           const correct = (
@@ -473,11 +473,11 @@ describe('a record with some of its sets timed on their own', () => {
       latestOf(afterEntered(startedRecord, { squat: 'met' })).workoutProcedure
     )
 
-    /** The squat's sets once `recorded` is corrected to `entered`, each by its id. */
-    const squatCorrected = (
+    /** What correcting the squat's `recorded` sets to `entered` writes. */
+    const correctionOfSquat = (
       recorded: readonly PlannedWorkout.PerformedSet[],
       entered: readonly PlannedWorkout.PerformedSet[]
-    ): readonly (readonly [string, PlannedWorkout.PerformedSet])[] => {
+    ): SubmittedWorkout.Corrected => {
       const submitted = made(
         PlannedWorkout.submit({
           plannedWorkout: plannedWorkoutOf(startedRecord),
@@ -492,7 +492,7 @@ describe('a record with some of its sets timed on their own', () => {
         })
       )
       const after = withSubmitted({ lifterRecord: startedRecord, submitted })
-      const corrected = made(
+      return made(
         SubmittedWorkout.correct({
           submittedWorkout: latestOf(after),
           workoutProcedures: after.workoutProcedures,
@@ -500,10 +500,19 @@ describe('a record with some of its sets timed on their own', () => {
           mintId: mintIdAfter(startedRecord),
         })
       )
+    }
+
+    /** The squat's sets once `recorded` is corrected to `entered`, each by its id. */
+    const squatCorrected = (
+      recorded: readonly PlannedWorkout.PerformedSet[],
+      entered: readonly PlannedWorkout.PerformedSet[]
+    ): readonly (readonly [string, PlannedWorkout.PerformedSet])[] => {
+      const corrected = correctionOfSquat(recorded, entered)
       return corrected.submitted.exerciseSetObservations.map((exerciseSetObservation) => [
         exerciseSetObservation.id,
         {
           reps: ExerciseSetObservation.repsOf(exerciseSetObservation),
+          isClean: ExerciseSetObservation.isClean(exerciseSetObservation),
           span: ExerciseSetObservation.spanIn(
             corrected.submitted.workoutProcedure,
             exerciseSetObservation
@@ -513,11 +522,11 @@ describe('a record with some of its sets timed on their own', () => {
     }
 
     it('should keep the time of each set after one left out', () => {
-      const first = { reps: 5, span: spanFrom(2) }
-      const second = { reps: 5, span: spanFrom(4) }
-      const third = { reps: 5, span: spanFrom(6) }
-      const fourth = { reps: 4, span: spanFrom(8) }
-      const fifth = { reps: 3, span: spanFrom(10) }
+      const first = { reps: 5, isClean: true, span: spanFrom(2) }
+      const second = { reps: 5, isClean: true, span: spanFrom(4) }
+      const third = { reps: 5, isClean: true, span: spanFrom(6) }
+      const fourth = { reps: 4, isClean: true, span: spanFrom(8) }
+      const fifth = { reps: 3, isClean: true, span: spanFrom(10) }
 
       expect(
         squatCorrected([first, second, third, fourth, fifth], [first, second, fourth, fifth])
@@ -529,12 +538,50 @@ describe('a record with some of its sets timed on their own', () => {
       ])
     })
 
+    it('should correct a set made in full to not clean alone, and hold the squat the workout had moved up', () => {
+      // Arrange
+      const fives = [2, 4, 6, 8, 10].map((minutes) => ({
+        reps: 5,
+        isClean: true,
+        span: spanFrom(minutes),
+      }))
+      const withThirdNotClean = fives.map((set, setIndex) =>
+        setIndex === 2 ? { ...set, isClean: false } : set
+      )
+
+      // Act
+      const corrected = correctionOfSquat(fives, withThirdNotClean)
+
+      // Assert
+      expect(
+        corrected.submitted.exerciseSetObservations.map((exerciseSetObservation) => [
+          ExerciseSetObservation.repsOf(exerciseSetObservation),
+          ExerciseSetObservation.isClean(exerciseSetObservation),
+          exerciseSetObservation.status,
+        ])
+      ).toEqual([
+        [5, true, 'final'],
+        [5, true, 'final'],
+        [5, false, 'corrected'],
+        [5, true, 'final'],
+        [5, true, 'final'],
+      ])
+      expect(corrected.submitted.exerciseRequestProgresses.map(({ decision }) => decision)).toEqual(
+        ['hold', 'hold', 'hold']
+      )
+      expect(corrected.reopenedExerciseRequests.map(({ id, status }) => [id, status])).toEqual([
+        ['sr-squat', 'active'],
+      ])
+      expect(corrected.withdrawnExerciseRequests).toHaveLength(1)
+      expect(corrected.withdrawnObservations).toEqual([])
+    })
+
     it('should give a set added no time, not that of one left out in the same save', () => {
-      const first = { reps: 5, span: spanFrom(2) }
-      const second = { reps: 5, span: spanFrom(4) }
-      const third = { reps: 4, span: spanFrom(6) }
-      const fourth = { reps: 3, span: spanFrom(8) }
-      const added = { reps: 5, span: Option.none() }
+      const first = { reps: 5, isClean: true, span: spanFrom(2) }
+      const second = { reps: 5, isClean: true, span: spanFrom(4) }
+      const third = { reps: 4, isClean: true, span: spanFrom(6) }
+      const fourth = { reps: 3, isClean: true, span: spanFrom(8) }
+      const added = { reps: 5, isClean: true, span: Option.none() }
 
       expect(squatCorrected([first, second, third, fourth], [first, third, fourth, added])).toEqual(
         [

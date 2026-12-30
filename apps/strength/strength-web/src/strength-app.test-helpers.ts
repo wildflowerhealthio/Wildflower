@@ -165,17 +165,17 @@ const seedStartedLifter = (server: FakeFhirServer): void => {
 }
 
 /**
- * Seed the workout due next as `PlannedWorkout.submit` writes it, with
- * `setRepsByExerciseId`, from what the server holds, a day after the last
+ * The workout due next as `PlannedWorkout.submit` writes it, with
+ * `setsByExerciseId`, from what the server holds, a day after the last
  * workout it holds.
  */
-const seedWorkout = (
+const submittedNextWorkout = (
   server: FakeFhirServer,
-  setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
-): void => {
+  setsByExerciseId: PlannedWorkout.SetsByExerciseId
+): PlannedWorkout.Submitted => {
   const index = server.storedIds('Procedure').length
   const start = DateTime.unsafeMake(Date.UTC(2026, 8, 2 + index, 17, 30))
-  const submitted = made(
+  return made(
     PlannedWorkout.submit({
       plannedWorkout: made(
         PlannedWorkout.make({
@@ -188,7 +188,7 @@ const seedWorkout = (
       subject: SUBJECT_REFERENCE,
       start,
       end: DateTime.addDuration(start, '1 hour'),
-      setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
+      setsByExerciseId,
       mintId: (idToMint) => {
         if (idToMint.resourceType === 'Procedure') return `workout-${index}`
         if (idToMint.resourceType === 'Observation')
@@ -197,6 +197,14 @@ const seedWorkout = (
       },
     })
   )
+}
+
+/** Seed the workout due next ({@link submittedNextWorkout}) with `setRepsByExerciseId`, each set clean. */
+const seedWorkout = (
+  server: FakeFhirServer,
+  setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+): void => {
+  const submitted = submittedNextWorkout(server, PlannedWorkout.untimedSetsOf(setRepsByExerciseId))
   server.seedResource(submitted.workoutProcedure)
   for (const set of submitted.exerciseSetObservations) server.seedResource(set)
   for (const { decision, current, next } of submitted.exerciseRequestProgresses) {
@@ -360,6 +368,7 @@ export {
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
+  submittedNextWorkout,
   submitWorkoutWithSetsNotEntered,
   SUBJECT,
   SUBMITTED_AT,

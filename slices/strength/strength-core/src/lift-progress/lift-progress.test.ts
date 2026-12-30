@@ -235,7 +235,7 @@ const attemptSummaryOf = (judgedAttempt: LiftProgress.JudgedAttempt): AttemptSum
     Load.valueOf(LiftProgress.loadOf(judgedAttempt)),
     Load.unitOf(LiftProgress.loadOf(judgedAttempt)),
   ],
-  setReps: LiftProgress.setRepsOf(judgedAttempt),
+  setReps: LiftProgress.setsOf(judgedAttempt).map(ExerciseSetObservation.repsOf),
   met: LiftProgress.isMet(judgedAttempt),
 })
 
