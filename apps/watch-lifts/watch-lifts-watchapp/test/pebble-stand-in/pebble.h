@@ -41,7 +41,14 @@ typedef enum {
 } AppLaunchReason;
 AppLaunchReason launch_reason(void);
 
-void vibes_double_pulse(void);
+#define ARRAY_LENGTH(array) (sizeof((array)) / sizeof((array)[0]))
+
+typedef struct {
+  const uint32_t *durations;
+  uint32_t num_segments;
+} VibePattern;
+
+void vibes_enqueue_custom_pattern(VibePattern pattern);
 
 // Logging: state.c logs a persist write that fails, which the driver's never
 // do, and rest-vibration.c a wakeup Pebble refuses.
