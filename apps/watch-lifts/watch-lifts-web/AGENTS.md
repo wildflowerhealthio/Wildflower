@@ -202,7 +202,10 @@ of one saved are folded away:
   from this phone" takes it off at the next hand-back.
 - **Not saved yet**: a save failed, said above its "Try saving again", which
   looks for it on the record first; or a check failed, and "Try again" checks
-  it again. The lifter's later workouts wait for it.
+  it again. After a failed save the sets can't be changed, and the page says
+  "The sets stay as they were sent: that save may have reached the record.":
+  a workout found on the record is not written again, so a change made
+  between the tries would be lost. The lifter's later workouts wait for it.
 
 "Send to watch" and "Done" both tell the phone which it can forget.
 

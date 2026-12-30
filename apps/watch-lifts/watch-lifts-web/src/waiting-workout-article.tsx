@@ -8,7 +8,7 @@ import {
 } from '@wildflowerhealthio/strength-core'
 import { type FinishedWorkout, WorkoutSubmission } from '@wildflowerhealthio/watch-lifts-core-js'
 import { DateTime, Match, Option } from 'effect'
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { Fragment, useEffect, useRef, useState, type JSX } from 'react'
 
 import { type ExerciseSets, exerciseSetsOf, notCleanTextOf } from './exercise-sets.ts'
 import { loadTextOf } from './load-text.ts'
@@ -171,7 +171,9 @@ const RepsTable = ({
  *
  * One the record plans opens with its sets to check, each one's reps and
  * whether it was clean changeable, over its save; the changes are this
- * article's alone, kept through a failed save and gone with the page. One on
+ * article's alone, kept through a failed save and gone with the page. After a
+ * failed save the sets can no longer be changed: that save may have reached
+ * the record, where the next try would find it and write nothing. One on
  * the record is short: that it is saved, the load each exercise moves to where
  * this visit wrote it, and the reps folded away, as written, or as the watch
  * sent them when an earlier visit wrote it. One that can't be written says
@@ -233,7 +235,7 @@ const WaitingWorkoutArticle = ({
             <>
               <SetsToCheck
                 exerciseSets={exerciseSetsOf(waiting, Option.some(checked))}
-                disabled={isSaving}
+                disabled={isSaving || Option.isSome(saveFailure)}
                 changeSet={(setChange) => {
                   setChanged((before) =>
                     Option.orElse(
@@ -248,7 +250,12 @@ const WaitingWorkoutArticle = ({
               />
               {saveFailure.pipe(
                 Option.map((error) => (
-                  <ErrorBanner key="save-failure" error={notSavedYet(error).text} />
+                  <Fragment key="save-failure">
+                    <ErrorBanner error={notSavedYet(error).text} />
+                    <p className="text-body-3">
+                      The sets stay as they were sent: that save may have reached the record.
+                    </p>
+                  </Fragment>
                 )),
                 Option.getOrNull
               )}

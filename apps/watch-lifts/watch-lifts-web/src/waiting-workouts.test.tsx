@@ -450,6 +450,9 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     liftersOn.answerWritesBy('storingUnanswered')
     mountSessionPage(liftersOn, { waiting: [finishedBy(0)] })
     await saveWorkoutOf(user, 'Ada')
+    // The sets can't be changed now: a change would not be on the record the next try finds.
+    const setButtons = within(await workoutOf('Ada')).getAllByRole('button', { name: / set \d+: / })
+    expect(setButtons.every((setButton) => setButton.hasAttribute('disabled'))).toBe(true)
 
     // Act
     await saveWorkoutOf(user, 'Ada')
