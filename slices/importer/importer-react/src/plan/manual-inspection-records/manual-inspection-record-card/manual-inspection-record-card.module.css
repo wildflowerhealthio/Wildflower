@@ -68,7 +68,7 @@
   cursor: default;
 }
 
-/* The title, then the Edited chip, the chip under it when there is no room beside it. */
+/* The title, then the Edited or Combined chip, the chip under it when there is no room beside it. */
 .manual-inspection-record-card__title-text {
   display: flex;
   flex: 1;

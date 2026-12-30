@@ -59,7 +59,8 @@ interface ImportActionsProviderProps {
  * Review machine which edits that event removes
  * (`ReviewMachine.editsRemovedBy`) and delivers that same event. One that
  * removes some opens the confirm, worded for one record or several by how
- * many records the event names, and for whether it removes edits
+ * many records the event names, for a record with records merged into it,
+ * whose edit is the merged record's JSON, and for whether it removes edits
  * of later records into the same existing record too. One that removes
  * none but takes records out of merges whose kept records are edited opens
  * it too, naming those kept records, whose JSON still holds what the

@@ -1203,8 +1203,19 @@ const settingsNotAppliedMessage = (
 /** The action that reads again what could not be read: the files under the settings not applied, or the picker's next page. */
 const TRY_AGAIN_LABEL = 'Try again'
 
-/** The chip on a record the reviewer edited, on its row and in its sheet. */
+/** The chip on a record the reviewer edited, on its row, its card and in its sheet. */
 const EDITED_CHIP = 'Edited'
+
+/**
+ * The chip in place of {@link EDITED_CHIP} on an edited record with
+ * records merged into it: its edit is the merged record's JSON, which
+ * merging combined, whether or not the reviewer typed in it.
+ */
+const COMBINED_CHIP = 'Combined'
+
+/** The chip on an edited record with `recordsCombinedWithIt` records merged into it: {@link COMBINED_CHIP} when any is, else {@link EDITED_CHIP}. */
+const editChipOf = (recordsCombinedWithIt: number): string =>
+  recordsCombinedWithIt === 0 ? EDITED_CHIP : COMBINED_CHIP
 
 /** The sheet's link into the editor of a record's JSON, while the record is not edited. */
 const EDIT_JSON_LABEL = 'Edit JSON'
@@ -1245,7 +1256,13 @@ const TAKE_OUT_LABEL = 'Change and take out'
  * an edit can change many fields. For one record's change, "Remove your
  * edits to this record?", "Your edits were made for this record's current
  * choice, so changing it removes them. What you typed will be lost." and
- * **Change and remove edits**. For a change of several records, by how many lose their edits: "Remove your
+ * **Change and remove edits**. For one record with records merged into it,
+ * whose edit is the merged record's JSON, which the reviewer may not have
+ * typed in: "Remove the merged record's JSON?", "This record's JSON holds
+ * what merging combined from the records merged into it, and any changes
+ * made to it. It was made for this record's current choice, so changing it
+ * removes it. The records stay merged." and **Change and remove JSON**. For
+ * a change of several records, by how many lose their edits: "Remove your
  * edits to 2 records?" and "2 of these records have edits made for their
  * current choice, so changing it removes them. What you typed in them will
  * be lost."; for 1, "Remove your edits to 1 record?" and "1 of these
@@ -1271,6 +1288,11 @@ const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceCha
       title: 'Remove your edits to this record?',
       line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
       confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
+    }),
+    KeptRecord: () => ({
+      title: "Remove the merged record's JSON?",
+      line: "This record's JSON holds what merging combined from the records merged into it, and any changes made to it. It was made for this record's current choice, so changing it removes it. The records stay merged.",
+      confirmLabel: 'Change and remove JSON',
     }),
     Records: ({ editsRemoved }) => ({
       title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
@@ -1733,6 +1755,8 @@ export {
   WhereKeptRecordGoes,
   choicesNotCarriedOverLine,
   EDITED_CHIP,
+  COMBINED_CHIP,
+  editChipOf,
   EDIT_JSON_LABEL,
   CHANGE_EDIT_LABEL,
   REMOVE_EDIT_LABEL,

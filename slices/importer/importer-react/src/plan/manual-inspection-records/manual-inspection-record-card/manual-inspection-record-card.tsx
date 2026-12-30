@@ -25,7 +25,7 @@ import { OpenRecordChevron } from '../../open-record-chevron.tsx'
 import {
   CHOOSE_ANOTHER_EXISTING_LABEL,
   decisionMetaLine,
-  EDITED_CHIP,
+  editChipOf,
   MERGED_INTO_THIS_HEADING,
   selectRecordLead,
   selectRecordTitle,
@@ -62,7 +62,8 @@ interface ManualInspectionRecordCardProps {
 
 /**
  * One record that needs a decision: its title, with an Edited chip once the
- * reviewer edited the record, which together are a button that opens the
+ * record is edited (Combined for one with records merged into it,
+ * `editChipOf`), which together are a button that opens the
  * record's sheet, with a chevron at its end; what is known of it; then
  * one option per way to import it, side by side: save it as a new record,
  * use one of the existing records it could merge into, or, on a line of its
@@ -150,7 +151,9 @@ const UnmemoisedManualInspectionRecordCard = ({
               <span id={titleDomId}>
                 {selectRecordLead({ resourceType, title })} <Code>{fileTitle}</Code>
               </span>
-              {RecordReviewed.isEdited(recordReview) ? <Chip>{EDITED_CHIP}</Chip> : null}
+              {RecordReviewed.isEdited(recordReview) ? (
+                <Chip>{editChipOf(otherConstituents.length)}</Chip>
+              ) : null}
             </span>
             <OpenRecordChevron className={styles['manual-inspection-record-card__chevron']} />
           </button>

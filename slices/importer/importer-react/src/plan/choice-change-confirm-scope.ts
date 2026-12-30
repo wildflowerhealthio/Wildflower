@@ -6,7 +6,7 @@ import {
   RecordKeyed,
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
-import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { CombinedRecords, type Review } from '@wildflowerhealthio/importer-core/review'
 import { Array as Arr, Data, Match, Option } from 'effect'
 
 import type { ChoiceChangeEvent } from '../use-import-machine.ts'
@@ -16,7 +16,8 @@ import * as CombinedRecordText from './wording/combined-record-text.ts'
  * What a choice change asks about before it is made.
  *
  * - It removes edits (`editsRemoved` of them): of the one record it changes
- *   (`Record`); of the several it
+ *   (`Record`), or of that record when other records are merged into it, so
+ *   its edit is the merged record's JSON (`KeptRecord`); of the several it
  *   changes (`Records`); or of records after them that update the same
  *   existing record, whose edits start from what the changed records bring
  *   to it, and maybe of theirs too (`RecordsAndLaterRecords`).
@@ -28,6 +29,8 @@ import * as CombinedRecordText from './wording/combined-record-text.ts'
 type ChoiceChangeConfirmScope = Data.TaggedEnum<{
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Record: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  KeptRecord: Record<never, never>
   Records: { readonly editsRemoved: number }
   RecordsAndLaterRecords: { readonly editsRemoved: number }
   TakenOutOfMerge: {
@@ -64,13 +67,16 @@ const keysGivenTheirOwnChoiceBy = (change: ChoiceChangeEvent): readonly RecordKe
 
 /**
  * Which edits removed `change` asks about, `editsRemoved`: when every one
- * is of a record it names, by how many it names; else some are of records
- * after them into the same existing record.
+ * is of a record it names, by how many it names, and for one, whether
+ * records are merged into it in `review`; else some are of records after
+ * them into the same existing record.
  */
 const editsRemovedScope = ({
+  review,
   change,
   editsRemoved,
 }: {
+  readonly review: Pick<Review, 'combinedRecords'>
   readonly change: ChoiceChangeEvent
   readonly editsRemoved: Arr.NonEmptyReadonlyArray<RecordKey.Type>
 }): ChoiceChangeConfirmScope => {
@@ -80,9 +86,15 @@ const editsRemovedScope = ({
   )
   if (!isOfChangedOnly)
     return ChoiceChangeConfirmScope.RecordsAndLaterRecords({ editsRemoved: editsRemoved.length })
-  return changed.length === 1
+  if (changed.length !== 1)
+    return ChoiceChangeConfirmScope.Records({ editsRemoved: editsRemoved.length })
+  const recordsCombinedWithIt = CombinedRecords.otherConstituentsOf(
+    review.combinedRecords,
+    Arr.headNonEmpty(editsRemoved)
+  ).length
+  return recordsCombinedWithIt === 0
     ? ChoiceChangeConfirmScope.Record()
-    : ChoiceChangeConfirmScope.Records({ editsRemoved: editsRemoved.length })
+    : ChoiceChangeConfirmScope.KeptRecord()
 }
 
 /**
@@ -137,13 +149,14 @@ const makeConfirmScope = ({
   change,
   editsRemoved,
 }: {
-  readonly review: Pick<Review, 'readAt' | 'fileSets' | 'plan'>
+  readonly review: Pick<Review, 'readAt' | 'fileSets' | 'plan' | 'combinedRecords'>
   readonly change: ChoiceChangeEvent
   readonly editsRemoved: readonly RecordKey.Type[]
 }): Option.Option<ChoiceChangeConfirmScope> =>
   Arr.match(editsRemoved, {
     onEmpty: () => takenOutOfMergeScope({ review, change }),
-    onNonEmpty: (removed) => Option.some(editsRemovedScope({ change, editsRemoved: removed })),
+    onNonEmpty: (removed) =>
+      Option.some(editsRemovedScope({ review, change, editsRemoved: removed })),
   })
 
 export { ChoiceChangeConfirmScope, makeConfirmScope }

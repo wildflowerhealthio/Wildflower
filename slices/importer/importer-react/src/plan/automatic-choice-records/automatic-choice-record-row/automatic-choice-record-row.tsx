@@ -19,7 +19,7 @@ import { RowDetailText } from '../../row-detail-text.tsx'
 import {
   CHANGED_CHIP,
   CHOOSE_ANOTHER_EXISTING_LABEL,
-  EDITED_CHIP,
+  editChipOf,
   RESET_LABEL,
   USE_EXISTING_LINK_LABEL,
 } from '../../wording/plan-text.ts'
@@ -38,8 +38,8 @@ interface AutomaticChoiceRecordRowProps {
 
 /**
  * One record decided automatically: its title, with a Changed chip once the
- * reviewer changed its choice and an Edited chip once they edited the
- * record, its detail and its reason line, which together are a button that
+ * reviewer changed its choice and an Edited chip once the record is edited
+ * (Combined for one with records merged into it, `editChipOf`), its detail and its reason line, which together are a button that
  * opens the record's sheet, with a chevron at its end, and its choice (`RowChoiceSelect`): use one of
  * its existing records, save it as a new record, or don't add it. Reset is
  * offered only for a changed row; it takes itself away, so once the row is
@@ -107,7 +107,9 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
           <span className={styles['automatic-choice-record-row__title']}>
             <span>{row.title}</span>
             {isChanged ? <Chip>{CHANGED_CHIP}</Chip> : null}
-            {RecordReviewed.isEdited(row) ? <Chip>{EDITED_CHIP}</Chip> : null}
+            {RecordReviewed.isEdited(row) ? (
+              <Chip>{editChipOf(row.recordsCombinedWithIt)}</Chip>
+            ) : null}
           </span>
           <span className={styles['automatic-choice-record-row__detail']}>
             <RowDetailText detail={row.detail} />

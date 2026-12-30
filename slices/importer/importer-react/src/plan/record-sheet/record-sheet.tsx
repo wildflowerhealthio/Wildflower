@@ -95,6 +95,7 @@ const RecordSheet = ({
             title={recordSheetTitle}
             record={resolved}
             fileTitle={RecordText.fileTitleOf(review, resolved)}
+            recordsCombinedWithIt={otherConstituents.length}
           />
           <RecordChoiceSection
             review={review}
