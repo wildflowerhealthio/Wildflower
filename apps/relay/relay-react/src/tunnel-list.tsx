@@ -17,6 +17,7 @@ import {
   useTunnelsQuery,
   type TunnelInfo,
   type TunnelOutcome,
+  type TunnelWithToken,
 } from './queries/index.ts'
 import { TunnelTokenPanel } from './tunnel-token-panel.tsx'
 import styles from './tunnel-list.module.css'
@@ -104,12 +105,14 @@ const tunnelRow = (tunnel: TunnelInfo, actions: TunnelRowActions): ItemListItem 
  * Every tunnel on the relay, each with a claim code to issue and a confirmed
  * token reissue, either shown once above the list, and a confirmed delete. A
  * failed refetch shows above them and hides nothing: the relay shows a token or
- * code only once, so a panel holding one stays up.
+ * code only once, so a panel holding one stays up. A reissued token stays until
+ * Done or until another reissue succeeds, not while one is asked or fails.
  */
 const TunnelList = (): JSX.Element => {
   const tunnels = useTunnelsQuery()
   const issue = useIssueClaimCodeMutation()
   const reissue = useReissueTokenMutation()
+  const [reissued, setReissued] = useState(Option.none<TunnelWithToken>())
   const remove = useDeleteTunnelMutation()
   const [confirmingReissue, setConfirmingReissue] = useState(Option.none<string>())
   const closeReissue = (): void => {
@@ -147,13 +150,14 @@ const TunnelList = (): JSX.Element => {
         )),
         Option.getOrNull
       )}
-      {Option.fromNullable(reissue.data).pipe(
-        Option.map((reissued) => (
+      {reissued.pipe(
+        Option.map((tunnel) => (
           <TunnelTokenPanel
             key="reissued-token"
-            title={`New token for ${reissued.name}`}
-            tunnel={reissued}
+            title={`New token for ${tunnel.name}`}
+            tunnel={tunnel}
             onDone={() => {
+              setReissued(Option.none())
               reissue.reset()
             }}
           />
@@ -192,7 +196,12 @@ const TunnelList = (): JSX.Element => {
         pending={reissue.isPending}
         onConfirm={() => {
           Option.map(confirmingReissue, (name) => {
-            reissue.mutate(name, { onSettled: closeReissue })
+            reissue.mutate(name, {
+              onSuccess: (tunnel) => {
+                setReissued(Option.some(tunnel))
+              },
+              onSettled: closeReissue,
+            })
           })
         }}
         onCancel={closeReissue}

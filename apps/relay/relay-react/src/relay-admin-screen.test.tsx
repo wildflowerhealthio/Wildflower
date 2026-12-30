@@ -454,6 +454,52 @@ describe('RelayAdminScreen', () => {
     })
   })
 
+  it('keeps a reissued token on screen until another reissue is confirmed and answered', async () => {
+    // Arrange
+    const relay = relayWith(['alice', 'bob', 'carol'])
+    renderScreen(await runtimeFor(relay, true))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Reissue token for alice' }))
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Reissue token' })
+    )
+    await screen.findByRole('heading', { name: 'New token for alice' })
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Reissue token for bob' }))
+
+    // Assert
+    expect(screen.getByLabelText('Token').textContent).toBe('new-token-for-alice')
+
+    // Act
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+
+    // Assert
+    expect(screen.getByLabelText('Token').textContent).toBe('new-token-for-alice')
+    expect(relay.requests).not.toContain('POST /api/tunnels/bob/token')
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Reissue token for carol' }))
+    relay.tunnels.delete('carol')
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Reissue token' })
+    )
+
+    // Assert
+    expect((await screen.findByRole('alert')).textContent).toContain('no tunnel has the name')
+    expect(screen.getByLabelText('Token').textContent).toBe('new-token-for-alice')
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Reissue token for bob' }))
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Reissue token' })
+    )
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'New token for bob' })).toBeDefined()
+    expect(screen.getByLabelText('Token').textContent).toBe('new-token-for-bob')
+  })
+
   it('keeps a reissued token on screen, under the error, when the tunnels fail to be read again', async () => {
     // Arrange
     const relay = relayWith(['alice'])
