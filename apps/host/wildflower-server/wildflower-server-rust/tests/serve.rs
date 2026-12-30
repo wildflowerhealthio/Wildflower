@@ -1437,6 +1437,43 @@ impl UiServer {
             .await
     }
 
+    /// Kick off a system-level bulk `$export` on `owner_cookie`'s session and
+    /// wait for its manifest.
+    async fn export_to_a_manifest(&self, owner_cookie: &str) -> Value {
+        let kickoff = self
+            .tunnel
+            .send(
+                UiServer::page_request(Method::GET, "/$export", Some(owner_cookie))
+                    .header(header::ACCEPT, "application/fhir+json")
+                    .header("prefer", "respond-async")
+                    .body(Full::default())
+                    .expect("a request"),
+            )
+            .await;
+        assert_eq!(kickoff.status, StatusCode::ACCEPTED, "{}", kickoff.text());
+        let status_url = kickoff
+            .header(header::CONTENT_LOCATION)
+            .expect("a Content-Location to poll")
+            .to_owned();
+
+        tokio::time::timeout(LIFECYCLE_TIMEOUT, async {
+            loop {
+                let status = self
+                    .page_get(&path_of(&status_url), Some(owner_cookie))
+                    .await;
+                match status.status {
+                    StatusCode::ACCEPTED => {
+                        tokio::time::sleep(Duration::from_millis(200)).await;
+                    }
+                    StatusCode::OK => break status.json(),
+                    other => panic!("the export fails: {other} {}", status.text()),
+                }
+            }
+        })
+        .await
+        .expect("the export finishes in time")
+    }
+
     /// Cancel the server and wait for `serve` to return, handing back its
     /// folder.
     async fn shut_down(self) -> tempfile::TempDir {
@@ -1773,38 +1810,7 @@ async fn a_bulk_export_runs_and_its_files_download() {
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
     let patient_id = created.json()["id"].as_str().expect("an id").to_owned();
 
-    let kickoff = server
-        .tunnel
-        .send(
-            UiServer::page_request(Method::GET, "/$export", Some(&owner_cookie))
-                .header(header::ACCEPT, "application/fhir+json")
-                .header("prefer", "respond-async")
-                .body(Full::default())
-                .expect("a request"),
-        )
-        .await;
-    assert_eq!(kickoff.status, StatusCode::ACCEPTED, "{}", kickoff.text());
-    let status_url = kickoff
-        .header(header::CONTENT_LOCATION)
-        .expect("a Content-Location to poll")
-        .to_owned();
-
-    let manifest: Value = tokio::time::timeout(LIFECYCLE_TIMEOUT, async {
-        loop {
-            let status = server
-                .page_get(&path_of(&status_url), Some(&owner_cookie))
-                .await;
-            match status.status {
-                StatusCode::ACCEPTED => {
-                    tokio::time::sleep(Duration::from_millis(200)).await;
-                }
-                StatusCode::OK => break status.json(),
-                other => panic!("the export fails: {other} {}", status.text()),
-            }
-        }
-    })
-    .await
-    .expect("the export finishes in time");
+    let manifest = server.export_to_a_manifest(&owner_cookie).await;
 
     // A system-level export holds the Owner `Person` the server stores.
     assert!(
@@ -1850,6 +1856,51 @@ async fn a_bulk_export_runs_and_its_files_download() {
             .extension()
             .is_some_and(|extension| extension == "ndjson")),
         "the export's files are staged in fhir-exports, found {staged_files:?}"
+    );
+}
+
+/// Deleting the health data takes the exports made from it: after a bulk
+/// export, the delete and the next start over the same folder leave no file
+/// in `fhir-exports`.
+#[tokio::test(flavor = "multi_thread")]
+async fn deleting_the_health_data_removes_its_exports_at_the_next_start() {
+    let server = UiServer::start().await;
+    let owner_cookie = server.sign_in_as_the_owner().await;
+    server.export_to_a_manifest(&owner_cookie).await;
+
+    let deleted = server
+        .tunnel
+        .send(
+            UiServer::page_request(
+                Method::DELETE,
+                "/databases/health-data.sqlite",
+                Some(&owner_cookie),
+            )
+            .body(Full::default())
+            .expect("a request"),
+        )
+        .await;
+    assert_eq!(deleted.status, StatusCode::OK, "{}", deleted.text());
+    let server_dir = server.shut_down().await;
+    assert!(
+        !walk_files(&server_dir.path().join("fhir-exports")).is_empty(),
+        "the export's files are staged before the restart"
+    );
+
+    let shutdown = CancellationToken::new();
+    let (_tunnel, _handles, serving) =
+        start_serving(server_dir.path(), observers(), shutdown.clone()).await;
+    shut_down(&shutdown, serving).await;
+
+    let exports_dir = server_dir.path().join("fhir-exports");
+    let left = if exports_dir.exists() {
+        walk_files(&exports_dir)
+    } else {
+        Vec::new()
+    };
+    assert!(
+        left.is_empty(),
+        "no export outlives the health data, found {left:?}"
     );
 }
 

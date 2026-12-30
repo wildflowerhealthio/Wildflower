@@ -16,7 +16,7 @@ Protection is the OS sandbox plus file modes.
 | File                                  | Holds                                                                                                              | Mode                |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------- |
 | `servers/<domain>/health-data.sqlite` | Every FHIR record; HFS settings and export jobs                                                                    | default             |
-| `servers/<domain>/fhir-exports/`      | Bulk-export NDJSON and `$sql-export` files                                                                         | default             |
+| `servers/<domain>/fhir-exports/`      | Bulk-export NDJSON and `$sql-export` files; deleted with `health-data.sqlite`                                      | default             |
 | `servers/<domain>/wildflower.sqlite`  | RSA signing key (private components, plaintext), grants, token hashes, browser sessions, request log, app registry | default             |
 | `servers/<domain>/certificates/`      | The TLS private key (PKCS#8), chain and history                                                                    | 0700 on Unix        |
 | `acme-account/`                       | The ACME account key per CA, shared by the install                                                                 | 0700 on Unix        |

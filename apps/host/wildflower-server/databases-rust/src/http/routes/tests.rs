@@ -246,8 +246,9 @@ async fn purge_pending_deletions_removes_the_db_and_sidecars_at_startup() {
     // Schedule the deletion through the handler, then run the startup purge.
     let (status, _) = send_json(&st, delete("/databases/wildflower.sqlite")).await;
     assert_eq!(status, StatusCode::OK);
-    crate::files::purge_pending_deletions(dir.path()).expect("purge");
+    let purged_databases = crate::files::purge_pending_deletions(dir.path()).expect("purge");
 
+    assert_eq!(purged_databases, ["wildflower.sqlite"]);
     assert!(!path.exists(), "main file removed at startup");
     assert!(!journal.exists(), "journal sidecar removed");
     assert!(

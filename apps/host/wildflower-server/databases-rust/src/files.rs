@@ -132,14 +132,20 @@ pub(crate) fn is_deletion_pending(path: &Path) -> bool {
 /// the files are not in use and the removal succeeds on every platform. A
 /// missing `data_dir` (fresh install) is a no-op.
 ///
+/// Returns the file names of the databases it removed, so the host can remove
+/// what it keeps beside a database and made from it.
+///
 /// # Errors
 ///
 /// Returns an error if the directory can't be read or a present file can't be
 /// removed.
-pub fn purge_pending_deletions(data_dir: &Path) -> std::io::Result<()> {
+pub fn purge_pending_deletions(data_dir: &Path) -> std::io::Result<Vec<String>> {
+    let mut purged_databases = Vec::new();
     let entries = match std::fs::read_dir(data_dir) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(purged_databases);
+        }
         Err(error) => return Err(error),
     };
     for entry in entries {
@@ -157,8 +163,9 @@ pub fn purge_pending_deletions(data_dir: &Path) -> std::io::Result<()> {
         };
         delete_database_files(&data_dir.join(db_name))?;
         remove_if_present(&entry.path())?;
+        purged_databases.push(db_name.to_owned());
     }
-    Ok(())
+    Ok(purged_databases)
 }
 
 /// Delete the database at `path` on disk, including any rollback-journal

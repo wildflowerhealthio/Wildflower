@@ -242,8 +242,16 @@ pub async fn set_up(
     // BEFORE opening the databases below: the `/databases` DELETE can't remove a
     // file the owning slice holds open, so it drops a marker that we purge here,
     // while nothing has the file open yet.
-    wildflowerhealthio_databases::purge_pending_deletions(&runtime.server_dir)
-        .context("failed to purge scheduled database deletions")?;
+    let purged_databases =
+        wildflowerhealthio_databases::purge_pending_deletions(&runtime.server_dir)
+            .context("failed to purge scheduled database deletions")?;
+    // The exports are made from the health data, and the job records that let
+    // the export worker remove them were in it: they go with it, before the
+    // FHIR API below opens the folder again.
+    if purged_databases.iter().any(|name| name == HEALTH_DATA_DB) {
+        remove_dir_if_present(&runtime.server_dir.join(FHIR_EXPORTS_DIR))
+            .context("failed to remove the deleted health data's exports")?;
+    }
 
     let fhir_r4_config = FhirR4Config {
         log_level: "debug".to_string(),
@@ -576,4 +584,12 @@ pub async fn set_up(
         running_certificate,
         bulk_export_worker: fhir_routers.bulk_export_worker,
     })
+}
+
+/// Remove `dir` and everything in it, treating "already gone" as success.
+fn remove_dir_if_present(dir: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(dir) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        result => result,
+    }
 }
