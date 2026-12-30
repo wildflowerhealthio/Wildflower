@@ -114,8 +114,8 @@ generic over the settings.
   passed over when finishing becomes the one thing left to choose and when
   anything is asked, until a second has passed without one (`LogView`'s
   `ignores_select`), and what is asked starts on the answer that keeps the
-  workouts. "Sit out" and "take back" are guarded the same way, since a Down held
-  too long lands on them.
+  workouts. Sitting out and taking an entry back are guarded the same way, since
+  a Down held too long lands on them.
 - **What arrives moves nothing.** A session that comes during a workout adds the
   last choice and a mark in the top line, and leaves the cursor, the offset and
   the heights as they were (`log-layout.test.ts`).
