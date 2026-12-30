@@ -18,8 +18,7 @@ use rusqlite::OpenFlags;
 
 use crate::config::DatabaseDescriptor;
 use crate::domain::{DatabaseError, DatabaseMetadata};
-use crate::files::SnapshotFile;
-use crate::ports::DatabaseFiles;
+use crate::ports::{DatabaseFiles, SnapshotFile};
 
 /// The production [`DatabaseFiles`]: resolves each catalogued id to
 /// `data_dir.join(id)` and delegates to the [`crate::files`] primitives. Built

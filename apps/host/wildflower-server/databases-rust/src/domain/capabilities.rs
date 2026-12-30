@@ -27,8 +27,7 @@ pub(crate) use wildflowerhealthio_scope_capabilities::Scoped;
 
 use crate::config::DatabaseDescriptor;
 use crate::domain::{DatabaseError, DatabaseMetadata};
-use crate::files::SnapshotFile;
-use crate::ports::DatabaseFiles;
+use crate::ports::{DatabaseFiles, SnapshotFile};
 
 /// Resolve `id` to its catalogued descriptor **and** prove the caller's grant
 /// covers the descriptor scope `scope_of` selects — the one door from an id to a
@@ -172,12 +171,16 @@ mod tests {
     /// exercised without a real filesystem.
     struct FakeDatabaseFiles {
         present: HashSet<String>,
+        /// Where the fake's snapshots are created, so dropping one removes
+        /// only a file of its own.
+        snapshot_dir: tempfile::TempDir,
     }
 
     impl FakeDatabaseFiles {
         fn with(present: &[&str]) -> FakeDatabaseFiles {
             FakeDatabaseFiles {
                 present: present.iter().map(|id| (*id).to_owned()).collect(),
+                snapshot_dir: tempfile::tempdir().expect("snapshot dir"),
             }
         }
     }
@@ -211,7 +214,8 @@ mod tests {
             descriptor: DatabaseDescriptor,
         ) -> Result<SnapshotFile, DatabaseError> {
             if self.present.contains(&descriptor.id) {
-                Ok(SnapshotFile::new(format!("/snap/{}", descriptor.id).into()))
+                SnapshotFile::create(self.snapshot_dir.path().join(&descriptor.id))
+                    .map_err(|error| DatabaseError::infrastructure("create snapshot", error))
             } else {
                 Err(DatabaseError::NotFound { id: descriptor.id })
             }

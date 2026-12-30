@@ -16,6 +16,7 @@ use crate::domain::capabilities::{DownloadSnapshot, Scoped};
 use crate::domain::DatabaseError;
 use crate::http::errors::DatabaseNotFoundBody;
 use crate::live_bindings::LiveDatabasesReader;
+use crate::ports::SnapshotFile;
 
 /// `GET /databases/{id}` — stream the database file as `application/vnd.sqlite3`
 /// (a `VACUUM INTO` snapshot, so it's internally consistent even while the
@@ -53,18 +54,17 @@ pub(crate) async fn handle_download_database(
     reader: Scoped<LiveDatabasesReader>,
     Path(id): Path<String>,
 ) -> Result<Response, DatabaseError> {
-    let download = reader.download(&id).await?;
+    let DownloadSnapshot { filename, snapshot } = reader.download(&id).await?;
 
-    let file = File::open(download.snapshot.path())
+    let file = File::open(snapshot.path())
         .await
         .map_err(|error| DatabaseError::infrastructure("open snapshot", error))?;
 
     // The filename is a catalogue id, enforced header-safe (ASCII alphanumeric
     // plus `.-_`, non-empty) at `DatabasesState::new`, so it never needs quote
     // escaping and this `expect` documents that now-enforced invariant.
-    let disposition =
-        HeaderValue::from_str(&format!("attachment; filename=\"{}\"", download.filename))
-            .expect("catalogue id is header-safe (enforced in DatabasesState::new)");
+    let disposition = HeaderValue::from_str(&format!("attachment; filename=\"{filename}\""))
+        .expect("catalogue id is header-safe (enforced in DatabasesState::new)");
     let headers = [
         (
             CONTENT_TYPE,
@@ -72,7 +72,7 @@ pub(crate) async fn handle_download_database(
         ),
         (CONTENT_DISPOSITION, disposition),
     ];
-    let body = Body::from_stream(TempFileStream::new(file, download));
+    let body = Body::from_stream(SnapshotStream::new(file, snapshot));
     Ok((headers, body).into_response())
 }
 
@@ -80,22 +80,22 @@ pub(crate) async fn handle_download_database(
 /// the stream is dropped — after the body drains, or when the client disconnects
 /// mid-download. Lives here because [`handle_download_database`] is its only
 /// consumer.
-struct TempFileStream {
+struct SnapshotStream {
     inner: Option<ReaderStream<File>>,
     /// Held, not read: dropping it removes the snapshot file.
-    _download: DownloadSnapshot,
+    _snapshot: SnapshotFile,
 }
 
-impl TempFileStream {
-    fn new(file: File, download: DownloadSnapshot) -> Self {
+impl SnapshotStream {
+    fn new(file: File, snapshot: SnapshotFile) -> Self {
         Self {
             inner: Some(ReaderStream::new(file)),
-            _download: download,
+            _snapshot: snapshot,
         }
     }
 }
 
-impl Stream for TempFileStream {
+impl Stream for SnapshotStream {
     type Item = std::io::Result<Bytes>;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
@@ -108,9 +108,9 @@ impl Stream for TempFileStream {
     }
 }
 
-impl Drop for TempFileStream {
+impl Drop for SnapshotStream {
     fn drop(&mut self) {
-        // Close the OS file handle before `_download` drops and removes the
+        // Close the OS file handle before `_snapshot` drops and removes the
         // file — required on Windows, harmless on Unix.
         self.inner = None;
     }

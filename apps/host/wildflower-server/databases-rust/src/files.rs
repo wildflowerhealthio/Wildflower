@@ -50,7 +50,7 @@ const SNAPSHOT_TAG: &str = "export";
 /// The extension of a snapshot file's name.
 const SNAPSHOT_EXTENSION: &str = "tmp";
 
-/// A snapshot file this process wrote. Dropping it removes the file, so the
+/// A snapshot file this process created. Dropping it removes the file, so the
 /// copy goes when its download ends, fails, or is abandoned.
 #[derive(Debug)]
 pub(crate) struct SnapshotFile {
@@ -58,9 +58,15 @@ pub(crate) struct SnapshotFile {
 }
 
 impl SnapshotFile {
-    /// Own the file at `path`: dropping the value removes it.
-    pub(crate) fn new(path: PathBuf) -> Self {
-        Self { path }
+    /// Create an empty file at `path` and own it: dropping the value removes
+    /// it. Fails if a file is already there, so a snapshot never owns a file
+    /// another download created.
+    pub(crate) fn create(path: PathBuf) -> std::io::Result<Self> {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)?;
+        Ok(Self { path })
     }
 
     /// Where the snapshot is on disk.
@@ -96,9 +102,10 @@ pub(crate) fn snapshot_to_temp(path: &Path) -> Result<SnapshotFile, DatabaseErro
     conn.busy_timeout(EXPORT_BUSY_TIMEOUT)
         .map_err(|error| DatabaseError::infrastructure("set export busy_timeout", error))?;
 
-    // Owned before `VACUUM INTO` runs, so a snapshot that fails part-way is
-    // removed too.
-    let snapshot = SnapshotFile::new(snapshot_path(path));
+    // Created and owned before `VACUUM INTO` writes into it, so a snapshot
+    // that fails part-way is removed too.
+    let snapshot = SnapshotFile::create(snapshot_path(path))
+        .map_err(|error| DatabaseError::infrastructure("create snapshot file", error))?;
     // The snapshot path is an internally-generated sibling (process id +
     // nanos), so there is no untrusted input in this statement; escape quotes
     // anyway as a belt-and-braces measure.
@@ -197,10 +204,10 @@ fn remove_if_present(path: &Path) -> std::io::Result<()> {
     }
 }
 
-/// A unique snapshot path beside the database at `path`, tagged with the
-/// process id and a nanosecond timestamp — so concurrent exports can't collide
-/// on the file `VACUUM INTO` writes (it refuses to overwrite an existing
-/// target). [`is_snapshot_file_name`] recognises exactly these names.
+/// A snapshot path beside the database at `path`, tagged with the process id
+/// and a nanosecond timestamp. Two downloads within the clock's resolution can
+/// get the same path; [`SnapshotFile::create`] then fails the second.
+/// [`is_snapshot_file_name`] recognises exactly these names.
 fn snapshot_path(path: &Path) -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -252,6 +259,23 @@ mod tests {
         for path in &kept {
             assert!(path.exists(), "{} is kept", path.display());
         }
+    }
+
+    /// A snapshot owns only a file it created: a second claim of the same
+    /// path fails and leaves the first snapshot's file where it is.
+    #[test]
+    fn a_snapshot_path_is_claimed_once() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("health-data.export-1-2.tmp");
+
+        let first = SnapshotFile::create(path.clone()).expect("the first claim");
+        let second = SnapshotFile::create(path.clone());
+
+        assert!(second.is_err(), "the second claim fails");
+        drop(second);
+        assert!(path.exists(), "the first snapshot's file is kept");
+        drop(first);
+        assert!(!path.exists(), "the first snapshot removes its file");
     }
 
     /// Dropping a snapshot removes its file, and its name is one the startup

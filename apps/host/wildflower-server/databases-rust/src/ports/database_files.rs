@@ -9,9 +9,9 @@
 
 use std::sync::Arc;
 
+use super::SnapshotFile;
 use crate::config::DatabaseDescriptor;
 use crate::domain::{DatabaseError, DatabaseMetadata};
-use crate::files::SnapshotFile;
 
 /// The filesystem/SQLite operations the databases capabilities need, abstracted
 /// behind a port so the capabilities depend on behaviour, not on `std::fs` /
