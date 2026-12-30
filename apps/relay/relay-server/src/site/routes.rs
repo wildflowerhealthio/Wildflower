@@ -2,10 +2,11 @@
 //! hostnames.
 
 use std::sync::Arc;
+use std::time::Duration;
 
-use axum::extract::State;
+use axum::extract::{Request, State};
 use axum::http::{header, StatusCode};
-use axum::middleware;
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::Json;
@@ -20,6 +21,10 @@ use crate::live_bindings::state::TunnelRegistry;
 /// environment, so clients may reuse it for a minute.
 const RATHOLE_CACHE_CONTROL: &str = "public, max-age=60";
 
+/// How long the site waits for a request's body and its answer, once the
+/// head has arrived.
+const REQUEST_DEADLINE: Duration = Duration::from_secs(30);
+
 /// - `GET /health`: `200 {"status":"pass"}` while the relay is up to answer.
 /// - `GET /rathole`: `rathole_settings` as JSON, without authentication.
 /// - `GET /me`: the signing tunnel's [`TunnelHost`], for a request signed
@@ -30,6 +35,9 @@ const RATHOLE_CACHE_CONTROL: &str = "public, max-age=60";
 ///   which redeems a claim code the admin API issued for a tunnel's name,
 ///   token and `rathole_settings`, the tunnel's it names or a new one's,
 ///   without authentication (see [`super::claim`]).
+///
+/// Every route answers within [`REQUEST_DEADLINE`] of the request head
+/// arriving, or answers `408`.
 pub(super) fn router(
     rathole_settings: PublicRatholeSettings,
     verifier: Arc<Verifier>,
@@ -44,7 +52,7 @@ pub(super) fn router(
         .route("/rathole", get(rathole))
         .with_state(Arc::new(rathole_settings.clone()))
         .merge(health_router(Arc::new(AlwaysHealthy)));
-    match admin {
+    let router = match admin {
         Some(tunnels) => {
             let admin_hostname: Arc<str> = tunnels.admin_hostname().into();
             router
@@ -53,6 +61,17 @@ pub(super) fn router(
                 .merge(admin_ui::router(admin_hostname))
         }
         None => router,
+    };
+    router.layer(middleware::from_fn(within_request_deadline))
+}
+
+/// Answer `request` within [`REQUEST_DEADLINE`], or `408` and close the
+/// connection. hyper's own timer covers only the request head, so this is
+/// what bounds reading the body, for every route that reads one.
+async fn within_request_deadline(request: Request, next: Next) -> Response {
+    match tokio::time::timeout(REQUEST_DEADLINE, next.run(request)).await {
+        Ok(response) => response,
+        Err(_) => (StatusCode::REQUEST_TIMEOUT, [(header::CONNECTION, "close")]).into_response(),
     }
 }
 
@@ -353,6 +372,47 @@ mod tests {
             "text/html; charset=utf-8"
         );
         assert!(page.headers().contains_key(header::CONTENT_SECURITY_POLICY));
+    }
+
+    /// A request whose body never arrives is answered `408` at the request
+    /// deadline, on a route that decodes the body and on one that buffers
+    /// it to check a signature.
+    #[tokio::test]
+    async fn a_request_body_that_never_arrives_is_answered_at_the_deadline() {
+        let (tunnels, _fixture) = registry(Some("an-admin-key-of-thirty-two-bytes")).await;
+        let router = router(
+            rathole_settings(),
+            tunnels.verifier(),
+            Some(Arc::clone(&tunnels)),
+        );
+        tokio::time::pause();
+        for (method, uri) in [("POST", "/claim"), ("GET", "/me")] {
+            let mut request = Request::builder()
+                .method(method)
+                .uri(uri)
+                .header(header::HOST, "relay.example.com")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::CONTENT_LENGTH, "100")
+                .body(Body::from_stream(futures_util::stream::pending::<
+                    Result<axum::body::Bytes, std::io::Error>,
+                >()))
+                .unwrap();
+            request.extensions_mut().insert(axum::extract::ConnectInfo(
+                std::net::SocketAddr::from(([203, 0, 113, 7], 50_000)),
+            ));
+            let started = tokio::time::Instant::now();
+            let response =
+                tokio::time::timeout(REQUEST_DEADLINE * 2, router.clone().oneshot(request))
+                    .await
+                    .expect("the site should answer within its deadline")
+                    .unwrap();
+            assert_eq!(response.status(), StatusCode::REQUEST_TIMEOUT, "{uri}");
+            let waited = started.elapsed();
+            assert!(
+                waited >= REQUEST_DEADLINE,
+                "{uri} answered after {waited:?}"
+            );
+        }
     }
 
     /// Without an admin key nothing can sign as admin, and the admin API is
