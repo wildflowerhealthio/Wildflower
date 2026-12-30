@@ -672,8 +672,8 @@ const withHeartRate = (lifterRecord: LifterRecord, beats: readonly number[]): Li
   return {
     ...lifterRecord,
     heartRateObservations: made(
-      WorkoutHeartRate.observationsOf(
-        {
+      WorkoutHeartRate.observationsOf({
+        workoutHeartRate: {
           trace: {
             start: WorkoutProcedure.startOf(performedWorkout.workoutProcedure),
             period: Duration.seconds(5),
@@ -681,8 +681,9 @@ const withHeartRate = (lifterRecord: LifterRecord, beats: readonly number[]): Li
           },
           mintId: (index) => `hr-${index}`,
         },
-        performedWorkout
-      )
+        performedWorkout,
+        warmUpSpans: {},
+      })
     ),
   }
 }
