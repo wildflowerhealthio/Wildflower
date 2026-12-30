@@ -138,11 +138,10 @@ const makePlotOptions = (
  * that says what the zero is.
  *
  * @remarks
- * The series are in an order, so they wear the rainbow, red first, and not the
- * four series colours, which say no order and run out. `SeriesLegend` says
- * which is which.
- * Colour alone names nobody, so a caller with exact values to give puts them
- * in a table beside it.
+ * The series are in an order, so they wear the theme's ordered colours, red to
+ * purple and red again from the seventh, not the four series colours, which say
+ * no order. Colour alone names nobody: `SeriesLegend` says which is which, and
+ * a caller with exact values to give puts them in a table beside it.
  */
 const RelativeTimeChart = ({
   title,
