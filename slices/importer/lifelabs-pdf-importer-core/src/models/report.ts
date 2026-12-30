@@ -49,7 +49,7 @@ interface Type {
   readonly patient: Patient.Type
   /** The `Ordered by:` value, or `''`. */
   readonly orderedBy: string
-  /** The whole `Copy To:` line as one entry, or `[]` when the report prints none. */
+  /** Each provider the `Copy To:` line names, as printed, or `[]` when the report prints none. */
   readonly copyTo: readonly string[]
   /** The `Date of Service:` value as printed (`Aug 13 2026 13:02`), or `''`. */
   readonly dateOfService: string
@@ -93,23 +93,31 @@ interface Builder {
   status: string
 }
 
-const freeze = (report: Builder): Type => {
-  const copyTo = PageHeader.get(report.header, 'Copy To:')
-  return {
-    labNo: report.labNo,
-    referenceNumber: PageHeader.get(report.header, 'Reference #:'),
-    referringSiteId: PageHeader.get(report.header, 'Referring Site ID:'),
-    patient: Patient.fromPageHeader(report.header),
-    orderedBy: PageHeader.get(report.header, 'Ordered by:'),
-    copyTo: copyTo === '' ? [] : [copyTo],
-    dateOfService: PageHeader.get(report.header, 'Date of Service:'),
-    reportedOn: PageHeader.get(report.header, 'Reported on:'),
-    lab: Lab.fromPageHeader(report.header),
-    status: report.status,
-    pageNumbers: [...report.pageNumbers],
-    sections: Grid.freeze(report.grid),
-  }
-}
+/**
+ * The providers a `Copy To:` line names: the line prints them one after
+ * another with a comma between, and a provider's own name has none
+ * (`NGUYEN DR. LEE`).
+ */
+const providersCopiedOn = (copyToLine: string): readonly string[] =>
+  copyToLine
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '')
+
+const freeze = (report: Builder): Type => ({
+  labNo: report.labNo,
+  referenceNumber: PageHeader.get(report.header, 'Reference #:'),
+  referringSiteId: PageHeader.get(report.header, 'Referring Site ID:'),
+  patient: Patient.fromPageHeader(report.header),
+  orderedBy: PageHeader.get(report.header, 'Ordered by:'),
+  copyTo: providersCopiedOn(PageHeader.get(report.header, 'Copy To:')),
+  dateOfService: PageHeader.get(report.header, 'Date of Service:'),
+  reportedOn: PageHeader.get(report.header, 'Reported on:'),
+  lab: Lab.fromPageHeader(report.header),
+  status: report.status,
+  pageNumbers: [...report.pageNumbers],
+  sections: Grid.freeze(report.grid),
+})
 
 /** A page carrying a signal that this is a LifeLabs report: a `Lab No` or a grid. */
 const isLifeLabsPage = (page: PageParts.Type): boolean =>
