@@ -25,11 +25,13 @@ Plot figure in React.
   included, with no points.
 - **It decides nothing about what a series means.** Extents and ticks are
   fundamentals'; which readings make a series, and what it is called, the app's.
-- **Series in an order wear one hue, faint to full.** The four
-  `--color-series-N` colours tell apart things in no order. The two ends are
-  accent-ramp tokens, mixed evenly in OKLab: every gap between five series
-  passes the dataviz skill's ordinal check in light and dark, which the ramp's
-  own steps do not in dark.
+- **Series in an order wear the rainbow, red first.** Red, orange, yellow,
+  green, blue, purple, then red again; the four `--color-series-N` colours tell
+  apart things in no order. Each is a `light-dark()` pair, its lightness
+  stepped from its neighbours' so every neighbouring pair, purple to red too,
+  passes the dataviz skill's colour-blind and normal-vision checks against the
+  card in light and dark. Re-picking one means re-checking its two pairs in
+  both schemes.
 - **No domain package, and no app, is imported here.**
 
 ## References
