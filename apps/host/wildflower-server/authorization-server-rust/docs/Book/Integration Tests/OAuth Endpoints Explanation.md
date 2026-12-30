@@ -180,6 +180,12 @@ Relies on [`TokenPayload`](<../HTTP/Routes/Token Endpoint Explanation.md#item-To
 
 Relies on [`TokenRequest::from_request`](<../HTTP/Routes/Token Endpoint Explanation.md#item-TokenRequest--from_request>).
 
+### `token_exchange_empty_grant_type_returns_400_invalid_request`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/oauth_endpoints.rs token_exchange_empty_grant_type_returns_400_invalid_request}}
+
+Relies on [`TokenPayload`](<../HTTP/Routes/Token Endpoint Explanation.md#item-TokenPayload>).
+
 ### `token_exchange_unknown_device_code_returns_400_invalid_grant`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/oauth_endpoints.rs token_exchange_unknown_device_code_returns_400_invalid_grant}}
