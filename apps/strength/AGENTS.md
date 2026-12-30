@@ -78,6 +78,9 @@ template rather than a special case.
     (`ExerciseWithoutStartingLoad`) — and `changeTrainingPlanDefinition`
     keeps each active one that already asks for the work the start would,
     revokes the others and starts one per exercise left without. `attemptsAt`, `isMetBy`,
+    `isShortSet` (the fact: one of the sets asked for, with fewer reps than
+    asked) and `isFailedSet` (the decision: one of the sets asked for that
+    fell short or was not clean, which is what `isMetBy` judges by),
     `consecutiveFailures` ("failure 2 of 3"), `canDeload` (whether a
     deload would lower the load, not at the rule's floor), `close` and
     `forExercise` complete it; `reopen` makes a closed one `active` again and
@@ -101,13 +104,18 @@ template rather than a special case.
   - `ExerciseSetObservation` — an `Observation` narrowed to an `id`, a status
     other than a retracted one, an `ExerciseConcept` `code`, an
     `effectivePeriod` with a start and an end at or after it, a non-negative
-    `valueInteger` (the reps), exactly one `basedOn` `ServiceRequest` and
-    exactly one `partOf` `Procedure`. `make` takes the `ExerciseRequest` the
-    set was performed against, the `WorkoutProcedure` it was part of and its
-    span, when known; `spanIn` reads that span back, `None` when it isn't
-    known; `performedIn` picks out the sets of one exercise in one workout, in
-    the order done; `correct` puts a set's reps and span right (`corrected`)
-    and `withdraw` takes it off the record (`entered-in-error`).
+    `valueInteger` (the reps), exactly one `basedOn` `ServiceRequest`,
+    exactly one `partOf` `Procedure` and at most one `component` saying
+    whether its form was clean. `make` takes the `ExerciseRequest` the
+    set was performed against, the `WorkoutProcedure` it was part of, its
+    span, when known, and whether it was clean; `spanIn` reads that span back,
+    `None` when it isn't known; `isClean` reads whether it was clean, which a
+    set that says nothing of its form was; `performedIn` picks out the sets of
+    one exercise in one workout, in the order done; `correct` puts a set's
+    reps, its span and whether it was clean right (`corrected`)
+    and `withdraw` takes it off the record (`entered-in-error`). The reps are
+    those performed, clean or not: a set made in full but not clean keeps its
+    reps and fails all the same (`ExerciseRequest.isFailedSet`).
   - `HeartRateObservation` — an `Observation` of LOINC's heart rate, `8867-4`,
     over one set of a workout or one rest between two: a `SampledData` in
     `valueSampledData`, `partOf` the workout's `Procedure`. It names no set,
@@ -133,10 +141,11 @@ template rather than a special case.
     exercises with no
     active `ExerciseRequest` or several, naming every one
     (`ExerciseNotRequestedOnce`). `submit` turns it and the sets performed
-    (`SetsByExerciseId`: each set's reps, and its span when known;
-    `untimedSetsOf` makes them from reps alone) into everything to write: the
-    completed `WorkoutProcedure`, an `ExerciseSetObservation` per set, the
-    `HeartRateObservation`s of a heart rate it is handed, and each `ExerciseRequest.Progress`.
+    (`SetsByExerciseId`: each set's reps, whether it was clean, and its span
+    when known; `untimedSetsOf` makes clean ones from reps alone) into
+    everything to write: the completed `WorkoutProcedure`, an
+    `ExerciseSetObservation` per set, the `HeartRateObservation`s of a heart
+    rate it is handed, and each `ExerciseRequest.Progress`.
   - `SubmittedWorkout` — the latest completed workout read back from the
     record with everything submitting it wrote, derived and never stored:
     `latest` takes a training plan definition, the lifter's
@@ -150,10 +159,10 @@ template rather than a special case.
     is no longer in the program, or a request it carried out was not read). `remove` takes
     it off the record: the `Procedure` and every set withdrawn, each request
     it closed reopened, each one it issued withdrawn. `correct` puts its sets
-    right, each one's reps and period, from a `PlannedWorkout.SetsByExerciseId`
-    (`performedSetsByExerciseIdOf` is the recorded sets as one): `remove` then
-    `PlannedWorkout.submit` under the workout's own ids, folded into one final
-    state per resource id. Both refuse once another
+    right, each one's reps, its period and whether it was clean, from a
+    `PlannedWorkout.SetsByExerciseId` (`performedSetsByExerciseIdOf` is the
+    recorded sets as one): `remove` then `PlannedWorkout.submit` under the
+    workout's own ids, folded into one final state per resource id. Both refuse once another
     workout has started after it (`WorkoutStartedSinceSubmitted`) or a
     request it closed or issued has changed since, naming every exercise
     (`ExerciseChangedSinceSubmitted`). `removedResourcesOf` and
@@ -164,7 +173,8 @@ template rather than a special case.
     the order it lists them. Each has its `ExerciseRequest` and outcome (`met`,
     `failed` or `skipped`; both `None` when the request is not passed) and its
     sets in the order done: whether each fell short
-    (`ExerciseRequest.isShortSet`; a set past those asked for never does)
+    (`ExerciseRequest.isShortSet`; a set past those asked for never does),
+    whether it was clean (`isClean`)
     and, when it is timed, how long it took (`tookOf`) and its `TimeBefore`:
     `RestInLift`, `RestAfterLift` at a lift's first set, naming the lift
     before, or `SinceTimedSet` when the sets since the lift's last timed one
@@ -308,7 +318,8 @@ template rather than a special case.
     becomes ("was Increase" beside one that changes), from the `correct` it
     is passed, run on every change, with "was → 50 lb" beside a lift whose
     next load alone changes (its rule was edited); "Save" hands back the
-    sets entered, each its reps and span, and the recorded sets they were
+    sets entered, each its reps, its span and whether it was clean as the
+    record has it, and the recorded sets they were
     entered over, for the caller to make the correction from the record as it then reads. A
     refusal from `correct` is shown by its message where the decisions would
     be. Handed the same workout again as a later read
@@ -491,10 +502,12 @@ template rather than a special case.
   M" count as before, and withdraws each request the workout issued.
   `SubmittedWorkout.correct` is that removal followed by
   `PlannedWorkout.submit` with the corrected sets, as one write: the
-  `Procedure` keeps its id, start and end; a set whose reps or period changed
-  becomes `corrected`, and one left alone stays as it is; when a set is no
-  longer entered those after it move up one, each with its own span, and the
-  last id is withdrawn (ids are positional); a set added has no span; a request
+  `Procedure` keeps its id, start and end; a set whose reps or period changed,
+  or that is now clean where it was not or the other way, becomes
+  `corrected`, and one left alone stays as it is; when a set is no
+  longer entered those after it move up one, each with its own span and
+  whether it was clean, and the last id is withdrawn (ids are positional); a
+  set added has no span; a request
   still issued keeps its id, rewritten at the corrected load with the same
   `authoredOn`; and one no longer issued is withdrawn. Nothing on a resource
   says it was corrected beyond those statuses and the server's version
@@ -558,14 +571,18 @@ template rather than a special case.
   the label belongs to, whose days an edit may since have relabelled),
   `instantiatesCanonical` the training plan definition url, `basedOn`
   the `ServiceRequest`s it carries out, and `performedPeriod` its span. A set
-  `Observation` is `final`, `corrected` once its reps are put right and
+  `Observation` is `final`, `corrected` once its reps, its span or whether it
+  was clean are put right and
   `entered-in-error` once its workout is removed or a correction leaves it
   not done, in the `activity` category
   (`Observation.ACTIVITY_CATEGORY`, as the Physical Activity IG files
   exercise) with the exercise name as `code.text` so a generic viewer can
   label it, `basedOn` its `ServiceRequest`, `partOf` its workout's
   `Procedure`, `effectivePeriod` the set's span (the workout's when
-  the set's isn't known) and `valueInteger` the reps. A heart rate
+  the set's isn't known) and `valueInteger` the reps. A set made in full but
+  not clean has the reps it made and one `component` beside them: `clean`
+  (`WildflowerCodeSystem.ExerciseForm`) with a `valueBoolean` of `false`. A
+  clean set has no such component, and a set without one reads as clean. A heart rate
   `Observation` is `final`, `entered-in-error` once its workout is removed and
   untouched by a correction, in the `vital-signs` category as FHIR Sync for
   Pebble files the watch's, with the exercise as its one `component`: LOINC's

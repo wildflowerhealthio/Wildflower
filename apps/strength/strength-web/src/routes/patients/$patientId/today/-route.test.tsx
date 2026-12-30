@@ -1,5 +1,6 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { persistTransactionBundle } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   ExerciseConcept,
@@ -31,6 +32,7 @@ import {
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
+  submittedNextWorkout,
   submitWorkoutWithSetsNotEntered,
   SUBMITTED_AT,
   tabLink,
@@ -171,6 +173,45 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
     expect(server.storedIds('Procedure')).toHaveLength(1)
     expect(server.storedIds('Observation')).toHaveLength(5)
+  })
+
+  it('should count a squat made in full with one set not clean as a failure, once written and read back', async () => {
+    // Arrange
+    seedStartedLifter(server)
+    const exerciseRequestIdsBefore = server.storedIds('ServiceRequest')
+
+    const submitted = submittedNextWorkout(server, {
+      squat: [5, 5, 5, 5, 5].map((reps, setIndex) => ({
+        reps,
+        isClean: setIndex !== 2,
+        span: Option.none(),
+      })),
+    })
+
+    // Act — written as the app writes a workout, encoded and in one transaction
+    await server
+      .runtimeFor(PATIENT_ID)
+      .runSmart(persistTransactionBundle(PlannedWorkout.resourcesToWriteOf(submitted)))
+    mountStrengthApp(server)
+
+    // Assert — the reps stand as performed, the squat holds and the failure counts
+    expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
+    expect(screen.getByText('Failure 1 of 3 before a deload')).toBeDefined()
+    expect(
+      server
+        .stored('Observation', exerciseSetObservationWireSchema)
+        .map((exerciseSetObservation) => [
+          ExerciseSetObservation.repsOf(exerciseSetObservation),
+          ExerciseSetObservation.isClean(exerciseSetObservation),
+        ])
+    ).toEqual([
+      [5, true],
+      [5, true],
+      [5, false],
+      [5, true],
+      [5, true],
+    ])
+    expect(server.storedIds('ServiceRequest')).toEqual(exerciseRequestIdsBefore)
   })
 
   it('should go on to the next workout after a reload when the write landed and its answer was lost', async () => {

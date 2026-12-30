@@ -255,15 +255,18 @@ type IdToMint =
 
 /** One set as the lifter performed it. */
 interface PerformedSet {
-  /** The reps completed; a non-negative integer. */
+  /** The reps completed, clean or not; a non-negative integer. */
   readonly reps: number
+  /** Whether every rep was made with clean form (`ExerciseSetObservation.isClean`). */
+  readonly isClean: boolean
   /** When it started and ended, within the workout; `None` when that isn't known. */
   readonly span: Option.Option<ExerciseSetObservation.Span>
 }
 
-/** Whether two sets have the same reps and the same span. */
+/** Whether two sets have the same reps, were both clean or both not, and have the same span. */
 const performedSetEquivalence: Equivalence.Equivalence<PerformedSet> = Equivalence.struct({
   reps: Equivalence.number,
+  isClean: Equivalence.boolean,
   span: Option.getEquivalence(ExerciseSetObservation.spanEquivalence),
 })
 
@@ -277,10 +280,10 @@ type SetsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly PerformedSe
 /** Reps per set entered for each exercise, by exercise id, in the order performed. */
 type SetRepsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly number[]>
 
-/** The sets of `setRepsByExerciseId`, entered with no word of when each was done. */
+/** The sets of `setRepsByExerciseId`, each clean, entered with no word of when it was done. */
 const untimedSetsOf = (setRepsByExerciseId: SetRepsByExerciseId): SetsByExerciseId =>
   EffectRecord.map(setRepsByExerciseId, (setReps) =>
-    setReps.map((reps) => ({ reps, span: Option.none() }))
+    setReps.map((reps) => ({ reps, isClean: true, span: Option.none() }))
   )
 
 /**
@@ -353,13 +356,14 @@ const submitExercise = ({
   )
   return pipe(
     Either.all(
-      performedSets.map(({ reps, span }, setIndex) =>
+      performedSets.map(({ reps, isClean, span }, setIndex) =>
         ExerciseSetObservation.make({
           observationId: mintId({ resourceType: 'Observation', exerciseId, setIndex }),
           exerciseRequest,
           workoutProcedure,
           span,
           reps,
+          isClean,
         })
       )
     ),

@@ -466,7 +466,7 @@ describe('PlannedWorkout.submit', () => {
     expect(someOrFail(Arr.last(submitted.exerciseRequestProgresses)).current).toBe(barbellRow)
   })
 
-  it('should write a set per set entered, over its span or the whole workout when it has none, and progress each exercise with sets as ExerciseRequest.progress does', () => {
+  it('should write a set per set entered, clean or not, over its span or the whole workout when it has none, and progress each exercise with sets as ExerciseRequest.progress does', () => {
     fc.assert(
       fc.property(
         firstPlannedWorkoutArb.chain(({ plannedWorkout }) =>
@@ -475,10 +475,12 @@ describe('PlannedWorkout.submit', () => {
             setsEntered: fc.tuple(
               ...plannedWorkout.plannedWorkoutExercises.map(() =>
                 fc.array(
-                  fc.record({ reps: fc.nat({ max: 25 }), withinWorkout: withinWorkoutArb }),
-                  {
-                    maxLength: 6,
-                  }
+                  fc.record({
+                    reps: fc.nat({ max: 25 }),
+                    isClean: fc.boolean(),
+                    withinWorkout: withinWorkoutArb,
+                  }),
+                  { maxLength: 6 }
                 )
               )
             ),
@@ -492,8 +494,9 @@ describe('PlannedWorkout.submit', () => {
             DateTime.addDuration(start, `${Math.floor(partOfWorkout * lengthMillis)} millis`)
           const end = instantAt(1)
           const performedSets = setsEntered.map((sets) =>
-            sets.map(({ reps, withinWorkout }) => ({
+            sets.map(({ reps, isClean, withinWorkout }) => ({
               reps,
+              isClean,
               span: Option.map(withinWorkout, ([from, to]) => ({
                 start: instantAt(from),
                 end: instantAt(to),
@@ -522,6 +525,9 @@ describe('PlannedWorkout.submit', () => {
           expect(WorkoutProcedure.isCompleted(submitted.workoutProcedure)).toBe(true)
           expect(submitted.exerciseSetObservations.map(ExerciseSetObservation.repsOf)).toEqual(
             performedSets.flat().map(({ reps }) => reps)
+          )
+          expect(submitted.exerciseSetObservations.map(ExerciseSetObservation.isClean)).toEqual(
+            performedSets.flat().map(({ isClean }) => isClean)
           )
           expect(
             submitted.exerciseSetObservations.map((exerciseSetObservation) => ({

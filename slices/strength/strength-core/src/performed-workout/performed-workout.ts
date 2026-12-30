@@ -256,9 +256,13 @@ const forEachCompleted = (history: LiftProgress.History): readonly Type[] => {
   )
 }
 
-/** Reps completed in a set. */
+/** Reps completed in a set, clean or not. */
 const repsOf = ({ exerciseSetObservation }: PerformedSet): number =>
   ExerciseSetObservation.repsOf(exerciseSetObservation)
+
+/** Whether every rep of a set was made with clean form (`ExerciseSetObservation.isClean`). */
+const isClean = ({ exerciseSetObservation }: PerformedSet): boolean =>
+  ExerciseSetObservation.isClean(exerciseSetObservation)
 
 /** When the lifter rested just before a timed set, from the end of the set before it; `None` when that isn't known. */
 const restSpanBefore = ({
@@ -320,6 +324,7 @@ const firstShortSetWithRest = ({ performedSets }: PerformedLift): Option.Option<
 export {
   firstShortSetWithRest,
   forEachCompleted,
+  isClean,
   isTimed,
   lengthIfTimed,
   repsOf,
