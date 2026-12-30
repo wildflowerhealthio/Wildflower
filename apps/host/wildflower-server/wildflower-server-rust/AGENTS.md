@@ -22,14 +22,19 @@ only it composes. Rust-only, no `-core`.
     so while the relay can't be reached nothing can reach the server, in
     development too. The tunnel has no route on the server and binds no
     port: its rathole client hands each visitor's stream over in process, on
-    a channel `set_up` creates. Each stream runs its opening handshake on a
-    task of its own (`handshake_tunnel_connection`), at most 64 at once, the
-    rest waiting on the channel: its PROXY protocol v2 header, when it opens
-    with the whole signature, is read for the visitor's address, then its
-    TLS is accepted, both under one 5 s timeout. A malformed or late header,
-    a failed or late handshake, or an SNI naming another host closes the
-    connection; a TLS-ALPN-01 validation handshake (ALPN `acme-tls/1`) is
-    answered and closed. The tunnel router adds the forwarded-request
+    a channel `set_up` creates. At most 64 connections are open at once,
+    handshaking or served (`tunnel_listener::Limits`); a stream taken past
+    that is closed before its handshake. Each stream runs its opening
+    handshake on a task of its own (`handshake_tunnel_connection`), at most
+    32 at once, the rest waiting on the channel: its PROXY protocol v2
+    header, when it opens with the whole signature, is read for the
+    visitor's address, then its TLS is accepted, both under one 5 s timeout.
+    A malformed or late header, a failed or late handshake, or an SNI naming
+    another host closes the connection; a TLS-ALPN-01 validation handshake
+    (ALPN `acme-tls/1`) is answered and closed. `TunnelListener::serve`
+    serves HTTP/1.1 on the rest and closes a connection that sends no
+    request head for 30 s (hyper's header read timeout); a request in flight
+    has no deadline. The tunnel router adds the forwarded-request
     report, the tunnel front and, outermost so even a `421` is readable
     cross-origin, CORS. Inside the report, the authorization server's limit
     on starting authorization requests (on `/oauth/authorize`, `HEAD`
