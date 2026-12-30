@@ -5,9 +5,13 @@
 //! own site, which terminates TLS. Otherwise hand rathole one end of an
 //! in-process pipe as a visitor of the device's tunnel, send a PROXY header
 //! and the hello bytes into the other, then copy bytes both ways between it
-//! and the visitor's socket until either side closes. TCP keepalive on the
-//! socket clears out a visitor that vanished without closing; an idle but
-//! live connection is the device's HTTP server's to close. The front never
+//! and the visitor's socket, each side's end of sending passed on to the
+//! other, until both have finished. A visitor that finishes first waits for
+//! the device for as long as the device keeps its side open: an idle but
+//! live connection is the device's HTTP server's to close. Once the device
+//! has finished, the visitor has `Limits::close_grace` to finish too, and
+//! then the front drops the connection. TCP keepalive on the socket clears
+//! out a visitor that vanished without closing. The front never
 //! decrypts a tunnel's traffic. Every step that fails logs why and drops the
 //! visitor's socket, which closes it without a byte written.
 //!
@@ -26,7 +30,7 @@ use std::time::Duration;
 
 use socket2::{SockRef, TcpKeepalive};
 
-use tokio::io::{AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, DuplexStream};
 use tokio::net::TcpStream;
 use tokio::sync::broadcast;
 
@@ -164,22 +168,61 @@ impl Front {
         }
     }
 
-    /// Copy bytes both ways until either side closes or the relay shuts
-    /// down.
+    /// Copy bytes both ways, passing on each side's end of sending as a
+    /// half-close, until both sides have finished, either fails, or the
+    /// relay shuts down. Once the tunnel's side has finished, the visitor's
+    /// has [`Limits::close_grace`](super::Limits::close_grace) left to
+    /// finish too.
     async fn pipe(
         &self,
         mut client: TcpStream,
-        mut backend: DuplexStream,
+        backend: DuplexStream,
         mut shutdown_rx: broadcast::Receiver<bool>,
     ) {
-        tokio::select! {
-            result = tokio::io::copy_bidirectional(&mut client, &mut backend) => {
-                if let Err(e) = result {
-                    tracing::debug!("pipe ended: {e}");
+        let (mut client_read, mut client_write) = client.split();
+        let (mut backend_read, mut backend_write) = tokio::io::split(backend);
+        let to_tunnel = copy_then_close(&mut client_read, &mut backend_write);
+        let to_visitor = copy_then_close(&mut backend_read, &mut client_write);
+        let piped = async {
+            tokio::pin!(to_tunnel, to_visitor);
+            tokio::select! {
+                finished = &mut to_visitor => {
+                    log_pipe_error(finished);
+                    match tokio::time::timeout(self.limits.close_grace, to_tunnel).await {
+                        Ok(finished) => log_pipe_error(finished),
+                        Err(_) => tracing::debug!("pipe ended: the visitor outstayed the close grace"),
+                    }
+                }
+                finished = &mut to_tunnel => {
+                    if finished.is_ok() {
+                        log_pipe_error(to_visitor.await);
+                    } else {
+                        log_pipe_error(finished);
+                    }
                 }
             }
+        };
+        tokio::select! {
+            () = piped => {}
             _ = shutdown_rx.recv() => {}
         }
+    }
+}
+
+/// Copy `from` into `to` until `from` ends, then shut down `to`'s writing
+/// half, passing the end on.
+async fn copy_then_close(
+    from: &mut (impl AsyncRead + Unpin),
+    to: &mut (impl AsyncWrite + Unpin),
+) -> std::io::Result<()> {
+    tokio::io::copy(from, to).await?;
+    to.shutdown().await
+}
+
+/// Log why one direction of the pipe failed, if it did.
+fn log_pipe_error(finished: std::io::Result<()>) {
+    if let Err(e) = finished {
+        tracing::debug!("pipe ended: {e}");
     }
 }
 

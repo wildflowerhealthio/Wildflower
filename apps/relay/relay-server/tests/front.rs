@@ -225,10 +225,12 @@ fn no_tunnels() -> Tunnels {
     Tunnels::default()
 }
 
-/// The limits the tests run the front with: a 2 s hello deadline.
+/// The limits the tests run the front with: a 2 s hello deadline and a 1 s
+/// close grace.
 fn test_limits() -> Limits {
     Limits {
         hello_timeout: Duration::from_secs(2),
+        close_grace: Duration::from_secs(1),
         ..Limits::default()
     }
 }
@@ -395,12 +397,14 @@ async fn half_close_reaches_the_other_side_in_both_directions() {
     let router = router(&[TUNNEL]);
     let harness = start_front(router, tunnel.tunnels.clone()).await;
 
-    // The visitor finishes sending first; the device still answers.
+    // The visitor finishes sending first; the device still answers, however
+    // long it takes: the close grace starts only once the device finishes.
     let (mut client, mut upstream) =
         pipe_through(&harness, &mut tunnel, "abc.relay.example.com", b"").await;
     client.write_all(b"request").await.unwrap();
     client.shutdown().await.unwrap();
     assert_eq!(read_to_eof(&mut upstream).await, b"request");
+    tokio::time::sleep(test_limits().close_grace + Duration::from_millis(500)).await;
     upstream.write_all(b"response").await.unwrap();
     upstream.shutdown().await.unwrap();
     assert_eq!(read_to_eof(&mut client).await, b"response");
@@ -414,6 +418,30 @@ async fn half_close_reaches_the_other_side_in_both_directions() {
     client.write_all(b"last words").await.unwrap();
     client.shutdown().await.unwrap();
     assert_eq!(read_to_eof(&mut upstream).await, b"last words");
+    let _ = harness.shutdown_tx.send(true);
+}
+
+/// Once the device has closed its side, a visitor that stays open and
+/// silent keeps its connection slot only for the close grace.
+#[tokio::test]
+async fn a_pipe_ends_within_the_close_grace_once_the_device_has_closed() {
+    let mut tunnel = start_tunnel().await;
+    let limits = Limits {
+        max_connections: 1,
+        ..test_limits()
+    };
+    let harness = start_front_with(router(&[TUNNEL]), tunnel.tunnels.clone(), limits).await;
+
+    let (mut silent, upstream) =
+        pipe_through(&harness, &mut tunnel, "abc.relay.example.com", b"").await;
+    drop(upstream);
+    assert!(read_to_eof(&mut silent).await.is_empty());
+    tokio::time::sleep(limits.close_grace + Duration::from_millis(500)).await;
+
+    // The visitor is still open, and the one slot is free again.
+    let (_client, _upstream) =
+        pipe_through(&harness, &mut tunnel, "abc.relay.example.com", b"").await;
+    drop(silent);
     let _ = harness.shutdown_tx.send(true);
 }
 

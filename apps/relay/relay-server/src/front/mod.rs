@@ -47,6 +47,9 @@ pub struct Limits {
     /// Deadline for a complete ClientHello (or HTTP request head), and for
     /// the relay's own site to finish a TLS handshake.
     pub hello_timeout: Duration,
+    /// How long a piped visitor may go on sending once its tunnel's side
+    /// has finished, before the front drops the connection.
+    pub close_grace: Duration,
 }
 
 impl Default for Limits {
@@ -54,6 +57,7 @@ impl Default for Limits {
         Self {
             max_connections: 4096,
             hello_timeout: Duration::from_secs(5),
+            close_grace: Duration::from_secs(5),
         }
     }
 }
