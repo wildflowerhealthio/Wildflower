@@ -21,10 +21,8 @@ pub(crate) struct UriSource {
 }
 
 /// Errors raised while resolving a `WebViewSource` to a `WebviewUrl`.
-/// Surfaces back to the caller via the listener's warn-and-drop path —
-/// the SPA receives no acknowledgement (matching the
-/// `effect-messaging-tauri-js` warn-and-drop convention for malformed
-/// events) but the failure lands in the host log.
+/// `open::handle` logs one and answers the `Open` with `OpenFailed`,
+/// carrying its message.
 #[derive(Debug)]
 pub(crate) enum SourceResolveError {
     NonHttpUri(String),
