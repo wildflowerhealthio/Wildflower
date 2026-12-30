@@ -187,9 +187,9 @@ describe('ImportActionsProvider', () => {
       Option.some(IncomingResource.resourceOf(second))
     )
     const merge = {
-      merged: [RecordKeyed.keyOf(second)],
-      prevailing: RecordKeyed.keyOf(first),
-      editOfPrevailing: Option.none(),
+      otherConstituents: [RecordKeyed.keyOf(second)],
+      terminal: RecordKeyed.keyOf(first),
+      editOfTerminal: Option.none(),
     }
     const changeChoices = changeChoicesChanging()
     const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))

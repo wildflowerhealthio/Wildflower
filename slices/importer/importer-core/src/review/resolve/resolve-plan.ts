@@ -361,8 +361,8 @@ const writtenByMergesFor = (
  *    (`landReferences`), by each record's target (`ReferenceTarget.of`). A
  *    record whose choice adds it lands on a literal under its id, even one
  *    later left out ({@link isLeftOut}). One merged into another incoming
- *    record lands where the record that prevails for it does
- *    (`ImportPlan.prevailingEntryOf`).
+ *    record lands where its terminal record does
+ *    (`ImportPlan.terminalEntryOf`).
  * 2. Each record as reviewed, its edit or its resource, has its references
  *    resolved by that table (`ResolutionMemo.landedRecordOf`).
  * 3. The decoded records are kept, and their writes made alone: what is
@@ -390,8 +390,8 @@ const writtenByMergesFor = (
  * - save as new: the resolved resource under its id, carrying as well each
  *   identifier the records merged into it carry and it lacks
  *   (`NewRecordWrites.withIdentifiersOf`);
- * - merge into an incoming record: nothing of its own. It goes wherever the
- *   record that prevails goes: into its new record, into the server record
+ * - merge into an incoming record: nothing of its own. It goes wherever its
+ *   terminal record goes: into its new record, into the server record
  *   that one merges into, as a merge taking no field, or nowhere;
  * - merge into existing: the server record with the taken fields of every
  *   record that merges into it laid over it in merge order

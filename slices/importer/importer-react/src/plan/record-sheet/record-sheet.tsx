@@ -84,7 +84,7 @@ const RecordSheet = ({
     resourceEditor,
     handleSwitchActiveRecord: handleFollowReference,
     keptEntryIfMerged,
-    entriesMergedIntoIt,
+    otherConstituents,
   } = useRecordSheetModel(switchActiveRecord, review, referencedRecords, resolved)
   return (
     <>
@@ -104,7 +104,7 @@ const RecordSheet = ({
           <MergedRecordsSection
             now={review.readAt}
             batch={review}
-            entriesMergedIntoIt={entriesMergedIntoIt}
+            otherConstituents={otherConstituents}
           />
           <ChangedFieldsSection
             review={review}

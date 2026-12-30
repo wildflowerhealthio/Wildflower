@@ -722,10 +722,10 @@ gives candidates, grading turns them into matches
   says the record is the same thing as the incoming record under the key
   `recordMergedInto`. It merges identity alone, so it takes no field. It
   holds a key, not a resource, so it is unchanged when the other record is
-  edited or chosen for. What becomes of the record is read from the record
-  that prevails (`ImportPlan.prevailingEntryOf`), never from this choice
-  alone. **`OfPrevailingRecord`** is every other choice, the ones a record
-  that prevails can hold, and **`isOfPrevailingRecord(choice)`** narrows to
+  edited or chosen for. What becomes of the record is read from its
+  terminal record (`ImportPlan.terminalEntryOf`), never from this choice
+  alone. **`OfPrevailingRecord`** is every other choice, the ones a terminal
+  record can hold, and **`isOfPrevailingRecord(choice)`** narrows to
   it. **`existingRecordIfMergeIntoExisting`** is the existing record a
   choice merges into, **`recordKeyIfMergeIntoIncoming`** the key of the
   incoming record it merges into, each `None` for every other choice.
@@ -962,22 +962,22 @@ gives candidates, grading turns them into matches
   **`withEntries(plan, entries)`** puts its entries in place, maybe
   with other choices, and keeps the rest (`keepChoices`). **`get`** reads
   the entry for one record key, and **`has`** whether the plan holds one.
-  **`prevailingEntryOf(plan, entry)`** is the entry that prevails for
-  `entry`'s record: its own, unless its effective choice merges it into
-  another incoming record, when it is the one that prevails for that
-  record. So a chain of merges is followed to its end, and the entry given
-  back never merges into an incoming record itself. It is `None` when the
-  chain names a record the plan holds no entry for, or comes back on
-  itself. It is the one place that says a merged record goes wherever the
-  other goes: its content, its id and its choice are those of the record
-  that prevails. It is read from the choices each time and stored nowhere,
-  so no choice leaves a stale answer. **`prevailingChoiceOf(plan, entry)`**
+  **`terminalEntryOf(plan, entry)`** is the terminal entry of `entry`'s
+  record: its own, unless its effective choice merges it into another
+  incoming record, when it is the terminal entry of that record. So a chain
+  of merges is followed to its end, and the entry given back never merges
+  into an incoming record itself. It is `None` when the chain names a
+  record the plan holds no entry for, or comes back on itself. It is the
+  one place that says every constituent of a record goes where its
+  terminal constituent goes: their content, id and choice are those of the
+  terminal one. It is read from the choices each time and stored nowhere,
+  so no choice leaves a stale answer. **`terminalChoiceOf(plan, entry)`**
   is the choice that decides what becomes of the record: the effective
-  choice of the entry that prevails, a `RecordChoice.OfPrevailingRecord`,
+  choice of the terminal entry, a `RecordChoice.OfPrevailingRecord`,
   `None` while that entry has no choice and when there is no such entry.
   **`isUndecided(plan, entry)`** is whether it is `None`, which blocks the
   write. **`idIfAdded(plan, entry)`** is the id the record is added under:
-  the existing record's when the record that prevails merges into one,
+  the existing record's when the terminal record merges into one,
   that record's `PlanEntry.idIfSavedAsNew` when it is saved as new; `None`
   when it is not added, and when nothing is decided. It reads the plan's
   choices alone, so resolving has every id before any record lands, and a
@@ -985,10 +985,9 @@ gives candidates, grading turns them into matches
   one. A record left out as unneeded keeps this id, though it is neither
   written nor linked. **`keysToDecide(plan)`** is the keys of the records a
   decision is waited on, each once, in plan order: for each undecided
-  record, the record that prevails for it, or the record itself when none
-  prevails. So a record with others merged into it is one decision.
-  Their tests pin a record merged into another read
-  through the one that prevails, saved as new and then not added, every
+  record, its terminal record, or the record itself when it has none. So
+  the constituents of one record are one decision. Their tests pin a
+  record merged into another read through its terminal one, saved as new and then not added, every
   other record read through itself, and `None` for a chain that comes back
   on itself or names a record the plan does not hold, which leaves the
   record `Open` and blocks the write. **`choose(plan, keys, choice)`**,
@@ -1084,12 +1083,16 @@ Merge vocabulary:
   search's **result** is something else: the server records Find candidates
   found.
 - A **merge into an incoming record** (`RecordChoice.MergeIntoIncomingRecord`)
-  says two records of the import are one. It merges identity alone. Of
-  records merged together one **prevails** (`ImportPlan.prevailingEntryOf`)
-  and the others are **merged into** it: they go wherever it goes. The walk
-  in merge order reads no contribution from such a record
-  (`Contribution.fromEntryIfMerge`); Resolve reads where it goes from the
-  record that prevails (`PlanResolution.LandedChoice`).
+  says two records of the import are one. Records merged together are the
+  **constituents** of one record. One of them is **terminal**: the entry
+  at the end of the merge chain (`ImportPlan.terminalEntryOf`), whose
+  choice decides where they all go; the rest are its **other
+  constituents**. Every constituent gives its identifiers, and the
+  references to it, to that record. Content comes from the terminal
+  constituent, plus whatever the reviewer's edit takes from the others. The
+  walk in merge order reads no contribution from an other constituent
+  (`Contribution.fromEntryIfMerge`); Resolve reads where it goes from its
+  terminal record (`PlanResolution.LandedChoice`).
 - File-set records under one key are not a merge: which of them the
   record is taken from is `IncomingRecord`'s decision.
 
@@ -1655,10 +1658,11 @@ Its events:
   gives. Nothing changes when the plan holds no record under the key, and
   when the pick is refused: another record's id collides with `existing`'s
   (`otherRecordCollidingWith`).
-- `IncomingRecordsMerged { merged, prevailing, editOfPrevailing }`: two
-  incoming records said to be one. The plan `mergeIncomingRecords` gives:
-  the record under `merged` merged into the one under `prevailing`, and
-  that one's edit made `editOfPrevailing` in the same step: `Some` sets
+- `IncomingRecordsMerged { terminal, otherConstituents, editOfTerminal }`:
+  several incoming records said to be one. The plan `mergeIncomingRecords`
+  gives: the records under `otherConstituents` merged into the one under
+  `terminal`, and
+  that one's edit made `editOfTerminal` in the same step: `Some` sets
   it, `None` clears the one it had. Nothing changes when the merge is
   refused.
 - `RecordEditSet { key, edit }`: the plan with the record under the key
@@ -1731,40 +1735,41 @@ Beside it:
   `ExistingRecordPicked`, a pick under another record's derived id: refused
   for another record, the plan unchanged, and taken for the record the
   server record is of.
-- **`mergeIncomingRecords(plan, { merged, prevailing, editOfPrevailing })`**
-  (`merge-incoming-records.ts`) — the rule for several incoming records the
-  reviewer says are one. It is `plan` with each record under one of
-  `merged` merged into the one under `prevailing`, made as one choice for
-  the merged records and one edit, each as any other is. The
-  records under `merged` get the choice `MergeIntoIncomingRecord`
-  (`ImportPlan.choose`), which removes their own edits; the record that
-  prevails keeps the choice it has, and the records merged into one of
-  `merged` come along as they are. Then `editOfPrevailing` is the edit of
-  the record that prevails (`ImportPlan.setEdit`): `Some` sets it, and
-  `None` clears the one it had.
-  Nothing is copied from the merged records by this: what is wanted of
+- **`mergeIncomingRecords(plan, { terminal, otherConstituents,
+  editOfTerminal })`** (`merge-incoming-records.ts`) — the rule for several
+  incoming records the reviewer says are one. It is `plan` with each record
+  under one of `otherConstituents` merged into the one under `terminal`,
+  made as one choice for the other constituents and one edit, each as any
+  other is. The records under `otherConstituents` get the choice
+  `MergeIntoIncomingRecord` (`ImportPlan.choose`), which removes their own
+  edits; the terminal record keeps the choice it has, and the other
+  constituents of each of `otherConstituents` come along as they are. Then
+  `editOfTerminal` is the edit of the terminal record (`ImportPlan.setEdit`):
+  `Some` sets it, and `None` clears the one it had.
+  Nothing is copied from the other constituents by this: what is wanted of
   them is in the edit, and from then on it is that record's edit and
   nothing more. It stays when a merge is undone, a server record chosen
   for a record that had none removes it (`PlanEntry.keepsEdit`), and a
   read again drops it, as it drops every edit. It is all or nothing, and
   gives the first
   **`MergeRefusal`** met, which names its record: `NotTwoRecordsOfOneType`
-  (the prevailing record itself, another type, a record `plan` holds no
+  (the terminal record itself, another type, a record `plan` holds no
   entry for, or no record to merge), `GoesToServerRecord` (the record has
   an identity match on the server that may be its own) or
   `RecordIsMerged` (the record is merged into an incoming record already;
   it is taken out of that merge first, by any other choice). The last two
   are one rule for who can be in a merge, stated once
-  (`refusalIfInMerge`) and asked of the record that prevails and of each
-  record merged alike. The Review machine's apply calls it for
+  (`refusalIfInMerge`) and asked of the terminal constituent and of each
+  other constituent alike. The Review machine's apply calls it for
   `IncomingRecordsMerged`, and a refusal changes nothing.
   **`mergeCandidatesOfType(plan, resourceType)`** is every record of the
   type merged into no incoming record, in merge order, each with why it
   can be in no merge when it cannot (that same rule). So the merge refuses
   exactly what the list leaves out or marks, and a person is offered once,
-  as the record that prevails for them. **`recordsToMergeOf(plan, keys)`** says which of several
-  records prevails: the first in merge order (decoded before implied, then
-  plan order), the rest merged into it in that order.
+  as their terminal record. **`recordsToMergeOf(plan, keys)`** says which
+  of several records is terminal: the first in merge order (decoded before
+  implied, then plan order), the rest its other constituents in that
+  order.
 - **`synthesizedResourceOf(startsFrom, others)`**
   (`synthesize-merged-resource.ts`) — one resource made from several, for
   the reviewer to start an edit from: `startsFrom` with, from each of
@@ -1787,11 +1792,11 @@ Beside it:
   result is `startsFrom` as it is. A reference a field taken holds is
   written with the result. **`synthesizedMergeOf(plan,
   recordsToMerge)`** gives it for a merge, read off the plan once the
-  records are merged and the prevailing record has no edit: `synthesized`
-  starts from the prevailing record's edit when it has one, else from what
+  records are merged and the terminal record has no edit: `synthesized`
+  starts from the terminal record's edit when it has one, else from what
   it then writes (`resourceEditStartsFrom`), and takes each merged
   record's resource as reviewed in order; `withoutEdit` is what the
-  prevailing record writes with no edit, which an edit equal to is none;
+  terminal record writes with no edit, which an edit equal to is none;
   `isCombined` is false when the records make no resource together and
   `synthesized` is the start alone. Or the merge's refusal. Its tests pin
   a gap filled in source order with the earlier value standing, list
@@ -1800,7 +1805,7 @@ Beside it:
   choice element standing for Patient and Observation, none given when
   the result does not decode, and an existing edit kept as the start.
   Its tests pin, read off the plan resolved, where a merged record goes:
-  with the record that prevails saved as new, one Patient under that
+  with the terminal record saved as new, one Patient under that
   record's id with both records' identifiers and its content alone, every
   reference to either landing on it, labelled `Create` and
   `MergedIntoNewRecord`; into the server record the other merges into,
@@ -1810,9 +1815,9 @@ Beside it:
   to its end, and a record given back to the one it was merged into once
   that one's merge is undone. They pin several records merged at once into
   one Patient with every identifier, none merged when one is refused, a
-  record that is itself merged refused as the one to prevail, the edit
+  record that is itself merged refused as the terminal one, the edit
   given set and written with the merged record's
-  identifiers, the prevailing record's edit cleared when none is given,
+  identifiers, the terminal record's edit cleared when none is given,
   the edit a merge gave an undecided record kept when it is saved as new
   and removed when a server record is chosen for it, the
   merged record's removed, and the refusals: a record into itself, into
@@ -1825,16 +1830,16 @@ Beside it:
   order; a record with an identity match that may be its own offered but
   not to be merged, also while which patient it names is only unknown; and
   one whose identifier is evidently a stranger's free to be merged; and
-  that the first in merge order prevails. Of implied records they pin one
+  that the first in merge order is terminal. Of implied records they pin one
   written once a decoded record is merged into it; one merged into a kept
   record kept with it, its identifiers added, whether or not anything
-  names it; one that prevails kept, with its identifier and its edit, when
+  names it; a terminal one kept, with its identifier and its edit, when
   a decoded record is merged into it, into a server record too; every one
   on a chain a decoded record is on kept; two merged together that nothing
   names both left out; one only the merged record's own resource names
   left out as `Unneeded` while the merge makes no edit, and written
   (`Create`) once the synthesis moves that reference into the edit of the
-  record that prevails, which then names it; and the assigner a merged
+  terminal record, which then names it; and the assigner a merged
   record's identifier names kept.
   Two properties
   over generated imports and reviewer steps, the reviewer's ordinary ones
@@ -1902,7 +1907,7 @@ Beside it:
   `readAt` (`ResolutionMemo.of`), resolves the plan through it
   (`resolvePlanThrough`), counts the totals (`countTotals`), builds the write
   (`ImportWrite.of`), finds the possible merges (`possibleMergesOf`) and
-  reads which records are merged into which (`IncomingMerges.of`).
+  reads which records are merged into which (`IncomingMerges.groupedByTerminalEntry`).
   `Review` extends `PlannedBatch` with `resolution`, `totals`, `write`,
   `possibleMerges`, `incomingMerges` and `resolutionMemo`.
   **`reviewWithPlan(review, plan)`** is the review of the same batch with
@@ -2005,28 +2010,29 @@ Beside it:
   existing record has none. The possible merge into a given server record
   is found, and for the second of two records into one it is compared with
   the first one's contribution applied.
-- **`IncomingMerges`** (`incoming-merges.ts`) — which records of a plan
-  are merged into which, read once for a page that lists them. **`Type`**
-  holds, under the key of each record that prevails for others
-  (`ImportPlan.prevailingEntryOf`), the entries of the records merged into
-  it, straight or through another, in plan order. A record nothing is
-  merged into is absent. **`of(plan)`** reads it from the plan's choices;
-  the review holds it, never the plan, and nothing written is read from
-  it. **`entriesMergedInto(incomingMerges, key)`** reads a record's, none
+- **`IncomingMerges`** (`incoming-merges.ts`) — the other constituents of
+  each terminal record of a plan, read once for a page that lists them.
+  **`Type`** holds, under the key of each terminal record with other
+  constituents (`ImportPlan.terminalEntryOf`), the entries of those
+  constituents, merged into it straight or through another, in plan order.
+  A record with no other constituent is absent.
+  **`groupedByTerminalEntry(plan)`** reads it from the plan's choices; the
+  review holds it, never the plan, and nothing written is read from it.
+  **`otherConstituentsOf(incomingMerges, key)`** reads a record's, none
   when it is absent: the same empty list on every call. Its tests pin
-  every record merged into one, straight or through another, held under
-  the record that prevails in plan order, and the one empty list for a
-  record nothing is merged into.
+  every other constituent of a record, straight or through another, held
+  under its terminal record in plan order, and the one empty list for a
+  record with none.
 - **`recordReviewOf(review, resolved)`** (`record-review.ts`) — what a
   review says of one of its resolved records, which the page's rows,
   cards and record sheet each read: a **`RecordReview`** `{ entry, label,
-  referrers, possibleMerges, entriesMergedIntoIt, prevailingEntryIfMerged }`,
+  referrers, possibleMerges, otherConstituents, terminalEntryIfMerged }`,
   its entry and label the resolved record's, how many records of the
   import reference it (`RecordReferences.referrersOf`), its possible merges
-  (`possibleMergesOfRecord`), the entries of the incoming records merged
-  into it (`IncomingMerges.entriesMergedInto`), and, for a record merged
-  into an incoming record, the entry that prevails for it
-  (`ImportPlan.prevailingEntryOf`), `None` for every other record and when
+  (`possibleMergesOfRecord`), the entries of its other constituents
+  (`IncomingMerges.otherConstituentsOf`), and, for a record merged
+  into an incoming record, its terminal entry
+  (`ImportPlan.terminalEntryOf`), `None` for every other record and when
   there is none. It is a class that answers the record traits
   by asking its entry (`RecordKeyed`, `IncomingResource`,
   `RecordDesignation`, `RecordReviewed`), so a reader asks the record
@@ -2034,19 +2040,17 @@ Beside it:
   **`recordReviewFromParts(parts)`** builds one from parts taken as given,
   for a test (`testing/`'s `recordReviewWithReferrers`). It is a `Data`
   value: equal to another when its entry is the same object, its label and
-  count the same, its possible merges and the entries merged into it
-  equal, and the entry that prevails for it the same object. So after a
+  count the same, its possible merges and its other constituents equal, and its terminal entry the same object. So after a
   choice the record review of a record the choice changes nothing for is
   equal to the one before, and a memoised row or card handed it renders
   nothing again. It costs two map lookups, a search of the record's
-  possible merges, a lookup of the records merged into it and, for a
+  possible merges, a lookup of its other constituents and, for a
   record merged into an incoming record, a walk of its chain of merges, so
   it is made where it is read, not held on the review. Its tests pin each
   part for a record suggested a merge and one that matches nothing, and an
   equal value after another record's choice and an unequal one after the
-  record's own. `incoming-merges.test.ts` pins the records merged into a
-  record listed on the one that prevails, and that one named on each of
-  them.
+  record's own. `incoming-merges.test.ts` pins the other constituents of a
+  record listed on its terminal one, and that one named on each of them.
 
 #### `resolve/` — Resolve
 
@@ -2084,17 +2088,17 @@ read through the import's record key index (`RecordKeyIndex`,
     when there is none, the current target becomes canonical. So a
     record's target is one object while it says the same thing, whatever
     its entry. It is the one table whose values grow.
-  - `canonicalTargetsByEntry`: by an entry, then the entry that prevails
-    for its record when that is another one, its record's canonical target,
+  - `canonicalTargetsByEntry`: by an entry, then the terminal entry
+    of its record when that is another one, its record's canonical target,
     so `canonicalTargetOf` asks an entry for its target and compares it
     once, and an entry a later plan holds again costs one lookup. A target
-    is a function of the memo's instant, the entry and the entry that
-    prevails for it, and a record's canonical targets only grow, so the one
-    held for them stays its canonical target. The entry that prevails is in
+    is a function of the memo's instant, the entry and its terminal entry,
+    and a record's canonical targets only grow, so the one
+    held for them stays its canonical target. The terminal entry is in
     the key because what becomes of a merged record is read from that
     entry, which can change while the merged record's own stays the same
     object.
-  - `landedRecordsFound`: by an entry, then the entry that prevails for its
+  - `landedRecordsFound`: by an entry, then the terminal entry of its
     record when that is another one, then the target of each record its
     resource as reviewed can reach, the record landed
     (`PlanResolution.LandedRecord`). An entry is never a target, so where
@@ -2136,8 +2140,8 @@ read through the import's record key index (`RecordKeyIndex`,
 
   What a caller may rely on: take two plans resolved through one memo. A
   record's `ResolvedRecord` is the same object in both when its entry is
-  the same object in both, for a record merged into an incoming record the
-  entry that prevails for it too, and each record its resource as reviewed
+  the same object in both, for a record merged into an incoming record its
+  terminal entry too, and each record its resource as reviewed
   can reach has the same target in both: as it is, its stub, or the same
   literal. When it is saved as new and records are merged into it, their
   landed records must be the same objects too. When it merges into a
@@ -2166,9 +2170,9 @@ read through the import's record key index (`RecordKeyIndex`,
   **`Literal`** `{ literalReference }`, for a record that is added, the
   literal to it under the id it is added under (`ImportPlan.idIfAdded`).
   **`of(now, plan, entry)`** is the target of `entry`'s record by the
-  choice that decides it in `plan` (`ImportPlan.prevailingChoiceOf`), a
-  function of `now`, `entry` and the entry that prevails for it
-  (`ImportPlan.prevailingEntryOf`), and nothing else of `plan`. A record
+  choice that decides it in `plan` (`ImportPlan.terminalChoiceOf`), a
+  function of `now`, `entry` and its terminal entry
+  (`ImportPlan.terminalEntryOf`), and nothing else of `plan`. A record
   merged into an incoming record lands where that record lands, and has
   its own stub when that record is not added. **`stubOf(now, record)`** is
   the `StubTarget` it is
@@ -2191,15 +2195,15 @@ read through the import's record key index (`RecordKeyIndex`,
   elsewhere, and so does a merge into another existing record; the same
   choice again, a merge into the same existing record taking other fields,
   and an edit do not. An entry that is the same object in both lands where
-  it did, unless it is merged into an incoming record: the record that
-  prevails may have changed, so its target is compared. Its tests pin a
+  it did, unless it is merged into an incoming record: its terminal record
+  may have changed, so its target is compared. Its tests pin a
   merged record landing on the new record's literal, on the server
-  record's, or on its own stub as the record that prevails is saved as
+  record's, or on its own stub as the terminal record is saved as
   new, merges into a server record or is not added, and as it is while
   nothing is decided for that record. They pin a merged record landing
-  elsewhere when the record that prevails does, its own entry the same
-  object; a record landing elsewhere once merged; and none when the record
-  that prevails is only edited.
+  elsewhere when the terminal record does, its own entry the same
+  object; a record landing elsewhere once merged; and none when the
+  terminal record is only edited.
   **`changesReference(target)`** is false for `AsIs` alone;
   **`literalReferenceIfLiteral(target)`** and **`displayIfStub(target)`**
   read one case's part.
@@ -2294,7 +2298,7 @@ read through the import's record key index (`RecordKeyIndex`,
   (a taken field, an edit, an identifier or a link it gains), that
   record's one write, shared by every record merging into it;
   **`MergedIntoNewRecord`** `{ id }`, merged into an incoming record whose
-  prevailing record is saved as new, `id` that record's id, whose `Create`
+  terminal record is saved as new, `id` that record's id, whose `Create`
   holds the one write; **`LinkToExisting`** `{ existingId }`, merged into
   a server record that nothing is written for; **`DontAdd`**; **`Open`**,
   nothing decided; and
@@ -2302,7 +2306,7 @@ read through the import's record key index (`RecordKeyIndex`,
   choice would otherwise have written something (saved it as new, or added
   a field, an edit, an identifier or a link to the server record it merges
   into), so nothing is written for it. A record merged into an incoming
-  record goes by the record that prevails: `MergedIntoNewRecord` where
+  record goes by the terminal record: `MergedIntoNewRecord` where
   that one is saved as new, `Update` or `LinkToExisting` where it merges
   into a server record, as a merge there taking no field is, and `DontAdd`
   where it is not added. Readers answer from it:
@@ -2335,22 +2339,22 @@ read through the import's record key index (`RecordKeyIndex`,
   references, and what the choice that decides the record makes of it,
   `None` while nothing is decided. That is a **`LandedChoice`**:
   - `MergedIntoExisting { contribution }`, what the record contributes. A
-    record merged into an incoming record whose prevailing record merges
+    record merged into an incoming record whose terminal record merges
     into an existing record contributes a `TakenFields` that takes no
     field.
   - `MergedIntoNew { newRecordKey, newRecordId, resolvedResource }`: the
-    record is merged into an incoming record, and the record that
-    prevails, the one under `newRecordKey`, is saved as new under
+    record is merged into an incoming record, and the terminal record,
+    the one under `newRecordKey`, is saved as new under
     `newRecordId`. It brings `resolvedResource` for its identifiers alone.
   - `SavedAsNew { newRecord }`, the resolved resource under its id if
     saved as new.
   - `NotAdded`, for don't add.
 
-  **`makeLandedRecord(entry, prevailing, namedRecordKeys,
-  resolvedResource)`** makes one, `prevailing` the entry that prevails for
-  it (`ImportPlan.prevailingEntryOf`). Its landed choice is by one
-  exhaustive match on that entry's effective choice: the entry's own when
-  it prevails for itself, else that of the record it is merged into. Each
+  **`makeLandedRecord(entry, terminal, namedRecordKeys,
+  resolvedResource)`** makes one, `terminal` its terminal entry
+  (`ImportPlan.terminalEntryOf`). Its landed choice is by one exhaustive
+  match on that entry's effective choice: the entry's own when it is its
+  own terminal entry, else that of its terminal record. Each
   reference of the resolved resource is beside the record
   `namedRecordKeys` holds under its path. Its landed choice is read by
   **`contributionIfMerged(landed)`**, what it contributes to the existing
@@ -2362,9 +2366,9 @@ read through the import's record key index (`RecordKeyIndex`,
   when it is not added and while nothing is decided. A resolved record's
   id, when it is written or linked, is the one `ImportPlan.idIfAdded`
   gives. Its tests pin a merged record's landed choice for each choice of
-  the record that prevails, and none while that record has none or no
-  entry prevails; no field of a merged record taken into the server record
-  the record that prevails takes fields into; and the readers of each
+  the terminal record, and none while that record has none or there is
+  no terminal entry; no field of a merged record taken into the server record
+  the terminal record takes fields into; and the readers of each
   landed choice: the new record merged into, the literal written under,
   and whether nothing is decided.
 
@@ -2423,8 +2427,8 @@ read through the import's record key index (`RecordKeyIndex`,
   1. `landReferences` says where a reference to each record lands, by
      each record's target (`ReferenceTarget.of`). A record whose choice
      adds it lands on a literal under its id, even one later left out. One
-     merged into another incoming record lands where the record that
-     prevails for it lands (`ImportPlan.prevailingEntryOf`).
+     merged into another incoming record lands where its terminal record
+     lands (`ImportPlan.terminalEntryOf`).
   2. Each entry's resource as reviewed (`RecordReviewed.reviewedResourceOf`),
      its edit or its record's resource, is resolved by that table (a
      `PlanResolution.LandedRecord`, the one the memo holds).
@@ -2467,7 +2471,7 @@ read through the import's record key index (`RecordKeyIndex`,
     identifier the records merged into it carry and it lacks
     (`NewRecordWrites.withIdentifiersOf`).
   - Merge into an incoming record: nothing of its own. It goes wherever
-    the record that prevails goes: its identifiers into that record's new
+    the terminal record goes: its identifiers into that record's new
     record, or into the server record that one merges into, as a merge
     there taking no field; nowhere when that record is not added.
   - Merge into existing: its existing record's write, shared by every
@@ -2843,8 +2847,8 @@ fails when that part is left out:
   to by the stub's key identifier;
 - a later record taking a field from the server record it merges into;
 - a record the server record's unlinked reference names;
-- the entry that prevails for a record merged into an incoming record, and
-  the records merged into a record saved as new: a chain of merges made,
+- the terminal entry of a record merged into an incoming record, and
+  the other constituents of a record saved as new: a chain of merges made,
   changed and undone, and a property over three Tyras and a result of two
   of them, whose reviewer steps merge incoming records three times in
   seven.
@@ -2853,7 +2857,7 @@ Each test of a record it can reach has a twin: a change of that record's
 entry that leaves where it lands (a merge into the same server record
 taking other fields, or an edit) leaves the record the same object. The
 property's oracle states the guarantee: what a record is resolved from is
-its entry, the entry that prevails for it, and where each record it can
+its entry, its terminal entry, and where each record it can
 reach lands. It holds the
 guarantee over every two steps, not only neighbours, so a record that
 lands somewhere and back (Don't add, Save as new, Don't add) keeps its

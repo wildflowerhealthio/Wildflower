@@ -266,9 +266,9 @@ const planWithRecordsMerged = (
 ): ImportPlan.Type =>
   Either.getOrThrow(
     mergeIncomingRecords(plan, {
-      merged: [RecordKeyed.keyOf(merged)],
-      prevailing: RecordKeyed.keyOf(kept),
-      editOfPrevailing: Option.none(),
+      otherConstituents: [RecordKeyed.keyOf(merged)],
+      terminal: RecordKeyed.keyOf(kept),
+      editOfTerminal: Option.none(),
     })
   )
 

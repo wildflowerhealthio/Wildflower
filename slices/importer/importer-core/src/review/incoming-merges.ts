@@ -1,6 +1,6 @@
 /**
- * Incoming merges: which records of a plan are merged into which, read
- * once for a page that lists them.
+ * Incoming merges: the other constituents of each terminal record of a
+ * plan, read once for a page that lists them.
  *
  * @packageDocumentation
  */
@@ -16,10 +16,10 @@ import {
 } from '../domain/index.ts'
 
 /**
- * Under the key of each record that prevails for others
- * (`ImportPlan.prevailingEntryOf`), the entries of the records merged into
- * it, straight or through another, in plan order. A record nothing is merged
- * into is absent.
+ * Under the key of each terminal record with other constituents
+ * (`ImportPlan.terminalEntryOf`), the entries of those constituents,
+ * merged into it straight or through another, in plan order. A record with
+ * no other constituent is absent.
  *
  * @remarks
  * Read from the plan's choices and held by the review, never by the plan:
@@ -27,26 +27,32 @@ import {
  */
 type Type = HashMap.HashMap<RecordKey.Type, readonly PlanEntry.Type[]>
 
-/** The incoming merges the choices of `plan` make. */
-const of = (plan: ImportPlan.Type): Type =>
+/** The incoming merges the choices of `plan` make, grouped by terminal entry. */
+const groupedByTerminalEntry = (plan: ImportPlan.Type): Type =>
   HashMap.fromIterable(
     groupInOrder(
-      Arr.filterMap(plan.entries.filter(RecordReviewed.isMergedIntoIncoming), (merged) =>
-        Option.map(ImportPlan.prevailingEntryOf(plan, merged), (prevailing) => ({
-          prevailingKey: RecordKeyed.keyOf(prevailing),
-          merged,
+      Arr.filterMap(plan.entries.filter(RecordReviewed.isMergedIntoIncoming), (otherConstituent) =>
+        Option.map(ImportPlan.terminalEntryOf(plan, otherConstituent), (terminal) => ({
+          terminalKey: RecordKeyed.keyOf(terminal),
+          otherConstituent,
         }))
       ),
-      ({ prevailingKey }) => prevailingKey
-    ).map(({ key, items }) => [key, Data.array(items.map(({ merged }) => merged))] as const)
+      ({ terminalKey }) => terminalKey
+    ).map(
+      ({ key, items }) =>
+        [key, Data.array(items.map(({ otherConstituent }) => otherConstituent))] as const
+    )
   )
 
-/** The entries merged into a record none is merged into: one list, so every such record's are the same value. */
+/** The other constituents of a record that has none: one list, so every such record's are the same value. */
 const NO_ENTRIES: readonly PlanEntry.Type[] = Data.array([])
 
-/** The entries of the records `incomingMerges` holds as merged into the one under `key`; none when none is. */
-const entriesMergedInto = (incomingMerges: Type, key: RecordKey.Type): readonly PlanEntry.Type[] =>
+/** The entries of the other constituents `incomingMerges` holds for the record under `key`; none when it has none. */
+const otherConstituentsOf = (
+  incomingMerges: Type,
+  key: RecordKey.Type
+): readonly PlanEntry.Type[] =>
   HashMap.get(incomingMerges, key).pipe(Option.getOrElse(() => NO_ENTRIES))
 
-export { entriesMergedInto, of }
+export { groupedByTerminalEntry, otherConstituentsOf }
 export type { Type }

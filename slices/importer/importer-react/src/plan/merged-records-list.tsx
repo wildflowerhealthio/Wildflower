@@ -16,7 +16,7 @@ interface MergedRecordsListProps {
   readonly now: DateTime.Zoned
   /** The file sets of the batch, whose titles say which file each record is from. */
   readonly fileSets: BatchAsRead['fileSets']
-  /** The entries of the records merged into the kept record (`RecordReview`'s `entriesMergedIntoIt`). */
+  /** The entries of the records merged into the kept record (`RecordReview`'s `otherConstituents`). */
   readonly entries: readonly PlanEntry.Type[]
 }
 

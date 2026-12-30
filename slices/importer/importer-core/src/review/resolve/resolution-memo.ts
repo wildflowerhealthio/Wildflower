@@ -36,10 +36,10 @@ import * as ReferenceTarget from './reference-target.ts'
  * - `canonicalTargetsByRecord`: by a record, its canonical targets: the
  *   one object kept for every target of the record that says the same
  *   thing ({@link canonicalTargetOf}).
- * - `canonicalTargetsByEntry`: by an entry, then the entry that prevails for
+ * - `canonicalTargetsByEntry`: by an entry, then the terminal entry of
  *   its record when that is another one, its record's canonical target
  *   ({@link canonicalTargetOf}).
- * - `landedRecordsFound`: by an entry, then the entry that prevails for its
+ * - `landedRecordsFound`: by an entry, then the terminal entry of its
  *   record when that is another one, then the target of each record its
  *   resource as reviewed can reach, the record landed. An entry is never a
  *   target, so where the one list ends and the other starts is never in
@@ -160,26 +160,26 @@ const namedRecordKeysOf = (memo: Type, resource: FhirResource): RecordKeyIndex.N
   )
 
 /**
- * The entry that prevails for `entry`'s record in `plan`
- * (`ImportPlan.prevailingEntryOf`) when that is another entry: none for a
+ * The terminal entry of `entry`'s record in `plan`
+ * (`ImportPlan.terminalEntryOf`) when that is another entry: none for a
  * record merged into no incoming record, and when there is none.
  *
  * @remarks
  * What a key gains for a record merged into an incoming record: what
  * becomes of it is read from that other entry, which can change while its
- * own stays the same object. A merged record with no entry that prevails
- * gains nothing, and nothing is decided for it whatever else the plan
+ * own stays the same object. A merged record with no terminal entry gains
+ * nothing, and nothing is decided for it whatever else the plan
  * holds, so its own entry is still all its key needs.
  */
-const prevailingEntryIfAnother = (
+const terminalEntryIfAnother = (
   plan: ImportPlan.Type,
   entry: PlanEntry.Type
 ): readonly PlanEntry.Type[] =>
   RecordReviewed.isMergedIntoIncoming(entry)
-    ? Option.toArray(ImportPlan.prevailingEntryOf(plan, entry))
+    ? Option.toArray(ImportPlan.terminalEntryOf(plan, entry))
     : NO_OTHER_ENTRY
 
-/** No other entry prevails: one list, so reading it for a record merged into none makes nothing. */
+/** No terminal entry but the record's own: one list, so reading it for a record merged into none makes nothing. */
 const NO_OTHER_ENTRY: readonly PlanEntry.Type[] = []
 
 /**
@@ -187,7 +187,7 @@ const NO_OTHER_ENTRY: readonly PlanEntry.Type[] = []
  * instant (`ReferenceTarget.of`), as the one object the memo keeps for
  * every target of the record that says the same thing
  * (`ReferenceTarget.equivalence`). It is the one the memo holds for the
- * entry and the entry that prevails for it in `plan`
+ * entry and its terminal entry in `plan`
  * (`canonicalTargetsByEntry`), so an entry a plan holds again is neither
  * asked its target nor compared.
  *
@@ -203,7 +203,7 @@ const NO_OTHER_ENTRY: readonly PlanEntry.Type[] = []
  *
  * Holding it by the entry gives back what the record's canonical targets
  * would: a target is a function of the memo's instant, the entry and the
- * entry that prevails for it, and a record's canonical targets only grow,
+ * its terminal entry, and a record's canonical targets only grow,
  * so the one found for an entry stays its canonical target.
  */
 const canonicalTargetOf = (
@@ -213,7 +213,7 @@ const canonicalTargetOf = (
 ): ReferenceTarget.Type =>
   WeakTupleMap.getOrInsertComputed(
     memo.canonicalTargetsByEntry,
-    [entry, ...prevailingEntryIfAnother(plan, entry)],
+    [entry, ...terminalEntryIfAnother(plan, entry)],
     () => {
       const recordsCurrentTarget = ReferenceTarget.of(memo.resolvesAt, plan, entry)
       const recordsCanonicalTargets = WeakTupleMap.getOrInsertComputed(
@@ -298,13 +298,13 @@ const landedRecordOf = (
     memoForPlan.memo.landedRecordsFound,
     [
       entry,
-      ...prevailingEntryIfAnother(memoForPlan.plan, entry),
+      ...terminalEntryIfAnother(memoForPlan.plan, entry),
       ...reachableTargetsOf(memoForPlan, reviewed),
     ],
     () =>
       PlanResolution.makeLandedRecord(
         entry,
-        ImportPlan.prevailingEntryOf(memoForPlan.plan, entry),
+        ImportPlan.terminalEntryOf(memoForPlan.plan, entry),
         namedRecordKeysOf(memoForPlan.memo, reviewed),
         ReferenceTable.resolve(memoForPlan.table, reviewed)
       )

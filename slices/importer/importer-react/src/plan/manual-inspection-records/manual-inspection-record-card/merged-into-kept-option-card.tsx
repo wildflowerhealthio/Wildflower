@@ -25,7 +25,7 @@ const MergedIntoKeptOptionCard = ({
   readonly now: DateTime.Zoned
   /** The file sets of the batch, whose titles say which file the kept record is from. */
   readonly fileSets: BatchAsRead['fileSets']
-  /** The entry of the kept record (`RecordReview`'s `prevailingEntryIfMerged`). */
+  /** The entry of the kept record (`RecordReview`'s `terminalEntryIfMerged`). */
   readonly kept: PlanEntry.Type
 }): JSX.Element => (
   <RadioCard

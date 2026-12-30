@@ -180,7 +180,7 @@ const rowFromResolved = (
   referencedRecords: RowText.ReferencedRecords,
   decided: DecidedRecord
 ): Row => {
-  const { label, referrers, possibleMerges, entriesMergedIntoIt, prevailingEntryIfMerged } =
+  const { label, referrers, possibleMerges, otherConstituents, terminalEntryIfMerged } =
     recordReviewOf(review, decided)
   const decidedReview: DecidedRecordReview = { entry: decided.entry, label, referrers }
   const key = RecordKeyed.keyOf(decided)
@@ -191,12 +191,12 @@ const rowFromResolved = (
     reasonLine: reasonLineOf({
       batch: review,
       decided: decidedReview,
-      mergedInto: Option.map(prevailingEntryIfMerged, (kept) =>
+      mergedInto: Option.map(terminalEntryIfMerged, (kept) =>
         MergedRecordText.mergedIntoTextOf(review.readAt, review, review.plan, kept)
       ),
-      mergedRecords: entriesMergedIntoIt.length,
+      mergedRecords: otherConstituents.length,
     }),
-    keptRecordNameIfMerged: Option.map(prevailingEntryIfMerged, (kept) =>
+    keptRecordNameIfMerged: Option.map(terminalEntryIfMerged, (kept) =>
       MergedRecordText.recordFromFileOf(review.readAt, review, kept)
     ),
     possibleMerges: Data.array(

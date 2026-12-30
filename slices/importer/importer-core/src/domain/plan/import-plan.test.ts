@@ -112,8 +112,8 @@ describe('ImportPlan.idIfAdded', () => {
   })
 })
 
-describe('ImportPlan.prevailingEntryOf, prevailingChoiceOf, isUndecided and idIfAdded', () => {
-  it('should read a record merged into another through the one that prevails, and every other record through itself', () => {
+describe('ImportPlan.terminalEntryOf, terminalChoiceOf, isUndecided and idIfAdded', () => {
+  it('should read a record merged into another through the terminal one, and every other record through itself', () => {
     // Arrange — the pharmacy's Tyra merged into the lab's, the lab's saved as new, then not added
     const plan = pharmacyIntoLab()
     const notAdded = ImportPlan.choose(plan, [RecordKeyed.keyOf(fromLab)], RecordChoice.DontAdd())
@@ -123,8 +123,8 @@ describe('ImportPlan.prevailingEntryOf, prevailingChoiceOf, isUndecided and idIf
       [fromLab, fromPharmacy, labResult].map((fileSetRecord) => {
         const entry = entryIn(asChosen, fileSetRecord)
         return {
-          prevailing: Option.map(ImportPlan.prevailingEntryOf(asChosen, entry), RecordKeyed.keyOf),
-          choice: ImportPlan.prevailingChoiceOf(asChosen, entry),
+          terminal: Option.map(ImportPlan.terminalEntryOf(asChosen, entry), RecordKeyed.keyOf),
+          choice: ImportPlan.terminalChoiceOf(asChosen, entry),
           isUndecided: ImportPlan.isUndecided(asChosen, entry),
           id: ImportPlan.idIfAdded(asChosen, entry),
         }
@@ -139,7 +139,7 @@ describe('ImportPlan.prevailingEntryOf, prevailingChoiceOf, isUndecided and idIf
       choice: RecordChoice.Type,
       id: Option.Option<string>
     ): unknown => ({
-      prevailing: Option.some(RecordKeyed.keyOf(fileSetRecord)),
+      terminal: Option.some(RecordKeyed.keyOf(fileSetRecord)),
       choice: Option.some(choice),
       isUndecided: false,
       id,
@@ -187,12 +187,12 @@ describe('ImportPlan.prevailingEntryOf, prevailingChoiceOf, isUndecided and idIf
       const pharmacy = entryIn(plan, fromPharmacy)
 
       // Act
-      const prevailing = ImportPlan.prevailingEntryOf(plan, pharmacy)
+      const terminal = ImportPlan.terminalEntryOf(plan, pharmacy)
 
       // Assert
       expect({
-        prevailing,
-        choice: ImportPlan.prevailingChoiceOf(plan, pharmacy),
+        terminal,
+        choice: ImportPlan.terminalChoiceOf(plan, pharmacy),
         isUndecided: ImportPlan.isUndecided(plan, pharmacy),
         id: ImportPlan.idIfAdded(plan, pharmacy),
         label: labelsOf(plan)[1],
@@ -201,7 +201,7 @@ describe('ImportPlan.prevailingEntryOf, prevailingChoiceOf, isUndecided and idIf
           Blocked: ({ undecided }) => undecided.some((key) => RecordKeyed.sameKey(pharmacy, key)),
         }),
       }).toEqual({
-        prevailing: Option.none(),
+        terminal: Option.none(),
         choice: Option.none(),
         isUndecided: true,
         id: Option.none(),
@@ -228,7 +228,7 @@ describe('ImportPlan.keysToDecide', () => {
       )
     )
 
-  it('should give one key, that of the record that prevails, for an undecided record with two merged into it', () => {
+  it('should give one key, that of the terminal record, for an undecided record with two merged into it', () => {
     // Arrange — the pharmacy's and the clinic's Tyra merged into the lab's, which is asked of the reviewer
     const plan = withMerge(
       withMerge(planAsking([fromLab, fromPharmacy, fromClinic], [fromLab]), fromPharmacy, fromLab),

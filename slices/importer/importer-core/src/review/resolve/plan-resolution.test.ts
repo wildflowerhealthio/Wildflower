@@ -100,20 +100,20 @@ describe('PlanResolution.makeLandedRecord, a record merged into an incoming reco
   ): PlanResolution.LandedRecord => {
     const plan = pharmacyIntoLab()
     const lab = entryIn(plan, fromLab)
-    const prevailing = Option.match(choice, {
+    const terminal = Option.match(choice, {
       onNone: () =>
         PlanEntry.make(lab.record, Suggestion.make(Option.none(), lab.suggestion.reason)),
       onSome: (chosen) => PlanEntry.withChoice(lab, chosen),
     })
     return PlanResolution.makeLandedRecord(
       entryIn(plan, fromPharmacy),
-      Option.some(prevailing),
+      Option.some(terminal),
       HashMap.empty(),
       fromPharmacy.resource
     )
   }
 
-  it('should hold what the choice of the record that prevails makes of the merged record’s resource', () => {
+  it('should hold what the choice of the terminal record makes of the merged record’s resource', () => {
     // Arrange
     const choices = [
       Option.some(RecordChoice.SaveAsNewRecord()),
@@ -146,7 +146,7 @@ describe('PlanResolution.makeLandedRecord, a record merged into an incoming reco
     ])
   })
 
-  it('should take no field of the merged record into the server record the record that prevails takes fields into', () => {
+  it('should take no field of the merged record into the server record the terminal record takes fields into', () => {
     // Arrange
     const takingGender = RecordChoice.MergeIntoExistingRecord({
       existing: storedLabTyra,
@@ -170,7 +170,7 @@ describe('PlanResolution.makeLandedRecord, a record merged into an incoming reco
     )
   })
 
-  it('should hold nothing decided when no entry prevails for the record', () => {
+  it('should hold nothing decided when the record has no terminal entry', () => {
     // Arrange
     const plan = pharmacyIntoLab()
 
@@ -202,7 +202,7 @@ describe('PlanResolution.mergeIntoNewOf, literalReferenceIfAdded and isUndecided
         const entry = entryIn(plan, fileSetRecord)
         return PlanResolution.makeLandedRecord(
           entry,
-          ImportPlan.prevailingEntryOf(plan, entry),
+          ImportPlan.terminalEntryOf(plan, entry),
           HashMap.empty(),
           IncomingResource.resourceOf(entry)
         )
@@ -428,8 +428,8 @@ describe('PlanResolution.makeResolvedRecord and makeUnneededRecord', () => {
 // Helpers
 
 /**
- * The record of `entry`, merged into no incoming record so that it prevails
- * for itself, landed with `resolved` as its resolved resource: its resource
+ * The record of `entry`, merged into no incoming record so that it is its
+ * own terminal record, landed with `resolved` as its resolved resource: its resource
  * as decoded unless given.
  */
 const landedOf = (

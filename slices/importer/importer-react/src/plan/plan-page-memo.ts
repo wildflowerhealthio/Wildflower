@@ -252,10 +252,10 @@ const rowOf = (
     )
   )
   const keptEntryIfMerged = Option.filter(
-    ImportPlan.prevailingEntryOf(review.plan, decided.entry),
-    (prevailing) => prevailing !== decided.entry
+    ImportPlan.terminalEntryOf(review.plan, decided.entry),
+    (terminal) => terminal !== decided.entry
   )
-  const entriesMergedIntoIt = IncomingMerges.entriesMergedInto(
+  const otherConstituents = IncomingMerges.otherConstituentsOf(
     review.incomingMerges,
     RecordKeyed.keyOf(decided)
   )
@@ -263,7 +263,7 @@ const rowOf = (
     memo.rowsFound,
     makeRowDependenciesKey(decided, canonicalPossibleMerges, canonicalReferenceDisplays, [
       ...Option.toArray(keptEntryIfMerged),
-      ...entriesMergedIntoIt,
+      ...otherConstituents,
     ]),
     () => AutomaticChoiceRecordRows.rowFromResolved(review, referencedRecords, decided)
   )

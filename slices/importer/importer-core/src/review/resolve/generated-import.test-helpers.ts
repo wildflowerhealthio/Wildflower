@@ -448,7 +448,7 @@ const pickOf = <A>(options: readonly A[], option: number): Option.Option<A> =>
  * `plan` after one merge between incoming records: two of the records of
  * one type that can be merged (`mergeCandidatesOfType`), or three when
  * `option` is odd, starting at `index` among them counted round, the first
- * in merge order prevailing (`recordsToMergeOf`). The record that prevails
+ * in merge order terminal (`recordsToMergeOf`). The terminal record
  * is edited by `option` among its type's edits when half of `option` is
  * odd. `plan` itself when no type has two such records, and when the merge
  * is refused.
@@ -477,10 +477,10 @@ const afterMergeStep = (plan: ImportPlan.Type, index: number, option: number): I
       Either.getRight(
         mergeIncomingRecords(plan, {
           ...recordsToMerge,
-          editOfPrevailing:
+          editOfTerminal:
             Math.floor(option / 2) % 2 === 1
-              ? Option.flatMap(ImportPlan.get(plan, recordsToMerge.prevailing), (prevailing) =>
-                  pickOf(EDITS[IncomingResource.resourceTypeOf(prevailing)] ?? [], option)
+              ? Option.flatMap(ImportPlan.get(plan, recordsToMerge.terminal), (terminal) =>
+                  pickOf(EDITS[IncomingResource.resourceTypeOf(terminal)] ?? [], option)
                 )
               : Option.none(),
         })

@@ -90,8 +90,8 @@ interface ImportActions {
   ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `IncomingRecordsMerged`: merge the record
-   * under `merged` into the incoming record under `prevailing`, the kept
-   * one, and make `editOfPrevailing` that record's edit when the reviewer
+   * under `merged` into the incoming record under `terminal`, the kept
+   * one, and make `editOfTerminal` that record's edit when the reviewer
    * made one. It removes the merged record's own edit without asking: the
    * merge dialog (`MergeRecordsDialog`) has said so before it is called.
    * Taken only at Reviewing, and only when the one record can be merged

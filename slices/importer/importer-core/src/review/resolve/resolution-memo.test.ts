@@ -578,7 +578,7 @@ describe('resolvePlanThrough, what a record is held by', () => {
  */
 const targetTextOf = (plan: ImportPlan.Type, entry: PlanEntry.Type): string =>
   pipe(
-    ImportPlan.prevailingChoiceOf(plan, entry),
+    ImportPlan.terminalChoiceOf(plan, entry),
     Option.map((choice) =>
       choice._tag === 'DontAdd'
         ? 'stub'
@@ -605,23 +605,23 @@ const reachableTargetsIn = (
 
 /**
  * The stored literal of the server record the choice that decides `entry`'s
- * record in `plan` (`ImportPlan.prevailingChoiceOf`) merges it into; `None`
+ * record in `plan` (`ImportPlan.terminalChoiceOf`) merges it into; `None`
  * for any other choice.
  */
 const mergedIntoOf = (plan: ImportPlan.Type, entry: PlanEntry.Type): Option.Option<string> =>
-  Option.flatMap(ImportPlan.prevailingChoiceOf(plan, entry), (choice) =>
+  Option.flatMap(ImportPlan.terminalChoiceOf(plan, entry), (choice) =>
     choice._tag === 'MergeIntoExistingRecord'
       ? Option.some(literalReferenceOf(choice.existing))
       : Option.none()
   )
 
-/** The entry that prevails for `entry`'s record in `plan` when that is another entry; none otherwise. */
-const prevailingEntryIfAnotherOf = (
+/** The terminal entry of `entry`'s record in `plan` when that is another entry; none otherwise. */
+const terminalEntryIfAnotherOf = (
   plan: ImportPlan.Type,
   entry: PlanEntry.Type
 ): readonly PlanEntry.Type[] =>
   Option.toArray(
-    Option.filter(ImportPlan.prevailingEntryOf(plan, entry), (prevailing) => prevailing !== entry)
+    Option.filter(ImportPlan.terminalEntryOf(plan, entry), (terminal) => terminal !== entry)
   )
 
 /** Where one list of a record's inputs ends and the next starts. */
@@ -630,7 +630,7 @@ const LIST_END = {}
 /**
  * What the record at `index` of `resolution`, `plan` resolved, is resolved
  * from, as the guarantee of resolving through one memo states it: its
- * entry, the entry that prevails for it when that is another, and where
+ * entry, its terminal entry when that is another, and where
  * each record its resource as reviewed can reach lands. When it merges into
  * a server record that something is written for, beside them: each record
  * merging there with something written for it, by the same, and where each
@@ -651,7 +651,7 @@ const resolvedFromOf = (
   const isUnneeded = PlanResolution.labelOf(resolved) === 'Unneeded'
   const fromEntry = (merging: PlanEntry.Type): readonly unknown[] => [
     merging,
-    ...prevailingEntryIfAnotherOf(plan, merging),
+    ...terminalEntryIfAnotherOf(plan, merging),
     ...reachableTargetsIn(memo, plan, RecordReviewed.reviewedResourceOf(merging)),
     LIST_END,
   ]
@@ -661,8 +661,8 @@ const resolvedFromOf = (
         other.entry !== entry &&
         PlanResolution.labelOf(other) !== 'Unneeded' &&
         Option.exists(
-          ImportPlan.prevailingEntryOf(plan, other.entry),
-          (prevailing) => prevailing === entry
+          ImportPlan.terminalEntryOf(plan, other.entry),
+          (terminal) => terminal === entry
         )
     )
     .flatMap(({ entry: merged }) => fromEntry(merged))
@@ -682,7 +682,7 @@ const resolvedFromOf = (
               Option.isSome(PlanResolution.writtenOf(other))
           )
           .flatMap(({ entry: merging }) => fromEntry(merging)),
-        ...Option.match(ImportPlan.prevailingChoiceOf(plan, entry), {
+        ...Option.match(ImportPlan.terminalChoiceOf(plan, entry), {
           onNone: () => [],
           onSome: (choice) =>
             choice._tag === 'MergeIntoExistingRecord'

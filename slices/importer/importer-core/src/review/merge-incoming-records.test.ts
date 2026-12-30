@@ -74,7 +74,7 @@ import { synthesizedMergeOf } from './synthesize-merged-resource.ts'
  * Covers one incoming record merged into another, from the choice to the
  * write: which records it can be merged into, the one choice and at most one
  * edit a merge makes, what is written and where references land for each
- * choice of the record that prevails, and what holds of the write
+ * choice of the terminal record, and what holds of the write
  * whatever the reviewer's steps.
  */
 
@@ -103,8 +103,8 @@ const blockedBy = (plan: ImportPlan.Type): readonly RecordKey.Type[] =>
 const outcomeIn = (plan: ImportPlan.Type, fileSetRecord: FileSetRecord.Type): unknown =>
   resolvedOf(resolutionOf(plan), fileSetRecord).outcome
 
-describe('mergeIncomingRecords, the record that prevails saved as new', () => {
-  it('should write one Patient, under the id of the record that prevails, with the identifiers of both and the content of that one alone', () => {
+describe('mergeIncomingRecords, the terminal record saved as new', () => {
+  it('should write one Patient, under the id of the terminal record, with the identifiers of both and the content of that one alone', () => {
     // Arrange
     const plan = pharmacyIntoLab()
     const { id } = fromLab.provisionalId
@@ -137,7 +137,7 @@ describe('mergeIncomingRecords, the record that prevails saved as new', () => {
     expect(subjects).toMatchObject([onLab, onLab])
   })
 
-  it('should count the record merged in as merged into a new record, under that record’s id, and the one that prevails as created', () => {
+  it('should count the record merged in as merged into a new record, under that record’s id, and the terminal one as created', () => {
     // Arrange
     const plan = pharmacyIntoLab()
 
@@ -152,8 +152,8 @@ describe('mergeIncomingRecords, the record that prevails saved as new', () => {
   })
 })
 
-describe('mergeIncomingRecords, the record merged in goes wherever the one that prevails goes', () => {
-  it('should go into the server record the one that prevails merges into, adding its identifier and taking no field', () => {
+describe('mergeIncomingRecords, the record merged in goes wherever the terminal one goes', () => {
+  it('should go into the server record the terminal one merges into, adding its identifier and taking no field', () => {
     // Arrange — the lab's Tyra merged into her stored record, taking her gender
     const plan = ImportPlan.choose(
       pharmacyIntoLab(),
@@ -181,7 +181,7 @@ describe('mergeIncomingRecords, the record merged in goes wherever the one that 
     })
   })
 
-  it('should link to the server record the one that prevails merges into when that record already carries its identifier', () => {
+  it('should link to the server record the terminal one merges into when that record already carries its identifier', () => {
     // Arrange — the stored Tyra carries both files’ identifiers
     const storedWithBoth = stored({
       ...tyraWire('lab-tyra'),
@@ -248,7 +248,7 @@ describe('mergeIncomingRecords, the record merged in goes wherever the one that 
     })
   })
 
-  it('should not be added when the one that prevails is not, a reference to it landing on its own stub', () => {
+  it('should not be added when the terminal one is not, a reference to it landing on its own stub', () => {
     // Arrange
     const plan = ImportPlan.choose(pharmacyIntoLab(), [keyOf(fromLab)], RecordChoice.DontAdd())
     const pharmacyAloneNotAdded = ImportPlan.choose(
@@ -269,7 +269,7 @@ describe('mergeIncomingRecords, the record merged in goes wherever the one that 
     })
   })
 
-  it('should be undecided while the one that prevails is, blocking the write on both', () => {
+  it('should be undecided while the terminal one is, blocking the write on both', () => {
     // Arrange — the server holds a Patient the lab's Tyra may be, so she is asked of the reviewer
     const suggested = planOf(
       [fromLab, fromPharmacy],
@@ -308,20 +308,20 @@ describe('mergeIncomingRecords, a chain of merges', () => {
     const plan = pharmacyIntoLabIntoClinic()
 
     // Act
-    const prevailing = [fromPharmacy, fromLab, fromClinic].map((fileSetRecord) =>
-      Option.map(ImportPlan.prevailingEntryOf(plan, entryIn(plan, fileSetRecord)), keyOf)
+    const terminal = [fromPharmacy, fromLab, fromClinic].map((fileSetRecord) =>
+      Option.map(ImportPlan.terminalEntryOf(plan, entryIn(plan, fileSetRecord)), keyOf)
     )
 
     // Assert
     expect({
-      prevailing,
+      terminal,
       labels: labelsOf(plan, [fromLab, fromPharmacy, fromClinic]),
       identifiers: patientsWrittenBy(plan).map(({ id, identifier }) => ({
         id,
         values: identifier?.map(({ value }) => value),
       })),
     }).toEqual({
-      prevailing: [fromClinic, fromClinic, fromClinic].map((record) => Option.some(keyOf(record))),
+      terminal: [fromClinic, fromClinic, fromClinic].map((record) => Option.some(keyOf(record))),
       labels: ['MergedIntoNewRecord', 'MergedIntoNewRecord', 'Create'],
       identifiers: [
         { id: fromClinic.provisionalId.id, values: ['clinic-tyra', 'lab-tyra', 'rx-tyra'] },
@@ -338,28 +338,28 @@ describe('mergeIncomingRecords, a chain of merges', () => {
 
     // Assert
     expect({
-      prevailing: Option.map(
-        ImportPlan.prevailingEntryOf(undone, entryIn(undone, fromPharmacy)),
+      terminal: Option.map(
+        ImportPlan.terminalEntryOf(undone, entryIn(undone, fromPharmacy)),
         keyOf
       ),
       labels: labelsOf(undone, [fromLab, fromPharmacy, fromClinic]),
     }).toEqual({
-      prevailing: Option.some(keyOf(fromLab)),
+      terminal: Option.some(keyOf(fromLab)),
       labels: ['Create', 'MergedIntoNewRecord', 'Create'],
     })
   })
 })
 
 describe('mergeIncomingRecords, the choice and the edit it makes', () => {
-  it('should refuse a record that is itself merged into another as the one that prevails, naming it, so the plan stays as it is', () => {
+  it('should refuse a record that is itself merged into another as the terminal one, naming it, so the plan stays as it is', () => {
     // Arrange — the pharmacy's Tyra merged into the lab's
     const plan = withMerge(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab)
 
     // Act
     const mergedPlan = mergeIncomingRecords(plan, {
-      merged: [keyOf(fromClinic)],
-      prevailing: keyOf(fromPharmacy),
-      editOfPrevailing: Option.none(),
+      otherConstituents: [keyOf(fromClinic)],
+      terminal: keyOf(fromPharmacy),
+      editOfTerminal: Option.none(),
     })
 
     // Assert
@@ -368,16 +368,16 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
     )
   })
 
-  it('should merge several records at once into the one that prevails: one Patient, under its id, with every identifier', () => {
+  it('should merge several records at once into the terminal one: one Patient, under its id, with every identifier', () => {
     // Arrange
     const plan = planOf([fromLab, fromPharmacy, fromClinic, labResult, pharmacyResult])
 
     // Act
     const mergedPlan = Either.getOrThrow(
       mergeIncomingRecords(plan, {
-        merged: [keyOf(fromPharmacy), keyOf(fromClinic)],
-        prevailing: keyOf(fromLab),
-        editOfPrevailing: Option.none(),
+        otherConstituents: [keyOf(fromPharmacy), keyOf(fromClinic)],
+        terminal: keyOf(fromLab),
+        editOfTerminal: Option.none(),
       })
     )
 
@@ -403,9 +403,9 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
 
     // Act
     const mergedPlan = mergeIncomingRecords(plan, {
-      merged: [keyOf(fromPharmacy), keyOf(fromClinic)],
-      prevailing: keyOf(fromLab),
-      editOfPrevailing: Option.none(),
+      otherConstituents: [keyOf(fromPharmacy), keyOf(fromClinic)],
+      terminal: keyOf(fromLab),
+      editOfTerminal: Option.none(),
     })
 
     // Assert
@@ -414,19 +414,19 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
     )
   })
 
-  it('should refuse a merge of no record into the one that prevails', () => {
+  it('should refuse a merge of no record into the terminal one', () => {
     const plan = planOf([fromLab, fromPharmacy])
 
     expect(
       mergeIncomingRecords(plan, {
-        merged: [],
-        prevailing: keyOf(fromLab),
-        editOfPrevailing: Option.none(),
+        otherConstituents: [],
+        terminal: keyOf(fromLab),
+        editOfTerminal: Option.none(),
       })
     ).toEqual(Either.left(MergeRefusal.NotTwoRecordsOfOneType({ record: keyOf(fromLab) })))
   })
 
-  it('should make the edit given that of the record that prevails, written with the identifiers of the record merged in', () => {
+  it('should make the edit given that of the terminal record, written with the identifiers of the record merged in', () => {
     // Arrange — the reviewer moves the pharmacy's phone number over by hand
     const edit = detached(tyraWire('lab-tyra', { gender: 'female', telecom: PHONE }))
 
@@ -457,7 +457,7 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
     })
   })
 
-  it('should clear the edit the record that prevails holds when none is given', () => {
+  it('should clear the edit the terminal record holds when none is given', () => {
     // Arrange
     const edit = detached(tyraWire('lab-tyra', { gender: 'other' }))
     const edited = ImportPlan.setEdit(
@@ -475,7 +475,7 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
     ).toEqual([true, false])
   })
 
-  it('should remove the edit a merge gave a record that prevails undecided once a server record is chosen for it', () => {
+  it('should remove the edit a merge gave a terminal record undecided once a server record is chosen for it', () => {
     // Arrange — the server holds a Patient the lab's Tyra may be, so she is asked of the reviewer
     const undecided = planOf(
       [fromLab, fromPharmacy],
@@ -529,39 +529,39 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
   it.each([
     {
       refused: 'a record into itself',
-      merged: fromPharmacy,
-      prevailing: fromPharmacy,
+      otherConstituent: fromPharmacy,
+      terminal: fromPharmacy,
       named: fromPharmacy,
     },
     {
       refused: 'a record into one of another type',
-      merged: labResult,
-      prevailing: fromLab,
+      otherConstituent: labResult,
+      terminal: fromLab,
       named: labResult,
     },
     {
       refused: 'a record the plan does not hold',
-      merged: fromClinic,
-      prevailing: fromLab,
+      otherConstituent: fromClinic,
+      terminal: fromLab,
       named: fromClinic,
     },
     {
       refused: 'a record into one the plan does not hold',
-      merged: fromLab,
-      prevailing: fromClinic,
+      otherConstituent: fromLab,
+      terminal: fromClinic,
       named: fromClinic,
     },
   ])(
     'should refuse to merge $refused, as not two records of one type, naming the record',
-    ({ merged, prevailing, named }) => {
+    ({ otherConstituent, terminal, named }) => {
       // Arrange
       const plan = planOf([fromLab, fromPharmacy, labResult, pharmacyResult])
 
       // Act
       const mergedPlan = mergeIncomingRecords(plan, {
-        merged: [keyOf(merged)],
-        prevailing: keyOf(prevailing),
-        editOfPrevailing: Option.none(),
+        otherConstituents: [keyOf(otherConstituent)],
+        terminal: keyOf(terminal),
+        editOfTerminal: Option.none(),
       })
 
       // Assert
@@ -580,9 +580,9 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
 
     // Act
     const mergedPlan = mergeIncomingRecords(plan, {
-      merged: [keyOf(fromPharmacy)],
-      prevailing: keyOf(fromLab),
-      editOfPrevailing: Option.none(),
+      otherConstituents: [keyOf(fromPharmacy)],
+      terminal: keyOf(fromLab),
+      editOfTerminal: Option.none(),
     })
 
     // Assert
@@ -623,35 +623,37 @@ describe('mergeIncomingRecords and mergeCandidatesOfType, who can be merged', ()
           onSome: ({ refusalIfMerged }) => refusalIfMerged,
         })
       )
-    const pairs = keys.flatMap((prevailing) =>
-      keys.filter((merged) => merged !== prevailing).map((merged) => ({ prevailing, merged }))
+    const pairs = keys.flatMap((terminal) =>
+      keys
+        .filter((otherConstituent) => otherConstituent !== terminal)
+        .map((otherConstituent) => ({ terminal, otherConstituent }))
     )
 
     // Act
-    const refusals = pairs.map(({ prevailing, merged }) =>
+    const refusals = pairs.map(({ terminal, otherConstituent }) =>
       Either.getLeft(
         mergeIncomingRecords(plan, {
-          prevailing,
-          merged: [merged],
-          editOfPrevailing: Option.none(),
+          terminal,
+          otherConstituents: [otherConstituent],
+          editOfTerminal: Option.none(),
         })
       )
     )
 
-    // Assert — the record that prevails is looked at first
+    // Assert — the terminal record is looked at first
     expect(refusals).toEqual(
-      pairs.map(({ prevailing, merged }) =>
-        Option.orElse(refusalByList(prevailing), () => refusalByList(merged))
+      pairs.map(({ terminal, otherConstituent }) =>
+        Option.orElse(refusalByList(terminal), () => refusalByList(otherConstituent))
       )
     )
     expect(refusals.filter(Option.isNone)).toHaveLength(2)
   })
 
-  it('should refuse a record with an identity match on the server that may be its own as the one that prevails', () => {
+  it('should refuse a record with an identity match on the server that may be its own as the terminal one', () => {
     const mergedPlan = mergeIncomingRecords(planOfFour(), {
-      merged: [keyOf(fromClinic)],
-      prevailing: keyOf(fromPharmacy),
-      editOfPrevailing: Option.none(),
+      otherConstituents: [keyOf(fromClinic)],
+      terminal: keyOf(fromPharmacy),
+      editOfTerminal: Option.none(),
     })
 
     expect(mergedPlan).toEqual(
@@ -661,9 +663,9 @@ describe('mergeIncomingRecords and mergeCandidatesOfType, who can be merged', ()
 
   it('should refuse a record already merged into another as one to merge, naming it', () => {
     const mergedPlan = mergeIncomingRecords(planOfFour(), {
-      merged: [keyOf(fromHospital)],
-      prevailing: keyOf(fromClinic),
-      editOfPrevailing: Option.none(),
+      otherConstituents: [keyOf(fromHospital)],
+      terminal: keyOf(fromClinic),
+      editOfTerminal: Option.none(),
     })
 
     expect(mergedPlan).toEqual(
@@ -672,7 +674,7 @@ describe('mergeIncomingRecords and mergeCandidatesOfType, who can be merged', ()
   })
 })
 
-describe('mergeIncomingRecords, an implied record that prevails or is on a chain', () => {
+describe('mergeIncomingRecords, an implied record that is terminal or on a chain', () => {
   /** Tyra as the lab only implies her: nothing of the import names her. */
   const impliedByLab = fileSetRecordOf(fromLab.resource, 'tyra#placeholder', 'lifelabs.pdf', {
     isImplied: true,
@@ -686,7 +688,7 @@ describe('mergeIncomingRecords, an implied record that prevails or is on a chain
     { isImplied: true }
   )
 
-  it('should write the server record an implied record that prevails goes into, with its identifier, the merged record’s and its edit', () => {
+  it('should write the server record an implied terminal record goes into, with its identifier, the merged record’s and its edit', () => {
     // Arrange — the implied Tyra merged into her stored record, then the pharmacy's merged into her with an edit stating her gender and phone
     const edit = detached(tyraWire('lab-tyra', { gender: 'female', telecom: PHONE }))
     const plan = withMerge(
@@ -938,7 +940,7 @@ describe('mergeCandidatesOfType', () => {
 })
 
 describe('recordsToMergeOf', () => {
-  it('should make the first in merge order prevail, a decoded record before an implied one, whatever order the keys come in', () => {
+  it('should make the first in merge order terminal, a decoded record before an implied one, whatever order the keys come in', () => {
     const impliedByLab = fileSetRecordOf(fromLab.resource, 'tyra#placeholder', 'lifelabs.pdf', {
       isImplied: true,
     })
@@ -948,8 +950,8 @@ describe('recordsToMergeOf', () => {
       recordsToMergeOf(plan, [keyOf(fromClinic), keyOf(impliedByLab), keyOf(fromPharmacy)])
     ).toEqual(
       Option.some({
-        prevailing: keyOf(fromPharmacy),
-        merged: [keyOf(fromClinic), keyOf(impliedByLab)],
+        terminal: keyOf(fromPharmacy),
+        otherConstituents: [keyOf(fromClinic), keyOf(impliedByLab)],
       })
     )
   })
@@ -1105,7 +1107,7 @@ describe('mergeIncomingRecords, implied records', () => {
     ])
   })
 
-  it('should write an implied record the merged record names once the synthesis moves that reference into the edit of the record that prevails', () => {
+  it('should write an implied record the merged record names once the synthesis moves that reference into the edit of the terminal record', () => {
     // Arrange — as above: only the pharmacy's Tyra names Dr. Brown
     const NAMES = 'https://pharmacy.example/practitioner-name'
     const drBrown = fileSetRecordOf(
@@ -1127,14 +1129,17 @@ describe('mergeIncomingRecords, implied records', () => {
       'rexall.har'
     )
     const suggested = planOf([fromLab, pharmacyNamingBrown, drBrown])
-    const recordsToMerge = { prevailing: keyOf(fromLab), merged: [keyOf(pharmacyNamingBrown)] }
+    const recordsToMerge = {
+      terminal: keyOf(fromLab),
+      otherConstituents: [keyOf(pharmacyNamingBrown)],
+    }
 
     // Act — merged with the synthesized record as the edit
     const { synthesized } = Either.getOrThrow(synthesizedMergeOf(suggested, recordsToMerge))
     const plan = Either.getOrThrow(
       mergeIncomingRecords(suggested, {
         ...recordsToMerge,
-        editOfPrevailing: Option.some(synthesized),
+        editOfTerminal: Option.some(synthesized),
       })
     )
 
@@ -1236,7 +1241,7 @@ const resourceWrittenOrLinkedFor = (
     return Option.orElse(
       Option.fromNullable(written.find((resource) => literalReferenceOf(resource) === literal)),
       () =>
-        Option.flatMap(ImportPlan.prevailingChoiceOf(plan, resolved.entry), (choice) =>
+        Option.flatMap(ImportPlan.terminalChoiceOf(plan, resolved.entry), (choice) =>
           choice._tag === 'MergeIntoExistingRecord' ? Option.some(choice.existing) : Option.none()
         )
     )

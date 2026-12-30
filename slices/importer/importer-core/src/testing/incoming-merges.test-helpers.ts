@@ -76,21 +76,21 @@ const entryIn = (plan: ImportPlan.Type, fileSetRecord: FileSetRecord.Type): Plan
   Option.getOrThrow(ImportPlan.get(plan, RecordKeyed.keyOf(fileSetRecord)))
 
 /**
- * `plan` with the record of `merged` merged into that of `prevailing`, which
+ * `plan` with the record of `merged` merged into that of `terminal`, which
  * the test expects it can be (`mergeIncomingRecords`), that one edited to
- * `editOfPrevailing` when given.
+ * `editOfTerminal` when given.
  */
 const withMerge = (
   plan: ImportPlan.Type,
   merged: FileSetRecord.Type,
-  prevailing: FileSetRecord.Type,
-  editOfPrevailing: Option.Option<FhirResource> = Option.none()
+  terminal: FileSetRecord.Type,
+  editOfTerminal: Option.Option<FhirResource> = Option.none()
 ): ImportPlan.Type =>
   Either.getOrThrow(
     mergeIncomingRecords(plan, {
-      merged: [RecordKeyed.keyOf(merged)],
-      prevailing: RecordKeyed.keyOf(prevailing),
-      editOfPrevailing,
+      otherConstituents: [RecordKeyed.keyOf(merged)],
+      terminal: RecordKeyed.keyOf(terminal),
+      editOfTerminal,
     })
   )
 

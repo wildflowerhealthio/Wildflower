@@ -109,15 +109,15 @@ const mergedRecordOf = (
         synthesizedMerge: synthesizedMergeOf(plan, recordsToMerge),
         mergedPlan: mergeIncomingRecordsInPlan(plan, {
           ...recordsToMerge,
-          editOfPrevailing: Option.none(),
+          editOfTerminal: Option.none(),
         }),
       })
     ).pipe(
-      Option.bind('keptEntry', () => ImportPlan.get(plan, recordsToMerge.prevailing)),
+      Option.bind('keptEntry', () => ImportPlan.get(plan, recordsToMerge.terminal)),
       Option.map(({ synthesizedMerge, mergedPlan, keptEntry }): MergedRecord => {
         const tickedEntries = [
           keptEntry,
-          ...Arr.filterMap(recordsToMerge.merged, (key) => ImportPlan.get(plan, key)),
+          ...Arr.filterMap(recordsToMerge.otherConstituents, (key) => ImportPlan.get(plan, key)),
         ]
         return {
           ...recordsToMerge,
@@ -163,10 +163,13 @@ const RecordsToTick = ({
   const reasonDomIdPrefix = useId()
   const detailDomIdPrefix = useId()
   const keptDomIdPrefix = useId()
-  const incomingMerges = useMemo(() => IncomingMerges.of(review.plan), [review.plan])
+  const incomingMerges = useMemo(
+    () => IncomingMerges.groupedByTerminalEntry(review.plan),
+    [review.plan]
+  )
   const keptKeyIfSeveralTicked = Option.map(
     recordsToMergeOf(review.plan, tickedKeys),
-    ({ prevailing }) => prevailing
+    ({ terminal }) => terminal
   )
   return (
     <>
@@ -183,7 +186,7 @@ const RecordsToTick = ({
             RecordKeyed.sameKey(kept, key)
           )
           const cannotBeMerged = Option.isSome(refusalIfMerged)
-          const entriesMergedIntoIt = IncomingMerges.entriesMergedInto(incomingMerges, key)
+          const otherConstituents = IncomingMerges.otherConstituentsOf(incomingMerges, key)
           // By the record's place in the list, which a tick does not change: a key's text can hold a space, which a list of ids cannot.
           const reasonDomId = `${reasonDomIdPrefix}-${index}`
           const detailDomId = `${detailDomIdPrefix}-${index}`
@@ -242,7 +245,7 @@ const RecordsToTick = ({
                   {IMPORTED_KICKER}
                   {KICKER_SEPARATOR}
                   <FileTitles
-                    fileTitles={RecordText.fileTitlesOf(review, [entry, ...entriesMergedIntoIt])}
+                    fileTitles={RecordText.fileTitlesOf(review, [entry, ...otherConstituents])}
                   />
                 </span>
                 <span className={styles['merge-records-dialog__record-line']}>
@@ -250,10 +253,10 @@ const RecordsToTick = ({
                     whereRecordGoesNowText(
                       MergedRecordText.whereKeptRecordGoesBy(
                         review.readAt,
-                        ImportPlan.prevailingChoiceOf(review.plan, entry)
+                        ImportPlan.terminalChoiceOf(review.plan, entry)
                       )
                     ),
-                    mergedIntoItText(entriesMergedIntoIt.length),
+                    mergedIntoItText(otherConstituents.length),
                   ]
                     .filter((part) => part !== null)
                     .join(KICKER_SEPARATOR)}
@@ -301,8 +304,15 @@ const MergedRecordStep = ({
   readonly onCancel: () => void
   readonly onMerge: (merge: IncomingRecordsMerge) => void
 }): JSX.Element => {
-  const { synthesized, withoutEdit, isCombined, prevailing, merged, keptEntry, tickedEntries } =
-    mergedRecord
+  const {
+    synthesized,
+    withoutEdit,
+    isCombined,
+    terminal,
+    otherConstituents,
+    keptEntry,
+    tickedEntries,
+  } = mergedRecord
   const { text, changeText, refusal, dismissRefusal, tryKeepText } =
     useResourceEditDraft(synthesized)
   const jsonDomId = useId()
@@ -323,16 +333,16 @@ const MergedRecordStep = ({
   const keptRecord = MergedRecordText.recordFromFileOf(review.readAt, review, keptEntry)
   const whereItGoes = MergedRecordText.whereKeptRecordGoesBy(
     review.readAt,
-    ImportPlan.prevailingChoiceOf(review.plan, keptEntry)
+    ImportPlan.terminalChoiceOf(review.plan, keptEntry)
   )
 
   const handleMerge = (keepEditedShortenedValues: boolean): void => {
     const decoded = tryKeepText(keepEditedShortenedValues)
     if (Option.isNone(decoded)) return
     onMerge({
-      prevailing,
-      merged,
-      editOfPrevailing: isSameResource(withoutEdit, decoded.value) ? Option.none() : decoded,
+      terminal,
+      otherConstituents,
+      editOfTerminal: isSameResource(withoutEdit, decoded.value) ? Option.none() : decoded,
     })
   }
   const replacedLines = [

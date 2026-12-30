@@ -290,17 +290,19 @@ describe('MergeRecordsDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
 
     expect({
-      merges: mergeIncomingRecords.mock.calls.map(([{ prevailing, merged, editOfPrevailing }]) => ({
-        prevailing,
-        merged,
-        edit: fieldsOfEdit(editOfPrevailing),
-      })),
+      merges: mergeIncomingRecords.mock.calls.map(
+        ([{ terminal, otherConstituents, editOfTerminal }]) => ({
+          terminal,
+          otherConstituents,
+          edit: fieldsOfEdit(editOfTerminal),
+        })
+      ),
       closed: onClosed.mock.calls.length,
     }).toEqual({
       merges: [
         {
-          prevailing: RecordKeyed.keyOf(fromA),
-          merged: [RecordKeyed.keyOf(fromB), RecordKeyed.keyOf(fromC)],
+          terminal: RecordKeyed.keyOf(fromA),
+          otherConstituents: [RecordKeyed.keyOf(fromB), RecordKeyed.keyOf(fromC)],
           edit: Option.some({
             gender: 'female',
             telecom: [{ value: '555-0100' }],
@@ -321,9 +323,7 @@ describe('MergeRecordsDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
 
     expect(
-      mergeIncomingRecords.mock.calls.map(([{ editOfPrevailing }]) =>
-        fieldsOfEdit(editOfPrevailing)
-      )
+      mergeIncomingRecords.mock.calls.map(([{ editOfTerminal }]) => fieldsOfEdit(editOfTerminal))
     ).toEqual([
       Option.some({
         gender: 'other',
@@ -341,9 +341,9 @@ describe('MergeRecordsDialog', () => {
     await tickAndCheck(['Tyra Banks from x.har', 'Tyra Banks from y.har'])
     await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
 
-    expect(
-      mergeIncomingRecords.mock.calls.map(([{ editOfPrevailing }]) => editOfPrevailing)
-    ).toEqual([Option.none()])
+    expect(mergeIncomingRecords.mock.calls.map(([{ editOfTerminal }]) => editOfTerminal)).toEqual([
+      Option.none(),
+    ])
   })
 
   it('refuses an edit that changes the identifiers, above the actions, and stays open with nothing merged', async () => {
@@ -415,7 +415,7 @@ describe('MergeRecordsDialog', () => {
     expect({
       seededFromEdit,
       saysEditsReplaced,
-      edits: mergeIncomingRecords.mock.calls.map(([{ editOfPrevailing }]) => editOfPrevailing),
+      edits: mergeIncomingRecords.mock.calls.map(([{ editOfTerminal }]) => editOfTerminal),
     }).toEqual({
       seededFromEdit: true,
       saysEditsReplaced: true,
@@ -430,7 +430,7 @@ describe('MergeRecordsDialog', () => {
   it('says, above the actions, that the records could not be combined when they make no record together, the JSON the kept record’s alone', async () => {
     vi.mocked(synthesizedMergeOf).mockImplementationOnce((plan, recordsToMerge) =>
       Either.map(
-        mergeIncomingRecordsInPlan(plan, { ...recordsToMerge, editOfPrevailing: Option.none() }),
+        mergeIncomingRecordsInPlan(plan, { ...recordsToMerge, editOfTerminal: Option.none() }),
         () => ({
           withoutEdit: RecordReviewed.reviewedResourceOf(fromA),
           synthesized: RecordReviewed.reviewedResourceOf(fromA),
@@ -594,9 +594,9 @@ describe('MergeRecordsButton', () => {
     await userEvent.click(screen.getByRole('button', { name: MERGE_RECORDS_LABEL }))
 
     expect({
-      merges: mergeIncomingRecords.mock.calls.map(([{ prevailing, merged }]) => [
-        prevailing,
-        merged,
+      merges: mergeIncomingRecords.mock.calls.map(([{ terminal, otherConstituents }]) => [
+        terminal,
+        otherConstituents,
       ]),
       open: screen.queryAllByRole('dialog').length,
       focused: document.activeElement === button,

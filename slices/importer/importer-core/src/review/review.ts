@@ -41,7 +41,7 @@ interface Review extends PlannedBatch {
   readonly write: ImportWrite.Type
   /** The possible merges of each entry of the plan that has an existing record. */
   readonly possibleMerges: PossibleMerges
-  /** Which records of the plan are merged into which (`IncomingMerges.of`). */
+  /** Which records of the plan are merged into which (`IncomingMerges.groupedByTerminalEntry`). */
   readonly incomingMerges: IncomingMerges.Type
   readonly resolutionMemo: ResolutionMemo.Type
 }
@@ -67,7 +67,7 @@ const reviewThrough = (
     totals: countTotals(resolution),
     write: ImportWrite.of(resolution),
     possibleMerges: possibleMergesOf(plan),
-    incomingMerges: IncomingMerges.of(plan),
+    incomingMerges: IncomingMerges.groupedByTerminalEntry(plan),
     resolutionMemo,
   }
 }

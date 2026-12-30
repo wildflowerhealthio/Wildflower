@@ -1308,7 +1308,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     - A merged record's row says where it goes in its reason line, in place
       of its tag ("Merged into Tyra Banks from a.har, which is saved as
       new", `wording/merged-record-text.ts`' `mergedIntoTextOf`, read off
-      `ImportPlan.prevailingChoiceOf`: "…which goes into the existing record
+      `ImportPlan.terminalChoiceOf`: "…which goes into the existing record
       …", "…which is not added", "…which needs a decision"), and shows that
       choice first in its select ("Merge into Tyra Banks from a.har", there to show:
       only the dialog makes it). Its label is `Open` while nothing is

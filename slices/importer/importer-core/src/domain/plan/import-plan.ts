@@ -118,22 +118,22 @@ const modifyEntries = ({
 }
 
 /**
- * The entry that prevails for `entry`'s record: its own, unless its
- * effective choice merges it into another incoming record
- * (`RecordChoice.MergeIntoIncomingRecord`), when it is the one that prevails
- * for that record. So a chain of merges is followed to its end, and the
- * entry given back never merges into an incoming record itself.
+ * The terminal entry of `entry`'s record: its own, unless its effective
+ * choice merges it into another incoming record
+ * (`RecordChoice.MergeIntoIncomingRecord`), when it is the terminal entry of
+ * that record. So a chain of merges is followed to its end, and the entry
+ * given back holds a terminal choice or none.
  *
  * @returns `None` when the chain names a record `plan` holds no entry for,
  *   or comes back on itself. Nothing is decided for such a record.
  *
  * @remarks
- * The one place that says a merged record goes wherever the other goes: its
- * content, its id and its choice are those of the record that prevails. It
- * is read from the choices each time and stored nowhere, so no choice leaves
- * a stale answer.
+ * The one place that says every constituent of a record goes where its
+ * terminal constituent goes: their content, id and choice are those of the
+ * terminal one. It is read from the choices each time and stored nowhere, so
+ * no choice leaves a stale answer.
  */
-const prevailingEntryOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanEntry.Type> => {
+const terminalEntryOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanEntry.Type> => {
   /** The entry at the end of the chain from `current`, having passed the entries of `passedKeys`. */
   const endOfChainFrom = (
     current: PlanEntry.Type,
@@ -155,28 +155,28 @@ const prevailingEntryOf = (plan: Type, entry: PlanEntry.Type): Option.Option<Pla
 
 /**
  * The choice that decides what becomes of `entry`'s record: the effective
- * choice of the entry that prevails for it ({@link prevailingEntryOf}),
- * which is never a merge into an incoming record. `None` while that entry
- * has no choice, and when there is none.
+ * choice of its terminal entry ({@link terminalEntryOf}), which is never a
+ * merge into an incoming record. `None` while that entry has no choice, and
+ * when there is none.
  */
-const prevailingChoiceOf = (
+const terminalChoiceOf = (
   plan: Type,
   entry: PlanEntry.Type
 ): Option.Option<RecordChoice.OfPrevailingRecord> =>
   pipe(
-    prevailingEntryOf(plan, entry),
+    terminalEntryOf(plan, entry),
     Option.flatMap(RecordReviewed.effectiveChoiceOf),
     Option.filter(RecordChoice.isOfPrevailingRecord)
   )
 
-/** Whether nothing is decided for `entry`'s record ({@link prevailingChoiceOf}), which blocks the write. */
+/** Whether nothing is decided for `entry`'s record ({@link terminalChoiceOf}), which blocks the write. */
 const isUndecided = (plan: Type, entry: PlanEntry.Type): boolean =>
-  Option.isNone(prevailingChoiceOf(plan, entry))
+  Option.isNone(terminalChoiceOf(plan, entry))
 
 /**
- * The id `entry`'s record is added under: the existing record's when the
- * record that prevails for it ({@link prevailingEntryOf}) merges into one,
- * that record's id if saved as new (`PlanEntry.idIfSavedAsNew`) when it is
+ * The id `entry`'s record is added under: the existing record's when its
+ * terminal record ({@link terminalEntryOf}) merges into one, that record's
+ * id if saved as new (`PlanEntry.idIfSavedAsNew`) when it is
  * saved as new. `None` when it is not added, and when nothing is decided.
  *
  * @remarks
@@ -186,14 +186,14 @@ const isUndecided = (plan: Type, entry: PlanEntry.Type): boolean =>
  * neither written nor linked.
  */
 const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
-  Option.flatMap(prevailingEntryOf(plan, entry), (prevailing) =>
+  Option.flatMap(terminalEntryOf(plan, entry), (terminal) =>
     pipe(
-      RecordReviewed.effectiveChoiceOf(prevailing),
+      RecordReviewed.effectiveChoiceOf(terminal),
       Option.filter(RecordChoice.isOfPrevailingRecord),
       Option.flatMap(
         Match.valueTags({
           MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-          SaveAsNewRecord: () => Option.some(PlanEntry.idIfSavedAsNew(prevailing)),
+          SaveAsNewRecord: () => Option.some(PlanEntry.idIfSavedAsNew(terminal)),
           DontAdd: () => Option.none(),
         })
       )
@@ -202,19 +202,18 @@ const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
 
 /**
  * The keys of the records a decision is waited on, each once, in plan
- * order: for each undecided record ({@link isUndecided}), the record that
- * prevails for it, where the decision is made, or the record itself when
- * none prevails.
+ * order: for each undecided record ({@link isUndecided}), its terminal
+ * record, where the decision is made, or the record itself when it has none.
  *
  * @remarks
- * So a record with others merged into it is one decision, however many
- * records it leaves undecided.
+ * So the constituents of one record are one decision, however many of them
+ * are undecided.
  */
 const keysToDecide = (plan: Type): readonly RecordKey.Type[] =>
   pipe(
     plan.entries.filter((entry) => isUndecided(plan, entry)),
     Arr.map((entry) =>
-      RecordKeyed.keyOf(Option.getOrElse(prevailingEntryOf(plan, entry), () => entry))
+      RecordKeyed.keyOf(Option.getOrElse(terminalEntryOf(plan, entry), () => entry))
     ),
     Arr.dedupe
   )
@@ -279,8 +278,8 @@ const laterInMergeOrder = ({
  * of those contributes moves where the edit starts.
  *
  * A record merged into an incoming record contributes nothing here, though
- * it goes into the existing record the record that prevails for it merges
- * into: it brings its identifiers alone, which an edit cannot change and
+ * it goes into the existing record its terminal record merges into: it
+ * brings its identifiers alone, which an edit cannot change and
  * which are added whatever the edit says. So it moves the start of no edit.
  */
 const keysWithEditStartMoved = ({
@@ -378,8 +377,8 @@ export {
   keysToDecide,
   keysWithEditRemoved,
   make,
-  prevailingChoiceOf,
-  prevailingEntryOf,
+  terminalChoiceOf,
+  terminalEntryOf,
   reset,
   setEdit,
   withEntries,

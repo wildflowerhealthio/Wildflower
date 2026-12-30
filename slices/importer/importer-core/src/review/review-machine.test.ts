@@ -334,9 +334,9 @@ describe('ReviewMachine.apply: incoming records merged', () => {
     const merged = ReviewMachine.apply({
       state: before,
       event: Event.IncomingRecordsMerged({
-        merged: [keyOf(fromPharmacy)],
-        prevailing: keyOf(fromLab),
-        editOfPrevailing: edit,
+        otherConstituents: [keyOf(fromPharmacy)],
+        terminal: keyOf(fromLab),
+        editOfTerminal: edit,
       }),
     })
 
@@ -359,9 +359,9 @@ describe('ReviewMachine.apply: incoming records merged', () => {
     const applied = ReviewMachine.apply({
       state: before,
       event: Event.IncomingRecordsMerged({
-        merged: [keyOf(fromLab)],
-        prevailing: keyOf(fromPharmacy),
-        editOfPrevailing: Option.none(),
+        otherConstituents: [keyOf(fromLab)],
+        terminal: keyOf(fromPharmacy),
+        editOfTerminal: Option.none(),
       }),
     })
 
@@ -387,9 +387,9 @@ describe('ReviewMachine.apply: incoming records merged', () => {
       event: 'a record merged into itself',
       eventOf: () =>
         Event.IncomingRecordsMerged({
-          merged: [keyOf(fromClinic)],
-          prevailing: keyOf(fromClinic),
-          editOfPrevailing: Option.none(),
+          otherConstituents: [keyOf(fromClinic)],
+          terminal: keyOf(fromClinic),
+          editOfTerminal: Option.none(),
         }),
     },
   ])('should be unchanged by $event', ({ eventOf }) => {
@@ -557,7 +557,7 @@ describe('ReviewMachine.editsRemovedBy', () => {
     expect(removed).toEqual([[later], [later], [later], []])
   })
 
-  it('should give the key of the record merged in when two incoming records are merged, and that of the record that prevails only when the merge gives it no edit', () => {
+  it('should give the key of the record merged in when two incoming records are merged, and that of the terminal record only when the merge gives it no edit', () => {
     // Arrange — both Tyras edited
     const lab = keyOf(fromLab)
     const pharmacy = keyOf(fromPharmacy)
@@ -576,13 +576,13 @@ describe('ReviewMachine.editsRemovedBy', () => {
     const removed = [
       Option.none(),
       Option.some(detached(tyraWire('lab-tyra', { gender: 'male' }))),
-    ].map((editOfPrevailing) =>
+    ].map((editOfTerminal) =>
       ReviewMachine.editsRemovedBy({
         state,
         event: Event.IncomingRecordsMerged({
-          merged: [pharmacy],
-          prevailing: lab,
-          editOfPrevailing,
+          otherConstituents: [pharmacy],
+          terminal: lab,
+          editOfTerminal,
         }),
       })
     )

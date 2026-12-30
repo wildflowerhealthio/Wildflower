@@ -12,8 +12,8 @@ interface MergedRecordsSectionProps {
   readonly now: DateTime.Zoned
   /** The batch as read, whose file sets say which file each merged record is from. */
   readonly batch: Pick<BatchAsRead, 'fileSets'>
-  /** The entries of the records merged into the sheet's record (`RecordReview`'s `entriesMergedIntoIt`). */
-  readonly entriesMergedIntoIt: readonly PlanEntry.Type[]
+  /** The entries of the records merged into the sheet's record (`RecordReview`'s `otherConstituents`). */
+  readonly otherConstituents: readonly PlanEntry.Type[]
 }
 
 /**
@@ -24,11 +24,11 @@ interface MergedRecordsSectionProps {
 const MergedRecordsSection = ({
   now,
   batch,
-  entriesMergedIntoIt,
+  otherConstituents,
 }: MergedRecordsSectionProps): JSX.Element | null =>
-  entriesMergedIntoIt.length === 0 ? null : (
+  otherConstituents.length === 0 ? null : (
     <RecordSheetSection heading={MERGED_INTO_THIS_HEADING}>
-      <MergedRecordsList now={now} fileSets={batch.fileSets} entries={entriesMergedIntoIt} />
+      <MergedRecordsList now={now} fileSets={batch.fileSets} entries={otherConstituents} />
     </RecordSheetSection>
   )
 

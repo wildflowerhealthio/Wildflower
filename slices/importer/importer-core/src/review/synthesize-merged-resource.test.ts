@@ -208,15 +208,15 @@ describe('synthesizedMergeOf', () => {
   it('should say the records are combined when what they make is a resource', () => {
     const merge = Either.getOrThrow(
       synthesizedMergeOf(planOf([fromLab, fromPharmacy]), {
-        prevailing: keyOf(fromLab),
-        merged: [keyOf(fromPharmacy)],
+        terminal: keyOf(fromLab),
+        otherConstituents: [keyOf(fromPharmacy)],
       })
     )
 
     expect(merge.isCombined).toBe(true)
   })
 
-  it('should start from the edit the prevailing record has, and say what it writes without one', () => {
+  it('should start from the edit the terminal record has, and say what it writes without one', () => {
     // Arrange — the lab's Tyra edited to give her a gender
     const edit = Schema.decodeUnknownSync(FhirResourceSchema)({
       ...Schema.encodeSync(FhirResourceSchema)(fromLab.resource),
@@ -231,8 +231,8 @@ describe('synthesizedMergeOf', () => {
     // Act
     const merge = Either.getOrThrow(
       synthesizedMergeOf(plan, {
-        prevailing: keyOf(fromLab),
-        merged: [keyOf(fromPharmacy), keyOf(fromClinic)],
+        terminal: keyOf(fromLab),
+        otherConstituents: [keyOf(fromPharmacy), keyOf(fromClinic)],
       })
     )
 
@@ -253,7 +253,7 @@ describe('synthesizedMergeOf', () => {
     const plan = planOf([fromLab, fromPharmacy])
 
     expect(
-      synthesizedMergeOf(plan, { prevailing: keyOf(fromLab), merged: [keyOf(fromClinic)] })
+      synthesizedMergeOf(plan, { terminal: keyOf(fromLab), otherConstituents: [keyOf(fromClinic)] })
     ).toEqual(Either.left(MergeRefusal.NotTwoRecordsOfOneType({ record: keyOf(fromClinic) })))
   })
 })

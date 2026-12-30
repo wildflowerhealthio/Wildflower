@@ -32,21 +32,21 @@ interface RecordReviewParts {
   readonly referrers: number
   /** The existing records it could merge into (`possibleMergesOfRecord`). */
   readonly possibleMerges: readonly PossibleMerge[]
-  /** The entries of the incoming records merged into it (`IncomingMerges.entriesMergedInto`), which its card lists. */
-  readonly entriesMergedIntoIt: readonly PlanEntry.Type[]
+  /** The entries of its other constituents (`IncomingMerges.otherConstituentsOf`), which its card lists. */
+  readonly otherConstituents: readonly PlanEntry.Type[]
   /**
-   * For a record merged into an incoming record, the entry that prevails
-   * for it (`ImportPlan.prevailingEntryOf`), which says where it goes;
+   * For a record merged into an incoming record, its terminal entry
+   * (`ImportPlan.terminalEntryOf`), which says where it goes;
    * `None` for every other record, and when there is none.
    */
-  readonly prevailingEntryIfMerged: Option.Option<PlanEntry.Type>
+  readonly terminalEntryIfMerged: Option.Option<PlanEntry.Type>
 }
 
 /**
  * What a review says of one of its records: its entry, how the plan counts
  * it, how many records of the import reference it, the existing records it
- * could merge into, the incoming records merged into it, and, when it is
- * merged into an incoming record, the one that prevails for it.
+ * could merge into, its other constituents, and, when it is
+ * merged into an incoming record, its terminal entry.
  *
  * @remarks
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
@@ -57,8 +57,8 @@ interface RecordReviewParts {
  * Only {@link recordReviewOf} makes one.
  *
  * A `Data` value: equal to another when its entry is the same object, its
- * label and count the same, its possible merges and the entries merged into
- * it equal, and the entry that prevails for it the same object. So after a
+ * label and count the same, its possible merges and its other constituents
+ * equal, and its terminal entry the same object. So after a
  * choice, the record review of a record the choice changes nothing for is
  * equal to the one before (`reviewWithPlan`, `possibleMergesOfRecord`).
  */
@@ -116,9 +116,9 @@ const recordReviewOf = (
     label: PlanResolution.labelOf(resolved),
     referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
     possibleMerges: possibleMergesOfRecord(review.possibleMerges, key),
-    entriesMergedIntoIt: IncomingMerges.entriesMergedInto(review.incomingMerges, key),
-    prevailingEntryIfMerged: RecordReviewed.isMergedIntoIncoming(resolved.entry)
-      ? ImportPlan.prevailingEntryOf(review.plan, resolved.entry)
+    otherConstituents: IncomingMerges.otherConstituentsOf(review.incomingMerges, key),
+    terminalEntryIfMerged: RecordReviewed.isMergedIntoIncoming(resolved.entry)
+      ? ImportPlan.terminalEntryOf(review.plan, resolved.entry)
       : Option.none(),
   })
 }

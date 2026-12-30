@@ -107,23 +107,23 @@ describe('ReferenceTarget.of', () => {
 describe('ReferenceTarget.of, a record merged into an incoming record', () => {
   it.each([
     {
-      prevailing: 'is saved as new',
+      terminal: 'is saved as new',
       choice: RecordChoice.SaveAsNewRecord(),
       target: () =>
         ReferenceTarget.Literal({ literalReference: `Patient/${fromLab.provisionalId.id}` }),
     },
     {
-      prevailing: 'merges into a server record',
+      terminal: 'merges into a server record',
       choice: RecordChoice.mergeTakingNoField(storedLabTyra),
       target: () => ReferenceTarget.Literal({ literalReference: 'Patient/p-1' }),
     },
     {
-      prevailing: 'is not added, on its own stub',
+      terminal: 'is not added, on its own stub',
       choice: RecordChoice.DontAdd(),
       target: () => ReferenceTarget.stubOf(NOW, entryIn(pharmacyIntoLab(), fromPharmacy)),
     },
   ])(
-    'should land where the record that prevails lands when that one $prevailing',
+    'should land where the terminal record lands when that one $terminal',
     ({ choice, target }) => {
       // Arrange
       const plan = ImportPlan.choose(pharmacyIntoLab(), [RecordKeyed.keyOf(fromLab)], choice)
@@ -136,7 +136,7 @@ describe('ReferenceTarget.of, a record merged into an incoming record', () => {
     }
   )
 
-  it('should leave a reference as it is while nothing is decided for the record that prevails', () => {
+  it('should leave a reference as it is while nothing is decided for the terminal record', () => {
     // Arrange — the lab's Tyra asked of the reviewer
     const plan = withMerge(
       planOf(
@@ -168,7 +168,7 @@ describe('ReferenceTarget.landsElsewhere', () => {
       after: { plan: after, entry: entryIn(after, fileSetRecord) },
     })
 
-  it('should land a record merged in elsewhere when the record that prevails does, its own entry the same object', () => {
+  it('should land a record merged in elsewhere when the terminal record does, its own entry the same object', () => {
     // Arrange
     const before = pharmacyIntoLab()
     const after = ImportPlan.choose(before, [RecordKeyed.keyOf(fromLab)], RecordChoice.DontAdd())
@@ -185,7 +185,7 @@ describe('ReferenceTarget.landsElsewhere', () => {
     }).toEqual({ elsewhere: [true, true, false], isSameEntry: true })
   })
 
-  it('should land a record elsewhere once it is merged into another, and not when the record that prevails is only edited', () => {
+  it('should land a record elsewhere once it is merged into another, and not when the terminal record is only edited', () => {
     // Arrange
     const suggested = planOf([fromLab, fromPharmacy])
     const merged = withMerge(suggested, fromPharmacy, fromLab)

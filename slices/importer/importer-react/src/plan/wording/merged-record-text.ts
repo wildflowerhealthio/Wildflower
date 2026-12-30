@@ -42,7 +42,7 @@ const recordFromFileOf = (
 /**
  * Where a kept record goes, by `choiceOfKept`, the choice that decides what
  * becomes of it and of every record merged into it
- * (`ImportPlan.prevailingChoiceOf`): `NotDecided` while it has none.
+ * (`ImportPlan.terminalChoiceOf`): `NotDecided` while it has none.
  */
 const whereKeptRecordGoesBy = (
   now: DateTime.Zoned,
@@ -61,11 +61,11 @@ const whereKeptRecordGoesBy = (
   })
 
 /**
- * What the page says became of a record merged into `kept`, a record of
- * `plan` that prevails for it, with no full stop (`mergedIntoText`):
+ * What the page says became of a record merged into `kept`, its terminal
+ * record in `plan`, with no full stop (`mergedIntoText`):
  * "Merged into Tyra Banks from a.har, which is saved as new". Where the
  * kept record goes is read from the plan's choices
- * (`ImportPlan.prevailingChoiceOf`).
+ * (`ImportPlan.terminalChoiceOf`).
  */
 const mergedIntoTextOf = (
   now: DateTime.Zoned,
@@ -75,7 +75,7 @@ const mergedIntoTextOf = (
 ): string =>
   mergedIntoText({
     kept: recordFromFileOf(now, batch, kept),
-    whereKeptGoes: whereKeptRecordGoesBy(now, ImportPlan.prevailingChoiceOf(plan, kept)),
+    whereKeptGoes: whereKeptRecordGoesBy(now, ImportPlan.terminalChoiceOf(plan, kept)),
   })
 
 /**

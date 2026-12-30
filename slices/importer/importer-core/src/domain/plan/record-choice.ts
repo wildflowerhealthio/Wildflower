@@ -21,14 +21,18 @@ import type * as RecordKey from '../records/record-key.ts'
  * content merges only by the fields taken. `fieldsTaken` holds top-level
  * FHIR field names, so `identifier` is never one.
  *
+ * Records merged together are the constituents of one record. One of them
+ * is terminal: its choice decides where they all go
+ * (`ImportPlan.terminalEntryOf`). Every constituent gives its identifiers,
+ * and the references to it, to that record. Content comes from the terminal
+ * constituent, plus whatever the reviewer's edit takes from the others.
+ *
  * `MergeIntoIncomingRecord` says the record is the same thing as the
- * incoming record under `recordMergedInto`. It merges identity alone, so it
- * takes no field: nothing is written for the record, a reference to it
- * lands where one to the other record lands, and its identifiers are added
- * wherever that record's go. What becomes of it is read from the record that
- * prevails (`ImportPlan.prevailingEntryOf`), never from this choice alone.
- * It holds a key, not a resource, so nothing here changes when the other
- * record is edited or chosen for.
+ * incoming record under `recordMergedInto`, the next constituent along the
+ * chain. It takes no field: nothing is written for the record, and what
+ * becomes of it is read from its terminal record, never from this choice
+ * alone. It holds a key, not a resource, so nothing here changes when the
+ * other record is edited or chosen for.
  */
 type Type = Data.TaggedEnum<{
   MergeIntoExistingRecord: {
@@ -54,8 +58,8 @@ const {
 } = Data.taggedEnum<Type>()
 
 /**
- * A choice a record that prevails can hold
- * (`ImportPlan.prevailingEntryOf`): every one but a merge into an incoming
+ * A choice a terminal record can hold
+ * (`ImportPlan.terminalEntryOf`): every one but a merge into an incoming
  * record, which hands the record's fate to another.
  */
 type OfPrevailingRecord = Data.TaggedEnum.Value<
@@ -63,7 +67,7 @@ type OfPrevailingRecord = Data.TaggedEnum.Value<
   'MergeIntoExistingRecord' | 'SaveAsNewRecord' | 'DontAdd'
 >
 
-/** Whether `choice` is one a record that prevails can hold ({@link OfPrevailingRecord}). */
+/** Whether `choice` is one a terminal record can hold ({@link OfPrevailingRecord}). */
 const isOfPrevailingRecord = (choice: Type): choice is OfPrevailingRecord =>
   !is('MergeIntoIncomingRecord')(choice)
 

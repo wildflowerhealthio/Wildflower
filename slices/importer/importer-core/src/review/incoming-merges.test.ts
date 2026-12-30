@@ -17,9 +17,9 @@ import { recordReviewOf } from './record-review.ts'
 import { reviewOf } from './review.ts'
 
 /**
- * Covers which records of a plan are merged into which, as a page that
- * lists them reads it: by the record that prevails, the records merged into
- * it straight or through another; and what a review says of each.
+ * Covers the other constituents of each terminal record of a plan, as a
+ * page that lists them reads it: merged into it straight or through
+ * another; and what a review says of each.
  */
 
 const keyOf = RecordKeyed.keyOf
@@ -32,18 +32,18 @@ const pharmacyIntoLabIntoClinic = (): ImportPlan.Type =>
     fromClinic
   )
 
-describe('IncomingMerges.of and entriesMergedInto', () => {
-  it('should hold under the record that prevails every record merged into it, straight or through another, in plan order', () => {
+describe('IncomingMerges.groupedByTerminalEntry and otherConstituentsOf', () => {
+  it('should hold under the terminal record each of its other constituents, straight or through another, in plan order', () => {
     // Arrange
     const plan = pharmacyIntoLabIntoClinic()
 
     // Act
-    const incomingMerges = IncomingMerges.of(plan)
+    const incomingMerges = IncomingMerges.groupedByTerminalEntry(plan)
 
     // Assert
     expect({
       keys: [...HashMap.keys(incomingMerges)],
-      intoClinic: IncomingMerges.entriesMergedInto(incomingMerges, keyOf(fromClinic)),
+      intoClinic: IncomingMerges.otherConstituentsOf(incomingMerges, keyOf(fromClinic)),
     }).toEqual({
       keys: [keyOf(fromClinic)],
       intoClinic: [entryIn(plan, fromLab), entryIn(plan, fromPharmacy)],
@@ -52,11 +52,11 @@ describe('IncomingMerges.of and entriesMergedInto', () => {
 
   it('should give no entries, one value for every record, for a record nothing is merged into', () => {
     // Arrange
-    const incomingMerges = IncomingMerges.of(pharmacyIntoLabIntoClinic())
+    const incomingMerges = IncomingMerges.groupedByTerminalEntry(pharmacyIntoLabIntoClinic())
 
     // Act
     const [intoLab, intoResult] = [fromLab, labResult].map((fileSetRecord) =>
-      IncomingMerges.entriesMergedInto(incomingMerges, keyOf(fileSetRecord))
+      IncomingMerges.otherConstituentsOf(incomingMerges, keyOf(fileSetRecord))
     )
 
     // Assert
@@ -68,30 +68,30 @@ describe('IncomingMerges.of and entriesMergedInto', () => {
 })
 
 describe('recordReviewOf, incoming merges', () => {
-  it('should list on the record that prevails the records merged into it, and name it on each of them', () => {
+  it('should list on the terminal record its other constituents, and name it on each of them', () => {
     // Arrange
     const plan = pharmacyIntoLabIntoClinic()
     const review = reviewOf(plannedBatchOf(plan))
 
     // Act
     const said = [fromClinic, fromLab, fromPharmacy, labResult].map((fileSetRecord) => {
-      const { entriesMergedIntoIt, prevailingEntryIfMerged } = recordReviewOf(
+      const { otherConstituents, terminalEntryIfMerged } = recordReviewOf(
         review,
         resolvedOf(review.resolution, fileSetRecord)
       )
-      return { entriesMergedIntoIt: entriesMergedIntoIt.map(keyOf), prevailingEntryIfMerged }
+      return { otherConstituents: otherConstituents.map(keyOf), terminalEntryIfMerged }
     })
 
     // Assert
     const clinicEntry = entryIn(plan, fromClinic)
     expect(said).toEqual([
       {
-        entriesMergedIntoIt: [keyOf(fromLab), keyOf(fromPharmacy)],
-        prevailingEntryIfMerged: Option.none(),
+        otherConstituents: [keyOf(fromLab), keyOf(fromPharmacy)],
+        terminalEntryIfMerged: Option.none(),
       },
-      { entriesMergedIntoIt: [], prevailingEntryIfMerged: Option.some(clinicEntry) },
-      { entriesMergedIntoIt: [], prevailingEntryIfMerged: Option.some(clinicEntry) },
-      { entriesMergedIntoIt: [], prevailingEntryIfMerged: Option.none() },
+      { otherConstituents: [], terminalEntryIfMerged: Option.some(clinicEntry) },
+      { otherConstituents: [], terminalEntryIfMerged: Option.some(clinicEntry) },
+      { otherConstituents: [], terminalEntryIfMerged: Option.none() },
     ])
   })
 })

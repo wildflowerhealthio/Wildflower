@@ -55,10 +55,10 @@ type Label = (typeof labels)[number]
  * - `Update`: merged into a server record that something is written for (a
  *   taken field, an edit, an identifier or a link it gains); `written` is
  *   that record's write, which every record merging into it shares.
- * - `MergedIntoNewRecord`: merged into an incoming record, where the record
- *   that prevails is saved as new; `id` is that record's id, and its
+ * - `MergedIntoNewRecord`: merged into an incoming record, where the
+ *   terminal record is saved as new; `id` is that record's id, and its
  *   `Create` holds the one write. A record merged into an incoming record
- *   whose prevailing record goes into a server record is `Update` or
+ *   whose terminal record goes into a server record is `Update` or
  *   `LinkToExisting`, as one merged there taking no field.
  * - `LinkToExisting`: merged into a server record that nothing is written
  *   for; `existingId` is that record's id.
@@ -153,7 +153,7 @@ const labelOf = ({ outcome }: ResolvedRecord): Label => outcome._tag
 /**
  * Whether nothing is decided for `resolved`'s record, which blocks the
  * write: its outcome is `Open`. So is that of a record merged into an
- * incoming record while nothing is decided for the record that prevails.
+ * incoming record while nothing is decided for the terminal record.
  */
 const isUndecided = ({ outcome }: ResolvedRecord): boolean => Outcome.$is('Open')(outcome)
 
@@ -236,10 +236,10 @@ type Type = OnePerRecord.Type<ResolvedRecord>
  * - `MergedIntoExisting`: what the record contributes to the existing
  *   record it merges into, bringing the resolved resource
  *   (`Contribution.fromMerge`). For a record merged into an incoming record
- *   whose prevailing record merges into an existing record, it is the
+ *   whose terminal record merges into an existing record, it is the
  *   contribution of a merge into that record that takes no field.
  * - `MergedIntoNew`: the record is merged into an incoming record, and the
- *   record that prevails, the one under `newRecordKey`, is saved as new
+ *   terminal record, the one under `newRecordKey`, is saved as new
  *   under `newRecordId`. It brings `resolvedResource` for its identifiers
  *   alone.
  * - `SavedAsNew`: the resolved resource under the entry's id if saved as
@@ -326,12 +326,12 @@ const landedChoiceOfOwn = (
   })
 
 /**
- * What `choice`, that of `prevailing`, makes of `resolvedResource`, the
+ * What `choice`, that of `terminal`, makes of `resolvedResource`, the
  * resolved resource of a record merged into its record: it goes wherever
  * that record goes, bringing its identifiers and taking no field.
  */
 const landedChoiceOfMerged = (
-  prevailing: PlanEntry.Type,
+  terminal: PlanEntry.Type,
   choice: RecordChoice.OfPrevailingRecord,
   resolvedResource: FhirResource
 ): LandedChoice =>
@@ -346,8 +346,8 @@ const landedChoiceOfMerged = (
       }),
     SaveAsNewRecord: () =>
       MergedIntoNew({
-        newRecordKey: RecordKeyed.keyOf(prevailing),
-        newRecordId: PlanEntry.idIfSavedAsNew(prevailing),
+        newRecordKey: RecordKeyed.keyOf(terminal),
+        newRecordId: PlanEntry.idIfSavedAsNew(terminal),
         resolvedResource,
       }),
     DontAdd: () => NotAdded(),
@@ -356,36 +356,36 @@ const landedChoiceOfMerged = (
 /**
  * What the choice that decides `entry`'s record makes of `resolvedResource`,
  * its resource with its references resolved: the effective choice of
- * `prevailing`, the entry that prevails for it
- * (`ImportPlan.prevailingEntryOf`). `None` while that entry has no choice,
+ * `terminal`, its terminal entry
+ * (`ImportPlan.terminalEntryOf`). `None` while that entry has no choice,
  * and when there is none.
  */
 const landedChoiceOf = (
   entry: PlanEntry.Type,
-  prevailing: Option.Option<PlanEntry.Type>,
+  terminal: Option.Option<PlanEntry.Type>,
   resolvedResource: FhirResource
 ): Option.Option<LandedChoice> =>
-  Option.flatMap(prevailing, (prevailingEntry) =>
+  Option.flatMap(terminal, (terminalEntry) =>
     pipe(
-      RecordReviewed.effectiveChoiceOf(prevailingEntry),
+      RecordReviewed.effectiveChoiceOf(terminalEntry),
       Option.filter(RecordChoice.isOfPrevailingRecord),
       Option.map((choice) =>
-        prevailingEntry === entry
+        terminalEntry === entry
           ? landedChoiceOfOwn(entry, choice, resolvedResource)
-          : landedChoiceOfMerged(prevailingEntry, choice, resolvedResource)
+          : landedChoiceOfMerged(terminalEntry, choice, resolvedResource)
       )
     )
   )
 
 /**
- * The record of `entry` landed: `prevailing` is the entry that prevails for
+ * The record of `entry` landed: `terminal` is the terminal entry of
  * it, `resolvedResource` is its resource as reviewed with its references
  * resolved, and `namedRecordKeys` the record each reference of its resource
  * as reviewed names, by its path.
  */
 const makeLandedRecord = (
   entry: PlanEntry.Type,
-  prevailing: Option.Option<PlanEntry.Type>,
+  terminal: Option.Option<PlanEntry.Type>,
   namedRecordKeys: RecordKeyIndex.NamedRecordKeys,
   resolvedResource: FhirResource
 ): LandedRecord =>
@@ -397,7 +397,7 @@ const makeLandedRecord = (
         namedRecordKey: HashMap.get(namedRecordKeys, resolvedReference.path),
       })
     ),
-    landedChoice: landedChoiceOf(entry, prevailing, resolvedResource),
+    landedChoice: landedChoiceOf(entry, terminal, resolvedResource),
   })
 
 /** What `landed`'s record contributes to the existing record it goes into; `None` when it goes into none. */

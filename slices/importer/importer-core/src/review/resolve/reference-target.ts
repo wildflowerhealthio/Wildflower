@@ -112,15 +112,15 @@ const stubOf = (
 
 /**
  * The target of `entry`'s record, by the choice that decides it in `plan`
- * (`ImportPlan.prevailingChoiceOf`): as it is while nothing is decided
+ * (`ImportPlan.terminalChoiceOf`): as it is while nothing is decided
  * (`ImportPlan.isUndecided`), a literal to the record under the id it is
  * added under (`ImportPlan.idIfAdded`), a stub when it is not added.
  *
  * @param now - The instant the name a stub shows a person by is judged at
  *
  * @remarks
- * A function of `now`, `entry` and the entry that prevails for it
- * (`ImportPlan.prevailingEntryOf`), and nothing else of `plan`. A record
+ * A function of `now`, `entry` and its terminal entry
+ * (`ImportPlan.terminalEntryOf`), and nothing else of `plan`. A record
  * merged into an incoming record lands where that record lands, and has its
  * own stub when that record is not added. A stub is made from the entry's
  * record and `now`, never from its edit or its choice, so at one instant a
@@ -169,7 +169,7 @@ interface EntryInPlan {
  * choice lands it elsewhere, and so does a merge into another existing
  * record. The same choice again, a merge into the same existing record
  * taking other fields, and an edit leave it where it lands. A record merged
- * into an incoming record lands elsewhere when the record that prevails
+ * into an incoming record lands elsewhere when the terminal record
  * does, its own entry the same object, so its target is compared though its
  * entry is not replaced.
  */

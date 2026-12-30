@@ -39,8 +39,8 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  * - `ExistingRecordPicked`: `existing`, a server record, picked for the
  *   record under `key` to merge into.
  * - `IncomingRecordsMerged`: several incoming records said to be one. The
- *   records under `merged` go into the one under `prevailing`, and
- *   `editOfPrevailing` is that one's edit from then on, made in the same
+ *   records under `otherConstituents` go into the one under `terminal`, and
+ *   `editOfTerminal` is that one's edit from then on, made in the same
  *   step: `None` is no edit, and clears one it had.
  * - `RecordEditSet`: the record under `key` edited to `edit`, which
  *   replaces its resource as decoded, or its edit removed by `None`.
@@ -51,9 +51,9 @@ type Event = Data.TaggedEnum<{
   ChoicesReset: { readonly keys: readonly RecordKey.Type[] }
   ExistingRecordPicked: { readonly key: RecordKey.Type; readonly existing: FhirResourceWithId }
   IncomingRecordsMerged: {
-    readonly merged: readonly RecordKey.Type[]
-    readonly prevailing: RecordKey.Type
-    readonly editOfPrevailing: Option.Option<FhirResource>
+    readonly terminal: RecordKey.Type
+    readonly otherConstituents: readonly RecordKey.Type[]
+    readonly editOfTerminal: Option.Option<FhirResource>
   }
   RecordEditSet: { readonly key: RecordKey.Type; readonly edit: Option.Option<FhirResource> }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -180,8 +180,8 @@ const applyPlanChanged = ({
  * - `ChoicesReset`: the plan with the reset (`ImportPlan.reset`).
  * - `ExistingRecordPicked`: the plan with the record merged into the
  *   existing record picked (`chooseExisting`).
- * - `IncomingRecordsMerged`: the plan with the records merged into the
- *   one that prevails, and that one's edit set or cleared
+ * - `IncomingRecordsMerged`: the plan with the other constituents merged
+ *   into the terminal one, and that one's edit set or cleared
  *   (`mergeIncomingRecords`).
  * - `RecordEditSet`: the plan with the record edited, or its edit removed
  *   (`ImportPlan.setEdit`).

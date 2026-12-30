@@ -18,7 +18,7 @@ const keysOf = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
     ChoiceMade: ({ keys }) => keys,
     ChoicesReset: ({ keys }) => keys,
     ExistingRecordPicked: ({ key }) => [key],
-    IncomingRecordsMerged: ({ merged }) => merged,
+    IncomingRecordsMerged: ({ otherConstituents }) => otherConstituents,
   })
 
 /**

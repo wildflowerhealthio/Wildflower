@@ -67,9 +67,9 @@ Part of the offline FHIR HAR importer epic (#489).
   record it goes into.
 - **Merge into an incoming record**: two records of the import said to be
   one (`RecordChoice.MergeIntoIncomingRecord`). It merges identity alone
-  and takes no field. Of records merged together one **prevails**
-  (`ImportPlan.prevailingEntryOf`), as one file's copy of a record does in
-  Group; the others are **merged into** it, and go wherever it goes.
+  and takes no field. Records merged together are the **constituents** of
+  one record; one of them is **terminal** (`ImportPlan.terminalEntryOf`),
+  and its choice decides where they all go.
 - **Contribution**: what one incoming record brings to the existing record
   it merges into (`Contribution`). A merge that takes no field still
   contributes the record's identifiers.

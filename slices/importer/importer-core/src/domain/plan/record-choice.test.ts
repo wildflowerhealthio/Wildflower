@@ -46,7 +46,7 @@ describe('RecordChoice.existingRecordIfMergeIntoExisting', () => {
 })
 
 describe('RecordChoice.recordKeyIfMergeIntoIncoming and isOfPrevailingRecord', () => {
-  it('should give the key a merge into an incoming record names, and hold every other choice one a record that prevails can hold', () => {
+  it('should give the key a merge into an incoming record names, and hold every other choice one a terminal record can hold', () => {
     // Arrange
     const choices = [
       mergeIntoIncoming('lab-tyra'),

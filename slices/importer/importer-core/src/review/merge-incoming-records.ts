@@ -1,6 +1,7 @@
 /**
  * Merging incoming records: which records of a type can be merged, which of
- * several prevails, and the plan once the reviewer says they are one.
+ * several constituents is terminal, and the plan once the reviewer says they
+ * are one.
  *
  * @packageDocumentation
  */
@@ -21,13 +22,13 @@ import {
 /**
  * Why incoming records are not merged, each naming the record it is about.
  *
- * - `NotTwoRecordsOfOneType`: `record` is the record that prevails itself,
+ * - `NotTwoRecordsOfOneType`: `record` is the terminal constituent itself,
  *   of another type than it, or one the plan holds no entry for; or there
- *   is no record to merge into it.
+ *   is no other constituent.
  * - `GoesToServerRecord`: `record` has an identity match on the server that
  *   may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`), which is
- *   where it goes. It is in no merge, as the record that prevails or as one
- *   merged.
+ *   where it goes. It is in no merge, as the terminal constituent or as
+ *   another.
  * - `RecordIsMerged`: `record` is merged into an incoming record already.
  *   It is taken out of that merge first, by any other choice; the record
  *   it is merged into stands for it in a merge meanwhile.
@@ -42,7 +43,7 @@ const MergeRefusal = Data.taggedEnum<MergeRefusal>()
 
 /**
  * Why `entry`'s record can be in no merge of several incoming records,
- * neither as the one that prevails nor as one merged; `None` when it can.
+ * neither as the terminal constituent nor as another; `None` when it can.
  * It is the one statement of who can be merged: the list of candidates
  * ({@link mergeCandidatesOfType}) and the merge
  * ({@link mergeIncomingRecords}) both read it.
@@ -67,9 +68,9 @@ interface MergeCandidate {
  * Every record of `plan` of `resourceType` that is merged into no incoming
  * record, in merge order (`IncomingRecord.inMergeOrder`), each with why it
  * cannot be merged with the others when it cannot
- * ({@link refusalIfInMerge}). So a person is offered once, as the
- * record that prevails for them (`ImportPlan.prevailingEntryOf`), and the
- * records merged into it come along.
+ * ({@link refusalIfInMerge}). So a person is offered once, as their
+ * terminal record (`ImportPlan.terminalEntryOf`), and its other constituents
+ * come along.
  */
 const mergeCandidatesOfType = (
   plan: ImportPlan.Type,
@@ -83,49 +84,48 @@ const mergeCandidatesOfType = (
     )
   ).map((entry) => ({ entry, refusalIfMerged: refusalIfInMerge(entry) }))
 
-/** Several incoming records to merge: the one that prevails, and the others, merged into it in this order. */
+/** Several incoming records to merge: the terminal constituent, and the other constituents, merged into it in this order. */
 interface RecordsToMerge {
-  readonly prevailing: RecordKey.Type
-  readonly merged: readonly RecordKey.Type[]
+  readonly terminal: RecordKey.Type
+  readonly otherConstituents: readonly RecordKey.Type[]
 }
 
 /**
- * Which of the records of `plan` under `keys` prevails once they are
- * merged, and which are merged into it: the first in merge order
+ * Which of the records of `plan` under `keys` is terminal once they are
+ * merged, and which are its other constituents: the first in merge order
  * (`IncomingRecord.inMergeOrder`: decoded before implied, then plan order)
- * prevails, and the rest follow in that order. `None` for fewer than two
+ * is terminal, and the rest follow in that order. `None` for fewer than two
  * records of the plan.
  */
 const recordsToMergeOf = (
   plan: ImportPlan.Type,
   keys: readonly RecordKey.Type[]
 ): Option.Option<RecordsToMerge> => {
-  const [prevailing, ...merged] = IncomingRecord.inMergeOrder(
+  const [terminal, ...otherConstituents] = IncomingRecord.inMergeOrder(
     plan.entries.filter((entry) => keys.some((key) => RecordKeyed.sameKey(entry, key)))
   ).map(RecordKeyed.keyOf)
-  return prevailing !== undefined && Arr.isNonEmptyReadonlyArray(merged)
-    ? Option.some({ prevailing, merged })
+  return terminal !== undefined && Arr.isNonEmptyReadonlyArray(otherConstituents)
+    ? Option.some({ terminal, otherConstituents })
     : Option.none()
 }
 
-/** Why the record under `merged` is not merged into `prevailingEntry`; `Right` its entry when it is. */
+/** Why the record under `otherConstituent` is not merged into `terminalEntry`; `Right` its entry when it is. */
 const entryToMerge = (
   plan: ImportPlan.Type,
-  prevailingEntry: PlanEntry.Type,
-  merged: RecordKey.Type
+  terminalEntry: PlanEntry.Type,
+  otherConstituent: RecordKey.Type
 ): Either.Either<PlanEntry.Type, MergeRefusal> =>
   Either.gen(function* () {
-    const mergedEntry = yield* Either.fromOption(
+    const otherConstituentEntry = yield* Either.fromOption(
       Option.filter(
-        ImportPlan.get(plan, merged),
+        ImportPlan.get(plan, otherConstituent),
         (entry) =>
-          !RecordKeyed.sameKey(entry, prevailingEntry) &&
-          IncomingResource.resourceTypeOf(entry) ===
-            IncomingResource.resourceTypeOf(prevailingEntry)
+          !RecordKeyed.sameKey(entry, terminalEntry) &&
+          IncomingResource.resourceTypeOf(entry) === IncomingResource.resourceTypeOf(terminalEntry)
       ),
-      () => MergeRefusal.NotTwoRecordsOfOneType({ record: merged })
+      () => MergeRefusal.NotTwoRecordsOfOneType({ record: otherConstituent })
     )
-    return yield* entryInMerge(mergedEntry)
+    return yield* entryInMerge(otherConstituentEntry)
   })
 
 /** `entry` when its record can be in a merge, else why not ({@link refusalIfInMerge}). */
@@ -136,30 +136,32 @@ const entryInMerge = (entry: PlanEntry.Type): Either.Either<PlanEntry.Type, Merg
   })
 
 /**
- * `plan` with each record under one of `merged` merged into the one under
- * `prevailing`, and that one's edit made `editOfPrevailing`. It is one
- * choice for the merged records and one edit, each made as any other is:
+ * `plan` with each record under one of `otherConstituents` merged into the
+ * one under `terminal`, and that one's edit made `editOfTerminal`. It is
+ * one choice for the other constituents and one edit, each made as any
+ * other is:
  *
- * 1. The records under `merged` are merged into the one under `prevailing`
- *    (`ImportPlan.choose` with `MergeIntoIncomingRecord`). That removes
- *    their own edits, as any choice that changes what a record merges into
- *    does. The record that prevails keeps the choice it has, and the
- *    records merged into one of `merged` come along as they are.
- * 2. The prevailing record's edit is `editOfPrevailing` from then on
+ * 1. The records under `otherConstituents` are merged into the one under
+ *    `terminal` (`ImportPlan.choose` with `MergeIntoIncomingRecord`). That
+ *    removes their own edits, as any choice that changes what a record
+ *    merges into does. The terminal record keeps the choice it has, and the
+ *    other constituents of each of `otherConstituents` come along as they
+ *    are.
+ * 2. The terminal record's edit is `editOfTerminal` from then on
  *    (`ImportPlan.setEdit`): `Some` sets it, and `None` clears the one it
  *    had.
  *
  * @returns Why the records are not merged ({@link MergeRefusal}), when they
  *   are not: the first refusal met, naming its record. It is all or
  *   nothing, so one record refused leaves the plan as it is. Every record
- *   named, the prevailing one too, is one that can be in a merge
+ *   named, the terminal one too, is one that can be in a merge
  *   ({@link refusalIfInMerge}), so what is refused is what
  *   {@link mergeCandidatesOfType} leaves out or marks.
  *
  * @remarks
- * Nothing is copied from the merged records by this. What is wanted of them
+ * Nothing is copied from the other constituents by this. What is wanted of them
  * is in the edit (`synthesizedMergeOf` makes one to start from), and from
- * then on it is the prevailing record's edit and nothing more: it stays
+ * then on it is the terminal record's edit and nothing more: it stays
  * when a merge is undone, a choice it does not stand under removes it
  * (`PlanEntry.keepsEdit`: a server record chosen for a record that had
  * none), and a read again drops it, as it drops every edit.
@@ -167,30 +169,30 @@ const entryInMerge = (entry: PlanEntry.Type): Either.Either<PlanEntry.Type, Merg
 const mergeIncomingRecords = (
   plan: ImportPlan.Type,
   {
-    merged,
-    prevailing,
-    editOfPrevailing,
-  }: RecordsToMerge & { readonly editOfPrevailing: Option.Option<FhirResource> }
+    terminal,
+    otherConstituents,
+    editOfTerminal,
+  }: RecordsToMerge & { readonly editOfTerminal: Option.Option<FhirResource> }
 ): Either.Either<ImportPlan.Type, MergeRefusal> =>
   Either.gen(function* () {
-    const prevailingEntry = yield* Either.flatMap(
-      Either.fromOption(ImportPlan.get(plan, prevailing), () =>
-        MergeRefusal.NotTwoRecordsOfOneType({ record: prevailing })
+    const terminalEntry = yield* Either.flatMap(
+      Either.fromOption(ImportPlan.get(plan, terminal), () =>
+        MergeRefusal.NotTwoRecordsOfOneType({ record: terminal })
       ),
       entryInMerge
     )
-    if (merged.length === 0) {
-      return yield* Either.left(MergeRefusal.NotTwoRecordsOfOneType({ record: prevailing }))
+    if (otherConstituents.length === 0) {
+      return yield* Either.left(MergeRefusal.NotTwoRecordsOfOneType({ record: terminal }))
     }
-    yield* Either.all(merged.map((key) => entryToMerge(plan, prevailingEntry, key)))
+    yield* Either.all(otherConstituents.map((key) => entryToMerge(plan, terminalEntry, key)))
     return ImportPlan.setEdit(
       ImportPlan.choose(
         plan,
-        merged,
-        RecordChoice.MergeIntoIncomingRecord({ recordMergedInto: prevailing })
+        otherConstituents,
+        RecordChoice.MergeIntoIncomingRecord({ recordMergedInto: terminal })
       ),
-      prevailing,
-      editOfPrevailing
+      terminal,
+      editOfTerminal
     )
   })
 
