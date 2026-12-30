@@ -300,15 +300,31 @@ const SetAsideReason = Data.taggedEnum<SetAsideReason>()
  *   of its other constituents.
  * - `field`: the top-level field as written, `gender`, `deceasedDateTime`,
  *   `name`.
- * - `value`: what the record states there, as the resource is written
- *   (`FhirResourceSchema` encoded); for a list-valued field, the one entry
- *   set aside.
+ * - `value`: what the record states there, as FHIR JSON writes it
+ *   (`FhirResourceSchema` encoded, without the fields that hold no value);
+ *   for a list-valued field, the one entry set aside. A reason's
+ *   `standing` is written the same way.
  */
 interface ValueSetAside {
   readonly record: RecordKey.Type
   readonly field: string
   readonly value: unknown
   readonly reason: SetAsideReason
+}
+
+/**
+ * `json`, a value as its schema encodes it, as FHIR JSON writes it: without
+ * the fields, at any depth, that hold no value (absent, null or a list of
+ * nothing), which FHIR JSON never writes.
+ */
+const fhirJsonOf = (json: unknown): unknown => {
+  if (Array.isArray(json)) return json.map(fhirJsonOf)
+  if (typeof json !== 'object' || json === null) return json
+  return Object.fromEntries(
+    Object.entries(json)
+      .filter(([, value]) => !isLacking(value))
+      .map(([field, value]) => [field, fhirJsonOf(value)])
+  )
 }
 
 /** The entries of `entries` that `held`, the list the synthesis holds, has no entry equal to by structure. */
@@ -347,7 +363,9 @@ const namesSetAside = (
         (standing) =>
           [
             entry,
-            SetAsideReason.CoveredByAnotherEntry({ standing: encodeHumanName(standing) }),
+            SetAsideReason.CoveredByAnotherEntry({
+              standing: fhirJsonOf(encodeHumanName(standing)),
+            }),
           ] as const
       )
     )
@@ -375,7 +393,10 @@ const fieldValuesSetAside = (
       .flatMap((group) => group.filter((variant) => !isLacking(fields[variant])))
       .map((standingVariant) => [
         value,
-        SetAsideReason.AnotherVariantStands({ standingVariant, standing: fields[standingVariant] }),
+        SetAsideReason.AnotherVariantStands({
+          standingVariant,
+          standing: fhirJsonOf(fields[standingVariant]),
+        }),
       ])
   }
   if (field === 'extension' && Array.isArray(held) && Array.isArray(value)) {
@@ -385,7 +406,11 @@ const fieldValuesSetAside = (
           held,
           (heldEntry) => extensionUrlTextOf(heldEntry) === extensionUrlTextOf(entry)
         ),
-        (standing) => [entry, SetAsideReason.ExtensionOfSameUrlStands({ standing })] as const
+        (standing) =>
+          [
+            entry,
+            SetAsideReason.ExtensionOfSameUrlStands({ standing: fhirJsonOf(standing) }),
+          ] as const
       )
     )
   }
@@ -398,7 +423,7 @@ const fieldValuesSetAside = (
   if (Array.isArray(held) && Array.isArray(value)) return []
   return canonicalTextOf(held) === canonicalTextOf(value)
     ? []
-    : [[value, SetAsideReason.AnotherValueStands({ standing: held })]]
+    : [[value, SetAsideReason.AnotherValueStands({ standing: fhirJsonOf(held) })]]
 }
 
 /**
@@ -419,7 +444,7 @@ const recordValuesSetAside = (
         ([valueSetAside, reason]): ValueSetAside => ({
           record,
           field,
-          value: valueSetAside,
+          value: fhirJsonOf(valueSetAside),
           reason,
         })
       )
