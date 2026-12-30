@@ -246,6 +246,19 @@ const partsOfText = (text: string): Option.Option<Parts> => {
 }
 
 /**
+ * `words`, a name part as written, split into the titles leading it, the
+ * words of the name, and the titles, credentials and generational suffixes
+ * trailing it ("DR. SIMON", "HALLORAN MD", "Smith Jr").
+ */
+const splitAround = (
+  words: readonly Word[]
+): readonly [leading: readonly Word[], name: readonly Word[], trailing: readonly Word[]] => {
+  const [leading, rest] = splitLeadingTitles(words)
+  const [name, trailing] = splitTrailingAround(rest)
+  return [leading, name, trailing]
+}
+
+/**
  * The parts of `name`: its `family` and `given` when it states either, the
  * doctor's titles leading each read into `prefix`, else its `text`
  * ({@link partsOfText}); `None` when no family name is left. The name's own
@@ -260,5 +273,28 @@ const partsOf = (name: Pick<Displayable, 'family' | 'given' | 'text'>): Option.O
   return partsFrom(family, given, [...familyTitles, ...givenTitles])
 }
 
-export { comparableWordOf, isTitleCredentialOrSuffix, partsOf, partsOfText }
+/**
+ * {@link partsOf}, with the titles, credentials and generational suffixes
+ * trailing `family` and `given` read around the name too ("HALLORAN MD",
+ * `given: ['SIMON', 'Jr']`), for a reader that compares two names of one
+ * person rather than matching a query: a structured name whose given name
+ * is "MD" loses it here.
+ */
+const partsReadFullyOf = (
+  name: Pick<Displayable, 'family' | 'given' | 'text'>
+): Option.Option<Parts> => {
+  if ((name.family ?? null) === null && (name.given ?? []).length === 0) {
+    return partsOfText(name.text ?? '')
+  }
+  const [familyLeading, family, familyTrailing] = splitAround(wordsOf(name.family ?? ''))
+  const [givenLeading, given, givenTrailing] = splitAround((name.given ?? []).flatMap(wordsOf))
+  return partsFrom(family, given, [
+    ...familyLeading,
+    ...givenLeading,
+    ...familyTrailing,
+    ...givenTrailing,
+  ])
+}
+
+export { comparableWordOf, isTitleCredentialOrSuffix, partsOf, partsOfText, partsReadFullyOf }
 export type { Parts }
