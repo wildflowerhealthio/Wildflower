@@ -7,11 +7,22 @@
 // Only meaningful while the app runs: NULL when no vibration is ahead.
 static AppTimer *s_timer;
 
+// Milliseconds on, off, on, off, on. The motor has one strength, so three long
+// pulses are what makes this hard to miss with a bar in the hands.
+static const uint32_t REST_VIBRATION_SEGMENTS_MS[] = { 600, 200, 600, 200, 600 };
+
+static void prv_vibrate(void) {
+  vibes_enqueue_custom_pattern((VibePattern){
+    .durations = REST_VIBRATION_SEGMENTS_MS,
+    .num_segments = ARRAY_LENGTH(REST_VIBRATION_SEGMENTS_MS),
+  });
+}
+
 static void prv_on_timer(void *context) {
   // Registered with no context.
   (void)context;
   s_timer = NULL;
-  vibes_double_pulse();
+  prv_vibrate();
 }
 
 // The wakeup's id is persisted so a later run can cancel a wakeup this one
@@ -87,7 +98,7 @@ void rest_vibration_at_launch(const Session *session, const Workouts *workouts, 
   Rest rest;
   if (launch_reason() == APP_LAUNCH_WAKEUP && rest_before_turn(session, workouts, &rest)) {
     rest_vibration_cancel();
-    vibes_double_pulse();
+    prv_vibrate();
     return;
   }
   rest_vibration_schedule(session, workouts, now);
