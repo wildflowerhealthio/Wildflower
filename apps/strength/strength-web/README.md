@@ -208,8 +208,10 @@ requests it issued become.
   workout under the program the lifter follows has "Correct" and "Remove"
   under it (`-lifter-workouts.tsx`), and no other workout has either:
   - **Correct** opens `WorkoutCorrectionView` in place of the lists: the
-    workout's sets on the reps recorded, changed with Today's set buttons
-    and reps row, and under them what each decision becomes. "Save" writes
+    workout's sets on the reps recorded, each recorded not clean marked so,
+    changed with Today's set buttons and reps row (marking a set "Not clean"
+    or clearing the mark is a change too), and under them what each decision
+    becomes and which sets were not clean. "Save" writes
     what `SubmittedWorkout.correct` returns; "Cancel" leaves the workout as
     recorded.
   - **Remove** asks first, saying how many sets come off the record, each
@@ -337,9 +339,11 @@ Today keeps a workout being entered on the device, in `localStorage`: one
 draft per lifter and planned workout
 (`wildflower.strength.workout-draft.<patientId>.<plannedWorkoutKey>`,
 `-workout-draft.ts` in Today's folder), written on every set entered or put
-right (`-drafted-workout-view.tsx`). It holds the reps of each set entered,
-under the `ExerciseRequest` it was entered against, the workout's start, and
-when a set was last entered or put right. `strength-react`'s
+right (`-drafted-workout-view.tsx`). It holds each set entered, its reps and
+whether it was clean, under the `ExerciseRequest` it was entered against (in
+`enteredSetRepsByExerciseRequestId`, the name every kept draft has), the
+workout's start, and when a set was last entered or put right. A set a draft
+keeps as its reps alone reads as clean. `strength-react`'s
 `plannedWorkoutKeyOf` names the planned workout: the training plan definition
 url, the day, and the latest completed workout it follows.
 
