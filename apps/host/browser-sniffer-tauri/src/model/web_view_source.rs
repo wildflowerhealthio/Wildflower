@@ -37,7 +37,7 @@ impl std::fmt::Display for SourceResolveError {
                 "WebViewSource.Uri must be http(s):// (got: {uri}); the SPA-side schema should \
                  have rejected this — investigate drift"
             ),
-            Self::InvalidUri(uri) => write!(f, "WebViewSource.Uri could not be parsed: {uri}"),
+            Self::InvalidUri(uri) => write!(f, "{uri} is not a web address the recorder can open"),
         }
     }
 }

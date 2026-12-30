@@ -74,10 +74,9 @@ shell that drives it over `RecorderBridge`.
 - `src/use-recorder.test.tsx` — the state machine against a fake coordinator
   and a fake sender: register-on-mount, the counter, events outside a
   recording dropped, the `SaveHar` → `SniffingComplete` order, `UserDismissed`
-  and `SnifferDisposed`,
-  answer matching by file name, `stop()` idempotence, a failed save
-  retried, also after a window that didn't open, and unmount while recording or
-  idle.
+  and `SnifferDisposed`, answer matching by file name, `stop()` idempotence, a
+  failed save retried, also after a window that didn't open, and unmount while
+  recording or idle.
 - `src/recorder-page.test.tsx` — the page's affordances: Start enablement
   follows the URL's validity, Stop shows only while recording, the folder and
   the saved path are shown, a folder the host can't give says why, and Show

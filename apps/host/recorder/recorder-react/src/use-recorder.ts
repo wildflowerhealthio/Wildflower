@@ -169,6 +169,11 @@ const useRecorder = (): Recorder => {
       })
     /** Is this answer about the recording the page is waiting on? */
     const isPending = (fileName: string): boolean => pendingFileNameRef.current === fileName
+    /** Stop the recording, if any, because its window is gone from view. */
+    const endWithTheWindow = (): Effect.Effect<void> =>
+      Effect.sync(() => {
+        stopRef.current()
+      })
     return {
       ResponseStart: (message) =>
         withActive(({ recording }) => {
@@ -191,17 +196,11 @@ const useRecorder = (): Recorder => {
         withActive(({ recording }) => {
           recording.onCancelled(message)
         }),
-      UserDismissed: () =>
-        Effect.sync(() => {
-          stopRef.current()
-        }),
-      // A window the host tore down on its own (the desktop's lifetime cap)
-      // records nothing more, so what it recorded is saved. The disposal
-      // `stop` itself causes finds nothing left to stop.
-      SnifferDisposed: () =>
-        Effect.sync(() => {
-          stopRef.current()
-        }),
+      // A window the user closed, or one the host tore down on its own (the
+      // desktop's lifetime cap), records nothing more, so what it recorded is
+      // saved. The disposal `stop` itself causes finds nothing left to stop.
+      UserDismissed: endWithTheWindow,
+      SnifferDisposed: endWithTheWindow,
       // Not part of a recording, but a handler record must cover every
       // inbound tag of its bridge, so these are explicit no-ops.
       PageLoaded: () => Effect.void,
@@ -267,7 +266,7 @@ const useRecorder = (): Recorder => {
     const active = activeRef.current
     if (active === null) return
     // Cleared before any Effect runs, so the button and a racing
-    // `UserDismissed` cannot both reach `SaveHar`.
+    // `UserDismissed` or `SnifferDisposed` cannot both reach `SaveHar`.
     activeRef.current = null
 
     const { recording, startUrl, startedAt } = active
