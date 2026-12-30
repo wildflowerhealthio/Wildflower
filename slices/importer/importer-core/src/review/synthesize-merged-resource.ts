@@ -234,7 +234,7 @@ const synthesizedMergeOf = (
       editOfTerminal: Option.none(),
     })
     const notInPlan = (): MergeRefusal =>
-      MergeRefusal.NotTwoRecordsOfOneType({ record: recordsToMerge.terminal })
+      MergeRefusal.UndefinedForConstituents({ record: recordsToMerge.terminal })
     const terminal = yield* Either.fromOption(
       ImportPlan.get(plan, recordsToMerge.terminal),
       notInPlan

@@ -1754,12 +1754,15 @@ Beside it:
   for a record that had none removes it (`PlanEntry.keepsEdit`), and a
   read again drops it, as it drops every edit. It is all or nothing, and
   gives the first
-  **`MergeRefusal`** met, which names its record: `NotTwoRecordsOfOneType`
-  (the terminal record itself, another type, a record `plan` holds no
-  entry for, or no record to merge), `GoesToServerRecord` (the record has
-  an identity match on the server that may be its own) or
-  `RecordIsMerged` (the record is merged into an incoming record already;
-  it is taken out of that merge first, by any other choice). The last two
+  **`MergeRefusal`** met, which names its record:
+  `UndefinedForConstituents` (a merge is defined for two or more different
+  records of one type that the plan holds; the record is the one that takes
+  these outside that: named as terminal and as another constituent, of
+  another type than the terminal one, a key the plan holds no entry for, or
+  no other constituent named), `GoesToExistingRecord` (the record has an
+  identity match on the server that may be its own) or
+  `RecordIsNotTerminal` (the record is merged into an incoming record
+  already; it is taken out of that merge first, by any other choice). The last two
   are one rule for who can be in a merge, stated once
   (`refusalIfInMerge`) and asked of the terminal constituent and of each
   other constituent alike. The Review machine's apply calls it for

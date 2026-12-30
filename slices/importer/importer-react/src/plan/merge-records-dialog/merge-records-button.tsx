@@ -66,7 +66,7 @@ const MergeRecordsButton = ({
   const writeInFlight = useWriteInFlight()
   const [isOpen, setOpen] = useState(false)
   const recordsThatCanBeMerged = mergeCandidatesOfType(review.plan, resourceType).filter(
-    ({ refusalIfMerged }) => Option.isNone(refusalIfMerged)
+    ({ refusal }) => Option.isNone(refusal)
   ).length
   if (recordsThatCanBeMerged < 2 && !isOpen) return null
   return (

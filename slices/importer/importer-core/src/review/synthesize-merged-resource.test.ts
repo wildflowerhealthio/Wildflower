@@ -254,6 +254,6 @@ describe('synthesizedMergeOf', () => {
 
     expect(
       synthesizedMergeOf(plan, { terminal: keyOf(fromLab), otherConstituents: [keyOf(fromClinic)] })
-    ).toEqual(Either.left(MergeRefusal.NotTwoRecordsOfOneType({ record: keyOf(fromClinic) })))
+    ).toEqual(Either.left(MergeRefusal.UndefinedForConstituents({ record: keyOf(fromClinic) })))
   })
 })

@@ -180,12 +180,12 @@ const RecordsToTick = ({
         <p className={styles['merge-records-dialog__line']}>{MERGE_EXPLANATION}</p>
       </div>
       <fieldset aria-labelledby={headingDomId} className={styles['merge-records-dialog__records']}>
-        {candidates.map(({ entry, refusalIfMerged }, index) => {
+        {candidates.map(({ entry, refusal }, index) => {
           const key = RecordKeyed.keyOf(entry)
           const isKept = Option.exists(keptKeyIfSeveralTicked, (kept) =>
             RecordKeyed.sameKey(kept, key)
           )
-          const cannotBeMerged = Option.isSome(refusalIfMerged)
+          const cannotBeMerged = Option.isSome(refusal)
           const otherConstituents = IncomingMerges.otherConstituentsOf(incomingMerges, key)
           // By the record's place in the list, which a tick does not change: a key's text can hold a space, which a list of ids cannot.
           const reasonDomId = `${reasonDomIdPrefix}-${index}`

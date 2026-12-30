@@ -364,7 +364,7 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
 
     // Assert
     expect(mergedPlan).toEqual(
-      Either.left(MergeRefusal.RecordIsMerged({ record: keyOf(fromPharmacy) }))
+      Either.left(MergeRefusal.RecordIsNotTerminal({ record: keyOf(fromPharmacy) }))
     )
   })
 
@@ -410,7 +410,7 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
 
     // Assert
     expect(mergedPlan).toEqual(
-      Either.left(MergeRefusal.GoesToServerRecord({ record: keyOf(fromClinic) }))
+      Either.left(MergeRefusal.GoesToExistingRecord({ record: keyOf(fromClinic) }))
     )
   })
 
@@ -423,7 +423,7 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
         terminal: keyOf(fromLab),
         editOfTerminal: Option.none(),
       })
-    ).toEqual(Either.left(MergeRefusal.NotTwoRecordsOfOneType({ record: keyOf(fromLab) })))
+    ).toEqual(Either.left(MergeRefusal.UndefinedForConstituents({ record: keyOf(fromLab) })))
   })
 
   it('should make the edit given that of the terminal record, written with the identifiers of the record merged in', () => {
@@ -552,7 +552,7 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
       named: fromClinic,
     },
   ])(
-    'should refuse to merge $refused, as not two records of one type, naming the record',
+    'should refuse to merge $refused, as undefined for its constituents, naming the record',
     ({ otherConstituent, terminal, named }) => {
       // Arrange
       const plan = planOf([fromLab, fromPharmacy, labResult, pharmacyResult])
@@ -566,7 +566,7 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
 
       // Assert
       expect(mergedPlan).toEqual(
-        Either.left(MergeRefusal.NotTwoRecordsOfOneType({ record: keyOf(named) }))
+        Either.left(MergeRefusal.UndefinedForConstituents({ record: keyOf(named) }))
       )
     }
   )
@@ -587,7 +587,7 @@ describe('mergeIncomingRecords, the choice and the edit it makes', () => {
 
     // Assert
     expect(mergedPlan).toEqual(
-      Either.left(MergeRefusal.GoesToServerRecord({ record: keyOf(fromPharmacy) }))
+      Either.left(MergeRefusal.GoesToExistingRecord({ record: keyOf(fromPharmacy) }))
     )
   })
 })
@@ -619,8 +619,8 @@ describe('mergeIncomingRecords and mergeCandidatesOfType, who can be merged', ()
     const refusalByList = (key: RecordKey.Type): Option.Option<MergeRefusal> =>
       Arr.findFirst(candidates, ({ entry }) => RecordKeyed.sameKey(entry, key)).pipe(
         Option.match({
-          onNone: () => Option.some(MergeRefusal.RecordIsMerged({ record: key })),
-          onSome: ({ refusalIfMerged }) => refusalIfMerged,
+          onNone: () => Option.some(MergeRefusal.RecordIsNotTerminal({ record: key })),
+          onSome: ({ refusal }) => refusal,
         })
       )
     const pairs = keys.flatMap((terminal) =>
@@ -657,7 +657,7 @@ describe('mergeIncomingRecords and mergeCandidatesOfType, who can be merged', ()
     })
 
     expect(mergedPlan).toEqual(
-      Either.left(MergeRefusal.GoesToServerRecord({ record: keyOf(fromPharmacy) }))
+      Either.left(MergeRefusal.GoesToExistingRecord({ record: keyOf(fromPharmacy) }))
     )
   })
 
@@ -669,7 +669,7 @@ describe('mergeIncomingRecords and mergeCandidatesOfType, who can be merged', ()
     })
 
     expect(mergedPlan).toEqual(
-      Either.left(MergeRefusal.RecordIsMerged({ record: keyOf(fromHospital) }))
+      Either.left(MergeRefusal.RecordIsNotTerminal({ record: keyOf(fromHospital) }))
     )
   })
 })
@@ -855,9 +855,9 @@ describe('mergeCandidatesOfType', () => {
     )
 
     // Act
-    const candidates = mergeCandidatesOfType(plan, 'Patient').map(({ entry, refusalIfMerged }) => [
+    const candidates = mergeCandidatesOfType(plan, 'Patient').map(({ entry, refusal }) => [
       keyOf(entry),
-      refusalIfMerged,
+      refusal,
     ])
 
     // Assert
@@ -865,7 +865,7 @@ describe('mergeCandidatesOfType', () => {
       [keyOf(fromLab), Option.none()],
       [
         keyOf(fromPharmacy),
-        Option.some(MergeRefusal.GoesToServerRecord({ record: keyOf(fromPharmacy) })),
+        Option.some(MergeRefusal.GoesToExistingRecord({ record: keyOf(fromPharmacy) })),
       ],
     ])
   })
@@ -886,9 +886,7 @@ describe('mergeCandidatesOfType', () => {
 
     // Assert
     expect({
-      refusals: mergeCandidatesOfType(plan, 'Patient').map(
-        ({ refusalIfMerged }) => refusalIfMerged
-      ),
+      refusals: mergeCandidatesOfType(plan, 'Patient').map(({ refusal }) => refusal),
       addedUnder: ImportPlan.idIfAdded(merged, entryIn(merged, fromPharmacy)),
     }).toEqual({
       refusals: [Option.none(), Option.none()],
@@ -924,15 +922,16 @@ describe('mergeCandidatesOfType', () => {
     )
 
     // Act
-    const candidates = mergeCandidatesOfType(plan, 'Observation').map(
-      ({ entry, refusalIfMerged }) => [keyOf(entry), refusalIfMerged]
-    )
+    const candidates = mergeCandidatesOfType(plan, 'Observation').map(({ entry, refusal }) => [
+      keyOf(entry),
+      refusal,
+    ])
 
     // Assert
     expect(candidates).toEqual([
       [
         keyOf(firstResult),
-        Option.some(MergeRefusal.GoesToServerRecord({ record: keyOf(firstResult) })),
+        Option.some(MergeRefusal.GoesToExistingRecord({ record: keyOf(firstResult) })),
       ],
       [keyOf(secondResult), Option.none()],
     ])

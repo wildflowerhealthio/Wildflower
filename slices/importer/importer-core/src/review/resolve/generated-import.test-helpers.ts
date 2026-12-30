@@ -457,7 +457,7 @@ const afterMergeStep = (plan: ImportPlan.Type, index: number, option: number): I
   const mergeableByType = Arr.dedupe(plan.entries.map(IncomingResource.resourceTypeOf))
     .map((resourceType) =>
       mergeCandidatesOfType(plan, resourceType)
-        .filter(({ refusalIfMerged }) => Option.isNone(refusalIfMerged))
+        .filter(({ refusal }) => Option.isNone(refusal))
         .map(({ entry }) => entry)
     )
     .filter((entries) => entries.length >= 2)

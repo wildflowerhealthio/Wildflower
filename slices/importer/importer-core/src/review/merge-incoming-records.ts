@@ -22,21 +22,25 @@ import {
 /**
  * Why incoming records are not merged, each naming the record it is about.
  *
- * - `NotTwoRecordsOfOneType`: `record` is the terminal constituent itself,
- *   of another type than it, or one the plan holds no entry for; or there
- *   is no other constituent.
- * - `GoesToServerRecord`: `record` has an identity match on the server that
- *   may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`), which is
- *   where it goes. It is in no merge, as the terminal constituent or as
- *   another.
- * - `RecordIsMerged`: `record` is merged into an incoming record already.
- *   It is taken out of that merge first, by any other choice; the record
- *   it is merged into stands for it in a merge meanwhile.
+ * - `UndefinedForConstituents`: a merge is defined for two or more
+ *   different records of one type that the plan holds. `record` is the one
+ *   that takes these outside that: the same record named as terminal and as
+ *   another constituent, a record of another type than the terminal one, a
+ *   key the plan holds no entry for, or the terminal one when no other
+ *   constituent is named.
+ * - `GoesToExistingRecord`: `record` has an identity match on the server
+ *   that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
+ *   which is where it goes. It is in no merge, as the terminal constituent
+ *   or as another.
+ * - `RecordIsNotTerminal`: `record` is merged into an incoming record
+ *   already, so it is another record's constituent and not terminal. It is
+ *   taken out of that merge first, by any other choice; its terminal record
+ *   stands for it in a merge meanwhile.
  */
 type MergeRefusal = Data.TaggedEnum<{
-  NotTwoRecordsOfOneType: { readonly record: RecordKey.Type }
-  GoesToServerRecord: { readonly record: RecordKey.Type }
-  RecordIsMerged: { readonly record: RecordKey.Type }
+  UndefinedForConstituents: { readonly record: RecordKey.Type }
+  GoesToExistingRecord: { readonly record: RecordKey.Type }
+  RecordIsNotTerminal: { readonly record: RecordKey.Type }
 }>
 
 const MergeRefusal = Data.taggedEnum<MergeRefusal>()
@@ -51,17 +55,17 @@ const MergeRefusal = Data.taggedEnum<MergeRefusal>()
 const refusalIfInMerge = (entry: PlanEntry.Type): Option.Option<MergeRefusal> => {
   const record = RecordKeyed.keyOf(entry)
   if (RecordReviewed.isMergedIntoIncoming(entry)) {
-    return Option.some(MergeRefusal.RecordIsMerged({ record }))
+    return Option.some(MergeRefusal.RecordIsNotTerminal({ record }))
   }
   return PlanEntry.hasIdentityMatchThatMayBeItsOwn(entry)
-    ? Option.some(MergeRefusal.GoesToServerRecord({ record }))
+    ? Option.some(MergeRefusal.GoesToExistingRecord({ record }))
     : Option.none()
 }
 
-/** An incoming record offered to be merged with others of its type, and why it cannot be when it cannot. */
+/** An incoming record offered to be merged with others of its type, and `refusal`, why it cannot be when it cannot. */
 interface MergeCandidate {
   readonly entry: PlanEntry.Type
-  readonly refusalIfMerged: Option.Option<MergeRefusal>
+  readonly refusal: Option.Option<MergeRefusal>
 }
 
 /**
@@ -82,7 +86,7 @@ const mergeCandidatesOfType = (
         !RecordReviewed.isMergedIntoIncoming(entry) &&
         IncomingResource.resourceTypeOf(entry) === resourceType
     )
-  ).map((entry) => ({ entry, refusalIfMerged: refusalIfInMerge(entry) }))
+  ).map((entry) => ({ entry, refusal: refusalIfInMerge(entry) }))
 
 /** Several incoming records to merge: the terminal constituent, and the other constituents, merged into it in this order. */
 interface RecordsToMerge {
@@ -123,7 +127,7 @@ const entryToMerge = (
           !RecordKeyed.sameKey(entry, terminalEntry) &&
           IncomingResource.resourceTypeOf(entry) === IncomingResource.resourceTypeOf(terminalEntry)
       ),
-      () => MergeRefusal.NotTwoRecordsOfOneType({ record: otherConstituent })
+      () => MergeRefusal.UndefinedForConstituents({ record: otherConstituent })
     )
     return yield* entryInMerge(otherConstituentEntry)
   })
@@ -177,12 +181,12 @@ const mergeIncomingRecords = (
   Either.gen(function* () {
     const terminalEntry = yield* Either.flatMap(
       Either.fromOption(ImportPlan.get(plan, terminal), () =>
-        MergeRefusal.NotTwoRecordsOfOneType({ record: terminal })
+        MergeRefusal.UndefinedForConstituents({ record: terminal })
       ),
       entryInMerge
     )
     if (otherConstituents.length === 0) {
-      return yield* Either.left(MergeRefusal.NotTwoRecordsOfOneType({ record: terminal }))
+      return yield* Either.left(MergeRefusal.UndefinedForConstituents({ record: terminal }))
     }
     yield* Either.all(otherConstituents.map((key) => entryToMerge(plan, terminalEntry, key)))
     return ImportPlan.setEdit(
