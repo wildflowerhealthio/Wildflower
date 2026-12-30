@@ -264,16 +264,16 @@ describe('AutomaticChoiceRecordRow', () => {
         return read
       })
 
-      const options = ['Merge into Tyra Banks', 'Save as a new record', "Don't add"]
+      const options = ['Merge into Tyra Banks from a.har', 'Save as a new record', "Don't add"]
       expect(rows).toEqual(
         [
           'is saved as new',
-          'goes into the server record Tyra Banks',
+          'goes into the existing record Tyra Banks',
           'is not added',
           'needs a decision',
         ].map((whereKeptGoes) => ({
           reason: `b.har · Merged into Tyra Banks from a.har, which ${whereKeptGoes}`,
-          selected: 'Merge into Tyra Banks',
+          selected: 'Merge into Tyra Banks from a.har',
           options,
         }))
       )

@@ -1345,7 +1345,9 @@ describe('RecordSheet of merged records', () => {
         name: 'Merge into this imported record',
         checked: true,
         disabled: false,
-        description: ['Merged into Tyra Banks from a.har, which is saved as new.'],
+        description: [
+          'Merged into Tyra Banks from a.har, which is saved as new. Choose another option to take this record out of the merge.',
+        ],
       },
       otherOptions: [
         ['Use this existing record', false],

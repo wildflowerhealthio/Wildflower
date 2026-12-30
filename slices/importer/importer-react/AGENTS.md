@@ -288,7 +288,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   `file-set-lines.ts`, `file-set-title.ts`,
   `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
   `differences-tray.tsx`, `field-value.tsx`, `fold-line.tsx`, `code.tsx`,
-  `file-titles.tsx`, `merged-records-list.tsx`
+  `merged-records-list.tsx`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
   logic (its state, handlers and labels) inline. A hook sits beside a
@@ -1253,25 +1253,36 @@ The importer has no HTTP wire union to derive, so there is no separate
       `mergeIncomingRecords` (`useImportActions`), which the provider
       delivers without asking: the dialog says what the merge replaces.
     - `merge-records-dialog/merge-records-dialog.tsx` — `MergeRecordsDialog`,
-      a `Dialog` titled "Merge imported records", in two steps. First,
+      a `Dialog` titled "Merge imported records", in two steps, the first as
+      wide as the page's other pickers (`width="column"`), the second the
+      screen's. First,
       "Tick the Patient records that are the same", what merging does, and
       every record of the type that is merged into no other, a checkbox
-      each: its title, "Imported" and each of its files in a chip (those of
-      the records merged into it too), where it goes now ("Saved as new",
-      "Goes into the server record …", "Not added", "Needs a decision"), and
-      how many records are merged into it. A record with an identifier
+      each, in one card with a row to a record as the existing-record
+      picker lists its own: its title, for a Patient its birth date and
+      gender (`RowText.personDetailIfAny`, which tell two people of one
+      name apart), "Imported" and each of its files in a chip (those of
+      the records merged into it too, `file-titles.tsx`), where it goes now
+      ("Saved as new", "Goes into the existing record …", "Not added",
+      "Needs a decision"), and how many records are merged into it. Once
+      two or more are ticked, the record the others are merged into is
+      tagged "Kept" (`recordsToMergeOf`). A record with an identifier
       match on the server that may be its own is listed but cannot be
-      ticked, and says why, which its checkbox announces
-      (`aria-describedby`). The action reads "Tick two or more records",
+      ticked, and says why and what to choose instead, which its checkbox
+      announces (`aria-describedby`). The action reads "Tick two or more records",
       disabled, until two are ticked, then **Check the merged record**.
       Second, "Check the merged record": where the records go once merged
-      (`mergedRecordJsonLine`, naming the server record), how the JSON was
-      made, the merged record's JSON to edit ("Merged record JSON",
+      (`mergedRecordJsonLine`, naming the existing record, or the kept
+      record when nothing is added, and saying the identifiers the write
+      adds that the JSON does not show), how the JSON was made, the merged record's JSON to edit ("Merged record JSON",
       `ResourceJsonField` over a `useResourceEditDraft`) and, beside it or
       under it below 768px, "Made from" (its heading lines also say the JSON
-      is the kept record's edit, which a later change of where that record
-      goes removes): each ticked record under its name,
-      read only as reviewed, one open at a time (`<details name>`). Above
+      is an edit to the kept record, which stays when a record is taken
+      back out of the merge and which an existing record chosen for the
+      kept record later removes): each ticked record under its name,
+      read only as reviewed, one open at a time (`<details name>`), at
+      first the first record merged into the kept one, whose own JSON the
+      merged one starts from. Above
       the actions it says when the records could not be combined and the
       JSON is the kept record's alone (`isCombined` false, in place of how
       the JSON was made), when the JSON
@@ -1295,20 +1306,22 @@ The importer has no HTTP wire union to derive, so there is no separate
     - A merged record's row says where it goes in its reason line, in place
       of its tag ("Merged into Tyra Banks from a.har, which is saved as
       new", `wording/merged-record-text.ts`' `mergedIntoTextOf`, read off
-      `ImportPlan.prevailingChoiceOf`: "…which goes into the server record
+      `ImportPlan.prevailingChoiceOf`: "…which goes into the existing record
       …", "…which is not added", "…which needs a decision"), and shows that
-      choice first in its select ("Merge into Tyra Banks", there to show:
+      choice first in its select ("Merge into Tyra Banks from a.har", there to show:
       only the dialog makes it). Its label is `Open` while nothing is
       decided for its kept record. Its card says the same sentence under
-      its meta line, with the kept record its first option, selected
+      its meta line, then how the record leaves the merge ("Choose another
+      option to take this record out of the merge.",
+      `mergedIntoLinesOf`), with the kept record its first option, selected
       (`merged-into-kept-option-card.tsx`), and is not open: the page asks
       at the kept record. Its sheet has "Merge into this imported record",
-      selected, over the sentence (`record-choice/merged-into-kept-option.tsx`),
+      selected, over the same two sentences (`record-choice/merged-into-kept-option.tsx`),
       no links into the JSON editor (`RecordEditLinks` shows nothing), and
-      `record-edit/edit-kept-record-note.tsx` in their place: its
-      identifiers alone follow its kept record and what the merge took from
-      it went into that record's JSON then, so the kept record, a link that
-      shows it in the sheet, is where to edit. Any other choice takes a
+      `record-edit/edit-kept-record-note.tsx` in their place: only
+      its identifiers are written, with the record it is merged into, so
+      the kept record, a link that shows it in the sheet, is where to
+      edit. Any other choice takes a
       record out of the merge; nothing changes which record is kept.
     - A kept record's row counts the records merged into it ("1 record
       merged into it"), and its card and sheet list them under "Merged into

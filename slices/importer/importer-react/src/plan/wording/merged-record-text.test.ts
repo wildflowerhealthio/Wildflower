@@ -12,7 +12,7 @@ describe('mergedIntoTextOf', () => {
       })
     ).toEqual([
       'Merged into Tyra Banks from a.har, which is saved as new',
-      'Merged into Tyra Banks from a.har, which goes into the server record Tyra Banks',
+      'Merged into Tyra Banks from a.har, which goes into the existing record Tyra Banks',
       'Merged into Tyra Banks from a.har, which is not added',
       'Merged into Tyra Banks from a.har, which needs a decision',
     ])

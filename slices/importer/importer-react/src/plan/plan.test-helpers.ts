@@ -283,7 +283,7 @@ const STORED_TYRA = storedOf({ ...tyraWire(), id: 's-1' })
 const KEPT_CHOICES: readonly (readonly [string, Option.Option<RecordChoice.Type>])[] = [
   ['is saved as new', Option.some(RecordChoice.SaveAsNewRecord())],
   [
-    'goes into the server record Tyra Banks',
+    'goes into the existing record Tyra Banks',
     Option.some(RecordChoice.mergeTakingNoField(STORED_TYRA)),
   ],
   ['is not added', Option.some(RecordChoice.DontAdd())],

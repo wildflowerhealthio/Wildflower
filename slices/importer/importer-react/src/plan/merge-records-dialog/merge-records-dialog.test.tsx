@@ -42,14 +42,15 @@ import {
   CANCEL_LABEL,
   CANNOT_BE_MERGED_LINE,
   CHECK_MERGED_RECORD_LABEL,
-  EDIT_REMOVED_BY_LATER_CHOICE_LINE,
+  editRemovedByLaterChoiceLine,
+  KEPT_RECORD_TAG,
   IDENTIFIERS_CHANGED_MESSAGE,
   madeFromLine,
   MERGE_EXPLANATION,
   MERGE_RECORDS_LABEL,
   MERGE_RECORDS_TITLE,
   MERGED_RECORD_JSON_LABEL,
-  NOT_COMBINED_LINE,
+  notCombinedLine,
   mergedRecordJsonLine,
   mergeRecordsLabel,
   mergeReplacesEditsLine,
@@ -169,9 +170,11 @@ describe('MergeRecordsDialog', () => {
       atFirst: {
         heading: true,
         explanation: true,
-        records: ['a.har', 'b.har', 'c.har'].map(
-          (file) => `Tyra BanksImported · ${file}Saved as new`
-        ),
+        records: [
+          'Tyra Banks1990-01-02 · femaleImported · a.harSaved as new',
+          'Tyra Banks1990-01-02 · otherImported · b.harSaved as new',
+          'Tyra Banks1990-01-02Imported · c.harSaved as new',
+        ],
         focused: A,
         goOn: { label: TICK_TWO_OR_MORE_LABEL, disabled: true },
       },
@@ -194,13 +197,35 @@ describe('MergeRecordsDialog', () => {
         .getAllByRole<HTMLInputElement>('checkbox')
         .map((checkbox) => [checkbox.closest('label')?.textContent, checkbox.disabled])
     ).toEqual([
-      ['Tyra BanksImported · a.har and b.harSaved as new · 1 record merged into it', false],
-      ['Tyra BanksImported · c.harSaved as new', false],
       [
-        `Tyra BanksImported · d.harGoes into the server record Tyra Banks${CANNOT_BE_MERGED_LINE}`,
+        'Tyra Banks1990-01-02 · femaleImported · a.har and b.harSaved as new · 1 record merged into it',
+        false,
+      ],
+      ['Tyra Banks1990-01-02Imported · c.harSaved as new', false],
+      [
+        `Tyra Banks1990-01-02Imported · d.harGoes into the existing record Tyra Banks${CANNOT_BE_MERGED_LINE}`,
         true,
       ],
     ])
+  })
+
+  it('tags the record the others are merged into Kept once two are ticked, whatever order they were ticked in, and no record before', async () => {
+    renderDialog()
+    const keptRecords = (): readonly (string | null)[] =>
+      within(dialog())
+        .getAllByText(KEPT_RECORD_TAG)
+        .map(
+          (tag) => tag.closest('label')?.querySelector('input')?.getAttribute('aria-label') ?? null
+        )
+
+    await userEvent.click(screen.getByRole('checkbox', { name: C }))
+    const withOneTicked = within(dialog()).queryByText(KEPT_RECORD_TAG) !== null
+    await userEvent.click(screen.getByRole('checkbox', { name: B }))
+
+    expect({ withOneTicked, withTwoTicked: keptRecords() }).toEqual({
+      withOneTicked: false,
+      withTwoTicked: [B],
+    })
   })
 
   it('announces why a record cannot be ticked with its checkbox, and nothing with one that can', () => {
@@ -232,7 +257,10 @@ describe('MergeRecordsDialog', () => {
       open: source.open,
     }))
     expect({
-      line: screen.queryByText(mergedRecordJsonLine(WhereKeptRecordGoes.SavedAsNew())) !== null,
+      line:
+        screen.queryByText(
+          mergedRecordJsonLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
+        ) !== null,
       focused: document.activeElement === mergedJson(),
       seeded: JSON.parse(mergedJson().value) as unknown,
       sources,
@@ -248,8 +276,8 @@ describe('MergeRecordsDialog', () => {
         maritalStatus: { text: 'Married' },
       },
       sources: [
-        { name: A, readOnly: true, open: true },
-        { name: B, readOnly: true, open: false },
+        { name: A, readOnly: true, open: false },
+        { name: B, readOnly: true, open: true },
         { name: C, readOnly: true, open: false },
       ],
     })
@@ -414,7 +442,7 @@ describe('MergeRecordsDialog', () => {
 
     await tickAndCheck([A, B])
 
-    const said = within(dialog()).getByText(NOT_COMBINED_LINE)
+    const said = within(dialog()).getByText(notCombinedLine(A))
     const mergeButton = screen.getByRole('button', { name: MERGE_RECORDS_LABEL })
     expect({
       isAboveActions:
@@ -442,7 +470,9 @@ describe('MergeRecordsDialog', () => {
       renderDialog(asChosen)
       // oxlint-disable-next-line no-await-in-loop -- one dialog after another
       await tickAndCheck(['Tyra Banks from u.har', B])
-      saidFor.push(screen.queryByText(EDIT_REMOVED_BY_LATER_CHOICE_LINE) !== null)
+      saidFor.push(
+        screen.queryByText(editRemovedByLaterChoiceLine('Tyra Banks from u.har')) !== null
+      )
       cleanup()
     }
     const { mergeIncomingRecords } = renderDialog(plan)

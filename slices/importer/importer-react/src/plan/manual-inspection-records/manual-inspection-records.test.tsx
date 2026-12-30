@@ -149,23 +149,26 @@ describe('ManualInspectionRecords', () => {
       }
       expect(cards).toEqual([
         {
-          whereItGoes: 'Merged into Tyra Banks from a.har, which is saved as new.',
+          whereItGoes:
+            'Merged into Tyra Banks from a.har, which is saved as new. Choose another option to take this record out of the merge.',
           merged: mergedIntoKept,
           keptSaysNotSelected: false,
         },
         {
           whereItGoes:
-            'Merged into Tyra Banks from a.har, which goes into the server record Tyra Banks.',
+            'Merged into Tyra Banks from a.har, which goes into the existing record Tyra Banks. Choose another option to take this record out of the merge.',
           merged: mergedIntoKept,
           keptSaysNotSelected: false,
         },
         {
-          whereItGoes: 'Merged into Tyra Banks from a.har, which is not added.',
+          whereItGoes:
+            'Merged into Tyra Banks from a.har, which is not added. Choose another option to take this record out of the merge.',
           merged: mergedIntoKept,
           keptSaysNotSelected: false,
         },
         {
-          whereItGoes: 'Merged into Tyra Banks from a.har, which needs a decision.',
+          whereItGoes:
+            'Merged into Tyra Banks from a.har, which needs a decision. Choose another option to take this record out of the merge.',
           merged: mergedIntoKept,
           keptSaysNotSelected: true,
         },

@@ -119,8 +119,10 @@ import {
   mergeRemovesOtherEditsLine,
   MERGE_EXPLANATION,
   EDIT_KEPT_RECORD_LINE,
-  EDIT_REMOVED_BY_LATER_CHOICE_LINE,
-  NOT_COMBINED_LINE,
+  editRemovedByLaterChoiceLine,
+  KEPT_RECORD_TAG,
+  notCombinedLine,
+  TAKE_OUT_OF_MERGE_LINE,
   mergeRecordsLabel,
   tickRecordsHeading,
   CANNOT_BE_MERGED_LINE,
@@ -1121,7 +1123,7 @@ describe('merged records', () => {
       ].map((whereKeptGoes) => mergedIntoText({ kept, whereKeptGoes }))
     ).toEqual([
       'Merged into Tyra Banks from a.har, which is saved as new',
-      'Merged into Tyra Banks from a.har, which goes into the server record T. Banks',
+      'Merged into Tyra Banks from a.har, which goes into the existing record T. Banks',
       'Merged into Tyra Banks from a.har, which is not added',
       'Merged into Tyra Banks from a.har, which needs a decision',
     ])
@@ -1159,7 +1161,7 @@ describe('merged records', () => {
   it('names the merge dialog, its two steps and what each says, in words true wherever the merged record goes', () => {
     expect([
       MERGE_INTO_IMPORTED_LABEL,
-      mergeIntoImportedOptionLabel('Tyra Banks'),
+      mergeIntoImportedOptionLabel('Tyra Banks from a.har'),
       mergeRecordsLabel('Patient'),
       MERGE_RECORDS_TITLE,
       tickRecordsHeading('Patient'),
@@ -1177,30 +1179,34 @@ describe('merged records', () => {
       BACK_LABEL,
       MERGE_RECORDS_LABEL,
       EDIT_KEPT_RECORD_LINE,
-      NOT_COMBINED_LINE,
-      EDIT_REMOVED_BY_LATER_CHOICE_LINE,
+      notCombinedLine('Tyra Banks from a.har'),
+      editRemovedByLaterChoiceLine('Tyra Banks from a.har'),
+      KEPT_RECORD_TAG,
+      TAKE_OUT_OF_MERGE_LINE,
     ]).toEqual([
       'Merge into this imported record',
-      'Merge into Tyra Banks',
+      'Merge into Tyra Banks from a.har',
       'Merge Patient records…',
       'Merge imported records',
       'Tick the Patient records that are the same',
-      'The records you tick are imported as one record, which goes where the first of them goes now. Next you check its JSON, made from all of them. Their identifiers all go with it, and everything that referenced any of them follows it.',
-      "Can't be merged: it matches a server record by identifier, so it goes into that record.",
+      'The records you tick become one record, which goes where the first ticked record in this list goes now. Next you check its JSON. All their identifiers go with it, and records that reference any of them will reference it instead.',
+      "Can't be merged: an existing record has its identifier. To put another record with it, choose that existing record for it.",
       'Tick two or more records',
       'Check the merged record',
       'Check the merged record',
-      'Made from Tyra Banks from a.har, the kept record, with each field and list entry the others add. Where two records disagree, the earlier one stands. Everything else can be changed here.',
+      'It starts from Tyra Banks from a.har, the kept record, and adds each field and list item the others have that it lacks. Where two records disagree, the one listed first under Made from stands. Everything else can be changed here.',
       'Merged record JSON',
       'Made from',
       'This JSON replaces your edits to 2 of these records.',
-      'Merging removes your edits to 1 other record that updates the same server record.',
-      'Merging removes your edits to 2 other records that update the same server record.',
+      'Merging removes your edits to 1 other record that updates the same existing record.',
+      'Merging removes your edits to 2 other records that update the same existing record.',
       'Back',
       'Merge records',
-      "Only this record's identifiers follow its kept record, so it can't be edited. What the merge took from it went into the kept record's JSON then. Edit the kept record:",
-      "These records could not be combined automatically. This JSON is the kept record's alone.",
-      "This JSON is kept as the kept record's edit. Changing where that record goes later removes the edit, and you are asked first.",
+      'This record has nothing of its own to edit while it is merged: only its identifiers are written, with the record it is merged into. To change what is written, edit',
+      "What the other records hold could not be added to this JSON automatically, so it is Tyra Banks from a.har's alone. Copy what you need from the records under Made from.",
+      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the merge leaves what it brought in this JSON. Choosing an existing record for Tyra Banks from a.har later, or a different one, removes the edit, and you are asked first.',
+      'Kept',
+      'Choose another option to take this record out of the merge.',
     ])
   })
 
@@ -1211,15 +1217,20 @@ describe('merged records', () => {
       WhereKeptRecordGoes.NotAdded(),
       WhereKeptRecordGoes.NotDecided(),
     ]
-    expect([...wheres.map(whereRecordGoesNowText), ...wheres.map(mergedRecordJsonLine)]).toEqual([
+    expect([
+      ...wheres.map(whereRecordGoesNowText),
+      ...wheres.map((whereItGoes) =>
+        mergedRecordJsonLine({ keptRecord: 'Tyra Banks from a.har', whereItGoes })
+      ),
+    ]).toEqual([
       'Saved as new',
-      'Goes into the server record T. Banks',
+      'Goes into the existing record T. Banks',
       'Not added',
       'Needs a decision',
-      "The records are saved as one new record, written as this JSON. Its resourceType and identifiers can't be changed.",
-      "The records go into the server record T. Banks. This JSON is what the merged record writes there. Its resourceType, id and identifiers can't be changed.",
-      "The records are not added. This JSON is used only if you save the kept record. Its resourceType and identifiers can't be changed.",
-      "Nothing is decided for the kept record yet. This JSON is used only if you save it. Its resourceType and identifiers can't be changed.",
+      "The records are saved as one new record: this JSON, with the identifiers of all of them added. Its resourceType and identifiers can't be changed here.",
+      "The records go into the existing record T. Banks. This JSON is written there, with the identifiers of all of them added. Its resourceType, id and identifiers can't be changed here.",
+      "The records are not added. This JSON is used only if you save Tyra Banks from a.har as a new record. Its resourceType and identifiers can't be changed here.",
+      "Nothing is decided for Tyra Banks from a.har yet, so none of the records is added. This JSON is used only if you save Tyra Banks from a.har as a new record. Its resourceType and identifiers can't be changed here.",
     ])
   })
 })
