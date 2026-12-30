@@ -107,6 +107,22 @@ impl LaunchContextsTx for SqliteGrantTx<'_> {
                 )
             })
     }
+
+    /// Delete the client's launches in one statement.
+    fn delete_launch_contexts_for_client(
+        &mut self,
+        client_id: &str,
+    ) -> Result<usize, AuthorizationServerError> {
+        let conn = &mut *self.conn;
+        diesel::delete(launch_contexts::table.filter(launch_contexts::client_id.eq(client_id)))
+            .execute(conn)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure(
+                    "delete_launch_contexts_for_client failed",
+                    e,
+                )
+            })
+    }
 }
 
 #[cfg(test)]

@@ -644,25 +644,19 @@ const HomeTiles = ({
       <p className="sr-only" role="status" aria-live="polite">
         {removalAnnouncement}
       </p>
-      {changeToConfirmAdding.pipe(
-        Option.map((change) => (
-          <AddAppDialog
-            key="add"
-            change={change}
-            confirmAdding={() => {
-              if (entryKeyOfCatalogEntry(change) === launchError) dismissLaunchProblem()
-              catalogAppChanges.addApp(change)
-              setLastAdded(Option.some(change))
-              focusAfterAdding.current = Option.some(entryKeyOfCatalogEntry(change))
-              setChangeToConfirmAdding(Option.none())
-            }}
-            cancelAdding={() => {
-              setChangeToConfirmAdding(Option.none())
-            }}
-          />
-        )),
-        Option.getOrNull
-      )}
+      <AddAppDialog
+        changeToConfirm={changeToConfirmAdding}
+        confirmAdding={(change) => {
+          if (entryKeyOfCatalogEntry(change) === launchError) dismissLaunchProblem()
+          catalogAppChanges.addApp(change)
+          setLastAdded(Option.some(change))
+          focusAfterAdding.current = Option.some(entryKeyOfCatalogEntry(change))
+          setChangeToConfirmAdding(Option.none())
+        }}
+        cancelAdding={() => {
+          setChangeToConfirmAdding(Option.none())
+        }}
+      />
     </>
   )
 }

@@ -128,7 +128,7 @@ static void prv_draw_sit_out(GContext *ctx, GRect area, const Entry *entry, bool
   snprintf(text, sizeof(text), "%s sat out", s_session.lifter_names[entry->lifter]);
   prv_draw_quiet(ctx, area, text, GTextAlignmentLeft);
   if (is_changed) {
-    prv_draw_answer(ctx, area, "take back");
+    prv_draw_answer(ctx, area, "undo sit-out?");
   }
 }
 
@@ -180,11 +180,21 @@ static void prv_draw_open_set(
   const LogView *changed_in
 ) {
   const char *name = s_session.lifter_names[entry->lifter];
-  char set[WORKOUTS_TEXT_SET_SIZE];
-  workouts_text_format_set(set, entry->set);
+  bool offers_undo = changed_in != NULL && changed_in->answers_other_than_reps;
+  char set_number[WORKOUTS_TEXT_SET_SIZE];
+  workouts_text_format_set(set_number, entry->set);
+  // While Up and Down count, the line says what they change in place of which
+  // set it is: the reps, with the set's time kept, or nothing beside the undo.
+  const char *beside_name = set_number;
+  if (offers_undo) {
+    beside_name = "";
+  } else if (changed_in != NULL) {
+    beside_name = "change reps";
+  }
   const SetPair pairs[] = {
-    { { name, FONT_KEY_GOTHIC_24_BOLD }, { set, FONT_KEY_GOTHIC_24 } },
-    { { name, FONT_KEY_GOTHIC_18_BOLD }, { set, FONT_KEY_GOTHIC_24 } },
+    { { name, FONT_KEY_GOTHIC_24_BOLD }, { beside_name, FONT_KEY_GOTHIC_24 } },
+    { { name, FONT_KEY_GOTHIC_18_BOLD }, { beside_name, FONT_KEY_GOTHIC_24 } },
+    { { name, FONT_KEY_GOTHIC_18_BOLD }, { beside_name, FONT_KEY_GOTHIC_18 } },
   };
   text_line_draw_first_fitting_pair(
     ctx,
@@ -194,6 +204,21 @@ static void prv_draw_open_set(
     GColorBlack,
     GColorBlack
   );
+  if (offers_undo) {
+    prv_draw_answer(ctx, area, "undo this set?");
+    // A lifter who has since sat the exercise out is offered no set there.
+    if (!s_workouts.workouts[entry->lifter].exercises[entry->exercise].sat_out) {
+      text_line_draw(
+        ctx,
+        "to do it again",
+        FONT_KEY_GOTHIC_18,
+        text_line_in(area, TIMES_UNDER_CHANGED_CAP_TOP),
+        GTextAlignmentLeft,
+        GColorBlack
+      );
+    }
+    return;
+  }
   uint8_t reps_asked_for = prv_reps_asked_for(entry);
   char reps[WORKOUTS_TEXT_REPS_OF_ASKED_FOR_SIZE];
   workouts_text_format_reps_of_asked_for(
@@ -202,7 +227,7 @@ static void prv_draw_open_set(
     reps_asked_for
   );
   if (changed_in != NULL) {
-    prv_draw_answer(ctx, area, changed_in->answers_other_than_reps ? "take back" : reps);
+    prv_draw_answer(ctx, area, reps);
     prv_draw_times(ctx, text_line_in(area, TIMES_UNDER_CHANGED_CAP_TOP), entry);
     return;
   }

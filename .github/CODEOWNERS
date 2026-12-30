@@ -69,8 +69,11 @@
 /apps/derivation/**/*.md
 
 # The App Catalog: the HALO list of the SMART on FHIR apps worth trying with a
-# Wildflower server, and the site that publishes it. The list itself,
-# `public/apps.json`, stays the maintainer's.
+# Wildflower server, the site that publishes it, and the schema the site and
+# the launcher read catalogs with. The list itself, `public/apps.json`, stays
+# the maintainer's.
+/slices/app-catalog-core-js/**/src/
+/slices/app-catalog-core-js/**/*.md
 /apps/app-catalog/**/src/
 /apps/app-catalog/**/*.md
 

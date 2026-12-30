@@ -157,7 +157,10 @@ const periodTextOf = periodAtGrainTextOf('minute')
 /** A period to the second, for two that read the same to the minute: "Fri 25 Dec 23:10:05 to …". */
 const periodToTheSecondTextOf = periodAtGrainTextOf('second')
 
-/** A period with its years, for two whose years differ: "Fri 25 Dec 2026 23:10 to …". */
+/**
+ * A period with its years, where the page gives none or two periods' years
+ * differ: "Fri 25 Dec 2026 23:10 to …".
+ */
 const periodWithYearTextOf = periodAtGrainTextOf('minuteWithYear')
 
 /** Noon UTC on `day`, when it is a date written `2026-12-26`; none otherwise, `2026-02-30` too. */

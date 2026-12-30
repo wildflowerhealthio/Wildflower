@@ -46,7 +46,7 @@ parking_lot = "0.13"
 # `rust_crypto` is the pure-Rust RustCrypto backend (rsa/sha2/ed25519/p256) — it
 # matches the crate's existing RustCrypto deps and needs no C toolchain (unlike
 # the `aws_lc_rs` alternative), keeping CI free of cmake/aws-lc build steps.
-jsonwebtoken = { version = "10", features = ["rust_crypto"] }
+jsonwebtoken = { version = "11", features = ["rust_crypto"] }
 rsa = { version = "0.9", features = ["sha2"] }
 sha2 = "0.11"
 argon2 = "0.6"

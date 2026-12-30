@@ -10,8 +10,7 @@
  * `ClientRegistration.ClientInformationSchema`, each refusal its own schema.
  *
  * @remarks
- * Defined here, beside the launcher, until the authorization server's
- * committed OpenAPI snapshot holds these routes; then it belongs in
+ * Defined here, beside the launcher, under no drift test. It belongs in
  * `authorization-core`'s `access-management` group, under its drift test.
  */
 
@@ -102,12 +101,12 @@ const ClientIdPathSchema = Schema.Struct({ clientId: Schema.StringFromUriCompone
  * - `RegisterClient`: `201` with a new client; `200` when a client already
  *   holds the `client_id` and the metadata is within its registration, its
  *   blanks (a `software_id`, a name still equal to its id) filled. Metadata
- *   outside it, a `software_id` other than the one it holds, or one another
- *   client holds, is a `400 invalid_client_metadata`.
+ *   the server never accepts, metadata outside that registration, or a
+ *   `software_id` other than the one it holds, is a
+ *   `400 invalid_client_metadata`.
  * - `GetClient`: the client as stored.
  * - `DeleteClient`: `204`, the client signed out everywhere and deleted with
  *   everything it held.
-
  */
 const httpApiGroup = HttpApiGroup.make('client-registration', { topLevel: false })
   .add(

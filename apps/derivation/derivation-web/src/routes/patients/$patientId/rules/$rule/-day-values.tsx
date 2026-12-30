@@ -1,3 +1,4 @@
+import { unreadStoredAtCountOf, unreadStoredCountOf } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Array as Arr, Option } from 'effect'
@@ -5,10 +6,10 @@ import type { JSX } from 'react'
 
 import { leftOutOfRecord } from '../../-left-out.ts'
 import { type ReadPlanReading, StaleRegion } from '../../-stale-region.tsx'
-import { nothingOnDaySentenceOf, unreadSavedInReadOf } from '../../-unread-saved.ts'
+import { nothingOnDaySentenceOf } from '../../-unread-saved.ts'
 import type { ShownRule } from '../../../../../rules.tsx'
 import { LeftOutOnDay } from './-left-out-on-day.tsx'
-import { observationOfValue, planDaysOf } from './-plan-days.ts'
+import { idsOfValues, observationOfValue, planDaysOf } from './-plan-days.ts'
 import { StateTag } from './-state-tag.tsx'
 import { ValueSection } from './-value-section.tsx'
 import styles from './-day-values.module.css'
@@ -34,7 +35,12 @@ function DayValues({
 }): JSX.Element {
   const { derivation } = rule
   const planDay = Arr.findFirst(planDaysOf(derivation, read).days, (shown) => shown.day === day)
-  const unreadSavedCount = unreadSavedInReadOf(read, patientId, derivation, Option.some([day]))
+  const unreadSavedOnDayCount = unreadStoredCountOf(
+    derivation,
+    patientId,
+    read.stored,
+    Option.some([day])
+  )
   return (
     <StaleRegion read={read}>
       <div className={styles['day-values']}>
@@ -42,7 +48,11 @@ function DayValues({
           Option.map(({ state, values }) => (
             <>
               <p className={cn('text-body-3', styles['day-values__state'])}>
-                This day: <StateTag state={state} mayBeSaved={unreadSavedCount > 0} />
+                This day:{' '}
+                <StateTag
+                  state={state}
+                  mayBeSaved={unreadStoredAtCountOf(read.stored, idsOfValues(values)) > 0}
+                />
               </p>
               {values.map((value) => (
                 <ValueSection
@@ -58,7 +68,7 @@ function DayValues({
           )),
           Option.getOrElse(() => (
             <p className={cn('text-body-3', styles['day-values__nothing'])}>
-              {nothingOnDaySentenceOf(unreadSavedCount)}
+              {nothingOnDaySentenceOf(unreadSavedOnDayCount)}
             </p>
           ))
         )}

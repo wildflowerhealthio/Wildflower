@@ -128,6 +128,10 @@ const isMet = (judgedAttempt: JudgedAttempt): boolean =>
 const setRepsOf = (judgedAttempt: JudgedAttempt): readonly number[] =>
   judgedAttempt.attempt.exerciseSetObservations.map(ExerciseSetObservation.repsOf)
 
+/** The number of each set of an attempt that was not clean, from 1, in set order (`ExerciseSetObservation.notCleanSetNumbersOf`). */
+const notCleanSetNumbersOf = (judgedAttempt: JudgedAttempt): readonly number[] =>
+  ExerciseSetObservation.notCleanSetNumbersOf(judgedAttempt.attempt.exerciseSetObservations)
+
 /** The workout an attempt was made in. */
 const workoutProcedureOf = (judgedAttempt: JudgedAttempt): WorkoutProcedure.Type =>
   judgedAttempt.attempt.workoutProcedure
@@ -158,6 +162,7 @@ export {
   isMet,
   loadOf,
   loadValueOf,
+  notCleanSetNumbersOf,
   peakOf,
   setRepsOf,
   unitOfRun,

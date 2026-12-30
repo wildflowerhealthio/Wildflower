@@ -37,14 +37,14 @@ describe('whatAddingTrustsOf', () => {
         'know how the app was launched',
         'confirm who you are',
         'link to your patient record',
-        'read and search Medication requests',
-        'read and search Medication',
-        'read and search Patient demographics',
+        'read and search Medication requests, for everyone on your server',
+        'read and search Medication, for everyone on your server',
+        'read and search Patient demographics, for everyone on your server',
       ],
     })
   })
 
-  it('names the host an app starts from when it returns the Owner elsewhere', () => {
+  it('names no launch host for an app that also returns the Owner there', () => {
     expect(trustsOf('Medication Viewer')).toEqual({
       returnHosts: ['mitre.github.io'],
       launchHostIfElsewhere: Option.none(),
@@ -52,9 +52,26 @@ describe('whatAddingTrustsOf', () => {
         'know how the app was launched',
         'confirm who you are',
         'link to your patient record',
-        'read all medical record types',
+        'read all medical record types, for one person',
       ],
     })
+  })
+
+  it('says what two scopes both let the app do once', () => {
+    expect(
+      whatAddingTrustsOf(Option.none(), {
+        client_id: 'id',
+        redirect_uris: ['https://app.example/'],
+        grant_types: ['authorization_code'],
+        token_endpoint_auth_method: 'none',
+        client_name: 'An app',
+        scope: Option.some('patient/Observation.rs system/Observation.rs patient/Observation.rs'),
+        software_id: 'entry',
+      }).scopePhrases
+    ).toEqual([
+      'read and search Observations, for one person',
+      'read and search Observations, for everyone on your server',
+    ])
   })
 
   it('lists each return host once, and the launch host when it is none of them', () => {

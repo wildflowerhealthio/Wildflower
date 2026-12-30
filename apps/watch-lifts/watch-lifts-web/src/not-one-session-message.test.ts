@@ -5,9 +5,9 @@ import { notOneSessionMessage } from './not-one-session-message.ts'
 
 const pounds = (value: number): Session.LoadWithUnit => ({ value, unit: '[lb_av]' })
 
-/** Ruth, whose day is a squat. */
-const RUTH: WorkoutDue.PlannedLifter = {
-  patient: { patientId: 'ruth', displayName: 'Ruth Ito', watchNames: ['Ruth'] },
+/** Salk, whose day is a squat. */
+const SALK: WorkoutDue.PlannedLifter = {
+  patient: { patientId: 'salk', displayName: 'Salk Ito', watchNames: ['Salk'] },
   programTitle: 'StrongLifts 5×5',
   dayLabel: 'A',
   plannedExercises: [
@@ -22,9 +22,9 @@ const RUTH: WorkoutDue.PlannedLifter = {
   ],
 }
 
-const CHLOE: WorkoutDue.PlannedLifter = {
-  ...RUTH,
-  patient: { patientId: 'chloe', displayName: 'Chloe Ito', watchNames: ['Chloe'] },
+const CURIE: WorkoutDue.PlannedLifter = {
+  ...SALK,
+  patient: { patientId: 'curie', displayName: 'Curie Ito', watchNames: ['Curie'] },
 }
 
 describe('notOneSessionMessage', () => {
@@ -49,22 +49,22 @@ describe('notOneSessionMessage', () => {
       {
         kind: 'MixedUnits',
         barUnit: 'kg',
-        loads: [{ lifterName: 'Ruth', exerciseId: 'squat', load: pounds(60) }],
+        loads: [{ lifterName: 'Salk', exerciseId: 'squat', load: pounds(60) }],
       },
-      "The watch takes one unit for the bar, and these loads are not all in kilograms: Ruth's Squat (60 lb). To send one lifter's workout alone, choose only that lifter. Or change the unit of the weights in Strength.",
+      "The watch takes one unit for the bar, and these loads are not all in kilograms: Salk's Squat (60 lb). To send one lifter's workout alone, choose only that lifter. Or change the unit of the weights in Strength.",
     ],
     [
       'a load not in halves',
       {
         kind: 'LoadNotInHalves',
-        loads: [{ lifterName: 'Ruth', exerciseId: 'squat', load: pounds(61.25) }],
+        loads: [{ lifterName: 'Salk', exerciseId: 'squat', load: pounds(61.25) }],
       },
-      "The watch takes loads in whole and half units, and these are neither: Ruth's Squat (61.25 lb). Change them in Strength, then open this page again.",
+      "The watch takes loads in whole and half units, and these are neither: Salk's Squat (61.25 lb). Change them in Strength, then open this page again.",
     ],
     [
       'sets, reps or a load past what the watch holds',
-      { kind: 'PastACap', lifterName: 'Ruth', exerciseId: 'squat' },
-      "Ruth's Squat is more than the watch holds: up to 8 sets of 99 reps, at up to 999.5. Change it in Strength, then open this page again.",
+      { kind: 'PastACap', lifterName: 'Salk', exerciseId: 'squat' },
+      "Salk's Squat is more than the watch holds: up to 8 sets of 99 reps, at up to 999.5. Change it in Strength, then open this page again.",
     ],
     [
       'a bar the watch cannot take',
@@ -72,7 +72,7 @@ describe('notOneSessionMessage', () => {
       "The watch can't take a bar of 44.25 lb.",
     ],
   ])('should say %s in plain words, of two lifters', (_, notOneSession, message) => {
-    expect(notOneSessionMessage(notOneSession, [RUTH, CHLOE])).toBe(message)
+    expect(notOneSessionMessage(notOneSession, [SALK, CURIE])).toBe(message)
   })
 
   // Nobody to untick: the advice to send one lifter alone is for two.
@@ -87,20 +87,20 @@ describe('notOneSessionMessage', () => {
       {
         kind: 'MixedUnits',
         barUnit: 'kg',
-        loads: [{ lifterName: 'Ruth', exerciseId: 'squat', load: pounds(60) }],
+        loads: [{ lifterName: 'Salk', exerciseId: 'squat', load: pounds(60) }],
       },
-      "The watch takes one unit for the bar, and these loads are not all in kilograms: Ruth's Squat (60 lb). Change the unit of the weights in Strength.",
+      "The watch takes one unit for the bar, and these loads are not all in kilograms: Salk's Squat (60 lb). Change the unit of the weights in Strength.",
     ],
   ])(
     'should say %s of a lifter alone without telling them to untick one',
     (_, notOneSession, message) => {
-      expect(notOneSessionMessage(notOneSession, [RUTH])).toBe(message)
+      expect(notOneSessionMessage(notOneSession, [SALK])).toBe(message)
     }
   )
 
   it('should name an exercise no lifter has by its id', () => {
     expect(
-      notOneSessionMessage({ kind: 'PastACap', lifterName: 'Ruth', exerciseId: 'curl' }, [RUTH])
-    ).toContain("Ruth's curl is more")
+      notOneSessionMessage({ kind: 'PastACap', lifterName: 'Salk', exerciseId: 'curl' }, [SALK])
+    ).toContain("Salk's curl is more")
   })
 })

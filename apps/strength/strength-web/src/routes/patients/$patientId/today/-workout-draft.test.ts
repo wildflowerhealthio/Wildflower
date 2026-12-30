@@ -15,15 +15,20 @@ import {
 
 const UNDER_WAY_MILLIS = Duration.toMillis(WORKOUT_UNDER_WAY_FOR)
 
+/** A set as Today enters one: not done, or its reps and whether it was clean. */
+const enteredSetArb = Arbitrary.make(
+  Schema.Option(Schema.Struct({ reps: Schema.NonNegativeInt, isClean: Schema.Boolean }))
+)
+
 /**
  * A draft as Today keeps one: sets under `ExerciseRequest` ids, and a start,
  * which an entry has once a set is entered, in this century or the next.
  */
 const workoutDraftArb: fc.Arbitrary<WorkoutDraft> = fc
   .record({
-    enteredSetRepsByExerciseRequestId: fc.dictionary(
+    enteredSetsByExerciseRequestId: fc.dictionary(
       fc.stringMatching(/^[A-Za-z0-9\-.]{1,64}$/),
-      fc.array(Arbitrary.make(Schema.OptionFromNullOr(Schema.NonNegativeInt)), { maxLength: 8 }),
+      fc.array(enteredSetArb, { maxLength: 8 }),
       { maxKeys: 4 }
     ),
     start: fc
@@ -31,8 +36,8 @@ const workoutDraftArb: fc.Arbitrary<WorkoutDraft> = fc
       .map((date) => DateTime.unsafeMake(date)),
     millisToLastEntry: fc.nat({ max: UNDER_WAY_MILLIS }),
   })
-  .map(({ enteredSetRepsByExerciseRequestId, start, millisToLastEntry }) => ({
-    workoutEntry: { enteredSetRepsByExerciseRequestId, start: Option.some(start) },
+  .map(({ enteredSetsByExerciseRequestId, start, millisToLastEntry }) => ({
+    workoutEntry: { enteredSetsByExerciseRequestId, start: Option.some(start) },
     lastEnteredAt: DateTime.add(start, { millis: millisToLastEntry }),
   }))
 
@@ -165,7 +170,10 @@ describe('workout draft', () => {
   it('should leave out sets kept under a key no `ExerciseRequest` id could be', () => {
     const keptUnderAnotherKey = JSON.stringify({
       workoutEntry: {
-        enteredSetRepsByExerciseRequestId: { 'not an id': [5], 'sr-squat': [5] },
+        enteredSetsByExerciseRequestId: {
+          'not an id': [{ reps: 5, isClean: true }],
+          'sr-squat': [{ reps: 5, isClean: true }],
+        },
         start: '2026-09-21T17:30:00.000Z',
       },
       lastEnteredAt: '2026-09-21T17:35:00.000Z',
@@ -181,9 +189,64 @@ describe('workout draft', () => {
 
     expect(
       Option.map(resumed, ({ workoutEntry }) =>
-        Object.keys(workoutEntry.enteredSetRepsByExerciseRequestId)
+        Object.keys(workoutEntry.enteredSetsByExerciseRequestId)
       )
     ).toEqual(Option.some(['sr-squat']))
+  })
+
+  it('should keep each set done as its reps and whether it was clean', () => {
+    // Arrange
+    const start = DateTime.unsafeMake('2026-09-21T17:30:00Z')
+    const workoutDraft: WorkoutDraft = {
+      workoutEntry: {
+        enteredSetsByExerciseRequestId: {
+          'sr-squat': [
+            Option.some({ reps: 5, isClean: true }),
+            Option.some({ reps: 5, isClean: false }),
+            Option.none(),
+          ],
+        },
+        start: Option.some(start),
+      },
+      lastEnteredAt: DateTime.add(start, { minutes: 5 }),
+    }
+
+    // Act
+    const kept: unknown = JSON.parse(encodeWorkoutDraft(workoutDraft))
+
+    // Assert
+    expect(kept).toEqual({
+      workoutEntry: {
+        enteredSetsByExerciseRequestId: {
+          'sr-squat': [{ reps: 5, isClean: true }, { reps: 5, isClean: false }, null],
+        },
+        start: '2026-09-21T17:30:00.000Z',
+      },
+      lastEnteredAt: '2026-09-21T17:35:00.000Z',
+    })
+  })
+
+  it('should read a draft whose sets are kept as their reps alone as no draft', () => {
+    // Arrange
+    const keptAsReps = JSON.stringify({
+      workoutEntry: {
+        enteredSetRepsByExerciseRequestId: { 'sr-squat': [5, 3, null] },
+        start: '2026-09-21T17:30:00.000Z',
+      },
+      lastEnteredAt: '2026-09-21T17:35:00.000Z',
+    })
+
+    // Act
+    const resumed = runOnMemory(
+      Effect.gen(function* () {
+        const store = yield* KeyValueStore.KeyValueStore
+        yield* store.set(WORKOUT_DRAFT_KEY, keptAsReps)
+        return yield* readWorkoutDraft({ workoutDraftKey: WORKOUT_DRAFT_KEY, now: NOW })
+      })
+    )
+
+    // Assert
+    expect(resumed).toEqual(Option.none())
   })
 
   it('should read nothing and fail nothing on a store that refuses every call', () => {

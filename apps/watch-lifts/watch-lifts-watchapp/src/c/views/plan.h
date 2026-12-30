@@ -4,8 +4,8 @@
 
 // The plan: what each lifter is asked for at each exercise of the session held.
 
-// Draws what each lifter loads at exercise within line, "Ruth 95" at its left
-// and "Chloe 105 lb" at its right; for a lifter alone, "95 lb". Where they don't
+// Draws what each lifter loads at exercise within line, "Salk 95" at its left
+// and "Curie 105 lb" at its right; for a lifter alone, "95 lb". Where they don't
 // both fit the unit goes, then the ends of the names.
 void plan_draw_loads(GContext *ctx, GRect line, uint8_t exercise);
 

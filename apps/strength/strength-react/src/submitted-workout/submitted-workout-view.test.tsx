@@ -5,7 +5,9 @@ import {
   made,
   startedLifterRecord,
   submittedOf,
+  submittedSetsOf,
 } from '@wildflowerhealthio/strength-core/test-helpers'
+import { Option } from 'effect'
 import { afterEach, describe, expect, it } from 'vite-plus/test'
 
 import { SubmittedWorkoutView } from './submitted-workout-view.tsx'
@@ -29,6 +31,23 @@ describe('SubmittedWorkoutView', () => {
     expect(rowOf('Bench Press').textContent).toContain('45 lb → 50 lb · 5/5/5/5/5')
     expect(within(rowOf('Bench Press')).getByRole('status').textContent).toContain('Increase')
     expect(rowOf('Barbell Row').textContent).toContain('65 lb · No sets entered')
+  })
+
+  it('should name a set not clean after the reps, holding the load, and nothing for clean sets', () => {
+    const clean = { reps: 5, isClean: true, span: Option.none() }
+    const submitted = submittedSetsOf({
+      lifterRecord: strongLifts,
+      setsByExerciseId: {
+        squat: [clean, clean, clean, { ...clean, isClean: false }, clean],
+        'bench-press': [clean, clean, clean, clean, clean],
+      },
+    })
+
+    render(<SubmittedWorkoutView submitted={submitted} />)
+
+    expect(within(rowOf('Squat')).getByText('45 lb · 5/5/5/5/5 · set 4 not clean')).toBeDefined()
+    expect(within(rowOf('Squat')).getByRole('status').textContent).toContain('Hold')
+    expect(within(rowOf('Bench Press')).getByText('45 lb → 50 lb · 5/5/5/5/5')).toBeDefined()
   })
 
   it('should show a deload once the failures before a deload are reached', () => {

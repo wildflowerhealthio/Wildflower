@@ -14,12 +14,3 @@ void session_text_format_load(char text[SESSION_TEXT_LOAD_SIZE], Load load);
 // A weight in quarters of the session's unit, without the unit: "45", "1.25".
 #define SESSION_TEXT_QUARTERS_SIZE sizeof("16383.75")
 void session_text_format_quarters(char text[SESSION_TEXT_QUARTERS_SIZE], uint16_t quarters);
-
-// What goes on each end of the bar for load: "7.5/side", "0/side" for the
-// bar alone, and "less than the bar" for a load lighter than the bar.
-#define SESSION_TEXT_PER_SIDE_SIZE sizeof("less than the bar")
-void session_text_format_per_side(
-  char text[SESSION_TEXT_PER_SIDE_SIZE],
-  const Session *session,
-  Load load
-);

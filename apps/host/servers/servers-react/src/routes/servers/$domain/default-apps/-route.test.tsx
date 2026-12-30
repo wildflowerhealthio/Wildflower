@@ -142,7 +142,7 @@ describe("the server page's Default Apps tab", () => {
     cleanup()
 
     // Act
-    renderServerPage({ domain: 'ruth.relay.example.com', tab: 'default-apps' })
+    renderServerPage({ domain: 'turing.relay.example.com', tab: 'default-apps' })
 
     // Assert
     expect(await screen.findByLabelText('App launcher')).toBeDefined()
@@ -196,7 +196,7 @@ describe("the server page's Default Apps tab", () => {
     async (_, launcherUrl, offersReset) => {
       // Act
       renderServerPage({
-        domain: 'ruth.relay.example.com',
+        domain: 'turing.relay.example.com',
         tab: 'default-apps',
         servers: [{ ...golden.listedServers[0], launcherUrl }, golden.listedServers[1]],
       })

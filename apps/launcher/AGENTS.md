@@ -55,8 +55,8 @@ the host runs, in
     advertised URL: the transport sends the bearer only with server-relative
     requests. The endpoint's `HttpApi`
     (`http-api-definition/client-registration.ts`) is defined here, under no
-    drift test, until the authorization server's committed OpenAPI snapshot
-    holds the routes.
+    drift test; it belongs in `authorization-core`, under that package's
+    drift test.
   - **The home screen** (`home-screen/`) is one `Basic` the launcher owns on
     the signed-in server, kept as SMART App State: `code`
     `https://launcher.wildflowerhealth.io|home-screen` (the published

@@ -10,7 +10,7 @@ import { readPageUrl } from './page-url.ts'
 
 /** The names and weights the page is opened with in these tests. */
 const OPENED_SETTINGS: LiftSettings.Type = {
-  lifterNames: ['Ruth', 'Chloe'],
+  lifterNames: ['Salk', 'Curie'],
   weights: [
     [115, 110, 95, 75, 185],
     [120, 90, 85, 60, 205],

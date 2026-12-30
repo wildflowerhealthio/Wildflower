@@ -6,7 +6,7 @@ import {
   PlannedWorkout,
   SubmittedWorkout,
 } from '@wildflowerhealthio/strength-core'
-import { made, SUBJECT } from '@wildflowerhealthio/strength-core/test-helpers'
+import { cleanUntimedSetsOf, made, SUBJECT } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Arbitrary, Array as Arr, DateTime, Either, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -15,9 +15,9 @@ import * as PhoneSettings from './phone-settings.ts'
 import * as Session from './session.ts'
 import {
   afterWorkoutDue,
-  CHLOE,
+  CURIE,
   type CurrentTraining,
-  RUTH,
+  SALK,
   startedStrongLifts,
 } from './workout-due.test-helpers.ts'
 import * as WorkoutDue from './workout-due.ts'
@@ -73,35 +73,35 @@ const submitOn = (
     trainingRead: { current },
   })
 
-const RUTHS_TRAINING = startedStrongLifts(RUTH)
-const RUTHS_SESSION = sessionOf([[RUTH, RUTHS_TRAINING]])
+const SALKS_TRAINING = startedStrongLifts(SALK)
+const SALKS_SESSION = sessionOf([[SALK, SALKS_TRAINING]])
 
 describe('submit', () => {
   it('should write what Strength writes for the same sets', () => {
     fc.assert(
       fc.property(
         fc.array(fc.array(fc.integer({ min: 0, max: Session.MAX_REPS }), { maxLength: 5 }), {
-          minLength: RUTHS_SESSION.exercises.length,
-          maxLength: RUTHS_SESSION.exercises.length,
+          minLength: SALKS_SESSION.exercises.length,
+          maxLength: SALKS_SESSION.exercises.length,
         }),
         (setRepsByExerciseIndex) => {
           // Arrange
-          const waiting = waitingOf(RUTHS_SESSION, { setRepsByExerciseIndex })
+          const waiting = waitingOf(SALKS_SESSION, { setRepsByExerciseIndex })
           const { mintId } = submissionOf(waiting)
 
           // Act
-          const submitted = submitOn(waiting, Option.some(RUTHS_TRAINING))
+          const submitted = submitOn(waiting, Option.some(SALKS_TRAINING))
 
           // Assert
           expect(submitted).toStrictEqual(
             PlannedWorkout.submit({
-              plannedWorkout: made(PlannedWorkout.make(RUTHS_TRAINING)),
+              plannedWorkout: made(PlannedWorkout.make(SALKS_TRAINING)),
               subject: SUBJECT,
               start: DateTime.unsafeMake(STARTED_AT * 1000),
               end: DateTime.unsafeMake((STARTED_AT + 3600) * 1000),
-              setsByExerciseId: PlannedWorkout.untimedSetsOf(
+              setsByExerciseId: cleanUntimedSetsOf(
                 Object.fromEntries(
-                  RUTHS_SESSION.exercises.map(({ exerciseId }, exerciseIndex) => [
+                  SALKS_SESSION.exercises.map(({ exerciseId }, exerciseIndex) => [
                     exerciseId,
                     setRepsByExerciseIndex[exerciseIndex] ?? [],
                   ])
@@ -119,34 +119,34 @@ describe('submit', () => {
 
   it('should write each lifter of a pair by their own requests and ids', () => {
     // Arrange
-    const chloesTraining = startedStrongLifts(CHLOE)
+    const curiesTraining = startedStrongLifts(CURIE)
     const session = sessionOf([
-      [RUTH, RUTHS_TRAINING],
-      [CHLOE, chloesTraining],
+      [SALK, SALKS_TRAINING],
+      [CURIE, curiesTraining],
     ])
-    const chloes = waitingOf(session, { lifterIndex: 1 })
+    const curies = waitingOf(session, { lifterIndex: 1 })
 
     // Act
-    const submitted = made(submitOn(chloes, Option.some(chloesTraining)))
+    const submitted = made(submitOn(curies, Option.some(curiesTraining)))
 
     // Assert
-    expect(submissionOf(chloes).patientId).toBe('chloe')
+    expect(submissionOf(curies).patientId).toBe('curie')
     expect(submitted.workoutProcedure.id).toBe(`wl-${SESSION_ID}-1`)
     expect(submitted.exerciseRequestProgresses.map(({ current }) => current.id)).toStrictEqual(
-      chloesDayARequestIds
+      curiesDayARequestIds
     )
-    expect(submitOn(chloes, Option.some(RUTHS_TRAINING))).toStrictEqual(
+    expect(submitOn(curies, Option.some(SALKS_TRAINING))).toStrictEqual(
       Either.left(WorkoutSubmission.Refusal.PlanChanged())
     )
   })
 
-  const chloesDayARequestIds = ['sr-chloe-squat', 'sr-chloe-bench-press', 'sr-chloe-barbell-row']
+  const curiesDayARequestIds = ['sr-curie-squat', 'sr-curie-bench-press', 'sr-curie-barbell-row']
 
   it('should name every resource the same on every write, each its own FHIR id, sets in order', () => {
     // Arrange
     const idsWritten = (): readonly string[] =>
       PlannedWorkout.resourcesToWriteOf(
-        made(submitOn(waitingOf(RUTHS_SESSION), Option.some(RUTHS_TRAINING)))
+        made(submitOn(waitingOf(SALKS_SESSION), Option.some(SALKS_TRAINING)))
       ).map(({ id }) => id)
 
     // Act
@@ -194,7 +194,7 @@ describe('submit', () => {
     const finishedWorkout = FinishedWorkout.decodeWatchMessage(bytes)
     if (finishedWorkout === null) throw new Error('The bytes do not decode')
     const received = FinishedWorkout.receive(
-      { ...FinishedWorkout.NOTHING_KEPT, sent: [RUTHS_SESSION] },
+      { ...FinishedWorkout.NOTHING_KEPT, sent: [SALKS_SESSION] },
       finishedWorkout
     )
     if (received.kind !== 'Kept') throw new Error(`Not kept: ${received.kind}`)
@@ -202,7 +202,7 @@ describe('submit', () => {
       waiting: [waiting],
     } = FinishedWorkout.decodeWaitingJson(FinishedWorkout.toWaitingJson(received.kept.waiting))
     if (waiting === undefined) throw new Error('The page is handed no workout')
-    const submitted = made(submitOn(waiting, Option.some(RUTHS_TRAINING)))
+    const submitted = made(submitOn(waiting, Option.some(SALKS_TRAINING)))
 
     // Assert
     expect(
@@ -219,7 +219,7 @@ describe('submit', () => {
 
   /** The start and end of each set written of `waiting`, in the order done, in seconds after the workout started. */
   const spansWritten = (waiting: FinishedWorkout.Waiting): readonly (readonly number[])[] =>
-    made(submitOn(waiting, Option.some(RUTHS_TRAINING))).exerciseSetObservations.map(
+    made(submitOn(waiting, Option.some(SALKS_TRAINING))).exerciseSetObservations.map(
       (exerciseSetObservation) =>
         [
           ExerciseSetObservation.startOf(exerciseSetObservation),
@@ -232,7 +232,7 @@ describe('submit', () => {
   it('should write a set over the seconds it took up to its entry, and one whose time is not known over the whole workout', () => {
     expect(
       spansWritten(
-        waitingOf(RUTHS_SESSION, {
+        waitingOf(SALKS_SESSION, {
           setRepsByExerciseIndex: [[5, 5, 5], [5]],
           setTimesByExerciseIndex: [
             [
@@ -253,7 +253,7 @@ describe('submit', () => {
   it('should make up no time for a set the times put outside the workout, and write it all the same', () => {
     expect(
       spansWritten(
-        waitingOf(RUTHS_SESSION, {
+        waitingOf(SALKS_SESSION, {
           setRepsByExerciseIndex: [[5, 5, 5, 5]],
           setTimesByExerciseIndex: [
             [
@@ -270,7 +270,7 @@ describe('submit', () => {
 
   it('should write the heart rate of each timed set and each rest between two under ids of their own, the same on every write', () => {
     // Arrange — squats at 10 to 20 and 30 to 40 seconds; 101 to 109 beats, a sample every 5, none at 25
-    const waiting = waitingOf(RUTHS_SESSION, {
+    const waiting = waitingOf(SALKS_SESSION, {
       setRepsByExerciseIndex: [[5, 5, 5]],
       setTimesByExerciseIndex: [
         [
@@ -282,7 +282,7 @@ describe('submit', () => {
       heartRate: { everySeconds: 5, samplesHex: '6566676869006b6c6d' },
     })
     const write = (): readonly HeartRateObservation.Type[] =>
-      made(submitOn(waiting, Option.some(RUTHS_TRAINING))).heartRateObservations
+      made(submitOn(waiting, Option.some(SALKS_TRAINING))).heartRateObservations
 
     // Act
     const written = write()
@@ -318,7 +318,7 @@ describe('submit', () => {
             return { enteredAt, tookSeconds }
           })
         )
-        const waiting = waitingOf(RUTHS_SESSION, {
+        const waiting = waitingOf(SALKS_SESSION, {
           endedAt: enteredAt,
           setRepsByExerciseIndex: setsByExerciseIndex.map((sets) => sets.map(({ reps }) => reps)),
           setTimesByExerciseIndex: timesByExerciseIndex,
@@ -326,7 +326,7 @@ describe('submit', () => {
 
         // Act
         const { workoutProcedure, exerciseSetObservations } = made(
-          submitOn(waiting, Option.some(RUTHS_TRAINING))
+          submitOn(waiting, Option.some(SALKS_TRAINING))
         )
 
         // Assert
@@ -335,7 +335,7 @@ describe('submit', () => {
           expect(end).toBeLessThanOrEqual(enteredAt - STARTED_AT)
         }
         expect(
-          RUTHS_SESSION.exercises.map(({ planned }) =>
+          SALKS_SESSION.exercises.map(({ planned }) =>
             ExerciseSetObservation.performedIn(
               {
                 workoutProcedure,
@@ -351,21 +351,21 @@ describe('submit', () => {
   })
 
   it('should refuse a record that has no program any more', () => {
-    expect(submitOn(waitingOf(RUTHS_SESSION), Option.none())).toStrictEqual(
+    expect(submitOn(waitingOf(SALKS_SESSION), Option.none())).toStrictEqual(
       Either.left(WorkoutSubmission.Refusal.NoProgramOnServer())
     )
   })
 
   it('should refuse when the load of one exercise was changed since', () => {
     // Arrange
-    const [first, ...others] = RUTHS_TRAINING.exerciseRequests
+    const [first, ...others] = SALKS_TRAINING.exerciseRequests
     if (first === undefined) throw new Error('no request')
     const reissued: ExerciseRequest.Type = { ...first, id: 'sr-changed-by-hand' }
 
     // Act
     const submitted = submitOn(
-      waitingOf(RUTHS_SESSION),
-      Option.some({ ...RUTHS_TRAINING, exerciseRequests: [reissued, ...others] })
+      waitingOf(SALKS_SESSION),
+      Option.some({ ...SALKS_TRAINING, exerciseRequests: [reissued, ...others] })
     )
 
     // Assert
@@ -374,20 +374,20 @@ describe('submit', () => {
 
   it('should refuse when another day is due, a workout from before this one having been entered', () => {
     expect(
-      submitOn(waitingOf(RUTHS_SESSION), Option.some(afterWorkoutDue(RUTH, RUTHS_TRAINING)))
+      submitOn(waitingOf(SALKS_SESSION), Option.some(afterWorkoutDue(SALK, SALKS_TRAINING)))
     ).toStrictEqual(Either.left(WorkoutSubmission.Refusal.PlanChanged()))
   })
 
   // Two workouts of all holds bring the same day due again under the same requests.
   it('should refuse when the record has a later workout, though the same requests are due again', () => {
     // Arrange
-    const twoWorkoutsLater = afterWorkoutDue(RUTH, afterWorkoutDue(RUTH, RUTHS_TRAINING))
-    const dayAAgain = sessionOf([[RUTH, twoWorkoutsLater]])
-    expect(dayAAgain.exercises).toStrictEqual(RUTHS_SESSION.exercises)
+    const twoWorkoutsLater = afterWorkoutDue(SALK, afterWorkoutDue(SALK, SALKS_TRAINING))
+    const dayAAgain = sessionOf([[SALK, twoWorkoutsLater]])
+    expect(dayAAgain.exercises).toStrictEqual(SALKS_SESSION.exercises)
 
     // Act
     const performedBefore = submitOn(
-      waitingOf(RUTHS_SESSION, {
+      waitingOf(SALKS_SESSION, {
         startedAt: Date.UTC(2026, 8, 1, 17, 30) / 1000,
         endedAt: Date.UTC(2026, 8, 1, 18, 30) / 1000,
       }),
@@ -405,8 +405,8 @@ describe('submit', () => {
     expect(
       Either.mapLeft(
         submitOn(
-          waitingOf(RUTHS_SESSION, { endedAt: STARTED_AT - 1 }),
-          Option.some(RUTHS_TRAINING)
+          waitingOf(SALKS_SESSION, { endedAt: STARTED_AT - 1 }),
+          Option.some(SALKS_TRAINING)
         ),
         ({ _tag }) => _tag
       )
@@ -415,16 +415,16 @@ describe('submit', () => {
 })
 
 describe('a workout written from the watch, in Strength', () => {
-  const written = made(submitOn(waitingOf(RUTHS_SESSION), Option.some(RUTHS_TRAINING)))
+  const written = made(submitOn(waitingOf(SALKS_SESSION), Option.some(SALKS_TRAINING)))
   const progressed = written.exerciseRequestProgresses.flatMap(({ current, next }) => [
     current,
     ...Option.toArray(next),
   ])
-  const untouched = RUTHS_TRAINING.exerciseRequests.filter(
+  const untouched = SALKS_TRAINING.exerciseRequests.filter(
     ({ id }) => !progressed.some((exerciseRequest) => exerciseRequest.id === id)
   )
   const record = {
-    trainingPlanDefinition: RUTHS_TRAINING.trainingPlanDefinition,
+    trainingPlanDefinition: SALKS_TRAINING.trainingPlanDefinition,
     exerciseRequests: [...untouched, ...progressed],
     workoutProcedures: [written.workoutProcedure],
     exerciseSetObservations: written.exerciseSetObservations,
@@ -442,7 +442,7 @@ describe('a workout written from the watch, in Strength', () => {
     expect(removed.withdrawnProcedure.id).toBe(`wl-${SESSION_ID}-0`)
     expect(removed.withdrawnObservations).toHaveLength(written.exerciseSetObservations.length)
     expect(removed.reopenedExerciseRequests.map(({ id }) => id)).toStrictEqual(
-      RUTHS_SESSION.exercises.map(({ planned }) => planned[0]?.exerciseRequestId)
+      SALKS_SESSION.exercises.map(({ planned }) => planned[0]?.exerciseRequestId)
     )
     expect(removed.withdrawnExerciseRequests.map(({ id }) => id)).toStrictEqual([
       `wl-${SESSION_ID}-0-0-next`,
@@ -457,7 +457,7 @@ describe('a workout written from the watch, in Strength', () => {
       SubmittedWorkout.correct({
         submittedWorkout,
         workoutProcedures: record.workoutProcedures,
-        setsByExerciseId: PlannedWorkout.untimedSetsOf({
+        setsByExerciseId: cleanUntimedSetsOf({
           squat: [5, 5, 5, 5, 4],
           'bench-press': [5, 5, 5, 5, 5],
           'barbell-row': [5, 5, 5, 5, 5],
@@ -494,7 +494,7 @@ describe('inOrderPerformed', () => {
     fc.assert(
       fc.property(fc.array(Arbitrary.make(Schema.NonNegativeInt)), (starts) => {
         const inOrder = WorkoutSubmission.inOrderPerformed(
-          starts.map((startedAt) => waitingOf(RUTHS_SESSION, { startedAt }))
+          starts.map((startedAt) => waitingOf(SALKS_SESSION, { startedAt }))
         )
         expect(inOrder.map(({ finishedWorkout }) => finishedWorkout.startedAt)).toStrictEqual(
           starts.toSorted((left, right) => left - right)

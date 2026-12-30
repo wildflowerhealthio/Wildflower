@@ -290,7 +290,7 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(cellsOf('Fri 4 Dec').slice(1)).toEqual(['', '', 'not saved → 30 min', 'not saved → 1'])
   })
 
-  it('should not say a day is not saved while a saved entry could not be read', async () => {
+  it('should say may be saved only of the value an unread saved entry names by id', async () => {
     const server = serverWithPatients()
     for (const span of spansOfDay('2026-12-09')) server.seed(span)
     const [saved] = madeOf(spansOfDay('2026-12-09'))
@@ -303,9 +303,12 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     mountDerivationApp(server, RULE_ROUTE)
 
     await waitFor(() => {
-      expect(cellsOf('Wed 9 Dec').slice(0, 2)).toEqual([
+      expect(cellsOf('Wed 9 Dec')).toEqual([
         'new, may already be saved',
         'may be saved → 8 h',
+        'not saved → 2 h',
+        'not saved → 30 min',
+        'not saved → 1',
       ])
     })
   })
@@ -356,6 +359,29 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     }).toEqual({ someTimes: true, eachWithItsYear: true })
   })
 
+  it('should write the year in the line of a value on no day, whose period has an end and no start', async () => {
+    const server = serverWithPatients()
+    const night = spansOfDay('2026-11-20')
+    for (const span of night) server.seed(span)
+    const [, undated] = madeOf(night)
+    if (undated === undefined) throw new Error('a night makes values')
+    seedSaved(server, [undated], (observation) => ({
+      ...observation,
+      id: 'ends-with-no-start',
+      effectivePeriod:
+        observation.effectivePeriod === null
+          ? null
+          : { ...observation.effectivePeriod, start: null },
+    }))
+
+    mountDerivationApp(server, RULE_ROUTE)
+
+    const onNoDay = await screen.findByRole('region', { name: 'Values on no day' })
+    expect(
+      await within(onNoDay).findByText(/until Fri 20 Nov 2026 \d\d:\d\d, no start/u)
+    ).toBeDefined()
+  })
+
   it('should show every value under one code on one day, and the values on no day in full', async () => {
     const server = serverWithPatients()
     const night = spansOfDay('2026-12-02')
@@ -381,7 +407,7 @@ describe("A rule's page", { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     })
     const onNoDay = screen.getByRole('region', { name: 'Values on no day' })
     expect(
-      within(onNoDay).getByText('1 value on the server says no time, so it is on no day.')
+      within(onNoDay).getByText('1 value on the server says no start time, so it is on no day.')
     ).toBeDefined()
     expect(within(onNoDay).getByRole('region', { name: "Night's restful sleep" })).toBeDefined()
   })

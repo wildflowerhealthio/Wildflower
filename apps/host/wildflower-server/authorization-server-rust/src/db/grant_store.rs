@@ -303,6 +303,38 @@ mod tests {
         .expect("query clients")
     }
 
+    /// What a seed migration's test reads of a client row: its name, kind,
+    /// secret hash and refresh policy. Named columns rather than a whole
+    /// `Client`, so a column a later migration adds doesn't break a read at an
+    /// earlier one.
+    type SeededClientColumns = (
+        String,
+        crate::domain::client::ClientKind,
+        Option<String>,
+        crate::domain::client::RefreshPolicy,
+    );
+
+    /// The [`SeededClientColumns`] of `client_id`'s row, if it has one.
+    fn seeded_client_columns(
+        conn: &mut SqliteConnection,
+        client_id: &str,
+    ) -> Option<SeededClientColumns> {
+        use crate::db::clients::clients;
+        use crate::domain::client::RefreshPolicy;
+
+        clients::table
+            .find(client_id)
+            .select((
+                clients::name,
+                clients::kind,
+                clients::secret_hash,
+                RefreshPolicy::as_select(),
+            ))
+            .first(conn)
+            .optional()
+            .expect("query clients")
+    }
+
     /// The regression `0015_repair_importer_client_write_scopes` exists for: an
     /// install that ran only `0009_seed_ohif_viewer_client` (it landed first)
     /// skipped `0009_widen_importer_client_write_scopes`, and kept the `0008`
@@ -2556,8 +2588,7 @@ mod tests {
         use chrono::Duration;
         use diesel::connection::SimpleConnection as _;
 
-        use crate::db::clients::clients;
-        use crate::domain::client::{Client, RefreshPolicy};
+        use crate::domain::client::RefreshPolicy;
 
         let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
         wildflowerhealthio_persistence::run_diesel_migrations(
@@ -2574,13 +2605,10 @@ mod tests {
         )
         .expect("a row naming only its registration columns");
 
-        let seeded_later = clients::table
-            .find("seeded-later")
-            .select(Client::as_select())
-            .first(&mut conn)
-            .expect("the row reads back as a client");
+        let (_name, _kind, _secret_hash, refresh_policy) =
+            seeded_client_columns(&mut conn, "seeded-later").expect("the row reads back");
         assert_eq!(
-            seeded_later.refresh_policy,
+            refresh_policy,
             RefreshPolicy {
                 idle_ttl: Some(Duration::hours(2)),
                 max_ttl: None,
@@ -2605,7 +2633,7 @@ mod tests {
         use diesel::connection::SimpleConnection as _;
 
         use crate::db::clients::clients;
-        use crate::domain::client::{Client, RefreshPolicy};
+        use crate::domain::client::RefreshPolicy;
         use crate::seeding::{
             BROWSER_SESSION_CLIENT_REFRESH_POLICY, DATA_APP_REFRESH_POLICY,
             FHIR_SYNC_PEBBLE_REFRESH_POLICY, FHIR_UI_REFRESH_POLICY, HOST_APP_REFRESH_POLICY,
@@ -2689,11 +2717,10 @@ mod tests {
         )
         .expect("upgrade through 0050");
         let policies: BTreeMap<String, RefreshPolicy> = clients::table
-            .select(Client::as_select())
+            .select((clients::client_id, RefreshPolicy::as_select()))
             .load(&mut conn)
-            .expect("every row reads back as a client")
+            .expect("every row reads back with a refresh policy")
             .into_iter()
-            .map(|client| (client.client_id, client.refresh_policy))
             .collect();
 
         let policy = |idle_ttl, max_ttl, ends_with_browser_session| RefreshPolicy {
@@ -2773,8 +2800,7 @@ mod tests {
         use chrono::Duration;
         use diesel::connection::SimpleConnection as _;
 
-        use crate::db::clients::clients;
-        use crate::domain::client::{Client, ClientKind, RefreshPolicy};
+        use crate::domain::client::{ClientKind, RefreshPolicy};
 
         const ASSISTANT: &str = "9883d102933b1561e343cae5fd9f26eb";
         let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
@@ -2795,14 +2821,11 @@ mod tests {
             MigrationsThrough("0051"),
         )
         .expect("upgrade through 0051");
-        let assistant = clients::table
-            .find(ASSISTANT)
-            .select(Client::as_select())
-            .first(&mut conn)
-            .expect("0051 seeds the Assistant's client");
-        assert_eq!(assistant.name, "Wildflower Assistant");
-        assert_eq!(assistant.kind, ClientKind::Public);
-        assert!(assistant.secret_hash.is_none());
+        let (name, kind, secret_hash, refresh_policy) =
+            seeded_client_columns(&mut conn, ASSISTANT).expect("0051 seeds the Assistant's client");
+        assert_eq!(name, "Wildflower Assistant");
+        assert_eq!(kind, ClientKind::Public);
+        assert!(secret_hash.is_none());
         assert_eq!(
             allowed_scopes_of(&mut conn, ASSISTANT),
             r#"["launch","openid","fhirUser","system/*.cruds"]"#,
@@ -2812,7 +2835,7 @@ mod tests {
             r#"["https://assistant.wildflowerhealth.io/"]"#,
         );
         assert_eq!(
-            assistant.refresh_policy,
+            refresh_policy,
             RefreshPolicy {
                 idle_ttl: Some(Duration::days(7)),
                 max_ttl: Some(Duration::days(30)),
@@ -2852,8 +2875,7 @@ mod tests {
         use chrono::Duration;
         use diesel::connection::SimpleConnection as _;
 
-        use crate::db::clients::clients;
-        use crate::domain::client::{Client, ClientKind, RefreshPolicy};
+        use crate::domain::client::{ClientKind, RefreshPolicy};
 
         const WATCH_LIFTS: &str = "41525769337d543d1206bfcca47f2e99";
         let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
@@ -2874,14 +2896,12 @@ mod tests {
             MigrationsThrough("0052"),
         )
         .expect("upgrade through 0052");
-        let watch_lifts = clients::table
-            .find(WATCH_LIFTS)
-            .select(Client::as_select())
-            .first(&mut conn)
-            .expect("0052 seeds the WatchLifts client");
-        assert_eq!(watch_lifts.name, "WatchLifts");
-        assert_eq!(watch_lifts.kind, ClientKind::Public);
-        assert!(watch_lifts.secret_hash.is_none());
+        let (name, kind, secret_hash, refresh_policy) =
+            seeded_client_columns(&mut conn, WATCH_LIFTS)
+                .expect("0052 seeds the WatchLifts client");
+        assert_eq!(name, "WatchLifts");
+        assert_eq!(kind, ClientKind::Public);
+        assert!(secret_hash.is_none());
         assert_eq!(
             allowed_scopes_of(&mut conn, WATCH_LIFTS),
             r#"["openid","fhirUser","system/Patient.rs","system/PlanDefinition.rs","system/ServiceRequest.rs","system/Procedure.rs","system/Observation.rs"]"#,
@@ -2891,7 +2911,7 @@ mod tests {
             r#"["https://watch-lifts.wildflowerhealth.io/"]"#,
         );
         assert_eq!(
-            watch_lifts.refresh_policy,
+            refresh_policy,
             RefreshPolicy {
                 idle_ttl: Some(Duration::days(7)),
                 max_ttl: Some(Duration::days(30)),
@@ -2976,8 +2996,7 @@ mod tests {
     fn an_install_already_at_0053_gains_the_derivation_client() {
         use chrono::Duration;
 
-        use crate::db::clients::clients;
-        use crate::domain::client::{Client, ClientKind, RefreshPolicy};
+        use crate::domain::client::{ClientKind, RefreshPolicy};
 
         const DERIVATION: &str = "e21bfc2b2c812bad0a38c900e676f75f";
         let mut conn = SqliteConnection::establish(":memory:").expect("open in-memory");
@@ -2998,14 +3017,11 @@ mod tests {
             MigrationsThrough("0054"),
         )
         .expect("upgrade through 0054");
-        let derivation = clients::table
-            .find(DERIVATION)
-            .select(Client::as_select())
-            .first(&mut conn)
-            .expect("0054 seeds Derivation's client");
-        assert_eq!(derivation.name, "Wildflower Derivation");
-        assert_eq!(derivation.kind, ClientKind::Public);
-        assert!(derivation.secret_hash.is_none());
+        let (name, kind, secret_hash, refresh_policy) =
+            seeded_client_columns(&mut conn, DERIVATION).expect("0054 seeds Derivation's client");
+        assert_eq!(name, "Wildflower Derivation");
+        assert_eq!(kind, ClientKind::Public);
+        assert!(secret_hash.is_none());
         assert_eq!(
             allowed_scopes_of(&mut conn, DERIVATION),
             r#"["launch","openid","fhirUser","system/Device.crus","system/Observation.crus","system/Patient.rs","system/Provenance.crus"]"#,
@@ -3015,7 +3031,7 @@ mod tests {
             r#"["https://derivation.wildflowerhealth.io/"]"#,
         );
         assert_eq!(
-            derivation.refresh_policy,
+            refresh_policy,
             RefreshPolicy {
                 idle_ttl: Some(Duration::days(7)),
                 max_ttl: Some(Duration::days(30)),

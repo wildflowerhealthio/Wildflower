@@ -24,7 +24,6 @@ beforeAll(() => {
     name: 'watch-lifts-workouts-text',
     sources: [
       join(packageDir, 'test/workouts-driver.c'),
-      join(packageDir, 'src/c/bar-loading.c'),
       join(packageDir, 'src/c/heart-rate-trace.c'),
       join(packageDir, 'src/c/workouts.c'),
       join(packageDir, 'src/c/workouts-persisted.c'),
@@ -57,7 +56,7 @@ const SESSION: Session.Type = {
   id: '0123456789abcdef',
   unit: '[lb_av]',
   barWeight: 45,
-  lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+  lifters: [{ name: 'Salk' }, { name: 'Curie' }],
   exercises: [
     { exerciseId: 'squat', name: 'Squat', planned: [fiveByFive(60), fiveByFive(102.5)] },
     { exerciseId: 'row', name: 'Bent Over Row', planned: [null, fiveByFive(55)] },
@@ -112,7 +111,7 @@ describe('the words of a turn', () => {
   })
 })
 
-describe('the words of the plates', () => {
+describe('the words of the bar loading', () => {
   /** `SESSION` on a bar of `barWeight`, in `unit`. */
   const onBar = (barWeight: number, unit: Session.LoadUnit): Session.Type => ({
     ...SESSION,
@@ -123,25 +122,25 @@ describe('the words of the plates', () => {
   const KILOGRAMS = onBar(20, 'kg')
 
   it.each([
-    ['one plate', POUNDS, 135, '45 a side', '45'],
-    ['plates of different weights', POUNDS, 145, '45+5 a side', '45+5'],
-    ['more than one of a weight', POUNDS, 290, '2x45+25+5+2.5 a side', '2x45+25+5+2.5'],
-    ['fractional kilogram plates', KILOGRAMS, 97.5, '25+10+2.5+1.25 a side', '25+10+2.5+1.25'],
+    ['a whole weight a side', POUNDS, 135, '45 a side', '45/side'],
+    ['a half a side', POUNDS, 50, '2.5 a side', '2.5/side'],
+    ['a quarter and a whole a side', POUNDS, 47.5, '1.25 a side', '1.25/side'],
+    ['a quarter a side', POUNDS, 45.5, '0.25 a side', '0.25/side'],
+    ['three quarters a side, in kilograms', KILOGRAMS, 61.5, '20.75 a side', '20.75/side'],
     ['the bare bar', POUNDS, 45, 'empty bar', 'empty bar'],
     ['a load lighter than the bar', POUNDS, 40, 'less than the bar', 'below the bar'],
-    ['a remainder', POUNDS, 147.5, '45+5 a side, 1.25 short', '45+5, 1.25 short'],
-    ['a remainder with no plates', POUNDS, 47.5, 'empty bar, 1.25 short', 'bar, 1.25 short'],
+    ['no load at all', POUNDS, 0, 'less than the bar', 'below the bar'],
     [
-      'a list as long as a session can ask for',
+      'the most a side a session can ask for',
       onBar(0, 'kg'),
-      988.5,
-      '10x25+10x20+2x15+10+2.5+1.25 a side, 0.5 short',
-      '10x25+10x20+2x15+10+2.5+1.25, 0.5 short',
+      Session.MAX_LOAD,
+      '499.75 a side',
+      '499.75/side',
     ],
   ])('should word %s', (_, session, load, inFull, inShort) => {
     expect({
-      inFull: lastOf(session, [`text plates-in-full ${load * 2}`]),
-      inShort: lastOf(session, [`text plates-in-short ${load * 2}`]),
+      inFull: lastOf(session, [`text bar-loading-in-full ${load * 2}`]),
+      inShort: lastOf(session, [`text bar-loading-in-short ${load * 2}`]),
     }).toEqual({ inFull, inShort })
   })
 })
@@ -248,7 +247,7 @@ describe('the words of a rest', () => {
   const aloneAfterOneSet = [`start ${STARTED_AT}`, `enter 5 ${SET_ENTERED_AT}`]
   const ALONE: Session.Type = {
     ...SESSION,
-    lifters: [{ name: 'Ruth' }],
+    lifters: [{ name: 'Salk' }],
     exercises: [{ exerciseId: 'squat', name: 'Squat', planned: [fiveByFive(60)] }],
   }
 

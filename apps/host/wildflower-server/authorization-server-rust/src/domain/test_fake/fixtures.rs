@@ -288,6 +288,7 @@ pub(crate) fn client(client_id: &str, registered_client_scopes: &[&str]) -> Clie
         registered_at: Utc::now(),
         disabled_at: None,
         registration_source: RegistrationSource::TrustedOnFirstUse,
+        software_id: None,
         refresh_policy: CEILING_ONLY_REFRESH_POLICY,
     }
 }

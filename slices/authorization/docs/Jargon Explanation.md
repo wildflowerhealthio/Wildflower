@@ -56,7 +56,8 @@ the row is created or widened only when the Owner approves — see
 
 - **Table:** `clients`
 - **Identifier:** `clientId` (string PK, not a generated id — the
-  registrar supplies it).
+  registrar supplies it, or the registration endpoint mints one when a
+  registration names none).
 - **Kind:** `'public' | 'confidential'`. Confidential clients carry a
   `secretHash` (SHA-256) and must present `client_secret` on
   `/oauth/token`, verified by `timingSafeEqual`.
@@ -66,9 +67,10 @@ the row is created or widened only when the Owner approves — see
   cap: a request outside them reaches consent as a
   [registration verdict](#trust-on-first-use) of `changed`, and approval
   widens the row.
-- **Lifecycle:** registered (seeded by a migration or at boot, or created
-  by [trust on first use](#trust-on-first-use)) → widened (a later TOFU
-  approval) → disabled / re-enabled by the Owner. Disabling is a soft switch
+- **Lifecycle:** registered (seeded by a migration or at boot, created
+  by [trust on first use](#trust-on-first-use), or registered at the
+  registration endpoint) → widened (a later TOFU approval) → disabled /
+  re-enabled by the Owner → deleted at the registration endpoint. Disabling is a soft switch
   on `disabledAt`: the row, its allowlists, and its secret are kept. While
   `disabledAt` is set, every OAuth endpoint refuses the client:
   `/oauth/authorize` renders the local "Disabled client" page, and client
@@ -141,6 +143,63 @@ the row is created or widened only when the Owner approves — see
   Disabling leaves the client's [grants](#grant) and
   refresh-token families in place — unusable while it's disabled, live again
   once it's enabled; revoke a grant to end it for good.
+
+- **Registration (RFC 7591 / 7592):** `POST /authorization/register` takes
+  RFC 7591 client metadata (`redirect_uris`, `grant_types`,
+  `response_types`, `token_endpoint_auth_method`, `client_name`, `scope`,
+  `software_id`) and
+  answers `201` with the client as created, or `200` with it as stored when
+  it was already registered, in RFC 7591's client information response,
+  plus its `registration_client_uri`, `/authorization/register/{clientId}`.
+  `GET` there reads the client in the same shape; `DELETE` answers `204` and
+  ends everything the client holds: its grants, authorization codes,
+  requests of every flow and state, the launch contexts bound to it,
+  refresh-token families and live access tokens. `software_id` is
+  the HALO catalog entry the client was registered for. Where this departs
+  from the RFCs:
+  - **A registration may carry its `client_id`**, and the server registers
+    the client under it: an app compiles its id in, and the HALO catalog
+    lists it. Without one, the server mints one.
+  - **The Owner's bearer is the only credential.** The routes take
+    `wildflower/Client.c`, `.r` and `.d`, in place of RFC 7591's initial
+    access token and RFC 7592's registration access token, so no response
+    carries a `registration_access_token`.
+  - **No `PUT`**: a registration is never updated here.
+  - **Public clients only**: `token_endpoint_auth_method` must be `none`;
+    anything else, or none sent (RFC 7591's default is
+    `client_secret_basic`), is `400 invalid_client_metadata`.
+  - **An unknown client is a `404 ClientNotFound`**, not RFC 7592's `401`.
+  - **A deleted `client_id` can still ask at `/oauth/authorize`**, where RFC
+    7592 §2.3 has it refused: an id with no row is
+    [trusted on first use](#trust-on-first-use), so the Owner sees a new
+    app's request.
+  - **`redirect_uris` is required**, 1 to 20 absolute URLs without a
+    fragment, even for a client that only uses the device flow. Each is
+    `https`, or plain `http` only to a loopback host (`localhost`,
+    `127.0.0.0/8`, `[::1]`), as RFC 7591 §5 requires; `/oauth/authorize`
+    still takes any `http(s)` redirect.
+  - **No custom-scheme redirects** (`exampleapp://…`), which §5 permits.
+
+  A registered client is trusted on first use like any other. For a
+  `client_id` already registered, metadata within its registration (each
+  redirect registered, each scope covered by an allowed one, each grant type
+  allowed, a public client) fills only its blanks: an empty `software_id`,
+  and a name still equal to the `client_id`. Metadata outside it, or another
+  `software_id`, is `400 invalid_client_metadata` and changes nothing, so
+  this endpoint never widens or narrows a registration, renames a named
+  client or repoints its `software_id`. A `client_id` is at most 255
+  characters, as is a `software_id`, and a `client_name` at most 100, without
+  control characters; a `client_id` and a `client_name` also hold no
+  bidirectional formatting character, and a `client_id` is not `.` or `..`.
+  A registration lists at most 20 redirect URIs and a `scope` of at most 4096 characters. Fields that contradict each other are refused
+  too: grant types without `authorization_code` or the device code,
+  `response_types` other than `code` for the `authorization_code` grant and
+  none without it, or `offline_access` without `refresh_token`. A
+  server-defined client is read here but never registered over or deleted
+  (`403 ServerDefinedClient`), and no caller deletes its own client (`403
+  OwnClient`). The routes take `wildflower/Client.c`, `.r` and `.d`, which
+  the Owner's browser sessions, the Launcher, the Server API Console and any
+  client approved on first use with `wildflower/*.cruds` hold.
 
 Two clients are seeded by the server at startup, both `kind: 'public'` with
 empty `redirectUris`:
@@ -411,10 +470,10 @@ HTML pages in the `authorization-server-pages` group do **not** carry this
 middleware; they're public. The middleware reads the access token from the
 `Authorization: Bearer` header only. The server accepts two cookies,
 `__Host-browser_session` (see [Browser session](#browser-session)) and the
-FHIR UI's `hfs_session`, only from its own pages, with an Origin check on
-writes, and turns each into a bearer token ahead of the gate
-(`wildflower-server-rust`'s `session_cookie_bearer`); with both, `hfs_session`
-wins, unless the page asks for the browser session with
+FHIR UI's `__Host-hfs_session`, only from its own pages, with an Origin check
+on writes, and turns each into a bearer token ahead of the gate
+(`wildflower-server-rust`'s `session_cookie_bearer`); with both,
+`__Host-hfs_session` wins, unless the page asks for the browser session with
 `Wildflower-Session: browser` (see [Browser session](#browser-session)). Every
 other caller attaches its own bearer: the launcher
 its in-memory one.
@@ -948,13 +1007,14 @@ start spends before it is parsed.
 Only a token issued to the browser-session client under a browser session
 (its `sid`) counts: any other token in the cookie is served as no session.
 
-A browser can hold the FHIR web UI's `hfs_session` beside this cookie. A
-request carrying both gets `hfs_session`'s bearer, so the UI runs as its own
-signed-in user, unless it carries the header `Wildflower-Session: browser`:
-then it gets the browser session's bearer, or none if this cookie is missing
-or its session has ended, never `hfs_session`'s. Any other value is read as no
-header. The consent card, the device page and the wait page's check for the
-card send the header. It needs no guard of its own: it isn't CORS-safelisted,
+A browser can hold the FHIR web UI's `__Host-hfs_session` beside this cookie.
+A request carrying both gets `__Host-hfs_session`'s bearer, so the UI runs as
+its own signed-in user, unless it carries the header
+`Wildflower-Session: browser`: then it gets the browser session's bearer, or
+none if this cookie is missing or its session has ended, never
+`__Host-hfs_session`'s. Any other value is read as no header. The consent
+card, the device page and the wait page's check for the card send the
+header. It needs no guard of its own: it isn't CORS-safelisted,
 so another origin's page sends it only after a preflight, and since CORS never
 allows credentials, that request carries neither cookie.
 

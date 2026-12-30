@@ -61,6 +61,10 @@ const observationOfValue: (value: PlanValue) => DerivedObservation.Stored = Plan
     ),
 })
 
+/** The ids `values` are written at: the one test of whether an entry on the server could be one of them. */
+const idsOfValues = (values: ReadonlyArray<PlanValue>): ReadonlyArray<string> =>
+  values.map((value) => observationOfValue(value).id)
+
 /** Every value of `plan`, each once. */
 const planValuesOf = (plan: DerivationPlan.Type): ReadonlyArray<PlanValue> => [
   ...plan.new.map((made) => PlanValue.New({ made })),
@@ -81,7 +85,7 @@ interface PlanDay {
 interface PlanDays {
   /** Newest first. */
   readonly days: ReadonlyArray<PlanDay>
-  /** Stored values that say no time, so fall on no day. */
+  /** Stored values that say no start time, so fall on no day. */
   readonly undated: ReadonlyArray<PlanValue>
 }
 
@@ -152,6 +156,7 @@ const planMonthsOf = (days: ReadonlyArray<PlanDay>): ReadonlyArray<PlanMonth> =>
 
 export {
   codeIndexOf,
+  idsOfValues,
   isDayWithValueIn,
   madeOf,
   observationOfValue,

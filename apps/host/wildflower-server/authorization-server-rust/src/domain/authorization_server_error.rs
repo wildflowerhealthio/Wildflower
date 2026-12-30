@@ -45,7 +45,8 @@ pub enum AuthorizationServerError {
         sid: String,
     },
     /// No registered client has this `client_id` — the
-    /// `PATCH /authorization/clients/{clientId}` 404.
+    /// `PATCH /authorization/clients/{clientId}` 404, and the registration
+    /// endpoint's for `GET` and `DELETE /authorization/register/{clientId}`.
     ClientNotFound {
         /// The client the Owner's UI asked to change.
         client_id: String,
@@ -58,6 +59,36 @@ pub enum AuthorizationServerError {
     EssentialClient {
         /// The essential client the Owner tried to disable.
         client_id: String,
+    },
+    /// The client is one the server defines (the host app's, the
+    /// browser-session client, the FHIR server UI's) — the registration
+    /// endpoint's **403**: it can't register over one or delete one. Nothing
+    /// is written when it is raised.
+    ServerDefinedClient {
+        /// The server-defined client the caller named.
+        client_id: String,
+    },
+    /// The caller asked the registration endpoint to delete its own client —
+    /// a **403**: an app can't delete itself into a "new app" warning.
+    /// Nothing is written when it is raised.
+    OwnClient {
+        /// The caller's own client.
+        client_id: String,
+    },
+    /// The registration endpoint refused a redirect URI the caller presented —
+    /// RFC 7591 §3.2.2's `invalid_redirect_uri`, a **400**. Nothing is written
+    /// when it is raised.
+    InvalidRedirectUri {
+        /// What was wrong, for the app's developer.
+        description: &'static str,
+    },
+    /// The registration endpoint refused the client metadata the caller
+    /// presented — RFC 7591 §3.2.2's `invalid_client_metadata`, a **400**:
+    /// a field this server can't register, or a `client_id` registered with
+    /// other metadata. Nothing is written when it is raised.
+    InvalidClientMetadata {
+        /// What was wrong, for the app's developer.
+        description: &'static str,
     },
     /// No authorization request has this id — the `/oauth/authorize/{id}`
     /// polling endpoint's 404, which the wait page's poll hears.
@@ -152,6 +183,22 @@ impl std::fmt::Display for AuthorizationServerError {
             }
             AuthorizationServerError::EssentialClient { client_id } => {
                 write!(f, "the essential client {client_id} cannot be disabled")
+            }
+            AuthorizationServerError::ServerDefinedClient { client_id } => {
+                write!(
+                    f,
+                    "the server-defined client {client_id} cannot be registered over or deleted"
+                )
+            }
+            AuthorizationServerError::OwnClient { client_id } => {
+                write!(
+                    f,
+                    "the caller's own client {client_id} cannot be deleted by it"
+                )
+            }
+            AuthorizationServerError::InvalidRedirectUri { description }
+            | AuthorizationServerError::InvalidClientMetadata { description } => {
+                write!(f, "{description}")
             }
             AuthorizationServerError::AuthorizationRequestNotFound { id } => {
                 write!(f, "no authorization request with id {id}")

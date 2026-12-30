@@ -35,7 +35,7 @@ use crate::domain::authorize_refusal::AuthorizeRefusal;
 use crate::domain::browser_session::StaleSessionCutoff;
 use crate::domain::capabilities::writers::{CodeApproval, CodeAuthority, RequestApprover};
 use crate::domain::client_redirect::{
-    BROWSER_SIGNED_OUT_DESCRIPTION, SCOPES_NOT_REGISTERED_DESCRIPTION,
+    parse_redirect_uri, BROWSER_SIGNED_OUT_DESCRIPTION, SCOPES_NOT_REGISTERED_DESCRIPTION,
 };
 use crate::domain::launch_context::LaunchRefusal;
 use crate::domain::oauth_error_code::OAuthErrorCode;
@@ -352,7 +352,9 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
             return Err(AuthorizationStartError::NoActiveSigningKey);
         }
         let maybe_existing_client = tx.client_by_id(authorize_query.client_id)?;
-        let requested_redirect_uri = parse_redirect_uri(authorize_query.redirect_uri)?;
+        // Either refusal is an unconditional local page.
+        let requested_redirect_uri = parse_redirect_uri(authorize_query.redirect_uri)
+            .map_err(AuthorizationStartError::LocalPage)?;
         let requested_scopes: Vec<String> = authorize_query
             .scope
             .split_whitespace()
@@ -728,19 +730,6 @@ fn issue_under_standing_grant(
     }
 }
 
-/// The presented `redirect_uri` must be a well-formed http/https URL (RFC 6749
-/// §4.1.2.1); either failure is an unconditional local page.
-fn parse_redirect_uri(redirect_uri: &str) -> Result<Url, AuthorizationStartError> {
-    let parsed = Url::parse(redirect_uri)
-        .map_err(|_| AuthorizationStartError::LocalPage(AuthorizeRefusal::InvalidRedirectUri))?;
-    if parsed.scheme() != "http" && parsed.scheme() != "https" {
-        return Err(AuthorizationStartError::LocalPage(
-            AuthorizeRefusal::InvalidScheme,
-        ));
-    }
-    Ok(parsed)
-}
-
 /// The response type, the PKCE challenge, and a declared `aud` — spec'd errors
 /// delivered back to the client only once the redirect is trusted, else as a
 /// local page.
@@ -848,7 +837,7 @@ mod tests {
     /// A well-formed PKCE S256 challenge (RFC 7636 Appendix B's).
     const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
     /// The server's origin, also its FHIR base: the one `aud` accepted.
-    const SERVER_ORIGIN: &str = "https://ruth.relay.example";
+    const SERVER_ORIGIN: &str = "https://hopper.relay.example";
     /// The browser session every request here is made in, standing in the
     /// starter's store.
     const REQUESTING_SID: &str = "requesting-sid";
@@ -1257,7 +1246,7 @@ mod tests {
     fn aud_must_name_this_server() {
         let code_authorization_starter = registered_app_starter();
         let authorize_query = AuthorizeRequest {
-            aud: Some("https://ruth.relay.example"),
+            aud: Some("https://hopper.relay.example"),
             ..request("app", "openid")
         };
         assert!(
@@ -1268,10 +1257,10 @@ mod tests {
             "the origin is this server",
         );
         for refused in [
-            "https://ruth.relay.example/",
-            "https://ruth.relay.example/fhir-r4",
-            "https://ruth.relay.example.evil",
-            "http://ruth.relay.example",
+            "https://hopper.relay.example/",
+            "https://hopper.relay.example/fhir-r4",
+            "https://hopper.relay.example.evil",
+            "http://hopper.relay.example",
             "https://other.relay.example",
             "",
         ] {

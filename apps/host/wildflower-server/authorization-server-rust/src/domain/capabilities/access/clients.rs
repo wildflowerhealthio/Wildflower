@@ -1,18 +1,27 @@
 //! Client capabilities — the `wildflower/Client.*` capabilities behind
-//! `/authorization/clients[/{clientId}]`: list every registered client, and
-//! set one's `disabled_at` or its refresh policy. What disabling does (and
-//! leaves alone) and what a refresh policy limits are described under
-//! "Client" in `slices/authorization/docs/Jargon Explanation.md`.
+//! `/authorization/clients[/{clientId}]` and the registration endpoint,
+//! `/authorization/register[/{clientId}]`: list every registered client or
+//! read one, set one's `disabled_at` or its refresh policy, register one, and
+//! delete one with everything it holds. What disabling does (and leaves
+//! alone) and what a refresh policy limits are described under "Client" in
+//! `slices/authorization/docs/Jargon Explanation.md`.
+
+use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 
 use wildflowerhealthio_scopes::{Permission, Scope, WildflowerResource};
 
 use crate::domain::authorization_server_error::AuthorizationServerError;
+use crate::domain::client::registration::ClientRegistration;
 use crate::domain::client::{Client, RefreshPolicy};
 use crate::domain::essential_client::is_essential_client;
-use crate::domain::grant_store::ClientsTx as _;
+use crate::domain::grant_store::{
+    AuthorizationCodesTx as _, AuthorizationRequestsTx as _, ClientsTx as _, GrantsTx as _,
+    LaunchContextsTx as _, RefreshTokensTx as _,
+};
 use crate::domain::GrantStore;
+use crate::ports::{OwnerApproval, Revocation};
 
 /// The scope gating [`ClientsReader`] — `wildflower/Client.r`. Shared by the
 /// capability's `FixedScopeCapability` binding and
@@ -34,6 +43,23 @@ pub(crate) fn clients_updater_scopes() -> Vec<Scope> {
     )]
 }
 
+/// The scope gating [`ClientsRegistrar`] — `wildflower/Client.c`: a
+/// registration creates the client row.
+pub(crate) fn clients_registrar_scopes() -> Vec<Scope> {
+    vec![Scope::wildflower(
+        WildflowerResource::Client,
+        Permission::CREATE,
+    )]
+}
+
+/// The scope gating [`ClientsDeleter`] — `wildflower/Client.d`.
+pub(crate) fn clients_deleter_scopes() -> Vec<Scope> {
+    vec![Scope::wildflower(
+        WildflowerResource::Client,
+        Permission::DELETE,
+    )]
+}
+
 /// A registered client as the Owner's "Trusted apps" list shows it — the stored
 /// row plus whether it is essential (see [`is_essential_client`]), which
 /// can't be disabled, so the UI offers no switch for it.
@@ -47,7 +73,8 @@ pub(crate) struct ClientView {
     pub(crate) essential: bool,
 }
 
-/// Read access to registered clients — `GET /authorization/clients`.
+/// Read access to registered clients — `GET /authorization/clients` and
+/// `GET /authorization/register/{clientId}`.
 pub(crate) struct ClientsReader<S: GrantStore> {
     /// The store the clients are read from.
     store: S,
@@ -71,6 +98,17 @@ impl<S: GrantStore> ClientsReader<S> {
                 client,
             })
             .collect())
+    }
+
+    /// The client `client_id`, disabled or not.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::ClientNotFound`] when no such client exists.
+    pub(crate) fn get(&self, client_id: &str) -> Result<Client, AuthorizationServerError> {
+        self.store
+            .read(|tx| tx.client_by_id(client_id))?
+            .ok_or_else(|| client_not_found(client_id))
     }
 }
 
@@ -119,9 +157,7 @@ impl<S: GrantStore> ClientsUpdater<S> {
                 client_id: client_id.to_owned(),
             });
         }
-        let not_found = || AuthorizationServerError::ClientNotFound {
-            client_id: client_id.to_owned(),
-        };
+        let not_found = || client_not_found(client_id);
         // One write scope, so two concurrent disables serialise at the read
         // and the second sees (and keeps) the first one's stamp.
         let client = self.store.write(|tx| {
@@ -157,9 +193,7 @@ impl<S: GrantStore> ClientsUpdater<S> {
         client_id: &str,
         refresh_policy: RefreshPolicy,
     ) -> Result<ClientView, AuthorizationServerError> {
-        let not_found = || AuthorizationServerError::ClientNotFound {
-            client_id: client_id.to_owned(),
-        };
+        let not_found = || client_not_found(client_id);
         let client = self.store.write(|tx| {
             if !tx.set_client_refresh_policy(client_id, &refresh_policy)? {
                 return Err(not_found());
@@ -173,13 +207,213 @@ impl<S: GrantStore> ClientsUpdater<S> {
     }
 }
 
+/// What registering did: created the client, or found it already registered
+/// with the registration presented within its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum RegistrationOutcome {
+    /// No row held the `client_id`; this is the client created.
+    Created(Client),
+    /// A row held it; this is the client as stored, its blanks filled.
+    AlreadyRegistered(Client),
+}
+
+/// Register a client — `POST /authorization/register` (RFC 7591).
+pub(crate) struct ClientsRegistrar<S: GrantStore> {
+    /// The store holding the client rows the registrar creates and fills in.
+    store: S,
+}
+
+impl<S: GrantStore> ClientsRegistrar<S> {
+    /// Build the registrar over a store handle lifted from the state.
+    pub(crate) fn new(store: S) -> Self {
+        ClientsRegistrar { store }
+    }
+
+    /// Register `registration` in one write scope:
+    ///
+    /// - no row holds its `client_id`: the client is created, trusted on first
+    ///   use, registered at `now`;
+    /// - a row holds it and the registration is within the row's
+    ///   ([`ClientRegistration::is_within`]): only the row's blanks are
+    ///   filled ([`ClientRegistration::fill_blanks_of`]), and a write that
+    ///   would change nothing is skipped.
+    ///
+    /// A registration is never widened or narrowed here.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::ServerDefinedClient`] when the row is one
+    /// the server defines;
+    /// [`AuthorizationServerError::InvalidClientMetadata`] when the
+    /// registration steps outside the row's, or presents another
+    /// `software_id` than the row's. None writes anything.
+    pub(crate) fn register(
+        &self,
+        registration: ClientRegistration,
+        now: DateTime<Utc>,
+    ) -> Result<RegistrationOutcome, AuthorizationServerError> {
+        self.store
+            .write(|tx| match tx.client_by_id(&registration.client_id)? {
+                None => {
+                    let client = registration.into_new_client(now);
+                    tx.insert_client(&client)?;
+                    Ok(RegistrationOutcome::Created(client))
+                }
+                Some(stored) if stored.is_registration_fixed() => {
+                    Err(AuthorizationServerError::ServerDefinedClient {
+                        client_id: stored.client_id,
+                    })
+                }
+                Some(stored) if !registration.is_within(&stored) => {
+                    Err(AuthorizationServerError::InvalidClientMetadata {
+                        description: "client_id is registered without some of these \
+                                      redirect_uris, grant_types or scope, or not as a \
+                                      public client",
+                    })
+                }
+                Some(stored) => {
+                    let filled = registration.fill_blanks_of(stored.clone())?;
+                    if filled != stored {
+                        tx.set_client_name_and_software_id(
+                            &filled.client_id,
+                            &filled.name,
+                            filled.software_id.as_deref(),
+                        )?;
+                    }
+                    Ok(RegistrationOutcome::AlreadyRegistered(filled))
+                }
+            })
+    }
+}
+
+/// Delete a client — `DELETE /authorization/register/{clientId}` (RFC 7592),
+/// with everything it holds. Holds the [`Revocation`] port for the epoch bumps
+/// and the [`OwnerApproval`] port to republish the Owner prompt, alongside
+/// the store.
+pub(crate) struct ClientsDeleter<S: GrantStore> {
+    /// The store the client and everything it holds are in.
+    store: S,
+    /// The revocation store, whose per-subject epoch ends every live access
+    /// token the client holds.
+    revocation: Arc<dyn Revocation>,
+    /// The port that republishes the Owner prompt once the client's pending
+    /// requests are gone.
+    owner_approval: Arc<dyn OwnerApproval>,
+}
+
+impl<S: GrantStore> ClientsDeleter<S> {
+    /// Build the deleter over a store handle, the revocation port and the
+    /// republish port, all lifted from the state.
+    pub(crate) fn new(
+        store: S,
+        revocation: Arc<dyn Revocation>,
+        owner_approval: Arc<dyn OwnerApproval>,
+    ) -> Self {
+        ClientsDeleter {
+            store,
+            revocation,
+            owner_approval,
+        }
+    }
+
+    /// Delete `client_id`, for a caller whose own client is
+    /// `caller_client_id`, and end everything it holds:
+    ///
+    /// 1. bump its revocation epoch, killing its live access tokens;
+    /// 2. in one write scope, delete every grant it holds, its authorization
+    ///    codes, its requests of every flow (code, device, session widening)
+    ///    whatever their state, and the launch contexts bound to it, expire
+    ///    its refresh-token families, and delete its row;
+    /// 3. republish the Owner prompt, which may have named one of its requests;
+    /// 4. bump the epoch again, for a token an exchange that committed between
+    ///    the first bump and the write minted after it.
+    ///
+    /// The bump goes before the write, as in
+    /// [`GrantsRevoker::revoke`](super::GrantsRevoker::revoke): one that
+    /// over-revokes on a failed delete is recoverable by a retry, while a
+    /// delete that commits without its bump leaves live access tokens. Once
+    /// the write commits, nothing the client was issued can be redeemed, even
+    /// by a client registered again under the same id. An id with no row is
+    /// bumped too before it is refused, so a retry after the second bump
+    /// failed finishes the delete, though it answers that the client is gone.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::OwnClient`] when `client_id` is the
+    /// caller's own; [`AuthorizationServerError::ClientNotFound`] when no
+    /// client has `client_id`, or it vanished between the read and the
+    /// delete; [`AuthorizationServerError::ServerDefinedClient`] for a client
+    /// the server defines. None of them deletes anything. A store or
+    /// revocation-store failure, after which the delete can be retried.
+    pub(crate) fn delete(
+        &self,
+        caller_client_id: &str,
+        client_id: &str,
+        now: DateTime<Utc>,
+    ) -> Result<(), AuthorizationServerError> {
+        if client_id == caller_client_id {
+            return Err(AuthorizationServerError::OwnClient {
+                client_id: client_id.to_owned(),
+            });
+        }
+        let Some(client) = self.store.read(|tx| tx.client_by_id(client_id))? else {
+            self.revoke_live_access_tokens(client_id)?;
+            return Err(client_not_found(client_id));
+        };
+        if client.is_registration_fixed() {
+            return Err(AuthorizationServerError::ServerDefinedClient {
+                client_id: client.client_id,
+            });
+        }
+        self.revoke_live_access_tokens(client_id)?;
+        self.store.write(|tx| {
+            let held_grants = tx
+                .all_grants()?
+                .into_iter()
+                .filter(|grant| grant.client_id() == client_id);
+            for grant in held_grants {
+                tx.delete_authorization_code_grant(grant.id())?;
+                tx.delete_device_grant(grant.id())?;
+            }
+            tx.delete_authorization_codes_for_client(client_id)?;
+            tx.delete_requests_for_client(client_id)?;
+            tx.delete_launch_contexts_for_client(client_id)?;
+            tx.expire_refresh_token_families_for_client(client_id, now)?;
+            if tx.delete_client(client_id)? {
+                Ok(())
+            } else {
+                Err(client_not_found(client_id))
+            }
+        })?;
+        self.owner_approval.republish_active();
+        self.revoke_live_access_tokens(client_id)
+    }
+
+    /// Move `client_id`'s revocation epoch to now.
+    fn revoke_live_access_tokens(&self, client_id: &str) -> Result<(), AuthorizationServerError> {
+        self.revocation
+            .revoke_subject_as_of_now(client_id)
+            .map_err(|e| {
+                AuthorizationServerError::infrastructure("revoke_subject_as_of_now failed", e)
+            })
+    }
+}
+
+/// No client has `client_id`.
+fn client_not_found(client_id: &str) -> AuthorizationServerError {
+    AuthorizationServerError::ClientNotFound {
+        client_id: client_id.to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::domain::grant_store::*;
     use proptest::prelude::*;
 
     use super::*;
-    use crate::domain::test_fake::{client, FakeGrantStore};
+    use crate::domain::client::{AllowedGrantType, RegistrationSource};
+    use crate::domain::test_fake::{client, FakeGrantStore, RecordingOwnerApproval};
 
     /// The host app's own client id, one of the two essential clients.
     const HOST: &str = crate::WILDFLOWER_HOST_APP_CLIENT_ID;
@@ -439,5 +673,414 @@ mod tests {
             })
         );
         assert_eq!(updater.store.tx().list_clients().unwrap().len(), 2);
+    }
+
+    /// The revocation port, recording each subject whose epoch is bumped.
+    #[derive(Default)]
+    struct SubjectsRevoked(std::sync::Mutex<Vec<String>>);
+
+    impl Revocation for SubjectsRevoked {
+        fn revoke_jti(
+            &self,
+            _jti: &str,
+            _revoked_as_of: DateTime<Utc>,
+            _token_expires_at: DateTime<Utc>,
+            _reason: &str,
+        ) -> Result<(), String> {
+            unreachable!("a client delete revokes a subject")
+        }
+
+        fn revoke_subject_as_of_now(&self, subject: &str) -> Result<(), String> {
+            self.0.lock().expect("lock").push(subject.to_owned());
+            Ok(())
+        }
+    }
+
+    /// A registration of `client_id` matching the shared client fixture's
+    /// redirect and grant types, allowed `scopes`.
+    fn registration_of(client_id: &str, scopes: &[&str]) -> ClientRegistration {
+        ClientRegistration {
+            client_id: client_id.to_owned(),
+            name: Some("Catalog App".to_owned()),
+            redirect_uris: client(client_id, scopes).redirect_uris,
+            allowed_scopes: scopes.iter().map(|scope| (*scope).to_owned()).collect(),
+            allowed_grant_types: AllowedGrantType::ALL.to_vec(),
+            software_id: Some("catalog-entry".to_owned()),
+        }
+    }
+
+    /// `get` answers the stored row, disabled or not, and `ClientNotFound`
+    /// for an unknown id.
+    #[test]
+    fn get_returns_the_row_or_client_not_found() {
+        let store = FakeGrantStore::default();
+        let disabled = Client {
+            disabled_at: Some(at(NOW)),
+            ..client("app", &["openid"])
+        };
+        store.tx().upsert_client(&disabled).unwrap();
+        let reader = ClientsReader::new(store);
+
+        assert_eq!(reader.get("app"), Ok(disabled));
+        assert_eq!(
+            reader.get("ghost"),
+            Err(AuthorizationServerError::ClientNotFound {
+                client_id: "ghost".to_owned()
+            })
+        );
+    }
+
+    /// An id no row holds is registered as a new client, stored exactly as
+    /// answered.
+    #[test]
+    fn register_creates_a_client_no_row_holds() {
+        let registrar = ClientsRegistrar::new(FakeGrantStore::default());
+        let registration = registration_of("app", &["openid"]);
+
+        let registered = registrar.register(registration.clone(), at(NOW));
+
+        let expected = registration.into_new_client(at(NOW));
+        assert_eq!(
+            registered,
+            Ok(RegistrationOutcome::Created(expected.clone()))
+        );
+        assert_eq!(
+            registrar.store.tx().client_by_id("app").unwrap(),
+            Some(expected)
+        );
+    }
+
+    /// Registering inside a stored client's registration fills only its empty
+    /// `software_id`: its real name, registration time, disable and refresh
+    /// policy stand, and the answer says it was already registered.
+    #[test]
+    fn register_within_a_stored_registration_fills_only_its_blanks() {
+        let store = FakeGrantStore::default();
+        let stored = Client {
+            disabled_at: Some(at(NOW)),
+            ..client("app", &["openid", "patient/*.rs"])
+        };
+        store.tx().upsert_client(&stored).unwrap();
+        let registrar = ClientsRegistrar::new(store);
+
+        let registered = registrar.register(
+            registration_of("app", &["patient/Observation.rs", "openid"]),
+            at(NOW + 1),
+        );
+
+        let filled = Client {
+            software_id: Some("catalog-entry".to_owned()),
+            ..stored
+        };
+        assert_eq!(
+            registered,
+            Ok(RegistrationOutcome::AlreadyRegistered(filled.clone()))
+        );
+        assert_eq!(
+            registrar.store.tx().client_by_id("app").unwrap(),
+            Some(filled)
+        );
+    }
+
+    /// A registration outside a stored client's, or naming another
+    /// `software_id` than its own, is `InvalidClientMetadata`, and a
+    /// server-defined client is `ServerDefinedClient` whatever is presented;
+    /// none writes anything.
+    #[test]
+    fn register_refuses_a_wider_registration_another_software_id_and_a_server_defined_client() {
+        let store = FakeGrantStore::default();
+        let stored = Client {
+            software_id: Some("app-entry".to_owned()),
+            ..client("app", &["openid"])
+        };
+        let server_defined = Client {
+            registration_source: RegistrationSource::ServerDefined,
+            ..client(HOST, &["openid"])
+        };
+        store.tx().upsert_client(&stored).unwrap();
+        store.tx().upsert_client(&server_defined).unwrap();
+        let registrar = ClientsRegistrar::new(store);
+
+        for refused in [
+            registration_of("app", &["openid", "launch"]),
+            registration_of("app", &["openid"]),
+        ] {
+            assert!(
+                matches!(
+                    registrar.register(refused.clone(), at(NOW)),
+                    Err(AuthorizationServerError::InvalidClientMetadata { .. })
+                ),
+                "{refused:?}"
+            );
+        }
+        assert_eq!(
+            registrar.register(registration_of(HOST, &["openid"]), at(NOW)),
+            Err(AuthorizationServerError::ServerDefinedClient {
+                client_id: HOST.to_owned()
+            })
+        );
+        assert_eq!(
+            registrar.store.tx().list_clients().unwrap(),
+            vec![stored, server_defined]
+        );
+    }
+
+    /// A deleter over `store`, recording the epochs it bumps and the Owner
+    /// prompts it republishes.
+    fn deleter_over(
+        store: FakeGrantStore,
+    ) -> (
+        ClientsDeleter<FakeGrantStore>,
+        Arc<SubjectsRevoked>,
+        Arc<RecordingOwnerApproval>,
+    ) {
+        let revocation = Arc::new(SubjectsRevoked::default());
+        let owner_approval = Arc::new(RecordingOwnerApproval::default());
+        let deleter = ClientsDeleter::new(store, revocation.clone(), owner_approval.clone());
+        (deleter, revocation, owner_approval)
+    }
+
+    /// Deleting a client ends everything it holds and nothing another client
+    /// holds: its grants, codes, requests and bound launches go, its families expire, its row
+    /// goes, its epoch is bumped before and after the write, and the Owner
+    /// prompt is republished.
+    #[test]
+    fn delete_ends_everything_the_client_holds() {
+        use crate::domain::authorization_code::AuthorizationCode;
+        use crate::domain::authorization_request::RequestStatus;
+        use crate::domain::grant::DeviceGrant;
+        use crate::domain::launch_context::LaunchContext;
+        use crate::domain::refresh_token::{RefreshToken, RefreshTokenFamily};
+        use crate::domain::test_fake::{code_grant, code_request, device_request};
+
+        let store = FakeGrantStore::default();
+        store
+            .tx()
+            .upsert_client(&client("client", &["openid"]))
+            .unwrap();
+        store
+            .tx()
+            .upsert_client(&client("other", &["openid"]))
+            .unwrap();
+        store
+            .tx()
+            .create_authorization_code_grant(&code_grant("code-grant", "client"))
+            .unwrap();
+        store
+            .tx()
+            .create_device_grant(&DeviceGrant {
+                id: "device-grant".to_owned(),
+                client_id: "client".to_owned(),
+                scopes: vec!["openid".to_owned()],
+                granted_at: at(NOW),
+                last_used_at: None,
+                patient: None,
+                device_name: "Watch".to_owned(),
+            })
+            .unwrap();
+        store
+            .tx()
+            .create_authorization_code_grant(&code_grant("other-grant", "other"))
+            .unwrap();
+        let code_requested = code_request(
+            "code-request",
+            RequestStatus::Approved,
+            Utc::now() + chrono::Duration::minutes(5),
+        );
+        store.tx().insert_code_request(&code_requested).unwrap();
+        store
+            .tx()
+            .insert_device_request(&device_request(
+                "device-request",
+                "ABCD-EFGH",
+                RequestStatus::Approved,
+            ))
+            .unwrap();
+        store
+            .tx()
+            .issue_authorization_code(&AuthorizationCode {
+                code: "code".to_owned(),
+                request_id: "code-request".to_owned(),
+                client_id: "client".to_owned(),
+                redirect_uri: client("client", &[]).redirect_uris[0].clone(),
+                code_challenge: "challenge".to_owned(),
+                granted_scopes: vec!["read".to_owned()],
+                patient: None,
+                issued_at: Utc::now(),
+                expires_at: Utc::now() + chrono::Duration::minutes(1),
+                sid: "sid-1".to_owned(),
+            })
+            .unwrap();
+        store
+            .tx()
+            .insert_refresh_token_family_row(&RefreshTokenFamily {
+                family_id: "family".to_owned(),
+                client_id: "client".to_owned(),
+                scopes: vec!["openid".to_owned()],
+                patient: None,
+                issued_at: at(NOW),
+                expires_at: at(NOW + 86_400),
+                authorization_code_hash: None,
+                grant_id: Some("code-grant".to_owned()),
+                sid: None,
+            })
+            .unwrap();
+        store
+            .tx()
+            .insert_refresh_token(&RefreshToken {
+                token_hash: "live".to_owned(),
+                family_id: "family".to_owned(),
+                issued_at: at(NOW),
+                consumed_at: None,
+            })
+            .unwrap();
+        for launch in [
+            LaunchContext::for_client("client-launch".to_owned(), "client", None, Utc::now()),
+            LaunchContext::for_client("other-launch".to_owned(), "other", None, Utc::now()),
+            LaunchContext::for_server_launcher("any-client-launch".to_owned(), Utc::now()),
+        ] {
+            store.tx().insert_launch_context(&launch).unwrap();
+        }
+        let (deleter, revocation, owner_approval) = deleter_over(store);
+
+        assert_eq!(deleter.delete("caller", "client", at(NOW + 1)), Ok(()));
+
+        let mut tx = deleter.store.tx();
+        assert_eq!(tx.client_by_id("client").unwrap(), None);
+        assert!(tx.client_by_id("other").unwrap().is_some());
+        let remaining_grant_ids: Vec<String> = tx
+            .all_grants()
+            .unwrap()
+            .iter()
+            .map(|grant| grant.id().to_owned())
+            .collect();
+        assert_eq!(remaining_grant_ids, ["other-grant"]);
+        assert_eq!(
+            tx.authorization_code_by_request_id("code-request").unwrap(),
+            None
+        );
+        assert_eq!(tx.code_request_by_id("code-request").unwrap(), None);
+        assert_eq!(tx.device_request_by_id("device-request").unwrap(), None);
+        assert_eq!(tx.launch_context_by_nonce("client-launch").unwrap(), None);
+        assert!(tx
+            .launch_context_by_nonce("other-launch")
+            .unwrap()
+            .is_some());
+        assert!(tx
+            .launch_context_by_nonce("any-client-launch")
+            .unwrap()
+            .is_some());
+        let (_token, family) = tx
+            .refresh_token_with_family_by_hash("live")
+            .unwrap()
+            .expect("the family row is kept");
+        assert_eq!(family.expires_at, at(NOW + 1));
+        assert_eq!(
+            *revocation.0.lock().unwrap(),
+            ["client".to_owned(), "client".to_owned()],
+            "bumped before and after the write"
+        );
+        assert_eq!(owner_approval.count(), 1);
+    }
+
+    /// The revocation port, failing its second bump and recording the subjects
+    /// of the others.
+    #[derive(Default)]
+    struct SecondBumpFails {
+        /// How many bumps were asked for.
+        asked: std::sync::atomic::AtomicU32,
+        /// The bumps that landed.
+        landed: SubjectsRevoked,
+    }
+
+    impl Revocation for SecondBumpFails {
+        fn revoke_jti(
+            &self,
+            _jti: &str,
+            _revoked_as_of: DateTime<Utc>,
+            _token_expires_at: DateTime<Utc>,
+            _reason: &str,
+        ) -> Result<(), String> {
+            unreachable!("a client delete revokes a subject")
+        }
+
+        fn revoke_subject_as_of_now(&self, subject: &str) -> Result<(), String> {
+            if self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 1 {
+                return Err("the revocation store is busy".to_owned());
+            }
+            self.landed.revoke_subject_as_of_now(subject)
+        }
+    }
+
+    /// When the bump after the write fails, the client is gone and the Owner
+    /// prompt already republished; deleting it again lands the missing bump,
+    /// and answers `ClientNotFound`.
+    #[test]
+    fn deleting_again_lands_a_second_bump_that_failed() {
+        let store = FakeGrantStore::default();
+        store
+            .tx()
+            .upsert_client(&client("client", &["openid"]))
+            .unwrap();
+        let revocation = Arc::new(SecondBumpFails::default());
+        let owner_approval = Arc::new(RecordingOwnerApproval::default());
+        let deleter = ClientsDeleter::new(store, revocation.clone(), owner_approval.clone());
+
+        assert!(matches!(
+            deleter.delete("caller", "client", at(NOW)),
+            Err(AuthorizationServerError::Infrastructure { .. })
+        ));
+        assert_eq!(deleter.store.tx().client_by_id("client").unwrap(), None);
+        assert_eq!(owner_approval.count(), 1);
+        assert_eq!(*revocation.landed.0.lock().unwrap(), ["client"]);
+
+        assert_eq!(
+            deleter.delete("caller", "client", at(NOW)),
+            Err(AuthorizationServerError::ClientNotFound {
+                client_id: "client".to_owned()
+            })
+        );
+        assert_eq!(*revocation.landed.0.lock().unwrap(), ["client", "client"]);
+    }
+
+    /// The caller's own client is `OwnClient`, a server-defined client
+    /// `ServerDefinedClient` and an unknown one `ClientNotFound`; none deletes
+    /// anything or republishes, and only the unknown one's epoch is bumped.
+    #[test]
+    fn delete_refuses_the_callers_own_a_server_defined_or_an_unknown_client() {
+        let store = FakeGrantStore::default();
+        let server_defined = Client {
+            registration_source: RegistrationSource::ServerDefined,
+            ..client(HOST, &["openid"])
+        };
+        let callers_own = client("launcher", &["openid"]);
+        store.tx().upsert_client(&server_defined).unwrap();
+        store.tx().upsert_client(&callers_own).unwrap();
+        let (deleter, revocation, owner_approval) = deleter_over(store);
+
+        assert_eq!(
+            deleter.delete("launcher", "launcher", at(NOW)),
+            Err(AuthorizationServerError::OwnClient {
+                client_id: "launcher".to_owned()
+            })
+        );
+        assert_eq!(
+            deleter.delete("launcher", HOST, at(NOW)),
+            Err(AuthorizationServerError::ServerDefinedClient {
+                client_id: HOST.to_owned()
+            })
+        );
+        assert_eq!(
+            deleter.delete("launcher", "ghost", at(NOW)),
+            Err(AuthorizationServerError::ClientNotFound {
+                client_id: "ghost".to_owned()
+            })
+        );
+        assert_eq!(*revocation.0.lock().unwrap(), ["ghost"]);
+        assert_eq!(owner_approval.count(), 0);
+        assert_eq!(
+            deleter.store.tx().list_clients().unwrap(),
+            vec![server_defined, callers_own]
+        );
     }
 }

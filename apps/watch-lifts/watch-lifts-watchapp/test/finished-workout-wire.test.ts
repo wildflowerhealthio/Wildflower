@@ -49,7 +49,6 @@ beforeAll(() => {
     name: 'watch-lifts-finished-workout-wire',
     sources: [
       join(packageDir, 'test/workouts-driver.c'),
-      join(packageDir, 'src/c/bar-loading.c'),
       join(packageDir, 'src/c/finished-workout-wire.c'),
       join(packageDir, 'src/c/rest.c'),
       join(packageDir, 'src/c/heart-rate-trace.c'),
@@ -109,7 +108,7 @@ const SESSION: Session.Type = {
   id: '0123456789abcdef',
   unit: '[lb_av]',
   barWeight: 45,
-  lifters: [{ name: 'Ruth' }, { name: 'Chloe' }],
+  lifters: [{ name: 'Salk' }, { name: 'Curie' }],
   exercises: [
     {
       exerciseId: 'squat',
@@ -128,8 +127,8 @@ const SESSION: Session.Type = {
 }
 
 /**
- * Ruth 5 and 4 at Squat and 5 at Deadlift; Chloe 5 and 0 at Squat. Ruth's
- * first took 40 seconds and Chloe's first the longest a set is timed; the
+ * Salk 5 and 4 at Squat and 5 at Deadlift; Curie 5 and 0 at Squat. Salk's
+ * first took 40 seconds and Curie's first the longest a set is timed; the
  * rest were entered after the fact.
  */
 const SESSION_ENTERED: ReadonlyArray<string> = [
@@ -177,10 +176,10 @@ describe('finished_workout_wire_encode', () => {
       'finished-workout 1',
     ])
 
-    const [ruth = '', chloe = ''] = results.slice(-2)
+    const [salk = '', curie = ''] = results.slice(-2)
     expect([
-      FinishedWorkout.decodeWatchMessage(bytesOfText(ruth)),
-      FinishedWorkout.decodeWatchMessage(bytesOfText(chloe)),
+      FinishedWorkout.decodeWatchMessage(bytesOfText(salk)),
+      FinishedWorkout.decodeWatchMessage(bytesOfText(curie)),
     ]).toEqual([
       {
         sessionId: SESSION.id,
@@ -326,8 +325,8 @@ describe('finished_workout_wire_encode', () => {
 
 describe('finished_workout_wire_encode, of exercises done in any order and entries changed since', () => {
   it('should write the sets by the exercise index, without the middle one taken back, each with its own time, ending at the latest set', () => {
-    // Arrange: Deadlift first, then Squat, Ruth's first set there taken back
-    // and Chloe's corrected. Each of the two left took 30 seconds.
+    // Arrange: Deadlift first, then Squat, Salk's first set there taken back
+    // and Curie's corrected. Each of the two left took 30 seconds.
     const results = runScenario(SESSION, [
       `start ${STARTED_AT}`,
       `choose 1 ${STARTED_AT}`,
@@ -345,8 +344,8 @@ describe('finished_workout_wire_encode, of exercises done in any order and entri
     ])
 
     // Act
-    const [ruth = '', chloe = ''] = results.slice(-2)
-    const decoded = [ruth, chloe].map((bytes) =>
+    const [salk = '', curie = ''] = results.slice(-2)
+    const decoded = [salk, curie].map((bytes) =>
       FinishedWorkout.decodeWatchMessage(bytesOfText(bytes))
     )
 
@@ -438,7 +437,7 @@ describe('finished_workout_wire_encode, of a heart rate', () => {
       .map((bytes) => FinishedWorkout.decodeWatchMessage(bytesOfText(bytes))?.heartRate)
 
   it('should write each lifter the readings taken while they had the watch on, and never the other’s', () => {
-    // Ruth, no reading at 10 seconds, then Chloe takes the watch.
+    // Salk, no reading at 10 seconds, then Curie takes the watch.
     expect(
       heartRatesOf([
         `heart-rate 0 90 ${STARTED_AT}`,
@@ -613,7 +612,7 @@ describe('finished_workout_received_wire_decode', () => {
   it('should refuse an answer for a lifter the session lacks, and one of another length', () => {
     const alone: Session.Type = {
       ...SESSION,
-      lifters: [{ name: 'Ruth' }],
+      lifters: [{ name: 'Salk' }],
       exercises: [
         { exerciseId: 'squat', name: 'Squat', planned: [{ load: 60, sets: 2, reps: 5 }] },
       ],

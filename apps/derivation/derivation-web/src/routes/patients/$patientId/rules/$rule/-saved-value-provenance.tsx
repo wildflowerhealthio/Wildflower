@@ -1,238 +1,22 @@
-import type { DerivationProvenance, DerivedObservation } from '@wildflowerhealthio/derivation-core'
+import type { DerivedObservation } from '@wildflowerhealthio/derivation-core'
 import {
   RECORD_READING_AGAIN_LINE,
-  relativeReferenceOf,
-  SavedBy,
+  type SavedBy,
   SavedByReading,
   ValueProvenanceReading,
 } from '@wildflowerhealthio/derivation-react'
 import type { FhirBaseUrl } from '@wildflowerhealthio/fhir-r4-react/smart'
 import { ErrorBanner } from '@wildflowerhealthio/react-tundraish'
 import { LoadingLine } from '@wildflowerhealthio/smart-app-react'
-import { Array as Arr, Option, pipe } from 'effect'
+import { Option } from 'effect'
 import type { JSX } from 'react'
 
-import type { SourcesFound } from '../../-left-out.ts'
 import { type ReadPlanReading, StaleBlock, staleLineOf } from '../../-stale-region.tsx'
 import type { ShownRule } from '../../../../../rules.tsx'
-import { sourceRowsOf } from './-source-rows.ts'
-import { SourcesTable } from './-sources-table.tsx'
-import type { ValueState } from './-value-state.ts'
-import { timeWithYearTextOf } from './-value-text.ts'
+import { ProvenanceDetails } from './-provenance-details.tsx'
+import { savedByTextOf } from './-provenance-words.ts'
+import { type SourcesNow, SourcesNowTable } from './-sources-now-table.tsx'
 import styles from './-saved-value-provenance.module.css'
-
-/** What a Provenance's activity code did to its value, in result words. */
-const ACTIVITY_RESULTS: ReadonlyMap<string, ValueState> = new Map([
-  ['CREATE', 'new'],
-  ['UPDATE', 'updated'],
-  ['NULLIFY', 'withdrawn'],
-])
-
-/** What worked the saved value out, as a person reads it: "Sleep each day, version 1". */
-const savedByTextOf: (savedBy: SavedBy) => string = SavedBy.$match({
-  Rule: ({ ruleDevice }) =>
-    `${ruleDevice.deviceName[0].name}, version ${ruleDevice.version[0].value}`,
-  NotARule: ({ reference }) => `something that is not a rule: ${reference}`,
-  NotOnServer: ({ reference }) => `a Device the server holds no record of (${reference})`,
-  NoDeviceReference: ({ device }) =>
-    `${
-      device.reference ??
-      device.display ??
-      [device.identifier?.system?.href, device.identifier?.value].filter(Boolean).join(' ')
-    }, which names no Device on this server`,
-  Unnamed: () => 'something the value does not name',
-})
-
-/**
- * What the value itself names as what worked it out, beside a Provenance that
- * names something else: "The value itself names Sleep each day, version 1 as
- * what worked it out.", or, when it names nothing, that it names nothing.
- */
-const valueNamesSentenceOf = (savedBy: SavedBy): string =>
-  SavedBy.$is('Unnamed')(savedBy)
-    ? 'The value itself names nothing that worked it out.'
-    : `The value itself names ${savedByTextOf(savedBy)} as what worked it out.`
-
-/** A Provenance agent, as far as telling its part goes. */
-interface Agent {
-  readonly type: { readonly coding: ReadonlyArray<{ readonly code: string | null }> } | null
-}
-
-/** Whether `agent` takes the part `code` names: `RESP` for who asked, `assembler` for what put it together. */
-const isAgentAs =
-  (code: string) =>
-  (agent: Agent): boolean =>
-    (agent.type?.coding ?? []).some((coding) => coding.code === code)
-
-/** The id of the Device `reference` names on the server at `fhirBaseUrl`, at any version. */
-const deviceIdOf =
-  (fhirBaseUrl: FhirBaseUrl) =>
-  (reference: string | null): Option.Option<string> =>
-    pipe(
-      Option.fromNullable(reference),
-      Option.flatMap(relativeReferenceOf(fhirBaseUrl)),
-      Option.filter(({ resourceType }) => resourceType === 'Device'),
-      Option.map(({ id }) => id)
-    )
-
-/**
- * Whether two references name the same Device on the server at
- * `fhirBaseUrl`, at any version, relative or absolute, as the one reading of
- * references reads them.
- */
-const isSameDevice =
-  (fhirBaseUrl: FhirBaseUrl) =>
-  (left: string | null, right: string | null): boolean =>
-    pipe(
-      Option.all([deviceIdOf(fhirBaseUrl)(left), deviceIdOf(fhirBaseUrl)(right)]),
-      Option.exists(([leftId, rightId]) => leftId === rightId)
-    )
-
-/**
- * Who the Provenance says put the value together (its `assembler`): what the
- * value names, said as {@link savedByTextOf} says it, when they are the same
- * Device and it is read; otherwise as the Provenance names it. None when it
- * names no assembler.
- */
-const assemblerTextOf = (
-  fhirBaseUrl: FhirBaseUrl,
-  saved: DerivationProvenance.Type,
-  stored: DerivedObservation.Stored,
-  savedBy: Option.Option<SavedBy>
-): Option.Option<{ readonly text: string; readonly isWhatTheValueNames: boolean }> =>
-  pipe(
-    Arr.findFirst(saved.agent, isAgentAs('assembler')),
-    Option.map(({ who }) => {
-      const isWhatTheValueNames = isSameDevice(fhirBaseUrl)(
-        who.reference,
-        stored.device?.reference ?? null
-      )
-      return {
-        isWhatTheValueNames,
-        text: pipe(
-          savedBy,
-          Option.filter(() => isWhatTheValueNames),
-          Option.map(savedByTextOf),
-          Option.getOrElse(() =>
-            [who.display, who.reference === null ? null : `(${who.reference})`]
-              .filter((part) => part !== null)
-              .join(' ')
-          )
-        ),
-      }
-    })
-  )
-
-/** What a value's sources are compared with: what counts now, and what was found. */
-interface SourcesNow {
-  /** The value they are sources of, as its block names it. */
-  readonly valueName: string
-  /** The sources of the value the rule makes now; none when it makes none. */
-  readonly sources: SourcesFound['read']
-  /** What the rule's searches found, so a source that counts no longer is described, and why. */
-  readonly sourcesFound: SourcesFound
-  /** The sources the saved value itself names (`derivedFrom`); none when nothing is saved. */
-  readonly namedBySavedValue: DerivedObservation.Stored['derivedFrom']
-}
-
-/**
- * When the value was saved, as what, by what, asked for by whom; when the
- * server last updated it; and its sources now beside those it was saved
- * from.
- */
-const ProvenanceDetails = ({
-  fhirBaseUrl,
-  stored,
-  saved,
-  savedBy,
-  sourcesNow,
-}: {
-  readonly fhirBaseUrl: FhirBaseUrl
-  readonly stored: DerivedObservation.Stored
-  readonly saved: DerivationProvenance.Type
-  readonly savedBy: Option.Option<SavedBy>
-  readonly sourcesNow: SourcesNow
-}): JSX.Element => {
-  const assembler = assemblerTextOf(fhirBaseUrl, saved, stored, savedBy)
-  const askedBy = Arr.filterMap(saved.agent.filter(isAgentAs('RESP')), ({ who }) =>
-    Option.fromNullable(who.display ?? who.reference)
-  )
-  const savedSources = Arr.filterMap(saved.entity, ({ what }) =>
-    Option.fromNullable(what.reference)
-  )
-  const activityCode = saved.activity?.coding[0]?.code ?? null
-  return (
-    <>
-      <p className="text-body-3">
-        Saved as{' '}
-        {activityCode === null ? 'a value' : (ACTIVITY_RESULTS.get(activityCode) ?? activityCode)}{' '}
-        on {timeWithYearTextOf(saved.recorded)}, worked out by{' '}
-        {pipe(
-          assembler,
-          Option.map(({ text }) => text),
-          Option.getOrElse(() => 'nothing it names')
-        )}
-        .{' '}
-        {pipe(
-          savedBy,
-          Option.filter(
-            () => !Option.exists(assembler, ({ isWhatTheValueNames }) => isWhatTheValueNames)
-          ),
-          Option.map((named) => `${valueNamesSentenceOf(named)} `),
-          Option.getOrElse(() => '')
-        )}
-        {askedBy.length === 0
-          ? 'No person is named as asking for it.'
-          : `Asked for by ${askedBy.join(', ')}.`}
-      </p>
-      <p className="text-body-3">
-        {pipe(
-          Option.fromNullable(stored.meta?.lastUpdated),
-          Option.map(
-            (lastUpdated) => `The server last updated it ${timeWithYearTextOf(lastUpdated)}.`
-          ),
-          Option.getOrElse(() => 'The server gives no time it last updated it.')
-        )}
-      </p>
-      <SourcesTable
-        valueName={sourcesNow.valueName}
-        rows={sourceRowsOf(fhirBaseUrl)(
-          sourcesNow.sources,
-          Option.some(savedSources),
-          sourcesNow.namedBySavedValue,
-          sourcesNow.sourcesFound
-        )}
-        comparesWithSaved
-      />
-      <p className="text-body-3">
-        Provenance <code>{`Provenance/${saved.id}`}</code>
-      </p>
-    </>
-  )
-}
-
-/**
- * The sources table of a value with no Provenance to compare them with:
- * those that count now and those only the saved value names; none when
- * there are neither.
- */
-const SourcesNowTable = ({
-  fhirBaseUrl,
-  sourcesNow,
-}: {
-  readonly fhirBaseUrl: FhirBaseUrl
-  readonly sourcesNow: SourcesNow
-}): JSX.Element | null => {
-  const rows = sourceRowsOf(fhirBaseUrl)(
-    sourcesNow.sources,
-    Option.none(),
-    sourcesNow.namedBySavedValue,
-    sourcesNow.sourcesFound
-  )
-  return rows.length === 0 ? null : (
-    <SourcesTable valueName={sourcesNow.valueName} rows={rows} comparesWithSaved={false} />
-  )
-}
 
 /** What the value names as what worked it out, once read; none before, or when it could not be. */
 const savedByOf = (reading: SavedByReading): Option.Option<SavedBy> =>
@@ -383,5 +167,4 @@ function SavedValueProvenance({
   )
 }
 
-export { SavedValueProvenance, SourcesNowTable }
-export type { SourcesNow }
+export { SavedValueProvenance }

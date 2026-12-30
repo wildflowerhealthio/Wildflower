@@ -571,7 +571,7 @@ describe('tiles', () => {
 
     const notice = await screen.findByRole('alert')
     expect(Array.map([...notice.querySelectorAll('p')], (line) => line.textContent)).toEqual([
-      'Your server wouldn’t add it: something already on your server conflicts with this app’s catalog entry.',
+      'Your server wouldn’t add it: it didn’t accept this app’s catalog entry.',
       'Your server said: software_id is held by another client',
     ])
     expect(shownTileOf('Wildflower Plots').opens).toBe('button')

@@ -8,22 +8,10 @@ app: it has no OAuth client, no homescreen tile and no dev tile.
 
 ## Packages
 
-- **`app-catalog-core-js`** (pure) — the `AppCatalog` namespace: the HALO
-  application object as Effect Schema (`App`, told apart by its `type`: a
-  `SmartApp` with its `launchUrl`, or a `BackendService` with its onboarding
-  endpoints; with their `Contact`, `Publisher`, `PreassignedCredentials` and
-  `Intent`), each of HALO's conditional rules a filter naming the rule, the
-  document (`Catalog`, no two apps sharing an `id`), the closed `Tag` list
-  with its `TAG_LABELS`, and where the catalog is published (`CATALOG_BASE_URL`,
-  its origin, and `CATALOG_URL`).
-  Beside it, how a reader finds apps in a catalog: `search` by typed words,
-  `filter` by tag and publisher, and `tagsOf` and `publishersOf`, the choices
-  with their app counts; and `scopePhraseOf`, an app's scope in the words
-  `scopes-core` gives it, as the authorization server's pages compose them.
-  The package's `./location` subpath holds the
-  catalog's paths under its origin (`CATALOG_PATH`, `CATALOG_JSON_PATH`) as
-  plain strings, so a page or a build step can name them without the schema.
-  No React, no DOM.
+The catalog's schema, and how a reader finds apps in one, are
+[`slices/app-catalog-core-js`](../../slices/app-catalog-core-js/AGENTS.md),
+which the launcher reads catalogs with too.
+
 - **`app-catalog-web`** — the site at the catalog's origin. Its
   `public/apps.json` is the catalog, hand-edited; the build publishes it as
   both `/apps` and `/apps.json`. See its [README](./app-catalog-web/README.md).
@@ -42,5 +30,6 @@ app: it has no OAuth client, no homescreen tile and no dev tile.
 
 ## References
 
+- [slices/app-catalog-core-js/AGENTS.md](../../slices/app-catalog-core-js/AGENTS.md) — the catalog's schema, search and filters
 - [apps/AGENTS.md](../AGENTS.md) — product folders and the names a product takes
 - [apps/wildflower-site/AGENTS.md](../wildflower-site/AGENTS.md) — how each hosted app is published

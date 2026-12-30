@@ -33,7 +33,6 @@ beforeAll(() => {
     name: 'watch-lifts-rest',
     sources: [
       join(packageDir, 'test/workouts-driver.c'),
-      join(packageDir, 'src/c/bar-loading.c'),
       join(packageDir, 'src/c/rest.c'),
       join(packageDir, 'src/c/heart-rate-trace.c'),
       join(packageDir, 'src/c/workouts.c'),
@@ -78,11 +77,11 @@ const SQUAT: Session.Exercise = {
   ],
 }
 
-const PAIR_AT_SQUAT = sessionOf(['Ruth', 'Chloe'], [SQUAT])
+const PAIR_AT_SQUAT = sessionOf(['Salk', 'Curie'], [SQUAT])
 
 /** One set each at the first exercise, so the third turn is at the second. */
 const PAIR_AT_DEADLIFT_THEN_SQUAT = sessionOf(
-  ['Ruth', 'Chloe'],
+  ['Salk', 'Curie'],
   [
     {
       exerciseId: 'deadlift',
@@ -96,7 +95,7 @@ const PAIR_AT_DEADLIFT_THEN_SQUAT = sessionOf(
   ]
 )
 
-const RUTH_ALONE = sessionOf(['Ruth'], [{ ...SQUAT, planned: [{ load: 60, sets: 5, reps: 5 }] }])
+const SALK_ALONE = sessionOf(['Salk'], [{ ...SQUAT, planned: [{ load: 60, sets: 5, reps: 5 }] }])
 
 /** A rest as the driver's `rest` step prints it. */
 const restText = (lifter: number, since: number, lengthSeconds: number): string =>
@@ -163,7 +162,7 @@ describe('rest_before_turn', () => {
   })
 
   it('should ask 3 minutes after a set of more reps than asked for', () => {
-    const results = runScenario(RUTH_ALONE, [
+    const results = runScenario(SALK_ALONE, [
       `start ${STARTED_AT}`,
       `enter 8 ${STARTED_AT + 60}`,
       'rest',
@@ -173,7 +172,7 @@ describe('rest_before_turn', () => {
   })
 
   it('should ask 5 minutes after a set attempted with no rep made', () => {
-    const results = runScenario(RUTH_ALONE, [
+    const results = runScenario(SALK_ALONE, [
       `start ${STARTED_AT}`,
       `enter 0 ${STARTED_AT + 60}`,
       'rest',
@@ -184,7 +183,7 @@ describe('rest_before_turn', () => {
 
   it('should have no rest once no turn is left, and once the workouts are finished', () => {
     const oneSetEach = sessionOf(
-      ['Ruth', 'Chloe'],
+      ['Salk', 'Curie'],
       [
         {
           ...SQUAT,
@@ -228,18 +227,18 @@ describe('rest_of_lifter', () => {
       'rest-of 0',
     ])
 
-    const restOfRuth = restText(0, STARTED_AT + 60, THREE_MINUTES_IN_SECONDS)
-    const restOfChloe = restText(1, STARTED_AT + 150, FIVE_MINUTES_IN_SECONDS)
+    const restOfSalk = restText(0, STARTED_AT + 60, THREE_MINUTES_IN_SECONDS)
+    const restOfCurie = restText(1, STARTED_AT + 150, FIVE_MINUTES_IN_SECONDS)
     expect(results.slice(2)).toEqual([
       'none',
       'entered',
-      restOfRuth,
-      restOfChloe,
+      restOfSalk,
+      restOfCurie,
       'set-started',
       'none',
-      restOfChloe,
+      restOfCurie,
       'cancelled',
-      restOfRuth,
+      restOfSalk,
       'finished',
       'none',
     ])
@@ -262,13 +261,13 @@ describe('a set out of turn', () => {
       'rest-before 0 1 1',
     ])
 
-    const restOfRuth = restText(0, STARTED_AT + 60, THREE_MINUTES_IN_SECONDS)
+    const restOfSalk = restText(0, STARTED_AT + 60, THREE_MINUTES_IN_SECONDS)
     expect(results.slice(4)).toEqual([
       'none',
       'none',
-      restOfRuth,
+      restOfSalk,
       'entered',
-      restOfRuth,
+      restOfSalk,
       String(STARTED_AT + 60 + THREE_MINUTES_IN_SECONDS),
       '50',
     ])
@@ -294,7 +293,7 @@ describe('rest_before_entered_set', () => {
   })
 
   it('should not be known for a set whose own time is not', () => {
-    const results = runScenario(RUTH_ALONE, [
+    const results = runScenario(SALK_ALONE, [
       `start ${STARTED_AT}`,
       `start-set ${STARTED_AT + 20}`,
       `enter 5 ${STARTED_AT + 60}`,
@@ -310,7 +309,7 @@ describe('rest_before_entered_set', () => {
 describe('rest_rested_enough', () => {
   it('should say enough from the second the rest has run its length, and count on', () => {
     const since = STARTED_AT + 60
-    const results = runScenario(RUTH_ALONE, [
+    const results = runScenario(SALK_ALONE, [
       `start ${STARTED_AT}`,
       `enter 5 ${since}`,
       `rested ${since}`,
@@ -323,7 +322,7 @@ describe('rest_rested_enough', () => {
   })
 
   it("should count nothing while the watch's clock, set back, is before the set", () => {
-    const results = runScenario(RUTH_ALONE, [
+    const results = runScenario(SALK_ALONE, [
       `start ${STARTED_AT}`,
       `enter 5 ${STARTED_AT + 60}`,
       `rested ${STARTED_AT + 10}`,
@@ -351,7 +350,7 @@ describe('rest_vibration_at', () => {
   })
 
   it('should be 3 minutes after each set of a lifter alone', () => {
-    const results = runScenario(RUTH_ALONE, [
+    const results = runScenario(SALK_ALONE, [
       `start ${STARTED_AT}`,
       `enter 5 ${STARTED_AT + 60}`,
       'vibration-at',

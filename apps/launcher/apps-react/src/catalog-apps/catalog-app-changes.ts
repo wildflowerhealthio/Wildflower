@@ -153,9 +153,10 @@ const homeScreenNotChangedBecause: (failure: HomeScreenSaveFailure) => string =
 
 /**
  * Adding and removing catalog apps, one at a time. Each answers where the app
- * then stands, which replaces its read; a read in flight is cancelled first,
- * so it can't overwrite the answer. A failure is kept for its entry until its
- * next add or remove, and its standing is read again; nothing is retried.
+ * then stands, which replaces its read; a read in flight is cancelled as the
+ * change starts and again before its answer is kept, so it can't overwrite
+ * the answer. A failure is kept for its entry until its next add or remove,
+ * and its standing is read again; nothing is retried.
  *
  * Each is two writes, ordered so a failure halfway leaves the less
  * surprising state: an add registers the app, then puts it on the home
@@ -210,7 +211,7 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
       await startChange(change)
     },
     onSuccess: async (standing, change) => {
-      keepStanding(queryClient, change, standing)
+      await keepStanding(queryClient, change, standing)
       focusOnSettling(change, 'remove')
       await followUpChanges
         .changeHomeScreenAsync((homeScreen) =>
@@ -256,8 +257,8 @@ const useCatalogAppChanges = (): CatalogAppChanges => {
       setHomeScreenFollowUp(Option.none())
       await startChange(change)
     },
-    onSuccess: ({ standing, homeScreenUnchanged }, change) => {
-      keepStanding(queryClient, change, standing)
+    onSuccess: async ({ standing, homeScreenUnchanged }, change) => {
+      await keepStanding(queryClient, change, standing)
       focusOnSettling(change, 'add')
       setHomeScreenFollowUp(
         Option.map(

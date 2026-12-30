@@ -106,4 +106,18 @@ describe('requestedRegistrationOf', () => {
       ).toBe('Incomplete')
     }
   )
+
+  it.each(['\t', '\n', ' ', '\u0085', '\u00a0'])(
+    'reads a scope holding %j, which the server would split into two scopes, as incomplete',
+    (whitespace) => {
+      const [app] = bundledApps
+      if (app?.preassignedCredentials === undefined) throw new Error('no app with credentials')
+      expect(
+        encodedRequestOf({
+          ...app,
+          scopes: [`patient/Observation.rs?x${whitespace}system/*.cruds`],
+        })
+      ).toBe('Incomplete')
+    }
+  )
 })

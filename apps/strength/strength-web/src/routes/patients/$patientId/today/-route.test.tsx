@@ -1,5 +1,6 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { persistTransactionBundle } from '@wildflowerhealthio/fhir-r4/clients'
 import { IdentifierAndReference } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   ExerciseConcept,
@@ -31,6 +32,7 @@ import {
   seedStartedLifter,
   seedWorkout,
   startStrengthTest,
+  submittedNextWorkout,
   submitWorkoutWithSetsNotEntered,
   SUBMITTED_AT,
   tabLink,
@@ -171,6 +173,45 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
     expect(server.storedIds('Procedure')).toHaveLength(1)
     expect(server.storedIds('Observation')).toHaveLength(5)
+  })
+
+  it('should count a squat made in full with one set not clean as a failure, once written and read back', async () => {
+    // Arrange
+    seedStartedLifter(server)
+    const exerciseRequestIdsBefore = server.storedIds('ServiceRequest')
+
+    const submitted = submittedNextWorkout(server, {
+      squat: [5, 5, 5, 5, 5].map((reps, setIndex) => ({
+        reps,
+        isClean: setIndex !== 2,
+        span: Option.none(),
+      })),
+    })
+
+    // Act — written as the app writes a workout, encoded and in one transaction
+    await server
+      .runtimeFor(PATIENT_ID)
+      .runSmart(persistTransactionBundle(PlannedWorkout.resourcesToWriteOf(submitted)))
+    mountStrengthApp(server)
+
+    // Assert — the reps stand as performed, the squat holds and the failure counts
+    expect(await screen.findByRole('heading', { name: 'Workout B' })).toBeDefined()
+    expect(screen.getByText('Failure 1 of 3 before a deload')).toBeDefined()
+    expect(
+      server
+        .stored('Observation', exerciseSetObservationWireSchema)
+        .map((exerciseSetObservation) => [
+          ExerciseSetObservation.repsOf(exerciseSetObservation),
+          ExerciseSetObservation.isClean(exerciseSetObservation),
+        ])
+    ).toEqual([
+      [5, true],
+      [5, true],
+      [5, false],
+      [5, true],
+      [5, true],
+    ])
+    expect(server.storedIds('ServiceRequest')).toEqual(exerciseRequestIdsBefore)
   })
 
   it('should go on to the next workout after a reload when the write landed and its answer was lost', async () => {
@@ -489,6 +530,87 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
   })
 
+  it('should keep a set marked not clean across a reload, write it not clean, and hold the lift', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+
+    // Act — the third set marked not clean, then the page reloads
+    await user.click(screen.getByRole('button', { name: 'Squat set 3: 5 of 5 reps' }))
+    await user.click(
+      within(screen.getByRole('group', { name: 'Squat set 3 reps' })).getByRole('button', {
+        name: 'Not clean',
+      })
+    )
+    cleanup()
+    mountStrengthApp(server)
+
+    // Assert
+    expect(
+      await screen.findByRole('button', { name: 'Squat set 3: 5 of 5 reps, not clean' })
+    ).toBeDefined()
+
+    // Act
+    await submitWorkoutWithSetsNotEntered(user)
+
+    // Assert — the reps as made, the third set not clean, and the squat holding
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(screen.getByText('set 3 not clean', { exact: false })).toBeDefined()
+    expect(
+      server
+        .stored('Observation', exerciseSetObservationWireSchema)
+        .map((exerciseSetObservation) => [
+          ExerciseSetObservation.repsOf(exerciseSetObservation),
+          ExerciseSetObservation.isClean(exerciseSetObservation),
+        ])
+    ).toEqual([
+      [5, true],
+      [5, true],
+      [5, false],
+      [5, true],
+      [5, true],
+    ])
+    expect(Option.getOrThrow(activeRequestIdOf('squat'))).toBe('sr-squat')
+  })
+
+  it('should open Today with nothing entered over a draft whose sets are kept as their reps alone, and keep the next set entered', async () => {
+    // Arrange — a draft of another shape than Today keeps
+    window.localStorage.setItem(
+      draftKeyOf(PATIENT_ID),
+      JSON.stringify({
+        workoutEntry: {
+          enteredSetRepsByExerciseRequestId: { 'sr-squat': [5, 3, null, null, null] },
+          start: SUBMITTED_AT,
+        },
+        lastEnteredAt: SUBMITTED_AT,
+      })
+    )
+    seedStartedLifter(server)
+    const user = userEvent.setup()
+
+    // Act
+    mountStrengthApp(server)
+
+    // Assert
+    expect(await screen.findByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Submit workout' })).toHaveProperty('disabled', true)
+
+    // Act
+    await tapEverySet(user, 'Squat', 1)
+
+    // Assert
+    expect(JSON.parse(keptDraftOf(PATIENT_ID) ?? 'null')).toMatchObject({
+      workoutEntry: {
+        enteredSetsByExerciseRequestId: {
+          'sr-squat': [{ reps: 5, isClean: true }, null, null, null, null],
+        },
+      },
+    })
+  })
+
   it('should resume a set entered above plan, write its reps, and count the lift as met', async () => {
     // Arrange
     const user = userEvent.setup()
@@ -545,7 +667,10 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     // Arrange — two other lifters' drafts, and a key that is not a draft's
     const draftStarted = (start: string): string =>
       JSON.stringify({
-        workoutEntry: { enteredSetRepsByExerciseRequestId: { 'sr-1': [5] }, start },
+        workoutEntry: {
+          enteredSetsByExerciseRequestId: { 'sr-1': [{ reps: 5, isClean: true }] },
+          start,
+        },
         lastEnteredAt: start,
       })
     window.localStorage.setItem(draftKeyOf('past'), draftStarted('2026-09-01T09:00:00Z'))
@@ -796,20 +921,17 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.getByText('60 lb')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
     await tapEverySet(user, 'Squat', 1)
+    const cleanFive = { reps: 5, isClean: true }
     const kept: unknown = JSON.parse(keptDraftOf(PATIENT_ID) ?? 'null')
     expect(kept).toMatchObject({
       workoutEntry: {
-        enteredSetRepsByExerciseRequestId: {
-          'sr-bench-press': [5, 5, null, null, null],
-          [Option.getOrThrow(activeRequestIdOf('squat'))]: [5, null, null, null, null],
+        enteredSetsByExerciseRequestId: {
+          'sr-bench-press': [cleanFive, cleanFive, null, null, null],
+          [Option.getOrThrow(activeRequestIdOf('squat'))]: [cleanFive, null, null, null, null],
         },
       },
     })
-    expect(kept).not.toHaveProperty([
-      'workoutEntry',
-      'enteredSetRepsByExerciseRequestId',
-      'sr-squat',
-    ])
+    expect(kept).not.toHaveProperty(['workoutEntry', 'enteredSetsByExerciseRequestId', 'sr-squat'])
   })
 
   it('should disable "Submit workout" while a change of weight is written, without saying it is submitting', async () => {

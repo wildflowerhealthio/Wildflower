@@ -9,18 +9,21 @@ import { DateTime, Duration, Effect, Layer, Option, Schema } from 'effect'
  */
 const ExerciseRequestId = Schema.String.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,64}$/))
 
+/** A set done, as a draft keeps it: its reps, and whether it was clean. */
+const KeptSet = Schema.Struct({ reps: Schema.NonNegativeInt, isClean: Schema.Boolean })
+
 /**
  * The sets entered of one planned workout, by the `ExerciseRequest` each was
  * entered against, its start and when a set was last entered or put right,
- * kept until it is submitted: a set not done is `null`, the start an ISO
- * instant or `null`. Its lifter and planned workout are the key it is kept
- * under ({@link workoutDraftKeyOf}).
+ * kept until it is submitted: a set not done is `null`, one done a
+ * {@link KeptSet}, the start an ISO instant or `null`. Its lifter and planned
+ * workout are the key it is kept under ({@link workoutDraftKeyOf}).
  */
 const WorkoutDraft = Schema.Struct({
   workoutEntry: Schema.Struct({
-    enteredSetRepsByExerciseRequestId: Schema.Record({
+    enteredSetsByExerciseRequestId: Schema.Record({
       key: ExerciseRequestId,
-      value: Schema.Array(Schema.OptionFromNullOr(Schema.NonNegativeInt)),
+      value: Schema.Array(Schema.OptionFromNullOr(KeptSet)),
     }),
     start: Schema.OptionFromNullOr(Schema.DateTimeUtc),
   }),

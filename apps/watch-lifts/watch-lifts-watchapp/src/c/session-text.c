@@ -10,18 +10,3 @@ void session_text_format_quarters(char text[SESSION_TEXT_QUARTERS_SIZE], uint16_
   static const char *const fractions[] = { "", ".25", ".5", ".75" };
   snprintf(text, SESSION_TEXT_QUARTERS_SIZE, "%u%s", quarters / 4u, fractions[quarters % 4]);
 }
-
-void session_text_format_per_side(
-  char text[SESSION_TEXT_PER_SIDE_SIZE],
-  const Session *session,
-  Load load
-) {
-  LoadPerSide per_side = session_load_per_side(session, load);
-  if (per_side.below_bar) {
-    snprintf(text, SESSION_TEXT_PER_SIDE_SIZE, "less than the bar");
-    return;
-  }
-  char quarters[SESSION_TEXT_QUARTERS_SIZE];
-  session_text_format_quarters(quarters, per_side.quarters);
-  snprintf(text, SESSION_TEXT_PER_SIDE_SIZE, "%s/side", quarters);
-}

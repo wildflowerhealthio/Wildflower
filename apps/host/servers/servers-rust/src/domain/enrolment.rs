@@ -278,8 +278,9 @@ struct EnrolledTunnel {
 /// the claimed settings must match. A code that names no tunnel, entered
 /// without details, is [`EnrolmentError::ClaimCodeNeedsDetails`], unspent;
 /// entered with them it is redeemed the same way, for the tunnel it
-/// creates. Entered tunnel names and tokens are confirmed
-/// with a signed `GET /me`.
+/// creates. A subdomain chosen in those details whose server is already
+/// registered is refused before the code is sent, so it stays unspent.
+/// Entered tunnel names and tokens are confirmed with a signed `GET /me`.
 ///
 /// `relay_client` builds the [`RelayClient`] for a Wildflower relay from its
 /// base URL; it is called once for an official or self-hosted Wildflower
@@ -298,7 +299,9 @@ struct EnrolledTunnel {
 /// `POST /claim` sends aren't the ones `GET /rathole` served; any
 /// [`EnrolmentError`] from `relay_client` or the relay's site, with nothing
 /// written; or [`EnrolmentError::Registry`], a server with the same domain
-/// being [`RegistryError::AlreadyRegistered`].
+/// being [`RegistryError::AlreadyRegistered`]: before `POST /claim` for a
+/// subdomain chosen with a code's details, after it for a code that names
+/// its tunnel.
 pub async fn add_server<S: RelayClient>(
     registry: Arc<dyn ServerRegistry>,
     relay: EnteredRelay,
@@ -312,13 +315,14 @@ pub async fn add_server<S: RelayClient>(
     let (relay, enrolled) = match relay {
         EnteredRelay::WildflowerOfficial => {
             let relay_client = relay_client(RelayKind::wildflower_base_url())?;
-            let enrolled = enrolled_tunnel(&relay_client, credentials, |_| Ok(())).await?;
+            let enrolled =
+                enrolled_tunnel(&registry, &relay_client, credentials, |_| Ok(())).await?;
             (RelayKind::WildflowerOfficial, enrolled)
         }
         EnteredRelay::SelfHostedWildflower { base_url, pin } => {
             let base_url = parse_base_url(&base_url)?;
             let relay_client = relay_client(base_url.clone())?;
-            let enrolled = enrolled_tunnel(&relay_client, credentials, |served| {
+            let enrolled = enrolled_tunnel(&registry, &relay_client, credentials, |served| {
                 let Some(pin) = &pin else { return Ok(()) };
                 if let Some((setting, pinned, served)) = pin.first_difference(served) {
                     return Err(EnrolmentError::PinMismatch {
@@ -525,8 +529,10 @@ async fn expected_public_settings(
 /// settings `GET /rathole` served, for the tunnel name and token, and nothing more is asked; for a
 /// tunnel name and token, a signed `GET /me`, which
 /// confirms the relay holds them. `expect` runs before the code is redeemed
-/// or the signed request is sent.
+/// or the signed request is sent, and so does the check that `registry`
+/// holds no server at a subdomain the code's details choose.
 async fn enrolled_tunnel(
+    registry: &Arc<dyn ServerRegistry>,
     relay_client: &impl RelayClient,
     credentials: CheckedCredentials,
     expect: impl FnOnce(&PublicRatholeSettings) -> Result<(), EnrolmentError>,
@@ -534,6 +540,14 @@ async fn enrolled_tunnel(
     let public_settings = expected_public_settings(relay_client, expect).await?;
     let (tunnel_name, token) = match credentials {
         CheckedCredentials::ClaimCode(request) => {
+            if let Some(tunnel_name) = request
+                .details
+                .as_ref()
+                .and_then(|details| details.tunnel_name.as_deref())
+            {
+                let domain = format!("{tunnel_name}.{}", public_settings.domain);
+                ensure_unregistered(Arc::clone(registry), domain).await?;
+            }
             let ClaimedTunnel {
                 tunnel_name,
                 token,
@@ -552,6 +566,28 @@ async fn enrolled_tunnel(
         token,
         public_settings,
     })
+}
+
+/// Whether `registry` holds no server with `domain`.
+///
+/// # Errors
+///
+/// [`RegistryError::AlreadyRegistered`] when it does, or a read failure.
+async fn ensure_unregistered(
+    registry: Arc<dyn ServerRegistry>,
+    domain: String,
+) -> Result<(), RegistryError> {
+    run_blocking(registry, move |registry| {
+        if registry
+            .read_all()?
+            .iter()
+            .any(|server| server.domain() == domain)
+        {
+            return Err(RegistryError::AlreadyRegistered { domain });
+        }
+        Ok(())
+    })
+    .await
 }
 
 /// A signed `GET /me` confirms the relay holds `tunnel_name` and `token`, at
@@ -684,7 +720,7 @@ mod tests {
 
     const RELAY_DOMAIN: &str = "relay.example.com";
     const PUBLIC_KEY: &str = "24cva5FBfzidZjaSQl4dyqGfuzDspKWe+koxXAVIQkM=";
-    /// The claim code the fake relay redeems for `ruth` and [`TOKEN`].
+    /// The claim code the fake relay redeems for `turing` and [`TOKEN`].
     const CLAIM_CODE: &str = "ABCD-EFGH";
     /// The claim code naming no tunnel that the fake relay redeems, with
     /// details, for a new tunnel with [`TOKEN`].
@@ -704,7 +740,7 @@ mod tests {
     }
 
     /// A relay client that serves `public_settings` (or is unreachable when
-    /// there are none), accepts `ruth` with [`TOKEN`], redeems
+    /// there are none), accepts `turing` with [`TOKEN`], redeems
     /// [`CLAIM_CODE`] for them, answers [`OPEN_CODE`] sent alone as needing
     /// details and redeems it with them for the requested
     /// tunnel name, or [`DRAWN_NAME`], with [`TOKEN`]. Clones share their
@@ -796,7 +832,7 @@ mod tests {
             if let Some(while_asked) = &self.while_asked {
                 while_asked();
             }
-            if tunnel_name.as_str() != "ruth" || token.expose() != TOKEN {
+            if tunnel_name.as_str() != "turing" || token.expose() != TOKEN {
                 return Err(EnrolmentError::SignedRequestRejected {
                     tunnel_name: tunnel_name.clone(),
                 });
@@ -814,7 +850,7 @@ mod tests {
                 return Err(claim_refusal());
             }
             let tunnel_name = match (request.code.as_str(), &request.details) {
-                (CLAIM_CODE, None) => ruth(),
+                (CLAIM_CODE, None) => turing(),
                 (OPEN_CODE, None) => return Err(EnrolmentError::ClaimCodeNeedsDetails),
                 (_, None) => return Err(EnrolmentError::ClaimCodeRejected),
                 (OPEN_CODE, Some(details)) => {
@@ -869,8 +905,8 @@ mod tests {
         }
     }
 
-    fn ruth() -> TunnelName {
-        TunnelName::parse("ruth").unwrap()
+    fn turing() -> TunnelName {
+        TunnelName::parse("turing").unwrap()
     }
 
     /// The moment every enrolment in these tests happens at.
@@ -888,7 +924,7 @@ mod tests {
         add_server(
             Arc::clone(registry),
             relay,
-            token_credentials("ruth", token),
+            token_credentials("turing", token),
             launcher_url(),
             authorization_url(),
             relay_client.builder(),
@@ -973,8 +1009,8 @@ mod tests {
             &registry,
             &relay_client,
             EnteredRelay::WildflowerOfficial,
-            " ruth@example.com\n",
-            Some("ruth"),
+            " turing@example.com\n",
+            Some("turing"),
         )
         .await
         .unwrap();
@@ -983,7 +1019,7 @@ mod tests {
             record,
             ServerRecord {
                 relay: RelayKind::WildflowerOfficial,
-                tunnel_name: ruth(),
+                tunnel_name: turing(),
                 token: TunnelToken::new(TOKEN),
                 public_settings: served_settings(),
                 launcher_url: launcher_url(),
@@ -997,8 +1033,8 @@ mod tests {
             vec![ClaimRequest {
                 code: OPEN_CODE.to_owned(),
                 details: Some(ClaimDetails {
-                    email: "ruth@example.com".to_owned(),
-                    tunnel_name: Some("ruth".to_owned()),
+                    email: "turing@example.com".to_owned(),
+                    tunnel_name: Some("turing".to_owned()),
                 }),
             }]
         );
@@ -1015,7 +1051,7 @@ mod tests {
             &registry,
             &relay_client,
             EnteredRelay::WildflowerOfficial,
-            "ruth@example.com",
+            "turing@example.com",
             None,
         )
         .await
@@ -1039,24 +1075,24 @@ mod tests {
             (
                 EnteredRelay::WildflowerOfficial,
                 " ",
-                Some("ruth"),
+                Some("turing"),
                 "emptyEmail",
             ),
             (
                 EnteredRelay::WildflowerOfficial,
-                "ruth@example.com",
-                Some("Ruth"),
+                "turing@example.com",
+                Some("Turing"),
                 "invalidTunnelName",
             ),
             (
                 EnteredRelay::WildflowerOfficial,
-                "ruth@example.com",
+                "turing@example.com",
                 Some("admin"),
                 "invalidTunnelName",
             ),
             (
                 rathole_relay(),
-                "ruth@example.com",
+                "turing@example.com",
                 None,
                 "claimCodesNotOffered",
             ),
@@ -1099,7 +1135,7 @@ mod tests {
             EnteredCredentials::ClaimCode {
                 code: "WXYZ-2345".to_owned(),
                 details: Some(EnteredClaimDetails {
-                    email: "ruth@example.com".to_owned(),
+                    email: "turing@example.com".to_owned(),
                     tunnel_name: None,
                 }),
             },
@@ -1126,8 +1162,8 @@ mod tests {
             &registry,
             &relay_client,
             EnteredRelay::WildflowerOfficial,
-            "ruth@example.com",
-            Some("ruth"),
+            "turing@example.com",
+            Some("turing"),
         )
         .await;
         assert!(
@@ -1161,7 +1197,7 @@ mod tests {
             record,
             ServerRecord {
                 relay: RelayKind::WildflowerOfficial,
-                tunnel_name: ruth(),
+                tunnel_name: turing(),
                 token: TunnelToken::new(TOKEN),
                 public_settings: served_settings(),
                 launcher_url: launcher_url(),
@@ -1196,7 +1232,7 @@ mod tests {
         .await
         .unwrap();
 
-        assert_eq!(record.domain(), format!("ruth.{RELAY_DOMAIN}"));
+        assert_eq!(record.domain(), format!("turing.{RELAY_DOMAIN}"));
         assert_eq!(relay_client.tunnel_host_fetches.load(Ordering::SeqCst), 0);
         assert_eq!(registry.read_all().unwrap(), vec![record]);
     }
@@ -1342,9 +1378,9 @@ mod tests {
     #[tokio::test]
     async fn entered_token_credentials_are_checked_before_a_request() {
         for (tunnel_name, token, kind) in [
-            ("Ruth", TOKEN, "invalidTunnelName"),
+            ("Turing", TOKEN, "invalidTunnelName"),
             ("admin", TOKEN, "invalidTunnelName"),
-            ("ruth", " \n ", "emptyToken"),
+            ("turing", " \n ", "emptyToken"),
         ] {
             let (_data_root, registry) = registry();
             let result = add_server(
@@ -1386,20 +1422,20 @@ mod tests {
                 },
             ),
             (
-                serde_json::json!({"kind": "token", "tunnelName": "ruth", "token": TOKEN}),
-                token_credentials("ruth", TOKEN),
+                serde_json::json!({"kind": "token", "tunnelName": "turing", "token": TOKEN}),
+                token_credentials("turing", TOKEN),
             ),
             (
                 serde_json::json!({
                     "kind": "claimCode",
                     "code": CLAIM_CODE,
-                    "details": {"email": "ruth@example.com", "tunnelName": "ruth"},
+                    "details": {"email": "turing@example.com", "tunnelName": "turing"},
                 }),
                 EnteredCredentials::ClaimCode {
                     code: CLAIM_CODE.to_owned(),
                     details: Some(EnteredClaimDetails {
-                        email: "ruth@example.com".to_owned(),
-                        tunnel_name: Some("ruth".to_owned()),
+                        email: "turing@example.com".to_owned(),
+                        tunnel_name: Some("turing".to_owned()),
                     }),
                 },
             ),
@@ -1413,20 +1449,20 @@ mod tests {
             );
         }
         for json in [
-            serde_json::json!({"kind": "token", "tunnel_name": "ruth", "token": TOKEN}),
-            serde_json::json!({"kind": "claimCode", "code": CLAIM_CODE, "tunnelName": "ruth"}),
-            serde_json::json!({"kind": "token", "tunnelName": "ruth"}),
+            serde_json::json!({"kind": "token", "tunnel_name": "turing", "token": TOKEN}),
+            serde_json::json!({"kind": "claimCode", "code": CLAIM_CODE, "tunnelName": "turing"}),
+            serde_json::json!({"kind": "token", "tunnelName": "turing"}),
             serde_json::json!({"kind": "claim", "code": CLAIM_CODE}),
             serde_json::json!({"kind": "claimCode", "code": CLAIM_CODE, "details": {}}),
             serde_json::json!({
                 "kind": "claimCode",
                 "code": CLAIM_CODE,
-                "details": {"email": "ruth@example.com", "tunnel_name": "ruth"},
+                "details": {"email": "turing@example.com", "tunnel_name": "turing"},
             }),
             serde_json::json!({
                 "kind": "claimCode",
                 "code": CLAIM_CODE,
-                "email": "ruth@example.com",
+                "email": "turing@example.com",
             }),
         ] {
             assert!(
@@ -1449,14 +1485,14 @@ mod tests {
                     details: None,
                 },
             ),
-            ("token", token_credentials("ruth", "tunnel-token")),
+            ("token", token_credentials("turing", "tunnel-token")),
             (
                 "claimCodeWithDetails",
                 EnteredCredentials::ClaimCode {
                     code: CLAIM_CODE.to_owned(),
                     details: Some(EnteredClaimDetails {
-                        email: "ruth@example.com".to_owned(),
-                        tunnel_name: Some("ruth".to_owned()),
+                        email: "turing@example.com".to_owned(),
+                        tunnel_name: Some("turing".to_owned()),
                     }),
                 },
             ),
@@ -1465,7 +1501,7 @@ mod tests {
                 EnteredCredentials::ClaimCode {
                     code: CLAIM_CODE.to_owned(),
                     details: Some(EnteredClaimDetails {
-                        email: "ruth@example.com".to_owned(),
+                        email: "turing@example.com".to_owned(),
                         tunnel_name: None,
                     }),
                 },
@@ -1503,7 +1539,7 @@ mod tests {
                 relay: RelayKind::SelfHostedWildflower {
                     base_url: self_hosted_base_url()
                 },
-                tunnel_name: ruth(),
+                tunnel_name: turing(),
                 token: TunnelToken::new(TOKEN),
                 public_settings: served_settings(),
                 launcher_url: launcher_url(),
@@ -1512,7 +1548,7 @@ mod tests {
                 run_policy: RunPolicy::WhileOpen,
             }
         );
-        assert_eq!(record.domain(), "ruth.relay.example.com");
+        assert_eq!(record.domain(), "turing.relay.example.com");
         assert_eq!(relay_client.built_for(), vec![self_hosted_base_url()]);
         assert_eq!(registry.read_all().unwrap(), vec![record]);
     }
@@ -1552,7 +1588,7 @@ mod tests {
             .await
             .unwrap();
 
-        assert_eq!(record.domain(), "ruth.tunnels.example.org");
+        assert_eq!(record.domain(), "turing.tunnels.example.org");
         assert_eq!(
             record.relay,
             RelayKind::SelfHostedWildflower {
@@ -1644,7 +1680,7 @@ mod tests {
         let result = add_server(
             Arc::clone(&registry),
             self_hosted_relay(None),
-            token_credentials("ruth", TOKEN),
+            token_credentials("turing", TOKEN),
             launcher_url(),
             authorization_url(),
             |relay_base| -> Result<FakeRelayClient, _> {
@@ -1669,7 +1705,7 @@ mod tests {
         let relay_client = FakeRelayClient::serving(served_settings());
         assert!(matches!(
             add(&registry, &relay_client, self_hosted_relay(None), "not-the-token").await,
-            Err(EnrolmentError::SignedRequestRejected { tunnel_name }) if tunnel_name == ruth()
+            Err(EnrolmentError::SignedRequestRejected { tunnel_name }) if tunnel_name == turing()
         ));
         assert_eq!(registry.read_all().unwrap(), Vec::new());
     }
@@ -1729,11 +1765,11 @@ mod tests {
         for tunnel_host in [
             TunnelHost {
                 tunnel_name: TunnelName::parse("someone-else").unwrap(),
-                public_host: "ruth.relay.example.com".to_owned(),
+                public_host: "turing.relay.example.com".to_owned(),
             },
             TunnelHost {
-                tunnel_name: TunnelName::parse("ruth").unwrap(),
-                public_host: "ruth.elsewhere.example.com".to_owned(),
+                tunnel_name: TunnelName::parse("turing").unwrap(),
+                public_host: "turing.elsewhere.example.com".to_owned(),
             },
         ] {
             let (_data_root, registry) = registry();
@@ -1763,9 +1799,54 @@ mod tests {
         assert!(matches!(
             add(&registry, &relay_client, self_hosted_relay(None), TOKEN).await,
             Err(EnrolmentError::Registry(RegistryError::AlreadyRegistered { domain }))
-                if domain == "ruth.relay.example.com"
+                if domain == "turing.relay.example.com"
         ));
         assert_eq!(registry.read_all().unwrap(), vec![existing]);
+    }
+
+    /// A code naming no tunnel, entered with a subdomain whose server this
+    /// device already has, is refused before `POST /claim`, so the code stays
+    /// unspent; another subdomain is still claimed.
+    #[tokio::test]
+    async fn an_open_code_for_a_subdomain_already_added_is_refused_unspent() {
+        let (_data_root, registry) = registry();
+        let relay_client = FakeRelayClient::serving(served_settings());
+        let existing = add(&registry, &relay_client, self_hosted_relay(None), TOKEN)
+            .await
+            .unwrap();
+
+        let result = add_with_details(
+            &registry,
+            &relay_client,
+            self_hosted_relay(None),
+            "turing@example.com",
+            Some("turing"),
+        )
+        .await;
+
+        assert!(
+            matches!(
+                &result,
+                Err(EnrolmentError::Registry(RegistryError::AlreadyRegistered { domain }))
+                    if domain == "turing.relay.example.com"
+            ),
+            "{result:?}"
+        );
+        assert_eq!(relay_client.claim_requests(), Vec::new());
+        assert_eq!(registry.read_all().unwrap(), vec![existing]);
+
+        let added = add_with_details(
+            &registry,
+            &relay_client,
+            self_hosted_relay(None),
+            "lovelace@example.com",
+            Some("lovelace"),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(added.domain(), "lovelace.relay.example.com");
+        assert_eq!(relay_client.claim_requests().len(), 1);
     }
 
     /// The first server added runs while the app is present; a later one is
@@ -1854,7 +1935,7 @@ mod tests {
         let record = add_server(
             Arc::clone(&registry),
             rathole_relay(),
-            token_credentials("ruth", "any-token"),
+            token_credentials("turing", "any-token"),
             launcher_url(),
             authorization_url(),
             no_client,
@@ -1867,7 +1948,7 @@ mod tests {
             record,
             ServerRecord {
                 relay: RelayKind::Rathole,
-                tunnel_name: ruth(),
+                tunnel_name: turing(),
                 token: TunnelToken::new("any-token"),
                 public_settings: served_settings(),
                 launcher_url: launcher_url(),
@@ -1876,7 +1957,7 @@ mod tests {
                 run_policy: RunPolicy::WhileOpen,
             }
         );
-        assert_eq!(record.domain(), "ruth.relay.example.com");
+        assert_eq!(record.domain(), "turing.relay.example.com");
         assert_eq!(registry.read_all().unwrap(), vec![record]);
     }
 
@@ -1892,7 +1973,7 @@ mod tests {
                     identity: RelayIdentity::of(&public_settings),
                     domain: public_settings.domain.clone(),
                 },
-                token_credentials("ruth", TOKEN),
+                token_credentials("turing", TOKEN),
                 launcher_url(),
                 authorization_url(),
                 no_client,
@@ -1981,7 +2062,7 @@ mod tests {
     #[tokio::test]
     async fn set_credentials_replaces_the_token_and_keeps_the_rest() {
         let (_data_root, registry) = registry();
-        let mut registered = official_record("ruth");
+        let mut registered = official_record("turing");
         registered.token = TunnelToken::new("the-old-token");
         registered.public_settings = served_settings();
         registered.certificate_authority = CertificateAuthority::LetsEncryptStaging;
@@ -1991,7 +2072,7 @@ mod tests {
 
         let record = set_server_credentials(
             Arc::clone(&registry),
-            "ruth.relay.example.com",
+            "turing.relay.example.com",
             TunnelToken::new(TOKEN),
             relay_client.builder(),
         )
@@ -2019,7 +2100,7 @@ mod tests {
     #[tokio::test]
     async fn set_credentials_keeps_a_run_policy_changed_while_the_relay_is_asked() {
         let (_data_root, registry) = registry();
-        let mut registered = official_record("ruth");
+        let mut registered = official_record("turing");
         registered.token = TunnelToken::new("the-old-token");
         registered.public_settings = served_settings();
         registry.insert(Box::new(|_| registered.clone())).unwrap();
@@ -2028,7 +2109,7 @@ mod tests {
             while_asked: Some(Arc::new(move || {
                 crate::set_run_policy(
                     concurrent_registry.as_ref(),
-                    "ruth.relay.example.com",
+                    "turing.relay.example.com",
                     crate::RunPolicyChoice::Always,
                     now(),
                 )
@@ -2039,7 +2120,7 @@ mod tests {
 
         let record = set_server_credentials(
             Arc::clone(&registry),
-            "ruth.relay.example.com",
+            "turing.relay.example.com",
             TunnelToken::new(TOKEN),
             relay_client.builder(),
         )
@@ -2055,14 +2136,14 @@ mod tests {
     #[tokio::test]
     async fn set_credentials_for_a_server_removed_while_the_relay_is_asked_writes_nothing() {
         let (_data_root, registry) = registry();
-        let mut registered = official_record("ruth");
+        let mut registered = official_record("turing");
         registered.public_settings = served_settings();
         registry.insert(Box::new(|_| registered.clone())).unwrap();
         let concurrent_registry = Arc::clone(&registry);
         let relay_client = FakeRelayClient {
             while_asked: Some(Arc::new(move || {
                 concurrent_registry
-                    .remove("ruth.relay.example.com")
+                    .remove("turing.relay.example.com")
                     .unwrap();
             })),
             ..FakeRelayClient::serving(served_settings())
@@ -2070,7 +2151,7 @@ mod tests {
 
         let result = set_server_credentials(
             Arc::clone(&registry),
-            "ruth.relay.example.com",
+            "turing.relay.example.com",
             TunnelToken::new(TOKEN),
             relay_client.builder(),
         )
@@ -2079,7 +2160,7 @@ mod tests {
         assert!(matches!(
             result,
             Err(EnrolmentError::Registry(RegistryError::NotRegistered { domain }))
-                if domain == "ruth.relay.example.com"
+                if domain == "turing.relay.example.com"
         ));
         assert_eq!(registry.read_all().unwrap(), Vec::new());
     }
@@ -2090,7 +2171,7 @@ mod tests {
         assert!(matches!(
             set_server_credentials(
                 registry,
-                "ruth.relay.example.com",
+                "turing.relay.example.com",
                 TunnelToken::new(TOKEN),
                 no_client,
             )
@@ -2104,7 +2185,7 @@ mod tests {
     #[tokio::test]
     async fn set_credentials_refuses_a_relay_that_moved_domain_or_rejects_the_token() {
         let (_data_root, registry) = registry();
-        let mut moved = official_record("ruth");
+        let mut moved = official_record("turing");
         moved.public_settings = PublicRatholeSettings {
             domain: "old.example.com".to_owned(),
             ..served_settings()
@@ -2118,7 +2199,7 @@ mod tests {
         assert!(matches!(
             set_server_credentials(
                 Arc::clone(&registry),
-                "ruth.old.example.com",
+                "turing.old.example.com",
                 TunnelToken::new(TOKEN),
                 relay_client.builder(),
             )
@@ -2145,7 +2226,7 @@ mod tests {
         let registered = add_server(
             Arc::clone(&registry),
             rathole_relay(),
-            token_credentials("ruth", "the-old-token"),
+            token_credentials("turing", "the-old-token"),
             launcher_url(),
             authorization_url(),
             no_client,
@@ -2156,7 +2237,7 @@ mod tests {
 
         let record = set_server_credentials(
             Arc::clone(&registry),
-            "ruth.relay.example.com",
+            "turing.relay.example.com",
             TunnelToken::new("the-new-token"),
             no_client,
         )
@@ -2185,7 +2266,7 @@ mod tests {
                 },
                 domain: RELAY_DOMAIN.to_owned(),
             },
-            token_credentials("ruth", TOKEN),
+            token_credentials("turing", TOKEN),
             launcher_url(),
             authorization_url(),
             no_client,
@@ -2213,7 +2294,7 @@ mod tests {
                     base_url: base_url.to_owned(),
                     pin: None,
                 },
-                token_credentials("ruth", TOKEN),
+                token_credentials("turing", TOKEN),
                 launcher_url(),
                 authorization_url(),
                 no_client,
@@ -2244,7 +2325,7 @@ mod tests {
                 base_url: "https://example.com/relay".to_owned(),
                 pin: None,
             },
-            token_credentials("ruth", TOKEN),
+            token_credentials("turing", TOKEN),
             launcher_url(),
             authorization_url(),
             relay_client.builder(),
@@ -2291,7 +2372,7 @@ mod tests {
 
             let result = set_server_credentials(
                 Arc::clone(&registry),
-                "ruth.relay.example.com",
+                "turing.relay.example.com",
                 TunnelToken::new(TOKEN),
                 relay_client.builder(),
             )
@@ -2330,7 +2411,7 @@ mod tests {
         });
         let record = set_server_credentials(
             Arc::clone(&registry),
-            "ruth.relay.example.com",
+            "turing.relay.example.com",
             TunnelToken::new(TOKEN),
             relay_client.builder(),
         )

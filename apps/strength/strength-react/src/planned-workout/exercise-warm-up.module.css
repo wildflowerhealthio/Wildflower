@@ -1,8 +1,8 @@
 /*
  * ExerciseWarmUp skin — "Warm-up" as quiet as "Change weight" beside it, its
  * summary only as wide as its words and as tall as that button, and once open
- * the sets under it at reading size, the plates in a column of their own.
- * Tokens only, so dark mode needs no rule here.
+ * the sets under it at reading size, the weight a side in a column of its
+ * own. Tokens only, so dark mode needs no rule here.
  */
 
 .exercise-warm-up {

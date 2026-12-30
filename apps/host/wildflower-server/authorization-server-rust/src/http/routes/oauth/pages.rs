@@ -81,7 +81,7 @@ mod tests {
     /// location lands at `/oauth/authorize/{id}/{page}`.
     #[test]
     fn a_request_page_resolves_beside_the_authorize_endpoint() {
-        let authorize = Url::parse("https://ruth.wildflowerhealth.example/oauth/authorize?x=1")
+        let authorize = Url::parse("https://hopper.wildflowerhealth.example/oauth/authorize?x=1")
             .expect("valid url");
         for page in ["wait", "consent"] {
             let resolved = authorize
@@ -89,7 +89,7 @@ mod tests {
                 .expect("resolves");
             assert_eq!(
                 resolved.as_str(),
-                format!("https://ruth.wildflowerhealth.example/oauth/authorize/req-1/{page}")
+                format!("https://hopper.wildflowerhealth.example/oauth/authorize/req-1/{page}")
             );
         }
     }
