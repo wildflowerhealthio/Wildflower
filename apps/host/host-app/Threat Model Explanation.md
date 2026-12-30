@@ -28,9 +28,12 @@ The data root itself is its user's only (mode 0700) on macOS, Linux and
 Android, so the files written under it with the default mode are out of other
 accounts' reach. The recordings live outside it, in a folder the person can
 find and open. On macOS and Linux each recording is created readable by its
-owner only (mode 0600), and so is the folder when the app creates it (mode
-0700); a folder that already exists keeps its mode. On Android and iOS they
-keep the platform's defaults.
+owner only (mode 0600), and so are the folder and any missing parent of it
+when the app creates them (mode 0700). A folder that already exists keeps its
+mode, and a recording keeps the mode it was created with, so recordings saved
+earlier are as they were. In a folder other accounts can list, they see the
+recordings' names, which carry the portal's host. On Android and iOS
+recordings keep the platform's defaults.
 
 What the platform adds, and what it does not:
 
