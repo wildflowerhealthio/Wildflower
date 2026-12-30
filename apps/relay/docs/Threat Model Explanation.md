@@ -51,8 +51,12 @@ assumes.
 - **Signed requests.** The token is never sent; the signature covers method,
   target URI and body digest. Verification is constant-time and every failure
   is a bare `401`.
-- **Re-tokening and deletion take effect at once**: the old control channel is
-  dropped.
+- **Re-tokening and deletion end the old control channel.** Before the admin
+  request returns, the change is queued for rathole and the old token stops
+  signing. rathole applies the change between accepting connections, without
+  waiting on any device: the old control channel is dropped, and one still
+  handshaking with the old token, or for the deleted tunnel, is closed rather
+  than stored.
 - **Process limits.** At most 4096 concurrent front connections, a 5 s hello
   timeout, a DynamicUser that can bind only 80 and 443, and a sudoers file
   that limits the deploy user. On the rathole control port, each connection
