@@ -171,14 +171,20 @@ of one saved are folded away:
 - **To check**: one the record plans, with its exercises and sets as the watch
   sent them. A set is a round button; pressed, it opens under its exercise a
   minus and a plus for its reps, 0 to 99 as on the watch, and "Not clean"
-  (`aria-pressed`). A set short of its reps or not clean is tinted, and a line
-  under the exercise names those not clean. The number of sets and their times
+  (`aria-pressed`). As in Strength's Today, a set short of its reps takes the
+  danger tint, and one not clean a "!" badge on its corner in the warning tint,
+  which "Not clean" carries too and, pressed, its tint; the set's label says
+  "not clean". The number of sets and their times
   never change (`WorkoutSubmission.changeSet`). Under the sets, "Check the
   sets, then save." over "Save to (name)'s record". The changes live in the
   open page: a failed save keeps them, a closed page forgets them.
+  When a save settles, focus goes to the workout's heading, over what came of
+  it, or back to its button when the save failed.
 - **Waiting for an earlier one**: a lifter's later workout, while their
   earlier one is not saved: "Save (name)'s earlier workout above first.", with
-  the reps the watch sent. Once the earlier one is saved it is checked again.
+  the reps the watch sent. Once the earlier one's save has an outcome, saved
+  or refused, the lifter's workouts are checked again; a failed save leaves
+  it waiting.
 - **Saved**: with the load each exercise moves to, as Strength decides it from
   the sets as saved, a set not clean counting as failed; the reps folded under
   "(name)'s reps", as saved.
@@ -192,7 +198,8 @@ of one saved are folded away:
   another workout now, has a later one, did not all decode, or has no program
   on the server signed in to; or the session
   was typed into the table and names no record. The reps are shown to enter by
-  hand, and "Remove from this phone" takes it off at the next hand-back.
+  hand, as the lifter changed them when the save was refused, and "Remove
+  from this phone" takes it off at the next hand-back.
 - **Not saved yet**: a save failed, said above its "Try saving again", which
   looks for it on the record first; or a check failed, and "Try again" checks
   it again. The lifter's later workouts wait for it.
