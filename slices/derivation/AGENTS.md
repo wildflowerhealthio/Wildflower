@@ -69,9 +69,9 @@ day's sleep quality would be rules of the same shape.
   undecoded entries that still name themselves an Observation for this.
   `unreadEntriesOf` words them: the notice's count and words, for a page to
   share. The notice says a new value was not found, not that it is not yet
-  saved, only while `unreadStoredAtCountOf` of its id is above zero. The app's sign-in
-  grants reading what the rule reads and `Provenance` and `Device`,
-  and writing `Observation`, `Provenance` and `Device`.
+  saved, only while `unreadStoredAtCountOf` of its id is above zero. The
+  app's sign-in grants reading what the rule reads and `Provenance` and
+  `Device`, and writing `Observation`, `Provenance` and `Device`.
 - Test helpers for an app's tests, kept out of the main entries: the core's
   `./test-helpers` (Pebble spans as a server holds them, and arbitraries of
   them) and `derivation-react`'s `./test-helpers` (an in-memory FHIR server

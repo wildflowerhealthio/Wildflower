@@ -156,10 +156,14 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
   if (planIsCurrent && GenerateProgress.$is('NotPressed')(generateProgress)) return null
 
   const leftOutSourceCount = leftOutSourceCountOf(sources, patientId)
-  const unreadStoredCount = unreadStoredCountOf(derivation, patientId, stored, Option.none())
-  const newMayBeSavedCount = plan.new.filter(
-    ({ observation }) => unreadStoredAtCountOf(stored, [observation.id]) > 0
-  ).length
+  const newIds = plan.new.map(({ observation }) => observation.id)
+  // The record's own unread entries, and any at a new value's id whoever it
+  // names, so the notice never calls not yet saved a value a page says may be.
+  const unreadStoredCount = Math.max(
+    unreadStoredCountOf(derivation, patientId, stored, Option.none()),
+    unreadStoredAtCountOf(stored, newIds)
+  )
+  const newMayBeSavedCount = newIds.filter((id) => unreadStoredAtCountOf(stored, [id]) > 0).length
   const planWithdraws = plan.orphaned.length > 0
   const { sourceNoun } = derivation
 

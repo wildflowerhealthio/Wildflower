@@ -521,7 +521,7 @@ describe('DerivationNotice', () => {
     ])
   })
 
-  it("should still offer Generate, and call new values not yet saved, when a stored entry at no value's id is no resource at all", async () => {
+  it("should still offer Generate, and call new values not yet saved, when a stored entry at no value's id cannot be decoded", async () => {
     // Arrange
     const server = serverWithDays(3)
     server.seed(undecodableStoredEntry)

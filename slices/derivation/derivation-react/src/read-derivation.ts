@@ -110,13 +110,15 @@ const fetchStoredEntries = (
   SmartClient
 > =>
   fetchEveryPage(Schema.Unknown, query).pipe(
-    Effect.map(({ items, droppedEntryCount }) => {
+    // Every entry decodes as unknown, so the page drops none: what does not
+    // decode as a stored resource is counted here.
+    Effect.map(({ items }) => {
       const [undecoded, found] = Arr.partitionMap(items, (entry) =>
         Either.mapLeft(decodeStoredResource(entry), () => entry)
       )
       return {
         found,
-        undecodedEntryCount: undecoded.length + droppedEntryCount,
+        undecodedEntryCount: undecoded.length,
         undecodedObservationIds: Arr.filterMap(undecoded, (entry) =>
           Option.map(decodeLooseObservationIdentity(entry), ({ id }) => id)
         ),
