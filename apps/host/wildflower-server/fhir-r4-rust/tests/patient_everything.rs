@@ -392,6 +392,46 @@ async fn succeeds_when_client_requests_xml() {
     assert_eq!(bundle["entry"][0]["resource"]["id"], "p1");
 }
 
+/// The operation's response carries no validator, so a conditional header the
+/// caller sends cannot be about it: `delegate_get` keeps the caller's
+/// conditional headers off its sub-requests, and the operation still answers
+/// `200` with the whole Bundle.
+#[tokio::test]
+async fn answers_the_bundle_when_the_caller_sends_a_conditional_header() {
+    let (router, _db) = build_router();
+
+    put_patient(&router, "p1").await;
+    put_observation(&router, "o1", "p1").await;
+
+    let request = Request::builder()
+        .method("GET")
+        .uri("/Patient/p1/$everything")
+        .header("accept", "application/fhir+json")
+        .header("if-none-match", "*")
+        .body(Body::empty())
+        .expect("build request");
+    let response = router
+        .clone()
+        .oneshot(request)
+        .await
+        .expect("router is infallible");
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("read response body");
+
+    assert_eq!(status, StatusCode::OK, "body: {bytes:?}");
+    let bundle: Value = serde_json::from_slice(&bytes).expect("parse response JSON");
+    assert_eq!(bundle["total"], 2);
+    assert_eq!(bundle["entry"][0]["resource"]["resourceType"], "Patient");
+    assert_eq!(bundle["entry"][0]["resource"]["id"], "p1");
+    assert_eq!(
+        bundle["entry"][1]["resource"]["resourceType"],
+        "Observation"
+    );
+    assert_eq!(bundle["entry"][1]["resource"]["id"], "o1");
+}
+
 /// The former implementation inspected only the first search page (capped at
 /// 1000, HFS's `max_page_size`) and matched in memory, so a patient's rows
 /// beyond a single page were silently dropped. The server-side search now pages
