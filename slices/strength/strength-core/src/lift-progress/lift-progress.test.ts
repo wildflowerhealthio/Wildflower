@@ -18,6 +18,8 @@ import {
   someOrFail,
   squatInKilograms,
   startedLifterRecord,
+  submittedSetsOf,
+  withSubmitted,
 } from '../test-helpers.ts'
 import * as TrainingPlanDefinition from '../training-plan-definition/training-plan-definition.ts'
 import * as WorkoutProcedure from '../workout-procedure/workout-procedure.ts'
@@ -201,6 +203,31 @@ describe('LiftProgress.peakOf', () => {
       setReps: [5, 5, 5, 4, 3],
       met: false,
     })
+  })
+})
+
+describe('LiftProgress.notCleanSetNumbersOf', () => {
+  it('should be the number of each set of an attempt that was not clean, from 1, in set order', () => {
+    fc.assert(
+      fc.property(fc.array(fc.boolean(), { minLength: 1, maxLength: 8 }), (cleanBySet) => {
+        const lifterRecord = withSubmitted({
+          lifterRecord: strongLifts,
+          submitted: submittedSetsOf({
+            lifterRecord: strongLifts,
+            setsByExerciseId: {
+              squat: cleanBySet.map((isClean) => ({ reps: 5, isClean, span: Option.none() })),
+            },
+          }),
+        })
+
+        expect(
+          LiftProgress.notCleanSetNumbersOf(
+            Arr.headNonEmpty(squatProgressOf(lifterRecord).judgedAttempts)
+          )
+        ).toEqual(cleanBySet.flatMap((isClean, setIndex) => (isClean ? [] : [setIndex + 1])))
+      }),
+      { numRuns: numRunsFor({ base: 30 }) }
+    )
   })
 })
 

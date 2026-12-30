@@ -458,6 +458,16 @@ const performedIn = (
   return idsSortAsTimes ? ownSetsById : [...timedSetsByTime, ...untimedSetsById]
 }
 
+/**
+ * The number of each set that was not clean ({@link isClean}), from 1, among
+ * `exerciseSetObservations`: the sets of one exercise in one workout, in the
+ * order done ({@link performedIn}).
+ */
+const notCleanSetNumbersOf = (exerciseSetObservations: readonly Type[]): readonly number[] =>
+  Arr.filterMap(exerciseSetObservations, (exerciseSetObservation, setIndex) =>
+    isClean(exerciseSetObservation) ? Option.none() : Option.some(setIndex + 1)
+  )
+
 export {
   correct,
   endOf,
@@ -465,6 +475,7 @@ export {
   exerciseOf,
   isClean,
   make,
+  notCleanSetNumbersOf,
   PartOfOneProcedureSchema,
   partOfProcedureIdOf,
   PerformedStatusSchema,

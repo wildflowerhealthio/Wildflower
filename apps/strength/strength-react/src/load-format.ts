@@ -1,4 +1,5 @@
 import { Load } from '@wildflowerhealthio/strength-core'
+import type { Array as Arr } from 'effect'
 
 /** Up to two decimals — enough for 1.25 lb micro-plates — and no trailing zeros. */
 const amountFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -28,7 +29,20 @@ const formatLoadChange = ({
   readonly unit: Load.Unit
 }): string => `${changeFormat.format(amount)} ${formatUnit(unit)}`
 
-/** Reps per set as a compact run, e.g. `"5/5/5/4/3"`. */
+const listFormat = new Intl.ListFormat('en-US', { type: 'conjunction' })
+
+/** Which sets were not clean, by number from 1, e.g. `"set 4 not clean"` or `"sets 2 and 4 not clean"`. */
+const notCleanSetsInWords = (notCleanSetNumbers: Arr.NonEmptyReadonlyArray<number>): string =>
+  `${notCleanSetNumbers.length === 1 ? 'set' : 'sets'} ${listFormat.format(notCleanSetNumbers.map(String))} not clean`
+
+/** Reps per set as a compact run, e.g. `"5/5/5/4/3"`; the sets not clean are said beside it ({@link notCleanSetsInWords}). */
 const formatSetReps = (setReps: readonly number[]): string => setReps.join('/')
 
-export { formatLoad, formatLoadAmount, formatLoadChange, formatSetReps, formatUnit }
+export {
+  formatLoad,
+  formatLoadAmount,
+  formatLoadChange,
+  formatSetReps,
+  formatUnit,
+  notCleanSetsInWords,
+}
