@@ -103,10 +103,8 @@
 //     set <set>                          workouts_text_format_set
 //     load <halves>                      workouts_text_format_load
 //     load-and-reps <halves> <reps>      workouts_text_format_load_and_reps
-//     plates-in-full <halves>            workouts_text_format_bar_loading, of
-//                                        bar_loading_make's loading for the
-//                                        load
-//     plates-in-short <halves>           the same, in short
+//     bar-loading-in-full <halves>       workouts_text_format_bar_loading
+//     bar-loading-in-short <halves>      the same, in short
 //     reps-of-asked-for <reps> <asked>   workouts_text_format_reps_of_asked_for
 //     duration <seconds>                 workouts_text_format_duration
 //     took <seconds>                     workouts_text_format_took
@@ -428,9 +426,8 @@ static void prv_print_and_free(char *text) {
 // The words for loading the session's bar for the load args hold.
 static void prv_print_bar_loading(char *args, BarLoadingLength length) {
   Load load = { .halves = (uint16_t)prv_take_number(&args) };
-  BarLoading loading = bar_loading_make(&s_session, load);
   char *text = malloc(WORKOUTS_TEXT_BAR_LOADING_SIZE);
-  workouts_text_format_bar_loading(text, &loading, length);
+  workouts_text_format_bar_loading(text, &s_session, load, length);
   prv_print_and_free(text);
 }
 
@@ -460,9 +457,9 @@ static void prv_text(char *words) {
     char *text = malloc(WORKOUTS_TEXT_LOAD_AND_REPS_SIZE);
     workouts_text_format_load_and_reps(text, &s_session, load, (uint8_t)prv_take_number(&args));
     prv_print_and_free(text);
-  } else if (prv_is_command(words, "plates-in-full", &args)) {
+  } else if (prv_is_command(words, "bar-loading-in-full", &args)) {
     prv_print_bar_loading(args, BarLoadingInFull);
-  } else if (prv_is_command(words, "plates-in-short", &args)) {
+  } else if (prv_is_command(words, "bar-loading-in-short", &args)) {
     prv_print_bar_loading(args, BarLoadingInShort);
   } else if (prv_is_command(words, "reps-of-asked-for", &args)) {
     uint8_t reps = (uint8_t)prv_take_number(&args);

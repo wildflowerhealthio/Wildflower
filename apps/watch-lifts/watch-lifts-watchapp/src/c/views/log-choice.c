@@ -17,7 +17,7 @@
 #define REST_CAP_TOP 9
 #define REST_WORD_CAP_TOP 12
 #define LOAD_CAP_TOP 37
-#define PLATES_CAP_TOP 74
+#define BAR_LOADING_CAP_TOP 74
 #define LARGE_CAP_HEIGHT 14
 
 #define GAP_BETWEEN 6
@@ -100,17 +100,17 @@ static void prv_draw_set_card(GContext *ctx, GRect area, const Turn *turn, uint3
   set_load_draw_large(ctx, load_line, &s_session, planned);
   char set_of_sets[WORKOUTS_TEXT_SET_OF_SETS_SIZE];
   workouts_text_format_set_of_sets(set_of_sets, turn->set, planned->sets);
-  GRect plates_line = text_line_in(area, PLATES_CAP_TOP);
+  GRect bar_loading_line = text_line_in(area, BAR_LOADING_CAP_TOP);
   text_line_draw(
     ctx,
     set_of_sets,
     FONT_KEY_GOTHIC_18,
-    plates_line,
+    bar_loading_line,
     GTextAlignmentRight,
     GColorBlack
   );
-  plates_line.size.w -= text_line_width(set_of_sets, FONT_KEY_GOTHIC_18) + GAP_BETWEEN;
-  set_load_draw_plates(ctx, plates_line, &s_session, planned->load);
+  bar_loading_line.size.w -= text_line_width(set_of_sets, FONT_KEY_GOTHIC_18) + GAP_BETWEEN;
+  set_load_draw_bar_loading(ctx, bar_loading_line, &s_session, planned->load);
 }
 
 // A lifter's set on one line: their rest, or before their first set what they

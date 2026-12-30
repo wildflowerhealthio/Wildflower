@@ -1,26 +1,41 @@
 import { HttpClientError, HttpClientRequest } from '@effect/platform'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { AppCatalog, search } from '@wildflowerhealthio/app-catalog-core-js'
 import { CatalogReading, WILDFLOWER_CATALOG_SOURCE } from '@wildflowerhealthio/apps-core-js'
 import { Array, Option, Schema } from 'effect'
 import type { ReactNode } from 'react'
-import { afterEach, describe, expect, test, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
+
+// The root context the `useRouteContext` mock reads; its `runAuthed` is set
+// below, once the test server's imports are in.
+const { routeContext } = vi.hoisted(() => ({ routeContext: { runAuthed: {} } }))
 
 // `browse.tsx` calls `createFileRoute(...)` at import and its `PageHeader` back
 // link renders a TanStack `<Link>`; stub both so the page renders without a
-// `RouterProvider`.
+// `RouterProvider`. The rows read `runAuthed` off the root context.
 vi.mock('@tanstack/react-router', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>()
   return {
     ...actual,
     createFileRoute: () => (config: unknown) => config,
     Link: ({ to, children }: { to?: string; children?: ReactNode }) => <a href={to}>{children}</a>,
+    useRouteContext: ({ select }: { select: (context: unknown) => unknown }) =>
+      select(routeContext),
   }
 })
 
+import {
+  holdingNoClient,
+  renderWithQueryClient,
+  requestedUrlOf,
+  stubCatalogAndServer,
+  testRunAuthed,
+} from './-browse.test-helpers.tsx'
 import { CatalogBrowser, MOST_APPS_SHOWN_PER_CATALOG } from './-catalog-browser.tsx'
 import { BrowseAppsScreen } from './browse.tsx'
+import styles from './-catalog-browser.module.css'
+
+routeContext.runAuthed = testRunAuthed
 
 const bundledApps: AppCatalog.Catalog = Schema.decodeUnknownSync(AppCatalog.Catalog)(
   Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
@@ -32,12 +47,7 @@ const liveApps: AppCatalog.Catalog = Array.take(bundledApps, 2)
 const WILDFLOWER_CATALOG_NAME = 'app-catalog.wildflowerhealth.io'
 
 const renderScreen = (): void => {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
-    <QueryClientProvider client={queryClient}>
-      <BrowseAppsScreen />
-    </QueryClientProvider>
-  )
+  renderWithQueryClient(<BrowseAppsScreen />)
 }
 
 /** Where each listed app's row links, in the page's order. */
@@ -79,9 +89,13 @@ describe('<BrowseAppsScreen>', () => {
 
     // No header at all: no `authorization`, and none of Effect's trace
     // propagation (`traceparent`, `b3`), which would send a preflight GitHub
-    // Pages refuses.
+    // Pages refuses. Only the catalog's requests: the rows' reads go to the
+    // server.
+    const catalogCalls = fetchSpy.mock.calls.filter(
+      ([url]) => requestedUrlOf(url).origin === new URL(AppCatalog.CATALOG_URL).origin
+    )
     expect(
-      fetchSpy.mock.calls.map(([url, init]) => ({
+      catalogCalls.map(([url, init]) => ({
         url,
         method: init?.method,
         credentials: init?.credentials,
@@ -104,20 +118,29 @@ describe('<BrowseAppsScreen>', () => {
   })
 
   test('reads the catalog again on Try again', async () => {
-    const fetchSpy = vi
+    const readCatalog = vi
       .fn<typeof fetch>(unreachable)
       .mockImplementationOnce(unreachable)
       .mockImplementationOnce(() => Promise.resolve(Response.json(liveApps)))
-    vi.stubGlobal('fetch', fetchSpy)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>((input, init) =>
+        requestedUrlOf(input).href === AppCatalog.CATALOG_URL
+          ? readCatalog(input, init)
+          : Promise.resolve(Response.json({}, { status: 404 }))
+      )
+    )
     renderScreen()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    fireEvent.click(
+      within(await screen.findByRole('status')).getByRole('button', { name: 'Try again' })
+    )
 
     expect(
       await screen.findByText(`The current list from ${WILDFLOWER_CATALOG_NAME}.`)
     ).toBeTruthy()
     expect(listedLinks()).toEqual(helpUrlsOf(liveApps))
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    expect(readCatalog).toHaveBeenCalledTimes(2)
   })
 
   test('falls back when an app of the catalog links to a javascript: URL, and shows nothing of it', async () => {
@@ -156,8 +179,13 @@ describe('<BrowseAppsScreen>', () => {
 })
 
 describe('<CatalogBrowser>', () => {
+  beforeEach(() => {
+    stubCatalogAndServer([], holdingNoClient)
+  })
+
   afterEach(() => {
     cleanup()
+    vi.unstubAllGlobals()
   })
 
   const unreadableAt = (baseUrl: string): CatalogReading =>
@@ -170,7 +198,7 @@ describe('<CatalogBrowser>', () => {
     })
 
   test('names each catalog by host and path when it shows more than one', () => {
-    render(
+    renderWithQueryClient(
       <CatalogBrowser
         catalogReadings={[
           CatalogReading.Live({ baseUrl: new URL('https://catalogs.example/a/'), apps: liveApps }),
@@ -193,7 +221,7 @@ describe('<CatalogBrowser>', () => {
 
   test('shows no search field when the only catalog cannot be read, and Try again reads it again', () => {
     const readAgain = vi.fn()
-    render(
+    renderWithQueryClient(
       <CatalogBrowser
         catalogReadings={[unreadableAt('https://server.example/')]}
         isReading={false}
@@ -210,7 +238,7 @@ describe('<CatalogBrowser>', () => {
   })
 
   test('disables Try again while the catalogs are read again', () => {
-    render(
+    renderWithQueryClient(
       <CatalogBrowser
         catalogReadings={[unreadableAt('https://server.example/')]}
         isReading
@@ -222,7 +250,7 @@ describe('<CatalogBrowser>', () => {
   })
 
   test('shows a plain square where an icon does not load as an image', () => {
-    render(
+    renderWithQueryClient(
       <CatalogBrowser
         catalogReadings={[
           CatalogReading.Live({ baseUrl: new URL('https://server.example/'), apps: liveApps }),
@@ -238,12 +266,12 @@ describe('<CatalogBrowser>', () => {
     fireEvent.error(brokenIcon)
 
     expect(brokenRow?.querySelector('img')).toBeNull()
-    expect(brokenRow?.querySelector('[aria-hidden="true"] > span')).not.toBeNull()
+    expect(brokenRow?.querySelector(`.${styles['catalog-browser__icon--missing']}`)).not.toBeNull()
     expect(loadedRow?.querySelector('img')?.getAttribute('src')).toBe(liveApps[1]?.iconUrl)
   })
 
   test('says when a catalog lists no apps', () => {
-    render(
+    renderWithQueryClient(
       <CatalogBrowser
         catalogReadings={[
           CatalogReading.Live({ baseUrl: new URL('https://server.example/'), apps: [] }),
@@ -263,7 +291,7 @@ describe('<CatalogBrowser>', () => {
       ...firstApp,
       id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
     }))
-    render(
+    renderWithQueryClient(
       <CatalogBrowser
         catalogReadings={[
           CatalogReading.Live({ baseUrl: new URL('https://server.example/'), apps: manyApps }),

@@ -10,7 +10,7 @@ import { Array as Arr, type DateTime, Option, pipe, Record as EffectRecord } fro
 import type { JSX, Ref, SubmitEvent } from 'react'
 import { useId, useState } from 'react'
 
-import type { EnteredSetReps } from './entered-set-reps.ts'
+import { type EnteredSet, type EnteredSets, enteredSetWithReps } from './entered-sets.ts'
 import { PlannedWorkoutExercise } from './planned-workout-exercise.tsx'
 import { SetsNotEnteredConfirmDialog } from './sets-not-entered-confirm-dialog.tsx'
 import type { WorkoutEntry } from './workout-entry.ts'
@@ -34,7 +34,7 @@ interface PlannedWorkoutFormProps {
    */
   readonly now: () => DateTime.Utc
   /**
-   * Called once per workout submitted with the reps entered and the workout's
+   * Called once per workout submitted with the sets entered and the workout's
    * span: on "Submit workout" when every set is entered, else once the lifter
    * confirms finishing with sets not entered.
    */
@@ -82,7 +82,7 @@ interface PlannedWorkoutFormProps {
 
 /** Nothing entered yet. */
 const EMPTY_WORKOUT_ENTRY: WorkoutEntry = {
-  enteredSetRepsByExerciseRequestId: {},
+  enteredSetsByExerciseRequestId: {},
   start: Option.none(),
 }
 
@@ -113,39 +113,41 @@ const PlannedWorkoutForm = ({
     Option.Option<{ readonly exerciseId: string; readonly setIndex: number }>
   >(Option.none())
 
-  const enteredSetRepsOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): EnteredSetReps =>
+  const enteredSetsOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): EnteredSets =>
     Option.getOrElse(
       EffectRecord.get(
-        shownEntry.enteredSetRepsByExerciseRequestId,
+        shownEntry.enteredSetsByExerciseRequestId,
         plannedWorkoutExercise.exerciseRequest.id
       ),
       () =>
         Arr.replicate(
-          Option.none<number>(),
+          Option.none<EnteredSet>(),
           ExerciseRequest.setsOf(plannedWorkoutExercise.exerciseRequest)
         )
     )
-  const setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId = Object.fromEntries(
+  const setsByExerciseId: PlannedWorkout.SetsByExerciseId = Object.fromEntries(
     plannedWorkout.plannedWorkoutExercises.flatMap((plannedWorkoutExercise) => {
-      const setReps = Arr.getSomes(enteredSetRepsOf(plannedWorkoutExercise))
-      return setReps.length === 0
+      const performedSets = Arr.getSomes(enteredSetsOf(plannedWorkoutExercise)).map(
+        (enteredSet): PlannedWorkout.PerformedSet => ({ ...enteredSet, span: Option.none() })
+      )
+      return performedSets.length === 0
         ? []
-        : [[PlannedWorkout.exerciseIdOf(plannedWorkoutExercise), setReps] as const]
+        : [[PlannedWorkout.exerciseIdOf(plannedWorkoutExercise), performedSets] as const]
     })
   )
-  const anySetEntered = Object.keys(setRepsByExerciseId).length > 0
+  const anySetEntered = Object.keys(setsByExerciseId).length > 0
   /**
    * When the first set still entered was: `None` once none is, as when a
    * changed exercise's sets were the only ones, so the next set reads the clock.
    */
   const start = anySetEntered ? shownEntry.start : Option.none()
   const setsNotEnteredCount = plannedWorkout.plannedWorkoutExercises
-    .flatMap(enteredSetRepsOf)
+    .flatMap(enteredSetsOf)
     .filter(Option.isNone).length
   /** The first exercise with a set not done, which holds the next set to do. */
   const exerciseHoldingNextSet = Arr.findFirst(
     plannedWorkout.plannedWorkoutExercises,
-    (plannedWorkoutExercise) => Arr.some(enteredSetRepsOf(plannedWorkoutExercise), Option.isNone)
+    (plannedWorkoutExercise) => Arr.some(enteredSetsOf(plannedWorkoutExercise), Option.isNone)
   )
 
   const choosingSetIndexOf = (
@@ -158,38 +160,30 @@ const PlannedWorkoutForm = ({
       Option.map(({ setIndex }) => setIndex)
     )
 
-  const enterSetReps = (
+  const enterSets = (
     plannedWorkoutExercise: PlannedWorkout.Exercise,
-    { setIndex, setReps }: { readonly setIndex: number; readonly setReps: Option.Option<number> }
+    enteredSets: EnteredSets
   ): void => {
     const enteredRequestId = plannedWorkoutExercise.exerciseRequest.id
     // Only the requests the workout works at: a changed exercise's sets at its old one are let go.
-    const enteredSetRepsByExerciseRequestId: WorkoutEntry['enteredSetRepsByExerciseRequestId'] =
+    const enteredSetsByExerciseRequestId: WorkoutEntry['enteredSetsByExerciseRequestId'] =
       Object.fromEntries(
         plannedWorkout.plannedWorkoutExercises.flatMap(({ exerciseRequest }) =>
           exerciseRequest.id === enteredRequestId
-            ? [
-                [
-                  enteredRequestId,
-                  Arr.replace(enteredSetRepsOf(plannedWorkoutExercise), setIndex, setReps),
-                ] as const,
-              ]
+            ? [[enteredRequestId, enteredSets] as const]
             : Option.toArray(
                 Option.map(
-                  EffectRecord.get(
-                    shownEntry.enteredSetRepsByExerciseRequestId,
-                    exerciseRequest.id
-                  ),
-                  (enteredSetReps) => [exerciseRequest.id, enteredSetReps] as const
+                  EffectRecord.get(shownEntry.enteredSetsByExerciseRequestId, exerciseRequest.id),
+                  (keptSets) => [exerciseRequest.id, keptSets] as const
                 )
               )
         )
       )
-    const anySetStillEntered = Object.values(enteredSetRepsByExerciseRequestId).some(
-      (enteredSetReps) => enteredSetReps.some(Option.isSome)
+    const anySetStillEntered = Object.values(enteredSetsByExerciseRequestId).some((sets) =>
+      sets.some(Option.isSome)
     )
     const workoutEntry: WorkoutEntry = {
-      enteredSetRepsByExerciseRequestId,
+      enteredSetsByExerciseRequestId,
       // With every set back to not done the workout has not started: the next set reads the clock.
       start: anySetStillEntered ? Option.orElse(start, () => Option.some(now())) : Option.none(),
     }
@@ -198,7 +192,7 @@ const PlannedWorkoutForm = ({
 
   const submitWorkout = (): void => {
     const end = now()
-    onSubmit({ setRepsByExerciseId, start: Option.getOrElse(start, () => end), end })
+    onSubmit({ setsByExerciseId, start: Option.getOrElse(start, () => end), end })
   }
 
   const unwrittenLoadOf = (
@@ -241,7 +235,7 @@ const PlannedWorkoutForm = ({
           <PlannedWorkoutExercise
             key={PlannedWorkout.exerciseIdOf(plannedWorkoutExercise)}
             plannedWorkoutExercise={plannedWorkoutExercise}
-            enteredSetReps={enteredSetRepsOf(plannedWorkoutExercise)}
+            enteredSets={enteredSetsOf(plannedWorkoutExercise)}
             holdsNextSet={Option.contains(exerciseHoldingNextSet, plannedWorkoutExercise)}
             setsDisabled={pending || setsFixed}
             choosingSetIndex={choosingSetIndexOf(plannedWorkoutExercise)}
@@ -253,8 +247,26 @@ const PlannedWorkoutForm = ({
                 }))
               )
             }}
-            onEnterSetReps={(enteredSet) => {
-              enterSetReps(plannedWorkoutExercise, enteredSet)
+            onEnterSetReps={({ setIndex, setReps }) => {
+              enterSets(
+                plannedWorkoutExercise,
+                Arr.modify(
+                  enteredSetsOf(plannedWorkoutExercise),
+                  setIndex,
+                  (enteredSet: Option.Option<EnteredSet>) => enteredSetWithReps(enteredSet, setReps)
+                )
+              )
+            }}
+            onChangeSetClean={({ setIndex, isClean }) => {
+              enterSets(
+                plannedWorkoutExercise,
+                Arr.modify(
+                  enteredSetsOf(plannedWorkoutExercise),
+                  setIndex,
+                  (enteredSet: Option.Option<EnteredSet>) =>
+                    Option.map(enteredSet, (doneSet): EnteredSet => ({ ...doneSet, isClean }))
+                )
+              )
             }}
             unwrittenLoad={unwrittenLoadOf(plannedWorkoutExercise)}
             loadChangeDisabled={

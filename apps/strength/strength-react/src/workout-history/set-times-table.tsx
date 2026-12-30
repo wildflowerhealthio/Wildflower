@@ -35,7 +35,7 @@ const TimeBeforeText = ({
     ),
   })
 
-/** A lift's sets, each with its reps, how long it took and the rest before it. */
+/** A lift's sets, each with its reps (those short in red, and "5 not clean"), how long it took and the rest before it. */
 const SetTimesTable = ({
   performedLift,
 }: {
@@ -59,8 +59,23 @@ const SetTimesTable = ({
         {performedLift.performedSets.map((performedSet) => (
           <tr key={performedSet.setNumber}>
             <td>{performedSet.setNumber}</td>
-            <td className={cn(performedSet.isShort ? styles['set-times-table__short-reps'] : null)}>
-              {PerformedWorkout.repsOf(performedSet)}
+            <td>
+              <span
+                className={cn(
+                  performedSet.isShort ? styles['set-times-table__short-reps'] : null,
+                  PerformedWorkout.isClean(performedSet)
+                    ? null
+                    : styles['set-times-table__not-clean-reps']
+                )}
+              >
+                {PerformedWorkout.repsOf(performedSet)}
+              </span>
+              {PerformedWorkout.isClean(performedSet) ? null : (
+                <>
+                  {' '}
+                  <span className={styles['set-times-table__aside']}>not clean</span>
+                </>
+              )}
             </td>
             <td>
               {performedSet.timing.pipe(

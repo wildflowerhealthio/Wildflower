@@ -69,7 +69,8 @@ namespace (`src/index.ts`):
   `chat-patient-paragraph.ts` (whose record the chat is about: the name and
   birth date read from the record with `fhir-r4`'s `HumanName.displayName`,
   and its FHIR id as `Patient/<id>`) and `record-access-paragraph.ts` (what
-  can be read, created and changed and, when anything can be written, that
+  can be read, created and changed; when anything can be read, that a record
+  `entered-in-error` is not data to report or count; when anything can be written, that
   each write is approved by the person first and that a mistaken record is
   marked `entered-in-error` through an update, never deleted).
 - `src/agent/tools/` — `Tools`, collected by `index.ts`: `make` builds a

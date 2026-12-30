@@ -47,7 +47,7 @@ The document advertises only what is served. Every endpoint URL in it is a route
 
 ## `$everything` operation (`GET /Patient/{id}/$everything` is ours)
 
-`GET /Patient/{id}/$everything` is implemented locally (`src/patient_everything.rs`), mounted ahead of HFS, so HFS's own handler for that path is never reached: a `POST` to it answers `405`. HFS serves its type-level `GET|POST /Patient/$everything`, which returns each compartment type the token may search. The local handler delegates data-fetching back into HFS's own handlers in-process (a `read` for the Patient, then an indexed `subject=` search per related type), re-driving a clone of HFS's router with sub-requests that carry the caller's `Authorization` header, so HFS's SMART v2 scope enforcement stays in the path exactly as for a direct `GET /Patient/{id}`.
+`GET /Patient/{id}/$everything` is implemented locally (`src/patient_everything.rs`), mounted ahead of HFS, so HFS's own handler for that path is never reached: a `POST` to it answers `405`. HFS serves its type-level `GET|POST /Patient/$everything`, which returns each compartment type the token may search. The local handler delegates data-fetching back into HFS's own handlers in-process (a `read` for the Patient, then an indexed `subject=` search per related type), re-driving a clone of HFS's router with sub-requests that carry the caller's `Authorization` header, so HFS's SMART v2 scope enforcement stays in the path exactly as for a direct `GET /Patient/{id}`. An `{id}` outside FHIR's id grammar (`[A-Za-z0-9\-\.]{1,64}`) names no Patient and answers `404` with no sub-request.
 
 Narrowings relative to spec FHIR `$everything`:
 

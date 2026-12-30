@@ -521,7 +521,7 @@ describe('DerivationNotice', () => {
     ])
   })
 
-  it('should still offer Generate when a stored entry is no resource at all', async () => {
+  it("should still offer Generate, and call new values not yet saved, when a stored entry at no value's id cannot be decoded", async () => {
     // Arrange
     const server = serverWithDays(3)
     server.seed(undecodableStoredEntry)
@@ -532,10 +532,10 @@ describe('DerivationNotice', () => {
     // Assert
     expect(
       await screen.findByText(
-        `${String(2 * VALUES_PER_DAY)} new values were not found on the server. 1 entry there could not be read; if it is one of them, saving replaces it.`
+        `1 entry among the values on the server could not be read. ${String(2 * VALUES_PER_DAY)} new values are not yet saved to the server.`
       )
     ).toBeDefined()
-    expect(screen.queryByText(/not yet saved/u)).toBeNull()
+    expect(screen.queryByText(/not found on the server/u)).toBeNull()
     expect(screen.getByRole('button', { name: 'Generate' })).toBeDefined()
   })
 

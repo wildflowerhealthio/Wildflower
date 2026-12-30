@@ -370,7 +370,7 @@ describe('a workout whose heart rate was measured', () => {
         start,
         end: at(60),
         setsByExerciseId: {
-          squat: [{ reps: 5, span: Option.some({ start: at(10), end: at(20) }) }],
+          squat: [{ reps: 5, isClean: true, span: Option.some({ start: at(10), end: at(20) }) }],
         },
         heartRate: Option.some({ trace: traceFromStart([90, 92, 110, 118]), mintId: () => 'hr' }),
         mintId: (idToMint) => JSON.stringify(idToMint),
