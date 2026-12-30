@@ -29,6 +29,8 @@ interface WaitingWorkoutWrites {
   readonly retry: () => void
   /** Whether the workout `id` names is being saved now. */
   readonly isSaving: (id: FinishedWorkout.Id) => boolean
+  /** Whether any workout is being saved now, so the page must not be left. */
+  readonly isSavingAny: boolean
   /** Save a waiting workout as its lifter has checked it, as `submission`. */
   readonly save: (
     waiting: FinishedWorkout.Waiting,
@@ -152,6 +154,7 @@ const useWaitingWorkoutWrites = (
     error: checks.find(({ error }) => error !== null)?.error ?? saveError,
     retry,
     isSaving,
+    isSavingAny: saving.length > 0,
     save,
   }
 }

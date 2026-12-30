@@ -52,7 +52,8 @@ const SignedInSession = ({
   chosenLifters,
   navigate,
 }: SignedInSessionProps): JSX.Element => {
-  const { writes, isChecking, error, retry, isSaving, save } = useWaitingWorkoutWrites(waiting)
+  const { writes, isChecking, error, retry, isSaving, isSavingAny, save } =
+    useWaitingWorkoutWrites(waiting)
   const [removed, setRemoved] = useState<ReadonlyArray<FinishedWorkout.Id>>([])
   const isRemoved = (id: FinishedWorkout.Id): boolean =>
     removed.some((removedId) => FinishedWorkout.hasId(removedId, id))
@@ -115,6 +116,8 @@ const SignedInSession = ({
           {!isChecking && canHandBackNow && (
             <PageAction
               isMain={!hasFailed && error === null && unsavedCount === 0}
+              // Leaving the page could cut a save off before it reaches the server.
+              disabled={isSavingAny}
               onClick={() => {
                 navigate(
                   ReturnTarget.handoffUrl(returnTarget, PhoneSettings.toWrittenResponse(doneWith))

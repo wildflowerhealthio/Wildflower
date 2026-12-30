@@ -1,6 +1,6 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { answerStatus } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
+import { answerStatus, neverAnswer } from '@wildflowerhealthio/fhir-r4-react/smart/test-helpers'
 import { ReturnTarget } from '@wildflowerhealthio/pebble-configuration'
 import {
   type FinishedWorkout,
@@ -441,6 +441,24 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
       isClean: false,
     })
     expect(screen.getByRole('button', { name: 'Done' })).toBeDefined()
+  })
+
+  it("should not let the page be left by Done while another lifter's save is under way", async () => {
+    // Arrange — Ada's saved, so Done is offered
+    const user = userEvent.setup()
+    const liftersOn = serverWithBoth()
+    mountSessionPage(liftersOn, { waiting: [finishedBy(0), finishedBy(1)] })
+    await saveWorkoutOf(user, 'Ada')
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveProperty('disabled', false)
+
+    // Act — Grace's save, whose first read never comes back
+    liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-1`, neverAnswer)
+    const graces = await workoutOf('Grace')
+    await user.click(within(graces).getByRole('button', { name: "Save to Grace's record" }))
+
+    // Assert
+    expect(await within(graces).findByRole('button', { name: 'Saving…' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveProperty('disabled', true)
   })
 
   it('should be found on the record, not written twice, after an answer that was lost', async () => {

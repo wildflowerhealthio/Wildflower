@@ -207,7 +207,9 @@ of one saved are folded away:
   a workout found on the record is not written again, so a change made
   between the tries would be lost. The lifter's later workouts wait for it.
 
-"Send to watch" and "Done" both tell the phone which it can forget.
+"Send to watch" and "Done" both tell the phone which it can forget. "Done" is
+disabled while any save is under way: leaving the page could cut the save off
+before it reaches the server, and the sets as checked live only in the page.
 
 ## The Pebble configuration handoff
 
