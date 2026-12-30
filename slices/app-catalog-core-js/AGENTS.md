@@ -19,6 +19,8 @@ which offers apps from the catalogs it reads
   page or a build step can name them without the schema.
 - **Finding apps.** `search` by typed words, `filter` by tag and publisher,
   and `tagsOf` and `publishersOf`, the choices with their app counts.
+- **An app's scopes in words.** `scopePhraseOf`: what a scope lets the app do
+  and whose records it covers, in the words `scopes-core` gives it.
 
 The catalog itself, `apps.json`, is not here: it is
 `apps/app-catalog/app-catalog-web/public/apps.json`.

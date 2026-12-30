@@ -374,17 +374,19 @@ const completedWorkoutAt = ({
     )
   )
 
-/** A set of `reps` against `exerciseRequest` in `workoutProcedure`, starting at `start` and lasting {@link SET_LENGTH_MS}. */
+/** A set of `reps` against `exerciseRequest` in `workoutProcedure`, starting at `start` and lasting {@link SET_LENGTH_MS}; clean unless `isClean` says not. */
 const exerciseSetObservationAt = ({
   exerciseRequest,
   workoutProcedure,
   start,
   reps,
+  isClean = true,
 }: {
   readonly exerciseRequest: ExerciseRequest.Type
   readonly workoutProcedure: WorkoutProcedure.Type
   readonly start: DateTime.Utc
   readonly reps: number
+  readonly isClean?: boolean
 }): ExerciseSetObservation.Type =>
   made(
     ExerciseSetObservation.make({
@@ -393,8 +395,31 @@ const exerciseSetObservationAt = ({
       workoutProcedure,
       span: Option.some({ start, end: DateTime.addDuration(start, `${SET_LENGTH_MS} millis`) }),
       reps,
+      isClean,
     })
   )
+
+/**
+ * A set {@link exerciseSetObservationAt} made, made again not clean: the same
+ * reps against `exerciseRequest` in `workoutProcedure` from the same start, so
+ * under the same id.
+ */
+const notCleanOf = ({
+  exerciseRequest,
+  workoutProcedure,
+  exerciseSetObservation,
+}: {
+  readonly exerciseRequest: ExerciseRequest.Type
+  readonly workoutProcedure: WorkoutProcedure.Type
+  readonly exerciseSetObservation: ExerciseSetObservation.Type
+}): ExerciseSetObservation.Type =>
+  exerciseSetObservationAt({
+    exerciseRequest,
+    workoutProcedure,
+    start: ExerciseSetObservation.startOf(exerciseSetObservation),
+    reps: ExerciseSetObservation.repsOf(exerciseSetObservation),
+    isClean: false,
+  })
 
 /** A completed workout and the sets logged in it. */
 interface PerformedWorkout {
@@ -734,17 +759,31 @@ const submittedSetsOf = ({
   )
 }
 
-/** {@link submittedSetsOf} for `setRepsByExerciseId`, no set timed. */
+/** Reps per set for each exercise, by exercise id, in the order performed. */
+type SetRepsByExerciseId = Record<string, readonly number[]>
+
+/** The sets of `setRepsByExerciseId`, each clean and with no word of when it was done. */
+const cleanUntimedSetsOf = (
+  setRepsByExerciseId: SetRepsByExerciseId
+): PlannedWorkout.SetsByExerciseId =>
+  Object.fromEntries(
+    Object.entries(setRepsByExerciseId).map(([exerciseId, setReps]) => [
+      exerciseId,
+      setReps.map((reps) => ({ reps, isClean: true, span: Option.none() })),
+    ])
+  )
+
+/** {@link submittedSetsOf} for `setRepsByExerciseId`, every set clean and none timed. */
 const submittedOf = ({
   lifterRecord,
   setRepsByExerciseId,
 }: {
   readonly lifterRecord: LifterRecord
-  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  readonly setRepsByExerciseId: SetRepsByExerciseId
 }): PlannedWorkout.Submitted =>
   submittedSetsOf({
     lifterRecord,
-    setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
+    setsByExerciseId: cleanUntimedSetsOf(setRepsByExerciseId),
   })
 
 /**
@@ -813,7 +852,7 @@ const afterWorkout = ({
   setRepsByExerciseId,
 }: {
   readonly lifterRecord: LifterRecord
-  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  readonly setRepsByExerciseId: SetRepsByExerciseId
 }): LifterRecord =>
   withSubmitted({
     lifterRecord,
@@ -828,6 +867,8 @@ interface PacedSet {
   readonly tookSeconds: number
   /** Whether when it was done is on the record. */
   readonly isTimed: boolean
+  /** Whether every rep was made with clean form; clean when not said. */
+  readonly isClean?: boolean
 }
 
 /**
@@ -850,10 +891,13 @@ const afterPacedWorkout = ({
       const [liftEnd, performedSets] = Arr.mapAccum(
         pacedSets,
         liftBeforeEnd,
-        (setBeforeEnd, { reps, restSeconds, tookSeconds, isTimed }) => {
+        (setBeforeEnd, { reps, restSeconds, tookSeconds, isTimed, isClean = true }) => {
           const start = DateTime.add(setBeforeEnd, { seconds: restSeconds })
           const end = DateTime.add(start, { seconds: tookSeconds })
-          return [end, { reps, span: isTimed ? Option.some({ start, end }) : Option.none() }]
+          return [
+            end,
+            { reps, isClean, span: isTimed ? Option.some({ start, end }) : Option.none() },
+          ]
         }
       )
       return [liftEnd, [exerciseId, performedSets] as const]
@@ -1173,6 +1217,7 @@ export {
   afterTrainingPlanDefinitionChange,
   afterWorkout,
   amountArb,
+  cleanUntimedSetsOf,
   editedInPlace,
   latestSubmittedWorkoutOf,
   lifterWorkoutStartAt,
@@ -1191,6 +1236,7 @@ export {
   issuePathsOf,
   loadUnitArb,
   made,
+  notCleanOf,
   nonEmptyTrimmedStringArb,
   trainingPlanDefinitionArb,
   trainingPlanDefinitionExerciseArb,
@@ -1209,6 +1255,7 @@ export {
   squatInKilograms,
   startedLifterRecord,
   submittedOf,
+  submittedSetsOf,
   SUBJECT,
   plannedWorkoutOf,
   withCorrected,
@@ -1225,5 +1272,6 @@ export type {
   LifterRecord,
   PerformedWorkout,
   ProgressionCase,
+  SetRepsByExerciseId,
   TrainingPlanDefinitionExerciseAndRequest,
 }

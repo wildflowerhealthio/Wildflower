@@ -16,7 +16,7 @@ The [watchapp's README](../watch-lifts-watchapp/README.md) and the [page's AGENT
 
 **A lifter with no set entered has no workout:** nothing is sent or written for them, so two lifters' records can come apart by a day.
 
-**The reps are what was performed, not what was asked for.** A lifter can do more reps than planned, and the set goes to the record as done. The number of sets is the plan's: no more than asked for are taken.
+**The reps are what was performed, not what was asked for.** A lifter can do more reps than planned, and the set goes to the record as done. Each set is written as clean: the watch has no word for one that was made but not clean. The number of sets is the plan's: no more than asked for are taken.
 
 **A set has a start and an end on the watch.** Its lifter starts it and ends it with the reps, so the watch knows how long each set took and how long its lifter had rested, and asks who has the watch on, so it knows whose sets it was worn for. Neither is guessed: how long a set entered after the fact took is not known, nor one the watch's clock was set back around. The finished workout the phone gets carries, beside each set's reps, when it was entered and how long it took or that this isn't known. A set's start is worked out from the two, and a rest from two sets; neither is sent.
 
@@ -24,12 +24,11 @@ The [watchapp's README](../watch-lifts-watchapp/README.md) and the [page's AGENT
 
 **The heart rate is the wearer's.** It comes with a finished workout as one trace from the workout's start, a sample every few seconds, and only in the workout of the lifter who had the watch on: where the other had it, there is no reading. The watch says nothing of which set a sample was in. The record has it cut by the times of the sets, one `Observation` for each set and one for each rest between two (`WorkoutHeartRate` in [apps/strength](../../strength/AGENTS.md)), so a set whose time isn't known has none, and nor do the rests beside it.
 
-**The watch works out the plates.** The session already carries the unit, the bar and each load, so which plates go on each side needs no more of the message. The rule is Strength's (`strength-core`'s `BarLoading`), written a second time in C, and a test compares the two at every load a session can carry.
+**The watch works out the weight a side.** The session already carries the unit, the bar and each load, so the weight that goes on each side, half of what the load is over the bar, needs no more of the message. Strength works it out too (`strength-core`'s `BarLoading`), and a test compares the two at every load a session can carry. Neither works out plates: the lifter knows which they have.
 
 ## Not in the first version
 
 - Warm-up sets.
-- Choosing which plates there are: both lifters load from the common plates of their unit.
 - "Failure 2 of 3" on the wrist; Strength can supply the count and the session has no field for it.
 - Platforms other than emery; touch.
 - Sending or writing without opening the page on the phone.

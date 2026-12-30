@@ -9,6 +9,7 @@ import { Array as Arr, Either, Option, pipe, Record as EffectRecord } from 'effe
 import type { JSX, SubmitEvent } from 'react'
 import { useId, useState } from 'react'
 
+import { enteredSetWithReps } from '../planned-workout/entered-sets.ts'
 import { PlannedWorkoutExercise } from '../planned-workout/planned-workout-exercise.tsx'
 import {
   ExerciseRequestProgressList,
@@ -19,10 +20,12 @@ import {
   correctionEntryAfterRead,
   correctionEntryOpenedOn,
   type CorrectionSet,
+  enteredSetOf,
   type CorrectionSetsByExerciseId,
   performedSetsOf,
   sameSets,
   setsAt,
+  withEnteredSet,
 } from './correction-entry.ts'
 import styles from './workout-correction-form.module.css'
 
@@ -171,7 +174,7 @@ const WorkoutCorrectionForm = ({
               <PlannedWorkoutExercise
                 key={exerciseId}
                 plannedWorkoutExercise={plannedWorkoutExercise}
-                enteredSetReps={enteredSetsAt(exerciseId).map(({ reps }) => reps)}
+                enteredSets={enteredSetsAt(exerciseId).map(enteredSetOf)}
                 holdsNextSet={false}
                 setsDisabled={pending || setsFixed}
                 choosingSetIndex={pipe(
@@ -190,9 +193,24 @@ const WorkoutCorrectionForm = ({
                     enteredSetsByExerciseId: EffectRecord.set(
                       enteredSetsByExerciseId,
                       exerciseId,
-                      Arr.modify(enteredSetsAt(exerciseId), setIndex, ({ span }) => ({
-                        reps: setReps,
-                        span,
+                      Arr.modify(enteredSetsAt(exerciseId), setIndex, (correctionSet) =>
+                        withEnteredSet(
+                          correctionSet,
+                          enteredSetWithReps(enteredSetOf(correctionSet), setReps)
+                        )
+                      )
+                    ),
+                  })
+                }}
+                onChangeSetClean={({ setIndex, isClean }) => {
+                  setCorrectionEntry({
+                    ...correctionEntry,
+                    enteredSetsByExerciseId: EffectRecord.set(
+                      enteredSetsByExerciseId,
+                      exerciseId,
+                      Arr.modify(enteredSetsAt(exerciseId), setIndex, (correctionSet) => ({
+                        ...correctionSet,
+                        isClean,
                       }))
                     ),
                   })
@@ -239,7 +257,7 @@ const WorkoutCorrectionForm = ({
       )}
       {setsAreAsRecorded && !setsFixed ? (
         <p className={cn('text-body-4', styles['workout-correction-form__guidance'])}>
-          Tap a set to change its reps. Nothing is saved until you save.
+          Tap a set to change its reps or mark it not clean. Nothing is saved until you save.
         </p>
       ) : null}
       <div className={styles['workout-correction-form__actions']}>

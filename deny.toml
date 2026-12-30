@@ -57,6 +57,15 @@ ignore = [
   # own dalek 5 dependency (the relay's noise key) is on the patched 5.1. Drop
   # once jsonwebtoken and snow move to dalek 5.
   "RUSTSEC-2026-0620",
+  # zbus < 6.9 — a message with an unknown header field stops zbus reading
+  # the connection, cutting the program off from D-Bus (denial of service).
+  # Fixed only in 6.9.0; the 5.19 copy comes through `notify-rust` 4 and
+  # `tauri-plugin-opener` 2 in the desktop host app, neither of which has a
+  # release on zbus 6. There the app is a client on the Linux session bus,
+  # for notifications and for opening links; a local peer on that bus could
+  # stop both until the app restarts, and reach nothing else: no record data
+  # goes over D-Bus. Added 2026-12-29. Drop once both move to zbus 6.9.
+  "RUSTSEC-2026-0724",
 ]
 # Only fail on "unmaintained" advisories for crates we depend on directly; deep
 # transitive ones (e.g. the gtk3/atk chain pulled in by Tauri, or unic-* and

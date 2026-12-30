@@ -60,6 +60,20 @@
   color: var(--color-red-4);
 }
 
+/* A mark by shape, not colour: a set that fell short keeps its red over it. */
+.performed-lift-row__not-clean-reps {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.performed-lift-row__not-clean-note {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-2);
+  line-height: 1.4;
+  color: var(--color-neutral-4);
+}
+
 .performed-lift-row__outcome {
   flex: 0 0 auto;
 }

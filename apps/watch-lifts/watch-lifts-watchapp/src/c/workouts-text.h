@@ -1,6 +1,5 @@
 #pragma once
 
-#include "bar-loading.h"
 #include "rest.h"
 #include "session-text.h"
 #include "session.h"
@@ -40,23 +39,20 @@ void workouts_text_format_load_and_reps(
   uint8_t reps
 );
 
-// Which plates go on each side of the bar, heaviest first, and of two or more
-// of a weight how many: "2x45+5 a side". For the bar alone, "empty bar"; for a
-// load lighter than it, "less than the bar". Where the plates can't make the
-// load, what each side still lacks comes after them: "45+5 a side, 1.25
-// short", "empty bar, 1.25 short".
+// How the session's bar is loaded for load: the weight that goes on each side,
+// to the quarter, "52.5 a side", "1.25 a side". For the bar alone, "empty
+// bar"; for a load lighter than it, "less than the bar".
 typedef enum {
   BarLoadingInFull,
-  // For a narrow line: "2x45+5", "empty bar", "below the bar", "45+5, 1.25
-  // short", "bar, 1.25 short".
+  // For a narrow line: "52.5/side", "empty bar", "below the bar".
   BarLoadingInShort,
 } BarLoadingLength;
-#define WORKOUTS_TEXT_BAR_LOADING_SIZE \
-  (BAR_LOADING_MAX_PLATE_WEIGHTS * sizeof("10x1.25+") + sizeof(" a side,  short") + \
-   SESSION_TEXT_QUARTERS_SIZE)
+// "less than the bar" is longer than any weight a side, "16383.75 a side".
+#define WORKOUTS_TEXT_BAR_LOADING_SIZE sizeof("less than the bar")
 void workouts_text_format_bar_loading(
   char text[WORKOUTS_TEXT_BAR_LOADING_SIZE],
-  const BarLoading *loading,
+  const Session *session,
+  Load load,
   BarLoadingLength length
 );
 

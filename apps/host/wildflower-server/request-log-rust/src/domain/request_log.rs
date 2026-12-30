@@ -136,10 +136,10 @@ pub trait RequestLogStore {
     /// [`RequestLogError::Infrastructure`] on a checkout / insert failure.
     fn insert_requests(&self, requests: &[ForwardedRequest]) -> Result<(), RequestLogError>;
 
-    /// Delete `caller_class`'s rows at least `row_cap` ids behind its newest
-    /// one, oldest first, returning how many went. An id-range delete within
-    /// the class: the class keeps at most `row_cap` rows (fewer while the other
-    /// class's rows sit between them), and the other class is untouched.
+    /// Delete `caller_class`'s rows beyond its `row_cap` newest, oldest first,
+    /// returning how many went. The class keeps its `row_cap` newest rows
+    /// however many of the other class's rows sit between them, and the other
+    /// class is untouched.
     ///
     /// # Errors
     ///

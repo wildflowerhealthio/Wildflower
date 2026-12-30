@@ -150,7 +150,8 @@ they cover.
   `plannedWorkoutKeyOf` (the plan url, the day and the latest completed
   workout, so a workout at held loads is another one and a weight changed by
   hand is not; its sets are kept by `ExerciseRequest`, so the changed lift's
-  are let go). It is resumed within 12 hours of its start
+  are let go). Each set done is kept as its reps and whether it was clean.
+  It is resumed within 12 hours of its start
   (`WORKOUT_UNDER_WAY_FOR`, read against the `now` it is passed), and removed
   once the workout's write succeeds, by the write's own `onWritten`
   (`useStrengthTransactionWrite`), which runs even after Today unmounts. Past
@@ -201,8 +202,8 @@ they cover.
   tests: a draft reads back up to 12 hours from its start, and a read removes
   nothing; a draft is written over or removed for no other lifter or planned
   workout; one that does not decode reads as none; past drafts are removed,
-  whoever's, and no key but a draft's; and a store refusing every call reads
-  as no draft without failing. A page left open
+  whoever's, and no key but a draft's; a store refusing every call reads
+  as no draft without failing; and a set's mark of not clean is kept. A page left open
   overnight is driven in Today's `-route.test.tsx`.
 - `ids/*.test.ts` — property tests: set ids are FHIR ids and sort in set
   order, long exercise ids stay apart, and a minter names one resource with
