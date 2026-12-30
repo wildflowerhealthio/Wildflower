@@ -630,7 +630,7 @@ describe('editConsequenceOf', () => {
       editConsequenceOf(
         Option.liftPredicate(
           RecordChoice.mergeTakingNoField(storedOf({ resourceType: 'Patient', id: 's-1' })),
-          RecordChoice.isOfPrevailingRecord
+          RecordChoice.isTerminal
         )
       ),
       editConsequenceOf(Option.some(RecordChoice.SaveAsNewRecord())),

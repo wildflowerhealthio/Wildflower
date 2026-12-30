@@ -312,7 +312,7 @@ class LandedRecord
  */
 const landedChoiceOfOwn = (
   entry: PlanEntry.Type,
-  choice: RecordChoice.OfPrevailingRecord,
+  choice: RecordChoice.Terminal,
   resolvedResource: FhirResource
 ): LandedChoice =>
   Match.valueTags(choice, {
@@ -332,7 +332,7 @@ const landedChoiceOfOwn = (
  */
 const landedChoiceOfMerged = (
   terminal: PlanEntry.Type,
-  choice: RecordChoice.OfPrevailingRecord,
+  choice: RecordChoice.Terminal,
   resolvedResource: FhirResource
 ): LandedChoice =>
   Match.valueTags(choice, {
@@ -368,7 +368,7 @@ const landedChoiceOf = (
   Option.flatMap(terminal, (terminalEntry) =>
     pipe(
       RecordReviewed.effectiveChoiceOf(terminalEntry),
-      Option.filter(RecordChoice.isOfPrevailingRecord),
+      Option.filter(RecordChoice.isTerminal),
       Option.map((choice) =>
         terminalEntry === entry
           ? landedChoiceOfOwn(entry, choice, resolvedResource)

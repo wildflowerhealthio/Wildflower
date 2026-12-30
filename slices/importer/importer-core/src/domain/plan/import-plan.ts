@@ -155,18 +155,18 @@ const terminalEntryOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanE
 
 /**
  * The choice that decides what becomes of `entry`'s record: the effective
- * choice of its terminal entry ({@link terminalEntryOf}), which is never a
- * merge into an incoming record. `None` while that entry has no choice, and
- * when there is none.
+ * choice of its terminal entry ({@link terminalEntryOf}), a terminal choice
+ * (`RecordChoice.Terminal`). `None` while that entry has no choice, and when
+ * there is none.
  */
 const terminalChoiceOf = (
   plan: Type,
   entry: PlanEntry.Type
-): Option.Option<RecordChoice.OfPrevailingRecord> =>
+): Option.Option<RecordChoice.Terminal> =>
   pipe(
     terminalEntryOf(plan, entry),
     Option.flatMap(RecordReviewed.effectiveChoiceOf),
-    Option.filter(RecordChoice.isOfPrevailingRecord)
+    Option.filter(RecordChoice.isTerminal)
   )
 
 /** Whether nothing is decided for `entry`'s record ({@link terminalChoiceOf}), which blocks the write. */
@@ -189,7 +189,7 @@ const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
   Option.flatMap(terminalEntryOf(plan, entry), (terminal) =>
     pipe(
       RecordReviewed.effectiveChoiceOf(terminal),
-      Option.filter(RecordChoice.isOfPrevailingRecord),
+      Option.filter(RecordChoice.isTerminal),
       Option.flatMap(
         Match.valueTags({
           MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),

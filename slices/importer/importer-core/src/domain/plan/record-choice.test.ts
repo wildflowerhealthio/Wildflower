@@ -45,8 +45,8 @@ describe('RecordChoice.existingRecordIfMergeIntoExisting', () => {
   })
 })
 
-describe('RecordChoice.recordKeyIfMergeIntoIncoming and isOfPrevailingRecord', () => {
-  it('should give the key a merge into an incoming record names, and hold every other choice one a terminal record can hold', () => {
+describe('RecordChoice.recordKeyIfMergeIntoIncoming and isTerminal', () => {
+  it('should give the key a merge into an incoming record names, and hold every other choice terminal', () => {
     // Arrange
     const choices = [
       mergeIntoIncoming('lab-tyra'),
@@ -58,15 +58,15 @@ describe('RecordChoice.recordKeyIfMergeIntoIncoming and isOfPrevailingRecord', (
     // Act
     const read = choices.map((choice) => ({
       key: RecordChoice.recordKeyIfMergeIntoIncoming(choice),
-      isOfPrevailingRecord: RecordChoice.isOfPrevailingRecord(choice),
+      isTerminal: RecordChoice.isTerminal(choice),
     }))
 
     // Assert
     expect(read).toEqual([
-      { key: Option.some(keyByBatchScopedKey('lab-tyra')), isOfPrevailingRecord: false },
-      { key: Option.none(), isOfPrevailingRecord: true },
-      { key: Option.none(), isOfPrevailingRecord: true },
-      { key: Option.none(), isOfPrevailingRecord: true },
+      { key: Option.some(keyByBatchScopedKey('lab-tyra')), isTerminal: false },
+      { key: Option.none(), isTerminal: true },
+      { key: Option.none(), isTerminal: true },
+      { key: Option.none(), isTerminal: true },
     ])
   })
 })

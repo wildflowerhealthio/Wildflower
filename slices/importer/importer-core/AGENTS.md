@@ -724,8 +724,9 @@ gives candidates, grading turns them into matches
   holds a key, not a resource, so it is unchanged when the other record is
   edited or chosen for. What becomes of the record is read from its
   terminal record (`ImportPlan.terminalEntryOf`), never from this choice
-  alone. **`OfPrevailingRecord`** is every other choice, the ones a terminal
-  record can hold, and **`isOfPrevailingRecord(choice)`** narrows to
+  alone. **`Terminal`** is every other choice: a terminal choice, one
+  that decides by itself what becomes of a record, as against the one that
+  names a next constituent; **`isTerminal(choice)`** narrows to
   it. **`existingRecordIfMergeIntoExisting`** is the existing record a
   choice merges into, **`recordKeyIfMergeIntoIncoming`** the key of the
   incoming record it merges into, each `None` for every other choice.
@@ -973,7 +974,7 @@ gives candidates, grading turns them into matches
   terminal one. It is read from the choices each time and stored nowhere,
   so no choice leaves a stale answer. **`terminalChoiceOf(plan, entry)`**
   is the choice that decides what becomes of the record: the effective
-  choice of the terminal entry, a `RecordChoice.OfPrevailingRecord`,
+  choice of the terminal entry, a `RecordChoice.Terminal`,
   `None` while that entry has no choice and when there is no such entry.
   **`isUndecided(plan, entry)`** is whether it is `None`, which blocks the
   write. **`idIfAdded(plan, entry)`** is the id the record is added under:

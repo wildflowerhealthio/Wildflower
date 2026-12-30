@@ -1290,7 +1290,7 @@ const NOT_ADDED_EDIT_CONSEQUENCE =
  * record merged into another imported record has no editor, so its choice
  * is not one of these.
  */
-const editConsequenceOf = (choice: Option.Option<RecordChoice.OfPrevailingRecord>): string =>
+const editConsequenceOf = (choice: Option.Option<RecordChoice.Terminal>): string =>
   Option.match(choice, {
     onNone: () => NOT_ADDED_EDIT_CONSEQUENCE,
     onSome: Match.valueTags({

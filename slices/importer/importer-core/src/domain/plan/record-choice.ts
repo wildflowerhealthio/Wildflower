@@ -58,18 +58,19 @@ const {
 } = Data.taggedEnum<Type>()
 
 /**
- * A choice a terminal record can hold
- * (`ImportPlan.terminalEntryOf`): every one but a merge into an incoming
- * record, which hands the record's fate to another.
+ * A terminal choice: one that decides by itself what becomes of a record
+ * (merge into an existing record, save as new, don't add), as against
+ * `MergeIntoIncomingRecord`, which names the next constituent along the
+ * merge chain. A terminal record (`ImportPlan.terminalEntryOf`) holds one,
+ * or none.
  */
-type OfPrevailingRecord = Data.TaggedEnum.Value<
+type Terminal = Data.TaggedEnum.Value<
   Type,
   'MergeIntoExistingRecord' | 'SaveAsNewRecord' | 'DontAdd'
 >
 
-/** Whether `choice` is one a terminal record can hold ({@link OfPrevailingRecord}). */
-const isOfPrevailingRecord = (choice: Type): choice is OfPrevailingRecord =>
-  !is('MergeIntoIncomingRecord')(choice)
+/** Whether `choice` is a terminal choice ({@link Terminal}). */
+const isTerminal = (choice: Type): choice is Terminal => !is('MergeIntoIncomingRecord')(choice)
 
 /**
  * Merge into `existing`, taking the field of every one of `differences`,
@@ -135,7 +136,7 @@ export {
   equivalence,
   existingRecordIfMergeIntoExisting,
   is,
-  isOfPrevailingRecord,
+  isTerminal,
   match,
   MergeIntoExistingRecord,
   MergeIntoIncomingRecord,
@@ -146,4 +147,4 @@ export {
   recordKeyIfMergeIntoIncoming,
   SaveAsNewRecord,
 }
-export type { OfPrevailingRecord, Type }
+export type { Terminal, Type }

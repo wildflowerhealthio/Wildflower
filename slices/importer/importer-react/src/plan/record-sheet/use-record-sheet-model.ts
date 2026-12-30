@@ -108,7 +108,7 @@ const useRecordSheetModel = (
     ? Option.some({
         title,
         consequence: editConsequenceOf(
-          Option.filter(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.isOfPrevailingRecord)
+          Option.filter(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.isTerminal)
         ),
         resource: resourceEditStartsFrom(possibleMerges, entry),
         onEdit: (edit) => {

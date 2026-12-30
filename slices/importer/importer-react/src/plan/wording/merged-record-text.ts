@@ -46,7 +46,7 @@ const recordFromFileOf = (
  */
 const whereKeptRecordGoesBy = (
   now: DateTime.Zoned,
-  choiceOfKept: Option.Option<RecordChoice.OfPrevailingRecord>
+  choiceOfKept: Option.Option<RecordChoice.Terminal>
 ): WhereKeptRecordGoes =>
   Option.match(choiceOfKept, {
     onNone: () => WhereKeptRecordGoes.NotDecided(),
