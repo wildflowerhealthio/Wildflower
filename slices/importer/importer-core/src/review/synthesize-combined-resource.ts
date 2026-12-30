@@ -6,9 +6,9 @@
  */
 import { ChoiceElementSet } from '@wildflowerhealthio/fhir-r4/data-types'
 import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Either, Option, Schema, String as Str } from 'effect'
+import { Array as Arr, Data, Either, Option, Schema, String as Str } from 'effect'
 
-import { ImportPlan, RecordReviewed } from '../domain/index.ts'
+import { ImportPlan, type RecordKey, RecordReviewed } from '../domain/index.ts'
 import {
   combineIncomingRecords,
   CombineRefusal,
@@ -23,25 +23,37 @@ const encodedFieldsOf = (resource: FhirResource): Readonly<Record<string, unknow
   )
 
 /**
- * The top-level fields a synthesis never takes from another record:
+ * The top-level fields a synthesis never takes from another record, and
+ * never says it set aside:
  *
  * - `resourceType`, `id`, `meta`: what says which record a resource is.
  * - `identifier`: the import adds a combined record's identifiers itself.
  * - `text`: the narrative, which describes one record's content.
- * - `contained`: resources named by a `#id` that means something inside
- *   one record only, so two records' lists cannot be put together.
- * - `modifierExtension`: it changes what the rest of its own record means.
- * - `link`: what a record says of other records of the same person.
  */
-const FIELDS_NEVER_TAKEN: readonly string[] = [
+const FIELDS_NEVER_COMPARED: readonly string[] = [
   'resourceType',
   'id',
   'meta',
   'identifier',
   'text',
-  'contained',
-  'modifierExtension',
-  'link',
+]
+
+/**
+ * The top-level fields that mean something in their own record only, so a
+ * synthesis never takes them from another record, and says it set aside
+ * each entry another record states:
+ *
+ * - `contained`: resources named by a `#id` that means something inside
+ *   one record only, so two records' lists cannot be put together.
+ * - `modifierExtension`: it changes what the rest of its own record means.
+ * - `link`: what a record says of other records of the same person.
+ */
+const FIELDS_OF_ITS_OWN_RECORD_ONLY: readonly string[] = ['contained', 'modifierExtension', 'link']
+
+/** The top-level fields a synthesis never takes from another record. */
+const FIELDS_NEVER_TAKEN: readonly string[] = [
+  ...FIELDS_NEVER_COMPARED,
+  ...FIELDS_OF_ITS_OWN_RECORD_ONLY,
 ]
 
 /**
@@ -144,6 +156,12 @@ const withFieldsOf = (
     }
   )
 
+/** What a synthesis makes: the `resource`, and its top-level `fields` as they were put together, which the values set aside are read against. */
+interface Synthesis {
+  readonly resource: FhirResource
+  readonly fields: Readonly<Record<string, unknown>>
+}
+
 /**
  * {@link synthesizedResourceOf} when what it makes is a resource by
  * `decode`, else `None`. `decode` is `FhirResourceSchema`'s everywhere but
@@ -151,15 +169,14 @@ const withFieldsOf = (
  */
 const synthesisDecodedBy =
   (decode: (json: unknown) => Option.Option<FhirResource>) =>
-  (startsFrom: FhirResource, others: readonly FhirResource[]): Option.Option<FhirResource> => {
+  (startsFrom: FhirResource, others: readonly FhirResource[]): Option.Option<Synthesis> => {
     const choiceGroups = choiceGroupsOf(startsFrom.resourceType)
-    return decode(
-      Arr.reduce(
-        others.filter(({ resourceType }) => resourceType === startsFrom.resourceType),
-        encodedFieldsOf(startsFrom),
-        (fields, other) => withFieldsOf(choiceGroups, fields, encodedFieldsOf(other))
-      )
+    const fields = Arr.reduce(
+      others.filter(({ resourceType }) => resourceType === startsFrom.resourceType),
+      encodedFieldsOf(startsFrom),
+      (soFar, other) => withFieldsOf(choiceGroups, soFar, encodedFieldsOf(other))
     )
+    return Option.map(decode(fields), (resource) => ({ resource, fields }))
   }
 
 const synthesisOf = synthesisDecodedBy(Schema.decodeUnknownOption(FhirResourceSchema))
@@ -192,7 +209,127 @@ const synthesisOf = synthesisDecodedBy(Schema.decodeUnknownOption(FhirResourceSc
 const synthesizedResourceOf = (
   startsFrom: FhirResource,
   others: readonly FhirResource[]
-): FhirResource => Option.getOrElse(synthesisOf(startsFrom, others), () => startsFrom)
+): FhirResource =>
+  synthesisOf(startsFrom, others).pipe(
+    Option.map(({ resource }) => resource),
+    Option.getOrElse(() => startsFrom)
+  )
+
+/**
+ * Why a synthesis does not hold a value a constituent states
+ * ({@link ValueSetAside}):
+ *
+ * - `AnotherValueStands`: the synthesized resource states the field
+ *   otherwise, as `standing`; the earlier record's value stands.
+ * - `AnotherVariantStands`: the field is one variant of a choice element
+ *   (`deceasedDateTime` of `deceased[x]`), and the synthesized resource
+ *   states another, `standingVariant`, as `standing`.
+ * - `ExtensionOfSameUrlStands`: an entry of `extension` whose `url` the
+ *   synthesized resource's `standing` extension has, stating otherwise.
+ * - `MeaningfulInItsOwnRecordOnly`: an entry of `contained`,
+ *   `modifierExtension` or `link`, which are never taken from another
+ *   record.
+ */
+type SetAsideReason = Data.TaggedEnum<{
+  AnotherValueStands: { readonly standing: unknown }
+  AnotherVariantStands: { readonly standingVariant: string; readonly standing: unknown }
+  ExtensionOfSameUrlStands: { readonly standing: unknown }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  MeaningfulInItsOwnRecordOnly: Record<never, never>
+}>
+
+const SetAsideReason = Data.taggedEnum<SetAsideReason>()
+
+/**
+ * A value one of the constituents states that the synthesized resource
+ * does not hold, and why ({@link SetAsideReason}).
+ *
+ * - `record`: the record that states it: the terminal record, or one
+ *   of its other constituents.
+ * - `field`: the top-level field as written, `gender`, `deceasedDateTime`,
+ *   `name`.
+ * - `value`: what the record states there, as the resource is written
+ *   (`FhirResourceSchema` encoded); for a list-valued field, the one entry
+ *   set aside.
+ */
+interface ValueSetAside {
+  readonly record: RecordKey.Type
+  readonly field: string
+  readonly value: unknown
+  readonly reason: SetAsideReason
+}
+
+/** The entries of `entries` that `held`, the list the synthesis holds, has no entry equal to by structure. */
+const entriesNotHeld = (held: unknown, entries: readonly unknown[]): readonly unknown[] => {
+  const heldTexts = new Set(Array.isArray(held) ? held.map(canonicalTextOf) : [])
+  return entries.filter((entry) => !heldTexts.has(canonicalTextOf(entry)))
+}
+
+/**
+ * What of `value`, which a constituent states in `field`, the
+ * synthesis's `fields` do not hold, each with why: none when they hold it.
+ */
+const fieldValuesSetAside = (
+  choiceGroups: readonly (readonly string[])[],
+  fields: Readonly<Record<string, unknown>>,
+  [field, value]: readonly [string, unknown]
+): readonly (readonly [unknown, SetAsideReason])[] => {
+  const held = fields[field]
+  if (FIELDS_OF_ITS_OWN_RECORD_ONLY.includes(field) && Array.isArray(value)) {
+    return entriesNotHeld(held, value).map((entry) => [
+      entry,
+      SetAsideReason.MeaningfulInItsOwnRecordOnly(),
+    ])
+  }
+  if (isLacking(held)) {
+    return choiceGroups
+      .filter((group) => group.includes(field))
+      .flatMap((group) => group.filter((variant) => !isLacking(fields[variant])))
+      .map((standingVariant) => [
+        value,
+        SetAsideReason.AnotherVariantStands({ standingVariant, standing: fields[standingVariant] }),
+      ])
+  }
+  if (field === 'extension' && Array.isArray(held) && Array.isArray(value)) {
+    return Arr.filterMap(entriesNotHeld(held, value), (entry) =>
+      Option.map(
+        Arr.findFirst(
+          held,
+          (heldEntry) => extensionUrlTextOf(heldEntry) === extensionUrlTextOf(entry)
+        ),
+        (standing) => [entry, SetAsideReason.ExtensionOfSameUrlStands({ standing })] as const
+      )
+    )
+  }
+  if (Array.isArray(held) && Array.isArray(value)) return []
+  return canonicalTextOf(held) === canonicalTextOf(value)
+    ? []
+    : [[value, SetAsideReason.AnotherValueStands({ standing: held })]]
+}
+
+/**
+ * Each value `stated`, a record's resource, holds that the synthesis's
+ * `fields` do not ({@link ValueSetAside}), in the order of its fields;
+ * nothing of the fields never compared (`resourceType`, `id`, `meta`,
+ * `identifier`, `text`).
+ */
+const recordValuesSetAside = (
+  choiceGroups: readonly (readonly string[])[],
+  fields: Readonly<Record<string, unknown>>,
+  { record, stated }: { readonly record: RecordKey.Type; readonly stated: FhirResource }
+): readonly ValueSetAside[] =>
+  Object.entries(encodedFieldsOf(stated))
+    .filter(([field, value]) => !FIELDS_NEVER_COMPARED.includes(field) && !isLacking(value))
+    .flatMap(([field, value]) =>
+      fieldValuesSetAside(choiceGroups, fields, [field, value]).map(
+        ([valueSetAside, reason]): ValueSetAside => ({
+          record,
+          field,
+          value: valueSetAside,
+          reason,
+        })
+      )
+    )
 
 /** What a combination of several incoming records writes for the terminal one, before and after the others' content is taken. */
 interface SynthesizedCombination {
@@ -216,6 +353,14 @@ interface SynthesizedCombination {
    * terminal record's edit starts from alone, nothing taken.
    */
   readonly isCombined: boolean
+  /**
+   * Each value a constituent states that `synthesized` does not
+   * hold ({@link ValueSetAside}): the terminal record's first, then each
+   * other constituent's in the order its content is taken, each record's in
+   * the order of its fields. A value equal to what stands is not one.
+   * None when `isCombined` is false.
+   */
+  readonly valuesSetAside: readonly ValueSetAside[]
 }
 
 /**
@@ -246,18 +391,34 @@ const synthesizedCombinationOf = (
     const possibleMerges = possibleMergesOf(combinedPlan)
     const withoutEdit = resourceEditStartsFrom(possibleMerges, terminalWithoutEdit)
     const startsFrom = Option.getOrElse(RecordReviewed.editIfAny(terminal), () => withoutEdit)
+    const otherConstituents = Arr.filterMap(recordsToCombine.otherConstituents, (record) =>
+      Option.map(ImportPlan.get(plan, record), (entry) => ({
+        record,
+        stated: RecordReviewed.reviewedResourceOf(entry),
+      }))
+    )
     const synthesis = synthesisOf(
       startsFrom,
-      Arr.filterMap(recordsToCombine.otherConstituents, (key) =>
-        Option.map(ImportPlan.get(plan, key), RecordReviewed.reviewedResourceOf)
-      )
+      otherConstituents.map(({ stated }) => stated)
     )
+    const choiceGroups = choiceGroupsOf(startsFrom.resourceType)
     return {
       withoutEdit,
-      synthesized: Option.getOrElse(synthesis, () => startsFrom),
+      synthesized: synthesis.pipe(
+        Option.map(({ resource }) => resource),
+        Option.getOrElse(() => startsFrom)
+      ),
       isCombined: Option.isSome(synthesis),
+      valuesSetAside: synthesis.pipe(
+        Option.map(({ fields }) =>
+          [{ record: recordsToCombine.terminal, stated: startsFrom }, ...otherConstituents].flatMap(
+            (recordStating) => recordValuesSetAside(choiceGroups, fields, recordStating)
+          )
+        ),
+        Option.getOrElse((): readonly ValueSetAside[] => [])
+      ),
     }
   })
 
-export { synthesisDecodedBy, synthesizedCombinationOf, synthesizedResourceOf }
-export type { SynthesizedCombination }
+export { SetAsideReason, synthesisDecodedBy, synthesizedCombinationOf, synthesizedResourceOf }
+export type { SynthesizedCombination, ValueSetAside }
