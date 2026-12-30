@@ -565,6 +565,31 @@ impl AuthorizationRequestsTx for SqliteGrantTx<'_> {
             "delete_session_widening_requests_expired_before failed",
         ))
     }
+
+    /// One delete per request table, landing together in the caller's scope.
+    fn delete_requests_for_client(
+        &mut self,
+        client_id: &str,
+    ) -> Result<usize, AuthorizationServerError> {
+        let code_requests = diesel::delete(
+            code_authorization_requests::table
+                .filter(code_authorization_requests::client_id.eq(client_id)),
+        )
+        .execute(&mut *self.conn)
+        .map_err(failed("delete_requests_for_client failed"))?;
+        let polled_requests = diesel::delete(
+            user_code_requests::table.filter(user_code_requests::client_id.eq(client_id)),
+        )
+        .execute(&mut *self.conn)
+        .map_err(failed("delete_requests_for_client failed"))?;
+        let session_widenings = diesel::delete(
+            session_widening_requests::table
+                .filter(session_widening_requests::client_id.eq(client_id)),
+        )
+        .execute(&mut *self.conn)
+        .map_err(failed("delete_requests_for_client failed"))?;
+        Ok(code_requests + polled_requests + session_widenings)
+    }
 }
 
 #[cfg(test)]

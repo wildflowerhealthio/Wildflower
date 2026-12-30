@@ -117,7 +117,8 @@ const ComparedRows = ({
  * line, when they do not; and what there is when only one side has a value.
  * Its times say their year where {@link YearsShown} says no heading dates
  * them. A value made now with none saved is "Not saved" only while the saved
- * values were read whole (`unreadSavedCount` is zero).
+ * entries that could not be read include none that could be it, by its id
+ * (`unreadSavedCount` is zero).
  */
 const ValueComparison = ({
   stored,

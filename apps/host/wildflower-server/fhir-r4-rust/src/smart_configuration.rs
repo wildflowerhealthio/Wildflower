@@ -12,7 +12,8 @@
 //! fallback (see [`lib.rs`](crate)). The advertised endpoints are the
 //! authorization server URLs on the server's origin, so the SMART app fetches
 //! discovery here, then follows links straight to the authorization server for
-//! the authorize/token dance and, to sign out, revocation.
+//! the authorize/token dance and, to sign out, revocation. The launcher
+//! registers an app's client at the advertised registration endpoint.
 //!
 //! The document advertises only what is served: every endpoint URL in it is a
 //! route this server answers, apart from `management_endpoint`, the hosted
@@ -26,6 +27,7 @@ use axum::extract::State;
 use axum::response::Json;
 use serde::Serialize;
 use wildflowerhealthio_shared_structures::authorization_app::AuthorizationAppBase;
+use wildflowerhealthio_shared_structures::client_registration::REGISTRATION_ENDPOINT_PATH;
 
 /// State threaded to the discovery handler: the server's origin it reports as
 /// `issuer` and builds every endpoint URL on, and the Wildflower Authorization
@@ -46,6 +48,9 @@ pub(crate) struct SmartConfiguration {
     /// RFC 7009 token revocation, where an app revokes its own access or
     /// refresh token.
     revocation_endpoint: String,
+    /// RFC 7591 client registration, where the Owner's launcher registers an
+    /// app's client; it takes the Owner's bearer, not open registration.
+    registration_endpoint: String,
     /// The Wildflower Authorization app, pointed at this server's `issuer`.
     management_endpoint: String,
     /// A Wildflower extension field: the base of the authorization server's
@@ -110,6 +115,7 @@ fn build_smart_configuration(
         authorization_endpoint: format!("{server_origin}/oauth/authorize"),
         token_endpoint: format!("{server_origin}/oauth/token"),
         revocation_endpoint: format!("{server_origin}/oauth/revoke"),
+        registration_endpoint: format!("{server_origin}{REGISTRATION_ENDPOINT_PATH}"),
         management_endpoint: authorization_app_base
             .management_url(server_origin)
             .to_string(),
@@ -201,6 +207,10 @@ mod tests {
         assert_eq!(
             doc.revocation_endpoint,
             "https://salk.wildflowerhealth.io/oauth/revoke"
+        );
+        assert_eq!(
+            doc.registration_endpoint,
+            "https://salk.wildflowerhealth.io/authorization/register"
         );
         assert_eq!(
             doc.jwks_uri,

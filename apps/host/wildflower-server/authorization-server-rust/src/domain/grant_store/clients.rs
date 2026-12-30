@@ -29,16 +29,47 @@ pub trait ClientsTx {
 
     /// Insert a client, or update its registration fields if one with the
     /// same `client_id` already exists (`ON CONFLICT … DO UPDATE`), preserving
-    /// `registered_at`, `disabled_at` and the refresh policy, which only
-    /// [`set_client_refresh_policy`](Self::set_client_refresh_policy) changes.
-    /// Used by the seeding every boot runs, so a seeded client's registration
-    /// always matches the code, and by the grant recorder to create or widen a
-    /// registration trusted on first use.
+    /// `registered_at`, `disabled_at`, `software_id`, and the refresh policy,
+    /// which only [`set_client_refresh_policy`](Self::set_client_refresh_policy)
+    /// changes. Used by the seeding every boot runs, so a seeded client's
+    /// registration always matches the code, and by the grant recorder to
+    /// create or widen a registration trusted on first use.
     ///
     /// # Errors
     ///
     /// [`AuthorizationServerError::Infrastructure`] if the upsert fails.
     fn upsert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError>;
+
+    /// Insert a client no row holds yet: a registration at the registration
+    /// endpoint.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] if the insert fails, a row
+    /// with this `client_id` included.
+    fn insert_client(&mut self, client: &Client) -> Result<(), AuthorizationServerError>;
+
+    /// Replace a client's name and `software_id`, touching no other column.
+    /// Returns whether a row with this `client_id` existed.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] if the update fails.
+    fn set_client_name_and_software_id(
+        &mut self,
+        client_id: &str,
+        name: &str,
+        software_id: Option<&str>,
+    ) -> Result<bool, AuthorizationServerError>;
+
+    /// Delete a client's row. Returns whether one existed. Ending what the
+    /// client holds (its grants, its refresh-token families) is the caller's
+    /// part.
+    ///
+    /// # Errors
+    ///
+    /// [`AuthorizationServerError::Infrastructure`] if the delete fails.
+    fn delete_client(&mut self, client_id: &str) -> Result<bool, AuthorizationServerError>;
 
     /// Every registered client, ordered by `client_id` — the Owner's "Trusted
     /// apps" list. Disabled clients are included (their `disabled_at` is set).

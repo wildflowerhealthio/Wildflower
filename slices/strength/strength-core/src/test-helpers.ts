@@ -374,17 +374,19 @@ const completedWorkoutAt = ({
     )
   )
 
-/** A set of `reps` against `exerciseRequest` in `workoutProcedure`, starting at `start` and lasting {@link SET_LENGTH_MS}. */
+/** A set of `reps` against `exerciseRequest` in `workoutProcedure`, starting at `start` and lasting {@link SET_LENGTH_MS}; clean unless `isClean` says not. */
 const exerciseSetObservationAt = ({
   exerciseRequest,
   workoutProcedure,
   start,
   reps,
+  isClean = true,
 }: {
   readonly exerciseRequest: ExerciseRequest.Type
   readonly workoutProcedure: WorkoutProcedure.Type
   readonly start: DateTime.Utc
   readonly reps: number
+  readonly isClean?: boolean
 }): ExerciseSetObservation.Type =>
   made(
     ExerciseSetObservation.make({
@@ -393,8 +395,31 @@ const exerciseSetObservationAt = ({
       workoutProcedure,
       span: Option.some({ start, end: DateTime.addDuration(start, `${SET_LENGTH_MS} millis`) }),
       reps,
+      isClean,
     })
   )
+
+/**
+ * A set {@link exerciseSetObservationAt} made, made again not clean: the same
+ * reps against `exerciseRequest` in `workoutProcedure` from the same start, so
+ * under the same id.
+ */
+const notCleanOf = ({
+  exerciseRequest,
+  workoutProcedure,
+  exerciseSetObservation,
+}: {
+  readonly exerciseRequest: ExerciseRequest.Type
+  readonly workoutProcedure: WorkoutProcedure.Type
+  readonly exerciseSetObservation: ExerciseSetObservation.Type
+}): ExerciseSetObservation.Type =>
+  exerciseSetObservationAt({
+    exerciseRequest,
+    workoutProcedure,
+    start: ExerciseSetObservation.startOf(exerciseSetObservation),
+    reps: ExerciseSetObservation.repsOf(exerciseSetObservation),
+    isClean: false,
+  })
 
 /** A completed workout and the sets logged in it. */
 interface PerformedWorkout {
@@ -853,7 +878,10 @@ const afterPacedWorkout = ({
         (setBeforeEnd, { reps, restSeconds, tookSeconds, isTimed }) => {
           const start = DateTime.add(setBeforeEnd, { seconds: restSeconds })
           const end = DateTime.add(start, { seconds: tookSeconds })
-          return [end, { reps, span: isTimed ? Option.some({ start, end }) : Option.none() }]
+          return [
+            end,
+            { reps, isClean: true, span: isTimed ? Option.some({ start, end }) : Option.none() },
+          ]
         }
       )
       return [liftEnd, [exerciseId, performedSets] as const]
@@ -1191,6 +1219,7 @@ export {
   issuePathsOf,
   loadUnitArb,
   made,
+  notCleanOf,
   nonEmptyTrimmedStringArb,
   trainingPlanDefinitionArb,
   trainingPlanDefinitionExerciseArb,
@@ -1209,6 +1238,7 @@ export {
   squatInKilograms,
   startedLifterRecord,
   submittedOf,
+  submittedSetsOf,
   SUBJECT,
   plannedWorkoutOf,
   withCorrected,

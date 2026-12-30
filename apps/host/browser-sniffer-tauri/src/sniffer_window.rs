@@ -99,3 +99,56 @@ fn sniffer_download_dir(app: &AppHandle) -> Option<std::path::PathBuf> {
         }
     }
 }
+
+/// The host's own window, whose page opens the sniffer and alone receives
+/// what it records.
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+const HOST_WINDOW_LABEL: &str = "main";
+
+/// Dispose the sniffer's native webview when the host's window is destroyed
+/// (desktop). What the sniffer records goes only to that window's page, so it
+/// would record for no one; and a window left behind, even hidden, keeps the
+/// app running with nothing on screen.
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+pub(crate) fn dispose_with_host_window(app: &AppHandle) {
+    let Some(host_window) = app.get_webview_window(HOST_WINDOW_LABEL) else {
+        log::warn!(
+            "[browser-sniffer] no `{HOST_WINDOW_LABEL}` window; the sniffer outlives the host's \
+             window until its own teardown"
+        );
+        return;
+    };
+    let handle = app.clone();
+    host_window.on_window_event(move |event| {
+        if ends_the_sniffer(event) {
+            crate::handlers::sniffing_complete::handle(&handle);
+        }
+    });
+}
+
+/// Does this event on the host's window end the sniffer? Only its
+/// destruction: after any other, the page is still there to receive.
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+fn ends_the_sniffer(event: &tauri::WindowEvent) -> bool {
+    matches!(event, tauri::WindowEvent::Destroyed)
+}
+
+#[cfg(all(test, not(any(target_os = "ios", target_os = "android"))))]
+mod tests {
+    use tauri::WindowEvent;
+
+    use super::ends_the_sniffer;
+
+    #[test]
+    fn the_host_window_destroyed_ends_the_sniffer() {
+        assert!(ends_the_sniffer(&WindowEvent::Destroyed));
+    }
+
+    #[test]
+    fn the_host_window_otherwise_leaves_the_sniffer_be() {
+        assert!(!ends_the_sniffer(&WindowEvent::Focused(false)));
+        assert!(!ends_the_sniffer(&WindowEvent::Moved(
+            tauri::PhysicalPosition::new(0, 0)
+        )));
+    }
+}

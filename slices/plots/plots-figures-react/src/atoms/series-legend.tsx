@@ -16,7 +16,7 @@ const SeriesLegend = ({ series }: SeriesLegendProps): JSX.Element => (
       <li key={id} className={styles['series-legend__series']}>
         <span
           className={styles['series-legend__swatch']}
-          style={{ backgroundColor: seriesStrokeAt(index, series.length) }}
+          style={{ backgroundColor: seriesStrokeAt(index) }}
           aria-hidden="true"
         />
         {label}

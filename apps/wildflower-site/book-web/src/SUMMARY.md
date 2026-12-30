@@ -134,6 +134,7 @@
   - [Same-Device Session Ending](authorization-server/integration-tests/same-device-session-ending.md)
   - [Client Auth](authorization-server/integration-tests/client-auth.md)
   - [Client Management](authorization-server/integration-tests/client-management.md)
+  - [Client Registration](authorization-server/integration-tests/client-registration.md)
   - [Grant Flows](authorization-server/integration-tests/grant-flows.md)
   - [OAuth Endpoints](authorization-server/integration-tests/oauth-endpoints.md)
   - [Session Required](authorization-server/integration-tests/session-required.md)

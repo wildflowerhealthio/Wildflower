@@ -287,7 +287,9 @@ static void prv_run_timer(AppTimer *timer) {
 
 static int s_vibration_count;
 
-void vibes_double_pulse(void) {
+void vibes_enqueue_custom_pattern(VibePattern pattern) {
+  // Any pattern counts as one vibration.
+  (void)pattern;
   s_vibration_count++;
 }
 

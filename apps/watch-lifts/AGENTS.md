@@ -114,8 +114,8 @@ generic over the settings.
   passed over when finishing becomes the one thing left to choose and when
   anything is asked, until a second has passed without one (`LogView`'s
   `ignores_select`), and what is asked starts on the answer that keeps the
-  workouts. "Sit out" and "take back" are guarded the same way, since a Down held
-  too long lands on them.
+  workouts. Sitting out and taking an entry back are guarded the same way, since
+  a Down held too long lands on them.
 - **What arrives moves nothing.** A session that comes during a workout adds the
   last choice and a mark in the top line, and leaves the cursor, the offset and
   the heights as they were (`log-layout.test.ts`).
@@ -126,11 +126,11 @@ generic over the settings.
   over 255 apart, is kept as not known. So is one a clock set back would put
   over another set, and so is the rest before any of these. Such a set goes on
   the record over the whole workout; no rest does.
-- **The watch's plates are `strength-core`'s `BarLoading` in C**
-  (`watch-lifts-watchapp/src/c/bar-loading.c`): the same plates per unit and
-  the same greedy rule. The app's `test/bar-loading.test.ts` holds the two
-  together over every load the wire carries, so change both. The session
-  carries no plates.
+- **The watch's weight a side is `strength-core`'s `BarLoading` in C**
+  (`session_load_per_side` in `watch-lifts-watchapp/src/c/session.c`): half
+  of what the load is over the bar, written to the quarter. The app's
+  `test/bar-loading.test.ts` holds the two together over every load the wire
+  carries, so change both.
 - **The rest is read from the sets too** (`rest.c`), from the end of one to the
   start of the lifter's next, and the one vibration is
   scheduled from it afresh after every change to the workouts

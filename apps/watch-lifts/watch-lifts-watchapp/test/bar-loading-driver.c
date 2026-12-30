@@ -1,31 +1,28 @@
-// Host-side driver for bar-loading.c, built and run by bar-loading.test.ts.
-// Each stdin line is a session's wire bytes, which must decode, and prints
-// bar_loading_make's loading of its bar for every load a session may carry, 0
-// to SESSION_MAX_LOAD_HALVES halves of the unit, in order, joined by ";":
-//   below                 for LoadBelowBar
-//   bar                   for BarOnly
-//   plates <remainder> <weight>x<count> ...   for PlatesPerSide, the remainder
-//                         and each weight in quarters of the unit
+// Host-side driver for the watch's bar loading, built and run by
+// bar-loading.test.ts. Each stdin line is a session's wire bytes, which must
+// decode, and prints session_load_per_side for its bar at every load a
+// session may carry, 0 to SESSION_MAX_LOAD_HALVES halves of the unit, in
+// order, joined by ";":
+//   below        for a load lighter than the bar
+//   bar          for the bar alone
+//   <weight>     the weight a side, as session_text_format_quarters writes it
 
 #include "driver-bytes.h"
-#include "../src/c/bar-loading.h"
+#include "../src/c/session-text.h"
 #include "../src/c/session-wire.h"
 
-static void prv_print_loading(const BarLoading *loading) {
-  switch (loading->kind) {
-    case LoadBelowBar:
-      printf("below");
-      return;
-    case BarOnly:
-      printf("bar");
-      return;
-    case PlatesPerSide:
-      printf("plates %u", loading->remainder_quarters);
-      for (size_t i = 0; i < loading->plate_weight_count; i++) {
-        printf(" %ux%u", loading->plates[i].weight_quarters, loading->plates[i].count);
-      }
-      return;
+static void prv_print_per_side(LoadPerSide per_side) {
+  if (per_side.below_bar) {
+    printf("below");
+    return;
   }
+  if (per_side.quarters == 0) {
+    printf("bar");
+    return;
+  }
+  char weight[SESSION_TEXT_QUARTERS_SIZE];
+  session_text_format_quarters(weight, per_side.quarters);
+  printf("%s", weight);
 }
 
 int main(void) {
@@ -41,11 +38,10 @@ int main(void) {
     }
     free(bytes);
     for (uint16_t halves = 0; halves <= SESSION_MAX_LOAD_HALVES; halves++) {
-      BarLoading loading = bar_loading_make(&session, (Load){ .halves = halves });
       if (halves > 0) {
         printf(";");
       }
-      prv_print_loading(&loading);
+      prv_print_per_side(session_load_per_side(&session, (Load){ .halves = halves }));
     }
     printf("\n");
   }

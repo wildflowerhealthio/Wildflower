@@ -7,11 +7,18 @@ import { Array as Arr, Equivalence, Option, pipe, Record as EffectRecord } from 
 
 /**
  * One set of an exercise as the correction has it: the reps now entered, and
- * beside them its span as the record held it when the exercise was seeded.
+ * beside them whether it was clean and its span, both as the record held them
+ * when the exercise was seeded.
  */
 interface CorrectionSet {
   /** `None` for a set not done. */
   readonly reps: Option.Option<number>
+  /**
+   * The recorded set's own; a set the record holds none of, or one the
+   * correction adds, is clean. It stays while the set is marked not done, as
+   * its span does.
+   */
+  readonly isClean: PlannedWorkout.PerformedSet['isClean']
   /**
    * The recorded set's own; `None` when the record holds none of it, or the
    * set is one the correction adds. It stays while the set is marked not done,
@@ -39,9 +46,10 @@ interface CorrectionEntry {
 /** The set as `SubmittedWorkout.correct` takes it; `None` for one not done. */
 const performedSetOf = ({
   reps,
+  isClean,
   span,
 }: CorrectionSet): Option.Option<PlannedWorkout.PerformedSet> =>
-  Option.map(reps, (setReps) => ({ reps: setReps, span }))
+  Option.map(reps, (setReps) => ({ reps: setReps, isClean, span }))
 
 /** The sets done, in order, as `SubmittedWorkout.correct` takes them. */
 const performedSetsOf = (
@@ -72,7 +80,11 @@ const recordedSetsByExerciseIdOf = (
       const exerciseId = SubmittedWorkout.exerciseIdOf(submittedWorkoutExercise)
       const recorded = pipe(
         Option.getOrElse(EffectRecord.get(performedSetsByExerciseId, exerciseId), () => []),
-        Arr.map(({ reps, span }): CorrectionSet => ({ reps: Option.some(reps), span }))
+        Arr.map(({ reps, isClean, span }): CorrectionSet => ({
+          reps: Option.some(reps),
+          isClean,
+          span,
+        }))
       )
       // `Arr.replicate` never makes fewer than one, and there may be none past those recorded.
       const setsNotRecorded = Math.max(
@@ -85,6 +97,7 @@ const recordedSetsByExerciseIdOf = (
           ...recorded,
           ...Array.from({ length: setsNotRecorded }, (): CorrectionSet => ({
             reps: Option.none(),
+            isClean: true,
             span: Option.none(),
           })),
         ],

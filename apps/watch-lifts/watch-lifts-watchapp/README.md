@@ -47,7 +47,7 @@ is emery's 200 x 228.
 | choice             | One thing Select can do at the end of the log                                                                | A line, until it is taken                                                    |
 | stop               | One place Up and Down go to: a line, a choice, or a part of a long plan                                      | Stored                                                                       |
 | set under way      | The set its lifter has started, in turn or not, until it is ended, sat out or cancelled                      | A state apart from the turn                                                  |
-| take back          | Remove an entry, as if it had not been entered                                                               | Changing the reps of a set                                                   |
+| take back          | Remove an entry, as if it had not been entered. "Undo" on the screen                                         | Changing the reps of a set                                                   |
 | sit out            | A lifter takes no more turns at the exercise under way                                                       | Skipping the exercise for both                                               |
 | rest               | How long since a lifter's own last set ended, against how long is enough                                     | A countdown, or a state the watch is in                                      |
 | wearer             | The lifter who has the watch on                                                                              | The lifter whose turn it is                                                  |
@@ -95,8 +95,8 @@ and counts, so two quick presses on a set are always two.
    their rest, then each other exercise with sets left ("switch to Bench Press"),
    then "Finish early". Either lifter's set can be started: the card opens for
    the one Up and Down are at. A card has the lifter and their rest running, the
-   load and reps as the largest type, the plates that go on each side of the bar
-   ("45+5 a side") and which set of how many.
+   load and reps as the largest type, the weight that goes on each side of the
+   bar ("45 a side") and which set of how many.
 7. **A set under way:** the lifter, the load, the reps, the time, and what the
    other lifter does meanwhile: "resting 0:40", "next, 105 lb", "done here".
 8. **"Next exercise"** once one is done, with "Finish early".
@@ -117,8 +117,11 @@ its time running on.
 
 - **A set** has the reps against those asked for, in red when they fell short,
   how long it took, or "not timed", and the rest before it. Select changes the
-  reps, from the ones entered, and one Down below 0 is "take back".
-- **A sit-out** can only be taken back.
+  reps, from the ones entered, under "change reps": the set keeps its time. One
+  Down below 0 is "undo this set?", which takes it back, time and all. It can
+  then be done again, as its lifter's last set there, unless they have since
+  sat the exercise out.
+- **A sit-out** can only be taken back: "undo sit-out?".
 - **Who wears the watch** is asked again by Select, with the wearer chosen, or
   nobody where that is not known, for the sets started from then on.
 - **The plan** is all of it again.
@@ -133,8 +136,8 @@ answer that keeps the workouts.
 does nothing until a second has passed without it: when Finish becomes the choice
 with every set done, when anything is asked, when the lifter offered as the
 wearer becomes the choice, when a sit-out is asked about, when a question closes
-without a press, and when the answer becomes "sit out" or "take back". Each press
-ignored starts the second again (`LogView`'s `ignores_select`). Up or Down to
+without a press, and when the answer becomes "sit out", "undo this set?" or
+"undo sit-out?". Each press ignored starts the second again (`LogView`'s `ignores_select`). Up or Down to
 another answer ends it.
 
 **While finished workouts wait for the phone,** "Discard them" is under "Kept here
@@ -153,18 +156,13 @@ another arrives while that is asked, the question closes. If the
 workouts have timed out by the time "Take the new plan" is pressed, they are
 finished and kept instead.
 
-**The plates** are heaviest first, with how many of a weight there are when more
-than one: "2x45+25+5 a side".
+**The weight a side** is half of what the load is over the bar, to the quarter
+of the unit: "45 a side", "1.25 a side".
 
 - The bare bar reads "empty bar", and a load lighter than the bar "less than
   the bar".
-- What the plates can't make follows them, as what each side still lacks:
-  "25 a side, 1.25 short", or "empty bar, 1.25 short" for a load over the bar
-  by less than the lightest pair.
-- A wording too wide for the line drops "a side" ("2x45+25+5"; "bar, 1.25
-  short"; "below the bar"), then is set in smaller type. When not even that
-  fits, the line has the whole weight a side instead, "123.75/side": the plates
-  are never cut short.
+- A wording too wide for the line is shorter ("1.25/side", "below the bar"),
+  then set in smaller type.
 
 What the log's lines and choices are is decided in `workout-log.c`, what each
 press does in `log-view.c`, and where everything is, still and moving, in
@@ -181,13 +179,10 @@ lifters chose, who has the watch on and the start of the set under way
 Whose turn it is, which exercise and which set are read from those every time
 and never stored, so a restart can't land in a state the sets disagree with.
 
-**The plates** (`bar-loading.c`). The watch works them out from the session's
-unit and bar and the lifter's load; the phone sends none. The rule is
-`strength-core`'s `BarLoading` written again in C, since the watch can't run
-it: greedy, heaviest first, from ten pairs each of 45, 35, 25, 10, 5 and 2.5 lb,
-or of 25, 20, 15, 10, 5, 2.5 and 1.25 kg (`AvailablePlates.COMMON`).
-`test/bar-loading.test.ts` holds the two together, so a plate or a rule changed
-in one and not the other fails it. Which plates a gym has is not a setting.
+**The weight a side** (`session_load_per_side`). The watch works it out from
+the session's bar and the lifter's load; the phone sends none. It is
+`strength-core`'s `BarLoading` again in C, since the watch can't run it, and
+`test/bar-loading.test.ts` holds the two together.
 
 **The turn** (`workouts_turn`). The exercise under way is the one chosen, while
 some lifter has a set left there, and otherwise the first, in the session's
@@ -244,7 +239,7 @@ shorter signal than the count. Resting is not a state: every button does what it
 does without it. The rest before a set already entered is shown only when the
 set was timed, since otherwise its start is not known.
 
-**The vibration** (`rest-vibration.c`). The watch vibrates once, two short
+**The vibration** (`rest-vibration.c`). The watch vibrates once, three long
 pulses, at the moment the lifter whose turn it is has rested enough. A turn
 that arrives with the rest already over gets none: someone has just pressed
 Select. Nothing vibrates while a set is under way or before a lifter's first
@@ -351,7 +346,7 @@ new one.
 
 The words are `src/c/session-text.c`'s, `src/c/workouts-text.c`'s and the
 views'. Text too wide for its line is set smaller or worded shorter, never below
-Gothic 18 but for the plates: a load keeps its number large and takes its unit
+Gothic 18 but for the weight a side: a load keeps its number large and takes its unit
 and reps smaller, and a line with both lifters' loads drops the unit, which the
 card has. Only a name is ever cut, beside loads or a rest.
 
@@ -646,12 +641,13 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   `finished_workout_received_wire_decode` the bytes
   `FinishedWorkout.toReceivedMessage` writes, with the layout read from the
   driver.
-- `bar-loading.test.ts` compares `bar_loading_make` with `strength-core`'s
+- `bar-loading.test.ts` compares `session_load_per_side`, as
+  `session_text_format_quarters` writes it, with `strength-core`'s
   `BarLoading`, through `bar-loading-driver.c`, at every load the wire carries
   in both units: on the common bar, on a bar of no weight, and on generated
   bars.
-- `session-text.test.ts` drives the session's words (`session-text.c`) and the
-  per-side arithmetic (`session.c`) through `session-text-driver.c`.
+- `session-text.test.ts` drives the session's words (`session-text.c`) through
+  `session-text-driver.c`.
 - `workouts.test.ts` drives `workouts.c` and `workouts-persisted.c` through
   `workouts-driver.c`, one scenario (a session, then presses) per command
   line: an example for each line of the turn rule, starting a set and
@@ -684,9 +680,8 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   example for each sentence of the rule, and over generated sessions and
   presses, the rest and the moment of the vibration against the entries the
   watch took, and both back as they were once an entry is taken back.
-- `workouts-text.test.ts` drives the words of the log, the plates' and the
-  rest's among them (`workouts-text.c`), through the
-  same driver.
+- `workouts-text.test.ts` drives the words of the log, those of the weight a
+  side and the rest among them (`workouts-text.c`), through the same driver.
 - `state.test.ts` runs `state.c` through `state-driver.c`: the session kept
   across a restart under persist key 2, the same session arriving again, key 1
   left alone; each entry persisted as it is made, under the one key it

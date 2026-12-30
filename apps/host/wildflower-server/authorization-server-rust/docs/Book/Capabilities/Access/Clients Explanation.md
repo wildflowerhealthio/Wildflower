@@ -6,6 +6,8 @@ The Owner's "Trusted apps" list is every registered [client](<../../Domain/Clien
 
 The two [essential clients](<../../Domain/Client Explanation.md#item-is_essential_client>) are how the Owner gets in, so **an essential app can't be disabled**, and the list offers no switch for it. Re-enabling one is allowed, so an essential app disabled by hand in the database can still be recovered.
 
+The launcher adds and removes apps through the registration endpoint (RFC 7591 and 7592). **Registering creates a client, or names one whose registration already covers what is presented; it never changes a registration.** A `client_id` no row holds becomes a client trusted on first use, the same row an Owner's first approval would write. For a `client_id` already registered, a registration within the row's only fills its blanks, an empty `software_id` and a name still equal to the `client_id`; one stepping outside it, or naming another `software_id`, is refused. **Deleting a client ends everything it holds**: its grants, its authorization codes, its code, device and session-widening requests whatever their state, the launch contexts bound to it, its refresh-token families, its live access tokens (its revocation epoch, moved to now before and again after the write), and its row. So a client registered again under the same id inherits nothing, a disable included. The id itself isn't barred: a later request under it at `/oauth/authorize` reaches the Owner as a new app's, as any id with no row does. Registering takes `wildflower/Client.c`, reading one client `wildflower/Client.r` and deleting `wildflower/Client.d`. **A client the server defines is never registered over or deleted**, only read, and **no caller deletes its own client**.
+
 ## `domain::capabilities::access::clients`
 
 ### `clients_reader_scopes`
@@ -15,6 +17,14 @@ The two [essential clients](<../../Domain/Client Explanation.md#item-is_essentia
 ### `clients_updater_scopes`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs clients_updater_scopes}}
+
+### `clients_registrar_scopes`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs clients_registrar_scopes}}
+
+### `clients_deleter_scopes`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs clients_deleter_scopes}}
 
 ### `ClientView`
 
@@ -33,6 +43,10 @@ The two [essential clients](<../../Domain/Client Explanation.md#item-is_essentia
 The test names the essential apps by the [crate's own ids](<../Test Fixtures Explanation.md#clients>).
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsReader::list tests="tests::list_flags_only_the_essential_clients"}}
+
+#### `get`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsReader::get tests="tests::get_returns_the_row_or_client_not_found"}}
 
 ### `ClientsUpdater`
 
@@ -53,3 +67,39 @@ The tests disable and enable through the [updater fixtures](<../Test Fixtures Ex
 An essential app's policy may be changed like any other's.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsUpdater::set_refresh_policy tests="tests::set_refresh_policy_replaces_only_the_policy"}}
+
+### `RegistrationOutcome`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs RegistrationOutcome}}
+
+### `ClientsRegistrar`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar}}
+
+#### `new`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar::new}}
+
+#### `register`
+
+What counts as within a registration, and which blanks are filled, is [`ClientRegistration`](<../../Domain/Client Explanation.md#item-ClientRegistration>)'s to say.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsRegistrar::register tests="tests::register_creates_a_client_no_row_holds tests::register_within_a_stored_registration_fills_only_its_blanks tests::register_refuses_a_wider_registration_another_software_id_and_a_server_defined_client"}}
+
+### `ClientsDeleter`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter}}
+
+#### `new`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter::new}}
+
+#### `delete`
+
+The tests build the deleter with [`deleter_over`](#item-tests--deleter_over), recording its epoch bumps and republishes. A delete whose last bump fails can be sent again: an id with no row is bumped before it is refused.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter::delete tests="tests::delete_ends_everything_the_client_holds tests::deleting_again_lands_a_second_bump_that_failed tests::delete_refuses_the_callers_own_a_server_defined_or_an_unknown_client"}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs ClientsDeleter::revoke_live_access_tokens}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/access/clients.rs client_not_found}}

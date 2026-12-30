@@ -94,10 +94,6 @@ The writer is the same one the Owner's approval goes through, {{#code-link apps/
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs issue_under_standing_grant tests="tests::a_fully_covered_registered_request_is_issued_a_code_without_a_human tests::the_fast_path_denies_a_request_whose_browser_session_is_revoked tests::a_code_issued_under_the_standing_grant_stamps_it_used tests::a_partially_covering_grant_is_not_stamped_used"}}
 
-### `parse_redirect_uri`
-
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/oauth/code_authorization_starter.rs parse_redirect_uri}}
-
 ### `validate_code_params`
 
 The server's origin is also its FHIR base and the `iss` every launch hands the app, so an `aud` names this server exactly when it equals the origin.

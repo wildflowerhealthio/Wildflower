@@ -128,14 +128,18 @@ and every time a value on no day shows ("Sun 20 Dec 2026 03:02").
 A day's state is the worst of its values' states: withdrawn, then updated,
 then new, then current (`-value-state.ts`'s `worstStateOf`).
 
-Neither a page nor the notice says a value is not saved while an entry on the
-server that could be it could not be read: one that did not decode at all,
-which could be of any day, or one of the patient's own values left out on
-that day or on no day. `derivation-react`'s `unreadStoredCountOf` is the one
-count of them and `unreadEntriesOf` the one wording, which the notice and the
-pages share. The notice says it once, beside the counts: "4 new values were
-not found on the server. 1 entry there could not be read; if it is one of
-them, saving replaces it." `-unread-saved.ts` words what a page says then: a
+Neither a page nor the notice says a new value is not saved while an entry on
+the server that could be it could not be read: one that names the value's id,
+or one that names no Observation id. Generate writes each value at its own id, so
+an entry at another id is never it. `derivation-react`'s
+`unreadStoredAtCountOf` is the one count of them, and `unreadEntriesOf` the
+one wording, which the notice and the pages share. A day with no value asks
+instead which entries could be of that day (`unreadStoredCountOf`): one that
+did not decode at all, which could be of any day, or one of the patient's own
+values left out on that day or on no day. The notice says it once, beside the
+counts: "1 new value was not found on the server. 1 entry there could not be
+read; if it is that value, saving replaces it. 3 new values are not yet saved
+to the server." `-unread-saved.ts` words what a page says then: a
 new value's line reads "Not found on the server; 1 entry there could not be
 read and may be this value. Made now: …"; a day with nothing, "Nothing is
 worked out for this day, and nothing this rule saved was found on the server

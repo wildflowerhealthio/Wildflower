@@ -49,13 +49,21 @@ The paths `APPROVAL_CONSTRUCTIONS` names.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/writers/mod.rs tests::TEST_FAKE}}
 
+### `CLIENT_REGISTRATION_CALLS`
+
+**The registration endpoint's writes are held to the client capabilities.** Creating, renaming or deleting a client outside trust on first use is gated by a `wildflower/Client.*` scope rather than an authority proof, so those calls get their own list and their own allowed files: the client capabilities and the store, not the writers.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/writers/mod.rs tests::CLIENT_REGISTRATION_CALLS}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/writers/mod.rs tests::CLIENT_REGISTRATION_ALLOWED_PREFIXES}}
+
 ### `holds`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/writers/mod.rs tests::holds}}
 
 ### `violations`
 
-{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/writers/mod.rs tests::violations tests="tests::the_guard_catches_every_approval_construction_outside_its_files"}}
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/capabilities/writers/mod.rs tests::violations tests="tests::the_guard_catches_every_approval_construction_outside_its_files tests::the_guard_holds_client_registration_calls_to_the_client_capabilities"}}
 
 ### `privileged_store_calls_happen_only_in_writers`
 

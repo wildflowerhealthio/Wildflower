@@ -52,7 +52,7 @@ const plannedAt = ({
   }
 }
 
-/** Each warm-up set as a lifter reads it: its load, its reps and one side's plates. */
+/** Each warm-up set as a lifter reads it: its load, its reps and its weight a side. */
 const warmUpOf = (
   plannedWorkoutExercise: PlannedWorkout.Exercise
 ): readonly (readonly [number, number, BarLoading.Type])[] =>
@@ -63,11 +63,7 @@ const warmUpOf = (
   ])
 
 const EMPTY_BAR = { _tag: 'BarOnly' }
-const platesASide = (...plates: readonly number[]): object => ({
-  _tag: 'PlatesPerSide',
-  plates,
-  remainder: 0,
-})
+const aSide = (weight: number): object => ({ _tag: 'WeightPerSide', weight })
 
 describe('BarbellLift', () => {
   describe('barLoadingOf', () => {
@@ -85,7 +81,6 @@ describe('BarbellLift', () => {
               Option.some(
                 made(
                   BarLoading.make({
-                    availablePlates: BarLoading.AvailablePlates.COMMON[unit],
                     bar: BarLoading.COMMON_BAR[unit],
                     load: made(Load.make({ value: load, unit })),
                   })
@@ -120,7 +115,7 @@ describe('BarbellLift', () => {
   })
 
   describe('warmUpSetsOf', () => {
-    it('should give each set its load, reps and plates, for loads a lifter can check by eye', () => {
+    it('should give each set its load, reps and weight a side, for loads a lifter can check by eye', () => {
       const squatAt = (
         unit: Load.Unit,
         minimumLoad: number,
@@ -133,21 +128,22 @@ describe('BarbellLift', () => {
         [
           [45, 5, EMPTY_BAR],
           [45, 5, EMPTY_BAR],
-          [115, 5, platesASide(35)],
-          [150, 3, platesASide(45, 5, 2.5)],
-          [185, 2, platesASide(45, 25)],
+          [115, 5, aSide(35)],
+          [150, 3, aSide(52.5)],
+          [185, 2, aSide(70)],
         ],
         [
           [20, 5, EMPTY_BAR],
           [20, 5, EMPTY_BAR],
-          [50, 5, platesASide(15)],
-          [67.5, 3, platesASide(20, 2.5, 1.25)],
-          [82.5, 2, platesASide(25, 5, 1.25)],
+          [50, 5, aSide(15)],
+          [67.5, 3, aSide(23.75)],
+          [82.5, 2, aSide(31.25)],
         ],
       ])
     })
 
-    it('should ask only for loads the plates make exactly, even under a rule of finer steps', () => {
+    it('should ask only for loads over the bar by whole steps of 5 lb or 2.5 kg, even under a rule of finer steps', () => {
+      const stepOf: Readonly<Record<Load.Unit, number>> = { '[lb_av]': 5, kg: 2.5 }
       fc.assert(
         fc.property(
           loadUnitArb,
@@ -165,7 +161,8 @@ describe('BarbellLift', () => {
               warmUpSets.filter(
                 ({ barLoading }) =>
                   barLoading._tag === 'LoadBelowBar' ||
-                  (barLoading._tag === 'PlatesPerSide' && barLoading.remainder > 0)
+                  (barLoading._tag === 'WeightPerSide' &&
+                    !Number.isInteger((2 * barLoading.weight) / stepOf[unit]))
               )
             ).toEqual([])
           }

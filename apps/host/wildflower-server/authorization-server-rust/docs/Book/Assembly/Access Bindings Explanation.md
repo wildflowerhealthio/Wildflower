@@ -28,7 +28,7 @@ Revoke a grant, with the cascade that kills its app's tokens: `wildflower/Grant.
 
 ### `LiveClientsReader`
 
-List the registered apps: `wildflower/Client.r`. Built over the store; each app comes back marked essential or not, by [`is_essential_client`](<../Domain/Client Explanation.md#item-is_essential_client>) ([Clients](<../Capabilities/Access/Clients Explanation.md>)).
+List the registered apps, or read one at its configuration endpoint: `wildflower/Client.r`. Built over the store; each app comes back marked essential or not, by [`is_essential_client`](<../Domain/Client Explanation.md#item-is_essential_client>) ([Clients](<../Capabilities/Access/Clients Explanation.md>)).
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/access.rs LiveClientsReader}}
 
@@ -41,6 +41,22 @@ Disable or re-enable an app: `wildflower/Client.u`. Built over the store; it ref
 {{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/access.rs LiveClientsUpdater}}
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/access.rs LiveClientsUpdater::build}}
+
+### `LiveClientsRegistrar`
+
+Register an app's client at the registration endpoint: `wildflower/Client.c`. Built over the store; it never writes over a server-defined client.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/access.rs LiveClientsRegistrar}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/access.rs LiveClientsRegistrar::build}}
+
+### `LiveClientsDeleter`
+
+Delete an app's client with everything it holds: `wildflower/Client.d`. Built over the store, the revocation port for the epoch bumps, and the republish port, since the client's pending requests go with it.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/access.rs LiveClientsDeleter}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/live_bindings/access.rs LiveClientsDeleter::build}}
 
 ### `LiveConsentReader`
 

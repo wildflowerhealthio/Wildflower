@@ -78,6 +78,9 @@ template rather than a special case.
     (`ExerciseWithoutStartingLoad`) — and `changeTrainingPlanDefinition`
     keeps each active one that already asks for the work the start would,
     revokes the others and starts one per exercise left without. `attemptsAt`, `isMetBy`,
+    `isShortSet` (the fact: one of the sets asked for, with fewer reps than
+    asked) and `isFailedSet` (the decision: one of the sets asked for that
+    fell short or was not clean, which is what `isMetBy` judges by),
     `consecutiveFailures` ("failure 2 of 3"), `canDeload` (whether a
     deload would lower the load, not at the rule's floor), `close` and
     `forExercise` complete it; `reopen` makes a closed one `active` again and
@@ -101,13 +104,18 @@ template rather than a special case.
   - `ExerciseSetObservation` — an `Observation` narrowed to an `id`, a status
     other than a retracted one, an `ExerciseConcept` `code`, an
     `effectivePeriod` with a start and an end at or after it, a non-negative
-    `valueInteger` (the reps), exactly one `basedOn` `ServiceRequest` and
-    exactly one `partOf` `Procedure`. `make` takes the `ExerciseRequest` the
-    set was performed against, the `WorkoutProcedure` it was part of and its
-    span, when known; `spanIn` reads that span back, `None` when it isn't
-    known; `performedIn` picks out the sets of one exercise in one workout, in
-    the order done; `correct` puts a set's reps and span right (`corrected`)
-    and `withdraw` takes it off the record (`entered-in-error`).
+    `valueInteger` (the reps), exactly one `basedOn` `ServiceRequest`,
+    exactly one `partOf` `Procedure` and at most one `component` saying
+    whether its form was clean. `make` takes the `ExerciseRequest` the
+    set was performed against, the `WorkoutProcedure` it was part of, its
+    span, when known, and whether it was clean; `spanIn` reads that span back,
+    `None` when it isn't known; `isClean` reads whether it was clean, which a
+    set that says nothing of its form was; `performedIn` picks out the sets of
+    one exercise in one workout, in the order done; `correct` puts a set's
+    reps, its span and whether it was clean right (`corrected`)
+    and `withdraw` takes it off the record (`entered-in-error`). The reps are
+    those performed, clean or not: a set made in full but not clean keeps its
+    reps and fails all the same (`ExerciseRequest.isFailedSet`).
   - `HeartRateObservation` — an `Observation` of LOINC's heart rate, `8867-4`,
     over one set of a workout or one rest between two: a `SampledData` in
     `valueSampledData`, `partOf` the workout's `Procedure`. It names no set,
@@ -133,10 +141,11 @@ template rather than a special case.
     exercises with no
     active `ExerciseRequest` or several, naming every one
     (`ExerciseNotRequestedOnce`). `submit` turns it and the sets performed
-    (`SetsByExerciseId`: each set's reps, and its span when known;
-    `untimedSetsOf` makes them from reps alone) into everything to write: the
-    completed `WorkoutProcedure`, an `ExerciseSetObservation` per set, the
-    `HeartRateObservation`s of a heart rate it is handed, and each `ExerciseRequest.Progress`.
+    (`SetsByExerciseId`: each set's reps, whether it was clean, and its span
+    when known; `untimedSetsOf` makes clean ones from reps alone) into
+    everything to write: the completed `WorkoutProcedure`, an
+    `ExerciseSetObservation` per set, the `HeartRateObservation`s of a heart
+    rate it is handed, and each `ExerciseRequest.Progress`.
   - `SubmittedWorkout` — the latest completed workout read back from the
     record with everything submitting it wrote, derived and never stored:
     `latest` takes a training plan definition, the lifter's
@@ -150,10 +159,10 @@ template rather than a special case.
     is no longer in the program, or a request it carried out was not read). `remove` takes
     it off the record: the `Procedure` and every set withdrawn, each request
     it closed reopened, each one it issued withdrawn. `correct` puts its sets
-    right, each one's reps and period, from a `PlannedWorkout.SetsByExerciseId`
-    (`performedSetsByExerciseIdOf` is the recorded sets as one): `remove` then
-    `PlannedWorkout.submit` under the workout's own ids, folded into one final
-    state per resource id. Both refuse once another
+    right, each one's reps, its period and whether it was clean, from a
+    `PlannedWorkout.SetsByExerciseId` (`performedSetsByExerciseIdOf` is the
+    recorded sets as one): `remove` then `PlannedWorkout.submit` under the
+    workout's own ids, folded into one final state per resource id. Both refuse once another
     workout has started after it (`WorkoutStartedSinceSubmitted`) or a
     request it closed or issued has changed since, naming every exercise
     (`ExerciseChangedSinceSubmitted`). `removedResourcesOf` and
@@ -164,7 +173,8 @@ template rather than a special case.
     the order it lists them. Each has its `ExerciseRequest` and outcome (`met`,
     `failed` or `skipped`; both `None` when the request is not passed) and its
     sets in the order done: whether each fell short
-    (`ExerciseRequest.isShortSet`; a set past those asked for never does)
+    (`ExerciseRequest.isShortSet`; a set past those asked for never does),
+    whether it was clean (`isClean`)
     and, when it is timed, how long it took (`tookOf`) and its `TimeBefore`:
     `RestInLift`, `RestAfterLift` at a lift's first set, naming the lift
     before, or `SinceTimedSet` when the sets since the lift's last timed one
@@ -186,14 +196,12 @@ template rather than a special case.
     attempt at its heaviest load.
   - `StrongLifts5x5` — the template: `trainingPlanDefinition(planDefinitionId)`,
     `EXERCISES` and `STARTING_LOADS`.
-  - `BarLoading` — the plates for each side of a bar to reach a `Load`,
-    derived and never stored: `make` takes the `AvailablePlates`, the bar
-    and the load (the total, bar included) and returns `LoadBelowBar`,
-    `BarOnly`, or `PlatesPerSide` — one side's plates, heaviest first, and
-    the remainder per side they cannot make — refusing a bar or load in
-    another unit than the plates. Greedy, heaviest first, in exact decimals.
-    `AvailablePlates` is the plates on hand (`make`, `COMMON` per unit) and
-    `COMMON_BAR` the 45 lb and 20 kg bars.
+  - `BarLoading` — the weight for each side of a bar to reach a `Load`,
+    derived and never stored: `make` takes the bar and the load (the total,
+    bar included) and returns `LoadBelowBar`, `BarOnly`, or `WeightPerSide`
+    — half of what the load is over the bar, in exact decimals — refusing a
+    load in another unit than the bar. No plates are worked out: the lifter
+    knows which they have. `COMMON_BAR` is the 45 lb and 20 kg bars.
   - `WarmUpSet` — a warm-up set's load and reps, shown and never stored:
     `before` takes the work `Load`, the bar and the load step and returns
     the sets, lightest first — two sets of five on the empty bar, then 5, 3
@@ -203,13 +211,14 @@ template rather than a special case.
     never written as `ExerciseSetObservation`s, which an attempt is judged
     on.
   - `BarbellLift` — the two above for an exercise of a planned workout, on the
-    common bar and plates of its load's unit. `barLoadingOf` is `None` for an
-    exercise that is not a barbell lift: neither one of the lifts it knows by
-    exercise id nor under a rule whose `minimumLoad` is at least the bar.
-    `warmUpSetsOf` gives each set its `BarLoading` too, in steps the plates
-    make exactly, and only for the lifts it knows to warm up from the empty
-    bar: not the deadlift or the barbell row, which start from the floor, nor
-    an exercise a lifter named, whose start nothing on the record says.
+    common bar of its load's unit. `barLoadingOf` is `None` for an exercise
+    that is not a barbell lift: neither one of the lifts it knows by exercise
+    id nor under a rule whose `minimumLoad` is at least the bar.
+    `warmUpSetsOf` gives each set its `BarLoading` too, in steps of 5 lb or
+    2.5 kg, a pair of the lightest plates a gym commonly has, and only for
+    the lifts it knows to warm up from the empty bar: not the deadlift or the
+    barbell row, which start from the floor, nor an exercise a lifter named,
+    whose start nothing on the record says.
   - `ExerciseParameter` (`Code`, the exercise parameter codes) and
     `StrengthFeature` (the `strength-training` feature `CODE`, its `concept`,
     and the `TOKEN` that searches for lifting resources).
@@ -229,11 +238,11 @@ template rather than a special case.
     reps entered when they are more), "More" to add the next five counts, up
     to 99, and "Not done", so a set is put right in two taps and one done for
     more reps than asked is entered as it was; one set's row is open at a
-    time. Under the load are the plates for each side of the bar, in the words
-    WatchLifts' watch has for them ("45+5 a side", "2×45+25 a side, 1.25
-    short", "empty bar"), and "Warm-up", closed until opened, lists the warm-up
-    sets with their loads, reps and plates (`BarbellLift`): read, never
-    entered, counted or handed back. The next
+    time. Under the load is the weight for each side of the bar, in the words
+    WatchLifts' watch has for it ("45 a side", "1.25 a side", "empty bar",
+    "less than the bar"), and "Warm-up", closed until opened, lists the
+    warm-up sets with their loads, reps and weight a side (`BarbellLift`):
+    read, never entered, counted or handed back. The next
     set to do — the first not done of the first exercise with one — has a
     heavier ring and is `aria-current="step"`. "Change
     weight" on an exercise opens an editor of its load in place, checked by
@@ -290,7 +299,8 @@ template rather than a special case.
     not drawn says what is known in a line ("Took 34 s, 5:10 after Overhead
     Press."). Under a lift's times, where a watch measured it, is its heart rate
     (`LiftHeartRate`): each set's ramp up drawn over the others', and its recovery
-    beside it on the same scale, with
+    beside it on the same scale, coloured red to purple from set 1 (a seventh
+    set red again) and named in a legend, with
     [`plots-figures-react`](../../slices/plots/plots-figures-react/AGENTS.md)'
     `RelativeTimeChart`, and per set the highest it got to and how far it came
     down before the next. Rests are to five seconds (`duration-format.ts`), and a screen
@@ -308,7 +318,8 @@ template rather than a special case.
     becomes ("was Increase" beside one that changes), from the `correct` it
     is passed, run on every change, with "was → 50 lb" beside a lift whose
     next load alone changes (its rule was edited); "Save" hands back the
-    sets entered, each its reps and span, and the recorded sets they were
+    sets entered, each its reps, its span and whether it was clean as the
+    record has it, and the recorded sets they were
     entered over, for the caller to make the correction from the record as it then reads. A
     refusal from `correct` is shown by its message where the decisions would
     be. Handed the same workout again as a later read
@@ -491,10 +502,12 @@ template rather than a special case.
   M" count as before, and withdraws each request the workout issued.
   `SubmittedWorkout.correct` is that removal followed by
   `PlannedWorkout.submit` with the corrected sets, as one write: the
-  `Procedure` keeps its id, start and end; a set whose reps or period changed
-  becomes `corrected`, and one left alone stays as it is; when a set is no
-  longer entered those after it move up one, each with its own span, and the
-  last id is withdrawn (ids are positional); a set added has no span; a request
+  `Procedure` keeps its id, start and end; a set whose reps or period changed,
+  or that is now clean where it was not or the other way, becomes
+  `corrected`, and one left alone stays as it is; when a set is no
+  longer entered those after it move up one, each with its own span and
+  whether it was clean, and the last id is withdrawn (ids are positional); a
+  set added has no span; a request
   still issued keeps its id, rewritten at the corrected load with the same
   `authoredOn`; and one no longer issued is withdrawn. Nothing on a resource
   says it was corrected beyond those statuses and the server's version
@@ -558,14 +571,18 @@ template rather than a special case.
   the label belongs to, whose days an edit may since have relabelled),
   `instantiatesCanonical` the training plan definition url, `basedOn`
   the `ServiceRequest`s it carries out, and `performedPeriod` its span. A set
-  `Observation` is `final`, `corrected` once its reps are put right and
+  `Observation` is `final`, `corrected` once its reps, its span or whether it
+  was clean are put right and
   `entered-in-error` once its workout is removed or a correction leaves it
   not done, in the `activity` category
   (`Observation.ACTIVITY_CATEGORY`, as the Physical Activity IG files
   exercise) with the exercise name as `code.text` so a generic viewer can
   label it, `basedOn` its `ServiceRequest`, `partOf` its workout's
   `Procedure`, `effectivePeriod` the set's span (the workout's when
-  the set's isn't known) and `valueInteger` the reps. A heart rate
+  the set's isn't known) and `valueInteger` the reps. A set made in full but
+  not clean has the reps it made and one `component` beside them: `clean`
+  (`WildflowerCodeSystem.ExerciseForm`) with a `valueBoolean` of `false`. A
+  clean set has no such component, and a set without one reads as clean. A heart rate
   `Observation` is `final`, `entered-in-error` once its workout is removed and
   untouched by a correction, in the `vital-signs` category as FHIR Sync for
   Pebble files the watch's, with the exercise as its one `component`: LOINC's

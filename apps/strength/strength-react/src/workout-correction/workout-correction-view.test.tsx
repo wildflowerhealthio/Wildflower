@@ -10,8 +10,10 @@ import {
   made,
   someOrFail,
   startedLifterRecord,
+  submittedSetsOf,
   withCorrected,
   withSetsTimed,
+  withSubmitted,
 } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Array as Arr, Either, FastCheck as fc, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -297,7 +299,9 @@ describe('WorkoutCorrectionView', () => {
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
       expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
-        setsByExerciseId: { squat: [one, three, four, { reps: 5, span: Option.none() }] },
+        setsByExerciseId: {
+          squat: [one, three, four, { reps: 5, isClean: true, span: Option.none() }],
+        },
         recordedSetsByExerciseId: { squat: squatSetsOf(fourSets) },
       })
     })
@@ -349,6 +353,38 @@ describe('WorkoutCorrectionView', () => {
       rerender(<WorkoutCorrectionView {...correctionProps(untimed)} />)
 
       expect(screen.getByText(/changed somewhere else/)).toBeDefined()
+    })
+  })
+
+  it('should save a set recorded as not clean as not clean still, with the reps now entered', async () => {
+    // Arrange — squat 5/5/5/5/5, the third not clean
+    const user = userEvent.setup()
+    const recorded = withSubmitted({
+      lifterRecord: strongLifts,
+      submitted: submittedSetsOf({
+        lifterRecord: strongLifts,
+        setsByExerciseId: {
+          squat: [5, 5, 5, 5, 5].map((reps, setIndex) => ({
+            reps,
+            isClean: setIndex !== 2,
+            span: Option.none(),
+          })),
+        },
+      }),
+    })
+    const props = correctionProps(recorded)
+    render(<WorkoutCorrectionView {...props} />)
+
+    // Act
+    await chooseSetReps(user, 'Squat', 3, '4')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    const clean = { reps: 5, isClean: true, span: Option.none() }
+    const notClean = { ...clean, isClean: false }
+    expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
+      setsByExerciseId: { squat: [clean, clean, { ...notClean, reps: 4 }, clean, clean] },
+      recordedSetsByExerciseId: { squat: [clean, clean, notClean, clean, clean] },
     })
   })
 

@@ -190,9 +190,9 @@ const WorkoutCorrectionForm = ({
                     enteredSetsByExerciseId: EffectRecord.set(
                       enteredSetsByExerciseId,
                       exerciseId,
-                      Arr.modify(enteredSetsAt(exerciseId), setIndex, ({ span }) => ({
+                      Arr.modify(enteredSetsAt(exerciseId), setIndex, (enteredSet) => ({
+                        ...enteredSet,
                         reps: setReps,
-                        span,
                       }))
                     ),
                   })
