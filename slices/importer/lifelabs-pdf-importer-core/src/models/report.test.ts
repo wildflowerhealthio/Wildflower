@@ -169,6 +169,14 @@ describe('Report.tryFromDocument', () => {
     expect(report).toEqual(sample)
   })
 
+  it('reads each provider a Copy To line names, the line printing them with commas between', () => {
+    const copiedToTwo = { ...sample, copyTo: ['NGUYEN DR. LEE', 'OKONKWO DR. ADA'] }
+
+    const [report] = run(document(layoutReport(copiedToTwo)))
+
+    expect(report?.copyTo).toEqual(['NGUYEN DR. LEE', 'OKONKWO DR. ADA'])
+  })
+
   it('continues a section across a page break, attaching a carried-over comment to its row', () => {
     // Enough rows to push the eGFR comments onto a second page.
     const padding = Array.from({ length: 44 }, (_, i) => ({

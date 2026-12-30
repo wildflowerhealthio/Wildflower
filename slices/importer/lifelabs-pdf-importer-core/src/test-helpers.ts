@@ -138,7 +138,7 @@ const headerRuns = (report: Report.Type): Run.Type[] => {
     label('Fax:', X.labLabel, 117),
     run(lab.fax, 556, 117),
     label('Copy To:', 0, 126),
-    run(report.copyTo.join(' '), 60, 126),
+    run(report.copyTo.join(', '), 60, 126),
     label('Test', 110, GRID_HEADING_Y),
     label('Flag', 251, GRID_HEADING_Y),
     label('Result', 283, GRID_HEADING_Y),

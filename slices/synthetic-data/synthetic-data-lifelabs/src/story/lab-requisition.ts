@@ -7,11 +7,10 @@
 interface LabRequisition {
   readonly orderedBy: string
   /**
-   * The clinician copied, or `[]` when none. At most one: the importer reads
-   * the whole `Copy To:` field as a single clinician, so a second could never
-   * come back off a printed report.
+   * The clinicians copied, or `[]` when none. The report prints them with a
+   * comma between, so a name holds no comma.
    */
-  readonly copyTo: readonly [] | readonly [string]
+  readonly copyTo: readonly string[]
 }
 
 export type { LabRequisition }
