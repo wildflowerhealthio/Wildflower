@@ -615,6 +615,7 @@ async fn an_id_that_decodes_to_a_longer_path_yields_404() {
 
         assert_eq!(status, StatusCode::NOT_FOUND, "{id_segment}: {body}");
         assert_eq!(body["resourceType"], "OperationOutcome", "{id_segment}");
+        assert_eq!(body["issue"][0]["code"], "not-found", "{id_segment}");
     }
 }
 

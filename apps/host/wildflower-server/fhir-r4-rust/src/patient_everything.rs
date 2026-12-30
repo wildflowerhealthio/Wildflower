@@ -16,7 +16,7 @@
 //! the Patient gets the same `401`/`403` here, propagated verbatim.
 //!
 //! The `{id}` goes into each sub-request's path, so the handler takes only an
-//! id of FHIR's grammar (`is_fhir_id`); any other names no Patient and
+//! id of FHIR's grammar ([`is_fhir_id`]); any other names no Patient and
 //! answers `404` with no sub-request.
 //!
 //! **In-process re-drive invariant:** see [`crate::delegate`] — this handler's
@@ -64,6 +64,7 @@ use axum::response::{IntoResponse, Json, Response};
 use axum::Router;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use wildflowerhealthio_shared_structures::fhir_id::is_fhir_id;
 
 use crate::delegate::{delegate_get, not_found, read_json};
 
@@ -206,16 +207,6 @@ pub(crate) async fn patient_everything_handler(
         Json(build_searchset_bundle(fhir_base, &self_url, &resources)),
     )
         .into_response()
-}
-
-/// Whether `id` matches the FHIR `id` grammar `[A-Za-z0-9\-\.]{1,64}`, which
-/// holds no `/`, `?`, `#` or `$`: such an id is one path segment wherever it is
-/// written.
-fn is_fhir_id(id: &str) -> bool {
-    (1..=64).contains(&id.len())
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'.')
 }
 
 /// Gather every resource of `resource_type` whose `search_param` references
