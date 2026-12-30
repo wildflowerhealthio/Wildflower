@@ -84,7 +84,10 @@ const arbitrary: fc.Arbitrary<Report.Type> = licencePlans.chain(
           referringSiteId: optionalText(14),
           patient: patientArbitrary,
           orderedBy: optionalText(24),
-          copyTo: fc.array(text(24), { maxLength: 1 }),
+          copyTo: fc.array(
+            text(24).filter((name) => !name.includes(',')),
+            { maxLength: 2 }
+          ),
           dateOfService: printedDateTime,
           reportedOn: printedDateTime,
           lab: labArbitrary,
