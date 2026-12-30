@@ -64,7 +64,7 @@ use std::sync::Arc;
 use axum::Router;
 
 pub use config::{DatabaseDescriptor, DatabasesConfig};
-pub use files::purge_pending_deletions;
+pub use files::{is_deletion_pending, purge_pending_deletions};
 pub use live_bindings::state::DatabasesState;
 
 /// Build the `/databases` router over the server's folder, mirroring

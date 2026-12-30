@@ -242,16 +242,7 @@ pub async fn set_up(
     // BEFORE opening the databases below: the `/databases` DELETE can't remove a
     // file the owning slice holds open, so it drops a marker that we purge here,
     // while nothing has the file open yet.
-    let purged_databases =
-        wildflowerhealthio_databases::purge_pending_deletions(&runtime.server_dir)
-            .context("failed to purge scheduled database deletions")?;
-    // The exports are made from the health data, and the job records that let
-    // the export worker remove them were in it: they go with it, before the
-    // FHIR API below opens the folder again.
-    if purged_databases.iter().any(|name| name == HEALTH_DATA_DB) {
-        remove_dir_if_present(&runtime.server_dir.join(FHIR_EXPORTS_DIR))
-            .context("failed to remove the deleted health data's exports")?;
-    }
+    apply_scheduled_deletions(&runtime.server_dir)?;
 
     let fhir_r4_config = FhirR4Config {
         log_level: "debug".to_string(),
@@ -586,10 +577,74 @@ pub async fn set_up(
     })
 }
 
+/// Remove the databases scheduled for deletion in `server_dir`, and with the
+/// health data the exports made from it: the job records that let the export
+/// worker remove them were in it. The exports go first and the marker last,
+/// so a start that fails part-way leaves the deletion pending and the next
+/// start does all of it. Runs before the FHIR API opens the folder.
+fn apply_scheduled_deletions(server_dir: &std::path::Path) -> anyhow::Result<()> {
+    if wildflowerhealthio_databases::is_deletion_pending(&server_dir.join(HEALTH_DATA_DB)) {
+        remove_dir_if_present(&server_dir.join(FHIR_EXPORTS_DIR))
+            .context("failed to remove the deleted health data's exports")?;
+    }
+    wildflowerhealthio_databases::purge_pending_deletions(server_dir)
+        .context("failed to purge scheduled database deletions")
+}
+
 /// Remove `dir` and everything in it, treating "already gone" as success.
 fn remove_dir_if_present(dir: &std::path::Path) -> std::io::Result<()> {
     match std::fs::remove_dir_all(dir) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         result => result,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A start whose exports removal fails keeps the health data's deletion
+    /// pending, so the next start removes both.
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_exports_removal_is_retried_at_the_next_start() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let server_dir = tempfile::tempdir().expect("temp server folder");
+        let health_data = server_dir.path().join(HEALTH_DATA_DB);
+        std::fs::write(&health_data, b"").expect("write the health data");
+        std::fs::write(
+            server_dir.path().join("health-data.sqlite.pending-delete"),
+            b"",
+        )
+        .expect("write the marker");
+        let job_dir = server_dir.path().join(FHIR_EXPORTS_DIR).join("default/job");
+        std::fs::create_dir_all(&job_dir).expect("create a job folder");
+        std::fs::write(job_dir.join("output-Patient-0-1.ndjson"), b"{}").expect("write a part");
+
+        // A job folder whose entries can't be removed fails the exports removal.
+        std::fs::set_permissions(&job_dir, std::fs::Permissions::from_mode(0o500))
+            .expect("make the job folder read-only");
+        let first_start = apply_scheduled_deletions(server_dir.path());
+        std::fs::set_permissions(&job_dir, std::fs::Permissions::from_mode(0o700))
+            .expect("make the job folder writable");
+
+        assert!(first_start.is_err(), "the first start fails");
+        assert!(
+            wildflowerhealthio_databases::is_deletion_pending(&health_data),
+            "the health data's deletion is still pending"
+        );
+
+        apply_scheduled_deletions(server_dir.path()).expect("the next start");
+
+        assert!(!health_data.exists(), "the health data is removed");
+        assert!(
+            !server_dir.path().join(FHIR_EXPORTS_DIR).exists(),
+            "the exports are removed"
+        );
+        assert!(
+            !wildflowerhealthio_databases::is_deletion_pending(&health_data),
+            "nothing is pending"
+        );
     }
 }
