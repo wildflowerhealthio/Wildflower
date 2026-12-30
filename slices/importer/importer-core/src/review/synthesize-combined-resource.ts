@@ -4,7 +4,11 @@
  *
  * @packageDocumentation
  */
-import { ChoiceElementSet, HumanName } from '@wildflowerhealthio/fhir-r4/data-types'
+import {
+  ChoiceElementSet,
+  HumanName,
+  IdentifierAndReference,
+} from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   FhirResourceSchema,
@@ -471,6 +475,13 @@ interface SynthesizedCombination {
    */
   readonly synthesized: FhirResource
   /**
+   * The identifiers `synthesized` shows that only the other constituents
+   * bring: those it carries beyond what the synthesis started from (the
+   * terminal record's edit, else `withoutEdit`). The combination writes
+   * them, so an edit holds none of them.
+   */
+  readonly identifiersAddedByOtherConstituents: readonly IdentifierAndReference.IdentifierType[]
+  /**
    * Whether `synthesized` is the records combined. False when what they
    * make together is no resource: `synthesized` is then what the
    * terminal record's edit starts from alone, nothing taken.
@@ -485,6 +496,15 @@ interface SynthesizedCombination {
    */
   readonly valuesSetAside: readonly ValueSetAside[]
 }
+
+const isSameIdentifier = Schema.equivalence(IdentifierAndReference.IdentifierSchema)
+
+/** The identifiers of `identifiers` equal to none of `among`, in their order. */
+const identifiersNotAmong = (
+  among: readonly IdentifierAndReference.IdentifierType[],
+  identifiers: readonly IdentifierAndReference.IdentifierType[]
+): readonly IdentifierAndReference.IdentifierType[] =>
+  identifiers.filter((identifier) => !among.some((other) => isSameIdentifier(other, identifier)))
 
 /**
  * The synthesized combination of `recordsToCombine` in `plan`
@@ -531,14 +551,19 @@ const synthesizedCombinationOf = (
       otherConstituents.map(({ stated }) => stated)
     )
     const choiceGroups = choiceGroupsOf(startsFrom.resourceType)
+    const synthesized = withIdentifiersOf(
+      synthesis.pipe(
+        Option.map(({ resource }) => resource),
+        Option.getOrElse(() => startsFrom)
+      ),
+      otherConstituentResources
+    )
     return {
       withoutEdit,
-      synthesized: withIdentifiersOf(
-        synthesis.pipe(
-          Option.map(({ resource }) => resource),
-          Option.getOrElse(() => startsFrom)
-        ),
-        otherConstituentResources
+      synthesized,
+      identifiersAddedByOtherConstituents: identifiersNotAmong(
+        identifiersOf(startsFrom),
+        identifiersOf(synthesized)
       ),
       isCombined: Option.isSome(synthesis),
       valuesSetAside: synthesis.pipe(
@@ -556,22 +581,29 @@ const isSameResource = Schema.equivalence(FhirResourceSchema)
 
 /**
  * The edit of the terminal record, from `accepted`, the synthesized resource
- * of `synthesizedCombination` as the reviewer accepts it: `accepted` with the
- * identifiers of `withoutEdit`, its own, in place of those it shows; `None`
- * when that is `withoutEdit`, which is no edit.
+ * of `synthesizedCombination` as the reviewer accepts it: `accepted` without
+ * the identifiers only the other constituents bring
+ * (`identifiersAddedByOtherConstituents`); `None` when that is
+ * `withoutEdit`, which is no edit.
  *
  * @remarks
- * The other constituents' identifiers are written by the combination, whatever the
- * edit says, so the edit holds none of them: taking a record back out of
- * the combination then takes its identifiers with it.
+ * The edit holds the identifiers of what the synthesis started from (the
+ * terminal record's own, a prior edit's, or for a record going into an
+ * existing record that merge's) and any the reviewer added, never the other
+ * constituents': the combination writes theirs whatever the edit says, so
+ * taking a record back out of the combination takes its identifiers with
+ * it.
  */
 const editOfTerminalFrom = (
   synthesizedCombination: SynthesizedCombination,
   accepted: FhirResource
 ): Option.Option<FhirResource> => {
-  const { withoutEdit } = synthesizedCombination
+  const { withoutEdit, identifiersAddedByOtherConstituents } = synthesizedCombination
   const edit = hasIdentifier(accepted)
-    ? { ...accepted, identifier: identifiersOf(withoutEdit) }
+    ? {
+        ...accepted,
+        identifier: identifiersNotAmong(identifiersAddedByOtherConstituents, accepted.identifier),
+      }
     : accepted
   return isSameResource(withoutEdit, edit) ? Option.none() : Option.some(edit)
 }
