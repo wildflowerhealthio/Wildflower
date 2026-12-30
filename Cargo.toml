@@ -103,11 +103,14 @@ unwrap_used = "warn"
 tauri-plugin-background-service = { git = "https://github.com/wildflowerhealthio/tauri-background-service", branch = "fix/ios-bgtask-registration-and-expiration-queue" }
 # Our fork of `rathole`, pinned to a commit while its changes are reviewed
 # upstream in wildflowerhealthio/rathole#1. The commit is on
-# `ruthmarks/security-deps`, stacked on `wildflower/handoff`: it swaps vergen 7
-# (git2/libgit2) for `vergen-gitcl` and clap 3 (atty) for clap 4. Keep
+# `claude/control-port-bounds` (wildflowerhealthio/rathole#2), stacked on
+# `ruthmarks/security-deps`, stacked on `wildflower/handoff`. It bounds and
+# times out handshakes on the control port and closes a data channel when its
+# tunnel's queue is full; below it, vergen 7 (git2/libgit2) is swapped for
+# `vergen-gitcl` and clap 3 (atty) for clap 4. Keep
 # `vergen-gitcl`/`vergen`/`vergen-lib` locked at 10.0.1 — 10.0.2+ needs rustc
 # 1.96, past the pinned toolchain.
-rathole = { git = "https://github.com/wildflowerhealthio/rathole", rev = "e50036aa302b38f9a80257734ecc60d51ffccfe0" }
+rathole = { git = "https://github.com/wildflowerhealthio/rathole", rev = "a67af65e4e7a0f29bb246cdea0c400345b6dbe51" }
 
 # Optimise the RSA and argon2 maths even in dev and test builds. The
 # authorization server's tests generate a 2048-bit signing key each, and

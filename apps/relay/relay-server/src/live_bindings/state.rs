@@ -51,9 +51,9 @@ use crate::settings::{RelayHostnames, RelaySettings};
 use crate::site::signature::Verifier;
 
 /// How many changes can wait for rathole. Changes apply one at a time, and
-/// rathole takes each once its accept loop is free (it may be finishing a
-/// control channel's handshake, for up to five seconds), so a few are
-/// plenty; a change that finds the queue full waits for room.
+/// rathole takes each between accepting connections (handshakes run apart
+/// from its accept loop), so a few are plenty; a change that finds the queue
+/// full waits for room.
 const RATHOLE_CHANGES: usize = 16;
 
 /// What the relay's rathole server runs on (see
