@@ -360,7 +360,8 @@ impl<S: GrantStore> CodeAuthorizationStarter<S> {
                 AuthorizeRefusal::InvalidClientId,
             ));
         }
-        // Either refusal is an unconditional local page.
+        // Either of `parse_redirect_uri`'s refusals is an unconditional local
+        // page.
         let requested_redirect_uri = parse_redirect_uri(authorize_query.redirect_uri)
             .map_err(AuthorizationStartError::LocalPage)?;
         let requested_scopes: Vec<String> = authorize_query

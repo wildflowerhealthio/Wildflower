@@ -67,11 +67,15 @@ which this doc assumes rather than repeats.
   client.
 - **A `client_id` has one shape wherever a client is created.** The
   registration endpoint and trust on first use at `/oauth/authorize` hold a
-  `client_id` that names no client to the same rule: 1 to 255 characters, no
-  control or bidirectional formatting character, and not `.` or `..`. So
-  each client they create can be disabled, read and deleted by its id, and
-  its id shows on the consent card as written. A request under any other id
-  that names no client renders a local error page and reaches nobody.
+  `client_id` that names no client to the same rule: not blank, at most 255
+  characters, no control character (Unicode Cc) and none of the twelve
+  bidirectional formatting characters, and not `.` or `..`. So each client
+  they create can be disabled, read and deleted by its id, and its id can't
+  reorder itself on the consent card. It can still look like another
+  client's: other invisible format characters (such as U+200B), leading or
+  trailing whitespace, and a different Unicode normalisation of the same
+  letters all pass. A request under any other id that names no client
+  renders a local error page and reaches nobody.
 - **Deleting a client ends everything it holds**: its grants, its
   authorization codes, its code, device and session-widening requests in
   any state, the launch contexts bound to it, its refresh-token families
