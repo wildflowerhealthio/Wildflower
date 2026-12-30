@@ -4,7 +4,8 @@
 //! App Launch for the OAuth client registered under a HALO catalog app's id
 //! (its `software_id`) and answers its `launchID`, which the launcher puts in
 //! the app's launch URL and the app hands to `/oauth/authorize`. The launch is
-//! the authorization server's, minted through the [`SoftwareIdLaunchMinter`]
+//! the authorization server's, minted through the
+//! [`SoftwareIdLaunchMinter`](software_id_launch_minter::SoftwareIdLaunchMinter)
 //! port, so its lifetime, single use and consumption are those of its launch
 //! contexts.
 //!
@@ -15,24 +16,24 @@
 //! served and refused, each answer's status, and where this departs from
 //! HALO's definition, are in this crate's `docs/Capability Statement.md`.
 
+mod answers;
+mod app_launcher;
 mod requested_launch;
 pub(crate) mod software_id_launch_minter;
-
-use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::rejection::BytesRejection;
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use helios_fhir::r4::Resource;
-use serde_json::{json, Value};
-use wildflowerhealthio_scope_capabilities::{
-    insufficient_scope, FixedScopeCapability, MissingScopes, ScopeClaims, Scoped,
-};
-use wildflowerhealthio_scopes::Scope;
+use wildflowerhealthio_scope_capabilities::Scoped;
 
+use self::answers::{minted, refused, refused_body, FHIR_JSON};
+use self::app_launcher::AppLauncher;
 use self::requested_launch::{RequestedLaunch, APP_ID};
-use self::software_id_launch_minter::{SoftwareIdLaunchMinter, SoftwareIdLaunchRefusal};
+use self::software_id_launch_minter::SoftwareIdLaunchRefusal;
+
+pub(crate) use self::app_launcher::SetContextState;
 
 /// HALO's canonical URL for the `$set-context` OperationDefinition (its
 /// `url`), which the CapabilityStatement cites.
@@ -42,64 +43,6 @@ pub(crate) const SET_CONTEXT_DEFINITION: &str =
 /// Upper bound on a `$set-context` body. Its `Parameters` names one app; the
 /// FHIR API's own limit is sized for bulk uploads.
 pub(crate) const MAX_SET_CONTEXT_BODY_BYTES: usize = 64 * 1024;
-
-/// The media type of every `$set-context` answer, as HFS answers FHIR JSON.
-const FHIR_JSON: &str = "application/fhir+json";
-
-/// State threaded to the `$set-context` handler, which reaches it only
-/// through [`AppLauncher`].
-#[derive(Clone)]
-pub(crate) struct SetContextState {
-    /// Mints each launch.
-    pub software_id_launch_minter: Arc<dyn SoftwareIdLaunchMinter>,
-}
-
-/// Mint a launch: `Scoped<AppLauncher>` in the `$set-context` handler, gated
-/// by the `wildflower/launch` umbrella, the scope `POST /apps/{id}` takes. It
-/// is a known scope, so the `wildflower/*` resource wildcard doesn't cover it.
-pub(crate) struct AppLauncher {
-    software_id_launch_minter: Arc<dyn SoftwareIdLaunchMinter>,
-}
-
-impl FixedScopeCapability for AppLauncher {
-    type State = SetContextState;
-    type Claims = ScopeClaims;
-    type Error = InsufficientScope;
-
-    fn required_scopes() -> Vec<Scope> {
-        vec![Scope::any_scoped_app_launch()]
-    }
-
-    fn build(state: SetContextState) -> Self {
-        AppLauncher {
-            software_id_launch_minter: state.software_id_launch_minter,
-        }
-    }
-}
-
-impl AppLauncher {
-    /// Mint the launch `requested` asks for, and return its `launch` value.
-    fn mint(&self, requested: &RequestedLaunch) -> Result<String, SoftwareIdLaunchRefusal> {
-        self.software_id_launch_minter
-            .mint_launch_for_software_id(&requested.software_id)
-    }
-}
-
-/// The `403` for a token that doesn't cover `wildflower/launch`: the shared
-/// body naming the missing scope, and nothing about the request.
-pub(crate) struct InsufficientScope(MissingScopes);
-
-impl From<MissingScopes> for InsufficientScope {
-    fn from(missing_scopes: MissingScopes) -> Self {
-        InsufficientScope(missing_scopes)
-    }
-}
-
-impl IntoResponse for InsufficientScope {
-    fn into_response(self) -> Response {
-        insufficient_scope(self.0.into_rendered())
-    }
-}
 
 /// `POST /$set-context`: read the request's `Parameters`, mint the launch it
 /// asks for, and answer HALO's output `Parameters`: `200` with `launchID` and
@@ -206,51 +149,4 @@ fn is_json(headers: &HeaderMap) -> bool {
         .trim()
         .to_ascii_lowercase();
     media_type == FHIR_JSON || media_type == "application/json"
-}
-
-/// `200` with the minted `launchID` and an informational `outcome`.
-fn minted(launch_id: String) -> Response {
-    output_parameters(
-        StatusCode::OK,
-        vec![
-            json!({ "name": "launchID", "valueString": launch_id }),
-            outcome_parameter("information", "informational", "Context set."),
-        ],
-    )
-}
-
-/// `400` for a body that isn't a FHIR `Parameters`.
-fn refused_body(text: &str) -> Response {
-    refused(StatusCode::BAD_REQUEST, "structure", text)
-}
-
-/// `status` with an error `outcome` of `IssueType` `code`, saying `text`.
-fn refused(status: StatusCode, code: &str, text: &str) -> Response {
-    output_parameters(status, vec![outcome_parameter("error", code, text)])
-}
-
-/// The `outcome` output parameter: an `OperationOutcome` with one issue.
-fn outcome_parameter(severity: &str, code: &str, text: &str) -> Value {
-    json!({
-        "name": "outcome",
-        "resource": {
-            "resourceType": "OperationOutcome",
-            "issue": [{
-                "severity": severity,
-                "code": code,
-                "details": { "text": text },
-            }],
-        },
-    })
-}
-
-/// `status` with an output `Parameters` holding `parameter`, as FHIR JSON.
-fn output_parameters(status: StatusCode, parameter: Vec<Value>) -> Response {
-    let body = json!({ "resourceType": "Parameters", "parameter": parameter }).to_string();
-    (
-        status,
-        [(header::CONTENT_TYPE, HeaderValue::from_static(FHIR_JSON))],
-        body,
-    )
-        .into_response()
 }
