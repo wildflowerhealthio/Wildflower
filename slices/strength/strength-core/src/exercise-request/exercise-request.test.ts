@@ -497,30 +497,36 @@ describe('ExerciseRequest.isMetBy', () => {
     )
   })
 
-  /** `attempt` with its set at `setIndex` made in full but not clean. */
-  const withSetNotClean = (
-    attempt: ExerciseRequest.Attempt,
+  /** The one attempt `reps` make at `exerciseRequest`, its set at `notCleanSetIndex` not clean. */
+  const attemptWithSetNotClean = (
+    exerciseRequest: ExerciseRequest.Type,
+    reps: readonly number[],
     notCleanSetIndex: number
-  ): ExerciseRequest.Attempt => ({
-    ...attempt,
-    exerciseSetObservations: Arr.map(
-      attempt.exerciseSetObservations,
-      (exerciseSetObservation, setIndex) =>
-        setIndex === notCleanSetIndex ? notCleanOf(exerciseSetObservation) : exerciseSetObservation
-    ),
-  })
+  ): ExerciseRequest.Attempt => {
+    const attempt = attemptOf(exerciseRequest, reps)
+    const { workoutProcedure } = attempt
+    return {
+      workoutProcedure,
+      exerciseSetObservations: Arr.map(
+        attempt.exerciseSetObservations,
+        (exerciseSetObservation, setIndex) =>
+          setIndex === notCleanSetIndex
+            ? notCleanOf({ exerciseRequest, workoutProcedure, exerciseSetObservation })
+            : exerciseSetObservation
+      ),
+    }
+  }
 
   it('should not be met by five fives with the third not clean, a set that failed without falling short', () => {
     // Arrange
     const squat = squatAt(135)
-    const attempt = withSetNotClean(attemptOf(squat, [5, 5, 5, 5, 5]), 2)
+    const attempt = attemptWithSetNotClean(squat, [5, 5, 5, 5, 5], 2)
     const exerciseSetObservation = attempt.exerciseSetObservations[2]
     if (exerciseSetObservation === undefined) throw new Error('a third set')
     const third = { exerciseSetObservation, setIndex: 2 }
 
     // Assert
     expect(ExerciseRequest.isMetBy(squat, attempt)).toBe(false)
-    expect(ExerciseSetObservation.repsOf(exerciseSetObservation)).toBe(5)
     expect(ExerciseRequest.isShortSet(squat, third)).toBe(false)
     expect(ExerciseRequest.isFailedSet(squat, third)).toBe(true)
   })
@@ -537,7 +543,7 @@ describe('ExerciseRequest.isMetBy', () => {
           const isAskedFor = notCleanSetIndex < ExerciseRequest.setsOf(exerciseRequest)
 
           // Act
-          const attempt = withSetNotClean(attemptOf(exerciseRequest, reps), notCleanSetIndex)
+          const attempt = attemptWithSetNotClean(exerciseRequest, reps, notCleanSetIndex)
 
           // Assert
           expect(ExerciseRequest.isMetBy(exerciseRequest, attempt)).toBe(!isAskedFor)

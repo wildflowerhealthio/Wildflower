@@ -147,11 +147,13 @@ const recordPartlyTimedArb = fc
     }
   })
 
-/** What a correction does to one recorded set: nothing, other reps, or leaves it out. */
-const setEditArb: fc.Arbitrary<'as recorded' | 'not done' | number> = fc.oneof(
+/** What a correction does to one recorded set: nothing, other reps clean or not, or leaves it out. */
+const setEditArb: fc.Arbitrary<
+  'as recorded' | 'not done' | Pick<PlannedWorkout.PerformedSet, 'reps' | 'isClean'>
+> = fc.oneof(
   fc.constant('as recorded' as const),
   fc.constant('not done' as const),
-  fc.nat({ max: 9 })
+  fc.record({ reps: fc.nat({ max: 9 }), isClean: fc.boolean() })
 )
 
 /** The latest submitted workout of a record that has one. */
@@ -407,8 +409,8 @@ describe('a record with some of its sets timed on their own', () => {
       fc.property(
         recordPartlyTimedArb,
         fc.array(setEditArb, { minLength: 6, maxLength: 6 }),
-        fc.array(fc.nat({ max: 9 }), { maxLength: 2 }),
-        ({ before, untimed, partlyTimed }, setEdits, repsAdded) => {
+        fc.array(fc.record({ reps: fc.nat({ max: 9 }), isClean: fc.boolean() }), { maxLength: 2 }),
+        ({ before, untimed, partlyTimed }, setEdits, setsAdded) => {
           // Arrange
           const setsByExerciseId = EffectRecord.map(
             SubmittedWorkout.performedSetsByExerciseIdOf(latestOf(partlyTimed)),
@@ -416,9 +418,9 @@ describe('a record with some of its sets timed on their own', () => {
               ...recordedSets.flatMap((recordedSet, setIndex) => {
                 const setEdit = setEdits[setIndex] ?? 'as recorded'
                 if (setEdit === 'not done') return []
-                return [setEdit === 'as recorded' ? recordedSet : { ...recordedSet, reps: setEdit }]
+                return [setEdit === 'as recorded' ? recordedSet : { ...recordedSet, ...setEdit }]
               }),
-              ...repsAdded.map((reps) => ({ reps, isClean: true, span: Option.none() })),
+              ...setsAdded.map((setAdded) => ({ ...setAdded, span: Option.none() })),
             ]
           )
           const correct = (
@@ -442,11 +444,11 @@ describe('a record with some of its sets timed on their own', () => {
           expect(SubmittedWorkout.performedSetsByExerciseIdOf(latestOf(lifterRecord))).toEqual(
             setsByExerciseId
           )
-          // The next loads are decided by the reps, whatever is timed.
+          // The next loads are decided by the reps and whether each set was clean, whatever is timed.
           const correctedUntimed = correct(
             untimed,
-            PlannedWorkout.untimedSetsOf(
-              EffectRecord.map(setsByExerciseId, (sets) => sets.map(({ reps }) => reps))
+            EffectRecord.map(setsByExerciseId, (sets) =>
+              sets.map((set) => ({ ...set, span: Option.none() }))
             )
           )
           expect(corrected.submitted.exerciseRequestProgresses).toEqual(
@@ -458,6 +460,17 @@ describe('a record with some of its sets timed on their own', () => {
             corrected.submitted.exerciseSetObservations
           )
           expect(savedAgain.withdrawnObservations).toEqual([])
+          // Corrected again with every set clean, each one that was not is clean on the record.
+          const everySetClean = EffectRecord.map(setsByExerciseId, (sets) =>
+            sets.map((set) => ({ ...set, isClean: true }))
+          )
+          const cleaned = withCorrected({
+            lifterRecord,
+            corrected: correct(lifterRecord, everySetClean),
+          })
+          expect(SubmittedWorkout.performedSetsByExerciseIdOf(latestOf(cleaned))).toEqual(
+            everySetClean
+          )
         }
       ),
       { numRuns: RUNS }

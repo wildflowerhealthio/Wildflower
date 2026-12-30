@@ -427,7 +427,13 @@ describe('ExerciseRequest.progress', () => {
           )
 
         // Act
-        const withSetNotClean = withThatSetAs(notCleanOf(setMadeInFull))
+        const withSetNotClean = withThatSetAs(
+          notCleanOf({
+            exerciseRequest,
+            workoutProcedure: latestAttempt.workoutProcedure,
+            exerciseSetObservation: setMadeInFull,
+          })
+        )
         const withSetShort = withThatSetAs(
           made(
             ExerciseSetObservation.correct(setMadeInFull, {
