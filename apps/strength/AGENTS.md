@@ -110,8 +110,10 @@ template rather than a special case.
     set was performed against, the `WorkoutProcedure` it was part of, its
     span, when known, and whether it was clean; `spanIn` reads that span back,
     `None` when it isn't known; `isClean` reads whether it was clean, which a
-    set that says nothing of its form was; `performedIn` picks out the sets of
-    one exercise in one workout, in the order done; `correct` puts a set's
+    set that says nothing of its form was, and `notCleanSetNumbersOf` numbers
+    from 1 those that were not among one exercise's sets in order;
+    `performedIn` picks out the sets of one exercise in one workout, in the
+    order done; `correct` puts a set's
     reps, its span and whether it was clean right (`corrected`)
     and `withdraw` takes it off the record (`entered-in-error`). The reps are
     those performed, clean or not: a set made in full but not clean keeps its
@@ -307,8 +309,8 @@ template rather than a special case.
     that opens it. A lift with two timed sets or more is drawn (`TimeStrip`,
     placed by `timeStripLayoutOf`): a block per set on a line of time, 12px a
     minute in every workout, a rest over 6:00 drawn as 6:00 with its length in
-    the gap, a set not timed a pale dot, a set not clean a hollow block (red
-    when it also fell short), and a lift too long for its row drawn together
+    the gap, a set not timed a pale dot, the reps of a set not clean dotted
+    under as in the summary, and a lift too long for its row drawn together
     to fit. Beside it, closed, is the rest before the first set that
     fell short ("1:35 before the 4"). Opened, the drawing stays and a table
     under it says how long each set took and the rest before it, and "not
