@@ -50,7 +50,7 @@ const makeCounts = (
   byLabel: {
     Create: recordsLabelled('Create'),
     Update: recordsLabelled('Update'),
-    MergedIntoNewRecord: recordsLabelled('MergedIntoNewRecord'),
+    CombinedIntoNewRecord: recordsLabelled('CombinedIntoNewRecord'),
     LinkToExisting: recordsLabelled('LinkToExisting'),
     DontAdd: recordsLabelled('DontAdd'),
     Open: recordsLabelled('Open'),

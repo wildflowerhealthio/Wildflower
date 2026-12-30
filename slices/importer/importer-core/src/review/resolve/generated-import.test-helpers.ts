@@ -35,10 +35,10 @@ import {
 } from '../../testing/import-plan.test-helpers.ts'
 import { planOf } from '../../testing/resolve-plan.test-helpers.ts'
 import {
-  mergeCandidatesOfType,
-  mergeIncomingRecords,
-  recordsToMergeOf,
-} from '../merge-incoming-records.ts'
+  combineCandidatesOfType,
+  combineIncomingRecords,
+  recordsToCombineOf,
+} from '../combine-incoming-records.ts'
 
 /**
  * A generated import for the properties of resolving a plan again and
@@ -48,8 +48,8 @@ import {
  * a `Binary` named by its source URL, a source file and a resource stamped
  * with it, a reference to a Patient in no file the server holds, an id
  * minted over a server record under a derived id), what the server holds
- * of them, and the reviewer's steps over its plan, each a choice, a merge
- * into another incoming record, a reset or an edit (among them one that
+ * of them, and the reviewer's steps over its plan, each a choice, a
+ * combination with another incoming record, a reset or an edit (among them one that
  * leaves the record's resource as it is).
  */
 
@@ -378,16 +378,16 @@ const generatedPlanOf = ({ fileSetRecords, server }: GeneratedImport): ImportPla
 /**
  * One reviewer's step over a generated plan, as the Review machine takes
  * it: a choice for the record at `index` (by `option` among the choices its
- * type has), a merge between incoming records, among them two that change
- * places ({@link afterMergeStep}), a reset of its
+ * type has), a combination of incoming records, among them two that change
+ * places ({@link afterCombineStep}), a reset of its
  * choice, an edit (by `option` among its type's edits), an edit to the
  * record's own resource, or its edit cleared. A choice other than the
- * record's merge undoes it, and so does a reset. An edit of a record
- * merged into another changes nothing, as the machine has it.
+ * record's combination undoes it, and so does a reset. An edit of a record
+ * combined with another changes nothing, as the machine has it.
  */
 interface PlanStep {
   readonly index: number
-  readonly change: 'choose' | 'mergeIncoming' | 'reset' | 'edit' | 'editAsItIs' | 'clearEdit'
+  readonly change: 'choose' | 'combineIncoming' | 'reset' | 'edit' | 'editAsItIs' | 'clearEdit'
   readonly option: number
 }
 
@@ -397,8 +397,8 @@ const planStepArbitrary: fc.Arbitrary<PlanStep> = fc.record({
     'choose',
     'choose',
     'choose',
-    'mergeIncoming',
-    'mergeIncoming',
+    'combineIncoming',
+    'combineIncoming',
     'reset',
     'edit',
     'editAsItIs',
@@ -408,16 +408,16 @@ const planStepArbitrary: fc.Arbitrary<PlanStep> = fc.record({
 })
 
 /**
- * A reviewer's step as {@link planStepArbitrary} makes one, but a merge
- * between incoming records three times in seven, so records are merged
- * two and three at once and merges chain.
+ * A reviewer's step as {@link planStepArbitrary} makes one, but a
+ * combination of incoming records three times in seven, so records are
+ * combined two and three at once and combinations chain.
  */
-const mergeHeavyPlanStepArbitrary: fc.Arbitrary<PlanStep> = fc.record({
+const combineHeavyPlanStepArbitrary: fc.Arbitrary<PlanStep> = fc.record({
   index: fc.nat({ max: GENERATED_FILE_SET_RECORDS.length - 1 }),
   change: fc.constantFrom<PlanStep['change']>(
-    'mergeIncoming',
-    'mergeIncoming',
-    'mergeIncoming',
+    'combineIncoming',
+    'combineIncoming',
+    'combineIncoming',
     'choose',
     'reset',
     'edit',
@@ -445,26 +445,30 @@ const pickOf = <A>(options: readonly A[], option: number): Option.Option<A> =>
   Arr.get(options, option % Math.max(options.length, 1))
 
 /**
- * `plan` after one merge between incoming records: two of the records of
- * one type that can be merged (`mergeCandidatesOfType`), or three when
+ * `plan` after one combination of incoming records: two of the records of
+ * one type that can be combined (`combineCandidatesOfType`), or three when
  * `option` is odd, starting at `index` among them counted round, the first
- * in merge order terminal (`recordsToMergeOf`). The terminal record
+ * in merge order terminal (`recordsToCombineOf`). The terminal record
  * is edited by `option` among its type's edits when half of `option` is
- * odd. `plan` itself when no type has two such records, and when the merge
- * is refused.
+ * odd. `plan` itself when no type has two such records, and when the
+ * combination is refused.
  */
-const afterMergeStep = (plan: ImportPlan.Type, index: number, option: number): ImportPlan.Type => {
-  const mergeableByType = Arr.dedupe(plan.entries.map(IncomingResource.resourceTypeOf))
+const afterCombineStep = (
+  plan: ImportPlan.Type,
+  index: number,
+  option: number
+): ImportPlan.Type => {
+  const combinableByType = Arr.dedupe(plan.entries.map(IncomingResource.resourceTypeOf))
     .map((resourceType) =>
-      mergeCandidatesOfType(plan, resourceType)
+      combineCandidatesOfType(plan, resourceType)
         .filter(({ refusal }) => Option.isNone(refusal))
         .map(({ entry }) => entry)
     )
     .filter((entries) => entries.length >= 2)
   return pipe(
-    pickOf(mergeableByType, index),
+    pickOf(combinableByType, index),
     Option.flatMap((entries) =>
-      recordsToMergeOf(
+      recordsToCombineOf(
         plan,
         Arr.dedupe(
           Arr.filterMap(Arr.range(0, 1 + (option % 2)), (offset) =>
@@ -473,13 +477,13 @@ const afterMergeStep = (plan: ImportPlan.Type, index: number, option: number): I
         )
       )
     ),
-    Option.flatMap((recordsToMerge) =>
+    Option.flatMap((recordsToCombine) =>
       Either.getRight(
-        mergeIncomingRecords(plan, {
-          ...recordsToMerge,
+        combineIncomingRecords(plan, {
+          ...recordsToCombine,
           editOfTerminal:
             Math.floor(option / 2) % 2 === 1
-              ? Option.flatMap(ImportPlan.get(plan, recordsToMerge.terminal), (terminal) =>
+              ? Option.flatMap(ImportPlan.get(plan, recordsToCombine.terminal), (terminal) =>
                   pickOf(EDITS[IncomingResource.resourceTypeOf(terminal)] ?? [], option)
                 )
               : Option.none(),
@@ -495,15 +499,15 @@ const afterPlanStep = (
   plan: ImportPlan.Type,
   { index, change, option }: PlanStep
 ): ImportPlan.Type =>
-  change === 'mergeIncoming'
-    ? afterMergeStep(plan, index, option)
+  change === 'combineIncoming'
+    ? afterCombineStep(plan, index, option)
     : Option.match(Arr.get(plan.entries, index % plan.entries.length), {
         onNone: () => plan,
         onSome: (entry) => {
           const { record } = entry
           const resourceType = IncomingResource.resourceTypeOf(record)
           if (change === 'reset') return ImportPlan.reset(plan, [RecordKeyed.keyOf(record)])
-          if (RecordReviewed.isMergedIntoIncoming(entry) && change !== 'choose') return plan
+          if (RecordReviewed.isCombinedWithIncoming(entry) && change !== 'choose') return plan
           if (change === 'clearEdit')
             return ImportPlan.setEdit(plan, RecordKeyed.keyOf(record), Option.none())
           if (change === 'editAsItIs')
@@ -530,7 +534,7 @@ export {
   BINARY_URL,
   generatedImportArbitrary,
   generatedPlanOf,
-  mergeHeavyPlanStepArbitrary,
+  combineHeavyPlanStepArbitrary,
   planStepArbitrary,
 }
 export type { GeneratedImport, PlanStep }

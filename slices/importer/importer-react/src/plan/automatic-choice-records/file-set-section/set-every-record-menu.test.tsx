@@ -16,7 +16,7 @@ import {
   observationPlanOf,
   observationRowsOf,
   planOfEntries,
-  planWithRecordsMerged,
+  planWithRecordsCombined,
   reviewedPlanOf,
 } from '../../plan.test-helpers.ts'
 import {
@@ -71,7 +71,7 @@ describe('SetEveryRecordMenu', () => {
   it('undoes the merge of a record of its rows merged into another, whichever item sets them', async () => {
     // Arrange — two new Observations, the second merged into the first
     const [kept, merged] = [newObservationOf(0), newObservationOf(1)]
-    const mergedPlan = planWithRecordsMerged(planOfEntries([kept, merged]), { merged, kept })
+    const mergedPlan = planWithRecordsCombined(planOfEntries([kept, merged]), { merged, kept })
     /** The review after `event`, as the Review machine gives it. */
     const reviewAfter = (event: ReviewMachine.Event): Review => {
       const outcome = ReviewMachine.apply({
@@ -113,7 +113,7 @@ describe('SetEveryRecordMenu', () => {
       dontAddAny: await labelsAfter(DONT_ADD_ANY_LABEL),
       reset: await labelsAfter(RESET_TO_SUGGESTED_LABEL),
     }).toEqual({
-      before: ['Create', 'MergedIntoNewRecord'],
+      before: ['Create', 'CombinedIntoNewRecord'],
       createAll: ['Create', 'Create'],
       dontAddAny: ['DontAdd', 'DontAdd'],
       reset: ['Create', 'Create'],

@@ -28,7 +28,7 @@ import {
   KEPT_CHOICES,
   mergedPairOf,
   planOfEntries,
-  planWithRecordsMerged,
+  planWithRecordsCombined,
   tyraFrom,
   tyraWire,
   reviewedPlanOf,
@@ -298,7 +298,7 @@ describe('AutomaticChoiceRecordRow', () => {
     it('counts the records merged into a kept record on its row', () => {
       const fromA = tyraFrom('a.har')
       const fromB = tyraFrom('b.har')
-      const plan = planWithRecordsMerged(planOfEntries([fromA, fromB]), {
+      const plan = planWithRecordsCombined(planOfEntries([fromA, fromB]), {
         merged: fromB,
         kept: fromA,
       })

@@ -1,5 +1,5 @@
 /**
- * Incoming merges: the other constituents of each terminal record of a
+ * Combined records: the other constituents of each terminal record of a
  * plan, read once for a page that lists them.
  *
  * @packageDocumentation
@@ -18,7 +18,7 @@ import {
 /**
  * Under the key of each terminal record with other constituents
  * (`ImportPlan.terminalEntryOf`), the entries of those constituents,
- * merged into it straight or through another, in plan order. A record with
+ * combined with it straight or through another, in plan order. A record with
  * no other constituent is absent.
  *
  * @remarks
@@ -27,15 +27,17 @@ import {
  */
 type Type = HashMap.HashMap<RecordKey.Type, readonly PlanEntry.Type[]>
 
-/** The incoming merges the choices of `plan` make, grouped by terminal entry. */
+/** The combinations the choices of `plan` make, grouped by terminal entry. */
 const groupedByTerminalEntry = (plan: ImportPlan.Type): Type =>
   HashMap.fromIterable(
     groupInOrder(
-      Arr.filterMap(plan.entries.filter(RecordReviewed.isMergedIntoIncoming), (otherConstituent) =>
-        Option.map(ImportPlan.terminalEntryOf(plan, otherConstituent), (terminal) => ({
-          terminalKey: RecordKeyed.keyOf(terminal),
-          otherConstituent,
-        }))
+      Arr.filterMap(
+        plan.entries.filter(RecordReviewed.isCombinedWithIncoming),
+        (otherConstituent) =>
+          Option.map(ImportPlan.terminalEntryOf(plan, otherConstituent), (terminal) => ({
+            terminalKey: RecordKeyed.keyOf(terminal),
+            otherConstituent,
+          }))
       ),
       ({ terminalKey }) => terminalKey
     ).map(
@@ -47,12 +49,12 @@ const groupedByTerminalEntry = (plan: ImportPlan.Type): Type =>
 /** The other constituents of a record that has none: one list, so every such record's are the same value. */
 const NO_ENTRIES: readonly PlanEntry.Type[] = Data.array([])
 
-/** The entries of the other constituents `incomingMerges` holds for the record under `key`; none when it has none. */
+/** The entries of the other constituents `combinedRecords` holds for the record under `key`; none when it has none. */
 const otherConstituentsOf = (
-  incomingMerges: Type,
+  combinedRecords: Type,
   key: RecordKey.Type
 ): readonly PlanEntry.Type[] =>
-  HashMap.get(incomingMerges, key).pipe(Option.getOrElse(() => NO_ENTRIES))
+  HashMap.get(combinedRecords, key).pipe(Option.getOrElse(() => NO_ENTRIES))
 
 export { groupedByTerminalEntry, otherConstituentsOf }
 export type { Type }

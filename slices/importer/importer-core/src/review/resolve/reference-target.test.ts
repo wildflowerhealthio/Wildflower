@@ -4,6 +4,15 @@ import { describe, expect, it } from 'vite-plus/test'
 
 import { type FileSetRecord, ImportPlan, RecordChoice, RecordKeyed } from '../../domain/index.ts'
 import {
+  entryIn,
+  fromLab,
+  fromPharmacy,
+  labResult,
+  pharmacyIntoLab,
+  storedTyra as storedLabTyra,
+  withCombination,
+} from '../../testing/combined-records.test-helpers.ts'
+import {
   drBrown,
   fuzzyMatches,
   prescription,
@@ -12,15 +21,6 @@ import {
   storedTyra,
   tyraA as tyra,
 } from '../../testing/import-plan.test-helpers.ts'
-import {
-  entryIn,
-  fromLab,
-  fromPharmacy,
-  labResult,
-  pharmacyIntoLab,
-  storedTyra as storedLabTyra,
-  withMerge,
-} from '../../testing/incoming-merges.test-helpers.ts'
 import { planOf, planWith } from '../../testing/resolve-plan.test-helpers.ts'
 import * as ReferenceTarget from './reference-target.ts'
 
@@ -104,7 +104,7 @@ describe('ReferenceTarget.of', () => {
   })
 })
 
-describe('ReferenceTarget.of, a record merged into an incoming record', () => {
+describe('ReferenceTarget.of, a record combined with an incoming record', () => {
   it.each([
     {
       terminal: 'is saved as new',
@@ -138,7 +138,7 @@ describe('ReferenceTarget.of, a record merged into an incoming record', () => {
 
   it('should leave a reference as it is while nothing is decided for the terminal record', () => {
     // Arrange — the lab's Tyra asked of the reviewer
-    const plan = withMerge(
+    const plan = withCombination(
       planOf(
         [fromLab, fromPharmacy],
         serverHolding([[RecordKeyed.keyOf(fromLab), fuzzyMatches([storedLabTyra, 'possible'])]])
@@ -168,7 +168,7 @@ describe('ReferenceTarget.landsElsewhere', () => {
       after: { plan: after, entry: entryIn(after, fileSetRecord) },
     })
 
-  it('should land a record merged in elsewhere when the terminal record does, its own entry the same object', () => {
+  it('should land a record combined in elsewhere when the terminal record does, its own entry the same object', () => {
     // Arrange
     const before = pharmacyIntoLab()
     const after = ImportPlan.choose(before, [RecordKeyed.keyOf(fromLab)], RecordChoice.DontAdd())
@@ -185,21 +185,21 @@ describe('ReferenceTarget.landsElsewhere', () => {
     }).toEqual({ elsewhere: [true, true, false], isSameEntry: true })
   })
 
-  it('should land a record elsewhere once it is merged into another, and not when the terminal record is only edited', () => {
+  it('should land a record elsewhere once it is combined with another, and not when the terminal record is only edited', () => {
     // Arrange
     const suggested = planOf([fromLab, fromPharmacy])
-    const merged = withMerge(suggested, fromPharmacy, fromLab)
+    const combined = withCombination(suggested, fromPharmacy, fromLab)
     const edited = ImportPlan.setEdit(
-      merged,
+      combined,
       RecordKeyed.keyOf(fromLab),
       Option.some(fromLab.resource)
     )
 
     // Act
     const elsewhere = [
-      landsElsewhereFor(fromPharmacy, suggested, merged),
-      landsElsewhereFor(fromPharmacy, merged, edited),
-      landsElsewhereFor(fromLab, merged, edited),
+      landsElsewhereFor(fromPharmacy, suggested, combined),
+      landsElsewhereFor(fromPharmacy, combined, edited),
+      landsElsewhereFor(fromLab, combined, edited),
     ]
 
     // Assert

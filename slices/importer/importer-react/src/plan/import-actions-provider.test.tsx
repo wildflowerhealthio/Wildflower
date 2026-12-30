@@ -195,14 +195,14 @@ describe('ImportActionsProvider', () => {
     const { providedActions } = renderHost(plan, importActionsOf({ changeChoices }))
 
     // Act
-    const outcome = providedActions().mergeIncomingRecords(merge)
+    const outcome = providedActions().combineIncomingRecords(merge)
 
     // Assert
     expect({
       // Anchored to a presence: the merge removes an edit, which a choice would ask about.
       editsRemoved: ReviewMachine.editsRemovedBy({
         state: reviewingOf(plan),
-        event: ReviewMachine.Event.IncomingRecordsMerged(merge),
+        event: ReviewMachine.Event.IncomingRecordsCombined(merge),
       }),
       outcome: await outcome,
       made: changeChoices.mock.calls,
@@ -210,7 +210,7 @@ describe('ImportActionsProvider', () => {
     }).toEqual({
       editsRemoved: [RecordKeyed.keyOf(second)],
       outcome: 'Changed',
-      made: [[ReviewMachine.Event.IncomingRecordsMerged(merge)]],
+      made: [[ReviewMachine.Event.IncomingRecordsCombined(merge)]],
       asked: false,
     })
   })

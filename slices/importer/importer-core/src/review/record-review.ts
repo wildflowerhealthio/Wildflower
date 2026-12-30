@@ -18,7 +18,7 @@ import {
   RecordReferences,
   RecordReviewed,
 } from '../domain/index.ts'
-import * as IncomingMerges from './incoming-merges.ts'
+import * as CombinedRecords from './combined-records.ts'
 import { type PossibleMerge, possibleMergesOfRecord } from './possible-merges.ts'
 import * as PlanResolution from './resolve/plan-resolution.ts'
 import type { Review } from './review.ts'
@@ -32,21 +32,21 @@ interface RecordReviewParts {
   readonly referrers: number
   /** The existing records it could merge into (`possibleMergesOfRecord`). */
   readonly possibleMerges: readonly PossibleMerge[]
-  /** The entries of its other constituents (`IncomingMerges.otherConstituentsOf`), which its card lists. */
+  /** The entries of its other constituents (`CombinedRecords.otherConstituentsOf`), which its card lists. */
   readonly otherConstituents: readonly PlanEntry.Type[]
   /**
-   * For a record merged into an incoming record, its terminal entry
+   * For a record combined with an incoming record, its terminal entry
    * (`ImportPlan.terminalEntryOf`), which says where it goes;
    * `None` for every other record, and when there is none.
    */
-  readonly terminalEntryIfMerged: Option.Option<PlanEntry.Type>
+  readonly terminalEntryIfCombined: Option.Option<PlanEntry.Type>
 }
 
 /**
  * What a review says of one of its records: its entry, how the plan counts
  * it, how many records of the import reference it, the existing records it
  * could merge into, its other constituents, and, when it is
- * merged into an incoming record, its terminal entry.
+ * combined with an incoming record, its terminal entry.
  *
  * @remarks
  * A class, so that it is record keyed (`RecordKeyed.Type`), holds its
@@ -107,7 +107,7 @@ const recordReviewFromParts = (parts: RecordReviewParts): RecordReview => new Re
 
 /** What `review` says of `resolved`, one of its resolved records. */
 const recordReviewOf = (
-  review: Pick<Review, 'plan' | 'possibleMerges' | 'incomingMerges'>,
+  review: Pick<Review, 'plan' | 'possibleMerges' | 'combinedRecords'>,
   resolved: PlanResolution.ResolvedRecord
 ): RecordReview => {
   const key = RecordKeyed.keyOf(resolved)
@@ -116,8 +116,8 @@ const recordReviewOf = (
     label: PlanResolution.labelOf(resolved),
     referrers: RecordReferences.referrersOf(review.plan.recordReferences, key).length,
     possibleMerges: possibleMergesOfRecord(review.possibleMerges, key),
-    otherConstituents: IncomingMerges.otherConstituentsOf(review.incomingMerges, key),
-    terminalEntryIfMerged: RecordReviewed.isMergedIntoIncoming(resolved.entry)
+    otherConstituents: CombinedRecords.otherConstituentsOf(review.combinedRecords, key),
+    terminalEntryIfCombined: RecordReviewed.isCombinedWithIncoming(resolved.entry)
       ? ImportPlan.terminalEntryOf(review.plan, resolved.entry)
       : Option.none(),
   })

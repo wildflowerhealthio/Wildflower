@@ -11,7 +11,7 @@ import type * as RecordKey from '../records/record-key.ts'
 
 /**
  * Merge the record into an existing record, taking `fieldsTaken` from the
- * import, merge it into another incoming record, save the record as a new
+ * import, combine it with another incoming record, save the record as a new
  * one, or don't add it.
  *
  * @remarks
@@ -21,13 +21,13 @@ import type * as RecordKey from '../records/record-key.ts'
  * content merges only by the fields taken. `fieldsTaken` holds top-level
  * FHIR field names, so `identifier` is never one.
  *
- * Records merged together are the constituents of one record. One of them
+ * Records combined together are the constituents of one record. One of them
  * is terminal: its choice decides where they all go
  * (`ImportPlan.terminalEntryOf`). Every constituent gives its identifiers,
  * and the references to it, to that record. Content comes from the terminal
  * constituent, plus whatever the reviewer's edit takes from the others.
  *
- * `MergeIntoIncomingRecord` says the record is the same thing as the
+ * `CombineWithIncomingRecord` says the record is the same thing as the
  * incoming record under `nextConstituent`, the next constituent along the
  * chain. It takes no field: nothing is written for the record, and what
  * becomes of it is read from its terminal record, never from this choice
@@ -39,7 +39,7 @@ type Type = Data.TaggedEnum<{
     readonly existing: FhirResourceWithId
     readonly fieldsTaken: HashSet.HashSet<string>
   }
-  MergeIntoIncomingRecord: {
+  CombineWithIncomingRecord: {
     readonly nextConstituent: RecordKey.Type
   }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
@@ -50,7 +50,7 @@ type Type = Data.TaggedEnum<{
 
 const {
   MergeIntoExistingRecord,
-  MergeIntoIncomingRecord,
+  CombineWithIncomingRecord,
   SaveAsNewRecord,
   DontAdd,
   $is: is,
@@ -60,8 +60,8 @@ const {
 /**
  * A terminal choice: one that decides by itself what becomes of a record
  * (merge into an existing record, save as new, don't add), as against
- * `MergeIntoIncomingRecord`, which names the next constituent along the
- * merge chain. A terminal record (`ImportPlan.terminalEntryOf`) holds one,
+ * `CombineWithIncomingRecord`, which names the next constituent along the
+ * chain of combinations. A terminal record (`ImportPlan.terminalEntryOf`) holds one,
  * or none.
  */
 type Terminal = Data.TaggedEnum.Value<
@@ -70,7 +70,7 @@ type Terminal = Data.TaggedEnum.Value<
 >
 
 /** Whether `choice` is a terminal choice ({@link Terminal}). */
-const isTerminal = (choice: Type): choice is Terminal => !is('MergeIntoIncomingRecord')(choice)
+const isTerminal = (choice: Type): choice is Terminal => !is('CombineWithIncomingRecord')(choice)
 
 /**
  * Merge into `existing`, taking the field of every one of `differences`,
@@ -101,9 +101,9 @@ const existingRecordOf = (choice: Type): Option.Option<FhirResourceWithId> =>
     Option.map(({ existing }) => existing)
   )
 
-/** The key of the constituent this choice merges its record into; `None` for a terminal choice. */
+/** The key of the constituent this choice combines its record with; `None` for a terminal choice. */
 const nextConstituentOf = (choice: Type): Option.Option<RecordKey.Type> =>
-  Option.liftPredicate(choice, is('MergeIntoIncomingRecord')).pipe(
+  Option.liftPredicate(choice, is('CombineWithIncomingRecord')).pipe(
     Option.map(({ nextConstituent }) => nextConstituent)
   )
 
@@ -111,18 +111,18 @@ const nextConstituentOf = (choice: Type): Option.Option<RecordKey.Type> =>
 const sameExistingRecordIfAny = Option.getEquivalence(sameStoredResource)
 
 /**
- * Whether two choices merge into the same record: the same existing record
- * (by literal reference), the incoming record under the same key, or
- * neither merges.
+ * Whether two choices send the record into the same record, by a merge or a
+ * combination: the same existing record (by literal reference), the incoming
+ * record under the same key, or neither goes into another record.
  */
 const mergesIntoSameRecord: Equivalence.Equivalence<Type> = (left, right) =>
   sameExistingRecordIfAny(existingRecordOf(left), existingRecordOf(right)) &&
   Equal.equals(nextConstituentOf(left), nextConstituentOf(right))
 
 /**
- * Two choices are one when they have one tag and, for a merge, go into one
- * record ({@link mergesIntoSameRecord}), a merge into an existing record
- * taking the same fields.
+ * Two choices are one when they have one tag and, for a merge or a
+ * combination, go into one record ({@link mergesIntoSameRecord}), a merge
+ * into an existing record taking the same fields.
  */
 const equivalence: Equivalence.Equivalence<Type> = (left, right) =>
   is('MergeIntoExistingRecord')(left) && is('MergeIntoExistingRecord')(right)
@@ -137,7 +137,7 @@ export {
   isTerminal,
   match,
   MergeIntoExistingRecord,
-  MergeIntoIncomingRecord,
+  CombineWithIncomingRecord,
   mergeFillingGaps,
   mergesIntoSameRecord,
   mergeTakingEveryField,

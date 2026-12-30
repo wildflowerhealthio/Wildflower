@@ -632,7 +632,7 @@ const LABEL_WORDING = {
     isCountedOnSummaryCard: false,
     referencedState: 'Not needed',
   },
-  MergedIntoNewRecord: {
+  CombinedIntoNewRecord: {
     countWord: 'merged',
     isCountedOnSummaryCard: false,
     referencedState: 'Merged',

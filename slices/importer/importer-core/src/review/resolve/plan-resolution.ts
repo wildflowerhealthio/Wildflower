@@ -37,7 +37,7 @@ import {
 const labels = [
   'Create',
   'Update',
-  'MergedIntoNewRecord',
+  'CombinedIntoNewRecord',
   'LinkToExisting',
   'DontAdd',
   'Open',
@@ -51,13 +51,13 @@ type Label = (typeof labels)[number]
  * What becomes of a resolved record, each case holding what it has.
  *
  * - `Create`: saved as new; `written` is its resolved resource under its
- *   id, carrying the identifiers of the records merged into it.
+ *   id, carrying the identifiers of the records combined into it.
  * - `Update`: merged into a server record that something is written for (a
  *   taken field, an edit, an identifier or a link it gains); `written` is
  *   that record's write, which every record merging into it shares.
- * - `MergedIntoNewRecord`: merged into an incoming record, where the
+ * - `CombinedIntoNewRecord`: combined with an incoming record, where the
  *   terminal record is saved as new; `id` is that record's id, and its
- *   `Create` holds the one write. A record merged into an incoming record
+ *   `Create` holds the one write. A record combined with an incoming record
  *   whose terminal record goes into a server record is `Update` or
  *   `LinkToExisting`, as one merged there taking no field.
  * - `LinkToExisting`: merged into a server record that nothing is written
@@ -72,7 +72,7 @@ type Label = (typeof labels)[number]
 type Outcome = Data.TaggedEnum<{
   Create: { readonly written: FhirResourceWithId }
   Update: { readonly written: FhirResourceWithId }
-  MergedIntoNewRecord: { readonly id: string }
+  CombinedIntoNewRecord: { readonly id: string }
   LinkToExisting: { readonly existingId: string }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   DontAdd: Record<never, never>
@@ -152,14 +152,14 @@ const labelOf = ({ outcome }: ResolvedRecord): Label => outcome._tag
 
 /**
  * Whether nothing is decided for `resolved`'s record, which blocks the
- * write: its outcome is `Open`. So is that of a record merged into an
+ * write: its outcome is `Open`. So is that of a record combined with an
  * incoming record while nothing is decided for the terminal record.
  */
 const isUndecided = ({ outcome }: ResolvedRecord): boolean => Outcome.$is('Open')(outcome)
 
 /**
  * The id `resolved`'s record is written under or links to: its write's for
- * `Create` and `Update`, the new record's for `MergedIntoNewRecord`, the
+ * `Create` and `Update`, the new record's for `CombinedIntoNewRecord`, the
  * server record's for `LinkToExisting`. `None` for every other outcome,
  * which neither writes nor links it.
  */
@@ -167,7 +167,7 @@ const idIfWrittenOrLinked = ({ outcome }: ResolvedRecord): Option.Option<string>
   Outcome.$match(outcome, {
     Create: ({ written }) => Option.some(written.id),
     Update: ({ written }) => Option.some(written.id),
-    MergedIntoNewRecord: ({ id }) => Option.some(id),
+    CombinedIntoNewRecord: ({ id }) => Option.some(id),
     LinkToExisting: ({ existingId }) => Option.some(existingId),
     DontAdd: () => Option.none(),
     Open: () => Option.none(),
@@ -183,7 +183,7 @@ const writtenOf = ({ outcome }: ResolvedRecord): Option.Option<FhirResourceWithI
   Outcome.$match(outcome, {
     Create: ({ written }) => Option.some(written),
     Update: ({ written }) => Option.some(written),
-    MergedIntoNewRecord: () => Option.none(),
+    CombinedIntoNewRecord: () => Option.none(),
     LinkToExisting: () => Option.none(),
     DontAdd: () => Option.none(),
     Open: () => Option.none(),
@@ -199,7 +199,7 @@ const createdOf = ({ outcome }: ResolvedRecord): Option.Option<FhirResourceWithI
   Outcome.$match(outcome, {
     Create: ({ written }) => Option.some(written),
     Update: () => Option.none(),
-    MergedIntoNewRecord: () => Option.none(),
+    CombinedIntoNewRecord: () => Option.none(),
     LinkToExisting: () => Option.none(),
     DontAdd: () => Option.none(),
     Open: () => Option.none(),
@@ -235,11 +235,11 @@ type Type = OnePerRecord.Type<ResolvedRecord>
  *
  * - `MergedIntoExisting`: what the record contributes to the existing
  *   record it merges into, bringing the resolved resource
- *   (`Contribution.fromMerge`). For a record merged into an incoming record
- *   whose terminal record merges into an existing record, it is the
+ *   (`Contribution.fromMerge`). For a record combined with an incoming
+ *   record whose terminal record merges into an existing record, it is the
  *   contribution of a merge into that record that takes no field.
- * - `MergedIntoNew`: the record is merged into an incoming record, and the
- *   terminal record, the one under `newRecordKey`, is saved as new
+ * - `CombinedIntoNew`: the record is combined with an incoming record, and
+ *   the terminal record, the one under `newRecordKey`, is saved as new
  *   under `newRecordId`. It brings `resolvedResource` for its identifiers
  *   alone.
  * - `SavedAsNew`: the resolved resource under the entry's id if saved as
@@ -248,7 +248,7 @@ type Type = OnePerRecord.Type<ResolvedRecord>
  */
 type LandedChoice = Data.TaggedEnum<{
   MergedIntoExisting: { readonly contribution: Contribution.Type }
-  MergedIntoNew: {
+  CombinedIntoNew: {
     readonly newRecordKey: RecordKey.Type
     readonly newRecordId: string
     readonly resolvedResource: FhirResource
@@ -258,7 +258,7 @@ type LandedChoice = Data.TaggedEnum<{
   NotAdded: Record<never, never>
 }>
 
-const { MergedIntoExisting, MergedIntoNew, SavedAsNew, NotAdded, $is } =
+const { MergedIntoExisting, CombinedIntoNew, SavedAsNew, NotAdded, $is } =
   Data.taggedEnum<LandedChoice>()
 
 /**
@@ -327,10 +327,10 @@ const landedChoiceOfOwn = (
 
 /**
  * What `choice`, that of `terminal`, makes of `resolvedResource`, the
- * resolved resource of a record merged into its record: it goes wherever
+ * resolved resource of another constituent of its record: it goes wherever
  * that record goes, bringing its identifiers and taking no field.
  */
-const landedChoiceOfMerged = (
+const landedChoiceOfCombined = (
   terminal: PlanEntry.Type,
   choice: RecordChoice.Terminal,
   resolvedResource: FhirResource
@@ -345,7 +345,7 @@ const landedChoiceOfMerged = (
         }),
       }),
     SaveAsNewRecord: () =>
-      MergedIntoNew({
+      CombinedIntoNew({
         newRecordKey: RecordKeyed.keyOf(terminal),
         newRecordId: PlanEntry.idIfSavedAsNew(terminal),
         resolvedResource,
@@ -372,7 +372,7 @@ const landedChoiceOf = (
       Option.map((choice) =>
         terminalEntry === entry
           ? landedChoiceOfOwn(entry, choice, resolvedResource)
-          : landedChoiceOfMerged(terminalEntry, choice, resolvedResource)
+          : landedChoiceOfCombined(terminalEntry, choice, resolvedResource)
       )
     )
   )
@@ -416,16 +416,16 @@ const newRecordIfSavedAsNew = ({ landedChoice }: LandedRecord): Option.Option<Fh
     Option.map(({ newRecord }) => newRecord)
   )
 
-/** What `landed`'s record brings to the record saved as new it is merged into, and that record's key; `None` when it is merged into none. */
-const mergeIntoNewOf = ({
+/** What `landed`'s record brings to the record saved as new it is combined into, and that record's key; `None` when it is combined into none. */
+const combinationIntoNewOf = ({
   landedChoice,
-}: LandedRecord): Option.Option<Data.TaggedEnum.Value<LandedChoice, 'MergedIntoNew'>> =>
-  Option.filter(landedChoice, $is('MergedIntoNew'))
+}: LandedRecord): Option.Option<Data.TaggedEnum.Value<LandedChoice, 'CombinedIntoNew'>> =>
+  Option.filter(landedChoice, $is('CombinedIntoNew'))
 
 /**
  * The literal reference `landed`'s record is written under when the choice
  * that decides it adds it: its new record's, that of the new record it is
- * merged into, or that of the existing record it goes into. `None` when it
+ * combined into, or that of the existing record it goes into. `None` when it
  * is not added, and while nothing is decided.
  */
 const literalReferenceIfAdded = (landed: LandedRecord): Option.Option<string> =>
@@ -433,7 +433,7 @@ const literalReferenceIfAdded = (landed: LandedRecord): Option.Option<string> =>
     landed.landedChoice,
     Match.valueTags({
       SavedAsNew: ({ newRecord }) => Option.some(literalReferenceOf(newRecord)),
-      MergedIntoNew: ({ newRecordId }) =>
+      CombinedIntoNew: ({ newRecordId }) =>
         Option.some(IncomingResource.literalReferenceUnder(landed, newRecordId)),
       MergedIntoExisting: ({ contribution }) =>
         Option.some(literalReferenceOf(contribution.existing)),
@@ -444,13 +444,13 @@ const literalReferenceIfAdded = (landed: LandedRecord): Option.Option<string> =>
 /**
  * `landed`'s record resolved, by what the choice that decides it makes of
  * its resolved resource (`LandedChoice`): saved as new is `Create`, writing
- * what `written` holds, else its new record; merged into a new record is
- * `MergedIntoNewRecord`; merged into existing is `Update` when `written`
+ * what `written` holds, else its new record; combined into a new record is
+ * `CombinedIntoNewRecord`; merged into existing is `Update` when `written`
  * holds the server record's write and `LinkToExisting` when it holds none;
  * not added is `DontAdd`, and nothing decided is `Open`.
  *
  * @param written - What is written for the record it is written as: its own
- *   new record carrying the identifiers of the records merged into it, or
+ *   new record carrying the identifiers of the records combined into it, or
  *   the server record it goes into. No other case reads it.
  */
 const makeResolvedRecord = (
@@ -464,7 +464,7 @@ const makeResolvedRecord = (
       onSome: Match.valueTags({
         SavedAsNew: ({ newRecord }) =>
           Outcome.Create({ written: Option.getOrElse(written, () => newRecord) }),
-        MergedIntoNew: ({ newRecordId }) => Outcome.MergedIntoNewRecord({ id: newRecordId }),
+        CombinedIntoNew: ({ newRecordId }) => Outcome.CombinedIntoNewRecord({ id: newRecordId }),
         MergedIntoExisting: ({ contribution }) =>
           Option.match(written, {
             onNone: () => Outcome.LinkToExisting({ existingId: contribution.existing.id }),
@@ -496,7 +496,7 @@ export {
   makeLandedRecord,
   makeResolvedRecord,
   makeUnneededRecord,
-  mergeIntoNewOf,
+  combinationIntoNewOf,
   newRecordIfSavedAsNew,
   writtenOf,
 }

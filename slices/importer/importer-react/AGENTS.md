@@ -1242,15 +1242,15 @@ The importer has no HTTP wire union to derive, so there is no separate
     `openExistingRecordPicker`).
   - **Merging imported records.** Several imported records of one person
     are merged in the merge dialog, and from then on the page shows them as
-    one kept record and the records merged into it.
+    one kept record and the records combined into it.
     - `merge-records-dialog/merge-records-button.tsx` — `MergeRecordsButton`,
       "Merge Patient records…": a link in the heading of a Patient or
       Practitioner group of the people's section (the group's `menu` slot),
       and under the Needs a decision heading for a type with a card there.
       It is offered only while two or more records of the type can be
-      merged (importer-core's `mergeCandidatesOfType`), holds whether its
+      merged (importer-core's `combineCandidatesOfType`), holds whether its
       dialog is open, and merges through the import's
-      `mergeIncomingRecords` (`useImportActions`), which the provider
+      `combineIncomingRecords` (`useImportActions`), which the provider
       delivers without asking: the dialog says what the merge replaces.
     - `merge-records-dialog/merge-records-dialog.tsx` — `MergeRecordsDialog`,
       a `Dialog` titled "Merge imported records", in two steps, the first as
@@ -1262,11 +1262,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       picker lists its own: its title, for a Patient its birth date and
       gender (`RowText.personDetailIfAny`, which tell two people of one
       name apart), "Imported" and each of its files in a chip (those of
-      the records merged into it too, `file-titles.tsx`), where it goes now
+      the records combined into it too, `file-titles.tsx`), where it goes now
       ("Saved as new", "Goes into the existing record …", "Not added",
       "Needs a decision"), and how many records are merged into it. Once
       two or more are ticked, the record the others are merged into is
-      tagged "Kept" (`recordsToMergeOf`). A record with an identifier
+      tagged "Kept" (`recordsToCombineOf`). A record with an identifier
       match on the server that may be its own is listed but cannot be
       ticked, and says why and what to choose instead, which its checkbox
       announces (`aria-describedby`). The action reads "Tick two or more records",
@@ -1291,8 +1291,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       replaces edits of
       ticked records, and why an edit is refused (the resource editor's
       rules, so the identifiers cannot be changed). **Merge records**
-      delivers one `IncomingRecordsMerged`: the first ticked record in the
-      import is the kept one (`recordsToMergeOf`; the reviewer is never
+      delivers one `IncomingRecordsCombined`: the first ticked record in the
+      import is the kept one (`recordsToCombineOf`; the reviewer is never
       asked), the others are merged into it, and the JSON is its edit; when
       the JSON is what that record writes with no edit, none is sent, which
       clears an edit it had. Back goes to the list with the ticks as they
@@ -1300,7 +1300,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       shows it again; a tick changed makes the merged record anew. Cancel,
       Escape and the × change nothing. The merged record is read off the
       plan once per selection, when the second step opens
-      (`synthesizedMergeOf`), never as the reviewer types. Focus is on the
+      (`synthesizedCombinationOf`), never as the reviewer types. Focus is on the
       first checkbox that can be ticked, then on the JSON, and back on the
       link when the dialog closes; a merge that leaves fewer than two
       records to merge takes the link away, and focus then goes to the
@@ -1326,7 +1326,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       the kept record, a link that shows it in the sheet, is where to
       edit. Any other choice takes a
       record out of the merge; nothing changes which record is kept.
-    - A kept record's row counts the records merged into it ("1 record
+    - A kept record's row counts the records combined into it ("1 record
       merged into it"), and its card and sheet list them under "Merged into
       this record" (`merged-records-list.tsx`,
       `record-sheet/merged-records/merged-records-section.tsx`). A row's
@@ -1336,7 +1336,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       the kept record: the write bar's "N records need a decision", the
       record its button goes to, and the summary card's "N open" read
       `ImportPlan.keysToDecide`. A line of counts says "merged" for
-      `MergedIntoNewRecord`, which the summary card and the written counts
+      `CombinedIntoNewRecord`, which the summary card and the written counts
       leave out.
     - `resource-editor/use-resource-edit-draft.ts` — `useResourceEditDraft`,
       the draft of an edit of one resource (its text, seeded once, the

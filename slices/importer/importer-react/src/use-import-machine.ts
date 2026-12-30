@@ -46,15 +46,15 @@ import { formatRegistry } from './registry.ts'
  */
 type ChoiceChangeOutcome = 'Changed' | 'Cancelled'
 
-/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, or two incoming records merged. */
+/** A Review machine event that changes choices: a choice made, choices reset, an existing record picked, or two incoming records combined. */
 type ChoiceChangeEvent = Data.TaggedEnum.Value<
   ReviewMachine.Event,
-  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked' | 'IncomingRecordsMerged'
+  'ChoiceMade' | 'ChoicesReset' | 'ExistingRecordPicked' | 'IncomingRecordsCombined'
 >
 
-/** Two incoming records said to be one, as the Review machine's `IncomingRecordsMerged` holds it. */
-type IncomingRecordsMerge = Omit<
-  Data.TaggedEnum.Value<ReviewMachine.Event, 'IncomingRecordsMerged'>,
+/** Two incoming records said to be one, as the Review machine's `IncomingRecordsCombined` holds it. */
+type IncomingRecordsCombination = Omit<
+  Data.TaggedEnum.Value<ReviewMachine.Event, 'IncomingRecordsCombined'>,
   '_tag'
 >
 
@@ -89,7 +89,7 @@ interface ImportActions {
     existing: FhirResourceWithId
   ) => Promise<ChoiceChangeOutcome>
   /**
-   * Deliver the Review machine's `IncomingRecordsMerged`: merge the record
+   * Deliver the Review machine's `IncomingRecordsCombined`: merge the record
    * under `merged` into the incoming record under `terminal`, the kept
    * one, and make `editOfTerminal` that record's edit when the reviewer
    * made one. It removes the merged record's own edit without asking: the
@@ -97,7 +97,9 @@ interface ImportActions {
    * Taken only at Reviewing, and only when the one record can be merged
    * into the other.
    */
-  readonly mergeIncomingRecords: (merge: IncomingRecordsMerge) => Promise<ChoiceChangeOutcome>
+  readonly combineIncomingRecords: (
+    merge: IncomingRecordsCombination
+  ) => Promise<ChoiceChangeOutcome>
   /**
    * Deliver the Review machine's `RecordEditSet`: make `edit` the resource
    * of the record under `key`, in place of the one decoded, or take its
@@ -315,8 +317,8 @@ const actionsOf = (
     },
     ...choiceActionsOf(changeChoices),
     changeChoices,
-    mergeIncomingRecords: (merge) =>
-      changeChoices(ReviewMachine.Event.IncomingRecordsMerged(merge)),
+    combineIncomingRecords: (merge) =>
+      changeChoices(ReviewMachine.Event.IncomingRecordsCombined(merge)),
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
     },
@@ -427,4 +429,4 @@ const useImportMachine = (): {
 }
 
 export { choiceActionsOf, useImportMachine }
-export type { ChoiceChangeEvent, ChoiceChangeOutcome, ImportActions, IncomingRecordsMerge }
+export type { ChoiceChangeEvent, ChoiceChangeOutcome, ImportActions, IncomingRecordsCombination }

@@ -133,7 +133,7 @@ const UnmemoisedAutomaticChoiceRecordRow = ({
                 labels: [USE_EXISTING_LINK_LABEL, CHOOSE_ANOTHER_EXISTING_LABEL],
               })}
             >
-              {row.possibleMerges.length === 0 && Option.isNone(row.keptRecordNameIfMerged)
+              {row.possibleMerges.length === 0 && Option.isNone(row.keptRecordNameIfCombined)
                 ? USE_EXISTING_LINK_LABEL
                 : CHOOSE_ANOTHER_EXISTING_LABEL}
             </LinkButton>

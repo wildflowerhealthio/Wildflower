@@ -43,7 +43,7 @@ const RecordEditLinks = ({
   const writeInFlight = useWriteInFlight()
   const editLinkRef = useRef<HTMLButtonElement>(null)
   const isEdited = RecordReviewed.isEdited(record)
-  if (RecordReviewed.isMergedIntoIncoming(record)) return null
+  if (RecordReviewed.isCombinedWithIncoming(record)) return null
   return (
     <fieldset disabled={writeInFlight} className={styles['record-edit-links']}>
       <LinkButton

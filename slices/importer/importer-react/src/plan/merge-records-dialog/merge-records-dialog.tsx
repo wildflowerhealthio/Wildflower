@@ -7,22 +7,22 @@ import {
   RecordReviewed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
-  IncomingMerges,
-  type MergeCandidate,
-  mergeCandidatesOfType,
-  mergeIncomingRecords as mergeIncomingRecordsInPlan,
-  type RecordsToMerge,
-  recordsToMergeOf,
+  CombinedRecords,
+  type CombineCandidate,
+  combineCandidatesOfType,
+  combineIncomingRecords as combineIncomingRecordsInPlan,
+  type RecordsToCombine,
+  recordsToCombineOf,
   type Review,
-  type SynthesizedMerge,
-  synthesizedMergeOf,
+  type SynthesizedCombination,
+  synthesizedCombinationOf,
 } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { Chip, Dialog, Notice, widestLabel } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Either, Option } from 'effect'
 import { type JSX, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import type { IncomingRecordsMerge } from '../../use-import-machine.ts'
+import type { IncomingRecordsCombination } from '../../use-import-machine.ts'
 import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
 import { EditRefusalBanner } from '../record-sheet/resource-editor/edit-refusal-banner.tsx'
 import {
@@ -72,7 +72,7 @@ interface MergeRecordsDialogProps {
   /** The type whose imported records it lists: one a person's records have, `Patient` or `Practitioner`. */
   readonly resourceType: string
   /** Merge the ticked records into the first of them in the import, with the merged record's JSON as its edit when that is one. */
-  readonly mergeIncomingRecords: (merge: IncomingRecordsMerge) => void
+  readonly combineIncomingRecords: (merge: IncomingRecordsCombination) => void
   /**
    * The dialog has closed, by Merge records, Cancel, Escape or its ×, and
    * focus is back on what opened it: the opener unmounts the dialog.
@@ -81,7 +81,7 @@ interface MergeRecordsDialogProps {
 }
 
 /** The merged record of the records ticked, as the second step shows it; all of it read off the plan once, when the step opens. */
-interface MergedRecord extends SynthesizedMerge, RecordsToMerge {
+interface MergedRecord extends SynthesizedCombination, RecordsToCombine {
   /** The entry of the kept record, the one the others are merged into. */
   readonly keptEntry: PlanEntry.Type
   /** The entries of the records ticked, the kept one first, then the others in the order their content is taken. */
@@ -94,8 +94,8 @@ interface MergedRecord extends SynthesizedMerge, RecordsToMerge {
 
 /**
  * The merged record of the records of `plan` under `tickedKeys`
- * ({@link MergedRecord}): which is kept (`recordsToMergeOf`), the JSON its
- * edit starts from (`synthesizedMergeOf`), and the edits the merge removes.
+ * ({@link MergedRecord}): which is kept (`recordsToCombineOf`), the JSON its
+ * edit starts from (`synthesizedCombinationOf`), and the edits the merge removes.
  * `None` for fewer than two records, and when the merge is refused, which
  * the list lets no selection be.
  */
@@ -103,25 +103,25 @@ const mergedRecordOf = (
   plan: ImportPlan.Type,
   tickedKeys: readonly RecordKey.Type[]
 ): Option.Option<MergedRecord> =>
-  Option.flatMap(recordsToMergeOf(plan, tickedKeys), (recordsToMerge) =>
+  Option.flatMap(recordsToCombineOf(plan, tickedKeys), (recordsToCombine) =>
     Either.getRight(
       Either.all({
-        synthesizedMerge: synthesizedMergeOf(plan, recordsToMerge),
-        mergedPlan: mergeIncomingRecordsInPlan(plan, {
-          ...recordsToMerge,
+        synthesizedCombination: synthesizedCombinationOf(plan, recordsToCombine),
+        mergedPlan: combineIncomingRecordsInPlan(plan, {
+          ...recordsToCombine,
           editOfTerminal: Option.none(),
         }),
       })
     ).pipe(
-      Option.bind('keptEntry', () => ImportPlan.get(plan, recordsToMerge.terminal)),
-      Option.map(({ synthesizedMerge, mergedPlan, keptEntry }): MergedRecord => {
+      Option.bind('keptEntry', () => ImportPlan.get(plan, recordsToCombine.terminal)),
+      Option.map(({ synthesizedCombination, mergedPlan, keptEntry }): MergedRecord => {
         const tickedEntries = [
           keptEntry,
-          ...Arr.filterMap(recordsToMerge.otherConstituents, (key) => ImportPlan.get(plan, key)),
+          ...Arr.filterMap(recordsToCombine.otherConstituents, (key) => ImportPlan.get(plan, key)),
         ]
         return {
-          ...recordsToMerge,
-          ...synthesizedMerge,
+          ...recordsToCombine,
+          ...synthesizedCombination,
           keptEntry,
           tickedEntries,
           editedRecords: tickedEntries.filter(RecordReviewed.isEdited).length,
@@ -141,7 +141,7 @@ const mergedRecordOf = (
  * records are merged into it; a Patient also with its birth date and
  * gender, which tell two people of one name apart. Once two or more are
  * ticked, the one the others are merged into is tagged Kept
- * (`recordsToMergeOf`). One that cannot be merged cannot be ticked, and
+ * (`recordsToCombineOf`). One that cannot be merged cannot be ticked, and
  * says why. A checkbox is named by its record and file, and announces its
  * birth date and gender, its tag and why it cannot be ticked with it
  * (`aria-describedby`).
@@ -155,7 +155,7 @@ const RecordsToTick = ({
 }: {
   readonly review: ReviewForMerge
   readonly resourceType: string
-  readonly candidates: readonly MergeCandidate[]
+  readonly candidates: readonly CombineCandidate[]
   readonly tickedKeys: readonly RecordKey.Type[]
   readonly onToggle: (key: RecordKey.Type) => void
 }): JSX.Element => {
@@ -163,12 +163,12 @@ const RecordsToTick = ({
   const reasonDomIdPrefix = useId()
   const detailDomIdPrefix = useId()
   const keptDomIdPrefix = useId()
-  const incomingMerges = useMemo(
-    () => IncomingMerges.groupedByTerminalEntry(review.plan),
+  const combinedRecords = useMemo(
+    () => CombinedRecords.groupedByTerminalEntry(review.plan),
     [review.plan]
   )
   const keptKeyIfSeveralTicked = Option.map(
-    recordsToMergeOf(review.plan, tickedKeys),
+    recordsToCombineOf(review.plan, tickedKeys),
     ({ terminal }) => terminal
   )
   return (
@@ -186,7 +186,7 @@ const RecordsToTick = ({
             RecordKeyed.sameKey(kept, key)
           )
           const cannotBeMerged = Option.isSome(refusal)
-          const otherConstituents = IncomingMerges.otherConstituentsOf(incomingMerges, key)
+          const otherConstituents = CombinedRecords.otherConstituentsOf(combinedRecords, key)
           // By the record's place in the list, which a tick does not change: a key's text can hold a space, which a list of ids cannot.
           const reasonDomId = `${reasonDomIdPrefix}-${index}`
           const detailDomId = `${detailDomIdPrefix}-${index}`
@@ -302,7 +302,7 @@ const MergedRecordStep = ({
   readonly isShown: boolean
   readonly onBack: () => void
   readonly onCancel: () => void
-  readonly onMerge: (merge: IncomingRecordsMerge) => void
+  readonly onMerge: (merge: IncomingRecordsCombination) => void
 }): JSX.Element => {
   const {
     synthesized,
@@ -445,11 +445,11 @@ const MergedRecordStep = ({
 /**
  * The merge dialog: merge several imported records of one type into one,
  * in two steps. First it lists every record of the type that is merged
- * into no other (importer-core's `mergeCandidatesOfType`), a checkbox each;
+ * into no other (importer-core's `combineCandidatesOfType`), a checkbox each;
  * with two or more ticked, **Check the merged record** goes on. Then it
- * shows one record made from them all as JSON to edit (`synthesizedMergeOf`)
+ * shows one record made from them all as JSON to edit (`synthesizedCombinationOf`)
  * beside the ticked records, and **Merge records** merges the others into
- * the first of them in the import (`recordsToMergeOf`), which is never
+ * the first of them in the import (`recordsToCombineOf`), which is never
  * asked, with the JSON as that record's edit, or no edit when the JSON is
  * what the record writes without one. Cancel, Escape and the × change
  * nothing; Back goes to the list with the ticks as they were.
@@ -466,7 +466,7 @@ const MergedRecordStep = ({
 const MergeRecordsDialog = ({
   review,
   resourceType,
-  mergeIncomingRecords,
+  combineIncomingRecords,
   onClosed,
 }: MergeRecordsDialogProps): JSX.Element => {
   const { plan } = review
@@ -476,7 +476,10 @@ const MergeRecordsDialog = ({
     Option.none()
   )
   const [isChecking, setChecking] = useState(false)
-  const candidates = useMemo(() => mergeCandidatesOfType(plan, resourceType), [plan, resourceType])
+  const candidates = useMemo(
+    () => combineCandidatesOfType(plan, resourceType),
+    [plan, resourceType]
+  )
   const listRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     // After the dialog's own layout effect has shown it, which focuses its
@@ -510,7 +513,7 @@ const MergeRecordsDialog = ({
             }}
             onCancel={close}
             onMerge={(merge) => {
-              mergeIncomingRecords(merge)
+              combineIncomingRecords(merge)
               close()
             }}
           />

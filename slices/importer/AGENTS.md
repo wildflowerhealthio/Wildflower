@@ -65,9 +65,9 @@ Part of the offline FHIR HAR importer epic (#489).
 - **Incoming / existing**: the two sides of a merge, always this pair. The
   incoming record is the one merged in; the existing record is the server
   record it goes into.
-- **Merge into an incoming record**: two records of the import said to be
-  one (`RecordChoice.MergeIntoIncomingRecord`). It merges identity alone
-  and takes no field. Records merged together are the **constituents** of
+- **Combination with an incoming record**: two records of the import said to be
+  one (`RecordChoice.CombineWithIncomingRecord`). It merges identity alone
+  and takes no field. Records combined together are the **constituents** of
   one record; one of them is **terminal** (`ImportPlan.terminalEntryOf`),
   and its choice decides where they all go.
 - **Contribution**: what one incoming record brings to the existing record

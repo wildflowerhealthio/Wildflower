@@ -151,7 +151,7 @@ const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
   ['LinkToExisting', 'linked'],
   ['DontAdd', 'not added'],
   ['Unneeded', 'not needed'],
-  ['MergedIntoNewRecord', 'merged'],
+  ['CombinedIntoNewRecord', 'merged'],
   ['Open', 'open'],
 ]
 
@@ -223,7 +223,7 @@ describe('fileSetLine', () => {
           LinkToExisting: 55,
           DontAdd: 3,
           Unneeded: 4,
-          MergedIntoNewRecord: 2,
+          CombinedIntoNewRecord: 2,
           Open: 1,
         })
       )
@@ -1104,7 +1104,7 @@ describe('a record’s sheet on the references it makes', () => {
       LinkToExisting: 'Linked',
       DontAdd: 'Not added',
       Unneeded: 'Not needed',
-      MergedIntoNewRecord: 'Merged',
+      CombinedIntoNewRecord: 'Merged',
       Open: 'Select…',
       displayOnly: 'Display only',
     })
@@ -1146,10 +1146,10 @@ describe('merged records', () => {
   })
 
   it('counts merged records among a line of counts, and not on the summary card or in what a write writes', () => {
-    const counts = countsOf({ Create: 1, MergedIntoNewRecord: 2 })
+    const counts = countsOf({ Create: 1, CombinedIntoNewRecord: 2 })
     expect({
       groupLine: recordGroupLine(counts),
-      onSummaryCard: isCountedOnSummaryCard('MergedIntoNewRecord'),
+      onSummaryCard: isCountedOnSummaryCard('CombinedIntoNewRecord'),
       written: completeLine(counts),
     }).toEqual({
       groupLine: '1 new · 2 merged',

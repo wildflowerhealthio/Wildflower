@@ -95,7 +95,7 @@ const existingRecordIn = (
  *   server record never offered, so they decide again and it is `None`. It
  *   is `None` too for a record only its edit, which is not carried over,
  *   names a patient of ({@link onlyEditNamesPatient}).
- * - A merge into an incoming record is carried over as it is, unless
+ * - A combination with an incoming record is carried over as it is, unless
  *   `toPlan` holds no record under its key, or `toEntry` has a match
  *   `fromEntry` lacked, as for Save as new, or an identity match on the
  *   server that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
@@ -133,7 +133,7 @@ const choiceCarriedOverOf = ({
         })
       )
     }),
-    Match.tag('MergeIntoIncomingRecord', ({ nextConstituent }) => {
+    Match.tag('CombineWithIncomingRecord', ({ nextConstituent }) => {
       const goesToServerRecord = PlanEntry.hasIdentityMatchThatMayBeItsOwn(toEntry)
       const hasMatchNotYetOffered = hasNewMatch({ fromEntry, toEntry })
       const isOtherRecordGone = !ImportPlan.has(toPlan, nextConstituent)
@@ -214,7 +214,7 @@ const onlyEditNamesPatient = ({
  * makes it another record: a health card province changing a Patient's
  * identifier, for example.
  *
- * A merge into an incoming record is carried over, unless its own record is
+ * A combination with an incoming record is carried over, unless its own record is
  * read again with a match it lacked or with an identity match that may be
  * its own, or the other record is no longer in the plan. Don't add is
  * carried over as it is, and so is Save as new, but for two records.

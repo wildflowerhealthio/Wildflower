@@ -83,7 +83,7 @@ const RecordSheet = ({
     openResourceEditor,
     resourceEditor,
     handleSwitchActiveRecord: handleFollowReference,
-    keptEntryIfMerged,
+    keptEntryIfCombined,
     otherConstituents,
   } = useRecordSheetModel(switchActiveRecord, review, referencedRecords, resolved)
   return (
@@ -124,7 +124,7 @@ const RecordSheet = ({
             openResourceEditor={openResourceEditor}
             titleRef={recordSheetTitleRef}
           />
-          {keptEntryIfMerged.pipe(
+          {keptEntryIfCombined.pipe(
             Option.map((kept) => (
               <EditKeptRecordNote
                 key="edit-kept-record"

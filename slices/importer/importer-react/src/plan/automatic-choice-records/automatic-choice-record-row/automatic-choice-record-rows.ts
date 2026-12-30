@@ -54,7 +54,7 @@ interface RowParts extends DecidedRecordReview {
   /** Its last line: its reason tag or where it is merged, for a person its file and how many records reference it, how many are merged into it, and whether it is not needed ({@link reasonLineOf}). */
   readonly reasonLine: string
   /** The kept record it is merged into, as a sentence names it (`MergedRecordText.recordFromFileOf`), which its choice names; `None` for a record merged into no imported record. */
-  readonly keptRecordNameIfMerged: Option.Option<string>
+  readonly keptRecordNameIfCombined: Option.Option<string>
   /** The existing records it could merge into, each with the title its option names it by. */
   readonly possibleMerges: readonly RowPossibleMerge[]
 }
@@ -159,7 +159,7 @@ const reasonLineOf = ({
 /** What the rows are read from: a review's file sets, plan, resolution, possible merges and incoming merges, and when it was read. */
 type ReviewForRows = Pick<
   Review,
-  'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'incomingMerges' | 'readAt'
+  'fileSets' | 'plan' | 'resolution' | 'possibleMerges' | 'combinedRecords' | 'readAt'
 >
 
 /** A record of the resolution decided automatically: its entry is suggested for a reason a row shows. */
@@ -180,7 +180,7 @@ const rowFromResolved = (
   referencedRecords: RowText.ReferencedRecords,
   decided: DecidedRecord
 ): Row => {
-  const { label, referrers, possibleMerges, otherConstituents, terminalEntryIfMerged } =
+  const { label, referrers, possibleMerges, otherConstituents, terminalEntryIfCombined } =
     recordReviewOf(review, decided)
   const decidedReview: DecidedRecordReview = { entry: decided.entry, label, referrers }
   const key = RecordKeyed.keyOf(decided)
@@ -191,12 +191,12 @@ const rowFromResolved = (
     reasonLine: reasonLineOf({
       batch: review,
       decided: decidedReview,
-      mergedInto: Option.map(terminalEntryIfMerged, (kept) =>
+      mergedInto: Option.map(terminalEntryIfCombined, (kept) =>
         MergedRecordText.mergedIntoTextOf(review.readAt, review, review.plan, kept)
       ),
       mergedRecords: otherConstituents.length,
     }),
-    keptRecordNameIfMerged: Option.map(terminalEntryIfMerged, (kept) =>
+    keptRecordNameIfCombined: Option.map(terminalEntryIfCombined, (kept) =>
       MergedRecordText.recordFromFileOf(review.readAt, review, kept)
     ),
     possibleMerges: Data.array(

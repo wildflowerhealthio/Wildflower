@@ -27,7 +27,7 @@ import {
 } from '../domain/index.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
 import { chooseExisting } from './choose-existing.ts'
-import { mergeIncomingRecords } from './merge-incoming-records.ts'
+import { combineIncomingRecords } from './combine-incoming-records.ts'
 import * as ReferenceTarget from './resolve/reference-target.ts'
 import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
 
@@ -38,7 +38,7 @@ import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf }
  * - `ChoicesReset`: the records under `keys` back to their suggestions.
  * - `ExistingRecordPicked`: `existing`, a server record, picked for the
  *   record under `key` to merge into.
- * - `IncomingRecordsMerged`: several incoming records said to be one. The
+ * - `IncomingRecordsCombined`: several incoming records said to be one. The
  *   records under `otherConstituents` go into the one under `terminal`, and
  *   `editOfTerminal` is that one's edit from then on, made in the same
  *   step: `None` is no edit, and clears one it had.
@@ -50,7 +50,7 @@ type Event = Data.TaggedEnum<{
   ChoiceMade: { readonly keys: readonly RecordKey.Type[]; readonly choice: RecordChoice.Type }
   ChoicesReset: { readonly keys: readonly RecordKey.Type[] }
   ExistingRecordPicked: { readonly key: RecordKey.Type; readonly existing: FhirResourceWithId }
-  IncomingRecordsMerged: {
+  IncomingRecordsCombined: {
     readonly terminal: RecordKey.Type
     readonly otherConstituents: readonly RecordKey.Type[]
     readonly editOfTerminal: Option.Option<FhirResource>
@@ -181,18 +181,18 @@ const applyPlanChanged = ({
  * - `ChoicesReset`: the plan with the reset (`ImportPlan.reset`).
  * - `ExistingRecordPicked`: the plan with the record merged into the
  *   existing record picked (`chooseExisting`).
- * - `IncomingRecordsMerged`: the plan with the other constituents merged
+ * - `IncomingRecordsCombined`: the plan with the other constituents combined
  *   into the terminal one, and that one's edit set or cleared
- *   (`mergeIncomingRecords`).
+ *   (`combineIncomingRecords`).
  * - `RecordEditSet`: the plan with the record edited, or its edit removed
  *   (`ImportPlan.setEdit`).
  *
  * @returns `None` when `event` changes no plan: Write asked, an existing
  *   record picked or an edit for a record the plan holds no entry for, a
- *   pick `chooseExisting` refuses, and a merge `mergeIncomingRecords`
- *   refuses. So does a choice that merges a record into an incoming record,
- *   which only `IncomingRecordsMerged` makes, and an edit of a record merged
- *   into one, which writes nothing of its own.
+ *   pick `chooseExisting` refuses, and a combination `combineIncomingRecords`
+ *   refuses. So does a choice that combines a record with an incoming
+ *   record, which only `IncomingRecordsCombined` makes, and an edit of a
+ *   record combined with one, which writes nothing of its own.
  */
 const planChangedBy = ({
   state: {
@@ -205,16 +205,17 @@ const planChangedBy = ({
 }): Option.Option<ImportPlan.Type> =>
   Event.$match(event, {
     ChoiceMade: ({ keys, choice }) =>
-      RecordChoice.is('MergeIntoIncomingRecord')(choice)
+      RecordChoice.is('CombineWithIncomingRecord')(choice)
         ? Option.none()
         : Option.some(ImportPlan.choose(plan, keys, choice)),
     ChoicesReset: ({ keys }) => Option.some(ImportPlan.reset(plan, keys)),
     ExistingRecordPicked: ({ key, existing }) => chooseExisting(plan, key, existing),
-    IncomingRecordsMerged: (merge) => Either.getRight(mergeIncomingRecords(plan, merge)),
+    IncomingRecordsCombined: (combination) =>
+      Either.getRight(combineIncomingRecords(plan, combination)),
     RecordEditSet: ({ key, edit }) =>
       Option.exists(
         ImportPlan.get(plan, key),
-        (entry) => !RecordReviewed.isMergedIntoIncoming(entry)
+        (entry) => !RecordReviewed.isCombinedWithIncoming(entry)
       )
         ? Option.some(ImportPlan.setEdit(plan, key, edit))
         : Option.none(),

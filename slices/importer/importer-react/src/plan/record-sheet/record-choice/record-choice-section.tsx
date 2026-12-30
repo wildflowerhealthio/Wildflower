@@ -41,7 +41,7 @@ const RecordChoiceSection = ({
         now={review.readAt}
         recordReview={recordReview}
         openExistingRecordPicker={openExistingRecordPicker}
-        mergedInto={Option.map(recordReview.terminalEntryIfMerged, (kept) =>
+        mergedInto={Option.map(recordReview.terminalEntryIfCombined, (kept) =>
           MergedRecordText.mergedIntoTextWithWayOutOf(review.readAt, review, review.plan, kept)
         )}
       />

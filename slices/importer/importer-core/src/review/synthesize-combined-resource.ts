@@ -1,5 +1,5 @@
 /**
- * Synthesizing a merged resource: one resource made from those of several
+ * Synthesizing a combined resource: one resource made from those of several
  * incoming records said to be one, for the reviewer to start an edit from.
  *
  * @packageDocumentation
@@ -10,10 +10,10 @@ import { Array as Arr, Either, Option, Schema, String as Str } from 'effect'
 
 import { ImportPlan, RecordReviewed } from '../domain/index.ts'
 import {
-  mergeIncomingRecords,
-  MergeRefusal,
-  type RecordsToMerge,
-} from './merge-incoming-records.ts'
+  combineIncomingRecords,
+  CombineRefusal,
+  type RecordsToCombine,
+} from './combine-incoming-records.ts'
 import { possibleMergesOf, resourceEditStartsFrom } from './possible-merges.ts'
 
 /** The top-level fields of `resource` as it is written, by name. */
@@ -26,7 +26,7 @@ const encodedFieldsOf = (resource: FhirResource): Readonly<Record<string, unknow
  * The top-level fields a synthesis never takes from another record:
  *
  * - `resourceType`, `id`, `meta`: what says which record a resource is.
- * - `identifier`: the import adds a merged record's identifiers itself.
+ * - `identifier`: the import adds a combined record's identifiers itself.
  * - `text`: the narrative, which describes one record's content.
  * - `contained`: resources named by a `#id` that means something inside
  *   one record only, so two records' lists cannot be put together.
@@ -194,10 +194,10 @@ const synthesizedResourceOf = (
   others: readonly FhirResource[]
 ): FhirResource => Option.getOrElse(synthesisOf(startsFrom, others), () => startsFrom)
 
-/** What a merge of several incoming records writes for the terminal one, before and after the others' content is taken. */
-interface SynthesizedMerge {
+/** What a combination of several incoming records writes for the terminal one, before and after the others' content is taken. */
+interface SynthesizedCombination {
   /**
-   * What the terminal record writes once the others are merged into it
+   * What the terminal record writes once the others are combined with it
    * and it has no edit (`resourceEditStartsFrom`): its own resource, or for
    * a record that goes into a server record what that merge writes. An
    * edit equal to it is no edit.
@@ -206,7 +206,7 @@ interface SynthesizedMerge {
   /**
    * The resource to start the reviewer's edit from
    * ({@link synthesizedResourceOf}): the terminal record's edit when it
-   * has one, else `withoutEdit`, with what each merged record's resource as
+   * has one, else `withoutEdit`, with what each combined record's resource as
    * reviewed adds, in order.
    */
   readonly synthesized: FhirResource
@@ -219,36 +219,36 @@ interface SynthesizedMerge {
 }
 
 /**
- * The synthesized merge of `recordsToMerge` in `plan`
- * ({@link SynthesizedMerge}), read off the plan once they are merged and
- * the terminal record has no edit, or why they are not merged
- * (`mergeIncomingRecords`).
+ * The synthesized combination of `recordsToCombine` in `plan`
+ * ({@link SynthesizedCombination}), read off the plan once they are combined and
+ * the terminal record has no edit, or why they are not combined
+ * (`combineIncomingRecords`).
  */
-const synthesizedMergeOf = (
+const synthesizedCombinationOf = (
   plan: ImportPlan.Type,
-  recordsToMerge: RecordsToMerge
-): Either.Either<SynthesizedMerge, MergeRefusal> =>
+  recordsToCombine: RecordsToCombine
+): Either.Either<SynthesizedCombination, CombineRefusal> =>
   Either.gen(function* () {
-    const mergedPlan = yield* mergeIncomingRecords(plan, {
-      ...recordsToMerge,
+    const combinedPlan = yield* combineIncomingRecords(plan, {
+      ...recordsToCombine,
       editOfTerminal: Option.none(),
     })
-    const notInPlan = (): MergeRefusal =>
-      MergeRefusal.UndefinedForConstituents({ record: recordsToMerge.terminal })
+    const notInPlan = (): CombineRefusal =>
+      CombineRefusal.UndefinedForConstituents({ record: recordsToCombine.terminal })
     const terminal = yield* Either.fromOption(
-      ImportPlan.get(plan, recordsToMerge.terminal),
+      ImportPlan.get(plan, recordsToCombine.terminal),
       notInPlan
     )
     const terminalWithoutEdit = yield* Either.fromOption(
-      ImportPlan.get(mergedPlan, recordsToMerge.terminal),
+      ImportPlan.get(combinedPlan, recordsToCombine.terminal),
       notInPlan
     )
-    const possibleMerges = possibleMergesOf(mergedPlan)
+    const possibleMerges = possibleMergesOf(combinedPlan)
     const withoutEdit = resourceEditStartsFrom(possibleMerges, terminalWithoutEdit)
     const startsFrom = Option.getOrElse(RecordReviewed.editIfAny(terminal), () => withoutEdit)
     const synthesis = synthesisOf(
       startsFrom,
-      Arr.filterMap(recordsToMerge.otherConstituents, (key) =>
+      Arr.filterMap(recordsToCombine.otherConstituents, (key) =>
         Option.map(ImportPlan.get(plan, key), RecordReviewed.reviewedResourceOf)
       )
     )
@@ -259,5 +259,5 @@ const synthesizedMergeOf = (
     }
   })
 
-export { synthesisDecodedBy, synthesizedMergeOf, synthesizedResourceOf }
-export type { SynthesizedMerge }
+export { synthesisDecodedBy, synthesizedCombinationOf, synthesizedResourceOf }
+export type { SynthesizedCombination }

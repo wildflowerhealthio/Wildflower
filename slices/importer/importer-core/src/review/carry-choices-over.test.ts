@@ -14,6 +14,13 @@ import {
   RecordKeyed,
 } from '../domain/index.ts'
 import {
+  entryIn,
+  fromLab,
+  fromPharmacy,
+  storedTyra as storedLabTyra,
+  withCombination,
+} from '../testing/combined-records.test-helpers.ts'
+import {
   exactMatches,
   fuzzyMatches,
   fileSetRecordOf,
@@ -31,13 +38,6 @@ import {
   tyraWire,
   storedTyraUnder,
 } from '../testing/import-plan.test-helpers.ts'
-import {
-  entryIn,
-  fromLab,
-  fromPharmacy,
-  storedTyra as storedLabTyra,
-  withMerge,
-} from '../testing/incoming-merges.test-helpers.ts'
 import { planOf, resolutionOf, resolvedOf } from '../testing/resolve-plan.test-helpers.ts'
 import { carryChoicesOver } from './carry-choices-over.ts'
 import { possibleMergeIntoPicked } from './possible-merges.ts'
@@ -784,7 +784,7 @@ describe('carryChoicesOver, the plan read again', () => {
   })
 })
 
-describe('carryChoicesOver, a merge into an incoming record', () => {
+describe('carryChoicesOver, a combination with an incoming record', () => {
   it.each([
     { read: 'as it was', onto: () => planOf([fromLab, fromPharmacy]), isCarriedOver: true },
     {
@@ -820,8 +820,8 @@ describe('carryChoicesOver, a merge into an incoming record', () => {
   ])(
     'should keep it, or name it not kept, for a batch read again $read',
     ({ onto, isCarriedOver }) => {
-      // Arrange — the pharmacy's Tyra merged into the lab's
-      const from = withMerge(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
+      // Arrange — the pharmacy's Tyra combined with the lab's
+      const from = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
 
       // Act
       const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({ from, onto: onto() })
@@ -846,7 +846,7 @@ describe('carryChoicesOver, a merge into an incoming record', () => {
         [fromLab, fromPharmacy],
         serverHolding([[RecordKeyed.keyOf(fromPharmacy), exactMatches(strangerUnder(birthDate))]])
       )
-    const from = withMerge(holding('1950-01-01'), fromPharmacy, fromLab)
+    const from = withCombination(holding('1950-01-01'), fromPharmacy, fromLab)
 
     // Act
     const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({
@@ -861,9 +861,9 @@ describe('carryChoicesOver, a merge into an incoming record', () => {
     })
   })
 
-  it('should send the record kept merged wherever the other record goes as read again', () => {
-    // Arrange — the pharmacy's Tyra merged into the lab's, and the server now holding the lab's
-    const from = withMerge(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
+  it('should send the record kept combined wherever the other record goes as read again', () => {
+    // Arrange — the pharmacy's Tyra combined with the lab's, and the server now holding the lab's
+    const from = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
     const onto = planOf(
       [fromLab, fromPharmacy],
       serverHolding([[RecordKeyed.keyOf(fromLab), exactMatches(storedLabTyra)]])

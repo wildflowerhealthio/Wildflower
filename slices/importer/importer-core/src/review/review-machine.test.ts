@@ -12,6 +12,16 @@ import {
   OnePerRecord,
 } from '../domain/index.ts'
 import {
+  fromClinic,
+  fromLab,
+  fromPharmacy,
+  labResult,
+  pharmacyIntoLab,
+  pharmacyResult,
+  PHONE,
+  withCombination,
+} from '../testing/combined-records.test-helpers.ts'
+import {
   detached,
   earlierIntoSharedTyra,
   exactMatches,
@@ -29,16 +39,6 @@ import {
   tyraA,
   tyraWire,
 } from '../testing/import-plan.test-helpers.ts'
-import {
-  fromClinic,
-  fromLab,
-  fromPharmacy,
-  labResult,
-  pharmacyIntoLab,
-  pharmacyResult,
-  PHONE,
-  withMerge,
-} from '../testing/incoming-merges.test-helpers.ts'
 import { prescribingImportOf } from '../testing/plan-at-scale.test-helpers.ts'
 import { BATCH_READ_AGAIN, plannedBatchOf, READ_AT } from '../testing/planned-batch.test-helpers.ts'
 import { planOf } from '../testing/resolve-plan.test-helpers.ts'
@@ -324,8 +324,8 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
   })
 })
 
-describe('ReviewMachine.apply: incoming records merged', () => {
-  it('should merge the one record into the other and make the edit, clearing the choices and edits not carried over', () => {
+describe('ReviewMachine.apply: incoming records combined', () => {
+  it('should combine the one record with the other and make the edit, clearing the choices and edits not carried over', () => {
     // Arrange
     const plan = planOf([fromLab, fromPharmacy])
     const before = {
@@ -335,9 +335,9 @@ describe('ReviewMachine.apply: incoming records merged', () => {
     const edit = Option.some(detached(tyraWire('lab-tyra', { gender: 'female', telecom: PHONE })))
 
     // Act
-    const merged = ReviewMachine.apply({
+    const combined = ReviewMachine.apply({
       state: before,
-      event: Event.IncomingRecordsMerged({
+      event: Event.IncomingRecordsCombined({
         otherConstituents: [keyOf(fromPharmacy)],
         terminal: keyOf(fromLab),
         editOfTerminal: edit,
@@ -345,24 +345,27 @@ describe('ReviewMachine.apply: incoming records merged', () => {
     })
 
     // Assert
-    expect(merged).toEqual(
+    expect(combined).toEqual(
       continuesAt({
-        review: reviewOf({ ...before.review, plan: withMerge(plan, fromPharmacy, fromLab, edit) }),
+        review: reviewOf({
+          ...before.review,
+          plan: withCombination(plan, fromPharmacy, fromLab, edit),
+        }),
         choicesNotCarriedOver: [],
         editsNotCarriedOver: [],
       })
     )
   })
 
-  it('should be unchanged by a merge into a record that is itself merged into another', () => {
-    // Arrange — the pharmacy's Tyra merged into the lab's
-    const plan = withMerge(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
+  it('should be unchanged by a combination with a record that is itself combined with another', () => {
+    // Arrange — the pharmacy's Tyra combined with the lab's
+    const plan = withCombination(planOf([fromLab, fromPharmacy]), fromPharmacy, fromLab)
     const before = ReviewMachine.startReviewing(plannedBatchOf(plan))
 
     // Act
     const applied = ReviewMachine.apply({
       state: before,
-      event: Event.IncomingRecordsMerged({
+      event: Event.IncomingRecordsCombined({
         otherConstituents: [keyOf(fromLab)],
         terminal: keyOf(fromPharmacy),
         editOfTerminal: Option.none(),
@@ -375,31 +378,33 @@ describe('ReviewMachine.apply: incoming records merged', () => {
 
   it.each([
     {
-      event: 'a merge into an incoming record made as a choice',
+      event: 'a combination with an incoming record made as a choice',
       eventOf: () =>
         Event.ChoiceMade({
           keys: [keyOf(fromLab)],
-          choice: RecordChoice.MergeIntoIncomingRecord({ nextConstituent: keyOf(fromClinic) }),
+          choice: RecordChoice.CombineWithIncomingRecord({ nextConstituent: keyOf(fromClinic) }),
         }),
     },
     {
-      event: 'an edit of a record merged into another',
+      event: 'an edit of a record combined with another',
       eventOf: () =>
         Event.RecordEditSet({ key: keyOf(fromPharmacy), edit: Option.some(fromLab.resource) }),
     },
     {
-      event: 'a record merged into itself',
+      event: 'a record combined with itself',
       eventOf: () =>
-        Event.IncomingRecordsMerged({
+        Event.IncomingRecordsCombined({
           otherConstituents: [keyOf(fromClinic)],
           terminal: keyOf(fromClinic),
           editOfTerminal: Option.none(),
         }),
     },
   ])('should be unchanged by $event', ({ eventOf }) => {
-    // Arrange — the pharmacy's Tyra merged into the lab's
+    // Arrange — the pharmacy's Tyra combined with the lab's
     const before = ReviewMachine.startReviewing(
-      plannedBatchOf(withMerge(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab))
+      plannedBatchOf(
+        withCombination(planOf([fromLab, fromPharmacy, fromClinic]), fromPharmacy, fromLab)
+      )
     )
 
     // Act
@@ -561,7 +566,7 @@ describe('ReviewMachine.editsRemovedBy', () => {
     expect(removed).toEqual([[later], [later], [later], []])
   })
 
-  it('should give the key of the record merged in when two incoming records are merged, and that of the terminal record only when the merge gives it no edit', () => {
+  it('should give the key of the record combined in when two incoming records are combined, and that of the terminal record only when the combination gives it no edit', () => {
     // Arrange — both Tyras edited
     const lab = keyOf(fromLab)
     const pharmacy = keyOf(fromPharmacy)
@@ -583,7 +588,7 @@ describe('ReviewMachine.editsRemovedBy', () => {
     ].map((editOfTerminal) =>
       ReviewMachine.editsRemovedBy({
         state,
-        event: Event.IncomingRecordsMerged({
+        event: Event.IncomingRecordsCombined({
           otherConstituents: [pharmacy],
           terminal: lab,
           editOfTerminal,
@@ -695,8 +700,8 @@ describe('ReviewMachine.referrersRetargetedBy', () => {
     expect(counts).toEqual([200, 10, 200])
   })
 
-  it('should give the referrers of the records merged into a record when its choice lands it elsewhere, and those of a record once merged', () => {
-    // Arrange — the pharmacy's Tyra merged into the lab's, each named by a result
+  it('should give the referrers of the other constituents of a record when its choice lands it elsewhere, and those of a record once combined', () => {
+    // Arrange — the pharmacy's Tyra combined with the lab's, each named by a result
     const plan = pharmacyIntoLab()
     const state = ReviewMachine.startReviewing(plannedBatchOf(plan))
     const events = [

@@ -1359,7 +1359,7 @@ describe('RecordSheet of merged records', () => {
     })
   })
 
-  it('follows a merged record’s one link, to its kept record, where to edit, and lists there the records merged into it', async () => {
+  it('follows a merged record’s one link, to its kept record, where to edit, and lists there the records combined into it', async () => {
     const { merged, plan } = mergedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
     renderSheetIn(plan, RecordKeyed.keyOf(merged))
     /** The sheet's links that name a record. */

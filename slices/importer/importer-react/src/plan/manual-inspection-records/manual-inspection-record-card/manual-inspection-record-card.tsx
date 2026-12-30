@@ -105,7 +105,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   domId,
   openExistingRecordPicker,
 }: ManualInspectionRecordCardProps): JSX.Element => {
-  const { entry, referrers, possibleMerges, otherConstituents, terminalEntryIfMerged } =
+  const { entry, referrers, possibleMerges, otherConstituents, terminalEntryIfCombined } =
     recordReview
   const writeInFlight = useWriteInFlight()
   const { makeChoice } = useImportActions()
@@ -181,7 +181,7 @@ const UnmemoisedManualInspectionRecordCard = ({
         className={styles['manual-inspection-record-card__options']}
       >
         <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>
-          {terminalEntryIfMerged.pipe(
+          {terminalEntryIfCombined.pipe(
             Option.map((kept) => (
               <MergedIntoKeptOptionCard
                 key="merged-into-kept"

@@ -67,15 +67,15 @@ const updates = (choice: RecordChoice.Type, possibleMerge: PossibleMerge): boole
  */
 const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => {
   const ownMerge = RecordReviewed.effectiveChoiceIfMergeIntoExisting(row)
-  const ownMergeIntoIncoming = Option.filter(
+  const ownCombinationWithIncoming = Option.filter(
     RecordReviewed.effectiveChoiceOf(row),
-    RecordChoice.is('MergeIntoIncomingRecord')
+    RecordChoice.is('CombineWithIncomingRecord')
   )
   return [
     ...Option.toArray(
       Option.zipWith(
-        row.keptRecordNameIfMerged,
-        ownMergeIntoIncoming,
+        row.keptRecordNameIfCombined,
+        ownCombinationWithIncoming,
         (title, choice): RowChoice => ({
           label: mergeIntoImportedOptionLabel(title),
           tone: 'neutral',

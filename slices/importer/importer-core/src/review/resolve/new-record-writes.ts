@@ -1,6 +1,6 @@
 /**
  * New record writes: what is written for the records saved as new that
- * other incoming records are merged into, each carrying their identifiers.
+ * other incoming records are combined into, each carrying their identifiers.
  *
  * @packageDocumentation
  */
@@ -23,7 +23,7 @@ interface Write {
 
 /**
  * What is written for each record saved as new that gains an identifier
- * from a record merged into it, by its record's key. One that gains none is
+ * from one of its other constituents, by its record's key. One that gains none is
  * absent: its own new record is what is written.
  */
 type Type = HashMap.HashMap<RecordKey.Type, Write>
@@ -32,40 +32,40 @@ type Type = HashMap.HashMap<RecordKey.Type, Write>
 const empty: Type = HashMap.empty()
 
 /**
- * `newRecord` carrying as well each qualified identifier `mergedIn` carry
+ * `newRecord` carrying as well each qualified identifier `combinedIn` carry
  * and it lacks, its own first (`IdentifierUnion.union`); `newRecord` itself,
  * the same object, when they add none, and for a type with no `identifier`
  * element.
  *
- * @param mergedIn - The resolved resources of the records merged into it, in
+ * @param combinedIn - The resolved resources of the records combined into it, in
  *   merge order
  *
  * @remarks
- * This is all a merge into an incoming record writes: identity, and no
+ * This is all a combination with an incoming record writes: identity, and no
  * content. Group adds the identifiers of a record's other files to it the
  * same way (`IncomingRecord.withIdentifiersAdded`).
  */
 const withIdentifiersOf = (
   newRecord: FhirResourceWithId,
-  mergedIn: readonly FhirResource[]
+  combinedIn: readonly FhirResource[]
 ): FhirResourceWithId => {
   if (!hasIdentifier(newRecord)) return newRecord
-  const identifier = IdentifierUnion.union(newRecord.identifier, mergedIn)
+  const identifier = IdentifierUnion.union(newRecord.identifier, combinedIn)
   return identifier.length === newRecord.identifier.length
     ? newRecord
     : { ...newRecord, identifier }
 }
 
 /**
- * What is written for `newRecord` once `mergedIn` are merged into it
+ * What is written for `newRecord` once `combinedIn` are combined into it
  * ({@link withIdentifiersOf}), beside the references it then holds; `None`
  * when they add no identifier, so its own new record is what is written.
  */
 const writeOf = (
   newRecord: FhirResourceWithId,
-  mergedIn: readonly FhirResource[]
+  combinedIn: readonly FhirResource[]
 ): Option.Option<Write> => {
-  const written = withIdentifiersOf(newRecord, mergedIn)
+  const written = withIdentifiersOf(newRecord, combinedIn)
   return written === newRecord
     ? Option.none()
     : Option.some({ written, references: ResourceReferences.collect(written) })

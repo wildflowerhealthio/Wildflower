@@ -15,7 +15,7 @@ import {
   RecordKeyed,
 } from '@wildflowerhealthio/importer-core/domain'
 import {
-  IncomingMerges,
+  CombinedRecords,
   type PlanResolution,
   type PossibleMerge,
   possibleMergesOfRecord,
@@ -68,7 +68,7 @@ type RowDependenciesKey = readonly [
  *   references name, each the memo's canonical one
  *   ({@link canonicalReferenceDisplayOf})
  * @param entriesOfMergedOrKeptRecords - The entry of the kept record it is
- *   merged into, or the entries of the records merged into it
+ *   merged into, or the entries of the records combined into it
  */
 const makeRowDependenciesKey = (
   decided: AutomaticChoiceRecordRows.DecidedRecord,
@@ -251,18 +251,18 @@ const rowOf = (
       )
     )
   )
-  const keptEntryIfMerged = Option.filter(
+  const keptEntryIfCombined = Option.filter(
     ImportPlan.terminalEntryOf(review.plan, decided.entry),
     (terminal) => terminal !== decided.entry
   )
-  const otherConstituents = IncomingMerges.otherConstituentsOf(
-    review.incomingMerges,
+  const otherConstituents = CombinedRecords.otherConstituentsOf(
+    review.combinedRecords,
     RecordKeyed.keyOf(decided)
   )
   return WeakTupleMap.getOrInsertComputed(
     memo.rowsFound,
     makeRowDependenciesKey(decided, canonicalPossibleMerges, canonicalReferenceDisplays, [
-      ...Option.toArray(keptEntryIfMerged),
+      ...Option.toArray(keptEntryIfCombined),
       ...otherConstituents,
     ]),
     () => AutomaticChoiceRecordRows.rowFromResolved(review, referencedRecords, decided)

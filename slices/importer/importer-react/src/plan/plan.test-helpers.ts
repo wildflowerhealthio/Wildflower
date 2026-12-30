@@ -30,7 +30,7 @@ import {
   type FormatSettings,
 } from '@wildflowerhealthio/importer-core/formats'
 import {
-  mergeIncomingRecords,
+  combineIncomingRecords,
   type Review,
   ReviewMachine,
 } from '@wildflowerhealthio/importer-core/review'
@@ -256,16 +256,16 @@ const tyraMatchedByIdentifier = (fileName: string, stored: FhirResourceWithId): 
 
 /**
  * `plan` once the record of `merged` is merged into that of `kept`, with no
- * edit made (`mergeIncomingRecords`).
+ * edit made (`combineIncomingRecords`).
  *
  * @throws When the one cannot be merged into the other.
  */
-const planWithRecordsMerged = (
+const planWithRecordsCombined = (
   plan: ImportPlan.Type,
   { merged, kept }: { readonly merged: RecordKeyed.Type; readonly kept: RecordKeyed.Type }
 ): ImportPlan.Type =>
   Either.getOrThrow(
-    mergeIncomingRecords(plan, {
+    combineIncomingRecords(plan, {
       otherConstituents: [RecordKeyed.keyOf(merged)],
       terminal: RecordKeyed.keyOf(kept),
       editOfTerminal: Option.none(),
@@ -320,7 +320,7 @@ const mergedPairOf = (
         probableMatch(STORED_TYRA),
       ])
     : tyraFrom('b.har', mergedFields)
-  const mergedPlan = planWithRecordsMerged(planOfEntries([kept, merged]), { merged, kept })
+  const mergedPlan = planWithRecordsCombined(planOfEntries([kept, merged]), { merged, kept })
   const plan = Option.match(keptChoice, {
     onNone: () => mergedPlan,
     onSome: (choice) => ImportPlan.choose(mergedPlan, [RecordKeyed.keyOf(kept)], choice),
@@ -520,7 +520,7 @@ export {
   entryIn,
   KEPT_CHOICES,
   mergedPairOf,
-  planWithRecordsMerged,
+  planWithRecordsCombined,
   STORED_TYRA,
   tyraFrom,
   tyraMatchedByIdentifier,

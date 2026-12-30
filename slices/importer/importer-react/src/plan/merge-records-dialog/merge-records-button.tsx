@@ -1,4 +1,4 @@
-import { mergeCandidatesOfType, type Review } from '@wildflowerhealthio/importer-core/review'
+import { combineCandidatesOfType, type Review } from '@wildflowerhealthio/importer-core/review'
 import { useFallbackFocusOnUnmount } from '@wildflowerhealthio/react-kitchen-sink'
 import { LinkButton } from '@wildflowerhealthio/react-tundraish'
 import { Option } from 'effect'
@@ -51,8 +51,8 @@ const MergeRecordsLink = ({
  * (`MergeRecordsDialog`) for the imported records of one type, on that
  * type's group of people's records and on Needs a decision. Nothing unless
  * at least two records of the type can be merged (importer-core's
- * `mergeCandidatesOfType`). It holds whether its dialog is open and shows
- * it; the merge is the import's `mergeIncomingRecords` (`useImportActions`).
+ * `combineCandidatesOfType`). It holds whether its dialog is open and shows
+ * it; the merge is the import's `combineIncomingRecords` (`useImportActions`).
  * Disabled while the write is in flight. The dialog puts focus back on the
  * link; a merge that leaves fewer than two records to merge takes the link
  * away, and focus then goes to `fallbackFocus`.
@@ -62,13 +62,13 @@ const MergeRecordsButton = ({
   resourceType,
   fallbackFocus,
 }: MergeRecordsButtonProps): JSX.Element | null => {
-  const { mergeIncomingRecords } = useImportActions()
+  const { combineIncomingRecords } = useImportActions()
   const writeInFlight = useWriteInFlight()
   const [isOpen, setOpen] = useState(false)
-  const recordsThatCanBeMerged = mergeCandidatesOfType(review.plan, resourceType).filter(
+  const recordsThatCanBeCombined = combineCandidatesOfType(review.plan, resourceType).filter(
     ({ refusal }) => Option.isNone(refusal)
   ).length
-  if (recordsThatCanBeMerged < 2 && !isOpen) return null
+  if (recordsThatCanBeCombined < 2 && !isOpen) return null
   return (
     <>
       <MergeRecordsLink
@@ -83,8 +83,8 @@ const MergeRecordsButton = ({
         <MergeRecordsDialog
           review={review}
           resourceType={resourceType}
-          mergeIncomingRecords={(merge) => {
-            void mergeIncomingRecords(merge)
+          combineIncomingRecords={(merge) => {
+            void combineIncomingRecords(merge)
           }}
           onClosed={() => {
             setOpen(false)
