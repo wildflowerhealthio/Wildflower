@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { barLoadingLineOf } from './bar-loading-line.ts'
 
 describe('barLoadingLineOf', () => {
-  // The cases and words of WatchLifts' watch (`workouts-text.test.ts`), in full.
+  // The words of WatchLifts' watch (`workouts-text.test.ts`), in full.
   it.each([
     ['a whole weight a side', '[lb_av]', 135, '45 a side'],
     ['a half a side', '[lb_av]', 50, '2.5 a side'],
@@ -15,7 +15,12 @@ describe('barLoadingLineOf', () => {
     ['the bare bar', '[lb_av]', 45, 'empty bar'],
     ['a load lighter than the bar', '[lb_av]', 40, 'less than the bar'],
     ['no load at all', '[lb_av]', 0, 'less than the bar'],
-    ['a weight a side finer than a quarter, unrounded', '[lb_av]', 135.004, '45.002 a side'],
+    [
+      'a load that drifted, as the load beside it is written',
+      '[lb_av]',
+      47.300000000000004,
+      '1.15 a side',
+    ],
   ] as const)('should word %s', (_case, unit, load, line) => {
     expect(
       barLoadingLineOf(

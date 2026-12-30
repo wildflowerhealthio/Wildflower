@@ -179,8 +179,7 @@ and never stored, so a restart can't land in a state the sets disagree with.
 **The weight a side** (`session_load_per_side`). The watch works it out from
 the session's bar and the lifter's load; the phone sends none. It is
 `strength-core`'s `BarLoading` again in C, since the watch can't run it, and
-`test/bar-loading.test.ts` holds the two together. No plates are worked out:
-the lifter knows which they have.
+`test/bar-loading.test.ts` holds the two together.
 
 **The turn** (`workouts_turn`). The exercise under way is the one chosen, while
 some lifter has a set left there, and otherwise the first, in the session's

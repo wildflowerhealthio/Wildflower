@@ -88,7 +88,7 @@ describe('session_load_per_side', () => {
   it.each(
     UNITS.flatMap((unit) => [
       { unit, bar: 'the common bar', barWeight: Load.valueOf(BarLoading.COMMON_BAR[unit]) },
-      // Nothing under the plates: the most weight a side any session can ask for.
+      // The most weight a side any session can ask for.
       { unit, bar: 'a bar of no weight', barWeight: 0 },
     ])
   )(

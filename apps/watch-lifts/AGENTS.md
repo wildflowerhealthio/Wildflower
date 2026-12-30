@@ -130,7 +130,7 @@ generic over the settings.
   (`session_load_per_side` in `watch-lifts-watchapp/src/c/session.c`): half
   of what the load is over the bar, written to the quarter. The app's
   `test/bar-loading.test.ts` holds the two together over every load the wire
-  carries, so change both. Neither works out plates.
+  carries, so change both.
 - **The rest is read from the sets too** (`rest.c`), from the end of one to the
   start of the lifter's next, and the one vibration is
   scheduled from it afresh after every change to the workouts
