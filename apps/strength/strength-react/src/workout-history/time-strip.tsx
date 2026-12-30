@@ -10,6 +10,8 @@ import styles from './time-strip.module.css'
 const HEIGHT = 20
 const REPS_BASELINE = 10
 const BLOCK_HEIGHT = 5
+/** The dots under the figure of a set not clean, between it and the line. */
+const NOT_CLEAN_DOTS_Y = 12
 /** The line of time, through the middle of the blocks. */
 const LINE_Y = 16.5
 
@@ -71,6 +73,12 @@ const SetMark = ({
     <text className={styles['time-strip__reps']} x={across(centre)} y={REPS_BASELINE}>
       {PerformedWorkout.repsOf(performedSet)}
     </text>
+    {PerformedWorkout.isClean(performedSet) ? null : (
+      // Three dots under the figure, in px about its centre: SVG text draws no dotted underline.
+      <svg x={across(centre)} y={NOT_CLEAN_DOTS_Y} overflow="visible">
+        <line className={styles['time-strip__not-clean-dots']} x1={-3} x2={3.5} y1={0} y2={0} />
+      </svg>
+    )}
     {block.pipe(
       Option.map(({ left, width }) => (
         <rect
@@ -100,7 +108,7 @@ const SetMark = ({
  * A lift's sets on a line of time: a block as wide as each set took, the
  * gaps the rests, the reps above. A set that isn't timed is a pale hollow dot,
  * and past the first or last timed set the line to it is dotted. A set that
- * fell short is red, and the block of one not clean is hollow.
+ * fell short is red, and the reps of one not clean are dotted under.
  *
  * @remarks
  * Drawn at {@link timeStripLayoutOf}'s width, or its row's when that is less:

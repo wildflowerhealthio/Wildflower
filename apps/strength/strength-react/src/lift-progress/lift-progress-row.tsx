@@ -150,8 +150,12 @@ const LiftProgressRow = ({
           <tbody>
             {Arr.reverse(liftProgress.judgedAttempts).map((judgedAttempt) => (
               <tr key={LiftProgress.attemptIdOf(judgedAttempt)}>
-                <td>{workoutDateOf(judgedAttempt, { withYear: true })}</td>
-                <td>{formatLoad(LiftProgress.loadOf(judgedAttempt))}</td>
+                <td className={styles['lift-progress-row__attempt-date']}>
+                  {workoutDateOf(judgedAttempt, { withYear: true })}
+                </td>
+                <td className={styles['lift-progress-row__attempt-load']}>
+                  {formatLoad(LiftProgress.loadOf(judgedAttempt))}
+                </td>
                 <td>
                   {formatSetReps(LiftProgress.setRepsOf(judgedAttempt))}
                   {pipe(

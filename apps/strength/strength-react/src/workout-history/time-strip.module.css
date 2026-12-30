@@ -68,13 +68,18 @@
   font-weight: var(--font-weight-4);
 }
 
-/* Hollow, so it reads by shape beside a short set's red, which it keeps when it is both. */
-.time-strip__set--not-clean .time-strip__block {
-  fill: var(--card-color-background);
-  stroke: var(--color-neutral-3);
-  stroke-width: 1px;
+/* Dotted under the figure, as in the row's reps; its block or dot keeps its own look. */
+.time-strip__not-clean-dots {
+  stroke: var(--color-foreground);
+  stroke-width: 1.75px;
+  stroke-linecap: round;
+  stroke-dasharray: 0 3;
 }
 
-.time-strip__set--short.time-strip__set--not-clean .time-strip__block {
-  stroke: var(--color-red-5);
+.time-strip__set--untimed .time-strip__not-clean-dots {
+  stroke: var(--color-neutral-5);
+}
+
+.time-strip__set--short .time-strip__not-clean-dots {
+  stroke: var(--color-red-4);
 }

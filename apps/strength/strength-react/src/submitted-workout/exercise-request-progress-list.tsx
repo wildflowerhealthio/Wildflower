@@ -106,12 +106,8 @@ const ExerciseRequestProgressList = ({
             ? 'No sets entered'
             : formatSetReps(exerciseSetObservations.map(ExerciseSetObservation.repsOf)),
           ...pipe(
-            Arr.filterMap(exerciseSetObservations, (exerciseSetObservation, setIndex) =>
-              ExerciseSetObservation.isClean(exerciseSetObservation)
-                ? Option.none()
-                : Option.some(setIndex + 1)
-            ),
-            Option.liftPredicate(Arr.isNonEmptyArray),
+            ExerciseSetObservation.notCleanSetNumbersOf(exerciseSetObservations),
+            Option.liftPredicate(Arr.isNonEmptyReadonlyArray),
             Option.map(notCleanSetsInWords),
             Option.toArray
           ),

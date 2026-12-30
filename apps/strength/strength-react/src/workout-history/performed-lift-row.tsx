@@ -6,7 +6,7 @@ import {
   PerformedWorkout,
   type WorkoutHeartRate,
 } from '@wildflowerhealthio/strength-core'
-import { Array as Arr, Match, Option } from 'effect'
+import { Array as Arr, Match, Option, pipe } from 'effect'
 import { Fragment, type JSX } from 'react'
 
 import { formatRest } from '../duration-format.ts'
@@ -79,14 +79,19 @@ const NotCleanNote = ({
 }: {
   readonly performedSets: readonly PerformedWorkout.PerformedSet[]
 }): JSX.Element | null => {
-  const notCleanSetNumbers = performedSets
+  const notCleanSetNumbers: readonly number[] = performedSets
     .filter((performedSet) => !PerformedWorkout.isClean(performedSet))
     .map(({ setNumber }) => setNumber)
-  return Arr.isNonEmptyReadonlyArray(notCleanSetNumbers) ? (
-    <p className={styles['performed-lift-row__not-clean-note']}>
-      {notCleanSetsInWords(notCleanSetNumbers)}
-    </p>
-  ) : null
+  return pipe(
+    notCleanSetNumbers,
+    Option.liftPredicate(Arr.isNonEmptyReadonlyArray),
+    Option.map((setNumbers) => (
+      <p key="not-clean" className={styles['performed-lift-row__not-clean-note']}>
+        {notCleanSetsInWords(setNumbers)}
+      </p>
+    )),
+    Option.getOrNull
+  )
 }
 
 /**
@@ -139,17 +144,13 @@ const PerformedLiftRow = ({
         )}
       </div>
       {isDrawn ? (
-        <>
-          <div className={styles['performed-lift-row__drawing']}>
-            <TimeStrip performedSets={performedSets} />
-            {expanded ? null : <ShortSetNote performedLift={performedLift} />}
-          </div>
-          <NotCleanNote performedSets={performedSets} />
-          {expanded ? <SetTimesTable performedLift={performedLift} /> : null}
-        </>
-      ) : (
-        <NotCleanNote performedSets={performedSets} />
-      )}
+        <div className={styles['performed-lift-row__drawing']}>
+          <TimeStrip performedSets={performedSets} />
+          {expanded ? null : <ShortSetNote performedLift={performedLift} />}
+        </div>
+      ) : null}
+      <NotCleanNote performedSets={performedSets} />
+      {isDrawn && expanded ? <SetTimesTable performedLift={performedLift} /> : null}
       {expanded && !isDrawn ? <FewSetsTimedLine performedSets={performedSets} /> : null}
       {expanded ? (
         <LiftHeartRate performedLift={performedLift} setHeartRates={setHeartRates} />
