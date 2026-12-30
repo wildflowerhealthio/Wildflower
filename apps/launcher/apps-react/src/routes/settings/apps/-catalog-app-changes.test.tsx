@@ -358,15 +358,18 @@ describe('Browse apps rows', () => {
     })
   })
 
-  test('Cancel in the Add confirmation sends nothing', async () => {
+  test('Cancel in the Add confirmation sends nothing and puts focus back on Add', async () => {
     const serverRequests = stubCatalogAndServer([], holdingNoClient)
     renderBrowserOf([medications])
     await checkedRowOf(medications.name)
 
-    fireEvent.click(buttonOf(medications.name, `Add ${medications.name}`))
+    const addButton = buttonOf(medications.name, `Add ${medications.name}`)
+    addButton.focus()
+    fireEvent.click(addButton)
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
 
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(addButton)
     expect(serverRequests.filter(({ method }) => method !== 'GET')).toEqual([])
   })
 

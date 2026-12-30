@@ -385,8 +385,9 @@ function FoundApps({
 
 /** Props for {@link AddAppDialog}. */
 interface AddAppDialogProps {
-  readonly change: CatalogAppChange
-  readonly confirmAdding: () => void
+  /** The add to confirm; the dialog is open while there is one. */
+  readonly changeToConfirm: Option.Option<CatalogAppChange>
+  readonly confirmAdding: (change: CatalogAppChange) => void
   readonly cancelAdding: () => void
 }
 
@@ -398,14 +399,55 @@ interface AddAppDialogProps {
  * is a new app. The catalog's own prose is not shown: it is what an entry
  * dressed up as another app would get right.
  */
-function AddAppDialog({ change, confirmAdding, cancelAdding }: AddAppDialogProps): JSX.Element {
+function AddAppDialog({
+  changeToConfirm,
+  confirmAdding,
+  cancelAdding,
+}: AddAppDialogProps): JSX.Element {
+  // Stays mounted, as `ConfirmDialog` does: `Dialog` puts focus back on the
+  // pressed button only when it closes, never when it is unmounted open.
+  return (
+    <Dialog
+      open={Option.isSome(changeToConfirm)}
+      onClose={cancelAdding}
+      title={changeToConfirm.pipe(
+        Option.map(({ app }) => `Add ${app.name}?`),
+        Option.getOrElse(() => '')
+      )}
+    >
+      {changeToConfirm.pipe(
+        Option.map((change) => (
+          <AddAppQuestion
+            key="question"
+            change={change}
+            confirmAdding={() => {
+              confirmAdding(change)
+            }}
+            cancelAdding={cancelAdding}
+          />
+        )),
+        Option.getOrNull
+      )}
+    </Dialog>
+  )
+}
+
+/** Props for {@link AddAppQuestion}. */
+interface AddAppQuestionProps {
+  readonly change: CatalogAppChange
+  readonly confirmAdding: () => void
+  readonly cancelAdding: () => void
+}
+
+/** What adding `change`'s app trusts it with, over Add and Cancel. */
+function AddAppQuestion({ change, confirmAdding, cancelAdding }: AddAppQuestionProps): JSX.Element {
   const { app, clientMetadata } = change
   const { returnHosts, launchHostIfElsewhere, scopePhrases } = whatAddingTrustsOf(
     launchUrlOf(app),
     clientMetadata
   )
   return (
-    <Dialog open onClose={cancelAdding} title={`Add ${app.name}?`}>
+    <>
       <div className={styles['catalog-browser__dialog-body']}>
         <p className="text-body-2">After you sign in to it, it will send you back to:</p>
         <ul className={styles['catalog-browser__dialog-list']}>
@@ -441,7 +483,7 @@ function AddAppDialog({ change, confirmAdding, cancelAdding }: AddAppDialogProps
           Cancel
         </button>
       </div>
-    </Dialog>
+    </>
   )
 }
 
@@ -604,22 +646,16 @@ function CatalogBrowser({
           askToRemoveApp={askToRemoveApp}
         />
       ))}
-      {changeToConfirmAdding.pipe(
-        Option.map((change) => (
-          <AddAppDialog
-            key="add"
-            change={change}
-            confirmAdding={() => {
-              catalogAppChanges.addApp(change)
-              setChangeToConfirmAdding(Option.none())
-            }}
-            cancelAdding={() => {
-              setChangeToConfirmAdding(Option.none())
-            }}
-          />
-        )),
-        Option.getOrNull
-      )}
+      <AddAppDialog
+        changeToConfirm={changeToConfirmAdding}
+        confirmAdding={(change) => {
+          catalogAppChanges.addApp(change)
+          setChangeToConfirmAdding(Option.none())
+        }}
+        cancelAdding={() => {
+          setChangeToConfirmAdding(Option.none())
+        }}
+      />
       <ConfirmDialog
         open={Option.isSome(changeToConfirmRemoving)}
         title={changeToConfirmRemoving.pipe(
