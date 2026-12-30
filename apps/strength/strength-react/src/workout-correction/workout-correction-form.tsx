@@ -171,7 +171,9 @@ const WorkoutCorrectionForm = ({
               <PlannedWorkoutExercise
                 key={exerciseId}
                 plannedWorkoutExercise={plannedWorkoutExercise}
-                enteredSetReps={enteredSetsAt(exerciseId).map(({ reps }) => reps)}
+                enteredSets={enteredSetsAt(exerciseId).map(({ reps, isClean }) =>
+                  Option.map(reps, (setReps) => ({ reps: setReps, isClean }))
+                )}
                 holdsNextSet={false}
                 setsDisabled={pending || setsFixed}
                 choosingSetIndex={pipe(
@@ -193,6 +195,21 @@ const WorkoutCorrectionForm = ({
                       Arr.modify(enteredSetsAt(exerciseId), setIndex, (enteredSet) => ({
                         ...enteredSet,
                         reps: setReps,
+                        // A set made not done is clean again, as one entered from not done is.
+                        isClean: Option.isNone(setReps) || enteredSet.isClean,
+                      }))
+                    ),
+                  })
+                }}
+                onMarkSetClean={({ setIndex, isClean }) => {
+                  setCorrectionEntry({
+                    ...correctionEntry,
+                    enteredSetsByExerciseId: EffectRecord.set(
+                      enteredSetsByExerciseId,
+                      exerciseId,
+                      Arr.modify(enteredSetsAt(exerciseId), setIndex, (enteredSet) => ({
+                        ...enteredSet,
+                        isClean,
                       }))
                     ),
                   })
@@ -239,7 +256,7 @@ const WorkoutCorrectionForm = ({
       )}
       {setsAreAsRecorded && !setsFixed ? (
         <p className={cn('text-body-4', styles['workout-correction-form__guidance'])}>
-          Tap a set to change its reps. Nothing is saved until you save.
+          Tap a set to change its reps or mark it not clean. Nothing is saved until you save.
         </p>
       ) : null}
       <div className={styles['workout-correction-form__actions']}>

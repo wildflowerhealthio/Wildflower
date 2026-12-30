@@ -6,17 +6,17 @@ import {
 import { Array as Arr, Equivalence, Option, pipe, Record as EffectRecord } from 'effect'
 
 /**
- * One set of an exercise as the correction has it: the reps now entered, and
- * beside them whether it was clean and its span, both as the record held them
- * when the exercise was seeded.
+ * One set of an exercise as the correction has it: the reps now entered and
+ * whether it was clean, and beside them its span as the record held it when
+ * the exercise was seeded.
  */
 interface CorrectionSet {
   /** `None` for a set not done. */
   readonly reps: Option.Option<number>
   /**
-   * The recorded set's own; a set the record holds none of, or one the
-   * correction adds, is clean. It stays while the set is marked not done, as
-   * its span does.
+   * The recorded set's own, until the lifter marks it otherwise; a set the
+   * record holds none of, one the correction adds, and one marked not done
+   * are clean.
    */
   readonly isClean: PlannedWorkout.PerformedSet['isClean']
   /**

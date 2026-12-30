@@ -7,8 +7,12 @@ import type { DateTime } from 'effect'
  * mints.
  */
 interface WorkoutSubmission {
-  /** The reps of each set entered, by exercise id, in set order; an exercise with none entered is absent. */
-  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  /**
+   * The sets entered, by exercise id, in set order, each with its reps and
+   * whether it was clean and none timed; an exercise with none entered is
+   * absent.
+   */
+  readonly setsByExerciseId: PlannedWorkout.SetsByExerciseId
   /** When the first set was entered. */
   readonly start: DateTime.Utc
   /** When the workout was submitted. */

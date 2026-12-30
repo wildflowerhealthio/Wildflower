@@ -170,7 +170,7 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
 
   const submit = (attempt: WorkoutAttempt): void => {
     const {
-      workoutSubmission: { setRepsByExerciseId, start, end },
+      workoutSubmission: { setsByExerciseId, start, end },
     } = attempt
     Either.match(
       PlannedWorkout.submit({
@@ -178,7 +178,7 @@ const WorkoutDue = ({ session, trainingRecord, noProgram }: WorkoutDueProps): JS
         subject: subjectOf(session),
         start,
         end,
-        setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
+        setsByExerciseId,
         mintId: attempt.mintId,
       }),
       {

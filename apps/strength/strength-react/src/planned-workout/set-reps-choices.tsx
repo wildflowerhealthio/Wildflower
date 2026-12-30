@@ -37,7 +37,8 @@ const lastCountAddedAfter = (count: number): number =>
  * The reps a done set can be put right to, as a row of buttons under the
  * exercise's sets: every count from 0 to the reps asked for, or to the reps
  * entered when they are more, the one entered pressed; "More", which adds the
- * next five counts, up to 99; and "Not done" to clear the set.
+ * next five counts, up to 99; "Not clean", a toggle pressed while the set is
+ * marked as made without clean form; and "Not done" to clear the set.
  *
  * @remarks
  * "More" puts focus on the first count it adds, so a keyboard goes on through
@@ -47,20 +48,26 @@ const SetRepsChoices = ({
   exerciseName,
   setIndex,
   setReps,
+  isClean,
   repsAskedFor,
   domId,
   onChoose,
+  onMarkClean,
 }: {
   readonly exerciseName: string
   /** The set's 0-based index; its label counts from 1. */
   readonly setIndex: number
   /** The reps entered for the set. */
   readonly setReps: number
+  /** Whether the set is entered as clean; "Not clean" is pressed while it is not. */
+  readonly isClean: boolean
   readonly repsAskedFor: number
   /** The DOM id its set button's `aria-controls` names. */
   readonly domId: string
   /** Called with the reps chosen, or `None` for "Not done". */
   readonly onChoose: (setReps: Option.Option<number>) => void
+  /** Called on "Not clean" with whether the set is now clean: the other of `isClean`. */
+  readonly onMarkClean: (isClean: boolean) => void
 }): JSX.Element => {
   /** The last count shown when "More" was last pressed; `None` until it is. */
   const [lastCountBeforeMore, setLastCountBeforeMore] = useState(Option.none<number>())
@@ -81,15 +88,34 @@ const SetRepsChoices = ({
         <span className={cn('text-body-4', styles['set-reps-choices__caption'])}>
           Set {setIndex + 1} reps
         </span>
-        <button
-          type="button"
-          className={cn('button-3 outline', styles['set-reps-choices__not-done'])}
-          onClick={() => {
-            onChoose(Option.none())
-          }}
-        >
-          Not done
-        </button>
+        <div className={styles['set-reps-choices__actions']}>
+          <button
+            type="button"
+            className={cn(
+              'button-3 outline',
+              styles['set-reps-choices__not-clean'],
+              isClean ? null : styles['set-reps-choices__not-clean--pressed']
+            )}
+            aria-pressed={!isClean}
+            onClick={() => {
+              onMarkClean(!isClean)
+            }}
+          >
+            <span className={styles['set-reps-choices__not-clean-badge']} aria-hidden>
+              !
+            </span>
+            Not clean
+          </button>
+          <button
+            type="button"
+            className={cn('button-3 outline', styles['set-reps-choices__not-done'])}
+            onClick={() => {
+              onChoose(Option.none())
+            }}
+          >
+            Not done
+          </button>
+        </div>
       </div>
       <div
         className={styles['set-reps-choices__counts']}
