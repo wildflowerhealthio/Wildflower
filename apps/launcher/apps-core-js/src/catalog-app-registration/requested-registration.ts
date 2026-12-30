@@ -19,7 +19,8 @@ type RequestedRegistration = Data.TaggedEnum<{
   /**
    * The entry's credentials can't be sent: they list no redirect URI, which
    * the server requires, or a client id (`.`, `..`) that would rewrite the
-   * path of its configuration endpoint.
+   * path of its configuration endpoint; or one of its scopes holds
+   * whitespace, which the server would read as several scopes.
    */
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   Incomplete: Record<never, never>
@@ -32,6 +33,15 @@ const RequestedRegistration = Data.taggedEnum<RequestedRegistration>()
 const PATH_REWRITING_CLIENT_IDS: readonly string[] = ['.', '..']
 
 /**
+ * Whitespace as the server splits a scope string on it (Unicode
+ * `White_Space`; `\s` leaves out U+0085). A scope holding any would be
+ * registered as several scopes and shown to the Owner as one.
+ */
+const SERVER_SCOPE_SEPARATOR = /[\s\u0085]/u
+
+const holdsSeveralScopes = (scope: string): boolean => SERVER_SCOPE_SEPARATOR.test(scope)
+
+/**
  * The registration `app` asks for, from its `preassignedCredentials`: its
  * client id, redirect URIs, grant types and auth method, its name, its
  * scopes space-separated (absent when the entry lists none), and its catalog
@@ -40,7 +50,9 @@ const PATH_REWRITING_CLIENT_IDS: readonly string[] = ['.', '..']
 const requestedRegistrationOf = (app: AppCatalog.App): RequestedRegistration =>
   Option.fromNullable(app.preassignedCredentials).pipe(
     Option.map(({ clientId, redirectUris, grantTypes, tokenEndpointAuthMethod }) =>
-      redirectUris === undefined || Array.contains(PATH_REWRITING_CLIENT_IDS, clientId)
+      redirectUris === undefined ||
+      Array.contains(PATH_REWRITING_CLIENT_IDS, clientId) ||
+      Array.some(app.scopes ?? [], holdsSeveralScopes)
         ? RequestedRegistration.Incomplete()
         : RequestedRegistration.Requested({
             clientMetadata: {
