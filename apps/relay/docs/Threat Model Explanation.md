@@ -27,7 +27,7 @@ assumes.
 | `:443`, SNI = `<domain>`       | Devices      | `GET /rathole` is public; `POST /claim` takes a claim code; `GET /me` is signed with the token.  |
 | `:443`, SNI = `admin.<domain>` | The operator | RFC 9421 HMAC-SHA256 signature with the admin key, ±60 s clock window, nonce cache. No sessions. |
 | `:80`                          | Any visitor  | Redirect or 404 only; nothing is proxied in plaintext.                                           |
-| rathole control port           | Devices      | Noise NK to the relay's key; the device proves itself with its tunnel token.                     |
+| rathole control port           | Devices      | Noise NK to the relay's key; the device proves itself with its tunnel token within 5 s.          |
 
 ## What the relay enforces
 
@@ -55,7 +55,11 @@ assumes.
   dropped.
 - **Process limits.** At most 4096 concurrent front connections, a 5 s hello
   timeout, a DynamicUser that can bind only 80 and 443, and a sudoers file
-  that limits the deploy user.
+  that limits the deploy user. On the rathole control port, each connection
+  has 5 s to finish its Noise handshake and hello (and a control channel, its
+  token), and at most 1024 connections handshake at once; one over that is
+  closed. Each tunnel queues at most 4096 data channels waiting for visitors;
+  one more is closed.
 
 ## What the relay does not enforce
 
@@ -79,7 +83,7 @@ assumes.
 | Stolen noise key                          | A rogue relay devices accept. Rotate the key; every device must re-pin.                                                                                                         |
 | Compromised `main` or `relay` environment | Controls the binary and its secrets on the next push. Equivalent to the operator.                                                                                               |
 | Claim-code guessing                       | 31^8 space, rate-limited, valid at most ten days, one code per tunnel.                                                                                                          |
-| Flooding                                  | Connection cap and hello timeout protect the process; a device's tunnel can still be kept busy.                                                                                 |
+| Flooding                                  | Connection caps and handshake timeouts on the front and the control port protect the process; a device's tunnel can still be kept busy.                                         |
 | Stock rathole instead of wildflower-relay | No PROXY header, so a visitor can forge its address; the device grants nothing on it ([Stock Rathole Server How-To](../../../docs/Relay/Stock%20Rathole%20Server%20How-To.md)). |
 
 ## Logging
