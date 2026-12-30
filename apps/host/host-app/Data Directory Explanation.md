@@ -4,6 +4,7 @@ The host keeps everything it owns under one directory, the data root:
 
 ```text
 <data root>/
+  host.lock               desktop only: locked by the one host process running this root
   servers.json            the install's servers
   recorder-bookmarks.json the Recorder's bookmarks
   saved_data/             desktop only: files a page in the sniffer webview downloads
@@ -26,6 +27,16 @@ Linux, iOS and Android, since they hold private keys. On Windows they keep
 the permissions they inherit from the data root. The data root itself is made
 for the host's user only (mode 0700) at every start on macOS, Linux and
 Android; on iOS it is `Documents`, whose mode is the platform's.
+
+On the desktop one host process at a time runs a data root. Before anything
+reads the root, `setup()` takes an exclusive lock on `host.lock`
+([`src-tauri/src/data_root_claim.rs`](./src-tauri/src/data_root_claim.rs)) and
+holds it for as long as the process runs. A second process on the same root, a
+second copy of the app or another build pointed at it, finds the lock held and
+stops before reading `servers.json` or starting a server. The file stays when
+the process ends; the OS releases the lock however the process ends. On a
+filesystem that can't lock, the start goes ahead with a warning in the log.
+Phones run one process per app and take no lock.
 
 `setup()` in [`src-tauri/src/lib.rs`](./src-tauri/src/lib.rs) resolves the data
 root and hands it to the slices that keep install-wide files, among them

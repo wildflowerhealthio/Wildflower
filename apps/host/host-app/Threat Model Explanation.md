@@ -57,7 +57,9 @@ the tunnel token together.
 ## Code that can reach the data
 
 - **Rust.** The server, the unit runner and the Tauri commands. Only Rust
-  opens the databases and key files.
+  opens the databases and key files, and on the desktop only the one host
+  process that holds the data root's lock
+  ([Data Directory Explanation](./Data%20Directory%20Explanation.md)).
 - **The base webview** (label `main`, the bundled Servers and Recorder UI).
   Runs with `csp: null` and `withGlobalTauri`. Its capability grants the
   server commands (add, set credentials, list, run policy, update, remove,
