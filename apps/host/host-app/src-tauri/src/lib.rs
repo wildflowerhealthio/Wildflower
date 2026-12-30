@@ -11,6 +11,9 @@ use wildflowerhealthio_tauri_unit_runner::{
 };
 use wildflowerhealthio_wildflower_server::WildflowerServerConfig;
 
+#[cfg(desktop)]
+mod data_root_claim;
+
 // The scopes the host app's OAuth client may be granted, sourced from the
 // SINGLE SOURCE OF TRUTH `apps/host/host-app/tauri-shared-config.json`
 // (re-emitted by `build.rs` as a `rustc-env` var):
@@ -355,6 +358,11 @@ pub fn run() {
         .setup(move |app| {
             let data_root = resolve_data_dir(app.handle())?;
             create_data_root(&data_root)?;
+            // Before anything reads the data root: on the desktop a second
+            // host process on the same root stops here, and this one holds
+            // its claim for as long as it runs.
+            #[cfg(desktop)]
+            app.manage(data_root_claim::claim_data_root(&data_root)?);
 
             // Wire the `Open` / `SniffingComplete` listeners that manage the
             // sniffer child webview lifecycle (open / navigate / close) for
