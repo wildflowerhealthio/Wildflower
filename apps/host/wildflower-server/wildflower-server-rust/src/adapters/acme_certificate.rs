@@ -17,6 +17,7 @@
 //!
 //!   order done   ──► deployed and cached; renew once a third is left
 //!   order failed ──► retried with backoff, 1 s doubling up to ~18 h
+//!   a day past the renewal point, not renewed ──► ordering restarted
 //! ```
 //!
 //! The CA's validation handshakes reach the server like any visitor, through
@@ -32,6 +33,16 @@
 //! again whenever the certificate's renewal falls due or it expires, checked
 //! against the wall clock at least once a minute ([`LONGEST_STATUS_WAIT`]),
 //! so a device waking from suspend catches up.
+//!
+//! rustls-acme waits for the renewal point on the monotonic clock, which
+//! stops while the device is suspended, so on a device that sleeps it would
+//! renew late, or let the certificate expire. The same wall-clock check
+//! restarts the run's ordering, as [`CertificateOrderKind::IfNeeded`] does,
+//! once the held certificate is a day past its renewal point and the
+//! ordering a day old ([`ObservedCertificate::ordering_restart_due_at`]): the
+//! fresh `AcmeState` measures from the wall clock and orders at once. So a
+//! run restarts its ordering at most once a day, and only while its
+//! certificate goes unrenewed.
 //! rustls-acme's events don't carry the certificate, so the run reads it from
 //! the cache entry rustls-acme last loaded or stored ([`LastEntryCertCache`]).
 //! Each newly deployed certificate is recorded in the server's
@@ -489,7 +500,8 @@ impl Drop for RunningCertificate {
 /// and renews it until `cancel`, publishing its state on `certificate_tx`:
 /// it reads the cached certificate first, then polls rustls-acme
 /// ([`order_and_renew`]), starting again from the cache on each restart the
-/// control asks for.
+/// control asks for, and on each the run makes itself when the held
+/// certificate's renewal is overdue on the wall clock.
 fn certificate_task(
     domain: &str,
     config: &DeviceCertificateConfig,
@@ -512,15 +524,34 @@ fn certificate_task(
     let domain = domain.to_owned();
     let config = config.clone();
     let swappable_resolver = Arc::clone(&resolver);
+    let mut ordering_started_at = Utc::now();
     let task = async move {
         loop {
             let observed = observed_at_start(&domain, &config).await;
-            let Some(request) =
-                order_and_renew(acme_state, &reporter, observed, &cancel, &mut request_rx).await
+            let Some(restart) = order_and_renew(
+                acme_state,
+                &reporter,
+                observed,
+                ordering_started_at,
+                &cancel,
+                &mut request_rx,
+            )
+            .await
             else {
                 return;
             };
-            let removed = match request.kind {
+            let (kind, done_tx) = match restart {
+                OrderingRestart::Requested(ControlRequest { kind, done_tx }) => {
+                    (kind, Some(done_tx))
+                }
+                OrderingRestart::RenewalOverdue => {
+                    tracing::warn!(
+                        "certificate: its renewal is overdue on the wall clock; restarting ordering"
+                    );
+                    (CertificateOrderKind::IfNeeded, None)
+                }
+            };
+            let removed = match kind {
                 CertificateOrderKind::IfNeeded => Ok(()),
                 CertificateOrderKind::Forced => remove_cached_certificate(&domain, &config).await,
             };
@@ -528,8 +559,11 @@ fn certificate_task(
                 tracing::warn!("certificate: removing the cached certificate failed: {error}");
             }
             (acme_state, reporter.last_entry_certificate) = new_acme_state(&domain, &config);
+            ordering_started_at = Utc::now();
             swappable_resolver.swap(acme_state.resolver());
-            let _ = request.done_tx.send(removed);
+            if let Some(done_tx) = done_tx {
+                let _ = done_tx.send(removed);
+            }
         }
     };
     (resolver, RunningCertificateControl { request_tx }, task)
@@ -622,32 +656,54 @@ impl CertificateReporter {
     }
 }
 
-/// Poll `acme_state` until `cancel` or a request on `request_rx`, logging
-/// each event and reporting the certificate through `reporter`, from what
-/// the run `observed` of its cache at start: polling is what makes
-/// rustls-acme deploy, order and renew the certificate. It retries a failed
-/// order itself, with backoff; until a certificate is deployed, the tunnel
-/// listener's handshakes fail. Answers with the control request that ended
-/// it, dropping `acme_state` and any order or backoff it was waiting on;
-/// `None` once cancelled.
+/// Why a run restarts its ordering.
+enum OrderingRestart {
+    /// The host asked for it, through [`RunningCertificateControl`].
+    Requested(ControlRequest),
+    /// The held certificate's renewal is overdue on the wall clock
+    /// ([`ObservedCertificate::is_ordering_restart_due`]): ordering restarts
+    /// as [`CertificateOrderKind::IfNeeded`].
+    RenewalOverdue,
+}
+
+/// Poll `acme_state`, the ordering started at `ordering_started_at`, until
+/// `cancel` or a restart, logging each event and reporting the certificate
+/// through `reporter`, from what the run `observed` of its cache at start:
+/// polling is what makes rustls-acme deploy, order and renew the
+/// certificate. It retries a failed order itself, with backoff; until a
+/// certificate is deployed, the tunnel listener's handshakes fail. Answers
+/// with the restart that ended it, a request on `request_rx` or a renewal
+/// overdue on the wall clock, dropping `acme_state` and any order, backoff
+/// or renewal wait it was waiting on; `None` once cancelled.
 async fn order_and_renew(
     mut acme_state: AcmeState<io::Error>,
     reporter: &CertificateReporter,
     mut observed: ObservedCertificate,
+    ordering_started_at: DateTime<Utc>,
     cancel: &CancellationToken,
     request_rx: &mut mpsc::Receiver<ControlRequest>,
-) -> Option<ControlRequest> {
+) -> Option<OrderingRestart> {
     reporter.publish(&observed);
     loop {
-        let next_status_change = observed.next_status_change(Utc::now());
+        let now = Utc::now();
+        if observed.is_ordering_restart_due(ordering_started_at, now) {
+            return Some(OrderingRestart::RenewalOverdue);
+        }
+        let next_wall_clock_check = [
+            observed.next_status_change(now),
+            observed.ordering_restart_due_at(ordering_started_at),
+        ]
+        .into_iter()
+        .flatten()
+        .min();
         let event = tokio::select! {
             event = acme_state.next() => event,
-            () = wait_toward(next_status_change) => {
+            () = wait_toward(next_wall_clock_check) => {
                 // Published only if the wall clock says it changed.
                 reporter.publish(&observed);
                 continue;
             }
-            Some(request) = request_rx.recv() => return Some(request),
+            Some(request) = request_rx.recv() => return Some(OrderingRestart::Requested(request)),
             () = cancel.cancelled() => return None,
         };
         let Some(event) = event else {
@@ -676,8 +732,9 @@ async fn order_and_renew(
 /// and the state is derived again from the wall clock on each wake.
 const LONGEST_STATUS_WAIT: Duration = Duration::from_secs(60);
 
-/// Wait toward `instant`, the next status change: until it, or for
-/// [`LONGEST_STATUS_WAIT`], whichever is sooner. Forever when there is none.
+/// Wait toward `instant`, the next status change or ordering restart: until
+/// it, or for [`LONGEST_STATUS_WAIT`], whichever is sooner. Forever when
+/// there is none.
 async fn wait_toward(instant: Option<DateTime<Utc>>) {
     match instant {
         Some(instant) => tokio::time::sleep(status_wait(instant, Utc::now())).await,
