@@ -1,6 +1,6 @@
 /**
- * Merged record text: how the page names an imported record beside its
- * file, and what it says became of a record merged into another imported
+ * Combined record text: how the page names an imported record beside its
+ * file, and what it says became of a record combined with another imported
  * record, read off the kept record's choice.
  *
  * @packageDocumentation
@@ -41,7 +41,7 @@ const recordFromFileOf = (
 
 /**
  * Where a kept record goes, by `choiceOfKept`, the choice that decides what
- * becomes of it and of every record merged into it
+ * becomes of it and of every record combined with it
  * (`ImportPlan.terminalChoiceOf`): `NotDecided` while it has none.
  */
 const whereKeptRecordGoesBy = (
@@ -61,7 +61,7 @@ const whereKeptRecordGoesBy = (
   })
 
 /**
- * What the page says became of a record merged into `kept`, its terminal
+ * What the page says became of a record combined with `kept`, its terminal
  * record in `plan`, with no full stop (`mergedIntoText`):
  * "Merged into Tyra Banks from a.har, which is saved as new". Where the
  * kept record goes is read from the plan's choices

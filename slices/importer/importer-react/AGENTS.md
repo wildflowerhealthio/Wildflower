@@ -281,14 +281,14 @@ The importer has no HTTP wire union to derive, so there is no separate
   `resource-type-group/` and `automatic-choice-record-row/`), `record-sheet/`
   (one folder per section of the sheet, `details/` among them),
   `existing-picker/` (the existing-record picker, its search, its query and
-  the hook three parts open it with), `merge-records-dialog/` (the merge
+  the hook three parts open it with), `combine-records-dialog/` (the merge
   dialog and the link that opens it) and `wording/` (the words shared across
   them). Logic or a component more than one folder reads sits in the nearest
   folder over them, so `merge-differences.ts`, `manual-inspection-record-card-ids.ts`,
   `file-set-lines.ts`, `file-set-title.ts`,
   `plan-page-memo.ts`, `use-plan-page-memo.ts`, `use-referenced-records.ts`,
   `differences-tray.tsx`, `field-value.tsx`, `fold-line.tsx`, `code.tsx`,
-  `merged-records-list.tsx`
+  `combined-records-list.tsx`
   and `row-detail-text.tsx` sit in `plan/`. A big part splits into small
   components, each owning its piece, and a small component keeps its UI
   logic (its state, handlers and labels) inline. A hook sits beside a
@@ -1243,7 +1243,7 @@ The importer has no HTTP wire union to derive, so there is no separate
   - **Merging imported records.** Several imported records of one person
     are merged in the merge dialog, and from then on the page shows them as
     one kept record and the records combined into it.
-    - `merge-records-dialog/merge-records-button.tsx` — `MergeRecordsButton`,
+    - `combine-records-dialog/combine-records-button.tsx` — `CombineRecordsButton`,
       "Merge Patient records…": a link in the heading of a Patient or
       Practitioner group of the people's section (the group's `menu` slot),
       and under the Needs a decision heading for a type with a card there.
@@ -1252,7 +1252,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       dialog is open, and merges through the import's
       `combineIncomingRecords` (`useImportActions`), which the provider
       delivers without asking: the dialog says what the merge replaces.
-    - `merge-records-dialog/merge-records-dialog.tsx` — `MergeRecordsDialog`,
+    - `combine-records-dialog/combine-records-dialog.tsx` — `CombineRecordsDialog`,
       a `Dialog` titled "Merge imported records", in two steps, the first as
       wide as the page's other pickers (`width="column"`), the second the
       screen's. First,
@@ -1307,7 +1307,7 @@ The importer has no HTTP wire union to derive, so there is no separate
       heading over it (`fallbackFocus`).
     - A merged record's row says where it goes in its reason line, in place
       of its tag ("Merged into Tyra Banks from a.har, which is saved as
-      new", `wording/merged-record-text.ts`' `mergedIntoTextOf`, read off
+      new", `wording/combined-record-text.ts`' `mergedIntoTextOf`, read off
       `ImportPlan.terminalChoiceOf`: "…which goes into the existing record
       …", "…which is not added", "…which needs a decision"), and shows that
       choice first in its select ("Merge into Tyra Banks from a.har", there to show:
@@ -1328,8 +1328,8 @@ The importer has no HTTP wire union to derive, so there is no separate
       record out of the merge; nothing changes which record is kept.
     - A kept record's row counts the records combined into it ("1 record
       merged into it"), and its card and sheet list them under "Merged into
-      this record" (`merged-records-list.tsx`,
-      `record-sheet/merged-records/merged-records-section.tsx`). A row's
+      this record" (`combined-records-list.tsx`,
+      `record-sheet/combined-records/combined-records-section.tsx`). A row's
       dependencies key in the plan page memo holds the kept record's entry,
       or the merged records' entries.
     - A record merged into one nothing is decided for is one decision, at
@@ -1344,11 +1344,11 @@ The importer has no HTTP wire union to derive, so there is no separate
       resource editor and the merge dialog both hold, and
       `resource-json-field.tsx`' `ResourceJsonField`, the mono `<textarea>`
       both show it in.
-    - Their tests: `merge-records-dialog/merge-records-dialog.test.tsx`
+    - Their tests: `combine-records-dialog/combine-records-dialog.test.tsx`
       (the two steps, the record that cannot be ticked, the seed JSON for
       three records, an edit, the event, no edit when nothing is added, a
       refused identifier change, Back and Cancel, the merged record made
-      once per selection, and the link); `wording/merged-record-text.test.ts`;
+      once per selection, and the link); `wording/combined-record-text.test.ts`;
       the rows', cards' and sheet's tests for each choice a kept record can
       have; and in `importer-screen.test.tsx` three files of one person
       merged into one written Patient that the same files then match.

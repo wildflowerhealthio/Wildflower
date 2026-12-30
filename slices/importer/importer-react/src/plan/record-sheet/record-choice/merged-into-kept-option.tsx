@@ -7,9 +7,9 @@ import { ChoiceOption } from './choice-option.tsx'
 /**
  * "Merge into this imported record", selected, over where the record goes
  * with its kept record, which names that record
- * (`MergedRecordText.mergedIntoTextWithWayOutOf`). It is shown only while that is the
- * record's choice, which the merge dialog makes, so selecting it changes
- * nothing; any other option takes the record out of the merge.
+ * (`CombinedRecordText.mergedIntoTextWithWayOutOf`). It is shown only while that is the
+ * record's choice, which the combine dialog makes, so selecting it changes
+ * nothing; any other option takes the record out of the combination.
  */
 const MergedIntoKeptOption = ({
   name,

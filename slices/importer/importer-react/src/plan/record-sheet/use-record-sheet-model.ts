@@ -54,9 +54,9 @@ interface RecordSheetModel {
   readonly resourceEditor: Option.Option<ResourceEditorProps>
   /** Show the record under `key` in the sheet, in place of this one, and focus its title. */
   readonly handleSwitchActiveRecord: (key: RecordKey.Type) => void
-  /** The entry of the kept record the record is merged into (`RecordReview`'s `terminalEntryIfCombined`). */
+  /** The entry of the kept record the record is combined with (`RecordReview`'s `terminalEntryIfCombined`). */
   readonly keptEntryIfCombined: Option.Option<PlanEntry.Type>
-  /** The entries of the records merged into the record (`RecordReview`'s `otherConstituents`). */
+  /** The entries of the records combined with the record (`RecordReview`'s `otherConstituents`). */
   readonly otherConstituents: readonly PlanEntry.Type[]
 }
 

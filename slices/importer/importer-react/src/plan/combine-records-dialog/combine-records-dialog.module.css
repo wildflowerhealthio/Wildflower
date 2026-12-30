@@ -5,31 +5,31 @@
  * is refused, and the actions.
  */
 
-.merge-records-dialog__heading {
+.combine-records-dialog__heading {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
 /* One step of the dialog; the step the reviewer is not on is hidden. */
-.merge-records-dialog__step {
+.combine-records-dialog__step {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
 
-.merge-records-dialog__step[hidden] {
+.combine-records-dialog__step[hidden] {
   display: none;
 }
 
-.merge-records-dialog__title {
+.combine-records-dialog__title {
   margin: 0;
   font-size: var(--font-size-5);
   font-weight: var(--font-weight-3);
   letter-spacing: var(--letter-spacing-2);
 }
 
-.merge-records-dialog__line {
+.combine-records-dialog__line {
   margin: 0;
   font-size: var(--font-size-3);
   line-height: var(--line-height-4);
@@ -38,7 +38,7 @@
 }
 
 /* The records to tick: one card, a row each, as the existing-record picker lists its records. */
-.merge-records-dialog__records {
+.combine-records-dialog__records {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -50,7 +50,7 @@
   background: var(--card-color-background);
 }
 
-.merge-records-dialog__record {
+.combine-records-dialog__record {
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
@@ -58,29 +58,29 @@
   cursor: pointer;
 }
 
-.merge-records-dialog__record + .merge-records-dialog__record {
+.combine-records-dialog__record + .combine-records-dialog__record {
   border-top: 1px solid var(--color-divider);
 }
 
-.merge-records-dialog__record:has(input:checked) {
+.combine-records-dialog__record:has(input:checked) {
   background: var(--color-accent-9);
 }
 
-.merge-records-dialog__record > input {
+.combine-records-dialog__record > input {
   flex: none;
   margin-top: var(--space-1);
 }
 
 /* A record that cannot be ticked reads as set aside: its title is muted like its lines. */
-.merge-records-dialog__record--cannot-be-merged {
+.combine-records-dialog__record--cannot-be-merged {
   cursor: default;
 }
 
-.merge-records-dialog__record--cannot-be-merged .merge-records-dialog__record-title {
+.combine-records-dialog__record--cannot-be-merged .combine-records-dialog__record-title {
   color: var(--color-neutral-3);
 }
 
-.merge-records-dialog__record-text {
+.combine-records-dialog__record-text {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -89,7 +89,7 @@
   overflow-wrap: anywhere;
 }
 
-.merge-records-dialog__record-title {
+.combine-records-dialog__record-title {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -99,50 +99,50 @@
   line-height: var(--line-height-3);
 }
 
-.merge-records-dialog__record-line {
+.combine-records-dialog__record-line {
   font-size: var(--font-size-3);
   color: var(--color-neutral-3);
 }
 
 /* A file's title on a record's line keeps the line's size. */
-.merge-records-dialog__record-line code {
+.combine-records-dialog__record-line code {
   font-size: var(--font-size-3);
 }
 
 /* The merged record's JSON over the records it was made from, and beside them once there is room for two. */
-.merge-records-dialog__merged {
+.combine-records-dialog__merged {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 
 @media (min-width: 768px) {
-  .merge-records-dialog__merged {
+  .combine-records-dialog__merged {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 }
 
-.merge-records-dialog__json,
-.merge-records-dialog__sources {
+.combine-records-dialog__json,
+.combine-records-dialog__sources {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
 }
 
-.merge-records-dialog__label {
+.combine-records-dialog__label {
   margin: 0;
   color: var(--color-neutral-4);
   font-weight: var(--font-weight-2);
 }
 
 /* One record the merged record was made from: its name, which opens its JSON and closes the others'. */
-.merge-records-dialog__source {
+.combine-records-dialog__source {
   border: 1px solid var(--card-color-border);
   border-radius: var(--radius-3);
 }
 
-.merge-records-dialog__source > summary {
+.combine-records-dialog__source > summary {
   min-height: var(--tap-target);
   padding: var(--space-2) var(--space-4);
   align-content: center;
@@ -152,19 +152,19 @@
   overflow-wrap: anywhere;
 }
 
-.merge-records-dialog__source > textarea {
+.combine-records-dialog__source > textarea {
   display: block;
   border-width: 1px 0 0;
   border-radius: 0 0 var(--radius-3) var(--radius-3);
 }
 
-.merge-records-dialog__buttons {
+.combine-records-dialog__buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
   justify-content: flex-end;
 }
 
-.merge-records-dialog__buttons > button {
+.combine-records-dialog__buttons > button {
   min-height: var(--tap-target);
 }

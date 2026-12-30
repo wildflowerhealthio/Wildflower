@@ -1,5 +1,5 @@
 /* The records merged into a kept record, one to a line. */
-.merged-records-list {
+.combined-records-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);

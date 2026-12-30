@@ -32,7 +32,7 @@ import {
 } from '../record-sheet/resource-editor/resource-editor-helpers.ts'
 import { ResourceJsonField } from '../record-sheet/resource-editor/resource-json-field.tsx'
 import { useResourceEditDraft } from '../record-sheet/resource-editor/use-resource-edit-draft.ts'
-import * as MergedRecordText from '../wording/merged-record-text.ts'
+import * as CombinedRecordText from '../wording/combined-record-text.ts'
 import {
   BACK_LABEL,
   CANCEL_LABEL,
@@ -61,18 +61,18 @@ import {
 import * as RecordText from '../wording/record-text.ts'
 import { personDetailIfAny, rowTitleOf } from '../wording/row-text.ts'
 import { FileTitles } from './file-titles.tsx'
-import styles from './merge-records-dialog.module.css'
+import styles from './combine-records-dialog.module.css'
 
-/** The review the dialog reads its records off: the instant a name in use is judged at, the file sets that say which files a record is from, and the plan the merge is tried in. */
+/** The review the dialog reads its records off: the instant a name in use is judged at, the file sets that say which files a record is from, and the plan the combination is tried in. */
 type ReviewForMerge = Pick<Review, 'readAt' | 'fileSets' | 'plan'>
 
-/** What {@link MergeRecordsDialog} lists and does. */
-interface MergeRecordsDialogProps {
+/** What {@link CombineRecordsDialog} lists and does. */
+interface CombineRecordsDialogProps {
   readonly review: ReviewForMerge
   /** The type whose imported records it lists: one a person's records have, `Patient` or `Practitioner`. */
   readonly resourceType: string
   /** Merge the ticked records into the first of them in the import, with the merged record's JSON as its edit when that is one. */
-  readonly combineIncomingRecords: (merge: IncomingRecordsCombination) => void
+  readonly combineIncomingRecords: (combination: IncomingRecordsCombination) => void
   /**
    * The dialog has closed, by Merge records, Cancel, Escape or its ×, and
    * focus is back on what opened it: the opener unmounts the dialog.
@@ -82,21 +82,21 @@ interface MergeRecordsDialogProps {
 
 /** The merged record of the records ticked, as the second step shows it; all of it read off the plan once, when the step opens. */
 interface MergedRecord extends SynthesizedCombination, RecordsToCombine {
-  /** The entry of the kept record, the one the others are merged into. */
+  /** The entry of the kept record, the one the others are combined with. */
   readonly keptEntry: PlanEntry.Type
   /** The entries of the records ticked, the kept one first, then the others in the order their content is taken. */
   readonly tickedEntries: readonly PlanEntry.Type[]
   /** How many of the ticked records are edited: the merged record's JSON replaces those edits. */
   readonly editedRecords: number
-  /** How many other records' edits the merge removes (`ImportPlan.keysWithEditRemoved`). */
+  /** How many other records' edits the combination removes (`ImportPlan.keysWithEditRemoved`). */
   readonly otherEditsRemoved: number
 }
 
 /**
  * The merged record of the records of `plan` under `tickedKeys`
  * ({@link MergedRecord}): which is kept (`recordsToCombineOf`), the JSON its
- * edit starts from (`synthesizedCombinationOf`), and the edits the merge removes.
- * `None` for fewer than two records, and when the merge is refused, which
+ * edit starts from (`synthesizedCombinationOf`), and the edits the combination removes.
+ * `None` for fewer than two records, and when the combination is refused, which
  * the list lets no selection be.
  */
 const mergedRecordOf = (
@@ -136,12 +136,12 @@ const mergedRecordOf = (
   )
 
 /**
- * The first step: every imported record of the type that is merged into no
+ * The first step: every imported record of the type that is combined with no
  * other, a checkbox each, with its files, where it goes now and how many
- * records are merged into it; a Patient also with its birth date and
+ * records are combined with it; a Patient also with its birth date and
  * gender, which tell two people of one name apart. Once two or more are
- * ticked, the one the others are merged into is tagged Kept
- * (`recordsToCombineOf`). One that cannot be merged cannot be ticked, and
+ * ticked, the one the others are combined with is tagged Kept
+ * (`recordsToCombineOf`). One that cannot be combined cannot be ticked, and
  * says why. A checkbox is named by its record and file, and announces its
  * birth date and gender, its tag and why it cannot be ticked with it
  * (`aria-describedby`).
@@ -173,13 +173,16 @@ const RecordsToTick = ({
   )
   return (
     <>
-      <div className={styles['merge-records-dialog__heading']}>
-        <p id={headingDomId} className={styles['merge-records-dialog__title']}>
+      <div className={styles['combine-records-dialog__heading']}>
+        <p id={headingDomId} className={styles['combine-records-dialog__title']}>
           {tickRecordsHeading(resourceType)}
         </p>
-        <p className={styles['merge-records-dialog__line']}>{MERGE_EXPLANATION}</p>
+        <p className={styles['combine-records-dialog__line']}>{MERGE_EXPLANATION}</p>
       </div>
-      <fieldset aria-labelledby={headingDomId} className={styles['merge-records-dialog__records']}>
+      <fieldset
+        aria-labelledby={headingDomId}
+        className={styles['combine-records-dialog__records']}
+      >
         {candidates.map(({ entry, refusal }, index) => {
           const key = RecordKeyed.keyOf(entry)
           const isKept = Option.exists(keptKeyIfSeveralTicked, (kept) =>
@@ -199,14 +202,14 @@ const RecordsToTick = ({
             <label
               key={recordKeyText(key)}
               className={cn(
-                styles['merge-records-dialog__record'],
-                cannotBeMerged && styles['merge-records-dialog__record--cannot-be-merged']
+                styles['combine-records-dialog__record'],
+                cannotBeMerged && styles['combine-records-dialog__record--cannot-be-merged']
               )}
             >
               <input
                 type="checkbox"
                 className="checkbox-3"
-                aria-label={MergedRecordText.recordFromFileOf(review.readAt, review, entry)}
+                aria-label={CombinedRecordText.recordFromFileOf(review.readAt, review, entry)}
                 aria-describedby={
                   [
                     ...(Option.isSome(detailIfAny) ? [detailDomId] : []),
@@ -220,8 +223,8 @@ const RecordsToTick = ({
                   onToggle(key)
                 }}
               />
-              <span className={styles['merge-records-dialog__record-text']}>
-                <span className={styles['merge-records-dialog__record-title']}>
+              <span className={styles['combine-records-dialog__record-text']}>
+                <span className={styles['combine-records-dialog__record-title']}>
                   {rowTitleOf(review.readAt, entry)}
                   {isKept ? (
                     <span id={keptDomId}>
@@ -234,24 +237,24 @@ const RecordsToTick = ({
                     <span
                       key="detail"
                       id={detailDomId}
-                      className={styles['merge-records-dialog__record-line']}
+                      className={styles['combine-records-dialog__record-line']}
                     >
                       {detail}
                     </span>
                   )),
                   Option.getOrNull
                 )}
-                <span className={styles['merge-records-dialog__record-line']}>
+                <span className={styles['combine-records-dialog__record-line']}>
                   {IMPORTED_KICKER}
                   {KICKER_SEPARATOR}
                   <FileTitles
                     fileTitles={RecordText.fileTitlesOf(review, [entry, ...otherConstituents])}
                   />
                 </span>
-                <span className={styles['merge-records-dialog__record-line']}>
+                <span className={styles['combine-records-dialog__record-line']}>
                   {[
                     whereRecordGoesNowText(
-                      MergedRecordText.whereKeptRecordGoesBy(
+                      CombinedRecordText.whereKeptRecordGoesBy(
                         review.readAt,
                         ImportPlan.terminalChoiceOf(review.plan, entry)
                       )
@@ -262,7 +265,7 @@ const RecordsToTick = ({
                     .join(KICKER_SEPARATOR)}
                 </span>
                 {cannotBeMerged ? (
-                  <span id={reasonDomId} className={styles['merge-records-dialog__record-line']}>
+                  <span id={reasonDomId} className={styles['combine-records-dialog__record-line']}>
                     {CANNOT_BE_MERGED_LINE}
                   </span>
                 ) : null}
@@ -278,8 +281,8 @@ const RecordsToTick = ({
 /**
  * The second step: the merged record's JSON, edited in place, beside the
  * ticked records it was made from, each read only as reviewed under its
- * name, one open at a time, at first the first one merged into the kept
- * record, which the merged record's JSON starts from; then what the merge replaces, why an edit is
+ * name, one open at a time, at first the first one combined with the kept
+ * record, which the merged record's JSON starts from; then what the combination replaces, why an edit is
  * refused, and Back, Cancel and Merge records.
  *
  * @remarks
@@ -302,7 +305,7 @@ const MergedRecordStep = ({
   readonly isShown: boolean
   readonly onBack: () => void
   readonly onCancel: () => void
-  readonly onMerge: (merge: IncomingRecordsCombination) => void
+  readonly onMerge: (combination: IncomingRecordsCombination) => void
 }): JSX.Element => {
   const {
     synthesized,
@@ -322,7 +325,7 @@ const MergedRecordStep = ({
     () =>
       tickedEntries.map((entry) => ({
         key: recordKeyText(RecordKeyed.keyOf(entry)),
-        name: MergedRecordText.recordFromFileOf(review.readAt, review, entry),
+        name: CombinedRecordText.recordFromFileOf(review.readAt, review, entry),
         json: prettyPrintResource(editableJsonOf(RecordReviewed.reviewedResourceOf(entry))).text,
       })),
     [review, tickedEntries]
@@ -330,8 +333,8 @@ const MergedRecordStep = ({
   useLayoutEffect(() => {
     if (isShown) document.getElementById(jsonDomId)?.focus()
   }, [jsonDomId, isShown])
-  const keptRecord = MergedRecordText.recordFromFileOf(review.readAt, review, keptEntry)
-  const whereItGoes = MergedRecordText.whereKeptRecordGoesBy(
+  const keptRecord = CombinedRecordText.recordFromFileOf(review.readAt, review, keptEntry)
+  const whereItGoes = CombinedRecordText.whereKeptRecordGoesBy(
     review.readAt,
     ImportPlan.terminalChoiceOf(review.plan, keptEntry)
   )
@@ -355,26 +358,26 @@ const MergedRecordStep = ({
       : [mergeRemovesOtherEditsLine(mergedRecord.otherEditsRemoved)]),
   ]
   return (
-    <div hidden={!isShown} className={styles['merge-records-dialog__step']}>
-      <div id={linesDomId} className={styles['merge-records-dialog__heading']}>
-        <p className={styles['merge-records-dialog__title']}>{MERGED_RECORD_HEADING}</p>
-        <p className={styles['merge-records-dialog__line']}>
+    <div hidden={!isShown} className={styles['combine-records-dialog__step']}>
+      <div id={linesDomId} className={styles['combine-records-dialog__heading']}>
+        <p className={styles['combine-records-dialog__title']}>{MERGED_RECORD_HEADING}</p>
+        <p className={styles['combine-records-dialog__line']}>
           {mergedRecordJsonLine({ keptRecord, whereItGoes })}
         </p>
         {isCombined ? (
-          <p className={styles['merge-records-dialog__line']}>
+          <p className={styles['combine-records-dialog__line']}>
             {madeFromLine({ keptRecord, whereItGoes })}
           </p>
         ) : null}
-        <p className={styles['merge-records-dialog__line']}>
+        <p className={styles['combine-records-dialog__line']}>
           {editRemovedByLaterChoiceLine({ keptRecord, whereItGoes })}
         </p>
       </div>
-      <div className={styles['merge-records-dialog__merged']}>
-        <div className={styles['merge-records-dialog__json']}>
+      <div className={styles['combine-records-dialog__merged']}>
+        <div className={styles['combine-records-dialog__json']}>
           <label
             htmlFor={jsonDomId}
-            className={cn('text-label-2', styles['merge-records-dialog__label'])}
+            className={cn('text-label-2', styles['combine-records-dialog__label'])}
           >
             {MERGED_RECORD_JSON_LABEL}
           </label>
@@ -388,8 +391,8 @@ const MergedRecordStep = ({
             rows={18}
           />
         </div>
-        <div className={styles['merge-records-dialog__sources']}>
-          <p className={cn('text-label-2', styles['merge-records-dialog__label'])}>
+        <div className={styles['combine-records-dialog__sources']}>
+          <p className={cn('text-label-2', styles['combine-records-dialog__label'])}>
             {MADE_FROM_HEADING}
           </p>
           {sources.map(({ key, name, json }, index) => (
@@ -397,7 +400,7 @@ const MergedRecordStep = ({
               key={key}
               name={sourcesName}
               open={index === 1 ? true : undefined}
-              className={styles['merge-records-dialog__source']}
+              className={styles['combine-records-dialog__source']}
             >
               <summary>{name}</summary>
               <ResourceJsonField aria-label={name} value={json} readOnly rows={12} />
@@ -421,7 +424,7 @@ const MergedRecordStep = ({
         )),
         Option.getOrNull
       )}
-      <div className={styles['merge-records-dialog__buttons']}>
+      <div className={styles['combine-records-dialog__buttons']}>
         <button type="button" className="button-3 outline" onClick={onBack}>
           {BACK_LABEL}
         </button>
@@ -443,12 +446,12 @@ const MergedRecordStep = ({
 }
 
 /**
- * The merge dialog: merge several imported records of one type into one,
- * in two steps. First it lists every record of the type that is merged
- * into no other (importer-core's `combineCandidatesOfType`), a checkbox each;
+ * The combine dialog: combine several imported records of one type into
+ * one, in two steps. First it lists every record of the type that is
+ * combined with no other (importer-core's `combineCandidatesOfType`), a checkbox each;
  * with two or more ticked, **Check the merged record** goes on. Then it
  * shows one record made from them all as JSON to edit (`synthesizedCombinationOf`)
- * beside the ticked records, and **Merge records** merges the others into
+ * beside the ticked records, and **Merge records** combines the others with
  * the first of them in the import (`recordsToCombineOf`), which is never
  * asked, with the JSON as that record's edit, or no edit when the JSON is
  * what the record writes without one. Cancel, Escape and the × change
@@ -463,12 +466,12 @@ const MergedRecordStep = ({
  * the JSON when the second step does; the `Dialog` puts focus back on what
  * opened it.
  */
-const MergeRecordsDialog = ({
+const CombineRecordsDialog = ({
   review,
   resourceType,
   combineIncomingRecords,
   onClosed,
-}: MergeRecordsDialogProps): JSX.Element => {
+}: CombineRecordsDialogProps): JSX.Element => {
   const { plan } = review
   const [open, setOpen] = useState(true)
   const [tickedKeys, setTickedKeys] = useState<readonly RecordKey.Type[]>([])
@@ -512,15 +515,15 @@ const MergeRecordsDialog = ({
               setChecking(false)
             }}
             onCancel={close}
-            onMerge={(merge) => {
-              combineIncomingRecords(merge)
+            onMerge={(combination) => {
+              combineIncomingRecords(combination)
               close()
             }}
           />
         )),
         Option.getOrNull
       )}
-      <div ref={listRef} hidden={isChecking} className={styles['merge-records-dialog__step']}>
+      <div ref={listRef} hidden={isChecking} className={styles['combine-records-dialog__step']}>
         <RecordsToTick
           review={review}
           resourceType={resourceType}
@@ -536,7 +539,7 @@ const MergeRecordsDialog = ({
             setMergedRecordIfMade(Option.none())
           }}
         />
-        <div className={styles['merge-records-dialog__buttons']}>
+        <div className={styles['combine-records-dialog__buttons']}>
           <button type="button" className="button-3 outline" onClick={close}>
             {CANCEL_LABEL}
           </button>
@@ -560,5 +563,5 @@ const MergeRecordsDialog = ({
   )
 }
 
-export { MergeRecordsDialog }
-export type { MergeRecordsDialogProps }
+export { CombineRecordsDialog }
+export type { CombineRecordsDialogProps }

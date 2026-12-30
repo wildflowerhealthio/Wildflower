@@ -1309,7 +1309,7 @@ const EDIT_KEPT_RECORD_LINE =
   'This record has nothing of its own to edit while it is merged: only its identifiers go with the record it is merged into, wherever that goes. To change what is written, edit'
 
 /** The action on a group of people's records, and on Needs a decision, that opens the merge dialog for the records of `resourceType`: "Merge Patient records…". */
-const mergeRecordsLabel = (resourceType: string): string => `Merge ${resourceType} records…`
+const combineRecordsLabel = (resourceType: string): string => `Merge ${resourceType} records…`
 
 /** The title of the merge dialog. */
 const MERGE_RECORDS_TITLE = 'Merge imported records'
@@ -1580,7 +1580,7 @@ export {
   MERGE_INTO_IMPORTED_LABEL,
   MERGE_RECORDS_LABEL,
   MERGE_RECORDS_TITLE,
-  mergeRecordsLabel,
+  combineRecordsLabel,
   tickRecordsHeading,
   MERGE_EXPLANATION,
   whereRecordGoesNowText,

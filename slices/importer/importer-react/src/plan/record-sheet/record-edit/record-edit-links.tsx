@@ -30,7 +30,7 @@ interface RecordEditLinksProps {
  * Remove edit takes itself away once the removal is applied, so focus
  * moves to the link beside it, which stays. While the files are read
  * again, Edit JSON and Change edit are disabled, and focus goes to the
- * sheet's title instead. Nothing for a record merged into another imported
+ * sheet's title instead. Nothing for a record combined with another imported
  * record: only its identifiers go with its kept record, wherever that goes,
  * so it has no editor (`EditKeptRecordNote` says where to edit instead).
  */

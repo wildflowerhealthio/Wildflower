@@ -52,7 +52,7 @@ interface AutomaticChoiceRecordRowProps {
  * picker: "Use existing…" while it has no existing record, else
  * "Choose another existing record…". Its group holds which record the picker is
  * open for and shows the picker; the picker puts focus back on the link
- * when it closes. The row of a record merged into another imported record
+ * when it closes. The row of a record combined with another imported record
  * says so in its reason line and shows that choice. Which of the two is
  * kept is changed from the record's sheet, so a row has one link at most.
  * Below 768px the choice drops under the text at full width.

@@ -255,10 +255,10 @@ const tyraMatchedByIdentifier = (fileName: string, stored: FhirResourceWithId): 
 }
 
 /**
- * `plan` once the record of `merged` is merged into that of `kept`, with no
+ * `plan` once the record of `merged` is combined with that of `kept`, with no
  * edit made (`combineIncomingRecords`).
  *
- * @throws When the one cannot be merged into the other.
+ * @throws When the one cannot be combined with the other.
  */
 const planWithRecordsCombined = (
   plan: ImportPlan.Type,
@@ -276,7 +276,7 @@ const planWithRecordsCombined = (
 const STORED_TYRA = storedOf({ ...tyraWire(), id: 's-1' })
 
 /**
- * Where a kept record goes, as the page says it of a record merged into it
+ * Where a kept record goes, as the page says it of a record combined with it
  * (`mergedIntoText`), beside the choice of the kept record that sends it
  * there: `None` for one nothing is decided for.
  */
@@ -290,7 +290,7 @@ const KEPT_CHOICES: readonly (readonly [string, Option.Option<RecordChoice.Type>
   ['needs a decision', Option.none()],
 ]
 
-/** Two imported Tyras, one merged into the other, and the plan that holds them so. */
+/** Two imported Tyras, one combined with the other, and the plan that holds them so. */
 interface MergedPair {
   /** The kept record's entry as `plan` holds it: `a.har`'s Tyra, which needs a decision. */
   readonly kept: PlanEntry.Type
@@ -301,7 +301,7 @@ interface MergedPair {
 
 /**
  * `a.har`'s Tyra, matched by name to {@link STORED_TYRA} so it needs a
- * decision, with `keptChoice` made, and `b.har`'s Tyra merged into it:
+ * decision, with `keptChoice` made, and `b.har`'s Tyra combined with it:
  * decided automatically, or needing a decision too when
  * `mergedNeedsDecision`, with `mergedFields` over its wire.
  */

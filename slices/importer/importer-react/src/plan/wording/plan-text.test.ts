@@ -123,7 +123,7 @@ import {
   KEPT_RECORD_TAG,
   notCombinedLine,
   TAKE_OUT_OF_MERGE_LINE,
-  mergeRecordsLabel,
+  combineRecordsLabel,
   tickRecordsHeading,
   CANNOT_BE_MERGED_LINE,
   TICK_TWO_OR_MORE_LABEL,
@@ -1162,7 +1162,7 @@ describe('merged records', () => {
     expect([
       MERGE_INTO_IMPORTED_LABEL,
       mergeIntoImportedOptionLabel('Tyra Banks from a.har'),
-      mergeRecordsLabel('Patient'),
+      combineRecordsLabel('Patient'),
       MERGE_RECORDS_TITLE,
       tickRecordsHeading('Patient'),
       MERGE_EXPLANATION,

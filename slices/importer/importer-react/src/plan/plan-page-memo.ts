@@ -42,16 +42,16 @@ import {
  * - Then each of its possible merges, in order.
  * - Then what the row shows of each record its references name, in the
  *   order of the references.
- * - Then the entry of the kept record it is merged into, whose title, file
- *   and choice its reason line says, or the entries of the records merged
- *   into it, which its reason line counts. A record has one or the other,
+ * - Then the entry of the kept record it is combined with, whose title, file
+ *   and choice its reason line says, or the entries of its other
+ *   constituents, which its reason line counts. A record has one or the other,
  *   or neither.
  *
  * @remarks
  * The lists are not marked apart, and need not be: a possible merge is
  * never a reference display nor an entry, the resolved record says how
  * many references there are, and its choice says whether an entry is the
- * kept record's or a merged record's.
+ * kept record's or another constituent's.
  */
 type RowDependenciesKey = readonly [
   AutomaticChoiceRecordRows.DecidedRecord,
@@ -68,7 +68,7 @@ type RowDependenciesKey = readonly [
  *   references name, each the memo's canonical one
  *   ({@link canonicalReferenceDisplayOf})
  * @param entriesOfMergedOrKeptRecords - The entry of the kept record it is
- *   merged into, or the entries of the records combined into it
+ *   combined with, or the entries of its other constituents
  */
 const makeRowDependenciesKey = (
   decided: AutomaticChoiceRecordRows.DecidedRecord,

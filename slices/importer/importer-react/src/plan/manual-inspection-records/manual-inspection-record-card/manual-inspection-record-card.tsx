@@ -16,10 +16,10 @@ import { type DateTime, Option } from 'effect'
 import { type JSX, memo, useId } from 'react'
 
 import { Code } from '../../code.tsx'
+import { CombinedRecordsList } from '../../combined-records-list.tsx'
 import * as ExistingRecordQuery from '../../existing-picker/existing-record-query.ts'
 import { useImportActions } from '../../import-actions-context.ts'
 import * as MergeDifferences from '../../merge-differences.ts'
-import { MergedRecordsList } from '../../merged-records-list.tsx'
 import { useOpenRecordAction } from '../../open-record-action-context.ts'
 import { OpenRecordChevron } from '../../open-record-chevron.tsx'
 import {
@@ -52,7 +52,7 @@ interface ManualInspectionRecordCardProps {
   readonly fileTitle: string
   /** The file sets of the batch, whose titles say which file each other record the card names is from: the same object for as long as the plan is up. */
   readonly fileSets: BatchAsRead['fileSets']
-  /** Where the record goes with its kept record, as a sentence that names that record (`MergedRecordText.mergedIntoTextWithWayOutOf`); `None` for a record merged into no imported record. */
+  /** Where the record goes with its kept record, as a sentence that names that record (`CombinedRecordText.mergedIntoTextWithWayOutOf`); `None` for a record combined with no imported record. */
   readonly mergedInto: Option.Option<string>
   /** The card's DOM id, which the write bar scrolls to. */
   readonly domId: string
@@ -72,11 +72,11 @@ interface ManualInspectionRecordCardProps {
  * chosen. Its list holds which record the picker is open for and shows the
  * picker.
  *
- * A record merged into another imported record says, under its meta line,
+ * A record combined with another imported record says, under its meta line,
  * where it goes with its kept record (`mergedInto`); that kept record is
  * its first option, selected (`MergedIntoKeptOptionCard`). Any other option
- * takes it out of the merge. A kept record lists the records merged into
- * it under its options (`MergedRecordsList`).
+ * takes it out of the combination. A kept record lists the records combined with
+ * it under its options (`CombinedRecordsList`).
  *
  * @remarks
  * Each option shows the fields the options differ on, an existing record's
@@ -248,7 +248,7 @@ const UnmemoisedManualInspectionRecordCard = ({
             >
               {MERGED_INTO_THIS_HEADING}
             </h4>
-            <MergedRecordsList now={now} fileSets={fileSets} entries={otherConstituents} />
+            <CombinedRecordsList now={now} fileSets={fileSets} entries={otherConstituents} />
           </div>
         )}
       </fieldset>

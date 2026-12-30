@@ -51,7 +51,7 @@ import {
   IMPORT_PLAN_LABEL,
   MERGE_RECORDS_LABEL,
   MERGE_RECORDS_TITLE,
-  mergeRecordsLabel,
+  combineRecordsLabel,
   CHECK_MERGED_RECORD_LABEL,
   MERGED_RECORD_JSON_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
@@ -2547,7 +2547,7 @@ describe('ImporterScreen', () => {
 
       // Act — tick all three, check the merged record, merge
       await userEvent.click(
-        await screen.findByRole('button', { name: mergeRecordsLabel('Patient') })
+        await screen.findByRole('button', { name: combineRecordsLabel('Patient') })
       )
       const dialog = screen.getByRole('dialog', { name: MERGE_RECORDS_TITLE })
       for (const checkbox of within(dialog).getAllByRole('checkbox')) {

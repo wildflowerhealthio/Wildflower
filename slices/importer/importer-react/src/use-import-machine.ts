@@ -89,13 +89,13 @@ interface ImportActions {
     existing: FhirResourceWithId
   ) => Promise<ChoiceChangeOutcome>
   /**
-   * Deliver the Review machine's `IncomingRecordsCombined`: merge the record
-   * under `merged` into the incoming record under `terminal`, the kept
-   * one, and make `editOfTerminal` that record's edit when the reviewer
-   * made one. It removes the merged record's own edit without asking: the
-   * merge dialog (`MergeRecordsDialog`) has said so before it is called.
-   * Taken only at Reviewing, and only when the one record can be merged
-   * into the other.
+   * Deliver the Review machine's `IncomingRecordsCombined`: combine the
+   * records under `otherConstituents` with the incoming record under
+   * `terminal`, the kept one, and make `editOfTerminal` that record's edit
+   * when the reviewer made one. It removes the other constituents' own
+   * edits without asking: the combine dialog (`CombineRecordsDialog`) has
+   * said so before it is called. Taken only at Reviewing, and only when the
+   * records can be combined.
    */
   readonly combineIncomingRecords: (
     merge: IncomingRecordsCombination
@@ -317,8 +317,8 @@ const actionsOf = (
     },
     ...choiceActionsOf(changeChoices),
     changeChoices,
-    combineIncomingRecords: (merge) =>
-      changeChoices(ReviewMachine.Event.IncomingRecordsCombined(merge)),
+    combineIncomingRecords: (combination) =>
+      changeChoices(ReviewMachine.Event.IncomingRecordsCombined(combination)),
     setRecordEdit: (key, edit) => {
       deliverToReview(ReviewMachine.Event.RecordEditSet({ key, edit }))
     },

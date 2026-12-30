@@ -197,7 +197,7 @@ describe('ManualInspectionRecords', () => {
         keptCardLinks: linksOf(cardOf('a.har')),
         combinedWithKept: within(cardOf('a.har')).getByText('Merged into this record')
           .nextElementSibling?.textContent,
-        // One record of the two can still be merged, so there is nothing to merge it with.
+        // One record of the two can still be combined, so there is nothing to combine it with.
         offersToMerge: screen.queryByRole('button', { name: 'Merge Patient records…' }) !== null,
       }
       cleanup()
