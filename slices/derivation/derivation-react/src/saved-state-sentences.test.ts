@@ -8,7 +8,16 @@ import { savedStateLineOf } from './saved-state-sentences.ts'
  * each of which names no id, so may be any new value; null for none.
  */
 const lineFor = (newCount: number, updated: number, unread: number): string | null =>
-  Option.getOrNull(savedStateLineOf({ new: newCount, updated, orphaned: 0 }, unread, newCount))
+  Option.getOrNull(
+    savedStateLineOf(
+      { new: newCount, updated, orphaned: 0 },
+      {
+        inRecordCount: unread,
+        atNewValuesCount: newCount === 0 ? 0 : unread,
+        newMayBeSavedCount: newCount,
+      }
+    )
+  )
 
 describe('savedStateLineOf', () => {
   it.each([
@@ -98,14 +107,21 @@ describe('savedStateLineOf', () => {
       1,
       2,
       1,
-      '1 new value was not found on the server. 2 entries there could not be read; if any is that value, saving replaces it. 3 new and 1 updated values are not yet saved to the server.',
+      '1 new value was not found on the server. 1 entry there could not be read; if it is that value, saving replaces it. 3 new and 1 updated values are not yet saved to the server.',
     ],
   ] as const)(
-    'should say %i new, %i updated and %i unread entries, %i new values an unread entry names by id',
-    (newCount, updated, unread, newMayBeSaved, line) => {
+    'should say %i new, %i updated and %i unread entries, %i of them at a new value by id',
+    (newCount, updated, unread, atNewValues, line) => {
       expect(
         Option.getOrNull(
-          savedStateLineOf({ new: newCount, updated, orphaned: 0 }, unread, newMayBeSaved)
+          savedStateLineOf(
+            { new: newCount, updated, orphaned: 0 },
+            {
+              inRecordCount: unread,
+              atNewValuesCount: atNewValues,
+              newMayBeSavedCount: atNewValues,
+            }
+          )
         )
       ).toBe(line)
     }

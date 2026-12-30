@@ -64,7 +64,7 @@ day's sleep quality would be rules of the same shape.
   left out that fall on one of those days or say no day (every one, when
   no days are asked). `unreadStoredAtCountOf` counts those that could be
   one of the values at some ids: an entry that names one of those ids, and
-  every entry that names no id. Generate writes each value at its own id, so
+  every undecoded entry that names no Observation id. Generate writes each value at its own id, so
   an entry at another id is never it; the stored read keeps the ids of the
   undecoded entries that still name themselves an Observation for this.
   `unreadEntriesOf` words them: the notice's count and words, for a page to

@@ -157,13 +157,11 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
 
   const leftOutSourceCount = leftOutSourceCountOf(sources, patientId)
   const newIds = plan.new.map(({ observation }) => observation.id)
-  // The record's own unread entries, and any at a new value's id whoever it
-  // names, so the notice never calls not yet saved a value a page says may be.
-  const unreadStoredCount = Math.max(
-    unreadStoredCountOf(derivation, patientId, stored, Option.none()),
-    unreadStoredAtCountOf(stored, newIds)
-  )
-  const newMayBeSavedCount = newIds.filter((id) => unreadStoredAtCountOf(stored, [id]) > 0).length
+  const unreadStored = {
+    inRecordCount: unreadStoredCountOf(derivation, patientId, stored, Option.none()),
+    atNewValuesCount: unreadStoredAtCountOf(stored, newIds),
+    newMayBeSavedCount: newIds.filter((id) => unreadStoredAtCountOf(stored, [id]) > 0).length,
+  }
   const planWithdraws = plan.orphaned.length > 0
   const { sourceNoun } = derivation
 
@@ -174,7 +172,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
       {planIsCurrent && isUnconfirmed(generateProgress) && (
         <p className={lineClassName}>Every value is now saved to the server.</p>
       )}
-      {savedStateLineOf(Generation.countsOf(plan), unreadStoredCount, newMayBeSavedCount).pipe(
+      {savedStateLineOf(Generation.countsOf(plan), unreadStored).pipe(
         Option.map((sentence) => (
           <p key="new-and-updated" className={lineClassName}>
             {sentence}

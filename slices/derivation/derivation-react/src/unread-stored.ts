@@ -39,7 +39,7 @@ const unreadStoredCountOf = (
 /**
  * How many entries among the values on the server could not be read and
  * could be one of the values at `ids`: those that name one of `ids` as their
- * id, and those that name no id at all. Generate writes each value at its own
+ * id, and those that name no Observation id. Generate writes each value at its own
  * id, so an entry with another id is never one of them, whatever its day or
  * patient. While it is above zero, a value at one of `ids` read as new may be
  * among them, so neither the notice nor a page says that value is not saved.

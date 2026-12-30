@@ -37,28 +37,36 @@ const mayBeNewSentenceOf = (unreadCount: number, newCount: number): string =>
 const unreadSentenceOf = (unreadCount: number): string =>
   `${formatCount(unreadCount, 'entry', 'entries')} among the values on the server could not be read.`
 
+/** Entries among the values on the server that could not be read, as the notice counts them. */
+interface UnreadStored {
+  /** The patient's own, of any day. */
+  readonly inRecordCount: number
+  /** Those that could be a new value, by its id or naming no Observation id. */
+  readonly atNewValuesCount: number
+  /** The new values one of them could be. */
+  readonly newMayBeSavedCount: number
+}
+
 /**
  * What the notice says of the plan's new and updated values, as one line,
- * and of `unreadCount` entries among the values on the server that could not
- * be read; none when there is nothing to say. `newMayBeSavedCount` of the new
- * values may be one of those entries (by id, as `unreadStoredAtCountOf` counts),
- * so each of them is only not found; every other new value and every updated
- * value is not yet saved whatever. Withdrawn values have a sentence of their
- * own.
+ * and of the entries among the values on the server that could not be read;
+ * none when there is nothing to say. A new value one of them could be is
+ * only not found, and the sentence about them counts only those that could
+ * be one; every other new value and every updated value is not yet saved
+ * whatever. Withdrawn values have a sentence of their own.
  */
 const savedStateLineOf = (
   { new: newCount, updated }: Generation.Counts,
-  unreadCount: number,
-  newMayBeSavedCount: number
+  { inRecordCount, atNewValuesCount, newMayBeSavedCount }: UnreadStored
 ): Option.Option<string> => {
-  if (unreadCount === 0) return notYetSavedSentenceOf(newCount, updated)
+  if (inRecordCount === 0 && atNewValuesCount === 0) return notYetSavedSentenceOf(newCount, updated)
   const notYetSaved = Option.toArray(notYetSavedSentenceOf(newCount - newMayBeSavedCount, updated))
   return Option.some(
     (newMayBeSavedCount === 0
-      ? [unreadSentenceOf(unreadCount), ...notYetSaved]
+      ? [unreadSentenceOf(inRecordCount), ...notYetSaved]
       : [
           notFoundSentenceOf(newMayBeSavedCount),
-          mayBeNewSentenceOf(unreadCount, newMayBeSavedCount),
+          mayBeNewSentenceOf(atNewValuesCount, newMayBeSavedCount),
           ...notYetSaved,
         ]
     ).join(' ')
@@ -66,3 +74,4 @@ const savedStateLineOf = (
 }
 
 export { savedStateLineOf }
+export type { UnreadStored }

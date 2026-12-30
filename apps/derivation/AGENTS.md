@@ -130,7 +130,7 @@ then new, then current (`-value-state.ts`'s `worstStateOf`).
 
 Neither a page nor the notice says a new value is not saved while an entry on
 the server that could be it could not be read: one that names the value's id,
-or one that names no id at all. Generate writes each value at its own id, so
+or one that names no Observation id. Generate writes each value at its own id, so
 an entry at another id is never it. `derivation-react`'s
 `unreadStoredAtCountOf` is the one count of them, and `unreadEntriesOf` the
 one wording, which the notice and the pages share. A day with no value asks
