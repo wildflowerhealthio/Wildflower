@@ -143,9 +143,9 @@ template rather than a special case.
     (`ExerciseNotRequestedOnce`). `submit` turns it and the sets performed
     (`SetsByExerciseId`: each set's reps, whether it was clean, and its span
     when known; `untimedSetsOf` makes clean ones from reps alone) into
-    everything to write: the
-    completed `WorkoutProcedure`, an `ExerciseSetObservation` per set, the
-    `HeartRateObservation`s of a heart rate it is handed, and each `ExerciseRequest.Progress`.
+    everything to write: the completed `WorkoutProcedure`, an
+    `ExerciseSetObservation` per set, the `HeartRateObservation`s of a heart
+    rate it is handed, and each `ExerciseRequest.Progress`.
   - `SubmittedWorkout` — the latest completed workout read back from the
     record with everything submitting it wrote, derived and never stored:
     `latest` takes a training plan definition, the lifter's
@@ -160,10 +160,9 @@ template rather than a special case.
     it off the record: the `Procedure` and every set withdrawn, each request
     it closed reopened, each one it issued withdrawn. `correct` puts its sets
     right, each one's reps, its period and whether it was clean, from a
-    `PlannedWorkout.SetsByExerciseId`
-    (`performedSetsByExerciseIdOf` is the recorded sets as one): `remove` then
-    `PlannedWorkout.submit` under the workout's own ids, folded into one final
-    state per resource id. Both refuse once another
+    `PlannedWorkout.SetsByExerciseId` (`performedSetsByExerciseIdOf` is the
+    recorded sets as one): `remove` then `PlannedWorkout.submit` under the
+    workout's own ids, folded into one final state per resource id. Both refuse once another
     workout has started after it (`WorkoutStartedSinceSubmitted`) or a
     request it closed or issued has changed since, naming every exercise
     (`ExerciseChangedSinceSubmitted`). `removedResourcesOf` and
@@ -189,8 +188,7 @@ template rather than a special case.
     (`ExerciseRequest.attemptsAt`, one per completed workout with sets of the
     lift, in start order; two when the workout carried out two requests of
     the lift, as another app may write one) beside the `ExerciseRequest` it was judged against
-    (a `JudgedAttempt`: `loadOf`, `isMet`, `setsOf` (its sets, each with its
-    reps and whether it was clean), and `attemptIdOf`,
+    (a `JudgedAttempt`: `loadOf`, `isMet`, `setRepsOf`, and `attemptIdOf`,
     unique among a lift's). `workoutProceduresLeftOut` is the workouts with a
     set whose `ExerciseRequest` is not passed, so has no load. `unitRunsOf` splits
     a lift's attempts into runs of one unit, a new run at every change of
