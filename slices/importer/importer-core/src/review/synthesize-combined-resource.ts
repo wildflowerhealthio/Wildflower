@@ -4,6 +4,7 @@
  *
  * @packageDocumentation
  */
+import { hasValue } from '@wildflowerhealthio/fhir-r4/clients'
 import {
   ChoiceElementSet,
   HumanName,
@@ -102,10 +103,6 @@ const extensionUrlTextOf = (extension: unknown): string =>
     )
   )
 
-/** Whether `value` is no value for a field: absent, null, or a list of nothing. */
-const isLacking = (value: unknown): boolean =>
-  value === undefined || value === null || (Array.isArray(value) && value.length === 0)
-
 /**
  * `held`, a list the result holds, with each entry of `others` it does not
  * hold already, once: two entries are one when `sameBy` gives them the
@@ -144,15 +141,15 @@ const withFieldsOf = (
 ): Readonly<Record<string, unknown>> =>
   Arr.reduce(
     Object.entries(other).filter(
-      ([field, value]) => !FIELDS_NEVER_TAKEN.includes(field) && !isLacking(value)
+      ([field, value]) => !FIELDS_NEVER_TAKEN.includes(field) && hasValue(value)
     ),
     fields,
     (soFar, [field, value]) => {
       const held = soFar[field]
-      if (isLacking(held)) {
+      if (!hasValue(held)) {
         const isVariantStated = choiceGroups
           .filter((group) => group.includes(field))
-          .some((group) => group.some((variant) => !isLacking(soFar[variant])))
+          .some((group) => group.some((variant) => hasValue(soFar[variant])))
         return isVariantStated ? soFar : { ...soFar, [field]: value }
       }
       if (!Array.isArray(held) || !Array.isArray(value)) return soFar
@@ -336,7 +333,7 @@ const fhirJsonOf = (json: unknown): unknown => {
   if (typeof json !== 'object' || json === null) return json
   return Object.fromEntries(
     Object.entries(json)
-      .filter(([, value]) => !isLacking(value))
+      .filter(([, value]) => hasValue(value))
       .map(([field, value]) => [field, fhirJsonOf(value)])
   )
 }
@@ -401,10 +398,10 @@ const fieldValuesSetAside = (
       SetAsideReason.MeaningfulInItsOwnRecordOnly(),
     ])
   }
-  if (isLacking(held)) {
+  if (!hasValue(held)) {
     return choiceGroups
       .filter((group) => group.includes(field))
-      .flatMap((group) => group.filter((variant) => !isLacking(fields[variant])))
+      .flatMap((group) => group.filter((variant) => hasValue(fields[variant])))
       .map((standingVariant) => [
         value,
         SetAsideReason.AnotherVariantStands({
@@ -477,7 +474,7 @@ const recordValuesSetAside = (
   Object.entries(encodedFieldsOf(stated))
     .filter(
       ([field, value]) =>
-        !isLacking(value) &&
+        hasValue(value) &&
         (!FIELDS_NEVER_COMPARED.includes(field) || (field === 'identifier' && isOtherConstituent))
     )
     .flatMap(([field, value]) =>
