@@ -43,7 +43,7 @@ const tyraMerge = RecordChoice.MergeIntoExistingRecord({
 
 /** A merge into the prescription's record, as one incoming record into another. */
 const mergeIntoPrescription = RecordChoice.MergeIntoIncomingRecord({
-  recordMergedInto: prescriptionKey,
+  nextConstituent: prescriptionKey,
 })
 
 describe('RecordReviewed.suggestedChoiceOf', () => {
@@ -63,7 +63,7 @@ describe('RecordReviewed.suggestedChoiceOf', () => {
   })
 })
 
-describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMergeIntoExisting, isMergedIntoIncoming and recordKeyIfMergedIntoIncoming', () => {
+describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMergeIntoExisting, isMergedIntoIncoming and nextConstituentOf', () => {
   it('should take the reviewer’s choice over the suggestion’s, leave a record neither chose for undecided, and say which incoming record one is merged into', () => {
     // Arrange — suggested a merge, the same then chosen not to add, a record left undecided, and the first merged into the prescription's record
     const [suggestedMerge] = samplePlan().entries
@@ -80,7 +80,7 @@ describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMergeIntoExisting, 
       effectiveChoice: RecordReviewed.effectiveChoiceOf(entry),
       effectiveChoiceIfMergeIntoExisting: RecordReviewed.effectiveChoiceIfMergeIntoExisting(entry),
       isMergedIntoIncoming: RecordReviewed.isMergedIntoIncoming(entry),
-      recordKeyIfMergedIntoIncoming: RecordReviewed.recordKeyIfMergedIntoIncoming(entry),
+      nextConstituentOf: RecordReviewed.nextConstituentOf(entry),
     }))
 
     // Assert
@@ -89,25 +89,25 @@ describe('RecordReviewed.effectiveChoiceOf, effectiveChoiceIfMergeIntoExisting, 
         effectiveChoice: Option.some(tyraMerge),
         effectiveChoiceIfMergeIntoExisting: Option.some(tyraMerge),
         isMergedIntoIncoming: false,
-        recordKeyIfMergedIntoIncoming: Option.none(),
+        nextConstituentOf: Option.none(),
       },
       {
         effectiveChoice: Option.some(RecordChoice.DontAdd()),
         effectiveChoiceIfMergeIntoExisting: Option.none(),
         isMergedIntoIncoming: false,
-        recordKeyIfMergedIntoIncoming: Option.none(),
+        nextConstituentOf: Option.none(),
       },
       {
         effectiveChoice: Option.none(),
         effectiveChoiceIfMergeIntoExisting: Option.none(),
         isMergedIntoIncoming: false,
-        recordKeyIfMergedIntoIncoming: Option.none(),
+        nextConstituentOf: Option.none(),
       },
       {
         effectiveChoice: Option.some(mergeIntoPrescription),
         effectiveChoiceIfMergeIntoExisting: Option.none(),
         isMergedIntoIncoming: true,
-        recordKeyIfMergedIntoIncoming: Option.some(prescriptionKey),
+        nextConstituentOf: Option.some(prescriptionKey),
       },
     ])
   })

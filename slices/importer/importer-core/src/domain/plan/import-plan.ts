@@ -139,13 +139,13 @@ const terminalEntryOf = (plan: Type, entry: PlanEntry.Type): Option.Option<PlanE
     current: PlanEntry.Type,
     passedKeys: HashSet.HashSet<RecordKey.Type>
   ): Option.Option<PlanEntry.Type> =>
-    Option.match(RecordReviewed.recordKeyIfMergedIntoIncoming(current), {
+    Option.match(RecordReviewed.nextConstituentOf(current), {
       onNone: () => Option.some(current),
-      onSome: (recordMergedInto) =>
-        HashSet.has(passedKeys, recordMergedInto)
+      onSome: (nextConstituent) =>
+        HashSet.has(passedKeys, nextConstituent)
           ? Option.none()
-          : Option.flatMap(get(plan, recordMergedInto), (next) =>
-              endOfChainFrom(next, HashSet.add(passedKeys, recordMergedInto))
+          : Option.flatMap(get(plan, nextConstituent), (next) =>
+              endOfChainFrom(next, HashSet.add(passedKeys, nextConstituent))
             ),
     })
   return RecordReviewed.isMergedIntoIncoming(entry)
@@ -220,10 +220,7 @@ const keysToDecide = (plan: Type): readonly RecordKey.Type[] =>
 
 /** The existing record `entry`'s effective choice merges it into; `None` for any other choice and for no choice. */
 const existingResourceIfMergeChosen = (entry: PlanEntry.Type): Option.Option<FhirResourceWithId> =>
-  Option.flatMap(
-    RecordReviewed.effectiveChoiceOf(entry),
-    RecordChoice.existingRecordIfMergeIntoExisting
-  )
+  Option.flatMap(RecordReviewed.effectiveChoiceOf(entry), RecordChoice.existingRecordOf)
 
 /**
  * Whether `entry`'s effective choice merges it into one of

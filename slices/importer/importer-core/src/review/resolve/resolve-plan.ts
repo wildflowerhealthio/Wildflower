@@ -174,7 +174,7 @@ interface NeededByKept {
 /**
  * The keys of the records one merge into an incoming record away from one
  * of `kept`: each record one of `kept` is merged into
- * (`RecordReviewed.recordKeyIfMergedIntoIncoming`), and each of `undecided`
+ * (`RecordReviewed.nextConstituentOf`), and each of `undecided`
  * that is merged into one of `kept`.
  *
  * @param landedRecords - Every record of the plan, landed, which the record
@@ -189,13 +189,13 @@ const keysOfRecordsMergedWith = (
   const keptRecords = new Set(Arr.isNonEmptyReadonlyArray(undecidedMerged) ? kept : [])
   const mergedIntoKept = undecidedMerged.filter((record) =>
     pipe(
-      RecordReviewed.recordKeyIfMergedIntoIncoming(record),
-      Option.flatMap((recordMergedInto) => OnePerRecord.get(landedRecords, recordMergedInto)),
-      Option.exists((recordMergedInto) => keptRecords.has(recordMergedInto))
+      RecordReviewed.nextConstituentOf(record),
+      Option.flatMap((nextConstituent) => OnePerRecord.get(landedRecords, nextConstituent)),
+      Option.exists((nextConstituentLanded) => keptRecords.has(nextConstituentLanded))
     )
   )
   return HashSet.fromIterable([
-    ...Arr.filterMap(kept, RecordReviewed.recordKeyIfMergedIntoIncoming),
+    ...Arr.filterMap(kept, RecordReviewed.nextConstituentOf),
     ...mergedIntoKept.map(RecordKeyed.keyOf),
   ])
 }

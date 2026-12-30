@@ -375,7 +375,7 @@ describe('ReviewMachine.apply: incoming records merged', () => {
       eventOf: () =>
         Event.ChoiceMade({
           keys: [keyOf(fromLab)],
-          choice: RecordChoice.MergeIntoIncomingRecord({ recordMergedInto: keyOf(fromClinic) }),
+          choice: RecordChoice.MergeIntoIncomingRecord({ nextConstituent: keyOf(fromClinic) }),
         }),
     },
     {

@@ -126,10 +126,10 @@ const keptChoiceOf = (
         })
       )
     }),
-    Match.tag('MergeIntoIncomingRecord', ({ recordMergedInto }) => {
+    Match.tag('MergeIntoIncomingRecord', ({ nextConstituent }) => {
       const goesToServerRecord = PlanEntry.hasIdentityMatchThatMayBeItsOwn(entryReadAgain)
       const hasMatchNotYetOffered = hasNewMatch(earlierEntry, entryReadAgain)
-      const isOtherRecordGone = !ImportPlan.has(readAgain, recordMergedInto)
+      const isOtherRecordGone = !ImportPlan.has(readAgain, nextConstituent)
       return goesToServerRecord || hasMatchNotYetOffered || isOtherRecordGone
         ? Option.none()
         : Option.some(reviewerChoice)

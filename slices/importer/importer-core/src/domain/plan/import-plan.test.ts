@@ -176,11 +176,11 @@ describe('ImportPlan.terminalEntryOf, terminalChoiceOf, isUndecided and idIfAdde
     ({ choices }) => {
       // Arrange — merges made by choice alone, which the page never offers
       const plan = choices.reduce(
-        (chosen, [fileSetRecord, recordMergedInto]) =>
+        (chosen, [fileSetRecord, nextConstituent]) =>
           ImportPlan.choose(
             chosen,
             [RecordKeyed.keyOf(fileSetRecord)],
-            RecordChoice.MergeIntoIncomingRecord({ recordMergedInto })
+            RecordChoice.MergeIntoIncomingRecord({ nextConstituent })
           ),
         planOf([fromLab, fromPharmacy])
       )
@@ -264,10 +264,10 @@ describe('ImportPlan.keysToDecide', () => {
       ImportPlan.choose(
         planOf([fromLab, fromPharmacy]),
         [RecordKeyed.keyOf(fromPharmacy)],
-        RecordChoice.MergeIntoIncomingRecord({ recordMergedInto: RecordKeyed.keyOf(fromLab) })
+        RecordChoice.MergeIntoIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromLab) })
       ),
       [RecordKeyed.keyOf(fromLab)],
-      RecordChoice.MergeIntoIncomingRecord({ recordMergedInto: RecordKeyed.keyOf(fromPharmacy) })
+      RecordChoice.MergeIntoIncomingRecord({ nextConstituent: RecordKeyed.keyOf(fromPharmacy) })
     )
 
     // Act

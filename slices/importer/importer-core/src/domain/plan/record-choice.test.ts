@@ -19,13 +19,13 @@ import * as RecordChoice from './record-choice.ts'
 
 /** Merge into the incoming record under the key given `batchScopedKey`. */
 const mergeIntoIncoming = (batchScopedKey: string): RecordChoice.Type =>
-  RecordChoice.MergeIntoIncomingRecord({ recordMergedInto: keyByBatchScopedKey(batchScopedKey) })
+  RecordChoice.MergeIntoIncomingRecord({ nextConstituent: keyByBatchScopedKey(batchScopedKey) })
 
 /** Merge into `existing`, taking `fields`. */
 const mergeInto = (existing: typeof storedTyra, ...fields: readonly string[]): RecordChoice.Type =>
   RecordChoice.MergeIntoExistingRecord({ existing, fieldsTaken: HashSet.fromIterable(fields) })
 
-describe('RecordChoice.existingRecordIfMergeIntoExisting', () => {
+describe('RecordChoice.existingRecordOf', () => {
   it('should give a merge’s existing record, and none for a merge into an incoming record, Save as new and Don’t add', () => {
     // Arrange / Act
     const existing = [
@@ -33,7 +33,7 @@ describe('RecordChoice.existingRecordIfMergeIntoExisting', () => {
       mergeIntoIncoming('lab-tyra'),
       RecordChoice.SaveAsNewRecord(),
       RecordChoice.DontAdd(),
-    ].map(RecordChoice.existingRecordIfMergeIntoExisting)
+    ].map(RecordChoice.existingRecordOf)
 
     // Assert
     expect(existing).toEqual([
@@ -45,7 +45,7 @@ describe('RecordChoice.existingRecordIfMergeIntoExisting', () => {
   })
 })
 
-describe('RecordChoice.recordKeyIfMergeIntoIncoming and isTerminal', () => {
+describe('RecordChoice.nextConstituentOf and isTerminal', () => {
   it('should give the key a merge into an incoming record names, and hold every other choice terminal', () => {
     // Arrange
     const choices = [
@@ -57,7 +57,7 @@ describe('RecordChoice.recordKeyIfMergeIntoIncoming and isTerminal', () => {
 
     // Act
     const read = choices.map((choice) => ({
-      key: RecordChoice.recordKeyIfMergeIntoIncoming(choice),
+      key: RecordChoice.nextConstituentOf(choice),
       isTerminal: RecordChoice.isTerminal(choice),
     }))
 

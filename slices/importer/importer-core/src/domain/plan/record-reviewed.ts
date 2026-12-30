@@ -97,16 +97,15 @@ const effectiveChoiceIfMergeIntoExisting = (
   Option.filter(effectiveChoiceOf(holder), RecordChoice.is('MergeIntoExistingRecord'))
 
 /**
- * The key of the incoming record the effective choice of `holder`'s record
- * ({@link effectiveChoiceOf}) merges it into; `None` for any other choice
+ * The key of the next constituent the effective choice of `holder`'s record
+ * ({@link effectiveChoiceOf}) merges it into; `None` for a terminal choice
  * and for no choice.
  */
-const recordKeyIfMergedIntoIncoming = (holder: Type): Option.Option<RecordKey.Type> =>
-  Option.flatMap(effectiveChoiceOf(holder), RecordChoice.recordKeyIfMergeIntoIncoming)
+const nextConstituentOf = (holder: Type): Option.Option<RecordKey.Type> =>
+  Option.flatMap(effectiveChoiceOf(holder), RecordChoice.nextConstituentOf)
 
 /** Whether the effective choice of `holder`'s record merges it into another incoming record. */
-const isMergedIntoIncoming = (holder: Type): boolean =>
-  Option.isSome(recordKeyIfMergedIntoIncoming(holder))
+const isMergedIntoIncoming = (holder: Type): boolean => Option.isSome(nextConstituentOf(holder))
 
 /** Whether the reviewer chose something other than the suggestion's choice for `holder`'s record. */
 const isChanged = (holder: Type): boolean =>
@@ -147,7 +146,7 @@ export {
   isChanged,
   isEdited,
   isMergedIntoIncoming,
-  recordKeyIfMergedIntoIncoming,
+  nextConstituentOf,
   reviewedResourceOf,
   reviewOf,
   suggestedChoiceOf,

@@ -717,19 +717,20 @@ gives candidates, grading turns them into matches
 
 - **`RecordChoice`** (`record-choice.ts`) — **`MergeIntoExistingRecord`** `{ existing,
   fieldsTaken }` (the top-level fields taken from the import),
-  **`MergeIntoIncomingRecord`** `{ recordMergedInto }`,
+  **`MergeIntoIncomingRecord`** `{ nextConstituent }`,
   **`SaveAsNewRecord`** or **`DontAdd`**. A merge into an incoming record
   says the record is the same thing as the incoming record under the key
-  `recordMergedInto`. It merges identity alone, so it takes no field. It
+  `nextConstituent`, the next constituent along the chain. It merges identity alone, so it takes no field. It
   holds a key, not a resource, so it is unchanged when the other record is
   edited or chosen for. What becomes of the record is read from its
   terminal record (`ImportPlan.terminalEntryOf`), never from this choice
   alone. **`Terminal`** is every other choice: a terminal choice, one
   that decides by itself what becomes of a record, as against the one that
   names a next constituent; **`isTerminal(choice)`** narrows to
-  it. **`existingRecordIfMergeIntoExisting`** is the existing record a
-  choice merges into, **`recordKeyIfMergeIntoIncoming`** the key of the
-  incoming record it merges into, each `None` for every other choice.
+  it. **`existingRecordOf`** is the existing record a choice merges into,
+  `None` for every other choice; **`nextConstituentOf`** the key of the
+  constituent a choice merges its record into, `None` for a terminal
+  choice.
   **`mergesIntoSameRecord`** is whether two choices merge into one record:
   one server record by `fhir-r4`'s `sameStoredResource`, the incoming
   record under one key, or neither merges. **`equivalence`** is one tag
@@ -786,8 +787,8 @@ gives candidates, grading turns them into matches
     reviewer's, else the suggestion's, `None` while neither chose;
     **`effectiveChoiceIfMergeIntoExisting(holder)`** that choice when it
     merges the record into an existing record;
-    **`recordKeyIfMergedIntoIncoming(holder)`** the key of the incoming
-    record it merges the record into, and **`isMergedIntoIncoming(holder)`**
+    **`nextConstituentOf(holder)`** the key of the next constituent it
+    merges the record into, and **`isMergedIntoIncoming(holder)`**
     whether it does; **`isChanged(holder)`** whether the reviewer chose
     other than the suggestion's choice. Whether anything is decided for the
     record is not read here: a record merged into an incoming record goes

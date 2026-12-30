@@ -44,7 +44,7 @@ const drBrownKey = RecordKeyed.keyOf(drBrown)
 
 /** A merge into the incoming record under the key given `batchScopedKey`. */
 const mergeIntoIncoming = (batchScopedKey: string): RecordChoice.Type =>
-  RecordChoice.MergeIntoIncomingRecord({ recordMergedInto: keyByBatchScopedKey(batchScopedKey) })
+  RecordChoice.MergeIntoIncomingRecord({ nextConstituent: keyByBatchScopedKey(batchScopedKey) })
 
 /** The entry of the record under `key` in `plan`. */
 const entryUnder = (plan: ImportPlan.Type, key: RecordKey.Type): PlanEntry.Type =>

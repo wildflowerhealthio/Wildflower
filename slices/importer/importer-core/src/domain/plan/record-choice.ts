@@ -28,7 +28,7 @@ import type * as RecordKey from '../records/record-key.ts'
  * constituent, plus whatever the reviewer's edit takes from the others.
  *
  * `MergeIntoIncomingRecord` says the record is the same thing as the
- * incoming record under `recordMergedInto`, the next constituent along the
+ * incoming record under `nextConstituent`, the next constituent along the
  * chain. It takes no field: nothing is written for the record, and what
  * becomes of it is read from its terminal record, never from this choice
  * alone. It holds a key, not a resource, so nothing here changes when the
@@ -40,7 +40,7 @@ type Type = Data.TaggedEnum<{
     readonly fieldsTaken: HashSet.HashSet<string>
   }
   MergeIntoIncomingRecord: {
-    readonly recordMergedInto: RecordKey.Type
+    readonly nextConstituent: RecordKey.Type
   }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   SaveAsNewRecord: Record<never, never>
@@ -96,15 +96,15 @@ const mergeTakingNoField = (existing: FhirResourceWithId): Type =>
   MergeIntoExistingRecord({ existing, fieldsTaken: HashSet.empty() })
 
 /** The existing record `choice` merges into; `None` for every other choice. */
-const existingRecordIfMergeIntoExisting = (choice: Type): Option.Option<FhirResourceWithId> =>
+const existingRecordOf = (choice: Type): Option.Option<FhirResourceWithId> =>
   Option.liftPredicate(choice, is('MergeIntoExistingRecord')).pipe(
     Option.map(({ existing }) => existing)
   )
 
-/** The key of the incoming record `choice` merges into; `None` for every other choice. */
-const recordKeyIfMergeIntoIncoming = (choice: Type): Option.Option<RecordKey.Type> =>
+/** The key of the constituent this choice merges its record into; `None` for a terminal choice. */
+const nextConstituentOf = (choice: Type): Option.Option<RecordKey.Type> =>
   Option.liftPredicate(choice, is('MergeIntoIncomingRecord')).pipe(
-    Option.map(({ recordMergedInto }) => recordMergedInto)
+    Option.map(({ nextConstituent }) => nextConstituent)
   )
 
 /** Whether two existing records, or none on both sides, are one server record (`sameStoredResource`). */
@@ -116,10 +116,8 @@ const sameExistingRecordIfAny = Option.getEquivalence(sameStoredResource)
  * neither merges.
  */
 const mergesIntoSameRecord: Equivalence.Equivalence<Type> = (left, right) =>
-  sameExistingRecordIfAny(
-    existingRecordIfMergeIntoExisting(left),
-    existingRecordIfMergeIntoExisting(right)
-  ) && Equal.equals(recordKeyIfMergeIntoIncoming(left), recordKeyIfMergeIntoIncoming(right))
+  sameExistingRecordIfAny(existingRecordOf(left), existingRecordOf(right)) &&
+  Equal.equals(nextConstituentOf(left), nextConstituentOf(right))
 
 /**
  * Two choices are one when they have one tag and, for a merge, go into one
@@ -134,7 +132,7 @@ const equivalence: Equivalence.Equivalence<Type> = (left, right) =>
 export {
   DontAdd,
   equivalence,
-  existingRecordIfMergeIntoExisting,
+  existingRecordOf,
   is,
   isTerminal,
   match,
@@ -144,7 +142,7 @@ export {
   mergesIntoSameRecord,
   mergeTakingEveryField,
   mergeTakingNoField,
-  recordKeyIfMergeIntoIncoming,
+  nextConstituentOf,
   SaveAsNewRecord,
 }
 export type { Terminal, Type }

@@ -189,7 +189,7 @@ const mergeIncomingRecords = (
       ImportPlan.choose(
         plan,
         otherConstituents,
-        RecordChoice.MergeIntoIncomingRecord({ recordMergedInto: terminal })
+        RecordChoice.MergeIntoIncomingRecord({ nextConstituent: terminal })
       ),
       terminal,
       editOfTerminal
