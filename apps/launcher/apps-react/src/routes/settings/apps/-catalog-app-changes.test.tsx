@@ -456,7 +456,7 @@ describe('Browse apps rows', () => {
       'metadata the server won’t take',
       400,
       { error: 'invalid_client_metadata', error_description: 'software_id differs' },
-      'Your server wouldn’t add it: something already on your server conflicts with this app’s catalog entry. Your server said: software_id differs',
+      'Your server wouldn’t add it: it didn’t accept this app’s catalog entry. Your server said: software_id differs',
     ],
     [
       'a client the server defines',

@@ -57,9 +57,8 @@ the host runs, in
   the one place that decides it). An app whose scopes lack `launch` starts
   from its own app and is not read. The endpoint's
   `HttpApi` (`http-api-definition/client-registration.ts`,
-  `ClientRegistrationHttpApiClient`) is defined here, under no drift test,
-  until the authorization server's committed OpenAPI snapshot holds the
-  routes; it then belongs in `authorization-core`.
+  `ClientRegistrationHttpApiClient`) is defined here, under no drift test;
+  it belongs in `authorization-core`, under that package's drift test.
   `apps-react` is the homescreen and the `/settings/apps` pages, among them
   `/settings/apps/browse` (`browse.tsx`, reached from Settings → Apps'
   Browse apps row): the apps of each catalog, searched with
