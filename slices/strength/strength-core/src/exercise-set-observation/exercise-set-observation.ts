@@ -87,25 +87,25 @@ const CLEAN_FORM: CodeableConcept.Type = CodeableConcept.make({
 })
 
 /** Whether `component` says if the set's form was clean. */
-const isOfCleanForm = ({ code }: Component): boolean =>
+const isAboutForm = ({ code }: Component): boolean =>
   code.coding
     .filter(Coding.isInSystem(new URL(WildflowerCodeSystem.ExerciseForm).href))
     .some((coding) => coding.code === CLEAN_FORM_CODE)
 
 /**
  * `component` with at most one that says if the set's form was clean
- * ({@link isOfCleanForm}), and that one saying so in a `valueBoolean`.
+ * ({@link isAboutForm}), and that one saying so in a `valueBoolean`.
  */
 const AtMostOneCleanFormComponentSchema = Schema.Array(
   Schema.typeSchema(ObservationComponent.Schema)
 ).pipe(
   Schema.filter((components) => {
-    const ofCleanForm = components.filter(isOfCleanForm)
-    if (ofCleanForm.length > 1) {
-      return `expected at most one clean form component, found ${ofCleanForm.length}`
+    const aboutForm = components.filter(isAboutForm)
+    if (aboutForm.length > 1) {
+      return `expected at most one clean form component, found ${aboutForm.length}`
     }
     return (
-      ofCleanForm.every(({ valueBoolean }) => valueBoolean !== null) ||
+      aboutForm.every(({ valueBoolean }) => valueBoolean !== null) ||
       'expected the clean form component to have a valueBoolean'
     )
   })
@@ -139,7 +139,7 @@ const componentsWithForm = (
   components: readonly Component[],
   { isClean }: { readonly isClean: boolean }
 ): readonly Component[] => [
-  ...components.filter(Predicate.not(isOfCleanForm)),
+  ...components.filter(Predicate.not(isAboutForm)),
   ...(isClean ? [] : [NOT_CLEAN_COMPONENT]),
 ]
 
@@ -159,8 +159,9 @@ const componentsWithForm = (
  * it. Whether a workout met that load is derived from the reps of its sets
  * and whether each was clean ({@link isClean}), never stored. The reps are
  * those performed, clean or not: that a set was not clean is a fact apart
- * from them. A set with no component about its form was clean, as every set
- * written before there was one is. A retracted observation (fhir-r4's
+ * from them. A set with no component about its form was clean. One
+ * whose component has a `valueBoolean` of `true`, which another writer may
+ * write and {@link make} never does, reads as clean too. A retracted observation (fhir-r4's
  * `Observation.RETRACTED_STATUSES`) does not decode — the set never happened.
  */
 interface Type
@@ -351,7 +352,7 @@ const repsOf = (exerciseSetObservation: Type): number => exerciseSetObservation.
  * set says so: one with nothing about its form was clean.
  */
 const isClean = ({ component }: Type): boolean =>
-  !component.filter(isOfCleanForm).some(({ valueBoolean }) => valueBoolean === false)
+  !component.filter(isAboutForm).some(({ valueBoolean }) => valueBoolean === false)
 
 /** The id `references` names for its one `resourceType` — on a value whose schema checked there is one. */
 const referencedIdAmong = (

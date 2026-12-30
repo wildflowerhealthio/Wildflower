@@ -1,9 +1,5 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import {
-  ExerciseConcept,
-  ExerciseSetObservation,
-  LiftProgress,
-} from '@wildflowerhealthio/strength-core'
+import { ExerciseConcept, LiftProgress } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, type DateTime } from 'effect'
 import type { JSX } from 'react'
 import { useId, useState } from 'react'
@@ -150,11 +146,7 @@ const LiftProgressRow = ({
               <tr key={LiftProgress.attemptIdOf(judgedAttempt)}>
                 <td>{workoutDateOf(judgedAttempt, { withYear: true })}</td>
                 <td>{formatLoad(LiftProgress.loadOf(judgedAttempt))}</td>
-                <td>
-                  {formatSetReps(
-                    LiftProgress.setsOf(judgedAttempt).map(ExerciseSetObservation.repsOf)
-                  )}
-                </td>
+                <td>{formatSetReps(LiftProgress.setRepsOf(judgedAttempt))}</td>
                 <td>{LiftProgress.isMet(judgedAttempt) ? 'Met' : 'Failed'}</td>
               </tr>
             ))}

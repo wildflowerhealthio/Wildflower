@@ -399,17 +399,27 @@ const exerciseSetObservationAt = ({
     })
   )
 
-/** `exerciseSetObservation` put right as made with the same reps over the same period, but not clean. */
-const notCleanOf = (
-  exerciseSetObservation: ExerciseSetObservation.Type
-): ExerciseSetObservation.Type =>
-  made(
-    ExerciseSetObservation.correct(exerciseSetObservation, {
-      reps: ExerciseSetObservation.repsOf(exerciseSetObservation),
-      period: ExerciseSetObservation.periodOf(exerciseSetObservation),
-      isClean: false,
-    })
-  )
+/**
+ * A set {@link exerciseSetObservationAt} made, made again not clean: the same
+ * reps against `exerciseRequest` in `workoutProcedure` from the same start, so
+ * under the same id.
+ */
+const notCleanOf = ({
+  exerciseRequest,
+  workoutProcedure,
+  exerciseSetObservation,
+}: {
+  readonly exerciseRequest: ExerciseRequest.Type
+  readonly workoutProcedure: WorkoutProcedure.Type
+  readonly exerciseSetObservation: ExerciseSetObservation.Type
+}): ExerciseSetObservation.Type =>
+  exerciseSetObservationAt({
+    exerciseRequest,
+    workoutProcedure,
+    start: ExerciseSetObservation.startOf(exerciseSetObservation),
+    reps: ExerciseSetObservation.repsOf(exerciseSetObservation),
+    isClean: false,
+  })
 
 /** A completed workout and the sets logged in it. */
 interface PerformedWorkout {
