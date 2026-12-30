@@ -7,7 +7,7 @@ the wrist, going in the order they choose. It is C for the watch and PebbleKit J
 the phone, which opens the settings page and sends the watch the session it
 saves. The watch counts each lifter's rest and vibrates when it has been long
 enough, and sends each finished workout to the phone, which keeps it until the
-settings page has written it to the lifter's record.
+lifter has checked it on the settings page and saved it to their record.
 [Watch Session Explanation](../docs/Watch%20Session%20Explanation.md) is the
 model the watch, the phone and the page share.
 

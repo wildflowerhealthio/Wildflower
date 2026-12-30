@@ -31,8 +31,10 @@ is the model the parts share.
   together; and that session, `toSession`, on `strength-core`'s common bar
   for its unit, each lifter under a name the watch shows unlike the other's),
   and `WorkoutSubmission` (a waiting finished workout as
-  `PlannedWorkout.submit` takes one, its ids the same on every write; and
-  `submit`, what writing it puts on the record, or why it can't be written).
+  `PlannedWorkout.submit` takes one, its ids the same on every write;
+  `changeSet`, one set's reps and form as the lifter checks them, its time
+  left as it is; and `submit`, what writing it puts on the record, or why it
+  can't be written).
   For the PebbleKit JS, also exported alone as `watch-lifts-core-js/pkjs`:
   `Session` (the session the watch shows, its caps, `make`, `makeOfRecords`,
   `decode`, the watch's `Session` message and the sessions sent),
