@@ -31,8 +31,8 @@ const mayBeNewSentenceOf = (unreadCount: number, newCount: number): string =>
   }, saving replaces it.`
 
 /**
- * The entries that could not be read when every value worked out was found:
- * none of them is one, so only that they could not be read.
+ * The entries that could not be read when none of them can be a new value:
+ * only that they could not be read.
  */
 const unreadSentenceOf = (unreadCount: number): string =>
   `${formatCount(unreadCount, 'entry', 'entries')} among the values on the server could not be read.`
@@ -40,24 +40,26 @@ const unreadSentenceOf = (unreadCount: number): string =>
 /**
  * What the notice says of the plan's new and updated values, as one line,
  * and of `unreadCount` entries among the values on the server that could not
- * be read; none when there is nothing to say. While an entry could not be
- * read, a new value is only not found, since it may be that entry; an
- * updated value was found, so it is not yet saved whatever. Withdrawn
- * values have a sentence of their own.
+ * be read; none when there is nothing to say. `newMayBeSavedCount` of the new
+ * values may be one of those entries (by id, as `unreadStoredAtCountOf` counts),
+ * so each of them is only not found; every other new value and every updated
+ * value is not yet saved whatever. Withdrawn values have a sentence of their
+ * own.
  */
 const savedStateLineOf = (
   { new: newCount, updated }: Generation.Counts,
-  unreadCount: number
+  unreadCount: number,
+  newMayBeSavedCount: number
 ): Option.Option<string> => {
   if (unreadCount === 0) return notYetSavedSentenceOf(newCount, updated)
-  const updatedSentence = notYetSavedSentenceOf(0, updated)
+  const notYetSaved = Option.toArray(notYetSavedSentenceOf(newCount - newMayBeSavedCount, updated))
   return Option.some(
-    (newCount === 0
-      ? [unreadSentenceOf(unreadCount), ...Option.toArray(updatedSentence)]
+    (newMayBeSavedCount === 0
+      ? [unreadSentenceOf(unreadCount), ...notYetSaved]
       : [
-          notFoundSentenceOf(newCount),
-          mayBeNewSentenceOf(unreadCount, newCount),
-          ...Option.toArray(updatedSentence),
+          notFoundSentenceOf(newMayBeSavedCount),
+          mayBeNewSentenceOf(unreadCount, newMayBeSavedCount),
+          ...notYetSaved,
         ]
     ).join(' ')
   )

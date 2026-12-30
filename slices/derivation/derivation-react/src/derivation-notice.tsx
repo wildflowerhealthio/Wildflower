@@ -10,7 +10,7 @@ import { GenerateOutcome } from './generate-plan.ts'
 import type { EveryPageRead } from './read-derivation.ts'
 import { savedStateLineOf } from './saved-state-sentences.ts'
 import { GENERATE_SAVING_LINE, RECORD_READING_AGAIN_LINE, saysReadingAgain } from './stale-lines.ts'
-import { unreadStoredCountOf } from './unread-stored.ts'
+import { unreadStoredAtCountOf, unreadStoredCountOf } from './unread-stored.ts'
 import {
   DerivationPlanReading,
   GenerateOffer,
@@ -157,6 +157,9 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
 
   const leftOutSourceCount = leftOutSourceCountOf(sources, patientId)
   const unreadStoredCount = unreadStoredCountOf(derivation, patientId, stored, Option.none())
+  const newMayBeSavedCount = plan.new.filter(
+    ({ observation }) => unreadStoredAtCountOf(stored, [observation.id]) > 0
+  ).length
   const planWithdraws = plan.orphaned.length > 0
   const { sourceNoun } = derivation
 
@@ -167,7 +170,7 @@ const DerivationNoticeForPatient = <Source extends FhirResourceWithId>({
       {planIsCurrent && isUnconfirmed(generateProgress) && (
         <p className={lineClassName}>Every value is now saved to the server.</p>
       )}
-      {savedStateLineOf(Generation.countsOf(plan), unreadStoredCount).pipe(
+      {savedStateLineOf(Generation.countsOf(plan), unreadStoredCount, newMayBeSavedCount).pipe(
         Option.map((sentence) => (
           <p key="new-and-updated" className={lineClassName}>
             {sentence}

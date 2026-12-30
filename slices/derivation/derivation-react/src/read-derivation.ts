@@ -18,7 +18,7 @@ import {
   type FhirResourceWithId,
   StoredResourceSchema,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Effect } from 'effect'
+import { Array as Arr, Effect, Either, Option, Schema } from 'effect'
 
 /** A failed read: a page request, a page that is not a bundle, or a `next` link that loops. */
 type ReadFailure = ResourcePageRequestError | BundleDecodeError | ResourcePageCycleError
@@ -31,6 +31,17 @@ type ReadFailure = ResourcePageRequestError | BundleDecodeError | ResourcePageCy
 interface EveryPageRead<A> extends Derivation.Read<A> {
   /** Entries the server sent that did not decode as a stored FHIR resource, so are in neither list. */
   readonly undecodedEntryCount: number
+}
+
+/** What the search for a rule's stored values found, read. */
+interface StoredRead extends EveryPageRead<DerivedObservation.Stored> {
+  /**
+   * The ids of the undecoded entries that still name themselves an
+   * Observation with an id: the one test of whether such an entry could be a
+   * value, since Generate writes each value at its own id. The undecoded
+   * entries this leaves out name no such id, so could be any value.
+   */
+  readonly undecodedObservationIds: ReadonlyArray<string>
 }
 
 /** What the rule's source searches found, read. */
@@ -53,28 +64,65 @@ interface DerivationRead {
   /** What the rule's source searches found. */
   readonly sources: SourcesRead
   /** What the search for its stored values found. */
-  readonly stored: EveryPageRead<DerivedObservation.Stored>
+  readonly stored: StoredRead
 }
 
-/** `query` as a paged search of stored resources, a page pinned at {@link RESOURCE_PAGE_SIZE}. */
-const pagedReadOf = (
+/** `query` as a paged search whose entries decode through `schema`, a page pinned at {@link RESOURCE_PAGE_SIZE}. */
+const pagedReadOf = <A, I>(
+  schema: Schema.Schema<A, I>,
   query: Derivation.Query
-): PagedResourceRead<
-  FhirResourceWithId,
-  typeof StoredResourceSchema.Encoded,
-  Derivation.Query
-> => ({
+): PagedResourceRead<A, I, Derivation.Query> => ({
   resourceType: query.resourceType,
-  schema: StoredResourceSchema,
+  schema,
   firstPageQuery: ({ parameters }) =>
     new URLSearchParams({ ...parameters, _count: String(RESOURCE_PAGE_SIZE) }).toString(),
 })
 
-/** Every page of what `query` finds; a failed page fails the whole read. */
-const fetchEveryPage = (
+/** Every page of what `query` finds, each entry through `schema`; a failed page fails the whole read. */
+const fetchEveryPage = <A, I>(
+  schema: Schema.Schema<A, I>,
   query: Derivation.Query
-): Effect.Effect<Omit<ResourcePage<FhirResourceWithId>, 'nextPageUrl'>, ReadFailure, SmartClient> =>
-  fetchAllResourcePages((cursor) => fetchResourcePage(pagedReadOf(query), cursor), query)
+): Effect.Effect<Omit<ResourcePage<A>, 'nextPageUrl'>, ReadFailure, SmartClient> =>
+  fetchAllResourcePages((cursor) => fetchResourcePage(pagedReadOf(schema, query), cursor), query)
+
+/** Only what names an entry as an Observation: enough to match it to a value by id when it decodes no further. */
+const LooseObservationIdentity = Schema.Struct({
+  resourceType: Schema.Literal('Observation'),
+  id: Schema.String,
+})
+
+const decodeLooseObservationIdentity = Schema.decodeUnknownOption(LooseObservationIdentity)
+
+const decodeStoredResource = Schema.decodeUnknownEither(StoredResourceSchema)
+
+/**
+ * Every page of `query`'s stored values: the entries that decode as stored
+ * resources, and of those that do not, how many there are and the ids of
+ * those that still name themselves an Observation.
+ */
+const fetchStoredEntries = (
+  query: Derivation.Query
+): Effect.Effect<
+  Pick<StoredRead, 'undecodedEntryCount' | 'undecodedObservationIds'> & {
+    readonly found: ReadonlyArray<FhirResourceWithId>
+  },
+  ReadFailure,
+  SmartClient
+> =>
+  fetchEveryPage(Schema.Unknown, query).pipe(
+    Effect.map(({ items, droppedEntryCount }) => {
+      const [undecoded, found] = Arr.partitionMap(items, (entry) =>
+        Either.mapLeft(decodeStoredResource(entry), () => entry)
+      )
+      return {
+        found,
+        undecodedEntryCount: undecoded.length + droppedEntryCount,
+        undecodedObservationIds: Arr.filterMap(undecoded, (entry) =>
+          Option.map(decodeLooseObservationIdentity(entry), ({ id }) => id)
+        ),
+      }
+    })
+  )
 
 /**
  * Read every page of `derivation`'s source searches and of its stored search
@@ -89,18 +137,21 @@ const readDerivation = <Source extends FhirResourceWithId>(
   patientId: string
 ): Effect.Effect<DerivationRead, ReadFailure, SmartClient> =>
   Effect.gen(function* () {
-    const [sourcePages, storedPages] = yield* Effect.all(
+    const [sourcePages, storedEntries] = yield* Effect.all(
       [
-        Effect.forEach(Derivation.sourceQueriesFor(derivation, patientId), fetchEveryPage, {
-          concurrency: 'unbounded',
-        }),
-        fetchEveryPage(Derivation.storedQuery(derivation, patientId)),
+        Effect.forEach(
+          Derivation.sourceQueriesFor(derivation, patientId),
+          (query) => fetchEveryPage(StoredResourceSchema, query),
+          { concurrency: 'unbounded' }
+        ),
+        fetchStoredEntries(Derivation.storedQuery(derivation, patientId)),
       ],
       { concurrency: 'unbounded' }
     )
     const sourcesFound = sourcePages.flatMap(({ items }) => items)
     const sources = Derivation.decodeSources(derivation, patientId, sourcesFound)
-    const stored = Derivation.decodeStored(derivation, patientId, storedPages.items)
+    const { found: storedFound, ...storedUndecoded } = storedEntries
+    const stored = Derivation.decodeStored(derivation, patientId, storedFound)
     return {
       plan: DerivationPlan.make(
         stored.decoded,
@@ -114,9 +165,9 @@ const readDerivation = <Source extends FhirResourceWithId>(
           0
         ),
       },
-      stored: { ...stored, undecodedEntryCount: storedPages.droppedEntryCount },
+      stored: { ...stored, ...storedUndecoded },
     }
   })
 
 export { readDerivation }
-export type { DerivationRead, EveryPageRead, ReadFailure, SourcesRead }
+export type { DerivationRead, EveryPageRead, ReadFailure, SourcesRead, StoredRead }
