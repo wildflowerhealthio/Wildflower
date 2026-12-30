@@ -40,8 +40,8 @@ const REQUEST_DEADLINE: Duration = Duration::from_secs(30);
 ///   token and `rathole_settings`, the tunnel's it names or a new one's,
 ///   without authentication (see [`super::claim`]).
 ///
-/// Every route answers within [`REQUEST_DEADLINE`] of the request head
-/// arriving, or answers `408`, and every answer carries
+/// Every route produces its answer within [`REQUEST_DEADLINE`] of the
+/// request head arriving, or the answer is `408`, and every answer carries
 /// `Strict-Transport-Security`.
 pub(super) fn router(
     rathole_settings: PublicRatholeSettings,
@@ -85,7 +85,11 @@ async fn with_strict_transport_security(mut response: Response) -> Response {
 
 /// Answer `request` within [`REQUEST_DEADLINE`], or `408` and close the
 /// connection. hyper's own timer covers only the request head, so this is
-/// what bounds reading the body, for every route that reads one.
+/// what bounds reading the body, for every route that reads one. It bounds
+/// the route's own work too, so a route that ran that long would also be
+/// answered `408`; none comes close. It ends when the route returns its
+/// response: writing the response to the client is not bounded, since
+/// hyper's HTTP/1 server has no write timeout.
 async fn within_request_deadline(request: Request, next: Next) -> Response {
     match tokio::time::timeout(REQUEST_DEADLINE, next.run(request)).await {
         Ok(response) => response,
