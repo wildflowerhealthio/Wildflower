@@ -11,6 +11,7 @@ import {
   type CombineCandidate,
   combineCandidatesOfType,
   combineIncomingRecords as combineIncomingRecordsInPlan,
+  editOfTerminalFrom,
   type RecordsToCombine,
   recordsToCombineOf,
   type Review,
@@ -27,7 +28,6 @@ import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
 import { EditRefusalBanner } from '../record-sheet/resource-editor/edit-refusal-banner.tsx'
 import {
   editableJsonOf,
-  isSameResource,
   prettyPrintResource,
 } from '../record-sheet/resource-editor/resource-editor-helpers.ts'
 import { ResourceJsonField } from '../record-sheet/resource-editor/resource-json-field.tsx'
@@ -288,8 +288,10 @@ const RecordsToTick = ({
  * @remarks
  * Its draft (`useResourceEditDraft`) is seeded from the synthesized record
  * when the step opens, under the resource editor's rules. The JSON is sent
- * as the kept record's edit; when it is what that record writes with no
- * edit, none is sent, which clears an edit the record had.
+ * as the kept record's edit with its own identifiers alone, the others'
+ * it shows left to the combination (`editOfTerminalFrom`); when that is
+ * what the record writes with no edit, none is sent, which clears an edit
+ * the record had.
  */
 const MergedRecordStep = ({
   review,
@@ -307,15 +309,8 @@ const MergedRecordStep = ({
   readonly onCancel: () => void
   readonly onMerge: (combination: IncomingRecordsCombination) => void
 }): JSX.Element => {
-  const {
-    synthesized,
-    withoutEdit,
-    isCombined,
-    terminal,
-    otherConstituents,
-    keptEntry,
-    tickedEntries,
-  } = mergedRecord
+  const { synthesized, isCombined, terminal, otherConstituents, keptEntry, tickedEntries } =
+    mergedRecord
   const { text, changeText, refusal, dismissRefusal, tryKeepText } =
     useResourceEditDraft(synthesized)
   const jsonDomId = useId()
@@ -345,7 +340,7 @@ const MergedRecordStep = ({
     onMerge({
       terminal,
       otherConstituents,
-      editOfTerminal: isSameResource(withoutEdit, decoded.value) ? Option.none() : decoded,
+      editOfTerminal: editOfTerminalFrom(mergedRecord, decoded.value),
     })
   }
   const replacedLines = [

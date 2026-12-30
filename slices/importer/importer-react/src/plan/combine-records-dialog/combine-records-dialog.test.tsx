@@ -435,6 +435,8 @@ describe('CombineRecordsDialog', () => {
           withoutEdit: RecordReviewed.reviewedResourceOf(fromA),
           synthesized: RecordReviewed.reviewedResourceOf(fromA),
           isCombined: false,
+          valuesSetAside: [],
+          identifiersAddedByOtherConstituents: [],
         })
       )
     )

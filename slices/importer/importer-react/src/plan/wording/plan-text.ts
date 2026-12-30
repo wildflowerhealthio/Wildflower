@@ -21,7 +21,7 @@ import {
 } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
-import { Array as Arr, Data, Match, Option, String as Str, Struct } from 'effect'
+import { Array as Arr, Data, Match, Number as Num, Option, String as Str, Struct } from 'effect'
 
 import type { ChoiceChangeConfirmScope } from '../choice-change-confirm-scope.ts'
 import type * as ExistingRecordQuery from '../existing-picker/existing-record-query.ts'
@@ -121,14 +121,23 @@ const labelPartOf = (counts: PlanTotals.Counts, label: PlanResolution.Label): st
   `${counts.byLabel[label]} ${LABEL_WORDING[label].countWord}`
 
 /**
- * What `counts` says of each label: "12 new", "2 updated", "55 linked", then
- * what is not added, not needed, merged and open, each part only when it
- * counts a record.
+ * What `counts` says of each count word of its labels: "12 new", "2
+ * updated", "55 linked", then what is not added, not needed, merged and
+ * open, each part only when it counts a record. Labels that share a count
+ * word are one part, so records merged with a record saved as new and
+ * with one that needs a decision are counted together.
  */
-const labelPartsOf = (counts: PlanTotals.Counts): readonly string[] =>
-  Struct.keys(LABEL_WORDING)
-    .filter((label) => counts.byLabel[label] > 0)
-    .map((label) => labelPartOf(counts, label))
+const labelPartsOf = (counts: PlanTotals.Counts): readonly string[] => {
+  const labels = Struct.keys(LABEL_WORDING)
+  return Arr.dedupe(labels.map((label) => LABEL_WORDING[label].countWord)).flatMap((countWord) => {
+    const records = Num.sumAll(
+      labels
+        .filter((label) => LABEL_WORDING[label].countWord === countWord)
+        .map((label) => counts.byLabel[label])
+    )
+    return records === 0 ? [] : [`${records} ${countWord}`]
+  })
+}
 
 /** How many records `counts` counts: "69 records". The write bar's first line, over the plan's counts. */
 const recordCountLine = (counts: PlanTotals.Counts): string =>
@@ -636,6 +645,11 @@ const LABEL_WORDING = {
     countWord: 'merged',
     isCountedOnSummaryCard: false,
     referencedState: 'Merged',
+  },
+  CombinedIntoUndecidedRecord: {
+    countWord: 'merged',
+    isCountedOnSummaryCard: false,
+    referencedState: 'Merged, needs a decision',
   },
   Open: { countWord: 'open', isCountedOnSummaryCard: false, referencedState: SELECT_PLACEHOLDER },
 } as const satisfies { readonly [Label in PlanResolution.Label]: LabelWording }
