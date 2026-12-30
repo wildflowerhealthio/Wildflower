@@ -87,13 +87,40 @@ const haveWordsAroundAtOdds = (name: Coverable, otherName: Coverable): boolean =
   return titlesAtOdds || generationalAtOdds
 }
 
+/** The uses of a name in use now, beside a name that states no use. */
+const CURRENT_USES: ReadonlySet<string> = new Set(['usual', 'official'])
+
+/** Whether `period` holds no period, or one with no `end`: the name is still in use. */
+const isOngoing = (period: Period.Type | null): boolean => period === null || period.end === null
+
+/**
+ * Whether `name`'s `use` and `period` let `coveringName` cover it: they are
+ * the same on both (absent equal to absent), or `name` states neither and
+ * `coveringName` is a name in use now, its `use` absent, `usual` or
+ * `official` and its `period` with no `end`. A current name is never
+ * covered by a maiden, old, nickname, temporary or anonymous name, nor by
+ * one whose period has ended.
+ */
+const isCoveredInTime = (name: Coverable, coveringName: Coverable): boolean => {
+  const isSameUse = name.use === coveringName.use
+  const isSamePeriodOrNone =
+    name.period === null || coveringName.period === null
+      ? name.period === coveringName.period
+      : isSamePeriod(name.period, coveringName.period)
+  const statesNoTime = name.use === null && name.period === null
+  const isCoveringCurrent =
+    (coveringName.use === null || CURRENT_USES.has(coveringName.use)) &&
+    isOngoing(coveringName.period)
+  return (isSameUse && isSamePeriodOrNone) || (statesNoTime && isCoveringCurrent)
+}
+
 /**
  * Whether `name` is covered by `coveringName`: both state a family name,
  * the two are equal and `name`'s given names are the first of
  * `coveringName`'s, or all of them, read with the titles, credentials and
  * generational suffixes written in them left out ({@link comparableReadFullyOf}:
- * lower-cased, without diacritics, single-spaced), and `name`'s `use` and
- * `period` are absent or equal to `coveringName`'s. "Nadia Okafor" is
+ * lower-cased, without diacritics, single-spaced), and their `use` and
+ * `period` let it ({@link isCoveredInTime}). "Nadia Okafor" is
  * covered by "NADIA TOBY OKAFOR"; "TOBY OKAFOR" is not, its given name not
  * the first of the other's. Two names cover each other when they are equal
  * but for their `text`, prefixes and suffixes, those written in their parts
@@ -105,9 +132,7 @@ const isCoveredBy = (name: Coverable, coveringName: Coverable): boolean =>
   statesFamily(name) &&
   statesFamily(coveringName) &&
   !haveWordsAroundAtOdds(name, coveringName) &&
-  (name.use === null || name.use === coveringName.use) &&
-  (name.period === null ||
-    (coveringName.period !== null && isSamePeriod(name.period, coveringName.period))) &&
+  isCoveredInTime(name, coveringName) &&
   Option.exists(
     Option.all([comparableReadFullyOf(name), comparableReadFullyOf(coveringName)]),
     ([comparable, coveringComparable]) =>
