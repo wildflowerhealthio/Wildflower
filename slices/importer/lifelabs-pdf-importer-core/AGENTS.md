@@ -85,7 +85,7 @@ that hands back a hand-written positioned-text document.
   keys: the Patient's `HC #` in the settings'
   province's health card system (decoded by `fhir-ca-infoway`'s
   `HealthCardIdentifier.FromPrinted`, spaces and hyphens stripped: an Ontario
-  number's ten digits, its version code in Ontario Health's version-code
+  number's ten digits, its version code in CA Baseline's identifier version
   extension, so a reissued card keys the same Patient; a British Columbia
   PHN's ten digits; an `Other` number as printed), else
   `<name>, <date of birth>` as printed (`patientKeyOf`; the printed `Patient ID` is

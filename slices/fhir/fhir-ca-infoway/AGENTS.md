@@ -25,9 +25,10 @@ R4, so they live here rather than in `fhir-r4`.
     (`https://wildflowerhealth.io/fhir/sid/health-card-number`): the registry
     has a system per jurisdiction and none for a number whose jurisdiction is
     not known.
-  - `ONTARIO_HEALTH_CARD_VERSION_CODE_URL`, Ontario Health's `HCNVersionCode`
-    extension (`http://ontariohealth.ca/fhir/StructureDefinition/ca-on-setp-ext-health-card-version-code`,
-    package `ca.on.oh-setp`, a `valueString` on `Patient.identifier`).
+  - `ONTARIO_HEALTH_CARD_VERSION_CODE_URL`, CA Baseline's identifier version
+    extension (`http://hl7.org/fhir/ca/baseline/StructureDefinition/ext-identifierversion`,
+    package `hl7.fhir.ca.baseline`, a `valueString` on `Patient.identifier`),
+    which its Patient profile gives a health card's version code.
   - `JURISDICTIONAL_HEALTH_NUMBER_TYPE`, HL7 v2-0203 `JHN`, the `type` of an
     `Other` identifier, whose system alone does not say what it is.
   - `Schema` / `Type`: `fhir-r4`'s encoded `Identifier` with `system` and a

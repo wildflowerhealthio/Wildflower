@@ -27,12 +27,12 @@ const HealthCardNumberSystem: Readonly<Record<HealthCardProvince.Type, string>> 
 }
 
 /**
- * Ontario Health's health card version code extension
- * (`HCNVersionCode`, package `ca.on.oh-setp`): on a `Patient.identifier`, the
- * version code (`valueString`) of the card the number was read from.
+ * CA Baseline's identifier version extension (`ext-identifierversion`, package
+ * `hl7.fhir.ca.baseline`): on a `Patient.identifier`, the version code
+ * (`valueString`) of the Ontario card the number was read from.
  */
 const ONTARIO_HEALTH_CARD_VERSION_CODE_URL =
-  'http://ontariohealth.ca/fhir/StructureDefinition/ca-on-setp-ext-health-card-version-code'
+  'http://hl7.org/fhir/ca/baseline/StructureDefinition/ext-identifierversion'
 
 /**
  * HL7 v2 table 0203's Jurisdictional health number (`JHN`), the identifier
