@@ -94,7 +94,7 @@ const makePlotOptions = (
     color: {
       type: 'ordinal',
       domain: series.map(({ id }) => id),
-      range: series.map((_, index) => seriesStrokeAt(index, series.length)),
+      range: series.map((_, index) => seriesStrokeAt(index)),
     },
     marks: [
       Plot.gridY({ ticks: valueTicks, strokeOpacity: 0.12 }),
@@ -138,9 +138,9 @@ const makePlotOptions = (
  * that says what the zero is.
  *
  * @remarks
- * The series are in an order, so their colour is one hue from faint to full,
- * and not a colour each: more than the four series colours fit, and a drift
- * from the first to the last can be seen. `SeriesLegend` says which is which.
+ * The series are in an order, so they wear the rainbow, red first, and not the
+ * four series colours, which say no order and run out. `SeriesLegend` says
+ * which is which.
  * Colour alone names nobody, so a caller with exact values to give puts them
  * in a table beside it.
  */
