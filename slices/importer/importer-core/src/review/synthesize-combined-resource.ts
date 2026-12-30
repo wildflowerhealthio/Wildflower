@@ -5,16 +5,23 @@
  * @packageDocumentation
  */
 import { ChoiceElementSet } from '@wildflowerhealthio/fhir-r4/data-types'
-import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResource,
+  FhirResourceSchema,
+  hasIdentifier,
+  identifiersOf,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Array as Arr, Data, Either, Option, Schema, String as Str } from 'effect'
 
-import { ImportPlan, type RecordKey, RecordReviewed } from '../domain/index.ts'
+import { ImportPlan, IncomingRecord, type RecordKey, RecordReviewed } from '../domain/index.ts'
 import {
   combineIncomingRecords,
   CombineRefusal,
   type RecordsToCombine,
 } from './combine-incoming-records.ts'
+import * as CombinedRecords from './combined-records.ts'
 import { possibleMergesOf, resourceEditStartsFrom } from './possible-merges.ts'
+import { withIdentifiersOf } from './resolve/new-record-writes.ts'
 
 /** The top-level fields of `resource` as it is written, by name. */
 const encodedFieldsOf = (resource: FhirResource): Readonly<Record<string, unknown>> =>
@@ -344,7 +351,11 @@ interface SynthesizedCombination {
    * The resource to start the reviewer's edit from
    * ({@link synthesizedResourceOf}): the terminal record's edit when it
    * has one, else `withoutEdit`, with what each combined record's resource as
-   * reviewed adds, in order.
+   * reviewed adds, in order. It carries every identifier the combination writes:
+   * its own, then those of each record combined with it, straight or through
+   * another, in merge order, combined as the write combines them
+   * (`NewRecordWrites.withIdentifiersOf`). The edit keeps none of the
+   * others' ({@link editOfTerminalFrom}).
    */
   readonly synthesized: FhirResource
   /**
@@ -388,6 +399,12 @@ const synthesizedCombinationOf = (
       ImportPlan.get(combinedPlan, recordsToCombine.terminal),
       notInPlan
     )
+    const otherConstituentResources = IncomingRecord.inMergeOrder(
+      CombinedRecords.otherConstituentsOf(
+        CombinedRecords.groupedByTerminalEntry(combinedPlan),
+        recordsToCombine.terminal
+      )
+    ).map(RecordReviewed.reviewedResourceOf)
     const possibleMerges = possibleMergesOf(combinedPlan)
     const withoutEdit = resourceEditStartsFrom(possibleMerges, terminalWithoutEdit)
     const startsFrom = Option.getOrElse(RecordReviewed.editIfAny(terminal), () => withoutEdit)
@@ -404,9 +421,12 @@ const synthesizedCombinationOf = (
     const choiceGroups = choiceGroupsOf(startsFrom.resourceType)
     return {
       withoutEdit,
-      synthesized: synthesis.pipe(
-        Option.map(({ resource }) => resource),
-        Option.getOrElse(() => startsFrom)
+      synthesized: withIdentifiersOf(
+        synthesis.pipe(
+          Option.map(({ resource }) => resource),
+          Option.getOrElse(() => startsFrom)
+        ),
+        otherConstituentResources
       ),
       isCombined: Option.isSome(synthesis),
       valuesSetAside: synthesis.pipe(
@@ -420,5 +440,35 @@ const synthesizedCombinationOf = (
     }
   })
 
-export { SetAsideReason, synthesisDecodedBy, synthesizedCombinationOf, synthesizedResourceOf }
+const isSameResource = Schema.equivalence(FhirResourceSchema)
+
+/**
+ * The edit of the terminal record, from `accepted`, the synthesized resource
+ * of `synthesizedCombination` as the reviewer accepts it: `accepted` with the
+ * identifiers of `withoutEdit`, its own, in place of those it shows; `None`
+ * when that is `withoutEdit`, which is no edit.
+ *
+ * @remarks
+ * The other constituents' identifiers are written by the combination, whatever the
+ * edit says, so the edit holds none of them: taking a record back out of
+ * the combination then takes its identifiers with it.
+ */
+const editOfTerminalFrom = (
+  synthesizedCombination: SynthesizedCombination,
+  accepted: FhirResource
+): Option.Option<FhirResource> => {
+  const { withoutEdit } = synthesizedCombination
+  const edit = hasIdentifier(accepted)
+    ? { ...accepted, identifier: identifiersOf(withoutEdit) }
+    : accepted
+  return isSameResource(withoutEdit, edit) ? Option.none() : Option.some(edit)
+}
+
+export {
+  editOfTerminalFrom,
+  SetAsideReason,
+  synthesisDecodedBy,
+  synthesizedCombinationOf,
+  synthesizedResourceOf,
+}
 export type { SynthesizedCombination, ValueSetAside }

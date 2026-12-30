@@ -20,6 +20,7 @@ export {
 } from './combine-incoming-records.ts'
 export type { CombineCandidate, RecordsToCombine } from './combine-incoming-records.ts'
 export {
+  editOfTerminalFrom,
   SetAsideReason,
   synthesizedCombinationOf,
   synthesizedResourceOf,
