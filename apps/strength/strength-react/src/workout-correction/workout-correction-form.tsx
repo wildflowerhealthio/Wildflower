@@ -9,6 +9,7 @@ import { Array as Arr, Either, Option, pipe, Record as EffectRecord } from 'effe
 import type { JSX, SubmitEvent } from 'react'
 import { useId, useState } from 'react'
 
+import { enteredSetWithReps } from '../planned-workout/entered-sets.ts'
 import { PlannedWorkoutExercise } from '../planned-workout/planned-workout-exercise.tsx'
 import {
   ExerciseRequestProgressList,
@@ -19,10 +20,12 @@ import {
   correctionEntryAfterRead,
   correctionEntryOpenedOn,
   type CorrectionSet,
+  enteredSetOf,
   type CorrectionSetsByExerciseId,
   performedSetsOf,
   sameSets,
   setsAt,
+  withEnteredSet,
 } from './correction-entry.ts'
 import styles from './workout-correction-form.module.css'
 
@@ -171,9 +174,7 @@ const WorkoutCorrectionForm = ({
               <PlannedWorkoutExercise
                 key={exerciseId}
                 plannedWorkoutExercise={plannedWorkoutExercise}
-                enteredSets={enteredSetsAt(exerciseId).map(({ reps, isClean }) =>
-                  Option.map(reps, (setReps) => ({ reps: setReps, isClean }))
-                )}
+                enteredSets={enteredSetsAt(exerciseId).map(enteredSetOf)}
                 holdsNextSet={false}
                 setsDisabled={pending || setsFixed}
                 choosingSetIndex={pipe(
@@ -192,23 +193,23 @@ const WorkoutCorrectionForm = ({
                     enteredSetsByExerciseId: EffectRecord.set(
                       enteredSetsByExerciseId,
                       exerciseId,
-                      Arr.modify(enteredSetsAt(exerciseId), setIndex, (enteredSet) => ({
-                        ...enteredSet,
-                        reps: setReps,
-                        // A set made not done is clean again, as one entered from not done is.
-                        isClean: Option.isNone(setReps) || enteredSet.isClean,
-                      }))
+                      Arr.modify(enteredSetsAt(exerciseId), setIndex, (correctionSet) =>
+                        withEnteredSet(
+                          correctionSet,
+                          enteredSetWithReps(enteredSetOf(correctionSet), setReps)
+                        )
+                      )
                     ),
                   })
                 }}
-                onMarkSetClean={({ setIndex, isClean }) => {
+                onChangeSetClean={({ setIndex, isClean }) => {
                   setCorrectionEntry({
                     ...correctionEntry,
                     enteredSetsByExerciseId: EffectRecord.set(
                       enteredSetsByExerciseId,
                       exerciseId,
-                      Arr.modify(enteredSetsAt(exerciseId), setIndex, (enteredSet) => ({
-                        ...enteredSet,
+                      Arr.modify(enteredSetsAt(exerciseId), setIndex, (correctionSet) => ({
+                        ...correctionSet,
                         isClean,
                       }))
                     ),

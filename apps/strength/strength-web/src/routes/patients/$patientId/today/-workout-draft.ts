@@ -13,33 +13,18 @@ const ExerciseRequestId = Schema.String.pipe(Schema.pattern(/^[A-Za-z0-9\-.]{1,6
 const KeptSet = Schema.Struct({ reps: Schema.NonNegativeInt, isClean: Schema.Boolean })
 
 /**
- * A set done that a draft keeps as its reps alone, as a draft kept by an
- * earlier version of this page holds every set: it reads as clean.
- */
-const KeptSetFromReps = Schema.transform(Schema.NonNegativeInt, Schema.typeSchema(KeptSet), {
-  strict: true,
-  decode: (reps) => ({ reps, isClean: true }),
-  encode: ({ reps }) => reps,
-})
-
-/**
  * The sets entered of one planned workout, by the `ExerciseRequest` each was
  * entered against, its start and when a set was last entered or put right,
- * kept until it is submitted: a set not done is `null`, one done its reps and
- * whether it was clean ({@link KeptSet}, or {@link KeptSetFromReps} on a read),
- * the start an ISO instant or `null`. The sets are kept under
- * `enteredSetRepsByExerciseRequestId`, the name every kept draft has. Its
- * lifter and planned workout are the key it is kept under
- * ({@link workoutDraftKeyOf}).
+ * kept until it is submitted: a set not done is `null`, one done a
+ * {@link KeptSet}, the start an ISO instant or `null`. Its lifter and planned
+ * workout are the key it is kept under ({@link workoutDraftKeyOf}).
  */
 const WorkoutDraft = Schema.Struct({
   workoutEntry: Schema.Struct({
-    enteredSetsByExerciseRequestId: Schema.propertySignature(
-      Schema.Record({
-        key: ExerciseRequestId,
-        value: Schema.Array(Schema.OptionFromNullOr(Schema.Union(KeptSet, KeptSetFromReps))),
-      })
-    ).pipe(Schema.fromKey('enteredSetRepsByExerciseRequestId')),
+    enteredSetsByExerciseRequestId: Schema.Record({
+      key: ExerciseRequestId,
+      value: Schema.Array(Schema.OptionFromNullOr(KeptSet)),
+    }),
     start: Schema.OptionFromNullOr(Schema.DateTimeUtc),
   }),
   lastEnteredAt: Schema.DateTimeUtc,

@@ -5,6 +5,8 @@ import {
 } from '@wildflowerhealthio/strength-core'
 import { Array as Arr, Equivalence, Option, pipe, Record as EffectRecord } from 'effect'
 
+import type { EnteredSet } from '../planned-workout/entered-sets.ts'
+
 /**
  * One set of an exercise as the correction has it: the reps now entered and
  * whether it was clean, and beside them its span as the record held it when
@@ -16,7 +18,10 @@ interface CorrectionSet {
   /**
    * The recorded set's own, until the lifter marks it otherwise; a set the
    * record holds none of, one the correction adds, and one marked not done
-   * are clean.
+   * are clean. Unlike the span, the mark does not stay through "Not done":
+   * the span is when the set was done, which entering it again does not
+   * change, while the mark is the lifter's word on reps they enter afresh
+   * (`enteredSetWithReps`).
    */
   readonly isClean: PlannedWorkout.PerformedSet['isClean']
   /**
@@ -26,6 +31,20 @@ interface CorrectionSet {
    */
   readonly span: PlannedWorkout.PerformedSet['span']
 }
+
+/** The set as the set buttons and reps row show it; `None` for one not done. */
+const enteredSetOf = ({ reps, isClean }: CorrectionSet): Option.Option<EnteredSet> =>
+  Option.map(reps, (setReps) => ({ reps: setReps, isClean }))
+
+/** `correctionSet` holding `enteredSet` (`None`: not done, and so clean), its span as it was. */
+const withEnteredSet = (
+  correctionSet: CorrectionSet,
+  enteredSet: Option.Option<EnteredSet>
+): CorrectionSet => ({
+  ...correctionSet,
+  reps: Option.map(enteredSet, ({ reps }) => reps),
+  isClean: Option.match(enteredSet, { onNone: () => true, onSome: ({ isClean }) => isClean }),
+})
 
 /** The sets of each exercise of a workout, by exercise id, in set order. */
 type CorrectionSetsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly CorrectionSet[]>
@@ -174,5 +193,13 @@ const correctionEntryAfterRead = (
   }
 }
 
-export { correctionEntryAfterRead, correctionEntryOpenedOn, performedSetsOf, sameSets, setsAt }
+export {
+  correctionEntryAfterRead,
+  correctionEntryOpenedOn,
+  enteredSetOf,
+  performedSetsOf,
+  sameSets,
+  setsAt,
+  withEnteredSet,
+}
 export type { CorrectionEntry, CorrectionSet, CorrectionSetsByExerciseId }

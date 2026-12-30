@@ -1,7 +1,7 @@
 /*
  * SetRepsChoices skin — a soft panel under the sets: the set's caption with
- * "Not clean" and "Not done" beside it, or under it where the row is too
- * narrow for the three, over thumb-sized count buttons and
+ * "Not clean" and "Not done" beside it on a wide screen, and under it on a
+ * phone, over thumb-sized count buttons and
  * "More", which share the width and wrap into aligned columns. "Not clean"
  * carries the "!" badge a set not clean wears, and while pressed takes that
  * badge's warning tint. Tokens only, so dark mode needs no rule here.

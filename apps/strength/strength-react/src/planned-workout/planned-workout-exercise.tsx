@@ -37,10 +37,11 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
  * @remarks
  * A tap on a set not done enters the reps asked for, clean. A tap on a done
  * set opens its {@link SetRepsChoices} under the sets (the form keeps one
- * set's open at a time), and a tap on it again closes them; choosing a count,
- * "Not clean" or "Not done" enters it, closes them and puts focus back on the
- * set. A set keeps its mark of not clean while its reps change, and is clean
- * again once entered after "Not done".
+ * set's open at a time), and a tap on it again closes them; choosing a count
+ * or "Not done" enters it, closes them and puts focus back on the set.
+ * "Not clean" marks the set or clears its mark and leaves them open, the
+ * toggle shown pressed or not, so the reps can still change. Whether a set is
+ * clean as its reps change is `enteredSetWithReps`'s rule.
  * "Change weight" ({@link ExerciseLoadChange}) sits under the load it
  * changes, and its editor opens there, above the sets. Its warm-up sets
  * ({@link ExerciseWarmUp}) open beside it, when it has any. The weight a side
@@ -55,7 +56,7 @@ const PlannedWorkoutExercise = ({
   choosingSetIndex,
   onChoosingSetIndexChange,
   onEnterSetReps,
-  onMarkSetClean,
+  onChangeSetClean,
   unwrittenLoad = Option.none(),
   loadChangeDisabled = false,
   onChangeLoad,
@@ -75,16 +76,15 @@ const PlannedWorkoutExercise = ({
   /** Called to open a set's reps choices (closing any others in the workout) or, with `None`, close them. */
   readonly onChoosingSetIndexChange: (choosingSetIndex: Option.Option<number>) => void
   /**
-   * Called with a set's index and the reps it now holds (`None`: not done).
-   * A set entered from not done is clean; one already done keeps whether it
-   * was.
+   * Called with a set's index and the reps it now holds (`None`: not done);
+   * whether the set is then clean is `enteredSetWithReps`'s rule.
    */
   readonly onEnterSetReps: (enteredSet: {
     readonly setIndex: number
     readonly setReps: Option.Option<number>
   }) => void
   /** Called with a done set's index and whether it is now clean, on "Not clean". */
-  readonly onMarkSetClean: (markedSet: {
+  readonly onChangeSetClean: (changedSet: {
     readonly setIndex: number
     readonly isClean: boolean
   }) => void
@@ -142,12 +142,6 @@ const PlannedWorkoutExercise = ({
   const chooseSetReps = (setIndex: number, setReps: Option.Option<number>): void => {
     onChoosingSetIndexChange(Option.none())
     onEnterSetReps({ setIndex, setReps })
-    document.getElementById(setButtonDomIdOf(setIndex))?.focus()
-  }
-
-  const markSetClean = (setIndex: number, isClean: boolean): void => {
-    onChoosingSetIndexChange(Option.none())
-    onMarkSetClean({ setIndex, isClean })
     document.getElementById(setButtonDomIdOf(setIndex))?.focus()
   }
 
@@ -237,8 +231,8 @@ const PlannedWorkoutExercise = ({
               onChoose={(chosenSetReps) => {
                 chooseSetReps(setIndex, chosenSetReps)
               }}
-              onMarkClean={(isNowClean) => {
-                markSetClean(setIndex, isNowClean)
+              onChangeClean={(isNowClean) => {
+                onChangeSetClean({ setIndex, isClean: isNowClean })
               }}
             />
           ))

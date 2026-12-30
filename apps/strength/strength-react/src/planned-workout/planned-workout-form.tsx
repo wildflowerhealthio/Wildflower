@@ -10,7 +10,7 @@ import { Array as Arr, type DateTime, Option, pipe, Record as EffectRecord } fro
 import type { JSX, Ref, SubmitEvent } from 'react'
 import { useId, useState } from 'react'
 
-import type { EnteredSet, EnteredSets } from './entered-sets.ts'
+import { type EnteredSet, type EnteredSets, enteredSetWithReps } from './entered-sets.ts'
 import { PlannedWorkoutExercise } from './planned-workout-exercise.tsx'
 import { SetsNotEnteredConfirmDialog } from './sets-not-entered-confirm-dialog.tsx'
 import type { WorkoutEntry } from './workout-entry.ts'
@@ -253,19 +253,11 @@ const PlannedWorkoutForm = ({
                 Arr.modify(
                   enteredSetsOf(plannedWorkoutExercise),
                   setIndex,
-                  (enteredSet: Option.Option<EnteredSet>) =>
-                    Option.map(setReps, (reps): EnteredSet => ({
-                      reps,
-                      // A set entered from not done is clean; a done one keeps whether it was.
-                      isClean: Option.match(enteredSet, {
-                        onNone: () => true,
-                        onSome: ({ isClean }) => isClean,
-                      }),
-                    }))
+                  (enteredSet: Option.Option<EnteredSet>) => enteredSetWithReps(enteredSet, setReps)
                 )
               )
             }}
-            onMarkSetClean={({ setIndex, isClean }) => {
+            onChangeSetClean={({ setIndex, isClean }) => {
               enterSets(
                 plannedWorkoutExercise,
                 Arr.modify(

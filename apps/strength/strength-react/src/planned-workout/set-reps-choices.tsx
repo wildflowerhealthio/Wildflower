@@ -52,7 +52,7 @@ const SetRepsChoices = ({
   repsAskedFor,
   domId,
   onChoose,
-  onMarkClean,
+  onChangeClean,
 }: {
   readonly exerciseName: string
   /** The set's 0-based index; its label counts from 1. */
@@ -67,7 +67,7 @@ const SetRepsChoices = ({
   /** Called with the reps chosen, or `None` for "Not done". */
   readonly onChoose: (setReps: Option.Option<number>) => void
   /** Called on "Not clean" with whether the set is now clean: the other of `isClean`. */
-  readonly onMarkClean: (isClean: boolean) => void
+  readonly onChangeClean: (isClean: boolean) => void
 }): JSX.Element => {
   /** The last count shown when "More" was last pressed; `None` until it is. */
   const [lastCountBeforeMore, setLastCountBeforeMore] = useState(Option.none<number>())
@@ -98,7 +98,7 @@ const SetRepsChoices = ({
             )}
             aria-pressed={!isClean}
             onClick={() => {
-              onMarkClean(!isClean)
+              onChangeClean(!isClean)
             }}
           >
             <span className={styles['set-reps-choices__not-clean-badge']} aria-hidden>
