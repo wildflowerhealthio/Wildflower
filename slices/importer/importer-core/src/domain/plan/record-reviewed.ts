@@ -107,6 +107,14 @@ const nextConstituentOf = (holder: Type): Option.Option<RecordKey.Type> =>
 /** Whether the effective choice of `holder`'s record merges it into another incoming record. */
 const isMergedIntoIncoming = (holder: Type): boolean => Option.isSome(nextConstituentOf(holder))
 
+/**
+ * Whether `holder`'s record has no effective choice ({@link effectiveChoiceOf}).
+ * Read of an entry alone; whether anything is decided for a record merged
+ * into an incoming record is the plan's `ImportPlan.isUndecided`, which asks
+ * this of its terminal entry.
+ */
+const isUndecided = (holder: Type): boolean => Option.isNone(effectiveChoiceOf(holder))
+
 /** Whether the reviewer chose something other than the suggestion's choice for `holder`'s record. */
 const isChanged = (holder: Type): boolean =>
   Option.exists(
@@ -146,6 +154,7 @@ export {
   isChanged,
   isEdited,
   isMergedIntoIncoming,
+  isUndecided,
   nextConstituentOf,
   reviewedResourceOf,
   reviewOf,

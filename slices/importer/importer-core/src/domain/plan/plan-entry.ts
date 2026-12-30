@@ -254,6 +254,29 @@ const reviewedResourceIfChosen = (entry: Type, choice: RecordChoice.Type): FhirR
   RecordReviewed.reviewedResourceOf(withChoice(entry, choice))
 
 /**
+ * The id `entry`'s effective choice (`RecordReviewed.effectiveChoiceOf`)
+ * adds its record under: the existing record's for merge into existing,
+ * its id if saved as new ({@link idIfSavedAsNew}) for save as new. `None` for
+ * don't add, for no choice, and for a merge into an incoming record, which
+ * adds nothing of the entry's own.
+ *
+ * @remarks
+ * Read off the entry alone. Resolve reads the plan's `ImportPlan.idIfAdded`,
+ * which asks this of the record's terminal entry, so a record merged into
+ * an incoming record has the id its terminal record is added under.
+ */
+const idIfAdded = (entry: Type): Option.Option<string> =>
+  Option.flatMap(
+    RecordReviewed.effectiveChoiceOf(entry),
+    RecordChoice.match({
+      MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
+      MergeIntoIncomingRecord: () => Option.none(),
+      SaveAsNewRecord: () => Option.some(idIfSavedAsNew(entry)),
+      DontAdd: () => Option.none(),
+    })
+  )
+
+/**
  * Every existing record `entry`'s record could merge into, each stored
  * resource once (`sameStoredResource`, the first one listed), each with how
  * the plan knows of it:
@@ -288,6 +311,7 @@ const existingRecordsToMergeInto = (entry: Type): readonly ExistingRecord.Type[]
 export {
   existingRecordsToMergeInto,
   hasIdentityMatchThatMayBeItsOwn,
+  idIfAdded,
   idIfSavedAsNew,
   keepsEdit,
   make,

@@ -789,10 +789,12 @@ gives candidates, grading turns them into matches
     merges the record into an existing record;
     **`nextConstituentOf(holder)`** the key of the next constituent it
     merges the record into, and **`isMergedIntoIncoming(holder)`**
-    whether it does; **`isChanged(holder)`** whether the reviewer chose
-    other than the suggestion's choice. Whether anything is decided for the
-    record is not read here: a record merged into an incoming record goes
-    by another record's choice (`ImportPlan.isUndecided`).
+    whether it does; **`isUndecided(holder)`** whether there is no
+    effective choice, read of the entry alone (whether anything is decided
+    for a record merged into an incoming record is
+    `ImportPlan.isUndecided`, which asks it of the terminal entry);
+    **`isChanged(holder)`** whether the reviewer chose other than the
+    suggestion's choice.
   - The resource: **`editIfAny(holder)`** is the reviewer's edit;
     **`reviewedResourceOf(holder)`** the resource as reviewed, the edit,
     else the incoming resource; **`isEdited(holder)`** whether there is an
@@ -830,9 +832,13 @@ gives candidates, grading turns them into matches
   (`IncomingResource`) and holds its record as reviewed (`RecordReviewed`),
   which gives its effective choice and its resource as reviewed; how the
   plan counts the entry is
-  `PlanResolution.Label`. The id the record is added under is the plan's
-  to say (`ImportPlan.idIfAdded`), since a record merged into an incoming
-  record is added under that record's.
+  `PlanResolution.Label`. **`idIfAdded(entry)`** is the id the record is
+  added under, by the effective choice
+  (`RecordReviewed.effectiveChoiceOf`): the existing
+  record's for a merge, its `idIfSavedAsNew(entry)` for save as new, none
+  for don't add, for no choice, and for a merge into an incoming record. It
+  reads the entry alone; Resolve reads the plan's `ImportPlan.idIfAdded`,
+  which asks it of the record's terminal entry.
   **`hasIdentityMatchThatMayBeItsOwn(entry)`** is whether a server record
   matched to the record by identifier may be its own: no evidence says the
   two are different entities (the `ByIdentifier` basis'
@@ -977,11 +983,12 @@ gives candidates, grading turns them into matches
   is the choice that decides what becomes of the record: the effective
   choice of the terminal entry, a `RecordChoice.Terminal`,
   `None` while that entry has no choice and when there is no such entry.
-  **`isUndecided(plan, entry)`** is whether it is `None`, which blocks the
-  write. **`idIfAdded(plan, entry)`** is the id the record is added under:
-  the existing record's when the terminal record merges into one,
-  that record's `PlanEntry.idIfSavedAsNew` when it is saved as new; `None`
-  when it is not added, and when nothing is decided. It reads the plan's
+  **`isUndecided(plan, entry)`** is whether the terminal entry has no
+  effective choice (`RecordReviewed.isUndecided`), or there is none, which
+  blocks the write. **`idIfAdded(plan, entry)`** is the id the record is
+  added under: the one its terminal entry adds its record under
+  (`PlanEntry.idIfAdded`); `None` when it is not added, and when nothing
+  is decided. It reads the plan's
   choices alone, so resolving has every id before any record lands, and a
   resolved record written or linked is written under or links to the same
   one. A record left out as unneeded keeps this id, though it is neither

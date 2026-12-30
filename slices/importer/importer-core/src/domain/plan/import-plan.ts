@@ -11,7 +11,7 @@ import {
   type FhirResourceWithId,
   sameStoredResource,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Equal, HashSet, Match, Option, pipe } from 'effect'
+import { Array as Arr, Equal, HashSet, Option, pipe } from 'effect'
 
 import type * as LogicalReferenceMap from '../candidates/logical-reference-map.ts'
 import type * as DifferencesMemo from '../differences/differences-memo.ts'
@@ -169,15 +169,21 @@ const terminalChoiceOf = (
     Option.filter(RecordChoice.isTerminal)
   )
 
-/** Whether nothing is decided for `entry`'s record ({@link terminalChoiceOf}), which blocks the write. */
+/**
+ * Whether nothing is decided for `entry`'s record, which blocks the write:
+ * its terminal entry ({@link terminalEntryOf}) has no effective choice
+ * (`RecordReviewed.isUndecided`), or there is none.
+ */
 const isUndecided = (plan: Type, entry: PlanEntry.Type): boolean =>
-  Option.isNone(terminalChoiceOf(plan, entry))
+  terminalEntryOf(plan, entry).pipe(
+    Option.map(RecordReviewed.isUndecided),
+    Option.getOrElse(() => true)
+  )
 
 /**
- * The id `entry`'s record is added under: the existing record's when its
- * terminal record ({@link terminalEntryOf}) merges into one, that record's
- * id if saved as new (`PlanEntry.idIfSavedAsNew`) when it is
- * saved as new. `None` when it is not added, and when nothing is decided.
+ * The id `entry`'s record is added under: the one its terminal entry
+ * ({@link terminalEntryOf}) adds its record under (`PlanEntry.idIfAdded`).
+ * `None` when it is not added, and when nothing is decided.
  *
  * @remarks
  * Read off the plan's choices alone, so every record's id is known before
@@ -186,19 +192,7 @@ const isUndecided = (plan: Type, entry: PlanEntry.Type): boolean =>
  * neither written nor linked.
  */
 const idIfAdded = (plan: Type, entry: PlanEntry.Type): Option.Option<string> =>
-  Option.flatMap(terminalEntryOf(plan, entry), (terminal) =>
-    pipe(
-      RecordReviewed.effectiveChoiceOf(terminal),
-      Option.filter(RecordChoice.isTerminal),
-      Option.flatMap(
-        Match.valueTags({
-          MergeIntoExistingRecord: ({ existing }) => Option.some(existing.id),
-          SaveAsNewRecord: () => Option.some(PlanEntry.idIfSavedAsNew(terminal)),
-          DontAdd: () => Option.none(),
-        })
-      )
-    )
-  )
+  Option.flatMap(terminalEntryOf(plan, entry), PlanEntry.idIfAdded)
 
 /**
  * The keys of the records a decision is waited on, each once, in plan

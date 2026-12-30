@@ -36,7 +36,8 @@ import * as Suggestion from './suggestion.ts'
 
 /**
  * Covers what a plan entry says of itself: what the reviewer's choice and
- * edit make of it, and whether an edit stands under another choice.
+ * edit make of it, the id it is written under, and whether an edit stands
+ * under another choice.
  */
 
 const prescriptionKey = RecordKeyed.keyOf(prescription)
@@ -99,6 +100,30 @@ describe('PlanEntry.withChoice, withChoiceCleared and withEdit', () => {
 
     // Assert
     expect(chosenAgain.map((entry) => entry === chosen)).toEqual([true, false, false])
+  })
+})
+
+describe('PlanEntry.idIfAdded', () => {
+  it('should give the existing record’s id for a merge, the id if saved as new for a record saved as new, and none for one not added or merged into an incoming record', () => {
+    // Arrange — Tyra merges, the prescription is saved as new, Dr. Brown merges, and Tyra again, not added, then merged into the prescription's record
+    const { entries } = samplePlan()
+    const [tyra, prescriptionEntry] = entries
+    if (tyra === undefined || prescriptionEntry === undefined)
+      throw new Error('The sample plan has three records')
+    const notAdded = PlanEntry.withChoice(tyra, RecordChoice.DontAdd())
+    const mergedIntoIncoming = PlanEntry.withChoice(tyra, mergeIntoIncoming('rx-2'))
+
+    // Act
+    const ids = [...entries, notAdded, mergedIntoIncoming].map(PlanEntry.idIfAdded)
+
+    // Assert
+    expect(ids).toEqual([
+      Option.some('p-1'),
+      Option.some(PlanEntry.idIfSavedAsNew(prescriptionEntry)),
+      Option.some('pr-1'),
+      Option.none(),
+      Option.none(),
+    ])
   })
 })
 
