@@ -1,11 +1,14 @@
 import {
+  CodeableConcept,
+  Coding,
   IdentifierAndReference,
   narrowFields,
   Period,
+  WildflowerCodeSystem,
   type WithMandatoryId,
   withMandatoryId,
 } from '@wildflowerhealthio/fhir-r4/data-types'
-import { Observation } from '@wildflowerhealthio/fhir-r4/resources'
+import { Observation, ObservationComponent } from '@wildflowerhealthio/fhir-r4/resources'
 import {
   Array as Arr,
   type Brand,
@@ -70,19 +73,94 @@ const PartOfOneProcedureSchema = Schema.Array(
   )
 )
 
+/** One `Observation.component`, decoded. */
+type Component = typeof ObservationComponent.Schema.Type
+
+const CLEAN_FORM_CODE = 'clean'
+
+/** Whether the set was performed with clean form: the `code` of {@link NOT_CLEAN_COMPONENT}. */
+const CLEAN_FORM: CodeableConcept.Type = CodeableConcept.make({
+  system: WildflowerCodeSystem.ExerciseForm,
+  code: CLEAN_FORM_CODE,
+  display: 'Clean form',
+  text: 'Clean form',
+})
+
+/** Whether `component` says if the set's form was clean. */
+const isOfCleanForm = ({ code }: Component): boolean =>
+  code.coding
+    .filter(Coding.isInSystem(new URL(WildflowerCodeSystem.ExerciseForm).href))
+    .some((coding) => coding.code === CLEAN_FORM_CODE)
+
+/**
+ * `component` with at most one that says if the set's form was clean
+ * ({@link isOfCleanForm}), and that one saying so in a `valueBoolean`.
+ */
+const AtMostOneCleanFormComponentSchema = Schema.Array(
+  Schema.typeSchema(ObservationComponent.Schema)
+).pipe(
+  Schema.filter((components) => {
+    const ofCleanForm = components.filter(isOfCleanForm)
+    if (ofCleanForm.length > 1) {
+      return `expected at most one clean form component, found ${ofCleanForm.length}`
+    }
+    return (
+      ofCleanForm.every(({ valueBoolean }) => valueBoolean !== null) ||
+      'expected the clean form component to have a valueBoolean'
+    )
+  })
+)
+
+/** A decoded `Observation.component` with every optional slot empty. */
+const emptyComponent: Component = guaranteed(
+  Arr.head(
+    Schema.decodeUnknownSync(Observation.Schema)({
+      resourceType: 'Observation',
+      status: 'final',
+      code: {},
+      component: [{ code: {} }],
+    }).component
+  )
+)
+
+/** What a set made in full but not clean carries beside its reps. The one place that says how. */
+const NOT_CLEAN_COMPONENT: Component = {
+  ...emptyComponent,
+  code: CLEAN_FORM,
+  valueBoolean: false,
+}
+
+/**
+ * `components` saying the set was clean, or was not: a clean set has no
+ * component about its form, so it is stored as a set always was. Every other
+ * component stays.
+ */
+const componentsWithForm = (
+  components: readonly Component[],
+  { isClean }: { readonly isClean: boolean }
+): readonly Component[] => [
+  ...components.filter(Predicate.not(isOfCleanForm)),
+  ...(isClean ? [] : [NOT_CLEAN_COMPONENT]),
+]
+
 /**
  * One set performed against an `ExerciseRequest` in a workout, as FHIR
  * records it: an `Observation` narrowed to an `id`, a status other than a
  * retracted one, the exercise as its `code`, the set's span as an
  * `effectivePeriod` with a start and an end at or after it, the reps
  * completed as a non-negative `valueInteger`, exactly one `basedOn`
- * reference to the `ServiceRequest` it was performed against, and exactly
- * one `partOf` reference to the workout `Procedure` it was performed in.
+ * reference to the `ServiceRequest` it was performed against, exactly
+ * one `partOf` reference to the workout `Procedure` it was performed in, and
+ * at most one `component` saying whether its form was clean, a
+ * `valueBoolean` under `clean` in `WildflowerCodeSystem.ExerciseForm`.
  *
  * @remarks
  * The load is not here: the `ExerciseRequest` a set is logged against holds
- * it. Whether a workout met that load is derived from the reps of its sets,
- * never stored. A retracted observation (fhir-r4's
+ * it. Whether a workout met that load is derived from the reps of its sets
+ * and whether each was clean ({@link isClean}), never stored. The reps are
+ * those performed, clean or not: that a set was not clean is a fact apart
+ * from them. A set with no component about its form was clean, as every set
+ * written before there was one is. A retracted observation (fhir-r4's
  * `Observation.RETRACTED_STATUSES`) does not decode — the set never happened.
  */
 interface Type
@@ -122,6 +200,7 @@ const ExerciseSetObservationSchema: Schema.Schema<Type, Observation.Type> =
         )
       ),
       partOf: PartOfOneProcedureSchema,
+      component: AtMostOneCleanFormComponentSchema,
     }).pipe(Schema.brand('ExerciseSetObservation'))
   )
 
@@ -162,8 +241,9 @@ const emptyObservation: Observation.Type = Schema.decodeUnknownSync(Observation.
  * `final`, in the `activity` category (as the Physical Activity IG files
  * exercise), the exercise and `subject` of `exerciseRequest`, `basedOn` its
  * `ServiceRequest`, `partOf` the workout's `Procedure`, the set's `span` as
- * `effectivePeriod`, or the whole workout's when it isn't known, and the
- * `reps` completed as `valueInteger`.
+ * `effectivePeriod`, or the whole workout's when it isn't known, the
+ * `reps` completed as `valueInteger`, and, when the set was not clean, the
+ * `component` that says so.
  *
  * @returns The observation, stored under `observationId` (the app mints it);
  *   or a `ParseError` when `span` ends before it starts, the workout of a set
@@ -175,6 +255,8 @@ const make = (exerciseSetObservation: {
   readonly workoutProcedure: WorkoutProcedure.Type
   readonly span: Option.Option<Span>
   readonly reps: number
+  /** Whether every rep was made with clean form; a set that was not fails, whatever its reps. */
+  readonly isClean: boolean
 }): Either.Either<Type, ParseResult.ParseError> =>
   Schema.decodeEither(ExerciseSetObservationSchema, { errors: 'all' })({
     ...emptyObservation,
@@ -203,18 +285,23 @@ const make = (exerciseSetObservation: {
       ),
     },
     valueInteger: exerciseSetObservation.reps,
+    component: componentsWithForm([], { isClean: exerciseSetObservation.isClean }),
   })
 
 /**
- * The set put right: `corrected`, with the reps now entered and `period` as
- * its `effectivePeriod`, otherwise as it was.
+ * The set put right: `corrected`, with the reps now entered, `period` as
+ * its `effectivePeriod` and whether it was clean, otherwise as it was.
  *
  * @returns The corrected set; or a `ParseError` when `reps` is not a
  *   non-negative integer or `period` ends before it starts
  */
 const correct = (
   exerciseSetObservation: Type,
-  { reps, period }: { readonly reps: number; readonly period: Span }
+  {
+    reps,
+    period,
+    isClean: isNowClean,
+  }: { readonly reps: number; readonly period: Span; readonly isClean: boolean }
 ): Either.Either<Type, ParseResult.ParseError> =>
   Schema.decodeEither(ExerciseSetObservationSchema, { errors: 'all' })({
     ...exerciseSetObservation,
@@ -225,6 +312,7 @@ const correct = (
       end: period.end,
     },
     valueInteger: reps,
+    component: componentsWithForm(exerciseSetObservation.component, { isClean: isNowClean }),
   })
 
 /**
@@ -257,6 +345,13 @@ const periodOf = (exerciseSetObservation: Type): Span => ({
 
 /** Reps completed; a non-negative integer. */
 const repsOf = (exerciseSetObservation: Type): number => exerciseSetObservation.valueInteger
+
+/**
+ * Whether every rep of the set was made with clean form. False only where the
+ * set says so: one with nothing about its form was clean.
+ */
+const isClean = ({ component }: Type): boolean =>
+  !component.filter(isOfCleanForm).some(({ valueBoolean }) => valueBoolean === false)
 
 /** The id `references` names for its one `resourceType` — on a value whose schema checked there is one. */
 const referencedIdAmong = (
@@ -367,6 +462,7 @@ export {
   endOf,
   ExerciseSetObservationSchema as Schema,
   exerciseOf,
+  isClean,
   make,
   PartOfOneProcedureSchema,
   partOfProcedureIdOf,

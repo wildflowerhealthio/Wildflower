@@ -124,9 +124,16 @@ const loadValueOf = (judgedAttempt: JudgedAttempt): number => Load.valueOf(loadO
 const isMet = (judgedAttempt: JudgedAttempt): boolean =>
   ExerciseRequest.isMetBy(judgedAttempt.exerciseRequest, judgedAttempt.attempt)
 
-/** The reps of each set of an attempt, in set order. */
-const setRepsOf = (judgedAttempt: JudgedAttempt): readonly number[] =>
-  judgedAttempt.attempt.exerciseSetObservations.map(ExerciseSetObservation.repsOf)
+/**
+ * The sets of an attempt, in set order: each one's reps
+ * (`ExerciseSetObservation.repsOf`) and whether it was clean
+ * (`ExerciseSetObservation.isClean`), which is why an attempt with every rep
+ * made may still not be met.
+ */
+const setsOf = (
+  judgedAttempt: JudgedAttempt
+): Arr.NonEmptyReadonlyArray<ExerciseSetObservation.Type> =>
+  judgedAttempt.attempt.exerciseSetObservations
 
 /** The workout an attempt was made in. */
 const workoutProcedureOf = (judgedAttempt: JudgedAttempt): WorkoutProcedure.Type =>
@@ -159,7 +166,7 @@ export {
   loadOf,
   loadValueOf,
   peakOf,
-  setRepsOf,
+  setsOf,
   unitOfRun,
   unitRunsOf,
   workoutProcedureOf,

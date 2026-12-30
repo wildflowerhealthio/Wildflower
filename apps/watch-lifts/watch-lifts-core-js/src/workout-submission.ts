@@ -145,6 +145,7 @@ const performedSetsAt = (
   const setTimes = finishedWorkout.setTimesByExerciseIndex[exerciseIndex] ?? []
   return setReps.map((reps, setIndex) => ({
     reps,
+    isClean: true,
     span: spanOfSet(finishedWorkout, Option.fromNullable(setTimes[setIndex])),
   }))
 }
