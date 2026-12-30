@@ -558,6 +558,7 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
 
     // Assert — the reps as made, the third set not clean, and the squat holding
     expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(screen.getByText('set 3 not clean', { exact: false })).toBeDefined()
     expect(
       server
         .stored('Observation', exerciseSetObservationWireSchema)

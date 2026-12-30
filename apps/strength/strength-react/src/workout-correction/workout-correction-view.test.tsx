@@ -409,6 +409,7 @@ describe('WorkoutCorrectionView', () => {
     render(<WorkoutCorrectionView {...props} />)
     expect(setLabelsOf('Squat')[2]).toBe('Squat set 3: 5 of 5 reps, not clean')
     expect(within(decisionRowOf('Squat')).getByRole('status').textContent).toContain('Hold')
+    expect(decisionRowOf('Squat').textContent).toContain('set 3 not clean')
     expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
 
     // Act
@@ -455,8 +456,9 @@ describe('WorkoutCorrectionView', () => {
     // Assert: the squat fails now; the bench press had failed already.
     expect(setLabelsOf('Squat')[1]).toBe('Squat set 2: 5 of 5 reps, not clean')
     expect(within(decisionRowOf('Squat')).getByRole('status').textContent).toContain('Hold')
-    expect(decisionRowOf('Squat').textContent).toContain('was Increase')
+    expect(decisionRowOf('Squat').textContent).toContain('set 2 not clean · was Increase')
     expect(within(decisionRowOf('Bench Press')).getByRole('status').textContent).toContain('Hold')
+    expect(decisionRowOf('Bench Press').textContent).toContain('sets 1 and 3 not clean')
     expect(decisionRowOf('Bench Press').textContent).not.toContain('was')
     expect(screen.queryByText(/Tap a set to change its reps/)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Save' }))
