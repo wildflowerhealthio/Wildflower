@@ -366,9 +366,9 @@ The importer has no HTTP wire union to derive, so there is no separate
     flight (`WriteInFlightContext`): `false` at Reviewing, `true` at
     Writing. At Reviewing the
     page's `writeFailure` is the phase's `lastWriteFailure`. At Reviewing
-    and Writing its `choicesNotKept` is the count of the Review machine's
-    `choicesNotKept`, and its `editsNotKept` the count of the machine's
-    `editsNotKept`, so the lines stay through a write asked right after a
+    and Writing its `choicesNotCarriedOver` is the count of the Review machine's
+    `choicesNotCarriedOver`, and its `editsNotCarriedOver` the count of the machine's
+    `editsNotCarriedOver`, so the lines stay through a write asked right after a
     read again. At Writing it has no write failure.
     `settingsStatusOf({ requestedSettings, fileSets, isReadingAgain,
     lastReadAgainFailure })` gives the page's `SettingsStatus`:

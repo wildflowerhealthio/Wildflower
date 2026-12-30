@@ -219,7 +219,7 @@ describe('ImportMachine: settings changed and a read again asked', () => {
 
     // Assert
     expect({
-      before: summaryOf(landed).choicesNotKept,
+      before: summaryOf(landed).choicesNotCarriedOver,
       after: summaryOf(askedAgain),
     }).toEqual({
       before: [keyOf(prescription)],

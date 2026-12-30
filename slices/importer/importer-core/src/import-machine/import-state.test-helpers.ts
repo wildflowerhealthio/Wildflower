@@ -324,7 +324,7 @@ interface Summary {
   readonly settingsStatus: Option.Option<SettingsStatus>
   readonly lastReadAgainFailure: Option.Option<PlanningMachine.SideEffectFailure>
   readonly lastWriteFailure: Option.Option<WriteFailure.Type>
-  readonly choicesNotKept: readonly RecordKey.Type[]
+  readonly choicesNotCarriedOver: readonly RecordKey.Type[]
   readonly waitingOn: Option.Option<string>
 }
 
@@ -341,8 +341,8 @@ const summaryOf = (state: State): Summary => ({
       ? state.lastReadAgainFailure
       : Option.none(),
   lastWriteFailure: state._tag === 'Reviewing' ? state.lastWriteFailure : Option.none(),
-  choicesNotKept: reviewingIn(state).pipe(
-    Option.map(({ choicesNotKept }) => choicesNotKept),
+  choicesNotCarriedOver: reviewingIn(state).pipe(
+    Option.map(({ choicesNotCarriedOver }) => choicesNotCarriedOver),
     Option.getOrElse(() => [])
   ),
   waitingOn: waitingOnTagOf(state),
@@ -354,7 +354,7 @@ const SETTLED: Summary = {
   settingsStatus: Option.some(SettingsStatus.Applied()),
   lastReadAgainFailure: Option.none(),
   lastWriteFailure: Option.none(),
-  choicesNotKept: [],
+  choicesNotCarriedOver: [],
   waitingOn: Option.none(),
 }
 

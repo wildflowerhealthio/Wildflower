@@ -112,7 +112,7 @@ Each word below keeps one meaning on this page and in the code. The [slice's voc
 - Records merge one at a time, in merge order. What has **accumulated into existing** when a record's turn comes is, for each existing record, the merge sequence of the records that merged into it first (`accumulatedIntoExisting`). The record's own contribution is in none of them.
 - A **possible merge** is an existing record an entry could merge into, how the plan knows of it, that record with what has accumulated into it applied, and the differences from it of the resource the entry brings to that merge: its edit when the merge keeps it, else its record's resource, since merging anywhere else removes the edit (`PossibleMerge`, `PlanEntry.reviewedResourceIfChosen`).
 - An edit **starts** from what its record writes (`resourceEditStartsFrom`): for a merge, the existing record with what has accumulated into it and the record's taken fields applied, under the existing record's id; with no choice, Save as new or Don't add, the record's own resource, which has no id. So an edit of a merge keeps every field only the existing record holds. An edit that decodes to where it started keeps nothing.
-- A reviewer's choice is **kept** across a read again when its record is still in the plan. A choice whose record is gone is not kept. Nor is a merge into an incoming record that is gone, or one of a record read again with a match it lacked or an identity match on the server that may be its own.
+- A reviewer's choice is **carried over** across a read again when its record is still in the plan. A choice whose record is gone is not carried over. Nor is a merge into an incoming record that is gone, or one of a record read again with a match it lacked or an identity match on the server that may be its own.
 - A **batch as read** is the batch's file sets, the unreadable files, the unrecognized files, and when its files were first read (`BatchAsRead`). A **planned batch** is a batch as read and its plan (`PlannedBatch`).
 - The **plan's resolution** is one resolved record per plan entry, in plan order, each found by its record's key: its label, its id, its references once resolved, and what is written for it (`PlanResolution`, a `OnePerRecord`). The **totals** count the resolved records by label, overall and per file set (`PlanTotals`).
 - The **write** is what Import sends (`ImportWrite`). It is `Ready`, with the resources of one transaction, or `Blocked`, naming the undecided records.
@@ -267,7 +267,7 @@ A record suggested for `MatchNotCertain` or `NamesNoPatient` is listed under Nee
 
 ## Review
 
-The Review machine holds the review of the batch under review, the keys of the records whose choice the last read again could not keep, and the keys of the records whose edit it did not keep (`{ review, choicesNotKept, editsNotKept }`). The import holds that state in its Reviewing phase, as `reviewing`, and keeps it at Writing and Done. The machine waits on the reviewer. It gives no side effect and never fails.
+The Review machine holds the review of the batch under review, the keys of the records whose choice the last read again could not keep, and the keys of the records whose edit it did not keep (`{ review, choicesNotCarriedOver, editsNotCarriedOver }`). The import holds that state in its Reviewing phase, as `reviewing`, and keeps it at Writing and Done. The machine waits on the reviewer. It gives no side effect and never fails.
 
 ```mermaid
 flowchart TB
@@ -308,7 +308,7 @@ The reviewer's events:
 
 A choice, a reset or a pick that moves where a record's edit starts removes its edit: the edit was made over where it started (`PlanEntry.withChoice`, `PlanEntry.keepsEdit`). An edit with no choice, Save as new or Don't add starts from the record's own resource, so a move among those keeps it; one of a merge starts from that merge's result, so a move into, out of or between merges into different existing records removes it. A record merged into an incoming record writes nothing of its own, so that merge removes its edit too, and it takes none while it is merged. An edit of a merge starts from the existing record with what the records ahead of it in merge order contribute applied, so a choice, a reset or a pick that changes what a record contributes to an existing record also removes the edit of every record after it that merges into that record (`ImportPlan.choose`); one that leaves its contribution as it was, such as Don't add to Save as new, removes none. The page asks the reviewer before any choice that removes an edit. It learns which edits an event removes from the machine itself (`editsRemovedBy`), which compares the plan before with the plan the event changes it to (`planChangedBy`, the one `apply` reviews; `ImportPlan.keysWithEditRemoved`) without resolving it, and then delivers that same event.
 
-The first five each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices and edits not kept.
+The first five each give a plan. The machine continues with the review of the same batch with that plan (`reviewWithPlan`), and clears the choices and edits not carried over.
 
 In an import with a reviewer, Resolve runs only in the Review machine. It runs:
 
@@ -428,7 +428,7 @@ flowchart TB
     subgraph reviewingPhase ["Reviewing"]
         direction TB
         readAgain["<b>the Planning machine</b><br/>reads the changed file sets again,<br/>then plans the whole batch"]
-        underReview["<b>the Review machine</b><br/>the review of the batch read again,<br/>with a new resolution memo,<br/>the reviewer's choices kept on its plan"]
+        underReview["<b>the Review machine</b><br/>the review of the batch read again,<br/>with a new resolution memo,<br/>the reviewer's choices carried over onto its plan"]
         failedReadAgain["<b>the review as it was</b><br/>the import holds<br/>the last read again's failure"]
     end
     asked --> readAgain
@@ -436,17 +436,17 @@ flowchart TB
     readAgain -- "fails" --> failedReadAgain
 ```
 
-- When a read again starts, the choices and edits not kept and the last read again's failure are cleared.
-- When the read again hands on its planned batch, the Review machine reviews it, with a new resolution memo, as its plan has a new differences memo. The reviewer's choices are kept on its plan by record key (`keepChoices`). A choice made while the read again ran is kept too.
+- When a read again starts, the choices and edits not carried over and the last read again's failure are cleared.
+- When the read again hands on its planned batch, the Review machine reviews it, with a new resolution memo, as its plan has a new differences memo. The reviewer's choices are carried over onto its plan by record key (`carryChoicesOver`). A choice made while the read again ran is carried over too.
 - When the read again fails, the review stays as it was. The import holds the side effect that failed, and why.
 - A later settings change overtakes a read again under way, and aborts it.
 
-Keeping choices has four rules:
+Carrying choices over has four rules:
 
-- Only a reviewer's choice is kept, never a suggestion. A reviewer's edit is not kept: it was made over the record as read under the settings before. The key of each record edited is among the edits not kept, and the page says how many there are.
-- Don't add is kept as it is, and so is Save as new, with two exceptions. A record read again with a match it lacked, whatever its grade: the reviewer chose Save as new with that server record never offered, and it may be the record itself, landed by a write that got no answer. A record only the reviewer's edit names a patient of (`onlyEditNamesPatient`): the edit is not kept, so saving it as new would write it on no patient. Either choice is not kept, the entry has the new plan's suggestion, and its key is among the choices not kept.
-- A kept merge goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
-- A choice whose record is no longer in the plan is not kept. Its key is among the choices not kept, and the page says how many there are. A setting that changes a record's key makes it another record.
+- Only a reviewer's choice is carried over, never a suggestion. A reviewer's edit is not carried over: it was made over the record as read under the settings before. The key of each record edited is among the edits not carried over, and the page says how many there are.
+- Don't add is carried over as it is, and so is Save as new, with two exceptions. A record read again with a match it lacked, whatever its grade: the reviewer chose Save as new with that server record never offered, and it may be the record itself, landed by a write that got no answer. A record only the reviewer's edit names a patient of (`onlyEditNamesPatient`): the edit is not carried over, so saving it as new would write it on no patient. Either choice is not carried over, the entry has the new plan's suggestion, and its key is among the choices not carried over.
+- A merge carried over goes into its server record as the new plan found it. Of its fields taken, it keeps only those that still differ.
+- A choice whose record is no longer in the plan is not carried over. Its key is among the choices not carried over, and the page says how many there are. A setting that changes a record's key makes it another record.
 
 A settings change at Writing sets the named file sets' settings for the review a failed write goes back to, and reads nothing again. At any other phase there is no file set to set, and it changes nothing.
 

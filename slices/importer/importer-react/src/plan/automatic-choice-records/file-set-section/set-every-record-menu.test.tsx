@@ -75,7 +75,11 @@ describe('SetEveryRecordMenu', () => {
     /** The review after `event`, as the Review machine gives it. */
     const reviewAfter = (event: ReviewMachine.Event): Review => {
       const outcome = ReviewMachine.apply({
-        state: { review: reviewedPlanOf(mergedPlan), choicesNotKept: [], editsNotKept: [] },
+        state: {
+          review: reviewedPlanOf(mergedPlan),
+          choicesNotCarriedOver: [],
+          editsNotCarriedOver: [],
+        },
         event,
       })
       if (outcome._tag !== 'Continues') throw new Error('The event changes the plan')

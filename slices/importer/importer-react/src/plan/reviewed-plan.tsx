@@ -46,7 +46,7 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
   Match.value(phase).pipe(
     Match.tagsExhaustive({
       Reviewing: ({
-        reviewing: { review, choicesNotKept, editsNotKept },
+        reviewing: { review, choicesNotCarriedOver, editsNotCarriedOver },
         requestedSettings,
         readAgain,
         lastReadAgainFailure,
@@ -63,13 +63,13 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
               isReadingAgain: Option.isSome(readAgain),
               lastReadAgainFailure,
             })}
-            choicesNotKept={choicesNotKept.length}
-            editsNotKept={editsNotKept.length}
+            choicesNotCarriedOver={choicesNotCarriedOver.length}
+            editsNotCarriedOver={editsNotCarriedOver.length}
           />
         </WriteInFlightContext>
       ),
       Writing: ({
-        reviewing: { review, choicesNotKept, editsNotKept },
+        reviewing: { review, choicesNotCarriedOver, editsNotCarriedOver },
         requestedSettings,
         lastReadAgainFailure,
       }) => (
@@ -84,8 +84,8 @@ const ReviewedPlan = ({ phase, onImportMoreFiles }: ReviewedPlanProps): JSX.Elem
               isReadingAgain: false,
               lastReadAgainFailure,
             })}
-            choicesNotKept={choicesNotKept.length}
-            editsNotKept={editsNotKept.length}
+            choicesNotCarriedOver={choicesNotCarriedOver.length}
+            editsNotCarriedOver={editsNotCarriedOver.length}
           />
         </WriteInFlightContext>
       ),

@@ -201,7 +201,7 @@ its work was aborted is no longer waited on, and changes nothing.
 A machine imports the shared values (`formats/`, `domain/`, `merging/`)
 and the files of its own folder. It never imports another machine or
 `import-machine/`. The Review machine's helpers (`review.ts`,
-`choose-existing.ts`, `keep-choices.ts`, `possible-merges.ts`) sit beside
+`choose-existing.ts`, `carry-choices-over.ts`, `possible-merges.ts`) sit beside
 it and import no machine.
 
 ### `src/formats/` — the formats
@@ -846,7 +846,7 @@ gives candidates, grading turns them into matches
   only `possible` still counts: that grade does not say whether the stored
   patient is someone else or which patient the record names is not known.
   Such a record goes to the server record, never into another incoming one
-  (`mergeIncomingRecords`, `keepChoices`). Its tests pin it true for
+  (`mergeIncomingRecords`, `carryChoicesOver`). Its tests pin it true for
   a server record carrying the record's identifier, and false when nothing
   is found, for a record by name alone, and for one carrying the
   identifier that is evidently a stranger. It also has
@@ -968,7 +968,7 @@ gives candidates, grading turns them into matches
   the records with matches the entries were suggested from (`DifferencesMemo.make`).
   Outside tests, `suggestPlan` is where a plan is made.
   **`withEntries(plan, entries)`** puts its entries in place, maybe
-  with other choices, and keeps the rest (`keepChoices`). **`get`** reads
+  with other choices, and keeps the rest (`carryChoicesOver`). **`get`** reads
   the entry for one record key, and **`has`** whether the plan holds one.
   **`terminalEntryOf(plan, entry)`** is the terminal entry of `entry`'s
   record: its own, unless its effective choice merges it into another
@@ -1055,13 +1055,13 @@ gives candidates, grading turns them into matches
 ### `src/merging/` — the walk in merge order
 
 Not a step, and not exported from the package. Suggest (`planning/`) and
-Resolve, keeping choices and the possible merges (`review/`) use it through
+Resolve, carrying choices over and the possible merges (`review/`) use it through
 its index, which exports `MergeSequencesByExistingRecord`,
 `decideEntriesInMergeOrder` and `accumulatedIntoExistingOfEach`. What one
 record contributes (`Contribution`) and the contributions to one existing
 record applied (`MergeSequence`) are in `domain/plan/`.
 `decideEntriesInMergeOrder` walks the plan for `suggestPlan` and
-`keepChoices`, and `accumulatedIntoExistingOfEach` for the plan's possible
+`carryChoicesOver`, and `accumulatedIntoExistingOfEach` for the plan's possible
 merges. It imports `domain/` alone.
 
 Merge vocabulary:
@@ -1141,7 +1141,7 @@ Merge vocabulary:
   decided during the walk. `decideEntry` is handed
   `accumulatedIntoExisting` and a value holding its `record`, and gives
   the record's plan entry, its choice decided. `suggestPlan` passes
-  records with matches and `keepChoices` plan entries.
+  records with matches and `carryChoicesOver` plan entries.
   **`accumulatedIntoExistingOfEach(contributionsMemo, entries)`** is for a plan already
   decided. It gives each entry as an
   **`EntryWithAccumulatedMergeSequences`** `{ entry,
@@ -1624,7 +1624,7 @@ The page builds the reviewer's events with `ReviewMachine`, and asks it
 which edits one removes (`ReviewMachine.editsRemovedBy`) and how many
 records' references it lands elsewhere (`ReviewMachine.referrersRetargetedBy`). `resolvePlan` is
 exported for `import-with-suggestions/`. `chooseExisting`,
-`keepChoices`, `reviewOf`, `reviewWithPlan`,
+`carryChoicesOver`, `reviewOf`, `reviewWithPlan`,
 `writeToSendOf`, `possibleMergesOf`, `possibleMergeInto`, `PossibleMerges`,
 `countTotals`, `ResolutionMemo`, `resolvePlanThrough`,
 `ReferenceTable`, `ExistingWrites`, `NewRecordWrites` and `landReferences`
@@ -1635,24 +1635,24 @@ review counted as referenced by a given number of records, built with
 
 #### `ReviewMachine` (`review-machine.ts`)
 
-Its state is `{ review, choicesNotKept, editsNotKept }`. `review` is the
+Its state is `{ review, choicesNotCarriedOver, editsNotCarriedOver }`. `review` is the
 `Review` of the batch under review, whose plan holds the reviewer's
-choices and edits. `choicesNotKept` are the keys of the records whose
-choice the last read again could not keep, and `editsNotKept` the keys of
-the records whose edit it did not keep: a read again keeps no edit. It has no side effect and no handler, and never
+choices and edits. `choicesNotCarriedOver` are the keys of the records whose
+choice the last read again could not carry over, and `editsNotCarriedOver` the keys of
+the records whose edit it did not carry over: a read again carries no edit over. It has no side effect and no handler, and never
 fails. Its start is **`startReviewing(plannedBatch)`**, which reviews the
 batch as read (`reviewOf`). **`resumeReviewing(review)`** is the machine
 back at the review a write was asked from, as it was, with no choices or
-edits not kept: a write that fails goes back to it without resolving
+edits not carried over: a write that fails goes back to it without resolving
 anything. A read again is the import's, and no
 event of the reviewer's, so the import tells the review of it through two
 applies that give the state, not an outcome:
 **`applyReadAgainStarted({ state })`**, which clears the choices and
-edits not kept, and **`applyReadAgainFinished({ state, plannedBatch })`**, which
+edits not carried over, and **`applyReadAgainFinished({ state, plannedBatch })`**, which
 reviews the planned batch read again (`reviewOf`, with a new resolution
-memo) with the reviewer's choices kept on its plan (`keepChoices`). A
-choice made while the read again ran is kept too. No edit is kept: the
-key of each record edited is among the edits not kept.
+memo) with the reviewer's choices carried over onto its plan (`carryChoicesOver`). A
+choice made while the read again ran is carried over too. No edit is carried over: the
+key of each record edited is among the edits not carried over.
 
 Its events:
 
@@ -1686,7 +1686,7 @@ Its events:
   into an incoming record, and an edit of a record merged into one). `apply` takes
   that plan to `applyPlanChanged({ state, plan })`, private to the file:
   the review of the same batch with the plan, through the same resolution
-  memo (`reviewWithPlan`), the choices and edits not kept cleared. `None`
+  memo (`reviewWithPlan`), the choices and edits not carried over cleared. `None`
   changes nothing.
 - `WriteAsked`: hand on its write, when it is ready and writes
   something (`writeToSendOf`). Else nothing
@@ -1862,29 +1862,29 @@ Beside it:
   the import named that is not written, the identifiers of every record
   added carried on the resource under the id it is added under, and a
   created record's edit written.
-- **`keepChoices({ from, onto })`** (`keep-choices.ts`) — the reviewer's
-  choices on `from` kept on `onto`, a plan of the same batch read again
-  under other settings. It gives **`KeptChoices`** `{ plan,
-  keysOfChoicesNotKept, keysOfEditsNotKept }`. Only a reviewer's choice (`PlanEntry.chosen`)
-  is kept, by record key. A record the reviewer made no choice for in
+- **`carryChoicesOver({ from, onto })`** (`carry-choices-over.ts`) — the reviewer's
+  choices on `from` carried over onto `onto`, a plan of the same batch read again
+  under other settings. It gives **`ChoicesCarriedOver`** `{ plan,
+  keysOfChoicesNotCarriedOver, keysOfEditsNotCarriedOver }`. Only a reviewer's choice (`PlanEntry.chosen`)
+  is carried over, by record key. A record the reviewer made no choice for in
   `from` has `onto`'s suggestion, and so does a record only `onto` has. A
-  choice for a record only `from` has has nowhere to go: its key is in `keysOfChoicesNotKept`, in
+  choice for a record only `from` has has nowhere to go: its key is in `keysOfChoicesNotCarriedOver`, in
   `from`'s order. A setting that changes a record's key makes it another
   record, as a health card province changing a Patient's identifier does.
-  A merge into an incoming record is kept as it is, unless `onto` holds no
+  A merge into an incoming record is carried over as it is, unless `onto` holds no
   record under its key, or its own record is read again with a match it
   lacked, as for Save as new below, or with an identity match on the
   server that may be its own (`PlanEntry.hasIdentityMatchThatMayBeItsOwn`),
-  which is where it goes. Then the choice is not kept, the entry has
-  `onto`'s suggestion, and its key is in `keysOfChoicesNotKept`.
-  Don't add is kept as it is, and so is Save as new, but for a record read
+  which is where it goes. Then the choice is not carried over, the entry has
+  `onto`'s suggestion, and its key is in `keysOfChoicesNotCarriedOver`.
+  Don't add is carried over as it is, and so is Save as new, but for a record read
   again with a match it lacked, whatever its grade (`PlanEntry.matchesOf`):
   the reviewer chose Save as new with that server record never offered, and
   it may be the record itself, landed by a write that got no answer. The
   other exception is a record only the reviewer's
   edit names a patient of (`onlyEditNamesPatient`): saving it as new without
-  the edit, which is not kept, would write it on no patient. In either case the choice is not kept, the entry has `onto`'s
-  suggestion, and its key is in `keysOfChoicesNotKept`. A kept merge can be
+  the edit, which is not carried over, would write it on no patient. In either case the choice is not carried over, the entry has `onto`'s
+  suggestion, and its key is in `keysOfChoicesNotCarriedOver`. A merge carried over can be
   adjusted. It goes into its server record as `onto` found it, when `onto`
   lists the same server record for the record (`sameStoredResource` over
   `PlanEntry.existingRecordsToMergeInto`). Otherwise it goes into the reviewer's
@@ -1893,24 +1893,24 @@ Beside it:
   the plan returned (`possibleMergeOf`). So a field that is the same in both
   never turns a link into an update. A record's differences depend on what
   has accumulated into existing when its turn comes, so the choices are
-  kept in merge order: `keepNext` decides each entry (`decideEntriesInMergeOrder`). Each
+  carried over in merge order: `carryOverNext` decides each entry (`decideEntriesInMergeOrder`). Each
   record's differences are then those of the plan returned, whose ids if
   saved as new and differences memo are `onto`'s. A reviewer's edit is not
-  kept, since it was made over the record as `from` read it: the key of
-  each record edited in `from` is in `keysOfEditsNotKept`, in `from`'s
+  carried over, since it was made over the record as `from` read it: the key of
+  each record edited in `from` is in `keysOfEditsNotCarriedOver`, in `from`'s
   order. Its tests pin four properties. A plan whose merges take only their
-  differences, kept on itself, is unchanged. Every kept merge takes only
-  fields that differ. Only choices are kept, and the keys no longer in the
+  differences, carried over onto itself, is unchanged. Every merge carried
+  over takes only fields that differ. Only choices are carried over, and the keys no longer in the
   plan are named. An entry stays changed or unchanged when its suggestion
-  and choice are kept as they were. As examples, they pin a key that
+  and choice are carried over as they were. As examples, they pin a key that
   changes, a merge into the server record as read again, a
   hand-picked server record that the merge still goes into, a Save as new
-  not kept once the server holds its record under its derived id, nor once
+  not carried over once the server holds its record under its derived id, nor once
   the edit that named its record's patient is gone, and no
-  edit kept, each edited record's key named whether the plan read again
-  holds the record or not. They pin a merge into an incoming record kept
-  for a batch read as it was or with the other record now on the server,
-  where the kept record follows it (`Update`), and not kept, its key
+  edit carried over, each edited record's key named whether the plan read again
+  holds the record or not. They pin a merge into an incoming record carried
+  over for a batch read as it was or with the other record now on the server,
+  where the kept record follows it (`Update`), and not carried over, its key
   named, without the other record, with its own record now on the server,
   with a match by name it was never offered, and with an identity match
   once evidently a stranger's that may now be its own.
@@ -1955,7 +1955,7 @@ Beside it:
   identifiers the merge would add (`IdentifierUnion.missingFrom`).
   **`possibleMergeOf`** makes one from the differences memo,
   `accumulatedIntoExisting`, a plan entry and an `ExistingRecord`. The package
-  does not export it; `keepChoices` calls it too.
+  does not export it; `carryChoicesOver` calls it too.
   **`possibleMergesOf(plan)`** pairs each entry with what has accumulated
   into existing at its turn (`accumulatedIntoExistingOfEach`). It maps each entry's
   existing records (`PlanEntry.existingRecordsToMergeInto`) through
@@ -2841,7 +2841,7 @@ pick of the record it merges into, a reset to the suggestion it holds, an
 edit, a choice of a record no one references and Write asked; and at
 scale, each referrer once across the records a choice names. It pins
 `IncomingRecordsMerged` merging one record into the other and making the
-edit, the choices and edits not kept cleared, and the machine unchanged
+edit, the choices and edits not carried over cleared, and the machine unchanged
 by a merge into an incoming record made as a choice, an edit of a merged
 record and a record merged into itself. It pins `referrersRetargetedBy`
 giving the referrers of a record and of those merged into it when its
@@ -2930,8 +2930,8 @@ pins a property over choices, resets, existing records picked and reads
 again finished, in any order. Every query on the state they leave, and
 the review of its planned batch, answers what it answers on a state
 rebuilt from the last plan read with the choices in force made. A model
-follows the choices and keeps them across each read again as
-`keepChoices` does. The choices not kept are the model's. A second
+follows the choices and carries them over across each read again as
+`carryChoicesOver` does. The choices not carried over are the model's. A second
 property over the same moves pins that the plan under review holds each
 record key once and its resolution one resolved record per entry, in plan
 order.

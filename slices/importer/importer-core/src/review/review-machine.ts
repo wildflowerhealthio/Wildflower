@@ -25,8 +25,8 @@ import {
   RecordReferences,
   RecordReviewed,
 } from '../domain/index.ts'
+import { carryChoicesOver } from './carry-choices-over.ts'
 import { chooseExisting } from './choose-existing.ts'
-import { keepChoices } from './keep-choices.ts'
 import { mergeIncomingRecords } from './merge-incoming-records.ts'
 import * as ReferenceTarget from './resolve/reference-target.ts'
 import { type ReadyWrite, type Review, reviewOf, reviewWithPlan, writeToSendOf } from './review.ts'
@@ -67,39 +67,39 @@ const Event = Data.taggedEnum<Event>()
  *
  * - `review`: the review of the batch under review. Its plan holds the
  *   reviewer's choices.
- * - `choicesNotKept`: the keys of the records whose choice the last read
- *   again could not keep.
- * - `editsNotKept`: the keys of the records whose edit the last read again
- *   did not keep. A read again keeps no edit.
+ * - `choicesNotCarriedOver`: the keys of the records whose choice the last
+ *   read again could not carry over.
+ * - `editsNotCarriedOver`: the keys of the records whose edit the last read
+ *   again did not carry over. A read again carries no edit over.
  */
 interface State {
   readonly review: Review
-  readonly choicesNotKept: readonly RecordKey.Type[]
-  readonly editsNotKept: readonly RecordKey.Type[]
+  readonly choicesNotCarriedOver: readonly RecordKey.Type[]
+  readonly editsNotCarriedOver: readonly RecordKey.Type[]
 }
 
 /** What the Review machine's apply gives the import: it is unchanged, continues, or hands on the write asked. */
 type Outcome = Machine.Outcome<State, never, ReadyWrite, never>
 
-/** The Review machine started reviewing `plannedBatch`, as read: its review (`reviewOf`), with no choices or edits not kept. */
+/** The Review machine started reviewing `plannedBatch`, as read: its review (`reviewOf`), with no choices or edits not carried over. */
 const startReviewing = (plannedBatch: PlannedBatch): State => ({
   review: reviewOf(plannedBatch),
-  choicesNotKept: [],
-  editsNotKept: [],
+  choicesNotCarriedOver: [],
+  editsNotCarriedOver: [],
 })
 
 /**
- * The Review machine back at `review`, with no choices or edits not kept: a
+ * The Review machine back at `review`, with no choices or edits not carried over: a
  * write that failed goes back to the review it was asked from, as it was.
  */
 const resumeReviewing = (review: Review): State => ({
   review,
-  choicesNotKept: [],
-  editsNotKept: [],
+  choicesNotCarriedOver: [],
+  editsNotCarriedOver: [],
 })
 
 /**
- * A read again started beside the review: the choices and edits not kept
+ * A read again started beside the review: the choices and edits not carried over
  * cleared.
  *
  * @remarks
@@ -109,8 +109,8 @@ const resumeReviewing = (review: Review): State => ({
  */
 const applyReadAgainStarted = ({ state }: { readonly state: State }): State => ({
   ...state,
-  choicesNotKept: [],
-  editsNotKept: [],
+  choicesNotCarriedOver: [],
+  editsNotCarriedOver: [],
 })
 
 /**
@@ -120,13 +120,14 @@ const applyReadAgainStarted = ({ state }: { readonly state: State }): State => (
  *
  * - The batch under review is `plannedBatch`: its file sets, each with
  *   its settings, and the instant the files were first read.
- * - The reviewer's choices are kept on its plan (`keepChoices`). A choice
- *   made while the read again ran is kept too.
- * - A choice for a record the new plan holds no entry for is not kept, nor
- *   is a Save as new for a record read again with an identity match it
- *   lacked. Its key is among the choices not kept.
- * - No edit is kept: the key of each record the reviewer edited is among
- *   the edits not kept.
+ * - The reviewer's choices are carried over onto its plan
+ *   (`carryChoicesOver`). A choice made while the read again ran is carried
+ *   over too.
+ * - A choice for a record the new plan holds no entry for is not carried
+ *   over, nor is a Save as new for a record read again with an identity
+ *   match it lacked. Its key is among the choices not carried over.
+ * - No edit is carried over: the key of each record the reviewer edited is
+ *   among the edits not carried over.
  * - The review is the new batch's (`reviewOf`), with a new resolution
  *   memo, as its plan has a new differences memo.
  */
@@ -137,21 +138,21 @@ const applyReadAgainFinished = ({
   readonly state: State
   readonly plannedBatch: PlannedBatch
 }): State => {
-  const { plan, keysOfChoicesNotKept, keysOfEditsNotKept } = keepChoices({
+  const { plan, keysOfChoicesNotCarriedOver, keysOfEditsNotCarriedOver } = carryChoicesOver({
     from: state.review.plan,
     onto: plannedBatch.plan,
   })
   return {
     review: reviewOf({ ...plannedBatch, plan }),
-    choicesNotKept: keysOfChoicesNotKept,
-    editsNotKept: keysOfEditsNotKept,
+    choicesNotCarriedOver: keysOfChoicesNotCarriedOver,
+    editsNotCarriedOver: keysOfEditsNotCarriedOver,
   }
 }
 
 /**
  * The reviewer changed the plan to `plan`: the review continues with the
  * review of the same batch with `plan`, made through the same resolution
- * memo (`reviewWithPlan`), and the choices and edits not kept cleared.
+ * memo (`reviewWithPlan`), and the choices and edits not carried over cleared.
  *
  * @remarks
  * No event of its own: each event of the reviewer's that changes the plan
@@ -167,8 +168,8 @@ const applyPlanChanged = ({
   Machine.Outcome.Continues({
     destination: {
       review: reviewWithPlan(state.review, plan),
-      choicesNotKept: [],
-      editsNotKept: [],
+      choicesNotCarriedOver: [],
+      editsNotCarriedOver: [],
     },
     sideEffects: [],
   })
@@ -242,7 +243,7 @@ const applyWriteAsked = ({
  *
  * - A choice, a reset, an existing record picked or a record edited: the
  *   plan it changes to ({@link planChangedBy}), the choices and edits not
- *   kept cleared ({@link applyPlanChanged}). One that changes no plan
+ *   carried over cleared ({@link applyPlanChanged}). One that changes no plan
  *   changes nothing.
  * - Write asked: hand on the write, when it is ready.
  */

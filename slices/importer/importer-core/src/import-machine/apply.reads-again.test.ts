@@ -12,8 +12,8 @@ import {
   RecordKeyed,
 } from '../domain/index.ts'
 import type { PlanningMachine } from '../planning/index.ts'
+import { carryChoicesOver } from '../review/carry-choices-over.ts'
 import { possibleMergeIntoPicked, ReviewMachine, type Review } from '../review/index.ts'
-import { keepChoices } from '../review/keep-choices.ts'
 import { reviewOf } from '../review/review.ts'
 import {
   fileSetRecordOf,
@@ -52,7 +52,7 @@ import type { SettingsStatus } from './settings-status.ts'
  *
  * The model makes the plan the reviewer's choices make (`ImportPlan.choose`,
  * `ImportPlan.reset`, `mergeFillingGaps` over `possibleMergeIntoPicked`). It
- * keeps them across each read again as `keepChoices` does: a choice whose
+ * keeps them across each read again as `carryChoicesOver` does: a choice whose
  * record is gone is not kept, and a merge keeps only the fields that still
  * differ. The choices not kept are compared with the model's on their own,
  * since the rebuilt state makes its choices after its read.
@@ -205,11 +205,14 @@ const followMove = (followed: Followed, move: Move): Followed => {
   if (move.zone === zoneReadUnder) return { ...followed, state: zoneChanged }
   const landedPlan = planOfFileSetRecords(move.fileSetRecords)
   const state = readAgainPlannedAs(zoneChanged, landedPlan)
-  const { plan, keysOfChoicesNotKept } = keepChoices({ from: followed.plan, onto: landedPlan })
+  const { plan, keysOfChoicesNotCarriedOver } = carryChoicesOver({
+    from: followed.plan,
+    onto: landedPlan,
+  })
   return {
     state,
     plan,
-    notKept: keysOfChoicesNotKept,
+    notKept: keysOfChoicesNotCarriedOver,
     lastRead: Option.some({ zone: move.zone, plan: landedPlan }),
   }
 }
@@ -255,7 +258,7 @@ const answersOf = (state: State): Answers => ({
   phase:
     state._tag === 'Reviewing'
       ? State.Reviewing({
-          reviewing: { ...state.reviewing, choicesNotKept: [] },
+          reviewing: { ...state.reviewing, choicesNotCarriedOver: [] },
           requestedSettings: state.requestedSettings,
           readAgain: state.readAgain,
           lastReadAgainFailure: state.lastReadAgainFailure,
@@ -269,7 +272,7 @@ const answersOf = (state: State): Answers => ({
 
 /** The keys of the choices the last read again could not keep, while reviewing; else none. */
 const choicesNotKeptOf = (state: State): readonly RecordKey.Type[] =>
-  state._tag === 'Reviewing' ? state.reviewing.choicesNotKept : []
+  state._tag === 'Reviewing' ? state.reviewing.choicesNotCarriedOver : []
 
 describe('ImportMachine reads again', () => {
   it('should answer every query after choices and reads again as on the last plan read with the choices in force kept, and not keep the choices keeping drops', () => {
@@ -294,8 +297,8 @@ describe('ImportMachine reads again', () => {
           // Assert
           expect({
             answers: answersOf(followed.state),
-            choicesNotKept: choicesNotKeptOf(followed.state),
-          }).toEqual({ answers: answersOf(rebuilt), choicesNotKept: followed.notKept })
+            choicesNotCarriedOver: choicesNotKeptOf(followed.state),
+          }).toEqual({ answers: answersOf(rebuilt), choicesNotCarriedOver: followed.notKept })
         }
       ),
       { numRuns: numRunsFor({ base: 40 }) }

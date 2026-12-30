@@ -6,9 +6,9 @@ import styles from './not-kept-lines.module.css'
 /** What {@link NotKeptLines} says. */
 interface NotKeptLinesProps {
   /** How many of the reviewer's choices the last read again could not keep. */
-  readonly choicesNotKept: number
+  readonly choicesNotCarriedOver: number
   /** How many of the reviewer's edits the last read again did not keep. */
-  readonly editsNotKept: number
+  readonly editsNotCarriedOver: number
 }
 
 /**
@@ -16,13 +16,16 @@ interface NotKeptLinesProps {
  * again could not keep, then how many of their edits it did not keep, each
  * a muted line and only when there were some.
  */
-const NotKeptLines = ({ choicesNotKept, editsNotKept }: NotKeptLinesProps): JSX.Element => (
+const NotKeptLines = ({
+  choicesNotCarriedOver,
+  editsNotCarriedOver,
+}: NotKeptLinesProps): JSX.Element => (
   <>
-    {choicesNotKept > 0 ? (
-      <p className={styles['not-kept-lines__line']}>{choicesNotKeptLine(choicesNotKept)}</p>
+    {choicesNotCarriedOver > 0 ? (
+      <p className={styles['not-kept-lines__line']}>{choicesNotKeptLine(choicesNotCarriedOver)}</p>
     ) : null}
-    {editsNotKept > 0 ? (
-      <p className={styles['not-kept-lines__line']}>{editsNotKeptLine(editsNotKept)}</p>
+    {editsNotCarriedOver > 0 ? (
+      <p className={styles['not-kept-lines__line']}>{editsNotKeptLine(editsNotCarriedOver)}</p>
     ) : null}
   </>
 )

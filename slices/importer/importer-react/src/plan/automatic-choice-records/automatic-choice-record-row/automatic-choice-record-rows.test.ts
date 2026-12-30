@@ -120,7 +120,7 @@ const rxZeroChosen = (choice: RecordChoice.Type): Review => {
     Option.fromNullable(review.plan.entries.find(({ record }) => record.designation === 'Rx 0'))
   )
   const outcome = ReviewMachine.apply({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     event: ReviewMachine.Event.ChoiceMade({ keys: [RecordKeyed.keyOf(rxZero)], choice }),
   })
   if (outcome._tag !== 'Continues') throw new Error('A choice continues the review')

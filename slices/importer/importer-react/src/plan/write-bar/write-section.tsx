@@ -21,9 +21,9 @@ interface WriteSectionProps {
   /** Whether the plan shown was read under the reviewer's settings. */
   readonly settingsStatus: SettingsStatus
   /** How many of the reviewer's choices the last read again could not keep. */
-  readonly choicesNotKept: number
+  readonly choicesNotCarriedOver: number
   /** How many of the reviewer's edits the last read again did not keep. */
-  readonly editsNotKept: number
+  readonly editsNotCarriedOver: number
 }
 
 /**
@@ -41,8 +41,8 @@ const WriteSection = ({
   review,
   writeFailure,
   settingsStatus,
-  choicesNotKept,
-  editsNotKept,
+  choicesNotCarriedOver,
+  editsNotCarriedOver,
 }: WriteSectionProps): JSX.Element => {
   const headingDomId = useId()
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -75,7 +75,10 @@ const WriteSection = ({
         fallbackFocus={headingRef}
       />
       <div aria-live="polite" className={styles['write-section__not-kept']}>
-        <NotKeptLines choicesNotKept={choicesNotKept} editsNotKept={editsNotKept} />
+        <NotKeptLines
+          choicesNotCarriedOver={choicesNotCarriedOver}
+          editsNotCarriedOver={editsNotCarriedOver}
+        />
       </div>
       {isNothingToWrite ? (
         <NothingToWriteSentence overall={review.totals.overall} />

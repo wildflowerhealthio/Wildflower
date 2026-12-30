@@ -99,8 +99,8 @@ const blocked = reviewedPlanOf(
 interface SectionGiven {
   readonly settingsStatus?: SettingsStatus
   readonly writeFailure?: Option.Option<WriteFailure.Type>
-  readonly choicesNotKept?: number
-  readonly editsNotKept?: number
+  readonly choicesNotCarriedOver?: number
+  readonly editsNotCarriedOver?: number
 }
 
 /** The section over `review` and what is `given`. */
@@ -109,16 +109,16 @@ const sectionOf = (
   {
     settingsStatus = SettingsStatus.Applied(),
     writeFailure = Option.none(),
-    choicesNotKept = 0,
-    editsNotKept = 0,
+    choicesNotCarriedOver = 0,
+    editsNotCarriedOver = 0,
   }: SectionGiven = {}
 ): JSX.Element => (
   <WriteSection
     review={review}
     writeFailure={writeFailure}
     settingsStatus={settingsStatus}
-    choicesNotKept={choicesNotKept}
-    editsNotKept={editsNotKept}
+    choicesNotCarriedOver={choicesNotCarriedOver}
+    editsNotCarriedOver={editsNotCarriedOver}
   />
 )
 
@@ -288,7 +288,7 @@ describe('WriteSection', () => {
     const section = screen.getByRole('region', { name: IMPORT_THESE_RECORDS_HEADING })
     const liveBefore = Array.from(section.querySelectorAll('[role="status"], [aria-live="polite"]'))
 
-    rerender(sectionOf(ready, { choicesNotKept: 2, editsNotKept: 1 }))
+    rerender(sectionOf(ready, { choicesNotCarriedOver: 2, editsNotCarriedOver: 1 }))
 
     expect(
       [choicesNotKeptLine(2), editsNotKeptLine(1)].map((text) =>
@@ -453,7 +453,7 @@ describe('WriteSection', () => {
         fileSetIds: [FileSetId.make('har', CAPTURE_PICKED_FILES)],
         readAgainFailure,
       }),
-      choicesNotKept: 2,
+      choicesNotCarriedOver: 2,
     })
     const shown = said.map((text) => {
       const element = within(section).getByText(text, { exact: false })

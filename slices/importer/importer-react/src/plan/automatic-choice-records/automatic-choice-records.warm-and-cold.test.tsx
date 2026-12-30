@@ -144,12 +144,12 @@ const afterStep = (review: Review, step: Step): Review => {
   }
   if (step._tag === 'ReadAgain') {
     return ReviewMachine.applyReadAgainFinished({
-      state: { review, choicesNotKept: [], editsNotKept: [] },
+      state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
       plannedBatch: generatedBatchOf(PRESCRIPTIONS, step.nameSuffix),
     }).review
   }
   const outcome = ReviewMachine.apply({
-    state: { review, choicesNotKept: [], editsNotKept: [] },
+    state: { review, choicesNotCarriedOver: [], editsNotCarriedOver: [] },
     event: event(),
   })
   return outcome._tag === 'Continues' ? outcome.destination.review : review

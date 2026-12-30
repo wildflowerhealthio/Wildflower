@@ -30,9 +30,9 @@ interface ImportPlanPageProps {
   /** Whether the plan shown was read under `requestedSettings`: Import waits while it is read again. */
   readonly settingsStatus: SettingsStatus
   /** How many of the reviewer's choices the last read again could not keep. */
-  readonly choicesNotKept: number
+  readonly choicesNotCarriedOver: number
   /** How many of the reviewer's edits the last read again did not keep. */
-  readonly editsNotKept: number
+  readonly editsNotCarriedOver: number
 }
 
 /**
@@ -56,8 +56,8 @@ const ImportPlanPage = ({
   writeFailure,
   requestedSettings,
   settingsStatus,
-  choicesNotKept,
-  editsNotKept,
+  choicesNotCarriedOver,
+  editsNotCarriedOver,
 }: ImportPlanPageProps): JSX.Element => {
   const writeInFlight = useWriteInFlight()
   const { startOver } = useImportActions()
@@ -83,8 +83,8 @@ const ImportPlanPage = ({
           review={review}
           writeFailure={writeFailure}
           settingsStatus={settingsStatus}
-          choicesNotKept={choicesNotKept}
-          editsNotKept={editsNotKept}
+          choicesNotCarriedOver={choicesNotCarriedOver}
+          editsNotCarriedOver={editsNotCarriedOver}
         />
         <AutomaticChoiceRecords
           review={review}

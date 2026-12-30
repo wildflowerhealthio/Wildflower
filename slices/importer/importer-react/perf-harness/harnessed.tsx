@@ -80,8 +80,8 @@ const Harnessed = ({
           writeFailure={Option.none()}
           requestedSettings={RequestedSettings.empty}
           settingsStatus={SETTINGS_APPLIED}
-          choicesNotKept={state.choicesNotKept.length}
-          editsNotKept={state.editsNotKept.length}
+          choicesNotCarriedOver={state.choicesNotCarriedOver.length}
+          editsNotCarriedOver={state.editsNotCarriedOver.length}
         />
       </WriteInFlightContext>
     </ImportActionsProvider>

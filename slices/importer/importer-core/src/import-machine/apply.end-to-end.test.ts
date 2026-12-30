@@ -296,14 +296,15 @@ describe('ImportMachine in a Machine, with the real handlers', () => {
       idsOfMatches: Option.map(practitionerEntry, (entry) =>
         PlanEntry.matchesOf(entry).map(({ resource }) => resource.id)
       ),
-      choicesNotKept: landed._tag === 'Reviewing' ? landed.reviewing.choicesNotKept : [],
+      choicesNotCarriedOver:
+        landed._tag === 'Reviewing' ? landed.reviewing.choicesNotCarriedOver : [],
     }).toEqual({
       unanswered: Option.some('Unanswered'),
       chosen: Option.none(),
       idsOfMatches: Option.map(practitionerEntry, ({ record }) => [
         IncomingRecord.provisionalIdOf(record).id,
       ]),
-      choicesNotKept: [key],
+      choicesNotCarriedOver: [key],
     })
   })
 
