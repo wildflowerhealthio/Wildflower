@@ -4,14 +4,14 @@
  *
  * @packageDocumentation
  */
-import { ChoiceElementSet } from '@wildflowerhealthio/fhir-r4/data-types'
+import { ChoiceElementSet, HumanName } from '@wildflowerhealthio/fhir-r4/data-types'
 import {
   type FhirResource,
   FhirResourceSchema,
   hasIdentifier,
   identifiersOf,
 } from '@wildflowerhealthio/fhir-r4/resources'
-import { Array as Arr, Data, Either, Option, Schema, String as Str } from 'effect'
+import { Array as Arr, Data, Either, Option, pipe, Schema, String as Str } from 'effect'
 
 import { ImportPlan, IncomingRecord, type RecordKey, RecordReviewed } from '../domain/index.ts'
 import {
@@ -169,6 +169,39 @@ interface Synthesis {
   readonly fields: Readonly<Record<string, unknown>>
 }
 
+const HumanNamesSchema = Schema.Array(HumanName.Schema)
+const decodeHumanNames = Schema.decodeUnknownOption(HumanNamesSchema, {
+  onExcessProperty: 'error',
+})
+const encodeHumanNames = Schema.encodeSync(HumanNamesSchema)
+
+/**
+ * The names `fields` state, when its `name` is a list of `HumanName`s, as a
+ * Patient's, Practitioner's, RelatedPerson's and Person's is, each read
+ * whole; `None` otherwise (an Organization's `name` is a string).
+ */
+const humanNamesIn = (
+  fields: Readonly<Record<string, unknown>>
+): Option.Option<readonly (typeof HumanName.Schema.Type)[]> => decodeHumanNames(fields['name'])
+
+/**
+ * `fields` with its names combined, when it states `HumanName`s
+ * ({@link humanNamesIn}): each name that another covers left out and its
+ * prefixes and suffixes added to the one that covers it
+ * (`HumanName.combinedNamesOf`). Else `fields` as they are.
+ */
+const withNamesCombined = (
+  fields: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> =>
+  pipe(
+    humanNamesIn(fields),
+    Option.map((names) => ({
+      ...fields,
+      name: encodeHumanNames(HumanName.combinedNamesOf(names)),
+    })),
+    Option.getOrElse(() => fields)
+  )
+
 /**
  * {@link synthesizedResourceOf} when what it makes is a resource by
  * `decode`, else `None`. `decode` is `FhirResourceSchema`'s everywhere but
@@ -178,10 +211,12 @@ const synthesisDecodedBy =
   (decode: (json: unknown) => Option.Option<FhirResource>) =>
   (startsFrom: FhirResource, others: readonly FhirResource[]): Option.Option<Synthesis> => {
     const choiceGroups = choiceGroupsOf(startsFrom.resourceType)
-    const fields = Arr.reduce(
-      others.filter(({ resourceType }) => resourceType === startsFrom.resourceType),
-      encodedFieldsOf(startsFrom),
-      (soFar, other) => withFieldsOf(choiceGroups, soFar, encodedFieldsOf(other))
+    const fields = withNamesCombined(
+      Arr.reduce(
+        others.filter(({ resourceType }) => resourceType === startsFrom.resourceType),
+        encodedFieldsOf(startsFrom),
+        (soFar, other) => withFieldsOf(choiceGroups, soFar, encodedFieldsOf(other))
+      )
     )
     return Option.map(decode(fields), (resource) => ({ resource, fields }))
   }
@@ -203,6 +238,11 @@ const synthesisOf = synthesisDecodedBy(Schema.decodeUnknownOption(FhirResourceSc
  * of one `url` differently, the earlier one stands. `resourceType`, `id`,
  * `meta`, `identifier`, `text`, `contained`, `modifierExtension` and `link`
  * are never taken.
+ *
+ * A `name` list of `HumanName`s, the terminal record's own names among them,
+ * has each name another covers left out, its prefixes and suffixes added
+ * to the one that covers it (`HumanName.combinedNamesOf`): "Nadia Okafor"
+ * is left out beside "NADIA TOBY OKAFOR".
  *
  * @remarks
  * Fields are compared as the resources are written (`FhirResourceSchema`
@@ -233,6 +273,10 @@ const synthesizedResourceOf = (
  *   states another, `standingVariant`, as `standing`.
  * - `ExtensionOfSameUrlStands`: an entry of `extension` whose `url` the
  *   synthesized resource's `standing` extension has, stating otherwise.
+ * - `CoveredByAnotherEntry`: an entry of a `name` list that the
+ *   synthesized resource's `standing` name covers
+ *   (`HumanName.isCoveredBy`): it says no more than that one, which stands
+ *   as written, with any prefix and suffix it lacked.
  * - `MeaningfulInItsOwnRecordOnly`: an entry of `contained`,
  *   `modifierExtension` or `link`, which are never taken from another
  *   record.
@@ -241,6 +285,7 @@ type SetAsideReason = Data.TaggedEnum<{
   AnotherValueStands: { readonly standing: unknown }
   AnotherVariantStands: { readonly standingVariant: string; readonly standing: unknown }
   ExtensionOfSameUrlStands: { readonly standing: unknown }
+  CoveredByAnotherEntry: { readonly standing: unknown }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   MeaningfulInItsOwnRecordOnly: Record<never, never>
 }>
@@ -271,6 +316,42 @@ const entriesNotHeld = (held: unknown, entries: readonly unknown[]): readonly un
   const heldTexts = new Set(Array.isArray(held) ? held.map(canonicalTextOf) : [])
   return entries.filter((entry) => !heldTexts.has(canonicalTextOf(entry)))
 }
+
+const decodeHumanName = Schema.decodeUnknownOption(HumanName.Schema)
+const encodeHumanName = Schema.encodeSync(HumanName.Schema)
+const isSameHumanName = Schema.equivalence(HumanName.Schema)
+
+/**
+ * The entries of `entries`, a record's names, that none of `heldNames`, the
+ * synthesis's, holds, each with the name that covers it. A held name holds
+ * an entry when it is that entry with the prefixes and suffixes it took
+ * from the names it covers (`HumanName.withPrefixesAndSuffixesOf`).
+ */
+const namesSetAside = (
+  heldNames: readonly (typeof HumanName.Schema.Type)[],
+  entries: readonly unknown[]
+): readonly (readonly [unknown, SetAsideReason])[] =>
+  Arr.filterMap(entries, (entry) =>
+    pipe(
+      decodeHumanName(entry),
+      Option.filter(
+        (name) =>
+          !heldNames.some((held) =>
+            isSameHumanName(HumanName.withPrefixesAndSuffixesOf(name, held), held)
+          )
+      ),
+      Option.flatMap((name) =>
+        Arr.findFirst(heldNames, (held) => HumanName.isCoveredBy(name, held))
+      ),
+      Option.map(
+        (standing) =>
+          [
+            entry,
+            SetAsideReason.CoveredByAnotherEntry({ standing: encodeHumanName(standing) }),
+          ] as const
+      )
+    )
+  )
 
 /**
  * What of `value`, which a constituent states in `field`, the
@@ -307,6 +388,12 @@ const fieldValuesSetAside = (
         (standing) => [entry, SetAsideReason.ExtensionOfSameUrlStands({ standing })] as const
       )
     )
+  }
+  if (field === 'name' && Array.isArray(value)) {
+    return Option.match(humanNamesIn(fields), {
+      onNone: () => [],
+      onSome: (heldNames) => namesSetAside(heldNames, value),
+    })
   }
   if (Array.isArray(held) && Array.isArray(value)) return []
   return canonicalTextOf(held) === canonicalTextOf(value)
