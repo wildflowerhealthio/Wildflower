@@ -6709,7 +6709,7 @@ dependencies = [
 [[package]]
 name = "rathole"
 version = "0.5.0"
-source = "git+https://github.com/wildflowerhealthio/rathole?rev=a67af65e4e7a0f29bb246cdea0c400345b6dbe51#a67af65e4e7a0f29bb246cdea0c400345b6dbe51"
+source = "git+https://github.com/wildflowerhealthio/rathole?rev=56c0f6c33fbac6031d8d8c66ab6fa567cfa5c9ff#56c0f6c33fbac6031d8d8c66ab6fa567cfa5c9ff"
 dependencies = [
  "anyhow",
  "async-http-proxy",

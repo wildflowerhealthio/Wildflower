@@ -51,9 +51,10 @@ use crate::settings::{RelayHostnames, RelaySettings};
 use crate::site::signature::Verifier;
 
 /// How many changes can wait for rathole. Changes apply one at a time, and
-/// rathole takes each between accepting connections (handshakes run apart
-/// from its accept loop), so a few are plenty; a change that finds the queue
-/// full waits for room.
+/// rathole applies each between accepting connections without waiting on any
+/// device (handshakes run apart from its accept loop, and write nothing while
+/// holding its service tables), so a few are plenty; a change that finds the
+/// queue full waits for room.
 const RATHOLE_CHANGES: usize = 16;
 
 /// What the relay's rathole server runs on (see
@@ -295,8 +296,9 @@ impl TunnelRegistry {
     ///
     /// A reissued token is sent as the service added again: rathole replaces
     /// the service's token and drops its control channel, so a device
-    /// connected with the old token is cut off at once, and can connect
-    /// again only with the new one.
+    /// connected with the old token is cut off as soon as rathole applies the
+    /// change, and can connect again only with the new one. Returns once the
+    /// change is queued for rathole.
     async fn serve(&self, change: Change, tunnel: &Tunnel) -> Result<(), TunnelError> {
         let service_change = match change {
             Change::Created | Change::TokenReissued => {
