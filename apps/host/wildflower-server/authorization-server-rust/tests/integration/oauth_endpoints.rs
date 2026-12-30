@@ -855,6 +855,47 @@ async fn token_exchange_rejects_non_form_content_type() {
     assert_eq!(body["error"], "invalid_request");
 }
 
+/// RFC 6749 §5.2: a well-formed request for a grant type the endpoint does
+/// not take is a cache-suppressed 400 `unsupported_grant_type`.
+#[tokio::test]
+async fn token_exchange_unsupported_grant_type_returns_400_unsupported_grant_type() {
+    let (g, _owner_token, db) = spin_up();
+    seed_test_client(&db);
+    let body = "grant_type=client_credentials&client_id=integration-test-app";
+    let req = build_request(
+        Request::post("/oauth/token").header("content-type", "application/x-www-form-urlencoded"),
+        Body::from(body),
+    );
+    let res = g.router.oneshot(req).await.expect("oneshot");
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        res.headers()
+            .get("cache-control")
+            .map(|v| v.to_str().unwrap()),
+        Some("no-store")
+    );
+    let body = body_json(res.into_body()).await;
+    assert_eq!(body["error"], "unsupported_grant_type");
+}
+
+/// A body with no `grant_type` is malformed, so it is a 400
+/// `invalid_request`, not `unsupported_grant_type`.
+#[tokio::test]
+async fn token_exchange_missing_grant_type_returns_400_invalid_request() {
+    let (g, _owner_token, db) = spin_up();
+    seed_test_client(&db);
+    let body = "client_id=integration-test-app&refresh_token=whatever";
+    let req = build_request(
+        Request::post("/oauth/token").header("content-type", "application/x-www-form-urlencoded"),
+        Body::from(body),
+    );
+    let res = g.router.oneshot(req).await.expect("oneshot");
+    assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+    let body = body_json(res.into_body()).await;
+    assert_eq!(body["error"], "invalid_request");
+    assert_eq!(body["error_description"], "Malformed payload");
+}
+
 /// The device-code grant's `grant_type` tag is the RFC 8628 URN, which
 /// arrives percent-encoded (`urn%3Aietf%3A...`) — pins that the
 /// form-urlencoded parse decodes it into the right enum variant (a

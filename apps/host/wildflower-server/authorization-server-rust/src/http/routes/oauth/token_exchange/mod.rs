@@ -10,6 +10,7 @@ use super::openapi::TokenRequestBody;
 use super::token_request::TokenRequest;
 use crate::domain::authority::PresentedAuthorizationCode;
 use crate::domain::capabilities::oauth::IssuedTokens;
+use crate::domain::oauth_error_code::OAuthErrorCode;
 use crate::http::extractors::Live;
 use crate::http::wire_representations::{OAuthError, TokenResponse};
 use crate::live_bindings::LiveTokenExchanger;
@@ -50,14 +51,20 @@ pub enum TokenPayload {
         /// The refresh token being rotated; the trade spends it.
         refresh_token: String,
     },
+    /// Any other `grant_type`: one this endpoint does not take, answered
+    /// `unsupported_grant_type` (RFC 6749 §5.2). The variants above are the
+    /// list of grant types the endpoint takes.
+    #[serde(other)]
+    Unsupported,
 }
 
 /// `POST /oauth/token` (RFC 6749 §3.2, RFC 8628 §3.4): hand the body's grant
 /// to the matching exchange for the authenticated client, an authorization
 /// code with its PKCE verifier, a device code while the device polls, or a
 /// refresh token for an access token and its successor. A `grant_type` the
-/// endpoint doesn't take fails to parse, so it is the extractor's
-/// `400 invalid_request`, "Malformed payload".
+/// endpoint doesn't take is `400 unsupported_grant_type`; a body with no
+/// `grant_type`, or missing a field its grant needs, fails to parse, so it is
+/// the extractor's `400 invalid_request`, "Malformed payload".
 ///
 /// Either outcome is uncached (§5.1): `Ok` through [`TokenResponse`], `Err`
 /// through [`TokenError`].
@@ -101,6 +108,13 @@ pub(super) async fn handle_token_request(
         }
         TokenPayload::RefreshToken { refresh_token } => {
             exchanger.exchange_refresh_token(&authenticated_client, &refresh_token, now)
+        }
+        TokenPayload::Unsupported => {
+            return TokenError::bad_request(
+                OAuthErrorCode::UnsupportedGrantType,
+                Some("Unsupported grant_type"),
+            )
+            .into_response();
         }
     };
     let token = match exchanged {

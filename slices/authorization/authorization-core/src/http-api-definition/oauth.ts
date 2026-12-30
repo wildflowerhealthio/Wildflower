@@ -72,6 +72,7 @@ const OAuthError400Schema = Schema.Struct({
     'invalid_request',
     'invalid_grant',
     'invalid_scope',
+    'unsupported_grant_type',
     'authorization_pending',
     'access_denied',
     'expired_token',
