@@ -759,17 +759,31 @@ const submittedSetsOf = ({
   )
 }
 
-/** {@link submittedSetsOf} for `setRepsByExerciseId`, no set timed. */
+/** Reps per set for each exercise, by exercise id, in the order performed. */
+type SetRepsByExerciseId = Record<string, readonly number[]>
+
+/** The sets of `setRepsByExerciseId`, each clean and with no word of when it was done. */
+const cleanUntimedSetsOf = (
+  setRepsByExerciseId: SetRepsByExerciseId
+): PlannedWorkout.SetsByExerciseId =>
+  Object.fromEntries(
+    Object.entries(setRepsByExerciseId).map(([exerciseId, setReps]) => [
+      exerciseId,
+      setReps.map((reps) => ({ reps, isClean: true, span: Option.none() })),
+    ])
+  )
+
+/** {@link submittedSetsOf} for `setRepsByExerciseId`, every set clean and none timed. */
 const submittedOf = ({
   lifterRecord,
   setRepsByExerciseId,
 }: {
   readonly lifterRecord: LifterRecord
-  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  readonly setRepsByExerciseId: SetRepsByExerciseId
 }): PlannedWorkout.Submitted =>
   submittedSetsOf({
     lifterRecord,
-    setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsByExerciseId),
+    setsByExerciseId: cleanUntimedSetsOf(setRepsByExerciseId),
   })
 
 /**
@@ -838,7 +852,7 @@ const afterWorkout = ({
   setRepsByExerciseId,
 }: {
   readonly lifterRecord: LifterRecord
-  readonly setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
+  readonly setRepsByExerciseId: SetRepsByExerciseId
 }): LifterRecord =>
   withSubmitted({
     lifterRecord,
@@ -1201,6 +1215,7 @@ export {
   afterTrainingPlanDefinitionChange,
   afterWorkout,
   amountArb,
+  cleanUntimedSetsOf,
   editedInPlace,
   latestSubmittedWorkoutOf,
   lifterWorkoutStartAt,
@@ -1255,5 +1270,6 @@ export type {
   LifterRecord,
   PerformedWorkout,
   ProgressionCase,
+  SetRepsByExerciseId,
   TrainingPlanDefinitionExerciseAndRequest,
 }

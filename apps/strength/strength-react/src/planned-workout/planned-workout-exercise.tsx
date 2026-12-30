@@ -13,7 +13,7 @@ import { useId } from 'react'
 
 import { formatLoad } from '../load-format.ts'
 import { barLoadingLineOf } from './bar-loading-line.ts'
-import type { EnteredSetReps } from './entered-set-reps.ts'
+import type { EnteredSet, EnteredSets } from './entered-sets.ts'
 import { ExerciseLoadChange } from './exercise-load-change.tsx'
 import { ExerciseWarmUp } from './exercise-warm-up.tsx'
 import { failuresLineOf } from './failures-line.ts'
@@ -35,10 +35,13 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
  * M" once it has failed at its load, and a {@link SetRepsButton} per set.
  *
  * @remarks
- * A tap on a set not done enters the reps asked for. A tap on a done set
- * opens its {@link SetRepsChoices} under the sets (the form keeps one set's
- * open at a time), and a tap on it again closes them; choosing a count, or
- * "Not done", enters it, closes them and puts focus back on the set.
+ * A tap on a set not done enters the reps asked for, clean. A tap on a done
+ * set opens its {@link SetRepsChoices} under the sets (the form keeps one
+ * set's open at a time), and a tap on it again closes them; choosing a count
+ * or "Not done" enters it, closes them and puts focus back on the set.
+ * "Not clean" marks the set or clears its mark and leaves them open, the
+ * toggle shown pressed or not, so the reps can still change. Whether a set is
+ * clean as its reps change is `enteredSetWithReps`'s rule.
  * "Change weight" ({@link ExerciseLoadChange}) sits under the load it
  * changes, and its editor opens there, above the sets. Its warm-up sets
  * ({@link ExerciseWarmUp}) open beside it, when it has any. The weight a side
@@ -47,19 +50,20 @@ const exerciseNameOf = (plannedWorkoutExercise: PlannedWorkout.Exercise): string
  */
 const PlannedWorkoutExercise = ({
   plannedWorkoutExercise,
-  enteredSetReps,
+  enteredSets,
   holdsNextSet,
   setsDisabled,
   choosingSetIndex,
   onChoosingSetIndexChange,
   onEnterSetReps,
+  onChangeSetClean,
   unwrittenLoad = Option.none(),
   loadChangeDisabled = false,
   onChangeLoad,
 }: {
   readonly plannedWorkoutExercise: PlannedWorkout.Exercise
-  /** The reps entered for each of its sets so far. */
-  readonly enteredSetReps: EnteredSetReps
+  /** Each of its sets as entered so far. */
+  readonly enteredSets: EnteredSets
   /** Its first set not done is the workout's next set to do, which its button marks. */
   readonly holdsNextSet: boolean
   /**
@@ -71,10 +75,18 @@ const PlannedWorkoutExercise = ({
   readonly choosingSetIndex: Option.Option<number>
   /** Called to open a set's reps choices (closing any others in the workout) or, with `None`, close them. */
   readonly onChoosingSetIndexChange: (choosingSetIndex: Option.Option<number>) => void
-  /** Called with a set's index and the reps it now holds (`None`: not done). */
+  /**
+   * Called with a set's index and the reps it now holds (`None`: not done);
+   * whether the set is then clean is `enteredSetWithReps`'s rule.
+   */
   readonly onEnterSetReps: (enteredSet: {
     readonly setIndex: number
     readonly setReps: Option.Option<number>
+  }) => void
+  /** Called with a done set's index and whether it is now clean, on "Not clean". */
+  readonly onChangeSetClean: (changedSet: {
+    readonly setIndex: number
+    readonly isClean: boolean
   }) => void
   /** The load of a change of the exercise's whose write got no answer; `None` with none. */
   readonly unwrittenLoad?: Option.Option<Load.Type>
@@ -93,9 +105,7 @@ const PlannedWorkoutExercise = ({
   const exerciseName = exerciseNameOf(plannedWorkoutExercise)
   const repsAskedFor = ExerciseRequest.repsOf(exerciseRequest)
   const consecutiveFailures = PlannedWorkout.consecutiveFailuresOf(plannedWorkoutExercise)
-  const nextSetIndex = holdsNextSet
-    ? Arr.findFirstIndex(enteredSetReps, Option.isNone)
-    : Option.none()
+  const nextSetIndex = holdsNextSet ? Arr.findFirstIndex(enteredSets, Option.isNone) : Option.none()
   const setButtonDomIdOf = (setIndex: number): string => `${domId}-set-${setIndex}`
   const choicesDomId = `${domId}-choices`
   const isStillToLift = onChangeLoad !== undefined
@@ -118,8 +128,8 @@ const PlannedWorkoutExercise = ({
       Match.orElse((): SetMark => 'none')
     )
 
-  const tapSet = (setIndex: number, setReps: Option.Option<number>): void => {
-    if (Option.isNone(setReps)) {
+  const tapSet = (setIndex: number, enteredSet: Option.Option<EnteredSet>): void => {
+    if (Option.isNone(enteredSet)) {
       onChoosingSetIndexChange(Option.none())
       onEnterSetReps({ setIndex, setReps: Option.some(repsAskedFor) })
     } else {
@@ -177,7 +187,7 @@ const PlannedWorkoutExercise = ({
             key={exerciseRequest.id}
             exerciseName={exerciseName}
             plannedWorkoutExercise={plannedWorkoutExercise}
-            hasEnteredSets={enteredSetReps.some(Option.isSome)}
+            hasEnteredSets={enteredSets.some(Option.isSome)}
             unwrittenLoad={unwrittenLoad}
             disabled={loadChangeDisabled}
             onChangeLoad={onChangeLoad}
@@ -189,36 +199,40 @@ const PlannedWorkoutExercise = ({
         role="group"
         aria-label={`${exerciseName} sets`}
       >
-        {enteredSetReps.map((setReps, setIndex) => (
+        {enteredSets.map((enteredSet, setIndex) => (
           <SetRepsButton
             // oxlint-disable-next-line react/no-array-index-key -- sets have no id; set N is always the Nth button
             key={setIndex}
             domId={setButtonDomIdOf(setIndex)}
             exerciseName={exerciseName}
             setIndex={setIndex}
-            setReps={setReps}
+            enteredSet={enteredSet}
             repsAskedFor={repsAskedFor}
             mark={setMarkOf(setIndex)}
             choicesDomId={choicesDomId}
             disabled={setsDisabled}
             onTap={() => {
-              tapSet(setIndex, setReps)
+              tapSet(setIndex, enteredSet)
             }}
           />
         ))}
       </div>
       {shownChoicesSetIndex.pipe(
         Option.flatMap((setIndex) =>
-          Option.map(Option.flatten(Arr.get(enteredSetReps, setIndex)), (setReps) => (
+          Option.map(Option.flatten(Arr.get(enteredSets, setIndex)), ({ reps, isClean }) => (
             <SetRepsChoices
               key={setIndex}
               exerciseName={exerciseName}
               setIndex={setIndex}
-              setReps={setReps}
+              setReps={reps}
+              isClean={isClean}
               repsAskedFor={repsAskedFor}
               domId={choicesDomId}
               onChoose={(chosenSetReps) => {
                 chooseSetReps(setIndex, chosenSetReps)
+              }}
+              onChangeClean={(isNowClean) => {
+                onChangeSetClean({ setIndex, isClean: isNowClean })
               }}
             />
           ))

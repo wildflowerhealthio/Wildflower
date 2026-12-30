@@ -142,7 +142,7 @@ template rather than a special case.
     active `ExerciseRequest` or several, naming every one
     (`ExerciseNotRequestedOnce`). `submit` turns it and the sets performed
     (`SetsByExerciseId`: each set's reps, whether it was clean, and its span
-    when known; `untimedSetsOf` makes clean ones from reps alone) into
+    when known) into
     everything to write: the completed `WorkoutProcedure`, an
     `ExerciseSetObservation` per set, the `HeartRateObservation`s of a heart
     rate it is handed, and each `ExerciseRequest.Progress`.
@@ -236,9 +236,18 @@ template rather than a special case.
     one tap on a set not done enters the reps asked for, and a tap on a done
     set opens a row of its rep counts (0 to the reps asked for, or to the
     reps entered when they are more), "More" to add the next five counts, up
-    to 99, and "Not done", so a set is put right in two taps and one done for
-    more reps than asked is entered as it was; one set's row is open at a
-    time. Under the load is the weight for each side of the bar, in the words
+    to 99, "Not clean" and "Not done", so a set is put right in two taps and
+    one done for more reps than asked is entered as it was; one set's row is
+    open at a time. "Not clean" is a toggle (`aria-pressed`) for a set made
+    but not with clean form, which fails the lift as a short set does: the
+    set's button then wears a "!" badge in the warning tint (a short set's
+    tint is red) and its label ends ", not clean". Pressing it leaves the
+    row open, the toggle shown pressed, so the reps can still change. The
+    mark stays while the set's reps change; "Not done" clears it, and a set
+    entered again is clean (`enteredSetWithReps` in `entered-sets.ts`, which
+    both forms call). Sets are numbered as written: the record knows no set
+    left not done, so after a gap, the set marked on the form's third button
+    is the record's second. Under the load is the weight for each side of the bar, in the words
     WatchLifts' watch has for it ("45 a side", "1.25 a side", "empty bar",
     "less than the bar"), and "Warm-up", closed until opened, lists the
     warm-up sets with their loads, reps and weight a side (`BarbellLift`):
@@ -253,14 +262,16 @@ template rather than a special case.
     others keep theirs; a planned workout is the same one across the change
     (`plannedWorkoutKeyOf`: plan url, day, latest completed workout). "Submit
     workout" asks first when sets are not entered, saying how many, and
-    hands back a `WorkoutSubmission` — the reps per set by exercise
-    id and the workout's span, read from the `now` it is passed — for
-    `PlannedWorkout.submit`, which takes the reps as `setsByExerciseId`,
-    through `PlannedWorkout.untimedSetsOf`, beside the lifter and `mintId`.
+    hands back a `WorkoutSubmission` — the sets entered by exercise id, each
+    its reps and whether it was clean and none timed, and the workout's span,
+    read from the `now` it is passed — for `PlannedWorkout.submit`, which
+    takes those sets as they are, beside the lifter and `mintId`.
     `setsFixed` disables the set buttons alone, and shows no reps row, for
     the retry of a write that got no answer and may already be saved. Its caller holds
-    what is entered (a `WorkoutEntry`): it hands each set entered or chosen to
-    `onEntryChange`, its sets keyed by `ExerciseRequest` id, and shows the
+    what is entered (a `WorkoutEntry`): it hands each set entered, chosen or
+    marked to `onEntryChange`, its sets (`EnteredSets`: per set `None` while
+    not done, else its reps and whether it was clean) keyed by
+    `ExerciseRequest` id, and shows the
     `entry` it is passed,
     only the sets of requests the workout works at. The workout's start is the
     first set entered; a change that leaves no set entered clears it.
@@ -312,12 +323,15 @@ template rather than a special case.
     goes back and the day due again, and when the workout can no longer be
     changed the sentence it is handed says why in place of the two.
   - `WorkoutCorrectionView` — the latest workout's sets opened on the reps
-    recorded, entered with `PlannedWorkoutView`'s set buttons and reps row,
+    recorded, each recorded not clean marked so, entered with
+    `PlannedWorkoutView`'s set buttons and reps row ("Not clean" included),
     at the loads and "failure N of M" from before the workout
     (`SubmittedWorkout.plannedWorkoutBefore`); under them what each decision
     becomes ("was Increase" beside one that changes), from the `correct` it
     is passed, run on every change, with "was → 50 lb" beside a lift whose
-    next load alone changes (its rule was edited); "Save" hands back the
+    next load alone changes (its rule was edited); a set marked or unmarked
+    "Not clean" alone is a change to save, and "Not done" clears its mark as
+    on Today. "Save" hands back the
     sets entered, each its reps, its span and whether it was clean as the
     record has it, and the recorded sets they were
     entered over, for the caller to make the correction from the record as it then reads. A

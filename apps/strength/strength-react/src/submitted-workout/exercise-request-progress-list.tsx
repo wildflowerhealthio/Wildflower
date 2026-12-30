@@ -86,6 +86,8 @@ const ExerciseRequestProgressList = ({
   readonly progressBefore?: (serviceRequestId: string) => Option.Option<ProgressBefore>
 }): JSX.Element => (
   <ItemList
+    // A lift with sets not clean and a changed outcome says more than one line holds.
+    maxLines={null}
     items={submitted.exerciseRequestProgresses.map(({ decision, current, next }) => {
       const setReps = setRepsAgainst({
         exerciseRequest: current,

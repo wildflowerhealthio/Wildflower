@@ -277,15 +277,6 @@ const performedSetsEquivalence: Equivalence.Equivalence<readonly PerformedSet[]>
 /** The sets entered for each exercise, by exercise id, in the order performed. */
 type SetsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly PerformedSet[]>
 
-/** Reps per set entered for each exercise, by exercise id, in the order performed. */
-type SetRepsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly number[]>
-
-/** The sets of `setRepsByExerciseId`, each clean, entered with no word of when it was done. */
-const untimedSetsOf = (setRepsByExerciseId: SetRepsByExerciseId): SetsByExerciseId =>
-  EffectRecord.map(setRepsByExerciseId, (setReps) =>
-    setReps.map((reps) => ({ reps, isClean: true, span: Option.none() }))
-  )
-
 /**
  * {@link submit} was given sets of exercises the planned workout does not
  * run, listing every one of them — sets that would otherwise be dropped.
@@ -559,7 +550,6 @@ export {
   performedSetsEquivalence,
   resourcesToWriteOf,
   submit,
-  untimedSetsOf,
 }
 export type {
   DeloadStanding,
@@ -568,7 +558,6 @@ export type {
   PlannedWorkout as Type,
   PlannedWorkoutExercise as Exercise,
   PerformedSet,
-  SetRepsByExerciseId,
   SetsByExerciseId,
   Submitted,
 }

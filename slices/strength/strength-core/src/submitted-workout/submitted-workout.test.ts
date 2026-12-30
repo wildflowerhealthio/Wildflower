@@ -22,12 +22,14 @@ import {
   afterLoadChange,
   afterTrainingPlanDefinitionChange,
   afterWorkout,
+  cleanUntimedSetsOf,
   editedInPlace,
   type InPlaceEdit,
   latestSubmittedWorkoutOf,
   type LifterRecord,
   made,
   plannedWorkoutOf,
+  type SetRepsByExerciseId,
   someOrFail,
   startedLifterRecord,
   SUBJECT,
@@ -87,7 +89,7 @@ const workoutEnteredArb: fc.Arbitrary<WorkoutEntered> = fc.record(
 const setRepsFor = (
   lifterRecord: LifterRecord,
   workoutEntered: WorkoutEntered
-): PlannedWorkout.SetRepsByExerciseId =>
+): SetRepsByExerciseId =>
   Object.fromEntries(
     plannedWorkoutOf(lifterRecord).plannedWorkoutExercises.flatMap((plannedWorkoutExercise) => {
       const exerciseId = PlannedWorkout.exerciseIdOf(plannedWorkoutExercise)
@@ -187,7 +189,7 @@ const correctedTo = ({
     SubmittedWorkout.correct({
       submittedWorkout: latestOf(after),
       workoutProcedures: after.workoutProcedures,
-      setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsFor(before, workoutEntered)),
+      setsByExerciseId: cleanUntimedSetsOf(setRepsFor(before, workoutEntered)),
       mintId: mintIdAfter(before),
     })
   )
@@ -1526,7 +1528,7 @@ describe('SubmittedWorkout.correct', () => {
             const corrected = SubmittedWorkout.correct({
               submittedWorkout,
               workoutProcedures,
-              setsByExerciseId: PlannedWorkout.untimedSetsOf(setRepsFor(before, correctedEntered)),
+              setsByExerciseId: cleanUntimedSetsOf(setRepsFor(before, correctedEntered)),
               mintId: mintIdAfter(before),
             })
 
@@ -1545,7 +1547,7 @@ describe('SubmittedWorkout.correct', () => {
     const corrected = SubmittedWorkout.correct({
       submittedWorkout: latestOf(after),
       workoutProcedures: after.workoutProcedures,
-      setsByExerciseId: PlannedWorkout.untimedSetsOf({ deadlift: [5] }),
+      setsByExerciseId: cleanUntimedSetsOf({ deadlift: [5] }),
       mintId: mintIdAfter(startedRecord),
     })
 
