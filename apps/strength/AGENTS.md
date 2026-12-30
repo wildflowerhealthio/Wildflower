@@ -289,7 +289,8 @@ template rather than a special case.
     not drawn says what is known in a line ("Took 34 s, 5:10 after Overhead
     Press."). Under a lift's times, where a watch measured it, is its heart rate
     (`LiftHeartRate`): each set's ramp up drawn over the others', and its recovery
-    beside it on the same scale, with
+    beside it on the same scale, coloured red to purple from set 1 (a seventh
+    set red again) and named in a legend, with
     [`plots-figures-react`](../../slices/plots/plots-figures-react/AGENTS.md)'
     `RelativeTimeChart`, and per set the highest it got to and how far it came
     down before the next. Rests are to five seconds (`duration-format.ts`), and a screen

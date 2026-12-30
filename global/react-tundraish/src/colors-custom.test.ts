@@ -225,6 +225,75 @@ describe('colors-custom.css span lane tokens', () => {
   })
 })
 
+/** The ordered series slots, as one list, as {@link SERIES_SLOTS} is for the series. */
+const ORDERED_SLOTS = [1, 2, 3, 4, 5, 6] as const
+
+describe('colors-custom.css ordered series tokens', () => {
+  it('should define every ordered slot in both palettes as a literal hex', () => {
+    for (const selector of [LIGHT_SELECTOR, DARK_SELECTOR]) {
+      // Arrange
+      const palette = customPropertiesOf(selector)
+
+      // Act
+      const notHex = ORDERED_SLOTS.filter(
+        (slot) => !/^#[0-9a-f]{6}$/.test(palette.get(`--color-ordered-${slot}`) ?? '')
+      )
+
+      // Assert
+      expect(notHex).toEqual([])
+    }
+  })
+
+  it('should give every ordered slot its own value within a mode, apart from the series and lane slots', () => {
+    for (const selector of [LIGHT_SELECTOR, DARK_SELECTOR]) {
+      // Arrange
+      const palette = customPropertiesOf(selector)
+      const otherChartValues = new Set([
+        ...SERIES_SLOTS.map((slot) => palette.get(`--color-series-${slot}`)),
+        ...SPAN_SLOTS.map((slot) => palette.get(`--color-span-${slot}`)),
+      ])
+
+      // Act
+      const values = ORDERED_SLOTS.map((slot) => palette.get(`--color-ordered-${slot}`))
+
+      // Assert
+      expect(new Set(values).size).toBe(ORDERED_SLOTS.length)
+      expect(values.filter((value) => otherChartValues.has(value))).toEqual([])
+    }
+  })
+
+  it('should never paint an ordered series with a reserved status colour', () => {
+    for (const selector of [LIGHT_SELECTOR, DARK_SELECTOR]) {
+      // Arrange
+      const palette =
+        selector === DARK_SELECTOR
+          ? new Map([...customPropertiesOf(LIGHT_SELECTOR), ...customPropertiesOf(DARK_SELECTOR)])
+          : customPropertiesOf(LIGHT_SELECTOR)
+      const statusValues = new Set(STATUS_TOKENS.map((token) => palette.get(token)))
+
+      // Act
+      const collisions = ORDERED_SLOTS.map((slot) => `--color-ordered-${slot}`).filter((token) =>
+        statusValues.has(palette.get(token))
+      )
+
+      // Assert
+      expect(collisions).toEqual([])
+    }
+  })
+
+  it('should keep light slot 5 on the accent step it documents', () => {
+    // Arrange
+    const light = customPropertiesOf(LIGHT_SELECTOR)
+
+    // Act
+    const accent = light.get('--color-accent-6')
+
+    // Assert — the copy of the accent step is guarded as slot 1 of the series is.
+    expect(accent).toMatch(/^#[0-9a-f]{6}$/)
+    expect(light.get('--color-ordered-5')).toBe(accent)
+  })
+})
+
 describe('colors-custom.css success tint', () => {
   it("should mix the tint off each palette's own success colour and surface", () => {
     for (const selector of [LIGHT_SELECTOR, DARK_SELECTOR]) {
