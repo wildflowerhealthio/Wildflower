@@ -284,6 +284,10 @@ const synthesizedResourceOf = (
  * - `MeaningfulInItsOwnRecordOnly`: an entry of `contained`,
  *   `modifierExtension` or `link`, which are never taken from another
  *   record.
+ * - `IdentifierWithoutSystemOrValue`: an identifier of another constituent
+ *   that is not qualified (it lacks a `system` or a `value`), which the
+ *   combination neither shows nor writes: identifiers are joined by the
+ *   `system|value` a search finds them by.
  */
 type SetAsideReason = Data.TaggedEnum<{
   AnotherValueStands: { readonly standing: unknown }
@@ -292,6 +296,8 @@ type SetAsideReason = Data.TaggedEnum<{
   CoveredByAnotherEntry: { readonly standing: unknown }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   MeaningfulInItsOwnRecordOnly: Record<never, never>
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  IdentifierWithoutSystemOrValue: Record<never, never>
 }>
 
 const SetAsideReason = Data.taggedEnum<SetAsideReason>()
@@ -300,8 +306,12 @@ const SetAsideReason = Data.taggedEnum<SetAsideReason>()
  * A value one of the constituents states that the synthesized resource
  * does not hold, and why ({@link SetAsideReason}).
  *
- * - `record`: the record that states it: the terminal record, or one
- *   of its other constituents.
+ * - `record`: the constituent that states it: the terminal record, or one
+ *   of its other constituents. When the terminal record goes into an
+ *   existing record, what that merge writes is the terminal record's
+ *   statement, so a value of the existing record is attributed to the
+ *   terminal record. In a chain of combinations, a value held in an edit of
+ *   an intermediate constituent is attributed to that constituent.
  * - `field`: the top-level field as written, `gender`, `deceasedDateTime`,
  *   `name`.
  * - `value`: what the record states there, as FHIR JSON writes it
@@ -430,28 +440,56 @@ const fieldValuesSetAside = (
     : [[value, SetAsideReason.AnotherValueStands({ standing: fhirJsonOf(held) })]]
 }
 
+const decodeIdentifier = Schema.decodeUnknownOption(IdentifierAndReference.IdentifierSchema)
+
+/** The entries of `entries`, an other constituent's identifiers as written, that are not qualified, which the combination drops. */
+const identifiersSetAside = (
+  entries: readonly unknown[]
+): readonly (readonly [unknown, SetAsideReason])[] =>
+  Arr.filterMap(entries, (entry) =>
+    pipe(
+      decodeIdentifier(entry),
+      Option.filter((identifier) => !IdentifierAndReference.isQualifiedIdentifier(identifier)),
+      Option.map(() => [entry, SetAsideReason.IdentifierWithoutSystemOrValue()] as const)
+    )
+  )
+
 /**
- * Each value `stated`, a record's resource, holds that the synthesis's
- * `fields` do not ({@link ValueSetAside}), in the order of its fields;
- * nothing of the fields never compared (`resourceType`, `id`, `meta`,
- * `identifier`, `text`).
+ * Each value `stated`, a constituent's resource, holds that the
+ * synthesis's `fields` do not ({@link ValueSetAside}), in the order of its
+ * fields; nothing of the fields never compared (`resourceType`, `id`,
+ * `meta`, `identifier`, `text`) but, for an other constituent
+ * (`isOtherConstituent`), each identifier the combination drops.
  */
 const recordValuesSetAside = (
   choiceGroups: readonly (readonly string[])[],
   fields: Readonly<Record<string, unknown>>,
-  { record, stated }: { readonly record: RecordKey.Type; readonly stated: FhirResource }
+  {
+    record,
+    stated,
+    isOtherConstituent,
+  }: {
+    readonly record: RecordKey.Type
+    readonly stated: FhirResource
+    readonly isOtherConstituent: boolean
+  }
 ): readonly ValueSetAside[] =>
   Object.entries(encodedFieldsOf(stated))
-    .filter(([field, value]) => !FIELDS_NEVER_COMPARED.includes(field) && !isLacking(value))
+    .filter(
+      ([field, value]) =>
+        !isLacking(value) &&
+        (!FIELDS_NEVER_COMPARED.includes(field) || (field === 'identifier' && isOtherConstituent))
+    )
     .flatMap(([field, value]) =>
-      fieldValuesSetAside(choiceGroups, fields, [field, value]).map(
-        ([valueSetAside, reason]): ValueSetAside => ({
-          record,
-          field,
-          value: fhirJsonOf(valueSetAside),
-          reason,
-        })
-      )
+      (field === 'identifier' && Array.isArray(value)
+        ? identifiersSetAside(value)
+        : fieldValuesSetAside(choiceGroups, fields, [field, value])
+      ).map(([valueSetAside, reason]): ValueSetAside => ({
+        record,
+        field,
+        value: fhirJsonOf(valueSetAside),
+        reason,
+      }))
     )
 
 /** What a combination of several incoming records writes for the terminal one, before and after the others' content is taken. */
@@ -491,8 +529,10 @@ interface SynthesizedCombination {
    * Each value a constituent states that `synthesized` does not
    * hold ({@link ValueSetAside}): the terminal record's first, then each
    * other constituent's in the order its content is taken, each record's in
-   * the order of its fields. A value equal to what stands is not one.
-   * None when `isCombined` is false.
+   * the order of its fields. A value equal to what stands is not one. The
+   * list is empty when `isCombined` is false: the records make no resource
+   * together, so nothing is read against one, which does not mean nothing
+   * was set aside.
    */
   readonly valuesSetAside: readonly ValueSetAside[]
 }
@@ -568,9 +608,13 @@ const synthesizedCombinationOf = (
       isCombined: Option.isSome(synthesis),
       valuesSetAside: synthesis.pipe(
         Option.map(({ fields }) =>
-          [{ record: recordsToCombine.terminal, stated: startsFrom }, ...otherConstituents].flatMap(
-            (recordStating) => recordValuesSetAside(choiceGroups, fields, recordStating)
-          )
+          [
+            { record: recordsToCombine.terminal, stated: startsFrom, isOtherConstituent: false },
+            ...otherConstituents.map((constituent) => ({
+              ...constituent,
+              isOtherConstituent: true,
+            })),
+          ].flatMap((recordStating) => recordValuesSetAside(choiceGroups, fields, recordStating))
         ),
         Option.getOrElse((): readonly ValueSetAside[] => [])
       ),
