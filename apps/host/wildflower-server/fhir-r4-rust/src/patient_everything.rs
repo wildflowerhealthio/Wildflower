@@ -15,6 +15,10 @@
 //! exactly as it would for a direct `GET /Patient/{id}` — a token that can't read
 //! the Patient gets the same `401`/`403` here, propagated verbatim.
 //!
+//! The `{id}` goes into each sub-request's path, so the handler takes only an
+//! id of FHIR's grammar (`is_fhir_id`); any other names no Patient and
+//! answers `404` with no sub-request.
+//!
 //! **In-process re-drive invariant:** see [`crate::delegate`] — this handler's
 //! delegated reads (the primary Patient, each related-type search) go through
 //! [`crate::delegate::delegate_get`] and [`crate::delegate::read_json`].
@@ -61,7 +65,7 @@ use axum::Router;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::delegate::{delegate_get, read_json};
+use crate::delegate::{delegate_get, not_found, read_json};
 
 /// Upper bound on bytes buffered from a single delegated search *page* body.
 /// Pages are bounded by HFS's `max_page_size`, so one body stays well under
@@ -135,6 +139,12 @@ pub(crate) async fn patient_everything_handler(
 ) -> Response {
     let fhir_base = &state.fhir_base;
 
+    // The id arrives percent-decoded and goes into each sub-request's path, so
+    // only an id of FHIR's grammar reaches one: any other names no Patient.
+    if !is_fhir_id(&id) {
+        return not_found(&format!("{id:?} is not a FHIR resource id"));
+    }
+
     // 1. Read the primary Patient by delegating to HFS. Any non-200 (`404` for a
     //    missing patient, `401`/`403` when scopes are lacking, `503`, …) is
     //    propagated verbatim so the caller sees HFS's own OperationOutcome.
@@ -196,6 +206,16 @@ pub(crate) async fn patient_everything_handler(
         Json(build_searchset_bundle(fhir_base, &self_url, &resources)),
     )
         .into_response()
+}
+
+/// Whether `id` matches the FHIR `id` grammar `[A-Za-z0-9\-\.]{1,64}`, which
+/// holds no `/`, `?`, `#` or `$`: such an id is one path segment wherever it is
+/// written.
+fn is_fhir_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'.')
 }
 
 /// Gather every resource of `resource_type` whose `search_param` references

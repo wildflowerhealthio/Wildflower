@@ -1,7 +1,7 @@
 //! In-process re-drive of HFS's router — delegates through HFS's own handlers
 //! so SMART v2 scope enforcement stays in the path. Sub-requests carry the
 //! caller's headers except those about the caller's own response
-//! ([`CALLER_RESPONSE_HEADERS`]), so sub-responses are always whole,
+//! ([`HEADERS_WITHHELD_FROM_SUB_REQUESTS`]), so sub-responses are always whole,
 //! identity-encoded FHIR JSON.
 
 use axum::body::{to_bytes, Body};
@@ -22,7 +22,7 @@ use tower::ServiceExt;
 /// whose validators can only be about the operation's response. Every other
 /// header (`Authorization`, `Prefer`, `Host`, the forwarding and tenant
 /// headers) is the sub-request's too.
-const CALLER_RESPONSE_HEADERS: [HeaderName; 8] = [
+const HEADERS_WITHHELD_FROM_SUB_REQUESTS: [HeaderName; 8] = [
     ACCEPT,
     ACCEPT_ENCODING,
     IF_MATCH,
@@ -40,7 +40,7 @@ pub(crate) async fn delegate_get(
 ) -> Response {
     let mut builder = Request::builder().method("GET").uri(path_and_query);
     for (name, value) in headers {
-        if CALLER_RESPONSE_HEADERS.contains(name) {
+        if HEADERS_WITHHELD_FROM_SUB_REQUESTS.contains(name) {
             continue;
         }
         builder = builder.header(name, value);
@@ -70,6 +70,11 @@ pub(crate) async fn read_json(response: Response, max_bytes: usize) -> Result<Va
 /// sub-response can't be read or parsed.
 pub(crate) fn internal_error(diagnostics: &str) -> Response {
     operation_outcome(StatusCode::INTERNAL_SERVER_ERROR, "exception", diagnostics)
+}
+
+/// A `404` OperationOutcome for a request that names no resource.
+pub(crate) fn not_found(diagnostics: &str) -> Response {
+    operation_outcome(StatusCode::NOT_FOUND, "not-found", diagnostics)
 }
 
 fn operation_outcome(status: StatusCode, code: &str, diagnostics: &str) -> Response {

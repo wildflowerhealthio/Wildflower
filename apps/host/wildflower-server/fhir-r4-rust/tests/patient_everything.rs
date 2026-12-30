@@ -392,22 +392,18 @@ async fn succeeds_when_client_requests_xml() {
     assert_eq!(bundle["entry"][0]["resource"]["id"], "p1");
 }
 
-/// The operation's response carries no validator, so a conditional header the
-/// caller sends cannot be about it: `delegate_get` keeps the caller's
-/// conditional headers off its sub-requests, and the operation still answers
-/// `200` with the whole Bundle.
-#[tokio::test]
-async fn answers_the_bundle_when_the_caller_sends_a_conditional_header() {
-    let (router, _db) = build_router();
-
-    put_patient(&router, "p1").await;
-    put_observation(&router, "o1", "p1").await;
-
+/// `GET /Patient/p1/$everything` carrying one more request header, returning
+/// the status and the raw body (a `304` has none to parse).
+async fn everything_of_p1_with_header(
+    router: &Router,
+    name: &str,
+    value: &str,
+) -> (StatusCode, axum::body::Bytes) {
     let request = Request::builder()
         .method("GET")
         .uri("/Patient/p1/$everything")
         .header("accept", "application/fhir+json")
-        .header("if-none-match", "*")
+        .header(name, value)
         .body(Body::empty())
         .expect("build request");
     let response = router
@@ -419,17 +415,66 @@ async fn answers_the_bundle_when_the_caller_sends_a_conditional_header() {
     let bytes = to_bytes(response.into_body(), usize::MAX)
         .await
         .expect("read response body");
+    (status, bytes)
+}
+
+/// The `(resourceType, id)` of each entry of a searchset Bundle, in order.
+fn entry_types_and_ids(bundle: &Value) -> Vec<(&str, &str)> {
+    bundle["entry"]
+        .as_array()
+        .expect("the Bundle has entries")
+        .iter()
+        .map(|entry| {
+            let resource = &entry["resource"];
+            (
+                resource["resourceType"].as_str().expect("a resourceType"),
+                resource["id"].as_str().expect("an id"),
+            )
+        })
+        .collect()
+}
+
+/// The operation's response carries no validator, so a conditional header the
+/// caller sends cannot be about it: `delegate_get` keeps the caller's
+/// conditional headers off its sub-requests, and the operation still answers
+/// `200` with the whole Bundle.
+#[tokio::test]
+async fn answers_the_bundle_when_the_caller_sends_if_none_match() {
+    let (router, _db) = build_router();
+    put_patient(&router, "p1").await;
+    put_observation(&router, "o1", "p1").await;
+
+    let (status, bytes) = everything_of_p1_with_header(&router, "if-none-match", "*").await;
 
     assert_eq!(status, StatusCode::OK, "body: {bytes:?}");
     let bundle: Value = serde_json::from_slice(&bytes).expect("parse response JSON");
-    assert_eq!(bundle["total"], 2);
-    assert_eq!(bundle["entry"][0]["resource"]["resourceType"], "Patient");
-    assert_eq!(bundle["entry"][0]["resource"]["id"], "p1");
     assert_eq!(
-        bundle["entry"][1]["resource"]["resourceType"],
-        "Observation"
+        entry_types_and_ids(&bundle),
+        [("Patient", "p1"), ("Observation", "o1")]
     );
-    assert_eq!(bundle["entry"][1]["resource"]["id"], "o1");
+}
+
+/// A date after the Patient's last change, which a read of the Patient itself
+/// answers with an empty `304`, is not about the operation's response either.
+#[tokio::test]
+async fn answers_the_bundle_when_the_caller_sends_if_modified_since() {
+    let (router, _db) = build_router();
+    put_patient(&router, "p1").await;
+    put_observation(&router, "o1", "p1").await;
+
+    let (status, bytes) = everything_of_p1_with_header(
+        &router,
+        "if-modified-since",
+        "Fri, 01 Jan 2100 00:00:00 GMT",
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::OK, "body: {bytes:?}");
+    let bundle: Value = serde_json::from_slice(&bytes).expect("parse response JSON");
+    assert_eq!(
+        entry_types_and_ids(&bundle),
+        [("Patient", "p1"), ("Observation", "o1")]
+    );
 }
 
 /// The former implementation inspected only the first search page (capped at
@@ -549,6 +594,28 @@ async fn missing_patient_yields_404() {
     let (status, _body) = send(&router, "GET", "/Patient/does-not-exist/$everything", None).await;
 
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// An id is one path segment of FHIR's id grammar. A percent-encoded `/` in
+/// the request's id segment decodes to a longer path, which names no Patient:
+/// the operation answers `404` and reads nothing else in the Patient's place.
+#[tokio::test]
+async fn an_id_that_decodes_to_a_longer_path_yields_404() {
+    let (router, _db) = build_router();
+    put_patient(&router, "p1").await;
+
+    for id_segment in ["p1%2F_history", "p1%2F%24everything", "p1%3F_summary=true"] {
+        let (status, body) = send(
+            &router,
+            "GET",
+            &format!("/Patient/{id_segment}/$everything"),
+            None,
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::NOT_FOUND, "{id_segment}: {body}");
+        assert_eq!(body["resourceType"], "OperationOutcome", "{id_segment}");
+    }
 }
 
 /// The web UI's session store `setup_fhir_r4` takes, as the host builds it.
