@@ -17,7 +17,8 @@
 //!
 //!   order done   ──► deployed and cached; renew once a third is left
 //!   order failed ──► retried with backoff, 1 s doubling up to ~18 h
-//!   a day past the renewal point, not renewed ──► ordering restarted
+//!   a day past the renewal point, not renewed, no order failed
+//!                ──► ordering restarted
 //! ```
 //!
 //! The CA's validation handshakes reach the server like any visitor, through
@@ -39,10 +40,13 @@
 //! renew late, or let the certificate expire. The same wall-clock check
 //! restarts the run's ordering, as [`CertificateOrderKind::IfNeeded`] does,
 //! once the held certificate is a day past its renewal point and the
-//! ordering a day old ([`ObservedCertificate::ordering_restart_due_at`]): the
-//! fresh `AcmeState` measures from the wall clock and orders at once. So a
-//! run restarts its ordering at most once a day, and only while its
-//! certificate goes unrenewed.
+//! ordering a day old, and only while that ordering has seen no order fail
+//! ([`ObservedCertificate::ordering_restart_due_at`]): the fresh `AcmeState`
+//! measures from the wall clock and orders at once. An ordering that has
+//! seen an order fail is already ordering, on rustls-acme's backoff, and a
+//! restart would reset it. So a run restarts its ordering at most once a
+//! day, and only while its certificate goes unrenewed.
+//!
 //! rustls-acme's events don't carry the certificate, so the run reads it from
 //! the cache entry rustls-acme last loaded or stored ([`LastEntryCertCache`]).
 //! Each newly deployed certificate is recorded in the server's
@@ -87,7 +91,9 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::adapters::certificate_history::record_in_certificate_history;
-use crate::domain::certificate_state::{CertificateEvent, ObservedCertificate};
+use crate::domain::certificate_state::{
+    ordering_start_as_of, CertificateEvent, ObservedCertificate,
+};
 use crate::{
     CertificateAuthority, CertificateHistoryEntry, CertificateOrderError, CertificateState,
     DeviceCertificateConfig, IssuedCertificate,
@@ -679,13 +685,14 @@ async fn order_and_renew(
     mut acme_state: AcmeState<io::Error>,
     reporter: &CertificateReporter,
     mut observed: ObservedCertificate,
-    ordering_started_at: DateTime<Utc>,
+    mut ordering_started_at: DateTime<Utc>,
     cancel: &CancellationToken,
     request_rx: &mut mpsc::Receiver<ControlRequest>,
 ) -> Option<OrderingRestart> {
     reporter.publish(&observed);
     loop {
         let now = Utc::now();
+        ordering_started_at = ordering_start_as_of(ordering_started_at, now);
         if observed.is_ordering_restart_due(ordering_started_at, now) {
             return Some(OrderingRestart::RenewalOverdue);
         }
@@ -1205,6 +1212,78 @@ mod tests {
         let dropped_certificate_cancel = running_certificate.cancel.clone();
         drop(running_certificate);
         assert!(dropped_certificate_cancel.is_cancelled());
+    }
+
+    /// A self-signed cache entry for [`DOMAIN`] whose renewal point is about
+    /// three days before `now` (valid from 2020, so a third of its lifetime is
+    /// years), and which expires years after it.
+    fn cache_entry_three_days_past_renewal(now: DateTime<Utc>) -> Vec<u8> {
+        use chrono::{Datelike, TimeZone};
+        let not_before = Utc.with_ymd_and_hms(2020, 1, 1, 0, 0, 0).unwrap();
+        let renewal_due_at = now - chrono::TimeDelta::days(3);
+        // renewal = not_after - (not_after - not_before) / 3
+        let not_after = renewal_due_at + (renewal_due_at - not_before) / 2;
+        let (cache_entry, _) = self_signed_cache_entry(
+            DOMAIN,
+            (
+                not_after.year(),
+                u8::try_from(not_after.month()).expect("a month"),
+                u8::try_from(not_after.day()).expect("a day"),
+            ),
+        );
+        cache_entry
+    }
+
+    /// A run whose cached certificate is past its renewal point restarts its
+    /// ordering at once when that ordering started more than a day ago, and
+    /// keeps polling when it started now.
+    #[tokio::test]
+    async fn an_ordering_a_day_old_restarts_once_the_renewal_is_a_day_overdue() {
+        let data_root = data_root();
+        let config = data_root.config(&data_root.certificate_dir, TEST_CA);
+        cache_certificate(
+            &data_root.certificate_dir,
+            DOMAIN,
+            TEST_CA,
+            &cache_entry_three_days_past_renewal(Utc::now()),
+        )
+        .await;
+        let cancel = CancellationToken::new();
+        let (_request_tx, mut request_rx) = mpsc::channel(1);
+
+        for (ordering_started_at, restarts) in [
+            (Utc::now() - chrono::TimeDelta::days(2), true),
+            (Utc::now(), false),
+        ] {
+            let (acme_state, last_entry_certificate) = new_acme_state(DOMAIN, &config);
+            let reporter = CertificateReporter {
+                issuer: TEST_CA,
+                certificate_dir: config.certificate_dir.clone(),
+                last_entry_certificate,
+                certificate_tx: watch::channel(None).0,
+            };
+            let observed = observed_at_start(DOMAIN, &config).await;
+            let ended = tokio::time::timeout(
+                Duration::from_millis(100),
+                order_and_renew(
+                    acme_state,
+                    &reporter,
+                    observed,
+                    ordering_started_at,
+                    &cancel,
+                    &mut request_rx,
+                ),
+            )
+            .await;
+            if restarts {
+                assert!(
+                    matches!(ended, Ok(Some(OrderingRestart::RenewalOverdue))),
+                    "restarted at once"
+                );
+            } else {
+                assert!(ended.is_err(), "still polling after 100 ms");
+            }
+        }
     }
 
     /// The SHA-256 of `der`, in lowercase hex, computed apart from the code

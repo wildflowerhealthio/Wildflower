@@ -207,12 +207,26 @@ impl LifetimePhase {
 ///
 /// A day is far longer than an order takes, so a run whose device stays awake
 /// renews on rustls-acme's own timer and never restarts, and far shorter than
-/// the 30 days between a 90-day certificate's renewal point and its expiry. It
-/// bounds the restarts to one a day: each orders at most one certificate, and
-/// a certificate deployed ends them, well inside Let's Encrypt's five
-/// duplicate certificates a week; a restart that fails retries with
-/// rustls-acme's backoff, as a server's start does.
+/// the 30 days between a 90-day certificate's renewal point and its expiry.
+/// An ordering is restarted only while it has seen no order fail, so each
+/// unrenewed certificate costs at most one restart per ordering, and so one
+/// order beyond rustls-acme's own; once an order fails, the ordering keeps
+/// rustls-acme's backoff, and a rate limit's `retry_after`, untouched. With a
+/// correct wall clock, a certificate deployed moves the renewal point and
+/// ends the restarts.
 pub(crate) const ORDERING_RESTART_INTERVAL: TimeDelta = TimeDelta::days(1);
+
+/// When a run's ordering, started at `ordering_started_at` on the wall clock,
+/// counts as having started, at `now`: no later than `now`. A wall clock set
+/// back after the ordering started would otherwise leave the start in the
+/// future, and the restart ([`ObservedCertificate::ordering_restart_due_at`])
+/// receding with it, for the rest of the run.
+pub(crate) fn ordering_start_as_of(
+    ordering_started_at: DateTime<Utc>,
+    now: DateTime<Utc>,
+) -> DateTime<Utc> {
+    ordering_started_at.min(now)
+}
 
 /// What a run's certificate did, as the run reads it from rustls-acme's
 /// events.
@@ -313,26 +327,27 @@ impl ObservedCertificate {
     }
 
     /// When a run whose ordering started at `ordering_started_at` (the run's
-    /// start, or its last restart) should restart it, its held certificate
+    /// start, or its last restart, no later than now:
+    /// [`ordering_start_as_of`]) should restart it, its held certificate
     /// still not renewed: [`ORDERING_RESTART_INTERVAL`] after the later of the
-    /// certificate's renewal point and that start. `None` with no certificate
-    /// held, which rustls-acme orders at once.
+    /// certificate's renewal point and that start. Why a run restarts is in
+    /// the [device certificate's module docs](crate::adapters::acme_certificate).
     ///
-    /// # Remarks
-    ///
-    /// rustls-acme waits for the renewal point on the monotonic clock, which
-    /// stops while the device is suspended, so on a device that sleeps it
-    /// orders late, after the certificate has expired if it slept long
-    /// enough. A fresh `AcmeState` measures its wait from the wall clock, so
-    /// restarting the ordering orders at once a certificate past its renewal
-    /// point. A certificate deployed meanwhile moves the renewal point, and
-    /// with it the restart.
+    /// `None` with no certificate held, which rustls-acme orders at once, and
+    /// once the ordering has seen an order fail, a rate limit among them: it
+    /// is ordering already, on rustls-acme's backoff, which a restart would
+    /// reset. A cache fault doesn't count.
     pub(crate) fn ordering_restart_due_at(
         &self,
         ordering_started_at: DateTime<Utc>,
     ) -> Option<DateTime<Utc>> {
         let held = self.held.as_ref()?;
-        Some(held.renewal_due_at().max(ordering_started_at) + ORDERING_RESTART_INTERVAL)
+        let order_failed = self
+            .last_error
+            .as_ref()
+            .is_some_and(CertificateOrderError::is_order_failure);
+        (!order_failed)
+            .then(|| held.renewal_due_at().max(ordering_started_at) + ORDERING_RESTART_INTERVAL)
     }
 
     /// Whether, at `now`, a run whose ordering started at
@@ -539,6 +554,61 @@ mod tests {
         assert!(observed.is_ordering_restart_due(restarted, on(3, 4)));
 
         assert!(!ObservedCertificate::default().is_ordering_restart_due(started, on(4, 20)));
+    }
+
+    /// An overdue renewal restarts an ordering that has seen no order fail,
+    /// or only a cache fault; an ordering that has seen an order fail, a rate
+    /// limit among them, is already ordering on rustls-acme's backoff and is
+    /// never restarted, however overdue.
+    #[test]
+    fn an_ordering_that_has_seen_an_order_fail_is_not_restarted() {
+        let started = on(1, 20);
+        let overdue = on(3, 10);
+        let observed = ObservedCertificate::starting_with(Some(ninety_day("a")));
+        assert!(observed.is_ordering_restart_due(started, overdue));
+
+        let cache_fault = observed.clone().after(CertificateEvent::CacheFailed {
+            message: "disk full".to_owned(),
+        });
+        assert!(cache_fault.is_ordering_restart_due(started, overdue));
+
+        for failure in [
+            CertificateOrderError::ChallengeFailed { detail: None },
+            CertificateOrderError::CaUnreachable {
+                message: "connection refused".to_owned(),
+            },
+            CertificateOrderError::RateLimited {
+                retry_after: Some(on(3, 20)),
+            },
+            rate_limited(),
+        ] {
+            let failed = observed
+                .clone()
+                .after(CertificateEvent::OrderFailed(failure.clone()));
+            assert!(
+                !failed.is_ordering_restart_due(started, overdue),
+                "{failure:?}"
+            );
+            assert!(
+                !failed.is_ordering_restart_due(started, on(4, 20)),
+                "{failure:?}"
+            );
+            assert_eq!(failed.ordering_restart_due_at(started), None, "{failure:?}");
+        }
+    }
+
+    /// An ordering start ahead of the wall clock, as after the clock is set
+    /// back, is taken as now, so the restart still falls due a day later
+    /// rather than a day after that future instant.
+    #[test]
+    fn an_ordering_start_ahead_of_the_wall_clock_is_taken_as_now() {
+        let observed = ObservedCertificate::starting_with(Some(ninety_day("a")));
+        let set_back_to = on(3, 10);
+        let started = ordering_start_as_of(on(12, 1), set_back_to);
+        assert_eq!(started, set_back_to);
+        assert!(observed.is_ordering_restart_due(started, on(3, 11)));
+        assert!(!observed.is_ordering_restart_due(on(12, 1), on(3, 11)));
+        assert_eq!(ordering_start_as_of(on(1, 20), set_back_to), on(1, 20));
     }
 
     /// A restart falls due a day after the later of the renewal point and the

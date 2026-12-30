@@ -63,8 +63,9 @@ only it composes. Rust-only, no `-core`.
     while the device is suspended, so the run's once-a-minute wall-clock check
     restarts its ordering, as `IfNeeded` below, once the held certificate is
     a day past its renewal point and the ordering a day old
-    (`ObservedCertificate::ordering_restart_due_at`): at most once a day, and
-    only while the certificate goes unrenewed. A failed order is retried by rustls-acme with backoff while the
+    (`ObservedCertificate::ordering_restart_due_at`): at most once a day,
+    only while the certificate goes unrenewed, and never once that ordering
+    has seen an order fail, which would reset rustls-acme's backoff. A failed order is retried by rustls-acme with backoff while the
     server keeps running; until a certificate is deployed, tunnel handshakes
     fail. Where it comes from is the host's
     `WildflowerServerConfig::device_certificate`, a `DeviceCertificateConfig`
