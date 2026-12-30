@@ -11,10 +11,10 @@ describe('combinedIntoTextOf', () => {
         return CombinedRecordText.combinedIntoTextOf(READ_AT, batchOf(plan), plan, kept)
       })
     ).toEqual([
-      'Merged into Tyra Banks from a.har, which is saved as new',
-      'Merged into Tyra Banks from a.har, which goes into the existing record Tyra Banks',
-      'Merged into Tyra Banks from a.har, which is not added',
-      'Merged into Tyra Banks from a.har, which needs a decision',
+      'Combined into Tyra Banks from a.har, which is saved as new',
+      'Combined into Tyra Banks from a.har, which goes into the existing record Tyra Banks',
+      'Combined into Tyra Banks from a.har, which is not added',
+      'Combined into Tyra Banks from a.har, which needs a decision',
     ])
   })
 })

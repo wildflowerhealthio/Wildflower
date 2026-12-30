@@ -17,6 +17,7 @@ import {
   PlanResolution,
   PlanTotals,
   ReferenceTarget,
+  SetAsideReason,
 } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
@@ -48,7 +49,17 @@ import {
   lifeLabsSettingsLine,
   choicesNotCarriedOverLine,
   editsNotCarriedOverLine,
+  editNotJsonMessage,
   editNotValidMessage,
+  differentEntitiesWarning,
+  editChipOf,
+  valuesSetAsideLine,
+  identifiersNotAddedLine,
+  NOT_USED_HEADING,
+  SHOW_VALUES_LABEL,
+  USED_VALUE_LABEL,
+  fromRecordLabel,
+  showAllLabel,
   fieldCannotBeChangedMessage,
   shortenedValuePlaceholder,
   shortenedValuesEditedMessage,
@@ -153,7 +164,8 @@ const WORDS: readonly (readonly [PlanResolution.Label, string])[] = [
   ['LinkToExisting', 'linked'],
   ['DontAdd', 'not added'],
   ['Unneeded', 'not needed'],
-  ['CombinedIntoNewRecord', 'merged'],
+  ['CombinedIntoNewRecord', 'combined'],
+  ['CombinedIntoUndecidedRecord', 'combined'],
   ['Open', 'open'],
 ]
 
@@ -226,24 +238,29 @@ describe('fileSetLine', () => {
           DontAdd: 3,
           Unneeded: 4,
           CombinedIntoNewRecord: 2,
+          CombinedIntoUndecidedRecord: 1,
           Open: 1,
         })
       )
     ).toBe(
-      '79 records · 12 new · 2 updated · 55 linked · 3 not added · 4 not needed · 2 merged · 1 open'
+      '80 records · 12 new · 2 updated · 55 linked · 3 not added · 4 not needed · 3 combined · 1 open'
     )
   })
 
-  it('leaves out exactly the zero parts, and its parts sum to the records it counts', () => {
+  it('leaves out exactly the zero parts, gives labels that share a word one part, and its parts sum to the records it counts', () => {
     fc.assert(
       fc.property(arbitraryCounts, (counts) => {
         const [records, ...parts] = fileSetLine(counts).split(' · ')
         const total = PlanTotals.recordsOf(counts)
         expect(records).toBe(`${total} ${total === 1 ? 'record' : 'records'}`)
         expect(parts).toEqual(
-          WORDS.filter(([label]) => counts.byLabel[label] > 0).map(
-            ([label, word]) => `${counts.byLabel[label]} ${word}`
-          )
+          Arr.dedupe(WORDS.map(([, word]) => word)).flatMap((word) => {
+            const recordsOfWord = WORDS.filter(([, labelWord]) => labelWord === word).reduce(
+              (sum, [label]) => sum + counts.byLabel[label],
+              0
+            )
+            return recordsOfWord === 0 ? [] : [`${recordsOfWord} ${word}`]
+          })
         )
         expect(parts.reduce((sum, part) => sum + Number.parseInt(part, 10), 0)).toBe(total)
       }),
@@ -940,6 +957,13 @@ describe('the record editor’s text', () => {
     ])
   })
 
+  it('says an edit is not JSON, near the line it stops being JSON at when that is known', () => {
+    expect([editNotJsonMessage(Option.some(3)), editNotJsonMessage(Option.none())]).toEqual([
+      'The edit is not valid JSON near line 3: look for a missing comma, quote or bracket.',
+      'The edit is not valid JSON: look for a missing comma, quote or bracket.',
+    ])
+  })
+
   it('says where an edit is not a valid record', () => {
     expect([editNotValidMessage('name.0.family'), editNotValidMessage('')]).toEqual([
       'The edit is not a valid record: check name.0.family.',
@@ -958,7 +982,43 @@ describe('the record editor’s text', () => {
   })
 })
 
-describe('the confirm before a choice change removes edits', () => {
+describe('the confirm before a choice change removes edits or takes records out of merges', () => {
+  it('speaks of the merged record’s JSON for a record with records combined into it, which stay merged', () => {
+    expect(choiceChangeConfirmWording(ChoiceChangeConfirmScope.KeptRecord())).toEqual({
+      title: "Remove the combined record's JSON?",
+      line: "This record's JSON holds what combining put together from the records combined into it, and any changes made to it. It was made for this record's current choice, so changing it removes it. The records stay combined.",
+      confirmLabel: 'Change and remove JSON',
+    })
+  })
+
+  it('names the kept records whose JSON keeps what records taken out of their merges added, for one record and several, out of one merge and several', () => {
+    expect([
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.TakenOutOfCombination({
+          takenOut: 1,
+          keptRecords: ['Tyra Banks from a.har'],
+        })
+      ),
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.TakenOutOfCombination({
+          takenOut: 3,
+          keptRecords: ['Tyra Banks from a.har', 'Jo Park from c.har'],
+        })
+      ),
+    ]).toEqual([
+      {
+        title: 'Take this record out of the combination?',
+        line: "What it added to Tyra Banks from a.har stays in that record's JSON. Nothing is removed from it: to take out what this record added, edit Tyra Banks from a.har.",
+        confirmLabel: 'Change and take out',
+      },
+      {
+        title: 'Take 3 records out of their combinations?',
+        line: "What they added to Tyra Banks from a.har and Jo Park from c.har stays in those records' JSON. Nothing is removed from it: to take out what these records added, edit Tyra Banks from a.har and Jo Park from c.har.",
+        confirmLabel: 'Change and take out',
+      },
+    ])
+  })
+
   it('says one record’s edit is lost, how many edits a change of several removes, singular for one, and when later records into the same existing record lose theirs', () => {
     expect([
       choiceChangeConfirmWording(ChoiceChangeConfirmScope.Record()),
@@ -1105,14 +1165,145 @@ describe('a record’s sheet on the references it makes', () => {
       LinkToExisting: 'Linked',
       DontAdd: 'Not added',
       Unneeded: 'Not needed',
-      CombinedIntoNewRecord: 'Merged',
+      CombinedIntoNewRecord: 'Combined',
+      CombinedIntoUndecidedRecord: 'Combined, needs a decision',
       Open: 'Select…',
       displayOnly: 'Display only',
     })
   })
 })
 
-describe('merged records', () => {
+describe('values the combined record’s JSON does not use', () => {
+  const b = 'Tyra Banks from b.har'
+  const c = 'Tyra Banks from c.har'
+
+  it('says, for each reason, what is used and what is not, from which record, singular for one', () => {
+    expect([
+      valuesSetAsideLine({
+        field: 'gender',
+        reason: SetAsideReason.AnotherValueStands({ standing: 'female' }),
+        standing: 'female',
+        setAside: [{ value: 'male', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'gender',
+        reason: SetAsideReason.AnotherValueStands({ standing: 'female' }),
+        standing: 'female',
+        setAside: [
+          { value: 'male', record: b },
+          { value: 'other', record: c },
+        ],
+      }),
+      valuesSetAsideLine({
+        field: 'deceasedDateTime',
+        reason: SetAsideReason.AnotherVariantStands({
+          standingVariant: 'deceasedBoolean',
+          standing: true,
+        }),
+        standing: 'true',
+        setAside: [{ value: '2020-01-01', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'extension',
+        reason: SetAsideReason.ExtensionOfSameUrlStands({ standing: {} }),
+        standing: '{"url":"u","valueString":"a"}',
+        setAside: [{ value: '{"url":"u","valueString":"b"}', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'name',
+        reason: SetAsideReason.CoveredByAnotherEntry({ standing: {} }),
+        standing: 'Dr. Tyra Banks',
+        setAside: [
+          { value: 'Tyra Banks', record: b },
+          { value: 'T. Banks', record: c },
+        ],
+      }),
+      valuesSetAsideLine({
+        field: 'contained',
+        reason: SetAsideReason.MeaningfulInItsOwnRecordOnly(),
+        standing: '',
+        setAside: [{ value: '{"resourceType":"Medication"}', record: b }],
+      }),
+      valuesSetAsideLine({
+        field: 'link',
+        reason: SetAsideReason.MeaningfulInItsOwnRecordOnly(),
+        standing: '',
+        setAside: [
+          { value: 'Patient/1', record: b },
+          { value: 'Patient/2', record: c },
+        ],
+      }),
+    ]).toEqual([
+      'gender: female is used; male from Tyra Banks from b.har is not.',
+      'gender: female is used; male from Tyra Banks from b.har and other from Tyra Banks from c.har are not.',
+      'deceasedBoolean: true is used; deceasedDateTime 2020-01-01 from Tyra Banks from b.har is not.',
+      'extension: {"url":"u","valueString":"a"} is used; {"url":"u","valueString":"b"} from Tyra Banks from b.har is not.',
+      'name: Dr. Tyra Banks is used, and covers Tyra Banks from b.har and T. Banks from Tyra Banks from c.har.',
+      'contained: {"resourceType":"Medication"} from Tyra Banks from b.har is not carried over: it only means something inside its own record.',
+      'link: Patient/1 from Tyra Banks from b.har and Patient/2 from Tyra Banks from c.har are not carried over: they only mean something inside their own records.',
+    ])
+  })
+
+  it('says identifiers that lack a system, a value or both are not added, singular for one', () => {
+    expect([
+      identifiersNotAddedLine({ lacking: 'system', setAside: [{ value: '12345', record: b }] }),
+      identifiersNotAddedLine({
+        lacking: 'value',
+        setAside: [
+          { value: '{"system":"https://x.example"}', record: b },
+          { value: '{"system":"https://y.example"}', record: c },
+        ],
+      }),
+      identifiersNotAddedLine({
+        lacking: 'system or value',
+        setAside: [{ value: '{"use":"usual"}', record: b }],
+      }),
+    ]).toEqual([
+      'identifier: 12345 from Tyra Banks from b.har is not added: it has no system.',
+      'identifier: {"system":"https://x.example"} from Tyra Banks from b.har and {"system":"https://y.example"} from Tyra Banks from c.har are not added: they have no value.',
+      'identifier: {"use":"usual"} from Tyra Banks from b.har is not added: it has no system or value.',
+    ])
+  })
+
+  it('heads the list, labels the values shown whole, and offers the rest of a long list', () => {
+    expect([
+      NOT_USED_HEADING,
+      SHOW_VALUES_LABEL,
+      USED_VALUE_LABEL,
+      fromRecordLabel(b),
+      showAllLabel(7),
+    ]).toEqual(['Not used', 'Show values', 'Used', 'From Tyra Banks from b.har', 'Show all 7'])
+  })
+})
+
+describe('combined records', () => {
+  it('warns that ticked records are other people than the kept one, a sentence for each kind of evidence, singular for one', () => {
+    const born = EvidenceOfDifferentEntities.BornOnDifferentDays()
+    const ofOthers = EvidenceOfDifferentEntities.OfDifferentPatients()
+    const keptRecord = 'Tyra Banks from a.har'
+    expect([
+      differentEntitiesWarning({
+        keptRecord,
+        others: [{ record: 'Tyra Banks from b.har', evidence: born }],
+      }),
+      differentEntitiesWarning({
+        keptRecord,
+        others: [
+          { record: 'Tyra Banks from b.har', evidence: born },
+          { record: 'Tyra Banks from c.har', evidence: born },
+          { record: 'Tyra Banks from d.har', evidence: ofOthers },
+        ],
+      }),
+    ]).toEqual([
+      'Tyra Banks from a.har and Tyra Banks from b.har have different birth dates. Combine them only if they are the same person.',
+      'Tyra Banks from a.har has a different birth date from Tyra Banks from b.har and Tyra Banks from c.har. Tyra Banks from a.har and Tyra Banks from d.har are records of different patients. Combine them only if they are all the same person.',
+    ])
+  })
+
+  it('tags an edited record Combined when records are combined into it, else Edited', () => {
+    expect([editChipOf(0), editChipOf(1)]).toEqual(['Edited', 'Combined'])
+  })
+
   it('says where a merged record goes by where its kept record goes, in one sentence with four endings', () => {
     const kept = 'Tyra Banks from a.har'
     expect(
@@ -1123,10 +1314,10 @@ describe('merged records', () => {
         WhereKeptRecordGoes.NotDecided(),
       ].map((whereKeptGoes) => combinedIntoText({ kept, whereKeptGoes }))
     ).toEqual([
-      'Merged into Tyra Banks from a.har, which is saved as new',
-      'Merged into Tyra Banks from a.har, which goes into the existing record T. Banks',
-      'Merged into Tyra Banks from a.har, which is not added',
-      'Merged into Tyra Banks from a.har, which needs a decision',
+      'Combined into Tyra Banks from a.har, which is saved as new',
+      'Combined into Tyra Banks from a.har, which goes into the existing record T. Banks',
+      'Combined into Tyra Banks from a.har, which is not added',
+      'Combined into Tyra Banks from a.har, which needs a decision',
     ])
   })
 
@@ -1141,8 +1332,8 @@ describe('merged records', () => {
         isUnneeded: false,
       }),
     ]).toEqual([
-      'New · no match · 2 records merged into it',
-      'a.har · New · no match · 1 record merged into it · referenced by 22 records',
+      'New · no match · 2 records combined into it',
+      'a.har · New · no match · 1 record combined into it · referenced by 22 records',
     ])
   })
 
@@ -1153,7 +1344,7 @@ describe('merged records', () => {
       onSummaryCard: isCountedOnSummaryCard('CombinedIntoNewRecord'),
       written: completeLine(counts),
     }).toEqual({
-      groupLine: '1 new · 2 merged',
+      groupLine: '1 new · 2 combined',
       onSummaryCard: false,
       written: '1 new, 0 updated, 0 linked.',
     })
@@ -1195,29 +1386,29 @@ describe('merged records', () => {
       KEPT_RECORD_TAG,
       TAKE_OUT_OF_COMBINATION_LINE,
     ]).toEqual([
-      'Merge into this imported record',
-      'Merge into Tyra Banks from a.har',
-      'Merge Patient records…',
-      'Merge imported records',
+      'Combine with this imported record',
+      'Combine into Tyra Banks from a.har',
+      'Combine Patient records…',
+      'Combine imported records',
       'Tick the Patient records that are the same',
       'The records you tick become one record, which goes where the first ticked record in this list goes now. Next you check its JSON. All their identifiers go with it, and records that reference any of them will reference it instead.',
-      "Can't be merged: an existing record has its identifier and may be the same record. To put another record with it, choose that existing record for both.",
+      "Can't be combined: an existing record has its identifier and may be the same record. To put another record with it, choose that existing record for both.",
       'Tick two or more records',
-      'Check the merged record',
-      'Check the merged record',
-      'It starts from Tyra Banks from a.har, the kept record, and adds each field and list item the others have that it lacks. Where two records disagree, the one listed first under Made from stands. Everything else can be changed here.',
-      'Merged record JSON',
+      'Check the combined record',
+      'Check the combined record',
+      'It starts from Tyra Banks from a.har, the kept record, and adds each field and list item the others have that it lacks. Where two records disagree, the one listed first under Made from stands, except that a fuller name stands for the shorter names it covers. Everything else can be changed here.',
+      'Combined record JSON',
       'Made from',
       'This JSON replaces your edits to 2 of these records.',
-      'Merging removes your edits to 1 other record that updates the same existing record.',
-      'Merging removes your edits to 2 other records that update the same existing record.',
+      'Combining removes your edits to 1 other record that updates the same existing record.',
+      'Combining removes your edits to 2 other records that update the same existing record.',
       'Back',
-      'Merge records',
-      'This record has nothing of its own to edit while it is merged: only its identifiers go with the record it is merged into, wherever that goes. To change what is written, edit',
-      "What the other records hold could not be added to this JSON automatically, so it is Tyra Banks from a.har's alone. Copy what you need from the records under Made from.",
-      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the merge leaves what it brought in this JSON. Choosing an existing record for Tyra Banks from a.har later removes the edit, and you are asked first.',
+      'Combine records',
+      'This record has nothing of its own to edit while it is combined: only its identifiers go with the record it is combined into, wherever that goes. To change what is written, edit',
+      "What the other records hold could not be added to this JSON automatically, so apart from their identifiers it is Tyra Banks from a.har's alone. Copy what you need from the records under Made from.",
+      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the combination leaves what it brought in this JSON. Choosing an existing record for Tyra Banks from a.har later removes the edit, and you are asked first.',
       'Kept',
-      'Choose another option to take this record out of the merge.',
+      'Choose another option to take this record out of the combination.',
     ])
   })
 
@@ -1232,9 +1423,9 @@ describe('merged records', () => {
       notCombinedLine(merged),
       editRemovedByLaterChoiceLine(merged),
     ]).toEqual([
-      'It starts from what Tyra Banks from a.har, the kept record, writes into the existing record T. Banks, and adds each field and list item the records under Made from have that it lacks. Where they disagree, what it starts from stands, then the record listed first. Everything else can be changed here.',
-      'What the other records hold could not be added to this JSON automatically, so it is what Tyra Banks from a.har writes into the existing record T. Banks, nothing added. Copy what you need from the records under Made from.',
-      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the merge leaves what it brought in this JSON. Any choice for Tyra Banks from a.har other than the existing record T. Banks removes the edit, and you are asked first.',
+      'It starts from what Tyra Banks from a.har, the kept record, writes into the existing record T. Banks, and adds each field and list item the records under Made from have that it lacks. Where they disagree, what it starts from stands, then the record listed first, except that a fuller name stands for the shorter names it covers. Everything else can be changed here. Not used lists what was left out.',
+      'What the other records hold could not be added to this JSON automatically, so apart from their identifiers it is what Tyra Banks from a.har writes into the existing record T. Banks, nothing added. Copy what you need from the records under Made from.',
+      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the combination leaves what it brought in this JSON. Any choice for Tyra Banks from a.har other than the existing record T. Banks removes the edit, and you are asked first.',
     ])
   })
 
@@ -1255,8 +1446,8 @@ describe('merged records', () => {
       'Goes into the existing record T. Banks',
       'Not added',
       'Needs a decision',
-      "The records are saved as one new record: this JSON, with the identifiers of all of them added. Its resourceType and identifiers can't be changed here.",
-      "The records go into the existing record T. Banks. This JSON is written there, with the identifiers of all of them added. Its resourceType, id and identifiers can't be changed here.",
+      "The records are saved as one new record: this JSON, which shows the identifiers of all of them. Its resourceType and identifiers can't be changed here.",
+      "The records go into the existing record T. Banks. This JSON is written there, and shows the identifiers of all of them. Its resourceType, id and identifiers can't be changed here.",
       "The records are not added. This JSON is used only if you save Tyra Banks from a.har as a new record. Its resourceType and identifiers can't be changed here.",
       "Nothing is decided for Tyra Banks from a.har yet, so none of the records is added. This JSON is used only if you save Tyra Banks from a.har as a new record. Its resourceType and identifiers can't be changed here.",
     ])

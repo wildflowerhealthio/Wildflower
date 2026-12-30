@@ -1,0 +1,138 @@
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
+import {
+  recordsToCombineOf,
+  synthesizedCombinationOf,
+} from '@wildflowerhealthio/importer-core/review'
+import { Either, Option } from 'effect'
+import { afterEach, describe, expect, it } from 'vite-plus/test'
+
+import { planOfEntries, reviewedPlanOf, tyraFrom } from '../plan.test-helpers.ts'
+import { NOT_USED_HEADING, SHOW_VALUES_LABEL, showAllLabel } from '../wording/plan-text.ts'
+import { type ValuesSetAsideLine, valuesSetAsideLinesOf } from './values-set-aside-lines.ts'
+import { ValuesSetAsideList } from './values-set-aside-list.tsx'
+
+afterEach(cleanup)
+
+/** The lines of the values set aside when the Tyras of `entries` are combined, the first kept. */
+const linesOf = (entries: Parameters<typeof planOfEntries>[0]): readonly ValuesSetAsideLine[] => {
+  const plan = planOfEntries(entries)
+  const recordsToCombine = Option.getOrThrow(
+    recordsToCombineOf(plan, entries.map(RecordKeyed.keyOf))
+  )
+  const { valuesSetAside } = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
+  return valuesSetAsideLinesOf(reviewedPlanOf(plan), valuesSetAside)
+}
+
+describe('valuesSetAsideLinesOf', () => {
+  it('says one line per field and value used, naming each record, with each value whole only when one is not shown whole', () => {
+    const lines = linesOf([
+      tyraFrom('a.har', { gender: 'female', maritalStatus: { text: 'Married' } }),
+      tyraFrom('b.har', { gender: 'male', maritalStatus: { text: 'Single' } }),
+      tyraFrom('c.har', { gender: 'other' }),
+    ])
+
+    expect(
+      lines.map(({ text, wholeValues }) => ({
+        text,
+        wholeValues: Option.map(wholeValues, (values) => values.map(({ label }) => label)),
+      }))
+    ).toEqual([
+      {
+        text: 'gender: female is used; male from Tyra Banks from b.har and other from Tyra Banks from c.har are not.',
+        wholeValues: Option.none(),
+      },
+      {
+        text: 'maritalStatus: Married is used; Single from Tyra Banks from b.har is not.',
+        wholeValues: Option.some(['Used', 'From Tyra Banks from b.har']),
+      },
+    ])
+  })
+
+  it('says a covered name once when it is the name its record goes by, and shows names with their titles', () => {
+    const lines = linesOf([
+      tyraFrom('a.har'),
+      tyraFrom('b.har', {
+        name: [{ family: 'Banks', given: ['Tyra', 'Belle'], prefix: ['Ms'] }],
+      }),
+    ])
+
+    expect(lines.map(({ text }) => text)).toEqual([
+      'name: Ms Tyra Belle Banks is used, and covers Tyra Banks from a.har.',
+    ])
+  })
+
+  it('says an identifier of another record that has no system is not added', () => {
+    const lines = linesOf([
+      tyraFrom('a.har'),
+      tyraFrom('b.har', { identifier: [{ value: '12345' }] }),
+    ])
+
+    expect(lines.map(({ text }) => text)).toEqual([
+      'identifier: 12345 from Tyra Banks from b.har is not added: it has no system.',
+    ])
+  })
+
+  it('says nothing for records that agree', () => {
+    expect(linesOf([tyraFrom('a.har'), tyraFrom('b.har')])).toEqual([])
+  })
+})
+
+describe('ValuesSetAsideList', () => {
+  /** `count` lines, each its own. */
+  const linesCounting = (count: number): readonly ValuesSetAsideLine[] =>
+    Array.from({ length: count }, (_, index) => ({
+      key: String(index),
+      text: `line ${index + 1}`,
+      wholeValues: Option.none(),
+    }))
+  /** The lines shown before any disclosure is opened, and whether the rest are offered. */
+  const shownLines = (): object => {
+    const list = screen.getByRole('region', { name: NOT_USED_HEADING })
+    return {
+      shown: within(list)
+        .getAllByRole('listitem')
+        .filter((item) => item.closest('details') === null)
+        .map((item) => item.textContent),
+      rest: within(list).queryByText(/^Show all/u)?.textContent ?? null,
+    }
+  }
+
+  it('shows five lines whole, and past five the first four with the rest under Show all N', () => {
+    render(<ValuesSetAsideList lines={linesCounting(5)} />)
+    const five = shownLines()
+    cleanup()
+    render(<ValuesSetAsideList lines={linesCounting(7)} />)
+
+    expect([five, shownLines()]).toEqual([
+      { shown: ['line 1', 'line 2', 'line 3', 'line 4', 'line 5'], rest: null },
+      { shown: ['line 1', 'line 2', 'line 3', 'line 4'], rest: showAllLabel(7) },
+    ])
+  })
+
+  it('shows each value whole under Show values for a line that cannot, and nothing when nothing is set aside', () => {
+    render(
+      <ValuesSetAsideList
+        lines={[
+          {
+            key: 'a',
+            text: 'maritalStatus: Married is used; Single from Tyra Banks from b.har is not.',
+            wholeValues: Option.some([
+              { label: 'Used', json: '{"text":"Married"}' },
+              { label: 'From Tyra Banks from b.har', json: '{"text":"Single"}' },
+            ]),
+          },
+        ]}
+      />
+    )
+    const values = screen.getByText(SHOW_VALUES_LABEL).closest('details')
+    const whole = [...(values?.querySelectorAll('pre') ?? [])].map((pre) => pre.textContent)
+    cleanup()
+    const { container } = render(<ValuesSetAsideList lines={[]} />)
+
+    expect({ whole, emptyRenders: container.innerHTML }).toEqual({
+      whole: ['{"text":"Married"}', '{"text":"Single"}'],
+      emptyRenders: '',
+    })
+  })
+})

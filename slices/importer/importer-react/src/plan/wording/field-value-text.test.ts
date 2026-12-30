@@ -128,6 +128,32 @@ describe('FieldValueText.shownValueOfWire', () => {
   })
 })
 
+describe('FieldValueText.shownEntryOfWire', () => {
+  it('says one entry of a list as the list of it reads, a name in full with its titles and suffixes, a scalar as itself, and an extension or a value that does not read as compact JSON', () => {
+    expect(
+      (
+        [
+          ['name', { family: 'Banks', given: ['Tyra'], use: 'official' }],
+          ['name', { family: 'Banks', given: ['Tyra'], prefix: ['Dr.'], suffix: ['Jr'] }],
+          ['name', { text: 'Dr. T. Banks', family: 'Banks', prefix: ['Dr.'] }],
+          ['telecom', { system: 'phone', value: '555-0100' }],
+          ['gender', 'female'],
+          ['extension', { url: 'https://example.org/x', valueString: 'y' }],
+          ['contained', { resourceType: 'Medication', id: 'm1' }],
+        ] as const
+      ).map(([field, entry]) => FieldValueText.shownEntryOfWire(NOW, field, entry))
+    ).toEqual([
+      { text: 'Tyra Banks (official)', whole: Option.none() },
+      { text: 'Dr. Tyra Banks Jr', whole: Option.none() },
+      { text: 'Dr. T. Banks', whole: Option.none() },
+      { text: 'phone 555-0100', whole: Option.none() },
+      { text: 'female', whole: Option.none() },
+      { text: '{"url":"https://example.org/x","valueString":"y"}', whole: Option.none() },
+      { text: '{"resourceType":"Medication","id":"m1"}', whole: Option.none() },
+    ])
+  })
+})
+
 describe('FieldValueText.shownValueOf', () => {
   it("says a resource's value of a field, and nothing for a field it has no value for", () => {
     const patient = storedOf({ ...tyraWire(), id: 's-1', telecom: [] })

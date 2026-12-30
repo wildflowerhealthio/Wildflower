@@ -1327,7 +1327,7 @@ describe('RecordSheet of merged records', () => {
     )
   }
 
-  it('shows a merged record as merged into its kept record, says where it goes, and offers no edit but says where to edit', () => {
+  it('shows a merged record as combined into its kept record, says where it goes, and offers no edit but says where to edit', () => {
     const { merged, plan } = combinedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
 
     renderSheetIn(plan, RecordKeyed.keyOf(merged))
@@ -1342,11 +1342,11 @@ describe('RecordSheet of merged records', () => {
       saysWhereToEdit: sheet().textContent.includes(EDIT_KEPT_RECORD_LINE),
     }).toEqual({
       firstOption: {
-        name: 'Merge into this imported record',
+        name: 'Combine with this imported record',
         checked: true,
         disabled: false,
         description: [
-          'Merged into Tyra Banks from a.har, which is saved as new. Choose another option to take this record out of the merge.',
+          'Combined into Tyra Banks from a.har, which is saved as new. Choose another option to take this record out of the combination.',
         ],
       },
       otherOptions: [
@@ -1371,7 +1371,7 @@ describe('RecordSheet of merged records', () => {
     const linksOfMerged = recordLinks()
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Tyra Banks from a.har' }))
     const recordsCombinedIntoIt = within(
-      screen.getByRole('region', { name: 'Merged into this record' })
+      screen.getByRole('region', { name: 'Combined into this record' })
     )
 
     expect({

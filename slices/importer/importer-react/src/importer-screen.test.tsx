@@ -2406,7 +2406,7 @@ describe('ImporterScreen', () => {
       })
     })
 
-    it('keeps a record merged into an existing record picked merged into it once a study is read again under another time zone', async () => {
+    it('keeps a record merged into an existing record picked combined into it once a study is read again under another time zone', async () => {
       // Arrange — Tyra with no birth date beside a study, merged into the stored Tyra picked
       currentRunAuthed = routingServer({ stored: [storedTyraOffB] })
       render(<ImporterScreen />, { wrapper: withQueryClient })
@@ -2588,7 +2588,7 @@ describe('ImporterScreen', () => {
         maritalStatus: { text: 'Married' },
       })
       expect({ toWrite, patients }).toEqual({
-        toWrite: '12 records 10 new · 2 merged',
+        toWrite: '12 records 10 new · 2 combined',
         patients: [
           {
             identifier: [

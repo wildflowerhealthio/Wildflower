@@ -55,7 +55,7 @@ describe('SummaryCard', () => {
     ])
   })
 
-  it('says one open for a record merged into a record that needs a decision', () => {
+  it('says one open for a record combined with a record that needs a decision, which the plan counts apart', () => {
     const review = reviewedPlanOf(combinedPairOf(Option.none()).plan)
 
     renderInPlanContexts(
@@ -67,10 +67,10 @@ describe('SummaryCard', () => {
     )
 
     expect({
-      // Anchored to a presence: the plan counts both records as open.
       openRecords: review.totals.overall.byLabel.Open,
+      combinedWithUndecided: review.totals.overall.byLabel.CombinedIntoUndecidedRecord,
       saysOneOpen: screen.queryByText(openLine(1)) !== null,
-    }).toEqual({ openRecords: 2, saysOneOpen: true })
+    }).toEqual({ openRecords: 1, combinedWithUndecided: 1, saysOneOpen: true })
   })
 
   it('says aloud that the plan is not imported yet, and importing while its write is in flight', () => {

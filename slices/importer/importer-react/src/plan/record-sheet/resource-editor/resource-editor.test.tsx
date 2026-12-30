@@ -1,11 +1,18 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
-import { Either, Schema } from 'effect'
+import { Either, Option, Schema } from 'effect'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { stubNativeDialogPerTest } from '../../../native-dialog.test-helpers.ts'
-import { NEW_RECORD_EDIT_CONSEQUENCE } from '../../wording/plan-text.ts'
+import {
+  CLOSE_AND_LOSE_LABEL,
+  editNotJsonMessage,
+  LOSE_TYPED_JSON_QUESTION,
+  LOSE_TYPED_RECORD_JSON_LINE,
+  NEW_RECORD_EDIT_CONSEQUENCE,
+  SHOW_DETAILS_LABEL,
+} from '../../wording/plan-text.ts'
 import {
   editableJsonOf,
   parseRestoringShortenedValues,
@@ -66,6 +73,28 @@ describe('tryKeep', () => {
     if (Either.isLeft(result)) expect(result.left._tag).toBe('EditNotJson')
   })
 
+  it('should say, of text that is not JSON, the line it stops being JSON at, and keep the parser’s words as its detail', () => {
+    // Arrange — a comma missing at the end of the second line, so the third line is where it goes wrong
+    const text = '{\n  "resourceType": "Patient"\n  "id": "pat-1"\n}'
+
+    // Act
+    const result = tryKeepAsKeepEdit(text, parsedPatient('pat-1'))
+
+    // Assert
+    expect(
+      Either.isLeft(result) && result.left._tag === 'EditNotJson'
+        ? {
+            message: result.left.message,
+            detailIsTheParsers:
+              result.left.detail.length > 0 && result.left.detail !== result.left.message,
+          }
+        : null
+    ).toEqual({
+      message: editNotJsonMessage(Option.some(3)),
+      detailIsTheParsers: true,
+    })
+  })
+
   it('should refuse a schema-invalid edit, saying where it goes wrong and nothing of the other resource types', () => {
     // Arrange
     const original = parsedPatient('pat-1')
@@ -79,11 +108,13 @@ describe('tryKeep', () => {
     // Assert
     expect(
       Either.isLeft(result) && result.left._tag === 'EditNotValidRecord'
-        ? result.left.message
+        ? { message: result.left.message, detail: result.left.detail }
         : null
-    ).toBe(
-      'The edit is not a valid record. gender: Expected <enum 4 value(s): "female" | "male" | "other" | "unknown">, actual "not-a-gender"'
-    )
+    ).toEqual({
+      message: 'The edit is not a valid record: check gender.',
+      detail:
+        'Expected <enum 4 value(s): "female" | "male" | "other" | "unknown">, actual "not-a-gender"',
+    })
   })
 
   it('should refuse a resourceType FHIR has none of as a change to resourceType', () => {
@@ -707,17 +738,75 @@ describe('ResourceEditor dialog', () => {
     })
   })
 
-  it('should keep nothing and close on Cancel', async () => {
+  it('should keep nothing and close on Cancel at once while the text is as it was', async () => {
     // Arrange
     const { onEdit, onClosed } = renderEditor(tyra)
 
     // Act
-    await replaceTextWith(textarea().value.replace('"female"', '"other"'))
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
     // Assert
-    expect({ kept: onEdit.mock.calls.length, closed: onClosed.mock.calls.length }).toEqual({
-      kept: 0,
+    expect({
+      kept: onEdit.mock.calls.length,
+      closed: onClosed.mock.calls.length,
+      asked: screen.queryByRole('dialog', { name: LOSE_TYPED_JSON_QUESTION }) !== null,
+    }).toEqual({ kept: 0, closed: 1, asked: false })
+  })
+
+  it('should ask before Cancel, Escape, the × or a click outside drops typed text, go back to it on Cancel, and close keeping nothing on Close and lose changes', async () => {
+    // Arrange
+    const { onEdit, onClosed } = renderEditor(tyra)
+    const editor = (): HTMLElement => screen.getByRole('dialog', { name: 'Edit JSON' })
+    const confirm = (): HTMLElement | null =>
+      screen.queryByRole('dialog', { name: LOSE_TYPED_JSON_QUESTION })
+    await replaceTextWith(textarea().value.replace('"female"', '"other"'))
+    const typed = textarea().value
+    const ways: Record<string, () => Promise<void>> = {
+      cancel: () => userEvent.click(screen.getByRole('button', { name: 'Cancel' })),
+      escape: async () => {
+        act(() => {
+          const element = editor()
+          if (
+            fireEvent(element, new Event('cancel', { cancelable: true })) &&
+            element instanceof HTMLDialogElement
+          )
+            element.close()
+        })
+      },
+      close: () => userEvent.click(within(editor()).getByRole('button', { name: 'Close' })),
+      outside: async () => {
+        fireEvent.click(editor(), { target: editor() })
+      },
+    }
+    const askedBy: Record<string, boolean> = {}
+
+    // Act
+    for (const [way, close] of Object.entries(ways)) {
+      // oxlint-disable-next-line no-await-in-loop -- one way to close after another, each answered
+      await close()
+      askedBy[way] = confirm() !== null
+      // oxlint-disable-next-line no-await-in-loop -- the reviewer goes back to the text
+      await userEvent.click(
+        within(confirm() ?? document.body).getByRole('button', { name: 'Cancel' })
+      )
+    }
+    const kept = { text: textarea().value === typed, closed: onClosed.mock.calls.length }
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    const line = within(confirm() ?? document.body).getByText(LOSE_TYPED_RECORD_JSON_LINE)
+    await userEvent.click(screen.getByRole('button', { name: CLOSE_AND_LOSE_LABEL }))
+
+    // Assert
+    expect({
+      askedBy,
+      kept,
+      line: line.textContent,
+      edits: onEdit.mock.calls.length,
+      closed: onClosed.mock.calls.length,
+    }).toEqual({
+      askedBy: { cancel: true, escape: true, close: true, outside: true },
+      kept: { text: true, closed: 0 },
+      line: LOSE_TYPED_RECORD_JSON_LINE,
+      edits: 0,
       closed: 1,
     })
   })
@@ -746,15 +835,21 @@ describe('ResourceEditor dialog', () => {
     await replaceTextWith(textarea().value.replace('"female"', '"not-a-gender"'))
     await userEvent.click(screen.getByRole('button', { name: 'Keep edit' }))
 
-    // Assert — the failure is surfaced (role="alert") and the edit was refused
-    const alert = screen.getByRole('alert').textContent
+    // Assert — the failure is surfaced (role="alert") in the page's words, the decoder's under Show details, and the edit was refused
+    const alert = screen.getByRole('alert')
+    const details = within(alert).getByText(SHOW_DETAILS_LABEL).closest('details')
     expect({
       kept: onEdit.mock.calls.length,
-      said: alert.includes(
-        'The edit is not a valid record. gender: Expected <enum 4 value(s): "female" | "male" | "other" | "unknown">, actual "not-a-gender"'
-      ),
-      namesAnotherResourceType: alert.includes('Observation'),
-    }).toEqual({ kept: 0, said: true, namesAnotherResourceType: false })
+      said: alert.textContent.includes('The edit is not a valid record: check gender.'),
+      detail: details?.querySelector('pre')?.textContent,
+      namesAnotherResourceType: alert.textContent.includes('Observation'),
+    }).toEqual({
+      kept: 0,
+      said: true,
+      detail:
+        'Expected <enum 4 value(s): "female" | "male" | "other" | "unknown">, actual "not-a-gender"',
+      namesAnotherResourceType: false,
+    })
   })
 
   it('should say that an id cannot be changed', async () => {
@@ -765,11 +860,16 @@ describe('ResourceEditor dialog', () => {
     await replaceTextWith(validPatientJson('pat-2'))
     await userEvent.click(screen.getByRole('button', { name: 'Keep edit' }))
 
-    // Assert
-    expect(onEdit).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert').textContent).toContain(
-      "This record has no id until it's written. Take the id out of the edit."
-    )
+    // Assert — said in the page's words, with nothing under Show details
+    expect({
+      edits: onEdit.mock.calls.length,
+      said: screen
+        .getByRole('alert')
+        .textContent.includes(
+          "This record has no id until it's written. Take the id out of the edit."
+        ),
+      details: screen.queryByText(SHOW_DETAILS_LABEL) !== null,
+    }).toEqual({ edits: 0, said: true, details: false })
   })
 
   it('should show a long value as a placeholder, warn when it is edited, and keep the edit anyway when told to', async () => {

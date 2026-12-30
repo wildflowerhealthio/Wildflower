@@ -58,7 +58,7 @@ const shownChoice = (
 }
 
 /**
- * Tyra's Patient, found by identifier as a stored Tyra and merged into it,
+ * Tyra's Patient, found by identifier as a stored Tyra and combined into it,
  * edited to her own resource: an edit that starts from the merge, so every
  * other choice of her row removes it.
  */
