@@ -241,9 +241,13 @@ template rather than a special case.
     open at a time. "Not clean" is a toggle (`aria-pressed`) for a set made
     but not with clean form, which fails the lift as a short set does: the
     set's button then wears a "!" badge in the warning tint (a short set's
-    tint is red) and its label ends ", not clean". The mark stays while the
-    set's reps change; "Not done" clears it, and a set entered again is
-    clean. Under the load is the weight for each side of the bar, in the words
+    tint is red) and its label ends ", not clean". Pressing it leaves the
+    row open, the toggle shown pressed, so the reps can still change. The
+    mark stays while the set's reps change; "Not done" clears it, and a set
+    entered again is clean (`enteredSetWithReps` in `entered-sets.ts`, which
+    both forms call). Sets are numbered as written: the record knows no set
+    left not done, so after a gap, the set marked on the form's third button
+    is the record's second. Under the load is the weight for each side of the bar, in the words
     WatchLifts' watch has for it ("45 a side", "1.25 a side", "empty bar",
     "less than the bar"), and "Warm-up", closed until opened, lists the
     warm-up sets with their loads, reps and weight a side (`BarbellLift`):
@@ -272,8 +276,7 @@ template rather than a special case.
     only the sets of requests the workout works at. The workout's start is the
     first set entered; a change that leaves no set entered clears it.
   - `SubmittedWorkoutView` — what `PlannedWorkout.submit` returned: per
-    exercise its decision, old → new load, the reps entered and which sets
-    were not clean ("set 3 not clean").
+    exercise its decision, old → new load and the reps entered.
   - `StartTrainingPlanDefinitionView` — choose among training plan
     definitions and enter a starting load per exercise, each checked by its
     rule's `startingLoadSchema`; hands back the training plan definition and
@@ -324,8 +327,7 @@ template rather than a special case.
     `PlannedWorkoutView`'s set buttons and reps row ("Not clean" included),
     at the loads and "failure N of M" from before the workout
     (`SubmittedWorkout.plannedWorkoutBefore`); under them what each decision
-    becomes, with the sets not clean ("set 3 not clean") and "was Increase"
-    beside one that changes, from the `correct` it
+    becomes ("was Increase" beside one that changes), from the `correct` it
     is passed, run on every change, with "was → 50 lb" beside a lift whose
     next load alone changes (its rule was edited); a set marked or unmarked
     "Not clean" alone is a change to save, and "Not done" clears its mark as
