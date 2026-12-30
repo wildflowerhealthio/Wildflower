@@ -1541,6 +1541,23 @@ const mergeRemovesOtherEditsLine = (otherRecords: number): string =>
 /** The merge dialog's action that merges the two records. */
 const MERGE_RECORDS_LABEL = 'Merge records'
 
+/**
+ * The title of the confirm asked before the editor or the merge dialog
+ * closes over JSON the reviewer changed: by Cancel, Escape, its × or a
+ * click outside it.
+ */
+const LOSE_TYPED_JSON_QUESTION = 'Close and lose what you typed?'
+
+/** Said under {@link LOSE_TYPED_JSON_QUESTION} in the merge dialog: closing merges nothing. */
+const LOSE_TYPED_MERGED_JSON_LINE =
+  "Nothing is merged, and what you typed in the merged record's JSON will be lost."
+
+/** Said under {@link LOSE_TYPED_JSON_QUESTION} in the editor: closing leaves the record as it was. */
+const LOSE_TYPED_RECORD_JSON_LINE = 'The record stays as it was, and what you typed will be lost.'
+
+/** The action of the confirm asked before closing over JSON the reviewer changed. */
+const CLOSE_AND_LOSE_LABEL = 'Close and lose changes'
+
 /** The name of the editor's text field. */
 const RECORD_JSON_LABEL = 'Record JSON'
 
@@ -1670,6 +1687,10 @@ export {
   notCombinedLine,
   editRemovedByLaterChoiceLine,
   MERGED_RECORD_JSON_LABEL,
+  LOSE_TYPED_JSON_QUESTION,
+  LOSE_TYPED_MERGED_JSON_LINE,
+  LOSE_TYPED_RECORD_JSON_LINE,
+  CLOSE_AND_LOSE_LABEL,
   MADE_FROM_HEADING,
   mergeReplacesEditsLine,
   BACK_LABEL,

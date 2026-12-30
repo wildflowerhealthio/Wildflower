@@ -22,6 +22,8 @@ interface ResourceEditDraft {
   readonly text: string
   /** Whether the text is other than it was seeded: the reviewer typed something that is still there. */
   readonly isTextChanged: boolean
+  /** Whether `text` is other than the text was seeded: what {@link isTextChanged} would be once the text is `text`. */
+  readonly isChangedFromSeed: (text: string) => boolean
   /** Make `text` the JSON as the reviewer has it. */
   readonly changeText: (text: string) => void
   /** Why the last try to keep the text was refused; `None` before a try, after one that kept it, and once dismissed. */
@@ -52,9 +54,11 @@ const useResourceEditDraft = (resource: FhirResource): ResourceEditDraft => {
   const [seeded] = useState(() => prettyPrintResource(original))
   const [text, setText] = useState(seeded.text)
   const [refusal, setRefusal] = useState<Option.Option<EditRefusal>>(Option.none())
+  const isChangedFromSeed = (changed: string): boolean => changed !== seeded.text
   return {
     text,
-    isTextChanged: text !== seeded.text,
+    isTextChanged: isChangedFromSeed(text),
+    isChangedFromSeed,
     changeText: setText,
     refusal,
     dismissRefusal: () => {

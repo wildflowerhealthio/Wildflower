@@ -19,9 +19,16 @@ import {
   synthesizedCombinationOf,
 } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { Chip, Dialog, Notice, widestLabel } from '@wildflowerhealthio/react-tundraish'
+import {
+  Chip,
+  ConfirmDialog,
+  Dialog,
+  Notice,
+  widestLabel,
+} from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Either, Option } from 'effect'
 import { type JSX, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import type { IncomingRecordsCombination } from '../../use-import-machine.ts'
 import { recordKeyText } from '../manual-inspection-record-card-ids.ts'
@@ -38,11 +45,14 @@ import {
   CANCEL_LABEL,
   CANNOT_BE_MERGED_LINE,
   CHECK_MERGED_RECORD_LABEL,
+  CLOSE_AND_LOSE_LABEL,
   differentEntitiesWarning,
   editRemovedByLaterChoiceLine,
   IMPORTED_KICKER,
   KEPT_RECORD_TAG,
   KICKER_SEPARATOR,
+  LOSE_TYPED_JSON_QUESTION,
+  LOSE_TYPED_MERGED_JSON_LINE,
   MADE_FROM_HEADING,
   madeFromLine,
   MERGE_EXPLANATION,
@@ -328,6 +338,7 @@ const MergedRecordStep = ({
   review,
   mergedRecord,
   isShown,
+  onTypedChange,
   onBack,
   onCancel,
   onMerge,
@@ -336,13 +347,15 @@ const MergedRecordStep = ({
   readonly mergedRecord: MergedRecord
   /** Whether the step is the one on screen; while the reviewer is back at the list it stays, hidden, with what they typed. */
   readonly isShown: boolean
+  /** Whether the JSON is other than the merged record it was seeded from: the reviewer typed something that is still there. Called as the JSON changes. */
+  readonly onTypedChange: (isTyped: boolean) => void
   readonly onBack: () => void
   readonly onCancel: () => void
   readonly onMerge: (combination: IncomingRecordsCombination) => void
 }): JSX.Element => {
   const { synthesized, isCombined, terminal, otherConstituents, keptEntry, tickedEntries } =
     mergedRecord
-  const { text, changeText, refusal, dismissRefusal, tryKeepText } =
+  const { text, isChangedFromSeed, changeText, refusal, dismissRefusal, tryKeepText } =
     useResourceEditDraft(synthesized)
   const jsonDomId = useId()
   const linesDomId = useId()
@@ -423,6 +436,8 @@ const MergedRecordStep = ({
             value={text}
             onChange={(event) => {
               changeText(event.target.value)
+              // In the same update, so a close asked for at once already asks first.
+              onTypedChange(isChangedFromSeed(event.target.value))
             }}
             rows={18}
           />
@@ -490,8 +505,10 @@ const MergedRecordStep = ({
  * beside the ticked records, and **Merge records** combines the others with
  * the first of them in the import (`recordsToCombineOf`), which is never
  * asked, with the JSON as that record's edit, or no edit when the JSON is
- * what the record writes without one. Cancel, Escape and the × change
- * nothing; Back goes to the list with the ticks as they were.
+ * what the record writes without one. Cancel, Escape, the × and a click
+ * outside change nothing, and ask first ({@link LOSE_TYPED_JSON_QUESTION})
+ * while the JSON holds what the reviewer typed; Back goes to the list with
+ * the ticks as they were.
  *
  * @remarks
  * The merged record is read off the plan once, when the second step opens
@@ -515,6 +532,8 @@ const CombineRecordsDialog = ({
     Option.none()
   )
   const [isChecking, setChecking] = useState(false)
+  const [isTyped, setTyped] = useState(false)
+  const [isAskingToClose, setAskingToClose] = useState(false)
   const candidates = useMemo(
     () => combineCandidatesOfType(plan, resourceType),
     [plan, resourceType]
@@ -533,80 +552,112 @@ const CombineRecordsDialog = ({
   const close = (): void => {
     setOpen(false)
   }
+  const handleCancel = (): void => {
+    if (isTyped) setAskingToClose(true)
+    else close()
+  }
   return (
-    <Dialog
-      open={open}
-      onClose={onClosed}
-      title={MERGE_RECORDS_TITLE}
-      width={isChecking ? 'screen' : 'column'}
-    >
-      {mergedRecordIfMade.pipe(
-        Option.map((mergedRecord) => (
-          <MergedRecordStep
-            key="merged-record"
-            review={review}
-            mergedRecord={mergedRecord}
-            isShown={isChecking}
-            onBack={() => {
-              setChecking(false)
-            }}
-            onCancel={close}
-            onMerge={(combination) => {
-              combineIncomingRecords(combination)
-              close()
-            }}
-          />
-        )),
-        Option.getOrNull
-      )}
-      <div ref={listRef} hidden={isChecking} className={styles['combine-records-dialog__step']}>
-        <RecordsToTick
-          review={review}
-          resourceType={resourceType}
-          candidates={candidates}
-          tickedKeys={tickedKeys}
-          onToggle={(key) => {
-            setTickedKeys((ticked) =>
-              ticked.some((tickedKey) => RecordKeyed.sameKey(tickedKey, key))
-                ? ticked.filter((tickedKey) => !RecordKeyed.sameKey(tickedKey, key))
-                : [...ticked, key]
-            )
-            // Another selection is another merged record: the one made, and what was typed in it, go.
-            setMergedRecordIfMade(Option.none())
-          }}
-        />
-        {recordsToCombineOf(plan, tickedKeys).pipe(
-          Option.flatMap((recordsToCombine) => differentEntitiesTickedOf(plan, recordsToCombine)),
-          Option.map((differentEntities) => (
-            <DifferentEntitiesNotice
-              key="different-entities"
+    <>
+      <Dialog
+        open={open}
+        onClose={onClosed}
+        onCancel={(event) => {
+          if (!isTyped) return
+          event.preventDefault()
+          setAskingToClose(true)
+        }}
+        title={MERGE_RECORDS_TITLE}
+        width={isChecking ? 'screen' : 'column'}
+      >
+        {mergedRecordIfMade.pipe(
+          Option.map((mergedRecord) => (
+            <MergedRecordStep
+              key="merged-record"
               review={review}
-              differentEntities={differentEntities}
+              mergedRecord={mergedRecord}
+              isShown={isChecking}
+              onTypedChange={setTyped}
+              onBack={() => {
+                setChecking(false)
+              }}
+              onCancel={handleCancel}
+              onMerge={(combination) => {
+                combineIncomingRecords(combination)
+                close()
+              }}
             />
           )),
           Option.getOrNull
         )}
-        <div className={styles['combine-records-dialog__buttons']}>
-          <button type="button" className="button-3 outline" onClick={close}>
-            {CANCEL_LABEL}
-          </button>
-          <button
-            type="button"
-            className="button-3 filled"
-            disabled={!canGoOn}
-            onClick={() => {
-              if (Option.isNone(mergedRecordIfMade)) {
-                setMergedRecordIfMade(mergedRecordOf(plan, tickedKeys))
-              }
-              setChecking(true)
+        <div ref={listRef} hidden={isChecking} className={styles['combine-records-dialog__step']}>
+          <RecordsToTick
+            review={review}
+            resourceType={resourceType}
+            candidates={candidates}
+            tickedKeys={tickedKeys}
+            onToggle={(key) => {
+              setTickedKeys((ticked) =>
+                ticked.some((tickedKey) => RecordKeyed.sameKey(tickedKey, key))
+                  ? ticked.filter((tickedKey) => !RecordKeyed.sameKey(tickedKey, key))
+                  : [...ticked, key]
+              )
+              // Another selection is another merged record: the one made, and what was typed in it, go.
+              setMergedRecordIfMade(Option.none())
+              setTyped(false)
             }}
-            {...widestLabel({ labels: [CHECK_MERGED_RECORD_LABEL, TICK_TWO_OR_MORE_LABEL] })}
-          >
-            {canGoOn ? CHECK_MERGED_RECORD_LABEL : TICK_TWO_OR_MORE_LABEL}
-          </button>
+          />
+          {recordsToCombineOf(plan, tickedKeys).pipe(
+            Option.flatMap((recordsToCombine) => differentEntitiesTickedOf(plan, recordsToCombine)),
+            Option.map((differentEntities) => (
+              <DifferentEntitiesNotice
+                key="different-entities"
+                review={review}
+                differentEntities={differentEntities}
+              />
+            )),
+            Option.getOrNull
+          )}
+          <div className={styles['combine-records-dialog__buttons']}>
+            <button type="button" className="button-3 outline" onClick={handleCancel}>
+              {CANCEL_LABEL}
+            </button>
+            <button
+              type="button"
+              className="button-3 filled"
+              disabled={!canGoOn}
+              onClick={() => {
+                if (Option.isNone(mergedRecordIfMade)) {
+                  setMergedRecordIfMade(mergedRecordOf(plan, tickedKeys))
+                }
+                setChecking(true)
+              }}
+              {...widestLabel({ labels: [CHECK_MERGED_RECORD_LABEL, TICK_TWO_OR_MORE_LABEL] })}
+            >
+              {canGoOn ? CHECK_MERGED_RECORD_LABEL : TICK_TWO_OR_MORE_LABEL}
+            </button>
+          </div>
         </div>
-      </div>
-    </Dialog>
+      </Dialog>
+      <ConfirmDialog
+        open={isAskingToClose}
+        title={LOSE_TYPED_JSON_QUESTION}
+        confirmLabel={CLOSE_AND_LOSE_LABEL}
+        destructive
+        pending={false}
+        onConfirm={() => {
+          // Close the confirm first, so focus goes back into the dialog before the dialog closes and hands it on.
+          flushSync(() => {
+            setAskingToClose(false)
+          })
+          close()
+        }}
+        onCancel={() => {
+          setAskingToClose(false)
+        }}
+      >
+        {LOSE_TYPED_MERGED_JSON_LINE}
+      </ConfirmDialog>
+    </>
   )
 }
 
