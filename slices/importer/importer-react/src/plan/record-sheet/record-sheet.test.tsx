@@ -35,7 +35,7 @@ import {
   exactMatches,
   fuzzyMatches,
   incomingRecordOf,
-  mergedPairOf,
+  combinedPairOf,
   planOfEntries,
   probableMatch,
   reviewedPlanOf,
@@ -581,12 +581,12 @@ describe('RecordSheet', () => {
 
     // Assert
     expect({
-      mergedInto: choicesMade.map((choice) =>
+      combinedInto: choicesMade.map((choice) =>
         RecordChoice.is('MergeIntoExistingRecord')(choice) ? choice.existing.id : null
       ),
       isChanged: within(sheet()).queryByText('Changed') !== null,
       description: descriptionOf(option('Use this existing record')).slice(0, 1),
-    }).toEqual({ mergedInto: [null, 's-1'], isChanged: false, description: ['Suggested'] })
+    }).toEqual({ combinedInto: [null, 's-1'], isChanged: false, description: ['Suggested'] })
   })
 
   it('does not mark an existing record Suggested when the suggestion merges into another', () => {
@@ -1328,7 +1328,7 @@ describe('RecordSheet of merged records', () => {
   }
 
   it('shows a merged record as merged into its kept record, says where it goes, and offers no edit but says where to edit', () => {
-    const { merged, plan } = mergedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
+    const { merged, plan } = combinedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
 
     renderSheetIn(plan, RecordKeyed.keyOf(merged))
 
@@ -1360,7 +1360,7 @@ describe('RecordSheet of merged records', () => {
   })
 
   it('follows a merged record’s one link, to its kept record, where to edit, and lists there the records combined into it', async () => {
-    const { merged, plan } = mergedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
+    const { merged, plan } = combinedPairOf(Option.some(RecordChoice.SaveAsNewRecord()))
     renderSheetIn(plan, RecordKeyed.keyOf(merged))
     /** The sheet's links that name a record. */
     const recordLinks = (): readonly (string | null)[] =>
@@ -1370,12 +1370,16 @@ describe('RecordSheet of merged records', () => {
 
     const linksOfMerged = recordLinks()
     await userEvent.click(within(sheet()).getByRole('button', { name: 'Tyra Banks from a.har' }))
-    const mergedRecords = within(screen.getByRole('region', { name: 'Merged into this record' }))
+    const recordsCombinedIntoIt = within(
+      screen.getByRole('region', { name: 'Merged into this record' })
+    )
 
     expect({
       linksOfMerged,
       linksOfKept: recordLinks(),
-      mergedRecordsListed: mergedRecords.getAllByRole('listitem').map((item) => item.textContent),
+      mergedRecordsListed: recordsCombinedIntoIt
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
       keptHasEditLink: within(sheet()).queryAllByRole('button', { name: 'Edit JSON' }).length,
     }).toEqual({
       linksOfMerged: ['Tyra Banks from a.har'],

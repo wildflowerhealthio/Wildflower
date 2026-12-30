@@ -79,8 +79,8 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
             now={review.readAt}
             fileTitle={RecordText.fileTitleOf(review, resolved)}
             fileSets={review.fileSets}
-            mergedInto={Option.map(recordReview.terminalEntryIfCombined, (kept) =>
-              CombinedRecordText.mergedIntoTextWithWayOutOf(
+            combinedInto={Option.map(recordReview.terminalEntryIfCombined, (kept) =>
+              CombinedRecordText.combinedIntoTextWithWayOutOf(
                 review.readAt,
                 review,
                 review.plan,

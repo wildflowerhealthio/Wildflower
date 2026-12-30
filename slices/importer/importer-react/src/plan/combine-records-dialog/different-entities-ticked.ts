@@ -20,7 +20,7 @@ interface DifferentEntity {
   readonly evidence: EvidenceOfDifferentEntities.Type
 }
 
-/** The kept record of a merge, and the ticked records that say they are other entities than it. */
+/** The kept record of a combination, and the ticked records that say they are other entities than it. */
 interface DifferentEntitiesTicked {
   readonly kept: PlanEntry.Type
   readonly others: Arr.NonEmptyReadonlyArray<DifferentEntity>
@@ -28,7 +28,7 @@ interface DifferentEntitiesTicked {
 
 /**
  * The records of `recordsToMerge` that say they are other entities than
- * the one the others are merged into, each compared with it as reviewed
+ * the one the others are combined into, each compared with it as reviewed
  * (`EvidenceOfDifferentEntities.betweenResources`: for Patients, birth
  * dates on different days); `None` when none does.
  */

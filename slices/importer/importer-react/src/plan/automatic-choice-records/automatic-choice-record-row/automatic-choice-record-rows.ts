@@ -128,34 +128,34 @@ const isPerson = (row: IncomingResource.Type): boolean =>
 /**
  * The last line of `decided`'s row: its reason tag (`ReasonTag.reasonTagOf`),
  * or, for a record combined with an imported record, where it goes
- * (`mergedInto`, `CombinedRecordText.mergedIntoTextOf`); for a person also
+ * (`combinedInto`, `CombinedRecordText.combinedIntoTextOf`); for a person also
  * its file in `batch` and how many records reference it; how many records
- * are combined with it (`mergedRecords`); then whether it is not needed,
+ * are combined with it (`recordsCombinedIntoIt`); then whether it is not needed,
  * which for a person stands in place of the count of referrers
  * (`personReasonLine`).
  */
 const reasonLineOf = ({
   batch,
   decided,
-  mergedInto,
-  mergedRecords,
+  combinedInto,
+  recordsCombinedIntoIt,
 }: {
   readonly batch: Pick<BatchAsRead, 'fileSets'>
   readonly decided: DecidedRecordReview
-  readonly mergedInto: Option.Option<string>
-  readonly mergedRecords: number
+  readonly combinedInto: Option.Option<string>
+  readonly recordsCombinedIntoIt: number
 }): string => {
-  const tag = Option.getOrElse(mergedInto, () => ReasonTag.reasonTagOf(reasonOf(decided)))
+  const tag = Option.getOrElse(combinedInto, () => ReasonTag.reasonTagOf(reasonOf(decided)))
   const isUnneeded = decided.label === 'Unneeded'
   return isPerson(decided.entry)
     ? personReasonLine({
         fileTitle: RecordText.fileTitleOf(batch, decided.entry),
         tag,
-        mergedRecords,
+        recordsCombinedIntoIt,
         referrers: decided.referrers,
         isUnneeded,
       })
-    : recordReasonLine({ tag, mergedRecords, isUnneeded })
+    : recordReasonLine({ tag, recordsCombinedIntoIt, isUnneeded })
 }
 
 /** What the rows are read from: a review's file sets, plan, resolution, possible merges and combined records, and when it was read. */
@@ -193,10 +193,10 @@ const rowFromResolved = (
     reasonLine: reasonLineOf({
       batch: review,
       decided: decidedReview,
-      mergedInto: Option.map(terminalEntryIfCombined, (kept) =>
-        CombinedRecordText.mergedIntoTextOf(review.readAt, review, review.plan, kept)
+      combinedInto: Option.map(terminalEntryIfCombined, (kept) =>
+        CombinedRecordText.combinedIntoTextOf(review.readAt, review, review.plan, kept)
       ),
-      mergedRecords: otherConstituents.length,
+      recordsCombinedIntoIt: otherConstituents.length,
     }),
     recordsCombinedWithIt: otherConstituents.length,
     keptRecordNameIfCombined: Option.map(terminalEntryIfCombined, (kept) =>

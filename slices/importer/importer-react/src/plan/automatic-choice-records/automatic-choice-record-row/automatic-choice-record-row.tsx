@@ -39,7 +39,7 @@ interface AutomaticChoiceRecordRowProps {
 /**
  * One record decided automatically: its title, with a Changed chip once the
  * reviewer changed its choice and an Edited chip once the record is edited
- * (Combined for one with records merged into it, `editChipOf`), its detail and its reason line, which together are a button that
+ * (Combined for one with records combined into it, `editChipOf`), its detail and its reason line, which together are a button that
  * opens the record's sheet, with a chevron at its end, and its choice (`RowChoiceSelect`): use one of
  * its existing records, save it as a new record, or don't add it. Reset is
  * offered only for a changed row; it takes itself away, so once the row is

@@ -51,7 +51,7 @@ interface RecordSheetProps {
  * The record sheet: everything about one record of the plan and its
  * choice, in a `Dialog` titled by the record's FHIR resource type. Top to
  * bottom: its heading (`RecordSheetHeading`); **On import**, its choice
- * (`RecordChoiceSection`); **Merged into this record**, the records merged
+ * (`RecordChoiceSection`); **Combined into this record**, the records merged
  * into a kept record (`CombinedRecordsSection`); **Changed fields**,
  * **Referencing records**, **Referenced by** and **References**; the links
  * into its JSON editor

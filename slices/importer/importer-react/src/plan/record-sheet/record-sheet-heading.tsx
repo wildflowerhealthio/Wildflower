@@ -13,7 +13,7 @@ interface RecordSheetHeadingProps {
   readonly record: RecordReviewed.Type
   /** The title of the file the record is listed under (`RecordText.fileTitleOf`). */
   readonly fileTitle: string
-  /** How many records are merged into it, which its edit chip reads (`editChipOf`). */
+  /** How many records are combined into it, which its edit chip reads (`editChipOf`). */
   readonly recordsCombinedWithIt: number
   /** The title's element, focusable from script, which focus goes to when what had it is gone. */
   readonly ref: Ref<HTMLHeadingElement>
@@ -22,7 +22,7 @@ interface RecordSheetHeadingProps {
 /**
  * The head of a record's sheet: the record's title, with a Changed chip
  * once the reviewer changed its choice and an Edited chip once it is edited
- * (Combined for one with records merged into it, `editChipOf`), over the
+ * (Combined for one with records combined into it, `editChipOf`), over the
  * file it is listed under.
  */
 const RecordSheetHeading = ({

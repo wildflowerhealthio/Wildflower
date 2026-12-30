@@ -26,16 +26,16 @@ import {
   CHOOSE_ANOTHER_EXISTING_LABEL,
   decisionMetaLine,
   editChipOf,
-  MERGED_INTO_THIS_HEADING,
+  COMBINED_INTO_THIS_HEADING,
   selectRecordLead,
   selectRecordTitle,
 } from '../../wording/plan-text.ts'
 import * as ReasonTag from '../../wording/reason-tag.ts'
 import * as RowText from '../../wording/row-text.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
+import { CombinedIntoKeptOptionCard } from './combined-into-kept-option-card.tsx'
 import { DontAddOptionRow } from './dont-add-option-row.tsx'
 import { MergeIntoThisExistingOptionCard } from './merge-into-this-existing-option-card.tsx'
-import { MergedIntoKeptOptionCard } from './merged-into-kept-option-card.tsx'
 import { SaveAsNewOptionCard } from './save-as-new-option-card.tsx'
 import styles from './manual-inspection-record-card.module.css'
 
@@ -52,8 +52,8 @@ interface ManualInspectionRecordCardProps {
   readonly fileTitle: string
   /** The file sets of the batch, whose titles say which file each other record the card names is from: the same object for as long as the plan is up. */
   readonly fileSets: BatchAsRead['fileSets']
-  /** Where the record goes with its kept record, as a sentence that names that record (`CombinedRecordText.mergedIntoTextWithWayOutOf`); `None` for a record combined with no imported record. */
-  readonly mergedInto: Option.Option<string>
+  /** Where the record goes with its kept record, as a sentence that names that record (`CombinedRecordText.combinedIntoTextWithWayOutOf`); `None` for a record combined with no imported record. */
+  readonly combinedInto: Option.Option<string>
   /** The card's DOM id, which the write bar scrolls to. */
   readonly domId: string
   /** Called with the card's own record's key: opens the existing-record picker its list shows. */
@@ -62,7 +62,7 @@ interface ManualInspectionRecordCardProps {
 
 /**
  * One record that needs a decision: its title, with an Edited chip once the
- * record is edited (Combined for one with records merged into it,
+ * record is edited (Combined for one with records combined into it,
  * `editChipOf`), which together are a button that opens the
  * record's sheet, with a chevron at its end; what is known of it; then
  * one option per way to import it, side by side: save it as a new record,
@@ -74,8 +74,8 @@ interface ManualInspectionRecordCardProps {
  * picker.
  *
  * A record combined with another imported record says, under its meta line,
- * where it goes with its kept record (`mergedInto`); that kept record is
- * its first option, selected (`MergedIntoKeptOptionCard`). Any other option
+ * where it goes with its kept record (`combinedInto`); that kept record is
+ * its first option, selected (`CombinedIntoKeptOptionCard`). Any other option
  * takes it out of the combination. A kept record lists the records combined with
  * it under its options (`CombinedRecordsList`).
  *
@@ -102,7 +102,7 @@ const UnmemoisedManualInspectionRecordCard = ({
   now,
   fileTitle,
   fileSets,
-  mergedInto,
+  combinedInto,
   domId,
   openExistingRecordPicker,
 }: ManualInspectionRecordCardProps): JSX.Element => {
@@ -170,9 +170,12 @@ const UnmemoisedManualInspectionRecordCard = ({
             referrers,
           })}
         </p>
-        {mergedInto.pipe(
+        {combinedInto.pipe(
           Option.map((whereItGoes) => (
-            <p key="merged-into" className={styles['manual-inspection-record-card__merged-into']}>
+            <p
+              key="combined-into"
+              className={styles['manual-inspection-record-card__combined-into']}
+            >
               {whereItGoes}
             </p>
           )),
@@ -186,8 +189,8 @@ const UnmemoisedManualInspectionRecordCard = ({
         <RadioCardGroup aria-label={selectRecordTitle({ resourceType, title, fileTitle })}>
           {terminalEntryIfCombined.pipe(
             Option.map((kept) => (
-              <MergedIntoKeptOptionCard
-                key="merged-into-kept"
+              <CombinedIntoKeptOptionCard
+                key="combined-into-kept"
                 name={radioName}
                 now={now}
                 fileSets={fileSets}
@@ -245,11 +248,14 @@ const UnmemoisedManualInspectionRecordCard = ({
           Option.getOrNull
         )}
         {otherConstituents.length === 0 ? null : (
-          <div className={styles['manual-inspection-record-card__merged-records']}>
+          <div className={styles['manual-inspection-record-card__combined-records']}>
             <h4
-              className={cn('text-label-2', styles['manual-inspection-record-card__merged-title'])}
+              className={cn(
+                'text-label-2',
+                styles['manual-inspection-record-card__combined-title']
+              )}
             >
-              {MERGED_INTO_THIS_HEADING}
+              {COMBINED_INTO_THIS_HEADING}
             </h4>
             <CombinedRecordsList now={now} fileSets={fileSets} entries={otherConstituents} />
           </div>

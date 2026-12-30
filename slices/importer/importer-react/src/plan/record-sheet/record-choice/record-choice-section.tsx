@@ -27,7 +27,7 @@ interface RecordChoiceSectionProps {
  * (`RecordChoiceRadioGroup`), from what the review says of the record
  * (`recordReviewOf`). For a record combined with another imported record, it
  * says where that record goes with its kept record
- * (`CombinedRecordText.mergedIntoTextWithWayOutOf`).
+ * (`CombinedRecordText.combinedIntoTextWithWayOutOf`).
  */
 const RecordChoiceSection = ({
   review,
@@ -41,8 +41,8 @@ const RecordChoiceSection = ({
         now={review.readAt}
         recordReview={recordReview}
         openExistingRecordPicker={openExistingRecordPicker}
-        mergedInto={Option.map(recordReview.terminalEntryIfCombined, (kept) =>
-          CombinedRecordText.mergedIntoTextWithWayOutOf(review.readAt, review, review.plan, kept)
+        combinedInto={Option.map(recordReview.terminalEntryIfCombined, (kept) =>
+          CombinedRecordText.combinedIntoTextWithWayOutOf(review.readAt, review, review.plan, kept)
         )}
       />
     </RecordSheetSection>

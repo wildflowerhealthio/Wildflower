@@ -115,7 +115,7 @@ const summaryTitle = (records: number, files: number): string =>
 
 /**
  * Under the Needs a decision count: how many records a decision is still
- * to be made at (`ImportPlan.keysToDecide`), so a record merged into one
+ * to be made at (`ImportPlan.keysToDecide`), so a record combined into one
  * of them is not counted again.
  */
 const openLine = (recordsToDecide: number): string => `${recordsToDecide} open`
@@ -126,9 +126,9 @@ const labelPartOf = (counts: PlanTotals.Counts, label: PlanResolution.Label): st
 
 /**
  * What `counts` says of each count word of its labels: "12 new", "2
- * updated", "55 linked", then what is not added, not needed, merged and
- * open, each part only when it counts a record. Labels that share a count
- * word are one part, so records merged with a record saved as new and
+ * updated", "55 linked", then what is not added, not needed, combined
+ * and open, each part only when it counts a record. Labels that share a count
+ * word are one part, so records combined with a record saved as new and
  * with one that needs a decision are counted together.
  */
 const labelPartsOf = (counts: PlanTotals.Counts): readonly string[] => {
@@ -149,7 +149,7 @@ const recordCountLine = (counts: PlanTotals.Counts): string =>
 
 /**
  * A file set's status line: "69 records · 12 new · 2 updated · 55 linked",
- * then what is not added, not needed, merged and open, each part only when
+ * then what is not added, not needed, combined and open, each part only when
  * it counts a record.
  */
 const fileSetLine = (counts: PlanTotals.Counts): string =>
@@ -206,7 +206,7 @@ const selectRecordTitle = (record: RecordToSelect): string =>
  * The write bar's action beside a waiting Import while a decision is still
  * to be made, which scrolls to the first record to decide: "2 records need
  * a decision". It counts the records to decide (`ImportPlan.keysToDecide`),
- * so a record merged into one of them is not counted again.
+ * so a record combined into one of them is not counted again.
  */
 const needsADecisionLabel = (recordsToDecide: number): string =>
   `${countOf(recordsToDecide, 'record')} ${recordsToDecide === 1 ? 'needs' : 'need'} a decision`
@@ -368,15 +368,15 @@ const SAVE_AS_NEW_LABEL = 'Save as a new record'
 /** The radio label of an existing record's option. */
 const USE_EXISTING_LABEL = 'Use this existing record'
 
-/** The radio label of the option of the kept record, on the card and in the sheet of a record merged into it. */
-const MERGE_INTO_IMPORTED_LABEL = 'Merge into this imported record'
+/** The radio label of the option of the kept record, on the card and in the sheet of a record combined into it. */
+const COMBINE_WITH_IMPORTED_LABEL = 'Combine with this imported record'
 
 /** An imported record as a sentence names it: "Tyra Ashford from lifelabs.pdf". */
 const recordFromFileText = ({ title, fileTitle }: Omit<RecordToSelect, 'resourceType'>): string =>
   `${title} from ${fileTitle}`
 
 /**
- * Where the kept record goes, which is where every record merged into it
+ * Where the kept record goes, which is where every record combined into it
  * goes: it is saved as new (`SavedAsNew`), it goes into a server record
  * (`IntoServerRecord`, holding that record's title), it is not added
  * (`NotAdded`), or nothing is decided for it yet (`NotDecided`).
@@ -394,12 +394,12 @@ type WhereKeptRecordGoes = Data.TaggedEnum<{
 const WhereKeptRecordGoes = Data.taggedEnum<WhereKeptRecordGoes>()
 
 /**
- * What a merged record's row, card and sheet say became of it, with no
- * full stop: "Merged into Tyra Banks from a.har, which is saved as new",
+ * What a combined record's row, card and sheet say became of it, with no
+ * full stop: "Combined into Tyra Banks from a.har, which is saved as new",
  * "…, which goes into the existing record Tyra Banks", "…, which is not
  * added" or "…, which needs a decision".
  */
-const mergedIntoText = ({
+const combinedIntoText = ({
   kept,
   whereKeptGoes,
 }: {
@@ -407,7 +407,7 @@ const mergedIntoText = ({
   readonly kept: string
   readonly whereKeptGoes: WhereKeptRecordGoes
 }): string =>
-  `Merged into ${kept}, which ${WhereKeptRecordGoes.$match(whereKeptGoes, {
+  `Combined into ${kept}, which ${WhereKeptRecordGoes.$match(whereKeptGoes, {
     SavedAsNew: () => 'is saved as new',
     IntoServerRecord: ({ serverRecordTitle }) =>
       `goes into the existing record ${serverRecordTitle}`,
@@ -416,17 +416,20 @@ const mergedIntoText = ({
   })}`
 
 /**
- * Said after {@link mergedIntoText} on a merged record's card and in its
- * sheet, over its options: how the record leaves the merge.
+ * Said after {@link combinedIntoText} on a combined record's card and in its
+ * sheet, over its options: how the record leaves the combination.
  */
-const TAKE_OUT_OF_MERGE_LINE = 'Choose another option to take this record out of the merge.'
+const TAKE_OUT_OF_COMBINATION_LINE =
+  'Choose another option to take this record out of the combination.'
 
-/** The heading over the records merged into a kept record, on its card and in its sheet. */
-const MERGED_INTO_THIS_HEADING = 'Merged into this record'
+/** The heading over the records combined into a kept record, on its card and in its sheet. */
+const COMBINED_INTO_THIS_HEADING = 'Combined into this record'
 
-/** "1 record merged into it": how many records are merged into a kept record, on its row; `null` when none is. */
-const mergedIntoItText = (mergedRecords: number): string | null =>
-  mergedRecords === 0 ? null : `${countOf(mergedRecords, 'record')} merged into it`
+/** "1 record combined into it": how many records are combined into a kept record, on its row; `null` when none is. */
+const combinedIntoItText = (recordsCombinedIntoIt: number): string | null =>
+  recordsCombinedIntoIt === 0
+    ? null
+    : `${countOf(recordsCombinedIntoIt, 'record')} combined into it`
 
 /** The radio label of the line that leaves the record out. */
 const DONT_ADD_LABEL = "Don't add"
@@ -646,14 +649,14 @@ const LABEL_WORDING = {
     referencedState: 'Not needed',
   },
   CombinedIntoNewRecord: {
-    countWord: 'merged',
+    countWord: 'combined',
     isCountedOnSummaryCard: false,
-    referencedState: 'Merged',
+    referencedState: 'Combined',
   },
   CombinedIntoUndecidedRecord: {
-    countWord: 'merged',
+    countWord: 'combined',
     isCountedOnSummaryCard: false,
-    referencedState: 'Merged, needs a decision',
+    referencedState: 'Combined, needs a decision',
   },
   Open: { countWord: 'open', isCountedOnSummaryCard: false, referencedState: SELECT_PLACEHOLDER },
 } as const satisfies { readonly [Label in PlanResolution.Label]: LabelWording }
@@ -686,8 +689,8 @@ const useRecordLabel = ({
   readonly updates: boolean
 }): string => `Use ${title}${updates ? ', updated' : ''}`
 
-/** A row's option of the kept record its record is merged into, named as a sentence names it ({@link recordFromFileText}), since an existing record of the same name can be another option: "Merge into Tyra Banks from a.har". */
-const mergeIntoImportedOptionLabel = (keptRecord: string): string => `Merge into ${keptRecord}`
+/** A row's option of the kept record its record is combined into, named as a sentence names it ({@link recordFromFileText}), since an existing record of the same name can be another option: "Combine into Tyra Banks from a.har". */
+const combineIntoImportedOptionLabel = (keptRecord: string): string => `Combine into ${keptRecord}`
 
 /** The name of a row's choice: "On import: Tyra Banks". */
 const onImportLabel = (title: string): string => `On import: ${title}`
@@ -718,27 +721,27 @@ const NO_MATCH_TAG = 'New · no match'
 const UNNEEDED_LINE = 'Not written: no record written references it'
 
 /**
- * A row's last line: its tag, how many records are merged into it
- * ({@link mergedIntoItText}), then, for a record that is not needed,
+ * A row's last line: its tag, how many records are combined into it
+ * ({@link combinedIntoItText}), then, for a record that is not needed,
  * {@link UNNEEDED_LINE}.
  */
 const recordReasonLine = ({
   tag,
-  mergedRecords,
+  recordsCombinedIntoIt,
   isUnneeded,
 }: {
   readonly tag: string
-  readonly mergedRecords: number
+  readonly recordsCombinedIntoIt: number
   readonly isUnneeded: boolean
 }): string =>
-  [tag, mergedIntoItText(mergedRecords), isUnneeded ? UNNEEDED_LINE : null]
+  [tag, combinedIntoItText(recordsCombinedIntoIt), isUnneeded ? UNNEEDED_LINE : null]
     .filter((part) => part !== null)
     .join(' · ')
 
 /**
- * A person's row's last line: "a.har · New · no match · 1 record merged
- * into it · referenced by 22 records", the merged records only when a
- * record is merged into it ({@link mergedIntoItText}), the referrers only
+ * A person's row's last line: "a.har · New · no match · 1 record
+ * combined into it · referenced by 22 records", the combined records only when a
+ * record is combined into it ({@link combinedIntoItText}), the referrers only
  * when a record references it. For a person that is not needed,
  * {@link UNNEEDED_LINE} in place of the referrers: none of them is written
  * naming it, so a count of them beside it would say it is referenced where
@@ -747,21 +750,21 @@ const recordReasonLine = ({
 const personReasonLine = ({
   fileTitle,
   tag,
-  mergedRecords,
+  recordsCombinedIntoIt,
   referrers,
   isUnneeded,
 }: {
   /** The title of the file set it is listed under. */
   readonly fileTitle: string
   readonly tag: string
-  readonly mergedRecords: number
+  readonly recordsCombinedIntoIt: number
   readonly referrers: number
   readonly isUnneeded: boolean
 }): string =>
   [
     fileTitle,
     tag,
-    mergedIntoItText(mergedRecords),
+    combinedIntoItText(recordsCombinedIntoIt),
     isUnneeded ? UNNEEDED_LINE : referredText(referrers),
   ]
     .filter((part) => part !== null)
@@ -1209,12 +1212,12 @@ const EDITED_CHIP = 'Edited'
 
 /**
  * The chip in place of {@link EDITED_CHIP} on an edited record with
- * records merged into it: its edit is the merged record's JSON, which
- * merging combined, whether or not the reviewer typed in it.
+ * records combined into it: its edit is the combined record's JSON, which
+ * combining put together, whether or not the reviewer typed in it.
  */
 const COMBINED_CHIP = 'Combined'
 
-/** The chip on an edited record with `recordsCombinedWithIt` records merged into it: {@link COMBINED_CHIP} when any is, else {@link EDITED_CHIP}. */
+/** The chip on an edited record with `recordsCombinedWithIt` records combined into it: {@link COMBINED_CHIP} when any is, else {@link EDITED_CHIP}. */
 const editChipOf = (recordsCombinedWithIt: number): string =>
   recordsCombinedWithIt === 0 ? EDITED_CHIP : COMBINED_CHIP
 
@@ -1246,7 +1249,7 @@ interface ChoiceChangeConfirmWording {
 /** The action of the confirm before a choice change that removes edits. */
 const CHANGE_AND_REMOVE_EDITS_LABEL = 'Change and remove edits'
 
-/** The action of the confirm before a choice change that takes records out of merges whose kept records are edited. */
+/** The action of the confirm before a choice change that takes records out of combinations whose kept records are edited. */
 const TAKE_OUT_LABEL = 'Change and take out'
 
 /**
@@ -1257,12 +1260,12 @@ const TAKE_OUT_LABEL = 'Change and take out'
  * an edit can change many fields. For one record's change, "Remove your
  * edits to this record?", "Your edits were made for this record's current
  * choice, so changing it removes them. What you typed will be lost." and
- * **Change and remove edits**. For one record with records merged into it,
- * whose edit is the merged record's JSON, which the reviewer may not have
- * typed in: "Remove the merged record's JSON?", "This record's JSON holds
- * what merging combined from the records merged into it, and any changes
+ * **Change and remove edits**. For one record with records combined into it,
+ * whose edit is the combined record's JSON, which the reviewer may not have
+ * typed in: "Remove the combined record's JSON?", "This record's JSON holds
+ * what combining put together from the records combined into it, and any changes
  * made to it. It was made for this record's current choice, so changing it
- * removes it. The records stay merged." and **Change and remove JSON**. For
+ * removes it. The records stay combined." and **Change and remove JSON**. For
  * a change of several records, by how many lose their edits: "Remove your
  * edits to 2 records?" and "2 of these records have edits made for their
  * current choice, so changing it removes them. What you typed in them will
@@ -1275,12 +1278,12 @@ const TAKE_OUT_LABEL = 'Change and take out'
  * before them that update the same existing record, so this change removes
  * them. What you typed will be lost."
  *
- * Before one that takes records out of merges whose kept records are
+ * Before one that takes records out of combinations whose kept records are
  * edited, naming each kept record, since that is where to edit: "Take this
- * record out of the merge?", "What it added to Tyra Banks from a.har stays
+ * record out of the combination?", "What it added to Tyra Banks from a.har stays
  * in that record's JSON. Nothing is removed from it: to take out what this
  * record added, edit Tyra Banks from a.har." and **Change and take out**;
- * for several, "Take 2 records out of their merges?" and "What they added
+ * for several, "Take 2 records out of their combinations?" and "What they added
  * to Tyra Banks from a.har stays in that record's JSON. …"
  */
 const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceChangeConfirmWording =
@@ -1291,8 +1294,8 @@ const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceCha
       confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
     }),
     KeptRecord: () => ({
-      title: "Remove the merged record's JSON?",
-      line: "This record's JSON holds what merging combined from the records merged into it, and any changes made to it. It was made for this record's current choice, so changing it removes it. The records stay merged.",
+      title: "Remove the combined record's JSON?",
+      line: "This record's JSON holds what combining put together from the records combined into it, and any changes made to it. It was made for this record's current choice, so changing it removes it. The records stay combined.",
       confirmLabel: 'Change and remove JSON',
     }),
     Records: ({ editsRemoved }) => ({
@@ -1308,17 +1311,17 @@ const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceCha
       line: 'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.',
       confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
     }),
-    TakenOutOfMerge: ({ takenOut, keptRecords }) => {
+    TakenOutOfCombination: ({ takenOut, keptRecords }) => {
       const kept = recordList.format(keptRecords)
       const isOneKept = keptRecords.length === 1
       return takenOut === 1
         ? {
-            title: 'Take this record out of the merge?',
+            title: 'Take this record out of the combination?',
             line: `What it added to ${kept} stays in that record's JSON. Nothing is removed from it: to take out what this record added, edit ${kept}.`,
             confirmLabel: TAKE_OUT_LABEL,
           }
         : {
-            title: `Take ${takenOut} records out of their merges?`,
+            title: `Take ${takenOut} records out of their combinations?`,
             line: `What they added to ${kept} stays in ${isOneKept ? "that record's" : "those records'"} JSON. Nothing is removed from it: to take out what these records added, edit ${kept}.`,
             confirmLabel: TAKE_OUT_LABEL,
           }
@@ -1354,7 +1357,7 @@ const NOT_ADDED_EDIT_CONSEQUENCE =
 /**
  * What keeping an edit does to the record, said under its title in its
  * editor, by its effective choice (`RecordReviewed.effectiveChoiceOf`). A
- * record merged into another imported record has no editor, so its choice
+ * record combined into another imported record has no editor, so its choice
  * is not one of these.
  */
 const editConsequenceOf = (choice: Option.Option<RecordChoice.Terminal>): string =>
@@ -1368,36 +1371,36 @@ const editConsequenceOf = (choice: Option.Option<RecordChoice.Terminal>): string
   })
 
 /**
- * Said in a merged record's sheet in place of the links into its JSON
+ * Said in a combined record's sheet in place of the links into its JSON
  * editor, true wherever the kept record goes: why it has no editor, and
  * where to edit instead.
  */
 const EDIT_KEPT_RECORD_LINE =
-  'This record has nothing of its own to edit while it is merged: only its identifiers go with the record it is merged into, wherever that goes. To change what is written, edit'
+  'This record has nothing of its own to edit while it is combined: only its identifiers go with the record it is combined into, wherever that goes. To change what is written, edit'
 
-/** The action on a group of people's records, and on Needs a decision, that opens the merge dialog for the records of `resourceType`: "Merge Patient records…". */
-const combineRecordsLabel = (resourceType: string): string => `Merge ${resourceType} records…`
+/** The action on a group of people's records, and on Needs a decision, that opens the combine dialog for the records of `resourceType`: "Combine Patient records…". */
+const combineRecordsLabel = (resourceType: string): string => `Combine ${resourceType} records…`
 
-/** The title of the merge dialog. */
-const MERGE_RECORDS_TITLE = 'Merge imported records'
+/** The title of the combine dialog. */
+const COMBINE_RECORDS_TITLE = 'Combine imported records'
 
-/** The merge dialog's first step's heading, which names its checkboxes: "Tick the Patient records that are the same". */
+/** The combine dialog's first step's heading, which names its checkboxes: "Tick the Patient records that are the same". */
 const tickRecordsHeading = (resourceType: string): string =>
   `Tick the ${resourceType} records that are the same`
 
 /**
- * Under the merge dialog's first heading: what merging does, true wherever
- * the merged record goes, into a new record, into an existing record or
+ * Under the combine dialog's first heading: what combining does, true wherever
+ * the combined record goes, into a new record, into an existing record or
  * nowhere. The kept record is the first ticked in the list's order, which
  * the list marks ({@link KEPT_RECORD_TAG}).
  */
-const MERGE_EXPLANATION =
+const COMBINE_EXPLANATION =
   'The records you tick become one record, which goes where the first ticked record in this list goes now. Next you check its JSON. All their identifiers go with it, and records that reference any of them will reference it instead.'
 
-/** The tag on the first ticked record of the merge dialog's list once two or more are ticked: the others are merged into it. */
+/** The tag on the first ticked record of the combine dialog's list once two or more are ticked: the others are combined into it. */
 const KEPT_RECORD_TAG = 'Kept'
 
-/** A ticked record of the merge dialog that says it is another entity than the kept record, as a sentence names it, and what says so. */
+/** A ticked record of the combine dialog that says it is another entity than the kept record, as a sentence names it, and what says so. */
 interface DifferentEntityText {
   readonly record: string
   readonly evidence: EvidenceOfDifferentEntities.Type
@@ -1429,13 +1432,13 @@ const differentEntitiesSentence = (
 }
 
 /**
- * Said in the merge dialog, over the first step's actions and over the
+ * Said in the combine dialog, over the first step's actions and over the
  * second step's JSON, when ticked records say they are other entities than
  * the kept record: what says so, a sentence for each kind of evidence, and
- * that the merge is the reviewer's to make. It warns; the merge can still
- * be made. "Tyra Banks from a.har and Tyra Banks from b.har have different
- * birth dates. Merge them only if they are the same person."; of several,
- * "…Merge them only if they are all the same person."
+ * that the combination is the reviewer's to make. It warns; the records can
+ * still be combined. "Tyra Banks from a.har and Tyra Banks from b.har have different
+ * birth dates. Combine them only if they are the same person."; of several,
+ * "…Combine them only if they are all the same person."
  */
 const differentEntitiesWarning = ({
   keptRecord,
@@ -1453,11 +1456,11 @@ const differentEntitiesWarning = ({
       )
     ),
     others.length === 1
-      ? 'Merge them only if they are the same person.'
-      : 'Merge them only if they are all the same person.',
+      ? 'Combine them only if they are the same person.'
+      : 'Combine them only if they are all the same person.',
   ].join(' ')
 
-/** Where an imported record goes as its choice stands, on its line of the merge dialog's list. */
+/** Where an imported record goes as its choice stands, on its line of the combine dialog's list. */
 const whereRecordGoesNowText: (whereItGoes: WhereKeptRecordGoes) => string =
   WhereKeptRecordGoes.$match({
     SavedAsNew: () => 'Saved as new',
@@ -1467,48 +1470,48 @@ const whereRecordGoesNowText: (whereItGoes: WhereKeptRecordGoes) => string =
     NotDecided: () => 'Needs a decision',
   })
 
-/** Said under a record of the merge dialog's list that cannot be ticked: it has an identifier match on the server that may be its own; and how the others join it there instead. */
-const CANNOT_BE_MERGED_LINE =
-  "Can't be merged: an existing record has its identifier and may be the same record. To put another record with it, choose that existing record for both."
+/** Said under a record of the combine dialog's list that cannot be ticked: it has an identifier match on the server that may be its own; and how the others join it there instead. */
+const CANNOT_BE_COMBINED_LINE =
+  "Can't be combined: an existing record has its identifier and may be the same record. To put another record with it, choose that existing record for both."
 
 /**
- * Said over the merge dialog's first step's actions when the reviewer has
- * gone back from a merged record's JSON they typed in: what they typed is
+ * Said over the combine dialog's first step's actions when the reviewer has
+ * gone back from a combined record's JSON they typed in: what they typed is
  * kept while the ticks stay, and goes when one changes.
  */
 const TICK_CHANGE_REPLACES_TYPED_LINE =
-  "You changed the merged record's JSON. Changing which records are ticked makes the merged record again and replaces what you typed."
+  "You changed the combined record's JSON. Changing which records are ticked makes the combined record again and replaces what you typed."
 
-/** The merge dialog's first step's action while fewer than two records are ticked, disabled. */
+/** The combine dialog's first step's action while fewer than two records are ticked, disabled. */
 const TICK_TWO_OR_MORE_LABEL = 'Tick two or more records'
 
-/** The merge dialog's first step's action once two or more records are ticked: on to the merged record's JSON. */
-const CHECK_MERGED_RECORD_LABEL = 'Check the merged record'
+/** The combine dialog's first step's action once two or more records are ticked: on to the combined record's JSON. */
+const CHECK_COMBINED_RECORD_LABEL = 'Check the combined record'
 
-/** The merge dialog's second step's heading. */
-const MERGED_RECORD_HEADING = 'Check the merged record'
+/** The combine dialog's second step's heading. */
+const COMBINED_RECORD_HEADING = 'Check the combined record'
 
-/** The heading over the ticked records the merged record was made from, each read only, in the merge dialog. */
+/** The heading over the ticked records the combined record was made from, each read only, in the combine dialog. */
 const MADE_FROM_HEADING = 'Made from'
 
-/** What the merge dialog's second step says of the merged record's JSON: the kept record as a sentence names it ({@link recordFromFileText}), and where it goes. */
-interface MergedRecordJson {
+/** What the combine dialog's second step says of the combined record's JSON: the kept record as a sentence names it ({@link recordFromFileText}), and where it goes. */
+interface CombinedRecordJson {
   readonly keptRecord: string
   readonly whereItGoes: WhereKeptRecordGoes
 }
 
 /**
- * Under the merge dialog's second heading: where the merged record goes, in
- * the words a merged record's sentence uses ({@link mergedIntoText}), what
+ * Under the combine dialog's second heading: where the combined record goes, in
+ * the words a combined record's sentence uses ({@link combinedIntoText}), what
  * the JSON is to that, the identifiers the write adds that it does not
  * show, and what an edit of it cannot change.
  */
-const mergedRecordJsonLine = ({ keptRecord, whereItGoes }: MergedRecordJson): string =>
+const combinedRecordJsonLine = ({ keptRecord, whereItGoes }: CombinedRecordJson): string =>
   WhereKeptRecordGoes.$match(whereItGoes, {
     SavedAsNew: () =>
-      "The records are saved as one new record: this JSON, with the identifiers of all of them added. Its resourceType and identifiers can't be changed here.",
+      "The records are saved as one new record: this JSON, which shows the identifiers of all of them. Its resourceType and identifiers can't be changed here.",
     IntoServerRecord: ({ serverRecordTitle }) =>
-      `The records go into the existing record ${serverRecordTitle}. This JSON is written there, with the identifiers of all of them added. Its resourceType, id and identifiers can't be changed here.`,
+      `The records go into the existing record ${serverRecordTitle}. This JSON is written there, and shows the identifiers of all of them. Its resourceType, id and identifiers can't be changed here.`,
     NotAdded: () =>
       `The records are not added. This JSON is used only if you save ${keptRecord} as a new record. Its resourceType and identifiers can't be changed here.`,
     NotDecided: () =>
@@ -1516,13 +1519,13 @@ const mergedRecordJsonLine = ({ keptRecord, whereItGoes }: MergedRecordJson): st
   })
 
 /**
- * Under {@link mergedRecordJsonLine}: what the JSON starts from, naming the
+ * Under {@link combinedRecordJsonLine}: what the JSON starts from, naming the
  * kept record, and which value stands where records disagree, a fuller name
  * standing for the shorter names it covers whichever record states it. The
  * JSON starts from what the kept record writes: its own content, or, when
  * it goes into an existing record, that record with the fields the kept
  * record gives it, which no record under Made from shows. Its next words
- * follow what {@link mergedRecordJsonLine} says cannot be changed; when
+ * follow what {@link combinedRecordJsonLine} says cannot be changed; when
  * the JSON sets values aside (`isAnyValueSetAside`), it ends pointing at
  * the list of them.
  */
@@ -1530,7 +1533,7 @@ const madeFromLine = ({
   keptRecord,
   whereItGoes,
   isAnyValueSetAside,
-}: MergedRecordJson & { readonly isAnyValueSetAside: boolean }): string =>
+}: CombinedRecordJson & { readonly isAnyValueSetAside: boolean }): string =>
   `${WhereKeptRecordGoes.$match(whereItGoes, {
     IntoServerRecord: ({ serverRecordTitle }) =>
       `It starts from what ${keptRecord}, the kept record, writes into the existing record ${serverRecordTitle}, and adds each field and list item the records under ${MADE_FROM_HEADING} have that it lacks. Where they disagree, what it starts from stands, then the record listed first, ${COVERED_NAMES_EXCEPTION}.`,
@@ -1547,12 +1550,12 @@ const madeFromKeptRecordLine = (keptRecord: string): string =>
   `It starts from ${keptRecord}, the kept record, and adds each field and list item the others have that it lacks. Where two records disagree, the one listed first under ${MADE_FROM_HEADING} stands, ${COVERED_NAMES_EXCEPTION}.`
 
 /**
- * Said over the merge dialog's second step's actions when the records make
+ * Said over the combine dialog's second step's actions when the records make
  * no record together, in place of {@link madeFromLine}: the JSON is what
  * the kept record writes, nothing taken from the others but their
  * identifiers, and where to read what they hold.
  */
-const notCombinedLine = ({ keptRecord, whereItGoes }: MergedRecordJson): string =>
+const notCombinedLine = ({ keptRecord, whereItGoes }: CombinedRecordJson): string =>
   `What the other records hold could not be added to this JSON automatically, so apart from their identifiers it is ${WhereKeptRecordGoes.$match(
     whereItGoes,
     {
@@ -1669,14 +1672,14 @@ const fromRecordLabel = (record: string): string => `From ${record}`
 const showAllLabel = (lines: number): string => `Show all ${lines}`
 
 /**
- * Said under the merge dialog's second step's heading: the JSON is an edit
+ * Said under the combine dialog's second step's heading: the JSON is an edit
  * to the kept record, which stays when a record is taken back out of the
- * merge, and which choices for the kept record remove it later
+ * combination, and which choices for the kept record remove it later
  * (`PlanEntry.keepsEdit`): any but the existing record it goes into, or,
  * for one that goes into none, an existing record.
  */
-const editRemovedByLaterChoiceLine = ({ keptRecord, whereItGoes }: MergedRecordJson): string =>
-  `This JSON is kept as an edit to ${keptRecord}. Taking a record back out of the merge leaves what it brought in this JSON. ${WhereKeptRecordGoes.$match(
+const editRemovedByLaterChoiceLine = ({ keptRecord, whereItGoes }: CombinedRecordJson): string =>
+  `This JSON is kept as an edit to ${keptRecord}. Taking a record back out of the combination leaves what it brought in this JSON. ${WhereKeptRecordGoes.$match(
     whereItGoes,
     {
       IntoServerRecord: ({ serverRecordTitle }) =>
@@ -1687,42 +1690,42 @@ const editRemovedByLaterChoiceLine = ({ keptRecord, whereItGoes }: MergedRecordJ
     }
   )}, and you are asked first.`
 
-/** The name of the merge dialog's editable text field. */
-const MERGED_RECORD_JSON_LABEL = 'Merged record JSON'
+/** The name of the combine dialog's editable text field. */
+const COMBINED_RECORD_JSON_LABEL = 'Combined record JSON'
 
 /**
- * Said in the merge dialog, above its actions, when some of the ticked
+ * Said in the combine dialog, above its actions, when some of the ticked
  * records are edited: "This JSON replaces your edits to 2 of these
  * records."
  */
-const mergeReplacesEditsLine = (editedRecords: number): string =>
+const combinationReplacesEditsLine = (editedRecords: number): string =>
   `This JSON replaces your edits to ${editedRecords} of these records.`
 
-/** The merge dialog's second step's action that goes back to the list, the ticks as they were. */
+/** The combine dialog's second step's action that goes back to the list, the ticks as they were. */
 const BACK_LABEL = 'Back'
 
 /**
- * Said in the merge dialog, above its actions, when merging removes edits
+ * Said in the combine dialog, above its actions, when combining removes edits
  * to other records, whose edits start from what the record not kept
- * brought to an existing record: "Merging removes your edits to 2 other
+ * brought to an existing record: "Combining removes your edits to 2 other
  * records that update the same existing record."
  */
-const mergeRemovesOtherEditsLine = (otherRecords: number): string =>
-  `Merging removes your edits to ${countOf(otherRecords, 'other record')} that ${otherRecords === 1 ? 'updates' : 'update'} the same existing record.`
+const combinationRemovesOtherEditsLine = (otherRecords: number): string =>
+  `Combining removes your edits to ${countOf(otherRecords, 'other record')} that ${otherRecords === 1 ? 'updates' : 'update'} the same existing record.`
 
-/** The merge dialog's action that merges the two records. */
-const MERGE_RECORDS_LABEL = 'Merge records'
+/** The combine dialog's action that combines the records. */
+const COMBINE_RECORDS_LABEL = 'Combine records'
 
 /**
- * The title of the confirm asked before the editor or the merge dialog
+ * The title of the confirm asked before the editor or the combine dialog
  * closes over JSON the reviewer changed: by Cancel, Escape, its × or a
  * click outside it.
  */
 const LOSE_TYPED_JSON_QUESTION = 'Close and lose what you typed?'
 
-/** Said under {@link LOSE_TYPED_JSON_QUESTION} in the merge dialog: closing merges nothing. */
-const LOSE_TYPED_MERGED_JSON_LINE =
-  "Nothing is merged, and what you typed in the merged record's JSON will be lost."
+/** Said under {@link LOSE_TYPED_JSON_QUESTION} in the combine dialog: closing combines nothing. */
+const LOSE_TYPED_COMBINED_JSON_LINE =
+  "Nothing is combined, and what you typed in the combined record's JSON will be lost."
 
 /** Said under {@link LOSE_TYPED_JSON_QUESTION} in the editor: closing leaves the record as it was. */
 const LOSE_TYPED_RECORD_JSON_LINE = 'The record stays as it was, and what you typed will be lost.'
@@ -1859,22 +1862,22 @@ export {
   chooseExistingForLine,
   chooseExistingHeading,
   EDIT_KEPT_RECORD_LINE,
-  MERGE_INTO_IMPORTED_LABEL,
-  MERGE_RECORDS_LABEL,
-  MERGE_RECORDS_TITLE,
+  COMBINE_WITH_IMPORTED_LABEL,
+  COMBINE_RECORDS_LABEL,
+  COMBINE_RECORDS_TITLE,
   combineRecordsLabel,
   tickRecordsHeading,
-  MERGE_EXPLANATION,
+  COMBINE_EXPLANATION,
   whereRecordGoesNowText,
-  CANNOT_BE_MERGED_LINE,
+  CANNOT_BE_COMBINED_LINE,
   TICK_TWO_OR_MORE_LABEL,
-  CHECK_MERGED_RECORD_LABEL,
-  MERGED_RECORD_HEADING,
-  mergedRecordJsonLine,
+  CHECK_COMBINED_RECORD_LABEL,
+  COMBINED_RECORD_HEADING,
+  combinedRecordJsonLine,
   madeFromLine,
   notCombinedLine,
   editRemovedByLaterChoiceLine,
-  MERGED_RECORD_JSON_LABEL,
+  COMBINED_RECORD_JSON_LABEL,
   NOT_USED_HEADING,
   valuesSetAsideLine,
   identifiersNotAddedLine,
@@ -1883,21 +1886,21 @@ export {
   fromRecordLabel,
   showAllLabel,
   LOSE_TYPED_JSON_QUESTION,
-  LOSE_TYPED_MERGED_JSON_LINE,
+  LOSE_TYPED_COMBINED_JSON_LINE,
   LOSE_TYPED_RECORD_JSON_LINE,
   CLOSE_AND_LOSE_LABEL,
   MADE_FROM_HEADING,
-  mergeReplacesEditsLine,
+  combinationReplacesEditsLine,
   BACK_LABEL,
-  MERGED_INTO_THIS_HEADING,
-  TAKE_OUT_OF_MERGE_LINE,
+  COMBINED_INTO_THIS_HEADING,
+  TAKE_OUT_OF_COMBINATION_LINE,
   KEPT_RECORD_TAG,
   TICK_CHANGE_REPLACES_TYPED_LINE,
   differentEntitiesWarning,
-  mergedIntoItText,
-  mergedIntoText,
-  mergeIntoImportedOptionLabel,
-  mergeRemovesOtherEditsLine,
+  combinedIntoItText,
+  combinedIntoText,
+  combineIntoImportedOptionLabel,
+  combinationRemovesOtherEditsLine,
   recordFromFileText,
   WhereKeptRecordGoes,
   choicesNotCarriedOverLine,

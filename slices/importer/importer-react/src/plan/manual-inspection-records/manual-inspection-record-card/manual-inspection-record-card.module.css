@@ -97,15 +97,15 @@
   margin-top: var(--space-5);
 }
 
-/* The records merged into this one, under the options. */
-.manual-inspection-record-card__merged-records {
+/* The records combined into this one, under the options. */
+.manual-inspection-record-card__combined-records {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   margin-top: var(--space-6);
 }
 
-.manual-inspection-record-card__merged-title {
+.manual-inspection-record-card__combined-title {
   margin: 0;
   color: var(--color-neutral-3);
 }
@@ -117,8 +117,8 @@
   color: var(--color-neutral-3);
 }
 
-/* Where a merged record goes with its kept record. */
-.manual-inspection-record-card__merged-into {
+/* Where a combined record goes with its kept record. */
+.manual-inspection-record-card__combined-into {
   margin: 0;
   font-size: var(--font-size-3);
   line-height: var(--line-height-4);

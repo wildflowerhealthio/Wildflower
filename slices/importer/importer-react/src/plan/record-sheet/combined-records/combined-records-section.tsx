@@ -3,23 +3,23 @@ import type { DateTime } from 'effect'
 import type { JSX } from 'react'
 
 import { CombinedRecordsList } from '../../combined-records-list.tsx'
-import { MERGED_INTO_THIS_HEADING } from '../../wording/plan-text.ts'
+import { COMBINED_INTO_THIS_HEADING } from '../../wording/plan-text.ts'
 import { RecordSheetSection } from '../record-sheet-section.tsx'
 
 /** What {@link CombinedRecordsSection} shows and does. */
 interface CombinedRecordsSectionProps {
   /** The instant a person's name in use is judged at. */
   readonly now: DateTime.Zoned
-  /** The batch as read, whose file sets say which file each merged record is from. */
+  /** The batch as read, whose file sets say which file each combined record is from. */
   readonly batch: Pick<BatchAsRead, 'fileSets'>
   /** The entries of the records combined with the sheet's record (`RecordReview`'s `otherConstituents`). */
   readonly otherConstituents: readonly PlanEntry.Type[]
 }
 
 /**
- * The **Merged into this record** of a kept record's sheet: the records
+ * The **Combined into this record** of a kept record's sheet: the records
  * combined with it (`CombinedRecordsList`). Nothing for a record none is
- * merged into.
+ * combined into.
  */
 const CombinedRecordsSection = ({
   now,
@@ -27,7 +27,7 @@ const CombinedRecordsSection = ({
   otherConstituents,
 }: CombinedRecordsSectionProps): JSX.Element | null =>
   otherConstituents.length === 0 ? null : (
-    <RecordSheetSection heading={MERGED_INTO_THIS_HEADING}>
+    <RecordSheetSection heading={COMBINED_INTO_THIS_HEADING}>
       <CombinedRecordsList now={now} fileSets={batch.fileSets} entries={otherConstituents} />
     </RecordSheetSection>
   )

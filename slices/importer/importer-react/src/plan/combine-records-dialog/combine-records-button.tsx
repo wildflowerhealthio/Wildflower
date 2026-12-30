@@ -47,7 +47,7 @@ const CombineRecordsLink = ({
 }
 
 /**
- * "Merge Patient records…": the link that opens the merge dialog
+ * "Combine Patient records…": the link that opens the combine dialog
  * (`CombineRecordsDialog`) for the imported records of one type, on that
  * type's group of people's records and on Needs a decision. Nothing unless
  * at least two records of the type can be combined (importer-core's

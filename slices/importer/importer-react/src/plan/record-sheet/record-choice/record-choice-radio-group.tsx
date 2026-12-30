@@ -22,8 +22,8 @@ import * as ReasonTag from '../../wording/reason-tag.ts'
 import { useWriteInFlight } from '../../write-in-flight-context.ts'
 import { ChoiceOption } from './choice-option.tsx'
 import { ChooseExistingRecordOption } from './choose-existing-record-option.tsx'
+import { CombinedIntoKeptOption } from './combined-into-kept-option.tsx'
 import { MergeIntoThisExistingOption } from './merge-into-this-existing-option.tsx'
-import { MergedIntoKeptOption } from './merged-into-kept-option.tsx'
 import styles from './record-choice-radio-group.module.css'
 
 /** What {@link RecordChoiceRadioGroup} shows and does. */
@@ -34,8 +34,8 @@ interface RecordChoiceRadioGroupProps {
   readonly recordReview: RecordReview
   /** Called with the record's own key: opens the record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
-  /** Where the record goes with its kept record, as a sentence (`CombinedRecordText.mergedIntoTextWithWayOutOf`), for one combined with another imported record; `None` for every other record. */
-  readonly mergedInto: Option.Option<string>
+  /** Where the record goes with its kept record, as a sentence (`CombinedRecordText.combinedIntoTextWithWayOutOf`), for one combined with another imported record; `None` for every other record. */
+  readonly combinedInto: Option.Option<string>
 }
 
 /** A record choice's tag: which of the options it is. */
@@ -61,15 +61,15 @@ type ChoiceTag = RecordChoice.Type['_tag']
  * the one existing record and cannot change it; the row's select can.
  *
  * A record combined with another imported record has that kept record as its
- * first option, "Merge into this imported record", selected
- * (`MergedIntoKeptOption`): where it goes with the kept record. Any other
+ * first option, "Combine with this imported record", selected
+ * (`CombinedIntoKeptOption`): where it goes with the kept record. Any other
  * option takes it out of the combination.
  */
 const RecordChoiceRadioGroup = ({
   now,
   recordReview,
   openExistingRecordPicker,
-  mergedInto,
+  combinedInto,
 }: RecordChoiceRadioGroupProps): JSX.Element => {
   const { referrers, possibleMerges } = recordReview
   const isUnneeded = recordReview.label === 'Unneeded'
@@ -106,10 +106,10 @@ const RecordChoiceRadioGroup = ({
         aria-label={ON_IMPORT_HEADING}
         className={styles['record-choice-radio-group__options']}
       >
-        {mergedInto.pipe(
+        {combinedInto.pipe(
           Option.map((whereItGoes) => (
-            <MergedIntoKeptOption
-              key="merged-into-kept"
+            <CombinedIntoKeptOption
+              key="combined-into-kept"
               name={radioName}
               whereItGoes={whereItGoes}
             />

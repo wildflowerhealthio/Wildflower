@@ -49,11 +49,11 @@ import {
   identityMatchTag,
   IMPORT_MORE_FILES_LABEL,
   IMPORT_PLAN_LABEL,
-  MERGE_RECORDS_LABEL,
-  MERGE_RECORDS_TITLE,
+  COMBINE_RECORDS_LABEL,
+  COMBINE_RECORDS_TITLE,
   combineRecordsLabel,
-  CHECK_MERGED_RECORD_LABEL,
-  MERGED_RECORD_JSON_LABEL,
+  CHECK_COMBINED_RECORD_LABEL,
+  COMBINED_RECORD_JSON_LABEL,
   IMPORT_THESE_RECORDS_HEADING,
   IMPORTING_LABEL,
   IMPORTING_PLAN_KICKER,
@@ -2549,16 +2549,18 @@ describe('ImporterScreen', () => {
       await userEvent.click(
         await screen.findByRole('button', { name: combineRecordsLabel('Patient') })
       )
-      const dialog = screen.getByRole('dialog', { name: MERGE_RECORDS_TITLE })
+      const dialog = screen.getByRole('dialog', { name: COMBINE_RECORDS_TITLE })
       for (const checkbox of within(dialog).getAllByRole('checkbox')) {
         // oxlint-disable-next-line no-await-in-loop -- one click after another, as a reviewer ticks
         await userEvent.click(checkbox)
       }
-      await userEvent.click(within(dialog).getByRole('button', { name: CHECK_MERGED_RECORD_LABEL }))
-      const seeded: unknown = JSON.parse(
-        within(dialog).getByLabelText<HTMLTextAreaElement>(MERGED_RECORD_JSON_LABEL).value
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: CHECK_COMBINED_RECORD_LABEL })
       )
-      await userEvent.click(within(dialog).getByRole('button', { name: MERGE_RECORDS_LABEL }))
+      const seeded: unknown = JSON.parse(
+        within(dialog).getByLabelText<HTMLTextAreaElement>(COMBINED_RECORD_JSON_LABEL).value
+      )
+      await userEvent.click(within(dialog).getByRole('button', { name: COMBINE_RECORDS_LABEL }))
       await waitFor(() => {
         expect(screen.queryByRole('dialog')).toBeNull()
       })

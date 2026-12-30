@@ -1,7 +1,7 @@
 /*
- * The merge dialog: first the records of a type to tick, then the merged
+ * The combine dialog: first the records of a type to tick, then the combined
  * record's JSON beside the ticked records it was made from, each step its
- * heading and lines over its content, what the merge replaces, why an edit
+ * heading and lines over its content, what the combination replaces, why an edit
  * is refused, and the actions.
  */
 
@@ -72,11 +72,11 @@
 }
 
 /* A record that cannot be ticked reads as set aside: its title is muted like its lines. */
-.combine-records-dialog__record--cannot-be-merged {
+.combine-records-dialog__record--cannot-be-combined {
   cursor: default;
 }
 
-.combine-records-dialog__record--cannot-be-merged .combine-records-dialog__record-title {
+.combine-records-dialog__record--cannot-be-combined .combine-records-dialog__record-title {
   color: var(--color-neutral-3);
 }
 
@@ -109,15 +109,15 @@
   font-size: var(--font-size-3);
 }
 
-/* The merged record's JSON over the records it was made from, and beside them once there is room for two. */
-.combine-records-dialog__merged {
+/* The combined record's JSON over the records it was made from, and beside them once there is room for two. */
+.combine-records-dialog__combined {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 
 @media (min-width: 768px) {
-  .combine-records-dialog__merged {
+  .combine-records-dialog__combined {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
 }
@@ -136,7 +136,7 @@
   font-weight: var(--font-weight-2);
 }
 
-/* One record the merged record was made from: its name, which opens its JSON and closes the others'. */
+/* One record the combined record was made from: its name, which opens its JSON and closes the others'. */
 .combine-records-dialog__source {
   border: 1px solid var(--card-color-border);
   border-radius: var(--radius-3);

@@ -113,31 +113,31 @@ import {
   referencingRecordLine,
   takeFieldLabel,
   WhereKeptRecordGoes,
-  mergedIntoText,
-  MERGE_INTO_IMPORTED_LABEL,
-  mergeIntoImportedOptionLabel,
-  MERGE_RECORDS_TITLE,
-  MERGE_RECORDS_LABEL,
-  mergeRemovesOtherEditsLine,
-  MERGE_EXPLANATION,
+  combinedIntoText,
+  COMBINE_WITH_IMPORTED_LABEL,
+  combineIntoImportedOptionLabel,
+  COMBINE_RECORDS_TITLE,
+  COMBINE_RECORDS_LABEL,
+  combinationRemovesOtherEditsLine,
+  COMBINE_EXPLANATION,
   EDIT_KEPT_RECORD_LINE,
   editRemovedByLaterChoiceLine,
   KEPT_RECORD_TAG,
   notCombinedLine,
-  TAKE_OUT_OF_MERGE_LINE,
+  TAKE_OUT_OF_COMBINATION_LINE,
   combineRecordsLabel,
   tickRecordsHeading,
-  CANNOT_BE_MERGED_LINE,
+  CANNOT_BE_COMBINED_LINE,
   TICK_TWO_OR_MORE_LABEL,
-  CHECK_MERGED_RECORD_LABEL,
-  MERGED_RECORD_HEADING,
+  CHECK_COMBINED_RECORD_LABEL,
+  COMBINED_RECORD_HEADING,
   madeFromLine,
-  MERGED_RECORD_JSON_LABEL,
+  COMBINED_RECORD_JSON_LABEL,
   MADE_FROM_HEADING,
-  mergeReplacesEditsLine,
+  combinationReplacesEditsLine,
   BACK_LABEL,
   whereRecordGoesNowText,
-  mergedRecordJsonLine,
+  combinedRecordJsonLine,
 } from './plan-text.ts'
 
 /** Counts with `byLabel` as given, every label left out counting zero. */
@@ -768,26 +768,26 @@ describe('a row’s text', () => {
 
   it('says a record’s tag, a person’s file and referrers, and when either is not needed, a person then counting no referrer', () => {
     expect([
-      recordReasonLine({ tag: 'New · no match', mergedRecords: 0, isUnneeded: false }),
-      recordReasonLine({ tag: 'New · no match', mergedRecords: 0, isUnneeded: true }),
+      recordReasonLine({ tag: 'New · no match', recordsCombinedIntoIt: 0, isUnneeded: false }),
+      recordReasonLine({ tag: 'New · no match', recordsCombinedIntoIt: 0, isUnneeded: true }),
       personReasonLine({
         fileTitle: 'a.har',
         tag: 'New · no match',
-        mergedRecords: 0,
+        recordsCombinedIntoIt: 0,
         referrers: 22,
         isUnneeded: false,
       }),
       personReasonLine({
         fileTitle: 'a.har',
         tag: 'New · no match',
-        mergedRecords: 0,
+        recordsCombinedIntoIt: 0,
         referrers: 0,
         isUnneeded: true,
       }),
       personReasonLine({
         fileTitle: 'a.har',
         tag: 'New · no match',
-        mergedRecords: 0,
+        recordsCombinedIntoIt: 0,
         referrers: 1,
         isUnneeded: true,
       }),
@@ -1121,7 +1121,7 @@ describe('merged records', () => {
         WhereKeptRecordGoes.IntoServerRecord({ serverRecordTitle: 'T. Banks' }),
         WhereKeptRecordGoes.NotAdded(),
         WhereKeptRecordGoes.NotDecided(),
-      ].map((whereKeptGoes) => mergedIntoText({ kept, whereKeptGoes }))
+      ].map((whereKeptGoes) => combinedIntoText({ kept, whereKeptGoes }))
     ).toEqual([
       'Merged into Tyra Banks from a.har, which is saved as new',
       'Merged into Tyra Banks from a.har, which goes into the existing record T. Banks',
@@ -1132,11 +1132,11 @@ describe('merged records', () => {
 
   it('counts the records merged into a kept record on its row, before its referrers, and says nothing of none', () => {
     expect([
-      recordReasonLine({ tag: 'New · no match', mergedRecords: 2, isUnneeded: false }),
+      recordReasonLine({ tag: 'New · no match', recordsCombinedIntoIt: 2, isUnneeded: false }),
       personReasonLine({
         fileTitle: 'a.har',
         tag: 'New · no match',
-        mergedRecords: 1,
+        recordsCombinedIntoIt: 1,
         referrers: 22,
         isUnneeded: false,
       }),
@@ -1161,28 +1161,28 @@ describe('merged records', () => {
 
   it('names the merge dialog, its two steps and what each says, in words true wherever the merged record goes', () => {
     expect([
-      MERGE_INTO_IMPORTED_LABEL,
-      mergeIntoImportedOptionLabel('Tyra Banks from a.har'),
+      COMBINE_WITH_IMPORTED_LABEL,
+      combineIntoImportedOptionLabel('Tyra Banks from a.har'),
       combineRecordsLabel('Patient'),
-      MERGE_RECORDS_TITLE,
+      COMBINE_RECORDS_TITLE,
       tickRecordsHeading('Patient'),
-      MERGE_EXPLANATION,
-      CANNOT_BE_MERGED_LINE,
+      COMBINE_EXPLANATION,
+      CANNOT_BE_COMBINED_LINE,
       TICK_TWO_OR_MORE_LABEL,
-      CHECK_MERGED_RECORD_LABEL,
-      MERGED_RECORD_HEADING,
+      CHECK_COMBINED_RECORD_LABEL,
+      COMBINED_RECORD_HEADING,
       madeFromLine({
         keptRecord: 'Tyra Banks from a.har',
         whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
         isAnyValueSetAside: false,
       }),
-      MERGED_RECORD_JSON_LABEL,
+      COMBINED_RECORD_JSON_LABEL,
       MADE_FROM_HEADING,
-      mergeReplacesEditsLine(2),
-      mergeRemovesOtherEditsLine(1),
-      mergeRemovesOtherEditsLine(2),
+      combinationReplacesEditsLine(2),
+      combinationRemovesOtherEditsLine(1),
+      combinationRemovesOtherEditsLine(2),
       BACK_LABEL,
-      MERGE_RECORDS_LABEL,
+      COMBINE_RECORDS_LABEL,
       EDIT_KEPT_RECORD_LINE,
       notCombinedLine({
         keptRecord: 'Tyra Banks from a.har',
@@ -1193,7 +1193,7 @@ describe('merged records', () => {
         whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
       }),
       KEPT_RECORD_TAG,
-      TAKE_OUT_OF_MERGE_LINE,
+      TAKE_OUT_OF_COMBINATION_LINE,
     ]).toEqual([
       'Merge into this imported record',
       'Merge into Tyra Banks from a.har',
@@ -1248,7 +1248,7 @@ describe('merged records', () => {
     expect([
       ...wheres.map(whereRecordGoesNowText),
       ...wheres.map((whereItGoes) =>
-        mergedRecordJsonLine({ keptRecord: 'Tyra Banks from a.har', whereItGoes })
+        combinedRecordJsonLine({ keptRecord: 'Tyra Banks from a.har', whereItGoes })
       ),
     ]).toEqual([
       'Saved as new',

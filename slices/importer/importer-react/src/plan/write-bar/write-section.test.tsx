@@ -19,7 +19,7 @@ import { renderInPlanContexts } from '../plan-contexts.test-helpers.tsx'
 import {
   emptyPickedFile,
   incomingRecordOf,
-  mergedPairOf,
+  combinedPairOf,
   needingDecision,
   planOfEntries,
   probableMatch,
@@ -249,7 +249,7 @@ describe('WriteSection', () => {
   })
 
   it('counts one decision for a record merged into a record that needs one', () => {
-    const merged = reviewedPlanOf(mergedPairOf(Option.none()).plan)
+    const merged = reviewedPlanOf(combinedPairOf(Option.none()).plan)
 
     renderSection(merged)
 

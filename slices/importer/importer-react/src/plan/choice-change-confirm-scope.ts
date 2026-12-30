@@ -16,14 +16,14 @@ import * as CombinedRecordText from './wording/combined-record-text.ts'
  * What a choice change asks about before it is made.
  *
  * - It removes edits (`editsRemoved` of them): of the one record it changes
- *   (`Record`), or of that record when other records are merged into it, so
- *   its edit is the merged record's JSON (`KeptRecord`); of the several it
+ *   (`Record`), or of that record when other records are combined into it, so
+ *   its edit is the combined record's JSON (`KeptRecord`); of the several it
  *   changes (`Records`); or of records after them that update the same
  *   existing record, whose edits start from what the changed records bring
  *   to it, and maybe of theirs too (`RecordsAndLaterRecords`).
- * - It removes none, but takes `takenOut` records out of the merges they
- *   are in, whose kept records, named as a sentence names them, have edits
- *   that still hold what those records added (`TakenOutOfMerge`). Nothing is
+ * - It removes none, but takes `takenOut` records out of the combinations
+ *   they are in, whose kept records, named as a sentence names them, have edits
+ *   that still hold what those records added (`TakenOutOfCombination`). Nothing is
  *   removed from those edits.
  */
 type ChoiceChangeConfirmScope = Data.TaggedEnum<{
@@ -33,7 +33,7 @@ type ChoiceChangeConfirmScope = Data.TaggedEnum<{
   KeptRecord: Record<never, never>
   Records: { readonly editsRemoved: number }
   RecordsAndLaterRecords: { readonly editsRemoved: number }
-  TakenOutOfMerge: {
+  TakenOutOfCombination: {
     readonly takenOut: number
     readonly keptRecords: Arr.NonEmptyReadonlyArray<string>
   }
@@ -52,7 +52,7 @@ const keysOf = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
 
 /**
  * The keys of the records `change` gives a choice of their own, which takes
- * one merged into another incoming record out of that merge: a choice made
+ * one combined into another incoming record out of that combination: a choice made
  * that is no merge into an incoming record, a reset, or an existing record
  * picked.
  */
@@ -68,7 +68,7 @@ const keysGivenTheirOwnChoiceBy = (change: ChoiceChangeEvent): readonly RecordKe
 /**
  * Which edits removed `change` asks about, `editsRemoved`: when every one
  * is of a record it names, by how many it names, and for one, whether
- * records are merged into it in `review`; else some are of records after
+ * records are combined into it in `review`; else some are of records after
  * them into the same existing record.
  */
 const editsRemovedScope = ({
@@ -98,12 +98,12 @@ const editsRemovedScope = ({
 }
 
 /**
- * The records `change` takes out of the merges they are in, as
- * `TakenOutOfMerge`, when the kept record of any of those merges is
- * edited: how many it takes out of those merges, and those kept records,
+ * The records `change` takes out of the combinations they are in, as
+ * `TakenOutOfCombination`, when the kept record of any of those combinations is
+ * edited: how many it takes out of those combinations, and those kept records,
  * each once, in the order of the records taken out. A record is taken out
- * when it is merged into another incoming record and `change` gives it a
- * choice of its own. `None` when it takes none out of such a merge.
+ * when it is combined into another incoming record and `change` gives it a
+ * choice of its own. `None` when it takes none out of such a combination.
  */
 const takenOutOfMergeScope = ({
   review,
@@ -115,7 +115,7 @@ const takenOutOfMergeScope = ({
   const editedKeptEntries = Arr.filterMap(keysGivenTheirOwnChoiceBy(change), (key) =>
     ImportPlan.get(review.plan, key).pipe(
       Option.filter(RecordReviewed.isCombinedWithIncoming),
-      Option.flatMap((merged) => ImportPlan.terminalEntryOf(review.plan, merged)),
+      Option.flatMap((combined) => ImportPlan.terminalEntryOf(review.plan, combined)),
       Option.filter(RecordReviewed.isEdited)
     )
   )
@@ -127,7 +127,7 @@ const takenOutOfMergeScope = ({
       onEmpty: () => Option.none(),
       onNonEmpty: (keptEntries) =>
         Option.some(
-          ChoiceChangeConfirmScope.TakenOutOfMerge({
+          ChoiceChangeConfirmScope.TakenOutOfCombination({
             takenOut: editedKeptEntries.length,
             keptRecords: Arr.map(keptEntries, (entry) =>
               CombinedRecordText.recordFromFileOf(review.readAt, review, entry)
@@ -141,7 +141,7 @@ const takenOutOfMergeScope = ({
 /**
  * What `change`, a choice change to `review`'s plan that removes the edits
  * of `editsRemoved` (`ReviewMachine.editsRemovedBy`), asks about before it
- * is made: the edits it removes, else the records it takes out of merges
+ * is made: the edits it removes, else the records it takes out of combinations
  * whose kept records are edited; `None` when it asks nothing.
  */
 const makeConfirmScope = ({
