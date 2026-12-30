@@ -187,10 +187,13 @@ impl Front {
             tokio::pin!(to_tunnel, to_visitor);
             tokio::select! {
                 finished = &mut to_visitor => {
-                    log_pipe_error(finished);
-                    match tokio::time::timeout(self.limits.close_grace, to_tunnel).await {
-                        Ok(finished) => log_pipe_error(finished),
-                        Err(_) => tracing::debug!("pipe ended: the visitor outstayed the close grace"),
+                    if finished.is_ok() {
+                        match tokio::time::timeout(self.limits.close_grace, to_tunnel).await {
+                            Ok(finished) => log_pipe_error(finished),
+                            Err(_) => tracing::debug!("pipe ended: the visitor outstayed the close grace"),
+                        }
+                    } else {
+                        log_pipe_error(finished);
                     }
                 }
                 finished = &mut to_tunnel => {
