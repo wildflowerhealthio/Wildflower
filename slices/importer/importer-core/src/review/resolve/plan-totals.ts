@@ -19,8 +19,9 @@ import type * as PlanResolution from './plan-resolution.ts'
  * are those waiting on a decision of their own, those under
  * `CombinedIntoUndecidedRecord` wait on their terminal record's, and a
  * record nothing is written for though its choice would write it counts
- * under `Unneeded`, never `Create` or `Update`. `needsDecision` counts the records listed under Needs a decision,
- * whatever their label; every `Open` record is one of them.
+ * under `Unneeded`, never `Create` or `Update`. `needsDecision` counts the
+ * records listed under Needs a decision, whatever their label; every
+ * `Open` record is one of them.
  */
 interface Counts {
   readonly byLabel: Record.ReadonlyRecord<PlanResolution.Label, number>

@@ -412,7 +412,10 @@ const makeLandedRecord = (
       })
     ),
     landedChoice: landedChoiceOf(entry, terminal, resolvedResource),
-    isOtherConstituent: Option.exists(terminal, (terminalEntry) => terminalEntry !== entry),
+    isOtherConstituent: Option.exists(
+      terminal,
+      (terminalEntry) => !RecordKeyed.sameKey(terminalEntry, entry)
+    ),
   })
 
 /** What `landed`'s record contributes to the existing record it goes into; `None` when it goes into none. */
