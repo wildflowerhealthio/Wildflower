@@ -34,7 +34,7 @@ interface RecordChoiceRadioGroupProps {
   readonly recordReview: RecordReview
   /** Called with the record's own key: opens the record picker the sheet shows. */
   readonly openExistingRecordPicker: (key: RecordKey.Type) => void
-  /** Where the record goes with its kept record, as a sentence (`MergedRecordText.mergedIntoTextOf`), for one merged into another imported record; `None` for every other record. */
+  /** Where the record goes with its kept record, as a sentence (`MergedRecordText.mergedIntoTextWithWayOutOf`), for one merged into another imported record; `None` for every other record. */
   readonly mergedInto: Option.Option<string>
 }
 

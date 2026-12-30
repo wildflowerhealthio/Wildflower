@@ -228,21 +228,21 @@ describe('MergeRecordsDialog', () => {
     })
   })
 
-  it('announces why a record cannot be ticked with its checkbox, and nothing with one that can', () => {
+  it('announces with a checkbox what tells its person apart, that it is kept, and why it cannot be ticked', async () => {
     const onServer = tyraMatchedByIdentifier('d.har', storedOf({ ...tyraWire(), id: 's-1' }))
-
     renderDialog(planOfEntries([fromA, fromB, onServer]))
+    const describedBy = (name: string): readonly (string | null)[] =>
+      (screen.getByRole('checkbox', { name }).getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map((domId) => document.getElementById(domId)?.textContent ?? null)
 
-    const describedBy = (name: string): string | null =>
-      Option.fromNullable(
-        screen.getByRole('checkbox', { name }).getAttribute('aria-describedby')
-      ).pipe(
-        Option.flatMapNullable((domId) => document.getElementById(domId)?.textContent),
-        Option.getOrNull
-      )
-    expect([describedBy('Tyra Banks from d.har'), describedBy(A)]).toEqual([
-      CANNOT_BE_MERGED_LINE,
-      null,
+    await userEvent.click(screen.getByRole('checkbox', { name: B }))
+    await userEvent.click(screen.getByRole('checkbox', { name: A }))
+
+    expect([describedBy(A), describedBy(B), describedBy('Tyra Banks from d.har')]).toEqual([
+      ['1990-01-02 · female', KEPT_RECORD_TAG],
+      ['1990-01-02 · other'],
+      ['1990-01-02', CANNOT_BE_MERGED_LINE],
     ])
   })
 
@@ -442,12 +442,17 @@ describe('MergeRecordsDialog', () => {
 
     await tickAndCheck([A, B])
 
-    const said = within(dialog()).getByText(notCombinedLine(A))
+    const said = within(dialog()).getByText(
+      notCombinedLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
+    )
     const mergeButton = screen.getByRole('button', { name: MERGE_RECORDS_LABEL })
     expect({
       isAboveActions:
         (said.compareDocumentPosition(mergeButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-      saysMadeFromOthers: screen.queryByText(madeFromLine(A)) !== null,
+      saysMadeFromOthers:
+        screen.queryByText(
+          madeFromLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
+        ) !== null,
       jsonHasOthersPhone: mergedJson().value.includes('555-0100'),
     }).toEqual({ isAboveActions: true, saysMadeFromOthers: false, jsonHasOthersPhone: false })
   })
@@ -471,7 +476,12 @@ describe('MergeRecordsDialog', () => {
       // oxlint-disable-next-line no-await-in-loop -- one dialog after another
       await tickAndCheck(['Tyra Banks from u.har', B])
       saidFor.push(
-        screen.queryByText(editRemovedByLaterChoiceLine('Tyra Banks from u.har')) !== null
+        screen.queryByText(
+          editRemovedByLaterChoiceLine({
+            keptRecord: 'Tyra Banks from u.har',
+            whereItGoes: WhereKeptRecordGoes.NotAdded(),
+          })
+        ) !== null
       )
       cleanup()
     }

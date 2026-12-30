@@ -84,11 +84,11 @@ const mergedIntoTextOf = (
  * into Tyra Banks from a.har, which is saved as new. Choose another option
  * to take this record out of the merge."
  */
-const mergedIntoLinesOf = (
+const mergedIntoTextWithWayOutOf = (
   now: DateTime.Zoned,
   batch: Pick<BatchAsRead, 'fileSets'>,
   plan: ImportPlan.Type,
   kept: PlanEntry.Type
 ): string => `${mergedIntoTextOf(now, batch, plan, kept)}. ${TAKE_OUT_OF_MERGE_LINE}`
 
-export { mergedIntoLinesOf, mergedIntoTextOf, recordFromFileOf, whereKeptRecordGoesBy }
+export { mergedIntoTextWithWayOutOf, mergedIntoTextOf, recordFromFileOf, whereKeptRecordGoesBy }

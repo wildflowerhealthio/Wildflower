@@ -31,7 +31,7 @@ interface RecordEditLinksProps {
  * moves to the link beside it, which stays. While the files are read
  * again, Edit JSON and Change edit are disabled, and focus goes to the
  * sheet's title instead. Nothing for a record merged into another imported
- * record: only its identifiers are written, with its kept record's,
+ * record: only its identifiers go with its kept record, wherever that goes,
  * so it has no editor (`EditKeptRecordNote` says where to edit instead).
  */
 const RecordEditLinks = ({

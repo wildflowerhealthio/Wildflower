@@ -18,7 +18,7 @@ import {
   synthesizedMergeOf,
 } from '@wildflowerhealthio/importer-core/review'
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
-import { Dialog, Notice, StatusBadge, widestLabel } from '@wildflowerhealthio/react-tundraish'
+import { Chip, Dialog, Notice, widestLabel } from '@wildflowerhealthio/react-tundraish'
 import { Array as Arr, Either, Option } from 'effect'
 import { type JSX, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
@@ -142,7 +142,9 @@ const mergedRecordOf = (
  * gender, which tell two people of one name apart. Once two or more are
  * ticked, the one the others are merged into is tagged Kept
  * (`recordsToMergeOf`). One that cannot be merged cannot be ticked, and
- * says why.
+ * says why. A checkbox is named by its record and file, and announces its
+ * birth date and gender, its tag and why it cannot be ticked with it
+ * (`aria-describedby`).
  */
 const RecordsToTick = ({
   review,
@@ -159,6 +161,8 @@ const RecordsToTick = ({
 }): JSX.Element => {
   const headingDomId = useId()
   const reasonDomIdPrefix = useId()
+  const detailDomIdPrefix = useId()
+  const keptDomIdPrefix = useId()
   const incomingMerges = useMemo(() => IncomingMerges.of(review.plan), [review.plan])
   const keptKeyIfSeveralTicked = Option.map(
     recordsToMergeOf(review.plan, tickedKeys),
@@ -173,14 +177,21 @@ const RecordsToTick = ({
         <p className={styles['merge-records-dialog__line']}>{MERGE_EXPLANATION}</p>
       </div>
       <fieldset aria-labelledby={headingDomId} className={styles['merge-records-dialog__records']}>
-        {candidates.map(({ entry, refusalIfMerged }) => {
+        {candidates.map(({ entry, refusalIfMerged }, index) => {
           const key = RecordKeyed.keyOf(entry)
           const isKept = Option.exists(keptKeyIfSeveralTicked, (kept) =>
             RecordKeyed.sameKey(kept, key)
           )
           const cannotBeMerged = Option.isSome(refusalIfMerged)
           const entriesMergedIntoIt = IncomingMerges.entriesMergedInto(incomingMerges, key)
-          const reasonDomId = `${reasonDomIdPrefix}-${recordKeyText(key)}`
+          // By the record's place in the list, which a tick does not change: a key's text can hold a space, which a list of ids cannot.
+          const reasonDomId = `${reasonDomIdPrefix}-${index}`
+          const detailDomId = `${detailDomIdPrefix}-${index}`
+          const keptDomId = `${keptDomIdPrefix}-${index}`
+          const detailIfAny = personDetailIfAny(
+            review.readAt,
+            RecordReviewed.reviewedResourceOf(entry)
+          )
           return (
             <label
               key={recordKeyText(key)}
@@ -193,7 +204,13 @@ const RecordsToTick = ({
                 type="checkbox"
                 className="checkbox-3"
                 aria-label={MergedRecordText.recordFromFileOf(review.readAt, review, entry)}
-                aria-describedby={cannotBeMerged ? reasonDomId : undefined}
+                aria-describedby={
+                  [
+                    ...(Option.isSome(detailIfAny) ? [detailDomId] : []),
+                    ...(isKept ? [keptDomId] : []),
+                    ...(cannotBeMerged ? [reasonDomId] : []),
+                  ].join(' ') || undefined
+                }
                 checked={tickedKeys.some((ticked) => RecordKeyed.sameKey(ticked, key))}
                 disabled={cannotBeMerged}
                 onChange={() => {
@@ -203,11 +220,19 @@ const RecordsToTick = ({
               <span className={styles['merge-records-dialog__record-text']}>
                 <span className={styles['merge-records-dialog__record-title']}>
                   {rowTitleOf(review.readAt, entry)}
-                  {isKept ? <StatusBadge tone="neutral">{KEPT_RECORD_TAG}</StatusBadge> : null}
+                  {isKept ? (
+                    <span id={keptDomId}>
+                      <Chip>{KEPT_RECORD_TAG}</Chip>
+                    </span>
+                  ) : null}
                 </span>
-                {personDetailIfAny(review.readAt, RecordReviewed.reviewedResourceOf(entry)).pipe(
+                {detailIfAny.pipe(
                   Option.map((detail) => (
-                    <span key="detail" className={styles['merge-records-dialog__record-line']}>
+                    <span
+                      key="detail"
+                      id={detailDomId}
+                      className={styles['merge-records-dialog__record-line']}
+                    >
                       {detail}
                     </span>
                   )),
@@ -251,7 +276,7 @@ const RecordsToTick = ({
  * The second step: the merged record's JSON, edited in place, beside the
  * ticked records it was made from, each read only as reviewed under its
  * name, one open at a time, at first the first one merged into the kept
- * record, whose own JSON the merged one starts from; then what the merge replaces, why an edit is
+ * record, which the merged record's JSON starts from; then what the merge replaces, why an edit is
  * refused, and Back, Cancel and Merge records.
  *
  * @remarks
@@ -311,7 +336,7 @@ const MergedRecordStep = ({
     })
   }
   const replacedLines = [
-    ...(isCombined ? [] : [notCombinedLine(keptRecord)]),
+    ...(isCombined ? [] : [notCombinedLine({ keptRecord, whereItGoes })]),
     ...(mergedRecord.editedRecords === 0
       ? []
       : [mergeReplacesEditsLine(mergedRecord.editedRecords)]),
@@ -327,10 +352,12 @@ const MergedRecordStep = ({
           {mergedRecordJsonLine({ keptRecord, whereItGoes })}
         </p>
         {isCombined ? (
-          <p className={styles['merge-records-dialog__line']}>{madeFromLine(keptRecord)}</p>
+          <p className={styles['merge-records-dialog__line']}>
+            {madeFromLine({ keptRecord, whereItGoes })}
+          </p>
         ) : null}
         <p className={styles['merge-records-dialog__line']}>
-          {editRemovedByLaterChoiceLine(keptRecord)}
+          {editRemovedByLaterChoiceLine({ keptRecord, whereItGoes })}
         </p>
       </div>
       <div className={styles['merge-records-dialog__merged']}>

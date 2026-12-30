@@ -1170,7 +1170,10 @@ describe('merged records', () => {
       TICK_TWO_OR_MORE_LABEL,
       CHECK_MERGED_RECORD_LABEL,
       MERGED_RECORD_HEADING,
-      madeFromLine('Tyra Banks from a.har'),
+      madeFromLine({
+        keptRecord: 'Tyra Banks from a.har',
+        whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+      }),
       MERGED_RECORD_JSON_LABEL,
       MADE_FROM_HEADING,
       mergeReplacesEditsLine(2),
@@ -1179,8 +1182,14 @@ describe('merged records', () => {
       BACK_LABEL,
       MERGE_RECORDS_LABEL,
       EDIT_KEPT_RECORD_LINE,
-      notCombinedLine('Tyra Banks from a.har'),
-      editRemovedByLaterChoiceLine('Tyra Banks from a.har'),
+      notCombinedLine({
+        keptRecord: 'Tyra Banks from a.har',
+        whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+      }),
+      editRemovedByLaterChoiceLine({
+        keptRecord: 'Tyra Banks from a.har',
+        whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+      }),
       KEPT_RECORD_TAG,
       TAKE_OUT_OF_MERGE_LINE,
     ]).toEqual([
@@ -1190,7 +1199,7 @@ describe('merged records', () => {
       'Merge imported records',
       'Tick the Patient records that are the same',
       'The records you tick become one record, which goes where the first ticked record in this list goes now. Next you check its JSON. All their identifiers go with it, and records that reference any of them will reference it instead.',
-      "Can't be merged: an existing record has its identifier. To put another record with it, choose that existing record for it.",
+      "Can't be merged: an existing record has its identifier and may be the same record. To put another record with it, choose that existing record for both.",
       'Tick two or more records',
       'Check the merged record',
       'Check the merged record',
@@ -1202,11 +1211,28 @@ describe('merged records', () => {
       'Merging removes your edits to 2 other records that update the same existing record.',
       'Back',
       'Merge records',
-      'This record has nothing of its own to edit while it is merged: only its identifiers are written, with the record it is merged into. To change what is written, edit',
+      'This record has nothing of its own to edit while it is merged: only its identifiers go with the record it is merged into, wherever that goes. To change what is written, edit',
       "What the other records hold could not be added to this JSON automatically, so it is Tyra Banks from a.har's alone. Copy what you need from the records under Made from.",
-      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the merge leaves what it brought in this JSON. Choosing an existing record for Tyra Banks from a.har later, or a different one, removes the edit, and you are asked first.',
+      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the merge leaves what it brought in this JSON. Choosing an existing record for Tyra Banks from a.har later removes the edit, and you are asked first.',
       'Kept',
       'Choose another option to take this record out of the merge.',
+    ])
+  })
+
+  it('says, of a kept record that goes into an existing record, that the JSON starts from what it writes there, and that any other choice removes it', () => {
+    const merged = {
+      keptRecord: 'Tyra Banks from a.har',
+      whereItGoes: WhereKeptRecordGoes.IntoServerRecord({ serverRecordTitle: 'T. Banks' }),
+    }
+
+    expect([
+      madeFromLine(merged),
+      notCombinedLine(merged),
+      editRemovedByLaterChoiceLine(merged),
+    ]).toEqual([
+      'It starts from what Tyra Banks from a.har, the kept record, writes into the existing record T. Banks, and adds each field and list item the records under Made from have that it lacks. Where they disagree, what it starts from stands, then the record listed first. Everything else can be changed here.',
+      'What the other records hold could not be added to this JSON automatically, so it is what Tyra Banks from a.har writes into the existing record T. Banks, nothing added. Copy what you need from the records under Made from.',
+      'This JSON is kept as an edit to Tyra Banks from a.har. Taking a record back out of the merge leaves what it brought in this JSON. Any choice for Tyra Banks from a.har other than the existing record T. Banks removes the edit, and you are asked first.',
     ])
   })
 

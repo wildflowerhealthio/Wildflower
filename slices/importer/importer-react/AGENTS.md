@@ -1281,8 +1281,10 @@ The importer has no HTTP wire union to derive, so there is no separate
       back out of the merge and which an existing record chosen for the
       kept record later removes): each ticked record under its name,
       read only as reviewed, one open at a time (`<details name>`), at
-      first the first record merged into the kept one, whose own JSON the
-      merged one starts from. Above
+      first the first record merged into the kept one, which the merged
+      record's JSON starts from unless it goes into an existing record
+      (then the lines say it starts from what the kept record writes
+      there). Above
       the actions it says when the records could not be combined and the
       JSON is the kept record's alone (`isCombined` false, in place of how
       the JSON was made), when the JSON
@@ -1313,13 +1315,14 @@ The importer has no HTTP wire union to derive, so there is no separate
       decided for its kept record. Its card says the same sentence under
       its meta line, then how the record leaves the merge ("Choose another
       option to take this record out of the merge.",
-      `mergedIntoLinesOf`), with the kept record its first option, selected
+      `mergedIntoTextWithWayOutOf`), with the kept record its first option, selected
       (`merged-into-kept-option-card.tsx`), and is not open: the page asks
       at the kept record. Its sheet has "Merge into this imported record",
       selected, over the same two sentences (`record-choice/merged-into-kept-option.tsx`),
       no links into the JSON editor (`RecordEditLinks` shows nothing), and
       `record-edit/edit-kept-record-note.tsx` in their place: only
-      its identifiers are written, with the record it is merged into, so
+      its identifiers go with the record it is merged into, wherever that
+      goes, so
       the kept record, a link that shows it in the sheet, is where to
       edit. Any other choice takes a
       record out of the merge; nothing changes which record is kept.

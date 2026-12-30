@@ -52,7 +52,7 @@ interface ManualInspectionRecordCardProps {
   readonly fileTitle: string
   /** The file sets of the batch, whose titles say which file each other record the card names is from: the same object for as long as the plan is up. */
   readonly fileSets: BatchAsRead['fileSets']
-  /** Where the record goes with its kept record, as a sentence that names that record (`MergedRecordText.mergedIntoTextOf`); `None` for a record merged into no imported record. */
+  /** Where the record goes with its kept record, as a sentence that names that record (`MergedRecordText.mergedIntoTextWithWayOutOf`); `None` for a record merged into no imported record. */
   readonly mergedInto: Option.Option<string>
   /** The card's DOM id, which the write bar scrolls to. */
   readonly domId: string

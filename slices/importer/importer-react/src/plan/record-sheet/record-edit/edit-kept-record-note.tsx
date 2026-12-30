@@ -14,8 +14,8 @@ interface EditKeptRecordNoteProps {
 
 /**
  * Said in a merged record's sheet where a record's links into its JSON
- * editor are (`RecordEditLinks`): only its identifiers are written, with
- * its kept record, wherever that goes, so it has no editor, and the kept
+ * editor are (`RecordEditLinks`): only its identifiers go with its kept
+ * record, wherever that goes, so it has no editor, and the kept
  * record, a link that shows it in the sheet, is where to edit.
  */
 const EditKeptRecordNote = ({
@@ -23,7 +23,7 @@ const EditKeptRecordNote = ({
   openKeptRecord,
 }: EditKeptRecordNoteProps): JSX.Element => (
   <p className={styles['edit-kept-record-note']}>
-    {EDIT_KEPT_RECORD_LINE} <LinkButton onClick={openKeptRecord}>{keptRecord}</LinkButton>
+    {EDIT_KEPT_RECORD_LINE} <LinkButton onClick={openKeptRecord}>{keptRecord}</LinkButton>.
   </p>
 )
 
