@@ -170,6 +170,39 @@ static void prv_draw_set_under_way(
   const Turn *turn = &started_set->turn;
   const PlannedExercise *planned = &s_session.exercises[turn->exercise].planned[turn->lifter];
   const char *name = s_session.lifter_names[turn->lifter];
+  if (started_set->is_warm_up) {
+    // SKETCH (#1936). As a set under way, with nothing to count.
+    text_line_draw(
+      ctx,
+      name,
+      FONT_KEY_GOTHIC_24_BOLD,
+      text_line_in(area, UNDER_WAY_NAME_CAP_TOP),
+      GTextAlignmentLeft,
+      GColorWhite
+    );
+    text_line_draw(
+      ctx,
+      "Warm up",
+      FONT_KEY_BITHAM_30_BLACK,
+      text_line_in(area, UNDER_WAY_SIT_OUT_CAP_TOP),
+      GTextAlignmentLeft,
+      GColorWhite
+    );
+    char warm_up_duration[WORKOUTS_TEXT_DURATION_SIZE];
+    workouts_text_format_duration(
+      warm_up_duration,
+      now > started_set->started_at ? now - started_set->started_at : 0
+    );
+    text_line_draw(
+      ctx,
+      warm_up_duration,
+      FONT_KEY_LECO_32_BOLD_NUMBERS,
+      text_line_in(area, UNDER_WAY_TIME_CAP_TOP),
+      GTextAlignmentLeft,
+      GColorWhite
+    );
+    return;
+  }
   char load[WORKOUTS_TEXT_LOAD_SIZE];
   workouts_text_format_load(load, &s_session, planned->load);
   const SetPair pairs[] = {

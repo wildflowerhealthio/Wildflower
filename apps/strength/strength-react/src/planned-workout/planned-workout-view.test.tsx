@@ -344,7 +344,7 @@ describe('PlannedWorkoutView', () => {
     )
   })
 
-  it('should show the plates for each side, and the warm-up closed until opened, neither counted as a set', async () => {
+  it('should show the weight for each side, and the warm-up closed until opened, neither counted as a set', async () => {
     // Arrange
     const user = userEvent.setup()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
@@ -364,7 +364,7 @@ describe('PlannedWorkoutView', () => {
     expect(warmUpLines('Squat')).toEqual([
       '45 lb × 5 empty bar',
       '45 lb × 5 empty bar',
-      '80 lb × 5 10+5+2.5 a side',
+      '80 lb × 5 17.5 a side',
       '95 lb × 3 25 a side',
       '115 lb × 2 35 a side',
     ])
@@ -402,7 +402,7 @@ describe('PlannedWorkoutView', () => {
     expect(exerciseCard('Deadlift').textContent).toContain('95 lb · 1×525 a side')
   })
 
-  it('should follow a changed weight with the plates and an open warm-up', async () => {
+  it('should follow a changed weight with the weight a side and an open warm-up', async () => {
     const user = userEvent.setup()
     const props = plannedWorkoutProps({ plannedWorkout: plannedWorkoutOf(squatAt(135)) })
     const { rerender } = render(<EnteredWorkoutView {...props} />)
@@ -417,7 +417,7 @@ describe('PlannedWorkoutView', () => {
       '45 lb × 5 empty bar',
       '50 lb × 5 2.5 a side',
       '55 lb × 3 5 a side',
-      '60 lb × 2 5+2.5 a side',
+      '60 lb × 2 7.5 a side',
     ])
   })
 

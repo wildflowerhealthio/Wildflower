@@ -79,6 +79,10 @@ void side_bar_draw(GContext *ctx, const LogView *view, const LogLayout *layout, 
     log_view_select(view)
   );
   bool changes_answer = log_view_changes_answer(view);
+  // SKETCH (#1936). Up and Down do nothing while a warm-up is under way.
+  if (view->has_warm_up_under_way) {
+    return;
+  }
   if (changes_answer || view->cursor > 0) {
     prv_draw_arrow(ctx, GPoint(center, bar.origin.y + ARROW_FROM_EDGE), -1);
   }

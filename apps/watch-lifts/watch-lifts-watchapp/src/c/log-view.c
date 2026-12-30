@@ -67,8 +67,16 @@ void log_view_open(const HeldWorkouts *held, LogView *view) {
   view->wearer = (WearerAnswer){ .has_lifter = false };
   prv_go_to_end(held, AskedNothing, view);
   prv_answer_reps(view, 0);
+  view->has_warm_up_under_way = false;
   if (view->log.end == EndHasSetUnderWay) {
     prv_answer_reps(view, prv_starting_reps(held, view));
+    StartedSet started_set;
+    workouts_started_set(held->session, held->workouts, &started_set);
+    view->has_warm_up_under_way = started_set.is_warm_up;
+  }
+  if (view->has_warm_up_under_way) {
+    // The second half of a double press would end it as it began.
+    prv_ignore_select(view);
   }
 }
 
@@ -123,16 +131,17 @@ LogStop log_view_stop(const LogView *view) {
 }
 
 bool log_view_changes_answer(const LogView *view) {
-  return view->log.end == EndHasSetUnderWay || view->edit == EditReps || view->edit == EditWearer;
+  return (view->log.end == EndHasSetUnderWay && !view->has_warm_up_under_way) ||
+    view->edit == EditReps || view->edit == EditWearer;
 }
 
 static LogSelect prv_select_of_choice(LogChoiceKind kind) {
-  return kind == ChoiceStart || kind == ChoiceSet ? SelectStarts : SelectAnswers;
+  return kind == ChoiceStart || kind == ChoiceSet || kind == ChoiceWarmUp ? SelectStarts
+                                                                          : SelectAnswers;
 }
 
 static LogSelect prv_select_of_line(const LogView *view, const LogLine *line) {
-  bool can_change =
-    line->kind == LineEntry || line->kind == LineWearer || line->kind == LineWarmUp;
+  bool can_change = line->kind == LineEntry || line->kind == LineWearer;
   return can_change && view->log.takes_changes ? SelectChanges : SelectDoesNothing;
 }
 
@@ -194,22 +203,19 @@ static LogAct prv_choose(const HeldWorkouts *held, const LogChoice *choice, LogV
     case ChoiceDiscardForGood:
       return (LogAct){ .kind = ActDiscardFinishedWorkouts };
     case ChoiceWarmUp:
-      return (LogAct){ .kind = ActStartWarmUp };
+      return (LogAct){ .kind = ActStartWarmUp, .lifter = choice->lifter };
   }
   return prv_no_act();
 }
 
 static void prv_edit(const HeldWorkouts *held, const LogLine *line, LogView *view) {
-  if (line->kind == LineWarmUp) {
-    view->edit = EditWarmUp;
-    prv_ignore_select(view);
-  } else if (line->kind == LineWearer) {
+  if (line->kind == LineWearer) {
     view->edit = EditWearer;
     view->wearer = held->wearer_offered;
     if (view->wearer.has_lifter) {
       prv_ignore_select(view);
     }
-  } else if (line->entry.kind == EntrySitOut) {
+  } else if (line->entry.kind != EntrySet) {
     view->edit = EditSitOut;
     prv_ignore_select(view);
   } else {
@@ -234,6 +240,9 @@ static LogAct prv_press_select(const HeldWorkouts *held, LogView *view) {
 
 // The act that gives the answer so far.
 static LogAct prv_answer(const HeldWorkouts *held, const LogView *view) {
+  if (view->has_warm_up_under_way) {
+    return (LogAct){ .kind = ActEnterWarmUp };
+  }
   if (view->log.end == EndHasSetUnderWay) {
     StartedSet started_set;
     workouts_started_set(held->session, held->workouts, &started_set);
@@ -251,11 +260,6 @@ static LogAct prv_answer(const HeldWorkouts *held, const LogView *view) {
         : (LogAct){ .kind = ActChangeReps, .entry = *entry, .reps = view->reps };
     case EditSitOut:
       return (LogAct){ .kind = ActTakeBackEntry, .entry = *entry };
-    case EditWarmUp:
-      return (LogAct){
-        .kind = ActTakeBackWarmUp,
-        .exercise = view->log.lines[log_view_stop(view).index].exercise,
-      };
     case EditWearer:
       return view->wearer.has_lifter
         ? (LogAct){ .kind = ActChangeWearer, .wearer = view->wearer.lifter }
@@ -379,10 +383,7 @@ static LogAct prv_press_back(const HeldWorkouts *held, LogView *view) {
     return (LogAct){ .kind = ActRefuseWaitingSession };
   } else if (view->asked != AskedNothing) {
     prv_go_to_end(held, AskedNothing, view);
-  } else if (view->log.offers_warm_up && view->cursor != workout_log_stop_to_come_to(&view->log)) {
-    // SKETCH (#1936). Back to the choice the lifters began on.
-    prv_move_to(view, workout_log_stop_to_come_to(&view->log));
-  } else if (view->cursor > end && !view->log.offers_warm_up) {
+  } else if (view->cursor > end) {
     prv_move_to(view, end);
   } else {
     return (LogAct){ .kind = ActLeaveApp };

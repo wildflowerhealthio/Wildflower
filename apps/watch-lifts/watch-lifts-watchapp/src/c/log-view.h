@@ -20,8 +20,6 @@ typedef enum {
   EditSitOut,
   // Who has the watch on.
   EditWearer,
-  // SKETCH (#1936). Whether a warm-up stands, as EditSitOut.
-  EditWarmUp,
 } LogEdit;
 
 // Over 2 KB, as WorkoutLog is: keep it on the heap or static.
@@ -41,6 +39,9 @@ typedef struct {
   bool answers_other_than_reps;
   // The answer so far to EditWearer. Until there is one Select does nothing.
   WearerAnswer wearer;
+  // SKETCH (#1936). Whether what is under way is a warm-up: Up and Down then
+  // change nothing, and Select ends it.
+  bool has_warm_up_under_way;
   // Whether Select does nothing for now. It is set where the second half of a
   // double press, or one press too many, would do what can't be undone or is
   // hard to notice: as the cursor comes to finishing once every set is done, or
@@ -94,18 +95,18 @@ typedef enum {
   ActDiscardFinishedWorkouts,
   // SKETCH (#1936).
   ActStartWarmUp,
-  ActTakeBackWarmUp,
+  ActEnterWarmUp,
 } LogActKind;
 
 typedef struct {
   LogActKind kind;
   // For ActStartWorkouts and ActChangeWearer.
   uint8_t wearer;
-  // For ActChooseExercise and ActTakeBackWarmUp.
+  // For ActChooseExercise.
   uint8_t exercise;
   // For ActEnterSet and ActChangeReps.
   uint8_t reps;
-  // For ActStartSet and ActSitOut.
+  // For ActStartSet, ActSitOut and ActStartWarmUp.
   uint8_t lifter;
   // For ActChangeReps and ActTakeBackEntry.
   Entry entry;

@@ -35,6 +35,9 @@
 #define LOG_CHOICE_HEIGHT 30
 #define LOG_EXERCISE_HEIGHT 49
 #define LOG_SET_CARD_HEIGHT 96
+// SKETCH (#1936). A warm-up with the cursor on it, as a choice and as a line.
+#define LOG_WARM_UP_CARD_HEIGHT 74
+#define LOG_WARM_UP_LINE_HEIGHT 56
 
 // The set under way, and under it the other lifter's row.
 #define LOG_SET_UNDER_WAY_HEIGHT 116

@@ -26,6 +26,9 @@ typedef struct {
   // How long is enough: REST_SECONDS_AFTER_MET_SET when that set reached the
   // reps asked for, REST_SECONDS_AFTER_SHORT_SET when it fell short.
   uint16_t length_seconds;
+  // SKETCH (#1936). Whether it is since the lifter's warm-up, and not a set: it
+  // is then never long enough, and nothing vibrates for it.
+  bool is_after_warm_up;
 } Rest;
 
 // Returns false unless workouts are under way, when lifter has entered no set

@@ -65,6 +65,20 @@ static bool prv_lifter_who_went_first(
       *lifter = other;
     }
   }
+  if (found) {
+    return true;
+  }
+  // SKETCH (#1936). Before any set there, whoever warmed up first.
+  for (uint8_t other = 0; other < session->lifter_count; other++) {
+    const EnteredWarmUp *warm_up = &workouts->workouts[other].exercises[exercise].warm_up;
+    if (
+      warm_up->is_entered && (!found || warm_up->entered_after_seconds < first_entered_after_seconds)
+    ) {
+      found = true;
+      first_entered_after_seconds = warm_up->entered_after_seconds;
+      *lifter = other;
+    }
+  }
   return found;
 }
 
@@ -125,16 +139,21 @@ static bool prv_turn_at_exercise(
 ) {
   bool some_lifter_has_sets_left = false;
   uint8_t lifter_on_a_tie = prv_lifter_on_a_tie(session, workouts, exercise);
+  // SKETCH (#1936). Before their first sets, a lifter who has not warmed up is
+  // before one who has: so the warm-ups take turns as the sets do.
+  uint16_t fewest = 0;
   for (uint8_t lifter = 0; lifter < session->lifter_count; lifter++) {
     if (workouts_lifter_standing(session, workouts, exercise, lifter) != LifterHasSetsLeft) {
       continue;
     }
-    uint8_t entered = workouts->workouts[lifter].exercises[exercise].entered_set_count;
+    const WorkoutExercise *at_exercise = &workouts->workouts[lifter].exercises[exercise];
+    uint8_t entered = at_exercise->entered_set_count;
+    uint16_t done = (uint16_t)(2 * entered + (entered == 0 && at_exercise->warm_up.is_entered));
     if (
-      !some_lifter_has_sets_left || entered < turn->set ||
-      (entered == turn->set && lifter == lifter_on_a_tie)
+      !some_lifter_has_sets_left || done < fewest || (done == fewest && lifter == lifter_on_a_tie)
     ) {
       *turn = (Turn){ .exercise = exercise, .lifter = lifter, .set = entered };
+      fewest = done;
       some_lifter_has_sets_left = true;
     }
   }
@@ -202,7 +221,37 @@ bool workouts_started_set(
   *started_set = workouts->started_set;
   return workouts->has_started_set &&
     workouts_turn_of_lifter(session, workouts, started_set->turn.lifter, &next_of_its_lifter) &&
-    prv_is_same_turn(&next_of_its_lifter, &started_set->turn);
+    prv_is_same_turn(&next_of_its_lifter, &started_set->turn) &&
+    !(started_set->is_warm_up &&
+      workouts->workouts[started_set->turn.lifter]
+        .exercises[started_set->turn.exercise]
+        .warm_up.is_entered);
+}
+
+bool workouts_can_warm_up(const Session *session, const Workouts *workouts, uint8_t lifter) {
+  Turn turn;
+  return workouts_turn_of_lifter(session, workouts, lifter, &turn) && turn.set == 0 &&
+    !workouts->workouts[lifter].exercises[turn.exercise].warm_up.is_entered;
+}
+
+bool workouts_start_warm_up(
+  const Session *session,
+  Workouts *workouts,
+  uint8_t lifter,
+  uint32_t now
+) {
+  Turn turn;
+  StartedSet started_set;
+  if (
+    workouts_timed_out(workouts, now) || !workouts_can_warm_up(session, workouts, lifter) ||
+    !workouts_turn_of_lifter(session, workouts, lifter, &turn) ||
+    workouts_started_set(session, workouts, &started_set)
+  ) {
+    return false;
+  }
+  workouts->has_started_set = true;
+  workouts->started_set = (StartedSet){ .turn = turn, .started_at = now, .is_warm_up = true };
+  return true;
 }
 
 static void prv_forget_started_set(Workouts *workouts) {
@@ -237,7 +286,8 @@ bool workouts_cancel_set_start(const Session *session, Workouts *workouts) {
 // How many entries a lifter has made at an exercise: the sets, then the
 // sit-out, after which nothing is entered there.
 static uint8_t prv_entry_count(const WorkoutExercise *at_exercise) {
-  return (uint8_t)(at_exercise->entered_set_count + (at_exercise->sat_out ? 1 : 0));
+  return (uint8_t)(at_exercise->entered_set_count + (at_exercise->sat_out ? 1 : 0) +
+                   (at_exercise->warm_up.is_entered ? 1 : 0));
 }
 
 // The lifter's entry at the exercise at index, from 0 in the order made and
@@ -249,6 +299,19 @@ static Entry prv_entry_at_index(
   uint8_t index
 ) {
   const WorkoutExercise *at_exercise = &workouts->workouts[lifter].exercises[exercise];
+  // SKETCH (#1936). The warm-up is before the sets.
+  if (at_exercise->warm_up.is_entered) {
+    if (index == 0) {
+      return (Entry){
+        .kind = EntryWarmUp,
+        .exercise = exercise,
+        .lifter = lifter,
+        .entered_after_seconds = at_exercise->warm_up.entered_after_seconds,
+        .warm_up_took_seconds = at_exercise->warm_up.took_seconds,
+      };
+    }
+    index--;
+  }
   if (index == at_exercise->entered_set_count) {
     return (Entry){
       .kind = EntrySitOut,
@@ -347,93 +410,6 @@ bool workouts_exercise_under_way(
     (workouts_last_entry(session, workouts, &last_entry) && last_entry.exercise == turn.exercise);
 }
 
-static uint16_t prv_after_start(const Workouts *workouts, uint32_t at) {
-  return at > workouts->started_at ? (uint16_t)(at - workouts->started_at) : 0;
-}
-
-static bool prv_any_set_entered_at(
-  const Session *session,
-  const Workouts *workouts,
-  uint8_t exercise
-) {
-  for (uint8_t lifter = 0; lifter < session->lifter_count; lifter++) {
-    if (workouts->workouts[lifter].exercises[exercise].entered_set_count > 0) {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool workouts_can_warm_up(const Session *session, const Workouts *workouts, uint8_t *exercise) {
-  StartedSet started_set;
-  return workouts_exercise_under_way(session, workouts, exercise) &&
-    !workouts_started_set(session, workouts, &started_set) &&
-    !workouts->warm_ups[*exercise].is_taken &&
-    !prv_any_set_entered_at(session, workouts, *exercise);
-}
-
-bool workouts_start_warm_up(const Session *session, Workouts *workouts, uint32_t now) {
-  uint8_t exercise;
-  if (workouts_timed_out(workouts, now) || !workouts_can_warm_up(session, workouts, &exercise)) {
-    return false;
-  }
-  workouts->warm_ups[exercise] = (WarmUp){
-    .is_taken = true,
-    .started_after_seconds = prv_after_start(workouts, now),
-  };
-  return true;
-}
-
-bool workouts_warm_up_seconds(
-  const Session *session,
-  const Workouts *workouts,
-  uint8_t exercise,
-  uint32_t now,
-  uint32_t *seconds,
-  bool *is_running
-) {
-  const WarmUp *warm_up = &workouts->warm_ups[exercise];
-  if (!warm_up->is_taken) {
-    return false;
-  }
-  StartedSet started_set;
-  uint16_t end = prv_after_start(workouts, now);
-  *is_running = false;
-  if (warm_up->has_ended) {
-    end = warm_up->ended_after_seconds;
-  } else if (
-    workouts_started_set(session, workouts, &started_set) && started_set.turn.exercise == exercise
-  ) {
-    end = prv_after_start(workouts, started_set.started_at);
-  } else {
-    *is_running = workouts->phase == WorkoutsUnderway;
-  }
-  *seconds = end > warm_up->started_after_seconds ? end - warm_up->started_after_seconds : 0;
-  return true;
-}
-
-bool workouts_warm_up_running(const Session *session, const Workouts *workouts, uint8_t *exercise) {
-  for (uint8_t other = 0; other < session->exercise_count; other++) {
-    uint32_t seconds;
-    bool is_running;
-    if (workouts_warm_up_seconds(session, workouts, other, 0, &seconds, &is_running) && is_running) {
-      *exercise = other;
-      return true;
-    }
-  }
-  return false;
-}
-
-void workouts_end_warm_ups(Workouts *workouts, uint32_t now) {
-  for (uint8_t exercise = 0; exercise < SESSION_MAX_EXERCISES; exercise++) {
-    WarmUp *warm_up = &workouts->warm_ups[exercise];
-    if (warm_up->is_taken && !warm_up->has_ended) {
-      warm_up->has_ended = true;
-      warm_up->ended_after_seconds = prv_after_start(workouts, now);
-    }
-  }
-}
-
 bool workouts_timed_out(const Workouts *workouts, uint32_t now) {
   return workouts->phase == WorkoutsUnderway && now > workouts->started_at &&
     now - workouts->started_at > WORKOUTS_MAX_SECONDS;
@@ -486,8 +462,35 @@ static SetWearer prv_set_wearer(const Session *session, const Workouts *workouts
   return wearer == lifter ? SetWearerWasItsLifter : SetWearerWasTheOther;
 }
 
+bool workouts_enter_warm_up(const Session *session, Workouts *workouts, uint32_t now) {
+  StartedSet started_set;
+  if (
+    workouts_timed_out(workouts, now) ||
+    !workouts_started_set(session, workouts, &started_set) || !started_set.is_warm_up
+  ) {
+    return false;
+  }
+  uint16_t entered_after_seconds = prv_entered_after_seconds(session, workouts, now);
+  uint32_t seconds = now > started_set.started_at ? now - started_set.started_at : 0;
+  bool is_known = workouts->started_at + entered_after_seconds == now &&
+    seconds >= SET_MIN_TOOK_SECONDS && seconds <= WARM_UP_MAX_TOOK_SECONDS;
+  workouts->workouts[started_set.turn.lifter].exercises[started_set.turn.exercise].warm_up =
+    (EnteredWarmUp){
+      .is_entered = true,
+      .entered_after_seconds = entered_after_seconds,
+      .took_seconds = is_known ? (uint16_t)seconds : 0,
+      .wearer = prv_set_wearer(session, workouts, started_set.turn.lifter),
+    };
+  prv_forget_started_set(workouts);
+  return true;
+}
+
 bool workouts_enter_set(const Session *session, Workouts *workouts, uint8_t reps, uint32_t now) {
   Turn turn;
+  StartedSet warm_up_under_way;
+  if (workouts_started_set(session, workouts, &warm_up_under_way) && warm_up_under_way.is_warm_up) {
+    return false;
+  }
   if (
     workouts_timed_out(workouts, now) || !workouts_turn(session, workouts, &turn) ||
     reps > SESSION_MAX_REPS
@@ -499,14 +502,7 @@ bool workouts_enter_set(const Session *session, Workouts *workouts, uint8_t reps
     .reps = reps,
   };
   StartedSet started_set;
-  bool was_started = workouts_started_set(session, workouts, &started_set);
-  WarmUp *warm_up = &workouts->warm_ups[turn.exercise];
-  if (warm_up->is_taken && !warm_up->has_ended) {
-    warm_up->has_ended = true;
-    warm_up->ended_after_seconds =
-      prv_after_start(workouts, was_started ? started_set.started_at : now);
-  }
-  if (was_started) {
+  if (workouts_started_set(session, workouts, &started_set)) {
     entered_set.took_seconds =
       prv_took_seconds(workouts, started_set.started_at, entered_set.entered_after_seconds, now);
     entered_set.wearer = prv_set_wearer(session, workouts, turn.lifter);
@@ -576,27 +572,7 @@ bool workouts_choose_exercise(
   ) {
     return false;
   }
-  // SKETCH (#1936). The bar is left: a warm-up still running ends here.
-  if (!(workouts->has_chosen_exercise && workouts->chosen_exercise == exercise)) {
-    workouts_end_warm_ups(workouts, now);
-  }
   prv_choose_exercise(workouts, exercise);
-  return true;
-}
-
-bool workouts_take_back_warm_up(
-  const Session *session,
-  Workouts *workouts,
-  uint8_t exercise,
-  uint32_t now
-) {
-  if (
-    !prv_takes_changes(session, workouts, now) || exercise >= session->exercise_count ||
-    !workouts->warm_ups[exercise].is_taken
-  ) {
-    return false;
-  }
-  workouts->warm_ups[exercise] = (WarmUp){ 0 };
   return true;
 }
 
@@ -612,6 +588,10 @@ static bool prv_is_entered(const Session *session, const Workouts *workouts, con
   if (entry->kind == EntrySitOut) {
     return at_exercise->sat_out &&
       at_exercise->sat_out_after_seconds == entry->entered_after_seconds;
+  }
+  if (entry->kind == EntryWarmUp) {
+    return at_exercise->warm_up.is_entered &&
+      at_exercise->warm_up.entered_after_seconds == entry->entered_after_seconds;
   }
   return entry->set < at_exercise->entered_set_count &&
     at_exercise->entered_sets[entry->set].entered_after_seconds == entry->entered_after_seconds;
@@ -638,6 +618,10 @@ static void prv_remove_entry(WorkoutExercise *at_exercise, const Entry *entry) {
   if (entry->kind == EntrySitOut) {
     at_exercise->sat_out = false;
     at_exercise->sat_out_after_seconds = 0;
+    return;
+  }
+  if (entry->kind == EntryWarmUp) {
+    at_exercise->warm_up = (EnteredWarmUp){ 0 };
     return;
   }
   at_exercise->entered_set_count--;

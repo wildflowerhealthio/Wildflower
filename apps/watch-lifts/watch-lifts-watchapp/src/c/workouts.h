@@ -53,6 +53,20 @@ typedef struct {
   SetWearer wearer;
 } EnteredSet;
 
+// SKETCH (#1936), design C. A lifter's warm-up at one exercise, entered like a
+// set: started and ended on the watch, before their first set there. Nothing
+// is counted in it.
+#define WARM_UP_MAX_TOOK_SECONDS (60 * 60)
+typedef struct {
+  bool is_entered;
+  // When it was ended, as EnteredSet's entered_after_seconds.
+  uint16_t entered_after_seconds;
+  // SET_MIN_TOOK_SECONDS to WARM_UP_MAX_TOOK_SECONDS, or 0 when it is not known.
+  uint16_t took_seconds;
+  // Who had the watch on when it was started, as a set's.
+  SetWearer wearer;
+} EnteredWarmUp;
+
 // One lifter's sets at one exercise, in the order entered. What is past the
 // count, and the time of a sit-out there is none of, are zero, so workouts
 // with the same entries are the same bytes however they were reached.
@@ -65,6 +79,8 @@ typedef struct {
   // Only meaningful when sat_out; an entry's time as entered_after_seconds is.
   uint16_t sat_out_after_seconds;
   EnteredSet entered_sets[SESSION_MAX_SETS];
+  // SKETCH (#1936). Entered before the first of them, if at all.
+  EnteredWarmUp warm_up;
 } WorkoutExercise;
 
 // One lifter's workout: what Strength writes as one WorkoutProcedure and its
@@ -98,21 +114,10 @@ typedef struct {
   Turn turn;
   // Seconds since the epoch.
   uint32_t started_at;
+  // SKETCH (#1936). Whether it is the lifter's warm-up before turn's set, which
+  // is then their first at the exercise.
+  bool is_warm_up;
 } StartedSet;
-
-// SKETCH (#1936). The time the lifters said they were warming up at one
-// exercise, before anyone's first set there: one stretch for the bar, whoever
-// lifts in it. Nothing is counted in it.
-typedef struct {
-  bool is_taken;
-  // Seconds after the workouts started, as EnteredSet's entered_after_seconds.
-  uint16_t started_after_seconds;
-  // Whether its end is kept: the first set there was entered, the lifters
-  // switched to another exercise, or the workouts finished. Until then it ends
-  // where the set under way there started, and otherwise still runs.
-  bool has_ended;
-  uint16_t ended_after_seconds;
-} WarmUp;
 
 // Both lifters' workouts in one session.
 typedef struct {
@@ -137,8 +142,6 @@ typedef struct {
   bool has_started_set;
   // Only meaningful when has_started_set, and otherwise zero.
   StartedSet started_set;
-  // SKETCH (#1936). By exercise index.
-  WarmUp warm_ups[SESSION_MAX_EXERCISES];
   // By lifter index.
   Workout workouts[SESSION_MAX_LIFTERS];
   // By lifter index, and only meaningful when WorkoutsFinished: whether the
@@ -150,6 +153,8 @@ typedef struct {
 typedef enum {
   EntrySet = 0,
   EntrySitOut = 1,
+  // SKETCH (#1936).
+  EntryWarmUp = 2,
 } EntryKind;
 
 typedef struct {
@@ -163,6 +168,8 @@ typedef struct {
   uint8_t took_seconds;
   // As EnteredSet's.
   uint16_t entered_after_seconds;
+  // Only meaningful for EntryWarmUp: EnteredWarmUp's took_seconds.
+  uint16_t warm_up_took_seconds;
 } Entry;
 
 // Where a lifter stands at one exercise.
@@ -237,41 +244,6 @@ bool workouts_exercise_under_way(
   uint8_t *exercise
 );
 
-// SKETCH (#1936). Whether a warm-up can be started now, and at which exercise:
-// at the one under way, while no set is under way, none was warmed up for there
-// and nobody has entered a set there.
-bool workouts_can_warm_up(const Session *session, const Workouts *workouts, uint8_t *exercise);
-
-// Starts the warm-up at the exercise under way. Returns false, changing
-// nothing, where workouts_can_warm_up does and once workouts_timed_out.
-bool workouts_start_warm_up(const Session *session, Workouts *workouts, uint32_t now);
-
-// How long the warm-up at exercise has run at now, or ran, and whether it
-// still runs. Returns false when none was taken there.
-bool workouts_warm_up_seconds(
-  const Session *session,
-  const Workouts *workouts,
-  uint8_t exercise,
-  uint32_t now,
-  uint32_t *seconds,
-  bool *is_running
-);
-
-// The exercise whose warm-up still runs. Returns false when none does.
-bool workouts_warm_up_running(const Session *session, const Workouts *workouts, uint8_t *exercise);
-
-// Takes the warm-up at exercise back, as if it had not been taken. Returns
-// false, changing nothing, when none was, and while a set is under way.
-bool workouts_take_back_warm_up(
-  const Session *session,
-  Workouts *workouts,
-  uint8_t exercise,
-  uint32_t now
-);
-
-// Ends at now any warm-up still running: the workouts finish.
-void workouts_end_warm_ups(Workouts *workouts, uint32_t now);
-
 // The lifters do exercise now, leaving the one under way with the sets entered
 // there. Returns false, changing nothing, unless some lifter has sets left at
 // exercise, while a set is under way, and where nothing can be entered: unless
@@ -288,6 +260,27 @@ bool workouts_choose_exercise(
 // nothing, where workouts_turn_of_lifter does, while a set is under way, and
 // once workouts_timed_out.
 bool workouts_start_set(const Session *session, Workouts *workouts, uint8_t lifter, uint32_t now);
+
+// SKETCH (#1936). Whether lifter can start a warm-up now: they can start their
+// first set at the exercise under way (workouts_turn_of_lifter) and have
+// entered no warm-up there.
+bool workouts_can_warm_up(const Session *session, const Workouts *workouts, uint8_t lifter);
+
+// lifter starts their warm-up at the exercise under way: it is under way as a
+// set is (workouts_started_set, is_warm_up) until it is ended or cancelled.
+// Returns false, changing nothing, where workouts_can_warm_up does, while a set
+// or a warm-up is under way, and once workouts_timed_out.
+bool workouts_start_warm_up(
+  const Session *session,
+  Workouts *workouts,
+  uint8_t lifter,
+  uint32_t now
+);
+
+// Ends the warm-up under way and enters it, with how long it took and who had
+// the watch on. Returns false, entering nothing, when none is under way and
+// once workouts_timed_out.
+bool workouts_enter_warm_up(const Session *session, Workouts *workouts, uint32_t now);
 
 // The set under way: the one started, while it is still its lifter's next at
 // the exercise under way. A start whose set has since been entered, which is

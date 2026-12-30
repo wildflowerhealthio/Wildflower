@@ -44,13 +44,11 @@ typedef enum {
   LineEntry,
   // The workouts are finished.
   LineFinished,
-  // SKETCH (#1936). The warm-up at exercise, running or over.
-  LineWarmUp,
 } LogLineKind;
 
 typedef struct {
   LogLineKind kind;
-  // Only meaningful for LineExercise and LineWarmUp.
+  // Only meaningful for LineExercise.
   uint8_t exercise;
   // Only meaningful for LineEntry. What workouts_change_reps and
   // workouts_take_back_entry take.
@@ -116,14 +114,14 @@ typedef enum {
   // Goes on waiting for the phone.
   ChoiceKeepWorkouts,
   ChoiceDiscardForGood,
-  // SKETCH (#1936). Marks the time from now as warming up at the exercise
-  // under way. Over the sets, where it is offered.
+  // SKETCH (#1936). lifter's warm-up at the exercise under way, over their
+  // first set there.
   ChoiceWarmUp,
 } LogChoiceKind;
 
 typedef struct {
   LogChoiceKind kind;
-  // Only meaningful for ChoiceWearer and ChoiceSet.
+  // Only meaningful for ChoiceWearer, ChoiceSet and ChoiceWarmUp.
   uint8_t lifter;
   // Only meaningful for ChoiceExercise.
   uint8_t exercise;
@@ -134,19 +132,10 @@ typedef struct {
 // heading; then the exercise under way with nothing entered there, the plan,
 // the wearer and the finish.
 #define WORKOUT_LOG_MAX_LINES \
-  (2 * SESSION_MAX_LIFTERS * SESSION_MAX_EXERCISES * SESSION_MAX_SETS + 4 + 2 * SESSION_MAX_EXERCISES)
+  (2 * SESSION_MAX_LIFTERS * SESSION_MAX_EXERCISES * SESSION_MAX_SETS + 4 + \
+   2 * SESSION_MAX_LIFTERS * SESSION_MAX_EXERCISES)
 // Both lifters' sets or as many exercises, finishing and the new plan.
-#define WORKOUT_LOG_MAX_CHOICES (SESSION_MAX_LIFTERS + SESSION_MAX_EXERCISES + 3)
-
-// SKETCH (#1936). Design A, the default: the lifters begin on the first set, and
-// "Warm up" is one Up away. Design B (WARM_UP_BEGINS_ON_IT): they begin on
-// "Warm up", and the first set is one Down away. Uncomment for B:
-// #define WARM_UP_BEGINS_ON_IT
-#ifdef WARM_UP_BEGINS_ON_IT
-#define WARM_UP_IS_BEGUN_ON true
-#else
-#define WARM_UP_IS_BEGUN_ON false
-#endif
+#define WORKOUT_LOG_MAX_CHOICES (2 * SESSION_MAX_LIFTERS + SESSION_MAX_EXERCISES + 2)
 
 // How many of the plan's exercises are on the screen at once. A longer plan is
 // read an exercise at a time.
@@ -172,8 +161,6 @@ typedef struct {
   // Whether nothing is entered at the exercise under way and either lifter can
   // start it.
   bool asks_who_goes_first;
-  // SKETCH (#1936). Whether the first choice is ChoiceWarmUp.
-  bool offers_warm_up;
   // Whether what is in a line can be changed: until the workouts are finished.
   bool takes_changes;
   LogChoice choices[WORKOUT_LOG_MAX_CHOICES];

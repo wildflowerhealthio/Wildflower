@@ -32,10 +32,26 @@ bool rest_of_lifter(const Session *session, const Workouts *workouts, uint8_t li
   uint8_t reps_asked_for;
   bool is_lifting =
     workouts_started_set(session, workouts, &started_set) && started_set.turn.lifter == lifter;
-  if (
-    workouts->phase != WorkoutsUnderway || is_lifting ||
-    !prv_last_set_of_lifter(session, workouts, lifter, &last_set, &reps_asked_for)
-  ) {
+  if (workouts->phase != WorkoutsUnderway || is_lifting) {
+    return false;
+  }
+  bool has_set = prv_last_set_of_lifter(session, workouts, lifter, &last_set, &reps_asked_for);
+  // SKETCH (#1936). A warm-up since then is what the lifter rests from.
+  for (uint8_t exercise = 0; exercise < session->exercise_count; exercise++) {
+    const EnteredWarmUp *warm_up = &workouts->workouts[lifter].exercises[exercise].warm_up;
+    if (
+      warm_up->is_entered &&
+      (!has_set || warm_up->entered_after_seconds > last_set.entered_after_seconds)
+    ) {
+      *rest = (Rest){
+        .lifter = lifter,
+        .since = workouts->started_at + warm_up->entered_after_seconds,
+        .is_after_warm_up = true,
+      };
+      return true;
+    }
+  }
+  if (!has_set) {
     return false;
   }
   *rest = (Rest){
@@ -59,7 +75,9 @@ bool rest_before_entered_set(
   const Entry *entry,
   uint32_t *seconds
 ) {
-  if (entry->kind != EntrySet || entry->took_seconds == 0) {
+  uint16_t took_seconds =
+    entry->kind == EntryWarmUp ? entry->warm_up_took_seconds : entry->took_seconds;
+  if (entry->kind == EntrySitOut || took_seconds == 0) {
     return false;
   }
   bool has_set_before = false;
@@ -68,7 +86,7 @@ bool rest_before_entered_set(
   Entry earlier;
   while (workouts_next_entry(session, workouts, &passed, &earlier) &&
          earlier.entered_after_seconds < entry->entered_after_seconds) {
-    if (earlier.kind == EntrySet && earlier.lifter == entry->lifter) {
+    if (earlier.kind != EntrySitOut && earlier.lifter == entry->lifter) {
       has_set_before = true;
       set_before_after_seconds = earlier.entered_after_seconds;
     }
@@ -76,10 +94,10 @@ bool rest_before_entered_set(
   // In workouts an earlier build kept, a clock set back can have put the start
   // before the set before it.
   uint16_t rested_to_end = entry->entered_after_seconds - set_before_after_seconds;
-  if (!has_set_before || rested_to_end < entry->took_seconds) {
+  if (!has_set_before || rested_to_end < took_seconds) {
     return false;
   }
-  *seconds = rested_to_end - entry->took_seconds;
+  *seconds = rested_to_end - took_seconds;
   return true;
 }
 
@@ -88,17 +106,14 @@ uint32_t rest_seconds_rested(const Rest *rest, uint32_t now) {
 }
 
 bool rest_rested_enough(const Rest *rest, uint32_t now) {
-  return rest_seconds_rested(rest, now) >= rest->length_seconds;
+  return !rest->is_after_warm_up && rest_seconds_rested(rest, now) >= rest->length_seconds;
 }
 
 bool rest_vibration_at(const Session *session, const Workouts *workouts, uint32_t *at) {
   Rest rest;
   uint32_t last_entered_at;
-  uint8_t warmed_up_exercise;
-  // SKETCH (#1936). Warming up, the lifters are not waiting to be told.
   if (
-    workouts_warm_up_running(session, workouts, &warmed_up_exercise) ||
-    !rest_before_turn(session, workouts, &rest) ||
+    !rest_before_turn(session, workouts, &rest) || rest.is_after_warm_up ||
     !workouts_last_entered_at(session, workouts, &last_entered_at)
   ) {
     return false;

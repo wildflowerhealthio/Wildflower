@@ -132,45 +132,85 @@ static void prv_draw_sit_out(GContext *ctx, GRect area, const Entry *entry, bool
   }
 }
 
-// SKETCH (#1936). A warm-up: in the green of what is under way while it runs,
-// its time counting, and a line of the past once it is over.
+// SKETCH (#1936). "took 4:09" for a warm-up, which can be longer than a set.
+static void prv_format_warm_up_took(char text[sizeof("took 999:59")], uint16_t took_seconds) {
+  if (took_seconds == 0) {
+    snprintf(text, sizeof("took 999:59"), "not timed");
+    return;
+  }
+  snprintf(text, sizeof("took 999:59"), "took %u:%02u", took_seconds / 60u, took_seconds % 60u);
+}
+
+// SKETCH (#1936). A warm-up entered: a line like a set's, with "warm-up" where
+// the reps are; open under the cursor with how long it took and the rest before
+// it; and asked about, only whether to take it back.
 static void prv_draw_warm_up(
   GContext *ctx,
   GRect area,
-  uint8_t exercise,
+  const Entry *entry,
   bool has_cursor,
   bool is_changed
 ) {
-  uint32_t seconds;
-  bool is_running;
-  uint32_t now = (uint32_t)time(NULL);
-  if (!workouts_warm_up_seconds(&s_session, &s_workouts, exercise, now, &seconds, &is_running)) {
+  const char *name = s_session.lifter_names[entry->lifter];
+  if (!has_cursor) {
+    const SetPair pair = {
+      { name, FONT_KEY_GOTHIC_18_BOLD },
+      { "warm-up", FONT_KEY_GOTHIC_18 },
+    };
+    text_line_draw_first_fitting_pair(
+      ctx,
+      &pair,
+      1,
+      text_line_in(area, LINE_CAP_TOP),
+      QUIET_TEXT_COLOR,
+      QUIET_TEXT_COLOR
+    );
+    return;
+  }
+  const char *beside_name = is_changed ? "" : "warm-up";
+  const SetPair pairs[] = {
+    { { name, FONT_KEY_GOTHIC_24_BOLD }, { beside_name, FONT_KEY_GOTHIC_24 } },
+    { { name, FONT_KEY_GOTHIC_18_BOLD }, { beside_name, FONT_KEY_GOTHIC_24 } },
+    { { name, FONT_KEY_GOTHIC_18_BOLD }, { beside_name, FONT_KEY_GOTHIC_18 } },
+  };
+  text_line_draw_first_fitting_pair(
+    ctx,
+    pairs,
+    ARRAY_LENGTH(pairs),
+    text_line_in(area, LINE_CAP_TOP),
+    GColorBlack,
+    GColorBlack
+  );
+  if (is_changed) {
+    prv_draw_answer(ctx, area, "undo warm-up?");
+    // It is offered again only before the lifter's first set there.
+    const WorkoutExercise *at_exercise =
+      &s_workouts.workouts[entry->lifter].exercises[entry->exercise];
+    if (!at_exercise->sat_out && at_exercise->entered_set_count == 0) {
+      text_line_draw(
+        ctx,
+        "to do it again",
+        FONT_KEY_GOTHIC_18,
+        text_line_in(area, TIMES_UNDER_CHANGED_CAP_TOP),
+        GTextAlignmentLeft,
+        GColorBlack
+      );
+    }
+    return;
+  }
+  GRect line = text_line_in(area, SECOND_CAP_TOP + 4);
+  char took[sizeof("took 999:59")];
+  prv_format_warm_up_took(took, entry->warm_up_took_seconds);
+  text_line_draw(ctx, took, FONT_KEY_GOTHIC_18, line, GTextAlignmentLeft, GColorBlack);
+  uint32_t seconds_rested;
+  if (!rest_before_entered_set(&s_session, &s_workouts, entry, &seconds_rested)) {
     return;
   }
   char duration[WORKOUTS_TEXT_DURATION_SIZE];
-  workouts_text_format_duration(duration, seconds);
-  GRect row = GRect(area.origin.x, area.origin.y, area.size.w, LOG_LINE_HEIGHT);
-  GColor color = has_cursor ? GColorBlack : QUIET_TEXT_COLOR;
-  if (is_running && !is_changed) {
-    // A stripe of it stays while the cursor's yellow is on the line.
-    GRect band = row;
-    band.size.w = has_cursor ? SIDE_MARGIN - 2 : row.size.w;
-    if (band.size.h > area.size.h) {
-      band.size.h = area.size.h;
-    }
-    graphics_context_set_fill_color(ctx, UNDER_WAY_COLOR);
-    graphics_fill_rect(ctx, band, 0, GCornerNone);
-    color = has_cursor ? GColorBlack : GColorWhite;
-  }
-  bool is_bold = is_running || has_cursor;
-  const SetPair pair = {
-    { is_running ? "Warming up" : "Warm-up", is_bold ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_18 },
-    { duration, is_bold ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_18 },
-  };
-  text_line_draw_first_fitting_pair(ctx, &pair, 1, text_line_in(row, LINE_CAP_TOP), color, color);
-  if (is_changed) {
-    prv_draw_answer(ctx, area, "undo warm-up?");
-  }
+  workouts_text_format_duration(duration, seconds_rested);
+  char rest[sizeof("rest ") + WORKOUTS_TEXT_DURATION_SIZE];
+  snprintf(rest, sizeof(rest), "rest %s", duration);
+  text_line_draw(ctx, rest, FONT_KEY_GOTHIC_18, line, GTextAlignmentRight, GColorBlack);
 }
 
 static uint8_t prv_reps_asked_for(const Entry *entry) {
@@ -334,7 +374,9 @@ void log_line_draw(GContext *ctx, const LogView *view, uint16_t index, GRect are
       }
       break;
     case LineEntry:
-      if (line->entry.kind == EntrySitOut) {
+      if (line->entry.kind == EntryWarmUp) {
+        prv_draw_warm_up(ctx, area, &line->entry, has_cursor, changed_in != NULL);
+      } else if (line->entry.kind == EntrySitOut) {
         prv_draw_sit_out(ctx, area, &line->entry, changed_in != NULL);
       } else if (has_cursor) {
         prv_draw_open_set(ctx, area, &line->entry, changed_in);
@@ -344,9 +386,6 @@ void log_line_draw(GContext *ctx, const LogView *view, uint16_t index, GRect are
       break;
     case LineFinished:
       prv_draw_finished(ctx, area);
-      break;
-    case LineWarmUp:
-      prv_draw_warm_up(ctx, area, line->exercise, has_cursor, changed_in != NULL);
       break;
   }
 }

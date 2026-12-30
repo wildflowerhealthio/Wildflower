@@ -186,14 +186,12 @@ template rather than a special case.
     attempt at its heaviest load.
   - `StrongLifts5x5` — the template: `trainingPlanDefinition(planDefinitionId)`,
     `EXERCISES` and `STARTING_LOADS`.
-  - `BarLoading` — the plates for each side of a bar to reach a `Load`,
-    derived and never stored: `make` takes the `AvailablePlates`, the bar
-    and the load (the total, bar included) and returns `LoadBelowBar`,
-    `BarOnly`, or `PlatesPerSide` — one side's plates, heaviest first, and
-    the remainder per side they cannot make — refusing a bar or load in
-    another unit than the plates. Greedy, heaviest first, in exact decimals.
-    `AvailablePlates` is the plates on hand (`make`, `COMMON` per unit) and
-    `COMMON_BAR` the 45 lb and 20 kg bars.
+  - `BarLoading` — the weight for each side of a bar to reach a `Load`,
+    derived and never stored: `make` takes the bar and the load (the total,
+    bar included) and returns `LoadBelowBar`, `BarOnly`, or `WeightPerSide`
+    — half of what the load is over the bar, in exact decimals — refusing a
+    load in another unit than the bar. No plates are worked out: the lifter
+    knows which they have. `COMMON_BAR` is the 45 lb and 20 kg bars.
   - `WarmUpSet` — a warm-up set's load and reps, shown and never stored:
     `before` takes the work `Load`, the bar and the load step and returns
     the sets, lightest first — two sets of five on the empty bar, then 5, 3
@@ -203,13 +201,14 @@ template rather than a special case.
     never written as `ExerciseSetObservation`s, which an attempt is judged
     on.
   - `BarbellLift` — the two above for an exercise of a planned workout, on the
-    common bar and plates of its load's unit. `barLoadingOf` is `None` for an
-    exercise that is not a barbell lift: neither one of the lifts it knows by
-    exercise id nor under a rule whose `minimumLoad` is at least the bar.
-    `warmUpSetsOf` gives each set its `BarLoading` too, in steps the plates
-    make exactly, and only for the lifts it knows to warm up from the empty
-    bar: not the deadlift or the barbell row, which start from the floor, nor
-    an exercise a lifter named, whose start nothing on the record says.
+    common bar of its load's unit. `barLoadingOf` is `None` for an exercise
+    that is not a barbell lift: neither one of the lifts it knows by exercise
+    id nor under a rule whose `minimumLoad` is at least the bar.
+    `warmUpSetsOf` gives each set its `BarLoading` too, in steps of 5 lb or
+    2.5 kg, a pair of the lightest plates a gym commonly has, and only for
+    the lifts it knows to warm up from the empty bar: not the deadlift or the
+    barbell row, which start from the floor, nor an exercise a lifter named,
+    whose start nothing on the record says.
   - `ExerciseParameter` (`Code`, the exercise parameter codes) and
     `StrengthFeature` (the `strength-training` feature `CODE`, its `concept`,
     and the `TOKEN` that searches for lifting resources).
@@ -229,11 +228,11 @@ template rather than a special case.
     reps entered when they are more), "More" to add the next five counts, up
     to 99, and "Not done", so a set is put right in two taps and one done for
     more reps than asked is entered as it was; one set's row is open at a
-    time. Under the load are the plates for each side of the bar, in the words
-    WatchLifts' watch has for them ("45+5 a side", "2×45+25 a side, 1.25
-    short", "empty bar"), and "Warm-up", closed until opened, lists the warm-up
-    sets with their loads, reps and plates (`BarbellLift`): read, never
-    entered, counted or handed back. The next
+    time. Under the load is the weight for each side of the bar, in the words
+    WatchLifts' watch has for it ("45 a side", "1.25 a side", "empty bar",
+    "less than the bar"), and "Warm-up", closed until opened, lists the
+    warm-up sets with their loads, reps and weight a side (`BarbellLift`):
+    read, never entered, counted or handed back. The next
     set to do — the first not done of the first exercise with one — has a
     heavier ring and is `aria-current="step"`. "Change
     weight" on an exercise opens an editor of its load in place, checked by
@@ -290,7 +289,8 @@ template rather than a special case.
     not drawn says what is known in a line ("Took 34 s, 5:10 after Overhead
     Press."). Under a lift's times, where a watch measured it, is its heart rate
     (`LiftHeartRate`): each set's ramp up drawn over the others', and its recovery
-    beside it on the same scale, with
+    beside it on the same scale, coloured red to purple from set 1 (a seventh
+    set red again) and named in a legend, with
     [`plots-figures-react`](../../slices/plots/plots-figures-react/AGENTS.md)'
     `RelativeTimeChart`, and per set the highest it got to and how far it came
     down before the next. Rests are to five seconds (`duration-format.ts`), and a screen
