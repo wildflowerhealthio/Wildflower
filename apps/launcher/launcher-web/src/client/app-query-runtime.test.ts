@@ -1,8 +1,17 @@
 import { HttpClient, HttpClientRequest, HttpClientResponse } from '@effect/platform'
+import { AppCatalog } from '@wildflowerhealthio/app-catalog-core-js'
+import {
+  addCatalogApp,
+  readCatalogAppStanding,
+  removeCatalogApp,
+  RequestedRegistration,
+  requestedRegistrationOf,
+  WILDFLOWER_CATALOG_SOURCE,
+} from '@wildflowerhealthio/apps-core-js'
 import { makeBearerAuthStateStore } from '@wildflowerhealthio/authorization-react'
 import { FhirR4ResourcesHttpApiClient } from '@wildflowerhealthio/fhir-r4/clients'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { Effect, FastCheck as fc, Layer } from 'effect'
+import { Effect, FastCheck as fc, Layer, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
 import { buildRunAuthed } from '../runtime-layer.ts'
@@ -100,6 +109,42 @@ describe('apiTransport', () => {
     expect(recorded.map((request) => request.authorization)).toEqual([
       'Bearer owner-token',
       'Bearer owner-token',
+    ])
+  })
+
+  it("should send adding and removing a catalog app to the session's server with its bearer", async () => {
+    // Arrange
+    const { runAuthed, recorded } = runnerOver('https://ruth.relay.example', 'owner-token')
+    const [catalogApp] = Schema.decodeUnknownSync(AppCatalog.Catalog)(
+      Option.getOrThrow(WILDFLOWER_CATALOG_SOURCE.bundledCatalogJson)
+    )
+    if (catalogApp === undefined) throw new Error('the bundled catalog lists no app')
+    const registration = requestedRegistrationOf(catalogApp)
+    if (!RequestedRegistration.$is('Requested')(registration)) {
+      throw new Error('the bundled catalog’s first app asks for no registration')
+    }
+    const { clientMetadata } = registration
+    const clientId = clientMetadata.client_id
+
+    // Act — the stub answers none as the endpoint would; only where they went matters.
+    await runAuthed(Effect.either(readCatalogAppStanding(catalogApp)))
+    await runAuthed(Effect.either(addCatalogApp(clientMetadata)))
+    await runAuthed(Effect.either(removeCatalogApp(clientMetadata)))
+
+    // Assert
+    expect(recorded).toEqual([
+      {
+        url: `https://ruth.relay.example/authorization/register/${clientId}`,
+        authorization: 'Bearer owner-token',
+      },
+      {
+        url: 'https://ruth.relay.example/authorization/register',
+        authorization: 'Bearer owner-token',
+      },
+      {
+        url: `https://ruth.relay.example/authorization/register/${clientId}`,
+        authorization: 'Bearer owner-token',
+      },
     ])
   })
 
