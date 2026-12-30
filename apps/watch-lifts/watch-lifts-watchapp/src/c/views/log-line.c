@@ -128,7 +128,7 @@ static void prv_draw_sit_out(GContext *ctx, GRect area, const Entry *entry, bool
   snprintf(text, sizeof(text), "%s sat out", s_session.lifter_names[entry->lifter]);
   prv_draw_quiet(ctx, area, text, GTextAlignmentLeft);
   if (is_changed) {
-    prv_draw_answer(ctx, area, "take back");
+    prv_draw_answer(ctx, area, "undo sit-out?");
   }
 }
 
@@ -180,8 +180,12 @@ static void prv_draw_open_set(
   const LogView *changed_in
 ) {
   const char *name = s_session.lifter_names[entry->lifter];
-  char set[WORKOUTS_TEXT_SET_SIZE];
-  workouts_text_format_set(set, entry->set);
+  char set_number[WORKOUTS_TEXT_SET_SIZE];
+  workouts_text_format_set(set_number, entry->set);
+  // While Up and Down count, the line says what they change: the reps, with the
+  // set's time kept, or the set itself.
+  bool is_undone = changed_in != NULL && changed_in->answers_other_than_reps;
+  const char *set = changed_in == NULL ? set_number : is_undone ? "" : "change reps";
   const SetPair pairs[] = {
     { { name, FONT_KEY_GOTHIC_24_BOLD }, { set, FONT_KEY_GOTHIC_24 } },
     { { name, FONT_KEY_GOTHIC_18_BOLD }, { set, FONT_KEY_GOTHIC_24 } },
@@ -201,8 +205,20 @@ static void prv_draw_open_set(
     changed_in != NULL ? changed_in->reps : entry->reps,
     reps_asked_for
   );
+  if (is_undone) {
+    prv_draw_answer(ctx, area, "undo this set?");
+    text_line_draw(
+      ctx,
+      "to do it again",
+      FONT_KEY_GOTHIC_18,
+      text_line_in(area, TIMES_UNDER_CHANGED_CAP_TOP),
+      GTextAlignmentLeft,
+      GColorBlack
+    );
+    return;
+  }
   if (changed_in != NULL) {
-    prv_draw_answer(ctx, area, changed_in->answers_other_than_reps ? "take back" : reps);
+    prv_draw_answer(ctx, area, reps);
     prv_draw_times(ctx, text_line_in(area, TIMES_UNDER_CHANGED_CAP_TOP), entry);
     return;
   }
