@@ -53,8 +53,8 @@ shell that drives it over `RecorderBridge`.
 
 - **A handler record must cover every inbound tag of its bridge.** The
   coordinator stores one record per bridge and the transport requires it
-  complete, so `PageLoaded`, `PageRequested` and `SnifferDisposed` are explicit
-  no-ops, not omissions.
+  complete, so `PageLoaded` and `PageRequested` are explicit no-ops, not
+  omissions.
 - **The record lives as long as the hook**, which `RecorderProvider` runs. It is registered on mount and
   unregistered on unmount, so it is in place before any `Open` and still there
   when `HarSaved` arrives after the window closed. A sniffer event with no
@@ -73,7 +73,8 @@ shell that drives it over `RecorderBridge`.
 
 - `src/use-recorder.test.tsx` — the state machine against a fake coordinator
   and a fake sender: register-on-mount, the counter, events outside a
-  recording dropped, the `SaveHar` → `SniffingComplete` order, `UserDismissed`,
+  recording dropped, the `SaveHar` → `SniffingComplete` order, `UserDismissed`
+  and `SnifferDisposed`,
   answer matching by file name, `stop()` idempotence, a failed save
   retried, also after a window that didn't open, and unmount while recording or
   idle.

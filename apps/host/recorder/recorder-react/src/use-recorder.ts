@@ -120,10 +120,11 @@ const messageOf = (error: unknown): string =>
  * the sniffer webview). The
  * [Design Explanation](../../docs/Design%20Explanation.md) says why.
  *
- * `stop` is idempotent and a dismissed sniffer window runs it too, so the
- * recording — which exists only in this hook — is never lost silently. Its
- * archive is kept until the host says it is written, so a failed save can be
- * tried again; the next recording to stop, or an unmount, drops it. A
+ * `stop` is idempotent, and a sniffer window that is dismissed or disposed
+ * runs it too, so the recording — which exists only in this hook — is never
+ * lost silently. Its archive is kept until the host says it is written, so a
+ * failed save can be tried again; the next recording to stop, or an unmount,
+ * drops it. A
  * `HarSaved` / `HarSaveFailed` for a file name other than the pending one is
  * ignored, so a late answer cannot overwrite the current result. `count` is
  * bumped only on `ResponseFinished`, and the {@link Recording} is a ref rather
@@ -142,7 +143,7 @@ const useRecorder = (): Recorder => {
   const unsavedArchiveRef = useRef<UnsavedArchive | null>(null)
   /** The file name the host's next answer must carry to be ours. */
   const pendingFileNameRef = useRef<string | null>(null)
-  /** Lets the `UserDismissed` handler, built once below, call the latest `stop`. */
+  /** Lets the window handlers, built once below, call the latest `stop`. */
   const stopRef = useRef<() => void>(() => {})
 
   /** End the recording whose window didn't open. Nothing when none is running. */
@@ -194,11 +195,17 @@ const useRecorder = (): Recorder => {
         Effect.sync(() => {
           stopRef.current()
         }),
+      // A window the host tore down on its own (the desktop's lifetime cap)
+      // records nothing more, so what it recorded is saved. The disposal
+      // `stop` itself causes finds nothing left to stop.
+      SnifferDisposed: () =>
+        Effect.sync(() => {
+          stopRef.current()
+        }),
       // Not part of a recording, but a handler record must cover every
       // inbound tag of its bridge, so these are explicit no-ops.
       PageLoaded: () => Effect.void,
       PageRequested: () => Effect.void,
-      SnifferDisposed: () => Effect.void,
       OpenFailed: ({ message }) =>
         Effect.sync(() => {
           failOpen(message)
