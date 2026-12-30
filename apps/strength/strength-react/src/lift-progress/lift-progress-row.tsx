@@ -1,11 +1,17 @@
 import { cn } from '@wildflowerhealthio/react-kitchen-sink'
 import { ExerciseConcept, LiftProgress } from '@wildflowerhealthio/strength-core'
-import { Array as Arr, type DateTime } from 'effect'
+import { Array as Arr, type DateTime, Option, pipe } from 'effect'
 import type { JSX } from 'react'
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 
 import { ExpandChevron } from '../expand-chevron.tsx'
-import { formatLoad, formatLoadChange, formatSetReps, formatUnit } from '../load-format.ts'
+import {
+  formatLoad,
+  formatLoadChange,
+  formatSetReps,
+  formatUnit,
+  notCleanSetsInWords,
+} from '../load-format.ts'
 import { AttemptMark } from './attempt-mark.tsx'
 import { LoadChart } from './load-chart.tsx'
 import { LoadSparkline } from './load-sparkline.tsx'
@@ -146,7 +152,22 @@ const LiftProgressRow = ({
               <tr key={LiftProgress.attemptIdOf(judgedAttempt)}>
                 <td>{workoutDateOf(judgedAttempt, { withYear: true })}</td>
                 <td>{formatLoad(LiftProgress.loadOf(judgedAttempt))}</td>
-                <td>{formatSetReps(LiftProgress.setRepsOf(judgedAttempt))}</td>
+                <td>
+                  {formatSetReps(LiftProgress.setRepsOf(judgedAttempt))}
+                  {pipe(
+                    LiftProgress.notCleanSetNumbersOf(judgedAttempt),
+                    Option.liftPredicate(Arr.isNonEmptyReadonlyArray),
+                    Option.map((notCleanSetNumbers) => (
+                      <Fragment key="not-clean">
+                        {' '}
+                        <span className={styles['lift-progress-row__not-clean']}>
+                          {notCleanSetsInWords(notCleanSetNumbers)}
+                        </span>
+                      </Fragment>
+                    )),
+                    Option.getOrNull
+                  )}
+                </td>
                 <td>{LiftProgress.isMet(judgedAttempt) ? 'Met' : 'Failed'}</td>
               </tr>
             ))}

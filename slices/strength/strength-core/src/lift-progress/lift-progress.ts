@@ -1,4 +1,4 @@
-import { Array as Arr } from 'effect'
+import { Array as Arr, Option } from 'effect'
 
 import * as ExerciseRequest from '../exercise-request/exercise-request.ts'
 import * as ExerciseSetObservation from '../exercise-set-observation/exercise-set-observation.ts'
@@ -128,6 +128,14 @@ const isMet = (judgedAttempt: JudgedAttempt): boolean =>
 const setRepsOf = (judgedAttempt: JudgedAttempt): readonly number[] =>
   judgedAttempt.attempt.exerciseSetObservations.map(ExerciseSetObservation.repsOf)
 
+/** The number of each set of an attempt that was not clean (`ExerciseSetObservation.isClean`), from 1, in set order. */
+const notCleanSetNumbersOf = (judgedAttempt: JudgedAttempt): readonly number[] =>
+  Arr.filterMap(judgedAttempt.attempt.exerciseSetObservations, (exerciseSetObservation, setIndex) =>
+    ExerciseSetObservation.isClean(exerciseSetObservation)
+      ? Option.none()
+      : Option.some(setIndex + 1)
+  )
+
 /** The workout an attempt was made in. */
 const workoutProcedureOf = (judgedAttempt: JudgedAttempt): WorkoutProcedure.Type =>
   judgedAttempt.attempt.workoutProcedure
@@ -158,6 +166,7 @@ export {
   isMet,
   loadOf,
   loadValueOf,
+  notCleanSetNumbersOf,
   peakOf,
   setRepsOf,
   unitOfRun,

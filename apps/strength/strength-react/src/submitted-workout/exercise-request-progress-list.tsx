@@ -6,10 +6,10 @@ import {
   type Load,
   type PlannedWorkout,
 } from '@wildflowerhealthio/strength-core'
-import { Option, pipe } from 'effect'
+import { Array as Arr, Option, pipe } from 'effect'
 import type { JSX } from 'react'
 
-import { formatLoad, formatSetReps } from '../load-format.ts'
+import { formatLoad, formatSetReps, notCleanSetsInWords } from '../load-format.ts'
 
 /** How each decision reads, and the badge tone it wears. */
 const DECISION_BADGE_OF: {
@@ -49,26 +49,24 @@ const changeFromBeforeOf = (
   )
 }
 
-/** The reps of the sets submitted against the `ExerciseRequest`, in order. */
-const setRepsAgainst = ({
+/** The sets submitted against the `ExerciseRequest`, in order. */
+const setsAgainst = ({
   exerciseRequest,
   exerciseSetObservations,
 }: {
   readonly exerciseRequest: ExerciseRequest.Type
   readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
-}): readonly number[] =>
-  exerciseSetObservations
-    .filter(
-      (exerciseSetObservation) =>
-        ExerciseSetObservation.serviceRequestIdOf(exerciseSetObservation) === exerciseRequest.id
-    )
-    .map(ExerciseSetObservation.repsOf)
+}): readonly ExerciseSetObservation.Type[] =>
+  exerciseSetObservations.filter(
+    (exerciseSetObservation) =>
+      ExerciseSetObservation.serviceRequestIdOf(exerciseSetObservation) === exerciseRequest.id
+  )
 
 /**
  * What a submission does to each exercise, as a list: the increment / hold /
  * deload decision `PlannedWorkout.submit` made, the load it moves from and
- * to, and the reps entered. An exercise with no set entered holds and says
- * so.
+ * to, and the reps entered, with the sets not clean named after them. An
+ * exercise with no set entered holds and says so.
  *
  * @remarks
  * Every decision is `strength-core`'s, read off each `ExerciseRequest.Progress`:
@@ -89,7 +87,7 @@ const ExerciseRequestProgressList = ({
     // A lift with sets not clean and a changed outcome says more than one line holds.
     maxLines={null}
     items={submitted.exerciseRequestProgresses.map(({ decision, current, next }) => {
-      const setReps = setRepsAgainst({
+      const exerciseSetObservations = setsAgainst({
         exerciseRequest: current,
         exerciseSetObservations: submitted.exerciseSetObservations,
       })
@@ -104,7 +102,19 @@ const ExerciseRequestProgressList = ({
             onSome: (nextExerciseRequest) =>
               `${load} → ${formatLoad(ExerciseRequest.loadOf(nextExerciseRequest))}`,
           }),
-          setReps.length === 0 ? 'No sets entered' : formatSetReps(setReps),
+          exerciseSetObservations.length === 0
+            ? 'No sets entered'
+            : formatSetReps(exerciseSetObservations.map(ExerciseSetObservation.repsOf)),
+          ...pipe(
+            Arr.filterMap(exerciseSetObservations, (exerciseSetObservation, setIndex) =>
+              ExerciseSetObservation.isClean(exerciseSetObservation)
+                ? Option.none()
+                : Option.some(setIndex + 1)
+            ),
+            Option.liftPredicate(Arr.isNonEmptyArray),
+            Option.map(notCleanSetsInWords),
+            Option.toArray
+          ),
           ...pipe(
             Option.fromNullable(progressBefore),
             Option.flatMap((progressBeforeAt) => progressBeforeAt(current.id)),

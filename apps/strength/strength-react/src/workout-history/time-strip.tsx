@@ -29,12 +29,15 @@ const timeBeforeInWords = ({ timing }: PerformedWorkout.PerformedSet): string =>
     })
   )
 
-/** What the drawing says to a screen reader: every set's reps, the rests between, and the sets not timed. */
+/** What the drawing says to a screen reader: every set's reps, short or not clean, the rests between, and the sets not timed. */
 const stripInWords = (performedSets: readonly PerformedWorkout.PerformedSet[]): string => {
-  const reps = performedSets.map(
-    (performedSet) =>
-      `${PerformedWorkout.repsOf(performedSet)}${performedSet.isShort ? ' (short)' : ''}`
-  )
+  const reps = performedSets.map((performedSet) => {
+    const marks = [
+      ...(performedSet.isShort ? ['short'] : []),
+      ...(PerformedWorkout.isClean(performedSet) ? [] : ['not clean']),
+    ]
+    return `${PerformedWorkout.repsOf(performedSet)}${marks.length === 0 ? '' : ` (${marks.join(', ')})`}`
+  })
   const untimedSetNumbers = performedSets
     .filter((performedSet) => !PerformedWorkout.isTimed(performedSet))
     .map(({ setNumber }) => String(setNumber))
@@ -61,6 +64,7 @@ const SetMark = ({
   <g
     className={cn(
       performedSet.isShort ? styles['time-strip__set--short'] : null,
+      PerformedWorkout.isClean(performedSet) ? null : styles['time-strip__set--not-clean'],
       Option.isNone(block) ? styles['time-strip__set--untimed'] : null
     )}
   >
@@ -96,7 +100,7 @@ const SetMark = ({
  * A lift's sets on a line of time: a block as wide as each set took, the
  * gaps the rests, the reps above. A set that isn't timed is a pale hollow dot,
  * and past the first or last timed set the line to it is dotted. A set that
- * fell short is red.
+ * fell short is red, and the block of one not clean is hollow.
  *
  * @remarks
  * Drawn at {@link timeStripLayoutOf}'s width, or its row's when that is less:

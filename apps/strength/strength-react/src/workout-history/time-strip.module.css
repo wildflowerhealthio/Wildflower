@@ -67,3 +67,14 @@
 .time-strip__set--short:not(.time-strip__set--untimed) .time-strip__reps {
   font-weight: var(--font-weight-4);
 }
+
+/* Hollow, so it reads by shape beside a short set's red, which it keeps when it is both. */
+.time-strip__set--not-clean .time-strip__block {
+  fill: var(--card-color-background);
+  stroke: var(--color-neutral-3);
+  stroke-width: 1px;
+}
+
+.time-strip__set--short.time-strip__set--not-clean .time-strip__block {
+  stroke: var(--color-red-5);
+}

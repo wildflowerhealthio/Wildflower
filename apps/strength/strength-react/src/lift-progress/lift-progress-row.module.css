@@ -114,3 +114,9 @@
   font-weight: var(--font-weight-2);
   color: var(--color-neutral-4);
 }
+
+/* Under the reps, so the run and the other columns keep their width. */
+.lift-progress-row__not-clean {
+  display: block;
+  color: var(--color-neutral-4);
+}

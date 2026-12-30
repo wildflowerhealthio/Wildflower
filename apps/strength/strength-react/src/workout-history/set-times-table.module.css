@@ -29,6 +29,12 @@
   width: 14%;
 }
 
+/* A set not clean says so beside its reps, widening the column rather than wrapping. */
+.set-times-table td:nth-child(2) {
+  padding-inline-end: var(--space-4);
+  white-space: nowrap;
+}
+
 .set-times-table th:nth-child(3) {
   width: 19%;
 }
@@ -41,6 +47,12 @@
 .set-times-table .set-times-table__short-reps {
   font-weight: var(--font-weight-4);
   color: var(--color-red-4);
+}
+
+.set-times-table__not-clean-reps {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 
 .set-times-table__noted-rest {
