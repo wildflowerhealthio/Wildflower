@@ -470,6 +470,29 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     expect(liftersOn.submittedBundleTypes).toStrictEqual([])
   })
 
+  it('should say a failed check is being made again, and offer no session until it has an answer', async () => {
+    // Arrange — the check of Ada's workout fails, and the session is offered under the warning
+    const user = userEvent.setup()
+    const liftersOn = serverWithBoth()
+    liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-0`, answerStatus(403))
+    mountSessionPage(liftersOn, {
+      waiting: [finishedBy(0)],
+      chosenLifters: chosenLiftersStarting(['ada']),
+    })
+    expect(await screen.findByRole('button', { name: 'Send to watch' }, SETTLED)).toBeDefined()
+
+    // Act — the check made again never comes back
+    liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-0`, neverAnswer)
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    // Assert
+    expect(await screen.findByRole('button', { name: 'Checking again…' })).toHaveProperty(
+      'disabled',
+      true
+    )
+    expect(screen.queryByRole('button', { name: 'Send to watch' })).toBeNull()
+  })
+
   it("should not let the page be left by Done while another lifter's save is under way", async () => {
     // Arrange — Ada's saved, so Done is offered
     const user = userEvent.setup()

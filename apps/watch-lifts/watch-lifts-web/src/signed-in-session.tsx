@@ -52,7 +52,7 @@ const SignedInSession = ({
   chosenLifters,
   navigate,
 }: SignedInSessionProps): JSX.Element => {
-  const { writes, isChecking, error, retry, isSaving, isSavingAny, save } =
+  const { writes, isChecking, error, retry, isRetrying, isSaving, isSavingAny, save } =
     useWaitingWorkoutWrites(waiting)
   const [removed, setRemoved] = useState<ReadonlyArray<FinishedWorkout.Id>>([])
   const isRemoved = (id: FinishedWorkout.Id): boolean =>
@@ -109,8 +109,8 @@ const SignedInSession = ({
             </p>
           )}
           {!isChecking && hasFailed && (
-            <PageAction isMain={unsavedCount === 0} onClick={retry}>
-              Try again
+            <PageAction isMain={unsavedCount === 0} disabled={isRetrying} onClick={retry}>
+              {isRetrying ? 'Checking again…' : 'Try again'}
             </PageAction>
           )}
           {!isChecking && canHandBackNow && (
@@ -129,7 +129,8 @@ const SignedInSession = ({
           )}
         </section>
       )}
-      {!isChecking && (
+      {/* While a failed check runs again, what it finds may change the workout due. */}
+      {!isChecking && !isRetrying && (
         <LifterChoice
           chosenLifters={chosenLifters}
           unsavedCount={unsavedCount}

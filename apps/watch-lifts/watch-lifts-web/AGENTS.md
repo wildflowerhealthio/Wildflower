@@ -98,7 +98,9 @@ filled, the page's main one:
 
 - **A save** while a finished workout is still to be saved: the first one's,
   top down, or its "Try saving again".
-- **"Try again"** while a finished workout could not be checked.
+- **"Try again"** while a finished workout could not be checked. While its
+  checks run it reads "Checking again…", disabled, and no session is offered:
+  what they find may change the workout due.
 - **"Done"** otherwise, once a finished workout is saved or removed: the lifter
   is going home, and the next workout is days away. Its send is below,
   outlined.

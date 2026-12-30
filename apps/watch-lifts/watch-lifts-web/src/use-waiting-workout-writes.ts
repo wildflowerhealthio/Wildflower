@@ -27,6 +27,8 @@ interface WaitingWorkoutWrites {
   readonly error: Error | null
   /** Check again the workouts whose check failed. */
   readonly retry: () => void
+  /** Whether {@link WaitingWorkoutWrites.retry}'s checks are under way. */
+  readonly isRetrying: boolean
   /** Whether the workout `id` names is being saved now. */
   readonly isSaving: (id: FinishedWorkout.Id) => boolean
   /** Whether any workout is being saved now, so the page must not be left. */
@@ -91,6 +93,7 @@ const useWaitingWorkoutWrites = (
   const [saves, setSaves] = useState<ReadonlyArray<Saved>>([])
   const [saving, setSaving] = useState<ReadonlyArray<FinishedWorkout.Id>>([])
   const [saveError, setSaveError] = useState<Error | null>(null)
+  const [isRetrying, setIsRetrying] = useState(false)
 
   const isSaving = (id: FinishedWorkout.Id): boolean =>
     saving.some((savingId) => FinishedWorkout.hasId(savingId, id))
@@ -128,11 +131,18 @@ const useWaitingWorkoutWrites = (
   }
 
   const retry = (): void => {
+    // One retry at a time: a second would cancel the first's checks and start them over.
+    if (isRetrying) return
+    setIsRetrying(true)
     // The records read since are from before these checks.
     queryClient.removeQueries({ queryKey: TRAINING_RECORD_KEY })
-    for (const { data, refetch } of checks) {
-      if (data?.some(({ workoutWrite }) => workoutWrite._tag === 'Failed')) void refetch()
-    }
+    void Promise.all(
+      checks
+        .filter(({ data }) => data?.some(({ workoutWrite }) => workoutWrite._tag === 'Failed'))
+        .map(({ refetch }) => refetch())
+    ).finally(() => {
+      setIsRetrying(false)
+    })
   }
 
   const checked = checks.flatMap(({ data }) => data ?? [])
@@ -153,6 +163,7 @@ const useWaitingWorkoutWrites = (
     isChecking: checks.some(({ isPending }) => isPending),
     error: checks.find(({ error }) => error !== null)?.error ?? saveError,
     retry,
+    isRetrying,
     isSaving,
     isSavingAny: saving.length > 0,
     save,
