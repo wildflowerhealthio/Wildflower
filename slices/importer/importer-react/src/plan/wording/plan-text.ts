@@ -1658,13 +1658,29 @@ const fieldCannotBeChangedMessage = (
 const IDENTIFIERS_CHANGED_MESSAGE = "The identifiers can't be changed. Put them back as they were."
 
 /**
- * Said of an edit that is JSON but not a record FHIR allows: the field it
- * goes wrong at, by its path, and what was expected there. "The edit is not
- * a valid record. gender: Expected "male" | "female", actual "x"". `path` is
- * empty when it goes wrong at the top.
+ * Said of an edit that is not JSON, with the line it stops being JSON at
+ * when that is known: "The edit is not valid JSON near line 3: look for a
+ * missing comma, quote or bracket." The parser's own words are under
+ * {@link SHOW_DETAILS_LABEL}.
  */
-const editNotValidMessage = (path: string, expectation: string): string =>
-  `The edit is not a valid record. ${path === '' ? '' : `${path}: `}${expectation}`
+const editNotJsonMessage = (line: Option.Option<number>): string =>
+  `The edit is not valid JSON${Option.match(line, {
+    onNone: () => '',
+    onSome: (at) => ` near line ${at}`,
+  })}: look for a missing comma, quote or bracket.`
+
+/**
+ * Said of an edit that is JSON but not a record FHIR allows: the field it
+ * goes wrong at, by its path, "The edit is not a valid record: check
+ * gender.", or, when it goes wrong at the top (`path` empty), "The edit is
+ * not a valid record." What the decoder expected there is under
+ * {@link SHOW_DETAILS_LABEL}.
+ */
+const editNotValidMessage = (path: string): string =>
+  path === '' ? 'The edit is not a valid record.' : `The edit is not a valid record: check ${path}.`
+
+/** The disclosure under why an edit was refused that shows what the parser or decoder said, in its own words. */
+const SHOW_DETAILS_LABEL = 'Show details'
 
 /**
  * Said of an edit that changes the text standing in for values too long to
@@ -1782,7 +1798,9 @@ export {
   shortenedValuePlaceholder,
   fieldCannotBeChangedMessage,
   IDENTIFIERS_CHANGED_MESSAGE,
+  editNotJsonMessage,
   editNotValidMessage,
+  SHOW_DETAILS_LABEL,
   shortenedValuesEditedMessage,
   editConsequenceOf,
   editsNotCarriedOverLine,

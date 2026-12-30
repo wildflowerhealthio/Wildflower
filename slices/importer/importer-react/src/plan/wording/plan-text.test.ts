@@ -940,13 +940,10 @@ describe('the record editor’s text', () => {
     ])
   })
 
-  it('says where an edit is not a valid record, and what was expected there', () => {
-    expect([
-      editNotValidMessage('name.0.family', 'Expected string, actual 3'),
-      editNotValidMessage('', 'Expected an object, actual 3'),
-    ]).toEqual([
-      'The edit is not a valid record. name.0.family: Expected string, actual 3',
-      'The edit is not a valid record. Expected an object, actual 3',
+  it('says where an edit is not a valid record', () => {
+    expect([editNotValidMessage('name.0.family'), editNotValidMessage('')]).toEqual([
+      'The edit is not a valid record: check name.0.family.',
+      'The edit is not a valid record.',
     ])
   })
 

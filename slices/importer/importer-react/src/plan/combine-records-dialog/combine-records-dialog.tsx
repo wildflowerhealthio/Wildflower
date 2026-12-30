@@ -193,15 +193,17 @@ const RecordsToTick = ({
   resourceType,
   candidates,
   tickedKeys,
+  headingDomId,
   onToggle,
 }: {
   readonly review: ReviewForMerge
   readonly resourceType: string
+  /** The DOM id of the step's heading, which names its checkboxes' group and the step. */
+  readonly headingDomId: string
   readonly candidates: readonly CombineCandidate[]
   readonly tickedKeys: readonly RecordKey.Type[]
   readonly onToggle: (key: RecordKey.Type) => void
 }): JSX.Element => {
-  const headingDomId = useId()
   const reasonDomIdPrefix = useId()
   const detailDomIdPrefix = useId()
   const keptDomIdPrefix = useId()
@@ -216,9 +218,9 @@ const RecordsToTick = ({
   return (
     <>
       <div className={styles['combine-records-dialog__heading']}>
-        <p id={headingDomId} className={styles['combine-records-dialog__title']}>
+        <h3 id={headingDomId} className={styles['combine-records-dialog__title']}>
           {tickRecordsHeading(resourceType)}
-        </p>
+        </h3>
         <p className={styles['combine-records-dialog__line']}>{MERGE_EXPLANATION}</p>
       </div>
       <fieldset
@@ -358,6 +360,7 @@ const MergedRecordStep = ({
     mergedRecord
   const { text, isChangedFromSeed, changeText, refusal, dismissRefusal, tryKeepText } =
     useResourceEditDraft(synthesized)
+  const headingDomId = useId()
   const jsonDomId = useId()
   const linesDomId = useId()
   const sourcesName = useId()
@@ -398,9 +401,15 @@ const MergedRecordStep = ({
       : [mergeRemovesOtherEditsLine(mergedRecord.otherEditsRemoved)]),
   ]
   return (
-    <div hidden={!isShown} className={styles['combine-records-dialog__step']}>
+    <section
+      hidden={!isShown}
+      aria-labelledby={headingDomId}
+      className={styles['combine-records-dialog__step']}
+    >
       <div id={linesDomId} className={styles['combine-records-dialog__heading']}>
-        <p className={styles['combine-records-dialog__title']}>{MERGED_RECORD_HEADING}</p>
+        <h3 id={headingDomId} className={styles['combine-records-dialog__title']}>
+          {MERGED_RECORD_HEADING}
+        </h3>
         <p className={styles['combine-records-dialog__line']}>
           {mergedRecordJsonLine({ keptRecord, whereItGoes })}
         </p>
@@ -493,7 +502,7 @@ const MergedRecordStep = ({
           {MERGE_RECORDS_LABEL}
         </button>
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -541,7 +550,8 @@ const CombineRecordsDialog = ({
     () => combineCandidatesOfType(plan, resourceType),
     [plan, resourceType]
   )
-  const listRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLElement>(null)
+  const listHeadingDomId = useId()
   useLayoutEffect(() => {
     // After the dialog's own layout effect has shown it, which focuses its
     // first control (the ×): the list is where a reviewer starts, and comes
@@ -592,8 +602,14 @@ const CombineRecordsDialog = ({
           )),
           Option.getOrNull
         )}
-        <div ref={listRef} hidden={isChecking} className={styles['combine-records-dialog__step']}>
+        <section
+          ref={listRef}
+          hidden={isChecking}
+          aria-labelledby={listHeadingDomId}
+          className={styles['combine-records-dialog__step']}
+        >
           <RecordsToTick
+            headingDomId={listHeadingDomId}
             review={review}
             resourceType={resourceType}
             candidates={candidates}
@@ -640,7 +656,7 @@ const CombineRecordsDialog = ({
               {canGoOn ? CHECK_MERGED_RECORD_LABEL : TICK_TWO_OR_MORE_LABEL}
             </button>
           </div>
-        </div>
+        </section>
       </Dialog>
       <ConfirmDialog
         open={isAskingToClose}

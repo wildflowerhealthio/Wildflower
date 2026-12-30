@@ -1,0 +1,23 @@
+/*
+ * Why the editor refused an edit: only its Show details disclosure, as
+ * react-tundraish's ErrorBanner draws its own. The callout around it is a
+ * danger Notice's.
+ */
+
+.edit-refusal-banner__summary {
+  cursor: pointer;
+  display: list-item;
+}
+
+/* What the parser or decoder said: wrapped in place, so a long message never widens the dialog. */
+.edit-refusal-banner__detail {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-neutral-9);
+  border: 1px solid var(--color-neutral-8);
+  border-radius: var(--radius-2);
+  color: var(--color-neutral-2);
+  font-size: var(--font-size-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
