@@ -1,3 +1,4 @@
+// oxlint-disable import/max-dependencies -- the page's sentences are tested over each kind of value they are made from, from as many modules
 import { makeDicomSettings } from '@wildflowerhealthio/dicom-importer-core'
 import {
   type EntryOutcome,
@@ -23,6 +24,7 @@ import { makeLifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-import
 import { Array as Arr, DateTime, FastCheck as fc, Option, Record as Rec, Struct } from 'effect'
 import { describe, expect, expectTypeOf, it } from 'vite-plus/test'
 
+import { ChoiceChangeConfirmScope } from '../choice-change-confirm-scope.ts'
 import type { FileSetTitle } from '../file-set-title.ts'
 import { incomingRecordOf, READ_AT, storedOf, tyraWire } from '../plan.test-helpers.ts'
 import {
@@ -962,10 +964,12 @@ describe('the record editor’s text', () => {
 describe('the confirm before a choice change removes edits', () => {
   it('says one record’s edit is lost, how many edits a change of several removes, singular for one, and when later records into the same existing record lose theirs', () => {
     expect([
-      choiceChangeConfirmWording('Record', 1),
-      choiceChangeConfirmWording('Records', 1),
-      choiceChangeConfirmWording('Records', 2),
-      choiceChangeConfirmWording('RecordsAndLaterRecords', 1),
+      choiceChangeConfirmWording(ChoiceChangeConfirmScope.Record()),
+      choiceChangeConfirmWording(ChoiceChangeConfirmScope.Records({ editsRemoved: 1 })),
+      choiceChangeConfirmWording(ChoiceChangeConfirmScope.Records({ editsRemoved: 2 })),
+      choiceChangeConfirmWording(
+        ChoiceChangeConfirmScope.RecordsAndLaterRecords({ editsRemoved: 1 })
+      ),
     ]).toEqual([
       {
         title: 'Remove your edits to this record?',

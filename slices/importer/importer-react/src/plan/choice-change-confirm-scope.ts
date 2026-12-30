@@ -1,16 +1,42 @@
-import { type RecordKey, RecordKeyed } from '@wildflowerhealthio/importer-core/domain'
-import { Match } from 'effect'
+import {
+  ImportPlan,
+  type PlanEntry,
+  type RecordKey,
+  RecordChoice,
+  RecordKeyed,
+  RecordReviewed,
+} from '@wildflowerhealthio/importer-core/domain'
+import type { Review } from '@wildflowerhealthio/importer-core/review'
+import { Array as Arr, Data, Match, Option } from 'effect'
 
 import type { ChoiceChangeEvent } from '../use-import-machine.ts'
+import * as CombinedRecordText from './wording/combined-record-text.ts'
 
 /**
- * Which records a choice change removes edits of: of the one record it
- * changes (`Record`), of the several it changes (`Records`), or of records
- * after them that update the same existing record, whose edits start from
- * what the changed records bring to it, and maybe of theirs too
- * (`RecordsAndLaterRecords`).
+ * What a choice change asks about before it is made.
+ *
+ * - It removes edits (`editsRemoved` of them): of the one record it changes
+ *   (`Record`); of the several it
+ *   changes (`Records`); or of records after them that update the same
+ *   existing record, whose edits start from what the changed records bring
+ *   to it, and maybe of theirs too (`RecordsAndLaterRecords`).
+ * - It removes none, but takes `takenOut` records out of the merges they
+ *   are in, whose kept records, named as a sentence names them, have edits
+ *   that still hold what those records added (`TakenOutOfMerge`). Nothing is
+ *   removed from those edits.
  */
-type ChoiceChangeConfirmScope = 'Record' | 'Records' | 'RecordsAndLaterRecords'
+type ChoiceChangeConfirmScope = Data.TaggedEnum<{
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  Record: Record<never, never>
+  Records: { readonly editsRemoved: number }
+  RecordsAndLaterRecords: { readonly editsRemoved: number }
+  TakenOutOfMerge: {
+    readonly takenOut: number
+    readonly keptRecords: Arr.NonEmptyReadonlyArray<string>
+  }
+}>
+
+const ChoiceChangeConfirmScope = Data.taggedEnum<ChoiceChangeConfirmScope>()
 
 /** The keys of the records `change` names: its keys, the one an existing record is picked for, or those combined with another incoming record. */
 const keysOf = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
@@ -22,24 +48,102 @@ const keysOf = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
   })
 
 /**
- * Which records `change` removes the edits of, `editsRemoved`: when every
- * edit removed is of a record it names, by how many it names; else some are
- * of records after them into the same existing record.
+ * The keys of the records `change` gives a choice of their own, which takes
+ * one merged into another incoming record out of that merge: a choice made
+ * that is no merge into an incoming record, a reset, or an existing record
+ * picked.
  */
-const makeConfirmScope = ({
+const keysGivenTheirOwnChoiceBy = (change: ChoiceChangeEvent): readonly RecordKey.Type[] =>
+  Match.valueTags(change, {
+    ChoiceMade: ({ keys, choice }) =>
+      RecordChoice.is('CombineWithIncomingRecord')(choice) ? [] : keys,
+    ChoicesReset: ({ keys }) => keys,
+    ExistingRecordPicked: ({ key }) => [key],
+    IncomingRecordsCombined: () => [],
+  })
+
+/**
+ * Which edits removed `change` asks about, `editsRemoved`: when every one
+ * is of a record it names, by how many it names; else some are of records
+ * after them into the same existing record.
+ */
+const editsRemovedScope = ({
   change,
   editsRemoved,
 }: {
   readonly change: ChoiceChangeEvent
-  readonly editsRemoved: readonly RecordKey.Type[]
+  readonly editsRemoved: Arr.NonEmptyReadonlyArray<RecordKey.Type>
 }): ChoiceChangeConfirmScope => {
   const changed = keysOf(change)
   const isOfChangedOnly = editsRemoved.every((removed) =>
     changed.some((key) => RecordKeyed.sameKey(key, removed))
   )
-  if (!isOfChangedOnly) return 'RecordsAndLaterRecords'
-  return changed.length === 1 ? 'Record' : 'Records'
+  if (!isOfChangedOnly)
+    return ChoiceChangeConfirmScope.RecordsAndLaterRecords({ editsRemoved: editsRemoved.length })
+  return changed.length === 1
+    ? ChoiceChangeConfirmScope.Record()
+    : ChoiceChangeConfirmScope.Records({ editsRemoved: editsRemoved.length })
 }
 
-export { makeConfirmScope }
-export type { ChoiceChangeConfirmScope }
+/**
+ * The records `change` takes out of the merges they are in, as
+ * `TakenOutOfMerge`, when the kept record of any of those merges is
+ * edited: how many it takes out of those merges, and those kept records,
+ * each once, in the order of the records taken out. A record is taken out
+ * when it is merged into another incoming record and `change` gives it a
+ * choice of its own. `None` when it takes none out of such a merge.
+ */
+const takenOutOfMergeScope = ({
+  review,
+  change,
+}: {
+  readonly review: Pick<Review, 'readAt' | 'fileSets' | 'plan'>
+  readonly change: ChoiceChangeEvent
+}): Option.Option<ChoiceChangeConfirmScope> => {
+  const editedKeptEntries = Arr.filterMap(keysGivenTheirOwnChoiceBy(change), (key) =>
+    ImportPlan.get(review.plan, key).pipe(
+      Option.filter(RecordReviewed.isCombinedWithIncoming),
+      Option.flatMap((merged) => ImportPlan.terminalEntryOf(review.plan, merged)),
+      Option.filter(RecordReviewed.isEdited)
+    )
+  )
+  return Arr.match(
+    Arr.dedupeWith(editedKeptEntries, (left: PlanEntry.Type, right: PlanEntry.Type) =>
+      RecordKeyed.sameKey(left, right)
+    ),
+    {
+      onEmpty: () => Option.none(),
+      onNonEmpty: (keptEntries) =>
+        Option.some(
+          ChoiceChangeConfirmScope.TakenOutOfMerge({
+            takenOut: editedKeptEntries.length,
+            keptRecords: Arr.map(keptEntries, (entry) =>
+              CombinedRecordText.recordFromFileOf(review.readAt, review, entry)
+            ),
+          })
+        ),
+    }
+  )
+}
+
+/**
+ * What `change`, a choice change to `review`'s plan that removes the edits
+ * of `editsRemoved` (`ReviewMachine.editsRemovedBy`), asks about before it
+ * is made: the edits it removes, else the records it takes out of merges
+ * whose kept records are edited; `None` when it asks nothing.
+ */
+const makeConfirmScope = ({
+  review,
+  change,
+  editsRemoved,
+}: {
+  readonly review: Pick<Review, 'readAt' | 'fileSets' | 'plan'>
+  readonly change: ChoiceChangeEvent
+  readonly editsRemoved: readonly RecordKey.Type[]
+}): Option.Option<ChoiceChangeConfirmScope> =>
+  Arr.match(editsRemoved, {
+    onEmpty: () => takenOutOfMergeScope({ review, change }),
+    onNonEmpty: (removed) => Option.some(editsRemovedScope({ change, editsRemoved: removed })),
+  })
+
+export { ChoiceChangeConfirmScope, makeConfirmScope }

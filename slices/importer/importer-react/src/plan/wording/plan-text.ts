@@ -101,6 +101,9 @@ const writeFailureMessage = (failure: WriteFailure.Type): string =>
  */
 const NEEDS_A_DECISION_HEADING = 'Needs a decision'
 
+/** How the records a sentence names are joined: "Tyra Banks from b.har and Tyra Banks from c.har". */
+const recordList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
+
 /** `count` beside `noun`, singular for one, else `nouns` (`noun` + "s" by default). */
 const countOf = (count: number, noun: string, nouns = `${noun}s`): string =>
   `${count} ${count === 1 ? noun : nouns}`
@@ -1228,49 +1231,76 @@ interface ChoiceChangeConfirmWording {
   readonly confirmLabel: string
 }
 
+/** The action of the confirm before a choice change that removes edits. */
+const CHANGE_AND_REMOVE_EDITS_LABEL = 'Change and remove edits'
+
+/** The action of the confirm before a choice change that takes records out of merges whose kept records are edited. */
+const TAKE_OUT_LABEL = 'Change and take out'
+
 /**
- * What the confirm says before a choice change removes edits, naming the
- * loss first, and in the plural: an edit can change many fields. For one
- * record's change, "Remove your edits to this record?", "Your edits were made
- * for this record's current choice, so changing it removes them. What
- * you typed will be lost." and **Change and remove edits**. For a change
- * of several records, by how many lose their edits: "Remove your edits to 2
- * records?" and "2 of these records have edits made for their current
- * choice, so changing it removes them. What you typed in them will be
- * lost."; for 1, "Remove your edits to 1 record?" and "1 of these records has
- * edits made for its current choice, so changing it removes them. What
- * you typed in it will be lost." For a change that removes edits of later
- * records into the same existing record, however many records it changes,
- * "Remove your edits to 2 records?" and "Your edits were made for the
- * current choices of their records and of the records before them that
- * update the same existing record, so this change removes them. What you
- * typed will be lost."
+ * What the confirm says before a choice change, by what it asks about
+ * (`ChoiceChangeConfirmScope`).
+ *
+ * Before one that removes edits, naming the loss first, and in the plural:
+ * an edit can change many fields. For one record's change, "Remove your
+ * edits to this record?", "Your edits were made for this record's current
+ * choice, so changing it removes them. What you typed will be lost." and
+ * **Change and remove edits**. For a change of several records, by how many lose their edits: "Remove your
+ * edits to 2 records?" and "2 of these records have edits made for their
+ * current choice, so changing it removes them. What you typed in them will
+ * be lost."; for 1, "Remove your edits to 1 record?" and "1 of these
+ * records has edits made for its current choice, so changing it removes
+ * them. What you typed in it will be lost." For a change that removes
+ * edits of later records into the same existing record, however many
+ * records it changes, "Remove your edits to 2 records?" and "Your edits
+ * were made for the current choices of their records and of the records
+ * before them that update the same existing record, so this change removes
+ * them. What you typed will be lost."
+ *
+ * Before one that takes records out of merges whose kept records are
+ * edited, naming each kept record, since that is where to edit: "Take this
+ * record out of the merge?", "What it added to Tyra Banks from a.har stays
+ * in that record's JSON. Nothing is removed from it: to take out what this
+ * record added, edit Tyra Banks from a.har." and **Change and take out**;
+ * for several, "Take 2 records out of their merges?" and "What they added
+ * to Tyra Banks from a.har stays in that record's JSON. …"
  */
-const choiceChangeConfirmWording = (
-  scope: ChoiceChangeConfirmScope,
-  editsRemoved: number
-): ChoiceChangeConfirmWording =>
-  Match.value(scope).pipe(
-    Match.when('Record', () => ({
+const choiceChangeConfirmWording: (scope: ChoiceChangeConfirmScope) => ChoiceChangeConfirmWording =
+  Match.valueTags({
+    Record: () => ({
       title: 'Remove your edits to this record?',
       line: "Your edits were made for this record's current choice, so changing it removes them. What you typed will be lost.",
-      confirmLabel: 'Change and remove edits',
-    })),
-    Match.when('Records', () => ({
+      confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
+    }),
+    Records: ({ editsRemoved }) => ({
       title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
       line:
         editsRemoved === 1
           ? '1 of these records has edits made for its current choice, so changing it removes them. What you typed in it will be lost.'
           : `${editsRemoved} of these records have edits made for their current choice, so changing it removes them. What you typed in them will be lost.`,
-      confirmLabel: 'Change and remove edits',
-    })),
-    Match.when('RecordsAndLaterRecords', () => ({
+      confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
+    }),
+    RecordsAndLaterRecords: ({ editsRemoved }) => ({
       title: `Remove your edits to ${countOf(editsRemoved, 'record')}?`,
       line: 'Your edits were made for the current choices of their records and of the records before them that update the same existing record, so this change removes them. What you typed will be lost.',
-      confirmLabel: 'Change and remove edits',
-    })),
-    Match.exhaustive
-  )
+      confirmLabel: CHANGE_AND_REMOVE_EDITS_LABEL,
+    }),
+    TakenOutOfMerge: ({ takenOut, keptRecords }) => {
+      const kept = recordList.format(keptRecords)
+      const isOneKept = keptRecords.length === 1
+      return takenOut === 1
+        ? {
+            title: 'Take this record out of the merge?',
+            line: `What it added to ${kept} stays in that record's JSON. Nothing is removed from it: to take out what this record added, edit ${kept}.`,
+            confirmLabel: TAKE_OUT_LABEL,
+          }
+        : {
+            title: `Take ${takenOut} records out of their merges?`,
+            line: `What they added to ${kept} stays in ${isOneKept ? "that record's" : "those records'"} JSON. Nothing is removed from it: to take out what these records added, edit ${kept}.`,
+            confirmLabel: TAKE_OUT_LABEL,
+          }
+    },
+  })
 
 /** The title of the editor's dialog. */
 const EDIT_TITLE = 'Edit JSON'
@@ -1343,9 +1373,6 @@ const MERGE_EXPLANATION =
 
 /** The tag on the first ticked record of the merge dialog's list once two or more are ticked: the others are merged into it. */
 const KEPT_RECORD_TAG = 'Kept'
-
-/** How the records a sentence names are joined: "Tyra Banks from b.har and Tyra Banks from c.har". */
-const recordList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 
 /** A ticked record of the merge dialog that says it is another entity than the kept record, as a sentence names it, and what says so. */
 interface DifferentEntityText {
