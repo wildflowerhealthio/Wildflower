@@ -16,7 +16,7 @@ import {
 } from 'effect'
 
 import * as FinishedWorkout from './finished-workout.ts'
-import type * as Session from './session.ts'
+import * as Session from './session.ts'
 import type * as WorkoutDue from './workout-due.ts'
 
 /**
@@ -26,7 +26,8 @@ import type * as WorkoutDue from './workout-due.ts'
  *
  * @remarks
  * A namespace module — consumers speak `WorkoutSubmission.Type`,
- * `WorkoutSubmission.fromWaiting`, `WorkoutSubmission.submit`. For the
+ * `WorkoutSubmission.fromWaiting`, `WorkoutSubmission.changeSet`,
+ * `WorkoutSubmission.submit`. For the
  * settings page, not the ES5 `pkjs` entry: it needs Effect.
  *
  * @packageDocumentation
@@ -230,6 +231,44 @@ const fromWaiting = ({
   )
 }
 
+/** A change to one set of a submission: which set, and its reps and form as they should be written. */
+interface SetChange {
+  readonly exerciseId: string
+  /** The set's place in its exercise, from 0. */
+  readonly setIndex: number
+  /** 0 to `Session.MAX_REPS`, as on the watch: 0 is a set attempted with no rep made. */
+  readonly reps: number
+  readonly isClean: boolean
+}
+
+/**
+ * `submission` with one set's reps and form changed, as the lifter puts them
+ * right before it is written. The set keeps its span, and so the heart rate
+ * keeps its cutting; no set is added or taken away.
+ *
+ * @returns `None` when the submission has no such set, or the reps are not a
+ *   whole number from 0 to `Session.MAX_REPS`
+ */
+const changeSet = (
+  submission: WorkoutSubmission,
+  { exerciseId, setIndex, reps, isClean }: SetChange
+): Option.Option<WorkoutSubmission> =>
+  pipe(
+    EffectRecord.get(submission.setsByExerciseId, exerciseId),
+    Option.filter(() => Number.isInteger(reps) && reps >= 0 && reps <= Session.MAX_REPS),
+    Option.flatMap((performedSets) =>
+      Arr.modifyOption(performedSets, setIndex, (performedSet) => ({
+        ...performedSet,
+        reps,
+        isClean,
+      }))
+    ),
+    Option.map((performedSets) => ({
+      ...submission,
+      setsByExerciseId: { ...submission.setsByExerciseId, [exerciseId]: performedSets },
+    }))
+  )
+
 /** Whether `plannedWorkout` asks for exactly the `ExerciseRequest`s the workout was performed against. */
 const isPerformedAgainst = (
   plannedWorkout: PlannedWorkout.Type,
@@ -313,5 +352,5 @@ const inOrderPerformed = (
 ): ReadonlyArray<FinishedWorkout.Waiting> =>
   Arr.sortWith(waiting, ({ finishedWorkout }) => finishedWorkout.startedAt, Order.number)
 
-export { fromWaiting, inOrderPerformed, Refusal, submit }
-export type { WorkoutSubmission as Type }
+export { changeSet, fromWaiting, inOrderPerformed, Refusal, submit }
+export type { SetChange, WorkoutSubmission as Type }
