@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Load, StrongLifts5x5 } from '@wildflowerhealthio/strength-core'
-import { Array as Arr, DateTime } from 'effect'
+import { Array as Arr, DateTime, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import {
@@ -12,6 +12,8 @@ import {
   squatInKilograms,
   startedLifterRecord,
   made,
+  submittedSetsOf,
+  withSubmitted,
 } from '@wildflowerhealthio/strength-core/test-helpers'
 import { LiftProgressView } from './lift-progress-view.tsx'
 
@@ -137,6 +139,35 @@ describe('LiftProgressView', () => {
 
     expect(squat.getAttribute('aria-expanded')).toBe('false')
     expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('should name the set not clean under the reps of an attempt failed by it, and nothing for a clean one', async () => {
+    const user = userEvent.setup()
+    const afterClean = afterWorkout({
+      lifterRecord: strongLifts,
+      setRepsByExerciseId: { squat: [5, 5, 5, 5, 5] },
+    })
+    const lifterRecord = withSubmitted({
+      lifterRecord: afterClean,
+      submitted: submittedSetsOf({
+        lifterRecord: afterClean,
+        setsByExerciseId: {
+          squat: [true, true, true, false, true].map((isClean) => ({
+            reps: 5,
+            isClean,
+            span: Option.none(),
+          })),
+        },
+      }),
+    })
+    render(<LiftProgressView {...progressProps(lifterRecord)} />)
+
+    await user.click(screen.getByRole('button', { name: /^Squat/ }))
+
+    expect(attemptRows()).toEqual([
+      ['Sep 22, 2026', '50 lb', '5/5/5/5/5 set 4 not clean', 'Failed'],
+      ['Sep 21, 2026', '45 lb', '5/5/5/5/5', 'Met'],
+    ])
   })
 
   it('should give a date its year only when it is not in the current year', () => {

@@ -867,6 +867,8 @@ interface PacedSet {
   readonly tookSeconds: number
   /** Whether when it was done is on the record. */
   readonly isTimed: boolean
+  /** Whether every rep was made with clean form; clean when not said. */
+  readonly isClean?: boolean
 }
 
 /**
@@ -889,12 +891,12 @@ const afterPacedWorkout = ({
       const [liftEnd, performedSets] = Arr.mapAccum(
         pacedSets,
         liftBeforeEnd,
-        (setBeforeEnd, { reps, restSeconds, tookSeconds, isTimed }) => {
+        (setBeforeEnd, { reps, restSeconds, tookSeconds, isTimed, isClean = true }) => {
           const start = DateTime.add(setBeforeEnd, { seconds: restSeconds })
           const end = DateTime.add(start, { seconds: tookSeconds })
           return [
             end,
-            { reps, isClean: true, span: isTimed ? Option.some({ start, end }) : Option.none() },
+            { reps, isClean, span: isTimed ? Option.some({ start, end }) : Option.none() },
           ]
         }
       )
