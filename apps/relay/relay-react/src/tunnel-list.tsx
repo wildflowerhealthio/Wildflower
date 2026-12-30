@@ -15,6 +15,7 @@ import {
   useIssueClaimCodeMutation,
   useReissueTokenMutation,
   useTunnelsQuery,
+  type IssuedClaimCode,
   type TunnelInfo,
   type TunnelOutcome,
   type TunnelWithToken,
@@ -105,12 +106,16 @@ const tunnelRow = (tunnel: TunnelInfo, actions: TunnelRowActions): ItemListItem 
  * Every tunnel on the relay, each with a claim code to issue and a confirmed
  * token reissue, either shown once above the list, and a confirmed delete. A
  * failed refetch shows above them and hides nothing: the relay shows a token or
- * code only once, so a panel holding one stays up. A reissued token stays until
- * Done or until another reissue succeeds, not while one is asked or fails.
+ * code only once, so a panel holding one stays up. An issued claim code or a
+ * reissued token stays until Done or until another of its kind is issued, not
+ * while one is asked for or when that fails.
  */
 const TunnelList = (): JSX.Element => {
   const tunnels = useTunnelsQuery()
   const issue = useIssueClaimCodeMutation()
+  const [issued, setIssued] = useState(
+    Option.none<{ readonly issuedCode: IssuedClaimCode; readonly tunnelName: string }>()
+  )
   const reissue = useReissueTokenMutation()
   const [reissued, setReissued] = useState(Option.none<TunnelWithToken>())
   const remove = useDeleteTunnelMutation()
@@ -129,18 +134,16 @@ const TunnelList = (): JSX.Element => {
       <h2 className="text-heading-4">Tunnels</h2>
       <ErrorBanner error={tunnels.error} />
       <ErrorBanner error={issue.error} />
-      {Option.all({
-        issued: Option.fromNullable(issue.data),
-        tunnelName: Option.fromNullable(issue.variables),
-      }).pipe(
-        Option.map(({ issued, tunnelName }) => (
+      {issued.pipe(
+        Option.map(({ issuedCode, tunnelName }) => (
           <IssuedCodePanel
             key="issued-claim-code"
             title={`Claim code for ${tunnelName}`}
-            issued={issued}
+            issued={issuedCode}
             target={ClaimCodeTarget.Preset({ tunnelName })}
             recipient="the tunnel’s owner"
             onDone={() => {
+              setIssued(Option.none())
               issue.reset()
             }}
           >
@@ -173,7 +176,11 @@ const TunnelList = (): JSX.Element => {
           items={tunnels.data.map((tunnel) =>
             tunnelRow(tunnel, {
               onIssueClaimCode: (name) => {
-                issue.mutate(name)
+                issue.mutate(name, {
+                  onSuccess: (issuedCode) => {
+                    setIssued(Option.some({ issuedCode, tunnelName: name }))
+                  },
+                })
               },
               issuing: issue.isPending,
               onReissueToken: (name) => {
