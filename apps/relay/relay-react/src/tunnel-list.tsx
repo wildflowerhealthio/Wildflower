@@ -29,6 +29,8 @@ interface TunnelRowActions {
   /** A claim code is being issued, or one is on screen until Done; no other can be meanwhile. */
   readonly issueBlocked: boolean
   readonly onReissueToken: (name: string) => void
+  /** A token is being reissued, or one is on screen until Done; no other can be meanwhile. */
+  readonly reissueBlocked: boolean
   readonly onDelete: (name: string) => void
 }
 
@@ -82,6 +84,7 @@ const tunnelRow = (tunnel: TunnelInfo, actions: TunnelRowActions): ItemListItem 
         type="button"
         className="button-3 outline"
         aria-label={`Reissue token for ${tunnel.name}`}
+        disabled={actions.reissueBlocked}
         onClick={() => {
           actions.onReissueToken(tunnel.name)
         }}
@@ -106,10 +109,8 @@ const tunnelRow = (tunnel: TunnelInfo, actions: TunnelRowActions): ItemListItem 
  * Every tunnel on the relay, each with a claim code to issue and a confirmed
  * token reissue, either shown once above the list, and a confirmed delete. A
  * failed refetch shows above them and hides nothing: the relay shows a token or
- * code only once, so a panel holding one stays up. An issued claim code stays
- * until Done, and no other is issued while it is up. A reissued token stays
- * until Done or until another is issued, not while one is asked for or when
- * that fails.
+ * code only once, so a panel holding one stays up until Done, and no other of
+ * its kind is asked for while one is being issued or is up.
  */
 const TunnelList = (): JSX.Element => {
   const tunnels = useTunnelsQuery()
@@ -188,6 +189,7 @@ const TunnelList = (): JSX.Element => {
                 reissue.reset()
                 setConfirmingReissue(Option.some(name))
               },
+              reissueBlocked: reissue.isPending || Option.isSome(reissued),
               onDelete: (name) => {
                 remove.reset()
                 setConfirming(Option.some(name))
