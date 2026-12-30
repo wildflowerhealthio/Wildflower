@@ -24,7 +24,8 @@ static int16_t prv_end_height(const Session *session, const LogView *view) {
     case EndShowsPlan:
       return 0;
     case EndOffersSet:
-      return view->log.asks_who_goes_first ? LOG_TITLE_HEIGHT : 0;
+      // SKETCH (#1936). "Warm up" is over what is asked, which its choice then draws.
+      return view->log.asks_who_goes_first && !view->log.offers_warm_up ? LOG_TITLE_HEIGHT : 0;
     case EndAsksWearer:
     case EndAsksExercise:
     case EndIsAllDone:
@@ -50,6 +51,8 @@ static int16_t prv_choice_height(const LogView *view, uint16_t index) {
   switch (view->log.choices[index].kind) {
     case ChoiceSet:
       return has_cursor ? LOG_SET_CARD_HEIGHT : LOG_ROW_HEIGHT;
+    case ChoiceWarmUp:
+      return LOG_ROW_HEIGHT + (view->log.asks_who_goes_first ? LOG_TITLE_HEIGHT : 0);
     case ChoiceExercise:
       return view->log.end == EndAsksExercise ? LOG_EXERCISE_HEIGHT : LOG_ROW_HEIGHT;
     default:
@@ -146,6 +149,10 @@ void log_layout_make(const Session *session, const LogView *view, LogLayout *lay
   layout->offset = (int16_t)offset;
   layout->highlight_top = (int16_t)(prv_top_of(layout, item) + offset);
   layout->highlight_height = layout->heights[item];
+  LogStop stop = log_view_stop(view);
+  if (stop.kind == StopChoice && log->choices[stop.index].kind == ChoiceWarmUp) {
+    layout->highlight_height = LOG_ROW_HEIGHT;
+  }
 }
 
 int16_t log_layout_select_middle(const LogView *view, const LogLayout *layout) {

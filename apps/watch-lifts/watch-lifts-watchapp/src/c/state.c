@@ -327,6 +327,22 @@ bool state_start_set(uint8_t lifter, uint32_t now) {
   return true;
 }
 
+bool state_start_warm_up(uint32_t now) {
+  if (!workouts_start_warm_up(&s_session, &s_workouts, now)) {
+    return false;
+  }
+  rest_vibration_schedule(&s_session, &s_workouts, now);
+  return true;
+}
+
+bool state_take_back_warm_up(uint8_t exercise, uint32_t now) {
+  if (!workouts_take_back_warm_up(&s_session, &s_workouts, exercise, now)) {
+    return false;
+  }
+  rest_vibration_schedule(&s_session, &s_workouts, now);
+  return true;
+}
+
 bool state_cancel_set_start(uint32_t now) {
   if (!workouts_cancel_set_start(&s_session, &s_workouts)) {
     return false;
@@ -498,7 +514,14 @@ bool state_do(const LogAct *act, uint32_t now) {
       state_take_back_entry(&act->entry, now);
       break;
     case ActFinishWorkouts:
+      workouts_end_warm_ups(&s_workouts, now);
       state_finish_workouts();
+      break;
+    case ActStartWarmUp:
+      state_start_warm_up(now);
+      break;
+    case ActTakeBackWarmUp:
+      state_take_back_warm_up(act->exercise, now);
       break;
     case ActRefuseWaitingSession:
       state_refuse_waiting_session();

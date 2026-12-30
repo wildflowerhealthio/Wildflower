@@ -100,6 +100,20 @@ typedef struct {
   uint32_t started_at;
 } StartedSet;
 
+// SKETCH (#1936). The time the lifters said they were warming up at one
+// exercise, before anyone's first set there: one stretch for the bar, whoever
+// lifts in it. Nothing is counted in it.
+typedef struct {
+  bool is_taken;
+  // Seconds after the workouts started, as EnteredSet's entered_after_seconds.
+  uint16_t started_after_seconds;
+  // Whether its end is kept: the first set there was entered, the lifters
+  // switched to another exercise, or the workouts finished. Until then it ends
+  // where the set under way there started, and otherwise still runs.
+  bool has_ended;
+  uint16_t ended_after_seconds;
+} WarmUp;
+
 // Both lifters' workouts in one session.
 typedef struct {
   WorkoutsPhase phase;
@@ -123,6 +137,8 @@ typedef struct {
   bool has_started_set;
   // Only meaningful when has_started_set, and otherwise zero.
   StartedSet started_set;
+  // SKETCH (#1936). By exercise index.
+  WarmUp warm_ups[SESSION_MAX_EXERCISES];
   // By lifter index.
   Workout workouts[SESSION_MAX_LIFTERS];
   // By lifter index, and only meaningful when WorkoutsFinished: whether the
@@ -220,6 +236,41 @@ bool workouts_exercise_under_way(
   const Workouts *workouts,
   uint8_t *exercise
 );
+
+// SKETCH (#1936). Whether a warm-up can be started now, and at which exercise:
+// at the one under way, while no set is under way, none was warmed up for there
+// and nobody has entered a set there.
+bool workouts_can_warm_up(const Session *session, const Workouts *workouts, uint8_t *exercise);
+
+// Starts the warm-up at the exercise under way. Returns false, changing
+// nothing, where workouts_can_warm_up does and once workouts_timed_out.
+bool workouts_start_warm_up(const Session *session, Workouts *workouts, uint32_t now);
+
+// How long the warm-up at exercise has run at now, or ran, and whether it
+// still runs. Returns false when none was taken there.
+bool workouts_warm_up_seconds(
+  const Session *session,
+  const Workouts *workouts,
+  uint8_t exercise,
+  uint32_t now,
+  uint32_t *seconds,
+  bool *is_running
+);
+
+// The exercise whose warm-up still runs. Returns false when none does.
+bool workouts_warm_up_running(const Session *session, const Workouts *workouts, uint8_t *exercise);
+
+// Takes the warm-up at exercise back, as if it had not been taken. Returns
+// false, changing nothing, when none was, and while a set is under way.
+bool workouts_take_back_warm_up(
+  const Session *session,
+  Workouts *workouts,
+  uint8_t exercise,
+  uint32_t now
+);
+
+// Ends at now any warm-up still running: the workouts finish.
+void workouts_end_warm_ups(Workouts *workouts, uint32_t now);
 
 // The lifters do exercise now, leaving the one under way with the sets entered
 // there. Returns false, changing nothing, unless some lifter has sets left at

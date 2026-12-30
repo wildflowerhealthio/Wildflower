@@ -20,6 +20,8 @@ typedef enum {
   EditSitOut,
   // Who has the watch on.
   EditWearer,
+  // SKETCH (#1936). Whether a warm-up stands, as EditSitOut.
+  EditWarmUp,
 } LogEdit;
 
 // Over 2 KB, as WorkoutLog is: keep it on the heap or static.
@@ -90,13 +92,16 @@ typedef enum {
   ActRefuseWaitingSession,
   ActTakeWaitingSession,
   ActDiscardFinishedWorkouts,
+  // SKETCH (#1936).
+  ActStartWarmUp,
+  ActTakeBackWarmUp,
 } LogActKind;
 
 typedef struct {
   LogActKind kind;
   // For ActStartWorkouts and ActChangeWearer.
   uint8_t wearer;
-  // For ActChooseExercise.
+  // For ActChooseExercise and ActTakeBackWarmUp.
   uint8_t exercise;
   // For ActEnterSet and ActChangeReps.
   uint8_t reps;

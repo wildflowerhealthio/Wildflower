@@ -79,7 +79,25 @@ static int prv_draw_time(GContext *ctx, GRect line, uint32_t now) {
   return text_line_width(time_text, LINE_FONT);
 }
 
-void top_line_draw(GContext *ctx, int width, const Rest *rest, bool has_new_plan, uint32_t now) {
+static int prv_draw_warm_up(GContext *ctx, GRect line, const char *warm_up) {
+  const SetText settings[] = {
+    { warm_up, LINE_FONT },
+    { warm_up, FONT_KEY_GOTHIC_18_BOLD },
+  };
+  const SetText *setting = prv_first_fitting(settings, ARRAY_LENGTH(settings), line.size.w);
+  line.origin.y += text_line_cap_height(LINE_FONT) - text_line_cap_height(setting->font_key);
+  text_line_draw(ctx, setting->text, setting->font_key, line, GTextAlignmentLeft, GColorBlack);
+  return text_line_width(setting->text, setting->font_key);
+}
+
+void top_line_draw(
+  GContext *ctx,
+  int width,
+  const Rest *rest,
+  const char *warm_up,
+  bool has_new_plan,
+  uint32_t now
+) {
   GRect area = GRect(0, 0, width, LOG_TOP_LINE_HEIGHT);
   graphics_context_set_fill_color(ctx, GColorWhite);
   graphics_fill_rect(ctx, area, 0, GCornerNone);
@@ -92,8 +110,12 @@ void top_line_draw(GContext *ctx, int width, const Rest *rest, bool has_new_plan
   prv_draw_heart(ctx, heart_left);
   int mark_width = has_new_plan ? GAP_BEFORE_MARK + 2 * MARK_RADIUS : 0;
   line.size.w = heart_left - GAP_BEFORE_HEART - mark_width - line.origin.x;
-  int left_width =
-    rest != NULL ? prv_draw_rest(ctx, line, rest, now) : prv_draw_time(ctx, line, now);
+  int left_width;
+  if (warm_up != NULL) {
+    left_width = prv_draw_warm_up(ctx, line, warm_up);
+  } else {
+    left_width = rest != NULL ? prv_draw_rest(ctx, line, rest, now) : prv_draw_time(ctx, line, now);
+  }
   if (has_new_plan) {
     graphics_context_set_fill_color(ctx, NEW_PLAN_COLOR);
     graphics_fill_circle(

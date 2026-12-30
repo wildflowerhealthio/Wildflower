@@ -132,6 +132,47 @@ static void prv_draw_sit_out(GContext *ctx, GRect area, const Entry *entry, bool
   }
 }
 
+// SKETCH (#1936). A warm-up: in the green of what is under way while it runs,
+// its time counting, and a line of the past once it is over.
+static void prv_draw_warm_up(
+  GContext *ctx,
+  GRect area,
+  uint8_t exercise,
+  bool has_cursor,
+  bool is_changed
+) {
+  uint32_t seconds;
+  bool is_running;
+  uint32_t now = (uint32_t)time(NULL);
+  if (!workouts_warm_up_seconds(&s_session, &s_workouts, exercise, now, &seconds, &is_running)) {
+    return;
+  }
+  char duration[WORKOUTS_TEXT_DURATION_SIZE];
+  workouts_text_format_duration(duration, seconds);
+  GRect row = GRect(area.origin.x, area.origin.y, area.size.w, LOG_LINE_HEIGHT);
+  GColor color = has_cursor ? GColorBlack : QUIET_TEXT_COLOR;
+  if (is_running && !is_changed) {
+    // A stripe of it stays while the cursor's yellow is on the line.
+    GRect band = row;
+    band.size.w = has_cursor ? SIDE_MARGIN - 2 : row.size.w;
+    if (band.size.h > area.size.h) {
+      band.size.h = area.size.h;
+    }
+    graphics_context_set_fill_color(ctx, UNDER_WAY_COLOR);
+    graphics_fill_rect(ctx, band, 0, GCornerNone);
+    color = has_cursor ? GColorBlack : GColorWhite;
+  }
+  bool is_bold = is_running || has_cursor;
+  const SetPair pair = {
+    { is_running ? "Warming up" : "Warm-up", is_bold ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_18 },
+    { duration, is_bold ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_18 },
+  };
+  text_line_draw_first_fitting_pair(ctx, &pair, 1, text_line_in(row, LINE_CAP_TOP), color, color);
+  if (is_changed) {
+    prv_draw_answer(ctx, area, "undo warm-up?");
+  }
+}
+
 static uint8_t prv_reps_asked_for(const Entry *entry) {
   return s_session.exercises[entry->exercise].planned[entry->lifter].reps;
 }
@@ -303,6 +344,9 @@ void log_line_draw(GContext *ctx, const LogView *view, uint16_t index, GRect are
       break;
     case LineFinished:
       prv_draw_finished(ctx, area);
+      break;
+    case LineWarmUp:
+      prv_draw_warm_up(ctx, area, line->exercise, has_cursor, changed_in != NULL);
       break;
   }
 }

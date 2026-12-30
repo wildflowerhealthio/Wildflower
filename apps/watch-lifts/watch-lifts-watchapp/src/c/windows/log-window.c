@@ -14,6 +14,7 @@
 #include "../views/log-line.h"
 #include "../views/side-bar.h"
 #include "../views/top-line.h"
+#include "../workouts-text.h"
 
 // Longer than Back is held to leave the app.
 #define CONFIRM_CANCEL_MS 3000
@@ -73,7 +74,8 @@ static void prv_draw_rule_over_choice(GContext *ctx, const LogView *view, int ch
   int highlighted = stop.kind == StopChoice ? stop.index : -1;
   bool is_beside_highlight =
     highlighted >= 0 && (choice == highlighted || choice == highlighted + 1);
-  if (!is_beside_highlight) {
+  // SKETCH (#1936). Nor under the heading, over "Warm up".
+  if (!is_beside_highlight && view->log.choices[choice].kind != ChoiceWarmUp) {
     prv_fill(
       ctx,
       GRect(area.origin.x + SIDE_MARGIN, area.origin.y, area.size.w - 2 * SIDE_MARGIN, 1),
@@ -143,10 +145,32 @@ static void prv_update_layer(Layer *layer, GContext *ctx) {
   Rest rest;
   bool has_rest_out_of_sight = log_view_stop(view).kind == StopLine && s_has_session &&
     rest_before_turn(&s_session, &s_workouts, &rest);
+  // SKETCH (#1936). And while a warm-up runs, how long it has.
+  char warm_up[sizeof("warm-up ") + WORKOUTS_TEXT_DURATION_SIZE] = "";
+  uint8_t warmed_up_exercise;
+  uint32_t warm_up_seconds;
+  bool is_warming_up;
+  if (
+    log_view_stop(view).kind == StopLine && s_has_session &&
+    workouts_warm_up_running(&s_session, &s_workouts, &warmed_up_exercise) &&
+    workouts_warm_up_seconds(
+      &s_session,
+      &s_workouts,
+      warmed_up_exercise,
+      now,
+      &warm_up_seconds,
+      &is_warming_up
+    )
+  ) {
+    char duration[WORKOUTS_TEXT_DURATION_SIZE];
+    workouts_text_format_duration(duration, warm_up_seconds);
+    snprintf(warm_up, sizeof(warm_up), "warm-up %s", duration);
+  }
   top_line_draw(
     ctx,
     width,
     has_rest_out_of_sight ? &rest : NULL,
+    warm_up[0] != '\0' ? warm_up : NULL,
     state_has_unanswered_session(),
     now
   );
@@ -335,6 +359,12 @@ static void prv_press(LogWindow *log_window, LogPress press) {
   bool asks_something_else = view->asked != asked_before;
   if (act.kind != ActNone) {
     prv_show_done(log_window, act.kind);
+  }
+  if (act.kind == ActStartWarmUp) {
+    // SKETCH (#1936). The second half of a double press would start the first
+    // set, and end the warm-up as it began.
+    view->ignores_select = true;
+    view->starts_ignoring_select = true;
   }
   prv_guard_select(log_window);
   prv_move(log_window, prv_move_after(press, act.kind, asks_something_else));

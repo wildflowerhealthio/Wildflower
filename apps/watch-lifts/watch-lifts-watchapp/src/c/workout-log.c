@@ -24,6 +24,39 @@ static void prv_add_heading(WorkoutLog *log, uint8_t exercise) {
   prv_add_line(log, (LogLine){ .kind = LineExercise, .exercise = exercise });
 }
 
+// SKETCH (#1936). The warm-ups started up to before_seconds that have no line
+// yet, in the order started, each under its exercise's heading.
+static void prv_add_warm_ups_before(
+  const Session *session,
+  const Workouts *workouts,
+  uint16_t before_seconds,
+  bool has_line[SESSION_MAX_EXERCISES],
+  WorkoutLog *log
+) {
+  for (;;) {
+    bool found = false;
+    uint8_t next = 0;
+    for (uint8_t exercise = 0; exercise < session->exercise_count; exercise++) {
+      const WarmUp *warm_up = &workouts->warm_ups[exercise];
+      bool is_due =
+        warm_up->is_taken && !has_line[exercise] && warm_up->started_after_seconds <= before_seconds;
+      if (
+        is_due &&
+        (!found || warm_up->started_after_seconds < workouts->warm_ups[next].started_after_seconds)
+      ) {
+        found = true;
+        next = exercise;
+      }
+    }
+    if (!found) {
+      return;
+    }
+    has_line[next] = true;
+    prv_add_heading(log, next);
+    prv_add_line(log, (LogLine){ .kind = LineWarmUp, .exercise = next });
+  }
+}
+
 static void prv_add_lines(const Session *session, const Workouts *workouts, WorkoutLog *log) {
   prv_add_line(log, (LogLine){ .kind = LinePlan });
   if (workouts->phase == WorkoutsNotStarted) {
@@ -34,10 +67,13 @@ static void prv_add_lines(const Session *session, const Workouts *workouts, Work
   }
   EntriesPassed passed = { 0 };
   Entry entry;
+  bool has_warm_up_line[SESSION_MAX_EXERCISES] = { false };
   while (workouts_next_entry(session, workouts, &passed, &entry)) {
+    prv_add_warm_ups_before(session, workouts, entry.entered_after_seconds, has_warm_up_line, log);
     prv_add_heading(log, entry.exercise);
     prv_add_line(log, (LogLine){ .kind = LineEntry, .entry = entry });
   }
+  prv_add_warm_ups_before(session, workouts, UINT16_MAX, has_warm_up_line, log);
   uint8_t exercise_under_way;
   if (workouts_exercise_under_way(session, workouts, &exercise_under_way)) {
     prv_add_heading(log, exercise_under_way);
@@ -120,6 +156,11 @@ static void prv_add_choices_of_what_is_next(
   bool offers_set = log->end == EndOffersSet &&
     workouts_exercise_under_way(session, workouts, &exercise_under_way) &&
     workouts_turn(session, workouts, &turn);
+  uint8_t exercise_to_warm_up_at;
+  if (offers_set && workouts_can_warm_up(session, workouts, &exercise_to_warm_up_at)) {
+    prv_add_choice_of_kind(log, ChoiceWarmUp);
+    log->offers_warm_up = true;
+  }
   if (offers_set) {
     prv_add_choice(log, (LogChoice){ .kind = ChoiceSet, .lifter = turn.lifter });
     for (uint8_t lifter = 0; lifter < session->lifter_count; lifter++) {
@@ -211,6 +252,7 @@ void workout_log_make(const HeldWorkouts *held, LogAsked asked, WorkoutLog *log)
   log->end_stop_count = 0;
   log->choice_offered = 0;
   log->asks_who_goes_first = false;
+  log->offers_warm_up = false;
   log->takes_changes = held->session != NULL && held->workouts->phase == WorkoutsUnderway;
   if (held->session != NULL) {
     prv_add_lines(held->session, held->workouts, log);
@@ -231,6 +273,9 @@ void workout_log_make(const HeldWorkouts *held, LogAsked asked, WorkoutLog *log)
   log->end_stop_count = begins_on_no_choice ? 1 : 0;
   if (log->end == EndAsksWearer && !has_nobody_to_offer) {
     log->choice_offered = held->wearer_offered.lifter;
+  }
+  if (log->offers_warm_up && !WARM_UP_IS_BEGUN_ON) {
+    log->choice_offered = 1;
   }
 }
 

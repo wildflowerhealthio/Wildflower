@@ -94,7 +94,10 @@ bool rest_rested_enough(const Rest *rest, uint32_t now) {
 bool rest_vibration_at(const Session *session, const Workouts *workouts, uint32_t *at) {
   Rest rest;
   uint32_t last_entered_at;
+  uint8_t warmed_up_exercise;
+  // SKETCH (#1936). Warming up, the lifters are not waiting to be told.
   if (
+    workouts_warm_up_running(session, workouts, &warmed_up_exercise) ||
     !rest_before_turn(session, workouts, &rest) ||
     !workouts_last_entered_at(session, workouts, &last_entered_at)
   ) {

@@ -208,6 +208,8 @@ static const char *prv_words(const LogChoice *choice) {
       return "Keep them";
     case ChoiceDiscardForGood:
       return "Discard";
+    case ChoiceWarmUp:
+      return "Warm up";
     case ChoiceExercise:
     case ChoiceSet:
       break;
@@ -231,7 +233,21 @@ void log_choice_draw(GContext *ctx, const LogView *view, uint16_t index, GRect a
   LogStop stop = log_view_stop(view);
   bool has_cursor = stop.kind == StopChoice && stop.index == index;
   bool is_beside_sets = view->log.end == EndOffersSet;
-  if (choice->kind == ChoiceSet) {
+  if (choice->kind == ChoiceWarmUp) {
+    // SKETCH (#1936). Over the question of who goes first, which is under it.
+    prv_draw_words(ctx, area, choice, true);
+    if (view->log.asks_who_goes_first && area.size.h > LOG_ROW_HEIGHT + 12) {
+      GRect title = GRect(area.origin.x, area.origin.y + LOG_ROW_HEIGHT, area.size.w, LOG_TITLE_HEIGHT);
+      text_line_draw(
+        ctx,
+        "Who goes first?",
+        FONT_KEY_GOTHIC_18_BOLD,
+        text_line_in(title, 6),
+        GTextAlignmentLeft,
+        GColorBlack
+      );
+    }
+  } else if (choice->kind == ChoiceSet) {
     prv_draw_set(ctx, area, choice->lifter, now);
   } else if (choice->kind != ChoiceExercise) {
     prv_draw_words(ctx, area, choice, is_beside_sets);
