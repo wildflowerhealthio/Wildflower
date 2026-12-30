@@ -26,8 +26,8 @@ import styles from './tunnel-list.module.css'
 /** What a row's buttons do, by tunnel name. */
 interface TunnelRowActions {
   readonly onIssueClaimCode: (name: string) => void
-  /** A claim code is being issued; no other can be until it is. */
-  readonly issuing: boolean
+  /** A claim code is being issued, or one is on screen until Done; no other can be meanwhile. */
+  readonly issueBlocked: boolean
   readonly onReissueToken: (name: string) => void
   readonly onDelete: (name: string) => void
 }
@@ -71,7 +71,7 @@ const tunnelRow = (tunnel: TunnelInfo, actions: TunnelRowActions): ItemListItem 
         type="button"
         className="button-3 outline"
         aria-label={`Issue claim code for ${tunnel.name}`}
-        disabled={actions.issuing}
+        disabled={actions.issueBlocked}
         onClick={() => {
           actions.onIssueClaimCode(tunnel.name)
         }}
@@ -106,9 +106,10 @@ const tunnelRow = (tunnel: TunnelInfo, actions: TunnelRowActions): ItemListItem 
  * Every tunnel on the relay, each with a claim code to issue and a confirmed
  * token reissue, either shown once above the list, and a confirmed delete. A
  * failed refetch shows above them and hides nothing: the relay shows a token or
- * code only once, so a panel holding one stays up. An issued claim code or a
- * reissued token stays until Done or until another of its kind is issued, not
- * while one is asked for or when that fails.
+ * code only once, so a panel holding one stays up. An issued claim code stays
+ * until Done, and no other is issued while it is up. A reissued token stays
+ * until Done or until another is issued, not while one is asked for or when
+ * that fails.
  */
 const TunnelList = (): JSX.Element => {
   const tunnels = useTunnelsQuery()
@@ -182,7 +183,7 @@ const TunnelList = (): JSX.Element => {
                   },
                 })
               },
-              issuing: issue.isPending,
+              issueBlocked: issue.isPending || Option.isSome(issued),
               onReissueToken: (name) => {
                 reissue.reset()
                 setConfirmingReissue(Option.some(name))

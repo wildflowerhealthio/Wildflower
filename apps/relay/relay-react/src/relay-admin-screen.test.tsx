@@ -581,29 +581,36 @@ describe('RelayAdminScreen', () => {
     })
   })
 
-  it('keeps an issued claim code on screen until another is issued', async () => {
+  it('issues no other claim code while one is on screen, until Done', async () => {
     // Arrange
-    const relay = relayWith(['alice', 'bob', 'carol'])
+    const relay = relayWith(['alice', 'bob'])
     renderScreen(await runtimeFor(relay, true))
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Issue claim code for alice' }))
     await screen.findByRole('heading', { name: 'Claim code for alice' })
-    relay.tunnels.delete('carol')
-
-    // Act
-    await user.click(screen.getByRole('button', { name: 'Issue claim code for carol' }))
-
-    // Assert
-    expect((await screen.findByRole('alert')).textContent).toContain('no tunnel has the name')
-    expect(screen.getByRole('heading', { name: 'Claim code for alice' })).toBeDefined()
-    expect(screen.getByLabelText('Claim code').textContent).toBe('ABCD-EFGH')
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Issue claim code for bob' }))
 
     // Assert
+    expect(screen.getByRole('button', { name: 'Issue claim code for alice' })).toHaveProperty(
+      'disabled',
+      true
+    )
+    expect(screen.getByRole('button', { name: 'Issue claim code for bob' })).toHaveProperty(
+      'disabled',
+      true
+    )
+    expect(screen.getByLabelText('Claim code').textContent).toBe('ABCD-EFGH')
+    expect(relay.requests).not.toContain('POST /api/tunnels/bob/claim-codes')
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await user.click(screen.getByRole('button', { name: 'Issue claim code for bob' }))
+
+    // Assert
     expect(await screen.findByRole('heading', { name: 'Claim code for bob' })).toBeDefined()
-    expect(screen.queryByRole('heading', { name: 'Claim code for alice' })).toBeNull()
+    expect(relay.requests).toContain('POST /api/tunnels/bob/claim-codes')
   })
 
   it('shows the relay’s reason when a claim code’s tunnel is gone', async () => {
