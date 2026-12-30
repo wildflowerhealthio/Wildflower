@@ -38,6 +38,7 @@ import {
   CANCEL_LABEL,
   CANNOT_BE_MERGED_LINE,
   CHECK_MERGED_RECORD_LABEL,
+  differentEntitiesWarning,
   editRemovedByLaterChoiceLine,
   IMPORTED_KICKER,
   KEPT_RECORD_TAG,
@@ -60,6 +61,10 @@ import {
 } from '../wording/plan-text.ts'
 import * as RecordText from '../wording/record-text.ts'
 import { personDetailIfAny, rowTitleOf } from '../wording/row-text.ts'
+import {
+  type DifferentEntitiesTicked,
+  differentEntitiesTickedOf,
+} from './different-entities-ticked.ts'
 import { FileTitles } from './file-titles.tsx'
 import styles from './combine-records-dialog.module.css'
 
@@ -90,6 +95,8 @@ interface MergedRecord extends SynthesizedCombination, RecordsToCombine {
   readonly editedRecords: number
   /** How many other records' edits the combination removes (`ImportPlan.keysWithEditRemoved`). */
   readonly otherEditsRemoved: number
+  /** The ticked records that say they are other entities than the kept one; `None` when none does. */
+  readonly differentEntities: Option.Option<DifferentEntitiesTicked>
 }
 
 /**
@@ -124,6 +131,7 @@ const mergedRecordOf = (
           ...synthesizedCombination,
           keptEntry,
           tickedEntries,
+          differentEntities: differentEntitiesTickedOf(plan, recordsToCombine),
           editedRecords: tickedEntries.filter(RecordReviewed.isEdited).length,
           otherEditsRemoved: ImportPlan.keysWithEditRemoved({
             before: plan,
@@ -134,6 +142,29 @@ const mergedRecordOf = (
       })
     )
   )
+
+/**
+ * The warning that ticked records say they are other entities than the
+ * kept record (`differentEntitiesWarning`), each named as a sentence names
+ * it. It warns; the records can still be combined.
+ */
+const DifferentEntitiesNotice = ({
+  review,
+  differentEntities: { kept, others },
+}: {
+  readonly review: ReviewForMerge
+  readonly differentEntities: DifferentEntitiesTicked
+}): JSX.Element => (
+  <Notice tone="warning">
+    {differentEntitiesWarning({
+      keptRecord: CombinedRecordText.recordFromFileOf(review.readAt, review, kept),
+      others: Arr.map(others, ({ entry, evidence }) => ({
+        record: CombinedRecordText.recordFromFileOf(review.readAt, review, entry),
+        evidence,
+      })),
+    })}
+  </Notice>
+)
 
 /**
  * The first step: every imported record of the type that is combined with no
@@ -368,6 +399,16 @@ const MergedRecordStep = ({
           {editRemovedByLaterChoiceLine({ keptRecord, whereItGoes })}
         </p>
       </div>
+      {mergedRecord.differentEntities.pipe(
+        Option.map((differentEntities) => (
+          <DifferentEntitiesNotice
+            key="different-entities"
+            review={review}
+            differentEntities={differentEntities}
+          />
+        )),
+        Option.getOrNull
+      )}
       <div className={styles['combine-records-dialog__merged']}>
         <div className={styles['combine-records-dialog__json']}>
           <label
@@ -534,6 +575,17 @@ const CombineRecordsDialog = ({
             setMergedRecordIfMade(Option.none())
           }}
         />
+        {recordsToCombineOf(plan, tickedKeys).pipe(
+          Option.flatMap((recordsToCombine) => differentEntitiesTickedOf(plan, recordsToCombine)),
+          Option.map((differentEntities) => (
+            <DifferentEntitiesNotice
+              key="different-entities"
+              review={review}
+              differentEntities={differentEntities}
+            />
+          )),
+          Option.getOrNull
+        )}
         <div className={styles['combine-records-dialog__buttons']}>
           <button type="button" className="button-3 outline" onClick={close}>
             {CANCEL_LABEL}

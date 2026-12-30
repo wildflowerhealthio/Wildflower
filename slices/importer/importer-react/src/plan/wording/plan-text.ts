@@ -1344,6 +1344,69 @@ const MERGE_EXPLANATION =
 /** The tag on the first ticked record of the merge dialog's list once two or more are ticked: the others are merged into it. */
 const KEPT_RECORD_TAG = 'Kept'
 
+/** How the records a sentence names are joined: "Tyra Banks from b.har and Tyra Banks from c.har". */
+const recordList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
+
+/** A ticked record of the merge dialog that says it is another entity than the kept record, as a sentence names it, and what says so. */
+interface DifferentEntityText {
+  readonly record: string
+  readonly evidence: EvidenceOfDifferentEntities.Type
+}
+
+/**
+ * What `evidence` says of the kept record and `records`: "Tyra Banks from
+ * a.har and Tyra Banks from b.har have different birth dates."; of
+ * several, "Tyra Banks from a.har has a different birth date from Tyra
+ * Banks from b.har and Tyra Banks from c.har."
+ */
+const differentEntitiesSentence = (
+  keptRecord: string,
+  evidence: EvidenceOfDifferentEntities.Type,
+  records: Arr.NonEmptyReadonlyArray<string>
+): string => {
+  const [record, ...more] = records
+  const isOne = more.length === 0
+  return EvidenceOfDifferentEntities.$match(evidence, {
+    BornOnDifferentDays: () =>
+      isOne
+        ? `${keptRecord} and ${record} have different birth dates.`
+        : `${keptRecord} has a different birth date from ${recordList.format(records)}.`,
+    OfDifferentPatients: () =>
+      isOne
+        ? `${keptRecord} and ${record} are records of different patients.`
+        : `${keptRecord} is a record of a different patient from ${recordList.format(records)}.`,
+  })
+}
+
+/**
+ * Said in the merge dialog, over the first step's actions and over the
+ * second step's JSON, when ticked records say they are other entities than
+ * the kept record: what says so, a sentence for each kind of evidence, and
+ * that the merge is the reviewer's to make. It warns; the merge can still
+ * be made. "Tyra Banks from a.har and Tyra Banks from b.har have different
+ * birth dates. Merge them only if they are the same person."; of several,
+ * "…Merge them only if they are all the same person."
+ */
+const differentEntitiesWarning = ({
+  keptRecord,
+  others,
+}: {
+  readonly keptRecord: string
+  readonly others: Arr.NonEmptyReadonlyArray<DifferentEntityText>
+}): string =>
+  [
+    ...Object.values(Arr.groupBy(others, ({ evidence }) => evidence._tag)).map((sameEvidence) =>
+      differentEntitiesSentence(
+        keptRecord,
+        Arr.headNonEmpty(sameEvidence).evidence,
+        Arr.map(sameEvidence, ({ record }) => record)
+      )
+    ),
+    others.length === 1
+      ? 'Merge them only if they are the same person.'
+      : 'Merge them only if they are all the same person.',
+  ].join(' ')
+
 /** Where an imported record goes as its choice stands, on its line of the merge dialog's list. */
 const whereRecordGoesNowText: (whereItGoes: WhereKeptRecordGoes) => string =
   WhereKeptRecordGoes.$match({
@@ -1613,6 +1676,7 @@ export {
   MERGED_INTO_THIS_HEADING,
   TAKE_OUT_OF_MERGE_LINE,
   KEPT_RECORD_TAG,
+  differentEntitiesWarning,
   mergedIntoItText,
   mergedIntoText,
   mergeIntoImportedOptionLabel,
