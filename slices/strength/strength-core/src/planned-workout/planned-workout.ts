@@ -278,6 +278,12 @@ const performedSetsEquivalence: Equivalence.Equivalence<readonly PerformedSet[]>
 type SetsByExerciseId = EffectRecord.ReadonlyRecord<string, readonly PerformedSet[]>
 
 /**
+ * When the lifter warmed up for each exercise, before their first set of it,
+ * by exercise id; an exercise they did not warm up for is absent.
+ */
+type WarmUpSpansByExerciseId = EffectRecord.ReadonlyRecord<string, ExerciseSetObservation.Span>
+
+/**
  * {@link submit} was given sets of exercises the planned workout does not
  * run, listing every one of them — sets that would otherwise be dropped.
  */
@@ -300,7 +306,7 @@ interface Submitted {
   readonly workoutProcedure: WorkoutProcedure.Type
   /** One per set entered, exercise by exercise in the day's order, each in the order entered. */
   readonly exerciseSetObservations: readonly ExerciseSetObservation.Type[]
-  /** The lifter's heart rate over each set and each rest it was measured in. */
+  /** The lifter's heart rate over each set, rest and warm-up it was measured in. */
   readonly heartRateObservations: readonly HeartRateObservation.Type[]
   /**
    * The progression of each exercise's `ExerciseRequest`, in the day's order:
@@ -392,14 +398,32 @@ const submitExercise = ({
 }
 
 /** The observations of a workout's heart rate; none when it wasn't measured. */
-const heartRateObservationsOf = (
-  heartRate: Option.Option<WorkoutHeartRate.Type>,
-  performed: Parameters<typeof PerformedWorkout.performedWorkoutOf>[0]
-): Either.Either<readonly HeartRateObservation.Type[], ParseResult.ParseError> =>
+const heartRateObservationsOf = ({
+  heartRate,
+  plannedWorkoutExercises,
+  warmUpSpansByExerciseId,
+  performed,
+}: {
+  readonly heartRate: Option.Option<WorkoutHeartRate.Type>
+  readonly plannedWorkoutExercises: readonly PlannedWorkoutExercise[]
+  readonly warmUpSpansByExerciseId: WarmUpSpansByExerciseId
+  readonly performed: Parameters<typeof PerformedWorkout.performedWorkoutOf>[0]
+}): Either.Either<readonly HeartRateObservation.Type[], ParseResult.ParseError> =>
   Option.match(heartRate, {
     onNone: () => Either.right([]),
-    onSome: (measured) =>
-      WorkoutHeartRate.observationsOf(measured, PerformedWorkout.performedWorkoutOf(performed)),
+    onSome: (workoutHeartRate) =>
+      WorkoutHeartRate.observationsOf({
+        workoutHeartRate,
+        performedWorkout: PerformedWorkout.performedWorkoutOf(performed),
+        warmUpSpans: EffectRecord.fromEntries(
+          Arr.filterMap(plannedWorkoutExercises, (plannedWorkoutExercise) =>
+            Option.map(
+              EffectRecord.get(warmUpSpansByExerciseId, exerciseIdOf(plannedWorkoutExercise)),
+              (warmUpSpan) => [plannedWorkoutExercise.exerciseRequest.id, warmUpSpan] as const
+            )
+          )
+        ),
+      }),
   })
 
 /**
@@ -409,7 +433,8 @@ const heartRateObservationsOf = (
  *
  * @param submission - The planned workout; the lifter as `subject`; when the
  *   workout started and ended; each set entered, by exercise id; the lifter's
- *   `heartRate` over the workout, when it was measured; and `mintId`,
+ *   `heartRate` over the workout, when it was measured, and their warm-ups,
+ *   which are stored only as the heart rate over them; and `mintId`,
  *   which names the id of each resource written (see {@link IdToMint}) — return
  *   the same id for the same resource on a retry, so writing again overwrites
  *   rather than duplicates
@@ -440,6 +465,7 @@ const submit = ({
   end,
   setsByExerciseId,
   heartRate = Option.none(),
+  warmUpSpansByExerciseId = {},
   mintId,
 }: {
   readonly plannedWorkout: PlannedWorkout
@@ -448,6 +474,7 @@ const submit = ({
   readonly end: DateTime.Utc
   readonly setsByExerciseId: SetsByExerciseId
   readonly heartRate?: Option.Option<WorkoutHeartRate.Type>
+  readonly warmUpSpansByExerciseId?: WarmUpSpansByExerciseId
   readonly mintId: (idToMint: IdToMint) => string
 }): Either.Either<
   Submitted,
@@ -499,12 +526,17 @@ const submit = ({
             (submittedExercise) => submittedExercise.exerciseSetObservations
           )
           return Either.map(
-            heartRateObservationsOf(heartRate, {
-              workoutProcedure,
-              workoutSets: exerciseSetObservations,
-              exerciseRequests: plannedWorkoutExercises.map(
-                ({ exerciseRequest }) => exerciseRequest
-              ),
+            heartRateObservationsOf({
+              heartRate,
+              plannedWorkoutExercises,
+              warmUpSpansByExerciseId,
+              performed: {
+                workoutProcedure,
+                workoutSets: exerciseSetObservations,
+                exerciseRequests: plannedWorkoutExercises.map(
+                  ({ exerciseRequest }) => exerciseRequest
+                ),
+              },
             }),
             (heartRateObservations): Submitted => ({
               workoutProcedure,
@@ -524,8 +556,8 @@ const submit = ({
 
 /**
  * Every resource a submitted workout writes: the completed workout
- * `Procedure`, an `Observation` per set, one per set and rest the heart rate
- * was measured in, and for each exercise whose load
+ * `Procedure`, an `Observation` per set, one per set, rest and warm-up the
+ * heart rate was measured in, and for each exercise whose load
  * moved its current `ServiceRequest`, closed, and the next one — nothing for
  * a hold, which leaves the current one as it is.
  */
@@ -560,4 +592,5 @@ export type {
   PerformedSet,
   SetsByExerciseId,
   Submitted,
+  WarmUpSpansByExerciseId,
 }
