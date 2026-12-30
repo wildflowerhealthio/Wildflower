@@ -37,13 +37,6 @@ const linesOf = (figure: HTMLElement): readonly Element[] => [
 const strokesOf = (figure: HTMLElement): readonly (string | null)[] =>
   linesOf(figure).map((line) => line.getAttribute('stroke'))
 
-/** `colour` as the DOM writes it back from an inline style, `rgb()` for a hex. */
-const asInlineStyleColour = (colour: string | null): string => {
-  const probe = document.createElement('span')
-  probe.style.backgroundColor = colour ?? ''
-  return probe.style.backgroundColor
-}
-
 const renderDuringAndAfter = (): { readonly during: HTMLElement; readonly after: HTMLElement } => {
   render(
     <>
@@ -117,6 +110,6 @@ describe('SeriesLegend', () => {
       within(screen.getByRole('list'))
         .getAllByRole('listitem')
         .map((item) => item.querySelector('span')?.style.backgroundColor)
-    ).toEqual(strokesOf(after).map(asInlineStyleColour))
+    ).toEqual(strokesOf(after))
   })
 })
