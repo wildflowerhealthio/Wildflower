@@ -18,11 +18,6 @@
   gap: var(--space-6);
 }
 
-/* The list of records to tick sits close under its heading. */
-.merge-records-dialog__step--ticking {
-  gap: var(--space-2);
-}
-
 .merge-records-dialog__step[hidden] {
   display: none;
 }
@@ -42,38 +37,52 @@
   text-wrap: pretty;
 }
 
-/* The records to tick, one to a line. */
+/* The records to tick: one card, a row each, as the existing-record picker lists its records. */
 .merge-records-dialog__records {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  overflow: hidden;
   min-inline-size: 0;
   margin: 0;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-4);
+  background: var(--card-color-background);
 }
 
 .merge-records-dialog__record {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-3);
-  min-height: var(--tap-target);
-  padding: var(--space-4);
-  border: 1px solid var(--card-color-border);
-  border-radius: var(--radius-3);
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
   cursor: pointer;
 }
 
-.merge-records-dialog__record--ticked {
-  border-color: var(--color-accent-4);
+.merge-records-dialog__record + .merge-records-dialog__record {
+  border-top: 1px solid var(--color-divider);
 }
 
+.merge-records-dialog__record:has(input:checked) {
+  background: var(--color-accent-9);
+}
+
+.merge-records-dialog__record > input {
+  flex: none;
+  margin-top: var(--space-1);
+}
+
+/* A record that cannot be ticked reads as set aside: its title is muted like its lines. */
 .merge-records-dialog__record--cannot-be-merged {
   cursor: default;
 }
 
+.merge-records-dialog__record--cannot-be-merged .merge-records-dialog__record-title {
+  color: var(--color-neutral-3);
+}
+
 .merge-records-dialog__record-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
@@ -81,17 +90,23 @@
 }
 
 .merge-records-dialog__record-title {
-  font-weight: var(--font-weight-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-2);
+  line-height: var(--line-height-3);
 }
 
 .merge-records-dialog__record-line {
-  font-size: var(--font-size-2);
+  font-size: var(--font-size-3);
   color: var(--color-neutral-3);
 }
 
 /* A file's title on a record's line keeps the line's size. */
 .merge-records-dialog__record-line code {
-  font-size: var(--font-size-2);
+  font-size: var(--font-size-3);
 }
 
 /* The merged record's JSON over the records it was made from, and beside them once there is room for two. */
@@ -117,8 +132,8 @@
 
 .merge-records-dialog__label {
   margin: 0;
-  font-size: var(--font-size-2);
-  font-weight: var(--font-weight-3);
+  color: var(--color-neutral-4);
+  font-weight: var(--font-weight-2);
 }
 
 /* One record the merged record was made from: its name, which opens its JSON and closes the others'. */
@@ -129,7 +144,10 @@
 
 .merge-records-dialog__source > summary {
   min-height: var(--tap-target);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  align-content: center;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
   cursor: pointer;
   overflow-wrap: anywhere;
 }

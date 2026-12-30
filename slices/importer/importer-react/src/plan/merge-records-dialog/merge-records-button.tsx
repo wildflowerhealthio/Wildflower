@@ -8,6 +8,7 @@ import { useImportActions } from '../import-actions-context.ts'
 import { mergeRecordsLabel } from '../wording/plan-text.ts'
 import { useWriteInFlight } from '../write-in-flight-context.ts'
 import { MergeRecordsDialog } from './merge-records-dialog.tsx'
+import styles from './merge-records-button.module.css'
 
 /** What {@link MergeRecordsButton} offers to merge. */
 interface MergeRecordsButtonProps {
@@ -34,7 +35,12 @@ const MergeRecordsLink = ({
   const linkRef = useRef<HTMLButtonElement>(null)
   useFallbackFocusOnUnmount({ element: linkRef, fallbackFocus })
   return (
-    <LinkButton ref={linkRef} disabled={disabled} onClick={onClick}>
+    <LinkButton
+      ref={linkRef}
+      className={styles['merge-records-button']}
+      disabled={disabled}
+      onClick={onClick}
+    >
       {label}
     </LinkButton>
   )

@@ -14,9 +14,9 @@ interface EditKeptRecordNoteProps {
 
 /**
  * Said in a merged record's sheet where a record's links into its JSON
- * editor are (`RecordEditLinks`): only its identifiers follow its kept
- * record, wherever that goes, so it has no editor, and the kept record, a
- * link that shows it in the sheet, is where to edit.
+ * editor are (`RecordEditLinks`): only its identifiers are written, with
+ * its kept record, wherever that goes, so it has no editor, and the kept
+ * record, a link that shows it in the sheet, is where to edit.
  */
 const EditKeptRecordNote = ({
   keptRecord,

@@ -79,10 +79,8 @@ const ManualInspectionRecords = ({ review }: ManualInspectionRecordsProps): JSX.
             now={review.readAt}
             fileTitle={RecordText.fileTitleOf(review, resolved)}
             fileSets={review.fileSets}
-            mergedInto={Option.map(
-              recordReview.prevailingEntryIfMerged,
-              (kept) =>
-                `${MergedRecordText.mergedIntoTextOf(review.readAt, review, review.plan, kept)}.`
+            mergedInto={Option.map(recordReview.prevailingEntryIfMerged, (kept) =>
+              MergedRecordText.mergedIntoLinesOf(review.readAt, review, review.plan, kept)
             )}
             domId={manualInspectionRecordCardDomId(index)}
             openExistingRecordPicker={openExistingRecordPicker}

@@ -74,7 +74,7 @@ const choicesOf = (row: AutomaticChoiceRecordRows.Row): readonly RowChoice[] => 
   return [
     ...Option.toArray(
       Option.zipWith(
-        row.keptRecordTitleIfMerged,
+        row.keptRecordNameIfMerged,
         ownMergeIntoIncoming,
         (title, choice): RowChoice => ({
           label: mergeIntoImportedOptionLabel(title),

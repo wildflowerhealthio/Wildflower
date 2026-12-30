@@ -1,0 +1,7 @@
+/* The link that opens the merge dialog sits on a heading's line at the size of the line's other words, with room to tap. */
+.merge-records-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  font-size: var(--font-size-3);
+}

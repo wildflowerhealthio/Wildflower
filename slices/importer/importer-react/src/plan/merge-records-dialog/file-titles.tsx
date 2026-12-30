@@ -1,6 +1,6 @@
 import { Fragment, type JSX } from 'react'
 
-import { Code } from './code.tsx'
+import { Code } from '../code.tsx'
 
 /** How file titles are joined in a sentence: "a.pdf and b.har", "a.pdf, b.har, and c.har". */
 const sentenceList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })

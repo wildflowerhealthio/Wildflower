@@ -16,7 +16,12 @@ import {
 } from '@wildflowerhealthio/importer-core/domain'
 import { type DateTime, Match, Option } from 'effect'
 
-import { mergedIntoText, recordFromFileText, WhereKeptRecordGoes } from './plan-text.ts'
+import {
+  mergedIntoText,
+  recordFromFileText,
+  TAKE_OUT_OF_MERGE_LINE,
+  WhereKeptRecordGoes,
+} from './plan-text.ts'
 import * as RecordText from './record-text.ts'
 import { existingRecordTitleOf, rowTitleOf } from './row-text.ts'
 
@@ -73,4 +78,17 @@ const mergedIntoTextOf = (
     whereKeptGoes: whereKeptRecordGoesBy(now, ImportPlan.prevailingChoiceOf(plan, kept)),
   })
 
-export { mergedIntoTextOf, recordFromFileOf, whereKeptRecordGoesBy }
+/**
+ * What a merged record's card and sheet say over its options: what became
+ * of it ({@link mergedIntoTextOf}), then how it leaves the merge: "Merged
+ * into Tyra Banks from a.har, which is saved as new. Choose another option
+ * to take this record out of the merge."
+ */
+const mergedIntoLinesOf = (
+  now: DateTime.Zoned,
+  batch: Pick<BatchAsRead, 'fileSets'>,
+  plan: ImportPlan.Type,
+  kept: PlanEntry.Type
+): string => `${mergedIntoTextOf(now, batch, plan, kept)}. ${TAKE_OUT_OF_MERGE_LINE}`
+
+export { mergedIntoLinesOf, mergedIntoTextOf, recordFromFileOf, whereKeptRecordGoesBy }

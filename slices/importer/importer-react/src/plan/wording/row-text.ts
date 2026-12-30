@@ -275,16 +275,24 @@ const detailOf = (
 const existingRecordSubtitleIfAny = (
   now: DateTime.DateTime,
   existing: FhirResourceWithId
-): Option.Option<string> =>
-  existing.resourceType === 'Patient'
+): Option.Option<string> => personDetailIfAny(now, existing)
+
+/**
+ * What tells one person's record from another's under its title in a list
+ * to pick from, read off the resource, stored or imported: a Patient's
+ * birthDate and gender ("No birthDate" when it states none), as
+ * {@link detailOf} says them on a row. `None` for any other type.
+ */
+const personDetailIfAny = (now: DateTime.DateTime, resource: FhirResource): Option.Option<string> =>
+  resource.resourceType === 'Patient'
     ? Option.some(
         patientDetail({
           birthDate: Option.map(
-            FieldValueText.shownValueOf(now, existing, 'birthDate'),
+            FieldValueText.shownValueOf(now, resource, 'birthDate'),
             ({ text }) => text
           ),
           gender: Option.map(
-            FieldValueText.shownValueOf(now, existing, 'gender'),
+            FieldValueText.shownValueOf(now, resource, 'gender'),
             ({ text }) => text
           ),
         })
@@ -293,6 +301,7 @@ const existingRecordSubtitleIfAny = (
 
 export {
   detailOf,
+  personDetailIfAny,
   displayOfRecord,
   existingRecordSubtitleIfAny,
   existingRecordTitleOf,

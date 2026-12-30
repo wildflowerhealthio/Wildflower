@@ -53,8 +53,8 @@ interface RowParts extends DecidedRecordReview {
   readonly detail: RowText.RowDetail
   /** Its last line: its reason tag or where it is merged, for a person its file and how many records reference it, how many are merged into it, and whether it is not needed ({@link reasonLineOf}). */
   readonly reasonLine: string
-  /** The title of the kept record it is merged into (`RowText.titleOf`), which its choice names; `None` for a record merged into no imported record. */
-  readonly keptRecordTitleIfMerged: Option.Option<string>
+  /** The kept record it is merged into, as a sentence names it (`MergedRecordText.recordFromFileOf`), which its choice names; `None` for a record merged into no imported record. */
+  readonly keptRecordNameIfMerged: Option.Option<string>
   /** The existing records it could merge into, each with the title its option names it by. */
   readonly possibleMerges: readonly RowPossibleMerge[]
 }
@@ -196,8 +196,8 @@ const rowFromResolved = (
       ),
       mergedRecords: entriesMergedIntoIt.length,
     }),
-    keptRecordTitleIfMerged: Option.map(prevailingEntryIfMerged, (kept) =>
-      RowText.titleOf(referencedRecords, RecordKeyed.keyOf(kept))
+    keptRecordNameIfMerged: Option.map(prevailingEntryIfMerged, (kept) =>
+      MergedRecordText.recordFromFileOf(review.readAt, review, kept)
     ),
     possibleMerges: Data.array(
       possibleMerges.map((possibleMerge) =>
