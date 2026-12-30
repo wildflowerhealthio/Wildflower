@@ -230,11 +230,12 @@ fn server_config(
 ///
 /// # Panics
 ///
-/// Panics if the Tauri runtime fails to start — an unrecoverable
-/// windowing/context failure with no app handle through which to surface a
-/// dialog, so dying with the error is the honest outcome. Recoverable startup
-/// failures (e.g. the server registry) are handled inside `.setup()` where a
-/// handle still exists.
+/// Panics if the Tauri runtime fails to start or the data root can't be
+/// resolved or created — an unrecoverable failure with no window through
+/// which to surface a dialog, so dying with the error is the honest outcome.
+/// Recoverable startup failures (e.g. the server registry) are handled inside
+/// `.setup()` where a handle still exists. On the desktop, a data root another
+/// host process holds ends this one with exit code 1 and a line on stderr.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Runs every server as a unit. Built before the Tauri builder: the
@@ -247,7 +248,7 @@ pub fn run() {
         },
         BACKGROUND_SESSION_LENGTH,
     );
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             // Gated web→host data-plane transport for the desktop sniffer's
             // untrusted content webview — allowlists the inner `_tag` so the page
@@ -356,13 +357,9 @@ pub fn run() {
         // starts and ends the background session.
         .plugin(runner.lifecycle_plugin())
         .setup(move |app| {
+            // Created, and on the desktop claimed, in `run()` before any
+            // window exists.
             let data_root = resolve_data_dir(app.handle())?;
-            create_data_root(&data_root)?;
-            // Before anything reads the data root: on the desktop a second
-            // host process on the same root stops here, and this one holds
-            // its claim for as long as it runs.
-            #[cfg(desktop)]
-            app.manage(data_root_claim::claim_data_root(&data_root)?);
 
             // Wire the `Open` / `SniffingComplete` listeners that manage the
             // sniffer child webview lifecycle (open / navigate / close) for
@@ -404,8 +401,28 @@ pub fn run() {
             );
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    // Before anything reads the data root or any window exists: Tauri builds
+    // the configured windows, whose webview profile on Linux lives under the
+    // data root, only once the app runs. On the desktop a second host process
+    // on the same root ends here, and this one holds its claim for as long as
+    // it runs.
+    let data_root = resolve_data_dir(app.handle()).expect("the data root resolves");
+    create_data_root(&data_root).expect("the data root can be created");
+    #[cfg(desktop)]
+    match data_root_claim::claim_data_root(&data_root) {
+        Ok(claim) => {
+            app.manage(claim);
+        }
+        Err(refusal) => {
+            tauri_plugin_log::log::error!("[host] {refusal}");
+            eprintln!("Wildflower Host: {refusal}");
+            std::process::exit(1);
+        }
+    }
+    app.run(|_, _| {});
 }
 
 #[cfg(test)]
