@@ -1796,11 +1796,16 @@ Beside it:
   Patient's, Practitioner's, RelatedPerson's or Person's) is then
   combined, the terminal record's own names among them: each name another
   covers is left out, and the one that covers it stands as written, in its
-  own place, with any prefix and suffix it lacked (fhir-r4's
+  own place, with the credentials it lacked, and the titles and
+  generational suffix when it carries none (fhir-r4's
   `HumanName.combinedNamesOf`; a name is covered by another of the same
-  family whose given names start with its own, its `use` and `period`
-  absent or the other's, titles and credentials written in either's parts
-  read out, and folded into the prefix or suffix of the one that stands).
+  family whose given names start with its own, read with the titles and
+  credentials written in either's parts left out; their `use` and `period`
+  the same, or the covered name stating neither and the other a name in use
+  now; and their titles and generational suffixes not at odds, so "Sr" and
+  "Jr", or "Mr" and "Mrs", stay apart). A name covered by two names that
+  stand gives its words to the first of them, and a standing name keeps
+  its `text` as written, so `text` may not mention a word folded in.
   An Organization's `name`, a string, is a
   single-valued field. The variants of one choice element
   (`deceasedBoolean` and `deceasedDateTime` of `deceased[x]`) are one
@@ -1808,7 +1813,7 @@ Beside it:
   off fhir-r4's table of FHIR R4's choice elements
   (`ChoiceElementSet.FhirR4SetChoices`), the one its schemas build those
   fields from. An `extension` is taken only when the result holds none of
-  its `url`. Where two state a single-valued field, a choice element or an
+  its `url`: one record's extensions of a url stand for all of them. Where two state a single-valued field, a choice element or an
   extension of one `url` differently the earlier one stands.
   `resourceType`, `id`, `meta`, `identifier`, `text`, `contained`,
   `modifierExtension` and `link` are never taken: the import adds a combined
@@ -1836,21 +1841,33 @@ Beside it:
   **`SetAsideReason`**: `AnotherValueStands { standing }`,
   `AnotherVariantStands { standingVariant, standing }` (another variant of
   a choice element), `ExtensionOfSameUrlStands { standing }`,
-  `CoveredByAnotherEntry { standing }` (a name another covers) or
+  `CoveredByAnotherEntry { standing }` (a name another covers),
   `MeaningfulInItsOwnRecordOnly` (an entry of `contained`,
-  `modifierExtension` or `link`). They are read off what the synthesis
-  holds: the terminal record's first, then each other constituent's in
-  order, each in the order its resource is written. A value equal to what
-  stands is none, and so is anything of `resourceType`, `id`, `meta`,
-  `identifier` and `text`. None when `isCombined` is false. Or the
-  combination's refusal. **`editOfTerminalFrom(synthesizedCombination,
-  accepted)`** is the edit the combination gives the terminal record from
-  `accepted`, the synthesized resource as the reviewer accepts it:
-  `accepted` with `withoutEdit`'s identifiers, its own, in place of those
-  shown; `None` when that is `withoutEdit`. The other constituents'
-  identifiers are written by the combination whatever the edit says, so
-  the edit holds none of them, and a record taken back out of the
-  combination takes its identifiers with it. The page passes it as
+  `modifierExtension` or `link`) or `IdentifierWithoutSystemOrValue` (an
+  other constituent's identifier that is not qualified, which the
+  combination neither shows nor writes). They are read off what the
+  synthesis holds: the terminal record's first, then each other
+  constituent's in order, each in the order its resource is written. A
+  value equal to what stands is none, and so is anything of
+  `resourceType`, `id`, `meta`, `text` and, but for an other constituent's
+  unqualified identifiers, `identifier`. When the terminal record goes into
+  an existing record, what that merge writes is the terminal record's
+  statement, so a value of the existing record is attributed to the
+  terminal record; in a chain of combinations, a value in an intermediate
+  constituent's edit is attributed to that constituent. The list is empty
+  when `isCombined` is false, which does not mean nothing was set aside.
+  `identifiersAddedByOtherConstituents` are the identifiers `synthesized`
+  carries beyond what the synthesis started from. Or the combination's
+  refusal. **`editOfTerminalFrom(synthesizedCombination, accepted)`** is
+  the edit the combination gives the terminal record from `accepted`, the
+  synthesized resource as the reviewer accepts it: `accepted` without
+  `identifiersAddedByOtherConstituents`; `None` when that is
+  `withoutEdit`. So the edit holds the identifiers of what the synthesis
+  started from (the terminal record's own, a prior edit's, or for a record
+  going into an existing record that merge's) and any the reviewer added,
+  never the other constituents': the combination writes theirs whatever
+  the edit says, and a record taken back out of the combination takes its
+  identifiers with it. The page passes it as
   `editOfTerminal`. Its tests pin
   a gap filled in source order with the earlier value standing, list
   entries unioned by structure and once, the eight fields and another
@@ -1867,8 +1884,12 @@ Beside it:
   accepted through `editOfTerminalFrom` and resolved, written once each,
   the edit holding the terminal record's own; a record taken back out
   written with its own identifier alone, the edit staying; no edit for a
-  synthesis that adds only identifiers; and each written once into the
-  server record the terminal record goes into.
+  synthesis that adds only identifiers; each written once into the
+  server record the terminal record goes into; a prior edit's identifier
+  and one the reviewer adds kept in the edit and written; an other
+  constituent's identifier with no system set aside, neither shown nor
+  written; and a senior and a junior, and a current and a maiden name,
+  kept apart with nothing set aside.
   Its tests pin, read off the plan resolved, where a combined record goes:
   with the terminal record saved as new, one Patient under that
   record's id with both records' identifiers and its content alone, every

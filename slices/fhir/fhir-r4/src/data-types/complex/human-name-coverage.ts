@@ -7,9 +7,9 @@ import * as Period from './period.ts'
 /*
  * One name covering another: two names of one person's records where one
  * says no more of who the person is than the other, and nothing at odds with
- * it, so a record made from both keeps the other alone, with the prefixes
- * and suffixes it lacked. Apart from the `HumanName` schema, as `human-name-comparable.ts`
- * is; `HumanName` re-exports it.
+ * it, so a record made from both keeps the other alone, with the words
+ * around a name that fold in. Apart from the `HumanName` schema, as
+ * `human-name-comparable.ts` is; `HumanName` re-exports it.
  */
 
 /** A name one covers another by: the fields {@link isCoveredBy} reads, and the prefixes and suffixes a name that covers it takes from it. */
