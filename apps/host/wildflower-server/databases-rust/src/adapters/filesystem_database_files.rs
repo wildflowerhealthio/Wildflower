@@ -18,6 +18,7 @@ use rusqlite::OpenFlags;
 
 use crate::config::DatabaseDescriptor;
 use crate::domain::{DatabaseError, DatabaseMetadata};
+use crate::files::SnapshotFile;
 use crate::ports::DatabaseFiles;
 
 /// The production [`DatabaseFiles`]: resolves each catalogued id to
@@ -71,8 +72,10 @@ impl DatabaseFiles for FilesystemDatabaseFiles {
     async fn temp_download_for_descriptor(
         &self,
         descriptor: DatabaseDescriptor,
-    ) -> Result<PathBuf, DatabaseError> {
+    ) -> Result<SnapshotFile, DatabaseError> {
         let path = self.path_for(&descriptor);
+        // If the caller stops waiting, the finished snapshot is dropped with
+        // the task's result, which removes its file.
         tokio::task::spawn_blocking(move || {
             // Prove existence before the (blocking) snapshot, so an
             // absent-but-catalogued database is a `404` rather than an opaque

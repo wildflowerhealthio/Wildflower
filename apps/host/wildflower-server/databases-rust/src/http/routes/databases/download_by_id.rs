@@ -1,6 +1,5 @@
 //! `GET /databases/{id}` — download a database as a consistent SQLite snapshot.
 
-use std::path::PathBuf;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
@@ -54,29 +53,18 @@ pub(crate) async fn handle_download_database(
     reader: Scoped<LiveDatabasesReader>,
     Path(id): Path<String>,
 ) -> Result<Response, DatabaseError> {
-    let DownloadSnapshot {
-        filename,
-        temp_path,
-    } = reader.download(&id).await?;
+    let download = reader.download(&id).await?;
 
-    let file = match File::open(&temp_path).await {
-        Ok(file) => file,
-        Err(error) => {
-            // The snapshot exists but can't be opened: until `TempFileStream`
-            // takes ownership below, nothing else deletes it — unlink it here
-            // (best-effort) so a failing download doesn't strand a full copy of
-            // the database next to the original.
-            let _ = std::fs::remove_file(&temp_path);
-            return Err(DatabaseError::infrastructure("open snapshot", error));
-        }
-    };
-    let body = Body::from_stream(TempFileStream::new(file, temp_path));
+    let file = File::open(download.snapshot.path())
+        .await
+        .map_err(|error| DatabaseError::infrastructure("open snapshot", error))?;
 
     // The filename is a catalogue id, enforced header-safe (ASCII alphanumeric
     // plus `.-_`, non-empty) at `DatabasesState::new`, so it never needs quote
     // escaping and this `expect` documents that now-enforced invariant.
-    let disposition = HeaderValue::from_str(&format!("attachment; filename=\"{filename}\""))
-        .expect("catalogue id is header-safe (enforced in DatabasesState::new)");
+    let disposition =
+        HeaderValue::from_str(&format!("attachment; filename=\"{}\"", download.filename))
+            .expect("catalogue id is header-safe (enforced in DatabasesState::new)");
     let headers = [
         (
             CONTENT_TYPE,
@@ -84,23 +72,25 @@ pub(crate) async fn handle_download_database(
         ),
         (CONTENT_DISPOSITION, disposition),
     ];
+    let body = Body::from_stream(TempFileStream::new(file, download));
     Ok((headers, body).into_response())
 }
 
-/// A response-body stream over the temporary snapshot file that unlinks it once
+/// A response-body stream over the temporary snapshot file that removes it once
 /// the stream is dropped — after the body drains, or when the client disconnects
 /// mid-download. Lives here because [`handle_download_database`] is its only
 /// consumer.
 struct TempFileStream {
     inner: Option<ReaderStream<File>>,
-    temp_path: PathBuf,
+    /// Held, not read: dropping it removes the snapshot file.
+    _download: DownloadSnapshot,
 }
 
 impl TempFileStream {
-    fn new(file: File, temp_path: PathBuf) -> Self {
+    fn new(file: File, download: DownloadSnapshot) -> Self {
         Self {
             inner: Some(ReaderStream::new(file)),
-            temp_path,
+            _download: download,
         }
     }
 }
@@ -120,9 +110,8 @@ impl Stream for TempFileStream {
 
 impl Drop for TempFileStream {
     fn drop(&mut self) {
-        // Drop the reader (closing the OS file handle) before unlinking — required
-        // on Windows, harmless on Unix.
+        // Close the OS file handle before `_download` drops and removes the
+        // file — required on Windows, harmless on Unix.
         self.inner = None;
-        let _ = std::fs::remove_file(&self.temp_path);
     }
 }

@@ -34,9 +34,11 @@ unit runner with its run policy (see the servers package group's
 and `recorder-tauri`, which keeps the Recorder's bookmarks in
 `recorder-bookmarks.json`.
 Each run of a server gets its folder as `ServerRuntimeConfig.server_dir`, and
-the server creates the folder, applies scheduled database deletions in it, and
-opens both databases there; the data-management screen (`/databases`) exports
-and deletes that server's databases only. The base's `server_remove` takes
+the server creates the folder, applies scheduled database deletions in it,
+removes any database download snapshot (`<stem>.export-<pid>-<nanos>.tmp`) an
+earlier run left there, and opens both databases there; the data-management
+screen (`/databases`) exports and deletes that server's databases only. A
+download's snapshot is removed when the download ends, however it ends. The base's `server_remove` takes
 the server off `TauriUnitRunner`, waiting for its run to end, then deletes its
 whole folder and then its record. A `servers.json` that can't be read is
 logged, and no server runs; the base's `servers_list` answers with the error,

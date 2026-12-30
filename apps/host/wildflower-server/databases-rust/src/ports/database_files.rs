@@ -7,11 +7,11 @@
 //! in-memory fake in tests, so `domain/` is swappable and
 //! runnable without a data directory.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::config::DatabaseDescriptor;
 use crate::domain::{DatabaseError, DatabaseMetadata};
+use crate::files::SnapshotFile;
 
 /// The filesystem/SQLite operations the databases capabilities need, abstracted
 /// behind a port so the capabilities depend on behaviour, not on `std::fs` /
@@ -33,14 +33,15 @@ pub(crate) trait DatabaseFiles: Send + Sync + 'static {
         catalogue: Arc<[DatabaseDescriptor]>,
     ) -> Result<Vec<DatabaseMetadata>, DatabaseError>;
 
-    /// Snapshot the database to a fresh temp file the caller streams and unlinks
-    /// — a consistent `VACUUM INTO` copy. An absent-but-catalogued database is
-    /// [`NotFound`](DatabaseError::NotFound) (→ `404`). Owns dispatching the
-    /// blocking `VACUUM`/IO off the async runtime.
+    /// Snapshot the database to a fresh temp file the caller streams — a
+    /// consistent `VACUUM INTO` copy, removed when the [`SnapshotFile`] drops.
+    /// An absent-but-catalogued database is [`NotFound`](DatabaseError::NotFound)
+    /// (→ `404`). Owns dispatching the blocking `VACUUM`/IO off the async
+    /// runtime.
     async fn temp_download_for_descriptor(
         &self,
         descriptor: DatabaseDescriptor,
-    ) -> Result<PathBuf, DatabaseError>;
+    ) -> Result<SnapshotFile, DatabaseError>;
 
     /// Schedule the database for deletion at next startup (drop a marker). An
     /// absent-but-catalogued database is [`NotFound`](DatabaseError::NotFound)
