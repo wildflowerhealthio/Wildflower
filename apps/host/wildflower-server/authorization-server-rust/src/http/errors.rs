@@ -401,6 +401,7 @@ fn title(kind: AuthorizeRefusal) -> &'static str {
     match kind {
         AuthorizeRefusal::InvalidRedirectUri => "Invalid redirect URI",
         AuthorizeRefusal::InvalidScheme => "Invalid redirect URI scheme",
+        AuthorizeRefusal::InvalidClientId => "Invalid client ID",
         AuthorizeRefusal::DisabledClient => "Disabled client",
         AuthorizeRefusal::RedirectUriNotAllowed => "Redirect URI not allowed",
         AuthorizeRefusal::UnsupportedResponseType => "Unsupported response type",

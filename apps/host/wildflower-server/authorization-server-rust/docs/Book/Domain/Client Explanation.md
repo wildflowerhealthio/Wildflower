@@ -150,6 +150,20 @@ The scope half of the change.
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs ClientRegistration::fill_blanks_of tests="tests::only_blanks_are_filled"}}
 
+### `is_registrable_client_id`
+
+**A `client_id` has one shape wherever a client is created.** The registration endpoint holds a presented `client_id` to it, and `/oauth/authorize` holds the `client_id` of a request that names no client to it before trust on first use carries the request to the Owner ([`CodeAuthorizationStarter::start`](<../Capabilities/OAuth/Code Authorization Starter Explanation.md#item-CodeAuthorizationStarter--start>)). So every client either door creates can be named by the by-id routes, and its id, which is its name until it is given one, shows on the consent card as written. A row that already exists is never held to it.
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs is_registrable_client_id tests="tests::a_registrable_client_id_is_presentable_and_not_a_dot_segment"}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs MAX_CLIENT_ID_CHARS}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs is_presentable_text}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs holds_bidirectional_formatting}}
+
+{{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs BIDIRECTIONAL_FORMATTING}}
+
 ### `mint_client_id`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/src/domain/client/registration.rs mint_client_id tests="tests::a_minted_client_id_is_32_hex_characters"}}

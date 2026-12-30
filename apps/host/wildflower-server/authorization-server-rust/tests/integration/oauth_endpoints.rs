@@ -34,6 +34,33 @@ async fn authorize_unknown_client_parks_a_pending_request() {
     );
 }
 
+/// A `client_id` that names no client is held to the shape the registration
+/// endpoint holds a presented one to: one that is blank, `.`, `..`, longer
+/// than 255 characters, or holds a control or bidirectional formatting
+/// character renders the local "Invalid client ID" page (its redirect is
+/// untrusted) and parks nothing for the Owner.
+#[tokio::test]
+async fn authorize_refuses_an_unknown_client_id_of_an_unregistrable_shape() {
+    let (g, _owner_token, db) = spin_up();
+    let too_long = "a".repeat(256);
+    for client_id in ["", ".", "..", "%2E%2E", "app%07", "app%E2%80%AE", &too_long] {
+        let res = get_authorize(
+            &g.router,
+            &db.paired_browser_token,
+            &authorize_query(client_id, "read"),
+        )
+        .await;
+        assert_eq!(
+            res.status(),
+            StatusCode::BAD_REQUEST,
+            "client_id = {client_id:?}"
+        );
+        let body = body_string(res.into_body()).await;
+        assert!(body.contains("Invalid client ID"), "body = {body}");
+        assert!(owner_prompt(&db).is_none(), "client_id = {client_id:?}");
+    }
+}
+
 /// The redirect of an unknown client is untrusted, so a later validation failure
 /// may NOT be 302'd to it (RFC 6749 §4.1.2.1's open-redirect rule): a malformed
 /// PKCE challenge and a non-`code` `response_type` both render the local HTML

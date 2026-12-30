@@ -18,11 +18,17 @@ This file's own helpers are on the [Test Fixtures](<Test Fixtures Explanation.md
 
 Relies on [`ResolvedCodeRequest::resolve`](<../Domain/Authorization Request/Code Request Explanation.md#item-ResolvedCodeRequest--resolve>) and [`CodeRequest::new`](<../Domain/Authorization Request/Code Request Explanation.md#item-CodeRequest--new>). Fixtures first used here: [`spin_up`](<Test Fixtures Explanation.md#item-spin_up>), [`get_authorize`](<Test Fixtures Explanation.md#item-get_authorize>), [`authorize_query`](<Test Fixtures Explanation.md#item-authorize_query>), [`parked_request_id`](<Test Fixtures Explanation.md#item-parked_request_id>), [`get_authorization_status`](<Test Fixtures Explanation.md#item-get_authorization_status>), [`body_json`](<Test Fixtures Explanation.md#item-body_json>) and [`store_handle`](<Test Fixtures Explanation.md#item-store_handle>).
 
+### `authorize_refuses_an_unknown_client_id_of_an_unregistrable_shape`
+
+{{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/oauth_endpoints.rs authorize_refuses_an_unknown_client_id_of_an_unregistrable_shape}}
+
+Relies on [`is_registrable_client_id`](<../Domain/Client Explanation.md#item-is_registrable_client_id>). Fixtures first used here: [`body_string`](<Test Fixtures Explanation.md#item-body_string>) and [`owner_prompt`](<Test Fixtures Explanation.md#item-owner_prompt>).
+
 ### `authorize_unknown_client_renders_later_failures_locally`
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/oauth_endpoints.rs authorize_unknown_client_renders_later_failures_locally}}
 
-Relies on [`start_error`](<../Capabilities/OAuth/Code Authorization Starter Explanation.md#item-start_error>), which picks between the local page and the redirect. Fixtures first used here: [`CODE_VERIFIER`](<Test Fixtures Explanation.md#item-CODE_VERIFIER>) and [`body_string`](<Test Fixtures Explanation.md#item-body_string>).
+Relies on [`start_error`](<../Capabilities/OAuth/Code Authorization Starter Explanation.md#item-start_error>), which picks between the local page and the redirect. Fixtures first used here: [`CODE_VERIFIER`](<Test Fixtures Explanation.md#item-CODE_VERIFIER>).
 
 ### `authorize_unregistered_redirect_parks_and_keeps_the_redirect_untrusted`
 
@@ -64,7 +70,7 @@ Relies on [`uncovered_scopes`](<../Domain/Client Explanation.md#item-uncovered_s
 
 {{#item apps/host/wildflower-server/authorization-server-rust/tests/integration/oauth_endpoints.rs authorize_publishes_the_parked_request_as_the_owner_prompt}}
 
-Relies on [`OwnerPrompt::for_request`](<../Domain/Owner Prompt Explanation.md#item-OwnerPrompt--for_request>). Fixtures first used here: [`owner_prompt`](<Test Fixtures Explanation.md#item-owner_prompt>).
+Relies on [`OwnerPrompt::for_request`](<../Domain/Owner Prompt Explanation.md#item-OwnerPrompt--for_request>).
 
 ### `deciding_an_oauth_consent_clears_the_owner_prompt`
 

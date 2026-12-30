@@ -65,6 +65,13 @@ which this doc assumes rather than repeats.
   `software_id` and a name still equal to the `client_id`. It cannot write
   over or delete a server-defined client, and no caller can delete its own
   client.
+- **A `client_id` has one shape wherever a client is created.** The
+  registration endpoint and trust on first use at `/oauth/authorize` hold a
+  `client_id` that names no client to the same rule: 1 to 255 characters, no
+  control or bidirectional formatting character, and not `.` or `..`. So
+  each client they create can be disabled, read and deleted by its id, and
+  its id shows on the consent card as written. A request under any other id
+  that names no client renders a local error page and reaches nobody.
 - **Deleting a client ends everything it holds**: its grants, its
   authorization codes, its code, device and session-widening requests in
   any state, the launch contexts bound to it, its refresh-token families
