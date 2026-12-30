@@ -443,6 +443,33 @@ describe('the workouts waiting on the phone', { timeout: PAGE_TIMEOUT_MILLIS }, 
     expect(screen.getByRole('button', { name: 'Done' })).toBeDefined()
   })
 
+  it('should warn that the session offered may be the workout done while its check failed, and check it again by "Try again"', async () => {
+    // Arrange — the check of Ada's workout fails as the page opens
+    const user = userEvent.setup()
+    const liftersOn = serverWithBoth()
+    liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-0`, answerStatus(403))
+    mountSessionPage(liftersOn, { waiting: [finishedBy(0)] })
+    const warning = 'Until it is saved, the session offered below may be the workout already done.'
+
+    // Assert — the warning, over "Try again" as the main button, and nothing to save
+    expect(await screen.findByText(warning, undefined, SETTLED)).toBeDefined()
+    expect(screen.getByText(/still on this phone\. The server answered 403/)).toBeDefined()
+    expect(mainButtons()).toStrictEqual(['Try again'])
+    expect(screen.queryByRole('button', { name: "Save to Ada's record" })).toBeNull()
+
+    // Act — the read recovers
+    liftersOn.answerReadOf(`Procedure/wl-${SESSION_ID}-0`, answerStatus(404))
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    // Assert — the sets to check, and the warning and "Try again" gone
+    expect(
+      await screen.findByRole('button', { name: "Save to Ada's record" }, SETTLED)
+    ).toBeDefined()
+    expect(screen.queryByText(warning)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(liftersOn.submittedBundleTypes).toStrictEqual([])
+  })
+
   it("should not let the page be left by Done while another lifter's save is under way", async () => {
     // Arrange — Ada's saved, so Done is offered
     const user = userEvent.setup()
