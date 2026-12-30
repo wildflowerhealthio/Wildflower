@@ -8,13 +8,13 @@
 static AppTimer *s_timer;
 
 // Milliseconds on, off, on, off, on. The motor has one strength, so three long
-// pulses are what makes this hard to miss with a bar in the hands.
-static const uint32_t REST_VIBRATION_SEGMENTS_MS[] = { 600, 200, 600, 200, 600 };
+// pulses are what make this hard to miss with a bar in the hands.
+static const uint32_t s_rest_vibration_segments_ms[] = { 600, 200, 600, 200, 600 };
 
 static void prv_vibrate(void) {
   vibes_enqueue_custom_pattern((VibePattern){
-    .durations = REST_VIBRATION_SEGMENTS_MS,
-    .num_segments = ARRAY_LENGTH(REST_VIBRATION_SEGMENTS_MS),
+    .durations = s_rest_vibration_segments_ms,
+    .num_segments = ARRAY_LENGTH(s_rest_vibration_segments_ms),
   });
 }
 
