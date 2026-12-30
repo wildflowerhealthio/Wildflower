@@ -6,7 +6,7 @@ import { type JSX, useId, useRef } from 'react'
 
 import { ActionRequiredNotices } from '../action-required-notices.tsx'
 import { IMPORT_THESE_RECORDS_HEADING, IMPORT_THESE_RECORDS_LINE } from '../wording/plan-text.ts'
-import { NotKeptLines } from './not-kept-lines.tsx'
+import { NotCarriedOverLines } from './not-carried-over-lines.tsx'
 import { NothingToWriteSentence } from './nothing-to-write-sentence.tsx'
 import { SettingsNotAppliedNotice } from './settings-not-applied-notice.tsx'
 import { WriteBar } from './write-bar.tsx'
@@ -20,9 +20,9 @@ interface WriteSectionProps {
   readonly writeFailure: Option.Option<WriteFailure.Type>
   /** Whether the plan shown was read under the reviewer's settings. */
   readonly settingsStatus: SettingsStatus
-  /** How many of the reviewer's choices the last read again could not keep. */
+  /** How many of the reviewer's choices the last read again could not carry over. */
   readonly choicesNotCarriedOver: number
-  /** How many of the reviewer's edits the last read again did not keep. */
+  /** How many of the reviewer's edits the last read again did not carry over. */
   readonly editsNotCarriedOver: number
 }
 
@@ -74,8 +74,8 @@ const WriteSection = ({
         settingsStatus={settingsStatus}
         fallbackFocus={headingRef}
       />
-      <div aria-live="polite" className={styles['write-section__not-kept']}>
-        <NotKeptLines
+      <div aria-live="polite" className={styles['write-section__not-carried-over']}>
+        <NotCarriedOverLines
           choicesNotCarriedOver={choicesNotCarriedOver}
           editsNotCarriedOver={editsNotCarriedOver}
         />

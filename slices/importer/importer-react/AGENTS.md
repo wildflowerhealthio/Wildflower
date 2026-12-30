@@ -858,7 +858,7 @@ The importer has no HTTP wire union to derive, so there is no separate
     settings for chest.dcm were not applied." when none failed under the
     requested settings. It ends "The import plan
     shown was read under the settings before, and Import writes that
-    plan.". `NotKeptLines` is the choices the last
+    plan.". `NotCarriedOverLines` is the choices the last
     read again could not keep, as a plain muted line ("2 choices were not
     kept when the files were read again under the new settings."), and the
     edits it did not keep, as another ("1 edit was

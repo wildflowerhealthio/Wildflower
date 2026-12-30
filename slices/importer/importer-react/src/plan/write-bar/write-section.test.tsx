@@ -28,8 +28,8 @@ import {
   tyraWire,
 } from '../plan.test-helpers.ts'
 import {
-  choicesNotKeptLine,
-  editsNotKeptLine,
+  choicesNotCarriedOverLine,
+  editsNotCarriedOverLine,
   recordCountLine,
   recordGroupLine,
   IMPORT_THESE_RECORDS_HEADING,
@@ -291,7 +291,7 @@ describe('WriteSection', () => {
     rerender(sectionOf(ready, { choicesNotCarriedOver: 2, editsNotCarriedOver: 1 }))
 
     expect(
-      [choicesNotKeptLine(2), editsNotKeptLine(1)].map((text) =>
+      [choicesNotCarriedOverLine(2), editsNotCarriedOverLine(1)].map((text) =>
         liveBefore.includes(
           within(section).getByText(text).closest('[role="status"], [aria-live="polite"]') ??
             section
@@ -444,7 +444,7 @@ describe('WriteSection', () => {
         [fileSetTitleOf({ format: 'har', pickedFiles: CAPTURE_PICKED_FILES })],
         readAgainFailure
       ),
-      choicesNotKeptLine(2),
+      choicesNotCarriedOverLine(2),
     ]
 
     const section = renderSection(ready, {

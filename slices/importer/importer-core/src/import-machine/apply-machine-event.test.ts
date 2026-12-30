@@ -583,7 +583,7 @@ describe('ImportMachine: the Planning machine at Reviewing: the read again', () 
     })
   })
 
-  it('should keep the keys of the choices a read again could not keep until the next choice', () => {
+  it('should keep the keys of the choices a read again could not carry over until the next choice', () => {
     // Arrange
     const readingAgain = afterEvents(reviewing(), [DONT_ADD_PRESCRIPTION, lifeLabsZoneChanged()])
     const landed = readAgainPlannedAs(readingAgain, planOf([tyraA, tyraB], sampleServer()))

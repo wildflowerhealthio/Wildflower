@@ -267,7 +267,7 @@ A record suggested for `MatchNotCertain` or `NamesNoPatient` is listed under Nee
 
 ## Review
 
-The Review machine holds the review of the batch under review, the keys of the records whose choice the last read again could not keep, and the keys of the records whose edit it did not keep (`{ review, choicesNotCarriedOver, editsNotCarriedOver }`). The import holds that state in its Reviewing phase, as `reviewing`, and keeps it at Writing and Done. The machine waits on the reviewer. It gives no side effect and never fails.
+The Review machine holds the review of the batch under review, the keys of the records whose choice the last read again could not carry over, and the keys of the records whose edit it did not carry over (`{ review, choicesNotCarriedOver, editsNotCarriedOver }`). The import holds that state in its Reviewing phase, as `reviewing`, and keeps it at Writing and Done. The machine waits on the reviewer. It gives no side effect and never fails.
 
 ```mermaid
 flowchart TB

@@ -30,13 +30,13 @@
 }
 
 /* The choices and edits not kept: always there, so what they say is announced; while they say nothing it takes no room. */
-.write-section__not-kept {
+.write-section__not-carried-over {
   display: flex;
   flex-direction: column;
   gap: var(--space-7);
 }
 
-.write-section__not-kept:empty {
+.write-section__not-carried-over:empty {
   position: absolute;
   width: 1px;
   height: 1px;

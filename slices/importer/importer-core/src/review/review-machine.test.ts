@@ -61,7 +61,7 @@ const keyOf = RecordKeyed.keyOf
 const tyraB = fileSetRecordOf(detached(tyraWire('tyra', { gender: 'female' })), 'tyra', 'b.pdf')
 
 /** The Review machine on the sample plan, with the prescription's choice not carried over by the last read again. */
-const withNotKept = (): ReviewMachine.State => ({
+const withNotCarriedOver = (): ReviewMachine.State => ({
   ...ReviewMachine.startReviewing(plannedBatchOf(samplePlan())),
   choicesNotCarriedOver: [keyOf(prescription)],
   editsNotCarriedOver: [keyOf(tyraA)],
@@ -89,7 +89,7 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
     // Act / Assert
     expect([
       ReviewMachine.startReviewing(plannedBatch),
-      ReviewMachine.applyReadAgainStarted({ state: withNotKept() }),
+      ReviewMachine.applyReadAgainStarted({ state: withNotCarriedOver() }),
     ]).toEqual([
       { review: reviewOf(plannedBatch), choicesNotCarriedOver: [], editsNotCarriedOver: [] },
       { review: reviewOf(plannedBatch), choicesNotCarriedOver: [], editsNotCarriedOver: [] },
@@ -150,7 +150,7 @@ describe('ReviewMachine.startReviewing, applyReadAgainStarted and applyReadAgain
 describe('ReviewMachine.resumeReviewing', () => {
   it('should review the review it is given, the same object, with no choices or edits not carried over', () => {
     // Arrange
-    const { review } = withNotKept()
+    const { review } = withNotCarriedOver()
 
     // Act
     const resumed = ReviewMachine.resumeReviewing(review)
@@ -167,7 +167,7 @@ describe('ReviewMachine.resumeReviewing', () => {
 describe('ReviewMachine.apply: the reviewer’s choices', () => {
   it('should put a choice and a reset on the plan, clearing the choices and edits not carried over', () => {
     // Arrange
-    const before = withNotKept()
+    const before = withNotCarriedOver()
     const keys = [keyOf(prescription)]
 
     // Act
@@ -214,7 +214,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
 
   it('should merge a record into the existing record picked for it by the rule for a picked record, clearing the choices not carried over', () => {
     // Arrange
-    const before = withNotKept()
+    const before = withNotCarriedOver()
     const picked = storedTyraUnder('p-9')
 
     // Act
@@ -266,7 +266,7 @@ describe('ReviewMachine.apply: the reviewer’s choices', () => {
 
   it('should put an edit on the plan and take it away again, clearing the choices and edits not carried over', () => {
     // Arrange
-    const before = withNotKept()
+    const before = withNotCarriedOver()
     const key = keyOf(tyraA)
 
     // Act
@@ -413,7 +413,7 @@ describe('ReviewMachine.apply: incoming records merged', () => {
 describe('ReviewMachine.apply: Write asked', () => {
   it('should hand on its ready write: its resources, and the literals of those it creates', () => {
     // Arrange
-    const before = withNotKept()
+    const before = withNotCarriedOver()
     const { write } = before.review
 
     // Act
@@ -428,7 +428,7 @@ describe('ReviewMachine.apply: Write asked', () => {
 
   it('should hand on the very write the review holds, resolving nothing again', () => {
     // Arrange
-    const before = withNotKept()
+    const before = withNotCarriedOver()
 
     // Act
     const asked = ReviewMachine.apply({ state: before, event: Event.WriteAsked() })

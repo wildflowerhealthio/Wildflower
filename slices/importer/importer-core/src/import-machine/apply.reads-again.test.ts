@@ -175,12 +175,12 @@ const planOfFileSetRecords = (fileSetRecords: readonly FileSetRecord.Type[]): Im
 /**
  * The import as the test follows it: the state its apply leaves, and the
  * model beside it: the plan the choices make, the choices the last read
- * again could not keep, and the last read again's zone and plan.
+ * again could not carry over, and the last read again's zone and plan.
  */
 interface Followed {
   readonly state: State
   readonly plan: ImportPlan.Type
-  readonly notKept: readonly RecordKey.Type[]
+  readonly notCarriedOver: readonly RecordKey.Type[]
   readonly lastRead: Option.Option<{ readonly zone: string; readonly plan: ImportPlan.Type }>
 }
 
@@ -191,7 +191,7 @@ const followMove = (followed: Followed, move: Move): Followed => {
     const { destination } = apply({ state: followed.state, event })
     return Option.match(modelPlan(followed.plan), {
       onNone: () => ({ ...followed, state: destination }),
-      onSome: (plan) => ({ ...followed, state: destination, plan, notKept: [] }),
+      onSome: (plan) => ({ ...followed, state: destination, plan, notCarriedOver: [] }),
     })
   }
   const zoneChanged = afterEvents(followed.state, [
@@ -212,7 +212,7 @@ const followMove = (followed: Followed, move: Move): Followed => {
   return {
     state,
     plan,
-    notKept: keysOfChoicesNotCarriedOver,
+    notCarriedOver: keysOfChoicesNotCarriedOver,
     lastRead: Option.some({ zone: move.zone, plan: landedPlan }),
   }
 }
@@ -270,8 +270,8 @@ const answersOf = (state: State): Answers => ({
   review: Option.map(plannedBatchIn(state), reviewOf),
 })
 
-/** The keys of the choices the last read again could not keep, while reviewing; else none. */
-const choicesNotKeptOf = (state: State): readonly RecordKey.Type[] =>
+/** The keys of the choices the last read again could not carry over, while reviewing; else none. */
+const choicesNotCarriedOverOf = (state: State): readonly RecordKey.Type[] =>
   state._tag === 'Reviewing' ? state.reviewing.choicesNotCarriedOver : []
 
 describe('ImportMachine reads again', () => {
@@ -286,7 +286,7 @@ describe('ImportMachine reads again', () => {
           const start: Followed = {
             state: reviewing(firstPlan),
             plan: firstPlan,
-            notKept: [],
+            notCarriedOver: [],
             lastRead: Option.none(),
           }
 
@@ -297,8 +297,11 @@ describe('ImportMachine reads again', () => {
           // Assert
           expect({
             answers: answersOf(followed.state),
-            choicesNotCarriedOver: choicesNotKeptOf(followed.state),
-          }).toEqual({ answers: answersOf(rebuilt), choicesNotCarriedOver: followed.notKept })
+            choicesNotCarriedOver: choicesNotCarriedOverOf(followed.state),
+          }).toEqual({
+            answers: answersOf(rebuilt),
+            choicesNotCarriedOver: followed.notCarriedOver,
+          })
         }
       ),
       { numRuns: numRunsFor({ base: 40 }) }
@@ -316,7 +319,7 @@ describe('ImportMachine reads again', () => {
           const start: Followed = {
             state: reviewing(firstPlan),
             plan: firstPlan,
-            notKept: [],
+            notCarriedOver: [],
             lastRead: Option.none(),
           }
 

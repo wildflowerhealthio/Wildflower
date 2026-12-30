@@ -29,7 +29,7 @@ import {
   EDITED_CHIP,
   EDIT_JSON_LABEL,
   EDIT_TITLE,
-  editsNotKeptLine,
+  editsNotCarriedOverLine,
   fileSetLine,
   KEEP_EDIT_LABEL,
   RECORD_JSON_LABEL,
@@ -2049,14 +2049,14 @@ describe('ImporterScreen', () => {
       const tyraReadAgain = await findRowChoice('Tyra Banks')
       expect({
         row: rowTextOf(tyraReadAgain).slice(0, 2),
-        said: screen.queryByText(editsNotKeptLine(1)) !== null,
+        said: screen.queryByText(editsNotCarriedOverLine(1)) !== null,
       }).toEqual({ row: ['Tyra Banks', '1990-01-02'], said: true })
 
       // Act
       await userEvent.selectOptions(tyraReadAgain, DONT_ADD_LABEL)
 
       // Assert
-      expect(screen.queryByText(editsNotKeptLine(1))).toBeNull()
+      expect(screen.queryByText(editsNotCarriedOverLine(1))).toBeNull()
     })
   })
 

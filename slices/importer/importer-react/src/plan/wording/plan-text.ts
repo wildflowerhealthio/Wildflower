@@ -1526,20 +1526,20 @@ const shortenedValuesEditedMessage = (paths: readonly string[]): string =>
 
 /**
  * Said, above the write bar, of the reviewer's edits a read again did not
- * keep: "2 edits were not kept: the files were read again under the new
+ * carry over: "2 edits were not kept: the files were read again under the new
  * settings."
  */
-const editsNotKeptLine = (edits: number): string =>
+const editsNotCarriedOverLine = (edits: number): string =>
   `${countOf(edits, 'edit')} ${edits === 1 ? 'was' : 'were'} not kept: the files were read again under the new settings.`
 
 /**
  * Said, above the write bar, of the reviewer's choices a read again could
- * not keep: a record's key changed, the server now holds a record the
+ * not carry over: a record's key changed, the server now holds a record the
  * reviewer chose to save as new, or such a record names no patient without
  * its edit. "2 choices were not kept when
  * the files were read again under the new settings."
  */
-const choicesNotKeptLine = (choices: number): string =>
+const choicesNotCarriedOverLine = (choices: number): string =>
   `${countOf(choices, 'choice')} ${choices === 1 ? 'was' : 'were'} not kept when the files were read again under the new settings.`
 
 /** The line under the complete heading: "47 new, 2 updated, 65 linked." */
@@ -1605,7 +1605,7 @@ export {
   mergeRemovesOtherEditsLine,
   recordFromFileText,
   WhereKeptRecordGoes,
-  choicesNotKeptLine,
+  choicesNotCarriedOverLine,
   EDITED_CHIP,
   EDIT_JSON_LABEL,
   CHANGE_EDIT_LABEL,
@@ -1626,7 +1626,7 @@ export {
   editNotValidMessage,
   shortenedValuesEditedMessage,
   editConsequenceOf,
-  editsNotKeptLine,
+  editsNotCarriedOverLine,
   COMPLETE_HEADING,
   completeLine,
   createAllLabel,

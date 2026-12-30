@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { ImporterScreen } from './importer-screen.tsx'
 import {
   applySettingsToAllLabel,
-  choicesNotKeptLine,
+  choicesNotCarriedOverLine,
   DONT_ADD_LABEL,
   IMPORT_PLAN_LABEL,
   IMPORTING_LABEL,
@@ -185,7 +185,7 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
     })
 
     // Assert — the Patient's choice is gone and said, the Observation's kept
-    expect(screen.getByText(choicesNotKeptLine(1))).toBeDefined()
+    expect(screen.getByText(choicesNotCarriedOverLine(1))).toBeDefined()
     expect(
       selectedLabelOf(
         screen.getByRole<HTMLSelectElement>('combobox', { name: onImportLabel('Zone Patient') })
@@ -197,7 +197,7 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
     await userEvent.selectOptions(observation, SAVE_AS_NEW_LABEL)
 
     // Assert
-    expect(screen.queryByText(choicesNotKeptLine(1))).toBeNull()
+    expect(screen.queryByText(choicesNotCarriedOverLine(1))).toBeNull()
   })
   it('still says the choices it could not keep while an import asked right after is writing', async () => {
     // Arrange — the server holds the transaction, so the page stays at Writing
@@ -226,7 +226,7 @@ describe('ImporterScreen, a settings change that changes a record’s key', () =
     // Assert
     expect({
       writing: screen.queryByRole('button', { name: IMPORTING_LABEL }) !== null,
-      said: screen.queryByText(choicesNotKeptLine(1)) !== null,
+      said: screen.queryByText(choicesNotCarriedOverLine(1)) !== null,
     }).toEqual({ writing: true, said: true })
   })
 })
