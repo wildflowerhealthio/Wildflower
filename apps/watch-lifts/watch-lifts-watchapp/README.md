@@ -47,7 +47,7 @@ is emery's 200 x 228.
 | choice             | One thing Select can do at the end of the log                                                                | A line, until it is taken                                                    |
 | stop               | One place Up and Down go to: a line, a choice, or a part of a long plan                                      | Stored                                                                       |
 | set under way      | The set its lifter has started, in turn or not, until it is ended, sat out or cancelled                      | A state apart from the turn                                                  |
-| take back          | Remove an entry, as if it had not been entered                                                               | Changing the reps of a set                                                   |
+| take back          | Remove an entry, as if it had not been entered. "Undo" on the screen                                         | Changing the reps of a set                                                   |
 | sit out            | A lifter takes no more turns at the exercise under way                                                       | Skipping the exercise for both                                               |
 | rest               | How long since a lifter's own last set ended, against how long is enough                                     | A countdown, or a state the watch is in                                      |
 | wearer             | The lifter who has the watch on                                                                              | The lifter whose turn it is                                                  |
@@ -117,8 +117,11 @@ its time running on.
 
 - **A set** has the reps against those asked for, in red when they fell short,
   how long it took, or "not timed", and the rest before it. Select changes the
-  reps, from the ones entered, and one Down below 0 is "take back".
-- **A sit-out** can only be taken back.
+  reps, from the ones entered, under "change reps": the set keeps its time. One
+  Down below 0 is "undo this set?", which takes it back, time and all. It can
+  then be done again, as its lifter's last set there, unless they have since
+  sat the exercise out.
+- **A sit-out** can only be taken back: "undo sit-out?".
 - **Who wears the watch** is asked again by Select, with the wearer chosen, or
   nobody where that is not known, for the sets started from then on.
 - **The plan** is all of it again.
@@ -133,8 +136,8 @@ answer that keeps the workouts.
 does nothing until a second has passed without it: when Finish becomes the choice
 with every set done, when anything is asked, when the lifter offered as the
 wearer becomes the choice, when a sit-out is asked about, when a question closes
-without a press, and when the answer becomes "sit out" or "take back". Each press
-ignored starts the second again (`LogView`'s `ignores_select`). Up or Down to
+without a press, and when the answer becomes "sit out", "undo this set?" or
+"undo sit-out?". Each press ignored starts the second again (`LogView`'s `ignores_select`). Up or Down to
 another answer ends it.
 
 **While finished workouts wait for the phone,** "Discard them" is under "Kept here
@@ -236,7 +239,7 @@ shorter signal than the count. Resting is not a state: every button does what it
 does without it. The rest before a set already entered is shown only when the
 set was timed, since otherwise its start is not known.
 
-**The vibration** (`rest-vibration.c`). The watch vibrates once, two short
+**The vibration** (`rest-vibration.c`). The watch vibrates once, three long
 pulses, at the moment the lifter whose turn it is has rested enough. A turn
 that arrives with the rest already over gets none: someone has just pressed
 Select. Nothing vibrates while a set is under way or before a lifter's first
