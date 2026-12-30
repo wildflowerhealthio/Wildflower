@@ -9,7 +9,8 @@
 //!   under a name and are `immutable`.
 //! - Every file carries [`CONTENT_SECURITY_POLICY`], `nosniff` and
 //!   `Referrer-Policy: no-referrer`: the page holds the admin key, so it runs
-//!   nothing but its own files.
+//!   nothing but its own files. Like every answer of the site, each also
+//!   carries `Strict-Transport-Security` (see `routes`).
 //!
 //! On any other `Host` these paths are `404`, as the admin API's are. The
 //! page signs its own calls to the admin API (see [`super::admin`]); serving

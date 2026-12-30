@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::{Request, State};
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -20,6 +20,10 @@ use crate::live_bindings::state::TunnelRegistry;
 /// `GET /rathole` changes only when the relay restarts with a new
 /// environment, so clients may reuse it for a minute.
 const RATHOLE_CACHE_CONTROL: &str = "public, max-age=60";
+
+/// The site's `Strict-Transport-Security`; see
+/// [`with_strict_transport_security`].
+const STRICT_TRANSPORT_SECURITY: &str = "max-age=31536000";
 
 /// How long the site waits for a request's body and its answer, once the
 /// head has arrived.
@@ -37,7 +41,8 @@ const REQUEST_DEADLINE: Duration = Duration::from_secs(30);
 ///   without authentication (see [`super::claim`]).
 ///
 /// Every route answers within [`REQUEST_DEADLINE`] of the request head
-/// arriving, or answers `408`.
+/// arriving, or answers `408`, and every answer carries
+/// `Strict-Transport-Security`.
 pub(super) fn router(
     rathole_settings: PublicRatholeSettings,
     verifier: Arc<Verifier>,
@@ -62,7 +67,20 @@ pub(super) fn router(
         }
         None => router,
     };
-    router.layer(middleware::from_fn(within_request_deadline))
+    router
+        .layer(middleware::from_fn(within_request_deadline))
+        .layer(middleware::map_response(with_strict_transport_security))
+}
+
+/// Tell the browser to reach the site's hostnames over HTTPS only, for a
+/// year. Not `includeSubDomains`: the subdomains are the tunnels, other
+/// people's servers, which serve what they choose.
+async fn with_strict_transport_security(mut response: Response) -> Response {
+    response.headers_mut().insert(
+        header::STRICT_TRANSPORT_SECURITY,
+        HeaderValue::from_static(STRICT_TRANSPORT_SECURITY),
+    );
+    response
 }
 
 /// Answer `request` within [`REQUEST_DEADLINE`], or `408` and close the
@@ -329,7 +347,8 @@ mod tests {
 
     /// With the admin API on, `admin.<domain>` also serves the admin UI at
     /// `/`, and every route the site had still answers as before: the UI's
-    /// catch-all takes no path another route has.
+    /// catch-all takes no path another route has. Every answer tells the
+    /// browser to use HTTPS only.
     #[tokio::test]
     async fn the_admin_ui_sits_beside_the_api_on_the_admin_host_only() {
         let (tunnels, _fixture) = registry(Some("an-admin-key-of-thirty-two-bytes")).await;
@@ -365,6 +384,11 @@ mod tests {
         ] {
             let response = router.clone().oneshot(get(host, uri)).await.unwrap();
             assert_eq!(response.status(), status, "{host}{uri}");
+            assert_eq!(
+                response.headers()[header::STRICT_TRANSPORT_SECURITY],
+                "max-age=31536000",
+                "{host}{uri}"
+            );
         }
         let page = router.oneshot(get(admin, "/")).await.unwrap();
         assert_eq!(
