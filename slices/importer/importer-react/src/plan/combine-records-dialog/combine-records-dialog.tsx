@@ -77,6 +77,8 @@ import {
   differentEntitiesTickedOf,
 } from './different-entities-ticked.ts'
 import { FileTitles } from './file-titles.tsx'
+import { valuesSetAsideLinesOf } from './values-set-aside-lines.ts'
+import { ValuesSetAsideList } from './values-set-aside-list.tsx'
 import styles from './combine-records-dialog.module.css'
 
 /** The review the dialog reads its records off: the instant a name in use is judged at, the file sets that say which files a record is from, and the plan the combination is tried in. */
@@ -323,7 +325,8 @@ const RecordsToTick = ({
 }
 
 /**
- * The second step: the merged record's JSON, edited in place, beside the
+ * The second step: what the merged record's JSON does not use where the
+ * records disagree (`ValuesSetAsideList`), then the JSON, edited in place, beside the
  * ticked records it was made from, each read only as reviewed under its
  * name, one open at a time, at first the first one combined with the kept
  * record, which the merged record's JSON starts from; then what the combination replaces, why an edit is
@@ -373,6 +376,10 @@ const MergedRecordStep = ({
       })),
     [review, tickedEntries]
   )
+  const valuesSetAsideLines = useMemo(
+    () => valuesSetAsideLinesOf(review, mergedRecord.valuesSetAside),
+    [review, mergedRecord]
+  )
   useLayoutEffect(() => {
     if (isShown) document.getElementById(jsonDomId)?.focus()
   }, [jsonDomId, isShown])
@@ -415,7 +422,11 @@ const MergedRecordStep = ({
         </p>
         {isCombined ? (
           <p className={styles['combine-records-dialog__line']}>
-            {madeFromLine({ keptRecord, whereItGoes })}
+            {madeFromLine({
+              keptRecord,
+              whereItGoes,
+              isAnyValueSetAside: Arr.isNonEmptyReadonlyArray(valuesSetAsideLines),
+            })}
           </p>
         ) : null}
         <p className={styles['combine-records-dialog__line']}>
@@ -432,6 +443,7 @@ const MergedRecordStep = ({
         )),
         Option.getOrNull
       )}
+      <ValuesSetAsideList lines={valuesSetAsideLines} />
       <div className={styles['combine-records-dialog__merged']}>
         <div className={styles['combine-records-dialog__json']}>
           <label

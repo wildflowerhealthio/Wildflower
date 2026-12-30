@@ -1,0 +1,56 @@
+/*
+ * The values the combined record's JSON sets aside: a label-sized heading
+ * over short lines in the dialog's muted line style, each value whole in a
+ * disclosure when a line cannot show it, and the rest of a long list folded.
+ */
+
+.values-set-aside-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.values-set-aside-list__heading {
+  margin: 0;
+  color: var(--color-neutral-4);
+  font-weight: var(--font-weight-2);
+}
+
+.values-set-aside-list__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-6);
+  font-size: var(--font-size-3);
+  line-height: var(--line-height-4);
+  color: var(--color-neutral-3);
+  overflow-wrap: anywhere;
+}
+
+.values-set-aside-list__values > summary,
+.values-set-aside-list__rest > summary {
+  min-height: var(--tap-target);
+  align-content: center;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-2);
+  cursor: pointer;
+}
+
+.values-set-aside-list__value-label {
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-2);
+}
+
+/* A value whole: wrapped in place, so a long one never widens the dialog. */
+.values-set-aside-list__value {
+  margin: var(--space-1) 0 var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-neutral-9);
+  border: 1px solid var(--card-color-border);
+  border-radius: var(--radius-2);
+  font-size: var(--font-size-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

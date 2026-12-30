@@ -453,7 +453,11 @@ describe('CombineRecordsDialog', () => {
         (said.compareDocumentPosition(mergeButton) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
       saysMadeFromOthers:
         screen.queryByText(
-          madeFromLine({ keptRecord: A, whereItGoes: WhereKeptRecordGoes.SavedAsNew() })
+          madeFromLine({
+            keptRecord: A,
+            whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+            isAnyValueSetAside: false,
+          })
         ) !== null,
       jsonHasOthersPhone: mergedJson().value.includes('555-0100'),
     }).toEqual({ isAboveActions: true, saysMadeFromOthers: false, jsonHasOthersPhone: false })

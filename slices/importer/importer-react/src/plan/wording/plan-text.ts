@@ -18,6 +18,7 @@ import {
   type PlanResolution,
   PlanTotals,
   type ReferenceTarget,
+  type SetAsideReason,
 } from '@wildflowerhealthio/importer-core/review'
 import { WriteFailure } from '@wildflowerhealthio/importer-core/writing'
 import type { LifeLabsPdfSettings } from '@wildflowerhealthio/lifelabs-pdf-importer-core'
@@ -1516,33 +1517,43 @@ const mergedRecordJsonLine = ({ keptRecord, whereItGoes }: MergedRecordJson): st
 
 /**
  * Under {@link mergedRecordJsonLine}: what the JSON starts from, naming the
- * kept record, and which value stands where records disagree. The JSON
- * starts from what the kept record writes: its own content, or, when it
- * goes into an existing record, that record with the fields the kept
- * record gives it, which no record under Made from shows. Its last words
- * follow what {@link mergedRecordJsonLine} says cannot be changed.
+ * kept record, and which value stands where records disagree, a fuller name
+ * standing for the shorter names it covers whichever record states it. The
+ * JSON starts from what the kept record writes: its own content, or, when
+ * it goes into an existing record, that record with the fields the kept
+ * record gives it, which no record under Made from shows. Its next words
+ * follow what {@link mergedRecordJsonLine} says cannot be changed; when
+ * the JSON sets values aside (`isAnyValueSetAside`), it ends pointing at
+ * the list of them.
  */
-const madeFromLine = ({ keptRecord, whereItGoes }: MergedRecordJson): string =>
+const madeFromLine = ({
+  keptRecord,
+  whereItGoes,
+  isAnyValueSetAside,
+}: MergedRecordJson & { readonly isAnyValueSetAside: boolean }): string =>
   `${WhereKeptRecordGoes.$match(whereItGoes, {
     IntoServerRecord: ({ serverRecordTitle }) =>
-      `It starts from what ${keptRecord}, the kept record, writes into the existing record ${serverRecordTitle}, and adds each field and list item the records under ${MADE_FROM_HEADING} have that it lacks. Where they disagree, what it starts from stands, then the record listed first.`,
+      `It starts from what ${keptRecord}, the kept record, writes into the existing record ${serverRecordTitle}, and adds each field and list item the records under ${MADE_FROM_HEADING} have that it lacks. Where they disagree, what it starts from stands, then the record listed first, ${COVERED_NAMES_EXCEPTION}.`,
     SavedAsNew: () => madeFromKeptRecordLine(keptRecord),
     NotAdded: () => madeFromKeptRecordLine(keptRecord),
     NotDecided: () => madeFromKeptRecordLine(keptRecord),
-  })} Everything else can be changed here.`
+  })} Everything else can be changed here.${isAnyValueSetAside ? ` ${NOT_USED_HEADING} lists what was left out.` : ''}`
+
+/** What {@link madeFromLine} says of names, whichever record they come from. */
+const COVERED_NAMES_EXCEPTION = 'except that a fuller name stands for the shorter names it covers'
 
 /** {@link madeFromLine} for a kept record that goes into no existing record: the JSON starts from its own content. */
 const madeFromKeptRecordLine = (keptRecord: string): string =>
-  `It starts from ${keptRecord}, the kept record, and adds each field and list item the others have that it lacks. Where two records disagree, the one listed first under ${MADE_FROM_HEADING} stands.`
+  `It starts from ${keptRecord}, the kept record, and adds each field and list item the others have that it lacks. Where two records disagree, the one listed first under ${MADE_FROM_HEADING} stands, ${COVERED_NAMES_EXCEPTION}.`
 
 /**
  * Said over the merge dialog's second step's actions when the records make
  * no record together, in place of {@link madeFromLine}: the JSON is what
- * the kept record writes, nothing taken from the others, and where to read
- * what they hold.
+ * the kept record writes, nothing taken from the others but their
+ * identifiers, and where to read what they hold.
  */
 const notCombinedLine = ({ keptRecord, whereItGoes }: MergedRecordJson): string =>
-  `What the other records hold could not be added to this JSON automatically, so it is ${WhereKeptRecordGoes.$match(
+  `What the other records hold could not be added to this JSON automatically, so apart from their identifiers it is ${WhereKeptRecordGoes.$match(
     whereItGoes,
     {
       IntoServerRecord: ({ serverRecordTitle }) =>
@@ -1552,6 +1563,110 @@ const notCombinedLine = ({ keptRecord, whereItGoes }: MergedRecordJson): string 
       NotDecided: () => `${keptRecord}'s alone`,
     }
   )}. Copy what you need from the records under ${MADE_FROM_HEADING}.`
+
+/** The heading over the values the combined record's JSON sets aside where the records disagree, in the combine dialog's second step. */
+const NOT_USED_HEADING = 'Not used'
+
+/** A value the combined record's JSON sets aside, as shown, and the record that states it, as a sentence names it ({@link recordFromFileText}). */
+interface SetAsideValueText {
+  readonly value: string
+  readonly record: string
+}
+
+/**
+ * Values set aside in a sentence: "male from Tyra Banks from b.har and other
+ * from Tyra Banks from c.har". A name that is the one its record is named by
+ * is said once, as the record: "Tyra Banks from b.har", not "Tyra Banks from
+ * Tyra Banks from b.har".
+ */
+const setAsideValuesText = (
+  field: string,
+  setAside: Arr.NonEmptyReadonlyArray<SetAsideValueText>
+): string =>
+  recordList.format(
+    setAside.map(({ value, record }) =>
+      field === 'name' && record.startsWith(`${value} from `) ? record : `${value} from ${record}`
+    )
+  )
+
+/**
+ * One line of the values the combined record's JSON sets aside: those of
+ * one field set aside for one reason under one value that stands
+ * (`standing`, as shown), from each record that states them.
+ *
+ * - Another value stands, or another extension of the same url: "gender:
+ *   female is used; male from Tyra Banks from b.har is not."
+ * - Another variant of the element stands: "deceasedBoolean: true is used;
+ *   deceasedDateTime 2020-01-01 from Tyra Banks from b.har is not."
+ * - A name another covers: "name: Dr. Tyra Banks is used, and covers T Banks
+ *   from Tyra Banks from b.har.", or, of the name its record is named by,
+ *   "… covers Tyra Banks from b.har."
+ * - A value that means something in its own record only: "contained: … from
+ *   Tyra Banks from b.har is not carried over: it only means something
+ *   inside its own record."
+ *
+ * Several values set aside are listed, "… and other from Tyra Banks from
+ * c.har are not."
+ */
+const valuesSetAsideLine = ({
+  field,
+  reason,
+  standing,
+  setAside,
+}: {
+  readonly field: string
+  /** Why they are set aside: any reason but an identifier's that lacks a system or a value, which {@link identifiersNotAddedLine} says. */
+  readonly reason: Exclude<SetAsideReason, { readonly _tag: 'IdentifierWithoutSystemOrValue' }>
+  readonly standing: string
+  readonly setAside: Arr.NonEmptyReadonlyArray<SetAsideValueText>
+}): string => {
+  const isOne = setAside.length === 1
+  const values = setAsideValuesText(field, setAside)
+  const notUsed = `${values} ${isOne ? 'is' : 'are'} not.`
+  return Match.valueTags(reason, {
+    AnotherValueStands: () => `${field}: ${standing} is used; ${notUsed}`,
+    ExtensionOfSameUrlStands: () => `${field}: ${standing} is used; ${notUsed}`,
+    AnotherVariantStands: ({ standingVariant }) =>
+      `${standingVariant}: ${standing} is used; ${field} ${notUsed}`,
+    CoveredByAnotherEntry: () => `${field}: ${standing} is used, and covers ${values}.`,
+    MeaningfulInItsOwnRecordOnly: () =>
+      isOne
+        ? `${field}: ${values} is not carried over: it only means something inside its own record.`
+        : `${field}: ${values} are not carried over: they only mean something inside their own records.`,
+  })
+}
+
+/** What an identifier set aside lacks, for which the combination neither shows nor writes it. */
+type IdentifierLack = 'system' | 'value' | 'system or value'
+
+/**
+ * The line of the values set aside for identifiers of other records that
+ * lack a system, a value or both, which the combination neither shows nor
+ * writes: "identifier: 12345 from Tyra Banks from b.har is not added: it
+ * has no system."; of several, "… are not added: they have no system."
+ */
+const identifiersNotAddedLine = ({
+  lacking,
+  setAside,
+}: {
+  readonly lacking: IdentifierLack
+  readonly setAside: Arr.NonEmptyReadonlyArray<SetAsideValueText>
+}): string =>
+  setAside.length === 1
+    ? `identifier: ${setAsideValuesText('identifier', setAside)} is not added: it has no ${lacking}.`
+    : `identifier: ${setAsideValuesText('identifier', setAside)} are not added: they have no ${lacking}.`
+
+/** The disclosure under a line of values set aside that shows each value whole, as JSON. */
+const SHOW_VALUES_LABEL = 'Show values'
+
+/** Over the value that stands, as JSON, in a line's disclosure. */
+const USED_VALUE_LABEL = 'Used'
+
+/** Over a value set aside, as JSON, in a line's disclosure: "From Tyra Banks from b.har". */
+const fromRecordLabel = (record: string): string => `From ${record}`
+
+/** The disclosure that shows the rest of a long list of values set aside: "Show all 7". */
+const showAllLabel = (lines: number): string => `Show all ${lines}`
 
 /**
  * Said under the merge dialog's second step's heading: the JSON is an edit
@@ -1760,6 +1875,13 @@ export {
   notCombinedLine,
   editRemovedByLaterChoiceLine,
   MERGED_RECORD_JSON_LABEL,
+  NOT_USED_HEADING,
+  valuesSetAsideLine,
+  identifiersNotAddedLine,
+  SHOW_VALUES_LABEL,
+  USED_VALUE_LABEL,
+  fromRecordLabel,
+  showAllLabel,
   LOSE_TYPED_JSON_QUESTION,
   LOSE_TYPED_MERGED_JSON_LINE,
   LOSE_TYPED_RECORD_JSON_LINE,
@@ -1932,4 +2054,4 @@ export {
   referenceFieldLabel,
   DISPLAY_ONLY_STATE,
 }
-export type { ChoiceChangeConfirmWording }
+export type { ChoiceChangeConfirmWording, IdentifierLack }

@@ -1174,6 +1174,7 @@ describe('merged records', () => {
       madeFromLine({
         keptRecord: 'Tyra Banks from a.har',
         whereItGoes: WhereKeptRecordGoes.SavedAsNew(),
+        isAnyValueSetAside: false,
       }),
       MERGED_RECORD_JSON_LABEL,
       MADE_FROM_HEADING,
@@ -1227,7 +1228,7 @@ describe('merged records', () => {
     }
 
     expect([
-      madeFromLine(merged),
+      madeFromLine({ ...merged, isAnyValueSetAside: true }),
       notCombinedLine(merged),
       editRemovedByLaterChoiceLine(merged),
     ]).toEqual([

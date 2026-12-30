@@ -81,6 +81,7 @@ const listText = <A>(
   )
 
 const decodeNames = Schema.decodeUnknownOption(Schema.Array(HumanName.Schema))
+const decodeName = Schema.decodeUnknownOption(HumanName.Schema)
 const decodeAddresses = Schema.decodeUnknownOption(Schema.Array(Address.Schema))
 const decodeContactPoints = Schema.decodeUnknownOption(Schema.Array(ContactPoint.Schema))
 const decodeIdentifiers = Schema.decodeUnknownOption(
@@ -95,6 +96,25 @@ const nameTextOf = (
 ): Option.Option<string> =>
   Option.map(Option.fromNullable(HumanName.displayName([name], now)), (text) =>
     withUse(text, name.use)
+  )
+
+/**
+ * A name in full, then its `use` when it states one: "Dr. Tyra Banks Jr
+ * (official)". It is its `text` when it states one, which is how it is
+ * written whole; else its prefixes, given names, family name and suffixes,
+ * so names that differ only by a title or a suffix read apart.
+ */
+const fullNameTextOf = (
+  now: DateTime.DateTime,
+  name: typeof HumanName.Schema.Type
+): Option.Option<string> =>
+  Option.map(
+    Option.flatMap(Option.fromNullable(HumanName.displayName([name], now)), (shown) =>
+      joinedText([name.text], '').pipe(
+        Option.orElse(() => joinedText([...name.prefix, shown, ...name.suffix], ' '))
+      )
+    ),
+    (text) => withUse(text, name.use)
   )
 
 /** An address as one line: its `text`, else its lines, city, state, postal code and country, then its `use`. */
@@ -214,23 +234,55 @@ const extensionsText = (count: number): string =>
  * short.
  */
 const shownValueOfWire = (now: DateTime.DateTime, field: string, value: unknown): ShownValue =>
-  Match.value(field)
-    .pipe(
-      Match.when('name', () => listText(decodeNames(value), (name) => nameTextOf(now, name), '; ')),
-      Match.when('address', () => listText(decodeAddresses(value), addressTextOf, '; ')),
-      Match.when('telecom', () => listText(decodeContactPoints(value), contactPointTextOf, ', ')),
-      Match.when('identifier', () =>
-        listText(decodeIdentifiers(value), ({ value: text }) => Option.fromNullable(text), ', ')
-      ),
-      Match.when('extension', () =>
-        Option.map(decodeList(value), (extensions) => extensionsText(extensions.length))
-      ),
-      Match.orElse(() => shapesTextOf(value))
-    )
-    .pipe(
-      Option.map((text): ShownValue => ({ text, whole: Option.none() })),
-      Option.getOrElse(() => shownAsJson(value))
-    )
+  Option.match(readTextOf(now, field, value), {
+    onNone: () => shownAsJson(value),
+    onSome: (text): ShownValue => ({ text, whole: Option.none() }),
+  })
+
+/**
+ * `value` read as text by the reading of `field` ({@link shownValueOfWire});
+ * `None` when it does not read.
+ */
+const readTextOf = (now: DateTime.DateTime, field: string, value: unknown): Option.Option<string> =>
+  Match.value(field).pipe(
+    Match.when('name', () => listText(decodeNames(value), (name) => nameTextOf(now, name), '; ')),
+    Match.when('address', () => listText(decodeAddresses(value), addressTextOf, '; ')),
+    Match.when('telecom', () => listText(decodeContactPoints(value), contactPointTextOf, ', ')),
+    Match.when('identifier', () =>
+      listText(decodeIdentifiers(value), ({ value: text }) => Option.fromNullable(text), ', ')
+    ),
+    Match.when('extension', () =>
+      Option.map(decodeList(value), (extensions) => extensionsText(extensions.length))
+    ),
+    Match.orElse(() => shapesTextOf(value))
+  )
+
+/**
+ * `entry`, one value of `field` or one entry of its list, as shown: a name
+ * in full, with its titles and suffixes ({@link fullNameTextOf}); any other
+ * read as a list of it, so an address reads as the field's list does, and a
+ * scalar as itself; an `extension` entry, and one that does not read, as
+ * compact JSON, cut short.
+ */
+const shownEntryOfWire = (now: DateTime.DateTime, field: string, entry: unknown): ShownValue =>
+  Option.match(entryTextOf(now, field, entry), {
+    onNone: () => shownAsJson(entry),
+    onSome: (text): ShownValue => ({ text, whole: Option.none() }),
+  })
+
+/** `entry`, one value of `field` or one entry of its list, read as text ({@link shownEntryOfWire}); `None` when it does not read. */
+const entryTextOf = (
+  now: DateTime.DateTime,
+  field: string,
+  entry: unknown
+): Option.Option<string> =>
+  Match.value(field).pipe(
+    Match.when('extension', () => Option.none()),
+    Match.when('name', () =>
+      Option.flatMap(decodeName(entry), (name) => fullNameTextOf(now, name))
+    ),
+    Match.orElse(() => readTextOf(now, field, [entry]))
+  )
 
 /** `resource`'s value of `field` as shown ({@link shownValueOfWire}); `None` when it has no value for it. */
 const shownValueOf = (
@@ -282,6 +334,7 @@ export {
   isMonospaced,
   shownAsJsonOf,
   readAlike,
+  shownEntryOfWire,
   shownValueOf,
   shownValueOfWire,
   valueOf,
