@@ -65,6 +65,7 @@ import {
   mergedRecordJsonLine,
   mergeRemovesOtherEditsLine,
   mergeReplacesEditsLine,
+  TICK_CHANGE_REPLACES_TYPED_LINE,
   TICK_TWO_OR_MORE_LABEL,
   tickRecordsHeading,
   whereRecordGoesNowText,
@@ -514,7 +515,9 @@ const MergedRecordStep = ({
  * The merged record is read off the plan once, when the second step opens
  * for a selection ({@link mergedRecordOf}), never as the reviewer types,
  * and its draft is seeded then. Back keeps the step, hidden, with what was
- * typed, and going on shows it again; a tick changed makes it anew. The
+ * typed, and going on shows it again; a tick changed makes it anew, which
+ * the list says over its actions while something is typed
+ * ({@link TICK_CHANGE_REPLACES_TYPED_LINE}). The
  * first checkbox that can be ticked has focus when the dialog opens, and
  * the JSON when the second step does; the `Dialog` puts focus back on what
  * opened it.
@@ -617,6 +620,7 @@ const CombineRecordsDialog = ({
             )),
             Option.getOrNull
           )}
+          {isTyped ? <Notice tone="warning">{TICK_CHANGE_REPLACES_TYPED_LINE}</Notice> : null}
           <div className={styles['combine-records-dialog__buttons']}>
             <button type="button" className="button-3 outline" onClick={handleCancel}>
               {CANCEL_LABEL}

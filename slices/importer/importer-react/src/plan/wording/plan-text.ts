@@ -1470,6 +1470,14 @@ const whereRecordGoesNowText: (whereItGoes: WhereKeptRecordGoes) => string =
 const CANNOT_BE_MERGED_LINE =
   "Can't be merged: an existing record has its identifier and may be the same record. To put another record with it, choose that existing record for both."
 
+/**
+ * Said over the merge dialog's first step's actions when the reviewer has
+ * gone back from a merged record's JSON they typed in: what they typed is
+ * kept while the ticks stay, and goes when one changes.
+ */
+const TICK_CHANGE_REPLACES_TYPED_LINE =
+  "You changed the merged record's JSON. Changing which records are ticked makes the merged record again and replaces what you typed."
+
 /** The merge dialog's first step's action while fewer than two records are ticked, disabled. */
 const TICK_TWO_OR_MORE_LABEL = 'Tick two or more records'
 
@@ -1746,6 +1754,7 @@ export {
   MERGED_INTO_THIS_HEADING,
   TAKE_OUT_OF_MERGE_LINE,
   KEPT_RECORD_TAG,
+  TICK_CHANGE_REPLACES_TYPED_LINE,
   differentEntitiesWarning,
   mergedIntoItText,
   mergedIntoText,
