@@ -25,3 +25,8 @@
   padding: var(--space-4) 0;
   cursor: pointer;
 }
+
+.waiting-workout-article + .waiting-workout-article {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-divider);
+}

@@ -8,7 +8,7 @@ import {
   readTrainingRecord,
 } from '@wildflowerhealthio/strength-record'
 import { type FinishedWorkout, WorkoutSubmission } from '@wildflowerhealthio/watch-lifts-core-js'
-import { Array as Arr, Data, Effect, Either, Option, pipe } from 'effect'
+import { Array as Arr, Data, Effect, Either, Match, Option, pipe } from 'effect'
 
 import { isDecidedOnPartlyRead } from './training-record.ts'
 
@@ -25,15 +25,25 @@ class WorkoutNotAccepted extends Data.TaggedError('WorkoutNotAccepted')<{
 type WriteFailure = ReadFailure | WorkoutNotAccepted
 
 /**
- * What came of writing one waiting workout:
+ * Where one waiting workout stands with its write:
  *
+ * - `Unsaved` — the record plans it, and it waits for its lifter to check its
+ *   sets and save it; `saveFailure` is why the last save, if any, failed.
+ * - `AfterUnsaved` — an earlier workout of the lifter's is not saved yet, and
+ *   this one waits for it.
  * - `Written` — it is on the lifter's record, with what was submitted.
  * - `AlreadyWritten` — an earlier visit wrote it, and the phone was not told.
  * - `Refused` — it can't be written on the record as it stands.
- * - `Failed` — a read or the write failed, or that of an earlier workout of
+ * - `Failed` — a read of the record failed, or that of an earlier workout of
  *   the lifter's, which has to go on the record first.
  */
 type WorkoutWrite = Data.TaggedEnum<{
+  Unsaved: {
+    readonly submission: WorkoutSubmission.Type
+    readonly saveFailure: Option.Option<WriteFailure>
+  }
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
+  AfterUnsaved: Record<never, never>
   Written: { readonly submitted: PlannedWorkout.Submitted }
   // oxlint-disable-next-line typescript/no-generated-empty-object-type -- an empty variant
   AlreadyWritten: Record<never, never>
@@ -46,6 +56,10 @@ const WorkoutWrite = Data.taggedEnum<WorkoutWrite>()
 /** Whether the workout is on the lifter's record, by this visit's write or an earlier one's. */
 const isOnRecord = (workoutWrite: WorkoutWrite): boolean =>
   workoutWrite._tag === 'Written' || workoutWrite._tag === 'AlreadyWritten'
+
+/** Whether the workout is still to be saved on this visit: the record plans it, or will once an earlier one is saved. */
+const isUnsaved = (workoutWrite: WorkoutWrite): boolean =>
+  workoutWrite._tag === 'Unsaved' || workoutWrite._tag === 'AfterUnsaved'
 
 /** A waiting workout and what came of writing it. */
 interface WaitingWorkoutWrite {
@@ -79,17 +93,28 @@ const persistSubmitted = (
       )
   )
 
-/** Write `submission`, judged on a read of the lifter's record made now, unless it was written before. */
-const writeSubmission = (
+/**
+ * What the lifter's record, read now, makes of `submission`: on it already,
+ * refused, or what writing it would put there.
+ */
+const judgeOnRecord = (
   submission: WorkoutSubmission.Type
-): Effect.Effect<WorkoutWrite, WriteFailure, SmartServices> =>
+): Effect.Effect<
+  Either.Either<PlannedWorkout.Submitted, WorkoutWrite>,
+  ReadFailure,
+  SmartServices
+> =>
   Effect.gen(function* () {
-    if (yield* isProcedureStored(submission.procedureId)) return WorkoutWrite.AlreadyWritten()
+    if (yield* isProcedureStored(submission.procedureId)) {
+      return Either.left(WorkoutWrite.AlreadyWritten())
+    }
     const trainingRecord = yield* readTrainingRecord(submission.patientId)
     if (isDecidedOnPartlyRead(trainingRecord)) {
-      return WorkoutWrite.Refused({ refusal: WorkoutSubmission.Refusal.RecordPartlyReadable() })
+      return Either.left(
+        WorkoutWrite.Refused({ refusal: WorkoutSubmission.Refusal.RecordPartlyReadable() })
+      )
     }
-    return yield* Either.match(
+    return Either.mapLeft(
       WorkoutSubmission.submit({
         submission,
         subject: IdentifierAndReference.referenceTo({
@@ -98,33 +123,60 @@ const writeSubmission = (
         }),
         trainingRead: trainingRecord,
       }),
-      {
-        onLeft: (refusal) => Effect.succeed(WorkoutWrite.Refused({ refusal })),
-        onRight: (submitted) =>
-          Effect.as(persistSubmitted(submitted), WorkoutWrite.Written({ submitted })),
-      }
+      (refusal) => WorkoutWrite.Refused({ refusal })
     )
   })
 
-/** Write one waiting workout; a failure is its outcome. */
-const writeWaitingWorkout = (
+/**
+ * Save `submission`, as its lifter has checked it, judged on a read of the
+ * record made now unless it was written before; a failure is its outcome,
+ * and leaves it unsaved.
+ */
+const saveSubmission = (
+  submission: WorkoutSubmission.Type
+): Effect.Effect<WorkoutWrite, never, SmartServices> =>
+  pipe(
+    judgeOnRecord(submission),
+    Effect.flatMap(
+      Either.match({
+        onLeft: Effect.succeed,
+        onRight: (submitted) =>
+          Effect.as(persistSubmitted(submitted), WorkoutWrite.Written({ submitted })),
+      })
+    ),
+    Effect.catchAll((error) =>
+      Effect.succeed(
+        WorkoutWrite.Unsaved({ submission, saveFailure: Option.some<WriteFailure>(error) })
+      )
+    )
+  )
+
+/** Check one waiting workout against its lifter's record, writing nothing; a failure is its outcome. */
+const checkWaitingWorkout = (
   waiting: FinishedWorkout.Waiting
 ): Effect.Effect<WorkoutWrite, never, SmartServices> =>
   Option.match(WorkoutSubmission.fromWaiting(waiting), {
     onNone: () =>
       Effect.succeed(WorkoutWrite.Refused({ refusal: WorkoutSubmission.Refusal.NotFromRecords() })),
     onSome: (submission) =>
-      Effect.catchAll(writeSubmission(submission), (error) =>
-        Effect.succeed(WorkoutWrite.Failed({ error }))
+      pipe(
+        judgeOnRecord(submission),
+        Effect.map(
+          Either.match({
+            onLeft: (judged) => judged,
+            onRight: () => WorkoutWrite.Unsaved({ submission, saveFailure: Option.none() }),
+          })
+        ),
+        Effect.catchAll((error) => Effect.succeed(WorkoutWrite.Failed({ error })))
       ),
   })
 
 /**
- * Write one lifter's waiting workouts, in the order performed: each decides
- * the loads the next was planned at, so once one fails the later ones are not
- * tried and fail with it.
+ * Check one lifter's waiting workouts, in the order performed, writing
+ * nothing: each decides the loads the next was planned at, so once one is
+ * unsaved the later ones wait for it, and once one fails they fail with it.
  */
-const writeWaitingWorkouts = (
+const checkWaitingWorkouts = (
   waitingOfLifter: ReadonlyArray<FinishedWorkout.Waiting>
 ): Effect.Effect<ReadonlyArray<WaitingWorkoutWrite>, never, SmartServices> =>
   Effect.reduce(
@@ -134,20 +186,30 @@ const writeWaitingWorkouts = (
       pipe(
         Arr.last(earlier),
         Option.map(({ workoutWrite }) => workoutWrite),
-        Option.filter(WorkoutWrite.$is('Failed')),
+        Option.flatMap((earlierWrite) =>
+          Match.value(earlierWrite).pipe(
+            Match.tag('Failed', (earlierFailure) => Option.some<WorkoutWrite>(earlierFailure)),
+            Match.tag('Unsaved', 'AfterUnsaved', () =>
+              Option.some<WorkoutWrite>(WorkoutWrite.AfterUnsaved())
+            ),
+            Match.orElse(() => Option.none<WorkoutWrite>())
+          )
+        ),
         Option.match({
-          onNone: () => writeWaitingWorkout(waiting),
-          onSome: (earlierFailure) => Effect.succeed<WorkoutWrite>(earlierFailure),
+          onNone: () => checkWaitingWorkout(waiting),
+          onSome: (waitsOnEarlier) => Effect.succeed(waitsOnEarlier),
         }),
         Effect.map((workoutWrite) => [...earlier, { waiting, workoutWrite }])
       )
   )
 
 export {
+  checkWaitingWorkouts,
   isOnRecord,
+  isUnsaved,
+  saveSubmission,
   type WaitingWorkoutWrite,
   WorkoutNotAccepted,
   WorkoutWrite,
   type WriteFailure,
-  writeWaitingWorkouts,
 }

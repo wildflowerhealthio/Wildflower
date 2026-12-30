@@ -93,6 +93,11 @@ const listedPatientOf = (patient: PatientResource): Option.Option<ListedPatient>
 interface LifterChoiceProps {
   /** The lifters last chosen on this device. */
   readonly chosenLifters: ChosenLiftersStore
+  /**
+   * How many finished workouts are still to be saved. While any is, no
+   * session is read or offered: the workout due follows from them.
+   */
+  readonly unsavedCount: number
   /** Whether sending is the page's main action; see `SessionToSend`. */
   readonly isSendMain: boolean
   /** Hands the session back to the phone, which sends it to the watch. */
@@ -123,9 +128,13 @@ interface LifterChoiceProps {
  * line naming them. It starts open when nobody is remembered, and opens when
  * a remembered lifter is missing or could not be read. Choosing leaves it as
  * it is, so a second lifter can be chosen after the first.
+ *
+ * While a finished workout is still to be saved, a line says the next
+ * workout follows it, in place of the session.
  */
 const LifterChoice = ({
   chosenLifters,
+  unsavedCount,
   isSendMain,
   sendSession,
 }: LifterChoiceProps): JSX.Element => {
@@ -300,15 +309,25 @@ const LifterChoice = ({
             : 'The lifters chosen last time were not found on this server, so they are left out.'}
         </p>
       )}
-      {isStillBeingRead ? (
-        <LoadingLine subject="the lifters chosen last time" />
-      ) : (
-        <SessionToSend
-          patients={chosenPatients.map(({ patient }) => patient)}
-          isAnyoneLeftOut={isAnyoneLeftOut}
-          isSendMain={isSendMain}
-          sendSession={sendSession}
-        />
+      {Match.value({ isStillBeingRead, unsavedCount }).pipe(
+        Match.when({ unsavedCount: (count) => count > 0 }, () => (
+          <p className="text-body-3" role="status">
+            {unsavedCount === 1
+              ? 'The next workout is shown once the finished workout above is saved.'
+              : 'The next workout is shown once the finished workouts above are saved.'}
+          </p>
+        )),
+        Match.when({ isStillBeingRead: true }, () => (
+          <LoadingLine subject="the lifters chosen last time" />
+        )),
+        Match.orElse(() => (
+          <SessionToSend
+            patients={chosenPatients.map(({ patient }) => patient)}
+            isAnyoneLeftOut={isAnyoneLeftOut}
+            isSendMain={isSendMain}
+            sendSession={sendSession}
+          />
+        ))
       )}
     </>
   )

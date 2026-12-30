@@ -1,0 +1,125 @@
+/*
+ * SetsToCheck skin — each exercise's name over a row of round set buttons, as
+ * in Strength's Today, never under a thumb target. A set short of the reps
+ * asked for, or not clean, takes the danger tint, and the open one a ring;
+ * under the row, a soft panel with the set's caption and "Not clean" over its
+ * reps between a minus and a plus. Tokens only, so dark mode needs no rule
+ * here.
+ */
+
+.sets-to-check {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sets-to-check__exercise {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sets-to-check__name {
+  font-weight: var(--font-weight-4);
+}
+
+.sets-to-check__sets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(var(--space-12), var(--space-13)));
+  gap: var(--space-3);
+}
+
+.sets-to-check__set {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--color-accent);
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--font-weight-4);
+  cursor: pointer;
+}
+
+.sets-to-check__set:focus-visible {
+  outline: 2px solid var(--color-accent-4);
+  outline-offset: 2px;
+}
+
+.sets-to-check__set:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sets-to-check__set--failed {
+  border-color: var(--color-red-5);
+  background: var(--color-red-9);
+  color: var(--color-red-3);
+}
+
+.sets-to-check__set--open {
+  box-shadow:
+    0 0 0 var(--space-1) var(--color-background),
+    0 0 0 var(--space-2) var(--color-neutral-1);
+}
+
+.sets-to-check__not-clean {
+  color: var(--color-red-4);
+  font-weight: var(--font-weight-4);
+}
+
+.sets-to-check__change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-3);
+  background: var(--color-sunken);
+}
+
+.sets-to-check__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.sets-to-check__caption {
+  font-weight: var(--font-weight-3);
+}
+
+.sets-to-check__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sets-to-check__step {
+  justify-content: center;
+  min-width: var(--space-13);
+  min-height: var(--space-13);
+  padding-inline: 0;
+}
+
+.sets-to-check__reps {
+  flex: 1;
+  text-align: center;
+}
+
+.sets-to-check__not-clean-toggle {
+  min-height: var(--space-12);
+  white-space: nowrap;
+}
+
+.sets-to-check__not-clean-toggle--on {
+  border-color: var(--color-red-5);
+  background: var(--color-red-9);
+  color: var(--color-red-3);
+}
