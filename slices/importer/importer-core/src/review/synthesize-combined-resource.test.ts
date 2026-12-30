@@ -1,12 +1,44 @@
-import { type FhirResource, FhirResourceSchema } from '@wildflowerhealthio/fhir-r4/resources'
+import {
+  type FhirResource,
+  FhirResourceSchema,
+  identifiersOf,
+} from '@wildflowerhealthio/fhir-r4/resources'
 import { Either, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
-import { ImportPlan, RecordKeyed } from '../domain/index.ts'
-import { fromClinic, fromLab, fromPharmacy } from '../testing/combined-records.test-helpers.ts'
-import { planOf } from '../testing/resolve-plan.test-helpers.ts'
-import { CombineRefusal } from './combine-incoming-records.ts'
 import {
+  type FileSetRecord,
+  ImportPlan,
+  RecordChoice,
+  RecordKeyed,
+  RecordReviewed,
+} from '../domain/index.ts'
+import {
+  entryIn,
+  fromClinic,
+  fromLab,
+  fromPharmacy,
+  patientsWrittenBy,
+  storedTyra,
+} from '../testing/combined-records.test-helpers.ts'
+import {
+  detached,
+  fileSetRecordOf,
+  fuzzyMatches,
+  OTHER_SOURCE,
+  serverHolding,
+  SOURCE,
+  tyraWire,
+} from '../testing/import-plan.test-helpers.ts'
+import { planOf } from '../testing/resolve-plan.test-helpers.ts'
+import {
+  combineIncomingRecords,
+  CombineRefusal,
+  type RecordsToCombine,
+} from './combine-incoming-records.ts'
+import {
+  editOfTerminalFrom,
+  SetAsideReason,
   synthesisDecodedBy,
   synthesizedCombinationOf,
   synthesizedResourceOf,
@@ -32,6 +64,21 @@ const withoutEmpty = (json: unknown): unknown => {
 /** `resource` as it is written, with the fields it has no value for left out. */
 const written = (resource: FhirResource): unknown =>
   withoutEmpty(JSON.parse(JSON.stringify(Schema.encodeSync(FhirResourceSchema)(resource))))
+
+/** A Practitioner of the wire `fields`. */
+const practitioner = (fields: object): FhirResource =>
+  Schema.decodeUnknownSync(FhirResourceSchema)({ resourceType: 'Practitioner', ...fields })
+
+/** `resource` with the wire `identifier` in place of its own. */
+const withIdentifier = (resource: FhirResource, identifier: readonly object[]): FhirResource =>
+  Schema.decodeUnknownSync(FhirResourceSchema)({
+    ...Schema.encodeSync(FhirResourceSchema)(resource),
+    identifier,
+  })
+
+/** The names `resource` states, as written. */
+const writtenNamesOf = (resource: FhirResource): unknown =>
+  Schema.decodeUnknownSync(Schema.Struct({ name: Schema.Unknown }))(written(resource)).name
 
 const HOME = { system: 'phone', value: '555-0100', use: 'home' }
 const WORK = { system: 'phone', value: '555-0199', use: 'work' }
@@ -236,13 +283,17 @@ describe('synthesizedCombinationOf', () => {
       })
     )
 
-    // Assert — the edit's gender stands, with what the clinic's Tyra adds; without an edit she has none
+    // Assert — the edit's gender stands, with what the clinic's Tyra adds and every identifier; without an edit she has none
     expect({
       synthesized: written(combination.synthesized),
       withoutEdit: written(combination.withoutEdit),
     }).toEqual({
       synthesized: written(
-        synthesizedResourceOf(edit, [fromPharmacy.resource, fromClinic.resource])
+        withIdentifier(synthesizedResourceOf(edit, [fromPharmacy.resource, fromClinic.resource]), [
+          { system: SOURCE, value: 'lab-tyra' },
+          { system: OTHER_SOURCE, value: 'rx-tyra' },
+          { system: SOURCE, value: 'clinic-tyra' },
+        ])
       ),
       withoutEdit: written(fromLab.resource),
     })
@@ -258,5 +309,391 @@ describe('synthesizedCombinationOf', () => {
         otherConstituents: [keyOf(fromClinic)],
       })
     ).toEqual(Either.left(CombineRefusal.UndefinedForConstituents({ record: keyOf(fromClinic) })))
+  })
+})
+
+describe('synthesizedResourceOf, names', () => {
+  it("should keep a patient's current and former names, leaving out each the other covers", () => {
+    // Arrange — her current name is Nadia Toby Okafor, her former Toby Ellis Okafor, one name a record
+    const names = [
+      { family: 'OKAFOR', given: ['TOBY'], text: 'TOBY OKAFOR' },
+      { family: 'Okafor', given: ['Nadia'] },
+      { family: 'OKAFOR', given: ['NADIA', 'TOBY'], text: 'OKAFOR, NADIA TOBY' },
+      { family: 'OKAFOR', given: ['TOBY'], text: 'OKAFOR TOBY' },
+    ]
+    const [first, ...others] = names.map((name) => patient({ name: [name] }))
+
+    // Act
+    const synthesized = synthesizedResourceOf(Option.getOrThrow(Option.fromNullable(first)), others)
+
+    // Assert
+    expect(written(synthesized)).toEqual({
+      resourceType: 'Patient',
+      name: [
+        { family: 'OKAFOR', given: ['TOBY'], text: 'TOBY OKAFOR' },
+        { family: 'OKAFOR', given: ['NADIA', 'TOBY'], text: 'OKAFOR, NADIA TOBY' },
+      ],
+    })
+  })
+
+  it("should fold a practitioner's names into the fullest, with the prefix it lacked, the terminal record's own names too", () => {
+    const synthesized = synthesizedResourceOf(
+      practitioner({
+        name: [
+          { family: 'HALLORAN', given: ['SIMON', 'PAUL'], text: 'SIMON PAUL HALLORAN' },
+          { family: 'HALLORAN', given: ['SIMON'], text: 'SIMON HALLORAN' },
+          { family: 'HALLORAN', given: ['SIMON'], prefix: ['DR.'], text: 'HALLORAN DR. SIMON' },
+        ],
+      }),
+      []
+    )
+
+    expect(written(synthesized)).toEqual({
+      resourceType: 'Practitioner',
+      name: [
+        {
+          family: 'HALLORAN',
+          given: ['SIMON', 'PAUL'],
+          prefix: ['DR.'],
+          text: 'SIMON PAUL HALLORAN',
+        },
+      ],
+    })
+  })
+
+  it('should leave an Organization name, a string, as it stands', () => {
+    const organization = (name: string): FhirResource =>
+      Schema.decodeUnknownSync(FhirResourceSchema)({ resourceType: 'Organization', name })
+
+    expect(
+      written(synthesizedResourceOf(organization('LifeLabs'), [organization('LIFELABS')]))
+    ).toEqual({
+      resourceType: 'Organization',
+      name: 'LifeLabs',
+    })
+  })
+})
+
+/** A Tyra of the file `fileName`, keyed by `value` in `system`, with the wire `fields`. */
+const tyraFrom = (
+  fileName: string,
+  value: string,
+  fields: object,
+  system: string = SOURCE
+): FileSetRecord.Type =>
+  fileSetRecordOf(detached(tyraWire(value, fields, system)), 'tyra', fileName)
+
+/** The records of `fileSetRecords` to combine: the first terminal, the rest its other constituents in order. */
+const constituentsInOrder = ([
+  terminal,
+  ...otherConstituents
+]: readonly FileSetRecord.Type[]): RecordsToCombine => ({
+  terminal: keyOf(Option.getOrThrow(Option.fromNullable(terminal))),
+  otherConstituents: otherConstituents.map(keyOf),
+})
+
+describe('synthesizedCombinationOf, the values set aside', () => {
+  it('should name each value a record states that the synthesis does not hold, by record then field, and why', () => {
+    // Arrange — two records' Tyras that agree on her name and birth date and differ on the rest
+    const lab = tyraFrom('lifelabs.pdf', 'lab-tyra', {
+      gender: 'female',
+      deceasedBoolean: false,
+      extension: [{ url: 'urn:eyes', valueString: 'brown' }],
+    })
+    const pharmacy = tyraFrom(
+      'rexall.har',
+      'rx-tyra',
+      {
+        gender: 'male',
+        deceasedDateTime: '2020-01-02T03:04:05.000Z',
+        extension: [
+          { url: 'urn:eyes', valueString: 'brown' },
+          { url: 'urn:eyes', valueString: 'green' },
+        ],
+        link: [{ other: { reference: 'Patient/other' }, type: 'seealso' }],
+        text: { status: 'generated', div: '<div xmlns="http://www.w3.org/1999/xhtml">B</div>' },
+      },
+      OTHER_SOURCE
+    )
+    const clinic = tyraFrom('clinic.har', 'clinic-tyra', {
+      gender: 'other',
+      modifierExtension: [{ url: 'urn:modifier', valueBoolean: true }],
+    })
+
+    // Act
+    const combination = Either.getOrThrow(
+      synthesizedCombinationOf(
+        planOf([lab, pharmacy, clinic]),
+        constituentsInOrder([lab, pharmacy, clinic])
+      )
+    )
+
+    // Assert — in the order the resource is written; the identifiers, the narrative, the name and the birth date they share, and the eyes both state, are not among them
+    expect(combination.valuesSetAside).toEqual([
+      {
+        record: keyOf(pharmacy),
+        field: 'extension',
+        value: { url: 'urn:eyes', valueString: 'green' },
+        reason: SetAsideReason.ExtensionOfSameUrlStands({
+          standing: { url: 'urn:eyes', valueString: 'brown' },
+        }),
+      },
+      {
+        record: keyOf(pharmacy),
+        field: 'deceasedDateTime',
+        value: '2020-01-02T03:04:05.000Z',
+        reason: SetAsideReason.AnotherVariantStands({
+          standingVariant: 'deceasedBoolean',
+          standing: false,
+        }),
+      },
+      {
+        record: keyOf(pharmacy),
+        field: 'gender',
+        value: 'male',
+        reason: SetAsideReason.AnotherValueStands({ standing: 'female' }),
+      },
+      {
+        record: keyOf(pharmacy),
+        field: 'link',
+        value: { other: { reference: 'Patient/other' }, type: 'seealso' },
+        reason: SetAsideReason.MeaningfulInItsOwnRecordOnly(),
+      },
+      {
+        record: keyOf(clinic),
+        field: 'modifierExtension',
+        value: { url: 'urn:modifier', valueBoolean: true },
+        reason: SetAsideReason.MeaningfulInItsOwnRecordOnly(),
+      },
+      {
+        record: keyOf(clinic),
+        field: 'gender',
+        value: 'other',
+        reason: SetAsideReason.AnotherValueStands({ standing: 'female' }),
+      },
+    ])
+  })
+
+  it("should name each name another covers, the terminal record's own among them, with the name that stands", () => {
+    // Arrange — the lab writes her current name two ways, the pharmacy her former name, the clinic it again
+    const lab = tyraFrom('lifelabs.pdf', 'lab-tyra', {
+      name: [
+        { family: 'Okafor', given: ['Nadia'] },
+        { family: 'OKAFOR', given: ['NADIA', 'TOBY'], text: 'OKAFOR, NADIA TOBY' },
+      ],
+    })
+    const pharmacy = tyraFrom(
+      'rexall.har',
+      'rx-tyra',
+      { name: [{ family: 'OKAFOR', given: ['TOBY'], text: 'TOBY OKAFOR' }] },
+      OTHER_SOURCE
+    )
+    const clinic = tyraFrom('clinic.har', 'clinic-tyra', {
+      name: [{ family: 'OKAFOR', given: ['TOBY'], text: 'OKAFOR TOBY' }],
+    })
+
+    // Act
+    const combination = Either.getOrThrow(
+      synthesizedCombinationOf(
+        planOf([lab, pharmacy, clinic]),
+        constituentsInOrder([lab, pharmacy, clinic])
+      )
+    )
+
+    // Assert
+    const nadiaTobyOkafor = {
+      family: 'OKAFOR',
+      given: ['NADIA', 'TOBY'],
+      text: 'OKAFOR, NADIA TOBY',
+    }
+    const tobyOkafor = { family: 'OKAFOR', given: ['TOBY'], text: 'TOBY OKAFOR' }
+    expect({
+      names: writtenNamesOf(combination.synthesized),
+      valuesSetAside: combination.valuesSetAside,
+    }).toEqual({
+      names: [nadiaTobyOkafor, tobyOkafor],
+      valuesSetAside: [
+        {
+          record: keyOf(lab),
+          field: 'name',
+          value: { family: 'Okafor', given: ['Nadia'] },
+          reason: SetAsideReason.CoveredByAnotherEntry({ standing: nadiaTobyOkafor }),
+        },
+        {
+          record: keyOf(clinic),
+          field: 'name',
+          value: { family: 'OKAFOR', given: ['TOBY'], text: 'OKAFOR TOBY' },
+          reason: SetAsideReason.CoveredByAnotherEntry({ standing: tobyOkafor }),
+        },
+      ],
+    })
+  })
+
+  it('should not name the name that stands, though it took a prefix from the name it covers', () => {
+    const fullest = fileSetRecordOf(
+      detached({
+        resourceType: 'Practitioner',
+        identifier: [{ system: SOURCE, value: 'halloran-1' }],
+        name: [{ family: 'HALLORAN', given: ['SIMON', 'PAUL'], text: 'SIMON PAUL HALLORAN' }],
+      }),
+      'halloran',
+      'a.har'
+    )
+    const titled = fileSetRecordOf(
+      detached({
+        resourceType: 'Practitioner',
+        identifier: [{ system: SOURCE, value: 'halloran-2' }],
+        name: [
+          { family: 'HALLORAN', given: ['SIMON'], prefix: ['DR.'], text: 'HALLORAN DR. SIMON' },
+        ],
+      }),
+      'halloran',
+      'b.har'
+    )
+
+    const combination = Either.getOrThrow(
+      synthesizedCombinationOf(planOf([fullest, titled]), constituentsInOrder([fullest, titled]))
+    )
+
+    expect(combination.valuesSetAside).toEqual([
+      {
+        record: keyOf(titled),
+        field: 'name',
+        value: {
+          family: 'HALLORAN',
+          given: ['SIMON'],
+          prefix: ['DR.'],
+          text: 'HALLORAN DR. SIMON',
+        },
+        reason: SetAsideReason.CoveredByAnotherEntry({
+          standing: {
+            family: 'HALLORAN',
+            given: ['SIMON', 'PAUL'],
+            prefix: ['DR.'],
+            text: 'SIMON PAUL HALLORAN',
+          },
+        }),
+      },
+    ])
+  })
+})
+
+describe('synthesizedCombinationOf, the identifiers', () => {
+  /** The identifiers' values of every Patient `plan` writes, by Patient. */
+  const writtenIdentifierValues = (plan: ImportPlan.Type): readonly (readonly string[])[] =>
+    patientsWrittenBy(plan).map(({ identifier }) => identifier.map(({ value }) => value ?? ''))
+
+  /** `plan` with the records of `recordsToCombine` combined as the dialog combines them: the synthesis accepted as it is, with `change` made to it. */
+  const combinedAsAccepted = (
+    plan: ImportPlan.Type,
+    recordsToCombine: RecordsToCombine,
+    change: (accepted: object) => object = (accepted) => accepted
+  ): ImportPlan.Type => {
+    const combination = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
+    const accepted = Schema.decodeUnknownSync(FhirResourceSchema)(
+      change(Schema.encodeSync(FhirResourceSchema)(combination.synthesized))
+    )
+    return Either.getOrThrow(
+      combineIncomingRecords(plan, {
+        ...recordsToCombine,
+        editOfTerminal: editOfTerminalFrom(combination, accepted),
+      })
+    )
+  }
+
+  it('should show every identifier the combination writes, and write each once, the edit holding only its own', () => {
+    // Arrange
+    const plan = planOf([fromLab, fromPharmacy, fromClinic])
+    const recordsToCombine = constituentsInOrder([fromLab, fromPharmacy, fromClinic])
+
+    // Act — the synthesis accepted with her gender changed
+    const combination = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
+    const combined = combinedAsAccepted(plan, recordsToCombine, (accepted) => ({
+      ...accepted,
+      gender: 'other',
+    }))
+
+    // Assert
+    expect({
+      shown: identifiersOf(combination.synthesized).map(({ value }) => value),
+      written: writtenIdentifierValues(combined),
+      edit: Option.map(RecordReviewed.editIfAny(entryIn(combined, fromLab)), (edit) =>
+        identifiersOf(edit).map(({ value }) => value)
+      ),
+    }).toEqual({
+      shown: ['lab-tyra', 'rx-tyra', 'clinic-tyra'],
+      written: [['lab-tyra', 'rx-tyra', 'clinic-tyra']],
+      edit: Option.some(['lab-tyra']),
+    })
+  })
+
+  it('should take a record back out with its identifiers, the edit staying', () => {
+    // Arrange
+    const combined = combinedAsAccepted(
+      planOf([fromLab, fromPharmacy, fromClinic]),
+      constituentsInOrder([fromLab, fromPharmacy, fromClinic]),
+      (accepted) => ({ ...accepted, gender: 'other' })
+    )
+
+    // Act — the pharmacy's Tyra saved as new on her own
+    const takenOut = ImportPlan.choose(
+      combined,
+      [keyOf(fromPharmacy)],
+      RecordChoice.SaveAsNewRecord()
+    )
+
+    // Assert
+    expect({
+      written: writtenIdentifierValues(takenOut),
+      isEdited: RecordReviewed.isEdited(entryIn(takenOut, fromLab)),
+    }).toEqual({
+      written: [['lab-tyra', 'clinic-tyra'], ['rx-tyra']],
+      isEdited: true,
+    })
+  })
+
+  it('should give no edit for the synthesis accepted as it is when the others add only identifiers', () => {
+    // Arrange — the pharmacy's Tyra says what the lab's does, under her own identifier
+    const sameTyra = tyraFrom('rexall.har', 'rx-tyra', { gender: 'female' }, OTHER_SOURCE)
+    const plan = planOf([fromLab, sameTyra])
+    const recordsToCombine = constituentsInOrder([fromLab, sameTyra])
+
+    // Act
+    const combination = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
+
+    // Assert
+    expect({
+      shown: identifiersOf(combination.synthesized).map(({ value }) => value),
+      edit: editOfTerminalFrom(combination, combination.synthesized),
+    }).toEqual({ shown: ['lab-tyra', 'rx-tyra'], edit: Option.none() })
+  })
+
+  it('should write each identifier once into the server record the terminal record goes into', () => {
+    // Arrange — the lab's Tyra goes into the server's Tyra
+    const plan = ImportPlan.choose(
+      planOf(
+        [fromLab, fromPharmacy],
+        serverHolding([[keyOf(fromLab), fuzzyMatches([storedTyra, 'possible'])]])
+      ),
+      [keyOf(fromLab)],
+      RecordChoice.mergeTakingNoField(storedTyra)
+    )
+    const recordsToCombine = constituentsInOrder([fromLab, fromPharmacy])
+
+    // Act
+    const combination = Either.getOrThrow(synthesizedCombinationOf(plan, recordsToCombine))
+    const combined = combinedAsAccepted(plan, recordsToCombine, (accepted) => ({
+      ...accepted,
+      gender: 'other',
+    }))
+
+    // Assert
+    expect({
+      shown: identifiersOf(combination.synthesized).map(({ value }) => value),
+      written: writtenIdentifierValues(combined),
+    }).toEqual({
+      shown: ['stored-tyra', 'lab-tyra', 'rx-tyra'],
+      written: [['stored-tyra', 'lab-tyra', 'rx-tyra']],
+    })
   })
 })

@@ -288,7 +288,7 @@ describe('combineIncomingRecords, the record combined in goes wherever the termi
       blockedBy: blockedBy(plan),
     }).toEqual({
       isUndecided: [true, true],
-      labels: ['Open', 'Open'],
+      labels: ['Open', 'CombinedIntoUndecidedRecord'],
       blockedBy: [keyOf(fromLab), keyOf(fromPharmacy)],
     })
   })

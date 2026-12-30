@@ -11,6 +11,12 @@ import {
   OnePerRecord,
 } from '../../domain/index.ts'
 import {
+  fromLab,
+  fromPharmacy,
+  storedTyra,
+  withCombination,
+} from '../../testing/combined-records.test-helpers.ts'
+import {
   afterSteps,
   fileSetRecordOf,
   fileSetIdOf,
@@ -22,8 +28,10 @@ import {
   samplePlan,
   stored,
   tyraWire,
+  serverHolding,
+  fuzzyMatches,
 } from '../../testing/import-plan.test-helpers.ts'
-import { planWith, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
+import { planOf, planWith, resolutionOf } from '../../testing/resolve-plan.test-helpers.ts'
 import { countTotals } from './count-totals.ts'
 import * as PlanTotals from './plan-totals.ts'
 
@@ -53,6 +61,7 @@ describe('countTotals', () => {
           CombinedIntoNewRecord: 0,
           LinkToExisting: 0,
           DontAdd: 0,
+          CombinedIntoUndecidedRecord: 0,
           Open: 0,
           Unneeded: 0,
         },
@@ -68,6 +77,7 @@ describe('countTotals', () => {
               CombinedIntoNewRecord: 0,
               LinkToExisting: 0,
               DontAdd: 0,
+              CombinedIntoUndecidedRecord: 0,
               Open: 0,
               Unneeded: 0,
             },
@@ -83,6 +93,7 @@ describe('countTotals', () => {
               CombinedIntoNewRecord: 0,
               LinkToExisting: 0,
               DontAdd: 0,
+              CombinedIntoUndecidedRecord: 0,
               Open: 0,
               Unneeded: 0,
             },
@@ -141,6 +152,7 @@ describe('countTotals', () => {
       CombinedIntoNewRecord: 0,
       LinkToExisting: 0,
       DontAdd: 1,
+      CombinedIntoUndecidedRecord: 0,
       Open: 0,
       Unneeded: 1,
     })
@@ -227,5 +239,41 @@ describe('countTotals', () => {
       }),
       { numRuns: numRunsFor({ base: 50 }) }
     )
+  })
+})
+
+describe('countTotals, records combined with an undecided record', () => {
+  it('should count the other constituent of an undecided record as combined into it, and only the terminal one as open, in each file and overall', () => {
+    // Arrange — the server holds a Patient the lab's Tyra may be, so she is asked of the reviewer
+    const plan = withCombination(
+      planOf(
+        [fromLab, fromPharmacy],
+        serverHolding([[RecordKeyed.keyOf(fromLab), fuzzyMatches([storedTyra, 'possible'])]])
+      ),
+      fromPharmacy,
+      fromLab
+    )
+
+    // Act
+    const totals = countTotals(resolutionOf(plan))
+
+    // Assert — one decision, as the plan waits on it; each file's parts add up to its records
+    const openAndCombined = ({ byLabel }: PlanTotals.Counts): readonly number[] => [
+      byLabel.Open,
+      byLabel.CombinedIntoUndecidedRecord,
+      PlanTotals.recordsOf({ byLabel, needsDecision: 0 }),
+    ]
+    expect({
+      keysToDecide: ImportPlan.keysToDecide(plan),
+      overall: openAndCombined(totals.overall),
+      fileSets: totals.fileSets.map(({ counts }) => openAndCombined(counts)),
+    }).toEqual({
+      keysToDecide: [RecordKeyed.keyOf(fromLab)],
+      overall: [1, 1, 2],
+      fileSets: [
+        [1, 0, 1],
+        [0, 1, 1],
+      ],
+    })
   })
 })
