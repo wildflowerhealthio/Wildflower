@@ -117,8 +117,10 @@ its time running on.
 
 - **A set** has the reps against those asked for, in red when they fell short,
   how long it took, or "not timed", and the rest before it. Select changes the
-  reps, from the ones entered, and one Down below 0 is "take back".
-- **A sit-out** can only be taken back.
+  reps, from the ones entered, under "change reps": the set keeps its time. One
+  Down below 0 is "undo this set?", which takes it back, time and all, so that it
+  can be done again.
+- **A sit-out** can only be taken back: "undo sit-out?".
 - **Who wears the watch** is asked again by Select, with the wearer chosen, or
   nobody where that is not known, for the sets started from then on.
 - **The plan** is all of it again.
@@ -133,7 +135,7 @@ answer that keeps the workouts.
 does nothing until a second has passed without it: when Finish becomes the choice
 with every set done, when anything is asked, when the lifter offered as the
 wearer becomes the choice, when a sit-out is asked about, when a question closes
-without a press, and when the answer becomes "sit out" or "take back". Each press
+without a press, and when the answer becomes "sit out" or taking the entry back. Each press
 ignored starts the second again (`LogView`'s `ignores_select`). Up or Down to
 another answer ends it.
 
