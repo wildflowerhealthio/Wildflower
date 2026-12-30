@@ -193,6 +193,22 @@ describe('WorkoutHistoryView', () => {
     expect(badgeOf('Bench Press')).toBe('Success: Met')
   })
 
+  it('should name an extra set that was not clean beside a met lift, which it does not fail', () => {
+    const lifterRecord = withSubmitted({
+      lifterRecord: strongLifts,
+      submitted: submittedSetsOf({
+        lifterRecord: strongLifts,
+        setsByExerciseId: { squat: [clean, clean, clean, clean, clean, notClean] },
+      }),
+    })
+
+    render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
+
+    expect(within(rowOf('Squat')).getByRole('paragraph').textContent).toBe('set 6 not clean')
+    expect(markedRepsOf(rowOf('Squat'))).toEqual(['5'])
+    expect(badgeOf('Squat')).toBe('Success: Met')
+  })
+
   it('should say nothing of form when every set was clean', () => {
     const lifterRecord = afterWorkout({
       lifterRecord: strongLifts,
@@ -203,7 +219,7 @@ describe('WorkoutHistoryView', () => {
 
     expect(screen.queryByText(/not clean/)).toBeNull()
     expect(markedRepsOf(rowOf('Squat'))).toEqual([])
-    expect(screen.queryAllByRole('paragraph')).toEqual([])
+    expect(markedRepsOf(rowOf('Bench Press'))).toEqual([])
   })
 
   it('should keep showing an earlier workout at the load it was done at once that load is changed by hand', () => {
@@ -332,23 +348,29 @@ describe('WorkoutHistoryView of a workout with timed sets', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('should draw a set not clean hollow, say so in words, and name it in its table row', async () => {
+  it('should dot under the figure of a set not clean in the drawing, timed or not, say so in words, and name it in its table row', async () => {
     const user = userEvent.setup()
     const lifterRecord = afterPacedWorkout({
       lifterRecord: strongLifts,
       pacedSetsByExerciseId: {
-        squat: [paced(28, 60), paced(30, 170), { ...paced(31, 180), isClean: false }],
+        squat: [
+          paced(28, 60),
+          paced(30, 170),
+          { ...paced(31, 180), isTimed: false, isClean: false },
+        ],
         'bench-press': [paced(24, 285), { ...paced(41, 95), reps: 4, isClean: false }],
       },
     })
     render(<WorkoutHistoryView {...historyProps(lifterRecord)} />)
 
     expect(drawingOf('Squat')).toBe(
-      '5, 5, and 5 (not clean) reps. Rest between sets: 2 minutes 50 seconds and 3 minutes.'
+      '5, 5, and 5 (not clean) reps. Rest between sets: 2 minutes 50 seconds and not known. Set 3 not timed.'
     )
     expect(drawingOf('Bench Press')).toBe(
       '5 and 4 (short, not clean) reps. Rest between sets: 1 minute 35 seconds.'
     )
+    expect(notCleanDotsIn(rowOf('Squat'))).toBe(1)
+    expect(notCleanDotsIn(rowOf('Bench Press'))).toBe(1)
     expect(within(rowOf('Squat')).getByRole('paragraph').textContent).toBe('set 3 not clean')
     expect(badgeOf('Squat')).toBe('Error: Failed')
 
@@ -357,7 +379,7 @@ describe('WorkoutHistoryView of a workout with timed sets', () => {
     expect(tableOf('Squat')).toEqual([
       ['1', '5', '28 s', ''],
       ['2', '5', '30 s', '2:50'],
-      ['3', '5 not clean', '31 s', '3:00'],
+      ['3', '5 not clean', 'not timed', ''],
     ])
     expect(tableOf('Bench Press').map(([, reps]) => reps)).toEqual(['5', '4 not clean'])
   })
@@ -608,9 +630,16 @@ const timedWorkout = afterPacedWorkout({
 const clean: PlannedWorkout.PerformedSet = { reps: 5, isClean: true, span: Option.none() }
 const notClean: PlannedWorkout.PerformedSet = { ...clean, isClean: false }
 
+// The not-clean marks are purely visual (the words beside them are what a
+// screen reader hears), so they are found by their class.
+
 /** The reps under the not-clean mark in `row`, in order. */
 const markedRepsOf = (row: HTMLElement): readonly (string | null)[] =>
   [...row.querySelectorAll('[class*="not-clean-reps"]')].map(({ textContent }) => textContent)
+
+/** How many figures in the drawing in `row` are dotted under as not clean. */
+const notCleanDotsIn = (row: HTMLElement): number =>
+  row.querySelectorAll('[class*="not-clean-dots"]').length
 
 /** What an element shows on the page, without what only a screen reader is told. */
 const shownTextOf = (element: Element): string => {
