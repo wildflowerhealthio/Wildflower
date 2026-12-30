@@ -95,8 +95,8 @@ and counts, so two quick presses on a set are always two.
    their rest, then each other exercise with sets left ("switch to Bench Press"),
    then "Finish early". Either lifter's set can be started: the card opens for
    the one Up and Down are at. A card has the lifter and their rest running, the
-   load and reps as the largest type, the plates that go on each side of the bar
-   ("45+5 a side") and which set of how many.
+   load and reps as the largest type, the weight that goes on each side of the
+   bar ("45 a side") and which set of how many.
 7. **A set under way:** the lifter, the load, the reps, the time, and what the
    other lifter does meanwhile: "resting 0:40", "next, 105 lb", "done here".
 8. **"Next exercise"** once one is done, with "Finish early".
@@ -153,18 +153,13 @@ another arrives while that is asked, the question closes. If the
 workouts have timed out by the time "Take the new plan" is pressed, they are
 finished and kept instead.
 
-**The plates** are heaviest first, with how many of a weight there are when more
-than one: "2x45+25+5 a side".
+**The weight a side** is half of what the load is over the bar, to the quarter
+of the unit: "45 a side", "1.25 a side".
 
 - The bare bar reads "empty bar", and a load lighter than the bar "less than
   the bar".
-- What the plates can't make follows them, as what each side still lacks:
-  "25 a side, 1.25 short", or "empty bar, 1.25 short" for a load over the bar
-  by less than the lightest pair.
-- A wording too wide for the line drops "a side" ("2x45+25+5"; "bar, 1.25
-  short"; "below the bar"), then is set in smaller type. When not even that
-  fits, the line has the whole weight a side instead, "123.75/side": the plates
-  are never cut short.
+- A wording too wide for the line is shorter ("1.25/side", "below the bar"),
+  then set in smaller type.
 
 What the log's lines and choices are is decided in `workout-log.c`, what each
 press does in `log-view.c`, and where everything is, still and moving, in
@@ -181,13 +176,11 @@ lifters chose, who has the watch on and the start of the set under way
 Whose turn it is, which exercise and which set are read from those every time
 and never stored, so a restart can't land in a state the sets disagree with.
 
-**The plates** (`bar-loading.c`). The watch works them out from the session's
-unit and bar and the lifter's load; the phone sends none. The rule is
-`strength-core`'s `BarLoading` written again in C, since the watch can't run
-it: greedy, heaviest first, from ten pairs each of 45, 35, 25, 10, 5 and 2.5 lb,
-or of 25, 20, 15, 10, 5, 2.5 and 1.25 kg (`AvailablePlates.COMMON`).
-`test/bar-loading.test.ts` holds the two together, so a plate or a rule changed
-in one and not the other fails it. Which plates a gym has is not a setting.
+**The weight a side** (`session_load_per_side`). The watch works it out from
+the session's bar and the lifter's load; the phone sends none. It is
+`strength-core`'s `BarLoading` again in C, since the watch can't run it, and
+`test/bar-loading.test.ts` holds the two together. No plates are worked out:
+the lifter knows which they have.
 
 **The turn** (`workouts_turn`). The exercise under way is the one chosen, while
 some lifter has a set left there, and otherwise the first, in the session's
@@ -351,7 +344,7 @@ new one.
 
 The words are `src/c/session-text.c`'s, `src/c/workouts-text.c`'s and the
 views'. Text too wide for its line is set smaller or worded shorter, never below
-Gothic 18 but for the plates: a load keeps its number large and takes its unit
+Gothic 18 but for the weight a side: a load keeps its number large and takes its unit
 and reps smaller, and a line with both lifters' loads drops the unit, which the
 card has. Only a name is ever cut, beside loads or a rest.
 
@@ -646,12 +639,13 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   `finished_workout_received_wire_decode` the bytes
   `FinishedWorkout.toReceivedMessage` writes, with the layout read from the
   driver.
-- `bar-loading.test.ts` compares `bar_loading_make` with `strength-core`'s
+- `bar-loading.test.ts` compares `session_load_per_side`, as
+  `session_text_format_quarters` writes it, with `strength-core`'s
   `BarLoading`, through `bar-loading-driver.c`, at every load the wire carries
   in both units: on the common bar, on a bar of no weight, and on generated
   bars.
-- `session-text.test.ts` drives the session's words (`session-text.c`) and the
-  per-side arithmetic (`session.c`) through `session-text-driver.c`.
+- `session-text.test.ts` drives the session's words (`session-text.c`) through
+  `session-text-driver.c`.
 - `workouts.test.ts` drives `workouts.c` and `workouts-persisted.c` through
   `workouts-driver.c`, one scenario (a session, then presses) per command
   line: an example for each line of the turn rule, starting a set and
@@ -684,9 +678,8 @@ The build is `kitchen-sink/test`'s `buildHostCDriver`, which
   example for each sentence of the rule, and over generated sessions and
   presses, the rest and the moment of the vibration against the entries the
   watch took, and both back as they were once an entry is taken back.
-- `workouts-text.test.ts` drives the words of the log, the plates' and the
-  rest's among them (`workouts-text.c`), through the
-  same driver.
+- `workouts-text.test.ts` drives the words of the log, those of the weight a
+  side and the rest among them (`workouts-text.c`), through the same driver.
 - `state.test.ts` runs `state.c` through `state-driver.c`: the session kept
   across a restart under persist key 2, the same session arriving again, key 1
   left alone; each entry persisted as it is made, under the one key it

@@ -24,12 +24,11 @@ The [watchapp's README](../watch-lifts-watchapp/README.md) and the [page's AGENT
 
 **The heart rate is the wearer's.** It comes with a finished workout as one trace from the workout's start, a sample every few seconds, and only in the workout of the lifter who had the watch on: where the other had it, there is no reading. The watch says nothing of which set a sample was in. The record has it cut by the times of the sets, one `Observation` for each set and one for each rest between two (`WorkoutHeartRate` in [apps/strength](../../strength/AGENTS.md)), so a set whose time isn't known has none, and nor do the rests beside it.
 
-**The watch works out the plates.** The session already carries the unit, the bar and each load, so which plates go on each side needs no more of the message. The rule is Strength's (`strength-core`'s `BarLoading`), written a second time in C, and a test compares the two at every load a session can carry.
+**The watch works out the weight a side.** The session already carries the unit, the bar and each load, so the weight that goes on each side, half of what the load is over the bar, needs no more of the message. Strength works it out too (`strength-core`'s `BarLoading`), and a test compares the two at every load a session can carry. Neither works out plates: the lifter knows which they have.
 
 ## Not in the first version
 
 - Warm-up sets.
-- Choosing which plates there are: both lifters load from the common plates of their unit.
 - "Failure 2 of 3" on the wrist; Strength can supply the count and the session has no field for it.
 - Platforms other than emery; touch.
 - Sending or writing without opening the page on the phone.
