@@ -4,7 +4,6 @@
 //! [`WildflowerServer`] serves the result on it. The server listens nowhere
 //! else: it is reached only through its tunnel, at `https://<domain>`.
 
-use std::future::IntoFuture;
 use std::sync::Arc;
 
 use anyhow::Context;
@@ -33,7 +32,7 @@ use crate::http::middleware::forwarded_request_layer;
 use crate::http::middleware::session_cookie_bearer::present_session_cookie_bearers;
 use crate::http::middleware::tunnel_front::refuse_misdirected_requests;
 use crate::http::tunnel_listener::tls::TunnelTlsAcceptor;
-use crate::http::tunnel_listener::{TunnelListener, TunnelVisitor};
+use crate::http::tunnel_listener::{self, TunnelListener};
 use crate::http::{not_found, root_fallback};
 use crate::{ServerObservers, WildflowerServerConfig};
 
@@ -162,16 +161,10 @@ impl WildflowerServer {
             // `running_certificate` drops.
             ..
         } = self;
-        let tunnel = axum::serve(
-            tunnel_listener,
-            tunnel_router.into_make_service_with_connect_info::<TunnelVisitor>(),
-        )
-        .with_graceful_shutdown(shutdown.clone().cancelled_owned());
-        let bulk_export = async {
-            bulk_export_worker.run(shutdown).await;
-            Ok(())
-        };
-        tokio::try_join!(tunnel.into_future(), bulk_export)?;
+        tokio::join!(
+            tunnel_listener.serve(tunnel_router, shutdown.clone()),
+            bulk_export_worker.run(shutdown),
+        );
         drop(reachability_monitor);
         drop(tunnel_daemon);
         drop(running_certificate);
@@ -564,7 +557,11 @@ pub async fn set_up(
         .layer(api_cors_layer());
 
     Ok(WildflowerServer {
-        tunnel_listener: TunnelListener::new(tunnel_stream_rx, tunnel_tls_acceptor),
+        tunnel_listener: TunnelListener::new(
+            tunnel_stream_rx,
+            tunnel_tls_acceptor,
+            tunnel_listener::Limits::default(),
+        ),
         tunnel_router,
         #[cfg(feature = "test-support")]
         tunnel_stream_tx,
