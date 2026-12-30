@@ -106,12 +106,12 @@ tauri-plugin-background-service = { git = "https://github.com/wildflowerhealthio
 # `claude/control-port-bounds` (wildflowerhealthio/rathole#2), stacked on
 # `ruthmarks/security-deps`, stacked on `wildflower/handoff`. It bounds and
 # times out handshakes on the control port, closes a data channel when its
-# tunnel's queue is full, and stores a control channel only if its service
-# still has the token it authenticated with; below it, vergen 7 (git2/libgit2)
-# is swapped for `vergen-gitcl` and clap 3 (atty) for clap 4. Keep
-# `vergen-gitcl`/`vergen`/`vergen-lib` locked at 10.0.1 — 10.0.2+ needs rustc
-# 1.96, past the pinned toolchain.
-rathole = { git = "https://github.com/wildflowerhealthio/rathole", rev = "56c0f6c33fbac6031d8d8c66ab6fa567cfa5c9ff" }
+# tunnel's queue is full, and stores a control channel only if its service is
+# configured as it was when the handshake looked it up; below it, vergen 7
+# (git2/libgit2) is swapped for `vergen-gitcl` and clap 3 (atty) for clap 4.
+# Keep `vergen-gitcl`/`vergen`/`vergen-lib` locked at 10.0.1 — 10.0.2+ needs
+# rustc 1.96, past the pinned toolchain.
+rathole = { git = "https://github.com/wildflowerhealthio/rathole", rev = "985ae9be5112a6115f0924e38367f9bf4a1cf539" }
 
 # Optimise the RSA and argon2 maths even in dev and test builds. The
 # authorization server's tests generate a 2048-bit signing key each, and
