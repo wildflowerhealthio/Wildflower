@@ -530,6 +530,86 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(await screen.findByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
   })
 
+  it('should keep a set marked not clean across a reload, write it not clean, and hold the lift', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    seedStartedLifter(server)
+    mountStrengthApp(server)
+    await screen.findByRole('heading', { name: 'Workout A' })
+    await tapEverySet(user, 'Squat', 5)
+
+    // Act — the third set marked not clean, then the page reloads
+    await user.click(screen.getByRole('button', { name: 'Squat set 3: 5 of 5 reps' }))
+    await user.click(
+      within(screen.getByRole('group', { name: 'Squat set 3 reps' })).getByRole('button', {
+        name: 'Not clean',
+      })
+    )
+    cleanup()
+    mountStrengthApp(server)
+
+    // Assert
+    expect(
+      await screen.findByRole('button', { name: 'Squat set 3: 5 of 5 reps, not clean' })
+    ).toBeDefined()
+
+    // Act
+    await submitWorkoutWithSetsNotEntered(user)
+
+    // Assert — the reps as made, the third set not clean, and the squat holding
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(screen.getByText(/5\/5\/5\/5\/5 · set 3 not clean/)).toBeDefined()
+    expect(
+      server
+        .stored('Observation', exerciseSetObservationWireSchema)
+        .map((exerciseSetObservation) => [
+          ExerciseSetObservation.repsOf(exerciseSetObservation),
+          ExerciseSetObservation.isClean(exerciseSetObservation),
+        ])
+    ).toEqual([
+      [5, true],
+      [5, true],
+      [5, false],
+      [5, true],
+      [5, true],
+    ])
+    expect(Option.getOrThrow(activeRequestIdOf('squat'))).toBe('sr-squat')
+  })
+
+  it('should resume a draft that keeps each set as its reps alone, every set clean', async () => {
+    // Arrange — a draft kept with each set its reps alone
+    window.localStorage.setItem(
+      draftKeyOf(PATIENT_ID),
+      JSON.stringify({
+        workoutEntry: {
+          enteredSetRepsByExerciseRequestId: { 'sr-squat': [5, 3, null, null, null] },
+          start: SUBMITTED_AT,
+        },
+        lastEnteredAt: SUBMITTED_AT,
+      })
+    )
+    seedStartedLifter(server)
+    const user = userEvent.setup()
+
+    // Act
+    mountStrengthApp(server)
+
+    // Assert
+    expect(await screen.findByRole('button', { name: 'Squat set 1: 5 of 5 reps' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Squat set 2: 3 of 5 reps' })).toBeDefined()
+
+    // Act
+    await submitWorkoutWithSetsNotEntered(user)
+
+    // Assert
+    expect(await screen.findByRole('heading', { name: 'Workout A done' })).toBeDefined()
+    expect(
+      server
+        .stored('Observation', exerciseSetObservationWireSchema)
+        .map(ExerciseSetObservation.isClean)
+    ).toEqual([true, true])
+  })
+
   it('should resume a set entered above plan, write its reps, and count the lift as met', async () => {
     // Arrange
     const user = userEvent.setup()
@@ -837,12 +917,13 @@ describe('TodayTab', { timeout: END_TO_END_TIMEOUT_MILLIS }, () => {
     expect(screen.getByText('60 lb')).toBeDefined()
     expect(screen.getByRole('button', { name: 'Squat set 1: not done' })).toBeDefined()
     await tapEverySet(user, 'Squat', 1)
+    const cleanFive = { reps: 5, isClean: true }
     const kept: unknown = JSON.parse(keptDraftOf(PATIENT_ID) ?? 'null')
     expect(kept).toMatchObject({
       workoutEntry: {
         enteredSetRepsByExerciseRequestId: {
-          'sr-bench-press': [5, 5, null, null, null],
-          [Option.getOrThrow(activeRequestIdOf('squat'))]: [5, null, null, null, null],
+          'sr-bench-press': [cleanFive, cleanFive, null, null, null],
+          [Option.getOrThrow(activeRequestIdOf('squat'))]: [cleanFive, null, null, null, null],
         },
       },
     })

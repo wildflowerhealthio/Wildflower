@@ -17,14 +17,16 @@ describe('SetRepsChoices', () => {
         exerciseName="Squat"
         setIndex={0}
         setReps={100_000}
+        isClean
         repsAskedFor={5}
         domId="choices"
         onChoose={onChoose}
+        onMarkClean={vi.fn()}
       />
     )
 
-    // Assert: 0 to 99, the count recorded, and "Not done"
-    expect(screen.getAllByRole('button')).toHaveLength(102)
+    // Assert: 0 to 99, the count recorded, "Not clean" and "Not done"
+    expect(screen.getAllByRole('button')).toHaveLength(103)
     expect(screen.getByRole('button', { name: '100000', pressed: true })).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: '5' }))
     expect(onChoose).toHaveBeenCalledExactlyOnceWith(Option.some(5))
@@ -37,9 +39,11 @@ describe('SetRepsChoices', () => {
         exerciseName="Squat"
         setIndex={0}
         setReps={5}
+        isClean
         repsAskedFor={5}
         domId="choices"
         onChoose={vi.fn()}
+        onMarkClean={vi.fn()}
       />
     )
     const more = screen.getByRole('button', { name: 'More: up to 10 reps' })
@@ -53,5 +57,33 @@ describe('SetRepsChoices', () => {
     expect(isPressLeftToBrowser).toBe(true)
     expect(isRepeatLeftToBrowser).toBe(false)
     expect(isTabRepeatLeftToBrowser).toBe(true)
+  })
+
+  it('should press "Not clean" exactly while the set is not clean, and hand back the other on a press', () => {
+    for (const isClean of [true, false]) {
+      // Arrange
+      const onMarkClean = vi.fn()
+      render(
+        <SetRepsChoices
+          exerciseName="Squat"
+          setIndex={2}
+          setReps={5}
+          isClean={isClean}
+          repsAskedFor={5}
+          domId="choices"
+          onChoose={vi.fn()}
+          onMarkClean={onMarkClean}
+        />
+      )
+      const notClean = screen.getByRole('button', { name: 'Not clean' })
+
+      // Act
+      fireEvent.click(notClean)
+
+      // Assert
+      expect(notClean.getAttribute('aria-pressed')).toBe(String(!isClean))
+      expect(onMarkClean).toHaveBeenCalledExactlyOnceWith(!isClean)
+      cleanup()
+    }
   })
 })

@@ -1,9 +1,11 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { numRunsFor } from '@wildflowerhealthio/kitchen-sink/test'
-import { PlannedWorkout, StrongLifts5x5, SubmittedWorkout } from '@wildflowerhealthio/strength-core'
+import type { PlannedWorkout } from '@wildflowerhealthio/strength-core'
+import { StrongLifts5x5, SubmittedWorkout } from '@wildflowerhealthio/strength-core'
 import {
   afterWorkout,
+  cleanUntimedSetsOf,
   editedInPlace,
   latestSubmittedWorkoutOf,
   type LifterRecord,
@@ -95,8 +97,8 @@ describe('WorkoutCorrectionView', () => {
             await user.click(screen.getByRole('button', { name: 'Save' }))
 
             expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
-              setsByExerciseId: PlannedWorkout.untimedSetsOf({ squat: [...recordedReps, 4] }),
-              recordedSetsByExerciseId: PlannedWorkout.untimedSetsOf({
+              setsByExerciseId: cleanUntimedSetsOf({ squat: [...recordedReps, 4] }),
+              recordedSetsByExerciseId: cleanUntimedSetsOf({
                 squat: [...recordedReps, 5],
               }),
             })
@@ -152,11 +154,11 @@ describe('WorkoutCorrectionView', () => {
     expect(decisionRowOf('Barbell Row').textContent).toContain('65 lb · No sets entered')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
-      setsByExerciseId: PlannedWorkout.untimedSetsOf({
+      setsByExerciseId: cleanUntimedSetsOf({
         squat: [5, 5, 5, 5, 5],
         'bench-press': [5, 5, 5, 5],
       }),
-      recordedSetsByExerciseId: PlannedWorkout.untimedSetsOf({
+      recordedSetsByExerciseId: cleanUntimedSetsOf({
         squat: [5, 5, 5, 5, 4],
         'bench-press': [5, 5, 5, 5, 5],
       }),
@@ -214,9 +216,7 @@ describe('WorkoutCorrectionView', () => {
     const correctedElsewhere = withCorrected({
       lifterRecord,
       corrected: made(
-        props.correct(
-          PlannedWorkout.untimedSetsOf({ squat: [5, 5, 3], 'bench-press': [5, 5, 5, 4, 4] })
-        )
+        props.correct(cleanUntimedSetsOf({ squat: [5, 5, 3], 'bench-press': [5, 5, 5, 4, 4] }))
       ),
     })
     rerender(<WorkoutCorrectionView {...correctionProps(correctedElsewhere)} />)
@@ -246,7 +246,7 @@ describe('WorkoutCorrectionView', () => {
 
     const saved = withCorrected({
       lifterRecord,
-      corrected: made(props.correct(PlannedWorkout.untimedSetsOf({ squat: [5, 5, 5, 5, 5] }))),
+      corrected: made(props.correct(cleanUntimedSetsOf({ squat: [5, 5, 5, 5, 5] }))),
     })
     rerender(<WorkoutCorrectionView {...correctionProps(saved)} setsFixed />)
 
@@ -388,6 +388,102 @@ describe('WorkoutCorrectionView', () => {
     })
   })
 
+  it('should open a set recorded as not clean marked so, and save it unmarked alone, the lift then increasing', async () => {
+    // Arrange — squat 5/5/5/5/5, the third not clean: failed, so it held.
+    const user = userEvent.setup()
+    const clean = { reps: 5, isClean: true, span: Option.none() }
+    const notClean = { ...clean, isClean: false }
+    const props = correctionProps(
+      withSubmitted({
+        lifterRecord: strongLifts,
+        submitted: submittedSetsOf({
+          lifterRecord: strongLifts,
+          setsByExerciseId: { squat: [clean, clean, notClean, clean, clean] },
+        }),
+      })
+    )
+    render(<WorkoutCorrectionView {...props} />)
+    expect(setLabelsOf('Squat')[2]).toBe('Squat set 3: 5 of 5 reps, not clean')
+    expect(decisionRowOf('Squat').textContent).toContain('45 lb · 5/5/5/5/5 · set 3 not clean')
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true)
+
+    // Act
+    await chooseSetReps(user, 'Squat', 3, 'Not clean')
+
+    // Assert: the squat is now met, and goes up again; the lifts with no sets hold.
+    expect(setLabelsOf('Squat')[2]).toBe('Squat set 3: 5 of 5 reps')
+    expect(decisionRowOf('Squat').textContent).toContain('45 lb → 50 lb · 5/5/5/5/5 · was Hold')
+    expect(decisionRowOf('Squat').textContent).not.toContain('not clean')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const squatSets = [clean, clean, clean, clean, clean]
+    expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
+      setsByExerciseId: { squat: squatSets },
+      recordedSetsByExerciseId: { squat: [clean, clean, notClean, clean, clean] },
+    })
+    const { submitted } = made(props.correct({ squat: squatSets }))
+    expect(
+      submitted.exerciseRequestProgresses.map(({ decision, next }) => ({
+        decision,
+        hasNext: Option.isSome(next),
+      }))
+    ).toEqual([
+      { decision: 'increment', hasNext: true },
+      { decision: 'hold', hasNext: false },
+      { decision: 'hold', hasNext: false },
+    ])
+  })
+
+  it('should take a set marked not clean alone as a change to save, and say which sets were not clean in what saving does', async () => {
+    // Arrange — the squat met, the bench press short on its last set.
+    const user = userEvent.setup()
+    const props = correctionProps(
+      afterWorkout({
+        lifterRecord: strongLifts,
+        setRepsByExerciseId: { squat: [5, 5, 5, 5, 5], 'bench-press': [5, 5, 5, 5, 4] },
+      })
+    )
+    render(<WorkoutCorrectionView {...props} />)
+
+    // Act
+    await chooseSetReps(user, 'Squat', 2, 'Not clean')
+    await chooseSetReps(user, 'Bench Press', 1, 'Not clean')
+    await chooseSetReps(user, 'Bench Press', 3, 'Not clean')
+
+    // Assert: the squat fails now; the bench press had failed already, and says only which sets.
+    expect(setLabelsOf('Squat')[1]).toBe('Squat set 2: 5 of 5 reps, not clean')
+    expect(decisionRowOf('Squat').textContent).toContain(
+      '45 lb · 5/5/5/5/5 · set 2 not clean · was Increase'
+    )
+    expect(decisionRowOf('Bench Press').textContent).toContain(
+      '45 lb · 5/5/5/5/4 · sets 1 and 3 not clean'
+    )
+    expect(decisionRowOf('Bench Press').textContent).not.toContain('was')
+    expect(screen.queryByText(/Tap a set to change its reps/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const setOf = (reps: number, isClean: boolean): PlannedWorkout.PerformedSet => ({
+      reps,
+      isClean,
+      span: Option.none(),
+    })
+    const recordedSetsByExerciseId = cleanUntimedSetsOf({
+      squat: [5, 5, 5, 5, 5],
+      'bench-press': [5, 5, 5, 5, 4],
+    })
+    expect(props.saveCorrection).toHaveBeenCalledExactlyOnceWith({
+      setsByExerciseId: {
+        squat: [setOf(5, true), setOf(5, false), setOf(5, true), setOf(5, true), setOf(5, true)],
+        'bench-press': [
+          setOf(5, false),
+          setOf(5, true),
+          setOf(5, false),
+          setOf(5, true),
+          setOf(4, true),
+        ],
+      },
+      recordedSetsByExerciseId,
+    })
+  })
+
   it('should mark a lift whose next load changes though its decision does not, as after an edit of its rule', () => {
     // Both lifts met and went up 5 lb; the program's squat increment is then made 10 lb.
     const lifterRecord = afterWorkout({
@@ -488,7 +584,7 @@ const setLabelsOf = (exerciseName: string): readonly (string | null)[] =>
     .getAllByRole('button')
     .map((button) => button.getAttribute('aria-label'))
 
-/** Open a done set's reps choices and choose `choice`: a count, or "Not done". */
+/** Open a done set's reps choices and choose `choice`: a count, "Not clean" or "Not done". */
 const chooseSetReps = async (
   user: ReturnType<typeof userEvent.setup>,
   exerciseName: string,

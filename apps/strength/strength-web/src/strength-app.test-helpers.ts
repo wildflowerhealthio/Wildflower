@@ -22,7 +22,11 @@ import {
   TrainingPlanDefinition,
   WorkoutProcedure,
 } from '@wildflowerhealthio/strength-core'
-import { made } from '@wildflowerhealthio/strength-core/test-helpers'
+import {
+  cleanUntimedSetsOf,
+  made,
+  type SetRepsByExerciseId,
+} from '@wildflowerhealthio/strength-core/test-helpers'
 import { DateTime, Option, Schema } from 'effect'
 import { createElement, type ReactNode, StrictMode } from 'react'
 import { onTestFinished, vi } from 'vite-plus/test'
@@ -200,11 +204,8 @@ const submittedNextWorkout = (
 }
 
 /** Seed the workout due next ({@link submittedNextWorkout}) with `setRepsByExerciseId`, each set clean. */
-const seedWorkout = (
-  server: FakeFhirServer,
-  setRepsByExerciseId: PlannedWorkout.SetRepsByExerciseId
-): void => {
-  const submitted = submittedNextWorkout(server, PlannedWorkout.untimedSetsOf(setRepsByExerciseId))
+const seedWorkout = (server: FakeFhirServer, setRepsByExerciseId: SetRepsByExerciseId): void => {
+  const submitted = submittedNextWorkout(server, cleanUntimedSetsOf(setRepsByExerciseId))
   server.seedResource(submitted.workoutProcedure)
   for (const set of submitted.exerciseSetObservations) server.seedResource(set)
   for (const { decision, current, next } of submitted.exerciseRequestProgresses) {

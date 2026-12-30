@@ -17,6 +17,7 @@ import * as StrongLifts5x5 from '../plans/strong-lifts.ts'
 import {
   afterWorkout,
   AUTHORED_ON,
+  cleanUntimedSetsOf,
   instantArb,
   made,
   someOrFail,
@@ -413,7 +414,7 @@ describe('PlannedWorkout.submit', () => {
         subject: SUBJECT,
         start: START,
         end: END,
-        setsByExerciseId: PlannedWorkout.untimedSetsOf({
+        setsByExerciseId: cleanUntimedSetsOf({
           squat: [5, 5, 5, 5, 5],
           'bench-press': [5, 5, 5, 4, 3],
         }),
@@ -588,7 +589,7 @@ describe('PlannedWorkout.submit', () => {
       subject: SUBJECT,
       start: START,
       end: END,
-      setsByExerciseId: PlannedWorkout.untimedSetsOf({
+      setsByExerciseId: cleanUntimedSetsOf({
         squat: [5],
         deadlift: [5],
         'overhead-press': [5],
@@ -630,7 +631,7 @@ describe('PlannedWorkout.submit', () => {
           subject: SUBJECT,
           start: START,
           end,
-          setsByExerciseId: PlannedWorkout.untimedSetsOf({ squat: [reps] }),
+          setsByExerciseId: cleanUntimedSetsOf({ squat: [reps] }),
           mintId,
         }),
         { onLeft: (error) => error.message, onRight: () => '' }
@@ -669,7 +670,7 @@ describe('PlannedWorkout.submit', () => {
           subject: SUBJECT,
           start: DateTime.add(START, { days: workoutIndex }),
           end: DateTime.add(END, { days: workoutIndex }),
-          setsByExerciseId: PlannedWorkout.untimedSetsOf(
+          setsByExerciseId: cleanUntimedSetsOf(
             EffectRecord.fromEntries(
               plannedWorkout.plannedWorkoutExercises.map((plannedWorkoutExercise) => [
                 PlannedWorkout.exerciseIdOf(plannedWorkoutExercise),

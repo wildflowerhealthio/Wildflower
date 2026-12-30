@@ -9,6 +9,7 @@ import {
   TrainingPlanDefinition,
 } from '@wildflowerhealthio/strength-core'
 import {
+  cleanUntimedSetsOf,
   made,
   startingLoadsAtFloorOf,
   SUBJECT,
@@ -22,6 +23,7 @@ import { Array as Arr, DateTime, FastCheck as fc, Option } from 'effect'
 import { type JSX, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
+import type { EnteredSet } from './entered-sets.ts'
 import { plannedWorkoutKeyOf } from './planned-workout-key.ts'
 import {
   PlannedWorkoutView,
@@ -115,6 +117,7 @@ describe('PlannedWorkoutView', () => {
         .getAllByRole('button')
         .map((choice) => [choice.textContent, choice.getAttribute('aria-pressed')])
     ).toEqual([
+      ['!Not clean', 'false'],
       ['Not done', null],
       ['0', 'false'],
       ['1', 'false'],
@@ -249,11 +252,11 @@ describe('PlannedWorkoutView', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(onSubmit).toHaveBeenCalledOnce()
     expect(onSubmit.mock.calls[0]?.[0]).toStrictEqual({
-      setRepsByExerciseId: {
+      setsByExerciseId: cleanUntimedSetsOf({
         squat: [5, 5, 5, 3, 5],
         'bench-press': [5, 5, 5, 5, 5],
         'barbell-row': [5, 5, 5, 5, 0],
-      },
+      }),
       start: firstSetAt,
       end: submittedAt,
     })
@@ -290,7 +293,7 @@ describe('PlannedWorkoutView', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(onSubmit).toHaveBeenCalledOnce()
     expect(onSubmit.mock.calls[0]?.[0]).toStrictEqual({
-      setRepsByExerciseId: { squat: [5, 5, 5, 3, 5], 'bench-press': [5, 5] },
+      setsByExerciseId: cleanUntimedSetsOf({ squat: [5, 5, 5, 3, 5], 'bench-press': [5, 5] }),
       start: firstSetAt,
       end: submittedAt,
     })
@@ -344,6 +347,111 @@ describe('PlannedWorkoutView', () => {
     )
   })
 
+  it('should mark a done set not clean from its reps row, show it on the set, and submit it as a set that failed the lift', async () => {
+    // Arrange: every set of workout A made in full
+    const user = userEvent.setup()
+    const plannedWorkout = plannedWorkoutOf(strongLifts)
+    const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
+    render(
+      <EnteredWorkoutView
+        {...plannedWorkoutProps({ plannedWorkout, onSubmit, now: () => submittedAt })}
+      />
+    )
+    await tapSets('Squat', 5)
+    await tapSets('Bench Press', 5)
+    await tapSets('Barbell Row', 5)
+
+    // Act
+    await chooseSetReps('Squat', 3, 'Not clean')
+
+    // Assert: the row closes on the set, which says it was not clean.
+    expect(openChoicesLabels()).toEqual([])
+    const thirdSet = screen.getByRole('button', { name: 'Squat set 3: 5 of 5 reps, not clean' })
+    expect(document.activeElement).toBe(thirdSet)
+    expect(setLabels('Squat').filter((label) => label?.endsWith('not clean'))).toHaveLength(1)
+
+    // Act: open its row again
+    await user.click(thirdSet)
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Not clean' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    )
+
+    // Act
+    await user.click(thirdSet)
+    await user.click(submitButton())
+
+    // Assert: written as made in full but not clean, and the squat holds where it would have increased.
+    const cleanSquat = { reps: 5, isClean: true, span: Option.none() }
+    const workoutSubmission = onSubmit.mock.calls[0]?.[0]
+    if (workoutSubmission === undefined) throw new Error('nothing submitted')
+    expect(workoutSubmission.setsByExerciseId).toEqual({
+      ...cleanUntimedSetsOf({ 'bench-press': [5, 5, 5, 5, 5], 'barbell-row': [5, 5, 5, 5, 5] }),
+      squat: [cleanSquat, cleanSquat, { ...cleanSquat, isClean: false }, cleanSquat, cleanSquat],
+    })
+    const submitted = made(
+      PlannedWorkout.submit({
+        plannedWorkout,
+        start: workoutSubmission.start,
+        end: workoutSubmission.end,
+        setsByExerciseId: workoutSubmission.setsByExerciseId,
+        subject: SUBJECT,
+        mintId: (idToMint) => JSON.stringify(idToMint),
+      })
+    )
+    expect(submitted.exerciseRequestProgresses.map(({ decision }) => decision)).toEqual([
+      'hold',
+      'increment',
+      'increment',
+    ])
+  })
+
+  it('should keep a set not clean while its reps change, clean it on "Not clean" again, and enter it clean after "Not done"', async () => {
+    // Arrange
+    const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
+    render(<EnteredWorkoutView {...plannedWorkoutProps({ onEntryChange })} />)
+    await tapSets('Squat', 2)
+    await chooseSetReps('Squat', 1, 'Not clean')
+
+    // Act
+    await chooseSetReps('Squat', 1, '4')
+
+    // Assert
+    expect(setLabels('Squat').slice(0, 2)).toEqual([
+      'Squat set 1: 4 of 5 reps, not clean',
+      'Squat set 2: 5 of 5 reps',
+    ])
+    expect(onEntryChange.mock.lastCall).toEqual([
+      {
+        enteredSetsByExerciseRequestId: {
+          'sr-squat': [
+            Option.some({ reps: 4, isClean: false }),
+            done(5),
+            notDone,
+            notDone,
+            notDone,
+          ],
+        },
+        start: Option.some(firstSetAt),
+      },
+    ])
+
+    // Act
+    await chooseSetReps('Squat', 1, 'Not clean')
+
+    // Assert
+    expect(setLabels('Squat')[0]).toBe('Squat set 1: 4 of 5 reps')
+
+    // Act: marked again, then not done, then entered with a tap
+    await chooseSetReps('Squat', 1, 'Not clean')
+    await chooseSetReps('Squat', 1, 'Not done')
+    await tapSets('Squat', 1)
+
+    // Assert
+    expect(setLabels('Squat')[0]).toBe('Squat set 1: 5 of 5 reps')
+  })
+
   it('should show the weight for each side, and the warm-up closed until opened, neither counted as a set', async () => {
     // Arrange
     const user = userEvent.setup()
@@ -381,8 +489,8 @@ describe('PlannedWorkoutView', () => {
     await user.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     // Assert: only the work sets are handed back.
-    expect(onSubmit.mock.calls.map(([{ setRepsByExerciseId }]) => setRepsByExerciseId)).toEqual([
-      { squat: [5, 5, 5, 5, 5] },
+    expect(onSubmit.mock.calls.map(([{ setsByExerciseId }]) => setsByExerciseId)).toEqual([
+      cleanUntimedSetsOf({ squat: [5, 5, 5, 5, 5] }),
     ])
   })
 
@@ -593,10 +701,9 @@ describe('PlannedWorkoutView', () => {
     const user = userEvent.setup()
     const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
     const onSubmit = vi.fn<(workoutSubmission: WorkoutSubmission) => void>()
-    const notDone = Option.none<number>()
     const enteredBefore: WorkoutEntry = {
-      enteredSetRepsByExerciseRequestId: {
-        'sr-squat': [Option.some(5), Option.some(4), notDone, notDone, notDone],
+      enteredSetsByExerciseRequestId: {
+        'sr-squat': [done(5), done(4), notDone, notDone, notDone],
       },
       start: Option.some(resumedStart),
     }
@@ -619,15 +726,21 @@ describe('PlannedWorkoutView', () => {
     expect(onEntryChange.mock.calls).toEqual([
       [
         {
-          enteredSetRepsByExerciseRequestId: {
-            'sr-squat': [Option.some(5), Option.some(4), Option.some(5), notDone, notDone],
+          enteredSetsByExerciseRequestId: {
+            'sr-squat': [done(5), done(4), done(5), notDone, notDone],
           },
           start: Option.some(resumedStart),
         },
       ],
     ])
     expect(onSubmit.mock.calls).toEqual([
-      [{ setRepsByExerciseId: { squat: [5, 4, 5] }, start: resumedStart, end: submittedAt }],
+      [
+        {
+          setsByExerciseId: cleanUntimedSetsOf({ squat: [5, 4, 5] }),
+          start: resumedStart,
+          end: submittedAt,
+        },
+      ],
     ])
   })
 
@@ -655,12 +768,11 @@ describe('PlannedWorkoutView', () => {
 
     await chooseSetReps('Squat', 2, '3')
 
-    const notDone = Option.none<number>()
     expect(onEntryChange.mock.calls).toHaveLength(3)
     expect(onEntryChange.mock.lastCall).toEqual([
       {
-        enteredSetRepsByExerciseRequestId: {
-          'sr-squat': [Option.some(5), Option.some(3), notDone, notDone, notDone],
+        enteredSetsByExerciseRequestId: {
+          'sr-squat': [done(5), done(3), notDone, notDone, notDone],
         },
         start: Option.some(firstSetAt),
       },
@@ -680,7 +792,7 @@ describe('PlannedWorkoutView', () => {
     await chooseSetReps('Squat', 1, 'Not done')
     expect(onEntryChange.mock.lastCall).toEqual([
       {
-        enteredSetRepsByExerciseRequestId: { 'sr-squat': Arr.replicate(Option.none(), 5) },
+        enteredSetsByExerciseRequestId: { 'sr-squat': Arr.replicate(Option.none(), 5) },
         start: Option.none(),
       },
     ])
@@ -692,7 +804,13 @@ describe('PlannedWorkoutView', () => {
     await user.click(finishWorkoutButton())
 
     expect(onSubmit.mock.calls).toEqual([
-      [{ setRepsByExerciseId: { squat: [5] }, start: firstSetAt, end: submittedAt }],
+      [
+        {
+          setsByExerciseId: cleanUntimedSetsOf({ squat: [5] }),
+          start: firstSetAt,
+          end: submittedAt,
+        },
+      ],
     ])
   })
 
@@ -823,11 +941,10 @@ describe('PlannedWorkoutView', () => {
     // Arrange: an entry from before the squat's weight was changed, resumed on the workout after it.
     const user = userEvent.setup()
     const onEntryChange = vi.fn<(workoutEntry: WorkoutEntry) => void>()
-    const notDone = Option.none<number>()
     const enteredBefore: WorkoutEntry = {
-      enteredSetRepsByExerciseRequestId: {
-        'sr-squat': [Option.some(5), Option.some(5), notDone, notDone, notDone],
-        'sr-bench-press': [Option.some(5), notDone, notDone, notDone, notDone],
+      enteredSetsByExerciseRequestId: {
+        'sr-squat': [done(5), done(5), notDone, notDone, notDone],
+        'sr-bench-press': [done(5), notDone, notDone, notDone, notDone],
       },
       start: Option.some(resumedStart),
     }
@@ -854,9 +971,9 @@ describe('PlannedWorkoutView', () => {
     expect(onEntryChange.mock.calls).toEqual([
       [
         {
-          enteredSetRepsByExerciseRequestId: {
-            'sr-changed-squat': [Option.some(5), notDone, notDone, notDone, notDone],
-            'sr-bench-press': [Option.some(5), notDone, notDone, notDone, notDone],
+          enteredSetsByExerciseRequestId: {
+            'sr-changed-squat': [done(5), notDone, notDone, notDone, notDone],
+            'sr-bench-press': [done(5), notDone, notDone, notDone, notDone],
           },
           start: Option.some(resumedStart),
         },
@@ -891,7 +1008,7 @@ describe('PlannedWorkoutView', () => {
     expect(onSubmit.mock.calls).toEqual([
       [
         {
-          setRepsByExerciseId: { 'bench-press': [5, 5, 5, 5, 5] },
+          setsByExerciseId: cleanUntimedSetsOf({ 'bench-press': [5, 5, 5, 5, 5] }),
           start: firstSetAt,
           end: submittedAt,
         },
@@ -973,7 +1090,7 @@ describe('PlannedWorkoutView', () => {
               plannedWorkout,
               start: workoutSubmission.start,
               end: workoutSubmission.end,
-              setsByExerciseId: PlannedWorkout.untimedSetsOf(workoutSubmission.setRepsByExerciseId),
+              setsByExerciseId: workoutSubmission.setsByExerciseId,
               subject: SUBJECT,
               mintId: (idToMint) => JSON.stringify(idToMint),
             })
@@ -1036,11 +1153,20 @@ const plannedWorkoutProps = (
   ...overrides,
 })
 
-/** Squat sets entered earlier at `setReps`, the rest of the five not done, to resume. */
+/** A set entered at `reps`, clean, as an entry holds it. */
+const cleanSetOf = (reps: number): EnteredSet => ({ reps, isClean: true })
+
+/** A set done at `reps`, clean, as an entry holds it. */
+const done = (reps: number): Option.Option<EnteredSet> => Option.some(cleanSetOf(reps))
+
+/** A set not done, as an entry holds it. */
+const notDone: Option.Option<EnteredSet> = Option.none()
+
+/** Squat sets entered earlier at `setReps`, every one clean, the rest of the five not done, to resume. */
 const squatEntryOf = (setReps: readonly number[]): Option.Option<WorkoutEntry> =>
   Option.some({
-    enteredSetRepsByExerciseRequestId: {
-      'sr-squat': Arr.makeBy(5, (setIndex) => Arr.get(setReps, setIndex)),
+    enteredSetsByExerciseRequestId: {
+      'sr-squat': Arr.makeBy(5, (setIndex) => Option.map(Arr.get(setReps, setIndex), cleanSetOf)),
     },
     start: Option.some(resumedStart),
   })

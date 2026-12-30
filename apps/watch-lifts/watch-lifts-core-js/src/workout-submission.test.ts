@@ -6,7 +6,7 @@ import {
   PlannedWorkout,
   SubmittedWorkout,
 } from '@wildflowerhealthio/strength-core'
-import { made, SUBJECT } from '@wildflowerhealthio/strength-core/test-helpers'
+import { cleanUntimedSetsOf, made, SUBJECT } from '@wildflowerhealthio/strength-core/test-helpers'
 import { Arbitrary, Array as Arr, DateTime, Either, FastCheck as fc, Option, Schema } from 'effect'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -99,7 +99,7 @@ describe('submit', () => {
               subject: SUBJECT,
               start: DateTime.unsafeMake(STARTED_AT * 1000),
               end: DateTime.unsafeMake((STARTED_AT + 3600) * 1000),
-              setsByExerciseId: PlannedWorkout.untimedSetsOf(
+              setsByExerciseId: cleanUntimedSetsOf(
                 Object.fromEntries(
                   SALKS_SESSION.exercises.map(({ exerciseId }, exerciseIndex) => [
                     exerciseId,
@@ -457,7 +457,7 @@ describe('a workout written from the watch, in Strength', () => {
       SubmittedWorkout.correct({
         submittedWorkout,
         workoutProcedures: record.workoutProcedures,
-        setsByExerciseId: PlannedWorkout.untimedSetsOf({
+        setsByExerciseId: cleanUntimedSetsOf({
           squat: [5, 5, 5, 5, 4],
           'bench-press': [5, 5, 5, 5, 5],
           'barbell-row': [5, 5, 5, 5, 5],
