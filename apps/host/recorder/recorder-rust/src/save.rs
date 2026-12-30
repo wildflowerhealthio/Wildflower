@@ -75,39 +75,49 @@ pub fn validate_file_name(name: &str) -> Result<(), SaveError> {
     Ok(())
 }
 
-/// The builder a recordings folder is created with and the options a
-/// recording is opened with.
-///
 /// Recordings hold response bodies as the portal sent them, so on Unix
-/// desktops a folder the app creates is readable by its owner only (0700),
-/// and so is each recording (0600). A folder that already exists keeps its
-/// mode, which the person may have chosen. Android's shared storage ignores
-/// modes, and iOS keeps the folder in the app's own container, so both keep
-/// the platform's defaults.
-fn owner_only_builders() -> (DirBuilder, OpenOptions) {
-    let mut folder = DirBuilder::new();
-    folder.recursive(true);
-    let mut recording = OpenOptions::new();
-    recording.write(true).create(true).truncate(true);
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
-    {
-        use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-        folder.mode(0o700);
-        recording.mode(0o600);
+/// desktops the folders the app creates for them are readable by their owner
+/// only (0700), and so is each recording (0600). A folder that already exists
+/// keeps its mode, which the person may have chosen, and so does a recording
+/// saved before. Android's shared storage ignores modes, and iOS keeps the
+/// folder in the app's own container, so both keep the platform's defaults.
+#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+mod owner_only {
+    use std::fs::{DirBuilder, OpenOptions};
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+
+    pub(super) fn folder(builder: &mut DirBuilder) -> &mut DirBuilder {
+        builder.mode(0o700)
     }
-    (folder, recording)
+
+    pub(super) fn recording(options: &mut OpenOptions) -> &mut OpenOptions {
+        options.mode(0o600)
+    }
+}
+
+/// Elsewhere the platform's defaults apply; see the Unix desktop module.
+#[cfg(not(all(unix, not(any(target_os = "ios", target_os = "android")))))]
+mod owner_only {
+    use std::fs::{DirBuilder, OpenOptions};
+
+    pub(super) fn folder(builder: &mut DirBuilder) -> &mut DirBuilder {
+        builder
+    }
+
+    pub(super) fn recording(options: &mut OpenOptions) -> &mut OpenOptions {
+        options
+    }
 }
 
 /// Creates `recordings_dir` and any missing parent, readable by its owner
-/// only where the platform allows ([`owner_only_builders`]). An existing
-/// folder is left as it is.
+/// only where the platform allows ([`owner_only`]). An existing folder is
+/// left as it is.
 ///
 /// # Errors
 ///
 /// Returns an error if the folder can't be created.
 pub fn create_recordings_dir(recordings_dir: &Path) -> io::Result<()> {
-    let (folder, _) = owner_only_builders();
-    folder.create(recordings_dir)
+    owner_only::folder(DirBuilder::new().recursive(true)).create(recordings_dir)
 }
 
 /// Distinguishes concurrent saves within one process; the pid distinguishes
@@ -141,8 +151,10 @@ pub fn save_har(recordings_dir: &Path, file_name: &str, text: &str) -> Result<Pa
         std::process::id()
     ));
 
-    let (_, recording) = owner_only_builders();
-    let written = recording
+    // `create_new`: the mode applies only to a file the open creates, so a
+    // file already at this name (a crashed save's, or anyone's) is refused,
+    // never written through, and the failure path below removes it.
+    let written = owner_only::recording(OpenOptions::new().write(true).create_new(true))
         .open(&temporary)
         .and_then(|mut file| file.write_all(text.as_bytes()));
     if let Err(error) = written {
@@ -212,13 +224,13 @@ mod tests {
     }
 
     /// The mode bits `path` grants its group and others.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
     fn group_and_other_bits(path: &Path) -> u32 {
         use std::os::unix::fs::PermissionsExt;
         fs::metadata(path).expect("metadata").permissions().mode() & 0o077
     }
 
-    #[cfg(unix)]
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
     #[test]
     fn a_created_folder_and_its_recordings_are_readable_by_their_owner_only() {
         let root = tempfile::tempdir().expect("tempdir");
@@ -232,7 +244,7 @@ mod tests {
 
     /// The person may have opened the folder on purpose, so its mode stays;
     /// the recording itself is still the owner's only.
-    #[cfg(unix)]
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
     #[test]
     fn an_existing_folder_keeps_its_mode() {
         use std::os::unix::fs::PermissionsExt;
@@ -247,6 +259,53 @@ mod tests {
             .permissions()
             .mode();
         assert_eq!(folder_mode & 0o777, 0o755, "the folder");
+        assert_eq!(group_and_other_bits(&path), 0, "the recording");
+    }
+
+    /// A file already at a save's temporary name, left by a crash or put
+    /// there by anyone, is never written through: that save fails and
+    /// removes it, and a later save is the owner's only.
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[test]
+    fn a_leftover_temporary_file_never_becomes_a_recording() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        // Other tests save in parallel and draw from the same sequence, so a
+        // leftover sits at every name this test's saves can draw.
+        let next = TEMP_SEQUENCE.load(Ordering::Relaxed);
+        let leftovers: Vec<PathBuf> = (next..next + 64)
+            .map(|sequence| {
+                dir.path()
+                    .join(format!(".a.har.tmp-{}-{sequence}", std::process::id()))
+            })
+            .collect();
+        for leftover in &leftovers {
+            fs::write(leftover, "left over").expect("seed");
+            fs::set_permissions(leftover, PermissionsExt::from_mode(0o644)).expect("open it");
+        }
+
+        let refused = save_har(dir.path(), "a.har", "{}");
+
+        assert!(
+            matches!(refused, Err(SaveError::Io(ref error)) if error.kind() == io::ErrorKind::AlreadyExists),
+            "{refused:?}"
+        );
+        assert!(!dir.path().join("a.har").exists());
+        let remaining = leftovers
+            .iter()
+            .filter(|leftover| leftover.exists())
+            .count();
+        assert_eq!(
+            remaining,
+            leftovers.len() - 1,
+            "the refused save removes the file it met"
+        );
+
+        let path = (0..leftovers.len())
+            .find_map(|_| save_har(dir.path(), "a.har", "{}").ok())
+            .expect("a later save succeeds");
+        assert_eq!(fs::read_to_string(&path).expect("read back"), "{}");
         assert_eq!(group_and_other_bits(&path), 0, "the recording");
     }
 
